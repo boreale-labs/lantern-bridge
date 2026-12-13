@@ -5,4 +5,4 @@
 # pins it and its dependencies by hash; regenerate it after a change here:
 #   uv pip compile tools/zizmor-requirements.in --universal --generate-hashes \
 #     --python-version 3.11 --exclude-newer <a date two weeks ago> -o tools/zizmor-requirements.txt
-zizmor==1.32.0
+zizmor==1.33.1
