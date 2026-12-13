@@ -5,7 +5,7 @@
 # `git clone --recurse-submodules` before building.
 
 # The base images are pinned by digest; Dependabot moves them (tag and digest).
-FROM python:3.13-alpine@sha256:1e1f6334529d1fb26a2ef619d7cffb30a7c7d7cc1cc7338ebee283a58d1aeaca AS build
+FROM python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e AS build
 COPY --from=ghcr.io/astral-sh/uv:0.13.6@sha256:af22a52f5eafef3d78e551599d405c02df61919d18028f0cea8eda93bc9986d0 /uv /usr/local/bin/uv
 # The environment is built where it will run: its scripts name their interpreter by path
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_PROJECT_ENVIRONMENT=/opt/venv
@@ -29,9 +29,14 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     && find /opt/venv -name uv_cache.json -delete \
     && find /opt/venv -name RECORD -exec sed -i '/uv_cache\.json/d' {} +
 
-FROM python:3.13-alpine@sha256:1e1f6334529d1fb26a2ef619d7cffb30a7c7d7cc1cc7338ebee283a58d1aeaca
-# The run needs neither pip nor the GUI and teaching modules
-RUN addgroup -S -g 10001 bridge \
+FROM python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e
+# The base image is rebuilt less often than Alpine publishes fixes: apply them
+# here (drop this once the pinned digest carries them); apk's log holds the
+# time, so it goes, for the same bytes at every build. The run needs neither
+# pip nor the GUI and teaching modules
+RUN apk upgrade --no-cache \
+    && rm -f /var/log/apk.log \
+    && addgroup -S -g 10001 bridge \
     && adduser -S -u 10001 -G bridge -h /config -H bridge \
     && mkdir /config && chown bridge:bridge /config \
     && rm -rf /usr/local/bin/pip* /usr/local/lib/python3.13/ensurepip \

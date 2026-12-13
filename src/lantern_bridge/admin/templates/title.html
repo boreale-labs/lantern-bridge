@@ -10,7 +10,7 @@
     <p class="dim"><code>{{ title.title_id }}</code> <button type="button" class="link" data-copy-text="{{ title.title_id }}">{{ _("Copy") }}</button></p>
     {% if sheet and (sheet.developer or sheet.publisher or sheet.release) %}
     <p class="muted">{{ [sheet.developer, sheet.publisher if sheet.publisher != sheet.developer else none, sheet.release] | select | join(" · ") }}</p>{% endif %}
-    {% if sheet and (sheet.genres or sheet.tags) %}<p class="badges">{% for g in (sheet.genres or []) + (sheet.tags or []) %}<span class="badge">{{ g }}</span>{% endfor %}</p>{% endif %}
+    {% if title.console or (sheet and (sheet.genres or sheet.tags)) %}<p class="badges">{% if title.console %}<span class="badge">{{ "Switch 2" if title.console == "switch2" else "Switch 1" }}</span>{% endif %}{% if sheet %}{% for g in (sheet.genres or []) + (sheet.tags or []) %}<span class="badge">{{ g }}</span>{% endfor %}{% endif %}</p>{% endif %}
     {% if sheet and sheet.summary %}<p class="muted">{{ sheet.summary }}</p>{% endif %}
   </div>
 </section>

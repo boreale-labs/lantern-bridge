@@ -45,11 +45,11 @@ dependencies = [
 lantern-bridge = "lantern_bridge.__main__:main"
 
 [project.urls]
-Homepage = "https://github.com/JigSawFr/lantern-bridge"
-Specification = "https://github.com/JigSawFr/lantern"
-SDK = "https://github.com/JigSawFr/lantern-sdk"
-Issues = "https://github.com/JigSawFr/lantern-bridge/issues"
-Changelog = "https://github.com/JigSawFr/lantern-bridge/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/boreale-labs/lantern-bridge"
+Specification = "https://github.com/boreale-labs/lantern"
+SDK = "https://github.com/boreale-labs/lantern-sdk"
+Issues = "https://github.com/boreale-labs/lantern-bridge/issues"
+Changelog = "https://github.com/boreale-labs/lantern-bridge/blob/main/CHANGELOG.md"
 
 [dependency-groups]
 dev = [

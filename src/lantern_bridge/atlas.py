@@ -26,7 +26,7 @@ import httpx
 
 log = logging.getLogger("lantern_bridge.atlas")
 
-DEFAULT_URL = "https://raw.githubusercontent.com/JigSawFr/PlayInsights/data/platforms/switch/games.json"
+DEFAULT_URL = "https://raw.githubusercontent.com/boreale-labs/Atlas/data/platforms/switch/games.json"
 SCHEMA = 1  # the games file's schema this version reads
 CACHE_SCHEMA = 1
 MAX_BYTES = 16 << 20

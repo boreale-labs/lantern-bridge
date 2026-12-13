@@ -27,7 +27,7 @@ import boreale_site as boreale  # noqa: E402  (library/boreale-site)
 from boreale_site import CODES, LANGUAGES, OG_LOCALES, fill, folder  # noqa: E402
 
 SITE = ROOT / "site"
-REPO = "https://github.com/JigSawFr/lantern-bridge"
+REPO = "https://github.com/boreale-labs/lantern-bridge"
 LANTERN_URL = "https://lantern.boreale.dev/"
 SDK_URL = "https://sdk.lantern.boreale.dev/"
 # This site in boreale-site's sites.json: its address, its utm_source, its place in the menu.
@@ -195,7 +195,7 @@ def page_html(template: str, language: str, catalog: dict, lost: bool = False) -
     return BRIDGE.links_out(fill(template, values))
 
 
-FAQ = tuple((f"faq_{n}_q", f"faq_{n}_a") for n in range(1, 6))
+FAQ = tuple((f"faq_{n}_q", f"faq_{n}_a") for n in range(1, 7))
 
 
 def faq(catalog: dict) -> str:

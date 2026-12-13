@@ -39,6 +39,6 @@ and what an attacker gains.
 ## The protocol and the SDK
 
 A flaw in the protocol itself belongs to
-[the specification's repository](https://github.com/JigSawFr/lantern/security),
+[the specification's repository](https://github.com/boreale-labs/lantern/security),
 one in the toolkit the bridge is built on to
-[the SDK's](https://github.com/JigSawFr/lantern-sdk/security).
+[the SDK's](https://github.com/boreale-labs/lantern-sdk/security).

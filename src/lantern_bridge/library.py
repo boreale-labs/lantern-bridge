@@ -14,13 +14,14 @@ import time
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
-from lantern._generated.models import App, Image, Title
+from lantern._generated.models import App, AppIncludes, Image, Title
 from lantern.server.file_index import Row, SqliteIndex
 from lantern.server.files import FileRef
 from lantern.server.library import MemoryLibrary
 
 from lantern_bridge.atlas import Atlas, genres_of
-from lantern_bridge.identify import Identity, identify
+from lantern_bridge.identify import Identity
+from lantern_bridge.nup import identify_row
 from lantern_bridge.sources.ownfoil import Ownfoil, Picture, Sheet
 from lantern_bridge.sources.tinfoil import Shop, UpstreamError
 
@@ -99,7 +100,7 @@ class Projection:
         """Add what became listable, remove what is gone or served better elsewhere; returns (added, removed)."""
         groups: dict[str, list[tuple[Row, Identity, FileRef]]] = {}
         for row in self.index.hashed():
-            identity = identify(row.path)
+            identity = identify_row(self.roots.get(row.source), row.path, row.size, row.mtime_ns)
             ref = self._file(row, row.sha256) if row.sha256 is not None else None
             if row.sha256 is not None and identity is not None and ref is not None:
                 groups.setdefault(row.sha256, []).append((row, identity, ref))
@@ -126,6 +127,9 @@ class Projection:
                 name=identity.name,
                 size=row.size,
                 format=identity.format,
+                version_name=identity.version_name,
+                requires=list(identity.requires) or None,
+                includes=[AppIncludes(app_id=a, version_code=v) for a, v in identity.includes] or None,
                 sha256=ref.sha256,
                 file="",
             )

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ _("NUP files") }}{% endblock %}
+{% block body %}
+<p class="crumb"><a href="/admin/library">← {{ _("Library") }}</a></p>
+<h1>{{ _("NUP files") }}</h1>
+<p class="lede">{{ _("Decrypted dumps for a launcher on the console's SD card. A complete, valid one is served as an app of format nup (the client places it, nothing is installed); a NUP split into parts is only listed. The console is guessed from the title id (01… Switch 1, 04… Switch 2).") }}</p>
+<div class="scroll"><table>
+  <thead><tr><th>{{ _("File") }}</th><th>{{ _("Source") }}</th><th>{{ _("Console") }}</th><th>{{ _("Title") }}</th><th>{{ _("Title id") }}</th><th>{{ _("Version") }}</th><th>{{ _("Contents") }}</th><th>{{ _("Size") }}</th></tr></thead>
+  <tbody>
+  {% for source, path, size, info in files %}
+  {% if info is string %}
+  <tr><td><code>{{ path }}</code></td><td>{{ source }}</td><td colspan="5">{{ _("Not a valid NUP file") }}: {{ info }}</td><td>{{ size | size }}</td></tr>
+  {% else %}
+  <tr><td><code>{{ path }}</code></td><td>{{ source }}</td><td>{{ "Switch 2" if info.switch2 else "Switch 1" }}</td><td>{{ info.name or "—" }}{% if info.publisher %} <small>({{ info.publisher }})</small>{% endif %}</td><td><code>{{ info.title_id }}</code></td><td>{{ info.display_version or "—" }}</td><td>{% for p in info.packages %}{{ p.kind }}{% if not loop.last %}, {% endif %}{% endfor %}</td><td>{{ size | size }}</td></tr>
+  {% endif %}
+  {% else %}
+  <tr><td colspan="8">{{ _("No NUP file in the folders.") }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

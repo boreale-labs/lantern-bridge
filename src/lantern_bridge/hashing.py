@@ -14,7 +14,7 @@ from pathlib import Path
 from lantern.server.file_index import Entry, IndexStore, hash_pending, scan, sha256_file
 
 from lantern_bridge.compress import WORK
-from lantern_bridge.identify import identify
+from lantern_bridge.nup import identify_row
 
 #: What looks like a Switch package but that the name does not identify is reported, a few at most
 #: (the pages say why a file is missing from the library).
@@ -22,16 +22,26 @@ IGNORED_LIMIT = 500
 _PACKAGE_SUFFIXES = (".nsp", ".nsz", ".xci", ".xcz")
 
 
-def scan_packages(root: Path, ignored: list[tuple[str, int]] | None = None) -> Iterator[Entry]:
+def scan_packages(
+    root: Path,
+    ignored: list[tuple[str, int]] | None = None,
+    nups: list[tuple[str, int, int]] | None = None,
+) -> Iterator[Entry]:
     """The Switch packages under ``root`` the names identify, with their queue priority.
 
     Other files are not hashed: nothing would list them. A package the name does not identify is appended to
-    `ignored` as (path, size) when that list is given.
+    `ignored` as (path, size) when that list is given. A ``.nup`` is identified by what the file says of itself: a
+    valid one is a package of the library like the others, a broken or unfinished one is not hashed; every ``.nup``
+    (and the first part of a split one, ``.nup.001``) is also appended to `nups` as (path, size, mtime_ns) when that
+    list is given, for the page that says what each one is.
     """
     for entry in scan(root):
         if WORK in entry.path:
             continue  # a conversion in progress: its half-written file is not a package yet
-        identity = identify(entry.path)
+        lower = entry.path.lower()
+        if lower.endswith((".nup", ".nup.001")) and nups is not None and len(nups) < IGNORED_LIMIT:
+            nups.append((entry.path, entry.size, entry.mtime_ns))
+        identity = identify_row(root, entry.path, entry.size, entry.mtime_ns)
         if identity is not None:
             yield Entry(entry.path, entry.size, entry.mtime_ns, identity.priority)
         elif ignored is not None and entry.path.lower().endswith(_PACKAGE_SUFFIXES) and len(ignored) < IGNORED_LIMIT:

@@ -683,5 +683,12 @@
  "Your single sign-on signed you in, but none of your groups opens these pages. Ask the owner.": "Votre authentification unique vous a connecté, mais aucun de vos groupes n'ouvre ces pages. Demandez au propriétaire.",
  "The single sign-on did not complete. Try again.": "L'authentification unique n'a pas abouti. Réessayez.",
  "Your password is managed by your single sign-on.": "Votre mot de passe est géré par votre authentification unique.",
- "Sign-in refused": "Connexion refusée"
+ "Sign-in refused": "Connexion refusée",
+ "NUP files": "Fichiers NUP",
+ "Decrypted dumps for a launcher on the console's SD card. A complete, valid one is served as an app of format nup (the client places it, nothing is installed); a NUP split into parts is only listed. The console is guessed from the title id (01… Switch 1, 04… Switch 2).": "Dumps décryptés pour un launcher sur la carte SD de la console. Un NUP complet et valide est servi comme une app de format nup (le client le dépose, rien n'est installé) ; un NUP découpé en parties est seulement listé. La console se devine d'après l'id du titre (01… Switch 1, 04… Switch 2).",
+ "All consoles": "Toutes les consoles",
+ "Console": "Console",
+ "Contents": "Contenu",
+ "Not a valid NUP file": "Fichier NUP invalide",
+ "No NUP file in the folders.": "Aucun fichier NUP dans les dossiers."
 }

@@ -18,6 +18,17 @@ _VERSION = re.compile(r"\[v(\d{1,10})\]")
 _TAGS = re.compile(r"\s*\[[^\]]*\]|\s*\([^)]*\)")
 
 
+#: Switch 1 application ids start with 01, Switch 2 ones with 04 (Mario Kart World is 0400C3F00006E000).
+#: A Switch 2 Edition of a Switch 1 game may keep its 01 id: the id says what the package is, not what it
+#: runs best on.
+SWITCH_1, SWITCH_2 = "switch1", "switch2"
+
+
+def console_of(title_id: str) -> str | None:
+    """`switch1` or `switch2` from the title id, None for a prefix the bridge does not know."""
+    return {"01": SWITCH_1, "04": SWITCH_2}.get(title_id[:2])
+
+
 @dataclass(frozen=True, slots=True)
 class Identity:
     app_id: str
@@ -26,6 +37,10 @@ class Identity:
     version_code: int
     name: str
     format: str
+    version_name: str | None = None
+    #: The tokens a device must provide to use the package (`sd-launcher` for a NUP) and the versions it holds.
+    requires: tuple[str, ...] = ()
+    includes: tuple[tuple[str, int], ...] = ()
 
     @property
     def priority(self) -> int:

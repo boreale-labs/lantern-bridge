@@ -60,7 +60,7 @@ KINDS = {
 }
 #: The tag of the alert, shared with the ones the open pages show, so that one replaces the other.
 TAGS = {"source_down": "lb-sources", "source_up": "lb-sources", "update": "lb-update", "converted": "lb-tasks"}
-VAPID_SUBJECT = "https://github.com/JigSawFr/lantern-bridge"  # RFC 8292: a contact the push service can look at
+VAPID_SUBJECT = "https://github.com/boreale-labs/lantern-bridge"  # RFC 8292: a contact the push service can look at
 TTL = 3600  # seconds a push service keeps a message for a device that is off
 
 

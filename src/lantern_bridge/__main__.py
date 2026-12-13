@@ -80,13 +80,16 @@ def _inspect(args: argparse.Namespace) -> int:
                 )
                 return 1
             if args.title:
-                from lantern_bridge.identify import identify
+                from lantern_bridge.config import FolderSource
+                from lantern_bridge.nup import identify_row
 
                 wanted = args.title.upper()
+                folders = {s.id: s.path for s in config.sources if isinstance(s, FolderSource)}
                 files = [
                     (row.source, row.path)
                     for row in index.rows(args.source)
-                    if (identity := identify(row.path)) is not None and identity.title_id == wanted
+                    if (identity := identify_row(folders.get(row.source), row.path, row.size, row.mtime_ns)) is not None
+                    and identity.title_id == wanted
                 ]
                 if not files:
                     print(f"lantern-bridge: no file of the title {wanted} in the index", file=sys.stderr)
