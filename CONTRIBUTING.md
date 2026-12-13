@@ -1,7 +1,7 @@
 # Contributing
 
-The bridge follows the [Lantern specification](https://github.com/JigSawFr/lantern)
-through the [Lantern SDK](https://github.com/JigSawFr/lantern-sdk): a change
+The bridge follows the [Lantern specification](https://github.com/boreale-labs/lantern)
+through the [Lantern SDK](https://github.com/boreale-labs/lantern-sdk): a change
 to the protocol is proposed in the specification's repository first, and a
 change to the toolkit in the SDK's.
 

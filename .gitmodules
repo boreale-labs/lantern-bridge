@@ -1,7 +1,7 @@
 [submodule "sdk"]
 	path = sdk
-	url = https://github.com/JigSawFr/lantern-sdk.git
+	url = https://github.com/boreale-labs/lantern-sdk.git
 [submodule "library/boreale-site"]
 	path = library/boreale-site
-	url = https://github.com/JigSawFr/boreale-site.git
+	url = https://github.com/boreale-labs/boreale-site.git
 	branch = main

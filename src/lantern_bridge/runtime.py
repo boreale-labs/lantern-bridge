@@ -25,10 +25,10 @@ from lantern_bridge.compress import Compressor
 from lantern_bridge.config import AerofoilSource, Config, FolderSource, OwnfoilSource, ShopSource
 from lantern_bridge.hashing import hash_many, scan_packages, workers
 from lantern_bridge.history import History
-from lantern_bridge.identify import identify
 from lantern_bridge.library import Projection
 from lantern_bridge.mqtt import Publisher
 from lantern_bridge.notify import Notifier
+from lantern_bridge.nup import NupError, NupInfo, identify_row, read_nup
 from lantern_bridge.pulse import Pulse
 from lantern_bridge.push import Push
 from lantern_bridge.releases import Releases
@@ -77,6 +77,9 @@ class Stats:
     timings: dict[tuple[str, str], tuple[float, float]] = field(default_factory=dict)
     #: source -> the packages of a folder its names do not identify, as (path, size) (the last scan)
     ignored: dict[str, list[tuple[str, int]]] = field(default_factory=dict)
+    #: source -> the ``.nup`` files of a folder (served when valid): (path, size, what they say or the reason
+    #: they are not valid), from the last scan
+    nups: dict[str, list[tuple[str, int, NupInfo | str]]] = field(default_factory=dict)
     #: The last changes the scans found, newest first: (unix time, source, "added|changed|removed", path)
     changes: deque[tuple[float, str, str, str]] = field(default_factory=lambda: deque(maxlen=100))
 
@@ -86,6 +89,7 @@ class Runtime:
         self.config = config
         self.state_dir = state_dir
         self.index = SqliteIndex(state_dir / "index.sqlite3")
+        self._nup_cache: dict[tuple[str, str], tuple[tuple[int, int], NupInfo | str]] = {}
         self.roots = {s.id: s.path for s in config.sources if isinstance(s, FolderSource)}
         self.shops = {s.id: self._shop(s) for s in config.sources if isinstance(s, ShopSource)}
         self.publisher: Publisher | None = None
@@ -276,15 +280,39 @@ class Runtime:
                 return True
         return False
 
+    def _nup(self, source: str, root: Path, path: str, size: int, mtime_ns: int) -> NupInfo | str:
+        """What a ``.nup`` file says, read once per version of the file (its header only, never the blobs)."""
+        if path.lower().endswith(".001"):
+            return "split into parts: the bridge does not assemble them, an unsplit NUP is served"
+        key = (source, path)
+        cached = self._nup_cache.get(key)
+        if cached is not None and cached[0] == (size, mtime_ns):
+            return cached[1]
+        try:
+            value: NupInfo | str = read_nup(root / path)
+        except NupError as error:
+            log.debug("source %s: %s is not a valid NUP: %s", source, path, error)
+            value = str(error)
+        except OSError as error:
+            log.debug("source %s: %s cannot be read: %s", source, path, error)
+            return "cannot be read"
+        log.debug("source %s: read the header of %s", source, path)
+        self._nup_cache[key] = ((size, mtime_ns), value)
+        return value
+
     def cycle(self, batch: int = 20, *, scan: bool = True) -> int:
         """One pass: scan the sources (unless `scan` is off), hash a batch, refresh the library."""
         self._scan_shops()
         for source, root in self.roots.items() if scan else ():
             state = self.stats.sources.setdefault(source, SourceState())
             skipped: list[tuple[str, int]] = []
+            nups: list[tuple[str, int, int]] = []
             try:
-                result = self.index.sync(source, scan_packages(root, skipped))
+                result = self.index.sync(source, scan_packages(root, skipped, nups))
                 self.stats.ignored[source] = skipped
+                self.stats.nups[source] = [
+                    (path, size, self._nup(source, root, path, size, ns)) for path, size, ns in nups
+                ]
             except OSError as error:
                 log.warning("source %s cannot be read: %s", source, error)
                 self._reach(source, state, error)
@@ -359,7 +387,7 @@ class Runtime:
         rows = [r for r in self.index.rows(source) if r.path != path]
         entries = []
         for row in rows:
-            identity = identify(row.path)
+            identity = identify_row(self.roots.get(source), row.path, row.size, row.mtime_ns)
             entries.append(Entry(row.path, row.size, row.mtime_ns, identity.priority if identity else 0))
         self.index.sync(source, entries)
         self.browser.forget()

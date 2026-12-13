@@ -2,17 +2,18 @@
 
 <img src=".github/readme/banner.png" alt="Lantern Bridge" width="100%">
 
-### Your Ownfoil, AeroFoil or Tinfoil library, spoken in Lantern
+### Lantern Bridge — Present your game libraries to Lantern.
 
-**Ownfoil · AeroFoil · Tinfoil shops · Plain folders**
+**Lantern · Ownfoil · AeroFoil · Tinfoil**
 
-[![ci](https://github.com/JigSawFr/lantern-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/JigSawFr/lantern-bridge/actions/workflows/ci.yml)
-[![Lantern draft 0.11](https://img.shields.io/badge/Lantern-draft%200.11-blue.svg)](https://lantern.boreale.dev/?utm_source=github&utm_medium=readme)
+[![ci](https://github.com/boreale-labs/lantern-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/boreale-labs/lantern-bridge/actions/workflows/ci.yml)
+[![Coming soon](https://img.shields.io/badge/status-coming%20soon-blue.svg)](#-releases)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSES/MIT.txt)
 
+[**Documentation**](https://bridge.lantern.boreale.dev/?utm_source=github&utm_medium=readme) ·
 [**Specification**](https://lantern.boreale.dev/?utm_source=github&utm_medium=readme) ·
-[**SDK**](https://github.com/JigSawFr/lantern-sdk) ·
-[**Features**](#-what-it-will-do) ·
+[**SDK**](https://github.com/boreale-labs/lantern-sdk) ·
+[**Features**](#-features) ·
 [**Quick&nbsp;start**](#-quick-start) ·
 [**Releases**](#-releases)
 
@@ -20,12 +21,12 @@
 
 ---
 
-A gateway that presents a library which does not speak [Lantern](https://github.com/JigSawFr/lantern) yet (an [Ownfoil](https://github.com/a1ex4/ownfoil) or [AeroFoil](https://github.com/luketanti/aerofoil) server, any Tinfoil shop, or plain folders of games) as a Lantern server, so that Lantern clients can browse it, download from it and sync with it. It runs next to your library, changes nothing in it, and is built on the [Lantern SDK](https://github.com/JigSawFr/lantern-sdk)'s Python server toolkit.
+A gateway that presents a library which does not speak [Lantern](https://github.com/boreale-labs/lantern) yet (an [Ownfoil](https://github.com/a1ex4/ownfoil) or [AeroFoil](https://github.com/luketanti/aerofoil) server, any Tinfoil shop, or plain folders of games) as a Lantern server, so that Lantern clients can browse it, download from it and sync with it. It runs next to your library, changes nothing in it, and is built on the [Lantern SDK](https://github.com/boreale-labs/lantern-sdk)'s Python server toolkit.
 
 > [!WARNING]
-> **Under construction, nothing released yet.** The repository holds its foundations (packaging, checks, governance) and `lantern-bridge serve`, which runs the SDK's server over an empty library. The sources, the web interface and the image come in the following pull requests, and follow the latest draft of the specification (0.11) until 1.0.
+> **Coming soon.** Nothing is released yet: the bridge runs from a checkout (see [Development](#-development)) and the image is not published. It follows the latest draft of the specification until 1.0.
 
-## ✨ What it will do
+## ✨ Features
 
 - 🗂️ **Sources** — plain folders, any Tinfoil shop, Ownfoil (its GraphQL API and live changes) and AeroFoil (saves, cheats, requests, content rating), several at once, merged by SHA-256.
 - #️⃣ **Hashes** — Lantern asks for the SHA-256 of every file. The recommended way is to mount the games read-only in the bridge, which hashes them on disk and serves them itself; a remote mode, slower and documented as a fallback, hashes what it downloads once.
@@ -39,7 +40,7 @@ A gateway that presents a library which does not speak [Lantern](https://github.
 Nothing is released yet, so the bridge runs from a checkout (Python 3.12 or later, [uv](https://docs.astral.sh/uv/)). It serves the Switch packages of the folders you list in `config.toml` (created on the first run, with the server's uid), once they are hashed; any Lantern client, or `curl`, can shake hands with it:
 
 ```sh
-git clone --recurse-submodules https://github.com/JigSawFr/lantern-bridge
+git clone --recurse-submodules https://github.com/boreale-labs/lantern-bridge
 cd lantern-bridge && uv sync
 uv run lantern-bridge serve --port 8080
 curl http://127.0.0.1:8080/.well-known/lantern
@@ -129,7 +130,7 @@ The age-rating ceiling is not read from AeroFoil: set it on the Lantern token.
 
 Open `http://<host>:8080/admin/`. The first time, the server writes a one-time **setup code** in its log (look for `setup code`); enter it with the name and password you want for the owner. Then sign in to see the hashing progress and the sources, approve or refuse the devices that ask to pair, revoke a device, follow the logs live, and:
 
-- **Library**: every title the bridge knows, as a shelf or a dense list (search, kind: games, updates, DLC and, when an AeroFoil gives some, the titles that have cheats; source, hashing state, sort) and a page per title: its games, updates and DLC, its files by source with their SHA-256, its cheats, what Atlas says of it, and a button to hash one file or the whole title again (`lantern-bridge rehash --title <id>` does the same). In the list, the Name, Version and Size headers sort both ways, and ticking titles opens a bar to hash them again together or to export them (CSV; the page's filters can be exported too, `/admin/library/export?format=csv&q=…`). The pages are paged, so a catalog of tens of thousands of titles stays light. A folder source can be opened to changes with `writable = true` (a checkbox when adding it, a button on the Sources page; off by default, and then the volume can stay read-only): the title page then offers to delete a file from the disk, with a confirmation, and the journal notes it (a count, never a name). Only a plain file of that folder, listed for that title, can be deleted: a link is never followed out of the folder. In the list, the Name, Version and Size headers sort both ways, and ticking titles opens a bar to hash them again together or to export them (CSV; the page's filters can be exported too, `/admin/library/export?format=csv&q=…`). The pages are paged, so a catalog of tens of thousands of titles stays light.
+- **Library**: every title the bridge knows, as a shelf or a dense list (search, kind: games, updates, DLC and, when an AeroFoil gives some, the titles that have cheats; source, console, hashing state, sort), each title tagged Switch 1 or Switch 2 from its title id (`01…` or `04…`; a Switch 2 Edition that keeps its Switch 1 id shows as Switch 1; an unknown prefix shows nothing), and the exports carry it as `console` and a page per title: its games, updates and DLC, its files by source with their SHA-256, its cheats, what Atlas says of it, and a button to hash one file or the whole title again (`lantern-bridge rehash --title <id>` does the same). In the list, the Name, Version and Size headers sort both ways, and ticking titles opens a bar to hash them again together or to export them (CSV; the page's filters can be exported too, `/admin/library/export?format=csv&q=…`). The pages are paged, so a catalog of tens of thousands of titles stays light. A folder source can be opened to changes with `writable = true` (a checkbox when adding it, a button on the Sources page; off by default, and then the volume can stay read-only): the title page then offers to delete a file from the disk, with a confirmation, and the journal notes it (a count, never a name). Only a plain file of that folder, listed for that title, can be deleted: a link is never followed out of the folder. In the list, the Name, Version and Size headers sort both ways, and ticking titles opens a bar to hash them again together or to export them (CSV; the page's filters can be exported too, `/admin/library/export?format=csv&q=…`). The pages are paged, so a catalog of tens of thousands of titles stays light.
 - **Activity**: the transfers in progress, the machines that called the library, the rates and the hashing, live. Simple requests (the container's health check on `/.well-known/lantern`, a browser on `/` or `/favicon.ico`, a scanner's guesses) are counted apart and never make a machine or a rate; a request with a token is always the library's. (The live blocks arrive over one server-sent stream each, `/admin/live`, sent when the content changes; the server looks again at once when something happens (a pass ends, a file is hashed, a journal line is written, a request starts or ends), every second while a transfer or a rate is moving, and every five seconds otherwise; a browser without `EventSource` asks again every two seconds.)
 - **Developer** (off unless `developer = true`): the last requests, the slowest hashing, a title as raw JSON, a few actions.
 - **Sources**: add, remove, reorder and test a folder or a shop.
@@ -159,13 +160,15 @@ What an administrator types is trusted: a source's address, the webhook and the 
 
 **Atlas.** By default (`atlas = true`) the bridge fetches one public file once a day, [Atlas](https://atlas.boreale.dev)'s `platforms/switch/games.json` (CC0: names, developers, publishers, genres, series and modes from Wikidata, Steam's rating), from `raw.githubusercontent.com`, keeps it in its state directory (`atlas.json`) and uses it to fill in the genres, developer and publisher a source leaves empty. Nothing about your library is sent: it is a plain `GET`. Set `atlas = false` (or untick it in the settings) and the bridge contacts nothing outside your sources.
 
-**MQTT.** Give the bridge a broker (*Settings › MQTT broker*, or a `[mqtt]` table: `host`, `port`, `user`, `password_env`, `prefix`, `tls`) and it publishes under `<prefix>/<uid>` (`lantern-bridge` unless you change it): `state`, a retained JSON document of `schema` 1 every 30 seconds (status and checks, titles, files hashed and waiting, traffic, each source up or not; no path and no name of a device), `problems` (how many checks are not good), `event` (one JSON line per journal entry as it happens, not retained: no path, no title), and `availability` (`online`, and `offline` as its last will). An order on `order/rescan` reads every source again now. Home Assistant's [Boréale integration](https://github.com/JigSawFr/boreale-ha) reads these topics.
+**MQTT.** Give the bridge a broker (*Settings › MQTT broker*, or a `[mqtt]` table: `host`, `port`, `user`, `password_env`, `prefix`, `tls`) and it publishes under `<prefix>/<uid>` (`lantern-bridge` unless you change it): `state`, a retained JSON document of `schema` 1 every 30 seconds (status and checks, titles, files hashed and waiting, traffic, each source up or not; no path and no name of a device), `problems` (how many checks are not good), `event` (one JSON line per journal entry as it happens, not retained: no path, no title), and `availability` (`online`, and `offline` as its last will). An order on `order/rescan` reads every source again now. Home Assistant's [Boréale integration](https://github.com/boreale-labs/boreale-ha) reads these topics.
 
 **Webhook.** Set an address in *Settings* (or `webhook` in `config.toml`) and the bridge sends it one POST of JSON when scans found changes, at most every ten seconds: `schema` 1, `event` `scan`, the bridge (id, name, version) and, per source, how many files were `added`, `changed` or `removed`. No path and no title. A call that fails is logged and not repeated. A secret the receiver wants goes in the address's path (no credentials in the address).
 
 **Notifications.** Set an address in *Settings* (or `notify` in `config.toml`) and the bridge sends it a short text when a source stops answering (priority high), when it is back, and when a newer release is out: a POST of plain text with ntfy-style `Title`, `Priority` and `Tags` headers, which ntfy reads as is (`https://ntfy.sh/your-topic`). No path and no title of your library is in it; a call that fails is logged and not repeated.
 
 **Compressing and decompressing.** In a folder open to changes (`writable = true`), a file of a title can be converted from its page (*Convert…*): NSP to NSZ and XCI to XCZ, or back. The bridge does not compress anything itself: it runs the [`nsz`](https://github.com/nicoboss/nsz) tool, one task at a time, which needs your own console keys. It comes with the bridge (a dependency, and so in the image); you only put your `prod.keys` in the configuration folder (the one with `config.toml`); the bridge never reads them, and the page says what is missing. Choose the level (3 to 22, 18 by default) and the mode (solid, the smallest; or block, readable without decompressing). The result is written next to the original, never over a file of the same name, and the original is kept unless you tick *Delete the original afterwards*: it then goes only once the tool finished and verified the contents. The form shows the size the result should have for the level and mode chosen (from the conversions already done here when there are some, else typical figures, which vary a lot with the game). The *Tasks* page (under Manage) and the Activity page show the queue with a real progress bar (the tool's own, read from its machine-readable output), the percent, the time left, the speed and the step, then what was saved; a Cancel button stops one; a task that fails or is cancelled leaves the folder as it was, and a settings reload does not stop it.
+
+**NUP files.** A `.nup` (NX Package, the container of decrypted Switch and Switch 2 dumps) in a folder is served like a package, as an app of format `nup` with the token `requires: ["sd-launcher"]`: no console installs it, a launcher the user put on the SD card runs it, and a client places it in `/Games/` (Lantern spec, Annex A.1). Its identity comes from the file, never from its name: the title id, the version code, the name and the display version are read from its header, and `includes` lists the updates and add-ons it holds (so a client does not offer the platform's update over it); a NUP of an update alone is an app of type `update`. Only a complete, valid file is hashed and offered: one still being copied, broken or in the wrong version waits, and *Library › NUP files* says why. The pages list every NUP with its console (Switch 1 or Switch 2, from the title id), title, version and contents. A NUP split into parts (`.nup.001`…) is listed there but not assembled or served. There is no setting for it: the bridge serves what it finds.
 
 **Backup.** *Settings › Backup* downloads a zip, and `lantern-bridge backup -o file.zip` writes one (the bridge may run): the settings (`config.toml`, no secret in it: passwords are read from the environment), the index with the hashes already computed and the activity history. Pairings are not in it, so a device pairs again. To restore, stop the bridge and run `lantern-bridge restore file.zip` (in a container, with the file in the `./config` volume: `docker run --rm -v ./config:/config lantern-bridge restore file.zip`); it refuses an archive of a newer schema, and keeps what it replaces beside it as `.before-restore`.
 
@@ -261,18 +264,22 @@ services:
 
 ## 📦 Releases
 
-Nothing is released yet. A release will be made by this repository's CI from a tag, with release-please, and published on [the releases page](https://github.com/JigSawFr/lantern-bridge/releases).
+Coming soon: nothing is released yet. A release will be made by this repository's CI from a tag, with release-please, and published on [the releases page](https://github.com/boreale-labs/lantern-bridge/releases).
+
+## 📖 Documentation
+
+The [Lantern Bridge site](https://bridge.lantern.boreale.dev/?utm_source=github&utm_medium=readme) (15 languages) walks through the sources, pairing and the administration pages; the details above live in this README until they move to `docs/`. The protocol is on [lantern.boreale.dev](https://lantern.boreale.dev/?utm_source=github&utm_medium=readme).
 
 ## 🤝 Contributing
 
 [CONTRIBUTING.md](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md)
 
-Issues and pull requests go on this repository. A change to the protocol itself is proposed in [the specification's repository](https://github.com/JigSawFr/lantern). A security flaw is reported privately, as [SECURITY.md](SECURITY.md) says.
+Issues and pull requests go on this repository. A change to the protocol itself is proposed in [the specification's repository](https://github.com/boreale-labs/lantern). A security flaw is reported privately, as [SECURITY.md](SECURITY.md) says.
 
 ## 🧑‍💻 Development
 
 ```sh
-git clone --recurse-submodules https://github.com/JigSawFr/lantern-bridge   # sdk/ is the Lantern SDK
+git clone --recurse-submodules https://github.com/boreale-labs/lantern-bridge   # sdk/ is the Lantern SDK
 uv sync
 uv run pytest
 uv run ruff check . && uv run ruff format --check .
@@ -285,7 +292,7 @@ Python 3.12 or later. The Lantern SDK is the `sdk/` submodule, fixed on a commit
 
 ## 🧭 How it's made
 
-[![Human-led, AI-assisted](https://raw.githubusercontent.com/JigSawFr/boreale/main/branding/badge-ai.svg)](https://boreale.dev/how/?utm_source=github&utm_medium=readme)
+[![Human-led, AI-assisted](https://raw.githubusercontent.com/boreale-labs/boreale/main/branding/badge-ai.svg)](https://boreale.dev/how/?utm_source=github&utm_medium=readme)
 
 Lantern Bridge is built by [JigSawFr](https://github.com/JigSawFr), a full-stack
 engineer who has shipped production software for years, with AI coding

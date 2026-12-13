@@ -22,8 +22,8 @@ from lantern_bridge import __version__
 
 log = logging.getLogger("lantern_bridge.updates")
 
-RELEASES = "https://api.github.com/repos/JigSawFr/lantern-bridge/releases/latest"
-PAGE = "https://github.com/JigSawFr/lantern-bridge/releases/tag/"
+RELEASES = "https://api.github.com/repos/boreale-labs/lantern-bridge/releases/latest"
+PAGE = "https://github.com/boreale-labs/lantern-bridge/releases/tag/"
 REFRESH = 24 * 3600.0
 RETRY = 3600.0
 _VERSION = re.compile(r"^v?(\d+(?:\.\d+)*)$")

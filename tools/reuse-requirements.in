@@ -5,4 +5,4 @@
 # and its dependencies by hash; regenerate it after a change here:
 #   uv pip compile tools/reuse-requirements.in --universal --generate-hashes \
 #     --python-version 3.11 --exclude-newer <a date two weeks ago> -o tools/reuse-requirements.txt
-reuse==6.2.0
+reuse==6.3.0

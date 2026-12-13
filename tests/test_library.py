@@ -182,6 +182,61 @@ def test_a_package_the_name_does_not_identify_is_listed_as_ignored(tmp_path: Pat
     assert _client(tmp_path).get("/admin/library/ignored").status_code == 303  # signed out: sent to the login
 
 
+def test_a_nup_is_served_as_an_app_that_needs_a_launcher(tmp_path: Path) -> None:
+    from test_nup import make_nup
+
+    client = _admin(_client(tmp_path, sources=True))
+    games = tmp_path / "games"
+    # the name says nothing: the file does (a base with its update merged in, then an update alone)
+    (games / "Two.nup").write_bytes(
+        make_nup([(0x0400AAAA00000000, 0, 0x10000), (0x0400AAAA00000800, 1, 0x20000)], name="Moon Garden")
+    )
+    (games / "One.nup").write_bytes(make_nup([(0x0100BBBB00000800, 1, 0x30000)], name="Sun Garden"))
+    (games / "Broken.nup").write_bytes(b"not a nup")
+    (games / "Split.nup.001").write_bytes(make_nup([(0x0100CCCC00000000, 0, 0)]))
+    runtime = client.app.state.runtime  # type: ignore[attr-defined]
+    runtime.cycle(batch=5)
+    assert "4 NUP files" in client.get("/admin/library").text
+    page = client.get("/admin/library/nup").text
+    assert "Moon Garden" in page and "Switch 2" in page and "Sun Garden" in page and "Switch 1" in page
+    assert "Not a valid NUP file" in page and "split into parts" in page
+    assert len(runtime.index.hashed()) == 2  # the two valid ones, not the broken file nor the parts
+    apps = {a.name: a for a in runtime.projection.library.apps()}
+    moon, sun = apps["Moon Garden"], apps["Sun Garden"]
+    assert (moon.format, moon.requires, moon.type, moon.app_id, moon.title_id, moon.version_code) == (
+        "nup",
+        ["sd-launcher"],
+        "base",
+        "0400AAAA00000000",
+        "0400AAAA00000000",
+        0x10000,
+    )
+    assert moon.version_name == "1.0.0"
+    assert [(i.app_id, i.version_code) for i in moon.includes or []] == [("0400AAAA00000800", 0x20000)]
+    assert (sun.type, sun.app_id, sun.title_id, sun.includes) == (
+        "update",
+        "0100BBBB00000800",
+        "0100BBBB00000000",
+        None,
+    )
+    assert _client(tmp_path).get("/admin/library/nup").status_code == 303
+
+
+def test_a_nup_still_being_copied_is_not_hashed_until_it_is_complete(tmp_path: Path) -> None:
+    from test_nup import make_nup
+
+    client = _admin(_client(tmp_path, sources=True))
+    runtime = client.app.state.runtime  # type: ignore[attr-defined]
+    data = make_nup([(0x0100AAAA00000000, 0, 0)])
+    file = tmp_path / "games" / "Copy.nup"
+    file.write_bytes(data[:-3])
+    runtime.cycle(batch=5)
+    assert runtime.index.hashed() == [] and list(runtime.projection.library.apps()) == []
+    file.write_bytes(data)
+    runtime.cycle(batch=5)
+    assert [a.format for a in runtime.projection.library.apps()] == ["nup"]
+
+
 def test_duplicates_and_orphans_are_pointed_out(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path, sources=True))
     games = tmp_path / "games"
@@ -341,3 +396,25 @@ def test_the_title_page_is_a_sheet_with_a_box_for_the_game_its_updates_dlc_and_c
     assert '<details class="fold" id="files">' in page and "SHA-256" in page  # the technical table stays, folded
     zebra = client.get("/admin/library/0100BBBB00000000").text
     assert 'id="base"' in zebra and 'id="update"' not in zebra and 'id="cheats"' not in zebra  # no empty box
+
+
+def test_each_title_has_a_console_that_the_library_can_be_narrowed_to(tmp_path: Path) -> None:
+    client = _admin(_client(tmp_path, sources=True))
+    games = tmp_path / "games"
+    (games / BASE).write_bytes(b"base")
+    (games / "Mario Karting [0400AAAA00000000][v0].nsz").write_bytes(b"two")
+    (games / "Mario Karting Pack [0400AAAA00001001][v0].xci").write_bytes(b"pack")
+    (games / "Odd [0200AAAA00000000][v0].nsp").write_bytes(b"odd")
+    client.app.state.runtime.cycle(batch=50)  # type: ignore[attr-defined]
+    catalog = _catalog(client)
+    assert catalog.titles["0100AAAA00000000"].console == "switch1"
+    assert catalog.titles["0400AAAA00000000"].console == "switch2"  # its DLC is grouped under it
+    assert catalog.titles["0200AAAA00000000"].console is None
+    assert catalog.consoles() == {"switch1": 1, "switch2": 1}
+    assert [t.name for t in search(catalog, console="switch2").titles] == ["Mario Karting"]
+    assert search(catalog, console="nonsense").total == 3  # an unknown value is no filter
+    page = client.get("/admin/library?console=switch2").text
+    assert "Mario Karting" in page and "Aurora Quest" not in page and "Switch 2" in page
+    document = client.get("/admin/library/export?console=switch2").json()
+    assert [t["console"] for t in document["titles"]] == ["switch2"] and document["schema"] == 1
+    assert "switch2" in client.get("/admin/library/export?format=csv&console=switch2").text

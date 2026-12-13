@@ -683,5 +683,12 @@
  "Your single sign-on signed you in, but none of your groups opens these pages. Ask the owner.": "单点登录已识别您的身份，但您所在的群组都无法打开这些页面。请联系所有者。",
  "The single sign-on did not complete. Try again.": "单点登录未完成，请重试。",
  "Your password is managed by your single sign-on.": "您的密码由单点登录管理。",
- "Sign-in refused": "登录被拒绝"
+ "Sign-in refused": "登录被拒绝",
+ "NUP files": "NUP 文件",
+ "Decrypted dumps for a launcher on the console's SD card. A complete, valid one is served as an app of format nup (the client places it, nothing is installed); a NUP split into parts is only listed. The console is guessed from the title id (01… Switch 1, 04… Switch 2).": "供主机 SD 卡上启动器使用的已解密转储。完整且有效的 NUP 会作为 nup 格式的应用提供（客户端只负责放置，不会安装）；分成多个部分的 NUP 只列出。主机类型根据游戏 id 推断（01… 为 Switch 1，04… 为 Switch 2）。",
+ "All consoles": "所有主机",
+ "Console": "主机",
+ "Contents": "内容",
+ "Not a valid NUP file": "不是有效的 NUP 文件",
+ "No NUP file in the folders.": "文件夹中没有 NUP 文件。"
 }

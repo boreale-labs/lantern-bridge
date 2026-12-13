@@ -24,7 +24,7 @@ the tag, attested, listed in `SHA256SUMS` and attached to the GitHub release.
      vulnerability, or a secret, stops the release before anything is pushed;
    - `image`: builds each platform on a runner of its own architecture and
      pushes it by digest; `manifest` puts them under
-     `ghcr.io/jigsawfr/lantern-bridge:X.Y.Z`, `:X.Y` and `:latest` and attests
+     `ghcr.io/boreale-labs/lantern-bridge:X.Y.Z`, `:X.Y` and `:latest` and attests
      the index digest; `sbom` writes the image's CycloneDX bill of materials
      (a job that can only read packages), attested by `attest`;
    - `attest`: SLSA build provenance of every file (Sigstore, through GitHub's
@@ -42,10 +42,10 @@ surprise the CI.
 ## Verifying a release
 
 ```sh
-gh attestation verify lantern_bridge-X.Y.Z-py3-none-any.whl -R JigSawFr/lantern-bridge
-gh attestation verify lantern_bridge-X.Y.Z-py3-none-any.whl -R JigSawFr/lantern-bridge \
+gh attestation verify lantern_bridge-X.Y.Z-py3-none-any.whl -R boreale-labs/lantern-bridge
+gh attestation verify lantern_bridge-X.Y.Z-py3-none-any.whl -R boreale-labs/lantern-bridge \
     --predicate-type https://cyclonedx.org/bom
-gh attestation verify oci://ghcr.io/jigsawfr/lantern-bridge:X.Y.Z -R JigSawFr/lantern-bridge
+gh attestation verify oci://ghcr.io/boreale-labs/lantern-bridge:X.Y.Z -R boreale-labs/lantern-bridge
 tools/reproduce.sh release vX.Y.Z      # builds the tag again, compares with SHA256SUMS
 ```
 
@@ -56,7 +56,7 @@ tools/reproduce.sh release vX.Y.Z      # builds the tag again, compares with SHA
 
 - The release GitHub App: variables `RELEASE_APP_ID`, `RELEASE_APP_CLIENT_ID`
   and secret `RELEASE_APP_PRIVATE_KEY` (see `release-please.yml`).
-- PyPI: a trusted publisher for `lantern-bridge`: owner `JigSawFr`, repository
+- PyPI: a trusted publisher for `lantern-bridge`: owner `boreale-labs`, repository
   `lantern-bridge`, workflow `release.yml`, environment `pypi`; then the
   variable `PUBLISH_TO_PYPI=true`. The package requires `lantern-protocol`,
   which has to be on PyPI first: until then the release has no PyPI step, and

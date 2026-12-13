@@ -35,7 +35,7 @@ env:
   TAG: ${{ github.event.release.tag_name || inputs.tag }}
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
   UV_VERSION: 0.13.6
-  IMAGE: ghcr.io/jigsawfr/lantern-bridge
+  IMAGE: ghcr.io/boreale-labs/lantern-bridge
 
 jobs:
   meta:
@@ -81,7 +81,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
       # build, hatchling and cyclonedx-bom, and everything they need, by hash
@@ -202,7 +202,7 @@ jobs:
           case "$digest" in sha256:*) ;; *) echo "::error::no digest for $IMAGE:$VERSION"; exit 1 ;; esac
           docker buildx imagetools inspect "$IMAGE:$VERSION"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
-      #   gh attestation verify oci://ghcr.io/jigsawfr/lantern-bridge:X.Y.Z -R JigSawFr/lantern-bridge
+      #   gh attestation verify oci://ghcr.io/boreale-labs/lantern-bridge:X.Y.Z -R boreale-labs/lantern-bridge
       - name: Image provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
@@ -290,7 +290,7 @@ jobs:
           mv "$RUNNER_TEMP/SHA256SUMS" SHA256SUMS
           cat SHA256SUMS
       # Who built each file, from which commit, with which workflow:
-      #   gh attestation verify FILE -R JigSawFr/lantern-bridge
+      #   gh attestation verify FILE -R boreale-labs/lantern-bridge
       # GitHub's attestations, signed through Sigstore (no cosign key, and
       # SHA256SUMS is attested too).
       - name: Build provenance
@@ -298,7 +298,7 @@ jobs:
         with:
           subject-path: dist/*
       # The SBOM, linked to the files it describes:
-      #   gh attestation verify FILE -R JigSawFr/lantern-bridge --predicate-type https://cyclonedx.org/bom
+      #   gh attestation verify FILE -R boreale-labs/lantern-bridge --predicate-type https://cyclonedx.org/bom
       - name: SBOM of the Python package
         uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
         with:
@@ -306,7 +306,7 @@ jobs:
             dist/lantern_bridge-${{ env.VERSION }}-py3-none-any.whl
             dist/lantern_bridge-${{ env.VERSION }}.tar.gz
           sbom-path: dist/lantern-bridge-${{ env.VERSION }}.pypi.cdx.json
-      #   gh attestation verify oci://ghcr.io/jigsawfr/lantern-bridge:X.Y.Z -R JigSawFr/lantern-bridge --predicate-type https://cyclonedx.org/bom
+      #   gh attestation verify oci://ghcr.io/boreale-labs/lantern-bridge:X.Y.Z -R boreale-labs/lantern-bridge --predicate-type https://cyclonedx.org/bom
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-image-sbom
@@ -344,7 +344,7 @@ jobs:
   pypi:
     name: publish to PyPI
     needs: [ meta, attest ]
-    if: github.repository == 'JigSawFr/lantern-bridge' && vars.PUBLISH_TO_PYPI == 'true' && (github.event_name == 'release' || inputs.publish)
+    if: github.repository == 'boreale-labs/lantern-bridge' && vars.PUBLISH_TO_PYPI == 'true' && (github.event_name == 'release' || inputs.publish)
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     environment:

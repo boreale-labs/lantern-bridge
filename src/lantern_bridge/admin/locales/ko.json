@@ -683,5 +683,12 @@
  "Your single sign-on signed you in, but none of your groups opens these pages. Ask the owner.": "통합 로그인으로 로그인되었지만, 속한 그룹 중 이 페이지를 열 수 있는 그룹이 없습니다. 소유자에게 문의하세요.",
  "The single sign-on did not complete. Try again.": "통합 로그인이 완료되지 않았습니다. 다시 시도하세요.",
  "Your password is managed by your single sign-on.": "비밀번호는 통합 로그인에서 관리됩니다.",
- "Sign-in refused": "로그인이 거부되었습니다"
+ "Sign-in refused": "로그인이 거부되었습니다",
+ "NUP files": "NUP 파일",
+ "Decrypted dumps for a launcher on the console's SD card. A complete, valid one is served as an app of format nup (the client places it, nothing is installed); a NUP split into parts is only listed. The console is guessed from the title id (01… Switch 1, 04… Switch 2).": "콘솔 SD 카드의 런처용 복호화된 덤프입니다. 완전하고 유효한 NUP는 nup 형식 앱으로 제공됩니다(클라이언트가 배치하며 설치되지 않습니다). 여러 부분으로 나뉜 NUP는 목록에만 표시됩니다. 콘솔은 타이틀 ID로 추정합니다(01… Switch 1, 04… Switch 2).",
+ "All consoles": "모든 콘솔",
+ "Console": "콘솔",
+ "Contents": "내용",
+ "Not a valid NUP file": "올바른 NUP 파일이 아닙니다",
+ "No NUP file in the folders.": "폴더에 NUP 파일이 없습니다."
 }
