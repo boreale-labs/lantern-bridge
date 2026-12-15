@@ -1,6 +1,6 @@
 # The repository's checks, in one run and behind one check: `all green`, the
 # one branch protection requires. Each part is a reusable workflow
-# (python.yml, reuse.yml, workflows.yml, docker.yml, release-check.yml, browser.yml), and all of them run on every change:
+# (python.yml, macos.yml, reuse.yml, workflows.yml, docker.yml, release-check.yml, browser.yml), and all of them run on every change:
 # the repository is small enough that filtering by path is not worth it yet.
 name: ci
 
@@ -24,6 +24,12 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/python.yml
+
+  # Not in `all green`: the macOS runners are scarce (see macos.yml)
+  macos:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/macos.yml
 
   reuse:
     permissions:
