@@ -90,7 +90,7 @@ class Logins:
         if login is not None:
             password = self._env.get(login.password_env)
             if password is None:
-                log.warning("the variable %s is not set: %s acts as the service account", login.password_env, owner)
+                log.warning("the variable that holds the login of %s is not set: it acts as the service account", owner)
             else:
                 made = self._made.get(owner)
                 if made is None:
