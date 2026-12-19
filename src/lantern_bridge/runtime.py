@@ -152,9 +152,8 @@ class Runtime:
         password = os.environ.get(source.password_env) if source.password_env else None
         if source.password_env and password is None:
             log.warning(
-                "source %s: the variable %s is not set; the shop is read without a password",
+                "source %s: the variable that holds its secret is not set; the shop is read without one",
                 source.id,
-                source.password_env,
             )
         user = source.user if password is not None else None
         hauth = os.environ.get(source.hauth_env) if source.hauth_env else None
