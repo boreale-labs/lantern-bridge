@@ -170,6 +170,11 @@ def iso_time(ts: float) -> str:
     return datetime.fromtimestamp(ts, UTC).isoformat(timespec="seconds")
 
 
+def _log_safe(value: object) -> str:
+    """A value from a request, flattened to one line so it cannot forge a log entry."""
+    return str(value).replace("\r", " ").replace("\n", " ")
+
+
 def _csv_safe(value: str) -> str:
     """A spreadsheet runs a cell that starts with = + - @ as a formula: a quote in front keeps it text."""
     return "'" + value if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
@@ -1911,7 +1916,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 request, session, device_id, status=400, error=admin.tr(request)("A device name is 1 to 64 characters.")
             )
         admin.lantern.accounts.update_device(device_id, device=name)  # type: ignore[union-attr]
-        log.info("device %s renamed from the pages", device_id)
+        log.info("device %s renamed from the pages", _log_safe(device_id))
         admin.runtime.history.event("device_changed", found.user, name, actor=session.name)
         return redirect(f"/devices/{device_id}?m=device_changed", request)
 
@@ -1936,7 +1941,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             }
             return device_view(request, session, device_id, status=400, error=t(problem), values=typed)
         admin.lantern.accounts.update_device(device_id, scopes=kept, rating_cap=cap)  # type: ignore[union-attr]
-        log.info("the rights of device %s were reduced from the pages", device_id)
+        log.info("the rights of device %s were reduced from the pages", _log_safe(device_id))
         admin.runtime.history.event("device_changed", found.user, found.device[:64], actor=session.name)
         return redirect(f"/devices/{device_id}?m=device_changed", request)
 
@@ -1952,7 +1957,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if state not in ("suspended", "active"):
             return Response("Choose suspended or active.", 400, headers=_HEADERS)
         admin.lantern.accounts.update_device(device_id, suspended=state == "suspended")  # type: ignore[union-attr]
-        log.info("device %s is now %s", device_id, state)
+        log.info("device %s is now %s", _log_safe(device_id), _log_safe(state))
         admin.runtime.history.event("device_changed", found.user, f"{found.device[:48]}: {state}", actor=session.name)
         return redirect(f"/devices/{device_id}?m=device_changed", request)
 
@@ -1964,7 +1969,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         known = device_known(device_id)
         accounts = admin.lantern.accounts
         if accounts is not None and accounts.revoke(device_id):
-            log.info("device %s revoked", device_id)
+            log.info("device %s revoked", _log_safe(device_id))
             admin.runtime.history.event(
                 "revoked", known.user if known else "", known.device[:64] if known else "", actor=session.name
             )
@@ -2787,7 +2792,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 },
             )
         accounts.update_user(account, scopes=scopes, rating_cap=cap)
-        log.info("the rights of account %s were changed from the pages", account)
+        log.info("the rights of account %s were changed from the pages", _log_safe(account))
         admin.runtime.history.event("account_changed", account, actor=session.name)
         return redirect(f"/accounts/{account}?m=account_changed", request)
 
@@ -2803,7 +2808,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if state not in ("active", "frozen"):
             return Response("Choose active or frozen.", 400, headers=_HEADERS)
         accounts.update_user(account, state=state)
-        log.info("account %s is now %s", account, state)
+        log.info("account %s is now %s", _log_safe(account), _log_safe(state))
         admin.runtime.history.event("account_changed", account, state, actor=session.name)
         return redirect(f"/accounts/{account}?m=account_changed", request)
 
@@ -2830,7 +2835,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         except AccountError as error:
             return account_view(request, session, account, status=409, error=error.detail)
         await drop_login(session, account)
-        log.info("account %s was deleted from the pages", account)
+        log.info("account %s was deleted from the pages", _log_safe(account))
         admin.runtime.history.event("account_deleted", account, actor=session.name)
         return redirect("/accounts?m=account_deleted", request)
 
@@ -2846,7 +2851,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
             admin.audit(session, admin.write(config), "login removed with its account")
             await admin.apply()
         except (ConfigError, OSError) as error:
-            log.warning("the AeroFoil login of the deleted account %s could not be removed: %s", account, error)
+            log.warning(
+                "the AeroFoil login of the deleted account %s could not be removed: %s", _log_safe(account), error
+            )
 
     @router.post("/accounts/{account}/login")
     async def account_login(account: str, request: Request) -> Response:
@@ -2942,7 +2949,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return refused
         accounts = admin.lantern.accounts
         if accounts is not None and accounts.revoke_invitation(invitation_id):
-            log.info("invitation %s revoked", invitation_id)
+            log.info("invitation %s revoked", _log_safe(invitation_id))
         return redirect("/invitations", request)
 
     # -- diagnostic ------------------------------------------------------------
