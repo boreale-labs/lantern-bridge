@@ -18,7 +18,11 @@ A security flaw is not an issue: see [SECURITY.md](SECURITY.md).
   `ci(python): …`.
 - The checks pass before pushing (the README lists them). The CI
   (`.github/workflows/ci.yml`) runs them and sums them up in one check,
-  `all green`: the one branch protection requires.
+  `all green`: the one branch protection requires. A pull request runs the
+  parts its files touch, on a smaller matrix (Python 3.12 and 3.15 on Linux,
+  the amd64 image); the whole matrix (every Python, Windows, macOS, both
+  image architectures) runs every night, on demand, when `.github/` changes,
+  and on a pull request labelled `ci-full`.
 - A change of behaviour comes with its test. A source is tested against a
   fake upstream; a fix for a hostile or broken upstream also teaches the
   fake its case.
