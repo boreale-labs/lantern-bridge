@@ -5,7 +5,7 @@
 # `git clone --recurse-submodules` before building.
 
 # The base images are pinned by digest; Dependabot moves them (tag and digest).
-FROM python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e AS build
+FROM python:3.15-alpine@sha256:a0f2e268f2ce8f3709611a90054ec6a8ae31f6251f5896b8648b9bb99835e30a AS build
 COPY --from=ghcr.io/astral-sh/uv:0.13.6@sha256:af22a52f5eafef3d78e551599d405c02df61919d18028f0cea8eda93bc9986d0 /uv /usr/local/bin/uv
 # The environment is built where it will run: its scripts name their interpreter by path
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_PROJECT_ENVIRONMENT=/opt/venv
@@ -14,6 +14,9 @@ ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_PROJECT
 # (release-check.yml builds it twice)
 ARG SOURCE_DATE_EPOCH=0
 ENV SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH
+# No wheel of zstandard exists yet for CPython 3.15 on musl: it is compiled here, in the
+# build stage only (the run image does not get the compiler)
+RUN apk add --no-cache build-base
 WORKDIR /src
 # The dependencies first: a change to the code does not install them again
 COPY pyproject.toml uv.lock ./
@@ -29,7 +32,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     && find /opt/venv -name uv_cache.json -delete \
     && find /opt/venv -name RECORD -exec sed -i '/uv_cache\.json/d' {} +
 
-FROM python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e
+FROM python:3.15-alpine@sha256:a0f2e268f2ce8f3709611a90054ec6a8ae31f6251f5896b8648b9bb99835e30a
 # The base image is rebuilt less often than Alpine publishes fixes: apply them
 # here (drop this once the pinned digest carries them); apk's log holds the
 # time, so it goes, for the same bytes at every build. The run needs neither
@@ -39,9 +42,9 @@ RUN apk upgrade --no-cache \
     && addgroup -S -g 10001 bridge \
     && adduser -S -u 10001 -G bridge -h /config -H bridge \
     && mkdir /config && chown bridge:bridge /config \
-    && rm -rf /usr/local/bin/pip* /usr/local/lib/python3.13/ensurepip \
-        /usr/local/lib/python3.13/site-packages/pip* /usr/local/lib/python3.13/idlelib \
-        /usr/local/lib/python3.13/tkinter /usr/local/lib/python3.13/turtledemo
+    && rm -rf /usr/local/bin/pip* /usr/local/lib/python3.15/ensurepip \
+        /usr/local/lib/python3.15/site-packages/pip* /usr/local/lib/python3.15/idlelib \
+        /usr/local/lib/python3.15/tkinter /usr/local/lib/python3.15/turtledemo
 COPY --from=build /opt/venv /opt/venv
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
