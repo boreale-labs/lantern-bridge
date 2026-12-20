@@ -17,6 +17,9 @@ ENV SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH
 # No wheel of zstandard exists yet for CPython 3.15 on musl: it is compiled here, in the
 # build stage only (the run image does not get the compiler)
 RUN apk add --no-cache build-base
+# uv compiles in a temporary folder with a random name: no debug information, so that the
+# object code does not carry that name and the image stays the same bytes at every build
+ENV CFLAGS="-g0" LDFLAGS="-s"
 WORKDIR /src
 # The dependencies first: a change to the code does not install them again
 COPY pyproject.toml uv.lock ./
