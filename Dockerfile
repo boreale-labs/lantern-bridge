@@ -16,6 +16,8 @@ ARG SOURCE_DATE_EPOCH=0
 ENV SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH
 # No wheel of zstandard exists yet for CPython 3.15 on musl: it is compiled here, in the
 # build stage only (the run image does not get the compiler)
+# hadolint ignore=DL3018
+# (build stage only: a version pin would break at every Alpine point release of the pinned image)
 RUN apk add --no-cache build-base
 # uv compiles in a temporary folder with a random name: no debug information, so that the
 # object code does not carry that name and the image stays the same bytes at every build
