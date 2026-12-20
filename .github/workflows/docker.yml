@@ -6,6 +6,11 @@ name: docker
 
 on:
   workflow_call:
+    inputs:
+      # Both architectures, not the pull request's amd64 alone
+      full:
+        type: boolean
+        default: true
 
 permissions: {}
 
@@ -19,11 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: linux/amd64
-            runner: ubuntu-26.04
-          - platform: linux/arm64
-            runner: ubuntu-24.04-arm
+        include: ${{ fromJSON(inputs.full && '[{"platform":"linux/amd64","runner":"ubuntu-26.04"},{"platform":"linux/arm64","runner":"ubuntu-24.04-arm"}]' || '[{"platform":"linux/amd64","runner":"ubuntu-26.04"}]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

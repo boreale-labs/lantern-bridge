@@ -1,15 +1,25 @@
 # The repository's checks, in one run and behind one check: `all green`, the
-# one branch protection requires. Each part is a reusable workflow
-# (python.yml, macos.yml, reuse.yml, workflows.yml, docker.yml, release-check.yml, browser.yml), and all of them run on every change:
-# the repository is small enough that filtering by path is not worth it yet.
+# one branch protection requires. `changes` reads which files a pull request
+# or a push changes (.github/scripts/changes.sh); each part is a reusable
+# workflow (python.yml, macos.yml, docker.yml, release-check.yml, browser.yml,
+# workflows.yml) that runs when its files changed, and reuse.yml always.
+# A pull request and a push to main run a smaller matrix (`full: false`: the
+# newest and the oldest Python on Linux, the amd64 image, no Windows and no
+# macOS); the whole one runs every night, on demand, on a pull request
+# labelled `ci-full`, and when .github/ changes. The organisation's
+# GitHub-hosted runners are capped at 20 jobs at a time (5 on macOS).
 name: ci
 
 on:
   push:
     branches: [ main ]
   pull_request:
-  # Every part, on demand
+    # `labeled`: the label ci-full runs the whole matrix
+    types: [ opened, synchronize, reopened, labeled ]
+  # Every part, on demand, and every night with the whole matrix
   workflow_dispatch:
+  schedule:
+    - cron: "41 2 * * *"
 
 # A new push to a pull request cancels the run on the commit it replaces;
 # on main, every push keeps its own run
@@ -20,13 +30,60 @@ concurrency:
 permissions: {}
 
 jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      python: ${{ steps.files.outputs.python }}
+      docker: ${{ steps.files.outputs.docker }}
+      browser: ${{ steps.files.outputs.browser }}
+      release: ${{ steps.files.outputs.release }}
+      workflows: ${{ steps.files.outputs.workflows }}
+      full: ${{ steps.full.outputs.full }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # A pull request's merge commit and its base
+          fetch-depth: 2
+      - name: Files changed
+        id: files
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: .github/scripts/changes.sh "$EVENT" "$BEFORE" | tee -a "$GITHUB_OUTPUT"
+      # The whole matrix: a nightly or manual run, a pull request labelled
+      # ci-full, a change to .github/ (its parts are all true then)
+      - name: Whole matrix?
+        id: full
+        env:
+          EVENT: ${{ github.event_name }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          WORKFLOWS: ${{ steps.files.outputs.workflows }}
+        run: |
+          full=false
+          case "$EVENT" in schedule | workflow_dispatch) full=true ;; esac
+          case ",$LABELS," in *,ci-full,*) full=true ;; esac
+          if [ "$WORKFLOWS" = true ]; then full=true; fi
+          echo "full=$full" | tee -a "$GITHUB_OUTPUT"
+
   python:
+    needs: changes
+    if: needs.changes.outputs.python == 'true'
     permissions:
       contents: read
     uses: ./.github/workflows/python.yml
+    with:
+      full: ${{ needs.changes.outputs.full == 'true' }}
 
-  # Not in `all green`: the macOS runners are scarce (see macos.yml)
+  # Not in `all green`: the macOS runners are scarce (see macos.yml). Only
+  # with the whole matrix.
   macos:
+    needs: changes
+    if: needs.changes.outputs.python == 'true' && needs.changes.outputs.full == 'true'
     permissions:
       contents: read
     uses: ./.github/workflows/macos.yml
@@ -37,29 +94,41 @@ jobs:
     uses: ./.github/workflows/reuse.yml
 
   workflows:
+    needs: changes
+    if: needs.changes.outputs.workflows == 'true'
     permissions:
       contents: read
     uses: ./.github/workflows/workflows.yml
 
   docker:
+    needs: changes
+    if: needs.changes.outputs.docker == 'true'
     permissions:
       contents: read
     uses: ./.github/workflows/docker.yml
+    with:
+      full: ${{ needs.changes.outputs.full == 'true' }}
 
   release-check:
+    needs: changes
+    if: needs.changes.outputs.release == 'true'
     permissions:
       contents: read
     uses: ./.github/workflows/release-check.yml
 
   browser:
+    needs: changes
+    if: needs.changes.outputs.browser == 'true'
     permissions:
       contents: read
     uses: ./.github/workflows/browser.yml
 
+  # The one check branch protection requires: a part skipped for want of a
+  # change passes
   all-green:
     name: all green
     if: always()
-    needs: [ python, reuse, workflows, docker, release-check, browser ]
+    needs: [ changes, python, reuse, workflows, docker, release-check, browser ]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions: {}
@@ -67,3 +136,4 @@ jobs:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           jobs: ${{ toJSON(needs) }}
+          allowed-skips: python, workflows, docker, release-check, browser
