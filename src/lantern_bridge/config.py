@@ -221,6 +221,11 @@ class Config:
     compress_threads: int = 0
     # True: the bridge reads GitHub's latest release once a day and says on the overview when newer. On by default.
     update_check: bool = True
+    # True: the bridge answers the network's "who is there" (a datagram on UDP 47115 and DNS-SD `_lantern._tcp`, spec
+    # § 4.1) so a console or a phone finds it without typing an address. On by default; it says only the name and uid.
+    announce: bool = True
+    # The HTTPS port clients are told to use: the reverse proxy's, not the one the bridge listens on.
+    announce_port: int = 443
     # An address that gets a POST when scans found changes (a Home Assistant webhook, ntfy, any tool). None: no call.
     webhook: str | None = None
     # An address that gets a short text when something needs a person (a source down or back, a newer release): an
@@ -247,6 +252,8 @@ class Config:
         data["atlas"] = self.atlas
         data["metrics"] = self.metrics
         data["update_check"] = self.update_check
+        data["announce"] = self.announce
+        data["announce_port"] = self.announce_port
         data["low_disk_mb"] = self.low_disk_mb
         if self.hash_threads:
             data["hash_threads"] = self.hash_threads
@@ -503,6 +510,8 @@ def _parse(data: dict[str, Any]) -> Config:
         "atlas",
         "metrics",
         "update_check",
+        "announce",
+        "announce_port",
         "low_disk_mb",
         "hash_threads",
         "compress_threads",
@@ -556,6 +565,12 @@ def _parse(data: dict[str, Any]) -> Config:
     update_check = data.get("update_check", True)
     if not isinstance(update_check, bool):
         raise ConfigError("`update_check` must be true or false")
+    announce = data.get("announce", True)
+    if not isinstance(announce, bool):
+        raise ConfigError("`announce` must be true or false")
+    announce_port = data.get("announce_port", 443)
+    if not isinstance(announce_port, int) or isinstance(announce_port, bool) or not 1 <= announce_port <= 65535:
+        raise ConfigError("`announce_port` must be a port number (1 to 65535)")
     admin_allow = parse_list(data.get("admin_allow"), "admin_allow", networks=True)
     admin_hosts = parse_list(data.get("admin_hosts"), "admin_hosts")
     trusted_proxies = parse_list(data.get("trusted_proxies"), "trusted_proxies", networks=True)
@@ -634,6 +649,8 @@ def _parse(data: dict[str, Any]) -> Config:
         mqtt=mqtt,
         sign_in=sign_in,
         update_check=update_check,
+        announce=announce,
+        announce_port=announce_port,
         low_disk_mb=low_disk,
         homebrew=homebrew,
         github_token_env=token_env.strip() if isinstance(token_env, str) else None,

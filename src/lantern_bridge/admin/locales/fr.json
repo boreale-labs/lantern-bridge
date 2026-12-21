@@ -171,6 +171,7 @@
  "removed": "retiré",
  "No change since the bridge started. A new pass can be asked for on the overview.": "Aucun changement depuis le démarrage du pont. Un nouveau passage se demande depuis l'aperçu.",
  "Metrics: answer /metrics (Prometheus format) to the local network": "Métriques : répondre sur /metrics (format Prometheus) au réseau local",
+ "Announce on the local network: consoles and phones find this bridge without typing its address (its name and uid only)": "Annoncer sur le réseau local : les consoles et les téléphones trouvent ce pont sans taper son adresse (son nom et son uid seulement)",
  "Health": "Santé",
  "to check": "à vérifier",
  "failing": "en panne",

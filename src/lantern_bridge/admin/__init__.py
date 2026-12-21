@@ -630,6 +630,7 @@ class Admin:
         out.append(
             f"- Atlas: {'on' if config.atlas else 'off'} · update check: {'on' if config.update_check else 'off'}"
             f" · metrics: {'on' if config.metrics else 'off'}"
+            f" · announce: {'on' if config.announce else 'off'}"
             f" · operators: {len(self.store.operators())}"
         )
         out += ["", "Health:"]
@@ -2278,6 +2279,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             config.atlas = "atlas" in f
             config.metrics = "metrics" in f
             config.update_check = "update_check" in f
+            config.announce = "announce" in f
             try:
                 config.low_disk_mb = int(f.get("low_disk_mb", "500") or 500)
             except ValueError as error:
