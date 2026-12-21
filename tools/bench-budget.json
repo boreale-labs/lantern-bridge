@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "titles": 50000,
+  "measured": {
+    "date": "2026-12-21",
+    "where": "4-core container, tools/bench.py --titles 50000 --batch 10000",
+    "first_scan_s": 9.2,
+    "hashing_s": 99.6,
+    "quiet_pass_s": 7.2,
+    "catalog_s": 2.3,
+    "slowest_query_ms": 59,
+    "peak_memory_mib": 429
+  },
+  "limits": {
+    "first_scan_s": 25,
+    "hashing_s": 250,
+    "quiet_pass_s": 20,
+    "catalog_s": 6,
+    "slowest_query_ms": 200,
+    "peak_memory_mib": 900
+  }
+}
