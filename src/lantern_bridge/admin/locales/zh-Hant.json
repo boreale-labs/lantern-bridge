@@ -109,6 +109,8 @@
  "votes": "票",
  "Wikidata item": "Wikidata 項目",
  "Atlas: fill in genres, developer, publisher, release date, players and tags (the bridge fetches one public file once a day)": "Atlas：補齊類型、開發商、發行商、發行日期、玩家人數與標籤（橋接器每天取得一個公開檔案）",
+ "Atlas images: take the covers and artworks Atlas names from IGDB once, and serve them from this bridge (no console or phone ever calls IGDB)": "Atlas 圖片:從 IGDB 一次性取得 Atlas 指向的封面與插畫,並由此橋接器提供(主機與手機都不會連線到 IGDB)",
+ "Atlas images: size of the folder, at most (MiB)": "Atlas 圖片:資料夾容量上限(MiB)",
  "fetched": "已取得",
  "Not fetched yet.": "尚未取得。",
  "last attempt failed": "上次嘗試失敗",
@@ -732,5 +734,6 @@
  "Players": "玩家人數",
  "Languages": "語言",
  "Icon": "圖示",
- "Banner": "橫幅"
+ "Banner": "橫幅",
+ "images": "張圖片"
 }

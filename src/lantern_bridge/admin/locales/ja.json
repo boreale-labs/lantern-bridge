@@ -109,6 +109,8 @@
  "votes": "件",
  "Wikidata item": "Wikidata の項目",
  "Atlas: fill in genres, developer, publisher, release date, players and tags (the bridge fetches one public file once a day)": "Atlas: ジャンル、開発元、販売元、発売日、プレイ人数、タグを補完する（ブリッジは公開ファイルを1日1回取得します）",
+ "Atlas images: take the covers and artworks Atlas names from IGDB once, and serve them from this bridge (no console or phone ever calls IGDB)": "Atlas の画像: Atlas が示すカバーとアートワークを IGDB から一度だけ取得し、このブリッジから配信します(本体やスマートフォンが IGDB に接続することはありません)",
+ "Atlas images: size of the folder, at most (MiB)": "Atlas の画像: フォルダーの上限サイズ(MiB)",
  "fetched": "取得済み",
  "Not fetched yet.": "まだ取得していません。",
  "last attempt failed": "前回の試行は失敗しました",
@@ -732,5 +734,6 @@
  "Players": "プレイヤー数",
  "Languages": "言語",
  "Icon": "アイコン",
- "Banner": "バナー"
+ "Banner": "バナー",
+ "images": "枚の画像"
 }

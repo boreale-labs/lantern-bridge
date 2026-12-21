@@ -20,6 +20,7 @@ from lantern.server.files import FileRef
 from lantern.server.library import MemoryLibrary
 
 from lantern_bridge.atlas import Atlas, Entry, genres_of
+from lantern_bridge.atlas_images import AtlasImages
 from lantern_bridge.identify import Identity
 from lantern_bridge.nup import identify_row, is_first_part, part_files, read_parts
 from lantern_bridge.sources.ownfoil import Ownfoil, Picture, Sheet
@@ -27,6 +28,8 @@ from lantern_bridge.sources.tinfoil import Shop, UpstreamError
 from lantern_bridge.split import is_head, parts_of, read_range
 
 log = logging.getLogger("lantern_bridge.library")
+
+_IMAGE_TYPES = {"png": "image/png", "jpg": "image/jpeg", "gif": "image/gif", "webp": "image/webp"}
 
 
 def _names(names: Sequence[str]) -> str | None:
@@ -75,6 +78,8 @@ class Projection:
         self.sheets: dict[str, dict[str, Sheet]] = {}  # source -> title id -> what the source says of the game
         self._pictures: dict[tuple[str, str], Image] = {}  # (source, address) -> the image as the library serves it
         self._picture_retry: dict[tuple[str, str], float] = {}
+        self.atlas_images: AtlasImages | None = None  # the covers and artworks Atlas names, when the setting is on
+        self._atlas_pictures: dict[tuple[str, str], Image] = {}  # (kind, IGDB id) -> the image as the library serves it
 
     def served(self) -> tuple[int, int]:
         """How many apps and how many titles the library offers now."""
@@ -245,6 +250,12 @@ class Projection:
         for field, value in (("icon", icon), ("banner", banner), ("screenshots", shots)):
             if value:
                 origin[field] = from_source
+        # An image a source gives wins; Atlas's cover and artwork (taken by the bridge, never linked) fill the gaps.
+        if known is not None:
+            if icon is None and known.cover and (cover := self._atlas_pictures.get(("cover", known.cover))):
+                icon, origin["icon"] = cover, "atlas"
+            if banner is None and known.art and (art := self._atlas_pictures.get(("art", known.art))):
+                banner, origin["banner"] = art, "atlas"
         title = Title(
             platform="switch",
             title_id=title_id,
@@ -315,6 +326,63 @@ class Projection:
                     )
                     taken += 1
         return taken
+
+    def fetch_atlas_images(self, limit: int = 10) -> int:
+        """Serve the covers and artworks Atlas names for the titles that are served and have no image from
+        their source: the ones the folder holds at once, the others taken from IGDB (at most `limit` a pass, one
+        request at a time); returns how many were taken from the network."""
+        images, taken = self.atlas_images, 0
+        if images is None or self.atlas is None:
+            return 0
+        wanted = {identity.title_id for _, identity in self._shown.values()}
+        for title_id in sorted(wanted):
+            known = self.atlas.get(title_id)
+            if known is None:
+                continue
+            sheet = self._sheet(title_id)
+            for kind, image_id, given in (
+                ("cover", known.cover, sheet.icon if sheet else None),
+                ("art", known.art, sheet.banner if sheet else None),
+            ):
+                key = (kind, image_id or "")
+                if not image_id or given is not None or key in self._atlas_pictures:
+                    continue
+                stored = images.get(kind, image_id)
+                if stored is None:
+                    if taken >= limit or not images.due(kind, image_id):
+                        continue
+                    stored = images.fetch(kind, image_id)
+                    if stored is None:
+                        continue
+                    taken += 1
+                ref = FileRef(str(stored.path), stored.size, stored.sha256, _IMAGE_TYPES[stored.extension])
+                try:
+                    name = self.library.add_media(ref, stored.extension)
+                except ValueError as error:
+                    log.warning("Atlas image %s/%s is refused (%s)", kind, image_id, error)
+                    continue
+                self._atlas_pictures[key] = Image(
+                    url=f"{self.library.base}/v1/media/{name}",
+                    width=stored.width,
+                    height=stored.height,
+                    sha256=stored.sha256,
+                )
+        self._forget_evicted(images)
+        images.save()
+        return taken
+
+    def _forget_evicted(self, images: AtlasImages) -> None:
+        """Stop serving the images the folder had to drop (its size limit), so no sheet links a file that is gone."""
+        gone = images.evicted()
+        if not gone:
+            return
+        names = set(gone)
+        for key, image in list(self._atlas_pictures.items()):
+            if f"{image.sha256}.{image.url.rsplit('.', 1)[-1]}" in names:
+                del self._atlas_pictures[key]
+        with self.library._lock:  # the SDK has no call to stop serving an image: its table is edited under its lock
+            for name in names:
+                self.library._media.pop(name, None)
 
     def _refresh_titles(self) -> None:
         """One title sheet for each title id an app belongs to (SPEC.md § 7.1): the base game names it."""

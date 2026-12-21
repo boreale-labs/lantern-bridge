@@ -109,6 +109,8 @@
  "votes": "голосов",
  "Wikidata item": "Элемент Wikidata",
  "Atlas: fill in genres, developer, publisher, release date, players and tags (the bridge fetches one public file once a day)": "Atlas: заполнять жанры, разработчика, издателя, дату выхода, число игроков и теги (шлюз раз в день загружает один публичный файл)",
+ "Atlas images: take the covers and artworks Atlas names from IGDB once, and serve them from this bridge (no console or phone ever calls IGDB)": "Изображения Atlas: один раз загружать обложки и иллюстрации, на которые указывает Atlas, с IGDB и отдавать их с этого моста (ни консоль, ни телефон не обращаются к IGDB)",
+ "Atlas images: size of the folder, at most (MiB)": "Изображения Atlas: максимальный размер папки (МиБ)",
  "fetched": "загружено",
  "Not fetched yet.": "Ещё не загружено.",
  "last attempt failed": "последняя попытка не удалась",
@@ -732,5 +734,6 @@
  "Players": "Игроки",
  "Languages": "Языки",
  "Icon": "Значок",
- "Banner": "Баннер"
+ "Banner": "Баннер",
+ "images": "изображений"
 }

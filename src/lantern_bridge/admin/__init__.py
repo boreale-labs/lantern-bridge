@@ -1367,10 +1367,16 @@ def mount(app: FastAPI, admin: Admin) -> None:
         elif sheet is not None and kind.startswith("shot-") and kind[5:].isdigit() and int(kind[5:]) < len(shots):
             picked = shots[int(kind[5:])]
         ref = admin.runtime.projection.library.media(picked.url.rsplit("/", 1)[-1]) if picked is not None else None
-        if ref is None or ref.data is None:
+        data = ref.data if ref is not None else None
+        if ref is not None and data is None and ref.path and ref.size <= (4 << 20):  # an Atlas image, kept in a file
+            try:
+                data = await asyncio.to_thread(Path(ref.path).read_bytes)
+            except OSError:
+                data = None
+        if ref is None or data is None:
             return Response("No such image.", 404, headers=_HEADERS)
         return Response(
-            ref.data,
+            data,
             media_type=ref.content_type,
             headers={**_HEADERS, "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"},
         )
@@ -2208,6 +2214,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 prefill={},
                 can_undo=False,
                 atlas_info=None,
+                images_info=None,
                 backups=None,
                 updates=None,
                 preview=None,
@@ -2243,6 +2250,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             prefill=draft or {},
             can_undo=admin.previous_path.exists(),
             atlas_info=admin.runtime.atlas,
+            images_info=admin.runtime.atlas_images,
             backups=admin.runtime.backups,
             updates=admin.runtime.updates,
             preview=preview,
@@ -2348,6 +2356,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 config.admin_lan_only = "admin_lan_only" in f
             config.developer = "developer" in f
             config.atlas = "atlas" in f
+            config.atlas_images = "atlas_images" in f
+            try:
+                config.atlas_images_mib = int(f.get("atlas_images_mib", "512") or 512)
+            except ValueError as error:
+                raise ConfigError("the image limit is a number of megabytes") from error
+            if not 16 <= config.atlas_images_mib <= 10240:
+                raise ConfigError("the image limit is between 16 and 10240 megabytes")
             config.metrics = "metrics" in f
             config.update_check = "update_check" in f
             config.announce = "announce" in f

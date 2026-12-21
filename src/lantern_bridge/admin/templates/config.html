@@ -41,6 +41,9 @@
   </fieldset>
   <fieldset class="group" id="integrations"><legend>{{ _("Integrations") }}</legend>
   <p><label class="check"><input type="checkbox" name="atlas"{% if file.atlas %} checked{% endif %}> {{ _("Atlas: fill in genres, developer, publisher, release date, players and tags (the bridge fetches one public file once a day)") }}</label></p>
+  <p><label class="check"><input type="checkbox" name="atlas_images"{% if file.atlas_images %} checked{% endif %}> {{ _("Atlas images: take the covers and artworks Atlas names from IGDB once, and serve them from this bridge (no console or phone ever calls IGDB)") }}</label></p>
+  <p><label>{{ _("Atlas images: size of the folder, at most (MiB)") }} <input name="atlas_images_mib" type="number" min="16" max="10240" value="{{ file.atlas_images_mib }}"></label></p>
+  {% if images_info is not none %}<p class="dim small">{{ images_info | length }} {{ _("images") }} · {{ (images_info.total / 1048576) | round(1) }} MiB</p>{% endif %}
   {% if atlas_info is not none %}<p class="dim small">{% if atlas_info.fetched %}{{ atlas_info | length }} {{ _("games") }} · {{ _("fetched") }} {{ atlas_info.fetched | when }}{% else %}{{ _("Not fetched yet.") }}{% endif %}{% if atlas_info.error %} · {{ _("last attempt failed") }}: {{ atlas_info.error }}{% endif %}</p>{% endif %}
   <p><label class="check"><input type="checkbox" name="metrics"{% if file.metrics %} checked{% endif %}> {{ _("Metrics: answer /metrics (Prometheus format) to the local network") }}</label></p>
   <p><label class="check"><input type="checkbox" name="announce"{% if file.announce %} checked{% endif %}> {{ _("Announce on the local network: consoles and phones find this bridge without typing its address (its name and uid only)") }}</label></p>

@@ -22,6 +22,7 @@ from lantern.server.file_index import Entry, SyncResult
 from lantern_bridge import __version__, package_facts
 from lantern_bridge.announce import Announcer
 from lantern_bridge.atlas import Atlas
+from lantern_bridge.atlas_images import AtlasImages
 from lantern_bridge.backup import Scheduled
 from lantern_bridge.catalog import Browser
 from lantern_bridge.compress import Compressor
@@ -151,6 +152,12 @@ class Runtime:
         self.browser = Browser(self.index, self.projection)
         self.atlas = Atlas(state_dir / "atlas.json") if config.atlas else None
         self.projection.atlas = self.atlas
+        self.atlas_images = (
+            AtlasImages(state_dir / "atlas-images", cap_mib=config.atlas_images_mib)
+            if self.atlas is not None and config.atlas_images
+            else None
+        )
+        self.projection.atlas_images = self.atlas_images
         self.history = History(state_dir / "activity.sqlite3")
         self.backups = (
             Scheduled(config.backup, state_dir, config_path or state_dir / "config.toml", self.history.event)
@@ -480,7 +487,7 @@ class Runtime:
         )
         self.stats.hashing_seconds += time.monotonic() - began
         self._read_known(batch * 5)
-        taken = self.projection.fetch_pictures()
+        taken = self.projection.fetch_pictures() + self.projection.fetch_atlas_images()
         self.projection.refresh()
         self.pulse.bump()
         return done + taken
@@ -652,6 +659,8 @@ class Runtime:
     def close(self) -> None:
         for shop in self.shops.values():
             shop.close()
+        if self.atlas_images is not None:
+            self.atlas_images.close()
         if self.atlas is not None:
             self.atlas.close()
         if self.releases is not None:

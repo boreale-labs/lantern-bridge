@@ -37,6 +37,7 @@ DEFAULT_URL = "https://cdn.jsdelivr.net/gh/boreale-labs/Atlas@data/platforms/swi
 #: Where the file is fetched when the default address does not answer (never used for an address the operator set).
 FALLBACK_URL = "https://raw.githubusercontent.com/boreale-labs/Atlas/data/platforms/switch/games.json"
 _QID = re.compile(r"Q[1-9][0-9]{0,15}")
+_IMAGE = re.compile(r"[a-z0-9]{3,40}")
 SCHEMA = 1  # the games file's schema this version reads
 CACHE_SCHEMA = 1
 MAX_BYTES = 16 << 20
@@ -64,6 +65,8 @@ class Entry:
     perspectives: tuple[str, ...] = ()
     igdb_rating: int | None = None  #: IGDB's score, 0 to 100, when it has any
     igdb_votes: int = 0
+    cover: str | None = None  #: IGDB's id of the cover
+    art: str | None = None  #: IGDB's id of an artwork (wide)
 
     @property
     def players(self) -> tuple[int, int | None, bool | None] | None:
@@ -145,6 +148,11 @@ def _day(value: object) -> str | None:
         return None
 
 
+def _image(value: object) -> str | None:
+    """An IGDB image id, as it is written in a URL (letters and digits only; anything else is not one)."""
+    return value if isinstance(value, str) and _IMAGE.fullmatch(value) else None
+
+
 def _igdb(value: object) -> tuple[int | None, int]:
     if isinstance(value, list) and len(value) == 2 and all(_count(v) == v and isinstance(v, int) for v in value):
         score, votes = value
@@ -178,6 +186,8 @@ def _entry(raw: object) -> Entry | None:
         perspectives=_labels(raw.get("perspectives")),
         igdb_rating=score,
         igdb_votes=votes,
+        cover=_image(raw.get("igdb_cover")),
+        art=_image(raw.get("igdb_art")),
     )
 
 
