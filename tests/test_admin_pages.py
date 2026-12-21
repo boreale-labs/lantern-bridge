@@ -274,7 +274,9 @@ def test_the_diagnostic_has_no_secret(tmp_path: Path, monkeypatch: pytest.Monkey
         uid=new_uid(),
         sources=[
             FolderSource("games", tmp_path),
-            AerofoilSource("af", "http://me:topsecret@aerofoil.test:8465/", user="svc", password_env="AF_SVC"),
+            AerofoilSource(
+                "af", "http://me:topsecret@aerofoil.test:8465/path-secret-9f3a/", user="svc", password_env="AF_SVC"
+            ),
         ],
     )
     client = _admin(
@@ -283,7 +285,7 @@ def test_the_diagnostic_has_no_secret(tmp_path: Path, monkeypatch: pytest.Monkey
     reply = client.get("/admin/diagnostic.json")
     assert reply.status_code == 200 and "attachment" in reply.headers["content-disposition"]
     text = reply.text
-    for secret in ("topsecret", "hunter2-secret", PASSWORD):
+    for secret in ("topsecret", "hunter2-secret", "path-secret-9f3a", PASSWORD):
         assert secret not in text
     doc = json.loads(text)
     assert doc["schema"] == 1 and doc["bridge"] and doc["draft"]
@@ -294,6 +296,9 @@ def test_the_diagnostic_has_no_secret(tmp_path: Path, monkeypatch: pytest.Monkey
         and by["af"]["address"].endswith("aerofoil.test:8465/")
     )
     assert "me@" not in by["af"]["address"] and by["games"]["kind"] == "folder"
+    # meant to be shared: no folder path, no path in a shop's address, no message of the log
+    assert "path" not in by["games"] and str(tmp_path) not in text
+    assert all(set(problem) == {"time", "level"} for problem in doc["recent_problems"])
 
 
 def test_the_new_pages_need_a_session(tmp_path: Path) -> None:

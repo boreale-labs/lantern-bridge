@@ -19,6 +19,7 @@ from lantern.server import MemoryLibrary
 from lantern.server.file_index import Entry, SqliteIndex, SyncResult
 
 from lantern_bridge import __version__
+from lantern_bridge.announce import Announcer
 from lantern_bridge.atlas import Atlas
 from lantern_bridge.backup import Scheduled
 from lantern_bridge.catalog import Browser
@@ -102,6 +103,7 @@ class Runtime:
         )
         self._updates_thread: threading.Thread | None = None
         self._backup_thread: threading.Thread | None = None
+        self.announcer: Announcer | None = None  # set by the server builder, which owns the Lantern app
         self.webhook = Webhook(config.webhook, config.uid, config.name) if config.webhook else None
         self._shop_scanned: dict[str, float] = {}
         self._scanned_at: float | None = None  # None: read the sources on the next pass
@@ -419,6 +421,8 @@ class Runtime:
 
     def start(self) -> None:
         self.history.event("started", detail=__version__)
+        if self.announcer is not None:
+            self.announcer.start()
         if self.updates is not None:
             self._updates_thread = threading.Thread(
                 target=self.updates.run, args=(self._stop,), name="lantern-bridge-updates", daemon=True
@@ -466,6 +470,8 @@ class Runtime:
         """Stops what runs by itself (the passes, the broker, the notifications) and keeps the stores open, so a
         request still being answered can read them: a settings reload halts the old runtime, lets its last requests
         finish, then closes it."""
+        if self.announcer is not None:
+            self.announcer.stop()
         if self.publisher is not None:
             self.publisher.stop()
         if self.webhook is not None:

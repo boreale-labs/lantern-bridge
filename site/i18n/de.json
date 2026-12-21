@@ -138,5 +138,7 @@
   "acc_signin_x": "Lassen Sie Leute über einen Authentifizierungs-Proxy (Authelia, Authentik …) oder einen OpenID-Connect-Anbieter herein: Ihre Gruppen ergeben ihre Rolle. Jede Änderung ist eine Zeile im Journal, die sagt, wer sie vorgenommen hat.",
   "shots_accounts": "Konten: Voreinstellungen, Altersgrenzen, Sperren und wie viele Konsolen jedes hat.",
   "shots_console": "Eine Konsole: ihr Konto, ihre Rechte, ihre Altersgrenze und der Fingerabdruck ihres Schlüssels.",
-  "shots_operators": "Operatoren: wer sich an den Seiten anmeldet, und mit welcher Rolle."
+  "shots_operators": "Operatoren: wer sich an den Seiten anmeldet, und mit welcher Rolle.",
+  "faq_7_q": "Findet meine Konsole die Bridge von selbst?",
+  "faq_7_a": "Ja, im selben Netz: Die Bridge antwortet auf das „Wer ist da?“ von Lantern und kündigt sich per DNS-SD (_lantern._tcp) an, sodass die Apps sie ohne eingetippte Adresse auflisten. Sie nennt nur Namen und UID; ein Client vertraut ihr weiterhin nur über TLS und Kopplung. Hinter einem Reverse-Proxy setzt man announce_port auf den HTTPS-Port des Proxys (standardmäßig 443); in einem Container braucht die Ankündigung das Host-Netzwerk. Abschalten mit announce = false."
 }

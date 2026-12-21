@@ -36,13 +36,14 @@
     <label>{{ _("Address that gets a text when a source stops or a new version is out (optional)") }} <input name="notify" type="url" value="{{ file.notify or '' }}" maxlength="512" autocomplete="off" placeholder="https://ntfy.sh/…" aria-describedby="h-notify"><small class="hint" id="h-notify" aria-hidden="true">{{ _("A plain-text POST with a title and a priority, as ntfy reads it. No path and no title of your library is in it. A failed call is not repeated.") }}</small></label>
   </div>
   <fieldset class="group" id="access"><legend>{{ _("Access") }}</legend>
-  <p><label class="check"><input type="checkbox" name="public"{% if file.public %} checked{% endif %}> {{ _("Public: anyone who reaches the server reads the library") }}</label></p>
-  <p><label class="check"><input type="checkbox" name="admin_lan_only"{% if file.admin_lan_only %} checked{% endif %}> {{ _("These pages answer on the local network only") }}</label></p>
+  <p><label class="check"><input type="checkbox" name="public"{% if file.public %} checked{% endif %}{% if not can("/admin/config/access", "POST") %} disabled{% endif %}> {{ _("Public: anyone who reaches the server reads the library") }}</label></p>
+  <p><label class="check"><input type="checkbox" name="admin_lan_only"{% if file.admin_lan_only %} checked{% endif %}{% if not can("/admin/config/access", "POST") %} disabled{% endif %}> {{ _("These pages answer on the local network only") }}</label></p>
   </fieldset>
   <fieldset class="group" id="integrations"><legend>{{ _("Integrations") }}</legend>
   <p><label class="check"><input type="checkbox" name="atlas"{% if file.atlas %} checked{% endif %}> {{ _("Atlas: fill in genres, developer and publisher (the bridge fetches one public file from GitHub once a day)") }}</label></p>
   {% if atlas_info is not none %}<p class="dim small">{% if atlas_info.fetched %}{{ atlas_info | length }} {{ _("games") }} · {{ _("fetched") }} {{ atlas_info.fetched | when }}{% else %}{{ _("Not fetched yet.") }}{% endif %}{% if atlas_info.error %} · {{ _("last attempt failed") }}: {{ atlas_info.error }}{% endif %}</p>{% endif %}
   <p><label class="check"><input type="checkbox" name="metrics"{% if file.metrics %} checked{% endif %}> {{ _("Metrics: answer /metrics (Prometheus format) to the local network") }}</label></p>
+  <p><label class="check"><input type="checkbox" name="announce"{% if file.announce %} checked{% endif %}> {{ _("Announce on the local network: consoles and phones find this bridge without typing its address (its name and uid only)") }}</label></p>
   <p><label class="check"><input type="checkbox" name="update_check"{% if file.update_check %} checked{% endif %}> {{ _("Updates: read GitHub's latest release once a day and say here when it is newer (nothing is downloaded)") }}</label></p>
   {% if updates is not none %}<p class="dim small">{% if updates.checked %}{{ _("latest release") }}: {{ updates.latest or _("none yet") }} · {{ _("checked") }} {{ updates.checked | when }}{% else %}{{ _("Not checked yet.") }}{% endif %}{% if updates.error %} · {{ _("last attempt failed") }}: {{ updates.error }}{% endif %}</p>{% endif %}
   </fieldset>

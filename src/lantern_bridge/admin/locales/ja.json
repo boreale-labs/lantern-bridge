@@ -171,6 +171,7 @@
  "removed": "削除",
  "No change since the bridge started. A new pass can be asked for on the overview.": "ブリッジの起動後、変更はありません。新たなスキャンは概要から依頼できます。",
  "Metrics: answer /metrics (Prometheus format) to the local network": "メトリクス: ローカルネットワークに /metrics（Prometheus 形式）で応答する",
+ "Announce on the local network: consoles and phones find this bridge without typing its address (its name and uid only)": "ローカルネットワークで告知する：コンソールやスマートフォンがアドレスを入力せずにこのブリッジを見つけられます（名前と uid のみ）",
  "Health": "ヘルス",
  "to check": "要確認",
  "failing": "失敗",

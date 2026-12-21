@@ -138,5 +138,7 @@
   "acc_signin_x": "Laissez entrer les gens par un proxy d'authentification (Authelia, Authentik…) ou un fournisseur OpenID Connect : leurs groupes donnent leur rôle. Chaque changement est une ligne du journal qui dit qui l'a fait.",
   "shots_accounts": "Comptes : préréglages, limites d'âge, gel, et le nombre de consoles de chacun.",
   "shots_console": "Une console : son compte, ses droits, sa limite d'âge et l'empreinte de sa clé.",
-  "shots_operators": "Opérateurs : qui se connecte aux pages, et avec quel rôle."
+  "shots_operators": "Opérateurs : qui se connecte aux pages, et avec quel rôle.",
+  "faq_7_q": "Ma console trouve-t-elle le pont toute seule ?",
+  "faq_7_a": "Oui, sur le même réseau : le pont répond au « qui est là » de Lantern et s'annonce en DNS-SD (_lantern._tcp), si bien que les apps le listent sans adresse à taper. Il ne dit que son nom et son uid ; un client ne lui fait confiance que par TLS et l'appairage. Derrière un proxy inverse, réglez announce_port sur le port HTTPS du proxy (443 par défaut) ; dans un conteneur, prenez le réseau de l'hôte pour que l'annonce sorte. Désactivez-la avec announce = false."
 }

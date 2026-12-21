@@ -83,7 +83,8 @@ jobs:
   # with the whole matrix.
   macos:
     needs: changes
-    if: needs.changes.outputs.python == 'true' && needs.changes.outputs.full == 'true'
+    # Suspended while the runners are short (2026-12-21): only if MACOS_CI is 'on'
+    if: vars.MACOS_CI == 'on' && needs.changes.outputs.python == 'true' && needs.changes.outputs.full == 'true'
     permissions:
       contents: read
     uses: ./.github/workflows/macos.yml

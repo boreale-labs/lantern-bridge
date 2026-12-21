@@ -139,3 +139,18 @@ def test_the_settings_page_gives_the_archive(tmp_path: Path) -> None:
         assert {"manifest.json", "config.toml", "index.sqlite3"} <= set(archive.namelist())
     config.unlink()  # no settings file to save: the page says so rather than failing
     assert client.post("/admin/config/backup", data={"csrf": csrf}).status_code == 400
+
+
+def test_the_archive_and_what_a_restoration_writes_are_private(tmp_path: Path) -> None:
+    """The settings are 0600; a backup file and a restored file are not more open than that."""
+    state, config = _state(tmp_path)
+    archive = tmp_path / "loose.zip"
+    archive.write_bytes(b"")
+    archive.chmod(0o644)  # an older file with looser rights is tightened, not kept
+    backup.make(state, config, archive)
+    assert archive.stat().st_mode & 0o777 == 0o600
+    target = tmp_path / "new"
+    target.mkdir()
+    backup.restore(archive, target, target / "config.toml")
+    for name in ("config.toml", *backup.DATABASES):
+        assert (target / name).stat().st_mode & 0o777 == 0o600, name

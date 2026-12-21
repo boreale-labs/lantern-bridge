@@ -32,7 +32,7 @@ from datetime import UTC, datetime, timedelta
 from importlib import resources
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlsplit
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response, StreamingResponse
@@ -314,6 +314,9 @@ class Admin:
                 log.warning("single sign-on: the variable the settings name for the client's key is not set")
             self.oidc = signin.OidcSignIn(oidc, client_key)
         self.attempts = Limiter(5, 300.0)  # wrong passwords, per address
+        self.starts = Limiter(
+            20, 300.0
+        )  # single sign-on attempts begun, per address: they take a place in a short table
         self.accounts = Limiter(30, 900.0)  # and per name, wide enough that a stranger cannot lock the real one out
         self.streams: dict[str, int] = {}  # open /admin/live streams, per session
         self.env = Environment(
@@ -505,12 +508,12 @@ class Admin:
         for source in self.config.sources:
             row: dict[str, Any] = {"id": source.id, "kind": type(source).__name__.removesuffix("Source").lower()}
             if isinstance(source, ShopSource):
-                row["address"] = re.sub(r"//[^/@]*@", "//", source.url)
+                # the host only: a shop's path may hold the secret it wants, and this file is meant to be shared
+                parts = urlsplit(source.url)
+                row["address"] = f"{parts.scheme}://{parts.hostname}{f':{parts.port}' if parts.port else ''}/"
                 row["user_set"] = source.user is not None
                 row["password_env"] = source.password_env
                 row["password_set"] = source.password_env in os.environ if source.password_env else None
-            else:
-                row["path"] = str(source.path)
             if isinstance(source, AerofoilSource):
                 row["logins"] = len(source.logins)
             sources.append(row)
@@ -528,10 +531,13 @@ class Admin:
             "remote_rate": self.config.remote_rate,
             "sources": sources,
             "state": {k: v for k, v in state.items() if k != "sources"},
-            "source_states": state["sources"],
+            "source_states": [
+                {**{k: v for k, v in row.items() if k not in ("path", "error")}, "failed": bool(row["error"])}
+                for row in state["sources"]
+            ],
             "restart_needed": self.restart_needed(),
             "recent_problems": [
-                {"time": line.time, "level": line.level, "message": line.message}
+                {"time": line.time, "level": line.level}  # not the message: it names files and addresses
                 for line in self.ring.since(0, "WARNING", limit=200)
             ],
         }
@@ -634,6 +640,7 @@ class Admin:
         out.append(
             f"- Atlas: {'on' if config.atlas else 'off'} · update check: {'on' if config.update_check else 'off'}"
             f" · metrics: {'on' if config.metrics else 'off'}"
+            f" · announce: {'on' if config.announce else 'off'}"
             f" · operators: {len(self.store.operators())}"
         )
         out += ["", "Health:"]
@@ -895,6 +902,10 @@ def mount(app: FastAPI, admin: Admin) -> None:
     async def login_oidc(request: Request) -> Response:
         if admin.oidc is None:
             raise HTTPException(404)
+        key = admin.client(request)
+        if wait := admin.starts.wait(key):  # the table of attempts is small: one address cannot fill it
+            return login_page(request, 429, admin.tr(request)("Too many tries: wait {wait} s.", wait=f"{wait:.0f}"))
+        admin.starts.record(key)
         try:
             url, binder = await asyncio.to_thread(admin.oidc.start)
         except signin.SignInError as error:
@@ -1839,6 +1850,18 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 users=[u.name for u in accounts.users()],
                 error=admin.tr(request)("Choose a preset from the list."),
             )
+        if presets.holds_more_than(user.scopes, session.role):
+            # a device paired to such an account would hold a scope its approver may not give
+            return admin.page(
+                request,
+                "pairings.html",
+                session,
+                status=403,
+                active="pairings",
+                waiting=desk.waiting(),
+                users=[u.name for u in accounts.users()],
+                error=admin.tr(request)("This account holds a scope that only an administrator may change."),
+            )
         granted = desk.approve(entry, user.name)
         log.info("pairing of %s approved for %s: %s", entry.device, user.name, ", ".join(granted) or "no scope")
         admin.runtime.history.event("paired", user.name, entry.device[:64], actor=session.name)
@@ -2002,7 +2025,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if refused is not None:
             return Response(status_code=401, headers=_HEADERS)
         level = request.query_params.get("level", "INFO").upper()
-        last = int(request.headers.get("last-event-id") or request.query_params.get("after", "0") or 0)
+        wanted = request.headers.get("last-event-id") or request.query_params.get("after", "0") or "0"
+        last = int(wanted) if wanted.isdigit() else 0  # a cursor that is no number starts from the beginning
 
         async def events() -> AsyncIterator[str]:
             nonlocal last
@@ -2269,6 +2293,10 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     @router.post("/config/settings")
     async def config_settings(request: Request) -> Response:
+        # Who may reach the library and these pages is the owner's to change: the others' forms leave it as it is.
+        who = admin.session(request)
+        owner = who is not None and may(who.role, "POST", "/admin/config/access")
+
         def edit(config: Config, f: dict[str, str]) -> str | None:
             try:
                 rate = float(f.get("remote_rate", "10") or 0)
@@ -2278,12 +2306,14 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 raise ConfigError("the rate is between 0 and 1000")
             config.name = f.get("name", "").strip()
             config.remote_rate = rate
-            config.public = "public" in f
-            config.admin_lan_only = "admin_lan_only" in f
+            if owner:
+                config.public = "public" in f
+                config.admin_lan_only = "admin_lan_only" in f
             config.developer = "developer" in f
             config.atlas = "atlas" in f
             config.metrics = "metrics" in f
             config.update_check = "update_check" in f
+            config.announce = "announce" in f
             try:
                 config.low_disk_mb = int(f.get("low_disk_mb", "500") or 500)
             except ValueError as error:
@@ -2963,6 +2993,11 @@ def mount(app: FastAPI, admin: Admin) -> None:
         user = ensure_account(accounts, name, fields.get("preset", "full"), session.name)
         if user is None:
             return invitations_page(request, session, 400, t("Choose a preset from the list."))
+        if presets.holds_more_than(user.scopes, session.role):
+            # an invitation hands its holder the account's scopes: not more than its author may give
+            return invitations_page(
+                request, session, 403, t("This account holds a scope that only an administrator may change.")
+            )
         until = (datetime.now(UTC) + timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
         note = fields.get("note", "").strip()[:200] or None
         invitation = accounts.create_invitation(user.name, user.scopes, until, devices, note=note)

@@ -171,6 +171,7 @@
  "removed": "verwijderd",
  "No change since the bridge started. A new pass can be asked for on the overview.": "Geen wijziging sinds de start van de bridge. Op het overzicht kan een nieuwe ronde worden gevraagd.",
  "Metrics: answer /metrics (Prometheus format) to the local network": "Metrics: /metrics (Prometheus-indeling) beantwoorden op het lokale netwerk",
+ "Announce on the local network: consoles and phones find this bridge without typing its address (its name and uid only)": "Op het lokale netwerk aankondigen: consoles en telefoons vinden deze brug zonder het adres in te typen (alleen naam en uid)",
  "Health": "Gezondheid",
  "to check": "te controleren",
  "failing": "mislukt",

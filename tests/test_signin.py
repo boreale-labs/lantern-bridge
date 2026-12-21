@@ -382,3 +382,12 @@ def test_the_discovery_must_name_the_issuer_it_was_asked_for() -> None:
     flow = signin.OidcSignIn(oidc, None, httpx.Client(transport=httpx.MockTransport(wrong)))
     with pytest.raises(signin.SignInError):
         flow.start()
+
+
+def test_one_address_cannot_fill_the_table_of_sign_in_attempts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Beginning a sign-in takes a place in a short table; the starts are limited per address, so that one machine
+    cannot keep the others from signing in."""
+    client, _ = _oidc(tmp_path, monkeypatch)
+    answers = [client.get("/admin/login/oidc").status_code for _ in range(22)]
+    assert answers[:20] == [303] * 20 and answers[20:] == [429, 429]
+    assert len(client.app.state.admin_pages.oidc._attempts) == 20  # type: ignore[attr-defined]

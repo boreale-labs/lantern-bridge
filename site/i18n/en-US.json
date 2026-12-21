@@ -138,5 +138,7 @@
   "acc_signin_x": "Let people in through an authentication proxy (Authelia, Authentik…) or an OpenID Connect provider: their groups give their role. Every change is a line of the journal that says who made it.",
   "shots_accounts": "Accounts: presets, age limits, freezing, and how many consoles each has.",
   "shots_console": "A console: its account, rights, age limit and the fingerprint of its key.",
-  "shots_operators": "Operators: who signs in to the pages, and with which role."
+  "shots_operators": "Operators: who signs in to the pages, and with which role.",
+  "faq_7_q": "Will my console find the bridge by itself?",
+  "faq_7_a": "Yes, on the same network: the bridge answers Lantern's \"who is there\" and announces itself with DNS-SD (_lantern._tcp), so the apps list it without an address typed. It says only its name and its uid; a client still trusts it only through TLS and pairing. Behind a reverse proxy, set announce_port to the proxy's HTTPS port (443 by default); in a container, use the host network for the announcement to leave it. Turn it off with announce = false."
 }
