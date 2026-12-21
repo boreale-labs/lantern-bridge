@@ -124,6 +124,8 @@ pre#log{background:rgb(7 13 24 / .85);border:1px solid var(--line);border-radius
 dl{display:grid;grid-template-columns:max-content 1fr;gap:.4rem 1.5rem;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:1rem 1.25rem}
 dt{color:var(--dusk)}dd{margin:0}
 .inline{display:inline}
+.pairing .compare{grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));margin:0}
+.pairing .compare dd{margin:.2rem 0 0}.pairing .compare .code{font-size:clamp(1rem,4.6vw,1.5rem);letter-spacing:.06em;white-space:nowrap}
 .auth{max-width:26rem;margin:6vh auto 0}
 .auth .mark{width:72px;height:72px;margin-bottom:1rem}
 :focus-visible{outline:2px solid var(--aurora);outline-offset:2px}

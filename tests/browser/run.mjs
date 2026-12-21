@@ -60,6 +60,34 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     assert.ok(text.includes("Night Harbor") && !text.includes("Aurora Quest"));
   });
 
+  await test(`${label}: the QR code of a device leads to its approval, through the sign-in`, size, async (page) => {
+    const origin = new URL(BASE).origin;
+    const asked = await (await fetch(`${origin}/api/lantern/v1/pairing`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ schema: 1, device: "Living room", scopes: ["library"] }),
+    })).json();
+    const poll = () => fetch(new URL(asked.poll, origin));
+    await page.context().clearCookies(); // the phone that scans the code is signed in nowhere
+    await page.goto(asked.verify_complete);
+    assert.ok((await page.locator("main").innerText()).includes("3F9A 1C07 B2E4 55D0"), "the key, before any password");
+    await page.getByRole("link", { name: "Continue" }).click();
+    await page.fill("input[name=name]", "boss");
+    await page.fill("input[name=password]", PASSWORD);
+    await page.locator("main").getByRole("button", { name: "Sign in" }).click();
+    const text = await page.locator("article.pairing").innerText();
+    assert.ok(text.includes("Living room") && text.includes(asked.code) && text.includes("3F9A 1C07 B2E4 55D0"), text);
+    assert.ok(await noSideScroll(page), "the page scrolls sideways");
+    assert.ok(await page.locator(".compare").evaluate((el) => el.scrollWidth <= el.clientWidth), "the key is cut");
+    assert.equal((await poll()).status, 202, "looking approves nothing");
+    await page.getByRole("button", { name: "Approve" }).click();
+    await page.waitForURL(/pairings/);
+    await new Promise((resolve) => setTimeout(resolve, asked.interval * 1000));
+    const token = await poll();
+    assert.equal(token.status, 200);
+    assert.deepEqual((await token.json()).scopes, ["library"]);
+  });
+
   await test(`${label}: a title page opens from the shelf`, size, async (page) => {
     await page.goto(`${BASE}/library`);
     await page.getByText("Kite Race").first().click();

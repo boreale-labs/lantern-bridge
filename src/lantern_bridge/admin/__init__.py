@@ -40,11 +40,12 @@ from jinja2 import Environment, PackageLoader, select_autoescape
 from lantern import ratings
 from lantern import signatures as sig
 from lantern.server import AccountError, LanternApp
+from lantern.server.accounts import typed_code
 from lantern.server.pairing import Limiter
 from markupsafe import Markup
 from starlette.background import BackgroundTask
 
-from lantern_bridge import SPEC_DRAFT, __version__, backup, health, releases, selfcheck
+from lantern_bridge import SPEC_DRAFT, __version__, backup, health, releases, selfcheck, tls
 from lantern_bridge.admin import attention, nav, netguard, presets, signin
 from lantern_bridge.admin.auth import ROLES, AdminStore, Session
 from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
@@ -68,6 +69,7 @@ from lantern_bridge.config import (
     check,
     load,
     parse_backup,
+    parse_motd,
     parse_mqtt,
     parse_text,
     parse_webhook,
@@ -84,6 +86,9 @@ _BODY_LIMIT = 8192
 _COOKIE = "lb_session"
 _THEME_COOKIE = "lb_theme"
 _OIDC_COOKIE = "lb_oidc"
+#: The code of the device to approve, kept while its operator signs in (never an address, so it leads nowhere else).
+_PAIR_COOKIE = "lb_pair"
+_PAIR_CODE = re.compile(r"[2-9A-HJ-NP-Z]{8,32}")
 _LOCKED = (
     "The administration pages are off: admin.json comes from a newer version of lantern-bridge or cannot be read. "
     "Update lantern-bridge, or restore the file."
@@ -133,6 +138,9 @@ _DONE = {
     "account_deleted": "Account deleted.",
     "device_changed": "Device changed.",
     "done": "Done.",
+    "paired": "Approved: the device connects by itself in a few seconds.",
+    "refused": "Refused: the device was told.",
+    "gone": "This request has expired or was already answered. Start again on the device.",
     "scan": "Reading the sources again.",
     "undone": "The previous settings are back. Restart the bridge to apply them.",
     "imported": "The settings were imported.",
@@ -254,6 +262,16 @@ def is_local(host: str | None) -> bool:
     return address.is_loopback or address.is_private or address.is_link_local
 
 
+def pair_code(typed: str | None) -> str:
+    """A pairing or invitation code as it was typed (case, spaces and dashes do not count); empty for anything else."""
+    code = typed_code((typed or "")[:128])
+    return code if _PAIR_CODE.fullmatch(code) else ""
+
+
+def _grouped(code: str) -> str:
+    return "-".join(code[i : i + 4] for i in range(0, len(code), 4))
+
+
 def is_loopback(host: str | None) -> bool:
     try:
         return ipaddress.ip_address((host or "").split("%")[0]).is_loopback
@@ -341,6 +359,7 @@ class Admin:
                 log.warning("single sign-on: the variable the settings name for the client's key is not set")
             self.oidc = signin.OidcSignIn(oidc, client_key)
         self.attempts = Limiter(5, 300.0)  # wrong passwords, per address
+        self.codes = Limiter(10, 600.0)  # pairing codes that name no device, per address (spec § 5.2)
         self.starts = Limiter(
             20, 300.0
         )  # single sign-on attempts begun, per address: they take a place in a short table
@@ -480,6 +499,7 @@ class Admin:
             developer=self.config.developer,
             reload_error=getattr(self.reloader, "error", None),
             badges=self.badges(session.role) if session else {},
+            server_key=tls.server_key(self.config),
             fingerprint=lambda key: sig.short_fingerprint(key) if key else "",
             preset_labels={
                 "full": tr("Full"),
@@ -518,6 +538,11 @@ class Admin:
         html = self.env.get_template("home.html").render(
             lang=lang, name=self.config.name, status=status, admin=self.reachable(request), _=translator(lang)
         )
+        return self.alone(html)
+
+    @staticmethod
+    def alone(html: str) -> HTMLResponse:
+        """A page that asks for no other file: its one style block is allowed by its hash."""
         style = re.search(r"<style>(.*?)</style>", html, re.S)
         digest = base64.b64encode(hashlib.sha256((style.group(1) if style else "").encode()).digest()).decode()
         headers = {
@@ -526,6 +551,30 @@ class Admin:
             "form-action 'none'; frame-ancestors 'none'",
         }
         return HTMLResponse(html, headers=headers)
+
+    def pair(self, request: Request) -> Response:
+        """`/pair`, where a device's QR code leads: the code and the server's key, to compare with the device before
+        any password is typed, and the way on to the administration, which signs in and approves. A page, not a
+        redirect (spec § 2.4), which also lets the strict session cookie go with the next click. It approves nothing,
+        and never says whether a code is a good one."""
+        invitation = pair_code(request.query_params.get("invitation"))
+        here = (
+            self.store.locked is None
+            and self.allowed(request)
+            and netguard.host_ok(request.headers.get("host"), self.config.admin_hosts)
+        )
+        code = pair_code(request.query_params.get("code"))
+        lang = self.lang(request)
+        html = self.env.get_template("pair_public.html").render(
+            lang=HTML_LANG[lang],
+            name=self.config.name,
+            code=_grouped(invitation or code),
+            invitation=bool(invitation),
+            onward="/admin/pair" + (f"?code={code}" if code else "") if here else None,
+            server_key=tls.server_key(self.config),
+            _=translator(lang),
+        )
+        return self.alone(html)
 
     def diagnostic(self) -> dict[str, Any]:
         """What helps to understand a bridge from far away, with no secret: no password, no address's login,
@@ -884,25 +933,33 @@ def mount(app: FastAPI, admin: Admin) -> None:
             status=status,
             error=error,
             note=note,
+            pairing=bool(pair_code(request.cookies.get(_PAIR_COOKIE))),
             local=config is None or config.local,
             oidc=admin.oidc is not None,
             oidc_label=config.oidc.label if config is not None and config.oidc is not None else "",
         )
 
+    def after_sign_in(request: Request) -> str:
+        """The page a sign-in leads to: the device whose QR code brought the operator here, else the overview."""
+        code = pair_code(request.cookies.get(_PAIR_COOKIE))
+        return f"/pair?code={code}" if code else "/"
+
     def signed_in(request: Request, token: str) -> Response:
         """A page that leads to the overview, not a redirect: a session cookie is strict, and a redirect that follows
         a visit from another site would be sent without it, to the sign-in page, for ever."""
         t = admin.tr(request)
-        link = Markup('<a href="/admin/">{}</a>').format(t("Sign in"))
+        target = "/admin" + after_sign_in(request)
+        link = Markup('<a href="{}">{}</a>').format(target, t("Sign in"))
         response = HTMLResponse(
             Markup('<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer">')
-            + Markup('<meta http-equiv="refresh" content="0;url=/admin/"><title>{}</title><p>{}</p>').format(
-                t("Sign in"), link
+            + Markup('<meta http-equiv="refresh" content="0;url={}"><title>{}</title><p>{}</p>').format(
+                target, t("Sign in"), link
             ),
             headers=_HEADERS,
         )
         admin.cookie(response, request, token)
         response.delete_cookie(_OIDC_COOKIE, path="/admin/login/oidc")
+        response.delete_cookie(_PAIR_COOKIE, path="/admin")
         return response
 
     def denied(request: Request, name: str) -> Response:
@@ -1007,7 +1064,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
         token, _ = admin.store.login(
             fields["name"].strip(), role, address=key, agent=request.headers.get("user-agent", "")
         )
-        return redirect("/", request, token)
+        response = redirect(after_sign_in(request), request, token)
+        response.delete_cookie(_PAIR_COOKIE, path="/admin")
+        return response
 
     async def authed(request: Request) -> tuple[Session | None, dict[str, str], Response | None]:
         """The session, the form of a POST, and the response to give instead when the request is refused."""
@@ -1842,74 +1901,104 @@ def mount(app: FastAPI, admin: Admin) -> None:
         admin.runtime.history.event("account_added", name, actor=actor)
         return user
 
+    def pairings_page(
+        request: Request, session: Session | None, status: int = 200, error: str | None = None
+    ) -> Response:
+        desk, accounts = admin.lantern.desk, admin.lantern.accounts
+        return admin.page(
+            request,
+            "pairings.html",
+            session,
+            status=status,
+            active="pairings",
+            waiting=desk.waiting() if desk is not None else [],
+            users=[u.name for u in accounts.users()] if accounts is not None else [],
+            error=error,
+            message=admin.tr(request)(_DONE[done]) if (done := request.query_params.get("m", "")) in _DONE else None,
+        )
+
     @router.get("/pairings")
     async def pairings(request: Request) -> Response:
         session, _, refused = await authed(request)
+        return refused or pairings_page(request, session)
+
+    @router.get("/pair")
+    async def pair(request: Request) -> Response:
+        """The device a QR code (or a code typed here) names, to approve or refuse. Reading it approves nothing."""
+        code = pair_code(request.query_params.get("code"))
+        session, _, refused = await authed(request)
         if refused is not None:
+            if code and refused.status_code == 303:  # to the sign-in: it brings the operator back here
+                refused.set_cookie(
+                    _PAIR_COOKIE,
+                    code,
+                    max_age=600,  # a code lives ten minutes at most
+                    path="/admin",
+                    httponly=True,
+                    samesite="lax",  # sent when a single sign-on provider sends the browser back
+                    secure=admin.secure(request),
+                )
             return refused
-        desk = admin.lantern.desk
-        waiting = desk.waiting() if desk is not None else []
-        accounts = admin.lantern.accounts
-        users = [u.name for u in accounts.users()] if accounts is not None else []
-        return admin.page(
-            request, "pairings.html", session, active="pairings", waiting=waiting, users=users, error=None
+        t, key = admin.tr(request), admin.client(request)
+        desk, accounts = admin.lantern.desk, admin.lantern.accounts
+        entry, error, status, wait = None, None, 200, 0.0
+        if request.query_params.get("code"):
+            if wait := admin.codes.wait(key):
+                status, error = 429, t("Too many tries: wait {wait} s.", wait=f"{wait:.0f}")
+            else:
+                entry = desk.by_code(code) if desk is not None and code else None
+                if entry is None:
+                    admin.codes.record(key)
+                    status = 404
+                    error = t("No device is waiting with this code. It may have expired: start again on the device.")
+        page = admin.page(
+            request,
+            "pair.html",
+            session,
+            status=status,
+            active="pairings",
+            entry=entry,
+            users=[u.name for u in accounts.users()] if accounts is not None else [],
+            error=error,
         )
+        if wait:
+            page.headers["Retry-After"] = str(int(wait) + 1)
+        return page
 
     @router.post("/pairings/{pairing_id}")
     async def decide(pairing_id: str, request: Request) -> Response:
         session, fields, refused = await authed(request)
         if refused is not None or session is None:
             return refused or redirect("/login", request)
+        t = admin.tr(request)
         desk, accounts = admin.lantern.desk, admin.lantern.accounts
-        entry = desk.by_id(pairing_id) if desk is not None else None
+        entry = desk.by_id(pairing_id) if desk is not None else None  # only one that waits: not expired, not answered
         if desk is None or accounts is None or entry is None:
-            return redirect("/pairings", request)
+            return redirect("/pairings?m=gone", request)
         if fields.get("decision") == "refuse":
             desk.refuse(entry)
             log.info("pairing of %s refused", entry.device)
             admin.runtime.history.event("pairing_refused", detail=entry.device[:64], actor=session.name)
-            return redirect("/pairings", request)
+            return redirect("/pairings?m=refused", request)
+        if fields.get("decision") != "approve":
+            return pairings_page(request, session, 400)
         name = fields.get("user", "").strip()
         if not name or len(name) > 64 or not set(name) <= _USER_CHARS:
-            users = [u.name for u in accounts.users()]
-            return admin.page(
-                request,
-                "pairings.html",
-                session,
-                status=400,
-                active="pairings",
-                waiting=desk.waiting(),
-                users=users,
-                error=admin.tr(request)("An account name is letters, digits, - _ and . (64 at most)."),
+            return pairings_page(
+                request, session, 400, t("An account name is letters, digits, - _ and . (64 at most).")
             )
         user = ensure_account(accounts, name, fields.get("preset", "full"), session.name)
         if user is None:
-            return admin.page(
-                request,
-                "pairings.html",
-                session,
-                status=400,
-                active="pairings",
-                waiting=desk.waiting(),
-                users=[u.name for u in accounts.users()],
-                error=admin.tr(request)("Choose a preset from the list."),
-            )
+            return pairings_page(request, session, 400, t("Choose a preset from the list."))
         if presets.holds_more_than(user.scopes, session.role):
             # a device paired to such an account would hold a scope its approver may not give
-            return admin.page(
-                request,
-                "pairings.html",
-                session,
-                status=403,
-                active="pairings",
-                waiting=desk.waiting(),
-                users=[u.name for u in accounts.users()],
-                error=admin.tr(request)("This account holds a scope that only an administrator may change."),
+            return pairings_page(
+                request, session, 403, t("This account holds a scope that only an administrator may change.")
             )
         granted = desk.approve(entry, user.name)
         log.info("pairing of %s approved for %s: %s", entry.device, user.name, ", ".join(granted) or "no scope")
         admin.runtime.history.event("paired", user.name, entry.device[:64], actor=session.name)
-        return redirect("/pairings", request)
+        return redirect("/pairings?m=paired", request)
 
     @router.get("/devices")
     async def devices(request: Request) -> Response:
@@ -2351,6 +2440,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             if not 0 <= rate <= 1000:
                 raise ConfigError("the rate is between 0 and 1000")
             config.name = f.get("name", "").strip()
+            config.motd = parse_motd(f.get("motd"))
             config.remote_rate = rate
             if owner:
                 config.public = "public" in f

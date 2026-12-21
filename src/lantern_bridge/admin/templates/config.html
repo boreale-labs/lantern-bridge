@@ -20,6 +20,7 @@
   <h2 id="server">{{ _("Server") }}</h2>
   <div class="form-grid">
     <label>{{ _("Name shown to devices") }} <input name="name" value="{{ file.name }}" maxlength="64" required aria-describedby="h-name"><small class="hint" id="h-name" aria-hidden="true">{{ _("Shown in the library list of the Lantern apps.") }}</small></label>
+    <label>{{ _("Message shown in the apps (optional)") }} <input name="motd" value="{{ file.motd or '' }}" maxlength="500" autocomplete="off" aria-describedby="h-motd"><small class="hint" id="h-motd" aria-hidden="true">{{ _("Anyone who reaches the server can read it, without pairing.") }}</small></label>
     <label>{{ _("Hashing rate over the network (MiB/s, 0: no limit)") }} <input name="remote_rate" type="number" min="0" max="1000" step="0.5" value="{{ file.remote_rate }}" aria-describedby="h-remote_rate"><small class="hint" id="h-remote_rate" aria-hidden="true">{{ _("Slows down the reading of files on network shares so they are not saturated. 0 reads at full speed.") }}</small></label>
     <label>{{ _("Warn below this free space for the index (MiB)") }} <input name="low_disk_mb" type="number" min="20" max="10000000" step="10" value="{{ file.low_disk_mb }}" aria-describedby="h-low_disk_mb"><small class="hint" id="h-low_disk_mb" aria-hidden="true">{{ _("Where the index lives: the overview warns when less than this is left.") }}</small></label>
   </div>

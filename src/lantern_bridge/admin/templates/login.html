@@ -6,6 +6,7 @@
 <h1>{{ _("Sign in") }}</h1>
 <p class="lede">{{ _("The administration pages of this bridge.") }}</p>
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if pairing and not note %}<p class="good" role="status">{{ _("Sign in to approve the device that is waiting.") }}</p>{% endif %}
 {% if note %}<p class="good" role="status">{{ note }}</p>{% endif %}
 {% if oidc %}<p><a class="button" href="/admin/login/oidc">{% if oidc_label %}{{ _("Sign in with {name}", name=oidc_label) }}{% else %}{{ _("Sign in with your single sign-on") }}{% endif %}</a></p>{% endif %}
 {% if local %}

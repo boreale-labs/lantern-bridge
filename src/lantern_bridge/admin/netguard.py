@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import ipaddress
 from collections.abc import Iterable, Sequence
+from typing import Any
 
 Network = ipaddress.IPv4Network | ipaddress.IPv6Network
 
@@ -79,3 +80,20 @@ def same_site_request(fetch_site: str | None, origin: str | None, host: str | No
         return False
     name = origin.split("://", 1)[-1].lower()
     return name in {(host or "").lower(), (forwarded_host or "").lower()} - {""}
+
+
+class ForwardedScheme:
+    """Gives a request the scheme its client used, when a proxy of `trusted_proxies` says it ended the TLS. Without
+    it the address of the approval page (the QR code) would be `http://`, and the signature of a paired device,
+    which covers the address it called, would never match."""
+
+    def __init__(self, app: Any, trusted: Sequence[Network]) -> None:
+        self.app, self.trusted = app, trusted
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        if scope["type"] == "http" and scope.get("scheme") == "http" and self.trusted:
+            peer = scope["client"][0] if scope.get("client") else None
+            proto = next((v.decode("latin-1") for k, v in scope["headers"] if k == b"x-forwarded-proto"), None)
+            if is_https("http", peer, proto, self.trusted):
+                scope = {**scope, "scheme": "https"}
+        await self.app(scope, receive, send)

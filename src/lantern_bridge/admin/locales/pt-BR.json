@@ -1,4 +1,13 @@
 {
+ "A device asks to use this server. Sign in to see it, then approve or refuse it.": "Um dispositivo pede para usar este servidor. Entre para vê-lo e depois aprove-o ou recuse-o.",
+ "Not known here: name the certificate in the settings file (tls_certificate).": "Desconhecida aqui: indique o certificado no arquivo de configurações (tls_certificate).",
+ "Approve only a device you have in front of you, whose screen shows this very code and this server's key.": "Aprove apenas um dispositivo que esteja na sua frente, cuja tela mostre exatamente este código e a chave deste servidor.",
+ "Approved: the device connects by itself in a few seconds.": "Aprovado: o dispositivo se conecta sozinho em alguns segundos.",
+ "Sign in to approve the device that is waiting.": "Entre para aprovar o dispositivo que está aguardando.",
+ "Type the code the device shows.": "Digite o código que o dispositivo mostra.",
+ "This is an invitation to this server. In a Lantern app on your device, add this server and type this code:": "Este é um convite para este servidor. Em um aplicativo Lantern no seu dispositivo, adicione este servidor e digite este código:",
+ "Message shown in the apps (optional)": "Mensagem mostrada nos aplicativos (opcional)",
+ "Anyone who reaches the server can read it, without pairing.": "Qualquer pessoa que acesse o servidor pode lê-la, sem parear.",
  "Find a setting…": "Buscar uma definição…",
  "Find a setting": "Buscar uma definição",
  "The pages can be installed as an app (from the browser's menu), and show an alert when something needs a look: a source that does not answer, a device waiting to pair, a failed conversion. Alerts come while the pages are open, in a tab or in the app.": "As páginas podem ser instaladas como app (pelo menu do navegador) e mostram um alerta quando algo precisa de atenção: uma fonte que não responde, um dispositivo aguardando para parear, uma conversão com falha. Os alertas chegam enquanto as páginas estão abertas, em uma aba ou no app.",
