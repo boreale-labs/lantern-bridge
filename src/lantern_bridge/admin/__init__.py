@@ -2286,6 +2286,10 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     @router.post("/config/settings")
     async def config_settings(request: Request) -> Response:
+        # Who may reach the library and these pages is the owner's to change: the others' forms leave it as it is.
+        who = admin.session(request)
+        owner = who is not None and may(who.role, "POST", "/admin/config/access")
+
         def edit(config: Config, f: dict[str, str]) -> str | None:
             try:
                 rate = float(f.get("remote_rate", "10") or 0)
@@ -2295,8 +2299,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 raise ConfigError("the rate is between 0 and 1000")
             config.name = f.get("name", "").strip()
             config.remote_rate = rate
-            config.public = "public" in f
-            config.admin_lan_only = "admin_lan_only" in f
+            if owner:
+                config.public = "public" in f
+                config.admin_lan_only = "admin_lan_only" in f
             config.developer = "developer" in f
             config.atlas = "atlas" in f
             config.metrics = "metrics" in f

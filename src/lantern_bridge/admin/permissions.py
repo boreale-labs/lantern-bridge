@@ -22,6 +22,9 @@ _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
         # The owner's: the operators, and what takes the whole bridge out or puts one in.
         (r"/admin/operators(/.*)?", "owner", False),
         (r"/admin/config/(export|import|backup)", "owner", False),
+        # Not a page: the two settings that decide who may reach the library and these pages (`public`,
+        # `admin_lan_only`). They are posted with the others; only the owner's form changes them.
+        (r"/admin/config/access", "owner", False),
         # An admin's: tying an account to a user of an AeroFoil, which holds the name of a secret
         (r"/admin/accounts/[^/]+/login(/remove)?", "admin", False),
         # A manager's: who may use the bridge, and the consoles that do.
