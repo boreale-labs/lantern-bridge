@@ -2,7 +2,10 @@
 # SPDX-License-Identifier: MIT
 """A load test on a big fake library: how long a first scan, the hashing, the catalog and a search take.
 
-    uv run python tools/bench.py [--titles 50000] [--keep]
+    uv run python tools/bench.py [--titles 50000] [--keep] [--json FILE] [--budget FILE]
+
+`--json` writes the figures to a file; `--budget` compares them to a budget file (tools/bench-budget.json) and exits
+with 1 when one is over, naming it. The nightly workflow (bench.yml) runs both.
 
 The library is made of tiny files named like real ones (a base game, most with an update, some with a DLC), in a
 temporary folder that is removed afterwards. The files are tiny on purpose: the figures are those of the bridge
@@ -12,6 +15,7 @@ temporary folder that is removed afterwards. The files are tiny on purpose: the 
 from __future__ import annotations
 
 import argparse
+import json
 import resource
 import shutil
 import sys
@@ -45,13 +49,30 @@ def make(root: Path, titles: int) -> int:
     return files
 
 
+def over_budget(figures: dict[str, float], budget_file: Path) -> int:
+    """Print each figure against its limit; 1 when one is over (or missing), 0 otherwise."""
+    limits: dict[str, float] = json.loads(budget_file.read_text(encoding="utf-8"))["limits"]
+    failed = 0
+    for name, limit in sorted(limits.items()):
+        value = figures.get(name)
+        if value is None or value > limit:
+            failed += 1
+            print(f"OVER BUDGET {name}: {value if value is not None else 'missing'} > {limit}")
+        else:
+            print(f"within budget {name}: {value:.2f} <= {limit}")
+    return 1 if failed else 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--titles", type=int, default=50_000)
     parser.add_argument("--batch", type=int, default=500, help="files hashed per pass")
     parser.add_argument("--keep", action="store_true", help="keep the temporary folder")
+    parser.add_argument("--json", type=Path, help="write the figures to this file")
+    parser.add_argument("--budget", type=Path, help="fail when a figure is over the limits of this file")
     args = parser.parse_args()
     work = Path(tempfile.mkdtemp(prefix="lantern-bench-"))
+    figures: dict[str, float] = {}
     try:
         began = time.perf_counter()
         files = make(work / "games", args.titles)
@@ -60,19 +81,23 @@ def main() -> int:
         runtime = Runtime(config, work / "state", BridgeLibrary(base="/api/lantern"))
         began = time.perf_counter()
         runtime.cycle(batch=args.batch)  # the first scan plus one batch of hashing
-        print(f"first scan + {args.batch} hashed: {time.perf_counter() - began:.1f}s")
+        figures["first_scan_s"] = time.perf_counter() - began
+        print(f"first scan + {args.batch} hashed: {figures['first_scan_s']:.1f}s")
         began, passes = time.perf_counter(), 0
         while runtime.index.counts()["pending"]:
             runtime.cycle(batch=args.batch)
             passes += 1
         took = time.perf_counter() - began
+        figures["hashing_s"] = took
         print(f"hashing the rest: {took:.1f}s in {passes} passes ({files / took:.0f} files/s, tiny files)")
         began = time.perf_counter()
         runtime.cycle(batch=args.batch)
-        print(f"a quiet pass (nothing changed): {time.perf_counter() - began:.2f}s")
+        figures["quiet_pass_s"] = time.perf_counter() - began
+        print(f"a quiet pass (nothing changed): {figures['quiet_pass_s']:.2f}s")
         began = time.perf_counter()
         catalog = runtime.browser.catalog()
-        print(f"catalog built: {time.perf_counter() - began:.2f}s, {len(catalog.titles)} titles")
+        figures["catalog_s"] = time.perf_counter() - began
+        print(f"catalog built: {figures['catalog_s']:.2f}s, {len(catalog.titles)} titles")
         for label, kw in (
             ("first page", {}),
             ("search 'harbor'", {"q": "harbor"}),
@@ -83,12 +108,20 @@ def main() -> int:
         ):
             began = time.perf_counter()
             page = search(catalog, **kw)  # type: ignore[arg-type]
-            print(f"{label}: {(time.perf_counter() - began) * 1000:.0f} ms ({page.total} results)")
+            ms = (time.perf_counter() - began) * 1000
+            figures["slowest_query_ms"] = max(figures.get("slowest_query_ms", 0.0), ms)
+            print(f"{label}: {ms:.0f} ms ({page.total} results)")
         state = work / "state"
         sizes = ", ".join(f"{p.name} {p.stat().st_size / 1e6:.1f} MB" for p in sorted(state.glob("*.sqlite3")))
         print(f"on disk: {sizes}")
-        print(f"peak memory: {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024:.0f} MiB")
+        figures["peak_memory_mib"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+        print(f"peak memory: {figures['peak_memory_mib']:.0f} MiB")
         runtime.stop()
+        figures["titles"] = float(args.titles)
+        if args.json:
+            args.json.write_text(json.dumps(figures, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        if args.budget:
+            return over_budget(figures, args.budget)
     finally:
         if args.keep:
             print(f"kept {work}")
