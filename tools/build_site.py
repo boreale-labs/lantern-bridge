@@ -211,7 +211,7 @@ def page_html(template: str, language: str, catalog: dict, lost: bool = False, o
         values["page"] = "bridge operations"
         # The guide's H1 is the page's title, already in the hero.
         without_title = re.sub(r"\A\s*# [^\n]*\n", "", operations, count=1)
-        values["body"] = md_page.to_html(without_title)
+        values["body"] = f'<div class="prose">{md_page.to_html(without_title)}</div>'
     return BRIDGE.links_out(fill(template, values))
 
 
