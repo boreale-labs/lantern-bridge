@@ -470,10 +470,27 @@ class Runtime:
             self.index, self.roots, threads=workers(self.config.hash_threads), limit=batch, on_hashed=hashed
         )
         self.stats.hashing_seconds += time.monotonic() - began
+        self._read_known(batch * 5)
         taken = self.projection.fetch_pictures()
         self.projection.refresh()
         self.pulse.bump()
         return done + taken
+
+    def _read_known(self, limit: int) -> None:
+        """Read the packages already hashed (by an older bridge, or whose facts were forgotten): at most `limit`
+        a pass, so that a big library is read over several passes without stalling the hashing."""
+        store = package_facts.STORE
+        if store is None:
+            return
+        taken = 0
+        for row in self.index.hashed():
+            root = self.roots.get(row.source)
+            if root is None or store.get(str(root / row.path), row.size, row.mtime_ns)[0]:
+                continue
+            if taken >= limit:
+                break
+            package_facts.facts_of(root, row.path, row.size, row.mtime_ns, read_now=True)
+            taken += 1
 
     def check_index(self, now: float | None = None) -> list[str]:
         """Check the index file once a day; returns what is wrong (the last answer between two runs)."""

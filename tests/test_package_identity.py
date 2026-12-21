@@ -200,3 +200,18 @@ def test_the_findings_list_a_name_that_contradicts_its_package(tmp_path: Path) -
     issues = [i for i in catalog.issues() if i.kind == "name_conflict"]
     assert len(issues) == 1 and issues[0].title_id == APP
     assert "The name says another file than the package" in client.get("/admin/library/checks").text
+
+
+def test_a_file_hashed_before_its_facts_were_kept_is_read_at_a_later_pass(tmp_path: Path) -> None:
+    from test_admin import _admin, _client
+
+    client = _admin(_client(tmp_path, sources=True))
+    games = tmp_path / "games"
+    write(games, "Old [0100FFFF00010000][v1].nsp", [("a.cnmt.xml", XML % 1), ("x.nca", NCA)])
+    runtime = client.app.state.runtime  # type: ignore[attr-defined]
+    runtime.cycle(batch=30)
+    assert facts.STORE is not None
+    facts.STORE.forget([str(games / "Old [0100FFFF00010000][v1].nsp")])  # as a bridge from before this version
+    runtime.cycle(batch=30, scan=False)
+    runtime.browser.forget()
+    assert [i.kind for i in runtime.browser.catalog().issues()] == ["name_conflict"]
