@@ -189,6 +189,8 @@ class Releases:
     _lock: threading.RLock = field(default_factory=threading.RLock)
     _wake: threading.Event = field(default_factory=threading.Event)
     _newer_schema: bool = False
+    _extra: dict[str, Any] = field(default_factory=dict)  # what the file holds beside what is known: kept when written
+    _extra_rows: dict[str, dict[str, Any]] = field(default_factory=dict)
     folder: Path = field(init=False)
 
     def __post_init__(self) -> None:
@@ -222,10 +224,12 @@ class Releases:
         if not isinstance(data.get("schema"), int) or data["schema"] > SCHEMA:
             self._newer_schema = True
             return
+        self._extra = {k: v for k, v in data.items() if k not in ("schema", "repos")}
         for repo, row in data["repos"].items():
             if not isinstance(row, dict) or repo not in {r.repo for r in self.repos}:
                 continue
             known = {k: row[k] for k in Watch.__slots__ if k in row and k != "repo"}
+            self._extra_rows[repo] = {k: v for k, v in row.items() if k not in Watch.__slots__}
             try:
                 self.watches[repo] = Watch(repo=repo, **known)
             except TypeError:
@@ -236,11 +240,14 @@ class Releases:
     def _save(self) -> None:
         if self._newer_schema:
             return  # a file written by a newer bridge is left as it is
-        rows = {w.repo: {k: getattr(w, k) for k in Watch.__slots__ if k != "repo"} for w in self.watches.values()}
+        rows = {
+            w.repo: {**self._extra_rows.get(w.repo, {}), **{k: getattr(w, k) for k in Watch.__slots__ if k != "repo"}}
+            for w in self.watches.values()
+        }
         try:
             self.folder.mkdir(parents=True, exist_ok=True)
             tmp = self.path.with_name("state.json.tmp")
-            tmp.write_text(json.dumps({"schema": SCHEMA, "repos": rows}), encoding="utf-8")
+            tmp.write_text(json.dumps({**self._extra, "schema": SCHEMA, "repos": rows}), encoding="utf-8")
             tmp.replace(self.path)
         except OSError as error:
             log.warning("the homebrew state could not be written: %s", error.strerror or error)

@@ -312,6 +312,39 @@ def test_a_newer_file_is_not_read_nor_written(tmp_path: Path) -> None:
     assert path.read_bytes() == before
 
 
+def test_what_a_file_holds_beside_what_is_known_is_kept_when_it_is_written(tmp_path: Path) -> None:
+    path = _file(tmp_path, {"schema": 2, "operators": [], "from_a_later_version": {"a": 1}})
+    store = AdminStore(path)
+    code = store.setup_code()
+    assert code is not None and store.create(code, "boss", PASSWORD) is None
+    written = json.loads(path.read_text(encoding="utf-8"))
+    assert written["from_a_later_version"] == {"a": 1} and [o["name"] for o in written["operators"]] == ["boss"]
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        json.dumps({"schema": 3, "operators": [{"name": "x", "role": "owner"}]}),
+        json.dumps({"schema": True, "operators": []}),
+        json.dumps({"schema": 0, "operators": []}),
+        "{ not json",
+        "[1, 2]",
+    ],
+)
+def test_a_file_that_cannot_be_used_leaves_the_bridge_up_and_the_pages_off(tmp_path: Path, content: str) -> None:
+    state = tmp_path / "state"
+    state.mkdir()
+    path = state / "admin.json"
+    path.write_text(content, encoding="utf-8")
+    client = _client(tmp_path)  # the bridge starts
+    assert client.app.state.admin.locked  # type: ignore[attr-defined]
+    assert client.get("/healthz").status_code == 200  # and goes on serving
+    for url in ("/admin/", "/admin/setup", "/admin/login"):
+        assert client.get(url).status_code == 503
+    assert client.post("/admin/setup", data={"code": "AAAA-BBBB", "name": "x", "password": PASSWORD}).status_code == 503
+    assert path.read_text(encoding="utf-8") == content  # nobody was set up over it, nothing was written
+
+
 def test_an_unknown_role_or_name_opens_nothing(tmp_path: Path) -> None:
     owner = _admin(_client(tmp_path))
     store = AdminStore(tmp_path / "state" / "admin.json")

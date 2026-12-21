@@ -191,6 +191,19 @@ def test_a_state_of_a_newer_schema_is_not_read_and_not_written_over(tmp_path: Pa
     assert json.loads(state.read_text())["schema"] == 99  # left as the newer bridge wrote it
 
 
+def test_what_the_state_holds_beside_what_is_known_is_kept_when_it_is_written(tmp_path: Path) -> None:
+    fake = Fake()
+    _releases(tmp_path, fake).check(HomebrewRepo("someone/tool"))
+    state = tmp_path / "homebrew" / "state.json"
+    data = json.loads(state.read_text())
+    data["from_a_later_version"] = {"a": 1}
+    data["repos"]["someone/tool"]["later_field"] = "kept"
+    state.write_text(json.dumps(data))
+    _releases(tmp_path, fake).check(HomebrewRepo("someone/tool"))  # read, then written again
+    again = json.loads(state.read_text())
+    assert again["from_a_later_version"] == {"a": 1} and again["repos"]["someone/tool"]["later_field"] == "kept"
+
+
 def test_the_manifest_of_the_project_names_it(tmp_path: Path) -> None:
     fake, library = Fake(), MemoryLibrary()
     fake.manifest = {"id": "org.example.cooltool", "name": "Cool Tool", "kind": "emulator", "summary": "Does it"}
