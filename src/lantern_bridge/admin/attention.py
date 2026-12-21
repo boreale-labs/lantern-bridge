@@ -80,6 +80,11 @@ def collect(runtime: Runtime, waiting: int, restart: bool, paired: int | None = 
         )
     if waiting:
         items.append(Item(INFO, "Devices are waiting to be paired", str(waiting), "/admin/pairings", "Pairings"))
+    behind = sum(1 for t in runtime.browser.catalog().titles.values() if t.update_exists)
+    if behind:
+        items.append(
+            Item(INFO, "Newer versions exist than the library holds", str(behind), "/admin/library", "Library")
+        )
     updates = runtime.updates
     if updates is not None and updates.available:
         items.append(

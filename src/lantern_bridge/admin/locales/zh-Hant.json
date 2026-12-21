@@ -109,8 +109,6 @@
  "votes": "票",
  "Wikidata item": "Wikidata 項目",
  "Atlas: fill in genres, developer, publisher, release date, players and tags (the bridge fetches one public file once a day)": "Atlas：補齊類型、開發商、發行商、發行日期、玩家人數與標籤（橋接器每天取得一個公開檔案）",
- "Atlas images: take the covers and artworks Atlas names from IGDB once, and serve them from this bridge (no console or phone ever calls IGDB)": "Atlas 圖片:從 IGDB 一次性取得 Atlas 指向的封面與插畫,並由此橋接器提供(主機與手機都不會連線到 IGDB)",
- "Atlas images: size of the folder, at most (MiB)": "Atlas 圖片:資料夾容量上限(MiB)",
  "fetched": "已取得",
  "Not fetched yet.": "尚未取得。",
  "last attempt failed": "上次嘗試失敗",
@@ -735,5 +733,12 @@
  "Languages": "語言",
  "Icon": "圖示",
  "Banner": "橫幅",
+ "Newest version known": "已知最新版本",
+ "update out": "有可用更新",
+ "Newer versions exist than the library holds": "存在比資料庫更新的版本",
+ "The library holds up to v{version}; titledb lists {count} versions, through Atlas": "資料庫最高為 v{version}；titledb 透過 Atlas 列出 {count} 個版本",
+ "Edition of the game Atlas knows as": "Atlas 所識別遊戲的版本，其 ID 為",
+ "Atlas images: take the covers and artworks Atlas names from IGDB once, and serve them from this bridge (no console or phone ever calls IGDB)": "Atlas 圖片:從 IGDB 一次性取得 Atlas 指向的封面與插畫,並由此橋接器提供(主機與手機都不會連線到 IGDB)",
+ "Atlas images: size of the folder, at most (MiB)": "Atlas 圖片:資料夾容量上限(MiB)",
  "images": "張圖片"
 }

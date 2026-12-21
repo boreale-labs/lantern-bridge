@@ -109,8 +109,6 @@
  "votes": "stemmen",
  "Wikidata item": "Wikidata-item",
  "Atlas: fill in genres, developer, publisher, release date, players and tags (the bridge fetches one public file once a day)": "Atlas: genres, ontwikkelaar, uitgever, releasedatum, spelers en tags aanvullen (de bridge haalt één keer per dag een openbaar bestand op)",
- "Atlas images: take the covers and artworks Atlas names from IGDB once, and serve them from this bridge (no console or phone ever calls IGDB)": "Atlas-afbeeldingen: de covers en artworks die Atlas noemt één keer bij IGDB ophalen en vanaf deze bridge aanbieden (geen console of telefoon roept IGDB aan)",
- "Atlas images: size of the folder, at most (MiB)": "Atlas-afbeeldingen: maximale grootte van de map (MiB)",
  "fetched": "opgehaald",
  "Not fetched yet.": "Nog niet opgehaald.",
  "last attempt failed": "laatste poging mislukt",
@@ -735,5 +733,12 @@
  "Languages": "Talen",
  "Icon": "Pictogram",
  "Banner": "Banner",
+ "Newest version known": "Nieuwste bekende versie",
+ "update out": "update beschikbaar",
+ "Newer versions exist than the library holds": "Er bestaan nieuwere versies dan die van de bibliotheek",
+ "The library holds up to v{version}; titledb lists {count} versions, through Atlas": "De bibliotheek heeft tot v{version}; titledb noemt {count} versies, via Atlas",
+ "Edition of the game Atlas knows as": "Editie van de game die Atlas kent als",
+ "Atlas images: take the covers and artworks Atlas names from IGDB once, and serve them from this bridge (no console or phone ever calls IGDB)": "Atlas-afbeeldingen: de covers en artworks die Atlas noemt één keer bij IGDB ophalen en vanaf deze bridge aanbieden (geen console of telefoon roept IGDB aan)",
+ "Atlas images: size of the folder, at most (MiB)": "Atlas-afbeeldingen: maximale grootte van de map (MiB)",
  "images": "afbeeldingen"
 }

@@ -109,8 +109,6 @@
  "votes": "votos",
  "Wikidata item": "Item do Wikidata",
  "Atlas: fill in genres, developer, publisher, release date, players and tags (the bridge fetches one public file once a day)": "Atlas: preencher géneros, programador, editora, data de lançamento, jogadores e etiquetas (a ponte obtém um ficheiro público uma vez por dia)",
- "Atlas images: take the covers and artworks Atlas names from IGDB once, and serve them from this bridge (no console or phone ever calls IGDB)": "Imagens do Atlas: obter uma vez as capas e ilustrações que o Atlas indica no IGDB e servi-las a partir desta ponte (nenhuma consola nem telemóvel chama o IGDB)",
- "Atlas images: size of the folder, at most (MiB)": "Imagens do Atlas: tamanho máximo da pasta (MiB)",
  "fetched": "obtido",
  "Not fetched yet.": "Ainda não obtido.",
  "last attempt failed": "a última tentativa falhou",
@@ -735,5 +733,12 @@
  "Languages": "Idiomas",
  "Icon": "Ícone",
  "Banner": "Faixa",
+ "Newest version known": "Versão mais recente conhecida",
+ "update out": "atualização disponível",
+ "Newer versions exist than the library holds": "Existem versões mais recentes do que as da biblioteca",
+ "The library holds up to v{version}; titledb lists {count} versions, through Atlas": "A biblioteca tem até v{version}; o titledb lista {count} versões, através do Atlas",
+ "Edition of the game Atlas knows as": "Edição do jogo que o Atlas conhece como",
+ "Atlas images: take the covers and artworks Atlas names from IGDB once, and serve them from this bridge (no console or phone ever calls IGDB)": "Imagens do Atlas: obter uma vez as capas e ilustrações que o Atlas indica no IGDB e servi-las a partir desta ponte (nenhuma consola nem telemóvel chama o IGDB)",
+ "Atlas images: size of the folder, at most (MiB)": "Imagens do Atlas: tamanho máximo da pasta (MiB)",
  "images": "imagens"
 }

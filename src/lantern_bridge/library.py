@@ -225,6 +225,7 @@ class Projection:
             "name",
             (from_source, sheet.name if sheet else None),
             ("atlas", known.name if known else None),
+            ("titledb", self.atlas.title_name(title_id) if self.atlas is not None else None),
             ("filename", name),
         )
         genres = pick(
@@ -238,6 +239,8 @@ class Projection:
             ("atlas", _tags(known.tags) if known else None),
         )
         players = _players(known)
+        if players is None and self.atlas is not None and (most := self.atlas.player_count(title_id)) is not None:
+            players = Players(min=1, max=most, online=None)  # titledb knows how many play at once, not how
         if players is not None:
             origin["players"] = "atlas"
         if known is not None and known.qid:
@@ -256,6 +259,10 @@ class Projection:
                 icon, origin["icon"] = cover, "atlas"
             if banner is None and known.art and (art := self._atlas_pictures.get(("art", known.art))):
                 banner, origin["banner"] = art, "atlas"
+        languages = list(sheet.languages) if sheet is not None and sheet.languages else []
+        if not languages and self.atlas is not None and (listed := self.atlas.languages(title_id)):
+            languages = list(listed)
+            origin["languages"] = "atlas"
         title = Title(
             platform="switch",
             title_id=title_id,
@@ -281,7 +288,7 @@ class Projection:
             tags=tags or None,
             players=players,
             atlas=known.qid if known else None,
-            languages=(list(sheet.languages) or None) if sheet else None,
+            languages=languages or None,
             icon=icon,
             banner=banner,
             screenshots=shots or None,
