@@ -685,7 +685,7 @@
  "Your password is managed by your single sign-on.": "Ваш пароль управляется единым входом.",
  "Sign-in refused": "Вход отклонён",
  "NUP files": "Файлы NUP",
- "Decrypted dumps for a launcher on the console's SD card. A complete, valid one is served as an app of format nup (the client places it, nothing is installed); a NUP split into parts is only listed. The console is guessed from the title id (01… Switch 1, 04… Switch 2).": "Расшифрованные дампы для лаунчера на SD-карте консоли. Полный и корректный NUP отдаётся как приложение формата nup (клиент кладёт его на карту, ничего не устанавливается); NUP, разбитый на части, только показывается в списке. Консоль определяется по id названия (01… Switch 1, 04… Switch 2).",
+ "Decrypted dumps for a launcher on the console's SD card. A complete, valid one is served as an app of format nup (the client places it, nothing is installed); a NUP split into parts (.nup.001, .nup.002…) is served as one file once all its parts are there. The console is guessed from the title id (01… Switch 1, 04… Switch 2).": "Расшифрованные дампы для лаунчера на SD-карте консоли. Полный и корректный NUP отдаётся как приложение формата nup (клиент кладёт его на карту, ничего не устанавливается); NUP, разбитый на части (.nup.001, .nup.002…), отдаётся как один файл, когда все части на месте. Консоль определяется по id названия (01… Switch 1, 04… Switch 2).",
  "All consoles": "Все консоли",
  "Console": "Консоль",
  "Contents": "Содержимое",

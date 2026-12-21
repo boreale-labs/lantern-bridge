@@ -14,7 +14,8 @@ from pathlib import Path
 from lantern.server.file_index import Entry, IndexStore, scan
 
 from lantern_bridge.compress import WORK
-from lantern_bridge.nup import identify_row
+from lantern_bridge.nup import identify_row, is_first_part
+from lantern_bridge.nup import stat_of as nup_stat_of
 from lantern_bridge.split import classify, parts_of, sha256_of, stat_of, total
 
 #: What looks like a Switch package but that the name does not identify is reported, a few at most
@@ -44,6 +45,13 @@ def scan_packages(
             cut.setdefault(part[0], []).append(entry)
             continue
         lower = entry.path.lower()
+        if is_first_part(lower):
+            # A NUP split in parts is one file of the library: its size is the parts' together, its date the newest.
+            try:
+                size, mtime_ns = nup_stat_of(root / entry.path)
+            except OSError:
+                continue
+            entry = Entry(entry.path, size, mtime_ns, entry.priority)  # noqa: PLW2901
         if lower.endswith((".nup", ".nup.001")) and nups is not None and len(nups) < IGNORED_LIMIT:
             nups.append((entry.path, entry.size, entry.mtime_ns))
         identity = identify_row(root, entry.path, entry.size, entry.mtime_ns)
@@ -89,9 +97,11 @@ def hash_many(
     on_hashed: Callable[[str, str], object] | None = None,
     should_stop: Callable[[], bool] | None = None,
 ) -> int:
-    """`hash_pending` with several files read at once (hashlib lets go of the interpreter while it hashes, so the
-    threads run on as many cores). A file that changed while it was read stays pending, as there; `on_hashed` is
-    called one at a time."""
+    """`hash_pending` of the SDK (the parts of a split package hashed end to end) with several files read at once.
+
+    hashlib lets go of the interpreter while it hashes, so the threads run on as many cores. A file that changed
+    while it was read stays pending, as there; `on_hashed` is called one at a time."""
+    threads = max(1, threads)
     rows = store.pending(limit, tuple(roots))
     lock = threading.Lock()
 

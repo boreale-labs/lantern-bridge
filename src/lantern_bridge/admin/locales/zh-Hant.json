@@ -685,7 +685,7 @@
  "Your password is managed by your single sign-on.": "您的密碼由單一登入管理。",
  "Sign-in refused": "登入被拒絕",
  "NUP files": "NUP 檔案",
- "Decrypted dumps for a launcher on the console's SD card. A complete, valid one is served as an app of format nup (the client places it, nothing is installed); a NUP split into parts is only listed. The console is guessed from the title id (01… Switch 1, 04… Switch 2).": "供主機 SD 卡上啟動器使用的已解密傾印。完整且有效的 NUP 會作為 nup 格式的應用程式提供（用戶端只負責放置，不會安裝）；分成多個部分的 NUP 只列出。主機類型依遊戲 id 推斷（01… 為 Switch 1，04… 為 Switch 2）。",
+ "Decrypted dumps for a launcher on the console's SD card. A complete, valid one is served as an app of format nup (the client places it, nothing is installed); a NUP split into parts (.nup.001, .nup.002…) is served as one file once all its parts are there. The console is guessed from the title id (01… Switch 1, 04… Switch 2).": "供主機 SD 卡上啟動器使用的已解密傾印。完整且有效的 NUP 會作為 nup 格式的應用程式提供（用戶端只負責放置，不會安裝）；分成多個部分的 NUP（.nup.001、.nup.002…）在所有部分到齊後會作為一個檔案提供。主機類型依遊戲 id 推斷（01… 為 Switch 1，04… 為 Switch 2）。",
  "All consoles": "所有主機",
  "Console": "主機",
  "Contents": "內容",

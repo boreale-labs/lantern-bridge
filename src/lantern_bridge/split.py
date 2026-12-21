@@ -121,8 +121,9 @@ def stat_of(root: Path, path: str) -> tuple[int, int]:
     """(size, mtime_ns) of a file of a source: for the first part of a cut package, of all its parts together.
     Raises OSError when the file, or a part, is gone or the set is not complete any more."""
     if not is_head(path):
-        info = root.joinpath(*path.split("/")).stat()
-        return info.st_size, info.st_mtime_ns
+        from lantern_bridge import nup  # here: nup needs identify, which needs this module
+
+        return nup.stat_of(root.joinpath(*path.split("/")))  # a file, or the parts of a split NUP
     parts = parts_of(root, path)
     if parts is None:
         raise FileNotFoundError(path)
@@ -156,10 +157,9 @@ def sha256_of(root: Path, path: str) -> str:
     """The SHA-256 of a file of a source, of the parts end to end for the first part of a cut package."""
     digest = hashlib.sha256()
     if not is_head(path):
-        with root.joinpath(*path.split("/")).open("rb") as handle:
-            while chunk := handle.read(_READ):
-                digest.update(chunk)
-        return digest.hexdigest()
+        from lantern_bridge import nup
+
+        return nup.sha256_of(root.joinpath(*path.split("/")))
     parts = parts_of(root, path)
     if parts is None:
         raise FileNotFoundError(path)

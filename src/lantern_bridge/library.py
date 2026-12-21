@@ -21,7 +21,7 @@ from lantern.server.library import MemoryLibrary
 
 from lantern_bridge.atlas import Atlas, genres_of
 from lantern_bridge.identify import Identity
-from lantern_bridge.nup import identify_row
+from lantern_bridge.nup import identify_row, is_first_part, part_files, read_parts
 from lantern_bridge.sources.ownfoil import Ownfoil, Picture, Sheet
 from lantern_bridge.sources.tinfoil import Shop, UpstreamError
 from lantern_bridge.split import is_head, parts_of, read_range
@@ -87,16 +87,25 @@ class Projection:
     def _file(self, row: Row, sha256: str) -> FileRef | None:
         """How the bytes of a row are served: from its folder, or relayed from its shop."""
         if (root := self.roots.get(row.source)) is not None:
+            file = root / row.path
             if is_head(row.path):  # a package cut in parts: one file, read across them
-                parts = parts_of(root, row.path)
-                if parts is None or sum(p.size for p in parts) != row.size:
+                cut = parts_of(root, row.path)
+                if cut is None or sum(p.size for p in cut) != row.size:
                     return None  # a part is missing or changed since the scan: the next one says
 
                 def across(first: int, length: int) -> Iterator[bytes]:
-                    return read_range(root, parts, first, length)
+                    return read_range(root, cut, first, length)
 
                 return FileRef("", row.size, sha256, read=across)
-            return FileRef(str(root / row.path), row.size, sha256)
+            if is_first_part(row.path):
+                # A split NUP is served as one file, its parts end to end (read on demand, not cut into chunks).
+                parts = part_files(file)
+
+                def read_split(first: int, length: int) -> Iterator[bytes]:
+                    return read_parts(parts, first, length)
+
+                return FileRef("", row.size, sha256, read=read_split)
+            return FileRef(str(file), row.size, sha256)
         if (shop := self.shops.get(row.source)) is not None:
             path = row.path
 

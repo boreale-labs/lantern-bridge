@@ -123,7 +123,7 @@
   "faq_5_q": "Wie kan mijn bibliotheek lezen?",
   "faq_5_a": "Alleen apparaten die je hebt gekoppeld: een nieuw apparaat voert een code in die met het commando invite is gemaakt, en tot dan staat alleen de handshake open. Iedereen laten lezen is een instelling, niet aanbevolen buiten een vertrouwd netwerk.",
   "faq_6_q": "Serveert het ook NUP-bestanden?",
-  "faq_6_a": "Ja. Een volledige, geldige NUP wordt aangeboden als app met formaat nup die een launcher op de SD-kaart van de console nodig heeft: de client zet hem in de map Games en er wordt niets geïnstalleerd. De bridge leest id, versie en naam van het spel uit het bestand zelf, niet uit de bestandsnaam. Een NUP in delen wordt getoond maar niet geserveerd.",
+  "faq_6_a": "Ja. Een volledige, geldige NUP wordt aangeboden als app met formaat nup die een launcher op de SD-kaart van de console nodig heeft: de client zet hem in de map Games en er wordt niets geïnstalleerd. De bridge leest id, versie en naam van het spel uit het bestand zelf, niet uit de bestandsnaam. Een NUP in delen (.nup.001, .nup.002…) wordt als één bestand geserveerd zodra alle delen er zijn.",
   "accounts_title": "Wie mag wat",
   "accounts_lede": "Meerdere mensen kunnen de bridge beheren, en elke speler krijgt een account met alleen de rechten die u kiest. Alles staat op de beheerpagina's, en vanaf een terminal op een machine zonder browser. De namen hieronder zijn verzonnen.",
   "acc_ops_t": "Operators en rollen",
