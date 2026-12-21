@@ -88,7 +88,16 @@ def state(runtime: Runtime, now: float | None = None) -> dict[str, Any]:
             for s in runtime.config.sources
         ],
         "uptime": int((time.time() if now is None else now) - stats.started),
+        # The index file: `ok` while it reads sound, `rebuilt` when a damaged one was set aside at start.
+        "index": {"ok": not runtime.index_problems, "rebuilt": runtime.index_aside is not None},
     }
+    if (schedule := runtime.backups) is not None:  # only when scheduled backups are on
+        last = schedule.last()
+        document["backup"] = {
+            "last": None if last is None else int(last),  # when the newest archive was written (epoch seconds)
+            "ok": schedule.error is None,  # false while the last attempt has failed
+            "count": schedule.count(),
+        }
     if updates is not None and updates.checked is not None:  # only when the settings allow the check
         document["update"] = {"available": updates.available, "latest": updates.latest}
     return document

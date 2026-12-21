@@ -216,3 +216,20 @@ def test_each_journal_line_is_published_as_it_happens_and_the_state_counts_the_p
     runtime.history.listeners.append(boom)
     runtime.history.event("scan")  # a failing listener never reaches the caller
     assert runtime.history.events(1)[0].kind == "scan"
+
+
+def test_the_state_says_whether_the_index_is_sound_and_when_the_last_backup_was_made(tmp_path: Path) -> None:
+    runtime = _runtime(tmp_path)
+    doc = state(runtime)
+    assert doc["index"] == {"ok": True, "rebuilt": False}
+    assert "backup" not in doc  # scheduled backups are off: nothing to say
+    runtime.index_problems = ["a row is wrong"]
+    assert state(runtime)["index"]["ok"] is False
+    runtime.index_problems = []
+    runtime.index_aside = tmp_path / "index.sqlite3.corrupt-1"
+    assert state(runtime)["index"] == {"ok": True, "rebuilt": True}
+    runtime.index_aside = None
+    runtime.backups = SimpleNamespace(last=lambda: 1_700_000_000.4, error="disk full", count=lambda: 3)  # type: ignore[assignment]
+    assert state(runtime)["backup"] == {"last": 1_700_000_000, "ok": False, "count": 3}
+    runtime.backups = SimpleNamespace(last=lambda: None, error=None, count=lambda: 0)  # type: ignore[assignment]
+    assert state(runtime)["backup"] == {"last": None, "ok": True, "count": 0}
