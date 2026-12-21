@@ -22,6 +22,7 @@ from lantern.uid import check_uid, new_uid
 
 SCHEMA = 1
 DEFAULT_NAME = "Lantern bridge"
+MOTD_LENGTH = 500  # characters of the message of the day
 
 
 class ConfigError(ValueError):
@@ -268,6 +269,12 @@ class Config:
     admin_hosts: list[str] = field(default_factory=list)
     # Reverse proxies whose `X-Forwarded-For` and `X-Forwarded-Proto` are believed, as networks.
     trusted_proxies: list[str] = field(default_factory=list)
+    # The key of the HTTPS certificate the proxy serves, whose short fingerprint the approval page shows next to the
+    # code (spec § 5.3): the PEM file, read again each time, or the SHA-256 of the key (hex). One or the other.
+    tls_certificate: str | None = None
+    tls_spki: str | None = None
+    # A message for people, which the Lantern apps show in their catalog (the handshake's `motd`). None: no message.
+    motd: str | None = None
     mqtt: Mqtt | None = None
     # The scheduled backup: off by default.
     backup: BackupPlan = field(default_factory=BackupPlan)
@@ -325,6 +332,9 @@ class Config:
         for key in ("admin_allow", "admin_hosts", "trusted_proxies"):
             if getattr(self, key):
                 data[key] = list(getattr(self, key))
+        for key in ("tls_certificate", "tls_spki", "motd"):
+            if getattr(self, key) is not None:
+                data[key] = getattr(self, key)
         if self.mqtt is not None:
             data["mqtt"] = self.mqtt.table()
         if self.backup != BackupPlan():
@@ -390,6 +400,31 @@ def parse_list(raw: object, key: str, *, networks: bool = False) -> list[str]:
             except ValueError as error:
                 raise ConfigError(f"`{key}`: {item!r} is not an address or a network (like 192.168.1.0/24)") from error
     return items
+
+
+def parse_motd(raw: object) -> str | None:
+    """The message of the day, tidied on one line, or None (an empty text is none)."""
+    if raw is None:
+        return None
+    if not isinstance(raw, str):
+        raise ConfigError("`motd` must be a text")
+    text = " ".join(raw.split())
+    if len(text) > MOTD_LENGTH or not text.isprintable():
+        raise ConfigError(f"`motd` must be a plain text of {MOTD_LENGTH} characters at most")
+    return text or None
+
+
+def parse_tls(certificate: object, spki: object) -> tuple[str | None, str | None]:
+    """Where the server's TLS key is read (`tls_certificate`, `tls_spki`)."""
+    if certificate is not None and spki is not None:
+        raise ConfigError("`tls_certificate` and `tls_spki` say the same thing: keep one")
+    if certificate is not None and (not isinstance(certificate, str) or not Path(certificate).is_absolute()):
+        raise ConfigError("`tls_certificate` must be the full path of a PEM file")
+    if spki is not None:
+        spki = spki.replace(":", "").strip().lower() if isinstance(spki, str) else ""
+        if not re.fullmatch(r"[0-9a-f]{64}", spki):
+            raise ConfigError("`tls_spki` must be the SHA-256 of the key, 64 hexadecimal digits")
+    return certificate, spki
 
 
 def parse_webhook(raw: object, key: str = "webhook") -> str | None:
@@ -587,6 +622,9 @@ def _parse(data: dict[str, Any]) -> Config:
         "admin_allow",
         "admin_hosts",
         "trusted_proxies",
+        "tls_certificate",
+        "tls_spki",
+        "motd",
         "mqtt",
         "backup",
         "sign_in",
@@ -652,6 +690,8 @@ def _parse(data: dict[str, Any]) -> Config:
     admin_allow = parse_list(data.get("admin_allow"), "admin_allow", networks=True)
     admin_hosts = parse_list(data.get("admin_hosts"), "admin_hosts")
     trusted_proxies = parse_list(data.get("trusted_proxies"), "trusted_proxies", networks=True)
+    tls_certificate, tls_spki = parse_tls(data.get("tls_certificate"), data.get("tls_spki"))
+    motd = parse_motd(data.get("motd"))
     mqtt = parse_mqtt(data.get("mqtt"))
     backup = parse_backup(data.get("backup"))
     sign_in = parse_sign_in(data.get("sign_in"), trusted_proxies)
@@ -741,6 +781,9 @@ def _parse(data: dict[str, Any]) -> Config:
         admin_allow=admin_allow,
         admin_hosts=admin_hosts,
         trusted_proxies=trusted_proxies,
+        tls_certificate=tls_certificate,
+        tls_spki=tls_spki,
+        motd=motd,
         webhook=webhook,
         notify=notify,
         sources=sources,

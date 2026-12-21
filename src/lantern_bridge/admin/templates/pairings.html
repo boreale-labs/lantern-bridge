@@ -3,23 +3,11 @@
 {% block body %}
 <h1 id="pairings" data-waiting="{{ waiting | length }}">{{ _("Pairings") }}</h1>
 <p class="lede">{{ _("A device that asks to pair shows a code. Check that it is the code on its screen, then approve it for an account.") }}</p>
+{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 <datalist id="users">{% for u in users %}<option value="{{ u }}">{% endfor %}</datalist>
 {% for p in waiting %}
-<article class="card glow">
-  <h2>{{ p.device }}</h2>
-  <p>{{ _("Code") }} <code class="code">{{ p.code }}</code></p>
-  {% if p.key %}<p>{{ _("Key") }} <code class="code">{{ fingerprint(p.key) }}</code> <span class="dim small">{{ _("Compare the code and the key with the ones the console shows before you approve.") }}</span></p>{% endif %}
-  <p class="muted">{{ _("asked at") }} {{ p.created }} · {{ _("expires") }} {{ p.expires }}</p>
-  <p>{{ _("Wants") }}: {{ p.scopes | join(", ") }}</p>
-  <form method="post" action="/admin/pairings/{{ p.id }}" class="row">
-    <input type="hidden" name="csrf" value="{{ session.csrf }}">
-    <label>{{ _("Account") }} <input name="user" list="users" value="{{ users[0] if users else 'family' }}" maxlength="64" required></label>
-    <label>{{ _("If new, its rights") }} <select name="preset">{% for key in ["full", "child", "guest"] %}<option value="{{ key }}">{{ preset_labels[key] }}</option>{% endfor %}</select></label>
-    <button name="decision" value="approve">{{ _("Approve") }}</button>
-    <button name="decision" value="refuse" class="danger">{{ _("Refuse") }}</button>
-  </form>
-</article>
+{% include "_pairing.html" %}
 {% else %}
 <p class="card muted">{{ _("Nothing is waiting. Open Lantern on a device and pick this server to pair it.") }}</p>
 {% endfor %}

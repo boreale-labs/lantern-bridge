@@ -33,7 +33,11 @@ def build(root: Path):  # type: ignore[no-untyped-def]
     tool.write_text("import sys\nsys.exit(0)\n")
     compress.find_tool = lambda: str(tool)
     config = Config(
-        uid=new_uid(), name="Browser tests", atlas=False, sources=[FolderSource("games", games, writable=True)]
+        uid=new_uid(),
+        name="Browser tests",
+        atlas=False,
+        tls_spki="3f9a1c07b2e455d0" + "ab" * 24,
+        sources=[FolderSource("games", games, writable=True)],
     )
     app = make_app(config, root / "state", run=False)
     store = app.state.admin

@@ -12,11 +12,11 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, Response
-from lantern.server import LanternApp, SqliteAccounts
+from lantern.server import LanternApp, ServerRequest, ServerResponse, SqliteAccounts
 from lantern.server.fastapi import include
 
 from lantern_bridge import health
-from lantern_bridge.admin import Admin, mount
+from lantern_bridge.admin import Admin, mount, netguard
 from lantern_bridge.admin.auth import AdminStore
 from lantern_bridge.admin.i18n import translator
 from lantern_bridge.announce import Announcer
@@ -56,6 +56,11 @@ def make_app(
     )
 
 
+def _no_page(_: ServerRequest) -> ServerResponse:
+    """The SDK asks for a page of ours instead of its fallback; its adapter then leaves `/pair` to the application."""
+    raise RuntimeError("/pair is a route of the application")
+
+
 def _build(
     config: Config,
     state_dir: Path,
@@ -84,6 +89,8 @@ def _build(
         saves=runtime.saves,
         encrypted_saves=False,  # the AeroFoil keeps plain zip archives
         requests=runtime.requests,
+        motd=config.motd,
+        pair_page=_no_page,  # the bridge's own, below: it signs the operator in and approves
     )
     runtime.answer_request = lantern.answer_request
     if config.announce:
@@ -97,6 +104,7 @@ def _build(
 
     runtime.traffic.identify = identify
     app.add_middleware(TrafficMiddleware, traffic=runtime.traffic)
+    app.add_middleware(netguard.ForwardedScheme, trusted=netguard.parse_networks(config.trusted_proxies))
     app.state.admin = store
     app.state.logs = ring
 
@@ -117,6 +125,11 @@ def _build(
         if "text/html" not in request.headers.get("accept", ""):
             raise HTTPException(404)
         return pages.home(request, health.overall(health.run(runtime)))
+
+    @app.get("/pair", include_in_schema=False)
+    async def pair(request: Request) -> Response:
+        """Where a device's QR code leads (`verify` and `verify_complete`, spec § 5.2)."""
+        return pages.pair(request)
 
     @app.get("/metrics", include_in_schema=False)
     async def metrics_page(request: Request) -> Response:

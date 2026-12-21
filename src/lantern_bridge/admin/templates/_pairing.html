@@ -1,0 +1,17 @@
+<article class="card glow pairing">
+  <h2>{{ p.device }}</h2>
+  <dl class="compare">
+    <div><dt>{{ _("Code") }}</dt><dd><code class="code">{{ p.code }}</code></dd></div>
+    <div><dt>{{ _("This server's key") }}</dt><dd>{% if server_key %}<code class="code">{{ server_key }}</code>{% else %}<span class="muted">{{ _("Not known here: name the certificate in the settings file (tls_certificate).") }}</span>{% endif %}</dd></div>
+  </dl>
+  <p class="note">{{ _("Approve only a device you have in front of you, whose screen shows this very code and this server's key.") }}</p>
+  <p>{{ _("Wants") }}: {{ p.scopes | join(", ") }}</p>
+  <p class="muted small">{{ _("asked at") }} {{ p.created }} · {{ _("expires") }} {{ p.expires }}{% if p.key %} · {{ _("The device's own key") }} <code>{{ fingerprint(p.key) }}</code>{% endif %}</p>
+  <form method="post" action="/admin/pairings/{{ p.id }}" class="row">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <label>{{ _("Account") }} <input name="user" list="users" value="{{ users[0] if users else 'family' }}" maxlength="64" required></label>
+    <label>{{ _("If new, its rights") }} <select name="preset">{% for key in ["full", "child", "guest"] %}<option value="{{ key }}">{{ preset_labels[key] }}</option>{% endfor %}</select></label>
+    <button name="decision" value="approve">{{ _("Approve") }}</button>
+    <button name="decision" value="refuse" class="danger">{{ _("Refuse") }}</button>
+  </form>
+</article>
