@@ -18,7 +18,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from lantern_bridge.identify import SWITCH_2, Identity, console_of, identify, name_parts
+from lantern_bridge.identify import SWITCH_2, VERSION_NAME_MAX, Identity, console_of, identify, name_parts
 from lantern_bridge.package_facts import facts_of, reconcile
 
 #: The largest table of contents read. A dump of a big game holds some tens of thousands of files (a few MiB).
@@ -245,8 +245,6 @@ def read_nup(path: Path) -> NupInfo:
 REQUIRES = "sd-launcher"
 #: At most this many versions in `includes` (SPEC.md § 6.1).
 INCLUDES_MAX = 16
-#: The longest `version_name` a sheet allows.
-VERSION_NAME_MAX = 64
 _BASE_MASK = ~0xFFF
 _IDENTITIES: dict[tuple[str, int, int], Identity | None] = {}
 _CACHE_MAX = 20000

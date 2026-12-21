@@ -24,9 +24,10 @@ import sqlite3
 import threading
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
+from typing import Any
 
 from lantern_bridge import package as pkg
-from lantern_bridge.identify import Identity, build, name_parts
+from lantern_bridge.identify import VERSION_NAME_MAX, Identity, build, name_parts
 
 log = logging.getLogger("lantern_bridge.package_facts")
 
@@ -46,6 +47,9 @@ class Facts:
     xml: tuple[dict[str, str], ...] = ()
     installed_size: int = 0
     installed_exact: bool = False
+    #: What the ``*.nacp.xml`` says (`package.nacp_facts`): `display_version`, `titles`, `languages`. A package
+    #: holds one at most; added to `schema` 1 (a record without it reads as empty).
+    nacp: dict[str, Any] = field(default_factory=dict)
     #: The first system version a ticket's key generation implies (e.g. "15.0.0"), the highest of the tickets.
     min_system: str | None = None
     problems: tuple[str, ...] = ()
@@ -62,11 +66,30 @@ class Facts:
                 xml=tuple({str(k): str(v) for k, v in x.items()} for x in raw["xml"]),
                 installed_size=int(raw["installed_size"]),
                 installed_exact=bool(raw["installed_exact"]),
+                nacp=_nacp_of(raw.get("nacp")),
                 min_system=raw.get("min_system"),
                 problems=tuple(str(p) for p in raw.get("problems", ())),
             )
         except (ValueError, KeyError, TypeError, AttributeError):
             return None
+
+
+def _nacp_of(raw: object) -> dict[str, Any]:
+    """The kept `nacp` record as it is read back: only the three known keys, each of its type; else empty."""
+    if not isinstance(raw, dict):
+        return {}
+    found: dict[str, Any] = {}
+    if isinstance(raw.get("display_version"), str):
+        found["display_version"] = raw["display_version"]
+    titles = raw.get("titles")
+    if isinstance(titles, list):
+        found["titles"] = [
+            {k: str(t.get(k, "")) for k in ("language", "name", "publisher")} for t in titles if isinstance(t, dict)
+        ]
+    languages = raw.get("languages")
+    if isinstance(languages, list):
+        found["languages"] = [str(language) for language in languages]
+    return found
 
 
 def read(path: Path) -> Facts:
@@ -82,6 +105,12 @@ def read(path: Path) -> Facts:
             continue
         if "id" in found:
             xml.append(found)
+    nacp: dict[str, Any] = {}
+    for entry in package.of_kind("nacp.xml")[:1]:
+        try:
+            nacp = pkg.nacp_facts(pkg.read_member(source, package, entry))
+        except pkg.PackageError as error:
+            package.problems.append(f"{entry.name}: {error}")
     floor = max((t.key_generation for t in package.tickets), default=None)
     min_system = (
         pkg.SYSTEM_VERSION_OF_GENERATION[floor]
@@ -93,6 +122,7 @@ def read(path: Path) -> Facts:
         xml=tuple(xml),
         installed_size=package.installed_size,
         installed_exact=package.installed_exact,
+        nacp=nacp,
         min_system=min_system,
         problems=tuple(package.problems),
     )
@@ -111,7 +141,7 @@ def reconcile(path: str, facts: Facts | None) -> Identity | None:
         if not named_id:
             return None
         base = build(named_id, named_version or 0, name, fmt)
-        return _sized(base, facts)
+        return _enriched(base, facts, None)
     app_id, version, kind = found
     problems: list[str] = []
     if named_id and named_id != app_id:
@@ -122,7 +152,8 @@ def reconcile(path: str, facts: Facts | None) -> Identity | None:
     if kind is not None and kind != base.type:
         problems.append(f"the package says {kind}, its id says {base.type}")
     confidence = "conflict" if problems else ("sure" if named_id else "package")
-    return _sized(replace(base, confidence=confidence, problem="; ".join(problems)), facts)
+    chosen = next((x for x in facts.xml if x["id"] == app_id), None)
+    return _enriched(replace(base, confidence=confidence, problem="; ".join(problems)), facts, chosen)
 
 
 def _pick(named_id: str, facts: Facts) -> tuple[str, int | None, str | None] | None:
@@ -142,10 +173,21 @@ def _pick(named_id: str, facts: Facts) -> tuple[str, int | None, str | None] | N
     return None
 
 
-def _sized(identity: Identity, facts: Facts) -> Identity:
-    if not facts.installed_size:
-        return identity
-    return replace(identity, installed_size=facts.installed_size, installed_exact=facts.installed_exact)
+def _enriched(identity: Identity, facts: Facts, xml: dict[str, str] | None) -> Identity:
+    """The identity with what the package adds to it: the size installed, the version people read (the display
+    version of the `*.nacp.xml`) and the system version the game asks of the console. The system version is **exact**
+    when a `*.cnmt.xml` states it; else it is the floor a ticket's key generation implies (never exact)."""
+    if facts.installed_size:
+        identity = replace(identity, installed_size=facts.installed_size, installed_exact=facts.installed_exact)
+    version_name = facts.nacp.get("display_version")
+    if isinstance(version_name, str) and version_name and identity.type != "dlc" and identity.version_name is None:
+        identity = replace(identity, version_name=version_name[:VERSION_NAME_MAX])
+    asked = pkg.required_system(xml) if xml is not None else 0
+    if (named := pkg.system_version_name(asked)) is not None:
+        return replace(identity, system=named, system_exact=True)
+    if facts.min_system is not None and identity.type != "dlc":
+        return replace(identity, system=facts.min_system, system_exact=False)
+    return identity
 
 
 @dataclass(slots=True)

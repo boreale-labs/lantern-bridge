@@ -32,6 +32,10 @@ def console_of(title_id: str) -> str | None:
     return {"01": SWITCH_1, "04": SWITCH_2}.get(title_id[:2])
 
 
+#: The longest `version_name` a sheet allows.
+VERSION_NAME_MAX = 64
+
+
 @dataclass(frozen=True, slots=True)
 class Identity:
     app_id: str
@@ -52,6 +56,10 @@ class Identity:
     #: What the contents take once installed, when the package was read (None: not read).
     installed_size: int | None = None
     installed_exact: bool = False
+    #: The system version the package asks of a console (`18.1.0`), when the package says it: `system_exact` when a
+    #: `*.cnmt.xml` states it, else a floor from the ticket's key generation. Not served (the token waits for the spec).
+    system: str | None = None
+    system_exact: bool = False
 
     @property
     def priority(self) -> int:
