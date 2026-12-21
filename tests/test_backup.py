@@ -154,3 +154,19 @@ def test_the_archive_and_what_a_restoration_writes_are_private(tmp_path: Path) -
     backup.restore(archive, target, target / "config.toml")
     for name in ("config.toml", *backup.DATABASES):
         assert (target / name).stat().st_mode & 0o777 == 0o600, name
+
+
+def test_a_manifest_with_a_field_this_version_does_not_know_is_restored(tmp_path: Path) -> None:
+    state, config = _state(tmp_path)
+    out = tmp_path / "b.zip"
+    backup.make(state, config, out, now=1_000_000)
+    patched = tmp_path / "patched.zip"
+    with zipfile.ZipFile(out) as source, zipfile.ZipFile(patched, "w") as target:
+        for info in source.infolist():
+            data = source.read(info.filename)
+            if info.filename == "manifest.json":
+                data = json.dumps({**json.loads(data), "from_a_later_version": {"x": 1}}).encode()
+            target.writestr(info.filename, data)
+    fresh = tmp_path / "fresh"
+    names = backup.restore(patched, fresh, fresh / "config.toml")
+    assert "config.toml" in names and load(fresh / "config.toml").uid == UID

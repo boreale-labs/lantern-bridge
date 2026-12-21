@@ -40,7 +40,7 @@ def rank(role: str | None) -> int:
 
 
 class AdminSchemaError(RuntimeError):
-    """``admin.json`` comes from a newer version; it is left exactly as it is."""
+    """``admin.json`` comes from a newer version, or cannot be read; it is left exactly as it is."""
 
 
 def _hash(password: str, salt: bytes, n: int, r: int, p: int) -> str:
@@ -105,7 +105,7 @@ class AdminStore:
             data = json.loads(self.path.read_text(encoding="utf-8"))
         except (FileNotFoundError, ValueError):
             return
-        if not isinstance(data, dict) or data.get("schema", 1) != 1:
+        if not isinstance(data, dict) or isinstance(data.get("schema"), bool) or data.get("schema", 1) != 1:
             return
         operators: list[dict[str, Any]] = []
         if data.get("name"):
@@ -124,10 +124,26 @@ class AdminStore:
             data = json.loads(self.path.read_text(encoding="utf-8"))
         except FileNotFoundError:
             return {}
+        except (OSError, ValueError) as error:
+            raise AdminSchemaError(
+                f"{self.path} cannot be read ({type(error).__name__}): it is left as it is"
+            ) from error
+        if not isinstance(data, dict):
+            raise AdminSchemaError(f"{self.path} is not a document this version reads: it is left as it is")
         schema = data.get("schema", SCHEMA)
-        if not isinstance(schema, int) or schema > SCHEMA:
-            raise AdminSchemaError(f"{self.path} has schema {schema}, this version reads up to {SCHEMA}")
+        if not isinstance(schema, int) or isinstance(schema, bool) or schema < 1 or schema > SCHEMA:
+            raise AdminSchemaError(f"{self.path} has schema {schema!r}, this version reads up to {SCHEMA}")
         return dict(data)
+
+    @property
+    def locked(self) -> str | None:
+        """Why the file cannot be used (a newer schema, or unreadable), or None. The pages stay off; the file is
+        never written, and nobody can set up an owner over it."""
+        try:
+            self._read()
+        except AdminSchemaError as error:
+            return str(error)
+        return None
 
     def _write(self, data: dict[str, Any]) -> None:
         tmp = self.path.with_name(f".{self.path.name}.tmp")

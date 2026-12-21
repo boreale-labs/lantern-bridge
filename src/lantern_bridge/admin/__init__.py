@@ -82,6 +82,10 @@ _BODY_LIMIT = 8192
 _COOKIE = "lb_session"
 _THEME_COOKIE = "lb_theme"
 _OIDC_COOKIE = "lb_oidc"
+_LOCKED = (
+    "The administration pages are off: admin.json comes from a newer version of lantern-bridge or cannot be read. "
+    "Update lantern-bridge, or restore the file."
+)
 _HEADERS = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
     "img-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; "
@@ -743,6 +747,8 @@ class Admin:
 def mount(app: FastAPI, admin: Admin) -> None:
     async def local_only(request: Request) -> None:
         # A dependency of the router, not a middleware: the protocol's own routes (and their streams) are untouched.
+        if admin.store.locked is not None:  # admin.json of a newer version, or unreadable: nothing is read or written
+            raise HTTPException(503, _LOCKED)
         if not admin.allowed(request):
             raise HTTPException(403, "The administration pages answer on the local network only.")
         if not netguard.host_ok(request.headers.get("host"), admin.config.admin_hosts):
