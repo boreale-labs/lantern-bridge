@@ -60,6 +60,8 @@ A package cut in parts to fit a FAT32 card is read as one file: `Name [0100ABCD0
 
 `lantern-bridge status` shows the hashing progress, and `lantern-bridge rehash` computes it again.
 
+`lantern-bridge inspect <file>` (`--json` for a machine) lists what a game package says of itself without any key: for a NSP, NSZ, XCI or XCZ (the first part of a cut one), the format, the files it holds and how many are NCA, the cartridge partitions and whether a XCI is trimmed, each ticket's title id and key generation (which gives the system version the game asks for at least), and the id, type and version of the `*.cnmt.xml` files that tools like NSC_Builder add. The reader never opens an NCA (so no name, publisher or icon is taken from inside a game), a ticket's key block, the encrypted part of a cartridge header or the sections of a NCZ, and refuses a hostile header (a huge count, a name with `..`, a size that overflows) instead of following it.
+
 A device has to be **paired** before it reads anything (only the handshake is open). `lantern-bridge invite` prints a code for a new device (`--user`, `--devices`, `--hours`, `--admin`), which the device enters in its Lantern client. To let anyone who can reach the server read it instead, set `public = true` in `config.toml`; that is not recommended outside a network you trust.
 
 ### 🛒 A Tinfoil shop as a source

@@ -141,6 +141,8 @@
   "faq_7_a": "Yes, on the same network: the bridge answers Lantern's \"who is there\" and announces itself with DNS-SD (_lantern._tcp), so the apps list it without an address typed. It says only its name and its uid; a client still trusts it only through TLS and pairing. Behind a reverse proxy, set announce_port to the proxy's HTTPS port (443 by default); in a container, use the host network for the announcement to leave it. Turn it off with announce = false.",
   "faq_8_q": "What if the index of hashes gets damaged?",
   "faq_8_a": "The bridge checks it at start and once a day. A damaged file is never served: it is set aside (kept for you to look at), an empty index is made and the files are read and hashed again. The journal and the health say so.",
+  "faq_9_q": "Does the bridge open my game files?",
+  "faq_9_a": "It reads the list of file names at the start of a NSP, NSZ, XCI or XCZ (cut in parts or not) and the rights id of a ticket, nothing else: never a console key, and never the encrypted content, so no name or icon is taken from inside a game. A damaged or hostile file is refused and the game keeps its file name. The command lantern-bridge inspect <file> shows what is readable.",
   "shots_activity": "Activity: the last days of traffic, requests and errors, and the changes seen in the sources.",
   "shots_events": "Journal: what happened to the bridge, newest first, with filters and an export.",
   "shots_config": "Settings: every option of the configuration file, in sections, with a search.",

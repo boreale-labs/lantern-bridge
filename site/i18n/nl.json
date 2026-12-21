@@ -141,6 +141,8 @@
   "faq_7_a": "Ja, op hetzelfde netwerk: de brug antwoordt op het „wie is er?” van Lantern en kondigt zich aan met DNS-SD (_lantern._tcp), zodat de apps hem tonen zonder dat je een adres intikt. Hij zegt alleen zijn naam en uid; een client vertrouwt hem nog steeds alleen via TLS en koppeling. Achter een reverse proxy zet je announce_port op de HTTPS-poort van de proxy (standaard 443); in een container heb je het hostnetwerk nodig om de aankondiging naar buiten te laten gaan. Uitzetten kan met announce = false.",
   "faq_8_q": "Wat als de index van hashes beschadigd raakt?",
   "faq_8_a": "De bridge controleert hem bij het starten en één keer per dag. Een beschadigd bestand wordt nooit geserveerd: het wordt apart gezet (bewaard om te bekijken), er komt een lege index en de bestanden worden opnieuw gelezen en gehasht. Het logboek en de gezondheidscontrole melden het.",
+  "faq_9_q": "Opent de bridge mijn spelbestanden?",
+  "faq_9_a": "Hij leest alleen de lijst met bestandsnamen aan het begin van een NSP, NSZ, XCI of XCZ (ook in delen gesplitst) en het rights-id van een ticket, niets anders: nooit een consolesleutel en nooit de versleutelde inhoud, dus er wordt geen naam of pictogram uit een spel gehaald. Een beschadigd of vijandig bestand wordt geweigerd en het spel houdt zijn bestandsnaam. Het commando lantern-bridge inspect <bestand> toont wat leesbaar is.",
   "shots_activity": "Activiteit: de laatste dagen aan verkeer, verzoeken en fouten, en de wijzigingen die in de bronnen zijn gezien.",
   "shots_events": "Logboek: wat er met de bridge is gebeurd, nieuwste eerst, met filters en export.",
   "shots_config": "Instellingen: elke optie van het configuratiebestand, per onderdeel, met zoekfunctie.",
