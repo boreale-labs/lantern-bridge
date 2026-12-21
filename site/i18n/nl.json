@@ -107,7 +107,7 @@
   "cmp_yes": "Ja",
   "cmp_no": "Nee",
   "shots_title": "De beheerpagina's in beeld",
-  "shots_lede": "De bridge heeft eigen pagina's, in het Engels en Frans, in een donker of licht thema. Hier zijn er drie, boven een verzonnen bibliotheek: niets hieronder is een echte collectie.",
+  "shots_lede": "De bridge heeft eigen pagina's, in het Engels en Frans, in een donker of licht thema, op een computer of een telefoon. Hier zijn er enkele, boven een verzonnen bibliotheek: niets hieronder is een echte collectie.",
   "shots_overview": "Overzicht: wat wordt aangeboden, de gezondheid en hoever het hashen is.",
   "shots_library": "Bibliotheek: elke titel uit elke bron, met zoeken, filters en export.",
   "shots_sources": "Bronnen: waaruit de bridge leest, in welke volgorde, met een test voor elke bron.",
@@ -138,5 +138,10 @@
   "shots_console": "Een console: zijn account, rechten, leeftijdsgrens en de vingerafdruk van zijn sleutel.",
   "shots_operators": "Operators: wie zich bij de pagina's aanmeldt, en met welke rol.",
   "faq_7_q": "Vindt mijn console de brug vanzelf?",
-  "faq_7_a": "Ja, op hetzelfde netwerk: de brug antwoordt op het „wie is er?” van Lantern en kondigt zich aan met DNS-SD (_lantern._tcp), zodat de apps hem tonen zonder dat je een adres intikt. Hij zegt alleen zijn naam en uid; een client vertrouwt hem nog steeds alleen via TLS en koppeling. Achter een reverse proxy zet je announce_port op de HTTPS-poort van de proxy (standaard 443); in een container heb je het hostnetwerk nodig om de aankondiging naar buiten te laten gaan. Uitzetten kan met announce = false."
+  "faq_7_a": "Ja, op hetzelfde netwerk: de brug antwoordt op het „wie is er?” van Lantern en kondigt zich aan met DNS-SD (_lantern._tcp), zodat de apps hem tonen zonder dat je een adres intikt. Hij zegt alleen zijn naam en uid; een client vertrouwt hem nog steeds alleen via TLS en koppeling. Achter een reverse proxy zet je announce_port op de HTTPS-poort van de proxy (standaard 443); in een container heb je het hostnetwerk nodig om de aankondiging naar buiten te laten gaan. Uitzetten kan met announce = false.",
+  "shots_activity": "Activiteit: de laatste dagen aan verkeer, verzoeken en fouten, en de wijzigingen die in de bronnen zijn gezien.",
+  "shots_events": "Logboek: wat er met de bridge is gebeurd, nieuwste eerst, met filters en export.",
+  "shots_config": "Instellingen: elke optie van het configuratiebestand, per onderdeel, met zoekfunctie.",
+  "shots_phone_overview": "Op een telefoon: het overzicht, in één kolom.",
+  "shots_phone_library": "Op een telefoon: de bibliotheek, met de filters onder elkaar."
 }
