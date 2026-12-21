@@ -693,5 +693,10 @@
  "Console": "콘솔",
  "Contents": "내용",
  "Not a valid NUP file": "올바른 NUP 파일이 아닙니다",
- "No NUP file in the folders.": "폴더에 NUP 파일이 없습니다."
+ "No NUP file in the folders.": "폴더에 NUP 파일이 없습니다.",
+ "Source degraded": "소스 성능 저하",
+ "Source recovered": "소스 복구됨",
+ "degraded": "성능 저하",
+ "response": "응답",
+ "A source is slow or unstable": "소스가 느리거나 불안정합니다"
 }

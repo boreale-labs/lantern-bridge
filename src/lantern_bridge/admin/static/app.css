@@ -129,7 +129,7 @@ dt{color:var(--dusk)}dd{margin:0}
 .auth .mark{width:72px;height:72px;margin-bottom:1rem}
 :focus-visible{outline:2px solid var(--aurora);outline-offset:2px}
 @media (prefers-reduced-motion:no-preference){.tile,.card,button{transition:border-color .2s,box-shadow .2s}.tile:hover{border-color:rgb(0 255 204 / .4)}}
-@media (max-width:40rem){.more-btn{display:none}.brand{flex:1 1 0;min-width:0}.tools{margin-left:auto;gap:.35rem}.out{width:36px;padding:0}.out .txt{display:none}.out .ico{display:block;margin:auto}.brand small{display:none}nav{order:3;flex:0 0 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -1rem;padding:0 2rem 0 1rem;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 1.5rem),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 1.5rem),transparent)}nav::-webkit-scrollbar{display:none}nav a{white-space:nowrap}}
+@media (max-width:40rem){.more-btn{display:none}.brand{flex:1 1 0;min-width:0;gap:.5rem}.brand img{width:28px;height:28px}.tools{margin-left:auto;gap:.25rem}.tools .icon,.tools .out,.langmenu summary,.palette-open,.modes button{min-height:32px}.langmenu summary{padding:0 .5rem}.modes button{width:30px}.palette-open{height:32px;width:32px}.livestate:not(.down){display:none}.out{width:32px;padding:0}.out .txt{display:none}.out .ico{display:block;margin:auto}.brand small{display:none}nav{order:3;flex:0 0 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -1rem;padding:0 2rem 0 1rem;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 1.5rem),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 1.5rem),transparent)}nav::-webkit-scrollbar{display:none}nav a{white-space:nowrap}}
 
 /* -- polish: skip link, toasts, dialog, logs, reveal ----------------------------------------------------- */
 .skip{position:absolute;left:.75rem;top:-4rem;z-index:20;background:var(--snow);color:var(--abyss);padding:.6rem 1rem;border-radius:12px;font-weight:600;text-decoration:none}
@@ -268,7 +268,8 @@ a.tile:hover{border-color:rgb(0 255 204 / .5);box-shadow:0 0 0 3px rgb(0 255 204
 .timeline .ev{display:flex;flex-wrap:wrap;gap:.3rem .8rem;align-items:baseline;padding:.45rem .8rem;border-left:3px solid var(--line);background:var(--surface);border-radius:0 10px 10px 0}
 .timeline .ev time{font:500 .8rem var(--mono);color:var(--dusk)}
 .timeline .ev.source_down,.timeline .ev.index_corrupt,.timeline .ev.pairing_refused,.timeline .ev.revoked{border-left-color:var(--danger)}
-.timeline .ev.source_up,.timeline .ev.paired{border-left-color:var(--aurora)}
+.timeline .ev.source_degraded{border-left-color:var(--warn)}
+.timeline .ev.source_up,.timeline .ev.source_recovered,.timeline .ev.paired{border-left-color:var(--aurora)}
 .timeline .ev.update{border-left-color:var(--ice)}
 
 /* -- overview: figures on one row on a phone, the server's identity folded away ------------------------------- */
@@ -413,7 +414,7 @@ td[colspan]:only-child .button{margin-left:.5rem}
 .palette-open{display:inline-flex;align-items:center;gap:.4rem;min-height:0;height:2rem;padding:0 .6rem;border-radius:999px;background:transparent;color:var(--mist);border:1px solid var(--line);font-weight:500}
 .palette-open:hover{color:var(--snow);border-color:var(--ice)}
 .palette-open[hidden]{display:none}
-.palette-open .key{font:500 .7rem var(--mono);color:var(--dusk)}
+.palette-open .key{position:static;transform:none;padding:0;border:0;font:500 .7rem var(--mono);color:var(--dusk)}
 @media (max-width:40rem){.palette-open .key{display:none}.palette-open{width:2rem;padding:0;justify-content:center}}
 dialog.palette{width:min(32rem,calc(100vw - 2rem));margin:12vh auto auto;padding:.6rem;border:1px solid var(--line);border-radius:var(--radius);background:var(--night);color:var(--snow);box-shadow:0 30px 80px -20px rgb(0 0 0 / .9)}
 dialog.palette::backdrop{background:rgb(7 13 24 / .72);backdrop-filter:blur(3px)}
@@ -471,7 +472,8 @@ dialog.helpbox .key{position:static;transform:none;display:inline-block;min-widt
 /* -- the journal follows the server: a new line slides in and lights up, each kind has its dot --------------------- */
 .timeline .ev::before{content:"";flex:none;align-self:center;width:.5rem;height:.5rem;border-radius:50%;background:var(--dusk)}
 .timeline .ev.source_down::before,.timeline .ev.index_corrupt::before,.timeline .ev.pairing_refused::before,.timeline .ev.revoked::before,.timeline .ev.signin_blocked::before,.timeline .ev.deleted::before{background:var(--danger)}
-.timeline .ev.source_up::before,.timeline .ev.paired::before,.timeline .ev.started::before,.timeline .ev.restored::before{background:var(--aurora);box-shadow:0 0 6px var(--aurora)}
+.timeline .ev.source_degraded::before{background:var(--warn)}
+.timeline .ev.source_up::before,.timeline .ev.source_recovered::before,.timeline .ev.paired::before,.timeline .ev.started::before,.timeline .ev.restored::before{background:var(--aurora);box-shadow:0 0 6px var(--aurora)}
 .timeline .ev.update::before,.timeline .ev.scan::before,.timeline .ev.converted::before{background:var(--ice)}
 @media (prefers-reduced-motion:no-preference){.timeline .ev.enter{animation:lb-rise .4s ease-out backwards,lb-flash 1.8s ease-out}}
 

@@ -17,7 +17,7 @@
   "bridge_lede": "A gateway that presents an Ownfoil or AeroFoil server, a Tinfoil shop or plain folders of games as a Lantern server, so that Lantern clients can browse it, download from it and sync with it.",
   "bridge_status": "Coming soon: nothing is released yet. Until the first release, the bridge runs from a checkout; the image is not published.",
   "bridge_sources_title": "What it will read",
-  "bridge_sources_lede": "It runs next to your library and changes nothing in it. Several sources at once, merged by SHA-256.",
+  "bridge_sources_lede": "It runs next to your library and changes nothing in it. Several sources at once, merged by SHA-256. A slow or unstable source shows as degraded, never as down, and never holds back the others.",
   "bridge_src_folders_t": "Plain folders",
   "bridge_src_folders_x": "Games laid out in folders, read in place.",
   "bridge_src_tinfoil_t": "Tinfoil shops",

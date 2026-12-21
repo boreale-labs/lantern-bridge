@@ -693,5 +693,10 @@
  "Console": "Console",
  "Contents": "Inhoud",
  "Not a valid NUP file": "Geen geldig NUP-bestand",
- "No NUP file in the folders.": "Geen NUP-bestanden in de mappen."
+ "No NUP file in the folders.": "Geen NUP-bestanden in de mappen.",
+ "Source degraded": "Bron verminderd",
+ "Source recovered": "Bron hersteld",
+ "degraded": "verminderd",
+ "response": "reactie",
+ "A source is slow or unstable": "Een bron is traag of onstabiel"
 }

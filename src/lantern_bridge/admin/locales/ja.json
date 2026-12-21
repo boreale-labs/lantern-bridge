@@ -693,5 +693,10 @@
  "Console": "コンソール",
  "Contents": "内容",
  "Not a valid NUP file": "有効な NUP ファイルではありません",
- "No NUP file in the folders.": "フォルダーに NUP ファイルはありません。"
+ "No NUP file in the folders.": "フォルダーに NUP ファイルはありません。",
+ "Source degraded": "ソースの性能低下",
+ "Source recovered": "ソースが回復",
+ "degraded": "低下",
+ "response": "応答",
+ "A source is slow or unstable": "ソースが遅い、または不安定です"
 }

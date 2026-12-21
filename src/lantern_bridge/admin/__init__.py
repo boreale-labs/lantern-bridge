@@ -140,6 +140,8 @@ _JOURNAL = (
     "scan",
     "source_down",
     "source_up",
+    "source_degraded",
+    "source_recovered",
     "update",
     "settings",
     "paired",
@@ -347,6 +349,8 @@ class Admin:
                     "reachable": seen.reachable if seen else None,
                     "scanned": seen.scanned if seen else None,
                     "error": seen.error if seen else None,
+                    "degraded": seen.degraded if seen else False,
+                    "latency": seen.latency if seen else None,
                     "free": seen.free if seen else None,
                     "hashed": c["hashed"],
                     "pending": c["pending"],
@@ -556,7 +560,9 @@ class Admin:
         put("activity", len(runtime.traffic.active), "info")
         put("library", len(runtime.browser.catalog().flagged()), "wait")
         put("pairings", waiting, "wait")
-        put("sources", sum(1 for state in runtime.stats.sources.values() if state.reachable is False), "bad")
+        down = sum(1 for state in runtime.stats.sources.values() if state.reachable is False)
+        slow = sum(1 for state in runtime.stats.sources.values() if state.degraded)
+        put("sources", down or slow, "bad" if down else "wait")
         put(
             "homebrew", sum(1 for row in (runtime.releases.status() if runtime.releases else []) if row["error"]), "bad"
         )
@@ -605,7 +611,9 @@ class Admin:
             row = by_id.get(source.id, {})
             kind = type(source).__name__.removesuffix("Source").lower()
             seen = (
-                "reachable"
+                "degraded (slow or unstable)"
+                if row.get("degraded")
+                else "reachable"
                 if row.get("reachable")
                 else "NOT reachable"
                 if row.get("reachable") is False
@@ -2023,7 +2031,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if refused is not None:
             return Response(status_code=401, headers=_HEADERS)
         level = request.query_params.get("level", "INFO").upper()
-        last = int(request.headers.get("last-event-id") or request.query_params.get("after", "0") or 0)
+        wanted = request.headers.get("last-event-id") or request.query_params.get("after", "0") or "0"
+        last = int(wanted) if wanted.isdigit() else 0  # a cursor that is no number starts from the beginning
 
         async def events() -> AsyncIterator[str]:
             nonlocal last
@@ -2288,6 +2297,10 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     @router.post("/config/settings")
     async def config_settings(request: Request) -> Response:
+        # Who may reach the library and these pages is the owner's to change: the others' forms leave it as it is.
+        who = admin.session(request)
+        owner = who is not None and may(who.role, "POST", "/admin/config/access")
+
         def edit(config: Config, f: dict[str, str]) -> str | None:
             try:
                 rate = float(f.get("remote_rate", "10") or 0)
@@ -2297,8 +2310,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 raise ConfigError("the rate is between 0 and 1000")
             config.name = f.get("name", "").strip()
             config.remote_rate = rate
-            config.public = "public" in f
-            config.admin_lan_only = "admin_lan_only" in f
+            if owner:
+                config.public = "public" in f
+                config.admin_lan_only = "admin_lan_only" in f
             config.developer = "developer" in f
             config.atlas = "atlas" in f
             config.metrics = "metrics" in f

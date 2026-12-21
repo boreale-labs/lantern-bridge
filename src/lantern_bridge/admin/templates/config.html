@@ -36,8 +36,8 @@
     <label>{{ _("Address that gets a text when a source stops or a new version is out (optional)") }} <input name="notify" type="url" value="{{ file.notify or '' }}" maxlength="512" autocomplete="off" placeholder="https://ntfy.sh/…" aria-describedby="h-notify"><small class="hint" id="h-notify" aria-hidden="true">{{ _("A plain-text POST with a title and a priority, as ntfy reads it. No path and no title of your library is in it. A failed call is not repeated.") }}</small></label>
   </div>
   <fieldset class="group" id="access"><legend>{{ _("Access") }}</legend>
-  <p><label class="check"><input type="checkbox" name="public"{% if file.public %} checked{% endif %}> {{ _("Public: anyone who reaches the server reads the library") }}</label></p>
-  <p><label class="check"><input type="checkbox" name="admin_lan_only"{% if file.admin_lan_only %} checked{% endif %}> {{ _("These pages answer on the local network only") }}</label></p>
+  <p><label class="check"><input type="checkbox" name="public"{% if file.public %} checked{% endif %}{% if not can("/admin/config/access", "POST") %} disabled{% endif %}> {{ _("Public: anyone who reaches the server reads the library") }}</label></p>
+  <p><label class="check"><input type="checkbox" name="admin_lan_only"{% if file.admin_lan_only %} checked{% endif %}{% if not can("/admin/config/access", "POST") %} disabled{% endif %}> {{ _("These pages answer on the local network only") }}</label></p>
   </fieldset>
   <fieldset class="group" id="integrations"><legend>{{ _("Integrations") }}</legend>
   <p><label class="check"><input type="checkbox" name="atlas"{% if file.atlas %} checked{% endif %}> {{ _("Atlas: fill in genres, developer and publisher (the bridge fetches one public file from GitHub once a day)") }}</label></p>

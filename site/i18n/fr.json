@@ -17,7 +17,7 @@
   "bridge_lede": "Une passerelle qui présente un serveur Ownfoil ou AeroFoil, une boutique Tinfoil ou de simples dossiers de jeux comme un serveur Lantern, pour que les clients Lantern puissent le parcourir, y télécharger et s'y synchroniser.",
   "bridge_status": "Bientôt disponible : rien n'est encore publié. D'ici la première version, la passerelle se lance depuis un clone ; l'image n'est pas publiée.",
   "bridge_sources_title": "Ce qu'elle lira",
-  "bridge_sources_lede": "Elle tourne à côté de votre bibliothèque et n'y change rien. Plusieurs sources à la fois, fusionnées par SHA-256.",
+  "bridge_sources_lede": "Elle tourne à côté de votre bibliothèque et n'y change rien. Plusieurs sources à la fois, fusionnées par SHA-256. Une source lente ou instable apparaît comme dégradée, jamais comme tombée, et ne retarde pas les autres.",
   "bridge_src_folders_t": "Des dossiers",
   "bridge_src_folders_x": "Des jeux rangés dans des dossiers, lus sur place.",
   "bridge_src_tinfoil_t": "Des boutiques Tinfoil",

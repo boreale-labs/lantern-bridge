@@ -81,6 +81,8 @@ def state(runtime: Runtime, now: float | None = None) -> dict[str, Any]:
                 "id": s.id,
                 "kind": _kind(s),
                 "up": bool(stats.sources.get(s.id) and stats.sources[s.id].reachable),
+                "degraded": bool(stats.sources.get(s.id) and stats.sources[s.id].degraded),
+                "latency": stats.sources[s.id].latency if s.id in stats.sources else None,
                 "free": stats.sources[s.id].free if s.id in stats.sources else None,
             }
             for s in runtime.config.sources

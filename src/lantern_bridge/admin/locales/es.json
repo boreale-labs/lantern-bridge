@@ -693,5 +693,10 @@
  "Console": "Consola",
  "Contents": "Contenido",
  "Not a valid NUP file": "Archivo NUP no válido",
- "No NUP file in the folders.": "Ningún archivo NUP en las carpetas."
+ "No NUP file in the folders.": "Ningún archivo NUP en las carpetas.",
+ "Source degraded": "Fuente degradada",
+ "Source recovered": "Fuente recuperada",
+ "degraded": "degradada",
+ "response": "respuesta",
+ "A source is slow or unstable": "Una fuente es lenta o inestable"
 }
