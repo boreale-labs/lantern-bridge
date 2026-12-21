@@ -17,7 +17,7 @@
   "bridge_lede": "Een gateway die een Ownfoil- of AeroFoil-server, een Tinfoil-winkel of gewone mappen met games aanbiedt als Lantern-server, zodat Lantern-clients erin kunnen bladeren, ervan kunnen downloaden en ermee kunnen synchroniseren.",
   "bridge_status": "Binnenkort: nog niets uitgebracht. Tot de eerste release draait de bridge vanuit een checkout; de image is niet gepubliceerd.",
   "bridge_sources_title": "Wat hij gaat lezen",
-  "bridge_sources_lede": "Hij draait naast je bibliotheek en verandert er niets aan. Meerdere bronnen tegelijk, samengevoegd op SHA-256.",
+  "bridge_sources_lede": "Hij draait naast je bibliotheek en verandert er niets aan. Meerdere bronnen tegelijk, samengevoegd op SHA-256. Een trage of onstabiele bron staat als verminderd, nooit als uitgevallen, en houdt de andere niet op.",
   "bridge_src_folders_t": "Gewone mappen",
   "bridge_src_folders_x": "Games in mappen, ter plekke gelezen.",
   "bridge_src_tinfoil_t": "Tinfoil-winkels",

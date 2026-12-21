@@ -17,7 +17,7 @@
   "bridge_lede": "一个网关,把 Ownfoil 或 AeroFoil 服务器、Tinfoil 商店或普通游戏文件夹呈现为 Lantern 服务器,让 Lantern 客户端可以浏览、下载并同步。",
   "bridge_status": "即将推出:尚未发布任何内容。首个版本发布前,桥接需从检出的仓库运行;镜像尚未发布。",
   "bridge_sources_title": "它将读取什么",
-  "bridge_sources_lede": "它运行在你的游戏库旁边,不改动其中任何内容。可同时使用多个数据源,按 SHA-256 合并。",
+  "bridge_sources_lede": "它运行在你的游戏库旁边,不改动其中任何内容。可同时使用多个数据源,按 SHA-256 合并。速度慢或不稳定的数据源会显示为降级,而不是离线,也不会拖慢其他数据源。",
   "bridge_src_folders_t": "普通文件夹",
   "bridge_src_folders_x": "按文件夹存放的游戏,就地读取。",
   "bridge_src_tinfoil_t": "Tinfoil 商店",

@@ -691,5 +691,10 @@
  "Console": "主机",
  "Contents": "内容",
  "Not a valid NUP file": "不是有效的 NUP 文件",
- "No NUP file in the folders.": "文件夹中没有 NUP 文件。"
+ "No NUP file in the folders.": "文件夹中没有 NUP 文件。",
+ "Source degraded": "来源降级",
+ "Source recovered": "来源已恢复",
+ "degraded": "降级",
+ "response": "响应",
+ "A source is slow or unstable": "某个来源速度慢或不稳定"
 }

@@ -140,6 +140,8 @@ _JOURNAL = (
     "scan",
     "source_down",
     "source_up",
+    "source_degraded",
+    "source_recovered",
     "update",
     "settings",
     "paired",
@@ -345,6 +347,8 @@ class Admin:
                     "reachable": seen.reachable if seen else None,
                     "scanned": seen.scanned if seen else None,
                     "error": seen.error if seen else None,
+                    "degraded": seen.degraded if seen else False,
+                    "latency": seen.latency if seen else None,
                     "free": seen.free if seen else None,
                     "hashed": c["hashed"],
                     "pending": c["pending"],
@@ -554,7 +558,9 @@ class Admin:
         put("activity", len(runtime.traffic.active), "info")
         put("library", len(runtime.browser.catalog().flagged()), "wait")
         put("pairings", waiting, "wait")
-        put("sources", sum(1 for state in runtime.stats.sources.values() if state.reachable is False), "bad")
+        down = sum(1 for state in runtime.stats.sources.values() if state.reachable is False)
+        slow = sum(1 for state in runtime.stats.sources.values() if state.degraded)
+        put("sources", down or slow, "bad" if down else "wait")
         put(
             "homebrew", sum(1 for row in (runtime.releases.status() if runtime.releases else []) if row["error"]), "bad"
         )
@@ -603,7 +609,9 @@ class Admin:
             row = by_id.get(source.id, {})
             kind = type(source).__name__.removesuffix("Source").lower()
             seen = (
-                "reachable"
+                "degraded (slow or unstable)"
+                if row.get("degraded")
+                else "reachable"
                 if row.get("reachable")
                 else "NOT reachable"
                 if row.get("reachable") is False
