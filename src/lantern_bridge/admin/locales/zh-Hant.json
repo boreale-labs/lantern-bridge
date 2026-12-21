@@ -691,5 +691,10 @@
  "Console": "主機",
  "Contents": "內容",
  "Not a valid NUP file": "不是有效的 NUP 檔案",
- "No NUP file in the folders.": "資料夾中沒有 NUP 檔案。"
+ "No NUP file in the folders.": "資料夾中沒有 NUP 檔案。",
+ "Source degraded": "來源降級",
+ "Source recovered": "來源已恢復",
+ "degraded": "降級",
+ "response": "回應",
+ "A source is slow or unstable": "某個來源速度慢或不穩定"
 }

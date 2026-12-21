@@ -691,5 +691,10 @@
  "Console": "Консоль",
  "Contents": "Содержимое",
  "Not a valid NUP file": "Недопустимый файл NUP",
- "No NUP file in the folders.": "В папках нет файлов NUP."
+ "No NUP file in the folders.": "В папках нет файлов NUP.",
+ "Source degraded": "Источник работает с перебоями",
+ "Source recovered": "Источник восстановлен",
+ "degraded": "с перебоями",
+ "response": "ответ",
+ "A source is slow or unstable": "Источник медленный или нестабильный"
 }

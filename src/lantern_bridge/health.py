@@ -38,7 +38,10 @@ def run(runtime: Runtime, now: float | None = None) -> list[Check]:
     checks: list[Check] = []
     for source in runtime.config.sources:
         seen = runtime.stats.sources.get(source.id)
-        if seen is None or seen.reachable is None:
+        if seen is not None and seen.degraded:
+            why = seen.error or (f"read took {seen.latency:.0f} s" if seen.latency is not None else "slow")
+            checks.append(Check(f"source:{source.id}", WARN, f"degraded: {why}"))
+        elif seen is None or seen.reachable is None:
             checks.append(Check(f"source:{source.id}", WARN, "not read yet"))
         elif not seen.reachable:
             checks.append(Check(f"source:{source.id}", FAIL, seen.error or "unreachable"))

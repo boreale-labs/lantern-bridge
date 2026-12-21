@@ -268,7 +268,8 @@ a.tile:hover{border-color:rgb(0 255 204 / .5);box-shadow:0 0 0 3px rgb(0 255 204
 .timeline .ev{display:flex;flex-wrap:wrap;gap:.3rem .8rem;align-items:baseline;padding:.45rem .8rem;border-left:3px solid var(--line);background:var(--surface);border-radius:0 10px 10px 0}
 .timeline .ev time{font:500 .8rem var(--mono);color:var(--dusk)}
 .timeline .ev.source_down,.timeline .ev.pairing_refused,.timeline .ev.revoked{border-left-color:var(--danger)}
-.timeline .ev.source_up,.timeline .ev.paired{border-left-color:var(--aurora)}
+.timeline .ev.source_degraded{border-left-color:var(--warn)}
+.timeline .ev.source_up,.timeline .ev.source_recovered,.timeline .ev.paired{border-left-color:var(--aurora)}
 .timeline .ev.update{border-left-color:var(--ice)}
 
 /* -- overview: figures on one row on a phone, the server's identity folded away ------------------------------- */
@@ -471,7 +472,8 @@ dialog.helpbox .key{position:static;transform:none;display:inline-block;min-widt
 /* -- the journal follows the server: a new line slides in and lights up, each kind has its dot --------------------- */
 .timeline .ev::before{content:"";flex:none;align-self:center;width:.5rem;height:.5rem;border-radius:50%;background:var(--dusk)}
 .timeline .ev.source_down::before,.timeline .ev.pairing_refused::before,.timeline .ev.revoked::before,.timeline .ev.signin_blocked::before,.timeline .ev.deleted::before{background:var(--danger)}
-.timeline .ev.source_up::before,.timeline .ev.paired::before,.timeline .ev.started::before,.timeline .ev.restored::before{background:var(--aurora);box-shadow:0 0 6px var(--aurora)}
+.timeline .ev.source_degraded::before{background:var(--warn)}
+.timeline .ev.source_up::before,.timeline .ev.source_recovered::before,.timeline .ev.paired::before,.timeline .ev.started::before,.timeline .ev.restored::before{background:var(--aurora);box-shadow:0 0 6px var(--aurora)}
 .timeline .ev.update::before,.timeline .ev.scan::before,.timeline .ev.converted::before{background:var(--ice)}
 @media (prefers-reduced-motion:no-preference){.timeline .ev.enter{animation:lb-rise .4s ease-out backwards,lb-flash 1.8s ease-out}}
 
