@@ -3,7 +3,8 @@
 """Identify a Switch package from its file name: ``Name [0100ABCD00010000][v65536].nsp``.
 
 The title id and the version come from the name; a file that does not carry
-them is not guessed at (reading the package itself comes later).
+them is not guessed at (reading the package itself comes later). A package cut in parts (``.nsp.00``, a folder
+named ``….nsp``: see ``split.py``) is identified as the whole.
 """
 
 from __future__ import annotations
@@ -11,6 +12,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import PurePosixPath
+
+from lantern_bridge.split import logical
 
 _FORMATS = frozenset({"nsp", "nsz", "xci", "xcz"})
 _ID = re.compile(r"\[([0-9A-Fa-f]{16})\]")
@@ -54,7 +57,7 @@ def identify(path: str) -> Identity | None:
     The name is the last path segment; a shop address that carries its name after a ``#`` (the way
     Tinfoil indexes do) gives the part after it.
     """
-    file = PurePosixPath(path.rsplit("#", 1)[-1])
+    file = PurePosixPath(logical(path.rsplit("#", 1)[-1]))  # a package cut in parts is named as the whole
     fmt = file.suffix.lstrip(".").lower()
     if fmt not in _FORMATS:
         return None

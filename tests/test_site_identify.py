@@ -28,6 +28,13 @@ NAMES = [
     "Dotless [0100ABCD00090000]",
     "trailing dot [0100ABCD000A0000].",
     "Dir/",
+    "Tidepool Racers [0100ABCD00050000][v0].nsp.00",
+    "shelf/Tidepool Racers [0100ABCD00050000][v0].XCI.12",
+    "Tidepool Racers [0100ABCD00050000][v0].xc0",
+    "Tidepool Racers [0100ABCD00050000][v0].ns1",
+    "shelf/Tidepool Racers [0100ABCD00050000][v0].nsp/00",
+    "shelf/00",
+    "notes.txt.00",
 ]
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")

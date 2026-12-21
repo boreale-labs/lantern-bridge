@@ -24,6 +24,7 @@ from lantern_bridge.identify import Identity
 from lantern_bridge.nup import identify_row
 from lantern_bridge.sources.ownfoil import Ownfoil, Picture, Sheet
 from lantern_bridge.sources.tinfoil import Shop, UpstreamError
+from lantern_bridge.split import is_head, parts_of, read_range
 
 log = logging.getLogger("lantern_bridge.library")
 
@@ -86,6 +87,15 @@ class Projection:
     def _file(self, row: Row, sha256: str) -> FileRef | None:
         """How the bytes of a row are served: from its folder, or relayed from its shop."""
         if (root := self.roots.get(row.source)) is not None:
+            if is_head(row.path):  # a package cut in parts: one file, read across them
+                parts = parts_of(root, row.path)
+                if parts is None or sum(p.size for p in parts) != row.size:
+                    return None  # a part is missing or changed since the scan: the next one says
+
+                def across(first: int, length: int) -> Iterator[bytes]:
+                    return read_range(root, parts, first, length)
+
+                return FileRef("", row.size, sha256, read=across)
             return FileRef(str(root / row.path), row.size, sha256)
         if (shop := self.shops.get(row.source)) is not None:
             path = row.path

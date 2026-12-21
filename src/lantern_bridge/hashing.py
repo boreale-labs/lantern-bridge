@@ -11,10 +11,11 @@ from collections.abc import Callable, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from lantern.server.file_index import Entry, IndexStore, hash_pending, scan, sha256_file
+from lantern.server.file_index import Entry, IndexStore, scan
 
 from lantern_bridge.compress import WORK
 from lantern_bridge.nup import identify_row
+from lantern_bridge.split import classify, parts_of, sha256_of, stat_of, total
 
 #: What looks like a Switch package but that the name does not identify is reported, a few at most
 #: (the pages say why a file is missing from the library).
@@ -35,9 +36,13 @@ def scan_packages(
     (and the first part of a split one, ``.nup.001``) is also appended to `nups` as (path, size, mtime_ns) when that
     list is given, for the page that says what each one is.
     """
+    cut: dict[str, list[Entry]] = {}  # a package cut in parts: its path as a whole -> its parts
     for entry in scan(root):
         if WORK in entry.path:
             continue  # a conversion in progress: its half-written file is not a package yet
+        if (part := classify(entry.path)) is not None:
+            cut.setdefault(part[0], []).append(entry)
+            continue
         lower = entry.path.lower()
         if lower.endswith((".nup", ".nup.001")) and nups is not None and len(nups) < IGNORED_LIMIT:
             nups.append((entry.path, entry.size, entry.mtime_ns))
@@ -46,6 +51,21 @@ def scan_packages(
             yield Entry(entry.path, entry.size, entry.mtime_ns, identity.priority)
         elif ignored is not None and entry.path.lower().endswith(_PACKAGE_SUFFIXES) and len(ignored) < IGNORED_LIMIT:
             ignored.append((entry.path, entry.size))
+    yield from _cut_packages(root, cut, ignored)
+
+
+def _cut_packages(root: Path, cut: dict[str, list[Entry]], ignored: list[tuple[str, int]] | None) -> Iterator[Entry]:
+    """The packages cut in parts, one row each (the first part's path, the parts' total size and newest date), when
+    the name identifies them and the parts run from 0 without a gap; any other set is reported as ignored."""
+    for whole, entries in sorted(cut.items()):
+        head = min(entries, key=lambda e: classify(e.path)[1])  # type: ignore[index]
+        identity = identify_row(root, head.path, head.size, head.mtime_ns)
+        parts = parts_of(root, head.path) if classify(head.path) == (whole, 0) else None
+        if identity is not None and parts is not None:
+            size, mtime_ns = total(parts)
+            yield Entry(head.path, size, mtime_ns, identity.priority)
+        elif ignored is not None and len(ignored) < IGNORED_LIMIT and whole.lower().endswith(_PACKAGE_SUFFIXES):
+            ignored.append((head.path, sum(e.size for e in entries)))
 
 
 #: The most files hashed at once when the machine decides: a spinning disk or a network share is slowed by more.
@@ -72,24 +92,20 @@ def hash_many(
     """`hash_pending` with several files read at once (hashlib lets go of the interpreter while it hashes, so the
     threads run on as many cores). A file that changed while it was read stays pending, as there; `on_hashed` is
     called one at a time."""
-    if threads <= 1:
-        return hash_pending(store, roots, limit=limit, on_hashed=on_hashed, should_stop=should_stop)
     rows = store.pending(limit, tuple(roots))
     lock = threading.Lock()
 
     def one(row) -> bool:  # type: ignore[no-untyped-def]
         if should_stop is not None and should_stop():
             return False
-        file = roots[row.source] / row.path
+        root = roots[row.source]
         try:
-            before = file.stat()
-            if (before.st_size, before.st_mtime_ns) != (row.size, row.mtime_ns):
+            if stat_of(root, row.path) != (row.size, row.mtime_ns):
                 return False
-            digest = sha256_file(file)
-            after = file.stat()
+            digest = sha256_of(root, row.path)
+            if stat_of(root, row.path) != (row.size, row.mtime_ns):
+                return False
         except OSError:
-            return False
-        if (after.st_size, after.st_mtime_ns) != (row.size, row.mtime_ns):
             return False
         if not store.set_hash(row, digest):
             return False
@@ -98,7 +114,7 @@ def hash_many(
                 on_hashed(row.source, row.path)
         return True
 
-    with ThreadPoolExecutor(max_workers=threads, thread_name_prefix="lantern-bridge-hash") as pool:
+    with ThreadPoolExecutor(max_workers=max(1, threads), thread_name_prefix="lantern-bridge-hash") as pool:
         return sum(pool.map(one, rows))
 
 
