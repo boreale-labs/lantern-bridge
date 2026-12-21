@@ -690,5 +690,22 @@
  "Console": "Consola",
  "Contents": "Contenido",
  "Not a valid NUP file": "Archivo NUP no válido",
- "No NUP file in the folders.": "Ningún archivo NUP en las carpetas."
+ "No NUP file in the folders.": "Ningún archivo NUP en las carpetas.",
+ "Scheduled backup": "Copia de seguridad programada",
+ "The bridge writes a backup by itself, reads it back as a restoration would (and drops it if that fails), then keeps only the newest ones. It is the same archive as above, and it stays on this machine.": "El puente hace una copia por sí mismo, la vuelve a leer como lo haría una restauración (y la descarta si falla) y solo conserva las más recientes. Es el mismo archivo de arriba y se queda en esta máquina.",
+ "Back up on a schedule": "Copiar según un calendario",
+ "Every day or week": "Cada día o semana",
+ "Every day": "Cada día",
+ "Every week (Monday)": "Cada semana (lunes)",
+ "Hour (0 to 23)": "Hora (0 a 23)",
+ "Archives to keep": "Archivos que conservar",
+ "Folder (empty: backups next to the settings)": "Carpeta (vacía: backups junto a los ajustes)",
+ "Save the schedule": "Guardar el calendario",
+ "No backup made yet.": "Aún no se ha hecho ninguna copia.",
+ "Last backup:": "Última copia:",
+ "archives kept": "archivos conservados",
+ "The last attempt failed:": "El último intento falló:",
+ "Backup made": "Copia hecha",
+ "Backup failed": "Copia fallida",
+ "The scheduled backup needs a look": "La copia programada necesita un vistazo"
 }

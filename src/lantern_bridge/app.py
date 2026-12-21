@@ -64,7 +64,7 @@ def _build(
     sessions, the recent log and the compression jobs."""
     store, ring, compressor = shared
     library = BridgeLibrary(base="/api/lantern")
-    runtime = Runtime(config, state_dir, library)
+    runtime = Runtime(config, state_dir, library, config_path=config_path)
     accounts = SqliteAccounts(state_dir / "accounts.sqlite3")
     app = FastAPI(title="lantern-bridge", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.runtime = runtime

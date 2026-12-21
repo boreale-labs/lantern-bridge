@@ -690,5 +690,22 @@
  "Console": "콘솔",
  "Contents": "내용",
  "Not a valid NUP file": "올바른 NUP 파일이 아닙니다",
- "No NUP file in the folders.": "폴더에 NUP 파일이 없습니다."
+ "No NUP file in the folders.": "폴더에 NUP 파일이 없습니다.",
+ "Scheduled backup": "예약 백업",
+ "The bridge writes a backup by itself, reads it back as a restoration would (and drops it if that fails), then keeps only the newest ones. It is the same archive as above, and it stays on this machine.": "브리지가 스스로 백업을 만들고, 복원할 때처럼 다시 읽어 확인하며(실패하면 버립니다), 가장 최근 것만 남깁니다. 위와 같은 아카이브이며 이 기기 밖으로 나가지 않습니다.",
+ "Back up on a schedule": "일정에 따라 백업",
+ "Every day or week": "매일 또는 매주",
+ "Every day": "매일",
+ "Every week (Monday)": "매주(월요일)",
+ "Hour (0 to 23)": "시각(0~23)",
+ "Archives to keep": "보관할 아카이브 수",
+ "Folder (empty: backups next to the settings)": "폴더(비우면 설정 옆의 backups)",
+ "Save the schedule": "일정 저장",
+ "No backup made yet.": "아직 백업이 없습니다.",
+ "Last backup:": "마지막 백업:",
+ "archives kept": "개 보관 중",
+ "The last attempt failed:": "마지막 시도가 실패했습니다:",
+ "Backup made": "백업 완료",
+ "Backup failed": "백업 실패",
+ "The scheduled backup needs a look": "예약 백업을 확인해야 합니다"
 }

@@ -70,6 +70,7 @@ EXPECTED = {
     ("POST", "/admin/operators/password"): "owner",
     ("POST", "/admin/operators/remove"): "owner",
     ("POST", "/admin/config/backup"): "owner",
+    ("POST", "/admin/config/backup/schedule"): "owner",
     ("GET", "/admin/config/export"): "owner",
     ("POST", "/admin/config/import"): "owner",
 }

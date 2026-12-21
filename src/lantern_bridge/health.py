@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from lantern_bridge.backup import Scheduled
     from lantern_bridge.runtime import Runtime
 
 OK, WARN, FAIL = "ok", "warn", "fail"
@@ -65,7 +66,23 @@ def run(runtime: Runtime, now: float | None = None) -> list[Check]:
             checks.append(Check("atlas", WARN, f"the copy is {int((now - atlas.fetched) // 86400)} days old"))
         else:
             checks.append(Check("atlas", OK))
+    schedule = runtime.backups
+    if schedule is not None:
+        checks.append(_backup_check(schedule, now))
     return checks
+
+
+def _backup_check(schedule: Scheduled, now: float) -> Check:
+    if schedule.error:
+        return Check("backup", WARN, f"the last one failed: {schedule.error}")
+    last = schedule.last()
+    if last is None:
+        return Check("backup", WARN, "none made yet")
+    # Late when two intervals have passed (a weekly one is allowed two weeks).
+    allowed = (14 if schedule.plan.every == "weekly" else 2) * 86400.0
+    if now - last > allowed:
+        return Check("backup", WARN, f"the last one is {int((now - last) // 86400)} days old")
+    return Check("backup", OK)
 
 
 def overall(checks: list[Check]) -> str:

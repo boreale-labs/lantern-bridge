@@ -21,7 +21,7 @@ _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
         (r"/admin/(logout|me)", "observer", False),
         # The owner's: the operators, and what takes the whole bridge out or puts one in.
         (r"/admin/operators(/.*)?", "owner", False),
-        (r"/admin/config/(export|import|backup)", "owner", False),
+        (r"/admin/config/(export|import|backup(/schedule)?)", "owner", False),
         # An admin's: tying an account to a user of an AeroFoil, which holds the name of a secret
         (r"/admin/accounts/[^/]+/login(/remove)?", "admin", False),
         # A manager's: who may use the bridge, and the consoles that do.

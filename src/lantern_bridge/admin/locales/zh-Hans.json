@@ -690,5 +690,22 @@
  "Console": "主机",
  "Contents": "内容",
  "Not a valid NUP file": "不是有效的 NUP 文件",
- "No NUP file in the folders.": "文件夹中没有 NUP 文件。"
+ "No NUP file in the folders.": "文件夹中没有 NUP 文件。",
+ "Scheduled backup": "定时备份",
+ "The bridge writes a backup by itself, reads it back as a restoration would (and drops it if that fails), then keeps only the newest ones. It is the same archive as above, and it stays on this machine.": "桥接器会自行生成备份,并像恢复那样读回检查(失败则丢弃),只保留最新的几份。它与上面是同一种归档,且只留在这台机器上。",
+ "Back up on a schedule": "按计划备份",
+ "Every day or week": "每天或每周",
+ "Every day": "每天",
+ "Every week (Monday)": "每周(周一)",
+ "Hour (0 to 23)": "小时(0 到 23)",
+ "Archives to keep": "保留的归档数",
+ "Folder (empty: backups next to the settings)": "文件夹(留空:设置旁的 backups)",
+ "Save the schedule": "保存计划",
+ "No backup made yet.": "尚无备份。",
+ "Last backup:": "最近一次备份:",
+ "archives kept": "份归档已保留",
+ "The last attempt failed:": "上次尝试失败:",
+ "Backup made": "备份完成",
+ "Backup failed": "备份失败",
+ "The scheduled backup needs a look": "定时备份需要查看"
 }

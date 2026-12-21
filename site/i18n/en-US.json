@@ -48,6 +48,8 @@
   "bridge_trust_2_x": "It follows no URL outside the origin it was configured with, and caps what it reads.",
   "bridge_trust_3_t": "Tested against the suite",
   "bridge_trust_3_x": "Checked in CI with the specification's conformance suite, over fake upstreams.",
+  "bridge_trust_4_t": "Backs itself up, if you ask",
+  "bridge_trust_4_x": "A scheduled backup of its settings and index, off until you turn it on. Each archive is read back like a restoration before it is kept, and only the newest are kept.",
   "bridge_cta_title": "Bring your library to Lantern",
   "bridge_cta": "Follow the work, or build your own server with the SDK.",
   "bridge_cta_link": "lantern-bridge on GitHub",

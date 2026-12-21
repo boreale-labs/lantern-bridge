@@ -48,6 +48,8 @@
   "bridge_trust_2_x": "它不会访问配置来源之外的任何 URL,并限制读取量。",
   "bridge_trust_3_t": "用测试套件验证",
   "bridge_trust_3_x": "在 CI 中用规范的一致性测试套件,针对模拟上游进行验证。",
+  "bridge_trust_4_t": "需要时自行备份",
+  "bridge_trust_4_x": "设置与索引的定时备份,开启前默认关闭。每份归档在保留前都会像恢复那样读回检查,只保留最新的几份。",
   "bridge_cta_title": "把你的游戏库带到 Lantern",
   "bridge_cta": "关注进展,或用 SDK 构建你自己的服务器。",
   "bridge_cta_link": "GitHub 上的 lantern-bridge",

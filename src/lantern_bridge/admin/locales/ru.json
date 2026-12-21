@@ -690,5 +690,22 @@
  "Console": "Консоль",
  "Contents": "Содержимое",
  "Not a valid NUP file": "Недопустимый файл NUP",
- "No NUP file in the folders.": "В папках нет файлов NUP."
+ "No NUP file in the folders.": "В папках нет файлов NUP.",
+ "Scheduled backup": "Резервное копирование по расписанию",
+ "The bridge writes a backup by itself, reads it back as a restoration would (and drops it if that fails), then keeps only the newest ones. It is the same archive as above, and it stays on this machine.": "Мост сам создаёт резервную копию, перечитывает её как при восстановлении (и отбрасывает, если не вышло), а затем хранит только самые новые. Это тот же архив, что выше, и он остаётся на этой машине.",
+ "Back up on a schedule": "Копировать по расписанию",
+ "Every day or week": "Каждый день или неделю",
+ "Every day": "Каждый день",
+ "Every week (Monday)": "Каждую неделю (понедельник)",
+ "Hour (0 to 23)": "Час (от 0 до 23)",
+ "Archives to keep": "Сколько архивов хранить",
+ "Folder (empty: backups next to the settings)": "Папка (пусто: backups рядом с настройками)",
+ "Save the schedule": "Сохранить расписание",
+ "No backup made yet.": "Резервных копий ещё нет.",
+ "Last backup:": "Последняя копия:",
+ "archives kept": "архивов хранится",
+ "The last attempt failed:": "Последняя попытка не удалась:",
+ "Backup made": "Копия создана",
+ "Backup failed": "Копия не удалась",
+ "The scheduled backup needs a look": "Резервное копирование по расписанию требует внимания"
 }

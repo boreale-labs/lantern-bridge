@@ -48,6 +48,8 @@
   "bridge_trust_2_x": "Hij volgt geen URL buiten de ingestelde oorsprong en begrenst wat hij leest.",
   "bridge_trust_3_t": "Getest met de suite",
   "bridge_trust_3_x": "In CI gecontroleerd met de conformiteitssuite van de specificatie, tegen nepupstreams.",
+  "bridge_trust_4_t": "Maakt zelf een back-up, als u dat wilt",
+  "bridge_trust_4_x": "Een geplande back-up van instellingen en index, uit tot u hem aanzet. Elk archief wordt teruggelezen als bij een herstel voordat het bewaard wordt, en alleen de nieuwste blijven.",
   "bridge_cta_title": "Breng je bibliotheek naar Lantern",
   "bridge_cta": "Volg het werk, of bouw je eigen server met de SDK.",
   "bridge_cta_link": "lantern-bridge op GitHub",
