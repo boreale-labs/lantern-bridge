@@ -310,6 +310,9 @@ class Admin:
                 log.warning("single sign-on: the variable the settings name for the client's key is not set")
             self.oidc = signin.OidcSignIn(oidc, client_key)
         self.attempts = Limiter(5, 300.0)  # wrong passwords, per address
+        self.starts = Limiter(
+            20, 300.0
+        )  # single sign-on attempts begun, per address: they take a place in a short table
         self.accounts = Limiter(30, 900.0)  # and per name, wide enough that a stranger cannot lock the real one out
         self.streams: dict[str, int] = {}  # open /admin/live streams, per session
         self.env = Environment(
@@ -891,6 +894,10 @@ def mount(app: FastAPI, admin: Admin) -> None:
     async def login_oidc(request: Request) -> Response:
         if admin.oidc is None:
             raise HTTPException(404)
+        key = admin.client(request)
+        if wait := admin.starts.wait(key):  # the table of attempts is small: one address cannot fill it
+            return login_page(request, 429, admin.tr(request)("Too many tries: wait {wait} s.", wait=f"{wait:.0f}"))
+        admin.starts.record(key)
         try:
             url, binder = await asyncio.to_thread(admin.oidc.start)
         except signin.SignInError as error:
