@@ -122,13 +122,27 @@ s'appairent de nouveau après une restauration.
   docker exec bridge lantern-bridge backup -o /config/backup-$(date +%F).zip
   mv config/backup-*.zip /srv/backups/
   ```
-- **Planifier** avec cron sur l'hôte. Le pont n'a pas encore de sauvegarde planifiée
-  propre ; le script garde aussi les 14 dernières archives :
-  ```sh
-  # /etc/cron.d/lantern-bridge  (tous les jours à 03 h 15)
-  15 3 * * * root cd /srv/lantern && docker exec bridge lantern-bridge backup -o /config/backup-$(date +\%F).zip && mv config/backup-*.zip /srv/backups/ && ls -1t /srv/backups/backup-*.zip | tail -n +15 | xargs -r rm --
+- **Planifier** dans `config.toml`, ou dans *Réglages › Sauvegarde planifiée*.
+  Désactivée par défaut, car elle écrit sur le disque :
+  ```toml
+  [backup]
+  enabled = true
+  every = "daily"       # ou "weekly" (les lundis)
+  hour = 3              # heure locale de la machine, de 0 à 23
+  keep = 7              # archives gardées, de 1 à 365
+  directory = "backups" # facultatif ; relatif au dossier des réglages (/config dans le conteneur)
   ```
-  Adaptez les chemins. Gardez au moins une copie hors de la machine.
+  À l'heure, le pont écrit `lantern-bridge-backup-AAAAMMJJ-HHMMSS.zip` (d'abord
+  en fichier caché `.partial`), puis le relit comme le ferait une restauration :
+  manifeste et `schema`, réglages, intégrité du zip et `PRAGMA integrity_check`
+  sur chaque base. Seule une archive bonne est gardée, et ce n'est qu'alors que
+  les plus anciennes au-delà de `keep` sont supprimées ; rien d'autre du dossier
+  n'est touché. Un pont éteint à l'heure fait la sauvegarde manquée au démarrage.
+  Un échec est repris une heure plus tard et apparaît dans le journal
+  (`backup_failed`), comme avertissement `backup` de `/healthz`, et dans la vue
+  d'ensemble. En conteneur, les archives sont dans `./config/backups` sur l'hôte :
+  copiez-les hors de la machine (par exemple par une tâche cron qui les déplace
+  vers `/srv/backups`).
 - **Restaurer :** arrêtez le pont, puis restaurez l'archive dans le volume de
   configuration :
   ```sh

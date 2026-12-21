@@ -120,13 +120,26 @@ a restore.
   docker exec bridge lantern-bridge backup -o /config/backup-$(date +%F).zip
   mv config/backup-*.zip /srv/backups/
   ```
-- **Schedule it** with cron on the host. The bridge has no scheduled backup of
-  its own yet, so the script also keeps the last 14 archives:
-  ```sh
-  # /etc/cron.d/lantern-bridge  (daily at 03:15)
-  15 3 * * * root cd /srv/lantern && docker exec bridge lantern-bridge backup -o /config/backup-$(date +\%F).zip && mv config/backup-*.zip /srv/backups/ && ls -1t /srv/backups/backup-*.zip | tail -n +15 | xargs -r rm --
+- **Schedule it** in `config.toml`, or in *Settings › Scheduled backup*. Off
+  by default, because it writes to the disk:
+  ```toml
+  [backup]
+  enabled = true
+  every = "daily"       # or "weekly" (Mondays)
+  hour = 3              # local time of the machine, 0 to 23
+  keep = 7              # archives kept, 1 to 365
+  directory = "backups" # optional; relative to the settings' folder (/config in the container)
   ```
-  Adjust the paths to your install. Keep at least one copy off the machine.
+  At the hour, the bridge writes `lantern-bridge-backup-YYYYMMDD-HHMMSS.zip`
+  (first as a hidden `.partial` file) and reads it back as a restore would:
+  manifest and `schema`, settings, zip integrity and `PRAGMA integrity_check`
+  on each database. Only a good archive is kept, and only then are the oldest
+  beyond `keep` deleted; nothing else in the folder is touched. A bridge that
+  was off at the hour makes the missed backup when it starts. A failure is
+  retried an hour later and shows as a `backup_failed` journal line, a
+  `backup` warning in `/healthz`, and an item in the overview. In a container,
+  the archives sit in `./config/backups` on the host: copy them off the machine
+  (for example with a cron job that moves them to `/srv/backups`).
 - **Restore:** stop the bridge, then restore the archive into the configuration
   volume:
   ```sh
