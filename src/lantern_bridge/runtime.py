@@ -288,8 +288,6 @@ class Runtime:
 
     def _nup(self, source: str, root: Path, path: str, size: int, mtime_ns: int) -> NupInfo | str:
         """What a ``.nup`` file says, read once per version of the file (its header only, never the blobs)."""
-        if path.lower().endswith(".001"):
-            return "split into parts: the bridge does not assemble them, an unsplit NUP is served"
         key = (source, path)
         cached = self._nup_cache.get(key)
         if cached is not None and cached[0] == (size, mtime_ns):

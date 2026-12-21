@@ -162,3 +162,48 @@ def test_an_addon_alone_is_a_dlc_and_includes_are_capped(tmp_path: Path) -> None
     stat = many.stat()
     found = identify_row(tmp_path, "m.nup", stat.st_size, stat.st_mtime_ns)
     assert found is not None and len(found.includes) == INCLUDES_MAX
+
+
+def _split(path: Path, data: bytes, cut: int) -> list[Path]:
+    """Write `data` as `path.001`, `path.002`… of `cut` bytes at most."""
+    parts = []
+    for n, at in enumerate(range(0, len(data), cut), 1):
+        part = path.with_name(f"{path.name}.{n:03d}")
+        part.write_bytes(data[at : at + cut])
+        parts.append(part)
+    return parts
+
+
+def test_a_split_nup_is_one_file_of_the_library(tmp_path: Path) -> None:
+    from lantern_bridge.nup import identify_row, part_files, read_parts, sha256_of, stat_of
+
+    data = make_nup([(0x0400AAAA00000000, 0, 0x10000)])
+    # The header says the file's size: the NUP is complete only when all the parts are there.
+    whole = tmp_path / "whole.nup"
+    whole.write_bytes(data)
+    parts = _split(tmp_path / "Game.nup", data, 100)
+    assert len(parts) > 2 and [p.name for p in part_files(parts[0])] == [p.name for p in parts]
+    assert stat_of(parts[0])[0] == len(data)
+    assert sha256_of(parts[0]) == hashlib.sha256(data).hexdigest() == sha256_of(whole)
+    assert read_nup(parts[0]).title_id == "0400AAAA00000000"
+    assert b"".join(read_parts(parts, 95, 210)) == data[95:305]
+    assert b"".join(read_parts(parts, len(data) - 5, 99)) == data[-5:]
+    found = list(scan_packages(tmp_path))
+    split = next(e for e in found if e.path == "Game.nup.001")
+    assert split.size == len(data)
+    assert [e.path for e in found if e.path.startswith("Game.nup.0") and e.path != "Game.nup.001"] == []
+    identity = identify_row(tmp_path, "Game.nup.001", split.size, split.mtime_ns)
+    assert identity is not None and identity.format == "nup"
+
+
+def test_a_split_nup_with_a_missing_part_waits(tmp_path: Path) -> None:
+    from lantern_bridge.nup import identify_row
+
+    data = make_nup([(0x0100AAAA00000000, 0, 0)])
+    parts = _split(tmp_path / "Game.nup", data, 100)
+    assert len(parts) > 2
+    parts[-1].unlink()
+    nups: list[tuple[str, int, int]] = []
+    assert [e.path for e in scan_packages(tmp_path, None, nups)] == []
+    assert [n[0] for n in nups] == ["Game.nup.001"]
+    assert identify_row(tmp_path, "Game.nup.001", 0, 0) is None

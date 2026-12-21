@@ -11,10 +11,10 @@ from collections.abc import Callable, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from lantern.server.file_index import Entry, IndexStore, hash_pending, scan, sha256_file
+from lantern.server.file_index import Entry, IndexStore, scan
 
 from lantern_bridge.compress import WORK
-from lantern_bridge.nup import identify_row
+from lantern_bridge.nup import identify_row, is_first_part, sha256_of, stat_of
 
 #: What looks like a Switch package but that the name does not identify is reported, a few at most
 #: (the pages say why a file is missing from the library).
@@ -39,6 +39,13 @@ def scan_packages(
         if WORK in entry.path:
             continue  # a conversion in progress: its half-written file is not a package yet
         lower = entry.path.lower()
+        if is_first_part(lower):
+            # A NUP split in parts is one file of the library: its size is the parts' together, its date the newest.
+            try:
+                size, mtime_ns = stat_of(root / entry.path)
+            except OSError:
+                continue
+            entry = Entry(entry.path, size, mtime_ns, entry.priority)  # noqa: PLW2901
         if lower.endswith((".nup", ".nup.001")) and nups is not None and len(nups) < IGNORED_LIMIT:
             nups.append((entry.path, entry.size, entry.mtime_ns))
         identity = identify_row(root, entry.path, entry.size, entry.mtime_ns)
@@ -69,11 +76,11 @@ def hash_many(
     on_hashed: Callable[[str, str], object] | None = None,
     should_stop: Callable[[], bool] | None = None,
 ) -> int:
-    """`hash_pending` with several files read at once (hashlib lets go of the interpreter while it hashes, so the
-    threads run on as many cores). A file that changed while it was read stays pending, as there; `on_hashed` is
-    called one at a time."""
-    if threads <= 1:
-        return hash_pending(store, roots, limit=limit, on_hashed=on_hashed, should_stop=should_stop)
+    """`hash_pending` of the SDK (the parts of a split NUP hashed end to end) with several files read at once.
+
+    hashlib lets go of the interpreter while it hashes, so the threads run on as many cores. A file that changed
+    while it was read stays pending, as there; `on_hashed` is called one at a time."""
+    threads = max(1, threads)
     rows = store.pending(limit, tuple(roots))
     lock = threading.Lock()
 
@@ -82,14 +89,14 @@ def hash_many(
             return False
         file = roots[row.source] / row.path
         try:
-            before = file.stat()
-            if (before.st_size, before.st_mtime_ns) != (row.size, row.mtime_ns):
+            before = stat_of(file)  # a split NUP: its parts together
+            if before != (row.size, row.mtime_ns):
                 return False
-            digest = sha256_file(file)
-            after = file.stat()
+            digest = sha256_of(file)
+            after = stat_of(file)
         except OSError:
             return False
-        if (after.st_size, after.st_mtime_ns) != (row.size, row.mtime_ns):
+        if after != (row.size, row.mtime_ns):
             return False
         if not store.set_hash(row, digest):
             return False

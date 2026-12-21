@@ -12,7 +12,9 @@ name is a label, never a path.
 from __future__ import annotations
 
 import hashlib
+import io
 import struct
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
@@ -30,6 +32,103 @@ _PACKAGE = struct.Struct("<QIIIIBBHIQI20s")  # 0x40 bytes
 _TLV = struct.Struct("<HHI")
 _KINDS = {0: "base", 1: "update", 2: "addon"}
 _NAME, _DISPLAY_VERSION, _PUBLISHER = 0x0005, 0x0004, 0x0006
+
+
+#: The first part of a NUP split for a FAT32 card (``name.nup.001``, then ``.002``…): the parts, put end to end, are
+#: the NUP (the launcher's own rule, PlayShelf ``nup_place``).
+FIRST_PART = ".nup.001"
+_READ = 1024 * 1024
+
+
+def is_first_part(path: str) -> bool:
+    return path.lower().endswith(FIRST_PART)
+
+
+def part_files(first: Path) -> list[Path]:
+    """The parts of a split NUP, in order, from its ``.001`` file: the numbers run on without a gap (a part that is
+    missing ends the list, and the header then says the size is short). A file that is not a first part is itself."""
+    name = first.name
+    if not is_first_part(name):
+        return [first]
+    stem = name[: -len(".001")]
+    parts = [first]
+    while (nxt := first.with_name(f"{stem}.{len(parts) + 1:03d}")).is_file() and not nxt.is_symlink():
+        parts.append(nxt)
+    return parts
+
+
+def stat_of(path: Path) -> tuple[int, int]:
+    """(size, mtime_ns) of a file, or of all the parts of a split NUP together (their sizes added, the newest date)."""
+    sizes = mtimes = 0
+    for part in part_files(path):
+        info = part.stat()
+        sizes += info.st_size
+        mtimes = max(mtimes, info.st_mtime_ns)
+    return sizes, mtimes
+
+
+class _Parts(io.RawIOBase):
+    """The parts of a split NUP read as one file (read-only, seekable)."""
+
+    def __init__(self, parts: list[Path]) -> None:
+        self._parts = parts
+        self._sizes = [part.stat().st_size for part in parts]
+        self.size = sum(self._sizes)
+        self._at = 0
+
+    def readable(self) -> bool:
+        return True
+
+    def seekable(self) -> bool:
+        return True
+
+    def tell(self) -> int:
+        return self._at
+
+    def seek(self, offset: int, whence: int = io.SEEK_SET) -> int:
+        base = {io.SEEK_SET: 0, io.SEEK_CUR: self._at, io.SEEK_END: self.size}[whence]
+        self._at = max(0, base + offset)
+        return self._at
+
+    def read(self, size: int = -1) -> bytes:
+        want = self.size - self._at if size < 0 else min(size, max(0, self.size - self._at))
+        out = b"".join(read_parts(self._parts, self._at, want, self._sizes))
+        self._at += len(out)
+        return out
+
+
+def read_parts(parts: list[Path], first: int, length: int, sizes: list[int] | None = None) -> Iterator[bytes]:
+    """`length` bytes from offset `first` of the parts end to end, as pieces (fewer if the parts are shorter)."""
+    sizes = sizes if sizes is not None else [part.stat().st_size for part in parts]
+    skip = first
+    left = length
+    for part, size in zip(parts, sizes, strict=True):
+        if left <= 0:
+            return
+        if skip >= size:
+            skip -= size
+            continue
+        with part.open("rb") as handle:
+            handle.seek(skip)
+            take = min(left, size - skip)
+            skip = 0
+            while take > 0:
+                chunk = handle.read(min(_READ, take))
+                if not chunk:
+                    break
+                take -= len(chunk)
+                left -= len(chunk)
+                yield chunk
+
+
+def sha256_of(path: Path) -> str:
+    """SHA-256 of a file, or of the parts of a split NUP end to end."""
+    digest = hashlib.sha256()
+    for part in part_files(path):
+        with part.open("rb") as handle:
+            while chunk := handle.read(_READ):
+                digest.update(chunk)
+    return digest.hexdigest()
 
 
 class NupError(ValueError):
@@ -94,8 +193,9 @@ def read_nup(path: Path) -> NupInfo:
     Raises `NupError` for anything that is not a valid v1 container; the table of contents is verified against
     its SHA-256 before any of it is used. Raises OSError when the file cannot be read.
     """
-    with path.open("rb") as handle:
-        size = path.stat().st_size
+    parts = part_files(path)
+    with _Parts(parts) if len(parts) > 1 or is_first_part(path.name) else path.open("rb") as handle:
+        size = handle.size if isinstance(handle, _Parts) else path.stat().st_size
         head = handle.read(_SUPERBLOCK.size)
         if len(head) < _SUPERBLOCK.size:
             raise NupError("too short")
@@ -197,7 +297,7 @@ def identify_row(root: Path | None, path: str, size: int, mtime_ns: int) -> Iden
     nor offered, and the pages say why. The answer is kept for as long as the size and the date stay the same.
     """
     found = identify(path)
-    if found is not None or root is None or not path.lower().endswith(".nup"):
+    if found is not None or root is None or not path.lower().endswith((".nup", FIRST_PART)):
         return found
     key = (str(root / path), size, mtime_ns)
     if key in _IDENTITIES:

@@ -199,8 +199,8 @@ def test_a_nup_is_served_as_an_app_that_needs_a_launcher(tmp_path: Path) -> None
     assert "4 NUP files" in client.get("/admin/library").text
     page = client.get("/admin/library/nup").text
     assert "Moon Garden" in page and "Switch 2" in page and "Sun Garden" in page and "Switch 1" in page
-    assert "Not a valid NUP file" in page and "split into parts" in page
-    assert len(runtime.index.hashed()) == 2  # the two valid ones, not the broken file nor the parts
+    assert "Not a valid NUP file" in page
+    assert len(runtime.index.hashed()) == 3  # the valid ones (a split one is one file), not the broken file
     apps = {a.name: a for a in runtime.projection.library.apps()}
     moon, sun = apps["Moon Garden"], apps["Sun Garden"]
     assert (moon.format, moon.requires, moon.type, moon.app_id, moon.title_id, moon.version_code) == (
