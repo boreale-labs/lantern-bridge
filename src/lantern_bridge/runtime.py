@@ -19,7 +19,7 @@ from pathlib import Path
 from lantern.server import MemoryLibrary
 from lantern.server.file_index import Entry, SyncResult
 
-from lantern_bridge import __version__
+from lantern_bridge import __version__, package_facts
 from lantern_bridge.announce import Announcer
 from lantern_bridge.atlas import Atlas
 from lantern_bridge.catalog import Browser
@@ -118,6 +118,7 @@ class Runtime:
         self.config = config
         self.state_dir = state_dir
         self.index, self.index_aside = open_sound(state_dir / "index.sqlite3")
+        package_facts.STORE = package_facts.Store(state_dir / "packages.sqlite3")
         self.index_problems: list[str] = []  # what the daily check found wrong in the file being served
         self._index_checked: float | None = None
         self._nup_cache: dict[tuple[str, str], tuple[tuple[int, int], NupInfo | str]] = {}
@@ -447,7 +448,7 @@ class Runtime:
             except OSError:
                 state.free = None
             self._note(source, result)
-        sizes = {(row.source, row.path): row.size for row in self.index.pending(batch)}
+        waiting = {(row.source, row.path): row for row in self.index.pending(batch)}
         began = time.monotonic()
 
         mark = time.monotonic()
@@ -458,17 +459,38 @@ class Runtime:
             self.stats.timings[(source, path)] = (now - mark, time.time())
             mark = now
             self.stats.hashed_files += 1
-            self.stats.hashed_bytes += sizes.get((source, path), 0)
+            row = waiting.get((source, path))
+            self.stats.hashed_bytes += row.size if row is not None else 0
+            if row is not None and (root := self.roots.get(source)) is not None:
+                # the file was just read for its hash: its header says who it is (ticket, cnmt.xml, installed size)
+                package_facts.facts_of(root, path, row.size, row.mtime_ns, read_now=True)
             self.pulse.bump()
 
         done = hash_many(
             self.index, self.roots, threads=workers(self.config.hash_threads), limit=batch, on_hashed=hashed
         )
         self.stats.hashing_seconds += time.monotonic() - began
+        self._read_known(batch * 5)
         taken = self.projection.fetch_pictures()
         self.projection.refresh()
         self.pulse.bump()
         return done + taken
+
+    def _read_known(self, limit: int) -> None:
+        """Read the packages already hashed (by an older bridge, or whose facts were forgotten): at most `limit`
+        a pass, so that a big library is read over several passes without stalling the hashing."""
+        store = package_facts.STORE
+        if store is None:
+            return
+        taken = 0
+        for row in self.index.hashed():
+            root = self.roots.get(row.source)
+            if root is None or store.get(str(root / row.path), row.size, row.mtime_ns)[0]:
+                continue
+            if taken >= limit:
+                break
+            package_facts.facts_of(root, row.path, row.size, row.mtime_ns, read_now=True)
+            taken += 1
 
     def check_index(self, now: float | None = None) -> list[str]:
         """Check the index file once a day; returns what is wrong (the last answer between two runs)."""

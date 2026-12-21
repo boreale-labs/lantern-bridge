@@ -191,6 +191,7 @@
  "Duplicates and add-ons whose game is missing. Nothing is changed here: the files stay where they are.": "Duplicados y complementos cuyo juego falta. Aquí no se modifica nada: los archivos se quedan donde están.",
  "Title": "Título",
  "Finding": "Hallazgo",
+ "The name says another file than the package": "El nombre indica otro archivo distinto del paquete",
  "The same file twice": "El mismo archivo dos veces",
  "Two different files for one version": "Dos archivos distintos para una misma versión",
  "Update or DLC without its game": "Actualización o DLC sin su juego",
