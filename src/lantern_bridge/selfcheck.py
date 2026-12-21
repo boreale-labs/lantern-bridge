@@ -46,6 +46,15 @@ def check(runtime: Runtime, title_id: str) -> list[Step]:
     where = runtime.projection.provenance.get(title_id, {})
     if where:
         steps.append(Step(OK, "Where each field of the sheet comes from", json.dumps(where, sort_keys=True)))
+    if known.known is not None:
+        steps.append(
+            Step(
+                NOTE if known.update_exists else OK,
+                "Newest version known",
+                f"v{known.known.version} ({known.known.day or 'no date'}); the library holds v{known.latest}"
+                + ("; a newer one exists" if known.update_exists else ""),
+            )
+        )
     apps = [a for a in library.apps() if a.title_id.upper() == title_id]
     if not apps:
         steps.append(Step(FAIL, "Apps are offered", "no file of the title is hashed and offered yet"))

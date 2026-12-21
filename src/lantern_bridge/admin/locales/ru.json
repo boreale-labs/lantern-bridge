@@ -732,5 +732,10 @@
  "Players": "Игроки",
  "Languages": "Языки",
  "Icon": "Значок",
- "Banner": "Баннер"
+ "Banner": "Баннер",
+ "Newest version known": "Новейшая известная версия",
+ "update out": "есть обновление",
+ "Newer versions exist than the library holds": "Существуют версии новее, чем в библиотеке",
+ "The library holds up to v{version}; titledb lists {count} versions, through Atlas": "В библиотеке версии до v{version}; titledb перечисляет версий: {count} (через Atlas)",
+ "Edition of the game Atlas knows as": "Издание игры, которую Atlas знает как"
 }

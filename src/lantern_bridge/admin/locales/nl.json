@@ -732,5 +732,10 @@
  "Players": "Spelers",
  "Languages": "Talen",
  "Icon": "Pictogram",
- "Banner": "Banner"
+ "Banner": "Banner",
+ "Newest version known": "Nieuwste bekende versie",
+ "update out": "update beschikbaar",
+ "Newer versions exist than the library holds": "Er bestaan nieuwere versies dan die van de bibliotheek",
+ "The library holds up to v{version}; titledb lists {count} versions, through Atlas": "De bibliotheek heeft tot v{version}; titledb noemt {count} versies, via Atlas",
+ "Edition of the game Atlas knows as": "Editie van de game die Atlas kent als"
 }

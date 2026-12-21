@@ -12,6 +12,12 @@ them.
 The copy is read lazily: the document stays in memory as the plain dictionaries the JSON gave, and the typed
 :class:`Entry` of a game is built the first time its sheet is asked for (a library rarely asks for all of them).
 
+Three small files beside it say more: ``names.json`` (the name titledb gives each title, for a file whose name
+is poor), ``versions.json`` (the versions each game has had, with the day each came out, its languages and its
+number of players: what says "an update exists" even when the library holds none) and ``editions.json`` (ids
+that are the same game as another id, so a regional edition gets the sheet of the game). Each is kept in its
+own copy, fetched with the same care and optional: without one, nothing else changes.
+
 The file has a ``schema``: a newer one is treated as absent (nothing is read from it, nothing is written
 back), as every format of the house.
 """
@@ -37,11 +43,22 @@ DEFAULT_URL = "https://cdn.jsdelivr.net/gh/boreale-labs/Atlas@data/platforms/swi
 #: Where the file is fetched when the default address does not answer (never used for an address the operator set).
 FALLBACK_URL = "https://raw.githubusercontent.com/boreale-labs/Atlas/data/platforms/switch/games.json"
 _QID = re.compile(r"Q[1-9][0-9]{0,15}")
+_ID = re.compile(r"[0-9A-Fa-f]{16}")
+_LANG = re.compile(r"[a-z]{2,3}(-[A-Za-z0-9]{2,8})*")
 SCHEMA = 1  # the games file's schema this version reads
 CACHE_SCHEMA = 1
 MAX_BYTES = 16 << 20
 REFRESH = 24 * 3600.0
 RETRY = 3600.0
+
+
+@dataclass(frozen=True, slots=True)
+class Latest:
+    """The newest version titledb knows of a game (``version`` is the code a package carries)."""
+
+    version: int
+    day: str | None  #: ``AAAA-MM-JJ``
+    count: int  #: how many versions the game has had
 
 
 @dataclass(frozen=True, slots=True)
@@ -181,10 +198,9 @@ def _entry(raw: object) -> Entry | None:
     )
 
 
-def parse(document: object) -> dict[str, dict[str, Any]] | None:
-    """The games of a downloaded file, still as the dictionaries the JSON gave and without building their
-    :class:`Entry` (see :meth:`Atlas.get`); None when it is not a file this version reads (another shape or a
-    newer schema). A game without a name, or under a key that is not a title id, is left out."""
+def _games_of(document: object, keep: Any) -> dict[str, Any] | None:
+    """The ``games`` object of one of Atlas's files, keyed by upper-case title id, keeping the values `keep`
+    accepts; None when the document is not a file this version reads (another shape or a newer schema)."""
     if not isinstance(document, dict):
         return None
     schema = document.get("schema")
@@ -196,12 +212,135 @@ def parse(document: object) -> dict[str, dict[str, Any]] | None:
     return {
         title_id.upper(): raw
         for title_id, raw in games.items()
-        if isinstance(title_id, str)
-        and len(title_id) == 16
-        and isinstance(raw, dict)
-        and isinstance(raw.get("name"), str)
-        and raw["name"]
+        if isinstance(title_id, str) and _ID.fullmatch(title_id) and keep(raw)
     }
+
+
+def parse(document: object) -> dict[str, dict[str, Any]] | None:
+    """The games of a downloaded file, still as the dictionaries the JSON gave and without building their
+    :class:`Entry` (see :meth:`Atlas.get`); None when it is not a file this version reads (another shape or a
+    newer schema). A game without a name, or under a key that is not a title id, is left out."""
+    return _games_of(document, lambda raw: isinstance(raw, dict) and isinstance(raw.get("name"), str) and raw["name"])
+
+
+def parse_names(document: object) -> dict[str, str] | None:
+    """``names.json``: title id → the name titledb gives (kept to 200 characters)."""
+    found = _games_of(document, lambda raw: isinstance(raw, str) and bool(raw.strip()))
+    return None if found is None else {k: v.strip()[:200] for k, v in found.items()}
+
+
+def parse_editions(document: object) -> dict[str, str] | None:
+    """``editions.json``: title id → the id of the same game that Atlas knows it by."""
+    found = _games_of(document, lambda raw: isinstance(raw, str) and _ID.fullmatch(raw) is not None)
+    return None if found is None else {k: v.upper() for k, v in found.items()}
+
+
+def parse_versions(document: object) -> dict[str, dict[str, Any]] | None:
+    """``versions.json``: title id → ``{versions, langs, players}`` (read defensively where it is used)."""
+    return _games_of(
+        document, lambda raw: isinstance(raw, dict) and any(k in raw for k in ("versions", "langs", "players"))
+    )
+
+
+class _Side:
+    """One of Atlas's small files: its copy on disk, its ETag and its refresh, with the care of the games file
+    (a size limit, a ``schema`` check, a copy of another version left alone, a failure that keeps the copy)."""
+
+    def __init__(self, kind: str, cache: Path, read: Any) -> None:
+        self.kind, self.cache, self._read = kind, cache, read
+        self.data: dict[str, Any] = {}
+        self.etag: str | None = None
+        self.etag_url: str | None = None
+        self.fetched: float | None = None
+        self.error: str | None = None
+        try:
+            body = json.loads(cache.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return
+        if not isinstance(body, dict) or body.get("schema") != CACHE_SCHEMA:
+            return
+        data = read(body.get("atlas"))
+        if data is None:
+            return
+        self.data = data
+        self.etag = body.get("etag") if isinstance(body.get("etag"), str) else None
+        self.etag_url = body.get("etag_url") if isinstance(body.get("etag_url"), str) else None
+        fetched = body.get("fetched")
+        self.fetched = float(fetched) if isinstance(fetched, (int, float)) else None
+
+    def refresh(self, client: httpx.Client, urls: list[str]) -> bool:
+        """Fetch the file again (a conditional request, the first address that answers); True when it changed."""
+        errors: list[str] = []
+        for url in urls:
+            have = bool(self.etag and self.etag_url == url and self.data)
+            headers = {"If-None-Match": self.etag} if have and self.etag else {}
+            try:
+                with client.stream("GET", url, headers=headers) as reply:
+                    if reply.status_code == 304 and have:
+                        self.fetched, self.error = time.time(), None
+                        return False
+                    if reply.status_code != 200:
+                        raise ValueError(f"answered {reply.status_code}")
+                    received = bytearray()
+                    for chunk in reply.iter_bytes():
+                        received += chunk
+                        if len(received) > MAX_BYTES:
+                            raise ValueError("the file is larger than 16 MiB")
+                    etag = reply.headers.get("etag")
+                document = json.loads(received)
+                data = self._read(document)
+                if data is None:
+                    raise ValueError("a file this version does not read (another shape, or a newer schema)")
+            except (httpx.HTTPError, ValueError, OSError) as error:
+                errors.append(f"{type(error).__name__}: {error}"[:200])
+                log.debug("Atlas %s cannot be fetched from %s (%s)", self.kind, httpx.URL(url).host, errors[-1])
+                continue
+            changed = bool(data != self.data)
+            self.data, self.etag, self.etag_url = data, etag, url
+            self.fetched, self.error = time.time(), None
+            try:
+                tmp = self.cache.with_suffix(".tmp")
+                body = {
+                    "schema": CACHE_SCHEMA,
+                    "fetched": self.fetched,
+                    "etag": etag,
+                    "etag_url": url,
+                    "atlas": document,
+                }
+                tmp.write_text(json.dumps(body, separators=(",", ":")), encoding="utf-8")
+                os.replace(tmp, self.cache)
+            except OSError as error:
+                log.warning("Atlas's %s copy cannot be written (%s)", self.kind, error)
+            log.info("Atlas %s: %d entries (%s)", self.kind, len(data), httpx.URL(url).host)
+            return changed
+        self.error = errors[0] if errors else "no address"
+        log.info("Atlas %s cannot be fetched; the copy kept is used (%s)", self.kind, self.error)
+        return False
+
+
+#: The small files beside ``games.json``: kind → how each is read.
+SIDES = {"names": parse_names, "versions": parse_versions, "editions": parse_editions}
+
+
+def _beside(url: str | None, kind: str) -> str | None:
+    """The address of a small file: the games file's, with its name replaced (None for an address that is
+    not one of a games file)."""
+    return url[: -len("games.json")] + f"{kind}.json" if url is not None and url.endswith("/games.json") else None
+
+
+def _versions_of(raw: object) -> list[tuple[int, str | None]]:
+    """The ``[[code, AAAAMMJJ], …]`` of a game, oldest first, anything else skipped."""
+    out: list[tuple[int, str | None]] = []
+    for item in raw if isinstance(raw, list) else []:
+        if (
+            isinstance(item, list)
+            and len(item) == 2
+            and isinstance(item[0], int)
+            and not isinstance(item[0], bool)
+            and 0 <= item[0] < 1 << 32
+        ):
+            out.append((item[0], _day(item[1])))
+    return sorted(out, key=lambda v: v[0])
 
 
 class Atlas:
@@ -231,6 +370,11 @@ class Atlas:
         self._etag_url: str | None = None
         self._lock = threading.Lock()
         self._load()
+        #: The small files beside the games file (names, versions, editions), each with its own copy.
+        self.sides = {
+            kind: _Side(kind, cache.with_name(f"{cache.stem}-{kind}{cache.suffix}"), read)
+            for kind, read in SIDES.items()
+        }
 
     def __len__(self) -> int:
         return len(self._state[0])
@@ -242,10 +386,52 @@ class Atlas:
         if key in built:
             return built[key]
         raw = games.get(key)
+        if raw is None:  # a regional edition has the sheet of the game it is an edition of
+            canonical = self.sides["editions"].data.get(key)
+            raw = games.get(canonical) if canonical else None
         if raw is None:
             return None
         entry = built[key] = _entry(raw)
         return entry
+
+    def edition_of(self, title_id: str) -> str | None:
+        """The id of the game Atlas knows this title by, when it is an edition of another id."""
+        found = self.sides["editions"].data.get(title_id.upper())
+        return found if isinstance(found, str) and found != title_id.upper() else None
+
+    def title_name(self, title_id: str) -> str | None:
+        """The name titledb gives the title (``names.json``), for a file whose own name is poor."""
+        key = title_id.upper()
+        found = self.sides["names"].data.get(key)
+        if found is None and (canonical := self.edition_of(key)) is not None:
+            found = self.sides["names"].data.get(canonical)
+        return found if isinstance(found, str) else None
+
+    def _facts(self, title_id: str) -> dict[str, Any]:
+        data = self.sides["versions"].data
+        found = data.get(title_id.upper())
+        if found is None and (canonical := self.edition_of(title_id)) is not None:
+            found = data.get(canonical)
+        return found if isinstance(found, dict) else {}
+
+    def latest(self, title_id: str) -> Latest | None:
+        """The newest version titledb knows of the game, when ``versions.json`` lists any."""
+        listed = _versions_of(self._facts(title_id).get("versions"))
+        return Latest(listed[-1][0], listed[-1][1], len(listed)) if listed else None
+
+    def languages(self, title_id: str) -> tuple[str, ...]:
+        """The languages titledb lists (BCP 47 tags, each once)."""
+        raw = self._facts(title_id).get("langs")
+        seen: dict[str, None] = {}
+        for tag in raw if isinstance(raw, list) else []:
+            if isinstance(tag, str) and _LANG.fullmatch(tag):
+                seen.setdefault(tag)
+        return tuple(seen)
+
+    def player_count(self, title_id: str) -> int | None:
+        """The most players titledb says the game takes at once (1 to 99)."""
+        count = self._facts(title_id).get("players")
+        return count if isinstance(count, int) and not isinstance(count, bool) and 1 <= count <= 99 else None
 
     # -- the copy on disk ----------------------------------------------------------------------
 
@@ -305,7 +491,17 @@ class Atlas:
         return document, games, etag
 
     def refresh(self) -> bool:
-        """Fetch the file again (a conditional request); True when the games changed. Never raises.
+        """Fetch the games file and the small files beside it again (conditional requests); True when anything
+        changed. Never raises. The small files are optional: one that cannot be fetched keeps its copy."""
+        changed = self._refresh_games()
+        for kind, side in self.sides.items():
+            urls = [u for u in (_beside(self.url, kind), _beside(self.fallback, kind)) if u is not None]
+            if urls and side.refresh(self._client, urls):
+                changed = True
+        return changed
+
+    def _refresh_games(self) -> bool:
+        """Fetch the games file again; True when the games changed.
 
         The address is tried first; when it fails and has a fallback, the fallback is tried, and the copy says
         which of the two it came from."""

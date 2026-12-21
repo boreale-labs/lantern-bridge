@@ -732,5 +732,10 @@
  "Players": "Jogadores",
  "Languages": "Idiomas",
  "Icon": "Ícone",
- "Banner": "Faixa"
+ "Banner": "Faixa",
+ "Newest version known": "Versão mais recente conhecida",
+ "update out": "atualização disponível",
+ "Newer versions exist than the library holds": "Existem versões mais recentes do que as da biblioteca",
+ "The library holds up to v{version}; titledb lists {count} versions, through Atlas": "A biblioteca tem até v{version}; o titledb lista {count} versões, através do Atlas",
+ "Edition of the game Atlas knows as": "Edição do jogo que o Atlas conhece como"
 }
