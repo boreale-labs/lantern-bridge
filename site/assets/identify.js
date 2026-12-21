@@ -9,9 +9,23 @@
   const VERSION = /\[v(\d{1,10})\]/;
   const TAGS = /\s*\[[^\]]*\]|\s*\([^)]*\)/g;
 
-  // Same steps as identify(): the part after a '#', the last path segment, its suffix, the id in brackets.
+  // A package cut in parts is named as the whole (split.py): Game.nsp.00, Game.xc0, or the file 00 of a folder Game.nsp.
+  const PACKAGE = /\.(?:nsp|nsz|xci|xcz)$/i;
+  function wholeName(segments) {
+    const name = segments[segments.length - 1] || '';
+    let found = /^(.+\.(?:nsp|nsz|xci|xcz))\.\d{2,3}$/i.exec(name);
+    if (found) return found[1];
+    found = /^(.+)\.(xc|ns)\d$/i.exec(name);
+    if (found) return found[1] + (found[2].toLowerCase() === 'xc' ? '.xci' : '.nsp');
+    const folder = segments[segments.length - 2] || '';
+    if (/^\d{2,3}$/.test(name) && PACKAGE.test(folder)) return folder;
+    return name;
+  }
+
+  // Same steps as identify(): the part after a '#', the last path segment (the whole's name for a cut package), its
+  // suffix, the id in brackets.
   function identify(path) {
-    const name = path.split('#').pop().split('/').filter(Boolean).pop() || '';
+    const name = wholeName(path.split('#').pop().split('/').filter(Boolean));
     const dot = name.lastIndexOf('.');
     const suffix = dot > 0 && dot < name.length - 1 ? name.slice(dot + 1).toLowerCase() : '';
     if (!FORMATS.includes(suffix)) return { why: 'format' };

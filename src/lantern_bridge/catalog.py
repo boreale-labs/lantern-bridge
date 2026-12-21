@@ -21,6 +21,7 @@ from lantern.server.file_index import SqliteIndex
 from lantern_bridge.identify import SWITCH_1, SWITCH_2, console_of
 from lantern_bridge.library import Projection
 from lantern_bridge.nup import identify_row
+from lantern_bridge.split import logical
 
 TYPES = ("base", "update", "dlc")
 #: The consoles the library can be narrowed to (see `identify.console_of`).
@@ -248,7 +249,7 @@ def build(index: SqliteIndex, projection: Projection) -> Catalog:
             FileInfo(
                 source=row.source,
                 path=row.path,
-                name=row.path.rsplit("#", 1)[-1].rsplit("/", 1)[-1],
+                name=logical(row.path).rsplit("#", 1)[-1].rsplit("/", 1)[-1],
                 size=row.size,
                 sha256=row.sha256,
                 type=identity.type,

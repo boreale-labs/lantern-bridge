@@ -55,6 +55,8 @@ kind = "folder"
 path = "/games"
 ```
 
+A package cut in parts to fit a FAT32 card is read as one file: `Name [0100ABCD00010000][v0].nsp.00`, `.nsp.01`… (also for `.xci`, `.nsz` and `.xcz`, and the old `.xc0`, `.xc1`… and `.ns0`… suffixes), or a folder named like the package (`Name [0100ABCD00010000][v0].nsp/`) holding the files `00`, `01`… (the console's concatenation file; its archive bit is not read, the name is enough). The parts count as one title in the library: the size is the sum, the SHA-256 is the one of the parts end to end, and a download (ranges included) is read across them, so the console receives the whole package. The parts must run from 0 without a gap, in the same folder; a set with a gap is not served and is listed among the files the names do not identify. Only the first part is a row of the index. Such a package cannot be converted (nsz) from the pages.
+
 `lantern-bridge status` shows the hashing progress, and `lantern-bridge rehash` computes it again.
 
 A device has to be **paired** before it reads anything (only the handshake is open). `lantern-bridge invite` prints a code for a new device (`--user`, `--devices`, `--hours`, `--admin`), which the device enters in its Lantern client. To let anyone who can reach the server read it instead, set `public = true` in `config.toml`; that is not recommended outside a network you trust.
