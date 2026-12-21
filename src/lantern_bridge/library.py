@@ -21,7 +21,7 @@ from lantern.server.library import MemoryLibrary
 
 from lantern_bridge.atlas import Atlas, genres_of
 from lantern_bridge.identify import Identity
-from lantern_bridge.nup import identify_row
+from lantern_bridge.nup import identify_row, is_first_part, part_files, read_parts
 from lantern_bridge.sources.ownfoil import Ownfoil, Picture, Sheet
 from lantern_bridge.sources.tinfoil import Shop, UpstreamError
 
@@ -86,7 +86,16 @@ class Projection:
     def _file(self, row: Row, sha256: str) -> FileRef | None:
         """How the bytes of a row are served: from its folder, or relayed from its shop."""
         if (root := self.roots.get(row.source)) is not None:
-            return FileRef(str(root / row.path), row.size, sha256)
+            file = root / row.path
+            if is_first_part(row.path):
+                # A split NUP is served as one file, its parts end to end (read on demand, not cut into chunks).
+                parts = part_files(file)
+
+                def read_split(first: int, length: int) -> Iterator[bytes]:
+                    return read_parts(parts, first, length)
+
+                return FileRef("", row.size, sha256, read=read_split)
+            return FileRef(str(file), row.size, sha256)
         if (shop := self.shops.get(row.source)) is not None:
             path = row.path
 

@@ -685,7 +685,7 @@
  "Your password is managed by your single sign-on.": "Ihr Passwort wird von Ihrem Single Sign-on verwaltet.",
  "Sign-in refused": "Anmeldung abgelehnt",
  "NUP files": "NUP-Dateien",
- "Decrypted dumps for a launcher on the console's SD card. A complete, valid one is served as an app of format nup (the client places it, nothing is installed); a NUP split into parts is only listed. The console is guessed from the title id (01… Switch 1, 04… Switch 2).": "Entschlüsselte Dumps für einen Launcher auf der SD-Karte der Konsole. Ein vollständiges, gültiges NUP wird als App im Format nup ausgeliefert (der Client legt es ab, installiert wird nichts); ein in Teile aufgeteiltes NUP wird nur aufgelistet. Die Konsole wird aus der Titel-ID abgeleitet (01… Switch 1, 04… Switch 2).",
+ "Decrypted dumps for a launcher on the console's SD card. A complete, valid one is served as an app of format nup (the client places it, nothing is installed); a NUP split into parts (.nup.001, .nup.002…) is served as one file once all its parts are there. The console is guessed from the title id (01… Switch 1, 04… Switch 2).": "Entschlüsselte Dumps für einen Launcher auf der SD-Karte der Konsole. Ein vollständiges, gültiges NUP wird als App im Format nup ausgeliefert (der Client legt es ab, installiert wird nichts); ein in Teile aufgeteiltes NUP (.nup.001, .nup.002…) wird als eine Datei ausgeliefert, sobald alle Teile da sind. Die Konsole wird aus der Titel-ID abgeleitet (01… Switch 1, 04… Switch 2).",
  "All consoles": "Alle Konsolen",
  "Console": "Konsole",
  "Contents": "Inhalt",
