@@ -179,6 +179,7 @@ def test_the_owner_adds_an_operator_and_the_names_and_passwords_are_checked(tmp_
         {"name": "BOSS", "role": "admin", "password": PASSWORDS["admin"]},
         {"name": "w", "role": "admin", "password": "short"},
         {"name": "", "role": "admin", "password": PASSWORDS["admin"]},
+        {"name": "two\nlines", "role": "admin", "password": PASSWORDS["admin"]},  # a log and a journal line apiece
         {"name": "w", "role": "root", "password": PASSWORDS["admin"]},
     ):
         assert owner.post("/admin/operators", data={"csrf": token, **data}).status_code == 400, data

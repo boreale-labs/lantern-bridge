@@ -1998,7 +1998,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if refused is not None:
             return Response(status_code=401, headers=_HEADERS)
         level = request.query_params.get("level", "INFO").upper()
-        last = int(request.headers.get("last-event-id") or request.query_params.get("after", "0") or 0)
+        wanted = request.headers.get("last-event-id") or request.query_params.get("after", "0") or "0"
+        last = int(wanted) if wanted.isdigit() else 0  # a cursor that is no number starts from the beginning
 
         async def events() -> AsyncIterator[str]:
             nonlocal last
