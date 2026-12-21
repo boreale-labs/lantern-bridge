@@ -11,7 +11,8 @@ The format is AeroFoil's (``app/shop.py``): ``TINFOIL``, a flag (0xFD: zstandard
 RSA-OAEP (SHA-256), the length of the data (8 bytes, little endian), then the zstandard data, zero-padded,
 encrypted with AES-128 in ECB mode.
 That is the format Tinfoil reads, not a choice of the bridge's: it only ever decrypts it (the key is the
-bridge's, and the shop is the owner's own).
+bridge's, and the shop is the owner's own), and the block cipher lives in ``aerofoil_ecb``, the one module that
+knows the mode.
 """
 
 from __future__ import annotations
@@ -20,11 +21,12 @@ import os
 from pathlib import Path
 
 import zstandard
-from Crypto.Cipher import AES, PKCS1_OAEP
+from Crypto.Cipher import PKCS1_OAEP
 from Crypto.Hash import SHA256
 from Crypto.PublicKey import RSA
 from Crypto.PublicKey.RSA import RsaKey
 
+from lantern_bridge.sources.aerofoil_ecb import read_blocks
 from lantern_bridge.sources.tinfoil import MAX_INDEX, UpstreamError
 
 MAGIC = b"TINFOIL"
@@ -72,7 +74,7 @@ def decrypt(data: bytes, key: RsaKey, limit: int = MAX_INDEX) -> bytes:
         raise UpstreamError("the encrypted index is malformed")
     try:
         aes = PKCS1_OAEP.new(key, hashAlgo=SHA256, label=b"").decrypt(session)
-        packed = AES.new(aes, AES.MODE_ECB).decrypt(body)[:size]
+        packed = read_blocks(aes, body)[:size]
     except (ValueError, TypeError) as error:
         raise UpstreamError(
             "the encrypted index cannot be opened with the index key: is it the one AeroFoil was given?"

@@ -21,7 +21,7 @@ _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
         (r"/admin/(logout|me)", "observer", False),
         # The owner's: the operators, and what takes the whole bridge out or puts one in.
         (r"/admin/operators(/.*)?", "owner", False),
-        (r"/admin/config/(export|import|backup)", "owner", False),
+        (r"/admin/config/(export|import|backup(/schedule)?)", "owner", False),
         # Not a page: the two settings that decide who may reach the library and these pages (`public`,
         # `admin_lan_only`). They are posted with the others; only the owner's form changes them.
         (r"/admin/config/access", "owner", False),

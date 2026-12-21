@@ -1,0 +1,132 @@
+"""Atlas's small files (names, versions, editions): read defensively, kept, and used by the sheets and the pages."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import httpx
+from fastapi.testclient import TestClient
+
+from lantern_bridge.atlas import Atlas, parse_editions, parse_names, parse_versions
+from lantern_bridge.runtime import Runtime
+from test_admin import _admin, _client
+from test_atlas import DOC, QUEST
+
+BARE = "0100DDDD00000000"  # a game Atlas's games file does not list
+EDITION = "0100EEEE00000000"  # the same game as QUEST, under another id
+FILES: dict[str, object] = {
+    "games": DOC,
+    "names": {"schema": 1, "games": {BARE: "Bare Quest™", QUEST: "Titledb Quest", "bad": "x", EDITION: ""}},
+    "versions": {
+        "schema": 1,
+        "games": {
+            QUEST: {
+                "versions": [[65536, 20180101], [131072, 20190202]],
+                "langs": ["en", "fr", "zh-Hans", "x y"],
+                "players": 4,
+            },
+            BARE: {"versions": [[0, 20200101]], "langs": ["ja"], "players": 2},
+            "junk": {"versions": []},
+        },
+    },
+    "editions": {"schema": 1, "games": {EDITION: QUEST, "0100FFFF00000000": "nope"}},
+}
+
+
+def _atlas(tmp_path: Path, files: dict[str, object] | None = None, *, status: int = 200) -> Atlas:
+    served = files or FILES
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        kind = request.url.path.rsplit("/", 1)[-1].removesuffix(".json")
+        if kind not in served or status != 200:
+            return httpx.Response(status if status != 200 else 404)
+        return httpx.Response(200, content=json.dumps(served[kind]).encode(), headers={"etag": f'"{kind}"'})
+
+    return Atlas(
+        tmp_path / "atlas.json",
+        "https://atlas.example.org/games.json",
+        client=httpx.Client(transport=httpx.MockTransport(answer)),
+    )
+
+
+def test_the_files_are_read_defensively() -> None:
+    assert parse_names({"schema": 2, "games": {}}) is None and parse_names([]) is None
+    assert parse_names(FILES["names"]) == {BARE: "Bare Quest™", QUEST: "Titledb Quest"}
+    assert parse_editions(FILES["editions"]) == {EDITION: QUEST}
+    assert parse_editions({"schema": 1, "games": {EDITION: 5}}) == {}
+    assert set(parse_versions(FILES["versions"]) or {}) == {QUEST, BARE}
+    assert parse_versions({"schema": 1, "games": "no"}) is None
+
+
+def test_the_answers_come_from_the_files_and_skip_what_is_not_valid(tmp_path: Path) -> None:
+    atlas = _atlas(tmp_path)
+    assert atlas.refresh()
+    latest = atlas.latest(QUEST.lower())
+    assert latest is not None and (latest.version, latest.day, latest.count) == (131072, "2019-02-02", 2)
+    assert atlas.languages(QUEST) == ("en", "fr", "zh-Hans") and atlas.player_count(QUEST) == 4
+    assert atlas.title_name(BARE) == "Bare Quest™" and atlas.title_name("0100000000000000") is None
+    assert atlas.edition_of(EDITION) == QUEST and atlas.edition_of(QUEST) is None
+    # an edition has the facts and the Atlas entry of its game
+    assert atlas.get(EDITION) is not None and atlas.latest(EDITION) == latest
+    assert atlas.latest("0100000000000000") is None
+
+
+def test_a_missing_file_changes_nothing_and_a_copy_survives_a_restart(tmp_path: Path) -> None:
+    atlas = _atlas(tmp_path, {"games": DOC})  # the small files answer 404
+    assert atlas.refresh() and atlas.latest(QUEST) is None and atlas.title_name(BARE) is None
+    assert all(side.error for side in atlas.sides.values())
+    atlas = _atlas(tmp_path)
+    atlas.refresh()
+    again = _atlas(tmp_path, {}, status=500)  # a new process: the copies on disk
+    assert again.latest(QUEST) is not None and again.title_name(BARE) == "Bare Quest™" and again.edition_of(EDITION)
+
+
+def test_a_newer_schema_or_a_copy_of_another_version_is_not_read(tmp_path: Path) -> None:
+    newer: dict[str, object] = {**FILES, "versions": {"schema": 9, "games": {}}}
+    atlas = _atlas(tmp_path, newer)
+    atlas.refresh()
+    assert atlas.latest(QUEST) is None and atlas.sides["versions"].error
+    (tmp_path / "atlas-names.json").write_text(json.dumps({"schema": 99, "atlas": FILES["names"]}))
+    assert _atlas(tmp_path, {}, status=500).title_name(BARE) is None
+
+
+def _shelf(tmp_path: Path, version: int = 0) -> tuple[TestClient, Runtime]:
+    client = _admin(_client(tmp_path, sources=True))
+    (tmp_path / "games" / f"Bare Quest [{BARE}][v{version}].nsp").write_bytes(b"base")
+    runtime: Runtime = client.app.state.runtime  # type: ignore[attr-defined]
+    runtime.atlas = runtime.projection.atlas = _atlas(tmp_path)
+    runtime.atlas.refresh()
+    runtime.cycle(batch=5)
+    return client, runtime
+
+
+def test_a_game_atlas_does_not_list_gets_its_name_languages_and_players_from_titledb(tmp_path: Path) -> None:
+    _, runtime = _shelf(tmp_path)
+    sheet = runtime.projection.title(BARE)
+    assert sheet is not None and sheet.name == "Bare Quest™"
+    assert sheet.languages == ["ja"] and sheet.players is not None and sheet.players.max == 2
+    assert runtime.projection.provenance[BARE]["name"] == "titledb"
+
+
+def test_the_library_says_an_update_exists_and_the_pages_show_it(tmp_path: Path) -> None:
+    client, runtime = _shelf(tmp_path, version=0)
+    # titledb's newest is v0 for this game: nothing is newer than the file the library holds
+    assert not runtime.browser.catalog().titles[BARE].update_exists
+    assert runtime.atlas is not None
+    runtime.atlas.sides["versions"].data[BARE] = {"versions": [[0, 20200101], [65536, 20210101]]}
+    runtime.browser.forget()
+    title = runtime.browser.catalog().titles[BARE]
+    assert title.update_exists and title.known is not None and title.known.version == 65536
+    page = client.get(f"/admin/library/{BARE}").text
+    assert "Newest version known" in page and "v65536" in page and "2021-01-01" in page
+    assert "update out" in client.get("/admin/library").text
+    assert any(
+        "Newer versions exist" in i.text
+        for i in __import__("lantern_bridge.admin.attention", fromlist=["x"]).collect(runtime, 0, False)
+    )
+    from lantern_bridge import selfcheck
+
+    assert any(
+        s.what == "Newest version known" and "a newer one exists" in s.detail for s in selfcheck.check(runtime, BARE)
+    )

@@ -54,7 +54,7 @@
   <tr><td class="pick"><input type="checkbox" name="pick" data-pick value="{{ t.title_id }}" aria-label="{{ _('Select {name}', name=t.name) }}"></td>
     <td><a href="/admin/library/{{ t.title_id }}"><strong>{{ t.name }}</strong></a> <code>{{ t.title_id }}</code>{% if t.console %} <span class="badge">{{ "Switch 2" if t.console == "switch2" else "Switch 1" }}</span>{% endif %}</td>
     <td>{% if t.count("base") %}<span class="badge">{{ _("game") }}</span> {% endif %}{% if t.count("update") %}<span class="badge">{{ t.count("update") }} {{ _("updates") }}</span> {% endif %}{% if t.count("dlc") %}<span class="badge">{{ t.count("dlc") }} DLC</span> {% endif %}{% if cheats.get(t.title_id) %}<span class="badge">{{ cheats[t.title_id] }} {{ _("cheats") }}</span>{% endif %}</td>
-    <td>{% if t.latest %}v{{ t.latest }}{% else %}–{% endif %}</td>
+    <td>{% if t.latest %}v{{ t.latest }}{% else %}–{% endif %}{% if t.update_exists %} <span class="badge" title="{{ _('Newest version known') }}: v{{ t.known.version }}">{{ _("update out") }}</span>{% endif %}</td>
     <td>{{ t.size | size }}</td><td class="dim">{{ t.sources | join(", ") }}</td>
     <td>{% if t.title_id in flagged %}<span class="badge wait">{{ _("to check") }}</span>{% endif %}{% if t.pending %} <span class="badge wait">{{ t.pending }} {{ _("waiting") }}</span>{% endif %}</td></tr>
   {% endfor %}
@@ -70,6 +70,7 @@
       <strong>{{ t.name }}</strong>
       <span class="badges">
         {% if t.count("base") %}<span class="badge">{{ _("game") }}{% if t.latest %} v{{ t.latest }}{% endif %}</span>{% endif %}
+        {% if t.update_exists %}<span class="badge" title="{{ _('Newest version known') }}: v{{ t.known.version }}">{{ _("update out") }}</span>{% endif %}
         {% if t.count("update") %}<span class="badge">{{ t.count("update") }} {{ _("updates") }}</span>{% endif %}
         {% if t.count("dlc") %}<span class="badge">{{ t.count("dlc") }} DLC</span>{% endif %}
         {% if cheats.get(t.title_id) %}<span class="badge">{{ cheats[t.title_id] }} {{ _("cheats") }}</span>{% endif %}

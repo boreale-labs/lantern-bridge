@@ -21,18 +21,40 @@
 </section>
 {% endif %}
 
+{% if provenance %}
+<section class="card provenance">
+  <h2>{{ _("Where the sheet comes from") }}</h2>
+  <dl>
+    {% for field, origin in provenance.items() | sort %}<dt>{{ field_labels.get(field, field) }}</dt><dd>{% if origin == "atlas" %}Atlas{% elif origin == "titledb" %}Atlas · titledb{% elif origin == "filename" %}{{ _("File name") }}{% else %}{{ origin.removeprefix("source:") }}{% endif %}</dd>{% endfor %}
+  </dl>
+</section>
+{% endif %}
+
+{% if title.known %}
+<section class="card versions">
+  <h2>{{ _("Newest version known") }}</h2>
+  <p>v{{ title.known.version }}{% if title.known.day %} · {{ title.known.day }}{% endif %}{% if title.update_exists %} <span class="badge wait">{{ _("update out") }}</span>{% endif %}</p>
+  <p class="dim small">{{ _("The library holds up to v{version}; titledb lists {count} versions, through Atlas", version=title.latest, count=title.known.count) }}</p>
+</section>
+{% endif %}
+{% if edition_of %}<p class="dim small">{{ _("Edition of the game Atlas knows as") }} <code>{{ edition_of }}</code></p>{% endif %}
 {% if atlas %}
 <section class="card atlas">
   <h2>{{ _("From Atlas") }}</h2>
   <dl>
+    {% if atlas.release %}<dt>{{ _("Release") }}</dt><dd>{{ atlas.release }}</dd>{% endif %}
     {% if atlas.series %}<dt>{{ _("Series") }}</dt><dd>{{ atlas.series | join(", ") }}</dd>{% endif %}
     {% if atlas.developers %}<dt>{{ _("Developers") }}</dt><dd>{{ atlas.developers | join(", ") }}</dd>{% endif %}
     {% if atlas.publishers %}<dt>{{ _("Publishers") }}</dt><dd>{{ atlas.publishers | join(", ") }}</dd>{% endif %}
     {% if atlas.genres %}<dt>{{ _("Genres") }}</dt><dd>{{ atlas.genres | join(", ") }}</dd>{% endif %}
     {% if atlas.modes %}<dt>{{ _("Modes") }}</dt><dd>{{ atlas.modes | join(", ") }}</dd>{% endif %}
+    {% if atlas.themes %}<dt>{{ _("Themes") }}</dt><dd>{{ atlas.themes | join(", ") }}</dd>{% endif %}
+    {% if atlas.perspectives %}<dt>{{ _("Perspectives") }}</dt><dd>{{ atlas.perspectives | join(", ") }}</dd>{% endif %}
+    {% if atlas.igdb_rating is not none %}<dt>{{ _("IGDB rating") }}</dt><dd>{{ atlas.igdb_rating }} / 100 ({{ atlas.igdb_votes }} {{ _("votes") }})</dd>{% endif %}
+    {% if atlas.qid %}<dt>{{ _("Wikidata item") }}</dt><dd>{{ atlas.qid }}</dd>{% endif %}
     {% if atlas.rating is not none %}<dt>{{ _("Steam reviews") }}</dt><dd>{{ atlas.rating }} % {{ _("positive") }}</dd>{% endif %}
   </dl>
-  <p class="dim small">{{ _("Open data by Atlas (CC0), from Wikidata and Steam.") }} <a href="https://atlas.boreale.dev" rel="noreferrer">atlas.boreale.dev</a></p>
+  <p class="dim small">{{ _("Open data by Atlas (CC0), from Wikidata, IGDB and Steam.") }} <a href="https://atlas.boreale.dev" rel="noreferrer">atlas.boreale.dev</a></p>
 </section>
 {% endif %}
 
@@ -54,7 +76,7 @@
   <h2>{{ _("Things to check") }} <span class="pill wait">{{ issues | length }}</span></h2>
   <ul class="assoc">
     {% for i in issues %}
-    <li><span>{{ {"same_content": _("The same file twice"), "same_version": _("Two different files for one version"), "no_base": _("Update or DLC without its game")}[i.kind] }}</span>
+    <li><span>{{ {"name_conflict": _("The name says another file than the package"), "same_content": _("The same file twice"), "same_version": _("Two different files for one version"), "no_base": _("Update or DLC without its game")}[i.kind] }}</span>
       <span class="dim small">{{ i.detail }}{% if i.served %} · {{ _("Served:") }} {{ i.served }}{% endif %}</span></li>
     {% endfor %}
   </ul>

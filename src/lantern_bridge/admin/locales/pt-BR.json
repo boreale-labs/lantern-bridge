@@ -47,7 +47,7 @@
  "Developers": "Desenvolvedores",
  "Publishers": "Publicadoras",
  "Genres": "Gêneros",
- "Atlas: fill in genres, developer and publisher (the bridge fetches one public file from GitHub once a day)": "Atlas: preencher gêneros, desenvolvedor e publicadora (a ponte obtém um arquivo público do GitHub uma vez por dia)",
+ "Atlas: fill in genres, developer, publisher, release date, players and tags (the bridge fetches one public file once a day)": "Atlas: preencher gêneros, desenvolvedor, publicadora, data de lançamento, jogadores e tags (a ponte obtém um arquivo público uma vez por dia)",
  "Developer": "Desenvolvedor",
  "The bridge sends one POST of JSON with how many files were added, changed or removed per source (no path, no title), at most every ten seconds. A failed call is not repeated.": "A ponte envia um POST em JSON com o número de arquivos adicionados, alterados ou removidos por fonte (sem caminho nem título), no máximo a cada dez segundos. Uma chamada com falha não é repetida.",
  "Backup": "Backup",
@@ -248,5 +248,8 @@
  "The repository is added: its latest release is read in a moment.": "O repositório foi adicionado: a última release dele será lida em instantes.",
  "Too many redirects for the asset.": "Redirecionamentos demais para o arquivo.",
  "lantern.json is too big.": "lantern.json é grande demais.",
- "pre-releases": "pré-lançamentos"
+ "pre-releases": "pré-lançamentos",
+ "File name": "Nome do arquivo",
+ "Tags": "Tags",
+ "Banner": "Banner"
 }

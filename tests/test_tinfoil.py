@@ -15,7 +15,7 @@ from lantern.uid import new_uid
 
 from lantern_bridge.app import make_app
 from lantern_bridge.config import Config, FolderSource, Source, TinfoilSource
-from lantern_bridge.runtime import Runtime
+from lantern_bridge.runtime import DOWN_AFTER, Runtime
 from lantern_bridge.sources import tinfoil
 from lantern_bridge.sources.tinfoil import (
     Listed,
@@ -286,7 +286,9 @@ def test_a_file_that_is_not_the_size_the_shop_said_is_not_hashed(tmp_path: Path)
 
 def test_a_shop_that_cannot_be_read_is_reported_not_fatal(tmp_path: Path) -> None:
     runtime = _runtime(tmp_path, lambda request: httpx.Response(503))
-    runtime.cycle()
+    for _ in range(DOWN_AFTER):  # one failed read only degrades a shop; it is down after a few in a row
+        runtime.rescan()
+        runtime.cycle()
     state = runtime.stats.sources["shop"]
     assert state.reachable is False and "503" in (state.error or "")
     runtime.index.close()

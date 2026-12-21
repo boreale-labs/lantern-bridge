@@ -182,8 +182,11 @@ for (const [scheme, expected] of [["light", "light"], ["dark", "dark"]]) {
     const other = scheme === "light" ? "dark" : "light";
     await page.emulateMedia({ colorScheme: other });
     await page.waitForFunction((t) => document.documentElement.dataset.theme === t, other); // and when it changes
-    await page.getByRole("button", { name: scheme === "light" ? "Dark theme" : "Light theme" }).click();
-    await page.waitForLoadState();
+    // one button: automatic, then light, then dark, then automatic again
+    for (let step = other === "light" ? 1 : 2; step > 0; step--) {
+      await page.locator(".cycle").click();
+      await page.waitForLoadState();
+    }
     await page.emulateMedia({ colorScheme: scheme });
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), other, "a choice wins over the browser");
   });
@@ -447,7 +450,7 @@ await test("the header's buttons are the same size: the language code, the switc
   await page.goto(`${BASE}/`);
   const size = (selector) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).fontSize);
   assert.equal(await size(".langmenu summary"), await size(".out"), "the language code is as big as Sign out");
-  const heights = await page.evaluate(() => [".langmenu summary", ".modes", ".out"].map((s) => document.querySelector(s).getBoundingClientRect().height));
+  const heights = await page.evaluate(() => [".langmenu summary", ".cycle", ".out"].map((s) => document.querySelector(s).getBoundingClientRect().height));
   assert.ok(Math.max(...heights) - Math.min(...heights) < 4, `the header's buttons are as tall as each other (${heights})`);
 });
 

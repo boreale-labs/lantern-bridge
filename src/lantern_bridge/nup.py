@@ -18,7 +18,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from lantern_bridge.identify import SWITCH_2, Identity, console_of, identify
+from lantern_bridge.identify import SWITCH_2, VERSION_NAME_MAX, Identity, console_of, identify, name_parts
+from lantern_bridge.package_facts import facts_of, reconcile
 
 #: The largest table of contents read. A dump of a big game holds some tens of thousands of files (a few MiB).
 MAX_TOC = 64 * 1024 * 1024
@@ -244,8 +245,6 @@ def read_nup(path: Path) -> NupInfo:
 REQUIRES = "sd-launcher"
 #: At most this many versions in `includes` (SPEC.md § 6.1).
 INCLUDES_MAX = 16
-#: The longest `version_name` a sheet allows.
-VERSION_NAME_MAX = 64
 _BASE_MASK = ~0xFFF
 _IDENTITIES: dict[tuple[str, int, int], Identity | None] = {}
 _CACHE_MAX = 20000
@@ -297,6 +296,12 @@ def identify_row(root: Path | None, path: str, size: int, mtime_ns: int) -> Iden
     nor offered, and the pages say why. The answer is kept for as long as the size and the date stay the same.
     """
     found = identify(path)
+    if root is not None and (parts := name_parts(path)) is not None:
+        # a package says more of itself than its name: its ticket and its cnmt.xml come first. Only a file whose name
+        # says no id is read here (it is nothing without); the others are read when they are hashed.
+        facts = facts_of(root, path, size, mtime_ns, read_now=not parts[0])
+        if facts is not None or not parts[0]:
+            return reconcile(path, facts)
     if found is not None or root is None or not path.lower().endswith((".nup", FIRST_PART)):
         return found
     key = (str(root / path), size, mtime_ns)

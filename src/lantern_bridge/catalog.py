@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 
 from lantern.server.file_index import SqliteIndex
 
+from lantern_bridge.atlas import Latest
 from lantern_bridge.identify import SWITCH_1, SWITCH_2, console_of
 from lantern_bridge.library import Projection
 from lantern_bridge.nup import identify_row
@@ -42,6 +43,8 @@ class FileInfo:
     app_id: str
     format: str
     served: bool  # this file is the one the server offers for its bytes
+    #: What the package says against its name (empty when they agree or the package was not read).
+    problem: str = ""
 
 
 @dataclass(slots=True)
@@ -50,6 +53,18 @@ class TitleInfo:
     name: str
     files: list[FileInfo] = field(default_factory=list)
     genres: list[str] = field(default_factory=list)
+    #: The newest version titledb knows of the game (Atlas's ``versions.json``), when it lists any.
+    known: Latest | None = None
+
+    @property
+    def update_exists(self) -> bool:
+        """Atlas knows a version newer than any the library holds (a game with no base or update here is
+        not asked: its files are a different matter)."""
+        return (
+            self.known is not None
+            and (self.count("base") + self.count("update")) > 0
+            and self.known.version > self.latest
+        )
 
     @property
     def console(self) -> str | None:
@@ -111,7 +126,7 @@ class Issue:
 
 #: same_content: the same bytes twice; same_version: two different files for one version; no_base: an
 #: update or DLC whose game is not in the library.
-KINDS = ("same_content", "same_version", "no_base")
+KINDS = ("name_conflict", "same_content", "same_version", "no_base")
 
 
 @dataclass(slots=True)
@@ -173,6 +188,16 @@ class Catalog:
                 found.append(
                     Issue("no_base", title.title_id, title.name, ", ".join(sorted({f.name for f in title.files})))
                 )
+            for f in title.files:
+                if f.problem:
+                    found.append(
+                        Issue(
+                            "name_conflict",
+                            title.title_id,
+                            title.name,
+                            f"{f.source}: {f.path.rsplit('#', 1)[-1]}: {f.problem}",
+                        )
+                    )
             groups: dict[tuple[str, str, int], list[FileInfo]] = {}
             for f in title.files:
                 groups.setdefault((f.type, f.app_id, f.version), []).append(f)
@@ -257,12 +282,14 @@ def build(index: SqliteIndex, projection: Projection) -> Catalog:
                 app_id=identity.app_id,
                 format=identity.format,
                 served=projection.serving(row),
+                problem=identity.problem,
             )
         )
     for title_id, title in titles.items():
         sheet = projection.title(title_id)
         title.name = (sheet.name if sheet is not None and sheet.name else None) or bases.get(title_id) or title.name
         title.genres = list(sheet.genres or []) if sheet is not None else []
+        title.known = projection.atlas.latest(title_id) if projection.atlas is not None else None
         title.files.sort(key=lambda f: (TYPES.index(f.type), f.version, f.source, f.path))
     return Catalog(titles)
 

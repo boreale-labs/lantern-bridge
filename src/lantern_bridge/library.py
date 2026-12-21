@@ -14,12 +14,13 @@ import time
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
-from lantern._generated.models import App, AppIncludes, Image, Title
+from lantern._generated.models import App, AppIncludes, Image, Players, Title
 from lantern.server.file_index import Row, SqliteIndex
 from lantern.server.files import FileRef
 from lantern.server.library import MemoryLibrary
 
-from lantern_bridge.atlas import Atlas, genres_of
+from lantern_bridge.atlas import Atlas, Entry, genres_of
+from lantern_bridge.atlas_images import AtlasImages
 from lantern_bridge.identify import Identity
 from lantern_bridge.nup import identify_row, is_first_part, part_files, read_parts
 from lantern_bridge.sources.ownfoil import Ownfoil, Picture, Sheet
@@ -27,6 +28,8 @@ from lantern_bridge.sources.tinfoil import Shop, UpstreamError
 from lantern_bridge.split import is_head, parts_of, read_range
 
 log = logging.getLogger("lantern_bridge.library")
+
+_IMAGE_TYPES = {"png": "image/png", "jpg": "image/jpeg", "gif": "image/gif", "webp": "image/webp"}
 
 
 def _names(names: Sequence[str]) -> str | None:
@@ -36,6 +39,15 @@ def _names(names: Sequence[str]) -> str | None:
 
 def _tags(labels: Sequence[str]) -> list[str]:
     return [label[:64] for label in labels[:32]]
+
+
+def _players(known: Entry | None) -> Players | None:
+    """The players Atlas's modes say (SPEC.md § 7.1); nothing when they say none."""
+    found = known.players if known is not None else None
+    if found is None:
+        return None
+    fewest, most, online = found
+    return Players(min=fewest, max=most, online=online)
 
 
 class Projection:
@@ -61,10 +73,13 @@ class Projection:
         self._shown: dict[str, tuple[Row, Identity]] = {}  # app id -> the row that serves it
         self._refused: dict[str, Row] = {}  # what the library refused, so that it is said once
         self._titles: dict[str, Title] = {}
+        self.provenance: dict[str, dict[str, str]] = {}  # title id -> field -> where the value comes from
         self.atlas: Atlas | None = None  # what Atlas says of a game, when the setting is on
         self.sheets: dict[str, dict[str, Sheet]] = {}  # source -> title id -> what the source says of the game
         self._pictures: dict[tuple[str, str], Image] = {}  # (source, address) -> the image as the library serves it
         self._picture_retry: dict[tuple[str, str], float] = {}
+        self.atlas_images: AtlasImages | None = None  # the covers and artworks Atlas names, when the setting is on
+        self._atlas_pictures: dict[tuple[str, str], Image] = {}  # (kind, IGDB id) -> the image as the library serves it
 
     def served(self) -> tuple[int, int]:
         """How many apps and how many titles the library offers now."""
@@ -147,6 +162,7 @@ class Projection:
                 size=row.size,
                 format=identity.format,
                 version_name=identity.version_name,
+                installed_size=identity.installed_size if identity.installed_exact else None,
                 requires=list(identity.requires) or None,
                 includes=[AppIncludes(app_id=a, version_code=v) for a, v in identity.includes] or None,
                 sha256=ref.sha256,
@@ -178,44 +194,108 @@ class Projection:
             return None
         return self._pictures.get((source, picture.address))
 
-    def _title(self, title_id: str, name: str) -> Title:
-        """The sheet of a title: what its source says, else the name the files give."""
+    def _title(self, title_id: str, name: str) -> tuple[Title, dict[str, str]]:
+        """The sheet of a title, field by field, and where each field comes from.
+
+        The order of a text of the game (SPEC.md § 7.1): the source of the configuration that has a sheet, then
+        Atlas, then the name the files give. A field empty at one level comes from the next, so a publisher
+        missing from the sheet of a source is Atlas's even when the summary is the source's. What only Atlas
+        knows (players, Qid) is added. The provenance (``source:<id>``, ``atlas``, ``filename``) stays here, in
+        the state of the bridge: the sheet Lantern serves does not carry it."""
         found = [
             (self.order.get(source, len(self.order)), source, sheets[title_id])
             for source, sheets in self.sheets.items()
             if title_id in sheets
         ]
         known = self.atlas.get(title_id) if self.atlas is not None else None
-        if not found:
-            if known is None:
-                return Title(platform="switch", title_id=title_id, name=name)
-            return Title(
-                platform="switch",
-                title_id=title_id,
-                name=known.name,
-                developer=_names(known.developers),
-                publisher=_names(known.publishers),
-                genres=genres_of(known.genres) or None,
-                tags=_tags(known.genres) or None,
-            )
-        _, source, sheet = min(found, key=lambda f: f[0])
-        shots = [image for p in sheet.screenshots if (image := self._image(source, p)) is not None]
-        return Title(
+        source, sheet = (None, None)
+        if found:
+            _, source, sheet = min(found, key=lambda f: f[0])
+        from_source = f"source:{source}" if source is not None else ""
+        origin: dict[str, str] = {}
+
+        def pick[T](field: str, *levels: tuple[str, T | None]) -> T | None:
+            for label, value in levels:
+                if value:
+                    origin[field] = label
+                    return value
+            return None
+
+        title_name = pick(
+            "name",
+            (from_source, sheet.name if sheet else None),
+            ("atlas", known.name if known else None),
+            ("titledb", self.atlas.title_name(title_id) if self.atlas is not None else None),
+            ("filename", name),
+        )
+        genres = pick(
+            "genres",
+            (from_source, list(sheet.genres) if sheet else None),
+            ("atlas", genres_of(known.genres) if known else None),
+        )
+        tags = pick(
+            "tags",
+            (from_source, list(sheet.tags) if sheet else None),
+            ("atlas", _tags(known.tags) if known else None),
+        )
+        players = _players(known)
+        if players is None and self.atlas is not None and (most := self.atlas.player_count(title_id)) is not None:
+            players = Players(min=1, max=most, online=None)  # titledb knows how many play at once, not how
+        if players is not None:
+            origin["players"] = "atlas"
+        if known is not None and known.qid:
+            origin["atlas"] = "atlas"
+        shots: list[Image] = []
+        if sheet is not None and source is not None:
+            shots = [image for p in sheet.screenshots if (image := self._image(source, p)) is not None]
+        icon = self._image(source, sheet.icon) if sheet is not None and source is not None else None
+        banner = self._image(source, sheet.banner) if sheet is not None and source is not None else None
+        for field, value in (("icon", icon), ("banner", banner), ("screenshots", shots)):
+            if value:
+                origin[field] = from_source
+        # An image a source gives wins; Atlas's cover and artwork (taken by the bridge, never linked) fill the gaps.
+        if known is not None:
+            if icon is None and known.cover and (cover := self._atlas_pictures.get(("cover", known.cover))):
+                icon, origin["icon"] = cover, "atlas"
+            if banner is None and known.art and (art := self._atlas_pictures.get(("art", known.art))):
+                banner, origin["banner"] = art, "atlas"
+        languages = list(sheet.languages) if sheet is not None and sheet.languages else []
+        if not languages and self.atlas is not None and (listed := self.atlas.languages(title_id)):
+            languages = list(listed)
+            origin["languages"] = "atlas"
+        title = Title(
             platform="switch",
             title_id=title_id,
-            name=sheet.name or name,
-            summary=sheet.summary,
-            description=sheet.description,
-            developer=sheet.developer or (_names(known.developers) if known else None),
-            publisher=sheet.publisher or (_names(known.publishers) if known else None),
-            release=sheet.release,
-            genres=list(sheet.genres or (genres_of(known.genres) if known else ())) or None,
-            tags=list(sheet.tags or (_tags(known.genres) if known else ())) or None,
-            languages=list(sheet.languages) or None,
-            icon=self._image(source, sheet.icon),
-            banner=self._image(source, sheet.banner),
+            name=title_name or name,
+            summary=pick("summary", (from_source, sheet.summary if sheet else None)),
+            description=pick("description", (from_source, sheet.description if sheet else None)),
+            developer=pick(
+                "developer",
+                (from_source, sheet.developer if sheet else None),
+                ("atlas", _names(known.developers) if known else None),
+            ),
+            publisher=pick(
+                "publisher",
+                (from_source, sheet.publisher if sheet else None),
+                ("atlas", _names(known.publishers) if known else None),
+            ),
+            release=pick(
+                "release",
+                (from_source, sheet.release if sheet else None),
+                ("atlas", known.release if known else None),
+            ),
+            genres=genres or None,
+            tags=tags or None,
+            players=players,
+            atlas=known.qid if known else None,
+            languages=languages or None,
+            icon=icon,
+            banner=banner,
             screenshots=shots or None,
         )
+        if sheet is not None and sheet.languages:
+            origin["languages"] = from_source
+        return title, origin
 
     def fetch_pictures(self, limit: int = 50) -> int:
         """Read the images the sheets name and the library does not hold yet (at most `limit` at a time);
@@ -254,6 +334,63 @@ class Projection:
                     taken += 1
         return taken
 
+    def fetch_atlas_images(self, limit: int = 10) -> int:
+        """Serve the covers and artworks Atlas names for the titles that are served and have no image from
+        their source: the ones the folder holds at once, the others taken from IGDB (at most `limit` a pass, one
+        request at a time); returns how many were taken from the network."""
+        images, taken = self.atlas_images, 0
+        if images is None or self.atlas is None:
+            return 0
+        wanted = {identity.title_id for _, identity in self._shown.values()}
+        for title_id in sorted(wanted):
+            known = self.atlas.get(title_id)
+            if known is None:
+                continue
+            sheet = self._sheet(title_id)
+            for kind, image_id, given in (
+                ("cover", known.cover, sheet.icon if sheet else None),
+                ("art", known.art, sheet.banner if sheet else None),
+            ):
+                key = (kind, image_id or "")
+                if not image_id or given is not None or key in self._atlas_pictures:
+                    continue
+                stored = images.get(kind, image_id)
+                if stored is None:
+                    if taken >= limit or not images.due(kind, image_id):
+                        continue
+                    stored = images.fetch(kind, image_id)
+                    if stored is None:
+                        continue
+                    taken += 1
+                ref = FileRef(str(stored.path), stored.size, stored.sha256, _IMAGE_TYPES[stored.extension])
+                try:
+                    name = self.library.add_media(ref, stored.extension)
+                except ValueError as error:
+                    log.warning("Atlas image %s/%s is refused (%s)", kind, image_id, error)
+                    continue
+                self._atlas_pictures[key] = Image(
+                    url=f"{self.library.base}/v1/media/{name}",
+                    width=stored.width,
+                    height=stored.height,
+                    sha256=stored.sha256,
+                )
+        self._forget_evicted(images)
+        images.save()
+        return taken
+
+    def _forget_evicted(self, images: AtlasImages) -> None:
+        """Stop serving the images the folder had to drop (its size limit), so no sheet links a file that is gone."""
+        gone = images.evicted()
+        if not gone:
+            return
+        names = set(gone)
+        for key, image in list(self._atlas_pictures.items()):
+            if f"{image.sha256}.{image.url.rsplit('.', 1)[-1]}" in names:
+                del self._atlas_pictures[key]
+        with self.library._lock:  # the SDK has no call to stop serving an image: its table is edited under its lock
+            for name in names:
+                self.library._media.pop(name, None)
+
     def _refresh_titles(self) -> None:
         """One title sheet for each title id an app belongs to (SPEC.md § 7.1): the base game names it."""
         wanted: dict[str, str] = {}
@@ -262,14 +399,17 @@ class Projection:
         for title_id in set(self._titles) - set(wanted):
             self.library.remove_title("switch", title_id)
             del self._titles[title_id]
+            self.provenance.pop(title_id, None)
         for title_id, name in wanted.items():
-            title = self._title(title_id, name)
+            title, origin = self._title(title_id, name)
+            self.provenance[title_id] = origin
             if self._titles.get(title_id) != title:
                 try:
                     self.library.add_title(title)
                 except ValueError as error:
                     log.warning("the sheet of %s is refused (%s); it keeps to the name", title_id, error)
                     title = Title(platform="switch", title_id=title_id, name=name)
+                    self.provenance[title_id] = {"name": "filename"}
                     try:
                         self.library.add_title(title)
                     except ValueError:

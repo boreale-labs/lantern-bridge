@@ -54,6 +54,7 @@ from lantern_bridge.catalog import FIRST_DOWN, KINDS, SORTS, Catalog, TitleInfo,
 from lantern_bridge.compress import CONVERSIONS
 from lantern_bridge.config import (
     AerofoilSource,
+    BackupPlan,
     Config,
     ConfigError,
     FolderSource,
@@ -66,6 +67,7 @@ from lantern_bridge.config import (
     changes,
     check,
     load,
+    parse_backup,
     parse_mqtt,
     parse_text,
     parse_webhook,
@@ -82,6 +84,10 @@ _BODY_LIMIT = 8192
 _COOKIE = "lb_session"
 _THEME_COOKIE = "lb_theme"
 _OIDC_COOKIE = "lb_oidc"
+_LOCKED = (
+    "The administration pages are off: admin.json comes from a newer version of lantern-bridge or cannot be read. "
+    "Update lantern-bridge, or restore the file."
+)
 _HEADERS = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
     "img-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; "
@@ -140,12 +146,18 @@ _JOURNAL = (
     "scan",
     "source_down",
     "source_up",
+    "source_degraded",
+    "source_recovered",
     "update",
     "settings",
     "paired",
     "pairing_refused",
     "revoked",
     "restored",
+    "backup_done",
+    "backup_failed",
+    "index_rebuilt",
+    "index_corrupt",
     "deleted",
     "converted",
     "signin_blocked",
@@ -285,6 +297,25 @@ def _duration(seconds: float) -> str:
     return f"{seconds // 86400} d"
 
 
+#: The fields of a title's sheet, as the "where it comes from" card names them.
+_SHEET_FIELDS = {
+    "name": "Name",
+    "summary": "Summary",
+    "description": "Description",
+    "developer": "Developer",
+    "publisher": "Publisher",
+    "release": "Release",
+    "genres": "Genres",
+    "tags": "Tags",
+    "players": "Players",
+    "languages": "Languages",
+    "icon": "Icon",
+    "banner": "Banner",
+    "screenshots": "Screenshots",
+    "atlas": "Wikidata item",
+}
+
+
 class Admin:
     def __init__(
         self,
@@ -345,6 +376,8 @@ class Admin:
                     "reachable": seen.reachable if seen else None,
                     "scanned": seen.scanned if seen else None,
                     "error": seen.error if seen else None,
+                    "degraded": seen.degraded if seen else False,
+                    "latency": seen.latency if seen else None,
                     "free": seen.free if seen else None,
                     "hashed": c["hashed"],
                     "pending": c["pending"],
@@ -554,7 +587,9 @@ class Admin:
         put("activity", len(runtime.traffic.active), "info")
         put("library", len(runtime.browser.catalog().flagged()), "wait")
         put("pairings", waiting, "wait")
-        put("sources", sum(1 for state in runtime.stats.sources.values() if state.reachable is False), "bad")
+        down = sum(1 for state in runtime.stats.sources.values() if state.reachable is False)
+        slow = sum(1 for state in runtime.stats.sources.values() if state.degraded)
+        put("sources", down or slow, "bad" if down else "wait")
         put(
             "homebrew", sum(1 for row in (runtime.releases.status() if runtime.releases else []) if row["error"]), "bad"
         )
@@ -603,7 +638,9 @@ class Admin:
             row = by_id.get(source.id, {})
             kind = type(source).__name__.removesuffix("Source").lower()
             seen = (
-                "reachable"
+                "degraded (slow or unstable)"
+                if row.get("degraded")
+                else "reachable"
                 if row.get("reachable")
                 else "NOT reachable"
                 if row.get("reachable") is False
@@ -735,6 +772,8 @@ class Admin:
 def mount(app: FastAPI, admin: Admin) -> None:
     async def local_only(request: Request) -> None:
         # A dependency of the router, not a middleware: the protocol's own routes (and their streams) are untouched.
+        if admin.store.locked is not None:  # admin.json of a newer version, or unreadable: nothing is read or written
+            raise HTTPException(503, _LOCKED)
         if not admin.allowed(request):
             raise HTTPException(403, "The administration pages answer on the local network only.")
         if not netguard.host_ok(request.headers.get("host"), admin.config.admin_hosts):
@@ -1328,10 +1367,16 @@ def mount(app: FastAPI, admin: Admin) -> None:
         elif sheet is not None and kind.startswith("shot-") and kind[5:].isdigit() and int(kind[5:]) < len(shots):
             picked = shots[int(kind[5:])]
         ref = admin.runtime.projection.library.media(picked.url.rsplit("/", 1)[-1]) if picked is not None else None
-        if ref is None or ref.data is None:
+        data = ref.data if ref is not None else None
+        if ref is not None and data is None and ref.path and ref.size <= (4 << 20):  # an Atlas image, kept in a file
+            try:
+                data = await asyncio.to_thread(Path(ref.path).read_bytes)
+            except OSError:
+                data = None
+        if ref is None or data is None:
             return Response("No such image.", 404, headers=_HEADERS)
         return Response(
-            ref.data,
+            data,
             media_type=ref.content_type,
             headers={**_HEADERS, "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"},
         )
@@ -1456,6 +1501,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             title=title,
             issues=admin.runtime.browser.catalog().flagged().get(title.title_id, []),
             sheet=sheet,
+            provenance=admin.runtime.projection.provenance.get(title.title_id, {}),
+            field_labels={k: admin.tr(request)(v) for k, v in _SHEET_FIELDS.items()},
             has_image=bool(sheet is not None and sheet.icon is not None),
             shots=len(sheet.screenshots or []) if sheet is not None else 0,
             cheats=cheats,
@@ -1465,6 +1512,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             hints=convert_hints(title),
             compress_status=admin.runtime.compressor.status() if admin.runtime.compressor is not None else "no_tool",
             atlas=admin.runtime.atlas.get(title.title_id) if admin.runtime.atlas is not None else None,
+            edition_of=admin.runtime.atlas.edition_of(title.title_id) if admin.runtime.atlas is not None else None,
             message=admin.tr(request)(_DONE[done]) if done else None,
         )
 
@@ -2167,6 +2215,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 prefill={},
                 can_undo=False,
                 atlas_info=None,
+                images_info=None,
+                backups=None,
                 updates=None,
                 preview=None,
                 imported="",
@@ -2201,6 +2251,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             prefill=draft or {},
             can_undo=admin.previous_path.exists(),
             atlas_info=admin.runtime.atlas,
+            images_info=admin.runtime.atlas_images,
+            backups=admin.runtime.backups,
             updates=admin.runtime.updates,
             preview=preview,
             imported=imported,
@@ -2305,6 +2357,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 config.admin_lan_only = "admin_lan_only" in f
             config.developer = "developer" in f
             config.atlas = "atlas" in f
+            config.atlas_images = "atlas_images" in f
+            try:
+                config.atlas_images_mib = int(f.get("atlas_images_mib", "512") or 512)
+            except ValueError as error:
+                raise ConfigError("the image limit is a number of megabytes") from error
+            if not 16 <= config.atlas_images_mib <= 10240:
+                raise ConfigError("the image limit is between 16 and 10240 megabytes")
             config.metrics = "metrics" in f
             config.update_check = "update_check" in f
             config.announce = "announce" in f
@@ -2394,6 +2453,27 @@ def mount(app: FastAPI, admin: Admin) -> None:
             headers=_HEADERS,
             background=BackgroundTask(Path(scratch.name).unlink, missing_ok=True),
         )
+
+    @router.post("/config/backup/schedule")
+    async def config_backup_schedule(request: Request) -> Response:
+        def edit(config: Config, f: dict[str, str]) -> str | None:
+            try:
+                hour = int(f.get("hour", "3") or 3)
+                keep = int(f.get("keep", "7") or 7)
+            except ValueError as error:
+                raise ConfigError("the hour and the number to keep are numbers") from error
+            plan = BackupPlan(
+                enabled="enabled" in f,
+                every=f.get("every", "daily"),
+                hour=hour,
+                keep=keep,
+                directory=f.get("directory", "").strip() or None,
+                extra=config.backup.extra,
+            )
+            config.backup = parse_backup(plan.table())
+            return None
+
+        return await change(request, edit, "saved")
 
     @router.post("/config/mqtt")
     async def config_mqtt(request: Request) -> Response:

@@ -43,7 +43,10 @@ def collect(runtime: Runtime, waiting: int, restart: bool, paired: int | None = 
         level = BAD if check.status == health.FAIL else WAIT
         kind, _, name = check.name.partition(":")
         if kind == "source":
-            items.append(Item(level, "A source does not answer", f"{name}: {check.detail}".strip(": "), scan=name))
+            title = (
+                "A source is slow or unstable" if check.detail.startswith("degraded") else "A source does not answer"
+            )
+            items.append(Item(level, title, f"{name}: {check.detail}".strip(": "), scan=name))
         elif kind == "scan":
             items.append(Item(level, "A source has not been read for a while", f"{name}: {check.detail}", scan=name))
         elif kind == "disk":
@@ -52,6 +55,16 @@ def collect(runtime: Runtime, waiting: int, restart: bool, paired: int | None = 
             )
         elif kind == "index":
             items.append(Item(level, "The index of hashes is broken", check.detail, "/admin/logs", "Logs"))
+        elif kind == "backup":
+            items.append(
+                Item(
+                    level,
+                    "The scheduled backup needs a look",
+                    check.detail,
+                    "/admin/config#backup-schedule",
+                    "Settings",
+                )
+            )
         elif kind == "atlas":
             items.append(Item(level, "Atlas data is missing or old", check.detail, "/admin/config", "Settings"))
         else:  # a check the page does not know yet is still shown
@@ -67,6 +80,11 @@ def collect(runtime: Runtime, waiting: int, restart: bool, paired: int | None = 
         )
     if waiting:
         items.append(Item(INFO, "Devices are waiting to be paired", str(waiting), "/admin/pairings", "Pairings"))
+    behind = sum(1 for t in runtime.browser.catalog().titles.values() if t.update_exists)
+    if behind:
+        items.append(
+            Item(INFO, "Newer versions exist than the library holds", str(behind), "/admin/library", "Library")
+        )
     updates = runtime.updates
     if updates is not None and updates.available:
         items.append(

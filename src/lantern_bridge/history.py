@@ -46,7 +46,7 @@ class Delta:
 @dataclass(frozen=True, slots=True)
 class Event:
     ts: float
-    kind: str  # started, scan, source_down, source_up, update, settings, paired, revoked...
+    kind: str  # started, scan, source_down, source_up, index_corrupt, update, settings, paired...
     subject: str  # a source id or an account, or empty
     detail: str  # short (300 characters at most); never a path or a title
     actor: str = ""  # the operator who did it, from the pages or the command line; empty when the bridge did it itself
@@ -138,13 +138,15 @@ class History:
             with self._lock, self._db:
                 for d in deltas:
                     self._db.execute(
-                        "INSERT INTO days VALUES (?,?,?,?,?) ON CONFLICT(day, key) DO UPDATE SET "
+                        "INSERT INTO days (day, key, requests, sent, errors) VALUES (?,?,?,?,?) "
+                        "ON CONFLICT(day, key) DO UPDATE SET "
                         "requests = requests + excluded.requests, sent = sent + excluded.sent, "
                         "errors = errors + excluded.errors",
                         (day, d.key, d.requests, d.sent, d.errors),
                     )
                     self._db.execute(
-                        "INSERT INTO machines VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET "
+                        "INSERT INTO machines (key, label, address, agent, first, last, requests, sent) "
+                        "VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET "
                         "label = excluded.label, address = excluded.address, "
                         "agent = CASE WHEN excluded.agent = '' THEN agent ELSE excluded.agent END, "
                         "last = excluded.last, requests = requests + excluded.requests, sent = sent + excluded.sent",
@@ -174,7 +176,11 @@ class History:
         if self._db is None:
             return []
         with self._lock:
-            rows = self._db.execute("SELECT * FROM machines ORDER BY last DESC LIMIT ?", (MAX_MACHINES,)).fetchall()
+            rows = self._db.execute(
+                "SELECT key, label, address, agent, first, last, requests, sent "
+                "FROM machines ORDER BY last DESC LIMIT ?",
+                (MAX_MACHINES,),
+            ).fetchall()
         return [Seen(*r) for r in rows]
 
     def event(
@@ -186,7 +192,7 @@ class History:
         try:
             with self._lock, self._db:
                 self._db.execute(
-                    "INSERT INTO events VALUES (?,?,?,?,?)",
+                    "INSERT INTO events (ts, kind, subject, detail, actor) VALUES (?,?,?,?,?)",
                     (time.time() if now is None else now, kind[:32], subject[:64], detail[:300], actor[:64]),
                 )
         except sqlite3.Error as error:

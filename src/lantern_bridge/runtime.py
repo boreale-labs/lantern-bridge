@@ -7,6 +7,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
+import random
 import shutil
 import threading
 import time
@@ -16,16 +17,19 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from lantern.server import MemoryLibrary
-from lantern.server.file_index import Entry, SqliteIndex, SyncResult
+from lantern.server.file_index import Entry, SyncResult
 
-from lantern_bridge import __version__
+from lantern_bridge import __version__, package_facts
 from lantern_bridge.announce import Announcer
 from lantern_bridge.atlas import Atlas
+from lantern_bridge.atlas_images import AtlasImages
+from lantern_bridge.backup import Scheduled
 from lantern_bridge.catalog import Browser
 from lantern_bridge.compress import Compressor
 from lantern_bridge.config import AerofoilSource, Config, FolderSource, OwnfoilSource, ShopSource
 from lantern_bridge.hashing import hash_many, scan_packages, workers
 from lantern_bridge.history import History
+from lantern_bridge.index_check import EVERY, open_sound, problems
 from lantern_bridge.library import Projection
 from lantern_bridge.mqtt import Publisher
 from lantern_bridge.notify import Notifier
@@ -54,6 +58,17 @@ REMOTE_EVERY = 300.0
 CHANGED_EVERY = 10.0
 #: Seconds before a file that could not be hashed over the network is tried again.
 REMOTE_RETRY = 900.0
+#: Seconds a pass waits for the shops it started reading; one that is slower goes on in its own thread and the
+#: next pass takes what it found, so a slow shop never holds back the folders or the pages.
+SHOP_WAIT = 5.0
+#: A read that takes longer than this (seconds) makes the source degraded, though it answered.
+SLOW_READ = 15.0
+#: Failed reads in a row after which a shop is down; fewer and it is only degraded.
+DOWN_AFTER = 3
+#: The wait before a failed shop is read again: the first one, doubled at each failure up to the longest, each
+#: time stretched or shrunk by a fifth so that shops that failed together do not come back together.
+RETRY_FIRST = 30.0
+RETRY_MAX = 1800.0
 
 
 @dataclass(slots=True)
@@ -64,6 +79,20 @@ class SourceState:
     scanned: float | None = None  # unix time of the last read
     error: str | None = None
     free: int | None = None  # bytes free on the volume of a folder, as of the last read
+    #: Slow or unstable, yet not down: its last read took longer than SLOW_READ, or the last reads failed (fewer
+    #: than DOWN_AFTER in a row). Never set together with ``reachable is False``.
+    degraded: bool = False
+    failures: int = 0  # failed reads in a row (a shop)
+    latency: float | None = None  # seconds the last read of a shop took, answered or not
+
+
+@dataclass(slots=True)
+class _Read:
+    """What a read of a shop found, handed from its thread to the pass that applies it."""
+
+    entries: list[Entry] | None
+    error: UpstreamError | None
+    seconds: float
 
 
 @dataclass(slots=True)
@@ -87,10 +116,15 @@ class Stats:
 
 
 class Runtime:
-    def __init__(self, config: Config, state_dir: Path, library: MemoryLibrary) -> None:
+    def __init__(
+        self, config: Config, state_dir: Path, library: MemoryLibrary, config_path: Path | None = None
+    ) -> None:
         self.config = config
         self.state_dir = state_dir
-        self.index = SqliteIndex(state_dir / "index.sqlite3")
+        self.index, self.index_aside = open_sound(state_dir / "index.sqlite3")
+        package_facts.STORE = package_facts.Store(state_dir / "packages.sqlite3")
+        self.index_problems: list[str] = []  # what the daily check found wrong in the file being served
+        self._index_checked: float | None = None
         self._nup_cache: dict[tuple[str, str], tuple[tuple[int, int], NupInfo | str]] = {}
         self.roots = {s.id: s.path for s in config.sources if isinstance(s, FolderSource)}
         self.shops = {s.id: self._shop(s) for s in config.sources if isinstance(s, ShopSource)}
@@ -99,9 +133,17 @@ class Runtime:
             Updates(notify=lambda latest: self.history.event("update", detail=latest)) if config.update_check else None
         )
         self._updates_thread: threading.Thread | None = None
+        self._backup_thread: threading.Thread | None = None
         self.announcer: Announcer | None = None  # set by the server builder, which owns the Lantern app
         self.webhook = Webhook(config.webhook, config.uid, config.name) if config.webhook else None
         self._shop_scanned: dict[str, float] = {}
+        self._shop_delay: dict[
+            str, float
+        ] = {}  # source -> seconds to wait after its last read (a failed one waits more)
+        self._reading: dict[str, threading.Thread] = {}  # shops being read now, one thread each
+        self._read_done: dict[str, _Read] = {}  # reads that ended, not yet applied
+        self._read_lock = threading.Lock()
+        self._jitter = random.SystemRandom()
         self._scanned_at: float | None = None  # None: read the sources on the next pass
         self._changed: set[str] = set()  # shops that said something changed
         self._watchers: list[threading.Thread] = []
@@ -110,7 +152,21 @@ class Runtime:
         self.browser = Browser(self.index, self.projection)
         self.atlas = Atlas(state_dir / "atlas.json") if config.atlas else None
         self.projection.atlas = self.atlas
+        self.atlas_images = (
+            AtlasImages(state_dir / "atlas-images", cap_mib=config.atlas_images_mib)
+            if self.atlas is not None and config.atlas_images
+            else None
+        )
+        self.projection.atlas_images = self.atlas_images
         self.history = History(state_dir / "activity.sqlite3")
+        self.backups = (
+            Scheduled(config.backup, state_dir, config_path or state_dir / "config.toml", self.history.event)
+            if config.backup.enabled
+            else None
+        )
+        if self.index_aside is not None:
+            log.error("the index was damaged: set aside as %s, rebuilding it", self.index_aside.name)
+            self.history.event("index_rebuilt", detail=f"set aside as {self.index_aside.name}")
         self.notifier = Notifier(config.notify, config.name) if config.notify else None
         if self.notifier is not None:
             self.history.listeners.append(self.notifier.on_event)
@@ -210,29 +266,108 @@ class Runtime:
             log.info("source %s: +%d ~%d -%d", source, result.added, result.changed, result.removed)
             self.history.event("scan", source, f"+{result.added} ~{result.changed} -{result.removed}")
 
+    def shop_delay(self, source: str) -> float:
+        """Seconds the pass waits after the last read of this shop before reading it again."""
+        return self._shop_delay.get(source, REMOTE_EVERY)
+
+    def _backoff(self, failures: int) -> float:
+        return float(min(RETRY_FIRST * 2 ** (failures - 1), RETRY_MAX) * self._jitter.uniform(0.8, 1.2))
+
+    def _degrade(self, source: str, state: SourceState, why: str | None) -> None:
+        """A source is slow or unstable (`why`), or no longer so (None); the journal gets the turns only."""
+        was, state.degraded = state.degraded, why is not None
+        if why is not None and not was:
+            self.history.event("source_degraded", source, why)
+        elif was and why is None:
+            self.history.event("source_recovered", source)
+
+    def _read_shop(self, source: str, shop: Shop) -> None:
+        """Reads a shop, in a thread of its own; the pass applies the outcome (the index is only written there)."""
+        began = time.monotonic()
+        entries: list[Entry] | None = None
+        error: UpstreamError | None = None
+        try:
+            entries = list(shop.scan())
+        except UpstreamError as caught:
+            error = caught
+        except Exception as caught:
+            log.exception("source %s: reading the shop failed", source)
+            error = UpstreamError(f"the shop could not be read ({type(caught).__name__})")
+        seconds = time.monotonic() - began
+        if entries is not None:
+            self._read_extras(source, shop)
+        with self._read_lock:
+            self._read_done[source] = _Read(entries, error, seconds)
+            self._reading.pop(source, None)
+        self.wake()
+
+    def _read_extras(self, source: str, shop: Shop) -> None:
+        """What a shop gives beside its files (AeroFoil's cheats and requests, Ownfoil's sheets)."""
+        if source == (self.aero.id if self.aero else None):
+            self._mirror(shop)
+        if isinstance(shop, Ownfoil):
+            try:
+                self.projection.sheets[source] = shop.sheets()
+            except UpstreamError as error:
+                log.warning("source %s: the sheets cannot be read: %s", source, error)
+
+    def _apply_read(self, source: str, outcome: _Read) -> None:
+        state = self.stats.sources.setdefault(source, SourceState())
+        state.latency = outcome.seconds
+        if outcome.error is not None or outcome.entries is None:
+            error = outcome.error or UpstreamError("the shop could not be read")
+            state.failures += 1
+            self._shop_delay[source] = self._backoff(state.failures)
+            log.warning(
+                "source %s cannot be read (%d in a row, next try in %.0f s): %s",
+                source,
+                state.failures,
+                self._shop_delay[source],
+                error,
+            )
+            if state.failures >= DOWN_AFTER:
+                state.degraded = False  # down says more than degraded: the journal gets the one event
+                self._reach(source, state, error)
+            else:
+                state.error = str(error)
+                self._degrade(source, state, str(error))
+            return
+        result = self.index.sync(source, outcome.entries)
+        state.failures = 0
+        self._shop_delay[source] = REMOTE_EVERY
+        self._reach(source, state, None)
+        slow = outcome.seconds > SLOW_READ
+        self._degrade(source, state, f"the shop took {outcome.seconds:.0f} s to answer" if slow else None)
+        self._note(source, result)
+
     def _scan_shops(self) -> None:
+        """Start reading the shops that are due, wait a little for them, and apply the reads that have ended."""
+        started: list[threading.Thread] = []
         for source, shop in self.shops.items():
-            waited = time.monotonic() - self._shop_scanned.get(source, -REMOTE_EVERY)
-            if waited < (CHANGED_EVERY if source in self._changed else REMOTE_EVERY):
+            if source in self._reading:  # still waiting on this shop: it is not asked again
+                continue
+            failing = self.stats.sources.get(source, SourceState()).failures > 0
+            wait = CHANGED_EVERY if source in self._changed and not failing else self.shop_delay(source)
+            if time.monotonic() - self._shop_scanned.get(source, -REMOTE_EVERY) < wait:
                 continue
             self._changed.discard(source)
-            state = self.stats.sources.setdefault(source, SourceState())
+            self.stats.sources.setdefault(source, SourceState())
             self._shop_scanned[source] = time.monotonic()
-            try:
-                result = self.index.sync(source, shop.scan())
-            except UpstreamError as error:
-                log.warning("source %s cannot be read: %s", source, error)
-                self._reach(source, state, error)
-                continue
-            self._reach(source, state, None)
-            self._note(source, result)
-            if source == (self.aero.id if self.aero else None):
-                self._mirror(shop)
-            if isinstance(shop, Ownfoil):
-                try:
-                    self.projection.sheets[source] = shop.sheets()
-                except UpstreamError as error:
-                    log.warning("source %s: the sheets cannot be read: %s", source, error)
+            thread = threading.Thread(
+                target=self._read_shop, args=(source, shop), name=f"lantern-bridge-read-{source}", daemon=True
+            )
+            with self._read_lock:
+                self._reading[source] = thread
+            thread.start()
+            started.append(thread)
+        deadline = time.monotonic() + SHOP_WAIT
+        for thread in started:
+            thread.join(max(0.0, deadline - time.monotonic()))
+        with self._read_lock:
+            done, self._read_done = self._read_done, {}
+        for source, outcome in done.items():
+            if source in self.shops:
+                self._apply_read(source, outcome)
 
     def _mirror(self, shop: Shop) -> None:
         """The AeroFoil's cheats come in, and the fate of the requests made through it."""
@@ -329,7 +464,7 @@ class Runtime:
             except OSError:
                 state.free = None
             self._note(source, result)
-        sizes = {(row.source, row.path): row.size for row in self.index.pending(batch)}
+        waiting = {(row.source, row.path): row for row in self.index.pending(batch)}
         began = time.monotonic()
 
         mark = time.monotonic()
@@ -340,17 +475,51 @@ class Runtime:
             self.stats.timings[(source, path)] = (now - mark, time.time())
             mark = now
             self.stats.hashed_files += 1
-            self.stats.hashed_bytes += sizes.get((source, path), 0)
+            row = waiting.get((source, path))
+            self.stats.hashed_bytes += row.size if row is not None else 0
+            if row is not None and (root := self.roots.get(source)) is not None:
+                # the file was just read for its hash: its header says who it is (ticket, cnmt.xml, installed size)
+                package_facts.facts_of(root, path, row.size, row.mtime_ns, read_now=True)
             self.pulse.bump()
 
         done = hash_many(
             self.index, self.roots, threads=workers(self.config.hash_threads), limit=batch, on_hashed=hashed
         )
         self.stats.hashing_seconds += time.monotonic() - began
-        taken = self.projection.fetch_pictures()
+        self._read_known(batch * 5)
+        taken = self.projection.fetch_pictures() + self.projection.fetch_atlas_images()
         self.projection.refresh()
         self.pulse.bump()
         return done + taken
+
+    def _read_known(self, limit: int) -> None:
+        """Read the packages already hashed (by an older bridge, or whose facts were forgotten): at most `limit`
+        a pass, so that a big library is read over several passes without stalling the hashing."""
+        store = package_facts.STORE
+        if store is None:
+            return
+        taken = 0
+        for row in self.index.hashed():
+            root = self.roots.get(row.source)
+            if root is None or store.get(str(root / row.path), row.size, row.mtime_ns)[0]:
+                continue
+            if taken >= limit:
+                break
+            package_facts.facts_of(root, row.path, row.size, row.mtime_ns, read_now=True)
+            taken += 1
+
+    def check_index(self, now: float | None = None) -> list[str]:
+        """Check the index file once a day; returns what is wrong (the last answer between two runs)."""
+        now = time.time() if now is None else now
+        if self._index_checked is not None and now - self._index_checked < EVERY:
+            return self.index_problems
+        self._index_checked = now
+        found = problems(self.state_dir / "index.sqlite3")
+        if found and found != self.index_problems:
+            log.error("the index is damaged: %s", "; ".join(found))
+            self.history.event("index_corrupt", detail="; ".join(found))
+        self.index_problems = found
+        return found
 
     def _loop(self) -> None:
         busy = False
@@ -361,6 +530,7 @@ class Runtime:
                 if scan:
                     self._scanned_at = now
                 busy = self.cycle(scan=scan) > 0
+                self.check_index()
             except Exception:
                 log.exception("a pass failed; trying again")
                 busy = False
@@ -402,6 +572,7 @@ class Runtime:
     def rescan(self) -> None:
         """Read every source again now: the shops too, which are otherwise read every few minutes."""
         self._shop_scanned.clear()
+        self._shop_delay.clear()
         self._scanned_at = None
         self.browser.forget()
         self.wake()
@@ -437,6 +608,11 @@ class Runtime:
                 target=self.atlas.run, args=(self._stop, self.wake), name="lantern-bridge-atlas", daemon=True
             )
             self._atlas_thread.start()
+        if self.backups is not None:
+            self._backup_thread = threading.Thread(
+                target=self.backups.run, args=(self._stop,), name="lantern-bridge-backup", daemon=True
+            )
+            self._backup_thread.start()
         for source, shop in self.shops.items():
             if isinstance(shop, Ownfoil):
                 watcher = threading.Thread(
@@ -472,6 +648,7 @@ class Runtime:
             self._thread,
             self._remote_thread,
             self._atlas_thread,
+            self._backup_thread,
             self._updates_thread,
             self._releases_thread,
             *self._watchers,
@@ -482,6 +659,8 @@ class Runtime:
     def close(self) -> None:
         for shop in self.shops.values():
             shop.close()
+        if self.atlas_images is not None:
+            self.atlas_images.close()
         if self.atlas is not None:
             self.atlas.close()
         if self.releases is not None:

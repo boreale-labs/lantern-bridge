@@ -176,6 +176,61 @@ class Mqtt:
         return table
 
 
+@dataclass(slots=True)
+class BackupPlan:
+    """The scheduled backup (see backup.py). Off by default: it writes archives to a disk."""
+
+    enabled: bool = False
+    # "daily" or "weekly" (on Mondays), at `hour` o'clock of the machine's local time.
+    every: str = "daily"
+    hour: int = 3
+    # How many archives are kept in the folder; the older ones are deleted after a good one is written.
+    keep: int = 7
+    # Where the archives go; None: `backups` beside the settings. A relative path is read from the settings' folder.
+    directory: str | None = None
+    # Everything this version does not know, kept to be written back.
+    extra: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def table(self) -> dict[str, Any]:
+        table: dict[str, Any] = {
+            **self.extra,
+            "enabled": self.enabled,
+            "every": self.every,
+            "hour": self.hour,
+            "keep": self.keep,
+        }
+        if self.directory is not None:
+            table["directory"] = self.directory
+        return table
+
+
+BACKUP_EVERY = ("daily", "weekly")
+
+
+def parse_backup(raw: object) -> BackupPlan:
+    if raw is None:
+        return BackupPlan()
+    if not isinstance(raw, dict):
+        raise ConfigError("`backup` must be a table")
+    enabled = raw.get("enabled", False)
+    if not isinstance(enabled, bool):
+        raise ConfigError("`backup.enabled` must be true or false")
+    every = raw.get("every", "daily")
+    if every not in BACKUP_EVERY:
+        raise ConfigError('`backup.every` must be "daily" or "weekly"')
+    hour = raw.get("hour", 3)
+    if isinstance(hour, bool) or not isinstance(hour, int) or not 0 <= hour <= 23:
+        raise ConfigError("`backup.hour` must be an hour from 0 to 23")
+    keep = raw.get("keep", 7)
+    if isinstance(keep, bool) or not isinstance(keep, int) or not 1 <= keep <= 365:
+        raise ConfigError("`backup.keep` must be a number of archives from 1 to 365")
+    directory = raw.get("directory")
+    if directory is not None and (not isinstance(directory, str) or not directory.strip() or "\0" in directory):
+        raise ConfigError("`backup.directory` must be a folder")
+    extra = {k: v for k, v in raw.items() if k not in {"enabled", "every", "hour", "keep", "directory"}}
+    return BackupPlan(enabled, every, hour, keep, directory.strip() if isinstance(directory, str) else None, extra)
+
+
 @dataclass(frozen=True, slots=True)
 class HomebrewRepo:
     """A GitHub repository whose releases are served as homebrew (see releases.py)."""
@@ -200,6 +255,10 @@ class Config:
     developer: bool = False
     # True: titles get their genres, developer and publisher from Atlas (a public file fetched once a day).
     atlas: bool = True
+    # True: the covers and artworks Atlas names are taken from IGDB once by the bridge and served from its own
+    # origin (the client never calls IGDB). Needs `atlas`. The images stay in a folder of at most this many MiB.
+    atlas_images: bool = True
+    atlas_images_mib: int = 512
     # True: /metrics answers, in the Prometheus text format, to addresses of the local network. Off by default.
     metrics: bool = False
     # Networks (`192.168.1.0/24`) the administration pages answer to, instead of every private address. Empty: the
@@ -210,6 +269,8 @@ class Config:
     # Reverse proxies whose `X-Forwarded-For` and `X-Forwarded-Proto` are believed, as networks.
     trusted_proxies: list[str] = field(default_factory=list)
     mqtt: Mqtt | None = None
+    # The scheduled backup: off by default.
+    backup: BackupPlan = field(default_factory=BackupPlan)
     # Sign-in through a trusted proxy or an OpenID Connect provider; None: the operators' passwords only.
     sign_in: SignIn | None = None
     # Megabytes free on the volume of the state below which the health says to look (it fails below 20).
@@ -250,6 +311,8 @@ class Config:
         data["admin_lan_only"] = self.admin_lan_only
         data["developer"] = self.developer
         data["atlas"] = self.atlas
+        data["atlas_images"] = self.atlas_images
+        data["atlas_images_mib"] = self.atlas_images_mib
         data["metrics"] = self.metrics
         data["update_check"] = self.update_check
         data["announce"] = self.announce
@@ -264,6 +327,8 @@ class Config:
                 data[key] = list(getattr(self, key))
         if self.mqtt is not None:
             data["mqtt"] = self.mqtt.table()
+        if self.backup != BackupPlan():
+            data["backup"] = self.backup.table()
         if self.sign_in is not None:
             data["sign_in"] = deepcopy(self.sign_in.table)
         if self.webhook is not None:
@@ -508,6 +573,8 @@ def _parse(data: dict[str, Any]) -> Config:
         "admin_lan_only",
         "developer",
         "atlas",
+        "atlas_images",
+        "atlas_images_mib",
         "metrics",
         "update_check",
         "announce",
@@ -521,6 +588,7 @@ def _parse(data: dict[str, Any]) -> Config:
         "admin_hosts",
         "trusted_proxies",
         "mqtt",
+        "backup",
         "sign_in",
         "webhook",
         "notify",
@@ -546,6 +614,16 @@ def _parse(data: dict[str, Any]) -> Config:
     atlas = data.get("atlas", True)
     if not isinstance(atlas, bool):
         raise ConfigError("`atlas` must be true or false")
+    atlas_images = data.get("atlas_images", True)
+    if not isinstance(atlas_images, bool):
+        raise ConfigError("`atlas_images` must be true or false")
+    atlas_images_mib = data.get("atlas_images_mib", 512)
+    if (
+        not isinstance(atlas_images_mib, int)
+        or isinstance(atlas_images_mib, bool)
+        or not 16 <= atlas_images_mib <= 10240
+    ):
+        raise ConfigError("`atlas_images_mib` must be a whole number between 16 and 10240")
     metrics = data.get("metrics", False)
     if not isinstance(metrics, bool):
         raise ConfigError("`metrics` must be true or false")
@@ -575,6 +653,7 @@ def _parse(data: dict[str, Any]) -> Config:
     admin_hosts = parse_list(data.get("admin_hosts"), "admin_hosts")
     trusted_proxies = parse_list(data.get("trusted_proxies"), "trusted_proxies", networks=True)
     mqtt = parse_mqtt(data.get("mqtt"))
+    backup = parse_backup(data.get("backup"))
     sign_in = parse_sign_in(data.get("sign_in"), trusted_proxies)
     webhook = parse_webhook(data.get("webhook"))
     notify = parse_webhook(data.get("notify"), "notify")
@@ -645,8 +724,11 @@ def _parse(data: dict[str, Any]) -> Config:
         admin_lan_only=lan_only,
         developer=developer,
         atlas=atlas,
+        atlas_images=atlas_images,
+        atlas_images_mib=atlas_images_mib,
         metrics=metrics,
         mqtt=mqtt,
+        backup=backup,
         sign_in=sign_in,
         update_check=update_check,
         announce=announce,

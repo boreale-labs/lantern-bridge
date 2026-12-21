@@ -151,6 +151,30 @@ def test_a_history_of_a_newer_version_is_left_alone(tmp_path: Path) -> None:
     assert not history.usable and history.days(2) == [] and history.machines() == []
 
 
+def test_a_history_keeps_the_columns_and_tables_it_does_not_know(tmp_path: Path) -> None:
+    import sqlite3
+
+    from lantern_bridge.history import Delta, History
+
+    path = tmp_path / "activity.sqlite3"
+    first = History(path)
+    first.event("scan", "games", "+1")
+    first.add([Delta("addr:10.0.0.2", "", "10.0.0.2", "agent", 1.0, 2.0, 1, 5, 0)])
+    db = sqlite3.connect(path)
+    db.execute("ALTER TABLE events ADD COLUMN later TEXT DEFAULT 'kept'")
+    db.execute("CREATE TABLE later_table (x)")
+    db.execute("INSERT INTO later_table VALUES (1)")
+    db.commit()
+    db.close()
+    again = History(path)  # opens, prunes and writes again
+    again.event("scan", "games", "+2")
+    assert again.usable and [e.detail for e in again.events(10)] == ["+2", "+1"]
+    db = sqlite3.connect(path)
+    assert db.execute("SELECT later FROM events ORDER BY ts LIMIT 1").fetchone() == ("kept",)
+    assert db.execute("SELECT x FROM later_table").fetchall() == [(1,)]
+    db.close()
+
+
 def test_the_scans_say_what_they_found(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path, sources=True))
     games = tmp_path / "games"
@@ -182,7 +206,7 @@ def test_the_check_of_a_title_tells_what_a_console_would_meet(tmp_path: Path) ->
     runtime.cycle(batch=5)
     runtime.browser.forget()  # the catalogue is cached for a few seconds
     steps = selfcheck.check(runtime, "0100AAAA00000000")
-    assert all(s.status == selfcheck.OK for s in steps) and len(steps) == 3  # index, sheet, the one app
+    assert all(s.status == selfcheck.OK for s in steps) and len(steps) == 4  # index, sheet, provenance, the app
     page = client.get("/admin/developer/check?id=0100AAAA00000000")
     assert page.status_code == 200 and "readable at both ends" in page.text
     (games / "Aurora Quest [0100AAAA00000000][v0].nsp").write_bytes(b"short")  # changed under the index's feet

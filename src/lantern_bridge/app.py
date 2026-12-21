@@ -44,7 +44,9 @@ def make_app(
     ring = LogRing()
     install(ring, json_lines=json_logs)
     store = AdminStore(state_dir / "admin.json")
-    if store.setup_code() is not None:
+    if (locked := store.locked) is not None:
+        logging.getLogger("lantern_bridge.admin").warning("the administration pages are off: %s", locked)
+    elif store.setup_code() is not None:
         logging.getLogger("lantern_bridge.admin").warning(
             "no administrator yet: open /admin/ and enter the setup code %s", store.setup_code()
         )
@@ -65,7 +67,7 @@ def _build(
     sessions, the recent log and the compression jobs."""
     store, ring, compressor = shared
     library = BridgeLibrary(base="/api/lantern")
-    runtime = Runtime(config, state_dir, library)
+    runtime = Runtime(config, state_dir, library, config_path=config_path)
     accounts = SqliteAccounts(state_dir / "accounts.sqlite3")
     app = FastAPI(title="lantern-bridge", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.runtime = runtime
@@ -100,9 +102,9 @@ def _build(
 
     @app.get("/healthz", include_in_schema=False)
     async def healthz() -> JSONResponse:
-        """The whole status and nothing else: 200 when the bridge does its job (a warning included), 503 when not."""
+        """The whole status (`schema`, `status`) and nothing else: 200 when it works (a warning too), 503 when not."""
         status = health.overall(health.run(runtime))
-        return JSONResponse({"status": status}, status_code=503 if status == health.FAIL else 200)
+        return JSONResponse({"schema": 1, "status": status}, status_code=503 if status == health.FAIL else 200)
 
     pages = Admin(config, runtime, lantern, ring, store, config_path=config_path)
     pages.reloader = shell

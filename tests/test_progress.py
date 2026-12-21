@@ -57,6 +57,19 @@ def test_the_ratios_file_is_read_with_care(tmp_path: Path) -> None:
     assert Compressor(tmp_path).estimate("nsp", 100) == (50, True)  # what makes no sense is dropped, the rest is kept
 
 
+def test_the_ratios_file_keeps_what_it_holds_beside_what_is_known(tmp_path: Path) -> None:
+    (tmp_path / RATIOS).write_text(json.dumps({"schema": 1, "results": {}, "extra": {"a": 1}}))
+    Compressor(tmp_path)._remember("nsp>nsz:18:solid", 0.4)
+    document = json.loads((tmp_path / RATIOS).read_text())
+    assert document["extra"] == {"a": 1} and document["results"] == {"nsp>nsz:18:solid": [0.4]}
+
+
+@pytest.mark.parametrize("schema", ["x", True, 0, None, 1.5])
+def test_a_ratios_file_with_no_usable_schema_is_read_as_absent(tmp_path: Path, schema: object) -> None:
+    (tmp_path / RATIOS).write_text(json.dumps({"schema": schema, "results": {"nsp>nsz:18:solid": [0.5]}}))
+    assert Compressor(tmp_path).estimate("nsp", 100)[1] is False  # no crash, no figure taken from it
+
+
 @pytest.mark.usefixtures("tool")
 def test_the_convert_form_shows_the_expected_size_for_each_level_and_mode(tmp_path: Path) -> None:
     client, _ = _shelf(tmp_path)

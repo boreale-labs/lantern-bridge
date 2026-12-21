@@ -71,6 +71,7 @@ EXPECTED = {
     ("POST", "/admin/operators/password"): "owner",
     ("POST", "/admin/operators/remove"): "owner",
     ("POST", "/admin/config/backup"): "owner",
+    ("POST", "/admin/config/backup/schedule"): "owner",
     ("GET", "/admin/config/export"): "owner",
     ("POST", "/admin/config/import"): "owner",
 }
@@ -312,6 +313,39 @@ def test_a_newer_file_is_not_read_nor_written(tmp_path: Path) -> None:
     assert path.read_bytes() == before
 
 
+def test_what_a_file_holds_beside_what_is_known_is_kept_when_it_is_written(tmp_path: Path) -> None:
+    path = _file(tmp_path, {"schema": 2, "operators": [], "from_a_later_version": {"a": 1}})
+    store = AdminStore(path)
+    code = store.setup_code()
+    assert code is not None and store.create(code, "boss", PASSWORD) is None
+    written = json.loads(path.read_text(encoding="utf-8"))
+    assert written["from_a_later_version"] == {"a": 1} and [o["name"] for o in written["operators"]] == ["boss"]
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        json.dumps({"schema": 3, "operators": [{"name": "x", "role": "owner"}]}),
+        json.dumps({"schema": True, "operators": []}),
+        json.dumps({"schema": 0, "operators": []}),
+        "{ not json",
+        "[1, 2]",
+    ],
+)
+def test_a_file_that_cannot_be_used_leaves_the_bridge_up_and_the_pages_off(tmp_path: Path, content: str) -> None:
+    state = tmp_path / "state"
+    state.mkdir()
+    path = state / "admin.json"
+    path.write_text(content, encoding="utf-8")
+    client = _client(tmp_path)  # the bridge starts
+    assert client.app.state.admin.locked  # type: ignore[attr-defined]
+    assert client.get("/healthz").status_code == 200  # and goes on serving
+    for url in ("/admin/", "/admin/setup", "/admin/login"):
+        assert client.get(url).status_code == 503
+    assert client.post("/admin/setup", data={"code": "AAAA-BBBB", "name": "x", "password": PASSWORD}).status_code == 503
+    assert path.read_text(encoding="utf-8") == content  # nobody was set up over it, nothing was written
+
+
 def test_an_unknown_role_or_name_opens_nothing(tmp_path: Path) -> None:
     owner = _admin(_client(tmp_path))
     store = AdminStore(tmp_path / "state" / "admin.json")
@@ -389,3 +423,46 @@ def test_only_the_owner_changes_who_may_reach_the_library_and_the_pages(tmp_path
     assert owner.post("/admin/config/settings", data={**form, "csrf": token, "public": "on"}).status_code == 303
     saved = load(config)
     assert saved.public is True and saved.admin_lan_only is False
+
+
+def test_new_passwords_are_argon2id_and_an_scrypt_entry_is_replaced_at_sign_in(tmp_path: Path) -> None:
+    from lantern_bridge.admin.auth import _SCRYPT, _hash
+
+    salt = b"\x02" * 16
+    old = {
+        "name": "boss",
+        "role": "owner",
+        "salt": salt.hex(),
+        "hash": _hash(PASSWORD, salt, **_SCRYPT),
+        "scrypt": _SCRYPT,
+        "created": 1.0,
+        "future_key": "kept",
+    }
+    path = _file(tmp_path, {"schema": 2, "operators": [old]})
+    store = AdminStore(path)
+    assert store.identify("boss", "not-the-password") is None
+    assert "kdf" not in json.loads(path.read_text(encoding="utf-8"))["operators"][0]  # a wrong password changes nothing
+    assert store.identify("boss", PASSWORD) == "owner"
+    entry = json.loads(path.read_text(encoding="utf-8"))["operators"][0]
+    assert entry["kdf"] == "argon2id" and entry["hash"].startswith("$argon2id$")
+    assert "salt" not in entry and "scrypt" not in entry and entry["future_key"] == "kept"
+    assert PASSWORD not in path.read_text(encoding="utf-8")
+    assert AdminStore(path).identify("boss", PASSWORD) == "owner" and store.identify("ghost", PASSWORD) is None
+
+
+def test_an_entry_of_a_kdf_this_version_does_not_know_opens_nothing(tmp_path: Path) -> None:
+    path = _file(tmp_path, {"schema": 2, "operators": [{"name": "x", "role": "owner", "kdf": "future", "hash": "h"}]})
+    before = path.read_bytes()
+    assert AdminStore(path).identify("x", PASSWORD) is None
+    assert path.read_bytes() == before
+
+
+def test_a_password_change_leaves_an_argon2id_entry_without_scrypt_keys(tmp_path: Path) -> None:
+    path = _file(tmp_path, {"schema": 2, "operators": []})
+    store = AdminStore(path)
+    assert store.create(store.setup_code() or "", "boss", PASSWORD) is None
+    assert store.add("amy", "manager", PASSWORD) is None
+    assert store.set_password("amy", "another-pass-456", None) is None
+    entry = next(e for e in json.loads(path.read_text(encoding="utf-8"))["operators"] if e["name"] == "amy")
+    assert entry["kdf"] == "argon2id" and "salt" not in entry
+    assert store.identify("amy", "another-pass-456") == "manager" and store.identify("amy", PASSWORD) is None
