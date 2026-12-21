@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from lantern_bridge.__main__ import main
 from lantern_bridge.admin.auth import ROLES, AdminSchemaError, AdminStore
 from lantern_bridge.admin.permissions import may, minimum
+from lantern_bridge.config import load
 from test_admin import PASSWORD, _admin, _client
 
 PASSWORDS = {"observer": "watcher-pass-1", "manager": "manager-pass-12", "admin": "admin-pass-1234"}
@@ -365,3 +366,25 @@ def test_the_command_line_says_when_there_is_no_operator_yet(
 ) -> None:
     assert main(["operator", "list", "--config", str(tmp_path / "config.toml")]) == 1
     assert "no operator yet" in capsys.readouterr().err
+
+
+def test_only_the_owner_changes_who_may_reach_the_library_and_the_pages(tmp_path: Path) -> None:
+    assert minimum("POST", "/admin/config/access") == "owner"  # not a page: the right the two boxes are shown under
+    team = _team(tmp_path)
+    owner, admin = team["owner"], team["admin"]
+    config = owner.app.state.admin_pages.config_path  # type: ignore[attr-defined]
+    form = {"name": "Shelf", "remote_rate": "5"}
+    # an administrator saves its other settings; the two boxes of the form are disabled for it and change nothing
+    page = admin.get("/admin/config").text
+    assert re.search(r'name="public"[^>]*disabled', page) and re.search(r'name="admin_lan_only"[^>]*disabled', page)
+    token = _csrf(admin, "/admin/config")
+    assert admin.post("/admin/config/settings", data={**form, "csrf": token, "public": "on"}).status_code == 303
+    saved = load(config)
+    assert saved.name == "Shelf" and saved.public is False and saved.admin_lan_only is True
+    # the owner does
+    page = owner.get("/admin/config").text
+    assert not re.search(r'name="public"[^>]*disabled', page)
+    token = _csrf(owner, "/admin/config")
+    assert owner.post("/admin/config/settings", data={**form, "csrf": token, "public": "on"}).status_code == 303
+    saved = load(config)
+    assert saved.public is True and saved.admin_lan_only is False
