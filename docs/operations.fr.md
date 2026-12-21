@@ -1,0 +1,276 @@
+# Exploiter le pont
+
+Cette page s'adresse à qui fait tourner un pont : installation durcie, conteneur,
+sauvegarde et restauration, index, sources qui ne répondent plus, mises à jour,
+accès aux pages d'administration, et premiers contrôles en cas de problème. Le
+README dit ce que fait chaque page ; cette page dit comment faire tourner le pont
+sans surprise. Les réglages sont dans `config.toml`, dans le dossier de
+configuration (`/config` dans le conteneur). Chaque exemple est un réglage durci :
+ne l'assouplissez que volontairement.
+
+Rien n'est encore publié. Le pont tourne depuis un clone (voir le README), et
+l'image est construite par la CI, sans publication.
+
+*Version anglaise : [operations.md](operations.md) (la référence). Les autres
+langues suivront.*
+
+## 1. Installation durcie
+
+- **Faire tourner le pont avec un utilisateur sans privilèges.** L'image tourne
+  sous l'uid et le gid `10001`. Le dossier de configuration doit lui être
+  accessible en écriture, rien d'autre :
+  ```sh
+  mkdir -p config && sudo chown 10001:10001 config && chmod 0700 config
+  ```
+- **Monter les bibliothèques en lecture seule.** Un dossier qu'on ne fait que
+  lire reste en `:ro` ; les empreintes se calculent sur place. Ouvrez un dossier
+  aux modifications (`writable = true`) seulement si vous voulez que les pages
+  suppriment ou convertissent des fichiers.
+- **Verrouiller le conteneur.** Le pont n'écrit que dans `/config` :
+  ```yaml
+  # compose.yaml
+  services:
+    bridge:
+      image: lantern-bridge
+      ports: [ "127.0.0.1:8080:8080" ]   # joint à travers le proxy ci-dessous
+      volumes:
+        - ./config:/config
+        - /srv/games:/games:ro
+      read_only: true
+      tmpfs: [ /tmp ]
+      cap_drop: [ ALL ]
+      security_opt: [ "no-new-privileges:true" ]
+      restart: unless-stopped
+  ```
+- **Rester privé par défaut.** Gardez `public = false` (valeur par défaut) : chaque
+  route de bibliothèque exige alors un appareil appairé. Appairez un appareil avec
+  `docker exec <conteneur> lantern-bridge invite`, puis validez-le sur les pages.
+  `public = true` ne vaut que sur un réseau de confiance.
+- **Mettre HTTPS devant.** Servez les pages et la bibliothèque derrière un proxy
+  inverse qui termine le TLS, puis dans `config.toml` :
+  ```toml
+  trusted_proxies = ["172.17.0.0/16"]   # les adresses depuis lesquelles le proxy se connecte
+  admin_hosts = ["bridge.example.org"]  # le nom que le proxy transmet
+  announce_port = 443                   # le port utilisé par les clients (celui du proxy)
+  ```
+  Repérez l'adresse réelle du proxy dans le journal du pont avant de lui faire
+  confiance. Seules les adresses de `trusted_proxies` peuvent poser
+  `X-Forwarded-For` ou `X-Forwarded-Proto` ; gardez le pont joignable seulement
+  par le proxy, et faites-le retirer ces en-têtes des clients.
+- **Restreindre les pages d'administration.** `admin_lan_only = true` (défaut) les
+  limite aux adresses privées. Ajoutez `admin_allow = ["192.168.1.0/24"]` pour
+  nommer les réseaux utilisés. Le proxy utilisateur de Docker peut faire apparaître
+  toutes les requêtes comme venant de la passerelle, et `admin_allow` ne protège
+  alors plus rien : le mot de passe devient la défense, donc prenez-en un fort.
+- **Garder les secrets dans l'environnement.** Un mot de passe, un jeton ou un
+  secret client se lit dans une variable nommée par les réglages (`password_env`,
+  `secret_env`), jamais écrit dans `config.toml`. Passez les variables avec
+  `docker run --env-file` ou le coffre de votre orchestrateur, et gardez ce
+  fichier hors de la sauvegarde et de Git.
+- **Désactiver ce qu'on n'utilise pas.** Les métriques (`metrics = false`), l'annonce
+  (`announce`), la vérification de mise à jour (`update_check`) et Atlas (`atlas`)
+  se règlent. Atlas est actif par défaut et fait un `GET` quotidien vers
+  `raw.githubusercontent.com` ; mettez `atlas = false` si le pont ne doit rien
+  joindre hors de vos sources.
+
+### L'annonce derrière Docker
+
+Le pont s'annonce par mDNS (`_lantern._tcp`) et répond à un datagramme UDP sur le
+port 47115. Le réseau bridge par défaut de Docker garde les deux dans le conteneur :
+les clients du réseau local ne le trouvent pas. Deux solutions :
+
+1. **Taper l'adresse.** Gardez ou coupez l'annonce selon votre choix, et donnez aux
+   clients `https://bridge.example.org`. C'est le choix durci : rien n'est publié sur
+   le réseau local.
+2. **Publier depuis l'Avahi de l'hôte.** Gardez le pont sur le réseau par défaut et
+   laissez l'hôte annoncer le service. Créez `/etc/avahi/services/lantern.service` :
+   ```xml
+   <?xml version="1.0" standalone='no'?>
+   <!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+   <service-group>
+     <name replace-wildcards="yes">Lantern Bridge sur %h</name>
+     <service>
+       <type>_lantern._tcp</type>
+       <port>443</port>
+       <txt-record>uid=…</txt-record>
+       <txt-record>path=…</txt-record>
+       <txt-record>v=…</txt-record>
+     </service>
+   </service-group>
+   ```
+   Remplissez les trois valeurs TXT avec celles que le pont annonce (lancez
+   `avahi-browse -rt _lantern._tcp` depuis une autre machine du réseau après un
+   premier démarrage en `network_mode: host`, et recopiez-les), puis
+   `systemctl restart avahi-daemon`. Le fichier est statique : si l'uid du pont
+   change, mettez-le à jour. Vérifiez avec `avahi-browse` avant de vous y fier.
+
+Ne passez pas le pont lui-même en `network_mode: host` pour l'annonce : cela
+retire l'isolation réseau sur laquelle repose le verrouillage ci-dessus.
+
+## 2. Sauvegarde et restauration
+
+Sauvegardez les réglages, l'index (avec les empreintes déjà calculées) et l'historique
+d'activité. Les appairages ne sont pas dans la sauvegarde : les appareils
+s'appairent de nouveau après une restauration.
+
+- **Depuis les pages :** *Réglages › Sauvegarde* télécharge une archive zip (rôle
+  propriétaire).
+- **En ligne de commande, pendant que le pont tourne.** L'archive arrive dans le
+  dossier de configuration (`./config` sur l'hôte) : déplacez-la aussitôt. Elle ne
+  contient aucun secret : les mots de passe restent dans l'environnement.
+  ```sh
+  docker exec bridge lantern-bridge backup -o /config/backup-$(date +%F).zip
+  mv config/backup-*.zip /srv/backups/
+  ```
+- **Planifier** dans `config.toml`, ou dans *Réglages › Sauvegarde planifiée*.
+  Désactivée par défaut, car elle écrit sur le disque :
+  ```toml
+  [backup]
+  enabled = true
+  every = "daily"       # ou "weekly" (les lundis)
+  hour = 3              # heure locale de la machine, de 0 à 23
+  keep = 7              # archives gardées, de 1 à 365
+  directory = "backups" # facultatif ; relatif au dossier des réglages (/config dans le conteneur)
+  ```
+  À l'heure, le pont écrit `lantern-bridge-backup-AAAAMMJJ-HHMMSS.zip` (d'abord
+  en fichier caché `.partial`), puis le relit comme le ferait une restauration :
+  manifeste et `schema`, réglages, intégrité du zip et `PRAGMA integrity_check`
+  sur chaque base. Seule une archive bonne est gardée, et ce n'est qu'alors que
+  les plus anciennes au-delà de `keep` sont supprimées ; rien d'autre du dossier
+  n'est touché. Un pont éteint à l'heure fait la sauvegarde manquée au démarrage.
+  Un échec est repris une heure plus tard et apparaît dans le journal
+  (`backup_failed`), comme avertissement `backup` de `/healthz`, et dans la vue
+  d'ensemble. En conteneur, les archives sont dans `./config/backups` sur l'hôte :
+  copiez-les hors de la machine (par exemple par une tâche cron qui les déplace
+  vers `/srv/backups`).
+- **Restaurer :** arrêtez le pont, puis restaurez l'archive dans le volume de
+  configuration :
+  ```sh
+  docker stop bridge
+  docker run --rm -v ./config:/config lantern-bridge restore /config/backup-2026-12-20.zip
+  docker start bridge
+  ```
+  La restauration refuse une archive d'un schéma plus récent. Elle garde ce qu'elle
+  remplace à côté, sous `<nom>.before-restore` : une fois le pont revenu, supprimez
+  ces fichiers de `/config`.
+- **Tester une restauration** au moins une fois par trimestre : restaurez dans un
+  dossier `config` vide, démarrez-y le pont, et vérifiez la bibliothèque et les
+  réglages. Une sauvegarde jamais restaurée ne prouve rien.
+
+## 3. Intégrité de l'index
+
+L'index (`index.sqlite3`) contient les empreintes ; une grosse bibliothèque prend des
+heures à les recalculer. Le pont le contrôle au démarrage, puis une fois par jour,
+avec le `quick_check` de SQLite et les règles que ses lignes doivent respecter.
+
+- Un **fichier abîmé au démarrage** est mis de côté sous `index.sqlite3.corrupt-<date>`
+  et reconstruit à partir des sources. Rien n'est perdu, mais le prochain scan
+  recalcule les empreintes. Gardez le fichier `.corrupt-*` quelques jours, puis
+  supprimez-le.
+- Un **dommage constaté pendant la marche** fait échouer la santé (`/healthz` et la
+  vue d'ensemble le disent). Arrêtez le pont, sauvegardez le dossier de
+  configuration, puis redémarrez-le : le contrôle de démarrage met le fichier abîmé
+  de côté.
+- Après une restauration ou une reconstruction, `lantern-bridge status` montre
+  l'avancement du calcul, et `lantern-bridge rehash` recalcule les empreintes, pour
+  toute la bibliothèque ou pour un titre (`rehash --title <id>`).
+
+## 4. Sources qui ne répondent plus
+
+Une source est contrôlée à chaque scan : un dossier doit exister, une boutique doit
+répondre à sa liste (lue environ toutes les cinq minutes), un AeroFoil doit accepter
+sa connexion. Une source muette apparaît à quatre endroits, sans qu'il faille
+surveiller les pages :
+
+- la vue d'ensemble et les points du menu (rouges si cassé, ambres si à regarder) ;
+- le contrôle de santé (`/healthz`, et `lantern-bridge status`) ;
+- les notifications, si une adresse est réglée (`notify`) : un court texte quand une
+  source ne répond plus, et un autre quand elle revient ;
+- MQTT, si configuré : le sujet `problems` compte les contrôles qui ne vont pas, et
+  `state` indique chaque source en marche ou arrêtée.
+
+Que faire : vérifiez d'abord la source elle-même (le disque est monté, la boutique
+répond depuis l'hôte du pont, la connexion AeroFoil fonctionne), puis regardez son
+dernier message d'erreur dans *Sources*. Une source que vous n'utilisez plus se
+retire là.
+
+L'espace libre du volume d'état est contrôlé aussi : le contrôle de santé avertit
+sous `low_disk_mb` (500 Mio par défaut) et échoue sous 20 Mio. Un dossier plein de
+jeux n'est pas une panne ; son espace est affiché, non jugé.
+
+## 5. Mises à jour
+
+Rien n'est encore publié : une mise à jour est un nouveau clone.
+
+1. Sauvegardez (section 2).
+2. Récupérez le nouveau clone avec son sous-module :
+   `git pull && git submodule update --init --recursive`.
+3. Reconstruisez l'image : `docker build -t lantern-bridge .` (la construction a
+   besoin du sous-module `sdk/`).
+4. Relancez : `docker compose up -d`.
+
+Les réglages enregistrés depuis les pages s'appliquent sans redémarrage. Seuls
+l'adresse et le port d'écoute (`--host`, `--port`) en demandent un. Avant une mise à
+jour, gardez une sauvegarde que vous pouvez restaurer : une restauration refuse une
+archive d'un schéma plus récent, donc un retour en arrière passe par une archive faite
+par l'ancienne version.
+
+Le pont interroge GitHub une fois par jour pour une version plus récente et le dit sur
+la vue d'ensemble (`update_check = false` coupe ce contrôle). Il ne télécharge rien.
+
+## 6. Accès aux pages d'administration
+
+Le premier démarrage écrit un **code de configuration** à usage unique dans le journal
+(cherchez `setup code`). Entrez-le avec le nom et un mot de passe fort du propriétaire.
+`/admin/start` guide un pont vide à travers sa première source, sa première lecture et
+son premier appairage. Ensuite :
+
+- **Rôles.** Lecture seule voit la vue d'ensemble, la bibliothèque et l'activité ;
+  gestionnaire ajoute le journal, les appareils et les comptes ; administrateur ajoute
+  les sources, les réglages, les journaux et la page développeur ; propriétaire ajoute
+  les opérateurs, la sauvegarde et l'export ou l'import des réglages. Donnez à chacun
+  le rôle le plus bas qui lui suffit, et retirez les opérateurs que vous n'utilisez plus.
+- **Sessions.** *Gérer › Sessions* liste qui est connecté et d'où. Terminez une session
+  que vous ne reconnaissez pas ; une session se termine seule après 30 minutes
+  d'inactivité (8 heures au plus).
+- **Limites de connexion.** Cinq mots de passe faux en cinq minutes depuis une adresse,
+  ou trente en quinze minutes pour un nom, bloquent les tentatives suivantes pendant un
+  moment ; le journal note le blocage sans l'adresse.
+- **Connexion par un fournisseur.** Avec un proxy d'authentification, réglez
+  `[sign_in.proxy]` et `trusted_proxies` (le mode refuse de démarrer sans). Avec
+  OpenID Connect, réglez `[sign_in.oidc]` avec `issuer`, `client_id`, `secret_env` et
+  `public_url` ; l'adresse de retour chez le fournisseur est
+  `<public_url>/admin/login/oidc/callback`. Associez les groupes du fournisseur à des
+  rôles dans `[sign_in.roles]`, et mettez `local = false` quand tout le monde se
+  connecte de l'extérieur, pour qu'aucun formulaire de mot de passe ne soit proposé.
+- **Le journal** note les changements (qui, quoi, quand) sans chemins ni secrets.
+  Exportez-le depuis les pages (`/admin/events/export`) pour le garder.
+
+## 7. Surveiller
+
+- `/healthz` renvoie le pire des contrôles de santé, pour un répartiteur de charge ou
+  un contrôle de conteneur.
+- `/metrics` (format texte Prometheus) ne répond que si `metrics = true`, et seulement
+  aux adresses du réseau local, quel que soit `admin_lan_only`.
+- `lantern-bridge status` affiche l'avancement du calcul et l'état des sources, depuis
+  le conteneur : `docker exec bridge lantern-bridge status`.
+- *Diagnostic* (administrateur) produit un texte à coller dans une demande d'aide, sans
+  mot de passe, jeton ni chemin, sauf si vous cochez la case. Relisez-le avant de le
+  partager.
+
+## 8. Quand quelque chose ne va pas
+
+| Ce que vous voyez | Premier contrôle |
+|---|---|
+| Les pages ne s'ouvrent pas | `/healthz`, puis le journal du conteneur ; le port dans `ports:` et la cible du proxy |
+| Les clients ne trouvent pas le pont | La section sur l'annonce : tapez l'adresse d'abord |
+| Un appareil ne s'appaire pas | Son invitation a expiré ou est épuisée ; créez-en une nouvelle avec `invite` |
+| Un titre manque | Sa source dans *Sources*, puis `rehash --title <id>` |
+| Une source est rouge | Section 4 : la source elle-même, puis sa connexion ou son montage |
+| L'index est abîmé | Section 3 : gardez le fichier `.corrupt-*`, redémarrez |
+| Les pages répondent « interdit » depuis l'extérieur | `admin_lan_only`, `admin_allow` et `trusted_proxies` |
+| Alerte d'espace disque | Libérer le volume d'état, ou relever `low_disk_mb` seulement volontairement |
+
+Quand vous signalez un problème, utilisez *Diagnostic* et retirez ce que vous ne voulez
+pas partager. Les failles de sécurité passent par le signalement privé de
+[SECURITY.md](../SECURITY.md), pas par un ticket public.
