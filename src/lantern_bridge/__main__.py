@@ -47,6 +47,11 @@ def build_parser() -> argparse.ArgumentParser:
     aero_key.add_argument(
         "-o", "--output", type=Path, default=Path("aerofoil-index.pem"), help="the private key to write"
     )
+    inspect = commands.add_parser(
+        "inspect", help="list what a game package (NSP, NSZ, XCI, XCZ, cut in parts or not) says of itself, no key"
+    )
+    inspect.add_argument("file", type=Path, help="the package (the first part of a cut one)")
+    inspect.add_argument("--json", action="store_true", help="print the facts as JSON")
     operator = commands.add_parser("operator", help="list the operators of the pages, or give one a new password")
     actions = operator.add_subparsers(dest="action", required=True)
     listing = actions.add_parser("list", help="the operators and their roles")
@@ -235,6 +240,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _aerofoil_key(args)
     if args.command in {"status", "rehash"}:
         return _inspect(args)
+    if args.command == "inspect":
+        from lantern_bridge import cli_inspect
+
+        return cli_inspect.run(args)
     if args.command == "invite":
         return _invite(args)
     if args.command in {"backup", "restore"}:
