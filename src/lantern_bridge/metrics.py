@@ -53,6 +53,25 @@ def render(runtime: Runtime) -> str:
     ]
     metric("source_up", "gauge", "1 when the last read of the source worked.", *up)
     metric(
+        "source_degraded",
+        "gauge",
+        "1 when the source is slow or unstable without being down.",
+        *[
+            (f'{{source="{_label(s.id)}"}}', 1.0 if (stats.sources.get(s.id) or _NONE).degraded else 0.0)
+            for s in sources
+        ],
+    )
+    metric(
+        "source_read_seconds",
+        "gauge",
+        "Seconds the last read of a shop took.",
+        *[
+            (f'{{source="{_label(s.id)}"}}', latency)
+            for s in sources
+            if (latency := (stats.sources.get(s.id) or _NONE).latency) is not None
+        ],
+    )
+    metric(
         "source_files",
         "gauge",
         "Files of a source by state.",
@@ -85,6 +104,8 @@ def render(runtime: Runtime) -> str:
 
 class _Unknown:
     reachable: bool | None = None
+    degraded: bool = False
+    latency: float | None = None
 
 
 _NONE = _Unknown()

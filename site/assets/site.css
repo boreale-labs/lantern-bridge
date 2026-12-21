@@ -952,6 +952,7 @@ pre code .tk-k { color: #7cc4ff; }
 .shots:focus-visible { outline: 2px solid var(--aurora); outline-offset: 4px; }
 .shots figure { margin: 0; flex: 0 0 min(100%, 760px); scroll-snap-align: start; display: grid; gap: 8px; align-content: start; }
 .shots img { display: block; width: 100%; height: auto; border: 1px solid var(--night-line); border-radius: 12px; background: var(--abyss); }
+.shots-phone figure { flex-basis: min(100%, 300px); }
 .shots figcaption { color: var(--mist); font-size: 0.9375rem; }
 
 /* The questions about trust (faq() in tools/build_site.py). */

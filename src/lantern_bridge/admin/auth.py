@@ -23,11 +23,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError
+
 SCHEMA = 2
 SESSION_SECONDS = 8 * 3600
 #: A session nobody used for this long ends, whatever is left of its eight hours.
 IDLE_SECONDS = 30 * 60
+#: What operators had before Argon2id (RFC 9106). Only read, to check a password once more and replace the entry;
+#: this goes when no ``admin.json`` with a scrypt entry is left to open (the bridge has had no release yet).
 _SCRYPT = {"n": 2**14, "r": 8, "p": 1}
+_ARGON2 = PasswordHasher()  # the RFC 9106 defaults: Argon2id, 64 MiB, three passes
 #: The fewest characters an operator's password may have (a length, not a secret).
 MIN_LENGTH = 10
 #: From the least to the most: a role may do what the ones before it may.
@@ -39,8 +45,12 @@ def rank(role: str | None) -> int:
     return ROLES.index(role) + 1 if role in ROLES else 0
 
 
+#: An entry no password opens, so that an unknown name costs as long as a wrong password does.
+_NO_ONE: dict[str, Any] = {"kdf": "argon2id", "hash": _ARGON2.hash(secrets.token_hex(16))}
+
+
 class AdminSchemaError(RuntimeError):
-    """``admin.json`` comes from a newer version; it is left exactly as it is."""
+    """``admin.json`` comes from a newer version, or cannot be read; it is left exactly as it is."""
 
 
 def _hash(password: str, salt: bytes, n: int, r: int, p: int) -> str:
@@ -48,15 +58,8 @@ def _hash(password: str, salt: bytes, n: int, r: int, p: int) -> str:
 
 
 def _entry(name: str, role: str, password: str) -> dict[str, Any]:
-    salt = secrets.token_bytes(16)
-    return {
-        "name": name,
-        "role": role,
-        "salt": salt.hex(),
-        "hash": _hash(password, salt, **_SCRYPT),
-        "scrypt": _SCRYPT,
-        "created": time.time(),
-    }
+    # ``kdf`` names how ``hash`` was made; an entry without it is scrypt (``salt`` and ``scrypt`` beside ``hash``).
+    return {"name": name, "role": role, "kdf": "argon2id", "hash": _ARGON2.hash(password), "created": time.time()}
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,7 +108,7 @@ class AdminStore:
             data = json.loads(self.path.read_text(encoding="utf-8"))
         except (FileNotFoundError, ValueError):
             return
-        if not isinstance(data, dict) or data.get("schema", 1) != 1:
+        if not isinstance(data, dict) or isinstance(data.get("schema"), bool) or data.get("schema", 1) != 1:
             return
         operators: list[dict[str, Any]] = []
         if data.get("name"):
@@ -124,10 +127,26 @@ class AdminStore:
             data = json.loads(self.path.read_text(encoding="utf-8"))
         except FileNotFoundError:
             return {}
+        except (OSError, ValueError) as error:
+            raise AdminSchemaError(
+                f"{self.path} cannot be read ({type(error).__name__}): it is left as it is"
+            ) from error
+        if not isinstance(data, dict):
+            raise AdminSchemaError(f"{self.path} is not a document this version reads: it is left as it is")
         schema = data.get("schema", SCHEMA)
-        if not isinstance(schema, int) or schema > SCHEMA:
-            raise AdminSchemaError(f"{self.path} has schema {schema}, this version reads up to {SCHEMA}")
+        if not isinstance(schema, int) or isinstance(schema, bool) or schema < 1 or schema > SCHEMA:
+            raise AdminSchemaError(f"{self.path} has schema {schema!r}, this version reads up to {SCHEMA}")
         return dict(data)
+
+    @property
+    def locked(self) -> str | None:
+        """Why the file cannot be used (a newer schema, or unreadable), or None. The pages stay off; the file is
+        never written, and nobody can set up an owner over it."""
+        try:
+            self._read()
+        except AdminSchemaError as error:
+            return str(error)
+        return None
 
     def _write(self, data: dict[str, Any]) -> None:
         tmp = self.path.with_name(f".{self.path.name}.tmp")
@@ -185,9 +204,37 @@ class AdminStore:
 
     @staticmethod
     def _matches(entry: dict[str, Any], password: str) -> bool:
+        kdf = entry.get("kdf", "scrypt")
+        if kdf == "argon2id":
+            try:
+                return _ARGON2.verify(str(entry.get("hash", "")), password)
+            except (VerificationError, InvalidHashError):
+                return False
+        if kdf != "scrypt":  # made by a version that knows more: nobody signs in with it here
+            return False
         params = entry.get("scrypt", _SCRYPT)
         candidate = _hash(password, bytes.fromhex(entry["salt"]), params["n"], params["r"], params["p"])
         return secrets.compare_digest(candidate, entry["hash"])
+
+    def _rehash(self, name: str, password: str) -> None:
+        """Replaces an old entry's hash (scrypt, or Argon2id with weaker settings) by a current one, once the
+        password has been checked. Best effort: the sign-in does not depend on it."""
+        with self._lock:
+            try:
+                data = self._read()
+                entries = self._entries(data)
+                found = next((e for e in entries if e["name"] == name), None)
+                if found is None or not self._matches(found, password):
+                    return
+                if found.get("kdf") == "argon2id" and not _ARGON2.check_needs_rehash(str(found["hash"])):
+                    return
+                for key in ("salt", "scrypt"):
+                    found.pop(key, None)
+                found.update({k: v for k, v in _entry(name, "", password).items() if k in ("kdf", "hash")})
+                data["operators"] = entries
+                self._write(data)
+            except (OSError, AdminSchemaError):
+                return
 
     def identify(self, name: str, password: str) -> str | None:
         """The role of the operator this name and password open, else None. An unknown name costs as long as a
@@ -195,10 +242,14 @@ class AdminStore:
         name = name.strip()
         found = next((e for e in self._entries(self._read()) if e["name"] == name), None)
         if found is None:
-            _hash(password, b"\0" * 16, **_SCRYPT)
+            self._matches(_NO_ONE, password)
             return None
         role = str(found.get("role", ""))
-        return role if self._matches(found, password) and role in ROLES else None
+        if not (self._matches(found, password) and role in ROLES):
+            return None
+        if found.get("kdf") != "argon2id" or _ARGON2.check_needs_rehash(str(found.get("hash", ""))):
+            self._rehash(name, password)
+        return role
 
     def operators(self) -> list[Operator]:
         """The operators, the owners first and then by name."""
@@ -258,9 +309,9 @@ class AdminStore:
                 return "No such operator."
             if len(password) < MIN_LENGTH:
                 return f"Pick a password of at least {MIN_LENGTH} characters."
-            found.update(
-                {k: v for k, v in _entry(name, str(found.get("role", "")), password).items() if k != "created"}
-            )
+            for key in ("salt", "scrypt"):
+                found.pop(key, None)
+            found.update({k: v for k, v in _entry(name, "", password).items() if k in ("kdf", "hash")})
             data["operators"] = entries
             self._write(data)
             self._drop(name, keep)

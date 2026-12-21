@@ -44,6 +44,14 @@ class Identity:
     #: The tokens a device must provide to use the package (`sd-launcher` for a NUP) and the versions it holds.
     requires: tuple[str, ...] = ()
     includes: tuple[tuple[str, int], ...] = ()
+    #: How the identity is known: `name` (the file name only), `sure` (the package says the same as the name),
+    #: `package` (the name says nothing, the package does) or `conflict` (the name says another file than the
+    #: package: the package wins and `problem` says what differs). See `package_facts.reconcile`.
+    confidence: str = "name"
+    problem: str = ""
+    #: What the contents take once installed, when the package was read (None: not read).
+    installed_size: int | None = None
+    installed_exact: bool = False
 
     @property
     def priority(self) -> int:
@@ -66,6 +74,12 @@ def identify(path: str) -> Identity | None:
     if found is None:
         return None
     app_id = found.group(1).upper()
+    version = _VERSION.search(stem)
+    return build(app_id, int(version.group(1)) if version else 0, _TAGS.sub("", stem).strip(), fmt)
+
+
+def build(app_id: str, version_code: int, name: str, fmt: str) -> Identity:
+    """The identity of an application id (16 hex digits, upper case): its type and title id follow from the id."""
     low = int(app_id, 16) & 0xFFF
     if low == 0x000:
         kind, title_id = "base", app_id
@@ -74,13 +88,24 @@ def identify(path: str) -> Identity | None:
     else:
         kind = "dlc"
         title_id = f"{(int(app_id, 16) & ~0xFFF) - 0x1000:016X}"
-    version = _VERSION.search(stem)
-    name = _TAGS.sub("", stem).strip() or app_id
     return Identity(
-        app_id=app_id,
-        title_id=title_id,
-        type=kind,
-        version_code=int(version.group(1)) if version else 0,
-        name=name,
-        format=fmt,
+        app_id=app_id, title_id=title_id, type=kind, version_code=version_code, name=name or app_id, format=fmt
+    )
+
+
+def name_parts(path: str) -> tuple[str, str, int | None, str] | None:
+    """(application id or "", name, version or None, format) the file name gives, None for a file that is not a
+    package. The id is "" when the name does not carry one."""
+    file = PurePosixPath(logical(path.rsplit("#", 1)[-1]))
+    fmt = file.suffix.lstrip(".").lower()
+    if fmt not in _FORMATS:
+        return None
+    stem = file.stem
+    found = _ID.search(stem)
+    version = _VERSION.search(stem)
+    return (
+        found.group(1).upper() if found else "",
+        _TAGS.sub("", stem).strip(),
+        int(version.group(1)) if version else None,
+        fmt,
     )

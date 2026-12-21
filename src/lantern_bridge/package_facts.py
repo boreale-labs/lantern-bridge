@@ -1,0 +1,263 @@
+# SPDX-FileCopyrightText: 2026 JigSawFr
+# SPDX-License-Identifier: MIT
+"""What a package says of itself, put before what its file name says.
+
+The name of a file is the last thing to trust: it is typed by a person or a tool. The package carries its own proof,
+readable without a key (`lantern_bridge.package`): the **ticket** of a NSP (its rights id starts with the application
+id) and the ``*.cnmt.xml`` that some tools leave in it (id, type, version exact). `reconcile` puts the two together:
+
+* `sure`: the package and the name say the same id;
+* `package`: the name says no id, the package does (a file that was ignored until now is a game of the library);
+* `name`: the package says nothing of the id (a plain NSP without ticket nor xml): the name stands;
+* `conflict`: the name says another id, or another version, than the package. The package wins and the finding is
+  put in the list of things to check.
+
+The facts read are kept in ``packages.sqlite3`` (`schema` 1), keyed by file, size and date: a file that did not change
+is not read again, a changed one is read at the next pass. A newer `schema` is read as absent and never written over.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import sqlite3
+import threading
+from dataclasses import asdict, dataclass, field, replace
+from pathlib import Path
+
+from lantern_bridge import package as pkg
+from lantern_bridge.identify import Identity, build, name_parts
+
+log = logging.getLogger("lantern_bridge.package_facts")
+
+SCHEMA = 1
+#: A package states at most this many `*.cnmt.xml` (a game with its add-ons); more are not read.
+MAX_XML = 16
+_TYPES = {"application": "base", "patch": "update", "addoncontent": "dlc"}
+
+
+@dataclass(frozen=True, slots=True)
+class Facts:
+    """The readable facts of one package file, as they are kept."""
+
+    #: The application ids of the tickets (16 hex digits each).
+    tickets: tuple[str, ...] = ()
+    #: What each `*.cnmt.xml` states: id, type (as the xml writes it), version, required system version (numbers).
+    xml: tuple[dict[str, str], ...] = ()
+    installed_size: int = 0
+    installed_exact: bool = False
+    #: The first system version a ticket's key generation implies (e.g. "15.0.0"), the highest of the tickets.
+    min_system: str | None = None
+    problems: tuple[str, ...] = ()
+
+    def dump(self) -> str:
+        return json.dumps(asdict(self), separators=(",", ":"))
+
+    @classmethod
+    def load(cls, text: str) -> Facts | None:
+        try:
+            raw = json.loads(text)
+            return cls(
+                tickets=tuple(str(t) for t in raw["tickets"]),
+                xml=tuple({str(k): str(v) for k, v in x.items()} for x in raw["xml"]),
+                installed_size=int(raw["installed_size"]),
+                installed_exact=bool(raw["installed_exact"]),
+                min_system=raw.get("min_system"),
+                problems=tuple(str(p) for p in raw.get("problems", ())),
+            )
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return None
+
+
+def read(path: Path) -> Facts:
+    """Read the package at `path` (the first part of a cut one). Raises `PackageError` or `OSError`."""
+    source = pkg.open_path(path)
+    package = pkg.inspect(source)
+    xml: list[dict[str, str]] = []
+    for entry in package.of_kind("cnmt.xml")[:MAX_XML]:
+        try:
+            found = pkg.cnmt_facts(pkg.read_member(source, package, entry))
+        except pkg.PackageError as error:
+            package.problems.append(f"{entry.name}: {error}")
+            continue
+        if "id" in found:
+            xml.append(found)
+    floor = max((t.key_generation for t in package.tickets), default=None)
+    min_system = (
+        pkg.SYSTEM_VERSION_OF_GENERATION[floor]
+        if floor is not None and floor < len(pkg.SYSTEM_VERSION_OF_GENERATION)
+        else None
+    )
+    return Facts(
+        tickets=tuple(dict.fromkeys(t.title_id for t in package.tickets)),
+        xml=tuple(xml),
+        installed_size=package.installed_size,
+        installed_exact=package.installed_exact,
+        min_system=min_system,
+        problems=tuple(package.problems),
+    )
+
+
+def reconcile(path: str, facts: Facts | None) -> Identity | None:
+    """The identity of a file from its name and its facts; None when neither says what it is."""
+    parts = name_parts(path)
+    if parts is None:
+        return None
+    named_id, name, named_version, fmt = parts
+    if facts is None:
+        return build(named_id, named_version or 0, name, fmt) if named_id else None
+    found = _pick(named_id, facts)
+    if found is None:  # the package does not say which game it is: the name stands, with the size installed
+        if not named_id:
+            return None
+        base = build(named_id, named_version or 0, name, fmt)
+        return _sized(base, facts)
+    app_id, version, kind = found
+    problems: list[str] = []
+    if named_id and named_id != app_id:
+        problems.append(f"the name says {named_id}, the package {app_id}")
+    if named_version is not None and version is not None and named_version != version:
+        problems.append(f"the name says version {named_version}, the package {version}")
+    base = build(app_id, version if version is not None else (named_version or 0), name, fmt)
+    if kind is not None and kind != base.type:
+        problems.append(f"the package says {kind}, its id says {base.type}")
+    confidence = "conflict" if problems else ("sure" if named_id else "package")
+    return _sized(replace(base, confidence=confidence, problem="; ".join(problems)), facts)
+
+
+def _pick(named_id: str, facts: Facts) -> tuple[str, int | None, str | None] | None:
+    """(application id, version, type) the package states: the xml first (id, type and version exact), else its
+    ticket. When several games are in it (a base and its add-ons), the one the name points at; else none."""
+    xml = {x["id"]: x for x in facts.xml}
+    if xml:
+        chosen = xml.get(named_id) if named_id in xml else (next(iter(xml.values())) if len(xml) == 1 else None)
+        if chosen is not None:
+            version = int(chosen["version"]) if "version" in chosen else None
+            return chosen["id"], version, _TYPES.get(chosen.get("type", "").lower())
+        return None
+    if named_id in facts.tickets:
+        return named_id, None, None
+    if len(facts.tickets) == 1:
+        return facts.tickets[0], None, None
+    return None
+
+
+def _sized(identity: Identity, facts: Facts) -> Identity:
+    if not facts.installed_size:
+        return identity
+    return replace(identity, installed_size=facts.installed_size, installed_exact=facts.installed_exact)
+
+
+@dataclass(slots=True)
+class Store:
+    """``packages.sqlite3``: the facts of the files already read. Safe to share between threads."""
+
+    path: Path
+    _db: sqlite3.Connection | None = field(default=None, init=False, repr=False)
+    _lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
+    _memory: dict[str, tuple[int, int, Facts | None]] = field(default_factory=dict, init=False, repr=False)
+    _missing: dict[str, tuple[int, int]] = field(default_factory=dict, init=False, repr=False)
+    #: A file written by a newer bridge is only read, never written over.
+    readonly: bool = field(default=False, init=False)
+
+    def __post_init__(self) -> None:
+        try:
+            db = sqlite3.connect(self.path, check_same_thread=False)
+            db.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)")
+            row = db.execute("SELECT value FROM meta WHERE key = 'schema'").fetchone()
+            if row is None:
+                db.execute("INSERT INTO meta VALUES ('schema', ?)", (str(SCHEMA),))
+            elif int(row[0]) > SCHEMA:
+                self.readonly = True
+                log.warning("%s is of a newer schema (%s): its facts are not used", self.path, row[0])
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS facts (file TEXT PRIMARY KEY, size INTEGER, mtime_ns INTEGER, body TEXT)"
+            )
+            db.commit()
+            self._db = db
+        except (sqlite3.Error, ValueError, OSError) as error:
+            log.warning("%s cannot be used (%s): the packages are read again at each start", self.path, error)
+            self._db = None
+
+    def get(self, file: str, size: int, mtime_ns: int) -> tuple[bool, Facts | None]:
+        """(known, facts) of a file that did not change; `known` with no facts is a file that cannot be read."""
+        with self._lock:
+            hit = self._memory.get(file)
+            if hit is not None and hit[:2] == (size, mtime_ns):
+                return True, hit[2]
+            if self._db is None or self.readonly or self._missing.get(file) == (size, mtime_ns):
+                return False, None
+            row = self._db.execute("SELECT size, mtime_ns, body FROM facts WHERE file = ?", (file,)).fetchone()
+            if row is None or (row[0], row[1]) != (size, mtime_ns):
+                if len(self._missing) >= 200_000:
+                    self._missing.clear()
+                self._missing[file] = (size, mtime_ns)
+                return False, None
+            facts = Facts.load(row[2]) if row[2] else None
+            self._memory[file] = (size, mtime_ns, facts)
+            return True, facts
+
+    def put(self, file: str, size: int, mtime_ns: int, facts: Facts | None) -> None:
+        with self._lock:
+            if len(self._memory) >= 200_000:
+                self._memory.clear()
+            self._memory[file] = (size, mtime_ns, facts)
+            self._missing.pop(file, None)
+            if self._db is None or self.readonly:
+                return
+            try:
+                self._db.execute(
+                    "INSERT OR REPLACE INTO facts VALUES (?, ?, ?, ?)",
+                    (file, size, mtime_ns, facts.dump() if facts is not None else ""),
+                )
+                self._db.commit()
+            except sqlite3.Error as error:
+                log.warning("the facts of %s cannot be kept: %s", file, error)
+
+    def forget(self, files: list[str]) -> None:
+        with self._lock:
+            for file in files:
+                self._memory.pop(file, None)
+            if self._db is not None and not self.readonly and files:
+                try:
+                    self._db.executemany("DELETE FROM facts WHERE file = ?", [(f,) for f in files])
+                    self._db.commit()
+                except sqlite3.Error:
+                    pass
+
+    def count(self) -> int:
+        with self._lock:
+            if self._db is None:
+                return 0
+            return int(self._db.execute("SELECT COUNT(*) FROM facts").fetchone()[0])
+
+    def close(self) -> None:
+        with self._lock:
+            if self._db is not None:
+                self._db.close()
+                self._db = None
+
+
+#: The store the process uses (set by the runtime); None in a tool that reads without keeping.
+STORE: Store | None = None
+
+
+def facts_of(root: Path, path: str, size: int, mtime_ns: int, *, read_now: bool) -> Facts | None:
+    """The facts of a file: what is kept, else (with `read_now`) what the package says. A file that cannot be read
+    is remembered as such until it changes."""
+    file = str(root / path)
+    store = STORE
+    if store is not None:
+        known, facts = store.get(file, size, mtime_ns)
+        if known:
+            return facts
+    if not read_now:
+        return None
+    try:
+        facts = read(root / path)
+    except (pkg.PackageError, OSError) as error:
+        log.debug("%s: the package cannot be followed: %s", file, error)
+        facts = None
+    if store is not None:
+        store.put(file, size, mtime_ns, facts)
+    return facts

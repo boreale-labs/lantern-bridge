@@ -127,11 +127,12 @@ def test_the_theme_is_automatic_until_a_browser_chooses(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path, sources=True))
     page = client.get("/admin/").text
     assert 'data-mode="auto"' in page and '<script src="/admin/static/theme.js"></script>' in page
-    assert re.search(r'value="auto"[^>]*aria-pressed="true"', page) and "Automatic theme" in page
+    assert re.search(r'class="icon cycle"[^>]*value="light"[^>]*data-mode="auto"', page)  # one button: next is light
     assert client.get("/admin/static/theme.js").status_code == 200
     reply = client.post("/admin/theme", data={"theme": "dark", "next": "/admin/"})
     assert "lb_theme=dark" in reply.headers["set-cookie"]
     forced = client.get("/admin/").text
-    assert 'data-mode="dark"' in forced and re.search(r'value="dark"[^>]*aria-pressed="true"', forced)
+    assert 'data-mode="dark"' in forced
+    assert re.search(r'class="icon cycle"[^>]*value="auto"[^>]*data-mode="dark"', forced)
     client.post("/admin/theme", data={"theme": "auto", "next": "/admin/"})
     assert 'data-mode="auto"' in client.get("/admin/").text  # the cookie is gone: the browser decides again

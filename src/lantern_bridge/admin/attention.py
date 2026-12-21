@@ -43,7 +43,10 @@ def collect(runtime: Runtime, waiting: int, restart: bool, paired: int | None = 
         level = BAD if check.status == health.FAIL else WAIT
         kind, _, name = check.name.partition(":")
         if kind == "source":
-            items.append(Item(level, "A source does not answer", f"{name}: {check.detail}".strip(": "), scan=name))
+            title = (
+                "A source is slow or unstable" if check.detail.startswith("degraded") else "A source does not answer"
+            )
+            items.append(Item(level, title, f"{name}: {check.detail}".strip(": "), scan=name))
         elif kind == "scan":
             items.append(Item(level, "A source has not been read for a while", f"{name}: {check.detail}", scan=name))
         elif kind == "disk":

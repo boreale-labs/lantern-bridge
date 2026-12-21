@@ -84,6 +84,10 @@ _BODY_LIMIT = 8192
 _COOKIE = "lb_session"
 _THEME_COOKIE = "lb_theme"
 _OIDC_COOKIE = "lb_oidc"
+_LOCKED = (
+    "The administration pages are off: admin.json comes from a newer version of lantern-bridge or cannot be read. "
+    "Update lantern-bridge, or restore the file."
+)
 _HEADERS = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
     "img-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; "
@@ -142,6 +146,8 @@ _JOURNAL = (
     "scan",
     "source_down",
     "source_up",
+    "source_degraded",
+    "source_recovered",
     "update",
     "settings",
     "paired",
@@ -150,6 +156,8 @@ _JOURNAL = (
     "restored",
     "backup_done",
     "backup_failed",
+    "index_rebuilt",
+    "index_corrupt",
     "deleted",
     "converted",
     "signin_blocked",
@@ -349,6 +357,8 @@ class Admin:
                     "reachable": seen.reachable if seen else None,
                     "scanned": seen.scanned if seen else None,
                     "error": seen.error if seen else None,
+                    "degraded": seen.degraded if seen else False,
+                    "latency": seen.latency if seen else None,
                     "free": seen.free if seen else None,
                     "hashed": c["hashed"],
                     "pending": c["pending"],
@@ -558,7 +568,9 @@ class Admin:
         put("activity", len(runtime.traffic.active), "info")
         put("library", len(runtime.browser.catalog().flagged()), "wait")
         put("pairings", waiting, "wait")
-        put("sources", sum(1 for state in runtime.stats.sources.values() if state.reachable is False), "bad")
+        down = sum(1 for state in runtime.stats.sources.values() if state.reachable is False)
+        slow = sum(1 for state in runtime.stats.sources.values() if state.degraded)
+        put("sources", down or slow, "bad" if down else "wait")
         put(
             "homebrew", sum(1 for row in (runtime.releases.status() if runtime.releases else []) if row["error"]), "bad"
         )
@@ -607,7 +619,9 @@ class Admin:
             row = by_id.get(source.id, {})
             kind = type(source).__name__.removesuffix("Source").lower()
             seen = (
-                "reachable"
+                "degraded (slow or unstable)"
+                if row.get("degraded")
+                else "reachable"
                 if row.get("reachable")
                 else "NOT reachable"
                 if row.get("reachable") is False
@@ -739,6 +753,8 @@ class Admin:
 def mount(app: FastAPI, admin: Admin) -> None:
     async def local_only(request: Request) -> None:
         # A dependency of the router, not a middleware: the protocol's own routes (and their streams) are untouched.
+        if admin.store.locked is not None:  # admin.json of a newer version, or unreadable: nothing is read or written
+            raise HTTPException(503, _LOCKED)
         if not admin.allowed(request):
             raise HTTPException(403, "The administration pages answer on the local network only.")
         if not netguard.host_ok(request.headers.get("host"), admin.config.admin_hosts):

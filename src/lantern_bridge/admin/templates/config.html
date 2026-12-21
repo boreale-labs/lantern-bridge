@@ -40,7 +40,7 @@
   <p><label class="check"><input type="checkbox" name="admin_lan_only"{% if file.admin_lan_only %} checked{% endif %}{% if not can("/admin/config/access", "POST") %} disabled{% endif %}> {{ _("These pages answer on the local network only") }}</label></p>
   </fieldset>
   <fieldset class="group" id="integrations"><legend>{{ _("Integrations") }}</legend>
-  <p><label class="check"><input type="checkbox" name="atlas"{% if file.atlas %} checked{% endif %}> {{ _("Atlas: fill in genres, developer and publisher (the bridge fetches one public file from GitHub once a day)") }}</label></p>
+  <p><label class="check"><input type="checkbox" name="atlas"{% if file.atlas %} checked{% endif %}> {{ _("Atlas: fill in genres, developer, publisher, release date, players and tags (the bridge fetches one public file once a day)") }}</label></p>
   {% if atlas_info is not none %}<p class="dim small">{% if atlas_info.fetched %}{{ atlas_info | length }} {{ _("games") }} · {{ _("fetched") }} {{ atlas_info.fetched | when }}{% else %}{{ _("Not fetched yet.") }}{% endif %}{% if atlas_info.error %} · {{ _("last attempt failed") }}: {{ atlas_info.error }}{% endif %}</p>{% endif %}
   <p><label class="check"><input type="checkbox" name="metrics"{% if file.metrics %} checked{% endif %}> {{ _("Metrics: answer /metrics (Prometheus format) to the local network") }}</label></p>
   <p><label class="check"><input type="checkbox" name="announce"{% if file.announce %} checked{% endif %}> {{ _("Announce on the local network: consoles and phones find this bridge without typing its address (its name and uid only)") }}</label></p>

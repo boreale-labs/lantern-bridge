@@ -16,9 +16,9 @@ def test_healthz_gives_the_whole_status_and_nothing_else(tmp_path: Path) -> None
     client = _client(tmp_path, sources=True)
     runtime = client.app.state.runtime  # type: ignore[attr-defined]
     first = client.get("/healthz")
-    assert first.status_code == 200 and first.json() == {"status": "warn"}  # the source is not read yet
+    assert first.status_code == 200 and first.json() == {"schema": 1, "status": "warn"}  # the source is not read yet
     runtime.cycle(batch=1)
-    assert client.get("/healthz").json() == {"status": "ok"}
+    assert client.get("/healthz").json() == {"schema": 1, "status": "ok"}
     assert runtime.traffic.totals.requests == 0  # a probe is not the library's traffic
 
 
@@ -27,7 +27,7 @@ def test_a_source_that_fails_makes_the_bridge_unhealthy(tmp_path: Path) -> None:
     runtime = client.app.state.runtime  # type: ignore[attr-defined]
     runtime.stats.sources["games"] = SourceState(reachable=False, error="the volume is gone")
     answer = client.get("/healthz")
-    assert answer.status_code == 503 and answer.json() == {"status": "fail"}
+    assert answer.status_code == 503 and answer.json() == {"schema": 1, "status": "fail"}
     assert "the volume is gone" in {c.name: c.detail for c in health.run(runtime)}["source:games"]
 
 
