@@ -119,7 +119,7 @@
   "faq_3_q": "Chi può aprire l'amministrazione?",
   "faq_3_a": "Gli operatori che crei, ognuno con uno dei quattro ruoli: il primo proprietario si crea con un codice di configurazione monouso, gli altri possono entrare dal tuo proxy di autenticazione o dal tuo provider. Per impostazione predefinita solo la rete locale raggiunge le pagine, le password sbagliate sono contate per indirizzo e per nome, una sessione termina dopo 30 minuti senza uso, e le pagine non caricano nulla da altrove.",
   "faq_4_q": "Contatta qualcosa fuori dalla mia rete?",
-  "faq_4_a": "Due controlli sono attivi per impostazione predefinita e ognuno si può disattivare: un download giornaliero dell'elenco pubblico di giochi di Atlas e uno sguardo giornaliero all'ultima versione su GitHub. Sono semplici richieste: non viene inviato nulla sulla tua libreria e non viene installato nulla.",
+  "faq_4_a": "Due controlli sono attivi per impostazione predefinita e ognuno si può disattivare: un download giornaliero dell'elenco pubblico di giochi di Atlas (dalla CDN jsDelivr o, in mancanza, da GitHub) e uno sguardo giornaliero all'ultima versione su GitHub. Sono semplici richieste: non viene inviato nulla sulla tua libreria e non viene installato nulla.",
   "faq_5_q": "Chi può leggere la mia libreria?",
   "faq_5_a": "Solo i dispositivi che hai associato: un nuovo dispositivo inserisce un codice creato con il comando invite e fino ad allora è aperto solo l'handshake. Lasciare che chiunque la legga è un'impostazione, sconsigliata fuori da una rete fidata.",
   "faq_6_q": "Serve anche i file NUP?",
