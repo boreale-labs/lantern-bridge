@@ -1,0 +1,231 @@
+# 运维网桥
+
+本页面向负责让网桥持续运行的人：加固安装、容器、备份与恢复、索引、停止响应的来源、
+更新、管理页面的访问，以及出问题时首先要检查的内容。README 说明每个页面的功能；
+本页说明如何让网桥平稳运行、不出意外。设置位于配置文件夹（容器内为 `/config`）中的
+`config.toml`。下面的每个示例都是加固后的默认配置：只有在确有需要时才放宽。
+
+目前尚未发布任何版本。网桥从代码检出目录运行（见 README），镜像由 CI 构建，但不发布。
+
+*以英文版 [operations.md](operations.md) 为准。*
+
+## 1. 加固安装
+
+- **以非特权用户运行。** 镜像以 uid 和 gid `10001` 运行。配置文件夹必须可由该用户
+  写入，其他位置都不需要写权限：
+  ```sh
+  mkdir -p config && sudo chown 10001:10001 config && chmod 0700 config
+  ```
+- **以只读方式挂载媒体库。** 只读取的文件夹保持 `:ro`；哈希值就地计算。只有当你希望
+  页面删除或转换文件时，才将文件夹开放修改（`writable = true`）。
+- **锁定容器。** 网桥除 `/config` 外不在任何地方写入：
+  ```yaml
+  # compose.yaml
+  services:
+    bridge:
+      image: lantern-bridge
+      ports: [ "127.0.0.1:8080:8080" ]   # reached through the proxy below
+      volumes:
+        - ./config:/config
+        - /srv/games:/games:ro
+      read_only: true
+      tmpfs: [ /tmp ]
+      cap_drop: [ ALL ]
+      security_opt: [ "no-new-privileges:true" ]
+      restart: unless-stopped
+  ```
+- **默认保持私有。** 保留 `public = false`（默认值）：这样每个媒体库路由都需要已配对
+  的设备。使用 `docker exec <container> lantern-bridge invite` 配对设备，并在页面上
+  批准。`public = true` 仅适用于你信任的网络。
+- **在前端放置 HTTPS。** 通过终结 TLS 的反向代理提供页面和媒体库。然后在
+  `config.toml` 中设置：
+  ```toml
+  trusted_proxies = ["172.17.0.0/16"]   # the addresses the proxy connects from
+  admin_hosts = ["bridge.example.org"]  # the name the proxy forwards
+  announce_port = 443                   # the port clients use (the proxy's)
+  ```
+  在信任代理之前，先在网桥日志中确认代理的实际地址。只有 `trusted_proxies` 中的地址
+  可以设置 `X-Forwarded-For` 或 `X-Forwarded-Proto`；让网桥只能通过代理访问，并让
+  代理剥除客户端发来的这些请求头。
+- **收紧管理页面。** `admin_lan_only = true`（默认值）将其限制为私有地址。添加
+  `admin_allow = ["192.168.1.0/24"]` 来指定你使用的网络。Docker 的用户态代理可能让
+  所有请求看起来都来自网关，使 `admin_allow` 起不到任何保护作用；这时密码就是防线，
+  因此请使用强密码。
+- **将机密保存在环境变量中。** 密码、令牌或客户端密钥从设置中指定的变量读取
+  （`password_env`、`secret_env`），绝不写入 `config.toml`。使用
+  `docker run --env-file` 或编排工具的机密存储传入这些变量，并确保该文件不进入备份，
+  也不进入 Git。
+- **不用的功能保持关闭。** 指标（`metrics = false`）、广播（`announce`）、更新检查
+  （`update_check`）和 Atlas（`atlas`）均可配置。Atlas 默认开启，每天向
+  `raw.githubusercontent.com` 发送一次 `GET` 请求；如果网桥不得联系你的来源以外的
+  任何地方，请设置 `atlas = false`。
+
+### Docker 之后的服务广播
+
+网桥通过组播 DNS（`_lantern._tcp`）广播自身，并在端口 47115 上响应 UDP 数据报。
+Docker 默认的 bridge 网络会将两者都限制在容器内部，因此局域网中的客户端找不到它。
+有两种解决办法：
+
+1. **手动输入地址。** 广播开或关都可以，把 `https://bridge.example.org` 告诉客户端
+   即可。这是加固的做法：无需在局域网上发布任何内容。
+2. **通过宿主机的 Avahi 发布。** 让网桥保持在默认网络上，由宿主机广播该服务。创建
+   `/etc/avahi/services/lantern.service`：
+   ```xml
+   <?xml version="1.0" standalone='no'?>
+   <!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+   <service-group>
+     <name replace-wildcards="yes">Lantern Bridge on %h</name>
+     <service>
+       <type>_lantern._tcp</type>
+       <port>443</port>
+       <txt-record>uid=…</txt-record>
+       <txt-record>path=…</txt-record>
+       <txt-record>v=…</txt-record>
+     </service>
+   </service-group>
+   ```
+   用网桥广播的值填写三个 TXT 值（先以 `network_mode: host` 启动一次，再在局域网中
+   另一台机器上运行 `avahi-browse -rt _lantern._tcp` 并复制结果），然后执行
+   `systemctl restart avahi-daemon`。该文件是静态的：如果网桥的 uid 发生变化，需要
+   更新它。在依赖它之前，先用 `avahi-browse` 检查结果。
+
+不要仅仅为了广播而让网桥本身使用 `network_mode: host`：这会取消上述锁定措施所依赖的
+网络隔离。
+
+## 2. 备份与恢复
+
+备份设置、索引（含已计算的哈希值）和活动历史。配对信息不在备份中，因此恢复后设备需要
+重新配对。
+
+- **从页面操作：** *设置 › 备份* 下载一个 zip 文件（需要所有者角色）。
+- **在网桥运行时从命令行操作。** 归档文件会生成在配置文件夹中（宿主机上的
+  `./config`），请立即将其移到别处。其中不含任何机密：密码保留在环境变量中。
+  ```sh
+  docker exec bridge lantern-bridge backup -o /config/backup-$(date +%F).zip
+  mv config/backup-*.zip /srv/backups/
+  ```
+- **设置定时备份**，在 `config.toml` 中或在 *设置 › 定时备份* 中设置。默认关闭，因为
+  它会写入磁盘：
+  ```toml
+  [backup]
+  enabled = true
+  every = "daily"       # or "weekly" (Mondays)
+  hour = 3              # local time of the machine, 0 to 23
+  keep = 7              # archives kept, 1 to 365
+  directory = "backups" # optional; relative to the settings' folder (/config in the container)
+  ```
+  到点时，网桥写入 `lantern-bridge-backup-YYYYMMDD-HHMMSS.zip`（先写为隐藏的
+  `.partial` 文件），并像恢复时那样回读校验：清单与 `schema`、设置、zip 完整性，以及
+  对每个数据库执行 `PRAGMA integrity_check`。只有完好的归档会被保留，并且只有在此之后
+  才删除超出 `keep` 数量的最旧归档；文件夹中的其他内容不会被改动。如果到点时网桥处于
+  关闭状态，它会在启动时补做错过的备份。失败的备份会在一小时后重试，并表现为事件日志
+  中的一行 `backup_failed`、`/healthz` 中的 `backup` 警告以及概览中的一个条目。在容器
+  中，归档位于宿主机的 `./config/backups`：请将它们复制到本机之外（例如用 cron 任务
+  将它们移到 `/srv/backups`）。
+- **恢复：** 停止网桥，然后将归档恢复到配置卷：
+  ```sh
+  docker stop bridge
+  docker run --rm -v ./config:/config lantern-bridge restore /config/backup-2026-12-20.zip
+  docker start bridge
+  ```
+  恢复操作会拒绝 schema 版本更新的归档。它将被替换的内容以
+  `<name>.before-restore` 保存在各文件旁边：确认网桥运行正常后，从 `/config` 中删除
+  这些文件。
+- **测试恢复**，每季度至少在另一个文件夹上做一次：恢复到一个空的 `config` 文件夹，
+  在那里启动网桥，并检查媒体库和设置。从未恢复过的备份是否可用只能靠猜。
+
+## 3. 索引完整性
+
+索引（`index.sqlite3`）保存哈希值；大型媒体库重新计算哈希需要数小时。网桥在启动时
+检查一次，之后每天检查一次，使用 SQLite 的 `quick_check` 以及各行数据必须遵守的规则。
+
+- **启动时发现文件损坏**，会将其另存为 `index.sqlite3.corrupt-<date>` 并从来源重建。
+  不会丢失任何内容，但下一次扫描会重新计算哈希值。将 `.corrupt-*` 文件保留几天以备
+  需要，然后删除。
+- **运行中发现损坏**会使健康检查失败（`/healthz` 和概览会显示）。停止网桥，备份配置
+  文件夹，然后重新启动：启动检查会将损坏的文件另行存放。
+- 任何恢复或重建之后，`lantern-bridge status` 显示哈希计算进度，
+  `lantern-bridge rehash` 重新计算哈希值，可针对所有游戏或单个游戏
+  （`rehash --title <id>`）。
+
+## 4. 停止响应的来源
+
+每次扫描都会检查来源：文件夹必须存在，商店必须返回其列表（大约每五分钟读取一次），
+AeroFoil 必须接受其登录。停止响应的来源会在四个地方显示，因此你无需一直盯着页面：
+
+- 概览和菜单圆点（红色表示故障，琥珀色表示值得查看）；
+- 健康检查（`/healthz` 和 `lantern-bridge status`）；
+- 通知（如果你在 *设置* 中设置了地址（`notify`））：来源停止响应时发送一条简短文本，
+  恢复时再发送一条；
+- MQTT（如已配置）：`problems` 主题统计状态不佳的检查项数量，`state` 列出每个来源
+  在线或离线。
+
+处理方法：先检查来源本身（磁盘已挂载、商店能从网桥所在主机访问、AeroFoil 登录仍然
+有效），然后在 *来源* 中查看该来源条目的最后一次错误。不再使用的来源可以在那里删除。
+
+状态卷的可用空间也会检查：低于 `low_disk_mb`（默认 500 MiB）时健康检查发出警告，
+低于 20 MiB 时判定失败。装满游戏的文件夹不算故障；其剩余空间只作显示，不作评判。
+
+## 5. 更新
+
+目前尚未发布任何版本，因此更新就是获取新的代码：
+
+1. 备份（第 2 节）。
+2. 拉取新代码及其子模块：`git pull && git submodule update --init --recursive`。
+3. 重新构建镜像：`docker build -t lantern-bridge .`（构建需要 `sdk/` 子模块）。
+4. 重启：`docker compose up -d`。
+
+在页面上保存的设置无需重启即可生效。只有服务器监听的地址和端口（`--host`、`--port`）
+需要重启。更新之前，保留一份可以恢复的备份：恢复操作会拒绝 schema 版本更新的归档，
+因此降级意味着要恢复由旧版本生成的归档。
+
+网桥每天向 GitHub 查询一次是否有新版本，并在概览中提示（`update_check = false` 可
+关闭）。它不会下载任何内容。
+
+## 6. 管理页面的访问
+
+首次启动会在日志中写入一个一次性的**设置代码**（查找 `setup code`）。将它与所有者的
+名称和一个强密码一起输入。`/admin/start` 会引导空网桥完成第一个来源、第一次读取和
+第一次配对。之后：
+
+- **角色。** 只读可查看概览、媒体库和活动；经理增加事件日志、设备和账户；管理员增加
+  来源、设置、日志和开发者页面；所有者增加操作员、备份以及设置的导出和导入。为每个人
+  分配其所需的最低角色，并删除不再使用的操作员。
+- **会话。** *管理 › 会话* 列出谁已登录以及从何处登录。结束你不认识的会话；会话在
+  空闲 30 分钟后自动结束（最长 8 小时）。
+- **登录限制。** 同一地址五分钟内输错五次密码，或同一名称十五分钟内输错三十次，会在
+  一段时间内阻止后续尝试；事件日志记录该阻止，但不记录地址。
+- **通过身份提供方登录。** 使用认证代理时，设置 `[sign_in.proxy]` 和
+  `trusted_proxies`（缺少后者时该模式拒绝启动）。使用 OpenID Connect 时，在
+  `[sign_in.oidc]` 中设置 `issuer`、`client_id`、`secret_env` 和 `public_url`；
+  提供方的重定向地址为 `<public_url>/admin/login/oidc/callback`。在
+  `[sign_in.roles]` 中将提供方的群组映射到角色，当所有人都从外部登录后，设置
+  `local = false`，这样就不再提供密码表单。
+- **事件日志**记录变更（谁、做了什么、何时），不含路径或机密。需要保存时，从页面导出
+  （`/admin/events/export`）。
+
+## 7. 监控
+
+- `/healthz` 返回各项健康检查中最差的结果，供负载均衡器或容器检查使用。
+- `/metrics`（Prometheus 文本）仅在 `metrics = true` 时响应，且只响应本地网络地址，
+  无论 `admin_lan_only` 如何设置。
+- `lantern-bridge status` 在容器内打印哈希计算进度和各来源的状态：
+  `docker exec bridge lantern-bridge status`。
+- *诊断*（管理员）生成一段可粘贴到支持请求中的文本，除非勾选复选框，否则不含密码、
+  令牌或路径。分享前请先阅读。
+
+## 8. 出现问题时
+
+| 现象 | 首先检查 |
+|---|---|
+| 页面打不开 | `/healthz`，然后是容器日志；`ports:` 中的端口和代理的目标 |
+| 客户端找不到网桥 | 上面的服务广播一节：先手动输入地址 |
+| 设备无法配对 | 邀请已过期或已用完；用 `invite` 创建新邀请 |
+| 缺少某个游戏 | *来源* 中对应的来源，然后执行 `rehash --title <id>` |
+| 来源显示红色 | 第 4 节：先查来源本身，再查其登录或挂载 |
+| 索引损坏 | 第 3 节：保留 `.corrupt-*` 文件，重启 |
+| 从外部访问页面显示“禁止访问” | `admin_lan_only`、`admin_allow` 和 `trusted_proxies` |
+| 磁盘空间不足警告 | 释放状态卷空间，或仅在确有需要时调整 `low_disk_mb` |
+
+报告问题时，使用 *诊断*，并删去你不想分享的内容。安全问题请通过
+[SECURITY.md](../SECURITY.md) 中的私密报告渠道提交，不要发到公开的 issue。
