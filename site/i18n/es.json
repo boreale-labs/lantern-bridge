@@ -107,7 +107,7 @@
   "cmp_yes": "Sí",
   "cmp_no": "No",
   "shots_title": "La administración, en imágenes",
-  "shots_lede": "El puente trae sus propias páginas, en inglés y francés, con tema oscuro o claro. Aquí van tres, sobre una biblioteca inventada: nada de lo que se ve es una colección real.",
+  "shots_lede": "El puente trae sus propias páginas, en inglés y francés, con tema oscuro o claro, en ordenador o en el móvil. Aquí van algunas, sobre una biblioteca inventada: nada de lo que se ve es una colección real.",
   "shots_overview": "Resumen: lo que se sirve, el estado de salud y cuánto lleva el hash.",
   "shots_library": "Biblioteca: cada título de cada fuente, con búsqueda, filtros y exportación.",
   "shots_sources": "Fuentes: de dónde lee el puente, en qué orden, con una prueba para cada una.",
@@ -138,5 +138,10 @@
   "shots_console": "Una consola: su cuenta, sus derechos, su límite de edad y la huella de su clave.",
   "shots_operators": "Operadores: quién inicia sesión en las páginas, y con qué rol.",
   "faq_7_q": "¿Mi consola encuentra el puente sola?",
-  "faq_7_a": "Sí, en la misma red: el puente responde al «¿quién está ahí?» de Lantern y se anuncia con DNS-SD (_lantern._tcp), así que las apps lo listan sin escribir una dirección. Solo dice su nombre y su uid; un cliente sigue confiando en él solo mediante TLS y el emparejamiento. Detrás de un proxy inverso, pon announce_port con el puerto HTTPS del proxy (443 por defecto); en un contenedor, usa la red del host para que el anuncio salga. Se desactiva con announce = false."
+  "faq_7_a": "Sí, en la misma red: el puente responde al «¿quién está ahí?» de Lantern y se anuncia con DNS-SD (_lantern._tcp), así que las apps lo listan sin escribir una dirección. Solo dice su nombre y su uid; un cliente sigue confiando en él solo mediante TLS y el emparejamiento. Detrás de un proxy inverso, pon announce_port con el puerto HTTPS del proxy (443 por defecto); en un contenedor, usa la red del host para que el anuncio salga. Se desactiva con announce = false.",
+  "shots_activity": "Actividad: los últimos días de tráfico, peticiones y errores, y los cambios vistos en las fuentes.",
+  "shots_events": "Registro: lo que le ha pasado al puente, de lo más reciente a lo más antiguo, con filtros y exportación.",
+  "shots_config": "Ajustes: cada opción del archivo de configuración, por secciones, con buscador.",
+  "shots_phone_overview": "En el móvil: el resumen, en una sola columna.",
+  "shots_phone_library": "En el móvil: la biblioteca, con los filtros apilados."
 }
