@@ -218,3 +218,30 @@ def test_the_presets_are_what_the_page_says() -> None:
     assert presets.cap_from("full", "", False) == (None, None)
     assert presets.cap_from("full", "7", True) == (RatingCap(age=7, unrated="hide"), None)
     assert presets.cap_from("full", "100", False)[1] is not None
+
+
+def test_a_manager_cannot_hand_out_what_it_may_not_give(tmp_path: Path) -> None:
+    """An invitation or an approved pairing carries the scopes of the account: not those above its author's role."""
+    team = _team(tmp_path)
+    owner, manager, admin = team["owner"], team["manager"], team["admin"]
+    _accounts(owner).create_user("service", ["library", "admin"])
+    before = len(_accounts(owner).invitations())
+    refused = manager.post(
+        "/admin/invitations",
+        data={"csrf": _csrf(manager, "/admin/invitations"), "user": "service", "days": "7", "devices": "1"},
+    )
+    assert refused.status_code == 403 and "only an administrator may change" in refused.text
+    assert len(_accounts(owner).invitations()) == before
+    pairing = _start_pairing(manager, "Stranger Switch")
+    token = _csrf(manager, "/admin/pairings")
+    denied = manager.post(
+        f"/admin/pairings/{pairing}", data={"csrf": token, "decision": "approve", "user": "service", "preset": "full"}
+    )
+    assert denied.status_code == 403 and "only an administrator may change" in denied.text
+    assert not _accounts(owner).devices("service")
+    # an administrator may give them
+    ok = admin.post(
+        "/admin/invitations",
+        data={"csrf": _csrf(admin, "/admin/invitations"), "user": "service", "days": "7", "devices": "1"},
+    )
+    assert ok.status_code == 200 and len(_accounts(owner).invitations()) == before + 1
