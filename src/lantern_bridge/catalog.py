@@ -42,6 +42,8 @@ class FileInfo:
     app_id: str
     format: str
     served: bool  # this file is the one the server offers for its bytes
+    #: What the package says against its name (empty when they agree or the package was not read).
+    problem: str = ""
 
 
 @dataclass(slots=True)
@@ -111,7 +113,7 @@ class Issue:
 
 #: same_content: the same bytes twice; same_version: two different files for one version; no_base: an
 #: update or DLC whose game is not in the library.
-KINDS = ("same_content", "same_version", "no_base")
+KINDS = ("name_conflict", "same_content", "same_version", "no_base")
 
 
 @dataclass(slots=True)
@@ -173,6 +175,16 @@ class Catalog:
                 found.append(
                     Issue("no_base", title.title_id, title.name, ", ".join(sorted({f.name for f in title.files})))
                 )
+            for f in title.files:
+                if f.problem:
+                    found.append(
+                        Issue(
+                            "name_conflict",
+                            title.title_id,
+                            title.name,
+                            f"{f.source}: {f.path.rsplit('#', 1)[-1]}: {f.problem}",
+                        )
+                    )
             groups: dict[tuple[str, str, int], list[FileInfo]] = {}
             for f in title.files:
                 groups.setdefault((f.type, f.app_id, f.version), []).append(f)
@@ -257,6 +269,7 @@ def build(index: SqliteIndex, projection: Projection) -> Catalog:
                 app_id=identity.app_id,
                 format=identity.format,
                 served=projection.serving(row),
+                problem=identity.problem,
             )
         )
     for title_id, title in titles.items():

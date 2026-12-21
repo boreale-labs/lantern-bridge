@@ -191,6 +191,7 @@
  "Duplicates and add-ons whose game is missing. Nothing is changed here: the files stay where they are.": "중복된 파일과 게임이 없는 추가 콘텐츠입니다. 여기서는 아무것도 바뀌지 않으며 파일은 그대로 남습니다.",
  "Title": "타이틀",
  "Finding": "발견 내용",
+ "The name says another file than the package": "이름이 패키지와 다른 파일을 가리킵니다",
  "The same file twice": "같은 파일이 두 개",
  "Two different files for one version": "한 버전에 서로 다른 파일 두 개",
  "Update or DLC without its game": "게임이 없는 업데이트 또는 DLC",

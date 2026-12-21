@@ -191,6 +191,7 @@
  "Duplicates and add-ons whose game is missing. Nothing is changed here: the files stay where they are.": "Duplicaten en add-ons waarvan het spel ontbreekt. Hier wordt niets gewijzigd: de bestanden blijven waar ze zijn.",
  "Title": "Titel",
  "Finding": "Bevinding",
+ "The name says another file than the package": "De naam noemt een ander bestand dan het pakket",
  "The same file twice": "Hetzelfde bestand twee keer",
  "Two different files for one version": "Twee verschillende bestanden voor één versie",
  "Update or DLC without its game": "Update of DLC zonder het spel",

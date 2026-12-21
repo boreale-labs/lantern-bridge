@@ -5,8 +5,10 @@
 A NSP and a NSZ are PFS0 containers; a XCI and a XCZ are HFS0 containers (a XCI also begins with the 0x200 bytes of
 the cartridge header). Their headers and the table of names are in the clear. What the games are made of (the NCA
 files, their own header included) is encrypted with keys of the console: **it is never read**, nor the key block of a
-ticket, nor the encrypted part of the cartridge header, nor the sections of a NCZ. A reader that is handed a file
-whose bytes in those places are booby-trapped never touches them (``tests/test_package.py``).
+ticket, nor the encrypted part of the cartridge header. A NCZ is read only for the two numbers of each of its
+sections that say where it ends once decompressed (offset and size, 16 bytes each): never the key and the counter that
+follow them. A reader that is handed a file whose bytes in those places are booby-trapped never touches them
+(``tests/test_package.py``).
 
 What stays readable: the names and sizes of the files (so the count of NCA, the presence of a ticket, a certificate,
 ``*.cnmt.xml`` and the other files that tools such as NSC_Builder add), the **rights id** of a ticket (its first
@@ -60,6 +62,15 @@ _TICKET_SIGNATURES = {  # type -> (length of the signature, padding after it)
 #: In the body of a ticket: the key block (0x40 to 0x140) is never read; the fields that follow it are.
 _TICKET_KEY_BLOCK = (0x40, 0x140)
 _TICKET_FIELDS = (0x140, 0x170)
+
+#: A NCZ (a compressed NCA): the first 0x4000 bytes are the NCA header as it was (encrypted), then the magic and the
+#: count of sections, then one 0x40-byte record per section: offset and size (the only 16 bytes read), then the type of
+#: encryption, a padding, the key and the counter (never read).
+_NCZ_HEADER = 0x4000
+_NCZ_SECTIONS = _NCZ_HEADER + 0x10
+_NCZ_RECORD = 0x40
+#: A NCA has four sections; a NCZ that says more than this one is not read.
+_NCZ_MAX_SECTIONS = 64
 
 #: The first system version that has each key generation (the public table of the master keys; a generation above
 #: the last one known gives no version). A ticket's generation is a floor, not the exact version of the game.
@@ -196,6 +207,10 @@ class Package:
     declared_end: int | None = None
     trimmed: bool | None = None
     problems: list[str] = field(default_factory=list)
+    #: What the contents take once installed: the NCA as they are, a NCZ as its sections say once decompressed.
+    #: `installed_exact` is False when a NCZ could not be read (its compressed size stands in for it).
+    installed_size: int = 0
+    installed_exact: bool = True
 
     def of_kind(self, *kinds: str) -> list[Entry]:
         return [entry for entry in self.entries if entry.kind in kinds]
@@ -219,6 +234,19 @@ class _Reader:
     def protect(self, start: int, end: int) -> None:
         if end > start:
             self._protected.append((start, end))
+
+    def ncz_words(self, entry: Entry, relative: int) -> tuple[int, int]:
+        """The two 64-bit numbers a NCZ has at `relative` (its magic and count, or the offset and size of a section):
+        the only bytes of a NCZ that are read. Any other place of it is refused, so that the key and the counter of a
+        section (bytes 0x20-0x3F of its record) cannot be asked for by mistake."""
+        first = relative == _NCZ_HEADER
+        record = relative >= _NCZ_SECTIONS and (relative - _NCZ_SECTIONS) % _NCZ_RECORD == 0
+        if not (first or record) or relative + 16 > entry.size:
+            raise PackageError("a read of a NCZ outside the words of its header")
+        raw = self.source.read_at(entry.offset + relative, 16)
+        if len(raw) != 16:
+            raise PackageError("the file ends inside a NCZ header")
+        return struct.unpack("<QQ", raw)
 
     def read(self, offset: int, length: int) -> bytes:
         if offset < 0 or length < 0 or offset > _LIMIT or length > HEADER_LIMIT:
@@ -310,6 +338,7 @@ def inspect(source: ReadAt) -> Package:
         _protect(reader, entries)
         _outside(package, entries, size)
         _tickets(reader, package)
+        _installed(reader, package)
         return package
     if magic == b"HFS0":
         entries = _container(reader, 0, size, b"HFS0", "")
@@ -365,7 +394,48 @@ def _partitions(reader: _Reader, package: Package, root: int, limit: int) -> Pac
         package.kind = "xcz"
     _outside(package, files, reader.size)
     _tickets(reader, package)
+    _installed(reader, package)
     return package
+
+
+def _decompressed(reader: _Reader, entry: Entry) -> int | None:
+    """The size of a NCZ once decompressed (where its last section ends), None when its header cannot be read."""
+    try:
+        if entry.size < _NCZ_SECTIONS:
+            return None
+        magic, count = reader.ncz_words(entry, _NCZ_HEADER)
+        if magic != int.from_bytes(b"NCZSECTN", "little") or not 0 < count <= _NCZ_MAX_SECTIONS:
+            return None
+        if entry.size < _NCZ_SECTIONS + count * _NCZ_RECORD:
+            return None
+        end = 0
+        for number in range(count):
+            offset, size = reader.ncz_words(entry, _NCZ_SECTIONS + number * _NCZ_RECORD)
+            if offset > _LIMIT or size > _LIMIT:
+                return None
+            end = max(end, offset + size)
+        return end if end >= _NCZ_HEADER else None
+    except PackageError:
+        return None
+
+
+def _installed(reader: _Reader, package: Package) -> None:
+    """What the package takes once installed: its NCA, and the NCZ as they are once decompressed. A cartridge only
+    installs its `secure` partition (the update and the logo are not part of the game)."""
+    total, exact = 0, True
+    for entry in package.entries:
+        if package.partitions and entry.partition != "secure":
+            continue
+        if entry.kind in {"nca", "cnmt.nca"}:
+            total += entry.size
+        elif entry.kind == "ncz":
+            size = _decompressed(reader, entry)
+            if size is None:
+                package.problems.append(f"{entry.name}: the sections of this NCZ cannot be read")
+                total, exact = total + entry.size, False
+            else:
+                total += size
+    package.installed_size, package.installed_exact = total, exact
 
 
 def _tickets(reader: _Reader, package: Package) -> None:

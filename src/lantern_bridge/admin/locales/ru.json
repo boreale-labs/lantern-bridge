@@ -191,6 +191,7 @@
  "Duplicates and add-ons whose game is missing. Nothing is changed here: the files stay where they are.": "Дубликаты и дополнения, для которых нет игры. Здесь ничего не меняется: файлы остаются на месте.",
  "Title": "Название",
  "Finding": "Результат",
+ "The name says another file than the package": "Имя файла указывает на другой файл, чем пакет",
  "The same file twice": "Один и тот же файл дважды",
  "Two different files for one version": "Два разных файла для одной версии",
  "Update or DLC without its game": "Обновление или DLC без игры",

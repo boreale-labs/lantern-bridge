@@ -191,6 +191,7 @@
  "Duplicates and add-ons whose game is missing. Nothing is changed here: the files stay where they are.": "重複項目，以及缺少對應遊戲的附加內容。此處不做任何變更：檔案維持原樣。",
  "Title": "標題",
  "Finding": "發現",
+ "The name says another file than the package": "檔名與套件內容不符",
  "The same file twice": "同一檔案出現兩次",
  "Two different files for one version": "同一版本有兩個不同的檔案",
  "Update or DLC without its game": "缺少遊戲的更新或 DLC",

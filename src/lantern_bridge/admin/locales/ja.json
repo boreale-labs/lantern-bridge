@@ -191,6 +191,7 @@
  "Duplicates and add-ons whose game is missing. Nothing is changed here: the files stay where they are.": "重複と、ゲーム本体のないアドオンです。ここでは何も変更しません。ファイルはそのまま残ります。",
  "Title": "タイトル",
  "Finding": "検出内容",
+ "The name says another file than the package": "名前がパッケージの内容と一致しません",
  "The same file twice": "同じファイルが2つ",
  "Two different files for one version": "同じバージョンに異なるファイルが2つ",
  "Update or DLC without its game": "ゲーム本体のないアップデートまたは DLC",

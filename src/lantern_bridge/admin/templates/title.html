@@ -59,7 +59,7 @@
   <h2>{{ _("Things to check") }} <span class="pill wait">{{ issues | length }}</span></h2>
   <ul class="assoc">
     {% for i in issues %}
-    <li><span>{{ {"same_content": _("The same file twice"), "same_version": _("Two different files for one version"), "no_base": _("Update or DLC without its game")}[i.kind] }}</span>
+    <li><span>{{ {"name_conflict": _("The name says another file than the package"), "same_content": _("The same file twice"), "same_version": _("Two different files for one version"), "no_base": _("Update or DLC without its game")}[i.kind] }}</span>
       <span class="dim small">{{ i.detail }}{% if i.served %} · {{ _("Served:") }} {{ i.served }}{% endif %}</span></li>
     {% endfor %}
   </ul>

@@ -6,7 +6,7 @@
 <p class="lede">{{ _("Duplicates and add-ons whose game is missing. Nothing is changed here: the files stay where they are.") }}</p>
 <nav class="chips" aria-label="{{ _('Finding') }}">
   <a href="/admin/library/checks"{% if not kind %} aria-current="true"{% endif %}>{{ _("All") }} <b>{{ total }}</b></a>
-  {% for key, label in [("same_content", _("The same file twice")), ("same_version", _("Two different files for one version")), ("no_base", _("Update or DLC without its game"))] %}
+  {% for key, label in [("name_conflict", _("The name says another file than the package")), ("same_content", _("The same file twice")), ("same_version", _("Two different files for one version")), ("no_base", _("Update or DLC without its game"))] %}
   <a href="/admin/library/checks?kind={{ key }}"{% if kind == key %} aria-current="true"{% endif %}>{{ label }} <b>{{ counts[key] }}</b></a>
   {% endfor %}
 </nav>
@@ -16,7 +16,7 @@
   {% for i in issues %}
   <tr>
     <td><a href="/admin/library/{{ i.title_id }}">{{ i.name }}</a></td>
-    <td>{{ {"same_content": _("The same file twice"), "same_version": _("Two different files for one version"), "no_base": _("Update or DLC without its game")}[i.kind] }}</td>
+    <td>{{ {"name_conflict": _("The name says another file than the package"), "same_content": _("The same file twice"), "same_version": _("Two different files for one version"), "no_base": _("Update or DLC without its game")}[i.kind] }}</td>
     <td class="dim small">{{ i.detail }}{% if i.served %}<br>{{ _("Served:") }} {{ i.served }}{% endif %}</td>
   </tr>
   {% else %}

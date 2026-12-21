@@ -31,6 +31,8 @@ def describe(source: pkg.ReadAt, package: pkg.Package) -> dict[str, Any]:
         "files": len(package.entries),
         "by_kind": dict(sorted(counts.items())),
         "nca": package.nca_count,
+        "installed_size": package.installed_size,
+        "installed_exact": package.installed_exact,
         "tickets": [
             {
                 "name": t.entry,
@@ -68,9 +70,13 @@ def _text(report: dict[str, Any]) -> str:
         )
     for item in report["cnmt_xml"]:
         lines.append(f"cnmt.xml\t{item['name']}: " + ", ".join(f"{k} {v}" for k, v in item["facts"].items()))
+    exact = "exact" if report["installed_exact"] else "estimated: a NCZ could not be read"
+    lines.append(f"installed\t{report['installed_size']} bytes ({exact})")
     lines.extend(f"problem\t{problem}" for problem in report["problems"])
     lines.append("")
-    lines.append("not read: the NCA (and so the name, publisher and icon in them), ticket keys, NCZ sections.")
+    lines.append(
+        "not read: the NCA (and so the name, publisher and icon in them), ticket keys, the keys of NCZ sections."
+    )
     return "\n".join(lines)
 
 

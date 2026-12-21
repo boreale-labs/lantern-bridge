@@ -156,6 +156,7 @@ class Projection:
                 size=row.size,
                 format=identity.format,
                 version_name=identity.version_name,
+                installed_size=identity.installed_size if identity.installed_exact else None,
                 requires=list(identity.requires) or None,
                 includes=[AppIncludes(app_id=a, version_code=v) for a, v in identity.includes] or None,
                 sha256=ref.sha256,
