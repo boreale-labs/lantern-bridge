@@ -9,7 +9,7 @@
 {% if can_undo %}<form method="post" action="/admin/config/undo" class="row"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost small" data-confirm="{{ _('Bring back the settings from before the last change?') }}">{{ _("Undo the last change") }}</button></form>{% endif %}
 
 <nav class="toc" aria-label="{{ _('On this page') }}">
-  <a href="#server">{{ _("Server") }}</a><a href="#speed">{{ _("Speed") }}</a><a href="#notifications">{{ _("Notifications") }}</a><a href="#access">{{ _("Access") }}</a><a href="#integrations">{{ _("Integrations") }}</a><a href="#mqtt">{{ _("MQTT broker") }}</a>{% if can("/admin/config/backup", "POST") %}<a href="#backup">{{ _("Backup") }}</a><a href="#transfer">{{ _("Export and import") }}</a>{% endif %}{% if can("/admin/operators") %}<a href="/admin/operators">{{ _("Operators") }} →</a>{% endif %}<a href="/admin/sources">{{ _("Sources") }} →</a>
+  <a href="#server">{{ _("Server") }}</a><a href="#speed">{{ _("Speed") }}</a><a href="#notifications">{{ _("Notifications") }}</a><a href="#access">{{ _("Access") }}</a><a href="#integrations">{{ _("Integrations") }}</a><a href="#mqtt">{{ _("MQTT broker") }}</a>{% if can("/admin/config/backup", "POST") %}<a href="#backup">{{ _("Backup") }}</a><a href="#backup-schedule">{{ _("Scheduled backup") }}</a><a href="#transfer">{{ _("Export and import") }}</a>{% endif %}{% if can("/admin/operators") %}<a href="/admin/operators">{{ _("Operators") }} →</a>{% endif %}<a href="/admin/sources">{{ _("Sources") }} →</a>
 </nav>
 
 <div class="searchbox" data-search-box hidden><label>{{ _("Find a setting") }} <input type="search" name="find" id="settings-search" placeholder="{{ _('Find a setting…') }}" autocomplete="off"></label></div>
@@ -89,6 +89,21 @@
   <h2 id="backup">{{ _("Backup") }}</h2>
   <p class="muted">{{ _("A zip with the settings and the hashes the bridge worked out (the pairings are not in it: a device pairs again). To restore it, stop the bridge and run: lantern-bridge restore FILE.") }}</p>
   <button>{{ _("Download a backup") }}</button>
+</form>
+
+<form method="post" action="/admin/config/backup/schedule" class="card" data-dirty>
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <h2 id="backup-schedule">{{ _("Scheduled backup") }}</h2>
+  <p class="muted">{{ _("The bridge writes a backup by itself, reads it back as a restoration would (and drops it if that fails), then keeps only the newest ones. It is the same archive as above, and it stays on this machine.") }}</p>
+  <p><label class="check"><input type="checkbox" name="enabled"{% if file.backup.enabled %} checked{% endif %}> {{ _("Back up on a schedule") }}</label></p>
+  <div class="row">
+    <label>{{ _("Every day or week") }} <select name="every"><option value="daily"{% if file.backup.every == "daily" %} selected{% endif %}>{{ _("Every day") }}</option><option value="weekly"{% if file.backup.every == "weekly" %} selected{% endif %}>{{ _("Every week (Monday)") }}</option></select></label>
+    <label>{{ _("Hour (0 to 23)") }} <input type="number" name="hour" min="0" max="23" value="{{ file.backup.hour }}"></label>
+    <label>{{ _("Archives to keep") }} <input type="number" name="keep" min="1" max="365" value="{{ file.backup.keep }}"></label>
+  </div>
+  <p><label>{{ _("Folder (empty: backups next to the settings)") }} <input type="text" name="directory" value="{{ file.backup.directory or '' }}" autocomplete="off"></label></p>
+  {% if backups is not none %}<p class="dim small" role="status">{% set last = backups.last() %}{% if last %}{{ _("Last backup:") }} {{ last | when }} · {{ backups.count() }} {{ _("archives kept") }}{% else %}{{ _("No backup made yet.") }}{% endif %}{% if backups.error %} · {{ _("The last attempt failed:") }} {{ backups.error }}{% endif %}</p>{% endif %}
+  <button>{{ _("Save the schedule") }}</button>
 </form>
 
 <section class="card" id="transfer">

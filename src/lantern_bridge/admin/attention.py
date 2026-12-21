@@ -55,6 +55,16 @@ def collect(runtime: Runtime, waiting: int, restart: bool, paired: int | None = 
             )
         elif kind == "index":
             items.append(Item(level, "The index of hashes is broken", check.detail, "/admin/logs", "Logs"))
+        elif kind == "backup":
+            items.append(
+                Item(
+                    level,
+                    "The scheduled backup needs a look",
+                    check.detail,
+                    "/admin/config#backup-schedule",
+                    "Settings",
+                )
+            )
         elif kind == "atlas":
             items.append(Item(level, "Atlas data is missing or old", check.detail, "/admin/config", "Settings"))
         else:  # a check the page does not know yet is still shown

@@ -48,6 +48,8 @@
   "bridge_trust_2_x": "Non segue alcun URL fuori dall'origine configurata e limita ciò che legge.",
   "bridge_trust_3_t": "Testato con la suite",
   "bridge_trust_3_x": "Verificato in CI con la suite di conformità della specifica, su upstream finti.",
+  "bridge_trust_4_t": "Si salva da solo, se lo chiedi",
+  "bridge_trust_4_x": "Un backup pianificato di impostazioni e indice, disattivato finché non lo attivi. Ogni archivio viene riletto come un ripristino prima di essere tenuto, e restano solo i più recenti.",
   "bridge_cta_title": "Porta la tua libreria in Lantern",
   "bridge_cta": "Segui il lavoro, o costruisci il tuo server con l'SDK.",
   "bridge_cta_link": "lantern-bridge su GitHub",

@@ -48,6 +48,8 @@
   "bridge_trust_2_x": "설정된 출처 밖의 URL은 따라가지 않으며 읽는 양에도 상한을 둡니다.",
   "bridge_trust_3_t": "스위트로 검증",
   "bridge_trust_3_x": "명세의 적합성 스위트로 가짜 업스트림에 대해 CI에서 검증합니다.",
+  "bridge_trust_4_t": "원하면 스스로 백업",
+  "bridge_trust_4_x": "설정과 인덱스의 예약 백업으로, 켜기 전에는 꺼져 있습니다. 각 아카이브는 보관하기 전에 복원할 때처럼 다시 읽어 확인하며, 가장 최근 것만 남깁니다.",
   "bridge_cta_title": "내 라이브러리를 Lantern으로",
   "bridge_cta": "작업을 지켜보거나 SDK로 직접 서버를 만들어 보세요.",
   "bridge_cta_link": "GitHub의 lantern-bridge",

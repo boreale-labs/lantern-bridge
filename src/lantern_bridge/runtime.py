@@ -22,6 +22,7 @@ from lantern.server.file_index import Entry, SyncResult
 from lantern_bridge import __version__, package_facts
 from lantern_bridge.announce import Announcer
 from lantern_bridge.atlas import Atlas
+from lantern_bridge.backup import Scheduled
 from lantern_bridge.catalog import Browser
 from lantern_bridge.compress import Compressor
 from lantern_bridge.config import AerofoilSource, Config, FolderSource, OwnfoilSource, ShopSource
@@ -114,7 +115,9 @@ class Stats:
 
 
 class Runtime:
-    def __init__(self, config: Config, state_dir: Path, library: MemoryLibrary) -> None:
+    def __init__(
+        self, config: Config, state_dir: Path, library: MemoryLibrary, config_path: Path | None = None
+    ) -> None:
         self.config = config
         self.state_dir = state_dir
         self.index, self.index_aside = open_sound(state_dir / "index.sqlite3")
@@ -129,6 +132,7 @@ class Runtime:
             Updates(notify=lambda latest: self.history.event("update", detail=latest)) if config.update_check else None
         )
         self._updates_thread: threading.Thread | None = None
+        self._backup_thread: threading.Thread | None = None
         self.announcer: Announcer | None = None  # set by the server builder, which owns the Lantern app
         self.webhook = Webhook(config.webhook, config.uid, config.name) if config.webhook else None
         self._shop_scanned: dict[str, float] = {}
@@ -148,6 +152,11 @@ class Runtime:
         self.atlas = Atlas(state_dir / "atlas.json") if config.atlas else None
         self.projection.atlas = self.atlas
         self.history = History(state_dir / "activity.sqlite3")
+        self.backups = (
+            Scheduled(config.backup, state_dir, config_path or state_dir / "config.toml", self.history.event)
+            if config.backup.enabled
+            else None
+        )
         if self.index_aside is not None:
             log.error("the index was damaged: set aside as %s, rebuilding it", self.index_aside.name)
             self.history.event("index_rebuilt", detail=f"set aside as {self.index_aside.name}")
@@ -592,6 +601,11 @@ class Runtime:
                 target=self.atlas.run, args=(self._stop, self.wake), name="lantern-bridge-atlas", daemon=True
             )
             self._atlas_thread.start()
+        if self.backups is not None:
+            self._backup_thread = threading.Thread(
+                target=self.backups.run, args=(self._stop,), name="lantern-bridge-backup", daemon=True
+            )
+            self._backup_thread.start()
         for source, shop in self.shops.items():
             if isinstance(shop, Ownfoil):
                 watcher = threading.Thread(
@@ -627,6 +641,7 @@ class Runtime:
             self._thread,
             self._remote_thread,
             self._atlas_thread,
+            self._backup_thread,
             self._updates_thread,
             self._releases_thread,
             *self._watchers,

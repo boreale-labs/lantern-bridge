@@ -705,5 +705,22 @@
  "Source recovered": "ソースが回復",
  "degraded": "低下",
  "response": "応答",
- "A source is slow or unstable": "ソースが遅い、または不安定です"
+ "A source is slow or unstable": "ソースが遅い、または不安定です",
+ "Scheduled backup": "スケジュールバックアップ",
+ "The bridge writes a backup by itself, reads it back as a restoration would (and drops it if that fails), then keeps only the newest ones. It is the same archive as above, and it stays on this machine.": "ブリッジが自動でバックアップを作成し、復元と同じ手順で読み戻して確認します(失敗した場合は破棄します)。そのうえで最新のものだけを残します。上のものと同じアーカイブで、このマシンの外には出ません。",
+ "Back up on a schedule": "スケジュールでバックアップする",
+ "Every day or week": "毎日または毎週",
+ "Every day": "毎日",
+ "Every week (Monday)": "毎週(月曜日)",
+ "Hour (0 to 23)": "時刻(0〜23)",
+ "Archives to keep": "保持するアーカイブ数",
+ "Folder (empty: backups next to the settings)": "フォルダ(空欄: 設定の隣の backups)",
+ "Save the schedule": "スケジュールを保存",
+ "No backup made yet.": "まだバックアップがありません。",
+ "Last backup:": "最後のバックアップ:",
+ "archives kept": "件を保持",
+ "The last attempt failed:": "前回の試行は失敗しました:",
+ "Backup made": "バックアップ完了",
+ "Backup failed": "バックアップ失敗",
+ "The scheduled backup needs a look": "スケジュールバックアップの確認が必要です"
 }

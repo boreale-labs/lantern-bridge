@@ -705,5 +705,22 @@
  "Source recovered": "Source rétablie",
  "degraded": "dégradée",
  "response": "réponse",
- "A source is slow or unstable": "Une source est lente ou instable"
+ "A source is slow or unstable": "Une source est lente ou instable",
+ "Scheduled backup": "Sauvegarde planifiée",
+ "The bridge writes a backup by itself, reads it back as a restoration would (and drops it if that fails), then keeps only the newest ones. It is the same archive as above, and it stays on this machine.": "Le pont écrit une sauvegarde de lui-même, la relit comme le ferait une restauration (et l'écarte si cela échoue), puis ne garde que les plus récentes. C'est la même archive que ci-dessus, et elle reste sur cette machine.",
+ "Back up on a schedule": "Sauvegarder selon un calendrier",
+ "Every day or week": "Chaque jour ou semaine",
+ "Every day": "Chaque jour",
+ "Every week (Monday)": "Chaque semaine (lundi)",
+ "Hour (0 to 23)": "Heure (0 à 23)",
+ "Archives to keep": "Archives à garder",
+ "Folder (empty: backups next to the settings)": "Dossier (vide : backups à côté des réglages)",
+ "Save the schedule": "Enregistrer le calendrier",
+ "No backup made yet.": "Aucune sauvegarde pour l'instant.",
+ "Last backup:": "Dernière sauvegarde :",
+ "archives kept": "archives gardées",
+ "The last attempt failed:": "Le dernier essai a échoué :",
+ "Backup made": "Sauvegarde faite",
+ "Backup failed": "Sauvegarde échouée",
+ "The scheduled backup needs a look": "La sauvegarde planifiée demande un regard"
 }

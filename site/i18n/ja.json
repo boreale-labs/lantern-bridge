@@ -48,6 +48,8 @@
   "bridge_trust_2_x": "設定された配信元の外にある URL はたどらず、読み込む量にも上限を設けます。",
   "bridge_trust_3_t": "テストスイートで検証",
   "bridge_trust_3_x": "仕様の適合テストスイートを使い、偽の上流に対して CI で検証します。",
+  "bridge_trust_4_t": "頼めば、自動で保存",
+  "bridge_trust_4_x": "設定と、インデックスを、定期的に、バックアップ、します。オンにするまで、無効です。保存前に、復元と、同じ手順で、読み戻して、確認し、最新の分だけ、残します。",
   "bridge_cta_title": "あなたのライブラリを Lantern へ",
   "bridge_cta": "開発の様子を追うか、SDK で自分のサーバーを作りましょう。",
   "bridge_cta_link": "GitHub の lantern-bridge",
