@@ -171,6 +171,7 @@
  "removed": "已移除",
  "No change since the bridge started. A new pass can be asked for on the overview.": "自橋接器啟動以來沒有變更。可在總覽中要求新一輪掃描。",
  "Metrics: answer /metrics (Prometheus format) to the local network": "指標：向區域網路提供 /metrics（Prometheus 格式）",
+ "Announce on the local network: consoles and phones find this bridge without typing its address (its name and uid only)": "在區域網路中公布：遊戲主機和手機無須輸入位址即可找到此橋接（僅公布名稱和 uid）",
  "Health": "健康狀態",
  "to check": "待檢查",
  "failing": "失敗",

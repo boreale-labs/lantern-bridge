@@ -171,6 +171,7 @@
  "removed": "удалено",
  "No change since the bridge started. A new pass can be asked for on the overview.": "С запуска шлюза изменений нет. Новый проход можно запустить в обзоре.",
  "Metrics: answer /metrics (Prometheus format) to the local network": "Метрики: отвечать на /metrics (формат Prometheus) в локальной сети",
+ "Announce on the local network: consoles and phones find this bridge without typing its address (its name and uid only)": "Объявлять в локальной сети: консоли и телефоны находят этот мост без ввода адреса (только имя и uid)",
  "Health": "Состояние",
  "to check": "проверить",
  "failing": "сбои",
