@@ -29,12 +29,14 @@ and what an attacker gains.
 
 ## Known, accepted code-scanning alerts
 
-- **AES in ECB mode** (CodeQL `py/weak-cryptographic-algorithm`, in `src/lantern_bridge/sources/shopkey.py`, and
-  in the test helper that builds an encrypted index). AeroFoil encrypts its index the way Tinfoil reads it:
-  AES-128 in ECB mode under a key wrapped with RSA-OAEP. The bridge only ever **decrypts** that document, with a
-  private key of its own, to read a library its owner runs; it chooses neither the mode nor protects a secret
-  with it. A different mode would make the index unreadable, so the alerts are dismissed as "used in tests" /
-  "won't fix", with this note as the reason. The option is off unless a source names an `index_key_file`.
+- **AES in ECB mode** (CodeQL `py/weak-cryptographic-algorithm`, in `src/lantern_bridge/sources/aerofoil_ecb.py`,
+  and in `tests/aerofoil_format.py`, the helper that builds an encrypted index). AeroFoil encrypts its index the way
+  Tinfoil reads it: AES-128 in ECB mode under a key wrapped with RSA-OAEP. The bridge only ever **decrypts** that
+  document, with a private key of its own, to read a library its owner runs; it chooses neither the mode nor
+  protects a secret with it, and encrypts nothing of its own this way (its own files are protected by their mode,
+  and the Web Push messages by AES-GCM). A different mode would make the index unreadable, so the alerts stay,
+  confined to those two files: the mode is read in one module (a test checks that no other file names it), which
+  has no encrypting function. The option is off unless a source names an `index_key_file`.
 
 ## What happens next
 
