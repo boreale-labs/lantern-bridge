@@ -4,19 +4,25 @@
   "measured": {
     "date": "2026-12-21",
     "where": "4-core container, tools/bench.py --titles 50000 --batch 10000",
-    "first_scan_s": 9.2,
-    "hashing_s": 99.6,
-    "quiet_pass_s": 7.2,
-    "catalog_s": 2.3,
-    "slowest_query_ms": 59,
-    "peak_memory_mib": 429
+    "atlas_mib": 27.2,
+    "atlas_s": 0.23,
+    "catalog_s": 3.03,
+    "first_scan_s": 14.4,
+    "hashing_s": 147.1,
+    "packages_s": 4.25,
+    "peak_memory_mib": 443,
+    "quiet_pass_s": 10.0,
+    "slowest_query_ms": 83
   },
   "limits": {
+    "atlas_mib": 50,
+    "atlas_s": 0.6,
+    "catalog_s": 6,
     "first_scan_s": 25,
     "hashing_s": 250,
+    "packages_s": 11,
+    "peak_memory_mib": 900,
     "quiet_pass_s": 20,
-    "catalog_s": 6,
-    "slowest_query_ms": 200,
-    "peak_memory_mib": 900
+    "slowest_query_ms": 200
   }
 }

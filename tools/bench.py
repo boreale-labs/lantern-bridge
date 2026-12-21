@@ -10,6 +10,10 @@ with 1 when one is over, naming it. The nightly workflow (bench.yml) runs both.
 The library is made of tiny files named like real ones (a base game, most with an update, some with a DLC), in a
 temporary folder that is removed afterwards. The files are tiny on purpose: the figures are those of the bridge
 (index, projection, catalog), not of the disk. Hashing a real library is bound by how fast the volume reads.
+
+Two more figures come from the readers: `packages_s` reads the header of one tiny NSP per title (the package reader,
+without a key), and `atlas_s` / `atlas_mib` load a copy of Atlas of 15 000 games and read each one through the lazy
+accessor (time, then traced peak memory).
 """
 
 from __future__ import annotations
@@ -18,18 +22,24 @@ import argparse
 import json
 import resource
 import shutil
+import struct
 import sys
 import tempfile
 import time
+import tracemalloc
 from pathlib import Path
 
+from lantern_bridge.atlas import CACHE_SCHEMA, Atlas
 from lantern_bridge.catalog import search
 from lantern_bridge.config import Config, FolderSource
+from lantern_bridge.package import inspect, open_path
 from lantern_bridge.runtime import Runtime
 from lantern_bridge.upstream import BridgeLibrary
 
 UID = "0c9c2a8e-5d3a-4c7e-8b0a-6f1d2e3c4b5a"
 WORDS = ("Aurora", "Harbor", "Kite", "Night", "Quest", "Race", "Garden", "Signal", "Lantern", "Orbit", "Maple", "Echo")
+ATLAS_GAMES = 15_000  # the games of Atlas the lazy read is measured on
+PACKAGE_BODY = b"\0" * 16
 
 
 def make(root: Path, titles: int) -> int:
@@ -47,6 +57,55 @@ def make(root: Path, titles: int) -> int:
             (root / f"{name} DLC [{int(base[:13], 16) + 1:013X}001][v0].nsp").write_bytes(b"d%d" % n)
             files += 1
     return files
+
+
+def make_packages(root: Path, titles: int) -> None:
+    """One tiny NSP per base title: a PFS0 holding one 16-byte file, which the reader follows without a key."""
+    root.mkdir(parents=True, exist_ok=True)
+    strings = b"a.nca\0"
+    header = struct.pack("<4sIII", b"PFS0", 1, len(strings), 0)
+    entry = struct.pack("<QQII", 0, len(PACKAGE_BODY), 0, 0)
+    blob = header + entry + strings + PACKAGE_BODY
+    for n in range(titles):
+        base = f"01{n:08X}000000"[:13] + "000"
+        name = f"{WORDS[n % len(WORDS)]} {WORDS[(n // len(WORDS)) % len(WORDS)]} {n}"
+        (root / f"{name} [{base}][v0].nsp").write_bytes(blob)
+
+
+def make_atlas(cache: Path, games: int) -> None:
+    """A copy of Atlas's file with `games` games, in the cache's format (what the bridge keeps on disk)."""
+    document = {
+        "schema": 1,
+        "games": {
+            f"0100{n:012X}": {
+                "name": f"Game {n}",
+                "developers": ["Studio"],
+                "genres": ["Action"],
+                "modes": ["Single player"],
+                "release": "2019-05-01",
+                "steam": {"app": n, "positive": 900, "negative": 3},
+                "themes": ["Fantasy"],
+                "keywords": ["bench"],
+                "perspectives": ["Third person"],
+                "series": [],
+            }
+            for n in range(games)
+        },
+    }
+    cache.write_text(
+        json.dumps({"schema": CACHE_SCHEMA, "atlas": document, "fetched": time.time(), "etag": None, "etag_url": None}),
+        encoding="utf-8",
+    )
+
+
+def read_atlas(cache: Path, games: int) -> None:
+    """Open the cached copy (no network: a non-default address has no fallback) and read every game once."""
+    atlas = Atlas(cache, url="http://127.0.0.1/atlas.json")
+    try:
+        for n in range(games):
+            atlas.get(f"0100{n:012X}")
+    finally:
+        atlas.close()
 
 
 def over_budget(figures: dict[str, float], budget_file: Path) -> int:
@@ -111,6 +170,26 @@ def main() -> int:
             ms = (time.perf_counter() - began) * 1000
             figures["slowest_query_ms"] = max(figures.get("slowest_query_ms", 0.0), ms)
             print(f"{label}: {ms:.0f} ms ({page.total} results)")
+        packages = work / "packages"
+        make_packages(packages, args.titles)
+        began = time.perf_counter()
+        for path in sorted(packages.iterdir()):
+            inspect(open_path(path))
+        figures["packages_s"] = time.perf_counter() - began
+        print(f"read the header of {args.titles} packages without a key: {figures['packages_s']:.2f}s")
+        cache = work / "atlas.json"
+        make_atlas(cache, ATLAS_GAMES)
+        began = time.perf_counter()
+        read_atlas(cache, ATLAS_GAMES)
+        figures["atlas_s"] = time.perf_counter() - began
+        print(f"Atlas, {ATLAS_GAMES} games read lazily: {figures['atlas_s']:.2f}s")
+        tracemalloc.start()
+        try:
+            read_atlas(cache, ATLAS_GAMES)
+            figures["atlas_mib"] = tracemalloc.get_traced_memory()[1] / 2**20
+        finally:
+            tracemalloc.stop()
+        print(f"Atlas traced peak: {figures['atlas_mib']:.1f} MiB")
         state = work / "state"
         sizes = ", ".join(f"{p.name} {p.stat().st_size / 1e6:.1f} MB" for p in sorted(state.glob("*.sqlite3")))
         print(f"on disk: {sizes}")
