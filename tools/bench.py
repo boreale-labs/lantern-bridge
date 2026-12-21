@@ -11,8 +11,8 @@ The library is made of tiny files named like real ones (a base game, most with a
 temporary folder that is removed afterwards. The files are tiny on purpose: the figures are those of the bridge
 (index, projection, catalog), not of the disk. Hashing a real library is bound by how fast the volume reads.
 
-Two more figures come from the readers: `packages_s` reads the header of one tiny NSP per title (the package reader,
-without a key), and `atlas_s` / `atlas_mib` load a copy of Atlas of 15 000 games and read each one through the lazy
+Two more figures come from the readers: `packages_s` reads one tiny NSP per title as the bridge indexes it (the facts reader:
+ticket, `cnmt.xml` and `nacp.xml`, without a key), and `atlas_s` / `atlas_mib` load a copy of Atlas of 15 000 games and read each one through the lazy
 accessor (time, then traced peak memory).
 """
 
@@ -32,7 +32,7 @@ from pathlib import Path
 from lantern_bridge.atlas import CACHE_SCHEMA, Atlas
 from lantern_bridge.catalog import search
 from lantern_bridge.config import Config, FolderSource
-from lantern_bridge.package import inspect, open_path
+from lantern_bridge.package_facts import read as read_package
 from lantern_bridge.runtime import Runtime
 from lantern_bridge.upstream import BridgeLibrary
 
@@ -60,15 +60,31 @@ def make(root: Path, titles: int) -> int:
 
 
 def make_packages(root: Path, titles: int) -> None:
-    """One tiny NSP per base title: a PFS0 holding one 16-byte file, which the reader follows without a key."""
+    """One tiny NSP per base title, as a tool such as NSC_Builder writes it: a PFS0 of a 16-byte NCA, a
+    ``*.cnmt.xml`` and a ``*.nacp.xml``, which the reader follows without a key."""
     root.mkdir(parents=True, exist_ok=True)
-    strings = b"a.nca\0"
-    header = struct.pack("<4sIII", b"PFS0", 1, len(strings), 0)
-    entry = struct.pack("<QQII", 0, len(PACKAGE_BODY), 0, 0)
-    blob = header + entry + strings + PACKAGE_BODY
     for n in range(titles):
         base = f"01{n:08X}000000"[:13] + "000"
         name = f"{WORDS[n % len(WORDS)]} {WORDS[(n // len(WORDS)) % len(WORDS)]} {n}"
+        cnmt = (
+            f"<ContentMeta><Type>Application</Type><Id>0x{base.lower()}</Id><Version>0</Version>"
+            "<RequiredDownloadSystemVersion>0</RequiredDownloadSystemVersion>"
+            f"<RequiredSystemVersion>{(15 << 26) | (1 << 20)}</RequiredSystemVersion></ContentMeta>"
+        ).encode()
+        nacp = (
+            f"<Application><Title><Language>AmericanEnglish</Language><Name>{name}</Name>"
+            "<Publisher>Studio</Publisher></Title><SupportedLanguage>AmericanEnglish</SupportedLanguage>"
+            "<DisplayVersion>1.0.0</DisplayVersion></Application>"
+        ).encode()
+        members = [("a.nca", PACKAGE_BODY), ("a.cnmt.xml", cnmt), ("a.nacp.xml", nacp)]
+        strings = b"".join(member.encode() + b"\0" for member, _ in members)
+        header = struct.pack("<4sIII", b"PFS0", len(members), len(strings), 0)
+        table, offset, at = b"", 0, 0
+        for member, body in members:
+            table += struct.pack("<QQII", offset, len(body), at, 0)
+            offset += len(body)
+            at += len(member.encode()) + 1
+        blob = header + table + strings + b"".join(body for _, body in members)
         (root / f"{name} [{base}][v0].nsp").write_bytes(blob)
 
 
@@ -174,9 +190,11 @@ def main() -> int:
         make_packages(packages, args.titles)
         began = time.perf_counter()
         for path in sorted(packages.iterdir()):
-            inspect(open_path(path))
+            read_package(path)
         figures["packages_s"] = time.perf_counter() - began
-        print(f"read the header of {args.titles} packages without a key: {figures['packages_s']:.2f}s")
+        print(
+            f"read {args.titles} packages as the bridge indexes them (ticket, cnmt.xml and nacp.xml, no key): {figures['packages_s']:.2f}s"
+        )
         cache = work / "atlas.json"
         make_atlas(cache, ATLAS_GAMES)
         began = time.perf_counter()

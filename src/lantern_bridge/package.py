@@ -492,6 +492,7 @@ _XML_FIELDS = {
     "required_system_version": re.compile(
         r"<RequiredDownloadSystemVersion>\s*(\d{1,10})\s*</RequiredDownloadSystemVersion>"
     ),
+    "required_system": re.compile(r"<RequiredSystemVersion>\s*(\d{1,10})\s*</RequiredSystemVersion>"),
 }
 
 
@@ -503,4 +504,74 @@ def cnmt_facts(xml: bytes) -> dict[str, str]:
     for key, pattern in _XML_FIELDS.items():
         if (match := pattern.search(text)) is not None:
             found[key] = match.group(1).upper() if key == "id" else match.group(1)
+    return found
+
+
+def system_version_name(value: int) -> str | None:
+    """A system version number of a content meta (major in its top 6 bits, minor in the next 6, micro in the next 4,
+    the low 16 bits a build counter) as people write it (``18.1.0``); None for 0 (nothing asked) or a number out of
+    the 32 bits."""
+    if not 0 < value < 2**32:
+        return None
+    return f"{value >> 26}.{(value >> 20) & 0x3F}.{(value >> 16) & 0xF}"
+
+
+def required_system(found: dict[str, str]) -> int:
+    """The system version, as a number, that a `cnmt_facts` result asks of the console: the version the game needs to
+    run, else the one it needs to be downloaded; 0 when it states none."""
+    best = 0
+    for key in ("required_system", "required_system_version"):
+        if key in found:
+            best = max(best, int(found[key]))
+    return best
+
+
+#: At most this many titles (one per language) and supported languages of a `*.nacp.xml` are read.
+_NACP_TITLES = 16
+_NACP_LANGUAGES = 16
+#: The longest name, publisher or display version kept.
+_NACP_TEXT = 200
+_TITLE_BLOCK = re.compile(r"<Title>(.{0,2048}?)</Title>", re.DOTALL)
+_LANGUAGE = re.compile(r"<Language>\s*([A-Za-z]{1,32})\s*</Language>")
+_NAME = re.compile(r"<Name>(.{0,512}?)</Name>", re.DOTALL)
+_PUBLISHER = re.compile(r"<Publisher>(.{0,512}?)</Publisher>", re.DOTALL)
+_SUPPORTED = re.compile(r"<SupportedLanguage>\s*([A-Za-z]{1,32})\s*</SupportedLanguage>")
+_DISPLAY_VERSION = re.compile(r"<DisplayVersion>(.{0,64}?)</DisplayVersion>", re.DOTALL)
+_ENTITIES = (("&lt;", "<"), ("&gt;", ">"), ("&quot;", '"'), ("&apos;", "'"), ("&amp;", "&"))
+
+
+def _plain(text: str) -> str:
+    """Text of an XML element as people read it: the five entities decoded, controls removed, at most
+    `_NACP_TEXT` characters. Nothing else is decoded (no entity can expand)."""
+    for entity, char in _ENTITIES:
+        text = text.replace(entity, char)
+    return "".join(c for c in text if c.isprintable()).strip()[:_NACP_TEXT]
+
+
+def nacp_facts(xml: bytes) -> dict[str, object]:
+    """What a ``*.nacp.xml`` (the application control data that some tools write out of a game) says: the display
+    version, one ``{language, name, publisher}`` per title and the supported languages. By plain patterns, as
+    `cnmt_facts`; a field that is absent or empty is left out."""
+    text = xml.decode("utf-8", errors="replace")
+    found: dict[str, object] = {}
+    if (match := _DISPLAY_VERSION.search(text)) is not None and (version := _plain(match.group(1))):
+        found["display_version"] = version
+    titles: list[dict[str, str]] = []
+    for block in _TITLE_BLOCK.finditer(text):
+        body = block.group(1)
+        language, name, publisher = _LANGUAGE.search(body), _NAME.search(body), _PUBLISHER.search(body)
+        entry = {
+            "language": language.group(1) if language else "",
+            "name": _plain(name.group(1)) if name else "",
+            "publisher": _plain(publisher.group(1)) if publisher else "",
+        }
+        if entry["name"]:
+            titles.append(entry)
+        if len(titles) >= _NACP_TITLES:
+            break
+    if titles:
+        found["titles"] = titles
+    languages = list(dict.fromkeys(m.group(1) for m in _SUPPORTED.finditer(text)))[:_NACP_LANGUAGES]
+    if languages:
+        found["languages"] = languages
     return found
