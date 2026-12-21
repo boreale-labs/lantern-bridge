@@ -757,5 +757,8 @@
  "Edition of the game Atlas knows as": "Atlas가 다음 ID로 알고 있는 게임의 에디션:",
  "Atlas images: take the covers and artworks Atlas names from IGDB once, and serve them from this bridge (no console or phone ever calls IGDB)": "Atlas 이미지: Atlas가 가리키는 표지와 아트워크를 IGDB에서 한 번만 받아 이 브리지에서 제공합니다(콘솔이나 휴대폰이 IGDB에 접속하지 않습니다)",
  "Atlas images: size of the folder, at most (MiB)": "Atlas 이미지: 폴더 최대 크기(MiB)",
- "images": "개 이미지"
+ "images": "개 이미지",
+ "System {version} or later": "시스템 {version} 이상",
+ "Stated by the package: a console on an older system is warned before the download, and may refuse it.": "패키지에 명시된 값입니다. 시스템이 더 오래된 콘솔은 다운로드 전에 경고를 받고 다운로드를 거부할 수 있습니다.",
+ "Worked out from the game's ticket: a console on an older system is only warned before the download.": "게임의 티켓에서 추정한 값입니다. 시스템이 더 오래된 콘솔은 다운로드 전에 경고만 받습니다."
 }

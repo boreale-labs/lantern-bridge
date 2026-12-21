@@ -260,5 +260,7 @@
  "pre-releases": "pré-lançamentos",
  "File name": "Nome do arquivo",
  "Tags": "Tags",
- "Banner": "Banner"
+ "Banner": "Banner",
+ "Stated by the package: a console on an older system is warned before the download, and may refuse it.": "Informado pelo pacote: um console com um sistema mais antigo é avisado antes do download e pode recusá-lo.",
+ "Worked out from the game's ticket: a console on an older system is only warned before the download.": "Deduzido do ticket do jogo: um console com um sistema mais antigo é apenas avisado antes do download."
 }

@@ -10,11 +10,12 @@ disappears when it is gone or changed, and is never hashed again here.
 from __future__ import annotations
 
 import logging
+import re
 import time
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
-from lantern._generated.models import App, AppIncludes, Image, Players, Title
+from lantern._generated.models import App, AppIncludes, Image, MinSystem, Players, Title
 from lantern.server.file_index import Row, SqliteIndex
 from lantern.server.files import FileRef
 from lantern.server.library import MemoryLibrary
@@ -29,6 +30,7 @@ from lantern_bridge.split import is_head, parts_of, read_range
 
 log = logging.getLogger("lantern_bridge.library")
 
+_DOTTED = re.compile(r"[0-9]{1,5}(\.[0-9]{1,5}){1,3}", re.ASCII)
 _IMAGE_TYPES = {"png": "image/png", "jpg": "image/jpeg", "gif": "image/gif", "webp": "image/webp"}
 
 
@@ -48,6 +50,15 @@ def _players(known: Entry | None) -> Players | None:
         return None
     fewest, most, online = found
     return Players(min=fewest, max=most, online=online)
+
+
+def _min_system(identity: Identity) -> MinSystem | None:
+    """The oldest system the package asks of the console (SPEC.md § 6.1), `exact` only when the package states it
+    (L-6.1-7); nothing when the package was not read or says none, nor for a value that is not a dotted version (a
+    damaged `packages.sqlite3`): the game is listed without it, never refused for it."""
+    if not isinstance(identity.system, str) or _DOTTED.fullmatch(identity.system) is None:
+        return None
+    return MinSystem(version=identity.system, exact=identity.system_exact)
 
 
 class Projection:
@@ -165,6 +176,7 @@ class Projection:
                 installed_size=identity.installed_size if identity.installed_exact else None,
                 requires=list(identity.requires) or None,
                 includes=[AppIncludes(app_id=a, version_code=v) for a, v in identity.includes] or None,
+                min_system=_min_system(identity),
                 sha256=ref.sha256,
                 file="",
             )

@@ -757,5 +757,8 @@
  "Edition of the game Atlas knows as": "Édition du jeu qu'Atlas connaît sous",
  "Atlas images: take the covers and artworks Atlas names from IGDB once, and serve them from this bridge (no console or phone ever calls IGDB)": "Images d'Atlas : prendre une fois les jaquettes et illustrations qu'Atlas nomme chez IGDB et les servir depuis ce pont (aucune console ni aucun téléphone n'appelle IGDB)",
  "Atlas images: size of the folder, at most (MiB)": "Images d'Atlas : taille maximale du dossier (Mio)",
- "images": "images"
+ "images": "images",
+ "System {version} or later": "Système {version} ou plus récent",
+ "Stated by the package: a console on an older system is warned before the download, and may refuse it.": "Indiqué par le paquet : une console au système plus ancien est avertie avant le téléchargement, et peut le refuser.",
+ "Worked out from the game's ticket: a console on an older system is only warned before the download.": "Déduit du ticket du jeu : une console au système plus ancien est seulement avertie avant le téléchargement."
 }

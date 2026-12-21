@@ -98,6 +98,7 @@
       </div>
       <div class="fmeta">
         <span class="badge">{{ f.format | upper }}</span>
+        {% if f.system %}<span class="badge" title="{{ _("Stated by the package: a console on an older system is warned before the download, and may refuse it.") if f.system_exact else _("Worked out from the game's ticket: a console on an older system is only warned before the download.") }}">{% if not f.system_exact %}≈ {% endif %}{{ _("System {version} or later", version=f.system) }}</span>{% endif %}
         <span>{{ f.size | size }}</span>
         <span class="dim">{{ f.source }}</span>
         {% if f.sha256 %}<span class="pill ok">{{ _("hashed") }}</span>{% else %}<span class="pill wait">{{ _("waiting") }}</span>{% endif %}

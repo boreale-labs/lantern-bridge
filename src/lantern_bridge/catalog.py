@@ -45,6 +45,9 @@ class FileInfo:
     served: bool  # this file is the one the server offers for its bytes
     #: What the package says against its name (empty when they agree or the package was not read).
     problem: str = ""
+    #: The oldest system version the package asks for; `system_exact` when it states it, else a floor (`Identity`).
+    system: str | None = None
+    system_exact: bool = False
 
 
 @dataclass(slots=True)
@@ -283,6 +286,8 @@ def build(index: SqliteIndex, projection: Projection) -> Catalog:
                 format=identity.format,
                 served=projection.serving(row),
                 problem=identity.problem,
+                system=identity.system,
+                system_exact=identity.system_exact,
             )
         )
     for title_id, title in titles.items():
