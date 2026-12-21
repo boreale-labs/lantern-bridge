@@ -298,6 +298,8 @@ table.dense td,table.dense th{padding:.45rem .7rem}
 .toc a:hover{color:var(--snow);border-color:var(--mist)}
 [id]{scroll-margin-top:4.5rem}
 .card h3{font:600 1rem var(--display);margin:1.4rem 0 .6rem}
+.card>h3:first-child,.card>ul:first-child{margin-top:0}
+.scroll+form{margin-top:1rem}
 fieldset.group{border:0;border-top:1px solid var(--line);margin:1.4rem 0 0;padding:0}
 fieldset.group legend{font:600 .8rem var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--dusk);padding:0 .6rem 0 0}
 fieldset.group p{margin:.7rem 0}

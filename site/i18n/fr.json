@@ -132,6 +132,8 @@
   "acc_ops_x": "Quatre rôles fixes : propriétaire, administrateur, gestionnaire (pour un parent qui s'occupe des consoles de la famille) et lecture seule. Le serveur contrôle le rôle à chaque requête, pas seulement dans le menu.",
   "acc_players_t": "Des comptes avec préréglages",
   "acc_players_x": "Complet, Enfant (sans triche, avec une limite d'âge) ou Invité (la bibliothèque seulement), ou droit par droit. Gelez un compte, ou supprimez-le avec tout ce qui est gardé pour lui.",
+  "acc_own_t": "Leurs propres pages",
+  "acc_own_x": "Donnez à un joueur un lien, qui sert une fois : il se connecte avec un mot de passe ou votre fournisseur, voit ses appareils et ses 30 derniers jours d'activité, et approuve lui-même une nouvelle console en scannant son QR code. Il ne voit jamais l'administration.",
   "acc_consoles_t": "Une page par console",
   "acc_consoles_x": "Donnez-lui un nom, retirez-lui des droits, fixez-lui une limite d'âge propre, suspendez-la un moment ou révoquez-la. Quand une console s'appaire, comparez l'empreinte de sa clé avec celle que la console affiche avant d'approuver.",
   "acc_signin_t": "Votre propre connexion",

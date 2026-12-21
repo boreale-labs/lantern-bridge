@@ -16,7 +16,7 @@
   </tbody>
 </table></div>
 {% if last > 1 %}<p class="row">{% if number > 1 %}<a href="/account/activity?p={{ number - 1 }}">← {{ _("Previous") }}</a>{% endif %} <span class="dim">{{ number }} / {{ last }}</span> {% if number < last %}<a href="/account/activity?p={{ number + 1 }}">{{ _("Next") }} →</a>{% endif %}</p>{% endif %}
-<form method="post" action="/account/activity/erase" class="card">
+<form method="post" action="/account/activity/erase">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   <button class="danger" data-confirm="{{ _('Erase the whole list? It cannot be undone.') }}">{{ _("Erase my activity") }}</button>
 </form>
