@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import uvicorn
@@ -20,6 +21,7 @@ from lantern.uid import new_uid
 from lantern_bridge.admin import presets
 from lantern_bridge.app import make_app
 from lantern_bridge.config import Config, FolderSource
+from lantern_bridge.history import Delta
 
 PASSWORD = "correct horse battery staple"
 MB = 1024 * 1024
@@ -55,6 +57,7 @@ def build(root: Path):  # type: ignore[no-untyped-def]
     while app.state.runtime.cycle(batch=50):
         pass
     people(app)
+    activity(app)
     return app
 
 
@@ -74,6 +77,55 @@ def people(app) -> None:  # type: ignore[no-untyped-def]
     ):
         key = sig.DeviceKey(bytes([number + 1] * 32)).public
         accounts.issue(user, device, accounts.user(user).scopes, key=key)
+
+
+def activity(app) -> None:  # type: ignore[no-untyped-def]
+    """Two weeks of made-up traffic and a journal, for the Activity and Journal pages."""
+    history = app.state.runtime.history
+    now = time.time()
+    day = 86400.0
+    machines = (
+        ("device:living", "Living room (noah)", "192.168.1.20", "Lantern/0.5", 1.0),
+        ("device:travel", "Travel Lite (noah)", "192.168.1.31", "Lantern/0.5", 0.35),
+        ("device:kids", "Kids room (mia)", "192.168.1.44", "Lantern/0.5", 0.6),
+        ("addr:192.168.1.77", "", "192.168.1.77", "Mozilla/5.0", 0.1),
+    )
+    for back in range(13, -1, -1):
+        wave = 0.25 + 0.75 * ((back * back * 3 + back) % 11) / 10
+        deltas = []
+        for key, label, address, agent, weight in machines:
+            count = int(120 * wave * weight)
+            if not count:
+                continue
+            deltas.append(
+                Delta(
+                    key,
+                    label,
+                    address,
+                    agent,
+                    now - back * day - 3600,
+                    now - back * day,
+                    count,
+                    int(count * 38 * MB * wave),
+                    1 if back in (11, 4) and weight > 0.5 else 0,
+                )
+            )
+        history.add(deltas, day=time.strftime("%Y-%m-%d", time.gmtime(now - back * day)))
+    hour = 3600.0
+    for ago, kind, subject, detail, actor in (
+        (13 * day, "started", "", "0.5.0", ""),
+        (9 * day, "paired", "noah", "Living room", "maya"),
+        (9 * day - 600, "paired", "noah", "Travel Lite", "maya"),
+        (7 * day, "paired", "mia", "Kids room", "maya"),
+        (5 * day, "settings", "", "Name: Living room", "maya"),
+        (3 * day, "source_down", "games", "the folder cannot be read", ""),
+        (3 * day - 300, "source_up", "games", "", ""),
+        (2 * day, "update", "", "0.5.1", ""),
+        (26 * hour, "scan", "games", "+2 ~1 -0", ""),
+        (9 * hour, "account_changed", "mia", "Rating limit", "theo"),
+        (2 * hour, "scan", "games", "+0 ~0 -0", ""),
+    ):
+        history.event(kind, subject, detail, now=now - ago, actor=actor)
 
 
 if __name__ == "__main__":

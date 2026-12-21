@@ -107,7 +107,7 @@
   "cmp_yes": "Sim",
   "cmp_no": "Não",
   "shots_title": "A administração, em imagens",
-  "shots_lede": "A ponte traz as suas próprias páginas, em inglês e francês, em tema escuro ou claro. Eis três, sobre uma biblioteca inventada: nada do que se vê é uma coleção real.",
+  "shots_lede": "A ponte traz as suas próprias páginas, em inglês e francês, em tema escuro ou claro, no computador ou no telemóvel. Eis algumas, sobre uma biblioteca inventada: nada do que se vê é uma coleção real.",
   "shots_overview": "Resumo: o que é servido, o estado de saúde e o ponto em que vai o hash.",
   "shots_library": "Biblioteca: cada título de cada fonte, com pesquisa, filtros e exportação.",
   "shots_sources": "Fontes: de onde a ponte lê, por que ordem, com um teste para cada uma.",
@@ -140,5 +140,10 @@
   "faq_7_q": "A minha consola encontra a ponte sozinha?",
   "faq_7_a": "Sim, na mesma rede: a ponte responde ao «quem está aí?» do Lantern e anuncia-se por DNS-SD (_lantern._tcp), pelo que as apps a listam sem escrever um endereço. Só diz o nome e o uid; um cliente continua a confiar nela apenas através de TLS e do emparelhamento. Atrás de um proxy inverso, defina announce_port com a porta HTTPS do proxy (443 por omissão); num contentor, use a rede do anfitrião para o anúncio sair. Desative com announce = false.",
   "faq_8_q": "E se o índice das impressões ficar danificado?",
-  "faq_8_a": "A ponte verifica-o no arranque e uma vez por dia. Um ficheiro danificado nunca é servido: é posto de parte (guardado para o ver), é criado um índice vazio e os ficheiros são lidos e calculados de novo. O diário e a saúde indicam-no."
+  "faq_8_a": "A ponte verifica-o no arranque e uma vez por dia. Um ficheiro danificado nunca é servido: é posto de parte (guardado para o ver), é criado um índice vazio e os ficheiros são lidos e calculados de novo. O diário e a saúde indicam-no.",
+  "shots_activity": "Atividade: os últimos dias de tráfego, pedidos e erros, e as alterações vistas nas fontes.",
+  "shots_events": "Registo: o que aconteceu à ponte, do mais recente para o mais antigo, com filtros e exportação.",
+  "shots_config": "Definições: cada opção do ficheiro de configuração, por secções, com pesquisa.",
+  "shots_phone_overview": "No telemóvel: o resumo, numa só coluna.",
+  "shots_phone_library": "No telemóvel: a biblioteca, com os filtros empilhados."
 }

@@ -107,7 +107,7 @@
   "cmp_yes": "Sim",
   "cmp_no": "Não",
   "shots_title": "A administração, em imagens",
-  "shots_lede": "A ponte traz as próprias páginas, em inglês e francês, em tema escuro ou claro. Aqui estão três, sobre uma biblioteca inventada: nada do que aparece é uma coleção real.",
+  "shots_lede": "A ponte traz as próprias páginas, em inglês e francês, em tema escuro ou claro, no computador ou no celular. Aqui estão algumas, sobre uma biblioteca inventada: nada do que aparece é uma coleção real.",
   "shots_overview": "Visão geral: o que é servido, a saúde e o andamento do hash.",
   "shots_library": "Biblioteca: cada título de cada fonte, com busca, filtros e exportação.",
   "shots_sources": "Fontes: de onde a ponte lê, em que ordem, com um teste para cada uma.",
@@ -140,5 +140,10 @@
   "faq_7_q": "O meu console encontra a ponte sozinho?",
   "faq_7_a": "Sim, na mesma rede: a ponte responde ao «quem está aí?» do Lantern e se anuncia por DNS-SD (_lantern._tcp), então os apps a listam sem digitar um endereço. Ela só diz o nome e o uid; um cliente continua confiando nela apenas por TLS e pelo pareamento. Atrás de um proxy reverso, defina announce_port com a porta HTTPS do proxy (443 por padrão); em um contêiner, use a rede do host para o anúncio sair. Desative com announce = false.",
   "faq_8_q": "E se o índice das impressões ficar danificado?",
-  "faq_8_a": "A ponte o verifica na inicialização e uma vez por dia. Um arquivo danificado nunca é servido: é separado (guardado para você ver), um índice vazio é criado e os arquivos são lidos e calculados de novo. O diário e a saúde informam."
+  "faq_8_a": "A ponte o verifica na inicialização e uma vez por dia. Um arquivo danificado nunca é servido: é separado (guardado para você ver), um índice vazio é criado e os arquivos são lidos e calculados de novo. O diário e a saúde informam.",
+  "shots_activity": "Atividade: os últimos dias de tráfego, requisições e erros, e as mudanças vistas nas fontes.",
+  "shots_events": "Registro: o que aconteceu com a ponte, do mais recente para o mais antigo, com filtros e exportação.",
+  "shots_config": "Configurações: cada opção do arquivo de configuração, por seções, com busca.",
+  "shots_phone_overview": "No celular: a visão geral, em uma só coluna.",
+  "shots_phone_library": "No celular: a biblioteca, com os filtros empilhados."
 }

@@ -5,19 +5,15 @@
 from __future__ import annotations
 
 import json
-import secrets
 import sys
-from collections.abc import Mapping
 from pathlib import Path
 
 import httpx
 import pytest
-import zstandard
-from Crypto.Cipher import AES, PKCS1_OAEP
-from Crypto.Hash import SHA256
 from Crypto.PublicKey import RSA
 from lantern.uid import new_uid
 
+from aerofoil_format import encrypt_like_aerofoil
 from lantern_bridge.__main__ import main
 from lantern_bridge.config import AerofoilSource, Config, ConfigError, load, save
 from lantern_bridge.sources import shopkey
@@ -26,16 +22,6 @@ from lantern_bridge.sources.tinfoil import Shop, UpstreamError
 
 BASE = "http://aerofoil.test:8465/"
 INDEX = {"files": [{"url": "/api/get_game/1#Frost Garden [0100ABCD00010000][v0].nsp", "size": 2000}]}
-
-
-def encrypt_like_aerofoil(shop: Mapping[str, object], public_pem: bytes) -> bytes:
-    """AeroFoil's `encrypt_shop` (app/shop.py), step for step."""
-    aes = secrets.token_bytes(16)
-    packed = zstandard.ZstdCompressor(level=6).compress(json.dumps(shop).encode())
-    size = len(packed)
-    session = PKCS1_OAEP.new(RSA.import_key(public_pem), hashAlgo=SHA256, label=b"").encrypt(aes)
-    body = AES.new(aes, AES.MODE_ECB).encrypt(packed + b"\x00" * (0x10 - (size % 0x10)))
-    return b"TINFOIL" + (0xFD).to_bytes(1, "little") + session + size.to_bytes(8, "little") + body
 
 
 def served(body: bytes) -> httpx.Client:
@@ -132,3 +118,23 @@ def test_the_config_keeps_the_index_key_file(tmp_path: Path) -> None:
     )
     with pytest.raises(ConfigError, match="index_key_file"):
         load(path)
+
+
+def test_aerofoil_ecb_is_confined() -> None:
+    """AES in ECB mode is AeroFoil's format, read in one module: no other file of the package names the mode, and
+    that module has no encrypting function."""
+    package = Path(shopkey.__file__).resolve().parents[1]
+    named = sorted(
+        p.relative_to(package).as_posix() for p in package.rglob("*.py") if "MODE_ECB" in p.read_text("utf-8")
+    )
+    assert named == ["sources/aerofoil_ecb.py"]
+    from lantern_bridge.sources import aerofoil_ecb
+
+    assert not [name for name in dir(aerofoil_ecb) if "encrypt" in name.lower()]
+
+
+def test_the_block_cipher_refuses_what_is_not_whole_blocks() -> None:
+    from lantern_bridge.sources import aerofoil_ecb
+
+    with pytest.raises(ValueError, match="whole AES blocks"):
+        aerofoil_ecb.read_blocks(b"k" * 16, b"x" * 17)

@@ -107,7 +107,7 @@
   "cmp_yes": "Oui",
   "cmp_no": "Non",
   "shots_title": "L'administration en images",
-  "shots_lede": "Le pont a ses propres pages, en anglais et en français, en thème sombre ou clair. En voici trois, sur une bibliothèque inventée : rien ci-dessous n'est une vraie collection.",
+  "shots_lede": "Le pont a ses propres pages, en anglais et en français, en thème sombre ou clair, sur ordinateur comme sur téléphone. En voici quelques-unes, sur une bibliothèque inventée : rien ci-dessous n'est une vraie collection.",
   "shots_overview": "Vue d'ensemble : ce qui est servi, la santé, et l'avancement du hachage.",
   "shots_library": "Bibliothèque : chaque titre de chaque source, avec recherche, filtres et export.",
   "shots_sources": "Sources : d'où le pont lit, dans quel ordre, avec un test pour chacune.",
@@ -140,5 +140,10 @@
   "faq_7_q": "Ma console trouve-t-elle le pont toute seule ?",
   "faq_7_a": "Oui, sur le même réseau : le pont répond au « qui est là » de Lantern et s'annonce en DNS-SD (_lantern._tcp), si bien que les apps le listent sans adresse à taper. Il ne dit que son nom et son uid ; un client ne lui fait confiance que par TLS et l'appairage. Derrière un proxy inverse, réglez announce_port sur le port HTTPS du proxy (443 par défaut) ; dans un conteneur, prenez le réseau de l'hôte pour que l'annonce sorte. Désactivez-la avec announce = false.",
   "faq_8_q": "Et si l'index des empreintes est endommagé ?",
-  "faq_8_a": "Le pont le contrôle au démarrage puis une fois par jour. Un fichier endommagé n'est jamais servi : il est mis de côté (gardé pour que vous le regardiez), un index vide est créé et les fichiers sont relus et hachés de nouveau. Le journal et la santé le disent."
+  "faq_8_a": "Le pont le contrôle au démarrage puis une fois par jour. Un fichier endommagé n'est jamais servi : il est mis de côté (gardé pour que vous le regardiez), un index vide est créé et les fichiers sont relus et hachés de nouveau. Le journal et la santé le disent.",
+  "shots_activity": "Activité : les derniers jours de trafic, de requêtes et d'erreurs, et les changements vus dans les sources.",
+  "shots_events": "Journal : ce qui est arrivé au pont, du plus récent au plus ancien, avec des filtres et un export.",
+  "shots_config": "Réglages : chaque option du fichier de configuration, par sections, avec une recherche.",
+  "shots_phone_overview": "Sur téléphone : la vue d'ensemble, en une seule colonne.",
+  "shots_phone_library": "Sur téléphone : la bibliothèque, avec ses filtres empilés."
 }

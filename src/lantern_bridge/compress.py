@@ -139,6 +139,7 @@ class Compressor:
         self._closing = False
         self._results: dict[str, list[float]] = {}  # what conversions here weighed, by way of converting
         self._writable = True
+        self._extra: dict[str, Any] = {}  # what a file of this schema holds beside what is known is kept when written
         self._load()
 
     def attach(self, runtime: Runtime) -> None:
@@ -154,9 +155,13 @@ class Compressor:
             return
         if not isinstance(data, dict) or not isinstance(data.get("results"), dict):
             return
-        if int(data.get("schema", 0)) > RATIOS_SCHEMA:
+        schema = data.get("schema")
+        if not isinstance(schema, int) or isinstance(schema, bool) or schema < 1:
+            return  # no usable schema: read as absent
+        if schema > RATIOS_SCHEMA:
             self._writable = False
             return
+        self._extra = {k: v for k, v in data.items() if k not in ("schema", "results")}
         for key, values in data["results"].items():
             if isinstance(values, list):
                 self._results[str(key)] = [float(v) for v in values if isinstance(v, int | float) and 0 < v < 20][
@@ -168,7 +173,7 @@ class Compressor:
             kept = self._results.setdefault(key, [])
             kept.append(round(ratio, 4))
             del kept[:-REMEMBERED]
-            document = {"schema": RATIOS_SCHEMA, "results": self._results}
+            document = {**self._extra, "schema": RATIOS_SCHEMA, "results": self._results}
             writable = self._writable
         if writable:
             try:

@@ -43,3 +43,5 @@ Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 ## Load test
 
 `uv run python tools/bench.py --titles 50000 --batch 10000` makes a fake library of tiny files in a temporary folder and prints how long the first scan, the hashing, a quiet pass, the catalog and a few searches take, with the size of the index and the peak memory. Run it before changing the scanner, the index or the catalog.
+
+Every night the `bench` workflow (`.github/workflows/bench.yml`) runs it on 50 000 titles and compares the figures with the limits of `tools/bench-budget.json` (`--json` writes the figures, `--budget` checks them): a figure over its limit fails the run, which is the alarm. The limits are about 2.5 times the first measurement (2026-12-21, kept in the same file) to leave room for a slow runner; lower them when a change makes the bridge faster, raise one only with the reason in the pull request. The figures of each run stay as the `bench` artifact for 90 days. It is not part of `all green`.
