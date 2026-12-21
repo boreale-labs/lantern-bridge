@@ -69,10 +69,9 @@ nav a[aria-current]{color:var(--abyss);background:var(--snow)}
 .langs button:hover{background:rgb(255 255 255 / .06)}
 .langs button[aria-current]{background:rgb(0 255 204 / .14);color:var(--aurora)}
 @media (max-width:40rem){.langmenu summary .lc{display:none}.langs{right:-3.5rem}}
-.modes{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
-.modes button{background:none;color:var(--mist);border:0;width:36px;min-height:36px;display:grid;place-items:center;padding:0;cursor:pointer}
-.modes button:hover{color:var(--snow)}
-.modes button[aria-pressed="true"]{background:rgb(0 255 204 / .14);color:var(--aurora)}
+.cycle{width:36px;padding:0;display:grid;place-items:center}
+.cycle:hover{color:var(--snow);border-color:var(--dusk)}
+.cycle[data-mode="light"],.cycle[data-mode="dark"]{color:var(--aurora)}
 main{max-width:72rem;width:100%;margin:0 auto;padding:2rem 1rem 1rem;flex:1 0 auto}
 footer{max-width:72rem;width:100%;margin:2.5rem auto 2rem;padding:1.2rem 1rem 0;color:var(--dusk);font:.8rem var(--mono);border-top:1px solid var(--line)}
 
@@ -129,7 +128,7 @@ dt{color:var(--dusk)}dd{margin:0}
 .auth .mark{width:72px;height:72px;margin-bottom:1rem}
 :focus-visible{outline:2px solid var(--aurora);outline-offset:2px}
 @media (prefers-reduced-motion:no-preference){.tile,.card,button{transition:border-color .2s,box-shadow .2s}.tile:hover{border-color:rgb(0 255 204 / .4)}}
-@media (max-width:40rem){.more-btn{display:none}.brand{flex:1 1 0;min-width:0;gap:.5rem}.brand img{width:28px;height:28px}.tools{margin-left:auto;gap:.25rem}.tools .icon,.tools .out,.langmenu summary,.palette-open,.modes button{min-height:32px}.langmenu summary{padding:0 .5rem}.modes button{width:30px}.palette-open{height:32px;width:32px}.livestate:not(.down){display:none}.out{width:32px;padding:0}.out .txt{display:none}.out .ico{display:block;margin:auto}.brand small{display:none}nav{order:3;flex:0 0 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -1rem;padding:0 2rem 0 1rem;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 1.5rem),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 1.5rem),transparent)}nav::-webkit-scrollbar{display:none}nav a{white-space:nowrap}}
+@media (max-width:40rem){.more-btn{display:none}.brand{flex:1 1 0;min-width:0;gap:.5rem}.brand img{width:28px;height:28px}.tools{margin-left:auto;gap:.25rem}.tools .icon,.tools .out,.langmenu summary,.palette-open,.modes button{min-height:32px}.langmenu summary{padding:0 .5rem}.cycle{width:32px}.palette-open{height:32px;width:32px}.livestate:not(.down){display:none}.out{width:32px;padding:0}.out .txt{display:none}.out .ico{display:block;margin:auto}.brand small{display:none}nav{order:3;flex:0 0 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -1rem;padding:0 2rem 0 1rem;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 1.5rem),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 1.5rem),transparent)}nav::-webkit-scrollbar{display:none}nav a{white-space:nowrap}}
 
 /* -- polish: skip link, toasts, dialog, logs, reveal ----------------------------------------------------- */
 .skip{position:absolute;left:.75rem;top:-4rem;z-index:20;background:var(--snow);color:var(--abyss);padding:.6rem 1rem;border-radius:12px;font-weight:600;text-decoration:none}
@@ -309,7 +308,7 @@ body.saveall form[data-dirty] .savebar{display:none}
 .searchbox{margin:.5rem 0 1rem}
 .searchbox input{width:100%}
 .card.dirty .savebar{position:sticky;bottom:0;margin:1rem -1.25rem -1.1rem;padding:.8rem 1.25rem;background:var(--night);border-top:1px solid var(--aurora);border-radius:0 0 var(--radius) var(--radius)}
-:root[data-theme="light"] .modes button[aria-pressed="true"],:root[data-theme="light"] .langs button[aria-current]{color:#00604d}
+:root[data-theme="light"] .cycle[data-mode],:root[data-theme="light"] .langs button[aria-current]{color:#00604d}
 :root[data-theme="light"] .langs button:hover{background:rgb(15 27 48 / .06)}
 :root[data-theme="light"] .langs{box-shadow:0 18px 40px -16px rgb(15 27 48 / .35)}
 
