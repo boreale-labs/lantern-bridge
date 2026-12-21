@@ -206,7 +206,7 @@ def test_the_check_of_a_title_tells_what_a_console_would_meet(tmp_path: Path) ->
     runtime.cycle(batch=5)
     runtime.browser.forget()  # the catalogue is cached for a few seconds
     steps = selfcheck.check(runtime, "0100AAAA00000000")
-    assert all(s.status == selfcheck.OK for s in steps) and len(steps) == 3  # index, sheet, the one app
+    assert all(s.status == selfcheck.OK for s in steps) and len(steps) == 4  # index, sheet, provenance, the app
     page = client.get("/admin/developer/check?id=0100AAAA00000000")
     assert page.status_code == 200 and "readable at both ends" in page.text
     (games / "Aurora Quest [0100AAAA00000000][v0].nsp").write_bytes(b"short")  # changed under the index's feet

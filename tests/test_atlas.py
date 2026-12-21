@@ -254,3 +254,29 @@ def test_the_library_filters_by_genre_from_the_sheets(tmp_path: Path) -> None:
     assert "Aurora Quest" in client.get("/admin/library?genre=platformer").text
     assert "Aurora Quest" not in client.get("/admin/library?genre=rpg").text
     assert 'href="/admin/library"' in client.get("/admin/").text  # the tiles of the overview lead to the shelf
+
+
+def test_a_sheet_is_merged_field_by_field_and_says_where_each_field_comes_from(tmp_path: Path) -> None:
+    from lantern_bridge.sources.ownfoil import Sheet
+
+    client = _shelf(tmp_path)
+    runtime = client.app.state.runtime  # type: ignore[attr-defined]
+    where = runtime.projection.provenance[QUEST]
+    assert where["name"] == "atlas" and where["publisher"] == "atlas" and where["players"] == "atlas"
+    # A source that gives a summary and a developer, and no publisher: the publisher stays Atlas's.
+    runtime.projection.sheets = {"games": {QUEST: Sheet(QUEST, summary="A quest.", developer="Local Studio")}}
+    runtime.projection._refresh_titles()
+    sheet = runtime.projection.title(QUEST)
+    assert sheet is not None and sheet.summary == "A quest." and sheet.developer == "Local Studio"
+    assert sheet.publisher == "Northern Lights" and sheet.name == "Aurora Quest™" and sheet.atlas == "Q123456"
+    where = runtime.projection.provenance[QUEST]
+    assert where["summary"] == where["developer"] == "source:games"
+    assert where["publisher"] == where["name"] == where["release"] == "atlas"
+    page = client.get(f"/admin/library/{QUEST}")
+    assert "Where the sheet comes from" in page.text and "games" in page.text
+    # With neither a source nor Atlas, the name of the file is the last resort and says so.
+    runtime.projection.sheets = {}
+    runtime.projection.atlas = None
+    runtime.projection._titles.clear()
+    runtime.projection._refresh_titles()
+    assert runtime.projection.provenance[QUEST] == {"name": "filename"}

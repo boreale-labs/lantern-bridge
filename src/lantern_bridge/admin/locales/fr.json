@@ -722,5 +722,15 @@
  "The last attempt failed:": "Le dernier essai a échoué :",
  "Backup made": "Sauvegarde faite",
  "Backup failed": "Sauvegarde échouée",
- "The scheduled backup needs a look": "La sauvegarde planifiée demande un regard"
+ "The scheduled backup needs a look": "La sauvegarde planifiée demande un regard",
+ "Where the sheet comes from": "D'où vient la fiche",
+ "File name": "Nom du fichier",
+ "Summary": "Résumé",
+ "Description": "Description",
+ "Publisher": "Éditeur",
+ "Tags": "Étiquettes",
+ "Players": "Joueurs",
+ "Languages": "Langues",
+ "Icon": "Icône",
+ "Banner": "Bannière"
 }

@@ -722,5 +722,15 @@
  "The last attempt failed:": "前回の試行は失敗しました:",
  "Backup made": "バックアップ完了",
  "Backup failed": "バックアップ失敗",
- "The scheduled backup needs a look": "スケジュールバックアップの確認が必要です"
+ "The scheduled backup needs a look": "スケジュールバックアップの確認が必要です",
+ "Where the sheet comes from": "シートの出どころ",
+ "File name": "ファイル名",
+ "Summary": "概要",
+ "Description": "説明",
+ "Publisher": "パブリッシャー",
+ "Tags": "タグ",
+ "Players": "プレイヤー数",
+ "Languages": "言語",
+ "Icon": "アイコン",
+ "Banner": "バナー"
 }

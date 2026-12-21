@@ -722,5 +722,15 @@
  "The last attempt failed:": "El último intento falló:",
  "Backup made": "Copia hecha",
  "Backup failed": "Copia fallida",
- "The scheduled backup needs a look": "La copia programada necesita un vistazo"
+ "The scheduled backup needs a look": "La copia programada necesita un vistazo",
+ "Where the sheet comes from": "De dónde sale la ficha",
+ "File name": "Nombre del archivo",
+ "Summary": "Resumen",
+ "Description": "Descripción",
+ "Publisher": "Distribuidor",
+ "Tags": "Etiquetas",
+ "Players": "Jugadores",
+ "Languages": "Idiomas",
+ "Icon": "Icono",
+ "Banner": "Banner"
 }

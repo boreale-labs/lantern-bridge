@@ -722,5 +722,15 @@
  "The last attempt failed:": "A última tentativa falhou:",
  "Backup made": "Cópia feita",
  "Backup failed": "Cópia falhada",
- "The scheduled backup needs a look": "A cópia agendada precisa de atenção"
+ "The scheduled backup needs a look": "A cópia agendada precisa de atenção",
+ "Where the sheet comes from": "De onde vem a ficha",
+ "File name": "Nome do ficheiro",
+ "Summary": "Resumo",
+ "Description": "Descrição",
+ "Publisher": "Editora",
+ "Tags": "Etiquetas",
+ "Players": "Jogadores",
+ "Languages": "Idiomas",
+ "Icon": "Ícone",
+ "Banner": "Faixa"
 }

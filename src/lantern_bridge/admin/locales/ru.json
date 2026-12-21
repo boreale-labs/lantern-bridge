@@ -722,5 +722,15 @@
  "The last attempt failed:": "Последняя попытка не удалась:",
  "Backup made": "Копия создана",
  "Backup failed": "Копия не удалась",
- "The scheduled backup needs a look": "Резервное копирование по расписанию требует внимания"
+ "The scheduled backup needs a look": "Резервное копирование по расписанию требует внимания",
+ "Where the sheet comes from": "Откуда взята карточка",
+ "File name": "Имя файла",
+ "Summary": "Краткое описание",
+ "Description": "Описание",
+ "Publisher": "Издатель",
+ "Tags": "Теги",
+ "Players": "Игроки",
+ "Languages": "Языки",
+ "Icon": "Значок",
+ "Banner": "Баннер"
 }

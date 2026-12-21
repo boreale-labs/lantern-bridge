@@ -722,5 +722,15 @@
  "The last attempt failed:": "De laatste poging is mislukt:",
  "Backup made": "Back-up gemaakt",
  "Backup failed": "Back-up mislukt",
- "The scheduled backup needs a look": "De geplande back-up heeft aandacht nodig"
+ "The scheduled backup needs a look": "De geplande back-up heeft aandacht nodig",
+ "Where the sheet comes from": "Waar het blad vandaan komt",
+ "File name": "Bestandsnaam",
+ "Summary": "Samenvatting",
+ "Description": "Beschrijving",
+ "Publisher": "Uitgever",
+ "Tags": "Labels",
+ "Players": "Spelers",
+ "Languages": "Talen",
+ "Icon": "Pictogram",
+ "Banner": "Banner"
 }

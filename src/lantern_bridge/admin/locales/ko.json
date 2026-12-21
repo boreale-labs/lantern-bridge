@@ -722,5 +722,15 @@
  "The last attempt failed:": "마지막 시도가 실패했습니다:",
  "Backup made": "백업 완료",
  "Backup failed": "백업 실패",
- "The scheduled backup needs a look": "예약 백업을 확인해야 합니다"
+ "The scheduled backup needs a look": "예약 백업을 확인해야 합니다",
+ "Where the sheet comes from": "정보 카드의 출처",
+ "File name": "파일 이름",
+ "Summary": "요약",
+ "Description": "설명",
+ "Publisher": "퍼블리셔",
+ "Tags": "태그",
+ "Players": "플레이어 수",
+ "Languages": "언어",
+ "Icon": "아이콘",
+ "Banner": "배너"
 }

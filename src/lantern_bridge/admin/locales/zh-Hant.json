@@ -722,5 +722,15 @@
  "The last attempt failed:": "上次嘗試失敗:",
  "Backup made": "備份完成",
  "Backup failed": "備份失敗",
- "The scheduled backup needs a look": "排程備份需要查看"
+ "The scheduled backup needs a look": "排程備份需要查看",
+ "Where the sheet comes from": "資料卡的來源",
+ "File name": "檔案名稱",
+ "Summary": "摘要",
+ "Description": "描述",
+ "Publisher": "發行商",
+ "Tags": "標籤",
+ "Players": "玩家人數",
+ "Languages": "語言",
+ "Icon": "圖示",
+ "Banner": "橫幅"
 }
