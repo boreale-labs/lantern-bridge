@@ -293,6 +293,25 @@ def _duration(seconds: float) -> str:
     return f"{seconds // 86400} d"
 
 
+#: The fields of a title's sheet, as the "where it comes from" card names them.
+_SHEET_FIELDS = {
+    "name": "Name",
+    "summary": "Summary",
+    "description": "Description",
+    "developer": "Developer",
+    "publisher": "Publisher",
+    "release": "Release",
+    "genres": "Genres",
+    "tags": "Tags",
+    "players": "Players",
+    "languages": "Languages",
+    "icon": "Icon",
+    "banner": "Banner",
+    "screenshots": "Screenshots",
+    "atlas": "Wikidata item",
+}
+
+
 class Admin:
     def __init__(
         self,
@@ -1472,6 +1491,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             title=title,
             issues=admin.runtime.browser.catalog().flagged().get(title.title_id, []),
             sheet=sheet,
+            provenance=admin.runtime.projection.provenance.get(title.title_id, {}),
+            field_labels={k: admin.tr(request)(v) for k, v in _SHEET_FIELDS.items()},
             has_image=bool(sheet is not None and sheet.icon is not None),
             shots=len(sheet.screenshots or []) if sheet is not None else 0,
             cheats=cheats,

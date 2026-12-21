@@ -705,5 +705,15 @@
  "Source recovered": "Source rétablie",
  "degraded": "dégradée",
  "response": "réponse",
- "A source is slow or unstable": "Une source est lente ou instable"
+ "A source is slow or unstable": "Une source est lente ou instable",
+ "Where the sheet comes from": "D'où vient la fiche",
+ "File name": "Nom du fichier",
+ "Summary": "Résumé",
+ "Description": "Description",
+ "Publisher": "Éditeur",
+ "Tags": "Étiquettes",
+ "Players": "Joueurs",
+ "Languages": "Langues",
+ "Icon": "Icône",
+ "Banner": "Bannière"
 }

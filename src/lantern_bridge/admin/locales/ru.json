@@ -705,5 +705,15 @@
  "Source recovered": "Источник восстановлен",
  "degraded": "с перебоями",
  "response": "ответ",
- "A source is slow or unstable": "Источник медленный или нестабильный"
+ "A source is slow or unstable": "Источник медленный или нестабильный",
+ "Where the sheet comes from": "Откуда взята карточка",
+ "File name": "Имя файла",
+ "Summary": "Краткое описание",
+ "Description": "Описание",
+ "Publisher": "Издатель",
+ "Tags": "Теги",
+ "Players": "Игроки",
+ "Languages": "Языки",
+ "Icon": "Значок",
+ "Banner": "Баннер"
 }

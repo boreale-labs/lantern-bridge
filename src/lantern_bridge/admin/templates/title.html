@@ -21,6 +21,15 @@
 </section>
 {% endif %}
 
+{% if provenance %}
+<section class="card provenance">
+  <h2>{{ _("Where the sheet comes from") }}</h2>
+  <dl>
+    {% for field, origin in provenance.items() | sort %}<dt>{{ field_labels.get(field, field) }}</dt><dd>{% if origin == "atlas" %}Atlas{% elif origin == "filename" %}{{ _("File name") }}{% else %}{{ origin.removeprefix("source:") }}{% endif %}</dd>{% endfor %}
+  </dl>
+</section>
+{% endif %}
+
 {% if atlas %}
 <section class="card atlas">
   <h2>{{ _("From Atlas") }}</h2>

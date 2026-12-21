@@ -705,5 +705,15 @@
  "Source recovered": "Bron hersteld",
  "degraded": "verminderd",
  "response": "reactie",
- "A source is slow or unstable": "Een bron is traag of onstabiel"
+ "A source is slow or unstable": "Een bron is traag of onstabiel",
+ "Where the sheet comes from": "Waar het blad vandaan komt",
+ "File name": "Bestandsnaam",
+ "Summary": "Samenvatting",
+ "Description": "Beschrijving",
+ "Publisher": "Uitgever",
+ "Tags": "Labels",
+ "Players": "Spelers",
+ "Languages": "Talen",
+ "Icon": "Pictogram",
+ "Banner": "Banner"
 }

@@ -705,5 +705,15 @@
  "Source recovered": "來源已恢復",
  "degraded": "降級",
  "response": "回應",
- "A source is slow or unstable": "某個來源速度慢或不穩定"
+ "A source is slow or unstable": "某個來源速度慢或不穩定",
+ "Where the sheet comes from": "資料卡的來源",
+ "File name": "檔案名稱",
+ "Summary": "摘要",
+ "Description": "描述",
+ "Publisher": "發行商",
+ "Tags": "標籤",
+ "Players": "玩家人數",
+ "Languages": "語言",
+ "Icon": "圖示",
+ "Banner": "橫幅"
 }

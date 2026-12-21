@@ -248,5 +248,8 @@
  "The repository is added: its latest release is read in a moment.": "O repositório foi adicionado: a última release dele será lida em instantes.",
  "Too many redirects for the asset.": "Redirecionamentos demais para o arquivo.",
  "lantern.json is too big.": "lantern.json é grande demais.",
- "pre-releases": "pré-lançamentos"
+ "pre-releases": "pré-lançamentos",
+ "File name": "Nome do arquivo",
+ "Tags": "Tags",
+ "Banner": "Banner"
 }
