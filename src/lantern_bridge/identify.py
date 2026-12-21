@@ -57,7 +57,7 @@ class Identity:
     installed_size: int | None = None
     installed_exact: bool = False
     #: The system version the package asks of a console (`18.1.0`), when the package says it: `system_exact` when a
-    #: `*.cnmt.xml` states it, else a floor from the ticket's key generation. Not served (the token waits for the spec).
+    #: `*.cnmt.xml` states it, else a floor from the ticket's key generation. Served as `min_system`.
     system: str | None = None
     system_exact: bool = False
 

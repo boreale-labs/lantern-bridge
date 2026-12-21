@@ -757,5 +757,8 @@
  "Edition of the game Atlas knows as": "Atlas 所识别游戏的版本，其 ID 为",
  "Atlas images: take the covers and artworks Atlas names from IGDB once, and serve them from this bridge (no console or phone ever calls IGDB)": "Atlas 图片:从 IGDB 一次性获取 Atlas 指向的封面和插画,并由此桥接器提供(主机和手机都不会访问 IGDB)",
  "Atlas images: size of the folder, at most (MiB)": "Atlas 图片:文件夹最大容量(MiB)",
- "images": "张图片"
+ "images": "张图片",
+ "System {version} or later": "系统 {version} 或更高版本",
+ "Stated by the package: a console on an older system is warned before the download, and may refuse it.": "由软件包注明：系统较旧的游戏机会在下载前收到警告，并可能拒绝下载。",
+ "Worked out from the game's ticket: a console on an older system is only warned before the download.": "根据游戏的票据推算：系统较旧的游戏机只会在下载前收到警告。"
 }

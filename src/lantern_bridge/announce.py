@@ -65,7 +65,14 @@ class Announcer:
         """Binds the responder now (a failure is logged) and registers the advertisement in a thread: the
         registration waits for the network's probes for about a second and must not hold the start."""
         try:
-            self.responder = DiscoveryResponder(self.app, self.https_port, port=self.udp_port).start()
+            # Every interface: clients ask with the limited broadcast (255.255.255.255), which a socket bound to one
+            # address never hears, and a home server often has several networks. Only local addresses are answered.
+            self.responder = DiscoveryResponder(
+                self.app,
+                self.https_port,
+                port=self.udp_port,
+                host="0.0.0.0",  # noqa: S104
+            ).start()
             log.info(
                 "answering discovery datagrams on UDP %d (announced HTTPS port %d)",
                 self.responder.port,

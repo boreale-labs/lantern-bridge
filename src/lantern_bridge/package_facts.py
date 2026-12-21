@@ -185,7 +185,7 @@ def _enriched(identity: Identity, facts: Facts, xml: dict[str, str] | None) -> I
     asked = pkg.required_system(xml) if xml is not None else 0
     if (named := pkg.system_version_name(asked)) is not None:
         return replace(identity, system=named, system_exact=True)
-    if facts.min_system is not None and identity.type != "dlc":
+    if facts.min_system not in (None, "1.0.0") and identity.type != "dlc":  # a floor of 1.0.0 asks for nothing
         return replace(identity, system=facts.min_system, system_exact=False)
     return identity
 
