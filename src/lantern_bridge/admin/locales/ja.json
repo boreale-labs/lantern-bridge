@@ -737,5 +737,8 @@
  "update out": "アップデートあり",
  "Newer versions exist than the library holds": "ライブラリにあるものより新しいバージョンがあります",
  "The library holds up to v{version}; titledb lists {count} versions, through Atlas": "ライブラリは v{version} まで保有。titledb は Atlas 経由で {count} 件のバージョンを掲載",
- "Edition of the game Atlas knows as": "Atlas が次の ID で把握しているゲームのエディション:"
+ "Edition of the game Atlas knows as": "Atlas が次の ID で把握しているゲームのエディション:",
+ "Atlas images: take the covers and artworks Atlas names from IGDB once, and serve them from this bridge (no console or phone ever calls IGDB)": "Atlas の画像: Atlas が示すカバーとアートワークを IGDB から一度だけ取得し、このブリッジから配信します(本体やスマートフォンが IGDB に接続することはありません)",
+ "Atlas images: size of the folder, at most (MiB)": "Atlas の画像: フォルダーの上限サイズ(MiB)",
+ "images": "枚の画像"
 }

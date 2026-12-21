@@ -737,5 +737,8 @@
  "update out": "업데이트 있음",
  "Newer versions exist than the library holds": "라이브러리에 있는 것보다 최신 버전이 있습니다",
  "The library holds up to v{version}; titledb lists {count} versions, through Atlas": "라이브러리는 v{version}까지 보유 중이며, titledb는 Atlas를 통해 버전 {count}개를 나열합니다",
- "Edition of the game Atlas knows as": "Atlas가 다음 ID로 알고 있는 게임의 에디션:"
+ "Edition of the game Atlas knows as": "Atlas가 다음 ID로 알고 있는 게임의 에디션:",
+ "Atlas images: take the covers and artworks Atlas names from IGDB once, and serve them from this bridge (no console or phone ever calls IGDB)": "Atlas 이미지: Atlas가 가리키는 표지와 아트워크를 IGDB에서 한 번만 받아 이 브리지에서 제공합니다(콘솔이나 휴대폰이 IGDB에 접속하지 않습니다)",
+ "Atlas images: size of the folder, at most (MiB)": "Atlas 이미지: 폴더 최대 크기(MiB)",
+ "images": "개 이미지"
 }

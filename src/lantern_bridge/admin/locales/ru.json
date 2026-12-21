@@ -737,5 +737,8 @@
  "update out": "есть обновление",
  "Newer versions exist than the library holds": "Существуют версии новее, чем в библиотеке",
  "The library holds up to v{version}; titledb lists {count} versions, through Atlas": "В библиотеке версии до v{version}; titledb перечисляет версий: {count} (через Atlas)",
- "Edition of the game Atlas knows as": "Издание игры, которую Atlas знает как"
+ "Edition of the game Atlas knows as": "Издание игры, которую Atlas знает как",
+ "Atlas images: take the covers and artworks Atlas names from IGDB once, and serve them from this bridge (no console or phone ever calls IGDB)": "Изображения Atlas: один раз загружать обложки и иллюстрации, на которые указывает Atlas, с IGDB и отдавать их с этого моста (ни консоль, ни телефон не обращаются к IGDB)",
+ "Atlas images: size of the folder, at most (MiB)": "Изображения Atlas: максимальный размер папки (МиБ)",
+ "images": "изображений"
 }

@@ -737,5 +737,8 @@
  "update out": "update beschikbaar",
  "Newer versions exist than the library holds": "Er bestaan nieuwere versies dan die van de bibliotheek",
  "The library holds up to v{version}; titledb lists {count} versions, through Atlas": "De bibliotheek heeft tot v{version}; titledb noemt {count} versies, via Atlas",
- "Edition of the game Atlas knows as": "Editie van de game die Atlas kent als"
+ "Edition of the game Atlas knows as": "Editie van de game die Atlas kent als",
+ "Atlas images: take the covers and artworks Atlas names from IGDB once, and serve them from this bridge (no console or phone ever calls IGDB)": "Atlas-afbeeldingen: de covers en artworks die Atlas noemt één keer bij IGDB ophalen en vanaf deze bridge aanbieden (geen console of telefoon roept IGDB aan)",
+ "Atlas images: size of the folder, at most (MiB)": "Atlas-afbeeldingen: maximale grootte van de map (MiB)",
+ "images": "afbeeldingen"
 }

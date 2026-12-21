@@ -255,6 +255,10 @@ class Config:
     developer: bool = False
     # True: titles get their genres, developer and publisher from Atlas (a public file fetched once a day).
     atlas: bool = True
+    # True: the covers and artworks Atlas names are taken from IGDB once by the bridge and served from its own
+    # origin (the client never calls IGDB). Needs `atlas`. The images stay in a folder of at most this many MiB.
+    atlas_images: bool = True
+    atlas_images_mib: int = 512
     # True: /metrics answers, in the Prometheus text format, to addresses of the local network. Off by default.
     metrics: bool = False
     # Networks (`192.168.1.0/24`) the administration pages answer to, instead of every private address. Empty: the
@@ -307,6 +311,8 @@ class Config:
         data["admin_lan_only"] = self.admin_lan_only
         data["developer"] = self.developer
         data["atlas"] = self.atlas
+        data["atlas_images"] = self.atlas_images
+        data["atlas_images_mib"] = self.atlas_images_mib
         data["metrics"] = self.metrics
         data["update_check"] = self.update_check
         data["announce"] = self.announce
@@ -567,6 +573,8 @@ def _parse(data: dict[str, Any]) -> Config:
         "admin_lan_only",
         "developer",
         "atlas",
+        "atlas_images",
+        "atlas_images_mib",
         "metrics",
         "update_check",
         "announce",
@@ -606,6 +614,16 @@ def _parse(data: dict[str, Any]) -> Config:
     atlas = data.get("atlas", True)
     if not isinstance(atlas, bool):
         raise ConfigError("`atlas` must be true or false")
+    atlas_images = data.get("atlas_images", True)
+    if not isinstance(atlas_images, bool):
+        raise ConfigError("`atlas_images` must be true or false")
+    atlas_images_mib = data.get("atlas_images_mib", 512)
+    if (
+        not isinstance(atlas_images_mib, int)
+        or isinstance(atlas_images_mib, bool)
+        or not 16 <= atlas_images_mib <= 10240
+    ):
+        raise ConfigError("`atlas_images_mib` must be a whole number between 16 and 10240")
     metrics = data.get("metrics", False)
     if not isinstance(metrics, bool):
         raise ConfigError("`metrics` must be true or false")
@@ -706,6 +724,8 @@ def _parse(data: dict[str, Any]) -> Config:
         admin_lan_only=lan_only,
         developer=developer,
         atlas=atlas,
+        atlas_images=atlas_images,
+        atlas_images_mib=atlas_images_mib,
         metrics=metrics,
         mqtt=mqtt,
         backup=backup,

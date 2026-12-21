@@ -121,7 +121,7 @@
   "faq_3_q": "Who can open the administration?",
   "faq_3_a": "Operators you create, each with one of four roles: the first owner is made with a one-time setup code, and others may come in through your sign-in proxy or provider. By default only the local network can reach the pages, wrong passwords are counted per address and per name, a session ends after 30 idle minutes, and the pages load nothing from elsewhere.",
   "faq_4_q": "Does it contact anything outside my network?",
-  "faq_4_a": "Two checks are on by default and each can be turned off: a daily download of Atlas's public list of games (with three small files beside it: titledb's names, versions and editions) (from the jsDelivr CDN, else GitHub), and a daily look at GitHub's latest release. Both are plain requests: nothing about your library is sent and nothing is installed.",
+  "faq_4_a": "Three checks are on by default and each can be turned off: a daily download of Atlas's public list of games (with three small files beside it: titledb's names, versions and editions) (from the jsDelivr CDN, else GitHub), a daily look at GitHub's latest release, and, for the covers of your games, one request per image to IGDB's image server (the bridge takes each cover once and serves it itself: a console or a phone never calls IGDB). All are plain requests: nothing about your library is sent and nothing is installed.",
   "faq_5_q": "Who can read my library?",
   "faq_5_a": "Only devices you have paired: a new device enters a code made with the invite command, and until then only the handshake is open. Letting anyone read it is a setting, not recommended outside a network you trust.",
   "faq_6_q": "Can it serve NUP files?",

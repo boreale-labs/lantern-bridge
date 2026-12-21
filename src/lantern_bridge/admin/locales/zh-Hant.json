@@ -737,5 +737,8 @@
  "update out": "有可用更新",
  "Newer versions exist than the library holds": "存在比資料庫更新的版本",
  "The library holds up to v{version}; titledb lists {count} versions, through Atlas": "資料庫最高為 v{version}；titledb 透過 Atlas 列出 {count} 個版本",
- "Edition of the game Atlas knows as": "Atlas 所識別遊戲的版本，其 ID 為"
+ "Edition of the game Atlas knows as": "Atlas 所識別遊戲的版本，其 ID 為",
+ "Atlas images: take the covers and artworks Atlas names from IGDB once, and serve them from this bridge (no console or phone ever calls IGDB)": "Atlas 圖片:從 IGDB 一次性取得 Atlas 指向的封面與插畫,並由此橋接器提供(主機與手機都不會連線到 IGDB)",
+ "Atlas images: size of the folder, at most (MiB)": "Atlas 圖片:資料夾容量上限(MiB)",
+ "images": "張圖片"
 }

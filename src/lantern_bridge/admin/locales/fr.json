@@ -737,5 +737,8 @@
  "update out": "mise à jour dispo",
  "Newer versions exist than the library holds": "Des versions plus récentes existent que celles de la bibliothèque",
  "The library holds up to v{version}; titledb lists {count} versions, through Atlas": "La bibliothèque détient jusqu'à v{version} ; titledb liste {count} versions, via Atlas",
- "Edition of the game Atlas knows as": "Édition du jeu qu'Atlas connaît sous"
+ "Edition of the game Atlas knows as": "Édition du jeu qu'Atlas connaît sous",
+ "Atlas images: take the covers and artworks Atlas names from IGDB once, and serve them from this bridge (no console or phone ever calls IGDB)": "Images d'Atlas : prendre une fois les jaquettes et illustrations qu'Atlas nomme chez IGDB et les servir depuis ce pont (aucune console ni aucun téléphone n'appelle IGDB)",
+ "Atlas images: size of the folder, at most (MiB)": "Images d'Atlas : taille maximale du dossier (Mio)",
+ "images": "images"
 }
