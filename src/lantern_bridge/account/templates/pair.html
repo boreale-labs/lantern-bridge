@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Pair a device") }}{% endblock %}
+{% block body %}
+<h1>{{ _("Pair a device") }}</h1>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if entry %}
+<article class="card glow pairing">
+  <h2>{{ entry.device }}</h2>
+  <dl class="compare">
+    <div><dt>{{ _("Code") }}</dt><dd><code class="code">{{ entry.code }}</code></dd></div>
+    <div><dt>{{ _("This server's key") }}</dt><dd>{% if server_key %}<code class="code">{{ server_key }}</code>{% else %}<span class="muted">{{ _("Not known here. Ask the person who runs the server.") }}</span>{% endif %}</dd></div>
+  </dl>
+  <p class="note">{{ _("Approve only a device you have in front of you, whose screen shows this very code and this server's key.") }} {{ _("If somebody sent you this link or this code, refuse: you would open your account to their device.") }}</p>
+  <form method="post" action="/account/pair">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <input type="hidden" name="code" value="{{ entry.code }}">
+    {% if grantable %}
+    <fieldset class="group"><legend>{{ _("What it may do with your account") }}</legend>
+    {% for s in grantable %}<p><label class="check"><input type="checkbox" name="scope.{{ s }}" checked> {{ _(words[s]) if s in words else s }}</label></p>{% endfor %}
+    </fieldset>
+    {% else %}<p class="error">{{ _("It asks for nothing your account may give. The person who runs the server can approve it.") }}</p>{% endif %}
+    <p class="row">
+      {% if grantable %}<button name="decision" value="approve">{{ _("Approve") }}</button>{% endif %}
+      <button name="decision" value="refuse" class="danger">{{ _("Refuse") }}</button>
+    </p>
+  </form>
+</article>
+{% else %}
+<p class="lede">{{ _("Type the code the device shows.") }}</p>
+<form method="get" action="/account/pair" class="card stack">
+  <label>{{ _("Code") }} <input name="code" maxlength="64" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" required autofocus></label>
+  <button>{{ _("Continue") }}</button>
+</form>
+{% endif %}
+{% endblock %}

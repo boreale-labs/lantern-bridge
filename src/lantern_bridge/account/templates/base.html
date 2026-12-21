@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="{{ htmllang }}" data-theme="{{ 'light' if mode == 'light' else 'dark' }}" data-mode="{{ mode }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="dark light">
+<script src="/account/static/theme.js"></script>
+<title>{% block title %}{{ name }}{% endblock %} · {{ name }}</title>
+<link rel="icon" type="image/svg+xml" href="/account/static/bridge.svg">
+<link rel="stylesheet" href="/account/static/app.css">
+</head>
+<body data-cancel="{{ _('Cancel') }}" data-confirm-label="{{ _('Confirm') }}" data-copy="{{ _('Copy') }}" data-copied="{{ _('Copied') }}" data-show="{{ _('Show') }}" data-hide="{{ _('Hide') }}" data-working="{{ _('Working…') }}">
+<a class="skip" href="#content">{{ _("Skip to content") }}</a>
+<header class="top"><div class="bar">
+  <a class="brand" href="/account"><img src="/account/static/bridge.svg" alt="" width="34" height="34"><span>{{ name }}<small>{{ account.name if account else "Lantern" }}</small></span></a>
+  {% if session %}
+  <nav aria-label="{{ _('Pages') }}">
+    {% for key, href, label in [("account", "/account", _("My account")), ("activity", "/account/activity", _("Activity")), ("pair", "/account/pair", _("Pair a device")), ("security", "/account/security", _("Security"))] %}<a href="{{ href }}"{% if active == key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+  </nav>
+  {% endif %}
+  <div class="tools">
+    <details class="langmenu" data-menu>
+      <summary aria-label="{{ _('Language') }}" title="{{ _('Language') }}">{% for code, _name, flag in languages if code == lang %}<span class="flag" aria-hidden="true">{{ flag }}</span>{% endfor %}<span class="lc">{{ lang.split("-")[0] | upper }}</span></summary>
+      <form method="post" action="/account/lang" class="langs" aria-label="{{ _('Language') }}">
+        <input type="hidden" name="next" value="{{ here }}">
+        {% for code, label, flag in languages %}<button name="lang" value="{{ code }}" lang="{{ code }}"{% if code == lang %} aria-current="true"{% endif %}><span class="flag" aria-hidden="true">{{ flag }}</span>{{ label }}</button>{% endfor %}
+      </form>
+    </details>
+    {% set next_theme = {"auto": "light", "light": "dark", "dark": "auto"}[mode] %}
+    {% set next_label = {"auto": _("Automatic theme"), "light": _("Light theme"), "dark": _("Dark theme")}[next_theme] %}
+    <form method="post" action="/account/theme" class="theme">
+      <input type="hidden" name="next" value="{{ here }}">
+      <button class="icon cycle" name="theme" value="{{ next_theme }}" aria-label="{{ next_label }}" title="{{ next_label }}" data-mode="{{ mode }}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 4v16"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>
+    </form>
+    {% if session %}<form method="post" action="/account/logout"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="out" aria-label="{{ _('Sign out') }}"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/></svg><span class="txt">{{ _("Sign out") }}</span></button></form>{% endif %}
+  </div>
+</div></header>
+<main id="content" tabindex="-1">
+{% block body %}{% endblock %}
+</main>
+<div id="toasts" role="region" aria-live="polite" aria-label="{{ _('Notifications') }}"></div>
+<footer>{{ name }}{% if server_key %} · {{ _("This server's key") }} <code>{{ server_key }}</code>{% endif %}</footer>
+<script src="/account/static/app.js" defer></script>
+</body>
+</html>

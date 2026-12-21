@@ -56,6 +56,8 @@ class SignInError(Exception):
 class Identity:
     name: str
     groups: tuple[str, ...]
+    #: Who it is for the provider (`sub`): unlike a name, never given to somebody else. Empty for a proxy's header.
+    subject: str = ""
 
 
 def clean_name(value: object) -> str | None:
@@ -129,17 +131,24 @@ class _Attempt:
 class OidcSignIn:
     """One provider: sends the browser to it, and turns its answer into an `Identity`."""
 
-    def __init__(self, oidc: Oidc, secret: str | None, client: httpx.Client | None = None) -> None:
+    def __init__(
+        self, oidc: Oidc, secret: str | None, client: httpx.Client | None = None, pages: str = "/admin"
+    ) -> None:
         self.oidc = oidc
+        self._pages = pages  # where the pages that sign in live: the provider sends the browser back there
         self._secret = secret
         self._client = client or httpx.Client(timeout=TIMEOUT, follow_redirects=False)
         self._lock = threading.Lock()
         self._attempts: dict[str, _Attempt] = {}
         self._discovered: tuple[float, dict[str, Any]] | None = None
 
+    def sibling(self, pages: str) -> OidcSignIn:
+        """The same provider for other pages: their own address to come back to, their own attempts."""
+        return OidcSignIn(self.oidc, self._secret, self._client, pages)
+
     @property
     def redirect_uri(self) -> str:
-        return f"{self.oidc.public_url}/admin/login/oidc/callback"
+        return f"{self.oidc.public_url}{self._pages}/login/oidc/callback"
 
     def _discovery(self) -> dict[str, Any]:
         now = time.monotonic()
@@ -230,7 +239,8 @@ class OidcSignIn:
         )
         if name is None:
             raise SignInError(FAILED, "the provider gave no usable name")
-        return Identity(name, split_groups(groups if groups is not None else info.get(self.oidc.groups_claim)))
+        found = split_groups(groups if groups is not None else info.get(self.oidc.groups_claim))
+        return Identity(name, found, claims["sub"])
 
     def _check(self, claims: dict[str, Any], nonce: str) -> None:
         audience = claims.get("aud")

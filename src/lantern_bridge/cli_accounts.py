@@ -61,12 +61,13 @@ def add_parsers(commands: Any, default_config: Path, config_help: str) -> list[a
 
 
 def run(args: argparse.Namespace) -> int:
-    from lantern.server import SqliteAccounts
     from lantern.server.accounts import AccountError
+
+    from lantern_bridge.accounts import opened
 
     state = args.config.resolve().parent
     try:
-        with SqliteAccounts(state / "accounts.sqlite3") as accounts:
+        with opened(state, args.config) as accounts:
             if args.command == "account":
                 return _account(args, accounts, state)
             return _device(args, accounts, state)
@@ -164,8 +165,10 @@ def _delete(args: argparse.Namespace, state: Path) -> None:
     """Deletes through the server's own code, so that the saves, requests and sync data of the account go too."""
     import dataclasses
 
-    from lantern.server import LanternApp, SqliteAccounts
+    from lantern.server import LanternApp
 
+    from lantern_bridge.account.store import PeopleStore
+    from lantern_bridge.accounts import BridgeAccounts
     from lantern_bridge.config import AerofoilSource, load, save
     from lantern_bridge.runtime import Runtime
     from lantern_bridge.upstream import BridgeLibrary
@@ -174,7 +177,7 @@ def _delete(args: argparse.Namespace, state: Path) -> None:
     library = BridgeLibrary(base="/api/lantern")
     runtime = Runtime(config, state, library)
     try:
-        with SqliteAccounts(state / "accounts.sqlite3") as accounts:
+        with BridgeAccounts(state / "accounts.sqlite3", PeopleStore(state / "people.json"), runtime.diary) as accounts:
             lantern = LanternApp(
                 library,
                 uid=config.uid,

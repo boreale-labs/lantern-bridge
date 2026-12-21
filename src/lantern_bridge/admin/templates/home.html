@@ -28,7 +28,7 @@ a{color:var(--link)}
 <p>{{ _("This is a Lantern server.") }}</p>
 <p><span class="pill {{ status }}" role="status">{% if status == "ok" %}{{ _("Running") }}{% elif status == "warn" %}{{ _("Running, with a warning") }}{% else %}{{ _("Not working right now") }}{% endif %}</span></p>
 <p>{{ _("Add its address in a Lantern-compatible app on your console to browse and download the library.") }}</p>
-{% if admin %}<a class="go" href="/admin/">{{ _("Open the administration") }}</a>{% endif %}
+{% if account %}<a class="go" href="/account">{{ _("My account") }}</a> {% endif %}{% if admin %}<a class="go" href="/admin/">{{ _("Open the administration") }}</a>{% endif %}
 </main>
 </body>
 </html>

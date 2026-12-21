@@ -106,6 +106,8 @@ class AeroSaves:
         self.inner = FileSaveStore(folder)
         self.logins, self.ledger, self.every = logins, ledger, every
         self._seen: dict[str, float] = {}
+        #: Told of each backup an account's device sent (never of one brought over from the AeroFoil).
+        self.kept: Callable[[str, Save], object] | None = None
 
     # Mirroring.
 
@@ -188,6 +190,8 @@ class AeroSaves:
 
     def keep(self, user: str, save: Save, data: bytes) -> None:
         self.inner.keep(user, save, data)
+        if self.kept is not None:
+            self.kept(user, save)
         self._push(user, save, data)
 
     def drop(self, user: str, save_id: str) -> bool:
@@ -219,6 +223,8 @@ class AeroSaves:
     def keep_upload(self, upload_id: str, save: Save) -> None:
         session = self.inner.upload(upload_id)
         self.inner.keep_upload(upload_id, save)
+        if session is not None and self.kept is not None:
+            self.kept(session.user, save)
         ref = self.inner.archive(session.user, save.save_id) if session is not None else None
         if session is not None and ref is not None:
             self._push(session.user, save, _bytes(ref))
@@ -240,6 +246,8 @@ class AeroRequests:
 
     def __init__(self, logins: Logins, ledger: Ledger) -> None:
         self.logins, self.ledger = logins, ledger
+        #: Told of each request an account made.
+        self.asked: Callable[[StoredRequest], object] | None = None
 
     @staticmethod
     def _row(r: tuple[object, ...]) -> StoredRequest:
@@ -287,6 +295,8 @@ class AeroRequests:
             request.reason,
             asked,
         )
+        if self.asked is not None:
+            self.asked(request)
 
     def set_status(
         self, request_id: str, status: str, *, reason: str | None = None, updated: str | None = None

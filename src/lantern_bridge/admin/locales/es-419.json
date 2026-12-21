@@ -42,5 +42,13 @@
  "Only a repository of github.com can be added.": "Solo se puede agregar un repositorio de github.com.",
  "The releases of GitHub repositories, served to devices as homebrew: the bridge reads the latest release of each, keeps its .nro or .zip, and serves it again by itself when a newer one comes out. Only public repositories are read.": "Las releases de repositorios de GitHub, servidas a los dispositivos como homebrew: el bridge lee la última release de cada uno, conserva su .nro o su .zip y lo vuelve a servir solo cuando sale una más reciente. Solo se leen repositorios públicos.",
  "The repository is added: its latest release is read in a moment.": "El repositorio se agregó: su última release se leerá en un momento.",
- "The repository is removed.": "El repositorio se eliminó."
+ "The repository is removed.": "El repositorio se eliminó.",
+ "Administer the server from an app": "Administrar el servidor desde una app",
+ "Did your browser warn you about this address? Then do not type a password: ask the person who runs the server for an invitation code, or to approve your device.": "¿Su navegador le advirtió sobre esta dirección? Entonces no ingrese ninguna contraseña: pida a la persona que gestiona el servidor un código de invitación o que apruebe su dispositivo.",
+ "This address is not encrypted (http): a password typed here could be read on the network.": "Esta dirección no está cifrada (http): una contraseña ingresada aquí podría leerse en la red.",
+ "This link has expired or was already used. Ask for a new one.": "Este enlace venció o ya se usó. Pida uno nuevo.",
+ "You are not on an https address, so the bridge cannot write the whole link: the person opens /account/first at the server's https address and types this code.": "No está en una dirección https, así que el puente no puede escribir el enlace completo: la persona abre /account/first en la dirección https del servidor y ingresa este código.",
+ "You are signed in. Next time, sign in the same way.": "Inició sesión. La próxima vez, hágalo de la misma manera.",
+ "Your account is frozen: it cannot add a device.": "Su cuenta está congelada: no puede agregar un dispositivo.",
+ "Your account on this server: your devices, what they did, and a new one to add.": "Su cuenta en este servidor: sus dispositivos, lo que hicieron y uno nuevo que agregar."
 }

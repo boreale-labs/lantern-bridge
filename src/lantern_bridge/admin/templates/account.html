@@ -21,6 +21,25 @@
   <p class="muted">{{ _("A frozen account can do nothing for now: its devices stay paired and are answered as frozen until you thaw it.") }}</p>
   {% if account.state == "frozen" %}<button name="state" value="active">{{ _("Thaw") }}</button>{% else %}<button name="state" value="frozen" class="ghost" data-confirm="{{ _('Freeze this account? Its devices can do nothing until you thaw it.') }}">{{ _("Freeze") }}</button>{% endif %}
 </form>
+{% if editable and access is not none %}
+<section class="card" id="access">
+  <h2>{{ _("Its own pages") }}</h2>
+  <p class="muted">{{ _("With a link you give, the person signs in at /account: they see their devices and activity, and approve a new device for themselves within the rights above. They could pair a device again under another name, so put a limit on the account rather than on one device.") }}</p>
+  {% if link %}
+  <p class="good" role="status">{{ _("Give this link to the person, and to nobody else: it opens the account once, within seven days, and is not shown again.") }}</p>
+  {% if link[0] %}<p><code>{{ link[0] }}</code> <button type="button" class="link" data-copy-text="{{ link[0] }}">{{ _("Copy") }}</button></p>
+  {% else %}<p>{{ _("You are not on an https address, so the bridge cannot write the whole link: the person opens /account/first at the server's https address and types this code.") }}</p>
+  <p><code>{{ link[1] }}</code> <button type="button" class="link" data-copy-text="{{ link[1] }}">{{ _("Copy") }}</button></p>{% endif %}
+  {% endif %}
+  <p>{% if access.password %}<span class="pill ok">{{ _("password set") }}</span> {% endif %}{% if access.sso is not none %}<span class="pill ok">{{ _("Single sign-on") }}: {{ access.sso }}</span> {% endif %}{% if access.link %}<span class="pill wait">{{ _("link not used yet") }}</span> {% endif %}{% if not access.any and not access.link %}<span class="pill">{{ _("no access") }}</span>{% endif %}</p>
+  <form method="post" action="/admin/accounts/{{ account.name }}/access" class="row">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <button name="do" value="link">{{ _("Make a link") }}</button>
+    {% if access.any or access.link %}<button name="do" value="remove" class="ghost" data-confirm="{{ _('Take the access to its own pages away? Its devices stay paired.') }}">{{ _("Remove the access") }}</button>{% endif %}
+  </form>
+  <p class="dim small">{{ _("A new link also serves when the password is forgotten.") }}</p>
+</section>
+{% endif %}
 <h2>{{ _("Devices") }}</h2>
 <div class="scroll"><table>
   <thead><tr><th>{{ _("Device") }}</th><th>{{ _("Scopes") }}</th><th>{{ _("Paired") }}</th><th>{{ _("Last used") }}</th></tr></thead>

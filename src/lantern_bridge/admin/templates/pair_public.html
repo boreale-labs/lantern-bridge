@@ -17,6 +17,7 @@ h1{margin:16px 0 4px;font-size:1.5rem}
 p{margin:8px 0;color:var(--mute)}
 code{font:600 1.35rem ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;color:var(--fg);overflow-wrap:anywhere}
 .go{display:inline-block;margin-top:16px;padding:10px 20px;border-radius:10px;background:var(--link);color:var(--bg);font-weight:600;text-decoration:none}
+.other{color:var(--link)}
 </style>
 </head>
 <body>
@@ -26,7 +27,7 @@ code{font:600 1.35rem ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em
 {% if invitation %}
 <p>{{ _("This is an invitation to this server. In a Lantern app on your device, add this server and type this code:") }}</p>
 <p><code>{{ code }}</code></p>
-{% elif onward %}
+{% elif onward or account %}
 <p>{{ _("A device asks to use this server. Sign in to see it, then approve or refuse it.") }}</p>
 {% if code %}<p><code>{{ code }}</code></p>{% endif %}
 {% else %}
@@ -37,7 +38,8 @@ code{font:600 1.35rem ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em
 {% if server_key %}<p>{{ _("This server's key") }}</p>
 <p><code class="key">{{ server_key }}</code></p>
 <p>{{ _("Your device must show the same key. If it does not, stop there.") }}</p>{% endif %}
-{% if onward and not invitation %}<p><a class="go" href="{{ onward }}">{{ _("Continue") }}</a></p>{% endif %}
+{% if account and not invitation %}<p><a class="go" href="{{ account }}">{{ _("Sign in with my account") }}</a></p>{% if onward %}<p><a class="other" href="{{ onward }}">{{ _("I run this server") }}</a></p>{% endif %}
+{% elif onward and not invitation %}<p><a class="go" href="{{ onward }}">{{ _("Continue") }}</a></p>{% endif %}
 </main>
 </body>
 </html>
