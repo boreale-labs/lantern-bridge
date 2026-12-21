@@ -1836,6 +1836,18 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 users=[u.name for u in accounts.users()],
                 error=admin.tr(request)("Choose a preset from the list."),
             )
+        if presets.holds_more_than(user.scopes, session.role):
+            # a device paired to such an account would hold a scope its approver may not give
+            return admin.page(
+                request,
+                "pairings.html",
+                session,
+                status=403,
+                active="pairings",
+                waiting=desk.waiting(),
+                users=[u.name for u in accounts.users()],
+                error=admin.tr(request)("This account holds a scope that only an administrator may change."),
+            )
         granted = desk.approve(entry, user.name)
         log.info("pairing of %s approved for %s: %s", entry.device, user.name, ", ".join(granted) or "no scope")
         admin.runtime.history.event("paired", user.name, entry.device[:64], actor=session.name)
@@ -2938,6 +2950,11 @@ def mount(app: FastAPI, admin: Admin) -> None:
         user = ensure_account(accounts, name, fields.get("preset", "full"), session.name)
         if user is None:
             return invitations_page(request, session, 400, t("Choose a preset from the list."))
+        if presets.holds_more_than(user.scopes, session.role):
+            # an invitation hands its holder the account's scopes: not more than its author may give
+            return invitations_page(
+                request, session, 403, t("This account holds a scope that only an administrator may change.")
+            )
         until = (datetime.now(UTC) + timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
         note = fields.get("note", "").strip()[:200] or None
         invitation = accounts.create_invitation(user.name, user.scopes, until, devices, note=note)
