@@ -58,6 +58,45 @@ jobs:
           done
           test "$status" = healthy || { echo "::error::the image's HEALTHCHECK says $status"; exit 1; }
           docker rm --force bridge
+      # The hybrid post-quantum TLS exchange (SPEC.md § 2, L-2-12): the bridge's outgoing
+      # connections (httpx, over the image's Python and its Alpine OpenSSL) must offer
+      # X25519MLKEM768. A server of the same image's openssl that takes nothing else shows it:
+      # a client offering only X25519 is refused (the control), the bridge's stack is not.
+      - name: The image offers the hybrid post-quantum TLS exchange
+        run: |
+          set -eu
+          docker run --detach --name pq-server --network host --user root --entrypoint sh lantern-bridge:ci -c '
+            apk add --no-cache openssl >/dev/null &&
+            openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 -subj /CN=localhost \
+              -keyout /tmp/key.pem -out /tmp/cert.pem 2>/dev/null &&
+            openssl version >&2 &&
+            exec openssl s_server -accept 127.0.0.1:8443 -cert /tmp/cert.pem -key /tmp/key.pem \
+              -tls1_3 -groups X25519MLKEM768 -www'
+          for _ in $(seq 1 60); do
+            docker logs pq-server 2>&1 | grep -q '^ACCEPT' && break
+            sleep 1
+          done
+          docker logs pq-server 2>&1 | grep -q '^ACCEPT' || { docker logs pq-server; echo "::error::the hybrid-only server did not start"; exit 1; }
+          docker logs pq-server 2>&1 | head -n 1
+          docker run --rm --network host --entrypoint python lantern-bridge:ci -c '
+          import ssl
+          import httpx
+
+          url = "https://127.0.0.1:8443/"
+          answer = httpx.get(url, verify=False, timeout=10)
+          assert answer.status_code == 200, answer.status_code
+          control = ssl.create_default_context()
+          control.check_hostname = False
+          control.verify_mode = ssl.CERT_NONE
+          control.set_ecdh_curve("X25519")
+          try:
+              httpx.get(url, verify=control, timeout=10)
+          except httpx.TransportError:
+              print("hybrid exchange: offered by the bridge stack, refused for X25519 alone")
+          else:
+              raise SystemExit("a client offering X25519 alone reached a hybrid-only server")
+          '
+          docker rm --force pq-server
       - name: Container logs
         if: failure()
         run: docker logs bridge || true
