@@ -33,6 +33,8 @@
  "Address that gets a text when a source stops or a new version is out (optional)": "來源停止或有新版本時接收簡訊的位址（選填）",
  "A plain-text POST with a title and a priority, as ntfy reads it. No path and no title of your library is in it. A failed call is not repeated.": "純文字 POST，附標題與優先順序，格式同 ntfy 所讀。其中不含媒體庫的路徑或標題。呼叫失敗不會重試。",
  "Backup restored": "備份已還原",
+ "Index rebuilt": "索引已重建",
+ "Index damaged": "索引已損毀",
  "Download as CSV": "下載為 CSV",
  "Download as JSON": "下載為 JSON",
  "Files changed": "檔案已變更",

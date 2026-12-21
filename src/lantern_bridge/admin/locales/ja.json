@@ -33,6 +33,8 @@
  "Address that gets a text when a source stops or a new version is out (optional)": "ソースが停止したときや新バージョンが出たときにテキストを受け取るアドレス（任意）",
  "A plain-text POST with a title and a priority, as ntfy reads it. No path and no title of your library is in it. A failed call is not repeated.": "ntfy が読み取る形式で、タイトルと優先度を付けたプレーンテキストの POST を送ります。ライブラリのパスやタイトルは含まれません。失敗した呼び出しは再試行しません。",
  "Backup restored": "バックアップを復元しました",
+ "Index rebuilt": "インデックスを再構築しました",
+ "Index damaged": "インデックスが破損しています",
  "Download as CSV": "CSV でダウンロード",
  "Download as JSON": "JSON でダウンロード",
  "Files changed": "ファイルの変更",

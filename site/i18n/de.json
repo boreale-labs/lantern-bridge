@@ -138,5 +138,7 @@
   "shots_console": "Eine Konsole: ihr Konto, ihre Rechte, ihre Altersgrenze und der Fingerabdruck ihres Schlüssels.",
   "shots_operators": "Operatoren: wer sich an den Seiten anmeldet, und mit welcher Rolle.",
   "faq_7_q": "Findet meine Konsole die Bridge von selbst?",
-  "faq_7_a": "Ja, im selben Netz: Die Bridge antwortet auf das „Wer ist da?“ von Lantern und kündigt sich per DNS-SD (_lantern._tcp) an, sodass die Apps sie ohne eingetippte Adresse auflisten. Sie nennt nur Namen und UID; ein Client vertraut ihr weiterhin nur über TLS und Kopplung. Hinter einem Reverse-Proxy setzt man announce_port auf den HTTPS-Port des Proxys (standardmäßig 443); in einem Container braucht die Ankündigung das Host-Netzwerk. Abschalten mit announce = false."
+  "faq_7_a": "Ja, im selben Netz: Die Bridge antwortet auf das „Wer ist da?“ von Lantern und kündigt sich per DNS-SD (_lantern._tcp) an, sodass die Apps sie ohne eingetippte Adresse auflisten. Sie nennt nur Namen und UID; ein Client vertraut ihr weiterhin nur über TLS und Kopplung. Hinter einem Reverse-Proxy setzt man announce_port auf den HTTPS-Port des Proxys (standardmäßig 443); in einem Container braucht die Ankündigung das Host-Netzwerk. Abschalten mit announce = false.",
+  "faq_8_q": "Was, wenn der Index der Hashes beschädigt wird?",
+  "faq_8_a": "Die Bridge prüft ihn beim Start und einmal täglich. Eine beschädigte Datei wird nie ausgeliefert: Sie wird beiseitegelegt (zum Nachsehen aufbewahrt), ein leerer Index wird angelegt und die Dateien werden neu gelesen und gehasht. Journal und Gesundheitsprüfung sagen es."
 }

@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from lantern.server import MemoryLibrary
-from lantern.server.file_index import Entry, SqliteIndex, SyncResult
+from lantern.server.file_index import Entry, SyncResult
 
 from lantern_bridge import __version__
 from lantern_bridge.announce import Announcer
@@ -26,6 +26,7 @@ from lantern_bridge.compress import Compressor
 from lantern_bridge.config import AerofoilSource, Config, FolderSource, OwnfoilSource, ShopSource
 from lantern_bridge.hashing import hash_many, scan_packages, workers
 from lantern_bridge.history import History
+from lantern_bridge.index_check import EVERY, open_sound, problems
 from lantern_bridge.library import Projection
 from lantern_bridge.mqtt import Publisher
 from lantern_bridge.notify import Notifier
@@ -90,7 +91,9 @@ class Runtime:
     def __init__(self, config: Config, state_dir: Path, library: MemoryLibrary) -> None:
         self.config = config
         self.state_dir = state_dir
-        self.index = SqliteIndex(state_dir / "index.sqlite3")
+        self.index, self.index_aside = open_sound(state_dir / "index.sqlite3")
+        self.index_problems: list[str] = []  # what the daily check found wrong in the file being served
+        self._index_checked: float | None = None
         self._nup_cache: dict[tuple[str, str], tuple[tuple[int, int], NupInfo | str]] = {}
         self.roots = {s.id: s.path for s in config.sources if isinstance(s, FolderSource)}
         self.shops = {s.id: self._shop(s) for s in config.sources if isinstance(s, ShopSource)}
@@ -111,6 +114,9 @@ class Runtime:
         self.atlas = Atlas(state_dir / "atlas.json") if config.atlas else None
         self.projection.atlas = self.atlas
         self.history = History(state_dir / "activity.sqlite3")
+        if self.index_aside is not None:
+            log.error("the index was damaged: set aside as %s, rebuilding it", self.index_aside.name)
+            self.history.event("index_rebuilt", detail=f"set aside as {self.index_aside.name}")
         self.notifier = Notifier(config.notify, config.name) if config.notify else None
         if self.notifier is not None:
             self.history.listeners.append(self.notifier.on_event)
@@ -352,6 +358,19 @@ class Runtime:
         self.pulse.bump()
         return done + taken
 
+    def check_index(self, now: float | None = None) -> list[str]:
+        """Check the index file once a day; returns what is wrong (the last answer between two runs)."""
+        now = time.time() if now is None else now
+        if self._index_checked is not None and now - self._index_checked < EVERY:
+            return self.index_problems
+        self._index_checked = now
+        found = problems(self.state_dir / "index.sqlite3")
+        if found and found != self.index_problems:
+            log.error("the index is damaged: %s", "; ".join(found))
+            self.history.event("index_corrupt", detail="; ".join(found))
+        self.index_problems = found
+        return found
+
     def _loop(self) -> None:
         busy = False
         while not self._stop.is_set():
@@ -361,6 +380,7 @@ class Runtime:
                 if scan:
                     self._scanned_at = now
                 busy = self.cycle(scan=scan) > 0
+                self.check_index()
             except Exception:
                 log.exception("a pass failed; trying again")
                 busy = False

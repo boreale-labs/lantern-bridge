@@ -33,6 +33,8 @@
  "Address that gets a text when a source stops or a new version is out (optional)": "소스가 중단되거나 새 버전이 나오면 문자를 받을 주소 (선택)",
  "A plain-text POST with a title and a priority, as ntfy reads it. No path and no title of your library is in it. A failed call is not repeated.": "ntfy가 읽는 형식으로, 제목과 우선순위를 담은 일반 텍스트 POST를 보냅니다. 라이브러리의 경로나 제목은 포함되지 않습니다. 실패한 호출은 다시 시도하지 않습니다.",
  "Backup restored": "백업을 복원했습니다",
+ "Index rebuilt": "인덱스 재구성됨",
+ "Index damaged": "인덱스 손상됨",
  "Download as CSV": "CSV로 다운로드",
  "Download as JSON": "JSON으로 다운로드",
  "Files changed": "파일 변경됨",

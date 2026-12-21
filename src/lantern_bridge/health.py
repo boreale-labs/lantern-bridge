@@ -48,7 +48,12 @@ def run(runtime: Runtime, now: float | None = None) -> list[Check]:
                 checks.append(Check(f"scan:{source.id}", WARN, f"last read {int((now - seen.scanned) // 60)} min ago"))
     try:
         runtime.index.counts()
-        checks.append(Check("index", OK))
+        if runtime.index_problems:
+            checks.append(Check("index", FAIL, f"{runtime.index_problems[0]}; restart the bridge to rebuild it"))
+        elif runtime.index_aside is not None:
+            checks.append(Check("index", WARN, f"rebuilt after a damage, the old file is {runtime.index_aside.name}"))
+        else:
+            checks.append(Check("index", OK))
     except sqlite3.Error as error:  # a broken database is the one thing to say loudly
         checks.append(Check("index", FAIL, str(error)))
     try:

@@ -146,6 +146,8 @@ _JOURNAL = (
     "pairing_refused",
     "revoked",
     "restored",
+    "index_rebuilt",
+    "index_corrupt",
     "deleted",
     "converted",
     "signin_blocked",

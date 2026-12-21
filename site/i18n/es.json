@@ -138,5 +138,7 @@
   "shots_console": "Una consola: su cuenta, sus derechos, su límite de edad y la huella de su clave.",
   "shots_operators": "Operadores: quién inicia sesión en las páginas, y con qué rol.",
   "faq_7_q": "¿Mi consola encuentra el puente sola?",
-  "faq_7_a": "Sí, en la misma red: el puente responde al «¿quién está ahí?» de Lantern y se anuncia con DNS-SD (_lantern._tcp), así que las apps lo listan sin escribir una dirección. Solo dice su nombre y su uid; un cliente sigue confiando en él solo mediante TLS y el emparejamiento. Detrás de un proxy inverso, pon announce_port con el puerto HTTPS del proxy (443 por defecto); en un contenedor, usa la red del host para que el anuncio salga. Se desactiva con announce = false."
+  "faq_7_a": "Sí, en la misma red: el puente responde al «¿quién está ahí?» de Lantern y se anuncia con DNS-SD (_lantern._tcp), así que las apps lo listan sin escribir una dirección. Solo dice su nombre y su uid; un cliente sigue confiando en él solo mediante TLS y el emparejamiento. Detrás de un proxy inverso, pon announce_port con el puerto HTTPS del proxy (443 por defecto); en un contenedor, usa la red del host para que el anuncio salga. Se desactiva con announce = false.",
+  "faq_8_q": "¿Y si se daña el índice de huellas?",
+  "faq_8_a": "El puente lo comprueba al arrancar y una vez al día. Un archivo dañado nunca se sirve: se aparta (se guarda para que lo mires), se crea un índice vacío y los archivos se leen y se calculan de nuevo. El diario y la salud lo indican."
 }

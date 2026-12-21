@@ -138,5 +138,7 @@
   "shots_console": "Um console: a conta, os direitos, o limite de idade e a impressão digital da chave.",
   "shots_operators": "Operadores: quem entra nas páginas, e com qual papel.",
   "faq_7_q": "O meu console encontra a ponte sozinho?",
-  "faq_7_a": "Sim, na mesma rede: a ponte responde ao «quem está aí?» do Lantern e se anuncia por DNS-SD (_lantern._tcp), então os apps a listam sem digitar um endereço. Ela só diz o nome e o uid; um cliente continua confiando nela apenas por TLS e pelo pareamento. Atrás de um proxy reverso, defina announce_port com a porta HTTPS do proxy (443 por padrão); em um contêiner, use a rede do host para o anúncio sair. Desative com announce = false."
+  "faq_7_a": "Sim, na mesma rede: a ponte responde ao «quem está aí?» do Lantern e se anuncia por DNS-SD (_lantern._tcp), então os apps a listam sem digitar um endereço. Ela só diz o nome e o uid; um cliente continua confiando nela apenas por TLS e pelo pareamento. Atrás de um proxy reverso, defina announce_port com a porta HTTPS do proxy (443 por padrão); em um contêiner, use a rede do host para o anúncio sair. Desative com announce = false.",
+  "faq_8_q": "E se o índice das impressões ficar danificado?",
+  "faq_8_a": "A ponte o verifica na inicialização e uma vez por dia. Um arquivo danificado nunca é servido: é separado (guardado para você ver), um índice vazio é criado e os arquivos são lidos e calculados de novo. O diário e a saúde informam."
 }

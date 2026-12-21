@@ -138,5 +138,7 @@
   "shots_console": "Een console: zijn account, rechten, leeftijdsgrens en de vingerafdruk van zijn sleutel.",
   "shots_operators": "Operators: wie zich bij de pagina's aanmeldt, en met welke rol.",
   "faq_7_q": "Vindt mijn console de brug vanzelf?",
-  "faq_7_a": "Ja, op hetzelfde netwerk: de brug antwoordt op het „wie is er?” van Lantern en kondigt zich aan met DNS-SD (_lantern._tcp), zodat de apps hem tonen zonder dat je een adres intikt. Hij zegt alleen zijn naam en uid; een client vertrouwt hem nog steeds alleen via TLS en koppeling. Achter een reverse proxy zet je announce_port op de HTTPS-poort van de proxy (standaard 443); in een container heb je het hostnetwerk nodig om de aankondiging naar buiten te laten gaan. Uitzetten kan met announce = false."
+  "faq_7_a": "Ja, op hetzelfde netwerk: de brug antwoordt op het „wie is er?” van Lantern en kondigt zich aan met DNS-SD (_lantern._tcp), zodat de apps hem tonen zonder dat je een adres intikt. Hij zegt alleen zijn naam en uid; een client vertrouwt hem nog steeds alleen via TLS en koppeling. Achter een reverse proxy zet je announce_port op de HTTPS-poort van de proxy (standaard 443); in een container heb je het hostnetwerk nodig om de aankondiging naar buiten te laten gaan. Uitzetten kan met announce = false.",
+  "faq_8_q": "Wat als de index van hashes beschadigd raakt?",
+  "faq_8_a": "De bridge controleert hem bij het starten en één keer per dag. Een beschadigd bestand wordt nooit geserveerd: het wordt apart gezet (bewaard om te bekijken), er komt een lege index en de bestanden worden opnieuw gelezen en gehasht. Het logboek en de gezondheidscontrole melden het."
 }

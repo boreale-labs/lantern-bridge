@@ -46,7 +46,7 @@ class Delta:
 @dataclass(frozen=True, slots=True)
 class Event:
     ts: float
-    kind: str  # started, scan, source_down, source_up, update, settings, paired, revoked...
+    kind: str  # started, scan, source_down, source_up, index_corrupt, update, settings, paired...
     subject: str  # a source id or an account, or empty
     detail: str  # short (300 characters at most); never a path or a title
     actor: str = ""  # the operator who did it, from the pages or the command line; empty when the bridge did it itself

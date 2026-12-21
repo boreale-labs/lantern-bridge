@@ -33,6 +33,8 @@
  "Address that gets a text when a source stops or a new version is out (optional)": "Dirección que recibe un mensaje cuando una fuente se detiene o sale una versión nueva (opcional)",
  "A plain-text POST with a title and a priority, as ntfy reads it. No path and no title of your library is in it. A failed call is not repeated.": "Un POST en texto plano con un título y una prioridad, tal como lo lee ntfy. No incluye ninguna ruta ni título de su biblioteca. Una llamada fallida no se repite.",
  "Backup restored": "Copia de seguridad restaurada",
+ "Index rebuilt": "Índice reconstruido",
+ "Index damaged": "Índice dañado",
  "Download as CSV": "Descargar como CSV",
  "Download as JSON": "Descargar como JSON",
  "Files changed": "Archivos modificados",
