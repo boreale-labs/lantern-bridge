@@ -422,3 +422,46 @@ def test_only_the_owner_changes_who_may_reach_the_library_and_the_pages(tmp_path
     assert owner.post("/admin/config/settings", data={**form, "csrf": token, "public": "on"}).status_code == 303
     saved = load(config)
     assert saved.public is True and saved.admin_lan_only is False
+
+
+def test_new_passwords_are_argon2id_and_an_scrypt_entry_is_replaced_at_sign_in(tmp_path: Path) -> None:
+    from lantern_bridge.admin.auth import _SCRYPT, _hash
+
+    salt = b"\x02" * 16
+    old = {
+        "name": "boss",
+        "role": "owner",
+        "salt": salt.hex(),
+        "hash": _hash(PASSWORD, salt, **_SCRYPT),
+        "scrypt": _SCRYPT,
+        "created": 1.0,
+        "future_key": "kept",
+    }
+    path = _file(tmp_path, {"schema": 2, "operators": [old]})
+    store = AdminStore(path)
+    assert store.identify("boss", "not-the-password") is None
+    assert "kdf" not in json.loads(path.read_text(encoding="utf-8"))["operators"][0]  # a wrong password changes nothing
+    assert store.identify("boss", PASSWORD) == "owner"
+    entry = json.loads(path.read_text(encoding="utf-8"))["operators"][0]
+    assert entry["kdf"] == "argon2id" and entry["hash"].startswith("$argon2id$")
+    assert "salt" not in entry and "scrypt" not in entry and entry["future_key"] == "kept"
+    assert PASSWORD not in path.read_text(encoding="utf-8")
+    assert AdminStore(path).identify("boss", PASSWORD) == "owner" and store.identify("ghost", PASSWORD) is None
+
+
+def test_an_entry_of_a_kdf_this_version_does_not_know_opens_nothing(tmp_path: Path) -> None:
+    path = _file(tmp_path, {"schema": 2, "operators": [{"name": "x", "role": "owner", "kdf": "future", "hash": "h"}]})
+    before = path.read_bytes()
+    assert AdminStore(path).identify("x", PASSWORD) is None
+    assert path.read_bytes() == before
+
+
+def test_a_password_change_leaves_an_argon2id_entry_without_scrypt_keys(tmp_path: Path) -> None:
+    path = _file(tmp_path, {"schema": 2, "operators": []})
+    store = AdminStore(path)
+    assert store.create(store.setup_code() or "", "boss", PASSWORD) is None
+    assert store.add("amy", "manager", PASSWORD) is None
+    assert store.set_password("amy", "another-pass-456", None) is None
+    entry = next(e for e in json.loads(path.read_text(encoding="utf-8"))["operators"] if e["name"] == "amy")
+    assert entry["kdf"] == "argon2id" and "salt" not in entry
+    assert store.identify("amy", "another-pass-456") == "manager" and store.identify("amy", PASSWORD) is None
