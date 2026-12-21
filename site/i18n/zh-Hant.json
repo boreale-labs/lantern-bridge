@@ -149,5 +149,8 @@
   "shots_events": "日誌：橋接器發生過的事，依時間由新到舊，附篩選和匯出。",
   "shots_config": "設定：設定檔的每個選項，依區段排列，附搜尋。",
   "shots_phone_overview": "在手機上：總覽，單欄顯示。",
-  "shots_phone_library": "在手機上：媒體庫，篩選項直向排列。"
+  "shots_phone_library": "在手機上：媒體庫，篩選項直向排列。",
+  "ops_title": "運行橋接器",
+  "ops_description": "在正式環境中運行橋接器：強化的安裝、備份與還原、索引、停止回應的來源、更新，以及管理頁面的存取。",
+  "ops_link": "運行方法：運維指南"
 }

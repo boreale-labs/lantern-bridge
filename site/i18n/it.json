@@ -149,5 +149,8 @@
   "shots_events": "Registro: cosa è successo al bridge, dal più recente, con filtri ed esportazione.",
   "shots_config": "Impostazioni: ogni opzione del file di configurazione, per sezioni, con ricerca.",
   "shots_phone_overview": "Su telefono: la panoramica, in una sola colonna.",
-  "shots_phone_library": "Su telefono: la libreria, con i filtri impilati."
+  "shots_phone_library": "Su telefono: la libreria, con i filtri impilati.",
+  "ops_title": "Gestire il ponte",
+  "ops_description": "Come far funzionare il ponte in produzione: installazione irrobustita, backup e ripristino, l'indice, le fonti che smettono di rispondere, gli aggiornamenti e l'accesso alle pagine.",
+  "ops_link": "Come gestirlo: la guida operativa"
 }

@@ -149,5 +149,8 @@
   "shots_events": "Logboek: wat er met de bridge is gebeurd, nieuwste eerst, met filters en export.",
   "shots_config": "Instellingen: elke optie van het configuratiebestand, per onderdeel, met zoekfunctie.",
   "shots_phone_overview": "Op een telefoon: het overzicht, in één kolom.",
-  "shots_phone_library": "Op een telefoon: de bibliotheek, met de filters onder elkaar."
+  "shots_phone_library": "Op een telefoon: de bibliotheek, met de filters onder elkaar.",
+  "ops_title": "De bridge beheren",
+  "ops_description": "Hoe je de bridge in productie draait: een geharde installatie, back-ups en herstel, de index, bronnen die niet meer antwoorden, updates en toegang tot de pagina's.",
+  "ops_link": "Hoe je hem beheert: de bedieningsgids"
 }

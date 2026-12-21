@@ -149,5 +149,8 @@
   "shots_events": "Journal : ce qui est arrivé au pont, du plus récent au plus ancien, avec des filtres et un export.",
   "shots_config": "Réglages : chaque option du fichier de configuration, par sections, avec une recherche.",
   "shots_phone_overview": "Sur téléphone : la vue d'ensemble, en une seule colonne.",
-  "shots_phone_library": "Sur téléphone : la bibliothèque, avec ses filtres empilés."
+  "shots_phone_library": "Sur téléphone : la bibliothèque, avec ses filtres empilés.",
+  "ops_title": "Exploiter le pont",
+  "ops_description": "Comment faire tourner le pont en production : installation durcie, sauvegarde et restauration, index, sources qui ne répondent plus, mises à jour et accès aux pages.",
+  "ops_link": "Comment l'exploiter : le guide d'exploitation"
 }
