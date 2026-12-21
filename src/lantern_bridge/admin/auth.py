@@ -160,7 +160,8 @@ class AdminStore:
 
     @staticmethod
     def _problem(name: str, password: str) -> str | None:
-        if not name or len(name) > 64:
+        # printable: a name goes in the log and in the journal, where a line break would forge a line
+        if not name or len(name) > 64 or not name.isprintable():
             return "Pick a name of 64 characters at most."
         if len(password) < MIN_LENGTH:
             return f"Pick a password of at least {MIN_LENGTH} characters."
