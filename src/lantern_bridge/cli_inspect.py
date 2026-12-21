@@ -20,7 +20,16 @@ def describe(source: pkg.ReadAt, package: pkg.Package) -> dict[str, Any]:
             facts = pkg.cnmt_facts(pkg.read_member(source, package, entry))
         except (pkg.PackageError, OSError) as error:
             facts = {"error": str(error)}
+        if "id" in facts:
+            asked = pkg.system_version_name(pkg.required_system(facts))
+            facts = {**facts, "system_version": asked or "none asked"}
         xml.append({"name": entry.name, "facts": facts})
+    nacp: list[dict[str, Any]] = []
+    for entry in package.of_kind("nacp.xml")[:1]:
+        try:
+            nacp.append({"name": entry.name, "facts": pkg.nacp_facts(pkg.read_member(source, package, entry))})
+        except (pkg.PackageError, OSError) as error:
+            nacp.append({"name": entry.name, "facts": {"error": str(error)}})
     counts: dict[str, int] = {}
     for entry in package.entries:
         counts[entry.kind] = counts.get(entry.kind, 0) + 1
@@ -44,6 +53,7 @@ def describe(source: pkg.ReadAt, package: pkg.Package) -> dict[str, Any]:
             for t in package.tickets
         ],
         "cnmt_xml": xml,
+        "nacp_xml": nacp,
         "cartridge": None
         if package.declared_end is None
         else {"declared_end": package.declared_end, "trimmed": package.trimmed},
@@ -70,12 +80,22 @@ def _text(report: dict[str, Any]) -> str:
         )
     for item in report["cnmt_xml"]:
         lines.append(f"cnmt.xml\t{item['name']}: " + ", ".join(f"{k} {v}" for k, v in item["facts"].items()))
+    for item in report["nacp_xml"]:
+        facts = item["facts"]
+        lines.append(f"nacp.xml\t{item['name']}: display version {facts.get('display_version', 'none')}")
+        lines.extend(
+            f"title\t{t['language'] or '?'}: {t['name']} ({t['publisher'] or 'no publisher'})"
+            for t in facts.get("titles", [])
+        )
+        if facts.get("languages"):
+            lines.append("languages\t" + ", ".join(facts["languages"]))
     exact = "exact" if report["installed_exact"] else "estimated: a NCZ could not be read"
     lines.append(f"installed\t{report['installed_size']} bytes ({exact})")
     lines.extend(f"problem\t{problem}" for problem in report["problems"])
     lines.append("")
     lines.append(
-        "not read: the NCA (and so the name, publisher and icon in them), ticket keys, the keys of NCZ sections."
+        "not read: the NCA (and so the name, publisher and icon in them, unless a *.nacp.xml says them),"
+        " ticket keys, the keys of NCZ sections."
     )
     return "\n".join(lines)
 

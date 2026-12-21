@@ -54,6 +54,7 @@ from lantern_bridge.catalog import FIRST_DOWN, KINDS, SORTS, Catalog, TitleInfo,
 from lantern_bridge.compress import CONVERSIONS
 from lantern_bridge.config import (
     AerofoilSource,
+    BackupPlan,
     Config,
     ConfigError,
     FolderSource,
@@ -66,6 +67,7 @@ from lantern_bridge.config import (
     changes,
     check,
     load,
+    parse_backup,
     parse_mqtt,
     parse_text,
     parse_webhook,
@@ -152,6 +154,8 @@ _JOURNAL = (
     "pairing_refused",
     "revoked",
     "restored",
+    "backup_done",
+    "backup_failed",
     "index_rebuilt",
     "index_corrupt",
     "deleted",
@@ -2204,6 +2208,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 prefill={},
                 can_undo=False,
                 atlas_info=None,
+                backups=None,
                 updates=None,
                 preview=None,
                 imported="",
@@ -2238,6 +2243,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             prefill=draft or {},
             can_undo=admin.previous_path.exists(),
             atlas_info=admin.runtime.atlas,
+            backups=admin.runtime.backups,
             updates=admin.runtime.updates,
             preview=preview,
             imported=imported,
@@ -2431,6 +2437,27 @@ def mount(app: FastAPI, admin: Admin) -> None:
             headers=_HEADERS,
             background=BackgroundTask(Path(scratch.name).unlink, missing_ok=True),
         )
+
+    @router.post("/config/backup/schedule")
+    async def config_backup_schedule(request: Request) -> Response:
+        def edit(config: Config, f: dict[str, str]) -> str | None:
+            try:
+                hour = int(f.get("hour", "3") or 3)
+                keep = int(f.get("keep", "7") or 7)
+            except ValueError as error:
+                raise ConfigError("the hour and the number to keep are numbers") from error
+            plan = BackupPlan(
+                enabled="enabled" in f,
+                every=f.get("every", "daily"),
+                hour=hour,
+                keep=keep,
+                directory=f.get("directory", "").strip() or None,
+                extra=config.backup.extra,
+            )
+            config.backup = parse_backup(plan.table())
+            return None
+
+        return await change(request, edit, "saved")
 
     @router.post("/config/mqtt")
     async def config_mqtt(request: Request) -> Response:

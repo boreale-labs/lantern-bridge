@@ -215,3 +215,99 @@ def test_a_file_hashed_before_its_facts_were_kept_is_read_at_a_later_pass(tmp_pa
     runtime.cycle(batch=30, scan=False)
     runtime.browser.forget()
     assert [i.kind for i in runtime.browser.catalog().issues()] == ["name_conflict"]
+
+
+NACP = (
+    b"<Application><Title><Language>AmericanEnglish</Language><Name>Harbor &amp; Co</Name>"
+    b"<Publisher>Fjord Works</Publisher></Title><Title><Language>French</Language><Name>Port</Name>"
+    b"<Publisher/></Title><SupportedLanguage>AmericanEnglish</SupportedLanguage>"
+    b"<SupportedLanguage>French</SupportedLanguage><SupportedLanguage>French</SupportedLanguage>"
+    b"<DisplayVersion>1.3.0</DisplayVersion></Application>"
+)
+XML_SYSTEM = (
+    b"<ContentMeta><Type>Application</Type><Id>0x0100abcd00010000</Id><Version>0</Version>"
+    b"<RequiredDownloadSystemVersion>0</RequiredDownloadSystemVersion>"
+    b"<RequiredSystemVersion>%d</RequiredSystemVersion></ContentMeta>"
+)
+SYSTEM_18_1_0 = (18 << 26) | (1 << 20)
+
+
+def test_a_nacp_xml_gives_the_version_people_read(tmp_path: Path) -> None:
+    path = write(tmp_path, "Game [0100ABCD00010000][v0].nsp", [("a.nacp.xml", NACP), ("x.nca", NCA)])
+    found = identity(path)
+    assert found is not None and found.version_name == "1.3.0"
+
+
+def test_a_dlc_does_not_take_a_display_version(tmp_path: Path) -> None:
+    path = write(tmp_path, "Add-on [0100ABCD00011001][v0].nsp", [("a.nacp.xml", NACP), ("x.nca", NCA)])
+    found = identity(path)
+    assert found is not None and found.type == "dlc" and found.version_name is None
+
+
+def test_the_nacp_is_kept_and_read_back(tmp_path: Path) -> None:
+    path = write(tmp_path, "Game [0100ABCD00010000][v0].nsp", [("a.nacp.xml", NACP), ("x.nca", NCA)])
+    got = facts.read(path)
+    assert got.nacp["display_version"] == "1.3.0" and got.nacp["languages"] == ["AmericanEnglish", "French"]
+    assert got.nacp["titles"][0] == {"language": "AmericanEnglish", "name": "Harbor & Co", "publisher": "Fjord Works"}
+    assert facts.Facts.load(got.dump()) == got
+
+
+def test_a_record_kept_before_the_nacp_existed_reads_as_empty() -> None:
+    old = '{"tickets":[],"xml":[],"installed_size":5,"installed_exact":true,"min_system":null,"problems":[]}'
+    loaded = facts.Facts.load(old)
+    assert loaded is not None and loaded.nacp == {}
+
+
+@pytest.mark.parametrize(
+    "hostile",
+    [
+        b"<DisplayVersion>" + b"9" * 5000 + b"</DisplayVersion>",
+        b"<Title>" * 5000,
+        b"<Title><Name>" + b"\x00\x07x" * 500 + b"</Name></Title>",
+        b"<!DOCTYPE a [<!ENTITY x '" + b"y" * 100 + b"'>]><DisplayVersion>&x;&x;</DisplayVersion>",
+        b"\xff\xfe<DisplayVersion>\xc3\x28</DisplayVersion>",
+    ],
+)
+def test_a_hostile_nacp_gives_bounded_plain_text(hostile: bytes) -> None:
+    found = pkg.nacp_facts(hostile)
+    assert len(found.get("display_version", "")) <= 200  # type: ignore[arg-type]
+    assert len(found.get("titles", [])) <= 16  # type: ignore[arg-type]
+    for title in found.get("titles", []):  # type: ignore[attr-defined]
+        assert title["name"].isprintable() and len(title["name"]) <= 200
+    assert "&x;" not in str(found) or "y" * 100 not in str(found)  # an entity is never expanded
+
+
+def test_the_system_version_is_read_from_its_number() -> None:
+    assert pkg.system_version_name(SYSTEM_18_1_0) == "18.1.0"
+    assert pkg.system_version_name((9 << 26) | (2 << 20) | (3 << 16) | 77) == "9.2.3"
+    assert pkg.system_version_name(0) is None
+    assert pkg.system_version_name(2**32) is None and pkg.system_version_name(-1) is None
+
+
+def test_the_xml_states_the_system_version_exactly(tmp_path: Path) -> None:
+    path = write(
+        tmp_path, "Game [0100ABCD00010000][v0].nsp", [("a.cnmt.xml", XML_SYSTEM % SYSTEM_18_1_0), ("x.nca", NCA)]
+    )
+    found = identity(path)
+    assert found is not None and found.system == "18.1.0" and found.system_exact
+
+
+def test_without_an_xml_a_ticket_gives_a_floor_that_is_not_exact(tmp_path: Path) -> None:
+    path = write(tmp_path, "Game [0100ABCD00010000][v0].nsp", [("t.tik", ticket(rights(15))), ("x.nca", NCA)])
+    found = identity(path)
+    assert found is not None and found.system == pkg.SYSTEM_VERSION_OF_GENERATION[15] and not found.system_exact
+
+
+def test_a_package_that_says_no_system_version_has_none(tmp_path: Path) -> None:
+    path = write(tmp_path, "Game [0100ABCD00010000][v0].nsp", [("x.nca", NCA)])
+    found = identity(path)
+    assert found is not None and found.system is None
+
+
+def test_the_system_version_is_not_served_as_a_token(tmp_path: Path) -> None:
+    """`requires` stays what the spec lists (Annex A): the system version waits for its token (D4)."""
+    path = write(
+        tmp_path, "Game [0100ABCD00010000][v0].nsp", [("a.cnmt.xml", XML_SYSTEM % SYSTEM_18_1_0), ("x.nca", NCA)]
+    )
+    found = identity(path)
+    assert found is not None and found.requires == ()
