@@ -32,7 +32,7 @@ from datetime import UTC, datetime, timedelta
 from importlib import resources
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlsplit
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response, StreamingResponse
@@ -501,12 +501,12 @@ class Admin:
         for source in self.config.sources:
             row: dict[str, Any] = {"id": source.id, "kind": type(source).__name__.removesuffix("Source").lower()}
             if isinstance(source, ShopSource):
-                row["address"] = re.sub(r"//[^/@]*@", "//", source.url)
+                # the host only: a shop's path may hold the secret it wants, and this file is meant to be shared
+                parts = urlsplit(source.url)
+                row["address"] = f"{parts.scheme}://{parts.hostname}{f':{parts.port}' if parts.port else ''}/"
                 row["user_set"] = source.user is not None
                 row["password_env"] = source.password_env
                 row["password_set"] = source.password_env in os.environ if source.password_env else None
-            else:
-                row["path"] = str(source.path)
             if isinstance(source, AerofoilSource):
                 row["logins"] = len(source.logins)
             sources.append(row)
@@ -524,10 +524,13 @@ class Admin:
             "remote_rate": self.config.remote_rate,
             "sources": sources,
             "state": {k: v for k, v in state.items() if k != "sources"},
-            "source_states": state["sources"],
+            "source_states": [
+                {**{k: v for k, v in row.items() if k not in ("path", "error")}, "failed": bool(row["error"])}
+                for row in state["sources"]
+            ],
             "restart_needed": self.restart_needed(),
             "recent_problems": [
-                {"time": line.time, "level": line.level, "message": line.message}
+                {"time": line.time, "level": line.level}  # not the message: it names files and addresses
                 for line in self.ring.since(0, "WARNING", limit=200)
             ],
         }
