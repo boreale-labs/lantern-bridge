@@ -732,5 +732,10 @@
  "Players": "プレイヤー数",
  "Languages": "言語",
  "Icon": "アイコン",
- "Banner": "バナー"
+ "Banner": "バナー",
+ "Newest version known": "既知の最新バージョン",
+ "update out": "アップデートあり",
+ "Newer versions exist than the library holds": "ライブラリにあるものより新しいバージョンがあります",
+ "The library holds up to v{version}; titledb lists {count} versions, through Atlas": "ライブラリは v{version} まで保有。titledb は Atlas 経由で {count} 件のバージョンを掲載",
+ "Edition of the game Atlas knows as": "Atlas が次の ID で把握しているゲームのエディション:"
 }

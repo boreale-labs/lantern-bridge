@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 
 from lantern.server.file_index import SqliteIndex
 
+from lantern_bridge.atlas import Latest
 from lantern_bridge.identify import SWITCH_1, SWITCH_2, console_of
 from lantern_bridge.library import Projection
 from lantern_bridge.nup import identify_row
@@ -52,6 +53,18 @@ class TitleInfo:
     name: str
     files: list[FileInfo] = field(default_factory=list)
     genres: list[str] = field(default_factory=list)
+    #: The newest version titledb knows of the game (Atlas's ``versions.json``), when it lists any.
+    known: Latest | None = None
+
+    @property
+    def update_exists(self) -> bool:
+        """Atlas knows a version newer than any the library holds (a game with no base or update here is
+        not asked: its files are a different matter)."""
+        return (
+            self.known is not None
+            and (self.count("base") + self.count("update")) > 0
+            and self.known.version > self.latest
+        )
 
     @property
     def console(self) -> str | None:
@@ -276,6 +289,7 @@ def build(index: SqliteIndex, projection: Projection) -> Catalog:
         sheet = projection.title(title_id)
         title.name = (sheet.name if sheet is not None and sheet.name else None) or bases.get(title_id) or title.name
         title.genres = list(sheet.genres or []) if sheet is not None else []
+        title.known = projection.atlas.latest(title_id) if projection.atlas is not None else None
         title.files.sort(key=lambda f: (TYPES.index(f.type), f.version, f.source, f.path))
     return Catalog(titles)
 

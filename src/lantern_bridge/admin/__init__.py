@@ -1506,6 +1506,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             hints=convert_hints(title),
             compress_status=admin.runtime.compressor.status() if admin.runtime.compressor is not None else "no_tool",
             atlas=admin.runtime.atlas.get(title.title_id) if admin.runtime.atlas is not None else None,
+            edition_of=admin.runtime.atlas.edition_of(title.title_id) if admin.runtime.atlas is not None else None,
             message=admin.tr(request)(_DONE[done]) if done else None,
         )
 

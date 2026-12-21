@@ -135,7 +135,8 @@ def test_the_default_address_is_jsdelivr_with_github_as_the_fallback(tmp_path: P
     seen: list[str] = []
 
     def answer(request: httpx.Request) -> httpx.Response:
-        seen.append(request.url.host)
+        if request.url.path.endswith("/games.json"):  # the small files beside it are tested below
+            seen.append(request.url.host)
         if request.url.host == "cdn.jsdelivr.net":
             return httpx.Response(503)
         return httpx.Response(200, content=json.dumps(DOC).encode(), headers={"etag": '"gh"'})
@@ -147,7 +148,8 @@ def test_the_default_address_is_jsdelivr_with_github_as_the_fallback(tmp_path: P
     requests: list[httpx.Request] = []
 
     def refuse(request: httpx.Request) -> httpx.Response:
-        requests.append(request)
+        if request.url.path.endswith("/games.json"):
+            requests.append(request)
         return httpx.Response(503)
 
     atlas._client = httpx.Client(transport=httpx.MockTransport(refuse))
@@ -163,12 +165,14 @@ def test_an_address_the_operator_chose_has_no_fallback(tmp_path: Path) -> None:
 
 
 def test_refresh_keeps_a_copy_and_asks_again_politely(tmp_path: Path) -> None:
-    seen: list[httpx.Request] = []
-    atlas = _atlas(tmp_path, _transport(seen=seen))
+    everything: list[httpx.Request] = []
+    atlas = _atlas(tmp_path, _transport(seen=everything))
+    seen = everything[:1]
     assert atlas.due() and atlas.refresh() and len(atlas) == 2 and atlas.error is None
     entry = atlas.get(QUEST.lower())
     assert entry is not None and entry.name == "Aurora Quest™"
     assert not atlas.refresh()  # 304: nothing changed
+    seen = [r for r in everything if r.url.path.endswith("/games.json")]
     assert seen[1].headers["if-none-match"] == '"v1"' and not atlas.due()
     again = _atlas(tmp_path, _transport(status=500))  # a new process starts from the copy on disk
     assert len(again) == 2 and again.get(QUEST) is not None and again.fetched is not None
