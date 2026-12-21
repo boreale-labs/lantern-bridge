@@ -14,12 +14,12 @@ import time
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
-from lantern._generated.models import App, AppIncludes, Image, Title
+from lantern._generated.models import App, AppIncludes, Image, Players, Title
 from lantern.server.file_index import Row, SqliteIndex
 from lantern.server.files import FileRef
 from lantern.server.library import MemoryLibrary
 
-from lantern_bridge.atlas import Atlas, genres_of
+from lantern_bridge.atlas import Atlas, Entry, genres_of
 from lantern_bridge.identify import Identity
 from lantern_bridge.nup import identify_row, is_first_part, part_files, read_parts
 from lantern_bridge.sources.ownfoil import Ownfoil, Picture, Sheet
@@ -36,6 +36,15 @@ def _names(names: Sequence[str]) -> str | None:
 
 def _tags(labels: Sequence[str]) -> list[str]:
     return [label[:64] for label in labels[:32]]
+
+
+def _players(known: Entry | None) -> Players | None:
+    """The players Atlas's modes say (SPEC.md § 7.1); nothing when they say none."""
+    found = known.players if known is not None else None
+    if found is None:
+        return None
+    fewest, most, online = found
+    return Players(min=fewest, max=most, online=online)
 
 
 class Projection:
@@ -195,8 +204,11 @@ class Projection:
                 name=known.name,
                 developer=_names(known.developers),
                 publisher=_names(known.publishers),
+                release=known.release,
                 genres=genres_of(known.genres) or None,
-                tags=_tags(known.genres) or None,
+                tags=_tags(known.tags) or None,
+                players=_players(known),
+                atlas=known.qid,
             )
         _, source, sheet = min(found, key=lambda f: f[0])
         shots = [image for p in sheet.screenshots if (image := self._image(source, p)) is not None]
@@ -208,9 +220,11 @@ class Projection:
             description=sheet.description,
             developer=sheet.developer or (_names(known.developers) if known else None),
             publisher=sheet.publisher or (_names(known.publishers) if known else None),
-            release=sheet.release,
+            release=sheet.release or (known.release if known else None),
             genres=list(sheet.genres or (genres_of(known.genres) if known else ())) or None,
-            tags=list(sheet.tags or (_tags(known.genres) if known else ())) or None,
+            tags=list(sheet.tags or (_tags(known.tags) if known else ())) or None,
+            players=_players(known),
+            atlas=known.qid if known else None,
             languages=list(sheet.languages) or None,
             icon=self._image(source, sheet.icon),
             banner=self._image(source, sheet.banner),
