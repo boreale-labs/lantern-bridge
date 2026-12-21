@@ -16,6 +16,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import shutil
 import sqlite3
 import tempfile
 import time
@@ -52,7 +53,15 @@ def make(state_dir: Path, config_path: Path, dest: Path, now: float | None = Non
     """Write the archive to `dest`; returns the names it holds."""
     config = load(config_path)
     names = [MANIFEST, CONFIG]
-    with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as archive, tempfile.TemporaryDirectory() as scratch:
+    # The settings (a shop's address may hold its secret) and the index are for the owner: the file is 0600, like the
+    # settings it holds, even when it replaces an older one made with looser rights.
+    fd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    os.chmod(dest, 0o600)
+    with (
+        os.fdopen(fd, "wb") as out,
+        zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive,
+        tempfile.TemporaryDirectory() as scratch,
+    ):
         manifest = {
             "schema": SCHEMA,
             "bridge": {"uid": config.uid, "version": __version__},
@@ -110,7 +119,12 @@ def restore(archive_path: Path, state_dir: Path, config_path: Path) -> list[str]
             target = config_path if name == CONFIG else state_dir / name
             target.parent.mkdir(parents=True, exist_ok=True)
             staging = target.with_name(f".{target.name}.restoring")
-            staging.write_bytes(archive.read(name))
+            # 0600, as the files it replaces were made (the default rights would open the settings to every user)
+            with (
+                archive.open(name) as source,
+                os.fdopen(os.open(staging, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as out,
+            ):
+                shutil.copyfileobj(source, out)
             if target.exists():
                 os.replace(target, target.with_name(f"{target.name}.before-restore"))
             os.replace(staging, target)
