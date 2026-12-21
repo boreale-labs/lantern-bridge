@@ -1,0 +1,287 @@
+# Operar a ponte
+
+Esta página destina-se a quem mantém uma ponte em funcionamento: instalação
+reforçada, contentor, cópias de segurança e restauros, índice, fontes que deixam
+de responder, atualizações, acesso às páginas de administração e as primeiras
+verificações quando algo corre mal. O README diz o que faz cada página; esta
+página diz como manter a ponte a funcionar sem surpresas. As definições estão em
+`config.toml`, na pasta de configuração (`/config` no contentor). Todos os
+exemplos abaixo são predefinições reforçadas: só as alivie de propósito.
+
+Ainda nada foi publicado. A ponte corre a partir de um clone do repositório (ver
+o README), e a imagem é construída pela CI, sem ser publicada.
+
+*A referência é a versão inglesa, [operations.md](operations.md).*
+
+## 1. Instalação reforçada
+
+- **Execute-a com um utilizador sem privilégios.** A imagem corre com o uid e o
+  gid `10001`. A pasta de configuração tem de permitir a escrita a esse
+  utilizador, e nada mais precisa disso:
+  ```sh
+  mkdir -p config && sudo chown 10001:10001 config && chmod 0700 config
+  ```
+- **Monte as bibliotecas só de leitura.** Uma pasta que apenas é lida mantém-se
+  em `:ro`; os hashes são calculados no local. Abra uma pasta a alterações
+  (`writable = true`) apenas quando quiser que as páginas eliminem ou convertam
+  ficheiros.
+- **Restrinja o contentor.** A ponte não escreve em lado nenhum além de
+  `/config`:
+  ```yaml
+  # compose.yaml
+  services:
+    bridge:
+      image: lantern-bridge
+      ports: [ "127.0.0.1:8080:8080" ]   # reached through the proxy below
+      volumes:
+        - ./config:/config
+        - /srv/games:/games:ro
+      read_only: true
+      tmpfs: [ /tmp ]
+      cap_drop: [ ALL ]
+      security_opt: [ "no-new-privileges:true" ]
+      restart: unless-stopped
+  ```
+- **Mantenha-a privada por predefinição.** Deixe `public = false` (a
+  predefinição): todas as rotas da biblioteca exigem então um dispositivo
+  emparelhado. Emparelhe dispositivos com
+  `docker exec <container> lantern-bridge invite` e aprove-os nas páginas.
+  `public = true` destina-se apenas a uma rede de confiança.
+- **Coloque HTTPS à frente.** Sirva as páginas e a biblioteca através de um proxy
+  inverso que termine o TLS. Depois, em `config.toml`:
+  ```toml
+  trusted_proxies = ["172.17.0.0/16"]   # the addresses the proxy connects from
+  admin_hosts = ["bridge.example.org"]  # the name the proxy forwards
+  announce_port = 443                   # the port clients use (the proxy's)
+  ```
+  Descubra o endereço real do proxy no registo da ponte antes de confiar nele.
+  Só os endereços em `trusted_proxies` podem definir `X-Forwarded-For` ou
+  `X-Forwarded-Proto`; mantenha a ponte acessível apenas através do proxy e faça
+  com que este retire esses cabeçalhos dos clientes.
+- **Restrinja as páginas de administração.** `admin_lan_only = true` (a
+  predefinição) limita-as a endereços privados. Acrescente
+  `admin_allow = ["192.168.1.0/24"]` para indicar as redes que utiliza. O proxy
+  em espaço de utilizador do Docker pode apresentar todos os pedidos como vindos
+  do gateway, o que faz com que `admin_allow` não proteja nada; nesse caso, a
+  palavra-passe é a defesa, por isso use uma forte.
+- **Mantenha os segredos no ambiente.** Uma palavra-passe, um token ou um segredo
+  de cliente é lido de uma variável indicada nas definições (`password_env`,
+  `secret_env`), nunca escrito em `config.toml`. Passe as variáveis com
+  `docker run --env-file` ou com o cofre de segredos do seu orquestrador, e
+  mantenha o ficheiro fora da cópia de segurança e do Git.
+- **Deixe desligado o que não usa.** As métricas (`metrics = false`), o anúncio
+  (`announce`), a verificação de atualizações (`update_check`) e o Atlas
+  (`atlas`) são configuráveis. O Atlas está ativo por predefinição e faz um
+  `GET` diário a `raw.githubusercontent.com`; defina `atlas = false` se a ponte
+  não puder contactar nada fora das suas fontes.
+
+### Anúncio atrás do Docker
+
+A ponte anuncia-se por DNS multicast (`_lantern._tcp`) e responde a um datagrama
+UDP na porta 47115. A rede bridge predefinida do Docker mantém ambos dentro do
+contentor, por isso os clientes na rede local não a encontram. Há duas soluções:
+
+1. **Escrever o endereço.** Deixe o anúncio ligado ou desligado, como preferir, e
+   dê aos clientes `https://bridge.example.org`. É a opção reforçada: não é
+   preciso publicar nada na rede local.
+2. **Publicá-la a partir do Avahi do anfitrião.** Mantenha a ponte na rede
+   predefinida e deixe o anfitrião anunciar o serviço. Crie
+   `/etc/avahi/services/lantern.service`:
+   ```xml
+   <?xml version="1.0" standalone='no'?>
+   <!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+   <service-group>
+     <name replace-wildcards="yes">Lantern Bridge on %h</name>
+     <service>
+       <type>_lantern._tcp</type>
+       <port>443</port>
+       <txt-record>uid=…</txt-record>
+       <txt-record>path=…</txt-record>
+       <txt-record>v=…</txt-record>
+     </service>
+   </service-group>
+   ```
+   Preencha os três valores TXT com os que a ponte anuncia (execute
+   `avahi-browse -rt _lantern._tcp` noutra máquina da rede local depois de um
+   primeiro arranque com `network_mode: host`, e copie-os), e depois
+   `systemctl restart avahi-daemon`. O ficheiro é estático: se o uid da ponte
+   mudar, atualize-o. Confirme o resultado com `avahi-browse` antes de contar com
+   ele.
+
+Não use `network_mode: host` na própria ponte só para obter o anúncio: isso
+elimina o isolamento de rede em que assentam as restrições acima.
+
+## 2. Cópia de segurança e restauro
+
+Faça cópia de segurança das definições, do índice (com os hashes já calculados) e
+do histórico de atividade. Os emparelhamentos não estão na cópia, por isso os
+dispositivos voltam a emparelhar depois de um restauro.
+
+- **A partir das páginas:** *Definições › Cópia de segurança* transfere um zip
+  (função de proprietário).
+- **A partir da linha de comandos, com a ponte em execução.** O arquivo fica na
+  pasta de configuração (`./config` no anfitrião), por isso mova-o logo para
+  outro lado. Não contém nenhum segredo: as palavras-passe ficam no ambiente.
+  ```sh
+  docker exec bridge lantern-bridge backup -o /config/backup-$(date +%F).zip
+  mv config/backup-*.zip /srv/backups/
+  ```
+- **Agende-a** em `config.toml`, ou em *Definições › Cópia de segurança
+  agendada*. Desativada por predefinição, porque escreve no disco:
+  ```toml
+  [backup]
+  enabled = true
+  every = "daily"       # or "weekly" (Mondays)
+  hour = 3              # local time of the machine, 0 to 23
+  keep = 7              # archives kept, 1 to 365
+  directory = "backups" # optional; relative to the settings' folder (/config in the container)
+  ```
+  À hora marcada, a ponte escreve `lantern-bridge-backup-YYYYMMDD-HHMMSS.zip`
+  (primeiro como ficheiro oculto `.partial`) e volta a lê-lo tal como um restauro
+  faria: manifesto e `schema`, definições, integridade do zip e
+  `PRAGMA integrity_check` em cada base de dados. Só um arquivo em bom estado é
+  mantido, e só então os mais antigos para além de `keep` são eliminados; nada
+  mais na pasta é alterado. Uma ponte que estivesse desligada à hora marcada faz
+  a cópia em falta quando arranca. Uma falha é repetida uma hora depois e aparece
+  como uma linha `backup_failed` no diário, um aviso `backup` em `/healthz` e um
+  item na vista geral. Num contentor, os arquivos ficam em `./config/backups` no
+  anfitrião: copie-os para fora da máquina (por exemplo, com uma tarefa cron que
+  os mova para `/srv/backups`).
+- **Restaurar:** pare a ponte e restaure o arquivo para o volume de
+  configuração:
+  ```sh
+  docker stop bridge
+  docker run --rm -v ./config:/config lantern-bridge restore /config/backup-2026-12-20.zip
+  docker start bridge
+  ```
+  O restauro recusa um arquivo com um esquema mais recente. Guarda o que
+  substitui ao lado de cada ficheiro como `<name>.before-restore`: assim que a
+  ponte funcionar corretamente, remova esses ficheiros de `/config`.
+- **Teste um restauro** noutra pasta pelo menos uma vez por trimestre: restaure
+  para uma pasta `config` vazia, arranque aí a ponte e verifique a biblioteca e
+  as definições. Uma cópia de segurança que nunca restaurou é uma incógnita.
+
+## 3. Integridade do índice
+
+O índice (`index.sqlite3`) guarda os hashes; voltar a calculá-los para uma
+biblioteca grande demora horas. A ponte verifica-o no arranque e depois uma vez
+por dia com o `quick_check` do SQLite e as regras que as suas linhas têm de
+cumprir.
+
+- Um **ficheiro danificado no arranque** é posto de lado como
+  `index.sqlite3.corrupt-<date>` e reconstruído a partir das fontes. Nada se
+  perde, mas a análise seguinte volta a calcular os hashes. Guarde o ficheiro
+  `.corrupt-*` durante uns dias, caso precise dele, e depois elimine-o.
+- **Danos detetados com a ponte em execução** fazem falhar a verificação de
+  estado (`/healthz` e a vista geral indicam-no). Pare a ponte, faça uma cópia da
+  pasta de configuração e volte a arrancá-la: a verificação de arranque põe de
+  lado o ficheiro danificado.
+- Depois de qualquer restauro ou reconstrução, `lantern-bridge status` mostra o
+  progresso do cálculo dos hashes e `lantern-bridge rehash` volta a calculá-los,
+  para todos os títulos ou só para um (`rehash --title <id>`).
+
+## 4. Fontes que deixam de responder
+
+Uma fonte é verificada em cada análise: uma pasta tem de existir, uma loja tem de
+responder com a sua listagem (lida aproximadamente de cinco em cinco minutos) e
+um AeroFoil tem de aceitar o início de sessão. Uma fonte que se cale aparece em
+quatro sítios, para não ter de vigiar as páginas:
+
+- a vista geral e os pontos do menu (vermelho quando há avaria, âmbar quando
+  convém ver);
+- a verificação de estado (`/healthz` e `lantern-bridge status`);
+- as notificações, se tiver definido um endereço em *Definições* (`notify`): um
+  texto curto quando uma fonte deixa de responder e outro quando volta;
+- o MQTT, se configurado: o tópico `problems` conta as verificações que não estão
+  bem, e `state` indica se cada fonte está ativa ou em baixo.
+
+O que fazer: verifique primeiro a própria fonte (o disco está montado, a loja
+responde a partir do anfitrião da ponte, o início de sessão no AeroFoil ainda
+funciona) e depois consulte o último erro na entrada da fonte em *Fontes*. Uma
+fonte que já não use pode ser removida aí.
+
+O espaço livre no volume de estado também é verificado: o estado passa a aviso
+abaixo de `low_disk_mb` (500 MiB por predefinição) e a falha abaixo de 20 MiB.
+Uma pasta cheia de jogos não é uma avaria; o seu espaço é mostrado, não
+avaliado.
+
+## 5. Atualizações
+
+Ainda nada foi publicado, por isso uma atualização é um novo clone:
+
+1. Faça uma cópia de segurança (secção 2).
+2. Obtenha o novo código, com o seu submódulo: `git pull && git submodule update --init --recursive`.
+3. Reconstrua a imagem: `docker build -t lantern-bridge .` (a construção precisa do submódulo `sdk/`).
+4. Reinicie: `docker compose up -d`.
+
+As definições guardadas nas páginas aplicam-se sem reiniciar. Só o endereço e a
+porta em que o servidor escuta (`--host`, `--port`) o exigem. Antes de uma
+atualização, mantenha uma cópia de segurança que possa restaurar: um restauro
+recusa um arquivo com um esquema mais recente, por isso regressar a uma versão
+anterior implica restaurar um arquivo feito pela versão mais antiga.
+
+A ponte consulta o GitHub uma vez por dia à procura de uma versão mais recente e
+indica-o na vista geral (`update_check = false` desativa isto). Não transfere
+nada.
+
+## 6. Acesso às páginas de administração
+
+O primeiro arranque escreve no registo um **código de configuração** de
+utilização única (procure `setup code`). Introduza-o com o nome e uma
+palavra-passe forte para o proprietário. `/admin/start` guia uma ponte vazia pela
+primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
+
+- **Funções.** Só de leitura vê a vista geral, a biblioteca e a atividade; gestor
+  acrescenta o diário, os dispositivos e as contas; administrador acrescenta as
+  fontes, as definições, os registos e a página de programador; proprietário
+  acrescenta os operadores, a cópia de segurança e a exportação e importação das
+  definições. Dê a cada pessoa a função mais baixa de que precisa e remova os
+  operadores que já não usa.
+- **Sessões.** *Gerir › Sessões* lista quem tem sessão iniciada e a partir de
+  onde. Termine uma sessão que não reconheça; uma sessão termina por si ao fim de
+  30 minutos de inatividade (8 horas no máximo).
+- **Limites de início de sessão.** Cinco palavras-passe erradas em cinco minutos
+  a partir de um endereço, ou trinta em quinze minutos para um nome, bloqueiam
+  novas tentativas durante algum tempo; o diário regista o bloqueio sem o
+  endereço.
+- **Início de sessão através de um fornecedor.** Com um proxy de autenticação,
+  defina `[sign_in.proxy]` e `trusted_proxies` (sem isso, o modo recusa-se a
+  arrancar). Com OpenID Connect, defina `[sign_in.oidc]` com `issuer`,
+  `client_id`, `secret_env` e `public_url`; o endereço de redirecionamento no
+  fornecedor é `<public_url>/admin/login/oidc/callback`. Associe os grupos do
+  fornecedor a funções em `[sign_in.roles]` e defina `local = false` quando todas
+  as pessoas iniciarem sessão do exterior, para que não seja apresentado nenhum
+  formulário de palavra-passe.
+- **O diário** regista as alterações (quem, o quê, quando) sem caminhos nem
+  segredos. Exporte-o a partir das páginas (`/admin/events/export`) quando
+  precisar de o guardar.
+
+## 7. Vigiar
+
+- `/healthz` devolve o pior resultado das verificações de estado, para um
+  balanceador de carga ou uma verificação de contentor.
+- `/metrics` (texto Prometheus) só responde se `metrics = true`, e apenas a
+  endereços da rede local, seja qual for o valor de `admin_lan_only`.
+- `lantern-bridge status` mostra o progresso do cálculo dos hashes e o estado das
+  fontes a partir de dentro do contentor:
+  `docker exec bridge lantern-bridge status`.
+- *Diagnóstico* (administrador) produz um texto para colar num pedido de apoio,
+  sem palavra-passe, token ou caminho, a menos que assinale a caixa. Leia-o antes
+  de o partilhar.
+
+## 8. Quando algo corre mal
+
+| O que vê | Primeira coisa a verificar |
+|---|---|
+| As páginas não abrem | `/healthz`, depois o registo do contentor; a porta em `ports:` e o destino do proxy |
+| Os clientes não encontram a ponte | A secção sobre o anúncio acima: escreva primeiro o endereço |
+| Um dispositivo não consegue emparelhar | O convite expirou ou esgotou-se; crie um novo com `invite` |
+| Falta um título | A respetiva fonte em *Fontes*, depois `rehash --title <id>` |
+| Uma fonte está a vermelho | Secção 4: a própria fonte, depois o seu início de sessão ou a montagem |
+| O índice está danificado | Secção 3: guarde o ficheiro `.corrupt-*` e reinicie |
+| As páginas dizem «proibido» a partir do exterior | `admin_lan_only`, `admin_allow` e `trusted_proxies` |
+| Aviso de pouco espaço em disco | Liberte o volume de estado, ou aumente `low_disk_mb` apenas de propósito |
+
+Quando comunicar um problema, use *Diagnóstico* e omita o que não quiser
+partilhar. Os problemas de segurança seguem pela comunicação privada indicada em
+[SECURITY.md](../SECURITY.md), não por uma issue pública.

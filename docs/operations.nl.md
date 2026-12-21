@@ -1,0 +1,287 @@
+# De bridge beheren
+
+Deze pagina is voor wie een bridge draaiende houdt: een geharde installatie, de
+container, back-ups en herstel, de index, bronnen die niet meer antwoorden,
+updates, toegang tot de beheerpagina's en de eerste dingen om te controleren als
+er iets mis is. De README beschrijft wat elke pagina doet; deze pagina
+beschrijft hoe je de bridge zonder verrassingen draait. De instellingen staan in
+`config.toml`, in de configuratiemap (`/config` in de container). Elk voorbeeld
+hieronder is een geharde standaard: versoepel er alleen bewust een.
+
+Er is nog niets uitgebracht. De bridge draait vanuit een checkout (zie de
+README), en de image wordt door de CI gebouwd, niet gepubliceerd.
+
+*De Engelse versie is de referentie: [operations.md](operations.md).*
+
+## 1. Geharde installatie
+
+- **Draai hem als onbevoegde gebruiker.** De image draait als uid en gid
+  `10001`. De configuratiemap moet schrijfbaar zijn voor die gebruiker, en
+  verder hoeft niets dat te zijn:
+  ```sh
+  mkdir -p config && sudo chown 10001:10001 config && chmod 0700 config
+  ```
+- **Koppel de bibliotheken alleen-lezen.** Een map die je alleen leest, blijft
+  `:ro`; de hashes worden ter plekke berekend. Stel een map alleen open voor
+  wijzigingen (`writable = true`) als je wilt dat de pagina's bestanden
+  verwijderen of converteren.
+- **Grendel de container af.** De bridge schrijft nergens anders dan in
+  `/config`:
+  ```yaml
+  # compose.yaml
+  services:
+    bridge:
+      image: lantern-bridge
+      ports: [ "127.0.0.1:8080:8080" ]   # reached through the proxy below
+      volumes:
+        - ./config:/config
+        - /srv/games:/games:ro
+      read_only: true
+      tmpfs: [ /tmp ]
+      cap_drop: [ ALL ]
+      security_opt: [ "no-new-privileges:true" ]
+      restart: unless-stopped
+  ```
+- **Houd hem standaard privé.** Laat `public = false` staan (de standaard):
+  elke bibliotheekroute vereist dan een gekoppeld apparaat. Koppel apparaten met
+  `docker exec <container> lantern-bridge invite` en keur ze goed op de
+  pagina's. `public = true` is alleen voor een netwerk dat je vertrouwt.
+- **Zet er HTTPS voor.** Bied de pagina's en de bibliotheek aan via een reverse
+  proxy die TLS termineert. Daarna, in `config.toml`:
+  ```toml
+  trusted_proxies = ["172.17.0.0/16"]   # the addresses the proxy connects from
+  admin_hosts = ["bridge.example.org"]  # the name the proxy forwards
+  announce_port = 443                   # the port clients use (the proxy's)
+  ```
+  Zoek in het log van de bridge het echte adres van de proxy op voordat je het
+  vertrouwt. Alleen adressen in `trusted_proxies` mogen `X-Forwarded-For` of
+  `X-Forwarded-Proto` instellen; zorg dat de bridge alleen via de proxy
+  bereikbaar is en laat de proxy die headers van clients verwijderen.
+- **Beperk de beheerpagina's.** `admin_lan_only = true` (de standaard) beperkt
+  ze tot privéadressen. Voeg `admin_allow = ["192.168.1.0/24"]` toe om de
+  netwerken te benoemen die je gebruikt. De userland-proxy van Docker kan elk
+  verzoek laten lijken alsof het van de gateway komt, waardoor `admin_allow`
+  niets meer beschermt; dan is het wachtwoord de verdediging, gebruik dus een
+  sterk wachtwoord.
+- **Houd geheimen in de omgeving.** Een wachtwoord, token of client secret wordt
+  gelezen uit een variabele die in de instellingen wordt genoemd
+  (`password_env`, `secret_env`), en nooit in `config.toml` geschreven. Geef de
+  variabelen door met `docker run --env-file` of de geheimenopslag van je
+  orchestrator, en houd het bestand buiten de back-up en buiten Git.
+- **Laat uit wat je niet gebruikt.** Metrics (`metrics = false`), de
+  aankondiging (`announce`), de updatecontrole (`update_check`) en Atlas
+  (`atlas`) zijn instelbaar. Atlas staat standaard aan en doet één keer per dag
+  een `GET` naar `raw.githubusercontent.com`; stel `atlas = false` in als de
+  bridge niets buiten je bronnen mag benaderen.
+
+### Aankondiging achter Docker
+
+De bridge kondigt zichzelf aan via multicast-DNS (`_lantern._tcp`) en
+beantwoordt een UDP-datagram op poort 47115. Het standaard bridge-netwerk van
+Docker houdt beide binnen de container, dus clients op het LAN vinden hem niet.
+Twee uitwegen:
+
+1. **Typ het adres.** Laat de aankondiging naar keuze aan of uit, en geef
+   clients `https://bridge.example.org`. Dit is de geharde keuze: er hoeft niets
+   op het LAN gepubliceerd te worden.
+2. **Publiceer hem vanuit de Avahi van de host.** Houd de bridge op het
+   standaardnetwerk en laat de host de dienst adverteren. Maak
+   `/etc/avahi/services/lantern.service` aan:
+   ```xml
+   <?xml version="1.0" standalone='no'?>
+   <!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+   <service-group>
+     <name replace-wildcards="yes">Lantern Bridge on %h</name>
+     <service>
+       <type>_lantern._tcp</type>
+       <port>443</port>
+       <txt-record>uid=…</txt-record>
+       <txt-record>path=…</txt-record>
+       <txt-record>v=…</txt-record>
+     </service>
+   </service-group>
+   ```
+   Vul de drie TXT-waarden in met die welke de bridge aankondigt (voer
+   `avahi-browse -rt _lantern._tcp` uit vanaf een andere machine op het LAN na
+   een eerste start met `network_mode: host`, en neem ze over), daarna
+   `systemctl restart avahi-daemon`. Het bestand is statisch: als de uid van de
+   bridge verandert, werk het dan bij. Controleer het resultaat met
+   `avahi-browse` voordat je erop vertrouwt.
+
+Gebruik `network_mode: host` niet voor de bridge zelf alleen om de aankondiging
+te krijgen: daarmee vervalt de netwerkisolatie waarop de vergrendeling
+hierboven steunt.
+
+## 2. Back-up en herstel
+
+Maak een back-up van de instellingen, de index (met de al berekende hashes) en
+de activiteitengeschiedenis. Koppelingen zitten niet in de back-up, dus na een
+herstel moeten apparaten opnieuw gekoppeld worden.
+
+- **Via de pagina's:** *Instellingen › Back-up* downloadt een zip (rol
+  eigenaar).
+- **Via de opdrachtregel, terwijl de bridge draait.** Het archief komt in de
+  configuratiemap terecht (`./config` op de host), verplaats het dus meteen naar
+  een andere plek. Het bevat geen geheimen: wachtwoorden blijven in de omgeving.
+  ```sh
+  docker exec bridge lantern-bridge backup -o /config/backup-$(date +%F).zip
+  mv config/backup-*.zip /srv/backups/
+  ```
+- **Plan hem in** in `config.toml`, of in *Instellingen › Geplande back-up*.
+  Standaard uit, omdat er naar de schijf wordt geschreven:
+  ```toml
+  [backup]
+  enabled = true
+  every = "daily"       # or "weekly" (Mondays)
+  hour = 3              # local time of the machine, 0 to 23
+  keep = 7              # archives kept, 1 to 365
+  directory = "backups" # optional; relative to the settings' folder (/config in the container)
+  ```
+  Op het ingestelde uur schrijft de bridge
+  `lantern-bridge-backup-YYYYMMDD-HHMMSS.zip` (eerst als verborgen
+  `.partial`-bestand) en leest het terug zoals een herstel dat zou doen:
+  manifest en `schema`, instellingen, integriteit van de zip en
+  `PRAGMA integrity_check` op elke database. Alleen een goed archief wordt
+  bewaard, en pas dan worden de oudste boven `keep` verwijderd; verder wordt
+  niets in de map aangeraakt. Een bridge die op dat uur uitstond, maakt de
+  gemiste back-up zodra hij start. Een mislukking wordt een uur later opnieuw
+  geprobeerd en verschijnt als logboekregel `backup_failed`, als waarschuwing
+  `backup` in `/healthz` en als item in het overzicht. In een container staan de
+  archieven in `./config/backups` op de host: kopieer ze naar een plek buiten de
+  machine (bijvoorbeeld met een cronjob die ze naar `/srv/backups` verplaatst).
+- **Herstellen:** stop de bridge en zet daarna het archief terug in het
+  configuratievolume:
+  ```sh
+  docker stop bridge
+  docker run --rm -v ./config:/config lantern-bridge restore /config/backup-2026-12-20.zip
+  docker start bridge
+  ```
+  Het herstel weigert een archief met een nieuwer schema. Wat het vervangt,
+  bewaart het naast elk bestand als `<name>.before-restore`: zodra de bridge
+  correct draait, verwijder je die bestanden uit `/config`.
+- **Test een herstel** minstens eens per kwartaal in een andere map: herstel in
+  een lege map `config`, start de bridge daar en controleer de bibliotheek en de
+  instellingen. Een back-up die je niet hebt teruggezet, is een gok.
+
+## 3. Integriteit van de index
+
+De index (`index.sqlite3`) bevat de hashes; een grote bibliotheek opnieuw hashen
+duurt uren. De bridge controleert hem bij het starten en daarna eens per dag met
+de `quick_check` van SQLite en de regels waaraan de rijen moeten voldoen.
+
+- Een **bij het starten beschadigd bestand** wordt opzijgezet als
+  `index.sqlite3.corrupt-<date>` en opnieuw opgebouwd vanuit de bronnen. Er gaat
+  niets verloren, maar de volgende scan hasht opnieuw. Bewaar het
+  `.corrupt-*`-bestand een paar dagen voor het geval je het nodig hebt, en
+  verwijder het daarna.
+- **Schade die tijdens het draaien wordt gevonden** laat de gezondheidscontrole
+  mislukken (`/healthz` en het overzicht melden dit). Stop de bridge, maak een
+  back-up van de configuratiemap en start hem opnieuw: de controle bij het
+  starten zet het beschadigde bestand opzij.
+- Na een herstel of heropbouw toont `lantern-bridge status` de voortgang van het
+  hashen, en `lantern-bridge rehash` berekent de hashes opnieuw, voor alle
+  titels of voor één (`rehash --title <id>`).
+
+## 4. Bronnen die niet meer antwoorden
+
+Een bron wordt bij elke scan gecontroleerd: een map moet bestaan, een shop moet
+zijn lijst leveren (ongeveer elke vijf minuten gelezen) en een AeroFoil moet de
+aanmelding accepteren. Een bron die stilvalt, verschijnt op vier plaatsen, dus
+je hoeft de pagina's niet in de gaten te houden:
+
+- het overzicht en de stippen in het menu (rood bij een defect, oranje als het
+  een blik waard is);
+- de gezondheidscontrole (`/healthz` en `lantern-bridge status`);
+- de meldingen, als je in *Instellingen* een adres hebt ingesteld (`notify`):
+  een kort bericht wanneer een bron niet meer antwoordt en nog een wanneer hij
+  terug is;
+- MQTT, indien ingesteld: het topic `problems` telt de controles die niet in
+  orde zijn, en `state` vermeldt van elke bron of hij bereikbaar is of niet.
+
+Wat te doen: controleer eerst de bron zelf (de schijf is aangekoppeld, de shop
+antwoordt vanaf de host van de bridge, de AeroFoil-aanmelding werkt nog) en
+bekijk daarna bij de bron onder *Bronnen* de laatste foutmelding. Een bron die
+je niet meer gebruikt, kun je daar verwijderen.
+
+Ook de vrije ruimte op het statusvolume wordt gecontroleerd: de
+gezondheidscontrole waarschuwt onder `low_disk_mb` (standaard 500 MiB) en
+mislukt onder 20 MiB. Een map vol games is geen fout; de ruimte ervan wordt
+getoond, niet beoordeeld.
+
+## 5. Updates
+
+Er is nog niets uitgebracht, dus een update is een nieuwe checkout:
+
+1. Maak een back-up (sectie 2).
+2. Haal de nieuwe checkout op, met de submodule: `git pull && git submodule update --init --recursive`.
+3. Bouw de image opnieuw: `docker build -t lantern-bridge .` (de build heeft de submodule `sdk/` nodig).
+4. Herstart: `docker compose up -d`.
+
+Instellingen die op de pagina's zijn opgeslagen, gelden zonder herstart. Alleen
+het adres en de poort waarop de server luistert (`--host`, `--port`) vereisen er
+een. Bewaar vóór een update een back-up die je kunt terugzetten: een herstel
+weigert een archief met een nieuwer schema, dus teruggaan naar een oudere versie
+betekent een archief terugzetten dat met die oudere versie is gemaakt.
+
+De bridge controleert eens per dag op GitHub of er een nieuwere release is en
+meldt dat in het overzicht (`update_check = false` zet dit uit). Hij downloadt
+niets.
+
+## 6. Toegang tot de beheerpagina's
+
+Bij de eerste start wordt een eenmalige **installatiecode** naar het log
+geschreven (zoek naar `setup code`). Voer die in met de naam en een sterk
+wachtwoord voor de eigenaar. `/admin/start` leidt een lege bridge door zijn
+eerste bron, eerste inlezing en eerste koppeling. Daarna:
+
+- **Rollen.** Alleen-lezen ziet het overzicht, de bibliotheek en de activiteit;
+  manager voegt het logboek, de apparaten en de accounts toe; beheerder voegt de
+  bronnen, de instellingen, de logs en de ontwikkelaarspagina toe; eigenaar
+  voegt de operators, de back-up en het exporteren en importeren van
+  instellingen toe. Geef iedereen de laagste rol die nodig is en verwijder
+  operators die je niet meer gebruikt.
+- **Sessies.** *Beheren › Sessies* toont wie waarvandaan is aangemeld. Beëindig
+  een sessie die je niet herkent; een sessie eindigt vanzelf na 30 minuten
+  inactiviteit (hoogstens 8 uur).
+- **Aanmeldlimieten.** Vijf foute wachtwoorden in vijf minuten vanaf één adres,
+  of dertig in vijftien minuten voor één naam, blokkeren verdere pogingen een
+  tijdje; het logboek noteert de blokkering zonder het adres.
+- **Aanmelden via een provider.** Met een authenticatieproxy stel je
+  `[sign_in.proxy]` en `trusted_proxies` in (zonder dat weigert de modus te
+  starten). Met OpenID Connect stel je `[sign_in.oidc]` in met `issuer`,
+  `client_id`, `secret_env` en `public_url`; het redirectadres bij de provider
+  is `<public_url>/admin/login/oidc/callback`. Koppel de groepen van de provider
+  aan rollen in `[sign_in.roles]`, en stel `local = false` in zodra iedereen zich
+  van buitenaf aanmeldt, zodat er geen wachtwoordformulier wordt aangeboden.
+- **Het logboek** registreert wijzigingen (wie, wat, wanneer) zonder paden of
+  geheimen. Exporteer het vanaf de pagina's (`/admin/events/export`) als je het
+  moet bewaren.
+
+## 7. In de gaten houden
+
+- `/healthz` geeft het slechtste resultaat van de gezondheidscontroles terug,
+  voor een load balancer of een containercontrole.
+- `/metrics` (Prometheus-tekst) antwoordt alleen als `metrics = true`, en alleen
+  aan adressen van het lokale netwerk, wat `admin_lan_only` ook zegt.
+- `lantern-bridge status` toont vanuit de container de voortgang van het hashen
+  en de toestand van de bronnen: `docker exec bridge lantern-bridge status`.
+- *Diagnose* (beheerder) maakt een tekst om in een supportverzoek te plakken,
+  zonder wachtwoord, token of pad, tenzij je het vakje aanvinkt. Lees hem
+  voordat je hem deelt.
+
+## 8. Als er iets mis is
+
+| Wat je ziet | Eerst controleren |
+|---|---|
+| De pagina's openen niet | `/healthz`, daarna het containerlog; de poort in `ports:` en het doel van de proxy |
+| Clients vinden de bridge niet | De sectie over de aankondiging hierboven: typ eerst het adres |
+| Een apparaat kan niet koppelen | De uitnodiging is verlopen of opgebruikt; maak een nieuwe met `invite` |
+| Een titel ontbreekt | De bron ervan onder *Bronnen*, daarna `rehash --title <id>` |
+| Een bron is rood | Sectie 4: de bron zelf, daarna de aanmelding of koppeling ervan |
+| De index is beschadigd | Sectie 3: bewaar het `.corrupt-*`-bestand, herstart |
+| Pagina's melden van buitenaf ‘verboden’ | `admin_lan_only`, `admin_allow` en `trusted_proxies` |
+| Waarschuwing voor weinig schijfruimte | Maak ruimte op het statusvolume, of verhoog `low_disk_mb` alleen bewust |
+
+Als je een probleem meldt, gebruik dan *Diagnose* en laat weg wat je niet wilt
+delen. Beveiligingsproblemen gaan via de privémelding in
+[SECURITY.md](../SECURITY.md), niet via een openbaar ticket.
