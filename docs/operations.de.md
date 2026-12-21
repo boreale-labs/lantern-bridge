@@ -1,0 +1,297 @@
+# Die Bridge betreiben
+
+Diese Seite richtet sich an alle, die eine Bridge am Laufen halten: gehärtete
+Installation, Container, Sicherung und Wiederherstellung, Index, Quellen, die
+nicht mehr antworten, Updates, Zugriff auf die Verwaltungsseiten und die ersten
+Prüfungen, wenn etwas nicht stimmt. Das README beschreibt, was jede Seite tut;
+diese Seite beschreibt, wie man die Bridge ohne Überraschungen betreibt. Die
+Einstellungen stehen in `config.toml` im Konfigurationsordner (`/config` im
+Container). Jedes Beispiel unten ist eine gehärtete Voreinstellung: Lockern Sie
+sie nur bewusst.
+
+Noch ist nichts veröffentlicht. Die Bridge läuft aus einem Checkout (siehe
+README), und das Image wird von der CI gebaut, nicht veröffentlicht.
+
+*Maßgeblich ist die englische Fassung: [operations.md](operations.md).*
+
+## 1. Gehärtete Installation
+
+- **Als unprivilegierter Benutzer ausführen.** Das Image läuft mit uid und gid
+  `10001`. Der Konfigurationsordner muss für diesen Benutzer beschreibbar sein,
+  sonst nichts:
+  ```sh
+  mkdir -p config && sudo chown 10001:10001 config && chmod 0700 config
+  ```
+- **Die Bibliotheken schreibgeschützt einbinden.** Ein Ordner, den Sie nur
+  lesen, bleibt `:ro`; die Hashes werden an Ort und Stelle berechnet. Geben Sie
+  einen Ordner nur dann für Änderungen frei (`writable = true`), wenn die Seiten
+  Dateien löschen oder konvertieren sollen.
+- **Den Container abriegeln.** Die Bridge schreibt ausschließlich nach `/config`:
+  ```yaml
+  # compose.yaml
+  services:
+    bridge:
+      image: lantern-bridge
+      ports: [ "127.0.0.1:8080:8080" ]   # reached through the proxy below
+      volumes:
+        - ./config:/config
+        - /srv/games:/games:ro
+      read_only: true
+      tmpfs: [ /tmp ]
+      cap_drop: [ ALL ]
+      security_opt: [ "no-new-privileges:true" ]
+      restart: unless-stopped
+  ```
+- **Standardmäßig privat halten.** Belassen Sie `public = false` (die
+  Voreinstellung): Jede Bibliotheksroute verlangt dann ein gekoppeltes Gerät.
+  Koppeln Sie Geräte mit `docker exec <container> lantern-bridge invite` und
+  bestätigen Sie sie auf den Seiten. `public = true` ist nur für ein
+  vertrauenswürdiges Netzwerk gedacht.
+- **HTTPS davorschalten.** Stellen Sie die Seiten und die Bibliothek über einen
+  Reverse-Proxy bereit, der TLS terminiert. Dann in `config.toml`:
+  ```toml
+  trusted_proxies = ["172.17.0.0/16"]   # the addresses the proxy connects from
+  admin_hosts = ["bridge.example.org"]  # the name the proxy forwards
+  announce_port = 443                   # the port clients use (the proxy's)
+  ```
+  Ermitteln Sie im Log der Bridge die tatsächliche Adresse des Proxys, bevor Sie
+  ihr vertrauen. Nur Adressen in `trusted_proxies` dürfen `X-Forwarded-For` oder
+  `X-Forwarded-Proto` setzen; sorgen Sie dafür, dass die Bridge nur über den
+  Proxy erreichbar ist und der Proxy diese Header aus Client-Anfragen entfernt.
+- **Die Verwaltungsseiten eingrenzen.** `admin_lan_only = true` (die
+  Voreinstellung) beschränkt sie auf private Adressen. Fügen Sie
+  `admin_allow = ["192.168.1.0/24"]` hinzu, um die von Ihnen genutzten Netzwerke
+  zu benennen. Der Userland-Proxy von Docker kann jede Anfrage so erscheinen
+  lassen, als käme sie vom Gateway, wodurch `admin_allow` nichts mehr schützt;
+  dann ist das Passwort die Verteidigung, verwenden Sie also ein starkes.
+- **Geheimnisse in der Umgebung halten.** Ein Passwort, ein Token oder ein
+  Client-Secret wird aus einer Variablen gelesen, die in den Einstellungen
+  benannt ist (`password_env`, `secret_env`), und nie in `config.toml`
+  geschrieben. Übergeben Sie die Variablen mit `docker run --env-file` oder dem
+  Secret-Speicher Ihres Orchestrators und halten Sie die Datei aus der Sicherung
+  und aus Git heraus.
+- **Ungenutztes ausgeschaltet lassen.** Metriken (`metrics = false`), die
+  Ankündigung (`announce`), die Update-Prüfung (`update_check`) und Atlas
+  (`atlas`) sind konfigurierbar. Atlas ist standardmäßig aktiv und führt einmal
+  täglich ein `GET` an `raw.githubusercontent.com` aus; setzen Sie
+  `atlas = false`, wenn die Bridge außerhalb Ihrer Quellen nichts kontaktieren
+  darf.
+
+### Ankündigung hinter Docker
+
+Die Bridge kündigt sich per Multicast-DNS an (`_lantern._tcp`) und beantwortet
+ein UDP-Datagramm auf Port 47115. Das Standard-Bridge-Netzwerk von Docker hält
+beides innerhalb des Containers, sodass Clients im LAN sie nicht finden. Zwei
+Auswege:
+
+1. **Die Adresse eintippen.** Lassen Sie die Ankündigung nach Belieben ein- oder
+   ausgeschaltet und geben Sie den Clients `https://bridge.example.org`. Das ist
+   die gehärtete Wahl: Im LAN muss nichts veröffentlicht werden.
+2. **Über das Avahi des Hosts veröffentlichen.** Belassen Sie die Bridge im
+   Standardnetzwerk und lassen Sie den Host den Dienst bekannt geben. Legen Sie
+   `/etc/avahi/services/lantern.service` an:
+   ```xml
+   <?xml version="1.0" standalone='no'?>
+   <!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+   <service-group>
+     <name replace-wildcards="yes">Lantern Bridge on %h</name>
+     <service>
+       <type>_lantern._tcp</type>
+       <port>443</port>
+       <txt-record>uid=…</txt-record>
+       <txt-record>path=…</txt-record>
+       <txt-record>v=…</txt-record>
+     </service>
+   </service-group>
+   ```
+   Füllen Sie die drei TXT-Werte mit denen, die die Bridge ankündigt (führen Sie
+   nach einem ersten Start mit `network_mode: host` auf einem anderen Rechner im
+   LAN `avahi-browse -rt _lantern._tcp` aus und übernehmen Sie sie), danach
+   `systemctl restart avahi-daemon`. Die Datei ist statisch: Ändert sich die uid
+   der Bridge, aktualisieren Sie sie. Prüfen Sie das Ergebnis mit
+   `avahi-browse`, bevor Sie sich darauf verlassen.
+
+Verwenden Sie `network_mode: host` nicht für die Bridge selbst, nur um die
+Ankündigung zu bekommen: Damit entfällt die Netzwerkisolation, auf der die
+obige Abriegelung beruht.
+
+## 2. Sicherung und Wiederherstellung
+
+Sichern Sie die Einstellungen, den Index (mit den bereits berechneten Hashes) und
+den Aktivitätsverlauf. Kopplungen sind nicht in der Sicherung enthalten, Geräte
+werden nach einer Wiederherstellung also neu gekoppelt.
+
+- **Über die Seiten:** *Einstellungen › Backup* lädt ein Zip herunter (Rolle
+  Eigentümer).
+- **Über die Kommandozeile, während die Bridge läuft.** Das Archiv landet im
+  Konfigurationsordner (`./config` auf dem Host), verschieben Sie es also sofort
+  an einen anderen Ort. Es enthält kein Geheimnis: Passwörter bleiben in der
+  Umgebung.
+  ```sh
+  docker exec bridge lantern-bridge backup -o /config/backup-$(date +%F).zip
+  mv config/backup-*.zip /srv/backups/
+  ```
+- **Zeitgesteuert einrichten** in `config.toml` oder unter *Einstellungen ›
+  Geplante Sicherung*. Standardmäßig deaktiviert, weil dabei auf die Festplatte
+  geschrieben wird:
+  ```toml
+  [backup]
+  enabled = true
+  every = "daily"       # or "weekly" (Mondays)
+  hour = 3              # local time of the machine, 0 to 23
+  keep = 7              # archives kept, 1 to 365
+  directory = "backups" # optional; relative to the settings' folder (/config in the container)
+  ```
+  Zur festgelegten Stunde schreibt die Bridge
+  `lantern-bridge-backup-YYYYMMDD-HHMMSS.zip` (zunächst als versteckte
+  `.partial`-Datei) und liest es wieder ein, wie es eine Wiederherstellung täte:
+  Manifest und `schema`, Einstellungen, Integrität des Zips und
+  `PRAGMA integrity_check` auf jeder Datenbank. Nur ein einwandfreies Archiv wird
+  behalten, und erst dann werden die ältesten über `keep` hinaus gelöscht; nichts
+  anderes im Ordner wird angerührt. War die Bridge zur festgelegten Stunde
+  ausgeschaltet, holt sie die verpasste Sicherung beim Start nach. Ein
+  Fehlschlag wird eine Stunde später wiederholt und erscheint als Journalzeile
+  `backup_failed`, als Warnung `backup` in `/healthz` und als Eintrag in der
+  Übersicht. Bei einem Container liegen die Archive auf dem Host in
+  `./config/backups`: Kopieren Sie sie von der Maschine weg (zum Beispiel mit
+  einem Cronjob, der sie nach `/srv/backups` verschiebt).
+- **Wiederherstellen:** Stoppen Sie die Bridge und spielen Sie dann das Archiv in
+  das Konfigurations-Volume ein:
+  ```sh
+  docker stop bridge
+  docker run --rm -v ./config:/config lantern-bridge restore /config/backup-2026-12-20.zip
+  docker start bridge
+  ```
+  Die Wiederherstellung lehnt ein Archiv mit neuerem Schema ab. Was sie ersetzt,
+  bewahrt sie neben jeder Datei als `<name>.before-restore` auf: Sobald die
+  Bridge korrekt läuft, entfernen Sie diese Dateien aus `/config`.
+- **Eine Wiederherstellung testen**, mindestens einmal im Quartal und in einem
+  anderen Ordner: Stellen Sie in einen leeren Ordner `config` wieder her, starten
+  Sie die Bridge dort und prüfen Sie Bibliothek und Einstellungen. Eine
+  Sicherung, die Sie nie wiederhergestellt haben, ist eine Vermutung.
+
+## 3. Integrität des Index
+
+Der Index (`index.sqlite3`) enthält die Hashes; eine große Bibliothek neu zu
+hashen dauert Stunden. Die Bridge prüft ihn beim Start und dann einmal täglich
+mit dem `quick_check` von SQLite und den Regeln, die seine Zeilen erfüllen
+müssen.
+
+- Eine **beim Start beschädigte Datei** wird als `index.sqlite3.corrupt-<date>`
+  beiseitegelegt und aus den Quellen neu aufgebaut. Nichts geht verloren, aber
+  der nächste Scan hasht erneut. Bewahren Sie die Datei `.corrupt-*` für alle
+  Fälle einige Tage auf und löschen Sie sie dann.
+- **Im laufenden Betrieb festgestellte Schäden** lassen die Zustandsprüfung
+  fehlschlagen (`/healthz` und die Übersicht melden das). Stoppen Sie die Bridge,
+  sichern Sie den Konfigurationsordner und starten Sie sie neu: Die Prüfung beim
+  Start legt die beschädigte Datei beiseite.
+- Nach jeder Wiederherstellung oder jedem Neuaufbau zeigt `lantern-bridge status`
+  den Fortschritt des Hashens, und `lantern-bridge rehash` berechnet die Hashes
+  neu, für alle Titel oder für einen (`rehash --title <id>`).
+
+## 4. Quellen, die nicht mehr antworten
+
+Eine Quelle wird bei jedem Scan geprüft: Ein Ordner muss vorhanden sein, ein
+Shop muss seine Liste ausliefern (etwa alle fünf Minuten gelesen), und ein
+AeroFoil muss die Anmeldung annehmen. Eine verstummte Quelle zeigt sich an vier
+Stellen, Sie müssen also die Seiten nicht beobachten:
+
+- die Übersicht und die Punkte im Menü (rot bei einem Defekt, gelb, wenn sich
+  ein Blick lohnt);
+- die Zustandsprüfung (`/healthz` und `lantern-bridge status`);
+- die Benachrichtigungen, wenn Sie in den *Einstellungen* eine Adresse festgelegt
+  haben (`notify`): eine kurze Nachricht, wenn eine Quelle nicht mehr antwortet,
+  und eine weitere, wenn sie wieder da ist;
+- MQTT, falls konfiguriert: Das Topic `problems` zählt die Prüfungen, die nicht
+  in Ordnung sind, und `state` führt jede Quelle als erreichbar oder nicht
+  erreichbar auf.
+
+Was zu tun ist: Prüfen Sie zuerst die Quelle selbst (der Datenträger ist
+eingebunden, der Shop antwortet vom Host der Bridge aus, die AeroFoil-Anmeldung
+funktioniert noch) und sehen Sie dann beim Eintrag der Quelle unter *Quellen*
+nach ihrem letzten Fehler. Eine Quelle, die Sie nicht mehr nutzen, können Sie
+dort entfernen.
+
+Auch der freie Speicher auf dem Zustands-Volume wird geprüft: Die
+Zustandsprüfung warnt unterhalb von `low_disk_mb` (standardmäßig 500 MiB) und
+schlägt unterhalb von 20 MiB fehl. Ein Ordner voller Spiele ist kein Fehler; sein
+Platz wird angezeigt, nicht bewertet.
+
+## 5. Updates
+
+Noch ist nichts veröffentlicht, ein Update ist also ein neuer Checkout:
+
+1. Sichern (Abschnitt 2).
+2. Den neuen Checkout samt Submodul holen: `git pull && git submodule update --init --recursive`.
+3. Das Image neu bauen: `docker build -t lantern-bridge .` (der Build benötigt das Submodul `sdk/`).
+4. Neu starten: `docker compose up -d`.
+
+Auf den Seiten gespeicherte Einstellungen gelten ohne Neustart. Nur Adresse und
+Port, auf denen der Server lauscht (`--host`, `--port`), erfordern einen.
+Bewahren Sie vor einem Update eine Sicherung auf, die Sie wiederherstellen
+können: Eine Wiederherstellung lehnt ein Archiv mit neuerem Schema ab, ein
+Downgrade bedeutet also, ein Archiv wiederherzustellen, das mit der älteren
+Version erstellt wurde.
+
+Die Bridge fragt GitHub einmal täglich nach einer neueren Version und meldet das
+in der Übersicht (`update_check = false` schaltet dies ab). Sie lädt nichts
+herunter.
+
+## 6. Zugriff auf die Verwaltungsseiten
+
+Beim ersten Start wird ein einmaliger **Einrichtungscode** ins Log geschrieben
+(suchen Sie nach `setup code`). Geben Sie ihn zusammen mit dem Namen und einem
+starken Passwort für den Eigentümer ein. `/admin/start` führt eine leere Bridge
+durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
+
+- **Rollen.** Schreibgeschützt sieht die Übersicht, die Bibliothek und die
+  Aktivität; Manager kommen das Journal, die Geräte und die Konten hinzu;
+  Administrator die Quellen, die Einstellungen, die Logs und die
+  Entwicklerseite; Eigentümer die Operatoren, die Sicherung sowie Export und
+  Import der Einstellungen. Geben Sie jeder Person die niedrigste Rolle, die sie
+  braucht, und entfernen Sie Operatoren, die Sie nicht mehr benötigen.
+- **Sitzungen.** *Verwalten › Sitzungen* listet auf, wer von wo angemeldet ist.
+  Beenden Sie eine Sitzung, die Sie nicht erkennen; eine Sitzung endet von selbst
+  nach 30 Minuten Inaktivität (höchstens 8 Stunden).
+- **Anmeldebeschränkungen.** Fünf falsche Passwörter in fünf Minuten von einer
+  Adresse, oder dreißig in fünfzehn Minuten für einen Namen, sperren weitere
+  Versuche für eine Weile; das Journal vermerkt die Sperre ohne die Adresse.
+- **Anmeldung über einen Anbieter.** Mit einem Authentifizierungs-Proxy setzen
+  Sie `[sign_in.proxy]` und `trusted_proxies` (ohne diese Angabe startet der
+  Modus nicht). Mit OpenID Connect setzen Sie `[sign_in.oidc]` mit `issuer`,
+  `client_id`, `secret_env` und `public_url`; die Weiterleitungsadresse beim
+  Anbieter ist `<public_url>/admin/login/oidc/callback`. Ordnen Sie die Gruppen
+  des Anbieters in `[sign_in.roles]` Rollen zu und setzen Sie `local = false`,
+  sobald sich alle extern anmelden, damit kein Passwortformular angeboten wird.
+- **Das Journal** hält Änderungen fest (wer, was, wann), ohne Pfade oder
+  Geheimnisse. Exportieren Sie es über die Seiten (`/admin/events/export`), wenn
+  Sie es aufbewahren müssen.
+
+## 7. Überwachen
+
+- `/healthz` liefert das schlechteste Ergebnis der Zustandsprüfungen, für einen
+  Load Balancer oder eine Container-Prüfung.
+- `/metrics` (Prometheus-Textformat) antwortet nur, wenn `metrics = true` gesetzt
+  ist, und nur Adressen des lokalen Netzwerks, unabhängig von `admin_lan_only`.
+- `lantern-bridge status` gibt aus dem Container heraus den Fortschritt des
+  Hashens und den Zustand der Quellen aus: `docker exec bridge lantern-bridge status`.
+- *Diagnose* (Administrator) erzeugt einen Text zum Einfügen in eine
+  Supportanfrage, ohne Passwort, Token oder Pfad, sofern Sie nicht das
+  Kästchen ankreuzen. Lesen Sie ihn, bevor Sie ihn weitergeben.
+
+## 8. Wenn etwas nicht stimmt
+
+| Was Sie sehen | Zuerst prüfen |
+|---|---|
+| Die Seiten öffnen sich nicht | `/healthz`, dann das Log des Containers; den Port in `ports:` und das Ziel des Proxys |
+| Clients finden die Bridge nicht | Den Abschnitt zur Ankündigung oben: zuerst die Adresse eintippen |
+| Ein Gerät lässt sich nicht koppeln | Seine Einladung ist abgelaufen oder verbraucht; mit `invite` eine neue erstellen |
+| Ein Titel fehlt | Seine Quelle unter *Quellen*, dann `rehash --title <id>` |
+| Eine Quelle ist rot | Abschnitt 4: die Quelle selbst, dann ihre Anmeldung oder Einbindung |
+| Der Index ist beschädigt | Abschnitt 3: die Datei `.corrupt-*` behalten, neu starten |
+| Die Seiten melden von außen „verboten“ | `admin_lan_only`, `admin_allow` und `trusted_proxies` |
+| Warnung zu wenig Speicherplatz | Das Zustands-Volume freiräumen oder `low_disk_mb` nur bewusst erhöhen |
+
+Wenn Sie ein Problem melden, verwenden Sie *Diagnose* und lassen Sie weg, was Sie
+nicht teilen möchten. Sicherheitsprobleme gehören in den privaten Meldeweg aus
+[SECURITY.md](../SECURITY.md), nicht in ein öffentliches Ticket.
