@@ -852,8 +852,10 @@ pre code .tk-k { color: #7cc4ff; }
 }
 @media print { .fold-body { max-height: none; } .fold-body::after, .fold label { display: none; } .parity-list { display: none; } .matrix { display: block; } }
 
-/* The four sources: a row of four where there is room (three left one alone). */
-@media (min-width: 861px) { .cards-small.sources { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+/* The five sources in one row where there is room, the cards of the accounts four to a row. */
+@media (min-width: 861px) { .cards-small.accounts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .cards-small.sources:not(.accounts) { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.cards-small.sources .card p { overflow-wrap: anywhere; }
 .cards-small.accounts .card h3, .cards-small.accounts .card p { overflow-wrap: anywhere; }
 
 /* "Nothing released yet": a note that is seen, with the aurora bar of a state. */
