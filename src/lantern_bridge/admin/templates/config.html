@@ -9,7 +9,7 @@
 {% if can_undo %}<form method="post" action="/admin/config/undo" class="row"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost small" data-confirm="{{ _('Bring back the settings from before the last change?') }}">{{ _("Undo the last change") }}</button></form>{% endif %}
 
 <nav class="toc" aria-label="{{ _('On this page') }}">
-  <a href="#server">{{ _("Server") }}</a><a href="#speed">{{ _("Speed") }}</a><a href="#notifications">{{ _("Notifications") }}</a><a href="#access">{{ _("Access") }}</a><a href="#integrations">{{ _("Integrations") }}</a><a href="#mqtt">{{ _("MQTT broker") }}</a>{% if can("/admin/config/backup", "POST") %}<a href="#backup">{{ _("Backup") }}</a><a href="#backup-schedule">{{ _("Scheduled backup") }}</a><a href="#transfer">{{ _("Export and import") }}</a>{% endif %}{% if can("/admin/operators") %}<a href="/admin/operators">{{ _("Operators") }} →</a>{% endif %}<a href="/admin/sources">{{ _("Sources") }} →</a>
+  <a href="#server">{{ _("Server") }}</a><a href="#about">{{ _("Presentation") }}</a><a href="#speed">{{ _("Speed") }}</a><a href="#notifications">{{ _("Notifications") }}</a><a href="#access">{{ _("Access") }}</a><a href="#integrations">{{ _("Integrations") }}</a><a href="#mqtt">{{ _("MQTT broker") }}</a>{% if can("/admin/config/backup", "POST") %}<a href="#backup">{{ _("Backup") }}</a><a href="#backup-schedule">{{ _("Scheduled backup") }}</a><a href="#transfer">{{ _("Export and import") }}</a>{% endif %}{% if can("/admin/operators") %}<a href="/admin/operators">{{ _("Operators") }} →</a>{% endif %}<a href="/admin/sources">{{ _("Sources") }} →</a>
 </nav>
 
 <div class="searchbox" data-search-box hidden><label>{{ _("Find a setting") }} <input type="search" name="find" id="settings-search" placeholder="{{ _('Find a setting…') }}" autocomplete="off"></label></div>
@@ -56,6 +56,30 @@
   <fieldset class="group"><legend>{{ _("Advanced") }}</legend>
   <p><label class="check"><input type="checkbox" name="developer"{% if file.developer %} checked{% endif %}> {{ _("Developer mode: add a page with the requests, the raw JSON and the timings") }}</label></p>
   </fieldset>
+  <div class="savebar"><span class="dim small" data-dirty-note hidden>{{ _("Unsaved changes.") }}</span><button>{{ _("Save") }}</button></div>
+</form>
+
+<form method="post" action="/admin/config/about" class="card" data-dirty>
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <h2 id="about">{{ _("Presentation") }}</h2>
+  <p class="muted">{{ _("What the Lantern apps show of this server, before anyone pairs. Anyone who reaches the server can read it, so write only what you want to publish. Everything is optional.") }}</p>
+  <div class="logo-pick">
+    {% if logo %}<img src="{{ logo }}" alt="{{ _('Logo shown now') }}" width="96" height="96" data-logo-now>{% endif %}
+    <canvas width="96" height="96" role="img" aria-label="{{ _('Logo chosen') }}" data-logo-new hidden></canvas>
+    <div>
+      <label data-logo-field hidden>{{ _("Logo") }} <input type="file" name="logo" form="" accept="image/png,image/jpeg,image/webp" data-logo data-failed="{{ _('This image cannot be read: choose a PNG or a JPEG.') }}" aria-describedby="h-logo"></label>
+      <small class="hint" id="h-logo">{{ _("A square image is best. This page makes it 512 pixels wide at most before sending it, and leaves out its date and place.") }}</small>
+      <input type="hidden" name="icon_data" data-logo-data>
+      <p class="error small" role="alert" data-logo-error{% if not logo_error %} hidden{% endif %}>{{ logo_error or "" }}</p>
+      {% if file.about.icon %}<p><label class="check"><input type="checkbox" name="icon_remove"> {{ _("Remove the logo") }}</label></p>{% endif %}
+    </div>
+  </div>
+  <div class="form-grid">
+    <label>{{ _("Provided by") }} <input name="provider" value="{{ prefill.provider if prefill.provider is defined else file.about.provider or '' }}" maxlength="128" autocomplete="off" aria-describedby="h-provider"><small class="hint" id="h-provider" aria-hidden="true">{{ _("The person or the group behind this server. A nickname is enough.") }}</small></label>
+    <label>{{ _("Website") }} <input name="website" type="url" value="{{ prefill.website if prefill.website is defined else file.about.website or '' }}" maxlength="2048" autocomplete="off" placeholder="https://" pattern="https://.*" aria-describedby="h-website"><small class="hint" id="h-website" aria-hidden="true">{{ _("An address that starts with https://.") }}</small></label>
+    <label>{{ _("Page where people manage their account") }} <input name="account_url" type="url" value="{{ prefill.account_url if prefill.account_url is defined else file.about.account_url or '' }}" maxlength="2048" autocomplete="off" placeholder="{{ account_page or 'https://' }}" pattern="https://.*" aria-describedby="h-account_url"><small class="hint" id="h-account_url" aria-hidden="true">{{ _("The /account page of this bridge, at the address people reach it by.") }}</small></label>
+  </div>
+  <p><label>{{ _("Description") }} <textarea name="text" rows="4" maxlength="2000">{{ prefill.text if prefill.text is defined else file.about.text or '' }}</textarea></label></p>
   <div class="savebar"><span class="dim small" data-dirty-note hidden>{{ _("Unsaved changes.") }}</span><button>{{ _("Save") }}</button></div>
 </form>
 

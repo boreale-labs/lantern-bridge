@@ -51,5 +51,6 @@
  "You are not on an https address, so the bridge cannot write the whole link: the person opens /account/first at the server's https address and types this code.": "No está en una dirección https, así que el puente no puede escribir el enlace completo: la persona abre /account/first en la dirección https del servidor y ingresa este código.",
  "You are signed in. Next time, sign in the same way.": "Inició sesión. La próxima vez, hágalo de la misma manera.",
  "Your account is frozen: it cannot add a device.": "Su cuenta está congelada: no puede agregar un dispositivo.",
- "Your account on this server: your devices, what they did, and a new one to add.": "Su cuenta en este servidor: sus dispositivos, lo que hicieron y uno nuevo que agregar."
+ "Your account on this server: your devices, what they did, and a new one to add.": "Su cuenta en este servidor: sus dispositivos, lo que hicieron y uno nuevo que agregar.",
+ "Page where people manage their account": "Página donde cada persona administra su cuenta"
 }

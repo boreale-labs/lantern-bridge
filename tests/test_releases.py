@@ -149,6 +149,21 @@ def test_a_release_is_downloaded_once_described_and_served(tmp_path: Path) -> No
     assert Path(watch.file).read_bytes() == NRO  # kept under the state folder, by its hash
 
 
+def test_the_console_a_program_states_is_given_and_one_it_does_not_is_not(tmp_path: Path) -> None:
+    fake, library = Fake(), MemoryLibrary(base="/api/lantern")
+    head = bytearray(0x200)
+    head[4:8] = (0x80).to_bytes(4, "little")  # where MOD0 is
+    head[0x10:0x14], head[0x80:0x84] = b"NRO0", b"MOD0"
+    head[0x9C:0xA0], head[0xA0:0xA4] = b"OUN0", (2).to_bytes(4, "little")
+    fake.assets = {"tool.nro": bytes(head)}
+    releases = _releases(tmp_path, fake, library=library)
+    watch = releases.check(HomebrewRepo("someone/tool"))
+    assert next(iter(library.homebrew(()))).package.consoles == ["switch2"] and watch.row()["consoles"] == ["switch2"]
+    fake.tag, fake.etag, fake.assets = "v1.1.0", '"two"', {"tool.nro": NRO}
+    watch = releases.check(HomebrewRepo("someone/tool"))
+    assert next(iter(library.homebrew(()))).package.consoles is None and watch.row()["consoles"] == []
+
+
 def test_an_unchanged_release_costs_one_conditional_read_and_no_download(tmp_path: Path) -> None:
     fake = Fake()
     releases = _releases(tmp_path, fake)

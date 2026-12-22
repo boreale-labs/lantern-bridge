@@ -118,6 +118,7 @@ hierboven steunt.
 Maak een back-up van de instellingen, de index (met de al berekende hashes) en
 de activiteitengeschiedenis. Koppelingen zitten niet in de back-up, dus na een
 herstel moeten apparaten opnieuw gekoppeld worden.
+Het logo dat via de pagina's is gekozen, gaat mee met de instellingen.
 
 - **Via de pagina's:** *Instellingen › Back-up* downloadt een zip (rol
   eigenaar).

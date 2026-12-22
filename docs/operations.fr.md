@@ -113,6 +113,7 @@ retire l'isolation réseau sur laquelle repose le verrouillage ci-dessus.
 Sauvegardez les réglages, l'index (avec les empreintes déjà calculées) et l'historique
 d'activité. Les appairages ne sont pas dans la sauvegarde : les appareils
 s'appairent de nouveau après une restauration.
+Le logo choisi depuis les pages est sauvegardé avec les réglages.
 
 - **Depuis les pages :** *Réglages › Sauvegarde* télécharge une archive zip (rôle
   propriétaire).

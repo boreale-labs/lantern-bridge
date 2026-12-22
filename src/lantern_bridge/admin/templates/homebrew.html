@@ -12,7 +12,7 @@
   {% for r in rows %}
   <tr>
     <td><a href="https://github.com/{{ r.repo }}" rel="noreferrer">{{ r.repo }}</a>{% if r.kind %} <span class="pill">{{ r.kind }}</span>{% endif %}{% if r.prerelease %} <span class="pill">{{ _("pre-releases") }}</span>{% endif %}</td>
-    <td>{% if r.served %}<span class="pill ok">{{ r.tag }}</span>{% else %}<span class="dim">{{ _("not yet") }}</span>{% endif %}{% if r.error %}<br><span class="error small">{{ r.error }}</span>{% endif %}</td>
+    <td>{% if r.served %}<span class="pill ok">{{ r.tag }}</span>{% for c in r.consoles %} <span class="pill">{{ {"switch1": "Switch 1", "switch2": "Switch 2"}.get(c, c) }}</span>{% endfor %}{% else %}<span class="dim">{{ _("not yet") }}</span>{% endif %}{% if r.error %}<br><span class="error small">{{ r.error }}</span>{% endif %}</td>
     <td>{% if r.asset %}<code>{{ r.asset }}</code>{% if r.size %} <span class="dim small">{{ r.size | filesizeformat }}</span>{% endif %}{% else %}<span class="dim">–</span>{% endif %}</td>
     <td>{% if r.checked %}{{ r.checked | when }}{% else %}<span class="dim">–</span>{% endif %}</td>
     <td class="row">

@@ -138,6 +138,8 @@
   "acc_consoles_x": "Geef hem een naam, neem rechten weg, stel een eigen leeftijdsgrens in, zet hem een tijdje stil of trek hem in. Als een console koppelt, vergelijk dan de vingerafdruk van zijn sleutel met die op de console voordat u goedkeurt.",
   "acc_signin_t": "Uw eigen aanmelding",
   "acc_signin_x": "Laat mensen binnen via een authenticatieproxy (Authelia, Authentik…) of een OpenID Connect-provider: hun groepen bepalen hun rol. Elke wijziging is een regel in het logboek die zegt wie haar maakte.",
+  "acc_about_t": "Een naam en een logo",
+  "acc_about_x": "Vertel wie de bibliotheek aanbiedt en voeg een korte tekst, een logo, een website en de pagina toe waar iedereen zijn account beheert. Lantern-apps kunnen dit tonen vóór er gekoppeld wordt. Er wordt niets gepubliceerd totdat u het invult.",
   "shots_accounts": "Accounts: voorinstellingen, leeftijdsgrenzen, bevriezen en hoeveel consoles elk heeft.",
   "shots_console": "Een console: zijn account, rechten, leeftijdsgrens en de vingerafdruk van zijn sleutel.",
   "shots_operators": "Operators: wie zich bij de pagina's aanmeldt, en met welke rol.",

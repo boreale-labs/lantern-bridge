@@ -5,7 +5,8 @@
 The archive is a zip with `manifest.json` (`schema` 1: the bridge's version, the time, the id), `config.toml`, and
 the two databases, copied through SQLite's own backup so they are consistent while the bridge runs:
 `index.sqlite3` (the hashes: hours of work on a large library) and `activity.sqlite3` (the days and the devices
-seen). Pairings and accounts are not in it: a device pairs again, and a copy of tokens is a secret to guard.
+seen); and the server's logo, when the pages keep one (`server-icon/…`). Pairings and accounts are not in it: a
+device pairs again, and a copy of tokens is a secret to guard.
 
 A scheduled backup (`[backup]` in the settings, off by default) writes the same archive to a folder, reads it back
 as a restoration would (`verify`: the manifest, the settings, each database's integrity) before keeping it, and
@@ -33,6 +34,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from lantern_bridge import __version__
+from lantern_bridge.about import KEPT
 from lantern_bridge.config import BackupPlan, ConfigError, load
 
 log = logging.getLogger("lantern_bridge.backup")
@@ -41,7 +43,7 @@ SCHEMA = 1
 DATABASES = ("index.sqlite3", "activity.sqlite3")
 MANIFEST = "manifest.json"
 CONFIG = "config.toml"
-#: What an archive may hold, nothing else is written to disk.
+#: What an archive may hold (and the logo, `about.KEPT`), nothing else is written to disk.
 NAMES = frozenset({MANIFEST, CONFIG, *DATABASES})
 #: The most an archive may unpack to (a sanity limit against a bad file, not a limit of the bridge).
 MAX_BYTES = 64 << 30
@@ -80,6 +82,10 @@ def make(state_dir: Path, config_path: Path, dest: Path, now: float | None = Non
         }
         archive.writestr(MANIFEST, json.dumps(manifest, indent=2))
         archive.write(config_path, CONFIG)
+        icon = config.about.icon
+        if icon is not None and KEPT.fullmatch(icon) and (config_path.parent / icon).is_file():
+            archive.write(config_path.parent / icon, icon)
+            names.append(icon)
         for name in DATABASES:
             source = state_dir / name
             if source.exists():
@@ -95,7 +101,7 @@ def _validated(archive: zipfile.ZipFile) -> dict[str, zipfile.ZipInfo]:
     infos = {i.filename: i for i in archive.infolist()}
     if MANIFEST not in infos or CONFIG not in infos:
         raise BackupError("not a lantern-bridge backup: no manifest or no settings")
-    if unknown := sorted(set(infos) - NAMES):
+    if unknown := sorted(n for n in infos if n not in NAMES and not KEPT.fullmatch(n)):
         raise BackupError(f"the archive holds files this version does not restore: {', '.join(unknown)}")
     if sum(i.file_size for i in infos.values()) > MAX_BYTES:
         raise BackupError("the archive is too large to be a backup")
@@ -117,6 +123,10 @@ def _validated(archive: zipfile.ZipFile) -> dict[str, zipfile.ZipInfo]:
         except ConfigError as error:
             raise BackupError(f"the settings in the backup are not valid: {error}") from error
     return infos
+
+
+def _logos(infos: dict[str, zipfile.ZipInfo]) -> list[str]:
+    return [name for name in infos if KEPT.fullmatch(name)]
 
 
 def _open(archive_path: Path) -> zipfile.ZipFile:
@@ -149,7 +159,7 @@ def verify(archive_path: Path) -> list[str]:
                     raise BackupError(f"{name} cannot be read: {error}") from error
                 if result is None or result[0] != "ok":
                     raise BackupError(f"{name} fails its integrity check")
-        return [name for name in (MANIFEST, CONFIG, *DATABASES) if name in infos]
+        return [name for name in (MANIFEST, CONFIG, *DATABASES, *_logos(infos)) if name in infos]
 
 
 def restore(archive_path: Path, state_dir: Path, config_path: Path) -> list[str]:
@@ -157,10 +167,13 @@ def restore(archive_path: Path, state_dir: Path, config_path: Path) -> list[str]
     with _open(archive_path) as archive:
         infos = _validated(archive)
         done: list[str] = []
-        for name in (CONFIG, *DATABASES):
+        for name in (CONFIG, *DATABASES, *_logos(infos)):
             if name not in infos:
                 continue
-            target = config_path if name == CONFIG else state_dir / name
+            # the logo goes beside the settings that name it
+            target = (
+                config_path if name == CONFIG else (config_path.parent if KEPT.fullmatch(name) else state_dir) / name
+            )
             target.parent.mkdir(parents=True, exist_ok=True)
             staging = target.with_name(f".{target.name}.restoring")
             # 0600, as the files it replaces were made (the default rights would open the settings to every user)
@@ -169,7 +182,7 @@ def restore(archive_path: Path, state_dir: Path, config_path: Path) -> list[str]
                 os.fdopen(os.open(staging, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as out,
             ):
                 shutil.copyfileobj(source, out)
-            if target.exists():
+            if target.exists() and not KEPT.fullmatch(name):  # a logo is named by its bytes: the same one
                 os.replace(target, target.with_name(f"{target.name}.before-restore"))
             os.replace(staging, target)
             for suffix in ("-wal", "-shm"):  # a leftover journal of the old database would be replayed on the new

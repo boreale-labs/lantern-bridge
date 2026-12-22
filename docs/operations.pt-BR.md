@@ -113,6 +113,7 @@ remove o isolamento de rede do qual dependem as restrições acima.
 Faça backup das configurações, do índice (com os hashes já calculados) e do
 histórico de atividade. Os pareamentos não entram no backup, então os
 dispositivos são pareados de novo depois de uma restauração.
+O logotipo escolhido pelas páginas vai junto com as configurações.
 
 - **Pelas páginas:** *Configurações › Backup* baixa um zip (função de
   proprietário).

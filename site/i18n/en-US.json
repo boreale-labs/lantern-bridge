@@ -138,6 +138,8 @@
   "acc_consoles_x": "Give it a name, take rights away, set an age limit of its own, suspend it for a while or revoke it. When a console pairs, compare its key's fingerprint with the console's own before you approve.",
   "acc_signin_t": "Your own sign-in",
   "acc_signin_x": "Let people in through an authentication proxy (Authelia, Authentik…) or an OpenID Connect provider: their groups give their role. Every change is a line of the journal that says who made it.",
+  "acc_about_t": "A name and a logo",
+  "acc_about_x": "Say who provides the library, add a short text, a logo, a website and the page where people manage their account. Lantern apps can show them before anyone pairs. Nothing is published until you write it.",
   "shots_accounts": "Accounts: presets, age limits, freezing, and how many consoles each has.",
   "shots_console": "A console: its account, rights, age limit and the fingerprint of its key.",
   "shots_operators": "Operators: who signs in to the pages, and with which role.",
