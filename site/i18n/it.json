@@ -141,7 +141,7 @@
   "acc_signin_t": "Il tuo accesso",
   "acc_signin_x": "Fai entrare le persone tramite un proxy di autenticazione (Authelia, Authentik…) o un provider OpenID Connect: i loro gruppi danno il loro ruolo. Ogni modifica è una riga del registro che dice chi l'ha fatta.",
   "acc_about_t": "Un nome e un logo",
-  "acc_about_x": "Indicare chi offre la libreria e aggiungere un breve testo, un logo, un sito web e la pagina in cui ognuno gestisce il proprio account. Le app Lantern possono mostrarli prima di qualsiasi abbinamento. Nulla viene pubblicato finché non lo si scrive.",
+  "acc_about_x": "Indicare chi offre la libreria e aggiungere un breve testo, un logo, un sito web e la pagina in cui ognuno gestisce il proprio account. Le app Lantern possono mostrarli prima di qualsiasi abbinamento. Si può scegliere uno dei loghi inclusi o inviarne uno proprio; il resto è già compilato e nulla viene pubblicato senza conferma.",
   "shots_accounts": "Account: preimpostazioni, limiti di età, congelamento e quante console ha ciascuno.",
   "shots_console": "Una console: il suo account, i diritti, il limite di età e l'impronta della sua chiave.",
   "shots_operators": "Operatori: chi accede alle pagine, e con quale ruolo.",

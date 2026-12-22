@@ -202,6 +202,20 @@ await test("settings: one bar saves every edited card, and a box finds a setting
   assert.equal(page.url(), before, "a refused value stays on the page");
 });
 
+await test("settings: the presentation comes filled in and is published in one press", { width: 390, height: 844 }, async (page) => {
+  const said = () => page.evaluate(async () => (await (await fetch("/.well-known/lantern")).json()).about);
+  await page.goto(`${BASE}/config#about`);
+  assert.equal(await said(), undefined);
+  await page.locator("[data-publish]").click();
+  await page.waitForURL(/config\?m=/);
+  assert.equal(await page.locator("[data-publish]").count(), 0);
+  assert.ok((await said()).icon && (await said()).text);
+  await page.locator("input[name=icon][value=none]").check();
+  for (const field of ["input[name=provider]", "textarea[name=text]"]) await page.fill(field, "");
+  await page.locator("[data-saveall] button").click();
+  await page.locator("[data-publish]").waitFor(); // nothing published: suggested again
+});
+
 await test("settings: a wide picture becomes a square logo, shown, saved and served", { width: 1280, height: 800 }, async (page) => {
   await page.goto(`${BASE}/config#about`);
   const wide = await page.evaluate(() => {
@@ -214,11 +228,15 @@ await test("settings: a wide picture becomes a square logo, shown, saved and ser
     return canvas.toDataURL("image/png").split(",")[1];
   });
   const save = page.locator("[data-saveall] button");
+  await page.waitForFunction(() => [...document.querySelectorAll(".logo img")].every((img) => (img.scrollIntoView(), img.complete)));
+  assert.ok(await page.evaluate(() => [...document.querySelectorAll(".logo img")].every((img) => img.naturalWidth > 0)), "every logo is drawn");
   await page.setInputFiles("input[data-logo]", { name: "notes.png", mimeType: "image/png", buffer: Buffer.from("not an image") });
   await page.locator("[data-logo-error]").waitFor();
+  assert.equal(await page.locator("input[name=icon]:checked").inputValue(), "lantern", "the suggested logo stays");
   assert.equal(await page.inputValue("[data-logo-data]"), "", "what is not an image is not sent");
   await page.setInputFiles("input[data-logo]", { name: "wide.png", mimeType: "image/png", buffer: Buffer.from(wide, "base64") });
   await page.locator("[data-logo-new]").waitFor();
+  assert.equal(await page.locator("input[name=icon]:checked").inputValue(), "new");
   assert.equal(await page.locator("[data-logo-error]").isVisible(), false);
   await page.fill("input[name=provider]", "Camille");
   await save.click();
@@ -226,10 +244,10 @@ await test("settings: a wide picture becomes a square logo, shown, saved and ser
   const shown = page.locator("[data-logo-now]");
   const [width, height] = await shown.evaluate(async (img) => { await img.decode(); return [img.naturalWidth, img.naturalHeight]; });
   assert.ok(width === height && width >= 64 && width <= 512, `a square within the limits (${width}x${height})`);
-  await page.locator("input[name=icon_remove]").check();
+  await page.locator("input[name=icon][value=cat]").check();
   await save.click();
-  await page.waitForURL(/config\?m=/);
   await page.waitForFunction(() => !document.querySelector("[data-logo-now]"));
+  assert.equal(await page.locator("input[name=icon]:checked").inputValue(), "cat");
   assert.equal(await page.inputValue("input[name=provider]"), "Camille");
 });
 

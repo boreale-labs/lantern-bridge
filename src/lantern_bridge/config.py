@@ -258,7 +258,7 @@ MESSAGE_LIMITS = {"days": 365, "kept": 5000, "per_minute": 60, "per_day": 1000}
 @dataclass(slots=True)
 class About:
     """What the server says of itself to anyone who reaches it, before any pairing (see about.py). Nothing unless the
-    operator writes it."""
+    operator saves it."""
 
     provider: str | None = None
     text: str | None = None

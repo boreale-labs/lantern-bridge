@@ -324,7 +324,7 @@ per_day = 100      # (1 to 1000)
 
 **Message of the day.** *Settings › Server* (`motd`) sets a short text the Lantern apps show in their catalog. Anyone who reaches the server can read it, without pairing.
 
-**Presentation and logo.** *Settings › Presentation* says who provides the server, in what the Lantern apps read before anyone pairs (`about`, Lantern spec § 4.2). Nothing is filled in by itself: what you leave empty is not published.
+**Presentation and logo.** *Settings › Presentation* says who provides the server, in what the Lantern apps read before anyone pairs (`about`, Lantern spec § 4.2). The form comes filled in: one of the logos the bridge comes with, the server's name, a short description and, when you read the page over HTTPS, the address of the `/account` page. Only the website is left to you. None of it is published until you press *Publish this presentation*, and what you leave empty never is.
 
 ```toml
 [about]
@@ -335,6 +335,7 @@ account_url = "https://shelf.example.org/account"     # the bridge's own /accoun
 icon = "logo.png"                                     # a relative path is read from the settings' folder
 ```
 
+- Twelve logos come with the bridge (`src/lantern_bridge/logos/`); the page keeps a copy of the one you pick, like an image of yours.
 - The logo is a still PNG or JPEG, square, 64 to 512 pixels a side, 256 KiB at most: the same rules as the apps', which refuse any other. The page accepts a larger image (WebP too): the browser makes it a square of 512 pixels at most and drops its metadata, place included, before sending it. The bridge then checks its headers, and never decodes it.
 - A logo sent from the page is kept in `server-icon/` beside the settings, under its SHA-256, and goes with the backup. The one before stays until the next change, so that *Undo the last change* finds it. A file you name yourself in `config.toml` is not in the backup, and is read when the settings are applied: after replacing it, restart the bridge or give it another name.
 - A logo that cannot be used is left out of the handshake, with a line in the log and the reason on the page; the library is served all the same.

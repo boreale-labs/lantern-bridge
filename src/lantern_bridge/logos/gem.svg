@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- A gem. Its PNG, which the bridge serves, is this drawing at 256 pixels a side. -->
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2A2F45"/><stop offset="1" stop-color="#565E85"/></linearGradient></defs>
+  <rect width="256" height="256" fill="url(#g)"/>
+  <path d="M88 78h80l34 40-74 76-74-76z" fill="#4DD8F0"/><path d="M88 78 54 118h48zM168 78l34 40h-48z" fill="#9DF0FA"/><path d="M88 78h80l-14 40h-52z" fill="#D6FBFF"/><path d="M102 118h52l-26 76z" fill="#22AFCB"/>
+</svg>
