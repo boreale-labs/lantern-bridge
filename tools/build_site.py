@@ -25,8 +25,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "library" / "boreale-site"))
 import boreale_site as boreale  # noqa: E402  (library/boreale-site)
-from boreale_site import CODES, LANGUAGES, OG_LOCALES, fill, folder  # noqa: E402
 import md_page  # noqa: E402  (tools/md_page.py)
+from boreale_site import CODES, LANGUAGES, OG_LOCALES, fill, folder  # noqa: E402
 
 SITE = ROOT / "site"
 REPO = "https://github.com/boreale-labs/lantern-bridge"
