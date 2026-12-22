@@ -1090,7 +1090,7 @@
  "App backups are off.": "アプリのバックアップはオフです。",
  "No app has sent a backup yet. A person starts it from the app, on their console.": "まだどのアプリもバックアップを送信していません。各自がコンソールのアプリから始めます。",
  "The bridge keeps up to {kept} backups of {size} of each app on each console, {device} for a console and {account} for an account.": "ブリッジはコンソールごと、アプリごとに {size} までのバックアップを {kept} 件まで保存します。上限はコンソール 1 台につき {device}、1 アカウントにつき {account} です。",
- "A backup goes when its owner erases it, when newer ones replace it, or with its account. The bridge's own backup does not hold them.": "バックアップは、持ち主が消去したとき、新しいものに置き換わったとき、またはアカウントとともに消えます。ブリッジ自体のバックアップには含まれません。",
+ "A backup goes when its owner or an operator erases it, when newer ones replace it, or with its account. The bridge's own backup does not hold them.": "バックアップは、持ち主かオペレーターが消去したとき、新しいものに置き換わったとき、またはアカウントとともに消えます。ブリッジ自体のバックアップには含まれません。",
  "Accounts without app backups": "アプリのバックアップを使えないアカウント",
  "These accounts do not have the right to keep app backups here. Tick those you want to give it to. A device already paired never gains a right by itself, so it has to pair again.": "これらのアカウントには、アプリのバックアップをここに保存する権限がありません。権限を与えるアカウントにチェックを入れてください。ペアリング済みのデバイスの権限が自動で増えることはないため、もう一度ペアリングが必要です。",
  "Encrypted on the console: neither you nor the bridge can read them.": "コンソールで暗号化されています。あなたもブリッジも読むことはできません。",
@@ -1101,5 +1101,15 @@
  "Backups kept of each app on each console": "コンソールごと、アプリごとに保存する件数",
  "Space for one console (MiB)": "コンソール 1 台の容量 (MiB)",
  "Space for one account (MiB)": "1 アカウントの容量 (MiB)",
- "Backups kept for one account": "1 アカウントで保存する件数"
+ "Backups kept for one account": "1 アカウントで保存する件数",
+ "New: the consoles' apps can keep encrypted backups here. New accounts may use it; for those you already have, you choose.": "新機能：ゲーム機のアプリが、暗号化したバックアップをここに保存できます。新しいアカウントは使えます。既存のアカウントについては、あなたが選びます。",
+ "Got it": "了解",
+ "The app backups of this account were erased.": "このアカウントのアプリのバックアップを消去しました。",
+ "The app backups could not be erased. The log says more.": "アプリのバックアップを消去できませんでした。詳しくはログをご覧ください。",
+ "no such account any more": "このアカウントはもうありません",
+ "Erase the app backups left by {name}? It cannot be undone.": "{name} が残したアプリのバックアップを消去しますか？元に戻せません。",
+ "Backups without an account are kept: an account made again under the same name finds them.": "アカウントのないバックアップは保存されたままです。同じ名前でアカウントを作り直すと、また使えます。",
+ "Erase all the app backups of {name}, from every console? Neither you nor this person can bring them back. The account and its devices stay.": "{name} のアプリのバックアップを、すべてのゲーム機の分まで消去しますか？あなたも本人も元に戻せません。アカウントとデバイスは残ります。",
+ "Erase its app backups": "このアカウントのアプリのバックアップを消去",
+ "An app whose backup is on can send a new one. To stop it, take the right away above.": "バックアップがオンのアプリは、新しいものを送ることがあります。止めるには、上で権限を外してください。"
 }

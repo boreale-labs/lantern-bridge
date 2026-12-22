@@ -413,7 +413,9 @@ fuente, su primera lectura y su primera vinculación. Después:
 - **Quién puede.** Una cuenta nueva con el perfil *Completo* o *Infantil*. Una
   cuenta anterior no tiene ese permiso hasta que usted la marque en *Copias de
   apps*, y después sus dispositivos tienen que vincularse de nuevo. En la
-  consola, la persona todavía debe activar la copia en la app.
+  consola, la persona todavía debe activar la copia en la app. Tras la
+  actualización que las trae, la vista general lo indica hasta que pulse
+  *Entendido*.
 - **Límites.** `[app_backups]` contiene `size_mib` (8, la copia más grande),
   `kept` (10 por app y por consola: se va la más antigua), `device_mib` (128
   para una consola), `account_mib` (256) y `account_kept` (200) para una
@@ -422,7 +424,10 @@ fuente, su primera lectura y su primera vinculación. Después:
   Sus propietarios todavía pueden recuperar y borrar las que hay; cuando no
   queda ninguna, las apps dejan de ver la función.
 - **Borrado y copia de seguridad.** Al eliminar una cuenta se borran sus
-  copias de apps. Están en la carpeta `app-backups`, junto a los demás
+  copias de apps. También puede borrarlas todas desde la página de la cuenta:
+  la cuenta y sus dispositivos se quedan. Lo que deja una cuenta desaparecida
+  (por ejemplo, tras una restauración) sigue en la lista de *Copias de apps*,
+  donde usted lo borra. Están en la carpeta `app-backups`, junto a los demás
   archivos del puente, y la copia de seguridad del puente no las contiene:
   copie usted esa carpeta, con el puente detenido, si las quiere tras una
   restauración en una computadora nueva. Nadie puede ayudar a quien perdió la

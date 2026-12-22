@@ -1090,7 +1090,7 @@
  "App backups are off.": "應用程式備份已關閉。",
  "No app has sent a backup yet. A person starts it from the app, on their console.": "還沒有應用程式傳送過備份。每個人在自己遊戲機上的應用程式中開始備份。",
  "The bridge keeps up to {kept} backups of {size} of each app on each console, {device} for a console and {account} for an account.": "對於每台遊戲機上的每個應用程式，橋接器最多保留 {kept} 個不超過 {size} 的備份；每台遊戲機上限 {device}，每個帳號上限 {account}。",
- "A backup goes when its owner erases it, when newer ones replace it, or with its account. The bridge's own backup does not hold them.": "備份會在擁有者清除、被更新的備份取代或帳號刪除時消失。橋接器自身的備份不包含它們。",
+ "A backup goes when its owner or an operator erases it, when newer ones replace it, or with its account. The bridge's own backup does not hold them.": "備份會在擁有者或操作員清除、被更新的備份取代或帳號刪除時消失。橋接器自身的備份不包含它們。",
  "Accounts without app backups": "沒有應用程式備份權限的帳號",
  "These accounts do not have the right to keep app backups here. Tick those you want to give it to. A device already paired never gains a right by itself, so it has to pair again.": "這些帳號沒有在這裡保存應用程式備份的權限。請勾選要授予權限的帳號。已配對的裝置絕不會自動獲得權限，因此必須重新配對。",
  "Encrypted on the console: neither you nor the bridge can read them.": "在遊戲機上加密：您和橋接器都無法讀取。",
@@ -1101,5 +1101,15 @@
  "Backups kept of each app on each console": "每台遊戲機上每個應用程式保留的備份數",
  "Space for one console (MiB)": "每台遊戲機的空間（MiB）",
  "Space for one account (MiB)": "每個帳號的空間（MiB）",
- "Backups kept for one account": "每個帳號保留的備份數"
+ "Backups kept for one account": "每個帳號保留的備份數",
+ "New: the consoles' apps can keep encrypted backups here. New accounts may use it; for those you already have, you choose.": "新功能：主機上的應用程式可以在這裡保存加密備份。新帳號可以使用；已有的帳號由您決定。",
+ "Got it": "知道了",
+ "The app backups of this account were erased.": "此帳號的應用程式備份已清除。",
+ "The app backups could not be erased. The log says more.": "無法清除應用程式備份。詳情請見記錄。",
+ "no such account any more": "此帳號已不存在",
+ "Erase the app backups left by {name}? It cannot be undone.": "清除 {name} 留下的應用程式備份？此操作無法復原。",
+ "Backups without an account are kept: an account made again under the same name finds them.": "沒有帳號的備份會保留：以相同名稱重新建立的帳號可以找回它們。",
+ "Erase all the app backups of {name}, from every console? Neither you nor this person can bring them back. The account and its devices stay.": "清除 {name} 在所有主機上的全部應用程式備份？您和此人都無法找回。帳號及其裝置會保留。",
+ "Erase its app backups": "清除其應用程式備份",
+ "An app whose backup is on can send a new one. To stop it, take the right away above.": "開啟了備份的應用程式可能會再次傳送。若要停止，請在上方取消該權限。"
 }

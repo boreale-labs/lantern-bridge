@@ -360,9 +360,9 @@ per_day = 100      # (1 to 1000)
 
 **App backups.** A Lantern app may keep backups of its own data on the server (Lantern spec § 9.5): its settings, what it recorded. The app encrypts them on the console, and the bridge never has the key: it knows which app, which console, when and how large, and nothing more. The person turns it on in their app, and sees and erases what is kept at `/account/app-backups`. *App backups*, in the administration, shows how many each account keeps, their size and the date of the last one.
 
-- **The right to keep them is given, never gained**, as for the messages: new accounts of the presets *Full* and *Child* have it, *App backups* gives it to the others you tick, and a device already paired has to pair again.
+- **The right to keep them is given, never gained**, as for the messages: new accounts of the presets *Full* and *Child* have it, *App backups* gives it to the others you tick, and a device already paired has to pair again. After the update that brings them, the overview says so until somebody presses *Got it* (`news.json`).
 - The bridge says it takes app backups only while they are on. Turned off, it takes no new one, and those kept can still be taken back and erased by their owners.
-- They are in `app-backups/`, for the bridge's user only. They are erased with their account, are in its *Download a copy*, and are not in the bridge's backup (a restore would bring back what somebody erased).
+- They are in `app-backups/`, for the bridge's user only. They are erased with their account, or all at once from its page in the administration (the account stays; a line of the journal says so), are in its *Download a copy*, and are not in the bridge's backup (a restore would bring back what somebody erased). What a vanished account left is listed in *App backups* until an operator erases it.
 
 ```toml
 [app_backups]

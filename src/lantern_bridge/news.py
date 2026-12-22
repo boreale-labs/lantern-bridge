@@ -1,0 +1,104 @@
+# SPDX-FileCopyrightText: 2026 JigSawFr
+# SPDX-License-Identifier: MIT
+"""What an update brought that the people who run the bridge have to know or decide: said once, on the overview.
+
+A new feature that asks nothing of them belongs in the release notes, not here. ``news.json`` (0600, ``schema`` 1)
+holds the ids somebody settled. A bridge that starts for the first time has nothing new to say: all is settled at once.
+A file that cannot be read, or of a newer schema, is left as it is, and nothing is said.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import json
+import logging
+import os
+import threading
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from lantern_bridge.config import Config
+
+log = logging.getLogger("lantern_bridge.news")
+
+FILE = "news.json"
+SCHEMA = 1
+
+
+@dataclass(frozen=True, slots=True)
+class New:
+    id: str
+    text: str  # English, translated by the page
+    href: str
+    link: str  # the words of the link (English)
+    on: Callable[[Config], bool]  # whether it concerns this bridge, as it is set
+
+
+NEWS = (
+    New(
+        "app_backups",
+        "New: the consoles' apps can keep encrypted backups here. New accounts may use it; for those you already have, "
+        "you choose.",
+        "/admin/app-backups",
+        "App backups",
+        lambda config: config.app_backups.enabled,
+    ),
+)
+
+
+class News:
+    def __init__(self, state_dir: Path, first: bool) -> None:
+        self.path = state_dir / FILE
+        self._lock = threading.Lock()
+        self._data = self._read()
+        if first and self._data is not None and not self.path.exists():
+            self.settle(one.id for one in NEWS)
+
+    def _read(self) -> dict[str, Any] | None:
+        """The file's document; None when it must not be written over."""
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return {"schema": SCHEMA, "settled": []}
+        except (OSError, ValueError) as error:
+            log.warning("%s cannot be read (%s): it is left as it is", FILE, type(error).__name__)
+            return None
+        schema = data.get("schema") if isinstance(data, dict) else None
+        if isinstance(schema, bool) or not isinstance(schema, int) or not 1 <= schema <= SCHEMA:
+            log.warning("%s is of another version: it is left as it is", FILE)
+            return None
+        if not isinstance(data.get("settled"), list):
+            data["settled"] = []
+        return dict(data)
+
+    def waiting(self, config: Config) -> list[New]:
+        with self._lock:
+            if self._data is None:
+                return []
+            return [one for one in NEWS if one.id not in self._data["settled"] and one.on(config)]
+
+    def settle(self, ids: Iterable[str]) -> None:
+        """Said and read: these are not shown again, to anybody."""
+        with self._lock:
+            if self._data is None:
+                return
+            settled = self._data["settled"]
+            known = {one.id for one in NEWS}
+            if added := [i for i in dict.fromkeys(ids) if i in known and i not in settled]:
+                settled.extend(added)
+                self._write()
+
+    def _write(self) -> None:
+        tmp = self.path.with_name(f".{FILE}.tmp")
+        try:
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                json.dump(self._data, handle, indent=2)
+            tmp.replace(self.path)
+        except OSError as error:
+            log.warning("%s could not be written: %s", FILE, type(error).__name__)
+        finally:
+            with contextlib.suppress(OSError):
+                tmp.unlink(missing_ok=True)

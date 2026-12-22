@@ -1090,7 +1090,7 @@
  "App backups are off.": "App-back-ups staan uit.",
  "No app has sent a backup yet. A person starts it from the app, on their console.": "Nog geen enkele app heeft een back-up gestuurd. Iedereen start die in de app, op de eigen console.",
  "The bridge keeps up to {kept} backups of {size} of each app on each console, {device} for a console and {account} for an account.": "De bridge bewaart tot {kept} back-ups van {size} van elke app op elke console, {device} voor een console en {account} voor een account.",
- "A backup goes when its owner erases it, when newer ones replace it, or with its account. The bridge's own backup does not hold them.": "Een back-up verdwijnt wanneer de eigenaar hem wist, wanneer nieuwere hem vervangen, of samen met het account. De back-up van de bridge zelf bevat ze niet.",
+ "A backup goes when its owner or an operator erases it, when newer ones replace it, or with its account. The bridge's own backup does not hold them.": "Een back-up verdwijnt wanneer de eigenaar of een operator hem wist, wanneer nieuwere hem vervangen, of samen met het account. De back-up van de bridge zelf bevat ze niet.",
  "Accounts without app backups": "Accounts zonder app-back-ups",
  "These accounts do not have the right to keep app backups here. Tick those you want to give it to. A device already paired never gains a right by itself, so it has to pair again.": "Deze accounts hebben niet het recht om hier app-back-ups te bewaren. Vink aan wie u het wilt geven. Een al gekoppeld apparaat krijgt nooit vanzelf een recht en moet dus opnieuw worden gekoppeld.",
  "Encrypted on the console: neither you nor the bridge can read them.": "Versleuteld op de console: u noch de bridge kan ze lezen.",
@@ -1101,5 +1101,15 @@
  "Backups kept of each app on each console": "Bewaarde back-ups van elke app op elke console",
  "Space for one console (MiB)": "Ruimte voor één console (MiB)",
  "Space for one account (MiB)": "Ruimte voor één account (MiB)",
- "Backups kept for one account": "Bewaarde back-ups voor één account"
+ "Backups kept for one account": "Bewaarde back-ups voor één account",
+ "New: the consoles' apps can keep encrypted backups here. New accounts may use it; for those you already have, you choose.": "Nieuw: de apps op de consoles kunnen hier versleutelde back-ups bewaren. Nieuwe accounts mogen dit; voor de bestaande kiest u.",
+ "Got it": "Begrepen",
+ "The app backups of this account were erased.": "De app-back-ups van dit account zijn gewist.",
+ "The app backups could not be erased. The log says more.": "De app-back-ups konden niet worden gewist. Het logboek zegt meer.",
+ "no such account any more": "dit account bestaat niet meer",
+ "Erase the app backups left by {name}? It cannot be undone.": "De app-back-ups wissen die {name} heeft achtergelaten? Dit kan niet ongedaan worden gemaakt.",
+ "Backups without an account are kept: an account made again under the same name finds them.": "Back-ups zonder account blijven bewaard: een account dat opnieuw onder dezelfde naam wordt gemaakt, vindt ze terug.",
+ "Erase all the app backups of {name}, from every console? Neither you nor this person can bring them back. The account and its devices stay.": "Alle app-back-ups van {name} wissen, van alle consoles? U noch deze persoon kan ze terughalen. Het account en de apparaten blijven.",
+ "Erase its app backups": "De app-back-ups wissen",
+ "An app whose backup is on can send a new one. To stop it, take the right away above.": "Een app met de back-up aan kan een nieuwe sturen. Neem hierboven het recht weg om dat te stoppen."
 }

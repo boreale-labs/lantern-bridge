@@ -416,7 +416,9 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
 - **Chi può.** Un nuovo account con il profilo *Completo* o *Bambino*. Un
   account creato prima non ha questo permesso finché non lo spunta in *Backup
   delle app*, e poi i suoi dispositivi devono essere abbinati di nuovo. Sulla
-  console, la persona deve ancora attivare il backup nell'app.
+  console, la persona deve ancora attivare il backup nell'app. Dopo
+  l'aggiornamento che li porta, la panoramica lo dice finché non preme *Ho
+  capito*.
 - **Limiti.** `[app_backups]` contiene `size_mib` (8, il backup più grande),
   `kept` (10 per app e per console: il più vecchio se ne va), `device_mib`
   (128 per una console), `account_mib` (256) e `account_kept` (200) per un
@@ -426,7 +428,10 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   backup. I proprietari possono ancora riprendere e cancellare quelli
   presenti; quando non ne resta nessuno, le app non vedono più la funzione.
 - **Cancellazione e backup.** Eliminare un account cancella i suoi backup
-  delle app. Sono nella cartella `app-backups`, accanto agli altri file del
+  delle app. Può anche cancellarli tutti dalla pagina dell'account: l'account
+  e i suoi dispositivi restano. Ciò che lascia un account scomparso (per
+  esempio dopo un ripristino) resta elencato in *Backup delle app*, dove può
+  cancellarlo. Sono nella cartella `app-backups`, accanto agli altri file del
   bridge, e il backup del bridge non li contiene: copi lei quella cartella, a
   bridge fermo, se li vuole dopo un ripristino su una nuova macchina. Nessuno
   può aiutare chi ha perso la chiave: ce l'ha solo la sua app.

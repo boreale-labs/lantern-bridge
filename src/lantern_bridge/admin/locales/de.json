@@ -1090,7 +1090,7 @@
  "App backups are off.": "App-Sicherungen sind ausgeschaltet.",
  "No app has sent a backup yet. A person starts it from the app, on their console.": "Noch hat keine App eine Sicherung gesendet. Jede Person startet sie in der App auf ihrer Konsole.",
  "The bridge keeps up to {kept} backups of {size} of each app on each console, {device} for a console and {account} for an account.": "Die Bridge behält bis zu {kept} Sicherungen von {size} je App und Konsole, {device} für eine Konsole und {account} für ein Konto.",
- "A backup goes when its owner erases it, when newer ones replace it, or with its account. The bridge's own backup does not hold them.": "Eine Sicherung verschwindet, wenn ihr Besitzer sie löscht, wenn neuere sie ersetzen oder mit ihrem Konto. Die Sicherung der Bridge selbst enthält sie nicht.",
+ "A backup goes when its owner or an operator erases it, when newer ones replace it, or with its account. The bridge's own backup does not hold them.": "Eine Sicherung verschwindet, wenn ihr Besitzer oder ein Operator sie löscht, wenn neuere sie ersetzen oder mit ihrem Konto. Die Sicherung der Bridge selbst enthält sie nicht.",
  "Accounts without app backups": "Konten ohne App-Sicherungen",
  "These accounts do not have the right to keep app backups here. Tick those you want to give it to. A device already paired never gains a right by itself, so it has to pair again.": "Diese Konten haben nicht das Recht, hier App-Sicherungen aufzubewahren. Kreuzen Sie die an, denen Sie es erteilen möchten. Ein bereits gekoppeltes Gerät erhält nie von selbst ein Recht und muss daher erneut gekoppelt werden.",
  "Encrypted on the console: neither you nor the bridge can read them.": "Auf der Konsole verschlüsselt: Weder Sie noch die Bridge können sie lesen.",
@@ -1101,5 +1101,15 @@
  "Backups kept of each app on each console": "Aufbewahrte Sicherungen je App und Konsole",
  "Space for one console (MiB)": "Platz für eine Konsole (MiB)",
  "Space for one account (MiB)": "Platz für ein Konto (MiB)",
- "Backups kept for one account": "Aufbewahrte Sicherungen je Konto"
+ "Backups kept for one account": "Aufbewahrte Sicherungen je Konto",
+ "New: the consoles' apps can keep encrypted backups here. New accounts may use it; for those you already have, you choose.": "Neu: Die Apps der Konsolen können hier verschlüsselte Sicherungen ablegen. Neue Konten dürfen das; für die vorhandenen entscheiden Sie.",
+ "Got it": "Verstanden",
+ "The app backups of this account were erased.": "Die App-Sicherungen dieses Kontos wurden gelöscht.",
+ "The app backups could not be erased. The log says more.": "Die App-Sicherungen konnten nicht gelöscht werden. Das Protokoll sagt mehr.",
+ "no such account any more": "dieses Konto gibt es nicht mehr",
+ "Erase the app backups left by {name}? It cannot be undone.": "Die von {name} hinterlassenen App-Sicherungen löschen? Das lässt sich nicht rückgängig machen.",
+ "Backups without an account are kept: an account made again under the same name finds them.": "Sicherungen ohne Konto bleiben erhalten: Ein unter demselben Namen neu angelegtes Konto findet sie wieder.",
+ "Erase all the app backups of {name}, from every console? Neither you nor this person can bring them back. The account and its devices stay.": "Alle App-Sicherungen von {name} löschen, von allen Konsolen? Weder Sie noch diese Person können sie zurückholen. Das Konto und seine Geräte bleiben.",
+ "Erase its app backups": "Seine App-Sicherungen löschen",
+ "An app whose backup is on can send a new one. To stop it, take the right away above.": "Eine App mit eingeschalteter Sicherung kann eine neue senden. Um das zu beenden, nehmen Sie oben das Recht weg."
 }

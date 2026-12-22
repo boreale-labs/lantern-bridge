@@ -26,6 +26,7 @@ from lantern_bridge.app import make_app
 from lantern_bridge.app_backups import FOLDER, BridgeAppBackups, open_app_backups
 from lantern_bridge.config import AppBackups, Config, ConfigError, load, parse_app_backups, parse_text
 from test_account_pages import _bridge, _console, _operator, _pair, _post, _signed
+from test_admin import PASSWORD
 
 API = "/api/lantern/v1"
 GUARD, SHELF = "org.example.guard", "org.example.shelf"
@@ -335,3 +336,62 @@ def test_the_presets_and_the_roles() -> None:
     assert "app_backups" not in presets.PRESETS["guest"] and "app_backups" in RIGHTS
     assert may("manager", "GET", "/admin/app-backups") and may("manager", "POST", "/admin/app-backups/rights")
     assert not may("observer", "GET", "/admin/app-backups")
+
+
+def test_an_operator_erases_an_accounts_and_the_account_stays(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    app.state.accounts.create_user("tom", presets.PRESETS["full"])
+    lea, tom = _full(app), _full(app, "tom")
+    _send(lea, _seal()), _send(lea, _seal(), SHELF)
+    kept = _send(tom, _seal()).json()["backup_id"]
+    boss, at = _operator(app), "/admin/accounts/lea"
+    assert 'name="user" value="lea"' in boss.get(at).text
+    done = _post(boss, "/admin/app-backups/erase", at, user="lea")
+    assert done.headers["location"].endswith("/accounts/lea?m=app_backups_erased")
+    assert "were erased" in boss.get(at, params={"m": "app_backups_erased"}).text
+    assert _ids(lea) == [] and _ids(tom) == [kept]  # still paired, and the others' are there
+    assert len(list((tmp_path / "state" / FOLDER / "data").iterdir())) == 1
+    (line,) = [e for e in app.state.runtime.history.events() if e.kind == "account_changed"]
+    assert (line.subject, line.detail, line.actor) == ("lea", "app backups erased: 2", "boss")
+    assert _post(boss, "/admin/app-backups/erase", at, user="nobody").status_code == 404
+
+
+def test_only_an_administrator_erases_an_administrators(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    app.state.accounts.create_user("root", (*presets.PRESETS["full"], "admin"))
+    _send(_full(app, "root"), _seal())
+    boss = _operator(app)
+    assert app.state.admin.add("mia", "manager", PASSWORD) is None
+    boss.cookies.clear()
+    assert boss.post("/admin/login", data={"name": "mia", "password": PASSWORD}).status_code == 303
+    at = "/admin/app-backups"
+    assert 'action="/admin/app-backups/erase"' not in boss.get("/admin/accounts/root").text
+    refused = _post(boss, "/admin/app-backups/erase", at, user="root")
+    assert refused.status_code == 403 and len(app.state.accounts.app_backups.of("root")) == 1
+
+
+def test_what_a_gone_account_left_is_shown_kept_and_erased_by_hand(tmp_path: Path) -> None:
+    """After a restoration the accounts are gone, and the folder may have been copied by hand: nothing erases it
+    alone."""
+    _send(_full(_bridge(tmp_path)), _seal())
+    for file in (tmp_path / "state").glob("accounts.sqlite3*"):
+        file.unlink()
+    app = make_app(Config(uid=new_uid(), name="Again", atlas=False, update_check=False), tmp_path / "state", run=False)
+    boss, at = _operator(app), "/admin/app-backups"
+    page = boss.get(at).text
+    assert "no such account any more" in page and 'value="lea"' in page and "/admin/accounts/lea" not in page
+    assert _post(boss, f"{at}/erase", at, user="lea").headers["location"].endswith("/app-backups?m=app_backups_erased")
+    assert app.state.accounts.app_backups.held() == []
+
+
+def test_a_disk_that_refuses_to_erase_is_said(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    app = _bridge(tmp_path)
+    _send(_full(app), _seal())
+    boss, at = _operator(app), "/admin/accounts/lea"
+
+    def refuse(*_: Any) -> None:
+        raise PermissionError(13, "no")
+
+    monkeypatch.setattr(BridgeAppBackups, "_erase", refuse)
+    failed = _post(boss, "/admin/app-backups/erase", at, user="lea")
+    assert failed.status_code == 503 and "could not be erased" in failed.text

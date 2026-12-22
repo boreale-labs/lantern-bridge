@@ -442,7 +442,7 @@
  "App backups are off.": "Os backups de apps estão desativados.",
  "No app has sent a backup yet. A person starts it from the app, on their console.": "Nenhum app enviou um backup ainda. Cada pessoa o inicia no app, no seu console.",
  "The bridge keeps up to {kept} backups of {size} of each app on each console, {device} for a console and {account} for an account.": "A ponte guarda até {kept} backups de {size} de cada app em cada console, {device} por console e {account} por conta.",
- "A backup goes when its owner erases it, when newer ones replace it, or with its account. The bridge's own backup does not hold them.": "Um backup some quando o dono o apaga, quando outros mais recentes o substituem ou com a sua conta. O backup da ponte não os contém.",
+ "A backup goes when its owner or an operator erases it, when newer ones replace it, or with its account. The bridge's own backup does not hold them.": "Um backup some quando o dono ou um operador o apaga, quando outros mais recentes o substituem ou com a sua conta. O backup da ponte não os contém.",
  "Accounts without app backups": "Contas sem backups de apps",
  "These accounts do not have the right to keep app backups here. Tick those you want to give it to. A device already paired never gains a right by itself, so it has to pair again.": "Estas contas não têm permissão para guardar backups de apps aqui. Marque aquelas às quais quer dá-la. Um dispositivo já pareado nunca ganha uma permissão sozinho, então precisa ser pareado de novo.",
  "Encrypted on the console: neither you nor the bridge can read them.": "Criptografados no console: nem você nem a ponte conseguem lê-los.",
@@ -452,5 +452,15 @@
  "Largest backup (MiB)": "Maior backup (MiB)",
  "Backups kept of each app on each console": "Backups guardados de cada app em cada console",
  "Space for one console (MiB)": "Espaço para um console (MiB)",
- "Backups kept for one account": "Backups guardados por conta"
+ "Backups kept for one account": "Backups guardados por conta",
+ "New: the consoles' apps can keep encrypted backups here. New accounts may use it; for those you already have, you choose.": "Novidade: os apps dos consoles podem guardar backups criptografados aqui. As contas novas podem usar; para as que você já tem, você escolhe.",
+ "Got it": "Entendi",
+ "The app backups of this account were erased.": "Os backups de apps desta conta foram apagados.",
+ "The app backups could not be erased. The log says more.": "Não foi possível apagar os backups de apps. O log diz mais.",
+ "no such account any more": "esta conta não existe mais",
+ "Erase the app backups left by {name}? It cannot be undone.": "Apagar os backups de apps deixados por {name}? Isso não pode ser desfeito.",
+ "Backups without an account are kept: an account made again under the same name finds them.": "Os backups sem conta são mantidos: uma conta criada de novo com o mesmo nome volta a encontrá-los.",
+ "Erase all the app backups of {name}, from every console? Neither you nor this person can bring them back. The account and its devices stay.": "Apagar todos os backups de apps de {name}, de todos os consoles? Nem você nem essa pessoa poderão recuperá-los. A conta e os dispositivos dela ficam.",
+ "Erase its app backups": "Apagar os backups de apps dela",
+ "An app whose backup is on can send a new one. To stop it, take the right away above.": "Um app com o backup ativado pode enviar outro. Para impedir, retire a permissão acima."
 }

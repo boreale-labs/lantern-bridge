@@ -28,7 +28,7 @@ _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
         # An admin's: tying an account to a user of an AeroFoil, which holds the name of a secret
         (r"/admin/accounts/[^/]+/login(/remove)?", "admin", False),
         # A manager's: who may use the bridge, and the consoles that do.
-        (r"/admin/(accounts|pair|pairings|devices|invitations|events|app-backups)(/.*)?", "manager", False),
+        (r"/admin/(accounts|pair|pairings|devices|invitations|events|app-backups|news)(/.*)?", "manager", False),
         # An admin's: saying which game an ignored file is (the page of the ignored files is everybody's to read)
         (r"/admin/library/ignored/.+", "admin", False),
         # What an observer looks at, and cannot change.
