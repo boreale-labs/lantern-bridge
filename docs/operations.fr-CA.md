@@ -376,12 +376,12 @@ source, sa première lecture et son premier jumelage. Ensuite :
   téléchargement de chacune ; la page le dit. Les pages d'administration ne
   montrent pas cette liste, mais elle est dans `diary.sqlite3`, que vous pouvez
   ouvrir : dites-le aux personnes qui utilisent le serveur.
-- **Une copie de leurs données.** *Télécharger une copie*, sur leur page, donne
-  tout ce que le pont garde sur le compte dans un fichier ZIP : appareils,
-  activité, messages, demandes et sauvegardes de parties. Il ne contient ni mot
-  de passe ni code, et ne nomme aucun opérateur. Il contient la dernière adresse
-  réseau de chaque appareil, et toutes les personnes qui partagent le compte
-  peuvent le prendre.
+- **Une copie de leurs données.** *Télécharger une copie*, sur leur page,
+  donne tout ce que le pont garde sur le compte dans un fichier ZIP :
+  appareils, activité, messages, demandes, sauvegardes de parties et
+  sauvegardes d'apps. Il ne contient ni mot de passe ni code, et ne nomme
+  aucun opérateur. Il contient la dernière adresse réseau de chaque appareil,
+  et toutes les personnes qui partagent le compte peuvent le prendre.
 - **Sur la console.** Une app Lantern qui demande le droit `account` montre le
   même compte, les mêmes appareils et la même activité, et peut effacer
   l'activité. *Complet* et *Enfant* ont ce droit, pas *Invité*. Un appareil
@@ -413,6 +413,35 @@ source, sa première lecture et son premier jumelage. Ensuite :
   sauvegarde n'en contient aucun (`messages.sqlite3`,
   `messages-handled.json`) : après une restauration sur une nouvelle machine,
   les conversations sont perdues.
+
+### Sauvegardes d'apps
+
+- **Ce que c'est.** Une app de la console (un homebrew qui parle Lantern) peut
+  garder ici une sauvegarde de ses propres données : ses réglages, ce qu'elle
+  a enregistré. Elle la chiffre d'abord sur la console, avec une clé que le
+  pont n'a jamais. *Sauvegardes d'apps* vous montre qui en garde combien, leur
+  taille et la date de la dernière, jamais leur contenu. Chacun voit et efface
+  les siennes dans `/account/app-backups`.
+- **Qui peut.** Un nouveau compte avec le préréglage *Complet* ou *Enfant*. Un
+  compte créé avant n'a pas ce droit tant que vous ne l'avez pas coché dans
+  *Sauvegardes d'apps*, et ses appareils doivent ensuite se jumeler de
+  nouveau. Sur la console, la personne doit encore activer la sauvegarde dans
+  l'app.
+- **Limites.** `[app_backups]` contient `size_mib` (8, la plus grosse
+  sauvegarde), `kept` (10 par app et par console : la plus ancienne s'en va),
+  `device_mib` (128 pour une console), `account_mib` (256) et `account_kept`
+  (200) pour un compte. Au-delà, une nouvelle sauvegarde est refusée tant que
+  rien n'est effacé.
+- **Désactivation.** Avec `enabled = false`, aucune nouvelle sauvegarde n'est
+  prise. Celles qui sont là peuvent encore être reprises et effacées par leurs
+  propriétaires; quand il n'en reste plus, les apps ne voient plus la
+  fonction.
+- **Effacement et sauvegarde.** Supprimer un compte efface ses sauvegardes
+  d'apps. Elles sont dans le dossier `app-backups`, à côté des autres fichiers
+  du pont, et la sauvegarde du pont ne les contient pas : copiez ce dossier
+  vous-même, pont arrêté, si vous voulez les retrouver après une restauration
+  sur une nouvelle machine. Personne ne peut aider quelqu'un qui a perdu la
+  clé : seule son app l'a.
 
 ## 7. Surveillance
 

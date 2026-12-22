@@ -365,10 +365,10 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   de server gebruiken.
 - **Een kopie van de eigen gegevens.** *Een kopie downloaden*, op hun pagina,
   geeft alles wat de bridge over het account bewaart in een ZIP-bestand:
-  apparaten, activiteit, berichten, verzoeken en back-ups van savegames. Er staat
-  geen wachtwoord of code in, en geen naam van een operator. Het laatste
-  netwerkadres van elk apparaat staat er wel in, en iedereen die het account
-  deelt, kan het downloaden.
+  apparaten, activiteit, berichten, verzoeken, back-ups van savegames en
+  app-back-ups. Er staat geen wachtwoord of code in, en geen naam van een
+  operator. Het laatste netwerkadres van elk apparaat staat er wel in, en
+  iedereen die het account deelt, kan het downloaden.
 - **Op de console.** Een Lantern-app die om het recht `account` vraagt, toont
   hetzelfde account, dezelfde apparaten en dezelfde activiteit, en kan de
   activiteit wissen. *Volledig* en *Kind* hebben dit recht, *Gast* niet. Een
@@ -399,6 +399,31 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
 - **Wissen en back-up.** Een account verwijderen wist de berichten ervan. De
   back-up bevat er geen (`messages.sqlite3`, `messages-handled.json`): na een
   herstel op een nieuwe machine zijn de gesprekken weg.
+
+### App-back-ups
+
+- **Wat het is.** Een app op de console (een homebrew die Lantern spreekt) kan
+  hier een back-up van de eigen gegevens bewaren: de instellingen en wat de
+  app heeft vastgelegd. De app versleutelt die eerst op de console, met een
+  sleutel die de bridge nooit heeft. *App-back-ups* toont u wie er hoeveel
+  bewaart, de grootte en de datum van de laatste, nooit de inhoud. Iedereen
+  ziet en wist de eigen back-ups op `/account/app-backups`.
+- **Wie mag dit.** Een nieuw account met het profiel *Volledig* of *Kind*. Een
+  ouder account heeft dit recht pas als u het in *App-back-ups* aanvinkt, en
+  de apparaten moeten daarna opnieuw worden gekoppeld. Op de console moet de
+  persoon de back-up ook nog in de app aanzetten.
+- **Limieten.** `[app_backups]` bevat `size_mib` (8, de grootste back-up),
+  `kept` (10 per app en per console: de oudste verdwijnt), `device_mib` (128
+  voor één console), `account_mib` (256) en `account_kept` (200) voor één
+  account. Daarboven wordt een nieuwe back-up geweigerd tot er iets is gewist.
+- **Uitzetten.** Met `enabled = false` wordt geen nieuwe back-up aangenomen.
+  De eigenaars kunnen de bewaarde back-ups nog terughalen en wissen; als er
+  geen meer is, zien de apps de functie niet meer.
+- **Wissen en back-up.** Een account verwijderen wist de app-back-ups ervan.
+  Ze staan in de map `app-backups`, naast de andere bestanden van de bridge,
+  en de back-up van de bridge bevat ze niet: kopieer die map zelf, met de
+  bridge gestopt, als u ze na een herstel op een nieuwe machine wilt hebben.
+  Wie de sleutel kwijt is, kan niemand helpen: alleen de app heeft hem.
 
 ## 7. In de gaten houden
 

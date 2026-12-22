@@ -38,6 +38,7 @@ from lantern_bridge.accounts import BridgeAccounts
 from lantern_bridge.admin import _HEADERS, _STATIC, Admin, is_loopback, pair_code, signin
 from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
 from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, flag
+from lantern_bridge.app_backups import app_names
 from lantern_bridge.messages import Desk, refusal, typed
 
 log = logging.getLogger("lantern_bridge.account")
@@ -64,6 +65,7 @@ RIGHTS = {
     "sync.write": "Sync between devices",
     "account": "See this account, its devices and its activity",
     "messages": "Write to the people who run the server, and read their messages",
+    "app_backups": "Keep encrypted backups of what the console's apps hold",
     "admin": "Administer the server from an app",
 }
 KINDS = {
@@ -82,6 +84,8 @@ _DONE = {
     "message_sent": "Message sent.",
     "message_removed": "The message is removed from your view.",
     "erased": "Your activity was erased.",
+    "backup_erased": "The backup was erased.",
+    "backups_erased": "Your apps' backups were erased.",
     "password_changed": "Password changed.",
     "ended": "Your other sessions were ended.",
     "welcome": "You are signed in. Next time, sign in the same way.",
@@ -186,6 +190,7 @@ class Space:
             # a form answered with a page is not an address to come back to
             here=path if request.method == "GET" and path.startswith("/account/") else "/account",
             unread=self.unread(who[1]) if who else 0,
+            app_backups=self.keeps(who[1]) if who else False,
             message=t(_DONE[request.query_params["m"]]) if request.query_params.get("m") in _DONE else None,
             _=t,
             **ctx,
@@ -203,6 +208,11 @@ class Space:
         if self.runtime.messages is None:
             return None
         return self.lantern.message_counts(user.name)[1] if self.may_write(user) else 0
+
+    def keeps(self, user: User) -> bool:
+        """Whether the pages speak of the apps' backups: the server takes them, or this account still has some."""
+        store = self.accounts.app_backups
+        return store is not None and (self.config.app_backups.enabled or bool(store.backups(user.name)))
 
     def devices(self, user: User) -> list[dict[str, Any]]:
         active, clients, _ = self.runtime.traffic.snapshot()
@@ -603,6 +613,40 @@ def mount(app: FastAPI, space: Space) -> None:
             return refused or redirect("/login")
         space.runtime.diary.forget(who[1].name)
         return redirect("/activity?m=erased")
+
+    # -- the backups of the consoles' apps ---------------------------------------------------------
+
+    @router.get("/app-backups")
+    async def app_backups(request: Request) -> Response:
+        who, _, refused = await authed(request)
+        if who is None:
+            return refused or redirect("/login")
+        store, kept = accounts.app_backups, space.config.app_backups
+        entries = store.of(who[1].name) if store is not None else []
+        return space.page(
+            request,
+            "app_backups.html",
+            who,
+            active="app-backups",
+            entries=entries,
+            names=app_names(space.runtime.projection.library),
+            paired={d.id for d in accounts.devices(who[1].name)},
+            used=sum(e.size for e in entries),
+            room=kept.account_mib << 20,
+            kept=kept.kept,
+            on=store is not None and kept.enabled,
+        )
+
+    @router.post("/app-backups/erase")
+    async def erase_app_backups(request: Request) -> Response:
+        """One of the account's own, or all of them: what cannot be erased is said, never passed over."""
+        who, fields, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        store, one = accounts.app_backups, fields.get("id")
+        if store is not None:
+            store.drop(who[1].name, {one} if one else {e.backup_id for e in store.of(who[1].name)})
+        return redirect("/app-backups?m=" + ("backup_erased" if one else "backups_erased"))
 
     # -- a copy of everything --------------------------------------------------------------------
 

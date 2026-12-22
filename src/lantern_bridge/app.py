@@ -29,6 +29,7 @@ from lantern_bridge.admin import Admin, mount, netguard
 from lantern_bridge.admin.auth import AdminStore
 from lantern_bridge.admin.i18n import translator
 from lantern_bridge.announce import Announcer
+from lantern_bridge.app_backups import BridgeAppBackups, limits_of, open_app_backups
 from lantern_bridge.compress import Compressor
 from lantern_bridge.config import Config
 from lantern_bridge.history import History
@@ -93,6 +94,12 @@ class _Server(LanternApp):
         self.history.event("revoked", name, (account.device_name or "")[:64], actor=name)
         return answer
 
+    def offered(self, family: str) -> bool:
+        """The apps' backups, once closed to new ones, stay as long as somebody has some to take back or erase."""
+        if family == "app_backups" and isinstance(store := self.app_backups, BridgeAppBackups):
+            return store.usable() and (self.app_backups_mode == "open" or not store.empty())
+        return super().offered(family)
+
 
 def _build(
     config: Config,
@@ -106,7 +113,8 @@ def _build(
     store, people, ring, compressor, guard = shared
     library = BridgeLibrary(base="/api/lantern")
     runtime = Runtime(config, state_dir, library, config_path=config_path, certificates=guard)
-    accounts = BridgeAccounts(state_dir / "accounts.sqlite3", people, runtime.diary, open_messages(state_dir))
+    backups = open_app_backups(state_dir, config.app_backups)
+    accounts = BridgeAccounts(state_dir / "accounts.sqlite3", people, runtime.diary, open_messages(state_dir), backups)
     kept = config.messages
     messages = accounts.messages if kept.enabled else None
     app = FastAPI(title="lantern-bridge", docs_url=None, redoc_url=None, openapi_url=None)
@@ -127,6 +135,9 @@ def _build(
         requests=runtime.requests,
         messages=messages,
         message_limits=MessageLimits(per_minute=kept.per_minute, per_day=kept.per_day, kept=kept.kept, days=kept.days),
+        app_backups=backups,
+        app_backups_mode="off" if backups is None else "open" if config.app_backups.enabled else "closed",
+        app_backup_limits=limits_of(config.app_backups),
         motd=config.motd,
         activity=runtime.diary if runtime.diary.on else None,
         activity_days=runtime.diary.days,

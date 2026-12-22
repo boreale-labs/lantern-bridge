@@ -10,6 +10,7 @@ The games are made up (names and ids), the files are sparse and empty; nothing h
 from __future__ import annotations
 
 import dataclasses
+import os
 import sys
 import tempfile
 import time
@@ -17,9 +18,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import uvicorn
+from lantern import e2e
 from lantern import signatures as sig
+from lantern.digest import format_digest, sha256_hex
+from lantern.models import AppBackup, AppEncryption
 from lantern.server.accounts import utc
 from lantern.server.activity import StoredActivity, new_activity_id
+from lantern.server.app_backups import new_backup_id
 from lantern.server.library import Account
 from lantern.uid import new_uid
 
@@ -111,6 +116,7 @@ def people(app) -> None:  # type: ignore[no-untyped-def]
         if size and what:
             diary.sent("noah", device, what, part, size * MB)
             diary.flush()
+    app_backups(app)
     lantern = app.state.admin_pages.lantern
     for user, device, text in (
         ("mia", "Kids room", "Can I have Tidepool Racers on my console too?"),
@@ -121,6 +127,38 @@ def people(app) -> None:  # type: ignore[no-untyped-def]
         )
     lantern.write_message("I put the previous update back: try again tonight.", user="noah", author="Maya")
     lantern.write_message("The server is off on Sunday morning, for a new disk.", everyone=True, level="important")
+
+
+def app_backups(app) -> None:  # type: ignore[no-untyped-def]
+    """Made-up backups of the consoles' apps: random bytes behind the format's first ones, as a server sees them."""
+    now = time.time()
+    devices = {(d.user, d.device): d.id for d in app.state.accounts.devices()}
+    for number, (user, device, homebrew, ago, size) in enumerate(
+        (
+            ("noah", "Living room", "org.example.tidewatch", 9 * 86400, 212_000),
+            ("noah", "Travel Lite", "org.example.pocket-shelf", 3 * 86400, 1_640_000),
+            ("noah", "Living room", "org.example.tidewatch", 2 * 86400, 236_000),
+            ("noah", "Travel Lite", "org.example.tidewatch", 86400, 118_000),
+            ("mia", "Kids room", "org.example.tidewatch", 5 * 3600, 96_000),
+            ("noah", "Living room", "org.example.tidewatch", 7200, 241_000),
+        )
+    ):
+        data = e2e.APP_MAGIC + bytes([number]) * 8 + os.urandom(size)
+        app.state.accounts.app_backups.keep(
+            user,
+            AppBackup(
+                backup_id=new_backup_id(),
+                homebrew=homebrew,
+                platform="switch",
+                device_id=devices[(user, device)],
+                device=device,
+                created=utc(datetime.fromtimestamp(now - ago, UTC)),
+                size=len(data),
+                sha256=format_digest(sha256_hex(data)),
+                encryption=AppEncryption(scheme=e2e.APP_SCHEME, key_id=(bytes([number]) * 8).hex()),
+            ),
+            data,
+        )
 
 
 def activity(app) -> None:  # type: ignore[no-untyped-def]

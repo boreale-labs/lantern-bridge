@@ -7,6 +7,8 @@ the person who reads it and for a program that would.
 - `account.json`: the document below.
 - `saves/<save_id>.zip`: each save backup, byte for byte as it was sent (`.bin`
   when its client encrypted it).
+- `app-backups/<backup_id>.bin`: each app backup, as its app encrypted it on the
+  console. Only that app, with its key, can read it.
 
 `account.json` carries `schema`, an integer, `1` today. A new field or a new
 part keeps it: a reader skips what it does not know. It goes up only when a
@@ -24,6 +26,7 @@ bytes, and a field with nothing to say is absent.
 | `messages` | The conversation with the people who run the server, and their announcements: `from` (`account` or `server`), `to` (`account` or `everyone`), `body`, `created`, whether it was `read`, and whether it was `removed` from the account's view. |
 | `requests` | The games asked for, with their `status` and the `reason` of a refusal. |
 | `saves` | Each backup, with its `size`, `sha256` and the `file` that holds it in the archive (`null` when the server lost it). |
+| `app_backups` | Each app backup, with its `homebrew` (the app), `platform`, `device`, `created`, `size`, `sha256` and the `file` that holds it in the archive (`null` when the server lost it). |
 
 What is not in it:
 

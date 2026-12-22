@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 JigSawFr
 # SPDX-License-Identifier: MIT
 """The copy of what the bridge keeps about an account, which its person downloads from their own page: a ZIP archive
-of ``account.json`` and of the save backups, as they were sent.
+of ``account.json``, of the save backups and of the apps' encrypted backups, as they were sent.
 
 ``account.json`` carries ``schema``: a field added keeps it, one that changes its meaning raises it. Whatever new the
 bridge keeps about an account goes in here too. ``docs/account-export.md`` says what each part holds.
@@ -200,28 +200,36 @@ class Export:
         for save in saves:
             yield dict(save.to_json()), store.archive(user.name, save.save_id)
 
+    def _files(self, user: User) -> Iterator[tuple[str, str, dict[str, Any], FileRef | None]]:
+        """What goes in as files: the part that lists each, its name in the archive, its entry and its bytes."""
+        for doc, ref in self._backups(user):
+            yield "saves", f"saves/{doc['save_id']}{'.zip' if doc.get('encryption') is None else '.bin'}", doc, ref
+        if (store := self.accounts.app_backups) is not None:  # there even when no new one is taken
+            for entry in store.of(user.name):
+                name = f"app-backups/{entry.backup_id}.bin"
+                yield "app_backups", name, dict(entry.to_json()), store.archive(user.name, entry.backup_id)
+
     def write(self, user: User, out: _Pipe) -> Iterator[None]:
         """Writes the archive to `out`; it pauses after each block, for `out` to be emptied."""
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
-            saves = []
-            for doc, ref in self._backups(user):
-                name = f"saves/{doc['save_id']}{'.zip' if doc.get('encryption') is None else '.bin'}"
+            lists: dict[str, list[dict[str, Any]]] = {"saves": [], "app_backups": []}
+            for part, name, doc, ref in self._files(user):
                 try:
                     source = Path(ref.path).open("rb") if ref is not None else None  # noqa: SIM115  (closed below)
                 except OSError:  # removed since the list was read
                     source = None
-                saves.append({**doc, "file": name if source is not None else None})
+                lists[part].append({**doc, "file": name if source is not None else None})
                 if source is None:
                     continue
-                entry = zipfile.ZipInfo(name, datetime.now(UTC).timetuple()[:6])  # stored: a backup is a ZIP already
+                entry = zipfile.ZipInfo(name, datetime.now(UTC).timetuple()[:6])  # stored: it would not shrink
                 with source, archive.open(entry, "w", force_zip64=True) as target:
                     while block := source.read(_BLOCK):
                         target.write(block)
                         yield
-            archive.writestr(DOCUMENT, json.dumps(self.document(user, saves), ensure_ascii=False, indent=2))
+            archive.writestr(DOCUMENT, json.dumps(self.document(user, **lists), ensure_ascii=False, indent=2))
         yield
 
-    def document(self, user: User, saves: list[dict[str, Any]]) -> dict[str, Any]:
+    def document(self, user: User, saves: list[dict[str, Any]], app_backups: list[dict[str, Any]]) -> dict[str, Any]:
         self.runtime.traffic.flush(force=True)
         requests = self.runtime.requests
         return {
@@ -236,6 +244,7 @@ class Export:
             "messages": self._messages(user),
             "requests": [r.to_json() for r in requests.requests(user.name)] if requests is not None else [],
             "saves": saves,
+            "app_backups": app_backups,
         }
 
     def stream(self, user: User) -> Iterator[bytes]:

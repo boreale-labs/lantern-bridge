@@ -282,6 +282,34 @@ MESSAGE_LIMITS = {"days": 365, "kept": 5000, "per_minute": 60, "per_day": 1000}
 
 
 @dataclass(slots=True)
+class AppBackups:
+    """What the consoles' apps keep of their own data, encrypted before it leaves them (see app_backups.py), and how
+    much of it."""
+
+    enabled: bool = True  # false: no new one; those kept are still given and erased
+    size_mib: int = 8  # the largest one
+    kept: int = 10  # of one app on one console: the oldest goes
+    device_mib: int = 128  # what one console keeps, all its apps together
+    account_mib: int = 256  # what one account keeps, all its consoles together
+    account_kept: int = 200  # and how many
+    # Everything this version does not know, kept to be written back.
+    extra: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def table(self) -> dict[str, Any]:
+        return {**self.extra, "enabled": self.enabled, **{key: getattr(self, key) for key in APP_BACKUP_LIMITS}}
+
+
+#: The most each limit may be; the least is 1. 64 MiB for one backup is the specification's (§ 9.5).
+APP_BACKUP_LIMITS = {
+    "size_mib": 64,
+    "kept": 100,
+    "device_mib": 102_400,
+    "account_mib": 102_400,
+    "account_kept": 5000,
+}
+
+
+@dataclass(slots=True)
 class About:
     """What the server says of itself to anyone who reaches it, before any pairing (see about.py). Nothing unless the
     operator saves it."""
@@ -338,6 +366,26 @@ def parse_messages(raw: object) -> Messages:
         limits[key] = value
     extra = {k: v for k, v in raw.items() if k != "enabled" and k not in MESSAGE_LIMITS}
     return Messages(enabled, **limits, extra=extra)
+
+
+def parse_app_backups(raw: object) -> AppBackups:
+    if raw is None:
+        return AppBackups()
+    if not isinstance(raw, dict):
+        raise ConfigError("`app_backups` must be a table")
+    enabled = raw.get("enabled", True)
+    if not isinstance(enabled, bool):
+        raise ConfigError("`app_backups.enabled` must be true or false")
+    limits: dict[str, int] = {}
+    for key, most in APP_BACKUP_LIMITS.items():
+        value = raw.get(key, getattr(AppBackups(), key))
+        if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= most:
+            raise ConfigError(f"`app_backups.{key}` must be a number from 1 to {most}")
+        limits[key] = value
+    if not limits["size_mib"] <= limits["device_mib"] <= limits["account_mib"]:
+        raise ConfigError("`app_backups`: one backup fits in what a console keeps, and a console in its account")
+    extra = {k: v for k, v in raw.items() if k != "enabled" and k not in APP_BACKUP_LIMITS}
+    return AppBackups(enabled, **limits, extra=extra)
 
 
 def parse_account_pages(raw: object) -> AccountPages:
@@ -431,6 +479,7 @@ class Config:
     # The accounts' own pages.
     account_pages: AccountPages = field(default_factory=AccountPages)
     messages: Messages = field(default_factory=Messages)
+    app_backups: AppBackups = field(default_factory=AppBackups)
     # Sign-in through a trusted proxy or an OpenID Connect provider; None: the operators' passwords only.
     sign_in: SignIn | None = None
     # Megabytes free on the volume of the state below which the health says to look (it fails below 20).
@@ -496,6 +545,7 @@ class Config:
             data["backup"] = self.backup.table()
         data["account_pages"] = self.account_pages.table()
         data["messages"] = self.messages.table()
+        data["app_backups"] = self.app_backups.table()
         if self.sign_in is not None:
             data["sign_in"] = deepcopy(self.sign_in.table)
         if self.webhook is not None:
@@ -816,6 +866,7 @@ def _parse(data: dict[str, Any]) -> Config:
         "backup",
         "account_pages",
         "messages",
+        "app_backups",
         "sign_in",
         "webhook",
         "notify",
@@ -886,6 +937,7 @@ def _parse(data: dict[str, Any]) -> Config:
     backup = parse_backup(data.get("backup"))
     account_pages = parse_account_pages(data.get("account_pages"))
     messages = parse_messages(data.get("messages"))
+    app_backups = parse_app_backups(data.get("app_backups"))
     sign_in = parse_sign_in(data.get("sign_in"), trusted_proxies)
     webhook = parse_webhook(data.get("webhook"))
     notify = parse_webhook(data.get("notify"), "notify")
@@ -991,6 +1043,7 @@ def _parse(data: dict[str, Any]) -> Config:
         backup=backup,
         account_pages=account_pages,
         messages=messages,
+        app_backups=app_backups,
         sign_in=sign_in,
         update_check=update_check,
         announce=announce,

@@ -349,11 +349,12 @@ primeira leitura e pelo primeiro pareamento. Depois:
   última vez; a página informa isso. As páginas de administração não mostram
   esta lista, mas ela está em `diary.sqlite3`, que você pode abrir: avise quem
   usa o servidor.
-- **Uma cópia dos seus dados.** *Baixar uma cópia*, na página da pessoa, dá tudo
-  o que a ponte guarda sobre a conta em um arquivo ZIP: dispositivos, atividade,
-  mensagens, solicitações e backups de saves. Não contém senhas nem códigos, nem
-  nomeia nenhum operador. Contém o último endereço de rede de cada dispositivo, e
-  todas as pessoas que compartilham a conta podem baixá-lo.
+- **Uma cópia dos seus dados.** *Baixar uma cópia*, na página da pessoa, dá
+  tudo o que a ponte guarda sobre a conta em um arquivo ZIP: dispositivos,
+  atividade, mensagens, solicitações, backups de saves e backups de apps. Não
+  contém senhas nem códigos, nem nomeia nenhum operador. Contém o último
+  endereço de rede de cada dispositivo, e todas as pessoas que compartilham a
+  conta podem baixá-lo.
 - **No console.** Um app Lantern que pede a permissão `account` mostra a mesma
   conta, os mesmos dispositivos e a mesma atividade, e pode apagar a atividade.
   *Completo* e *Criança* têm essa permissão; *Convidado* não. Um dispositivo
@@ -384,6 +385,31 @@ primeira leitura e pelo primeiro pareamento. Depois:
 - **Exclusão e backup.** Excluir uma conta apaga as mensagens dela. O backup
   não contém nenhuma (`messages.sqlite3`, `messages-handled.json`): depois de
   uma restauração em uma máquina nova, as conversas se perdem.
+
+### Backups de apps
+
+- **O que são.** Um app do console (um homebrew que fala Lantern) pode guardar
+  aqui um backup dos próprios dados: suas configurações e o que registrou.
+  Antes, ele criptografa o backup no console, com uma chave que a ponte nunca
+  tem. *Backups de apps* mostra a você quem guarda quantos, o tamanho e a data
+  do último, nunca o conteúdo. Cada pessoa vê e apaga os seus em
+  `/account/app-backups`.
+- **Quem pode.** Uma conta nova com o perfil *Completo* ou *Criança*. Uma
+  conta anterior não tem essa permissão até você marcá-la em *Backups de
+  apps*, e depois os dispositivos dela precisam ser pareados de novo. No
+  console, a pessoa ainda precisa ativar o backup no app.
+- **Limites.** `[app_backups]` contém `size_mib` (8, o maior backup), `kept`
+  (10 por app e por console: o mais antigo sai), `device_mib` (128 para um
+  console), `account_mib` (256) e `account_kept` (200) para uma conta. Acima
+  disso, um novo backup é recusado até que algo seja apagado.
+- **Desativar.** Com `enabled = false`, nenhum backup novo é aceito. Os donos
+  ainda podem recuperar e apagar os que existem; quando não resta nenhum, os
+  apps deixam de ver a função.
+- **Exclusão e backup.** Excluir uma conta apaga os backups de apps dela. Eles
+  ficam na pasta `app-backups`, ao lado dos outros arquivos da ponte, e o
+  backup da ponte não os contém: copie essa pasta você mesmo, com a ponte
+  parada, se quiser tê-los depois de uma restauração em uma máquina nova.
+  Ninguém pode ajudar quem perdeu a chave: só o app a tem.
 
 ## 7. Monitoramento
 

@@ -46,7 +46,7 @@ const noSideScroll = (page) =>
 
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
   await test(`${label}: every page fits the width`, size, async (page) => {
-    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", "diagnostic", "messages"]) {
+    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", "diagnostic", "messages", "app-backups"]) {
       await page.goto(`${BASE}/${path}`);
       assert.ok(await noSideScroll(page), `${path || "overview"} scrolls sideways`);
     }
@@ -608,7 +608,7 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       await new Promise((resolve) => setTimeout(resolve, asked.interval * 1000));
       const token = await (await fetch(new URL(asked.poll, origin))).json();
       assert.deepEqual(token.scopes, ["library"]);
-      for (const path of ["", "/activity", "/messages", "/security", "/pair"]) {
+      for (const path of ["", "/activity", "/messages", "/app-backups", "/security", "/pair"]) {
         await own.goto(`${origin}/account${path}`);
         assert.ok(await noSideScroll(own), `/account${path} scrolls sideways`);
       }

@@ -367,10 +367,10 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   puede abrir: dígaselo a quienes usan el servidor.
 - **Una copia de sus datos.** *Descargar una copia*, en su página, da todo lo
   que el puente guarda sobre la cuenta en un archivo ZIP: dispositivos,
-  actividad, mensajes, solicitudes y copias de partidas. No contiene contraseñas
-  ni códigos, ni nombra a ningún operador. Sí contiene la última dirección de red
-  de cada dispositivo, y todas las personas que comparten la cuenta pueden
-  descargarlo.
+  actividad, mensajes, solicitudes, copias de partidas y copias de apps. No
+  contiene contraseñas ni códigos, ni nombra a ningún operador. Sí contiene la
+  última dirección de red de cada dispositivo, y todas las personas que
+  comparten la cuenta pueden descargarlo.
 - **En la consola.** Una app Lantern que pide el permiso `account` muestra la
   misma cuenta, los mismos dispositivos y la misma actividad, y puede borrar la
   actividad. *Completo* e *Infantil* tienen este permiso; *Invitado* no. Un
@@ -403,6 +403,32 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   mensajes. La copia de seguridad no contiene ninguno (`messages.sqlite3`,
   `messages-handled.json`): tras una restauración en una máquina nueva, las
   conversaciones se pierden.
+
+### Copias de apps
+
+- **Qué son.** Una app de la consola (un homebrew que habla Lantern) puede
+  guardar aquí una copia de sus propios datos: sus ajustes y lo que ha
+  registrado. Antes la cifra en la consola, con una clave que el puente nunca
+  tiene. *Copias de apps* le muestra quién guarda cuántas, su tamaño y la
+  fecha de la última, nunca su contenido. Cada persona ve y borra las suyas en
+  `/account/app-backups`.
+- **Quién puede.** Una cuenta nueva con el perfil *Completo* o *Infantil*. Una
+  cuenta anterior no tiene ese permiso hasta que usted la marque en *Copias de
+  apps*, y después sus dispositivos tienen que vincularse de nuevo. En la
+  consola, la persona todavía debe activar la copia en la app.
+- **Límites.** `[app_backups]` contiene `size_mib` (8, la copia más grande),
+  `kept` (10 por app y por consola: se va la más antigua), `device_mib` (128
+  para una consola), `account_mib` (256) y `account_kept` (200) para una
+  cuenta. Más allá, una copia nueva se rechaza hasta que se borre algo.
+- **Desactivarlas.** Con `enabled = false` no se acepta ninguna copia nueva.
+  Sus propietarios todavía pueden recuperar y borrar las que hay; cuando no
+  queda ninguna, las apps dejan de ver la función.
+- **Borrado y copia de seguridad.** Al eliminar una cuenta se borran sus
+  copias de apps. Están en la carpeta `app-backups`, junto a los demás
+  archivos del puente, y la copia de seguridad del puente no las contiene:
+  copie usted esa carpeta, con el puente detenido, si las quiere tras una
+  restauración en una máquina nueva. Nadie puede ayudar a quien perdió la
+  clave: solo su app la tiene.
 
 ## 7. Vigilancia
 

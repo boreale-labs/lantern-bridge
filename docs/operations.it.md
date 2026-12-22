@@ -369,9 +369,10 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   aprire: dillo a chi usa il server.
 - **Una copia dei propri dati.** *Scarica una copia*, nella loro pagina, dà
   tutto ciò che il bridge conserva sull'account in un file ZIP: dispositivi,
-  attività, messaggi, richieste e backup dei salvataggi. Non contiene password né
-  codici e non nomina alcun operatore. Contiene però l'ultimo indirizzo di rete
-  di ogni dispositivo, e chiunque condivida l'account può scaricarlo.
+  attività, messaggi, richieste, backup dei salvataggi e backup delle app. Non
+  contiene password né codici e non nomina alcun operatore. Contiene però
+  l'ultimo indirizzo di rete di ogni dispositivo, e chiunque condivida
+  l'account può scaricarlo.
 - **Sulla console.** Un'app Lantern che chiede il permesso `account` mostra lo
   stesso account, gli stessi dispositivi e la stessa attività, e può cancellare
   l'attività. *Completo* e *Bambino* hanno questo permesso, *Ospite* no. Un
@@ -403,6 +404,32 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   Il backup non ne contiene nessuno (`messages.sqlite3`,
   `messages-handled.json`): dopo un ripristino su una nuova macchina, le
   conversazioni sono perse.
+
+### Backup delle app
+
+- **Che cosa sono.** Un'app della console (un homebrew che parla Lantern) può
+  tenere qui un backup dei propri dati: le sue impostazioni e ciò che ha
+  registrato. Prima lo cifra sulla console, con una chiave che il bridge non
+  ha mai. *Backup delle app* le mostra chi ne tiene quanti, le dimensioni e la
+  data dell'ultimo, mai il contenuto. Ogni persona vede e cancella i propri in
+  `/account/app-backups`.
+- **Chi può.** Un nuovo account con il profilo *Completo* o *Bambino*. Un
+  account creato prima non ha questo permesso finché non lo spunta in *Backup
+  delle app*, e poi i suoi dispositivi devono essere abbinati di nuovo. Sulla
+  console, la persona deve ancora attivare il backup nell'app.
+- **Limiti.** `[app_backups]` contiene `size_mib` (8, il backup più grande),
+  `kept` (10 per app e per console: il più vecchio se ne va), `device_mib`
+  (128 per una console), `account_mib` (256) e `account_kept` (200) per un
+  account. Oltre, un nuovo backup viene rifiutato finché non si cancella
+  qualcosa.
+- **Disattivarli.** Con `enabled = false` non viene accettato nessun nuovo
+  backup. I proprietari possono ancora riprendere e cancellare quelli
+  presenti; quando non ne resta nessuno, le app non vedono più la funzione.
+- **Cancellazione e backup.** Eliminare un account cancella i suoi backup
+  delle app. Sono nella cartella `app-backups`, accanto agli altri file del
+  bridge, e il backup del bridge non li contiene: copi lei quella cartella, a
+  bridge fermo, se li vuole dopo un ripristino su una nuova macchina. Nessuno
+  può aiutare chi ha perso la chiave: ce l'ha solo la sua app.
 
 ## 7. Monitoraggio
 

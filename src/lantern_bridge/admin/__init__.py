@@ -39,6 +39,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Resp
 from jinja2 import Environment, PackageLoader, select_autoescape
 from lantern import ratings
 from lantern import signatures as sig
+from lantern.models import AppBackup
 from lantern.server import AccountError, LanternApp
 from lantern.server.accounts import parse_time, typed_code
 from lantern.server.http import ProblemError
@@ -53,10 +54,11 @@ from lantern_bridge.admin.auth import ROLES, AdminStore, Session
 from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
 from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, flag, pick, translator
 from lantern_bridge.admin.permissions import may
+from lantern_bridge.app_backups import app_names
 from lantern_bridge.catalog import FIRST_DOWN, KINDS, SORTS, Catalog, TitleInfo, search
 from lantern_bridge.compress import CONVERSIONS
-from lantern_bridge.config import KINDS as SOURCE_KINDS
 from lantern_bridge.config import (
+    APP_BACKUP_LIMITS,
     About,
     AerofoilSource,
     BackupPlan,
@@ -74,6 +76,7 @@ from lantern_bridge.config import (
     load,
     parse_about,
     parse_account_pages,
+    parse_app_backups,
     parse_backup,
     parse_messages,
     parse_motd,
@@ -82,6 +85,7 @@ from lantern_bridge.config import (
     parse_webhook,
     save,
 )
+from lantern_bridge.config import KINDS as SOURCE_KINDS
 from lantern_bridge.hashing import sha_instructions, workers
 from lantern_bridge.history import MAX_EVENTS
 from lantern_bridge.identify import build as build_identity
@@ -166,6 +170,7 @@ _DONE = {
     "homebrew_checking": "Reading GitHub again.",
     "message_sent": "Message sent.",
     "message_settled": "Settled: this conversation no longer waits for an answer.",
+    "app_backup_rights": "Right given. The devices already paired have to pair again to get it.",
     "message_rights": "Right given. The devices already paired have to pair again to get it.",
     "associated": "Associated: the file joins the library once it is hashed.",
     "dissociated": "Removed: the file goes back to the ignored files at the next read of its source.",
@@ -2281,6 +2286,11 @@ def mount(app: FastAPI, admin: Admin) -> None:
             devices=accounts.devices() if accounts else [],
         )
 
+    def kept_for(user: str, device_id: str | None = None) -> list[AppBackup]:
+        """What the apps of an account, or of one device, keep: which app, when and how large, all there is to know."""
+        store = admin.space.accounts.app_backups if admin.space is not None else None
+        return store.of(user, device_id) if store is not None else []
+
     def device_view(
         request: Request,
         session: Session,
@@ -2307,6 +2317,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             device=found,
             account=owner,
             seen=admin.runtime.traffic.clients.get(f"device:{device_id}"),
+            app_backups=kept_for(found.user, device_id),
+            app_names=app_names(admin.runtime.projection.library),
             in_force=in_force.age if in_force is not None else None,
             values=values
             or {
@@ -2815,6 +2827,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
                     **config.messages.table(),
                     "enabled": "messages" in f,
                     **({"days": int(f["message_days"])} if f.get("message_days", "").isdecimal() else {}),
+                }
+            )
+            config.app_backups = parse_app_backups(
+                {
+                    **config.app_backups.table(),
+                    "enabled": "app_backups" in f,
+                    **{k: int(v) for k in APP_BACKUP_LIMITS if (v := f.get(f"app_backup_{k}", "")).isdecimal()},
                 }
             )
             config.developer = "developer" in f
@@ -3346,6 +3365,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             values=values or account_values(user),
             access=admin.space.people.access(user) if admin.space is not None else None,
             messages=admin.runtime.messages is not None,
+            app_backups=kept_for(name),
+            app_names=app_names(admin.runtime.projection.library),
             link=link,
             choices=presets.grantable(session.role),
             editable=not presets.holds_more_than(user.scopes, session.role),
@@ -3562,16 +3583,16 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return RedirectResponse(response.headers["location"].replace("/config", "/accounts"), 303, headers=_HEADERS)
         return response
 
-    # -- messages --------------------------------------------------------------
+    # -- the rights that came after some accounts --------------------------------
 
-    def without_messages(session: Session) -> list[dict[str, Any]]:
-        """The accounts that cannot write yet, those of before messages among them: nothing gives them the right but
+    def without(scope: str, session: Session) -> list[dict[str, Any]]:
+        """The accounts that do not hold `scope`, those of before it among them: nothing gives them the right but
         the operator who ticks them. A guest's account is left unticked: it holds the library alone on purpose."""
         accounts = admin.lantern.accounts
         return [
             {"name": u.name, "ticked": presets.preset_of(u.scopes) != "guest"}
             for u in (accounts.users() if accounts is not None else [])
-            if "messages" not in u.scopes and not presets.holds_more_than(u.scopes, session.role)
+            if scope not in u.scopes and not presets.holds_more_than(u.scopes, session.role)
         ]
 
     def messages_page(
@@ -3590,7 +3611,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             on=store is not None,
             conversations=store.conversations() if store is not None else [],
             announcements=said[::-1][:20],
-            without=[] if fragment else without_messages(session),
+            without=[] if fragment else without("messages", session),
             days=admin.config.messages.days,
             size=admin.lantern.message_limits.size,
             client_id=secrets.token_urlsafe(18),
@@ -3669,22 +3690,65 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return messages_page(request, session, 400, admin.tr(request)(problem), fields.get("body", ""))
         return redirect("/messages?m=message_sent", request)
 
+    def give(session: Session, fields: dict[str, str], scope: str) -> int:
+        """Gives `scope` to the accounts ticked, and says to how many."""
+        accounts = admin.lantern.accounts
+        given = [a["name"] for a in without(scope, session) if fields.get(f"give.{a['name']}")]
+        for name in given:
+            if accounts is not None and (user := accounts.user(name)) is not None:
+                accounts.update_user(name, scopes=(*user.scopes, scope))
+                admin.runtime.history.event("account_changed", name, f"right added: {scope}", actor=session.name)
+        log.info("%d accounts were given the right %s", len(given), scope)
+        return len(given)
+
     @router.post("/messages/rights")
     async def messages_rights(request: Request) -> Response:
-        """Gives the right to write to the accounts ticked, and to them only. Their devices keep what they have."""
         session, fields, refused = await authed(request)
         if refused is not None or session is None:
             return refused or redirect("/login", request)
-        accounts = admin.lantern.accounts
-        given = [a["name"] for a in without_messages(session) if fields.get(f"give.{a['name']}")]
-        if accounts is None or not given:
+        if not give(session, fields, "messages"):
             return messages_page(request, session, 400, admin.tr(request)("Tick at least one account."))
-        for name in given:
-            if (user := accounts.user(name)) is not None:
-                accounts.update_user(name, scopes=(*user.scopes, "messages"))
-                admin.runtime.history.event("account_changed", name, "right added: messages", actor=session.name)
-        log.info("%d accounts were given the right to write messages", len(given))
         return redirect("/messages?m=message_rights", request)
+
+    # -- the backups of the consoles' apps ------------------------------------------
+
+    def app_backups_page(
+        request: Request, session: Session | None, status: int = 200, error: str | None = None
+    ) -> Response:
+        if session is None:
+            return redirect("/login", request)
+        store = admin.space.accounts.app_backups if admin.space is not None else None
+        held = store.held() if store is not None else []
+        done = _DONE.get(request.query_params.get("m", ""))
+        return admin.page(
+            request,
+            "app_backups.html",
+            session,
+            status=status,
+            active="app-backups",
+            usable=store is not None,
+            on=admin.config.app_backups.enabled,
+            limits=admin.config.app_backups,
+            held=held,
+            total=sum(line.size for line in held),
+            without=without("app_backups", session),
+            message=admin.tr(request)(done) if done else None,
+            error=error,
+        )
+
+    @router.get("/app-backups")
+    async def app_backups_get(request: Request) -> Response:
+        session, _, refused = await authed(request)
+        return refused if refused is not None else app_backups_page(request, session)
+
+    @router.post("/app-backups/rights")
+    async def app_backups_rights(request: Request) -> Response:
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        if not give(session, fields, "app_backups"):
+            return app_backups_page(request, session, 400, admin.tr(request)("Tick at least one account."))
+        return redirect("/app-backups?m=app_backup_rights", request)
 
     @router.get("/messages/with/{account}")
     async def conversation_get(account: str, request: Request) -> Response:
