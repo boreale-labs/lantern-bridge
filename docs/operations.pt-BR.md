@@ -311,6 +311,28 @@ primeira leitura e pelo primeiro pareamento. Depois:
 - **Backup.** O backup não contém nem as senhas (`people.json`) nem a
   atividade. Depois de uma restauração, dê novos links.
 
+### Mensagens
+
+- **O que são.** Uma pessoa escreve para você pelo aplicativo Lantern ou por
+  `/account`, e você responde em *Mensagens*. Você também pode anunciar algo a
+  todas as contas. Os administradores e o proprietário leem estas conversas;
+  os gestores e os operadores somente leitura, não. Cada conta vê apenas a
+  sua.
+- **Quem pode escrever.** Uma conta nova com o perfil *Completo* ou *Criança*.
+  Uma conta anterior às mensagens não tem essa permissão até você marcá-la em
+  *Mensagens*, e depois os dispositivos dela precisam ser pareados de novo: um
+  dispositivo pareado nunca ganha uma permissão sozinho. Um convite anterior
+  mantém as permissões que tinha.
+- **Avisos.** O diário, as notificações e o MQTT dizem quem escreveu e de qual
+  dispositivo, nunca o texto.
+- **Limites.** `[messages]` contém `enabled` (`false` as desativa), `days` (90
+  por padrão, de 1 a 365: depois a mensagem é apagada), `kept` (500 por
+  conversa), `per_minute` (10) e `per_day` (100) para o que uma conta pode
+  escrever.
+- **Exclusão e backup.** Excluir uma conta apaga as mensagens dela. O backup
+  não contém nenhuma (`messages.sqlite3`, `messages-handled.json`): depois de
+  uma restauração em uma máquina nova, as conversas se perdem.
+
 ## 7. Monitoramento
 
 - `/healthz` devolve o pior resultado das verificações de integridade, para um

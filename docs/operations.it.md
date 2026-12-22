@@ -330,6 +330,29 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
 - **Backup.** Il backup non contiene né le password (`people.json`) né
   l'attività. Dopo un ripristino, dai nuovi link.
 
+### Messaggi
+
+- **Che cosa sono.** Una persona le scrive dalla sua app Lantern o da
+  `/account`, e lei risponde in *Messaggi*. Può anche annunciare qualcosa a
+  tutti gli account. Gli amministratori e il proprietario leggono queste
+  conversazioni; i gestori e gli operatori in sola lettura no. Ogni account
+  vede solo la propria.
+- **Chi può scrivere.** Un nuovo account con il profilo *Completo* o
+  *Bambino*. Un account creato prima dei messaggi non ha questo permesso
+  finché non lo spunta in *Messaggi*, e poi i suoi dispositivi devono essere
+  abbinati di nuovo: un dispositivo abbinato non ottiene mai un permesso da
+  solo. Un invito creato prima mantiene i permessi che aveva.
+- **Avvisi.** La cronologia, le notifiche e MQTT dicono chi ha scritto e da
+  quale dispositivo, mai il testo.
+- **Limiti.** `[messages]` contiene `enabled` (`false` li disattiva), `days`
+  (90 per impostazione predefinita, da 1 a 365: poi il messaggio viene
+  cancellato), `kept` (500 per conversazione), `per_minute` (10) e `per_day`
+  (100) per ciò che un account può scrivere.
+- **Cancellazione e backup.** Eliminare un account cancella i suoi messaggi.
+  Il backup non ne contiene nessuno (`messages.sqlite3`,
+  `messages-handled.json`): dopo un ripristino su una nuova macchina, le
+  conversazioni sono perse.
+
 ## 7. Monitoraggio
 
 - `/healthz` restituisce il peggiore dei controlli di integrità, per un load

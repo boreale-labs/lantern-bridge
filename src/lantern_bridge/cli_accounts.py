@@ -170,6 +170,7 @@ def _delete(args: argparse.Namespace, state: Path) -> None:
     from lantern_bridge.account.store import PeopleStore
     from lantern_bridge.accounts import BridgeAccounts
     from lantern_bridge.config import AerofoilSource, load, save
+    from lantern_bridge.messages import open_messages
     from lantern_bridge.runtime import Runtime
     from lantern_bridge.upstream import BridgeLibrary
 
@@ -177,7 +178,9 @@ def _delete(args: argparse.Namespace, state: Path) -> None:
     library = BridgeLibrary(base="/api/lantern")
     runtime = Runtime(config, state, library)
     try:
-        with BridgeAccounts(state / "accounts.sqlite3", PeopleStore(state / "people.json"), runtime.diary) as accounts:
+        with BridgeAccounts(
+            state / "accounts.sqlite3", PeopleStore(state / "people.json"), runtime.diary, open_messages(state)
+        ) as accounts:
             lantern = LanternApp(
                 library,
                 uid=config.uid,

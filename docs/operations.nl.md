@@ -324,6 +324,28 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
 - **Back-up.** De back-up bevat noch de wachtwoorden (`people.json`), noch de
   activiteit. Geef na een herstel nieuwe links.
 
+### Berichten
+
+- **Wat het is.** Iemand schrijft u vanuit de eigen Lantern-app of vanaf
+  `/account`, en u antwoordt in *Berichten*. U kunt ook iets aan alle accounts
+  aankondigen. De beheerders en de eigenaar lezen deze gesprekken; de managers
+  en de alleen-lezen-operators niet. Elk account ziet alleen het eigen
+  gesprek.
+- **Wie mag schrijven.** Een nieuw account met het profiel *Volledig* of
+  *Kind*. Een account van vóór de berichten heeft dit recht pas als u het in
+  *Berichten* aanvinkt, en de apparaten moeten daarna opnieuw worden
+  gekoppeld: een gekoppeld apparaat krijgt nooit vanzelf een recht. Een eerder
+  gemaakte uitnodiging houdt de rechten die ze had.
+- **Op de hoogte.** Het logboek, de meldingen en MQTT zeggen wie heeft
+  geschreven en vanaf welk apparaat, nooit de tekst.
+- **Limieten.** `[messages]` bevat `enabled` (`false` zet ze uit), `days`
+  (standaard 90, van 1 tot 365: daarna wordt een bericht gewist), `kept` (500
+  per gesprek), `per_minute` (10) en `per_day` (100) voor wat één account mag
+  schrijven.
+- **Wissen en back-up.** Een account verwijderen wist de berichten ervan. De
+  back-up bevat er geen (`messages.sqlite3`, `messages-handled.json`): na een
+  herstel op een nieuwe machine zijn de gesprekken weg.
+
 ## 7. In de gaten houden
 
 - `/healthz` geeft het slechtste resultaat van de gezondheidscontroles terug,

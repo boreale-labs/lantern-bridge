@@ -1,0 +1,9 @@
+{% if conversations %}
+<div class="scroll"><table>
+  <thead><tr><th>{{ _("Account") }}</th><th>{{ _("Last message") }}</th><th>{{ _("When") }}</th><th>{{ _("Messages") }}</th></tr></thead>
+  <tbody>
+  {% for c in conversations %}<tr><td><a href="/admin/messages/with/{{ c.user }}"><strong>{{ c.user }}</strong></a>{% if c.waiting %} <span class="pill wait">{{ _("to answer") }}</span>{% endif %}</td><td class="excerpt" dir="auto">{{ c.last.body | truncate(90) }}</td><td>{{ c.last.created | stamp }}</td><td>{{ c.count }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p class="empty card">{{ _("Nobody has written yet.") }}</p>{% endif %}

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Sequence
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +18,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from lantern.server import LanternApp, ServerRequest, ServerResponse
 from lantern.server.fastapi import include
 from lantern.server.library import Account, Library
+from lantern.server.messages import MessageLimits
 
 from lantern_bridge import health
 from lantern_bridge.about import server_about
@@ -31,6 +33,7 @@ from lantern_bridge.compress import Compressor
 from lantern_bridge.config import Config
 from lantern_bridge.history import History
 from lantern_bridge.logs import LogRing, install
+from lantern_bridge.messages import open_messages
 from lantern_bridge.metrics import render
 from lantern_bridge.reload import Reloadable
 from lantern_bridge.runtime import Runtime
@@ -103,8 +106,10 @@ def _build(
     store, people, ring, compressor, guard = shared
     library = BridgeLibrary(base="/api/lantern")
     runtime = Runtime(config, state_dir, library, config_path=config_path, certificates=guard)
-    accounts = BridgeAccounts(state_dir / "accounts.sqlite3", people, runtime.diary)
+    accounts = BridgeAccounts(state_dir / "accounts.sqlite3", people, runtime.diary, open_messages(state_dir))
     accounts.grant_once("account")
+    kept = config.messages
+    messages = accounts.messages if kept.enabled else None
     app = FastAPI(title="lantern-bridge", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.runtime = runtime
     app.state.accounts = accounts
@@ -121,6 +126,8 @@ def _build(
         saves=runtime.saves,
         encrypted_saves=False,  # the AeroFoil keeps plain zip archives
         requests=runtime.requests,
+        messages=messages,
+        message_limits=MessageLimits(per_minute=kept.per_minute, per_day=kept.per_day, kept=kept.kept, days=kept.days),
         motd=config.motd,
         activity=runtime.diary if runtime.diary.on else None,
         activity_days=runtime.diary.days,
@@ -139,6 +146,12 @@ def _build(
 
     runtime.traffic.identify = identify
     accounts.listen(runtime)
+    if accounts.messages is not None:
+        runtime.tidy = partial(accounts.messages.tidy, kept.days)
+    if messages is not None:
+        runtime.messages = messages
+        # the operators learn that somebody wrote, and from which device; the text stays in the conversation
+        messages.wrote = lambda user, device: runtime.history.event("message", user, device[:64])
     app.add_middleware(TrafficMiddleware, traffic=runtime.traffic)
     app.add_middleware(netguard.ForwardedScheme, trusted=netguard.parse_networks(config.trusted_proxies))
     app.state.admin = store

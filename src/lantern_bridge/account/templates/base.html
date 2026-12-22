@@ -17,7 +17,7 @@
   <a class="brand" href="/account"><img src="/account/static/bridge.svg" alt="" width="34" height="34"><span>{{ name }}<small>{{ account.name if account else "Lantern" }}</small></span></a>
   {% if session %}
   <nav aria-label="{{ _('Pages') }}">
-    {% for key, href, label in [("account", "/account", _("My account")), ("activity", "/account/activity", _("Activity")), ("pair", "/account/pair", _("Pair a device")), ("security", "/account/security", _("Security"))] %}<a href="{{ href }}"{% if active == key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+    {% for key, href, label in [("account", "/account", _("My account")), ("activity", "/account/activity", _("Activity")), ("messages", "/account/messages", _("Messages")), ("pair", "/account/pair", _("Pair a device")), ("security", "/account/security", _("Security"))] if key != "messages" or unread is not none %}<a href="{{ href }}"{% if active == key %} aria-current="page"{% endif %}>{{ label }}{% if key == "messages" and unread %}<span class="dot info">{{ unread }}</span>{% endif %}</a>{% endfor %}
   </nav>
   {% endif %}
   <div class="tools">

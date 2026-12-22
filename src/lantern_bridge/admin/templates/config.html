@@ -42,6 +42,10 @@
   <p><label class="check"><input type="checkbox" name="account_pages"{% if file.account_pages.enabled %} checked{% endif %}{% if not can("/admin/config/access", "POST") %} disabled{% endif %}> {{ _("Accounts' own pages (/account): a person you gave a link to sees their devices and approves a new one, from wherever the library answers, over HTTPS only") }}</label></p>
   <p><label>{{ _("Days an account's activity is kept, for its own page (0: nothing is kept)") }} <input name="activity_days" type="number" min="0" max="90" step="1" value="{{ file.account_pages.activity_days }}" required{% if not can("/admin/config/access", "POST") %} disabled{% endif %}></label></p>
   </fieldset>
+  <fieldset class="group" id="messages"><legend>{{ _("Messages") }}</legend>
+  <p><label class="check"><input type="checkbox" name="messages"{% if file.messages.enabled %} checked{% endif %}> {{ _("People write to you from their Lantern app or their own page, and you answer or announce something to everyone") }}</label></p>
+  <p><label>{{ _("Days a message is kept") }} <input name="message_days" type="number" min="1" max="365" step="1" value="{{ file.messages.days }}" required></label></p>
+  </fieldset>
   <fieldset class="group" id="integrations"><legend>{{ _("Integrations") }}</legend>
   <p><label class="check"><input type="checkbox" name="atlas"{% if file.atlas %} checked{% endif %}> {{ _("Atlas: fill in genres, developer, publisher, release date, players and tags (the bridge fetches one public file once a day)") }}</label></p>
   <p><label class="check"><input type="checkbox" name="atlas_images"{% if file.atlas_images %} checked{% endif %}> {{ _("Atlas images: take the covers and artworks Atlas names from IGDB once, and serve them from this bridge (no console or phone ever calls IGDB)") }}</label></p>
@@ -107,7 +111,7 @@
 <section class="card" id="alerts" data-notify
   data-title="{{ _('Lantern Bridge') }}"
   data-overview="{{ _('Something needs a look.') }}" data-pairings="{{ _('A device is waiting to pair.') }}"
-  data-sources="{{ _('A source does not answer.') }}" data-tasks="{{ _('A conversion failed.') }}"
+  data-messages="{{ _('A person wrote to you.') }}" data-sources="{{ _('A source does not answer.') }}" data-tasks="{{ _('A conversion failed.') }}"
   data-turn-off="{{ _('Turn alerts off') }}"
   data-pushed="{{ _('Alerts also arrive when no page is open.') }}" data-csrf="{{ session.csrf }}"
   data-on="{{ _('Alerts are on for this browser.') }}" data-off="{{ _('Alerts are off for this browser.') }}"

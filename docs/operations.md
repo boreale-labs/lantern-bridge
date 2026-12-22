@@ -300,6 +300,27 @@ and its first pairing. Then:
 - **Backup.** The backup holds neither the passwords (`people.json`) nor the
   activity. After a restore, give new links.
 
+### Messages
+
+- **What they are.** A person writes to you from their Lantern app or from
+  `/account`, and you answer in *Messages*. You can also announce something to
+  every account. The administrators and the owner read these conversations;
+  the managers and the read-only operators do not. Each account sees only its
+  own.
+- **Who may write.** A new account with the *Full* or *Child* preset. An
+  account made before messages existed has no such right until you tick it in
+  *Messages*, and its devices then have to pair again: a paired device never
+  gains a right by itself. An invitation made before keeps the rights it had.
+- **Being told.** The journal, the notifications and MQTT say who wrote and
+  from which device, never the text.
+- **Limits.** `[messages]` holds `enabled` (`false` turns them off), `days`
+  (90 by default, 1 to 365: a message is erased after), `kept` (500 in each
+  conversation), `per_minute` (10) and `per_day` (100) for what one account
+  may write.
+- **Erasing and backup.** Deleting an account erases its messages. The backup
+  does not hold any of them (`messages.sqlite3`, `messages-handled.json`):
+  after a restore on a new machine, the conversations are gone.
+
 ## 7. Watching it
 
 - `/healthz` returns the worst of the health checks, for a load balancer or

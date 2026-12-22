@@ -325,6 +325,29 @@ fuente, su primera lectura y su primera vinculación. Después:
   (`people.json`) ni la actividad. Después de una restauración, dé enlaces
   nuevos.
 
+### Mensajes
+
+- **Qué son.** Una persona le escribe desde su aplicación Lantern o desde
+  `/account`, y usted responde en *Mensajes*. También puede anunciar algo a
+  todas las cuentas. Los administradores y el propietario leen estas
+  conversaciones; los gestores y los operadores de solo lectura, no. Cada
+  cuenta solo ve la suya.
+- **Quién puede escribir.** Una cuenta nueva con el perfil *Completo* o
+  *Infantil*. Una cuenta anterior a los mensajes no tiene ese permiso hasta
+  que usted la marque en *Mensajes*, y después sus dispositivos tienen que
+  vincularse de nuevo: un dispositivo vinculado nunca gana un permiso por sí
+  solo. Una invitación anterior conserva los permisos que tenía.
+- **Avisos.** El historial, las notificaciones y MQTT dicen quién escribió y
+  desde qué dispositivo, nunca el texto.
+- **Límites.** `[messages]` contiene `enabled` (`false` los desactiva), `days`
+  (90 de forma predeterminada, de 1 a 365: después se borra el mensaje),
+  `kept` (500 por conversación), `per_minute` (10) y `per_day` (100) para lo
+  que puede escribir una cuenta.
+- **Borrado y copia de seguridad.** Al eliminar una cuenta se borran sus
+  mensajes. La copia de seguridad no contiene ninguno (`messages.sqlite3`,
+  `messages-handled.json`): tras una restauración en una computadora nueva,
+  las conversaciones se pierden.
+
 ## 7. Monitoreo
 
 - `/healthz` devuelve el peor resultado de las verificaciones de estado, para un

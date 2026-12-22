@@ -235,6 +235,27 @@ ACTIVITY_DAYS = 90  # at most
 
 
 @dataclass(slots=True)
+class Messages:
+    """What people and the administrators write to each other (see messages.py), and its limits: they are said to the
+    apps, which show them."""
+
+    enabled: bool = True
+    days: int = 90  # a message is erased after
+    kept: int = 500  # in each conversation, and as many announcements
+    per_minute: int = 10  # what one account may write, all its devices together
+    per_day: int = 100
+    # Everything this version does not know, kept to be written back.
+    extra: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def table(self) -> dict[str, Any]:
+        return {**self.extra, "enabled": self.enabled, **{key: getattr(self, key) for key in MESSAGE_LIMITS}}
+
+
+#: The most each limit may be; the least is 1.
+MESSAGE_LIMITS = {"days": 365, "kept": 5000, "per_minute": 60, "per_day": 1000}
+
+
+@dataclass(slots=True)
 class About:
     """What the server says of itself to anyone who reaches it, before any pairing (see about.py). Nothing unless the
     operator saves it."""
@@ -273,6 +294,24 @@ def parse_about(raw: object) -> About:
     except ValueError as error:
         raise ConfigError(str(error)) from error
     return About(**found, extra={k: v for k, v in raw.items() if k not in ABOUT_KEYS})
+
+
+def parse_messages(raw: object) -> Messages:
+    if raw is None:
+        return Messages()
+    if not isinstance(raw, dict):
+        raise ConfigError("`messages` must be a table")
+    enabled = raw.get("enabled", True)
+    if not isinstance(enabled, bool):
+        raise ConfigError("`messages.enabled` must be true or false")
+    limits: dict[str, int] = {}
+    for key, most in MESSAGE_LIMITS.items():
+        value = raw.get(key, getattr(Messages(), key))
+        if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= most:
+            raise ConfigError(f"`messages.{key}` must be a number from 1 to {most}")
+        limits[key] = value
+    extra = {k: v for k, v in raw.items() if k != "enabled" and k not in MESSAGE_LIMITS}
+    return Messages(enabled, **limits, extra=extra)
 
 
 def parse_account_pages(raw: object) -> AccountPages:
@@ -365,6 +404,7 @@ class Config:
     backup: BackupPlan = field(default_factory=BackupPlan)
     # The accounts' own pages.
     account_pages: AccountPages = field(default_factory=AccountPages)
+    messages: Messages = field(default_factory=Messages)
     # Sign-in through a trusted proxy or an OpenID Connect provider; None: the operators' passwords only.
     sign_in: SignIn | None = None
     # Megabytes free on the volume of the state below which the health says to look (it fails below 20).
@@ -429,6 +469,7 @@ class Config:
         if self.backup != BackupPlan():
             data["backup"] = self.backup.table()
         data["account_pages"] = self.account_pages.table()
+        data["messages"] = self.messages.table()
         if self.sign_in is not None:
             data["sign_in"] = deepcopy(self.sign_in.table)
         if self.webhook is not None:
@@ -745,6 +786,7 @@ def _parse(data: dict[str, Any]) -> Config:
         "mqtt",
         "backup",
         "account_pages",
+        "messages",
         "sign_in",
         "webhook",
         "notify",
@@ -814,6 +856,7 @@ def _parse(data: dict[str, Any]) -> Config:
     mqtt = parse_mqtt(data.get("mqtt"))
     backup = parse_backup(data.get("backup"))
     account_pages = parse_account_pages(data.get("account_pages"))
+    messages = parse_messages(data.get("messages"))
     sign_in = parse_sign_in(data.get("sign_in"), trusted_proxies)
     webhook = parse_webhook(data.get("webhook"))
     notify = parse_webhook(data.get("notify"), "notify")
@@ -903,6 +946,7 @@ def _parse(data: dict[str, Any]) -> Config:
         mqtt=mqtt,
         backup=backup,
         account_pages=account_pages,
+        messages=messages,
         sign_in=sign_in,
         update_check=update_check,
         announce=announce,

@@ -26,6 +26,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from jinja2 import Environment, PackageLoader, select_autoescape
 from lantern import ratings
 from lantern.server.accounts import Device, User
+from lantern.server.http import ProblemError
 from lantern.server.pairing import Limiter, Pending
 from markupsafe import Markup
 
@@ -36,6 +37,7 @@ from lantern_bridge.accounts import BridgeAccounts
 from lantern_bridge.admin import _HEADERS, _STATIC, Admin, is_loopback, pair_code, signin
 from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
 from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, flag
+from lantern_bridge.messages import Desk, refusal, typed
 
 log = logging.getLogger("lantern_bridge.account")
 
@@ -60,6 +62,7 @@ RIGHTS = {
     "sync.read": "Read what is synced between devices",
     "sync.write": "Sync between devices",
     "account": "See this account, its devices and its activity",
+    "messages": "Write to the people who run the server, and read their messages",
     "admin": "Administer the server from an app",
 }
 KINDS = {
@@ -75,6 +78,8 @@ _DONE = {
     "signed_out": "The device is signed out: it has to pair again.",
     "paired": "Approved: the device connects by itself in a few seconds.",
     "refused": "Refused: the device was told.",
+    "message_sent": "Message sent.",
+    "message_removed": "The message is removed from your view.",
     "erased": "Your activity was erased.",
     "password_changed": "Password changed.",
     "ended": "Your other sessions were ended.",
@@ -178,6 +183,7 @@ class Space:
             languages=[(code, NAMES[code], flag(code)) for code in LANGUAGES],
             # a form answered with a page is not an address to come back to
             here=path if request.method == "GET" and path.startswith("/account/") else "/account",
+            unread=self.unread(who[1]) if who else 0,
             message=t(_DONE[request.query_params["m"]]) if request.query_params.get("m") in _DONE else None,
             _=t,
             **ctx,
@@ -185,6 +191,16 @@ class Space:
         return HTMLResponse(html, status_code=status, headers=_HEADERS)
 
     # -- what a page shows ---------------------------------------------------------
+
+    def may_write(self, user: User) -> bool:
+        """Whether the account has its messages open: they are on, it holds the right, and it is not frozen."""
+        return self.runtime.messages is not None and "messages" in user.scopes and user.state == "active"
+
+    def unread(self, user: User) -> int | None:
+        """How many messages the account has not read; None when the pages have nothing to say of messages."""
+        if self.runtime.messages is None:
+            return None
+        return self.lantern.message_counts(user.name)[1] if self.may_write(user) else 0
 
     def devices(self, user: User) -> list[dict[str, Any]]:
         active, clients, _ = self.runtime.traffic.snapshot()
@@ -588,6 +604,69 @@ def mount(app: FastAPI, space: Space) -> None:
             return refused or redirect("/login")
         space.runtime.diary.forget(who[1].name)
         return redirect("/activity?m=erased")
+
+    # -- the messages --------------------------------------------------------------------------
+
+    def messages_page(
+        request: Request,
+        who: tuple[PersonSession, User],
+        status: int = 200,
+        error: str | None = None,
+        body: str = "",
+    ) -> Response:
+        user, cursor = who[1], request.query_params.get("c", "")
+        if space.runtime.messages is None:
+            raise HTTPException(404)
+        page: dict[str, Any] = {"items": [], "next": None, "unread": 0}
+        if space.may_write(user):
+            desk = Desk.of(space.lantern, user.name, user.scopes, user.rating_cap)
+            page = desk.page(cursor=cursor)
+            if page["unread"] and page["items"] and not cursor:
+                desk.read(page["items"][0]["id"])  # what this page shows is read; the page still marks what was new
+        return space.page(
+            request,
+            "messages.html",
+            who,
+            status=status,
+            active="messages",
+            open=space.may_write(user),
+            page=page,
+            body=body,
+            size=space.lantern.message_limits.size,
+            days=space.config.messages.days,
+            client_id=secrets.token_urlsafe(18),
+            error=error,
+        )
+
+    @router.get("/messages")
+    async def messages(request: Request) -> Response:
+        who, _, refused = await authed(request)
+        return refused or redirect("/login") if who is None else messages_page(request, who)
+
+    @router.post("/messages")
+    async def write(request: Request) -> Response:
+        who, fields, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        if not space.may_write(who[1]):
+            return messages_page(request, who, 403)
+        desk = Desk.of(space.lantern, who[1].name, who[1].scopes, who[1].rating_cap)
+        try:
+            desk.write(typed(fields.get("body", "")), fields.get("client_id", ""))
+        except ProblemError as problem:
+            return messages_page(
+                request, who, problem.status, admin.tr(request)(refusal(problem)), fields.get("body", "")
+            )
+        return redirect("/messages?m=message_sent")
+
+    @router.post("/messages/{message_id}/remove")
+    async def remove_message(message_id: str, request: Request) -> Response:
+        who, _, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        if space.may_write(who[1]):
+            Desk.of(space.lantern, who[1].name, who[1].scopes, who[1].rating_cap).remove(message_id)
+        return redirect("/messages?m=message_removed")
 
     # -- the password ------------------------------------------------------------------------
 

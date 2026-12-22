@@ -319,6 +319,28 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
 - **Cópia de segurança.** A cópia não contém nem as palavras-passe
   (`people.json`) nem a atividade. Depois de um restauro, dê novas ligações.
 
+### Mensagens
+
+- **O que são.** Uma pessoa escreve-lhe a partir da sua aplicação Lantern ou
+  de `/account`, e responde em *Mensagens*. Também pode anunciar algo a todas
+  as contas. Os administradores e o proprietário leem estas conversas; os
+  gestores e os operadores só de leitura, não. Cada conta só vê a sua.
+- **Quem pode escrever.** Uma conta nova com o perfil *Completo* ou *Criança*.
+  Uma conta anterior às mensagens não tem esta permissão até a assinalar em
+  *Mensagens*, e os seus dispositivos têm depois de ser emparelhados de novo:
+  um dispositivo emparelhado nunca ganha uma permissão sozinho. Um convite
+  anterior conserva as permissões que tinha.
+- **Avisos.** O diário, as notificações e o MQTT dizem quem escreveu e a
+  partir de que dispositivo, nunca o texto.
+- **Limites.** `[messages]` contém `enabled` (`false` desativa-as), `days` (90
+  por predefinição, de 1 a 365: depois a mensagem é apagada), `kept` (500 por
+  conversa), `per_minute` (10) e `per_day` (100) para o que uma conta pode
+  escrever.
+- **Apagar e cópia de segurança.** Eliminar uma conta apaga as suas mensagens.
+  A cópia de segurança não contém nenhuma (`messages.sqlite3`,
+  `messages-handled.json`): depois de um restauro numa máquina nova, as
+  conversas perdem-se.
+
 ## 7. Vigiar
 
 - `/healthz` devolve o pior resultado das verificações de estado, para um
