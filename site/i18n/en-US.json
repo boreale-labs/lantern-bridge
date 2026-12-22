@@ -142,7 +142,7 @@
   "acc_appbk_t": "Encrypted app backups",
   "acc_appbk_x": "The consoles' apps keep a backup of their settings and activity on your server, encrypted on the console. You see its size and date, never what is in it; its owner takes it back or erases it.",
   "acc_tel_t": "What the consoles say, if people agree",
-  "acc_tel_x": "A console can tell your server its system, its games, its homebrew and its play time. The app asks first, and the person sees, stops and erases what was sent.",
+  "acc_tel_x": "A console can tell your server its system, its games, its homebrew and its play time. The app asks first, and the person sees, stops and erases what was sent. If they choose, your server also keeps the history of what changed.",
   "acc_consoles_t": "A page for each console",
   "acc_consoles_x": "Give it a name, take rights away, set an age limit of its own, suspend it for a while or revoke it. When a console pairs, compare its key's fingerprint with the console's own before you approve.",
   "acc_signin_t": "Your own sign-in",

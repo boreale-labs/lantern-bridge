@@ -12,12 +12,16 @@
   <h2>{{ entry.device }} · {{ sheet.apps[entry.homebrew][0] }}</h2>
   <p class="muted">{{ _("Received") }} {{ entry.received | stamp }} · {{ entry.size | size }}</p>
   {% if entry.sections %}<details><summary>{{ _("See what was sent") }}</summary>{% include "shared/_telemetry.html" %}</details>{% endif %}
+  {% set history = histories.get((entry.console, entry.homebrew)) %}
+  {% if history %}<details{% if whole %} open{% endif %}><summary>{{ _("See the history of this console, kept since {day}", day=history.since) }}</summary>{% include "shared/_history.html" %}</details>
+  {% elif keeps %}<p class="dim small">{{ _("No history of this console is kept: you did not choose it in the app, or you stopped it.") }}</p>{% endif %}
   <form method="post" action="/account/telemetry/stop" class="row">
     <input type="hidden" name="csrf" value="{{ session.csrf }}">
     <input type="hidden" name="console" value="{{ entry.console }}">
     <input type="hidden" name="homebrew" value="{{ entry.homebrew }}">
     {% for s in entry.sections %}<button class="ghost small" name="section" value="{{ s }}" data-confirm="{{ _('Stop sharing this and erase it here? The app will not send it again unless you agree again there.') }}">{{ _("Stop:") }} {{ _(words[s]) }}</button>
-    {% endfor %}<button class="danger small" name="section" value="" data-confirm="{{ _('Stop everything from this app and erase it here? The app will not send it again unless you agree again there.') }}">{{ _("Stop it all") }}</button>
+    {% endfor %}{% if history %}<button class="ghost small" name="section" value="history" data-confirm="{{ _('Stop the history of this console and erase it here? The rest goes on. Taken up again, it starts from nothing.') }}">{{ _("Stop:") }} {{ _("History") }}</button>
+    {% endif %}<button class="danger small" name="section" value="" data-confirm="{{ _('Stop everything from this app and erase it here? The app will not send it again unless you agree again there.') }}">{{ _("Stop it all") }}</button>
   </form>
 </article>
 {% else %}{% if on %}<p class="empty card">{{ _("Nothing. An app that can share it asks you first, on the console, and sends nothing before you agree.") }}</p>{% endif %}
@@ -28,5 +32,5 @@
   <button class="danger" name="all" value="1" data-confirm="{{ _('Stop all telemetry, from every console, and erase it here?') }}">{{ _("Stop and erase everything") }}</button>
 </form>
 {% endif %}
-{% if shared %}<p class="dim small">{{ _("It is also erased {days} days after a console's last sending, when you sign the device out, or with your account.", days=days) }}</p>{% endif %}
+{% if shared %}<p class="dim small">{{ _("It is also erased {days} days after a console's last sending, when you sign the device out, or with your account.", days=days) }}{% if endless %} {{ _("A console whose history has no end stays, however long it is silent, until you stop it.") }}{% endif %}</p>{% endif %}
 {% endblock %}

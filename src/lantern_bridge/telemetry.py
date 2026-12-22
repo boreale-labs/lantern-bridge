@@ -7,8 +7,9 @@ settings, what erases it from the command line, and what the pages show: `Sheet`
 of its apps.
 
 The bridge makes one use of telemetry today, ``view``: the people who run it see a console's sheet. A use is announced
-only by the version that makes it. The documents go to no log, and the file is not in the bridge's own backup: a
-restoration would bring back what somebody erased.
+only by the version that makes it. ``history``, a choice of its own, keeps what changed too (see console_history.py).
+The documents go to no log, and the file is not in the bridge's own backup: a restoration would bring back what
+somebody erased.
 """
 
 from __future__ import annotations
@@ -17,15 +18,15 @@ import logging
 import sqlite3
 import time
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass, field
-from datetime import timedelta
+from dataclasses import dataclass, field, replace
+from datetime import date, timedelta
 from pathlib import Path
 
 from lantern._base import DocumentError, JSONObject
 from lantern.homebrew import packages_of
 from lantern.models import Telemetry, TelemetryApp, TelemetryPlay
 from lantern.server.sqlite_telemetry import SqliteTelemetry, TelemetrySchemaError
-from lantern.server.telemetry import StoredTelemetry, TelemetryRecords, TelemetrySettings
+from lantern.server.telemetry import StoredTelemetry, TelemetryHistory, TelemetryRecords, TelemetrySettings, compact
 from lantern.telemetry import SECTIONS, week_of, week_start
 
 from lantern_bridge.config import TelemetryPlan
@@ -36,6 +37,8 @@ log = logging.getLogger("lantern_bridge.telemetry")
 FILE = "telemetry.sqlite3"
 #: What the bridge does with it: a use joins this list with the page that makes it.
 USES = ("view",)
+#: A console is silent past these days without a word; the part of a history that says so is the bridge's own.
+SILENT_DAYS, SILENCE = 30, "silence"
 _SWEEP = 3600.0
 _WEEKS = 4  # how many weeks of play a sheet adds up
 #: The words of the pages for what a document holds (translated there).
@@ -51,13 +54,35 @@ CUSTOM = {"atmosphere": "Atmosphère"}
 
 def settings_of(plan: TelemetryPlan) -> TelemetrySettings:
     """What the SDK holds to, and tells the apps. Off, no use is offered: what is kept can still be erased."""
-    return TelemetrySettings(sections=plan.sections, uses=USES if plan.enabled else (), days=plan.days)
+    uses = (*USES, *(("history",) if plan.history else ())) if plan.enabled else ()
+    return TelemetrySettings(sections=plan.sections, uses=uses, days=plan.days, history_days=plan.history_days or None)
+
+
+class BridgeTelemetry(SqliteTelemetry):
+    """The SDK's store, which also notes in a history that a console had been silent: what changed meanwhile is dated
+    by the day it came back, and nobody must read the time between as "nothing changed"."""
+
+    def save(self, entry: StoredTelemetry, document: JSONObject, history: TelemetryHistory | None) -> StoredTelemetry:
+        if history is not None and entry.since is not None:
+            old = next((e for e in self.entries(entry.user) if e.key == entry.key), None)
+            back = entry.received[:10]
+            if old is not None and old.since is not None and days_between(old.received, back) > SILENT_DAYS:
+                changes = [c for c in history.changes if str(c.get("day")) < back]
+                note: JSONObject = {"day": back, "part": SILENCE, "since": old.received[:10]}
+                history = replace(history, changes=(*changes, note, *history.changes[len(changes) :]))
+                entry = replace(entry, history_size=len(compact(history.to_json()).encode()))
+        return super().save(entry, document, history)
+
+
+def days_between(first: str, last: str) -> int:
+    """The days from one date or moment to another, as the store writes them."""
+    return (date.fromisoformat(last[:10]) - date.fromisoformat(first[:10])).days
 
 
 def open_telemetry(state_dir: Path) -> SqliteTelemetry | None:
     """The store; None, and the file left alone, when a newer bridge wrote it or it cannot be read."""
     try:
-        return SqliteTelemetry(state_dir / FILE)
+        return BridgeTelemetry(state_dir / FILE)
     except TelemetrySchemaError as error:
         log.warning("telemetry is off: %s", error)
     except (OSError, sqlite3.Error) as error:

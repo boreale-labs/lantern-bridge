@@ -414,6 +414,16 @@ and its first pairing. Then:
   `homebrew`, `play`: the bridge asks for nothing else, and a part you take
   out is erased for every console) and `days` (180 by default, 30 to 366: what
   a console sent is erased that long after its last sending).
+- **A console's history.** A person can also choose, in the app, to have the
+  history of their console kept: each change of its system, games and
+  homebrew, dated by the day this server learned of it, and the time played by
+  week beyond the 12 weeks an app sends. It is on the console's page for you,
+  and on `/account/telemetry` for them. `history = false` stops offering it
+  and erases every history. `history_days` is how long it is kept: 365 by
+  default, 90 to 730, or `0` for no end; then a console that is silent is not
+  erased after `days` either. A shorter duration erases at once; a longer one
+  waits for each person to agree again. Turning telemetry off erases the
+  histories too.
 - **Turning it off.** With `enabled = false`, no console is asked and nothing
   new is taken. What was kept is no longer shown to you; its owners can still
   erase it, and an administrator can erase it all from *Telemetry*.

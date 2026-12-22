@@ -467,6 +467,17 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   entfernter Teil wird für alle Konsolen gelöscht) und `days` (standardmäßig
   180, 30 bis 366: so lange nach der letzten Sendung einer Konsole wird das
   Gesendete gelöscht).
+- **Der Verlauf einer Konsole.** Eine Person kann in der App auch wählen, den
+  Verlauf ihrer Konsole speichern zu lassen: jede Änderung an System, Spielen
+  und Homebrew, datiert auf den Tag, an dem dieser Server davon erfuhr, und
+  die Spielzeit pro Woche über die 12 Wochen hinaus, die eine App sendet. Sie
+  sehen ihn auf der Seite der Konsole, die Person unter `/account/telemetry`.
+  `history = false` bietet ihn nicht mehr an und löscht alle Verläufe.
+  `history_days` ist die Aufbewahrungsdauer: standardmäßig 365, 90 bis 730,
+  oder `0` für unbegrenzt; dann wird auch eine schweigende Konsole nach `days`
+  nicht gelöscht. Eine kürzere Dauer löscht sofort; eine längere gilt erst,
+  wenn die Person ihr zustimmt. Wird die Telemetrie ausgeschaltet, werden auch
+  die Verläufe gelöscht.
 - **Ausschalten.** Mit `enabled = false` wird keine Konsole gefragt und nichts
   Neues angenommen. Gespeichertes wird Ihnen nicht mehr gezeigt; seine
   Besitzer können es weiterhin löschen, und ein Administrator kann unter

@@ -464,6 +464,17 @@ source, sa première lecture et son premier jumelage. Ensuite :
   retirée est effacée pour toutes les consoles) et `days` (180 par défaut, de
   30 à 366 : ce qu'une console a envoyé est effacé au bout de ce délai après
   son dernier envoi).
+- **L'historique d'une console.** Une personne peut aussi choisir, dans l'app,
+  de faire garder l'historique de sa console : chaque changement de son
+  système, de ses jeux et de ses homebrews, daté du jour où ce serveur l'a
+  appris, et le temps de jeu par semaine au-delà des 12 semaines qu'une app
+  envoie. Vous le voyez sur la fiche de la console, et elle dans
+  `/account/telemetry`. `history = false` ne le propose plus et efface tous
+  les historiques. `history_days` est sa durée : 365 par défaut, de 90 à 730,
+  ou `0` sans expiration ; une console silencieuse n'est alors pas effacée non
+  plus après `days`. Une durée plus courte efface tout de suite ; une plus
+  longue attend que chaque personne l'accepte. Désactiver la télémétrie efface
+  aussi les historiques.
 - **La désactiver.** Avec `enabled = false`, rien n'est demandé aux consoles
   et rien de nouveau n'est pris. Ce qui était gardé ne vous est plus montré ;
   ses propriétaires peuvent encore l'effacer, et un administrateur peut tout
