@@ -27,7 +27,7 @@
   "bridge_src_aerofoil_t": "AeroFoil",
   "bridge_src_aerofoil_x": "存檔、作弊碼、請求和內容分級。",
   "bridge_src_romm_t": "RomM",
-  "bridge_src_romm_x": "其中的 Switch 遊戲,使用唯讀權杖。",
+  "bridge_src_romm_x": "其中的 Switch 遊戲及其資料卡和封面,使用唯讀權杖。",
   "bridge_how_title": "運作方式",
   "bridge_how_lede": "用戶端早已理解的遊戲庫,用戶端無需做任何事。",
   "bridge_how_1_t": "雜湊",

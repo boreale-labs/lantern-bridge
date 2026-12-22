@@ -992,5 +992,10 @@
  "Cut in parts: only a folder source reads it": "여러 부분으로 나뉨: 폴더 소스만 읽을 수 있음",
  "An archive: take the package out of it": "압축 파일: 패키지를 꺼내세요",
  "A homebrew app, not a game package": "게임 패키지가 아닌 홈브루 앱",
- "RomM no longer finds it on its disk": "RomM이 디스크에서 더 이상 찾지 못함"
+ "RomM no longer finds it on its disk": "RomM이 디스크에서 더 이상 찾지 못함",
+ "Age ratings": "이용 등급",
+ "The shop answers; only its sheets and covers are taken.": "상점이 응답했습니다. 정보 카드와 표지만 가져옵니다.",
+ "Take only the sheets and the covers": "정보 카드와 표지만 가져오기",
+ "For a RomM whose folder is already a source: the files are read on the disk, and what you chose in RomM (name, text, cover, age) is shown with them.": "RomM의 폴더가 이미 소스인 경우에 사용합니다. 파일은 디스크에서 읽고, RomM에서 고른 내용(이름, 설명, 표지, 연령)을 함께 표시합니다.",
+ "sheets only": "정보 카드만"
 }

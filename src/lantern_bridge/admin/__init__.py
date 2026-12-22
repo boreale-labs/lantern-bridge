@@ -359,6 +359,7 @@ _SHEET_FIELDS = {
     "icon": "Icon",
     "banner": "Banner",
     "screenshots": "Screenshots",
+    "ratings": "Age ratings",
     "atlas": "Wikidata item",
 }
 
@@ -649,6 +650,7 @@ class Admin:
                 row["password_set"] = source.password_env in os.environ if source.password_env else None
                 if isinstance(source, RommSource):
                     row["token_env"] = source.token_env
+                    row["files"] = source.files
                     row["token_set"] = bool(source.token_env and os.environ.get(source.token_env))
                     row["version"] = shop.version if (shop := self.runtime.shops.get(source.id)) else None
             if isinstance(source, AerofoilSource):
@@ -2426,6 +2428,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "password_env": getattr(x, "password_env", None),
                 "password_set": bool(getattr(x, "password_env", None)) and getattr(x, "password_env", "") in os.environ,
                 "token_env": getattr(x, "token_env", None),
+                "sheets_only": not getattr(x, "files", True),
                 "token_set": bool(getattr(x, "token_env", None) and os.environ.get(getattr(x, "token_env", ""))),
                 "server": admin.runtime.shops.get(x.id),
                 "left_out": len(admin.runtime.stats.left_out.get(x.id, ())),
@@ -2815,7 +2818,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             token = f.get("token_env", "").strip() or None
             if token is not None and not _ENV_NAME.match(token):
                 raise ConfigError("a variable's name is letters, digits and _")
-            return RommSource(id=sid, url=where, token_env=token)
+            return RommSource(id=sid, url=where, token_env=token, files=f.get("sheets_only") != "on")
         user, env = f.get("user", "").strip() or None, f.get("password_env", "").strip() or None
         if env is not None and not _ENV_NAME.match(env):
             raise ConfigError("a variable's name is letters, digits and _")
@@ -3035,7 +3038,10 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 return False, f"{t('The shop did not answer')}: {error}"
             finally:
                 shop.close()
-            text = t("The shop answers; it lists files.") if first else t("The shop answers; it lists no file.")
+            if isinstance(source, RommSource) and not source.files:
+                text = t("The shop answers; only its sheets and covers are taken.")
+            else:
+                text = t("The shop answers; it lists files.") if first else t("The shop answers; it lists no file.")
             if isinstance(shop, Romm):
                 text += f" (RomM {shop.version})"
                 if shop.outdated:

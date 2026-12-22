@@ -248,6 +248,18 @@ continuam normalmente e os jogos dele voltam a poder ser baixados quando ele
 voltar. Pacotes cortados em partes, arquivos compactados e homebrew ficam de
 fora: *Arquivos ignorados* diz o motivo de cada um.
 
+A ponte também usa o que você escolheu no RomM para cada jogo: nome, texto,
+gêneros, editora, data, capa, capturas de tela e classificação indicativa. Esses
+dados vêm antes dos do Atlas; quando várias fontes descrevem um jogo, cada campo
+vem da primeira que o tem, na ordem de *Fontes*. Um nome que o RomM apenas leu
+do arquivo não é usado, e uma classificação indicativa só conta se o RomM
+informar o órgão que a deu. As imagens passam pela ponte, e o token nunca chega
+a um console nem a um celular.
+
+Se a pasta do RomM já for uma fonte, adicione também o RomM e marque *Usar só as
+fichas e as capas* (`files = false`): os arquivos são então lidos no disco, e ao
+RomM só se pedem as fichas.
+
 ## 5. Atualizações
 
 Nenhuma versão foi lançada ainda, então uma atualização é uma imagem de

@@ -27,7 +27,7 @@
   "bridge_src_aerofoil_t": "AeroFoil",
   "bridge_src_aerofoil_x": "存档、金手指、请求和内容分级。",
   "bridge_src_romm_t": "RomM",
-  "bridge_src_romm_x": "其中的 Switch 游戏,使用只读令牌。",
+  "bridge_src_romm_x": "其中的 Switch 游戏及其资料卡和封面,使用只读令牌。",
   "bridge_how_title": "工作方式",
   "bridge_how_lede": "客户端早已理解的游戏库,客户端无需做任何事。",
   "bridge_how_1_t": "哈希",

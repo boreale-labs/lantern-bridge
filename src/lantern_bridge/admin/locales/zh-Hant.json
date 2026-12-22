@@ -992,5 +992,10 @@
  "Cut in parts: only a folder source reads it": "已分割：只有資料夾來源能讀取",
  "An archive: take the package out of it": "壓縮檔：請取出其中的套件",
  "A homebrew app, not a game package": "自製應用程式，不是遊戲套件",
- "RomM no longer finds it on its disk": "RomM 在其磁碟上已找不到它"
+ "RomM no longer finds it on its disk": "RomM 在其磁碟上已找不到它",
+ "Age ratings": "年齡分級",
+ "The shop answers; only its sheets and covers are taken.": "商店有回應；僅取得其資料卡和封面。",
+ "Take only the sheets and the covers": "僅取得資料卡和封面",
+ "For a RomM whose folder is already a source: the files are read on the disk, and what you chose in RomM (name, text, cover, age) is shown with them.": "適用於資料夾已是來源的 RomM：檔案從磁碟讀取，並顯示您在 RomM 中選擇的內容（名稱、簡介、封面、年齡）。",
+ "sheets only": "僅資料卡"
 }

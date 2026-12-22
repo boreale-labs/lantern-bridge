@@ -40,11 +40,13 @@ from lantern_bridge.nup import NupError, NupInfo, identify_row, read_nup
 from lantern_bridge.pulse import Pulse
 from lantern_bridge.push import Push
 from lantern_bridge.releases import Releases
+from lantern_bridge.shop_images import ShopImages
 from lantern_bridge.sources import shopkey
 from lantern_bridge.sources.aerofoil import AeroFoil
 from lantern_bridge.sources.certificates import Door, Guard, Standing, standing
 from lantern_bridge.sources.ownfoil import Ownfoil
 from lantern_bridge.sources.romm import Romm
+from lantern_bridge.sources.sheets import Live, SheetShop
 from lantern_bridge.sources.tinfoil import CertificateBlocked, LeftOut, Shop, UpstreamError
 from lantern_bridge.traffic import Traffic
 from lantern_bridge.updates import Updates
@@ -166,6 +168,7 @@ class Runtime:
         self._remote_wake = {source: threading.Event() for source in self.shops}  # its list was just read
         self._remote_active = 0  # shops a file is being read from for its hash, which share `remote_rate`
         self.projection = Projection(library, self.index, self.roots, self.shops, [s.id for s in config.sources])
+        self.projection.shop_images = ShopImages(state_dir / "shop-images")
         self.browser = Browser(self.index, self.projection)
         self.atlas = Atlas(state_dir / "atlas.json") if config.atlas else None
         self.projection.atlas = self.atlas
@@ -260,7 +263,7 @@ class Runtime:
             token = os.environ.get(source.token_env) if source.token_env else None
             if source.token_env and not token:
                 log.warning("source %s: the variable that holds its token is not set", source.id)
-            return Romm(source.url, token=token or None, door=door)
+            return Romm(source.url, token=token or None, files=source.files, door=door)
         if isinstance(source, OwnfoilSource):
             return Ownfoil(source.url, user=user, password=password, door=door)
         return Shop(source.url, user=user, password=password, hauth=hauth, door=door)
@@ -347,10 +350,10 @@ class Runtime:
         self.wake()
 
     def _read_extras(self, source: str, shop: Shop) -> None:
-        """What a shop gives beside its files (AeroFoil's cheats and requests, Ownfoil's sheets)."""
+        """What a shop gives beside its files (AeroFoil's cheats and requests, the sheets of one that has them)."""
         if source == (self.aero.id if self.aero else None):
             self._mirror(shop)
-        if isinstance(shop, Ownfoil):
+        if isinstance(shop, SheetShop):
             try:
                 self.projection.sheets[source] = shop.sheets()
             except UpstreamError as error:
@@ -695,7 +698,7 @@ class Runtime:
             )
             self._backup_thread.start()
         for source, shop in self.shops.items():
-            if isinstance(shop, Ownfoil):
+            if isinstance(shop, Live):
                 watcher = threading.Thread(
                     target=shop.watch,
                     args=(lambda source=source: self.source_changed(source), self._stop),

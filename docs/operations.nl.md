@@ -259,6 +259,19 @@ gewoon door en zijn de games ervan weer te downloaden zodra het terug is. In
 delen geknipte pakketten, archieven en homebrew worden overgeslagen:
 *Genegeerde bestanden* zegt per bestand waarom.
 
+De bridge neemt ook over wat u in RomM voor elk spel koos: naam, tekst, genres,
+uitgever, datum, cover, schermafbeeldingen en leeftijdsclassificaties. Die gaan
+voor op wat Atlas zegt; beschrijven meerdere bronnen een spel, dan komt elk veld
+uit de eerste die het heeft, in de volgorde van *Bronnen*. Een naam die RomM
+alleen uit het bestand las, wordt niet overgenomen, en een
+leeftijdsclassificatie telt alleen als RomM de instantie noemt die haar gaf. De
+afbeeldingen lopen via de bridge, en het token komt nooit op een console of
+telefoon.
+
+Is de map van RomM al een bron, voeg dan ook RomM toe en vink *Alleen de bladen
+en de covers overnemen* aan (`files = false`): de bestanden worden dan op de
+schijf gelezen en RomM wordt alleen om de bladen gevraagd.
+
 ## 5. Updates
 
 Er is nog niets uitgebracht, dus een update is een nieuwere ontwikkelimage:

@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 JigSawFr
 # SPDX-License-Identifier: MIT
-"""A RomM as a source: its REST API lists the Switch files, and the bridge relays them.
+"""A RomM as a source: its REST API lists the Switch files, which the bridge relays, and gives their sheets.
 
 RomM keeps libraries of every console; only its ``switch`` and ``switch-2`` platforms are read. It is reached with
 a client API token that needs two rights, ``roms.read`` and ``platforms.read``, never with a user's password.
@@ -8,6 +8,9 @@ a client API token that needs two rights, ``roms.read`` and ``platforms.read``, 
 RomM numbers its files, and a scan or a rebuilt database numbers them again. The index therefore knows a file by
 its path in RomM's library, and the numbers are only kept in memory: a new number never makes a file hashed again,
 and a number that no longer stands for the right file is noticed before a byte is relayed.
+
+RomM does not say which title a game is: its sheet goes to the title the names of its files say. The covers and the
+screenshots are the ones RomM keeps itself; the addresses it notes elsewhere (``url_cover``) are never followed.
 
 RomM is not trusted any more than a Tinfoil shop: the same origin rule, the same caps on what is read.
 """
@@ -20,23 +23,25 @@ import re
 import threading
 import time
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import PurePosixPath
 from typing import Any
 from urllib.parse import quote, unquote, urlencode, urlsplit
 
 import httpx
+from lantern import ratings
 from lantern.server.file_index import Entry
 
+from lantern_bridge.atlas import genres_of
 from lantern_bridge.identify import identify
 from lantern_bridge.sources.certificates import Door
+from lantern_bridge.sources.sheets import MAX_SCREENSHOTS, Picture, Sheet, SheetShop
 from lantern_bridge.sources.tinfoil import (
     MAX_DEPTH,
     MAX_FILES,
     LeftOut,
     Listed,
-    Shop,
     UpstreamError,
     depth,
     safe_name,
@@ -60,6 +65,12 @@ ATTEMPTS = 3
 RELIST_EVERY = 30.0
 #: The most files left out that are named, with the reason (as many as for a folder).
 LEFT_OUT_LIMIT = 500
+#: Games whose age ratings are asked for at once (they come with everything RomM's providers said of the game).
+RATINGS_PAGE = 50
+#: The most bytes of a name, and of a text, that a sheet may hold (SPEC.md § 13).
+MAX_LABEL, MAX_TEXT = 512, 4096
+#: The most characters of a text that is a summary; a longer one is a description.
+SHORT = 500
 
 _PACKAGES = frozenset({".nsp", ".nsz", ".xci", ".xcz"})
 _ARCHIVES = frozenset({".zip", ".7z", ".rar"})
@@ -67,6 +78,10 @@ _VERSION = re.compile(r"[0-9A-Za-z][0-9A-Za-z.+_-]{0,39}", re.ASCII)
 _NUMBERS = re.compile(r"v?(\d{1,6})\.(\d{1,6})(?:\.(\d{1,6}))?", re.ASCII)
 _FILENAME = re.compile(r"filename\*=UTF-8''([^;\s]+)", re.IGNORECASE)
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+_PLAYERS = re.compile(r"(\d{1,3})(?:\s*-\s*(\d{1,3}))?\+?", re.ASCII)
+#: Other names RomM's providers give an organisation Lantern knows.
+_BOARDS = {"CLASS_IND": "CLASSIND", "DJCTQ": "CLASSIND", "OFLC": "ACB"}
 
 
 class Moved(UpstreamError):
@@ -118,6 +133,92 @@ def too_old(version: str | None) -> bool:
     return found is not None and tuple(int(n or 0) for n in found.groups()) < OLDEST
 
 
+def _text(value: object, limit: int) -> str | None:
+    """A text without control characters, cut to `limit` bytes; None when nothing is left."""
+    if not isinstance(value, str):
+        return None
+    clean = _CONTROL.sub("", value.replace("\r\n", "\n")).strip()
+    return clean.encode(errors="ignore")[:limit].decode(errors="ignore").strip() or None
+
+
+def _labels(value: object) -> tuple[str, ...]:
+    """The texts of a list, each once."""
+    items = value[:64] if isinstance(value, list) else []
+    return tuple(dict.fromkeys(label for item in items if (label := _text(item, 80))))
+
+
+def released(value: object) -> str | None:
+    """The day of a date in milliseconds since 1970; None when there is none."""
+    number = _count(value)
+    if not number:
+        return None
+    try:
+        return (_EPOCH + timedelta(milliseconds=number)).date().isoformat()
+    except OverflowError:
+        return None
+
+
+def players(value: object) -> tuple[int, int] | None:
+    """The fewest and the most players of a count such as `1-4`. A lone `1` is not taken: RomM also writes it when
+    its provider says nothing."""
+    found = _PLAYERS.fullmatch(value.strip()) if isinstance(value, str) else None
+    if found is None:
+        return None
+    fewest, most = (int(found[1]), int(found[2])) if found[2] else (1, int(found[1]))
+    return (fewest, most) if 1 <= fewest <= most and most > 1 else None
+
+
+def rating(board: object, value: object) -> tuple[str, str] | None:
+    """An age rating as Lantern writes it. None without the name of a known organisation, or for a rating that is
+    not one of its own: the same `12` is not the same thing everywhere, so nothing is guessed."""
+    if not isinstance(board, str) or not isinstance(value, str) or len(board) > 40 or len(value) > 40:
+        return None
+    name = board.split("(")[0].strip().upper().replace(" ", "_")
+    name = _BOARDS.get(name, name)
+
+    def bare(text: str) -> str:
+        return re.sub(r"[\s+_-]", "", text.upper())
+
+    wanted = bare(value).removeprefix(name)
+    known = next((own for own in ratings.AGES.get(name, {}) if bare(own) == wanted), None)
+    return (name, known) if known is not None else None
+
+
+def _strictest(found: list[tuple[str, str] | None]) -> tuple[tuple[str, str], ...]:
+    """One rating an organisation, the highest when it gave several."""
+    kept: dict[str, str] = {}
+    for item in found:
+        if item is None:
+            continue
+        board, value = item
+        ages = ratings.AGES[board]
+        if board not in kept or ages[value] > ages[kept[board]]:
+            kept[board] = value
+    return tuple(sorted(kept.items()))
+
+
+def set_by_hand(game: dict[str, Any]) -> tuple[tuple[str, str], ...] | None:
+    """The age ratings someone typed in RomM (`PEGI:7`), which replace its providers'; None when nobody did."""
+    manual = game.get("manual_metadata")
+    typed = manual.get("age_ratings") if isinstance(manual, dict) else None
+    if not isinstance(typed, list):
+        return None
+    pairs = [item.partition(":") for item in typed[:64] if isinstance(item, str)]
+    return _strictest([rating(board, value) for board, _, value in pairs])
+
+
+def from_providers(game: dict[str, Any]) -> tuple[tuple[str, str], ...]:
+    """The age ratings RomM's providers gave."""
+    found: list[tuple[str, str] | None] = []
+    for provider in ("igdb_metadata", "ss_metadata"):
+        said = game.get(provider)
+        rows = said.get("age_ratings") if isinstance(said, dict) else None
+        for row in rows[:64] if isinstance(rows, list) else ():
+            if isinstance(row, dict):
+                found.append(rating(row.get("category"), row.get("rating")))
+    return _strictest(found)
+
+
 def why_left_out(path: str) -> str | None:
     """Why a file of the library is not offered: `parts`, `archive`, `homebrew` or `id`. None when it is, or when it
     is nothing a console would install (a manual, an image…), which goes without saying."""
@@ -129,8 +230,9 @@ def why_left_out(path: str) -> str | None:
     return "archive" if suffix in _ARCHIVES else "homebrew" if suffix == ".nro" else None
 
 
-class Romm(Shop):
-    """One RomM: a `Shop` whose list of files comes from its REST API."""
+class Romm(SheetShop):
+    """One RomM: a `Shop` whose list of files, sheets and images come from its REST API. With `files` off it only
+    gives the sheets: the files are read from another source."""
 
     oldest = ".".join(map(str, OLDEST))
 
@@ -139,6 +241,7 @@ class Romm(Shop):
         url: str,
         *,
         token: str | None = None,
+        files: bool = True,
         client: httpx.Client | None = None,
         door: Door | None = None,
     ) -> None:
@@ -146,8 +249,12 @@ class Romm(Shop):
         parts = urlsplit(url)
         self._base = f"{parts.scheme}://{parts.netloc.rsplit('@', 1)[-1]}{parts.path.rstrip('/')}"
         self._token = token
+        self.gives_files = files
         self._named = False  # true once the server said it is a RomM: the token is not shown before
         self._files: dict[str, File] = {}  # path -> what RomM said of the file, replaced whole at each read
+        self._sheets: dict[str, Sheet] = {}
+        self._unrated: dict[str, tuple[int, str]] = {}  # title id -> the game whose providers know its age, its date
+        self._ratings: dict[str, tuple[tuple[int, str], tuple[tuple[str, str], ...]]] = {}  # the same, and the answer
         self._listed: float | None = None
         self._lock = threading.Lock()
 
@@ -299,9 +406,19 @@ class Romm(Shop):
                 log.debug("%s: the list changed while it was read, reading it again", self._base)
         if games and not any("files" in game for game in games):
             raise UpstreamError(f"RomM {self.version} does not list the files of its games: update it")
-        files, self.left_out = self._sort(games)
+        files: dict[str, File] = {}
+        if self.gives_files:
+            files, self.left_out = self._sort(games)
+        self._sheets, self._unrated = self._describe(games)
         self._files, self._listed = files, time.monotonic()
-        log.debug("%s: %d games, %d files, %d left out", self._base, len(games), len(files), len(self.left_out))
+        log.debug(
+            "%s: %d games, %d files, %d left out, %d sheets",
+            self._base,
+            len(games),
+            len(files),
+            len(self.left_out),
+            len(self._sheets),
+        )
         return files
 
     def listing(self) -> Iterator[Listed]:
@@ -319,6 +436,127 @@ class Romm(Shop):
             identity = identify(file.path)
             if identity is not None:
                 yield Entry(file.path, file.size, file.mtime_ns, identity.priority)
+
+    # Sheets and images.
+
+    def _picture(self, value: object, version: str) -> Picture | None:
+        """An image RomM keeps itself, by the path it gives; anything else is not followed."""
+        path = safe_path(value.partition("?")[0].removeprefix("/")) if isinstance(value, str) else None
+        if path is None or not path.startswith("assets/"):
+            return None
+        return Picture(f"{self._base}/{quote(path)}", version=version)
+
+    def _sheet(self, game: dict[str, Any], title_id: str) -> Sheet:
+        """What RomM says of a game. The name it only took from the file is not one: the bridge reads it better."""
+        said = game.get("metadatum")
+        facts = said if isinstance(said, dict) else {}
+        name = _text(game.get("name"), MAX_LABEL)
+        if game.get("is_identified") is not True and name == _text(game.get("fs_name_no_tags"), MAX_LABEL):
+            name = None
+        text = _text(game.get("summary"), MAX_TEXT)
+        short = text is not None and len(text) <= SHORT
+        version = str(_text(game.get("updated_at"), 64))
+        labels = _labels(facts.get("genres"))
+        shots = game.get("merged_screenshots")
+        found = (self._picture(s, version) for s in (shots[:MAX_SCREENSHOTS] if isinstance(shots, list) else ()))
+        return Sheet(
+            title_id=title_id,
+            name=name,
+            summary=text if short else None,
+            description=None if short else text,
+            developer=_text(", ".join(_labels(facts.get("developers"))), MAX_LABEL),
+            publisher=_text(", ".join(_labels(facts.get("publishers"))), MAX_LABEL),
+            release=released(facts.get("first_release_date")),
+            genres=tuple(genres_of(labels)),
+            tags=tuple(label[:64] for label in labels if not genres_of((label,)))[:32],
+            players=players(facts.get("player_count")),
+            ratings=set_by_hand(game) or (),
+            # the small cover is the size of a list's icon; the large one can weigh megabytes
+            icon=self._picture(game.get("path_cover_small"), version)
+            or self._picture(game.get("path_cover_large"), version),
+            screenshots=tuple(p for p in found if p is not None),
+        )
+
+    def _describe(self, games: list[dict[str, Any]]) -> tuple[dict[str, Sheet], dict[str, tuple[int, str]]]:
+        """The sheets by title id, and the games whose age ratings are still to be asked for.
+
+        A game is the title its files name; one whose files name several is none of them. When several games are the
+        same title, the one RomM still finds, then the one it identified, then the one with the base game is taken."""
+        best: dict[str, tuple[tuple[bool, bool, bool, int], Sheet]] = {}
+        unrated: dict[str, tuple[int, str]] = {}
+        for game in games:
+            files = game.get("files")
+            paths = (
+                [safe_path(f.get("full_path")) for f in files if isinstance(f, dict)] if isinstance(files, list) else []
+            )
+            known = [found for path in paths if path is not None and (found := identify(logical(path))) is not None]
+            titles = {identity.title_id for identity in known}
+            if len(titles) != 1:
+                continue
+            title_id, number = titles.pop(), int(game["id"])
+            rank = (
+                game.get("missing_from_fs") is True,
+                game.get("is_identified") is not True,
+                all(identity.type != "base" for identity in known),
+                number,
+            )
+            if title_id in best and best[title_id][0] < rank:
+                continue
+            sheet = self._sheet(game, title_id)
+            facts = game.get("metadatum")
+            ages = facts.get("age_ratings") if isinstance(facts, dict) else None
+            asks = isinstance(ages, list) and bool(ages) and set_by_hand(game) is None
+            if sheet == Sheet(title_id) and not asks:
+                continue  # nothing is said of it: another game of the same title may say more
+            best[title_id] = rank, sheet
+            unrated.pop(title_id, None)
+            if asks:
+                unrated[title_id] = number, str(_text(game.get("updated_at"), 64))
+        return {title_id: sheet for title_id, (_, sheet) in best.items()}, unrated
+
+    def _rate(self, unrated: dict[str, tuple[int, str]]) -> None:
+        """Ask for the age ratings that are not known yet. RomM's list gives them without the organisation, which
+        only its providers' own answers name; those are heavy, so a game is asked for once each time it changes."""
+        asked = [(t, game) for t, game in unrated.items() if t not in self._ratings or self._ratings[t][0] != game]
+        self._ratings = {t: known for t, known in self._ratings.items() if t in unrated}
+        for start in range(0, len(asked), RATINGS_PAGE):
+            batch = asked[start : start + RATINGS_PAGE]
+            document = self._ask(
+                "roms",
+                rom_ids=[number for _, (number, _) in batch],
+                with_files="false",
+                with_char_index="false",
+                with_rom_id_index="false",
+                with_provider_metadata="true",
+                limit=len(batch),
+                offset=0,
+            )
+            items = document.get("items") if isinstance(document, dict) else None
+            if not isinstance(items, list):
+                raise UpstreamError("RomM's list of games is not one")
+            said = {number: g for g in items if isinstance(g, dict) and (number := _count(g.get("id"))) is not None}
+            for title_id, game in batch:
+                if game[0] in said:
+                    self._ratings[title_id] = game, from_providers(said[game[0]])
+
+    def sheets(self) -> dict[str, Sheet]:
+        """The sheets of the last list read."""
+        if self._listed is None:
+            with self._lock:
+                self._read()
+        sheets, unrated = self._sheets, self._unrated
+        try:
+            self._rate(unrated)
+        except UpstreamError as error:  # the sheets are good without them, and the ratings known before still hold
+            log.warning("%s: the age ratings cannot be read: %s", self._base, error)
+        return {
+            title_id: replace(sheet, ratings=self._ratings[title_id][1])
+            if title_id in unrated and title_id in self._ratings
+            else sheet
+            for title_id, sheet in sheets.items()
+        }
+
+    # Bytes.
 
     def _content(self, file: File) -> str:
         return f"{self._base}/api/roms/{file.number}/files/content/{quote(file.name, safe='')}"

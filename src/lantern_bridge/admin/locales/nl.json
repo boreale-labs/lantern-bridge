@@ -992,5 +992,10 @@
  "Cut in parts: only a folder source reads it": "In delen geknipt: alleen een mapbron leest het",
  "An archive: take the package out of it": "Een archief: haal het pakket eruit",
  "A homebrew app, not a game package": "Een homebrew-app, geen gamepakket",
- "RomM no longer finds it on its disk": "RomM vindt het niet meer op zijn schijf"
+ "RomM no longer finds it on its disk": "RomM vindt het niet meer op zijn schijf",
+ "Age ratings": "Leeftijdsclassificaties",
+ "The shop answers; only its sheets and covers are taken.": "De shop antwoordt; alleen zijn bladen en covers worden overgenomen.",
+ "Take only the sheets and the covers": "Alleen de bladen en de covers overnemen",
+ "For a RomM whose folder is already a source: the files are read on the disk, and what you chose in RomM (name, text, cover, age) is shown with them.": "Voor een RomM waarvan de map al een bron is: de bestanden worden op de schijf gelezen, en wat u in RomM koos (naam, tekst, cover, leeftijd) wordt erbij getoond.",
+ "sheets only": "alleen bladen"
 }

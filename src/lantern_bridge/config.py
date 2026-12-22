@@ -119,13 +119,15 @@ class AerofoilSource(ShopSource):
 
 @dataclass(frozen=True, slots=True)
 class RommSource(ShopSource):
-    """A RomM: its REST API lists the Switch files.
+    """A RomM: its REST API lists the Switch files and gives the sheets and the covers.
 
     It is read with a client API token (rights ``roms.read`` and ``platforms.read``), never a user and a password;
-    ``token_env`` names the environment variable that holds it.
+    ``token_env`` names the environment variable that holds it. With ``files`` off, only its sheets and covers are
+    read: the files come from another source, such as RomM's own folder mounted beside the bridge.
     """
 
     token_env: str | None = None
+    files: bool = True
 
 
 Source = FolderSource | TinfoilSource | OwnfoilSource | AerofoilSource | RommSource
@@ -525,6 +527,8 @@ def _source_table(source: Source) -> dict[str, Any]:
     table: dict[str, Any] = {"id": source.id, "kind": kind_of(source), "url": source.url}
     if isinstance(source, RommSource) and source.token_env is not None:
         table["token_env"] = source.token_env
+    if isinstance(source, RommSource) and not source.files:
+        table["files"] = False
     if source.user is not None:
         table["user"] = source.user
     if source.password_env is not None:
@@ -914,10 +918,13 @@ def _parse(data: dict[str, Any]) -> Config:
             token = raw.get("token_env")
             if token is not None and (not isinstance(token, str) or not token):
                 raise ConfigError(f"source {sid!r}: `token_env` must be a non-empty string")
+            files = raw.get("files", True)
+            if not isinstance(files, bool):
+                raise ConfigError(f"source {sid!r}: `files` must be true or false")
             pin, refuse = _certificate_keys(sid, raw)
             url = _parse_url(sid, raw.get("url"), "`token_env`")
-            sources.append(RommSource(id=sid, url=url, pin_spki=pin, refuse_spki=refuse, token_env=token))
-            own = {"id", "kind", "url", "token_env", "pin_spki", "refuse_spki"}
+            sources.append(RommSource(id=sid, url=url, pin_spki=pin, refuse_spki=refuse, token_env=token, files=files))
+            own = {"id", "kind", "url", "token_env", "files", "pin_spki", "refuse_spki"}
         elif kind in ("tinfoil", "ownfoil", "aerofoil"):
             user, env = raw.get("user"), raw.get("password_env")
             for key, value in (("user", user), ("password_env", env)):

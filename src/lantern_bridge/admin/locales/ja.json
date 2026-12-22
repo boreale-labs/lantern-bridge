@@ -992,5 +992,10 @@
  "Cut in parts: only a folder source reads it": "分割されています: フォルダーのソースだけが読み取れます",
  "An archive: take the package out of it": "アーカイブです: パッケージを取り出してください",
  "A homebrew app, not a game package": "Homebrew アプリで、ゲームのパッケージではありません",
- "RomM no longer finds it on its disk": "RomM のディスク上に見つからなくなりました"
+ "RomM no longer finds it on its disk": "RomM のディスク上に見つからなくなりました",
+ "Age ratings": "年齢区分",
+ "The shop answers; only its sheets and covers are taken.": "ショップが応答しました。シートとカバーだけを取得します。",
+ "Take only the sheets and the covers": "シートとカバーだけを取得する",
+ "For a RomM whose folder is already a source: the files are read on the disk, and what you chose in RomM (name, text, cover, age) is shown with them.": "RomM のフォルダーがすでにソースになっている場合に使います。ファイルはディスクから読み取り、RomM で選んだ内容(名前、説明、カバー、年齢)を一緒に表示します。",
+ "sheets only": "シートのみ"
 }

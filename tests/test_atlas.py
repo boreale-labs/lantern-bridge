@@ -261,7 +261,7 @@ def test_the_library_filters_by_genre_from_the_sheets(tmp_path: Path) -> None:
 
 
 def test_a_sheet_is_merged_field_by_field_and_says_where_each_field_comes_from(tmp_path: Path) -> None:
-    from lantern_bridge.sources.ownfoil import Sheet
+    from lantern_bridge.sources.sheets import Sheet
 
     client = _shelf(tmp_path)
     runtime = client.app.state.runtime  # type: ignore[attr-defined]

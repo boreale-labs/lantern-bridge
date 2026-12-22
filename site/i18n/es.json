@@ -27,7 +27,7 @@
   "bridge_src_aerofoil_t": "AeroFoil",
   "bridge_src_aerofoil_x": "Partidas guardadas, trucos, solicitudes y clasificación de contenido.",
   "bridge_src_romm_t": "RomM",
-  "bridge_src_romm_x": "Sus juegos de Switch, con un token de solo lectura.",
+  "bridge_src_romm_x": "Sus juegos de Switch, con sus fichas y portadas, mediante un token de solo lectura.",
   "bridge_how_title": "Cómo funciona",
   "bridge_how_lede": "Una biblioteca que los clientes ya entienden, sin trabajo de su parte.",
   "bridge_how_1_t": "Hashes",

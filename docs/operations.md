@@ -242,6 +242,18 @@ its own log. When RomM is off, the other sources go on as usual and its games
 can be downloaded again once it is back. Packages cut in parts, archives and
 homebrew are left out: *Ignored files* says why for each.
 
+The bridge also takes what you chose in RomM for each game: its name, text,
+genres, publisher, date, cover, screenshots and age ratings. They come before
+what Atlas says; when several sources describe a game, each field comes from the
+first one, in the order of *Sources*, that has it. A name RomM only read from
+the file is not taken, and an age rating counts only when RomM names the
+organisation that gave it. The images pass through the bridge, and the token
+never goes to a console or a phone.
+
+If RomM's folder is already a source, add RomM too and tick *Take only the
+sheets and the covers* (`files = false`): the files are then read on the disk,
+and RomM is asked for the sheets only.
+
 ## 5. Updates
 
 Nothing is released yet, so an update is a newer development image:

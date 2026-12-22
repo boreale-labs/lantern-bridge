@@ -27,7 +27,7 @@
   "bridge_src_aerofoil_t": "AeroFoil",
   "bridge_src_aerofoil_x": "セーブ、チート、リクエスト、コンテンツ区分。",
   "bridge_src_romm_t": "RomM",
-  "bridge_src_romm_x": "Switch のゲームのみ、読み取り専用トークンで。",
+  "bridge_src_romm_x": "Switch のゲームをシートとカバー付きで、読み取り専用トークンで。",
   "bridge_how_title": "仕組み",
   "bridge_how_lede": "クライアントがすでに理解できるライブラリを、クライアント側の手間なしで。",
   "bridge_how_1_t": "ハッシュ",

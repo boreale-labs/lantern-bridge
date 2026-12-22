@@ -261,6 +261,18 @@ continuano come sempre e i suoi giochi tornano scaricabili quando riprende. I
 pacchetti divisi in parti, gli archivi e gli homebrew vengono lasciati fuori:
 *File ignorati* dice perché per ciascuno.
 
+Il bridge prende anche ciò che hai scelto in RomM per ogni gioco: nome, testo,
+generi, editore, data, copertina, schermate e classificazione per età. Questi
+dati vengono prima di quelli di Atlas; quando più sorgenti descrivono un gioco,
+ogni campo viene dalla prima che lo ha, nell'ordine di *Sorgenti*. Un nome che
+RomM ha solo letto dal file non viene preso, e una classificazione per età conta
+solo se RomM nomina l'ente che l'ha data. Le immagini passano dal bridge e il
+token non arriva mai a una console o a un telefono.
+
+Se la cartella di RomM è già una sorgente, aggiungi anche RomM e seleziona
+*Prendere solo le schede e le copertine* (`files = false`): i file si leggono
+allora sul disco e a RomM si chiedono solo le schede.
+
 ## 5. Aggiornamenti
 
 Non è ancora stata pubblicata alcuna versione, quindi un aggiornamento è

@@ -253,6 +253,18 @@ transferidos quando regressar. Os pacotes cortados em partes, os arquivos
 comprimidos e o homebrew ficam de fora: *Ficheiros ignorados* diz porquê em
 cada caso.
 
+A ponte usa também o que escolheu no RomM para cada jogo: nome, texto, géneros,
+editora, data, capa, capturas e classificação etária. Estes dados vêm antes dos
+do Atlas; quando várias fontes descrevem um jogo, cada campo vem da primeira que
+o tem, pela ordem de *Fontes*. Um nome que o RomM apenas leu do ficheiro não é
+usado, e uma classificação etária só conta se o RomM indicar o organismo que a
+deu. As imagens passam pela ponte, e o token nunca chega a uma consola nem a um
+telemóvel.
+
+Se a pasta do RomM já for uma fonte, adicione também o RomM e assinale *Usar só
+as fichas e as capas* (`files = false`): os ficheiros são então lidos no disco e
+ao RomM só se pedem as fichas.
+
 ## 5. Atualizações
 
 Ainda nenhuma versão foi publicada, por isso uma atualização é uma imagem de

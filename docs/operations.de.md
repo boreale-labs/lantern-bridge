@@ -270,6 +270,20 @@ anderen Quellen normal weiter, und seine Spiele lassen sich wieder laden,
 sobald es zurück ist. In Teile zerlegte Pakete, Archive und Homebrew werden
 ausgelassen: *Ignorierte Dateien* nennt jeweils den Grund.
 
+Die Bridge übernimmt auch, was Sie in RomM für jedes Spiel gewählt haben: Name,
+Text, Genres, Publisher, Datum, Cover, Screenshots und Altersfreigaben. Diese
+Angaben gehen denen von Atlas vor; beschreiben mehrere Quellen ein Spiel, kommt
+jedes Feld aus der ersten, die es hat, in der Reihenfolge unter *Quellen*. Ein
+Name, den RomM nur aus der Datei gelesen hat, wird nicht übernommen, und eine
+Altersfreigabe zählt nur, wenn RomM die Stelle nennt, die sie vergeben hat. Die
+Bilder laufen über die Bridge, und das Token gelangt nie auf eine Konsole oder
+ein Telefon.
+
+Ist der Ordner von RomM bereits eine Quelle, fügen Sie zusätzlich RomM hinzu und
+wählen Sie *Nur die Datenblätter und die Cover übernehmen* (`files = false`):
+Die Dateien werden dann von der Festplatte gelesen, und RomM wird nur nach den
+Datenblättern gefragt.
+
 ## 5. Updates
 
 Noch ist nichts veröffentlicht, ein Update ist also ein neueres
