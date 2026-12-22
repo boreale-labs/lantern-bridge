@@ -8,7 +8,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from lantern_bridge import SPEC_DRAFT, build
+from lantern_bridge import SPEC_DRAFT, build, package_facts
 from lantern_bridge.config import ConfigError, load_or_create
 
 _DEFAULT_CONFIG = Path(os.environ.get("LANTERN_BRIDGE_CONFIG", "config.toml"))
@@ -95,12 +95,19 @@ def _inspect(args: argparse.Namespace) -> int:
                 from lantern_bridge.config import FolderSource
                 from lantern_bridge.nup import identify_row
 
+                package_facts.STORE = package_facts.Store(state / "packages.sqlite3")
+
                 wanted = args.title.upper()
                 folders = {s.id: s.path for s in config.sources if isinstance(s, FolderSource)}
                 files = [
                     (row.source, row.path)
                     for row in index.rows(args.source)
-                    if (identity := identify_row(folders.get(row.source), row.path, row.size, row.mtime_ns)) is not None
+                    if (
+                        identity := identify_row(
+                            folders.get(row.source), row.path, row.size, row.mtime_ns, shop=row.source
+                        )
+                    )
+                    is not None
                     and identity.title_id == wanted
                 ]
                 if not files:

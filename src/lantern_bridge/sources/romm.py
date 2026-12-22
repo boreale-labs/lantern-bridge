@@ -9,8 +9,9 @@ RomM numbers its files, and a scan or a rebuilt database numbers them again. The
 its path in RomM's library, and the numbers are only kept in memory: a new number never makes a file hashed again,
 and a number that no longer stands for the right file is noticed before a byte is relayed.
 
-RomM does not say which title a game is: its sheet goes to the title the names of its files say. The covers and the
-screenshots are the ones RomM keeps itself; the addresses it notes elsewhere (``url_cover``) are never followed.
+RomM does not say which title a game is: its sheet goes to the title its files are, by their name or their header. The
+covers and the screenshots are the ones RomM keeps itself; the addresses it notes elsewhere (``url_cover``) are never
+followed.
 
 RomM is not trusted any more than a Tinfoil shop: the same origin rule, the same caps on what is read.
 """
@@ -34,7 +35,7 @@ from lantern import ratings
 from lantern.server.file_index import Entry
 
 from lantern_bridge.atlas import genres_of
-from lantern_bridge.identify import identify
+from lantern_bridge.identify import Identity, identify
 from lantern_bridge.sources.certificates import Door
 from lantern_bridge.sources.sheets import MAX_SCREENSHOTS, Picture, Sheet, SheetShop
 from lantern_bridge.sources.tinfoil import (
@@ -54,6 +55,8 @@ log = logging.getLogger("lantern_bridge.romm")
 PLATFORMS = frozenset({"switch", "switch-2"})
 #: The oldest version the bridge is meant for. An older one is read all the same, with a warning.
 OLDEST = (5, 0, 0)
+#: The first version whose planned scan sees a file replaced under the same name (`tests/test_real_romm.py`).
+ADVISED = (5, 3, 0)
 #: Games asked for at once (RomM allows 1000; a game comes with its sheet, so a page is heavy).
 PAGE = 250
 #: The most bytes read from one answer of the API.
@@ -127,10 +130,11 @@ def modified(value: object) -> int:
         return 0
 
 
-def too_old(version: str | None) -> bool:
-    """Whether this RomM is older than the bridge is meant for; a version that is not numbers is not judged."""
+def too_old(version: str | None, than: tuple[int, int, int] = OLDEST) -> bool:
+    """Whether this RomM is older than a version, the oldest the bridge is meant for when none is given; a
+    version that is not numbers is not judged."""
     found = _NUMBERS.match(version or "")
-    return found is not None and tuple(int(n or 0) for n in found.groups()) < OLDEST
+    return found is not None and tuple(int(n or 0) for n in found.groups()) < than
 
 
 def _text(value: object, limit: int) -> str | None:
@@ -220,13 +224,11 @@ def from_providers(game: dict[str, Any]) -> tuple[tuple[str, str], ...]:
 
 
 def why_left_out(path: str) -> str | None:
-    """Why a file of the library is not offered: `parts`, `archive`, `homebrew` or `id`. None when it is, or when it
+    """Why a file of the library is not offered: `parts`, `archive` or `homebrew`. None when it may be, or when it
     is nothing a console would install (a manual, an image…), which goes without saying."""
     if logical(path) != path:
         return "parts"
     suffix = PurePosixPath(path).suffix.lower()
-    if suffix in _PACKAGES:
-        return "id" if identify(path) is None else None
     return "archive" if suffix in _ARCHIVES else "homebrew" if suffix == ".nro" else None
 
 
@@ -306,6 +308,7 @@ class Romm(SheetShop):
             if too_old(shown):
                 log.warning("%s: RomM %s is older than %s and may not be read right", self._base, shown, self.oldest)
         self.version, self.outdated, self._named = shown, too_old(shown), True
+        self.advised = "{}.{}".format(*ADVISED) if too_old(shown, ADVISED) and not self.outdated else None
 
     def _platforms(self) -> list[int]:
         """RomM's numbers for the platforms the bridge reads."""
@@ -373,7 +376,7 @@ class Romm(SheetShop):
                 if number is None or size is None or path is None:
                     continue
                 why = why_left_out(path)
-                if why is None and identify(path) is None:
+                if why is None and PurePosixPath(path).suffix.lower() not in _PACKAGES:
                     continue
                 if why is None and (gone or item.get("missing_from_fs") is True):
                     why = "missing"
@@ -425,17 +428,22 @@ class Romm(SheetShop):
         with self._lock:
             files = self._read()
         for file in files.values():
-            yield Listed(self._content(file), file.name, file.size)
+            if self.known(file.path, file.size, file.mtime_ns) is not None:
+                yield Listed(self._content(file), file.name, file.size)
 
     def scan(self) -> Iterator[Entry]:
         """The files as index entries, by their path in the library and with their date, so that a file replaced by
         one of the same size is hashed again."""
         with self._lock:
             files = self._read()
+        unnamed: list[Entry] = []
         for file in files.values():
-            identity = identify(file.path)
+            identity = self.known(file.path, file.size, file.mtime_ns)
             if identity is not None:
                 yield Entry(file.path, file.size, file.mtime_ns, identity.priority)
+            else:
+                unnamed.append(Entry(file.path, file.size, file.mtime_ns))
+        self.unnamed = unnamed
 
     # Sheets and images.
 
@@ -477,19 +485,29 @@ class Romm(SheetShop):
             screenshots=tuple(p for p in found if p is not None),
         )
 
+    def _identity(self, path: str, item: dict[str, Any]) -> Identity | None:
+        """What a file of a game is, by its name (the whole one's for a part of a cut package) or its header."""
+        whole = logical(path)
+        if whole != path:
+            return identify(whole)
+        return self.known(path, _count(item.get("file_size_bytes")) or 0, modified(item.get("last_modified")))
+
     def _describe(self, games: list[dict[str, Any]]) -> tuple[dict[str, Sheet], dict[str, tuple[int, str]]]:
         """The sheets by title id, and the games whose age ratings are still to be asked for.
 
-        A game is the title its files name; one whose files name several is none of them. When several games are the
+        A game is the title its files are; one whose files are of several is none of them. When several games are the
         same title, the one RomM still finds, then the one it identified, then the one with the base game is taken."""
         best: dict[str, tuple[tuple[bool, bool, bool, int], Sheet]] = {}
         unrated: dict[str, tuple[int, str]] = {}
         for game in games:
             files = game.get("files")
-            paths = (
-                [safe_path(f.get("full_path")) for f in files if isinstance(f, dict)] if isinstance(files, list) else []
-            )
-            known = [found for path in paths if path is not None and (found := identify(logical(path))) is not None]
+            known = [
+                found
+                for f in (files if isinstance(files, list) else ())
+                if isinstance(f, dict)
+                and (path := safe_path(f.get("full_path"))) is not None
+                and (found := self._identity(path, f)) is not None
+            ]
             titles = {identity.title_id for identity in known}
             if len(titles) != 1:
                 continue

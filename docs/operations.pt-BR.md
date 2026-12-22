@@ -248,6 +248,12 @@ continuam normalmente e os jogos dele voltam a poder ser baixados quando ele
 voltar. Pacotes cortados em partes, arquivos compactados e homebrew ficam de
 fora: *Arquivos ignorados* diz o motivo de cada um.
 
+Um jogo sem id do título no nome é reconhecido pelo cabeçalho do pacote, que a
+ponte lê com algumas requisições pequenas (o RomM anota cada uma como um
+download). Vale para qualquer loja e não precisa de nenhuma chave. Uma cópia de
+cartucho (XCI) e um pacote sem ticket normalmente não dizem que jogo são:
+acrescente `[id do título]` ao nome.
+
 A ponte também usa o que você escolheu no RomM para cada jogo: nome, texto,
 gêneros, editora, data, capa, capturas de tela e classificação indicativa. Esses
 dados vêm antes dos do Atlas; quando várias fontes descrevem um jogo, cada campo
@@ -256,9 +262,10 @@ do arquivo não é usado, e uma classificação indicativa só conta se o RomM
 informar o órgão que a deu. As imagens passam pela ponte, e o token nunca chega
 a um console nem a um celular.
 
-Se a pasta do RomM já for uma fonte, adicione também o RomM e marque *Usar só as
-fichas e as capas* (`files = false`): os arquivos são então lidos no disco, e ao
-RomM só se pedem as fichas.
+Se a pasta do RomM já for uma fonte, adicione também o RomM e marque *Usar só
+as fichas e as capas* (`files = false`): os arquivos são então lidos no disco,
+e ao RomM só se pedem as fichas. Um botão em *Fontes* permite trocar de uma
+opção para a outra depois.
 
 ## 5. Atualizações
 

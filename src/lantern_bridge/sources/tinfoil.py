@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import unquote, urljoin, urlsplit
@@ -19,8 +19,9 @@ from urllib.parse import unquote, urljoin, urlsplit
 import httpx
 from lantern.server.file_index import Entry
 
-from lantern_bridge.identify import identify
+from lantern_bridge.identify import Identity, identify, name_parts
 from lantern_bridge.sources.certificates import Door, Untrusted
+from lantern_bridge.split import logical
 
 log = logging.getLogger("lantern_bridge.tinfoil")
 
@@ -66,8 +67,8 @@ class Listed:
 
 @dataclass(frozen=True, slots=True)
 class LeftOut:
-    """A file the shop holds and the library leaves out: its path, its size and why (`id`, `parts`, `archive`,
-    `homebrew` or `missing`)."""
+    """A file the shop holds and the library leaves out: its path, its size and why (`parts`, `archive`,
+    `homebrew` or `missing`, or one of the reasons of `shop_headers`)."""
 
     path: str
     size: int
@@ -181,7 +182,11 @@ class Shop:
     #: is meant for, and the files the library leaves out.
     version: str | None = None
     outdated: bool = False
+    #: The version to have for a flaw of the one it runs to be gone, when there is such a flaw.
+    advised: str | None = None
     left_out: Sequence[LeftOut] = ()
+    #: The packages of the last scan that nothing identifies yet: their name does not, and `known` neither.
+    unnamed: Sequence[Entry] = ()
 
     def __init__(
         self,
@@ -194,6 +199,8 @@ class Shop:
         door: Door | None = None,
     ) -> None:
         self.url = url
+        #: What a file is, from its path, size and date. The runtime adds what it read of the headers.
+        self.known: Callable[[str, int, int], Identity | None] = lambda path, _size, _mtime_ns: identify(path)
         self.door = door  # what decides on the certificate of a shop reached over HTTPS
         self.hauth = hauth
         self._auth = httpx.BasicAuth(user, password) if user is not None and password is not None else None
@@ -264,6 +271,9 @@ class Shop:
         headers = self.headers()
         if first or length is not None:
             headers["Range"] = f"bytes={first}-" + ("" if length is None else str(first + length - 1))
+            headers["Accept-Encoding"] = "identity"  # a piece of a compressed answer is not a piece of the file
+        # a server that ignores the range sends the whole file: no more of it is taken in than what was asked for
+        step = 1 << 20 if length is None else min(1 << 20, max(length, 1 << 12))
         for _ in range(MAX_REDIRECTS + 1):
             if origin(url) != origin(self.url):
                 raise UpstreamError("the shop sent the bridge to another origin")
@@ -275,9 +285,12 @@ class Shop:
                     wanted = 206 if headers else 200
                     if reply.status_code != wanted and not (wanted == 206 and reply.status_code == 200 and first == 0):
                         raise self.refused(reply.status_code)
+                    start = reply.headers.get("content-range", "").removeprefix("bytes ").partition("-")[0].strip()
+                    if reply.status_code == 206 and start.isdecimal() and int(start) != first:
+                        raise UpstreamError("the shop sent another part of the file than the one asked for")
                     self.check(path, reply)
                     left = length
-                    for piece in reply.iter_bytes(1 << 20):
+                    for piece in reply.iter_bytes(step):
                         chunk = piece if left is None else piece[:left]
                         if left is not None:
                             left -= len(chunk)
@@ -320,10 +333,13 @@ class Shop:
                     queue.append(nxt)
 
     def scan(self) -> Iterator[Entry]:
-        """The packages the names identify, as index entries (size known, no date: the shop gives none)."""
+        """The packages that are identified, as index entries (size known, no date: the shop gives none)."""
+        unnamed: list[Entry] = []
         for listed in self.listing():
-            if identify(listed.name) is None:
-                continue
-            identity = identify(listed.name)
+            path = index_path(listed)
+            identity = self.known(path, listed.size, 0)
             if identity is not None:
-                yield Entry(index_path(listed), listed.size, 0, identity.priority)
+                yield Entry(path, listed.size, 0, identity.priority)
+            elif name_parts(listed.name) is not None and logical(listed.name) == listed.name:
+                unnamed.append(Entry(path, listed.size, 0))
+        self.unnamed = unnamed

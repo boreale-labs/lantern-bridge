@@ -1469,7 +1469,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     @router.get("/library/ignored")
     async def ignored_files(request: Request) -> Response:
-        """The packages of the folders that the library leaves out, and why."""
+        """The packages that the library leaves out, and why."""
         session, _, refused = await authed(request)
         if refused is not None:
             return refused
@@ -2978,6 +2978,20 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
         return await change(request, edit, "saved")
 
+    @router.post("/config/sources/{sid}/files")
+    async def config_files(sid: str, request: Request) -> Response:
+        """Takes the games of a RomM, or only its sheets and covers."""
+
+        def edit(config: Config, f: dict[str, str]) -> str | None:
+            at = find(config, sid)
+            romm = config.sources[at] if at is not None else None
+            if at is None or not isinstance(romm, RommSource):
+                return "No such source."
+            config.sources[at] = dataclasses.replace(romm, files=f.get("take") == "1")
+            return None
+
+        return await change(request, edit, "saved")
+
     async def move(sid: str, request: Request, step: int) -> Response:
         def edit(config: Config, f: dict[str, str]) -> str | None:
             at = find(config, sid)
@@ -3048,6 +3062,12 @@ def mount(app: FastAPI, admin: Admin) -> None:
                     text += " " + t(
                         "This RomM is older than {version}: update it if its games are not read right.",
                         version=shop.oldest,
+                    )
+                if shop.advised:
+                    text += " " + t(
+                        "Before {version}, RomM's planned scan does not see a file replaced under the same name: "
+                        "update RomM, or run a complete scan there after each replacement.",
+                        version=shop.advised,
                     )
             return True, text
 

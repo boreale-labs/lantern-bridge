@@ -15,12 +15,13 @@ import time
 from collections import deque
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 
 from lantern.server import MemoryLibrary
 from lantern.server.file_index import Entry, SyncResult
 
-from lantern_bridge import __version__, package_facts
+from lantern_bridge import __version__, package_facts, shop_headers
 from lantern_bridge.account.diary import Diary
 from lantern_bridge.announce import Announcer
 from lantern_bridge.atlas import Atlas
@@ -29,8 +30,9 @@ from lantern_bridge.backup import Scheduled
 from lantern_bridge.catalog import Browser
 from lantern_bridge.compress import Compressor
 from lantern_bridge.config import AerofoilSource, Config, FolderSource, OwnfoilSource, RommSource, ShopSource
-from lantern_bridge.hashing import hash_many, scan_packages, workers
+from lantern_bridge.hashing import IGNORED_LIMIT, hash_many, scan_packages, workers
 from lantern_bridge.history import History
+from lantern_bridge.identify import identify
 from lantern_bridge.index_check import EVERY, open_sound, problems
 from lantern_bridge.library import Projection
 from lantern_bridge.messages import BridgeMessages
@@ -65,6 +67,10 @@ REMOTE_EVERY = 300.0
 CHANGED_EVERY = 10.0
 #: Seconds before a file that could not be hashed over the network is tried again.
 REMOTE_RETRY = 900.0
+#: The longest the headers of a shop's unnamed files are read in one go, before a file is hashed.
+HEADERS_FOR = 60.0
+#: Requests failed in a row after which a shop's headers are left until its list is read again.
+HEADERS_FAILURES = 3
 #: Seconds a pass waits for the shops it started reading; one that is slower goes on in its own thread and the
 #: next pass takes what it found, so a slow shop never holds back the folders or the pages.
 SHOP_WAIT = 5.0
@@ -100,6 +106,7 @@ class _Read:
     entries: list[Entry] | None
     error: UpstreamError | None
     seconds: float
+    unnamed: Sequence[Entry] = ()  # the packages nothing identifies yet
 
 
 @dataclass(slots=True)
@@ -165,6 +172,7 @@ class Runtime:
         self._watchers: list[threading.Thread] = []
         self._remote_failed: dict[tuple[str, str], float] = {}
         self._remote_lock = threading.Lock()
+        self._unread: dict[str, deque[Entry]] = {}  # shop -> its files whose header is to be read
         self._remote_wake = {source: threading.Event() for source in self.shops}  # its list was just read
         self._remote_active = 0  # shops a file is being read from for its hash, which share `remote_rate`
         self.projection = Projection(library, self.index, self.roots, self.shops, [s.id for s in config.sources])
@@ -236,6 +244,11 @@ class Runtime:
         self._atlas_thread: threading.Thread | None = None
 
     def _shop(self, source: ShopSource, guard: Guard | None = None) -> Shop:
+        shop = self._client(source, guard)
+        shop.known = partial(shop_headers.identity_of, source.id)
+        return shop
+
+    def _client(self, source: ShopSource, guard: Guard | None) -> Shop:
         password = os.environ.get(source.password_env) if source.password_env else None
         if source.password_env and password is None:
             log.warning(
@@ -345,7 +358,7 @@ class Runtime:
         if entries is not None:
             self._read_extras(source, shop)
         with self._read_lock:
-            self._read_done[source] = _Read(entries, error, seconds)
+            self._read_done[source] = _Read(entries, error, seconds, shop.unnamed if entries is not None else ())
             self._reading.pop(source, None)
         self.wake()
 
@@ -382,7 +395,8 @@ class Runtime:
                 self._degrade(source, state, str(error))
             return
         result = self.index.sync(source, outcome.entries)
-        self.stats.left_out[source] = self.shops[source].left_out
+        shop_headers.keep_only(source, [e.path for e in (*outcome.entries, *outcome.unnamed)])
+        self._unnamed(source, outcome.unnamed)
         state.failures = 0
         self._shop_delay[source] = REMOTE_EVERY
         self._reach(source, state, None)
@@ -390,6 +404,46 @@ class Runtime:
         self._degrade(source, state, f"the shop took {outcome.seconds:.0f} s to answer" if slow else None)
         self._note(source, result)
         self._remote_wake[source].set()
+
+    def _unnamed(self, source: str, unnamed: Sequence[Entry]) -> None:
+        """The files of a shop nothing identifies: those to read are queued, all are shown with the reason."""
+        reasons = [(e, shop_headers.why(source, e.path, e.size, e.mtime_ns)) for e in unnamed]
+        now = time.monotonic()
+        self._unread[source] = deque(
+            e
+            for e, reason in reasons
+            if reason == shop_headers.UNREAD and self._remote_failed.get((source, e.path), 0) <= now
+        )
+        self.stats.left_out[source] = [
+            *self.shops[source].left_out,
+            *(LeftOut(e.path.rsplit("#", 1)[-1], e.size, reason) for e, reason in reasons[:IGNORED_LIMIT]),
+        ]
+
+    def read_headers(self, source: str) -> int:
+        """Read the headers of a shop's files that nothing identifies, one at a time and for `HEADERS_FOR` seconds at
+        most; returns how many were identified. Its list is then read again, and they join the library. A shop that
+        fails is left alone until its next list."""
+        queue, shop = self._unread.get(source), self.shops[source]
+        until, found, failures, done = time.monotonic() + HEADERS_FOR, 0, 0, 0
+        while queue and time.monotonic() < until and not self._stop.is_set():
+            entry = queue.popleft()
+            try:
+                identity = shop_headers.read(source, shop, entry.path, entry.size, entry.mtime_ns)
+            except UpstreamError as error:
+                name = entry.path.rsplit("#", 1)[-1]
+                log.warning("source %s: the header of %s cannot be read: %s", source, name, error)
+                self._remote_failed[(source, entry.path)] = time.monotonic() + REMOTE_RETRY
+                failures += 1
+                if failures >= HEADERS_FAILURES:
+                    queue.clear()
+                continue
+            failures = 0
+            done += 1
+            found += identity is not None
+        if done:
+            log.info("source %s: read the header of %d files, %d identified", source, done, found)
+            self.source_changed(source)
+        return found
 
     def _scan_shops(self) -> None:
         """Start reading the shops that are due, wait a little for them, and apply the reads that have ended."""
@@ -563,7 +617,7 @@ class Runtime:
     def _there(self) -> Iterator[tuple[str, int]]:
         """The versions the index knows, hashed or waiting."""
         for row in self.index.rows():
-            identity = identify_row(self.roots.get(row.source), row.path, row.size, row.mtime_ns)
+            identity = identify_row(self.roots.get(row.source), row.path, row.size, row.mtime_ns, shop=row.source)
             if identity is not None:
                 yield from identity.versions
 
@@ -596,6 +650,11 @@ class Runtime:
         self.index_problems = found
         return found
 
+    def _idle(self) -> float:
+        """How long an idle bridge waits: less when a shop that changed was read too recently to be read again."""
+        soon = any(self.stats.sources.get(source, SourceState()).failures == 0 for source in list(self._changed))
+        return CHANGED_EVERY if soon else IDLE
+
     def _loop(self) -> None:
         busy = False
         while not self._stop.is_set():
@@ -610,7 +669,7 @@ class Runtime:
                 log.exception("a pass failed; trying again")
                 busy = False
             if not busy:
-                self._wake.wait(IDLE)
+                self._wake.wait(self._idle())
             self._wake.clear()
 
     def _remote_loop(self, source: str) -> None:
@@ -620,7 +679,8 @@ class Runtime:
         while not self._stop.is_set():
             was = busy
             try:
-                busy = self.hash_remote(source)
+                self.read_headers(source)
+                busy = self.hash_remote(source) or bool(self._unread.get(source))
             except Exception:
                 log.exception("hashing over the network failed; trying again")
                 busy = False
@@ -633,8 +693,11 @@ class Runtime:
     def rehash(self, files: list[tuple[str, str]]) -> int:
         """Hash these files again, first in line; returns how many were queued."""
         done = self.index.rehash_files(files)
-        for key in files:
-            self._remote_failed.pop(key, None)
+        for source, path in files:
+            self._remote_failed.pop((source, path), None)
+            if source in self.shops and identify(path) is None:  # known by its header only: that is read again too
+                shop_headers.forget(source, [path])
+                self._changed.add(source)
         self.browser.forget()
         self.wake()
         return done
@@ -644,7 +707,7 @@ class Runtime:
         rows = [r for r in self.index.rows(source) if r.path != path]
         entries = []
         for row in rows:
-            identity = identify_row(self.roots.get(source), row.path, row.size, row.mtime_ns)
+            identity = identify_row(self.roots.get(source), row.path, row.size, row.mtime_ns, shop=source)
             entries.append(Entry(row.path, row.size, row.mtime_ns, identity.priority if identity else 0))
         self.index.sync(source, entries)
         self.browser.forget()
