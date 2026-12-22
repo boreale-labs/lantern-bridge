@@ -26,6 +26,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from lantern.http import Headers
 from lantern.models import RatingCap
 from lantern.server import LanternApp, ServerRequest, SqliteMessages
 from lantern.server.accounts import utc
@@ -193,6 +194,11 @@ class BridgeMessages(SqliteMessages):
 PER_PAGE = 50
 
 
+def _document(**fields: str) -> ServerRequest:
+    body = json.dumps({"schema": 1, **fields}).encode()
+    return ServerRequest("POST", "/", headers=Headers({"Content-Type": "application/json"}), body=body)
+
+
 @dataclass(frozen=True, slots=True)
 class Desk:
     """The routes of § 5.9 as the bridge's own pages call them, for a caller whose session the page checked: the
@@ -227,13 +233,11 @@ class Desk:
 
     def write(self, body: str, client_id: str) -> None:
         """ProblemError as the route answers: 400 for a text that is not one, 413 too long, 429 too many."""
-        document = json.dumps({"schema": 1, "client_id": client_id, "body": body}).encode()
-        self.lantern.h_messages(ServerRequest("POST", "/", body=document), self.account, ())
+        self.lantern.h_messages(_document(client_id=client_id, body=body), self.account, ())
 
     def read(self, message_id: str) -> None:
-        document = json.dumps({"schema": 1, "up_to": message_id}).encode()
         with contextlib.suppress(ProblemError):  # erased meanwhile
-            self.lantern.h_messages_read(ServerRequest("POST", "/", body=document), self.account, ())
+            self.lantern.h_messages_read(_document(up_to=message_id), self.account, ())
 
     def remove(self, message_id: str) -> None:
         with contextlib.suppress(ProblemError):  # already gone
