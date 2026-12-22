@@ -12,7 +12,7 @@ application id, its version code and the time, nothing about anybody. A file's o
 when it could be taken here.
 
 The file is its own (``activity.sqlite3``) and carries its schema
-number, so a newer one is left alone and the pages simply start from nothing.
+number: a newer one is left alone and the pages simply start from nothing; an older one is emptied.
 """
 
 from __future__ import annotations
@@ -82,6 +82,13 @@ def today(now: float | None = None) -> str:
     return datetime.fromtimestamp(time.time() if now is None else now, UTC).strftime("%Y-%m-%d")
 
 
+def drop_tables(db: sqlite3.Connection) -> None:
+    """Empties a file of an older schema, which nothing reads any more: it starts afresh."""
+    names = db.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").fetchall()
+    for (name,) in names:
+        db.execute(f'DROP TABLE "{name}"')
+
+
 class History:
     def __init__(self, path: Path) -> None:
         self._lock = threading.Lock()
@@ -95,6 +102,8 @@ class History:
                 log.warning("%s is of a newer version: the activity history is off", path.name)
                 db.close()
                 return
+            if version < SCHEMA:
+                drop_tables(db)
             db.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS days (day TEXT, key TEXT, requests INTEGER, sent INTEGER, errors INTEGER,
@@ -106,10 +115,6 @@ class History:
                 CREATE INDEX IF NOT EXISTS events_ts ON events (ts);
                 """
             )
-            # Taking up a schema-1 file (no `actor` column) happens once and goes before the first release, with the
-            # other schema-1 takeovers (plans/lantern/suivi.md).
-            if "actor" not in {row[1] for row in db.execute("PRAGMA table_info(events)")}:
-                db.execute("ALTER TABLE events ADD COLUMN actor TEXT NOT NULL DEFAULT ''")
             db.execute(f"PRAGMA user_version = {SCHEMA}")
             self._db = db
             self._prune()

@@ -508,22 +508,6 @@ def test_the_command_line_signs_a_device_out_with_its_line(tmp_path: Path) -> No
     assert [i.kind for i in _lines(app)] == ["signed_out", "signed_in"]
 
 
-def test_the_accounts_made_before_get_the_new_right_once(tmp_path: Path) -> None:
-    from lantern.server import SqliteAccounts
-
-    state = tmp_path / "state"
-    state.mkdir()
-    with SqliteAccounts(state / "accounts.sqlite3") as accounts:
-        accounts.create_user("noah", ("library", "saves"))
-        accounts.create_user("guest", ("library",))
-    app = _bridge(tmp_path)
-    assert app.state.accounts.user("noah").scopes == ("library", "saves", "account")
-    assert app.state.accounts.user("guest").scopes == ("library",)
-    app.state.accounts.update_user("noah", scopes=("library", "saves"))  # an operator takes it back
-    again = make_app(app.state.runtime.config, state, run=False)
-    assert again.state.accounts.user("noah").scopes == ("library", "saves")
-
-
 def test_backups_and_requests_are_lines_too(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from lantern_bridge.config import AerofoilSource
     from test_aerofoil import _save

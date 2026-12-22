@@ -107,7 +107,6 @@ def _build(
     library = BridgeLibrary(base="/api/lantern")
     runtime = Runtime(config, state_dir, library, config_path=config_path, certificates=guard)
     accounts = BridgeAccounts(state_dir / "accounts.sqlite3", people, runtime.diary, open_messages(state_dir))
-    accounts.grant_once("account")
     kept = config.messages
     messages = accounts.messages if kept.enabled else None
     app = FastAPI(title="lantern-bridge", docs_url=None, redoc_url=None, openapi_url=None)

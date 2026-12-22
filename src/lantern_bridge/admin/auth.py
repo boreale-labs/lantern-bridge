@@ -110,29 +110,6 @@ class AdminStore:
         self._lock = threading.RLock()
         self._sessions: dict[str, Session] = {}
         self._setup_code: str | None = None
-        self._take_up()
-
-    def _take_up(self) -> None:
-        """Takes up a file of schema 1 (one administrator and an optional observer, at the top) as schema 2 (a
-        list of operators): the administrator becomes the owner. Written once, the old keys gone; this goes
-        when no file of schema 1 is left to open (the bridge has had no release yet)."""
-        try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
-        except (FileNotFoundError, ValueError):
-            return
-        if not isinstance(data, dict) or isinstance(data.get("schema"), bool) or data.get("schema", 1) != 1:
-            return
-        operators: list[dict[str, Any]] = []
-        if data.get("name"):
-            keep = {k: data[k] for k in ("name", "salt", "hash", "scrypt") if k in data}
-            operators.append({**keep, "role": "owner", "created": time.time()})
-        observer = data.get("observer")
-        if isinstance(observer, dict) and observer.get("name"):
-            operators.append({**observer, "role": "observer", "created": time.time()})
-        for key in ("name", "salt", "hash", "scrypt", "observer"):
-            data.pop(key, None)
-        data["operators"] = operators
-        self._write(data)
 
     def _read(self) -> dict[str, Any]:
         try:
@@ -148,7 +125,7 @@ class AdminStore:
         schema = data.get("schema", SCHEMA)
         if not isinstance(schema, int) or isinstance(schema, bool) or schema < 1 or schema > SCHEMA:
             raise AdminSchemaError(f"{self.path} has schema {schema!r}, this version reads up to {SCHEMA}")
-        return dict(data)
+        return dict(data) if schema == SCHEMA else {}  # an older one is not read: the next owner's file replaces it
 
     @property
     def locked(self) -> str | None:
