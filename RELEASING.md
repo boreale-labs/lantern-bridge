@@ -19,14 +19,9 @@ the tag, attested, listed in `SHA256SUMS` and attached to the GitHub release.
    - `python`: `tools/release_build.sh` builds the sdist, the wheel and the
      CycloneDX SBOM of the locked environment, with the tools pinned by hash in
      `tools/release-requirements.txt`;
-   - `scan`: builds the image and scans it with Trivy (from its image, pinned
-     by digest, in a job with no token); a fixed high or critical
-     vulnerability, or a secret, stops the release before anything is pushed;
-   - `image`: builds each platform on a runner of its own architecture and
-     pushes it by digest; `manifest` puts them under
-     `ghcr.io/boreale-labs/lantern-bridge:X.Y.Z`, `:X.Y` and `:latest` and attests
-     the index digest; `sbom` writes the image's CycloneDX bill of materials
-     (a job that can only read packages), attested by `attest`;
+   - `image`: `publish-image.yml` (below) publishes
+     `ghcr.io/boreale-labs/lantern-bridge:X.Y.Z`, then moves the names that
+     follow it;
    - `attest`: SLSA build provenance of every file (Sigstore, through GitHub's
      attestations), the SBOM linked to the package, `SHA256SUMS`, and the files
      attached to the release;
@@ -38,6 +33,36 @@ folders, and fails if a byte differs; the SBOM is validated against the
 CycloneDX schema; the amd64 image is built twice, with the commit's date as
 `SOURCE_DATE_EPOCH`, and fails if its digest differs. A release cannot
 surprise the CI.
+
+The first release is `0.1.0` (`initial-version`). On release-please's pull
+request, `release-check.yml` also requires `sdk/` to be on a `vX.Y.Z` tag of
+the SDK: `main` may follow a commit of it, a release may not. The pull request
+stays red until then.
+
+## The container images
+
+| Name | What it is | When it moves |
+|---|---|---|
+| `dev` | the last commit of `main` whose checks are green | at each merge that changes the image; it can break |
+| `sha-<commit>` | that commit | never; deleted after 30 days, but the last ten |
+| `X.Y.Z` | a release | never |
+| `X.Y`, `X` (from 1.0) | the newest release of that line | at each release |
+| `stable`, `latest` | the newest release | at each release; never a dev image, and absent before the first release |
+
+`publish-image.yml` makes them all, called by `ci.yml` (`dev`) and by
+`release.yml`: it builds each platform on a runner of its own architecture
+without a cache, runs it, and scans both with Trivy (from its image, pinned by
+digest, in a job with no token): a fixed high or critical vulnerability, or a
+secret, stops there. Those same bytes are then pushed by digest, put under
+the name that never moves, attested (SLSA provenance and a CycloneDX bill of
+materials), and only then do the other names move. An older commit or version
+published late moves nothing back. A pull request publishes nothing.
+
+`prune-images.yml` deletes the old `sha-` images every Monday, with
+`tools/prune_images.py`; run by hand, it only lists them unless told to delete.
+
+The pages and `lantern-bridge --version` say the channel, and the commit of a
+dev image.
 
 ## Verifying a release
 
@@ -54,8 +79,9 @@ tools/reproduce.sh release vX.Y.Z      # builds the tag again, compares with SHA
 
 ## Set up once (the maintainer)
 
-- The release GitHub App: variables `RELEASE_APP_ID`, `RELEASE_APP_CLIENT_ID`
-  and secret `RELEASE_APP_PRIVATE_KEY` (see `release-please.yml`).
+- The release GitHub App: variable `RELEASE_APP_CLIENT_ID` and secret
+  `RELEASE_APP_PRIVATE_KEY`, set for the whole organisation (see
+  `release-please.yml`).
 - PyPI: a trusted publisher for `lantern-bridge`: owner `boreale-labs`, repository
   `lantern-bridge`, workflow `release.yml`, environment `pypi`; then the
   variable `PUBLISH_TO_PYPI=true`. The package requires `lantern-protocol`,

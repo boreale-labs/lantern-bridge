@@ -54,6 +54,11 @@ COPY --from=build /opt/venv /opt/venv
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     LANTERN_BRIDGE_CONFIG=/config/config.toml
+# What the pages and `--version` say of a published image (publish-image.yml):
+# its channel, dev or stable, and its commit; nothing for a local build
+ARG CHANNEL=
+ARG REVISION=
+ENV LANTERN_BRIDGE_CHANNEL=$CHANNEL LANTERN_BRIDGE_REVISION=$REVISION
 # Numeric, so that a platform can check it is not root (Kubernetes' runAsNonRoot)
 USER 10001:10001
 WORKDIR /config
