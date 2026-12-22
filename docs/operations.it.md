@@ -475,6 +475,20 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   piccolo gruppo si può comunque indovinare di chi è una console. Un giorno
   che il bridge non ha contato appare come un vuoto, mai come uno zero. Si
   trovano in `statistics.sqlite3`, che il backup del bridge contiene.
+- **Tempo di gioco.** *Statistiche › Tempo di gioco* somma il tempo giocato per
+  settimana, per gioco e per console, sulle console per cui la persona ha
+  accettato di condividerlo e di farlo contare. Una console non dice chi ha
+  giocato, né il giorno né l'ora, quindi un periodo è fatto di settimane
+  intere, da lunedì a domenica: l'ultima o le ultime 4 finite, le 12 che una
+  console invia (con quella in corso) o le settimane tra due a scelta. Una
+  settimana che una console non copre non è nota: viene esclusa e appare come
+  un vuoto se nessuna console la copre, mai come uno zero. La pagina dice
+  quante console sono escluse e perché. Il confronto con il periodo precedente
+  riguarda le stesse console, quelle che coprono entrambi per intero. I filtri
+  sono quelli delle altre pagine, e sono nominate solo le console per cui la
+  persona ha accettato che siano viste. *Console* ha una colonna con il tempo
+  giocato nelle stesse settimane. Non si conserva altro: quando una persona
+  smette di condividerlo, sparisce subito da qui.
 - **Scrivere alle console che sceglie.** *Messaggi › Scrivi alle console che
   sceglie* parte dagli stessi filtri, poi scrive agli account delle console
   trovate: quelle con un sistema vecchio, quelle senza un gioco. Si guardano

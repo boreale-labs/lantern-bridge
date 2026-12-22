@@ -45,5 +45,5 @@
   </details>{% endif %}
   {% if view.rule and on %}<span class="muted">{{ _("{count} of {total} consoles", count=kept, total=counted) }}</span>{% endif %}
 </div>
-{% if view.rule %}<p class="muted small">{% if view.rule.conditions | length > 1 %}{{ _("Every filter has to be true.") if view.rule.match.value == "all" else _("One true filter is enough.") }} {% endif %}{% if tab == "fleet" %}{{ _("The filters judge what each console said last, whatever the period.") }}{% endif %}{% if unknown %} {{ _("{count} did not say what is asked: they are left out.", count=unknown) }}{% endif %} <a href="{{ where }}{{ view.query(rule=none) }}">{{ _("Remove the filters") }}</a></p>
+{% if view.rule %}<p class="muted small">{% if view.rule.conditions | length > 1 %}{{ _("Every filter has to be true.") if view.rule.match.value == "all" else _("One true filter is enough.") }} {% endif %}{% if tab and tab != "consoles" %}{{ _("The filters judge what each console said last, whatever the period.") }}{% endif %}{% if unknown %} {{ _("{count} did not say what is asked: they are left out.", count=unknown) }}{% endif %} <a href="{{ where }}{{ view.query(rule=none) }}">{{ _("Remove the filters") }}</a></p>
 {% if write_to and can("/admin/messages/consoles") %}<p><a class="button ghost small" href="{{ write_to }}">{{ _("Write to these consoles") }}</a></p>{% endif %}{% endif %}

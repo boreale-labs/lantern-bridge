@@ -486,6 +486,21 @@ source, sa première lecture et son premier jumelage. Ensuite :
   même deviner à qui est une console. Un jour que le pont n'a pas compté
   apparaît comme un trou, jamais comme un zéro. Ils sont dans
   `statistics.sqlite3`, que la sauvegarde du pont contient.
+- **Temps de jeu.** *Statistiques › Temps de jeu* additionne le temps joué par
+  semaine, par jeu et par console, pour les consoles dont la personne a accepté
+  de le partager et d'être comptée. Une console ne dit ni qui a joué, ni le
+  jour, ni l'heure : une période est donc faite de semaines entières, du lundi
+  au dimanche. C'est la dernière semaine finie ou les 4 dernières, les 12
+  qu'une console envoie (avec celle en cours), ou les semaines entre deux que
+  vous choisissez. Une semaine qu'une console ne couvre pas n'est pas connue :
+  elle est laissée de côté, et apparaît comme un trou si aucune console ne la
+  couvre, jamais comme un zéro. La page dit combien de consoles sont laissées
+  de côté, et pourquoi. La comparaison avec la période précédente porte sur les
+  mêmes consoles, celles qui couvrent les deux en entier. Les filtres sont ceux
+  des autres pages, et seules les consoles dont la personne a accepté qu'on les
+  voie sont nommées. *Consoles* a une colonne avec le temps joué sur ces mêmes
+  semaines. Rien de plus n'est gardé : quand une personne cesse de le partager,
+  il disparaît d'ici aussitôt.
 - **Écrire aux consoles de votre choix.** *Messages › Écrire aux consoles de
   votre choix* part des mêmes filtres, puis écrit aux comptes des consoles
   trouvées : celles dont le système est ancien, celles qui n'ont pas un jeu.

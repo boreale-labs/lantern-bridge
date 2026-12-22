@@ -451,6 +451,20 @@ primeira leitura e pelo primeiro pareamento. Depois:
   diz isso. Em um grupo pequeno, ainda dá para adivinhar de quem é um console.
   Um dia que a ponte não contou aparece como uma lacuna, nunca como zero.
   Ficam em `statistics.sqlite3`, que o backup da ponte contém.
+- **Tempo de jogo.** *Estatísticas › Tempo de jogo* soma o tempo jogado por
+  semana, por jogo e por console, nos consoles cuja pessoa aceitou
+  compartilhá-lo e que fosse contado. Um console não diz quem jogou, nem o dia
+  nem a hora, então um período é feito de semanas inteiras, de segunda-feira a
+  domingo: a última ou as 4 últimas terminadas, as 12 que um console envia (com
+  a que está em andamento) ou as semanas entre duas que você escolher. Uma
+  semana que um console não cobre não é conhecida: fica de fora e aparece como
+  uma lacuna se nenhum console a cobrir, nunca como zero. A página diz quantos
+  consoles ficam de fora e por quê. A comparação com o período anterior é entre
+  os mesmos consoles, os que cobrem os dois por inteiro. Os filtros são os das
+  outras páginas, e só são nomeados os consoles cuja pessoa aceitou que fossem
+  vistos. *Consoles* tem uma coluna com o tempo jogado nessas mesmas semanas.
+  Nada mais é guardado: quando uma pessoa deixa de compartilhá-lo, ele some
+  daqui na hora.
 - **Escrever aos consoles que escolher.** *Mensagens › Escrever aos consoles
   que escolher* parte dos mesmos filtros e depois escreve às contas dos
   consoles encontrados: os que têm um sistema antigo, os que não têm um jogo.

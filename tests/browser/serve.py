@@ -7,9 +7,11 @@ from __future__ import annotations
 
 import sys
 import tempfile
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import uvicorn
+from lantern.telemetry import week_of
 from lantern.uid import new_uid
 
 from lantern_bridge import compress
@@ -46,30 +48,32 @@ def build(root: Path):  # type: ignore[no-untyped-def]
     app.state.runtime.cycle(batch=50)
     for name in ("noah", "mia"):  # one for each width of the accounts' own pages
         app.state.accounts.create_user(name, presets.PRESETS["full"])
-    share(app)
+    play_time(app)
     return app
 
 
-def share(app) -> None:  # type: ignore[no-untyped-def]
-    """One console of noah's says what it is, and agreed to be seen, counted and chosen for messages."""
-    accounts = app.state.accounts
-    accounts.issue("noah", "Living room", accounts.user("noah").scopes)
-    (held,) = accounts.devices("noah")
-    document = {
-        "schema": 1,
-        "consent": new_uid(),
-        "uses": ["view", "statistics", "messages"],
-        "refused": ["apps", "homebrew", "play"],
-        "app": {"name": "Tidewatch", "version": "1.4.2"},
-        "system": {"model": "switch", "version": "23.0.1"},
-    }
+def play_time(app) -> None:  # type: ignore[no-untyped-def]
+    """A console that shares its time played, for the charts of the statistics."""
+    today = datetime.now(UTC).date()
+    weeks = [week_of(today - timedelta(weeks=back)) for back in range(11, -1, -1)]
+    device, scopes = "The console of the big living room", app.state.accounts.user("noah").scopes
+    app.state.accounts.issue("noah", device, scopes)
+    (held,) = app.state.accounts.devices("noah")
+    titles = [{"title_id": t, "weeks": {w: 90 + 60 * n for n, w in enumerate(weeks)}} for t in TITLES.values()]
     app.state.admin_pages.lantern.telemetry.put(
         "noah",
-        "browser-0123456789012",
-        "org.example.tidewatch",
-        document,
+        "browser-tests-0123456789",
+        "org.example.shelf",
+        {
+            "schema": 1,
+            "consent": new_uid(),
+            "uses": ["view", "statistics", "messages"],
+            "refused": [],
+            "app": {"name": "Shelf", "version": "1.0.0"},
+            "play": {"first_week": weeks[0], "last_week": weeks[-1], "partial": [weeks[-1]], "titles": titles},
+        },
         platform="switch",
-        device="Living room",
+        device=device,
         device_id=held.id,
     )
 
