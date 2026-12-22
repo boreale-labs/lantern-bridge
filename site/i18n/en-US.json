@@ -149,5 +149,8 @@
   "shots_events": "Journal: what happened to the bridge, newest first, with filters and an export.",
   "shots_config": "Settings: every option of the configuration file, in sections, with a search.",
   "shots_phone_overview": "On a phone: the overview, in one column.",
-  "shots_phone_library": "On a phone: the library, with its filters stacked."
+  "shots_phone_library": "On a phone: the library, with its filters stacked.",
+  "ops_title": "Running the bridge",
+  "ops_description": "How to run the bridge in production: a hardened install, backups and restores, the index, sources that stop answering, updates, and access to the pages.",
+  "ops_link": "How to run it: the operating guide"
 }
