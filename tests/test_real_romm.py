@@ -55,7 +55,6 @@ OTHERS = {
     "roms/snes/Old Game [0100ABCD00090000].nsp": b"x",
 }
 LEFT_OUT = [
-    LeftOut("roms/switch/Paper Comet.nsp", 7, "id"),
     LeftOut("roms/switch/Tide/Tide [0100ABCD00050000][v0].nsp", 14, "parts"),
     LeftOut("roms/switch/Tool [0100ABCD00040000].zip", 1, "archive"),
     LeftOut("roms/switch/Tool.nro", 1, "homebrew"),
@@ -185,6 +184,7 @@ def test_the_files_are_listed_and_the_others_left_out(server: Server) -> None:
     found = {e.path: e.size for e in shop.scan()}
     assert found == {path: len(data) for path, data in LIBRARY.items()}
     assert shop.left_out == LEFT_OUT
+    assert [e.path for e in shop.unnamed] == ["roms/switch/Paper Comet.nsp"]  # its header may still say
     assert shop.version not in (None, "?") and shop.outdated is False
     assert all(e.mtime_ns > 0 for e in shop.scan())
 
