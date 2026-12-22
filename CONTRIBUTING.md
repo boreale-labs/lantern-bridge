@@ -46,3 +46,13 @@ Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 `uv run python tools/bench.py --titles 50000 --batch 10000` makes a fake library of tiny files in a temporary folder and prints how long the first scan, the hashing, a quiet pass, the catalog and a few searches take, with the size of the index and the peak memory. It also reads the header of one package per title (`packages_s`) and reads 15 000 games of Atlas lazily (`atlas_s`, and the traced memory `atlas_mib`). Run it before changing the scanner, the index, the catalog or a reader.
 
 Every night the `bench` workflow (`.github/workflows/bench.yml`) runs it on 50 000 titles and compares the figures with the limits of `tools/bench-budget.json` (`--json` writes the figures, `--budget` checks them): a figure over its limit fails the run, which is the alarm. The limits are about 2.5 times the first measurement (2026-12-21, kept in the same file) to leave room for a slow runner, except `atlas_mib`, fixed at +50 MiB for 15 000 games by the metadata plan; lower them when a change makes the bridge faster, raise one only with the reason in the pull request. The figures of each run stay as the `bench` artifact for 90 days. It is not part of `all green`.
+
+## A real RomM
+
+The tests use a fake RomM (`tests/fake_romm.py`). `tests/test_real_romm.py` tries the same source against RomM's own image, with a MariaDB, on a library of made-up files; it needs Docker and about three minutes:
+
+```sh
+ROMM_IMAGE=ghcr.io/rommapp/romm:latest-slim uv run pytest -m romm -v
+```
+
+Every night the `romm` workflow (`.github/workflows/romm.yml`) runs it on the oldest RomM the bridge supports, fixed by digest, and on the newest release. When a night fails, the run fails and one issue, *The nightly check against RomM fails*, is opened; the next failures update it, and the first night that passes closes it. When RomM changed what it answers, teach the fake the same thing in the pull request that fixes the source. When the oldest supported version moves (`OLDEST` in `sources/romm.py`), move the image of the workflow too. It is not part of `all green`.

@@ -123,9 +123,10 @@ warn_unreachable = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra --strict-markers -m 'not conformance'"
+addopts = "-ra --strict-markers -m 'not conformance and not romm'"
 markers = [
     "conformance: the specification's conformance suite against the running bridge (needs the SDK's own submodules)",
+    "romm: the RomM source against a real RomM in Docker, the image named by ROMM_IMAGE (a few minutes)",
 ]
 
 [tool.coverage.run]
