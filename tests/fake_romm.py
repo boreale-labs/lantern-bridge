@@ -46,7 +46,7 @@ class FakeRomm:
         slugs = {"switch": 1, "switch-2": 2, "snes": 3}
         games: dict[str, dict[str, Any]] = {}
         for number, path in self.numbers().items():
-            _, slug, top, *rest = path.split("/")
+            _, slug, top, *_rest = path.split("/")
             whole = f"roms/{slug}/{top}"
             game = games.setdefault(
                 whole,

@@ -6,7 +6,7 @@
 {% if not on %}
 <p class="empty card">{{ _("This server keeps no activity.") }}</p>
 {% else %}
-<p class="lede">{{ _("What your devices did over the last {days} days. The server keeps this list, with the titles you downloaded, for you to read; it erases what is older.", days=days) }}</p>
+<p class="lede">{{ _("What your devices did over the last {days} days. The server keeps this list, with the titles you downloaded, for you to read; it erases what is older.", days=days) }} {{ _("For each download, it also keeps the versions and when each was last downloaded.") }}</p>
 <p class="note">{{ _("Everybody who uses this account sees the same list. For a list of your own, ask for an account of your own.") }} {{ _("The administration pages do not show it, but the person who runs the server can open its files.") }}</p>
 <div class="scroll"><table>
   <thead><tr><th>{{ _("When") }}</th><th>{{ _("What") }}</th><th>{{ _("Title") }}</th><th>{{ _("Device") }}</th><th>{{ _("Sent") }}</th></tr></thead>

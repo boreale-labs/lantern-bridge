@@ -338,8 +338,10 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   reindirizzamento.
 - **Attività.** `[account_pages]` contiene `activity_days` (30 per impostazione
   predefinita, da 0 a 90; 0 non conserva nulla) ed `enabled` (`false` chiude le
-  pagine). Le pagine di amministrazione non mostrano questo elenco, ma è in
-  `diary.sqlite3`, che puoi aprire: dillo a chi usa il server.
+  pagine). Per ogni download l'elenco contiene anche le versioni e quando
+  ciascuna è stata scaricata l'ultima volta; la pagina lo dice. Le pagine di
+  amministrazione non mostrano questo elenco, ma è in `diary.sqlite3`, che puoi
+  aprire: dillo a chi usa il server.
 - **Sulla console.** Un'app Lantern che chiede il permesso `account` mostra lo
   stesso account, gli stessi dispositivi e la stessa attività, e può cancellare
   l'attività. *Completo* e *Bambino* hanno questo permesso, *Ospite* no. Un

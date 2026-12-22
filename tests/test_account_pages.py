@@ -5,8 +5,10 @@
 from __future__ import annotations
 
 import base64
+import contextlib
 import hashlib
 import re
+import sqlite3
 from importlib import resources
 from pathlib import Path
 from typing import Any
@@ -17,6 +19,7 @@ import pytest
 from fastapi.testclient import TestClient
 from lantern import signatures as sig
 from lantern.models import RatingCap
+from lantern.server.accounts import utc
 from lantern.uid import new_uid
 
 from lantern_bridge.account.pages import RIGHTS
@@ -417,6 +420,31 @@ def test_the_activity_has_what_the_accounts_devices_did_and_nobody_elses(tmp_pat
     accounts.update_user("lea", rating_cap=None)
     assert _post(browser, "/account/activity/erase").status_code == 303
     assert "Nothing yet." in browser.get("/account/activity").text
+
+
+def test_a_download_is_kept_with_the_versions_of_the_file(tmp_path: Path) -> None:
+    from test_nup import make_nup
+
+    app = _bridge(tmp_path)
+    merged = make_nup([(0x0100AAAA00000000, 0, 0), (0x0100AAAA00000800, 1, 0x20000)], name="Sun Garden")
+    (tmp_path / "games" / "Sun.nup").write_bytes(merged)  # a game with its update merged in
+    app.state.runtime.cycle()
+    console = _console(app, _pair(app, "lea", "Switch", presets.PRESETS["full"]))
+    began = utc()
+    for item in console.get("/api/lantern/v1/apps?platform=switch").json()["items"]:
+        assert console.get(item["file"]).status_code == 200
+    app.state.runtime.diary.flush()
+    with contextlib.closing(sqlite3.connect(tmp_path / "state" / "diary.sqlite3")) as db:
+        rows = db.execute("SELECT content, code, part, sent, last FROM sent ORDER BY content").fetchall()
+    assert [row[:4] for row in rows] == [
+        ("0100AAAA00000000", 0, "base", len(merged)),
+        ("0100AAAA00000800", 0x20000, "base", 0),
+        ("0100ABCD00020000", 0, "base", 400),
+    ]
+    assert all(began <= row[4] <= utc() for row in rows)
+    assert _post(_signed(app), "/account/activity/erase").status_code == 303
+    with contextlib.closing(sqlite3.connect(tmp_path / "state" / "diary.sqlite3")) as db:
+        assert db.execute("SELECT COUNT(*) FROM sent").fetchone() == (0,)
 
 
 def test_a_console_reads_its_account_and_erases_its_activity(tmp_path: Path) -> None:

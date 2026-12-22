@@ -335,8 +335,10 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   `<public_url>/account/login/oidc/callback` como dirección de redirección.
 - **Actividad.** `[account_pages]` contiene `activity_days` (30 de forma
   predeterminada, de 0 a 90; 0 no guarda nada) y `enabled` (`false` cierra las
-  páginas). Las páginas de administración no muestran esta lista, pero está en
-  `diary.sqlite3`, que usted puede abrir: dígaselo a quienes usan el servidor.
+  páginas). De cada descarga, la lista contiene también las versiones y cuándo
+  se descargó cada una por última vez; la página lo dice. Las páginas de
+  administración no muestran esta lista, pero está en `diary.sqlite3`, que usted
+  puede abrir: dígaselo a quienes usan el servidor.
 - **En la consola.** Una app Lantern que pide el permiso `account` muestra la
   misma cuenta, los mismos dispositivos y la misma actividad, y puede borrar la
   actividad. *Completo* e *Infantil* tienen este permiso; *Invitado* no. Un

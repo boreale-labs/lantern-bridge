@@ -62,6 +62,11 @@ class Identity:
     system_exact: bool = False
 
     @property
+    def versions(self) -> tuple[tuple[str, int], ...]:
+        """Every version the file holds (application id, version code), its own first."""
+        return ((self.app_id, self.version_code), *self.includes)
+
+    @property
     def priority(self) -> int:
         """Bases first, then updates, then DLC (the order of the hashing queue)."""
         return {"base": 0, "update": 1}.get(self.type, 2)

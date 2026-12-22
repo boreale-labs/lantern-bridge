@@ -13,7 +13,7 @@ import sqlite3
 import threading
 import time
 from collections import deque
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -176,6 +176,8 @@ class Runtime:
         )
         self.projection.atlas_images = self.atlas_images
         self.history = History(state_dir / "activity.sqlite3")
+        self.projection.arrived = self.history.arrived
+        self._dating = False  # the first pass starts the versions' dates, before it reads any source
         self.diary = Diary(
             state_dir / "diary.sqlite3", config.account_pages.activity_days if config.account_pages.enabled else 0
         )
@@ -503,6 +505,9 @@ class Runtime:
                 self.tidy()
             except sqlite3.Error as error:
                 log.warning("the old messages could not be erased: %s", type(error).__name__)
+        if not self._dating:
+            self._dating = True
+            self.history.start_arrivals(self._there)
         self._scan_shops()
         for source, root in self.roots.items() if scan else ():
             state = self.stats.sources.setdefault(source, SourceState())
@@ -551,6 +556,13 @@ class Runtime:
         self.projection.refresh()
         self.pulse.bump()
         return done + taken
+
+    def _there(self) -> Iterator[tuple[str, int]]:
+        """The versions the index knows, hashed or waiting."""
+        for row in self.index.rows():
+            identity = identify_row(self.roots.get(row.source), row.path, row.size, row.mtime_ns)
+            if identity is not None:
+                yield from identity.versions
 
     def _read_known(self, limit: int) -> None:
         """Read the packages already hashed (by an older bridge, or whose facts were forgotten): at most `limit`

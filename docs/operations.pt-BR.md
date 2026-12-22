@@ -318,10 +318,12 @@ primeira leitura e pelo primeiro pareamento. Depois:
   código de convite.
 - **Provedor.** Com OpenID Connect, registre também
   `<public_url>/account/login/oidc/callback` como endereço de redirecionamento.
-- **Atividade.** `[account_pages]` contém `activity_days` (30 por padrão, de 0
-  a 90; 0 não guarda nada) e `enabled` (`false` fecha as páginas). As páginas
-  de administração não mostram esta lista, mas ela está em `diary.sqlite3`, que
-  você pode abrir: avise quem usa o servidor.
+- **Atividade.** `[account_pages]` contém `activity_days` (30 por padrão, de 0 a
+  90; 0 não guarda nada) e `enabled` (`false` fecha as páginas). De cada
+  download, a lista contém também as versões e quando cada uma foi baixada pela
+  última vez; a página informa isso. As páginas de administração não mostram
+  esta lista, mas ela está em `diary.sqlite3`, que você pode abrir: avise quem
+  usa o servidor.
 - **No console.** Um app Lantern que pede a permissão `account` mostra a mesma
   conta, os mesmos dispositivos e a mesma atividade, e pode apagar a atividade.
   *Completo* e *Criança* têm essa permissão; *Convidado* não. Um dispositivo

@@ -822,6 +822,7 @@
  "What": "內容",
  "What it may do with your account": "它可以用您的帳號做什麼",
  "What your devices did over the last {days} days. The server keeps this list, with the titles you downloaded, for you to read; it erases what is older.": "您的裝置在過去 {days} 天內的活動。伺服器保留此清單（包括您下載的遊戲）供您查看，並清除更早的內容。",
+ "For each download, it also keeps the versions and when each was last downloaded.": "對於每次下載，它還會保留版本以及每個版本最近一次下載的時間。",
  "With a link you give, the person signs in at /account: they see their devices and activity, and approve a new device for themselves within the rights above. They could pair a device again under another name, so put a limit on the account rather than on one device.": "對方用您給的連結在 /account 登入：可以查看自己的裝置與活動，並在上述權限範圍內自行核准新裝置。對方可能會以另一個名稱重新配對裝置，因此請把限制設在帳號上，而不是某一台裝置上。",
  "Write cheats": "寫入金手指",
  "You are not on an https address, so the bridge cannot write the whole link: the person opens /account/first at the server's https address and types this code.": "您目前不在 https 位址上，因此橋接器無法寫出完整連結：對方需在伺服器的 https 位址開啟 /account/first 並輸入此代碼。",

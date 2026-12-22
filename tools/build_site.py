@@ -81,10 +81,7 @@ def page_footer(language: str, catalog: dict, root: str) -> str:
 
 def diagram(catalog: dict) -> str:
     """Sources, the Bridge, the clients: three boxes joined by arrows, in HTML so that the words are the catalog's."""
-    names = "".join(
-        f"<li>{catalog[key]}</li>"
-        for key in (f"bridge_src_{source}_t" for source in COMPAT_COLUMNS)
-    )
+    names = "".join(f"<li>{catalog[key]}</li>" for key in (f"bridge_src_{source}_t" for source in COMPAT_COLUMNS))
     return (
         f'<figure class="flow-bridge" role="group" aria-label="{html.escape(catalog["diag_alt"], quote=True)}">'
         f'<div class="fb-box"><p class="fb-title">{catalog["diag_sources"]}</p><ul>{names}</ul></div>'

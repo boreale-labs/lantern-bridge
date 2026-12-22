@@ -5,7 +5,13 @@
 The traffic is counters only (requests, bytes sent, errors) by day and by machine; no path, no query, no token,
 no body. The journal is the events worth a line (a scan that found changes, a source gone and back, a device
 paired, a setting saved...): a kind, a subject (a source id, an account) and a short detail, never a path or a
-title. A day older than `KEEP_DAYS` is dropped. The file is its own (``activity.sqlite3``) and carries its schema
+title. A day older than `KEEP_DAYS` is dropped.
+
+Beside them, and kept for good, is when this server first offered each version of the library (`arrivals`): its
+application id, its version code and the time, nothing about anybody. A file's own date says when it was made, not
+when it could be taken here.
+
+The file is its own (``activity.sqlite3``) and carries its schema
 number, so a newer one is left alone and the pages simply start from nothing.
 """
 
@@ -221,6 +227,38 @@ class History:
                     "SELECT ts, kind, subject, detail, actor FROM events ORDER BY ts DESC, rowid DESC LIMIT ?", (limit,)
                 ).fetchall()
         return [Event(*r) for r in rows]
+
+    def start_arrivals(self, there: Callable[[], Iterable[tuple[str, int]]]) -> None:
+        """Before the first scan: the versions `there` already when the dates begin have none (NULL), once."""
+        if self._db is None:
+            return
+        try:
+            with self._lock, self._db:
+                if self._db.execute("SELECT 1 FROM sqlite_master WHERE name = 'arrivals'").fetchone():
+                    return
+                known = list(there())
+                self._db.execute("BEGIN IMMEDIATE")  # the table and what it starts with, or neither
+                self._db.execute(
+                    "CREATE TABLE arrivals (app_id TEXT NOT NULL, version_code INTEGER NOT NULL, time REAL, "
+                    "PRIMARY KEY (app_id, version_code)) WITHOUT ROWID"
+                )
+                self._db.executemany("INSERT OR IGNORE INTO arrivals (app_id, version_code) VALUES (?, ?)", known)
+        except sqlite3.Error as error:
+            log.warning("the versions could not be dated: %s", error)
+
+    def arrived(self, versions: Iterable[tuple[str, int]]) -> None:
+        """The library offers these versions (application id, version code) now: those never seen get this date."""
+        if self._db is None:
+            return
+        now = time.time()
+        try:
+            with self._lock, self._db:
+                self._db.executemany(
+                    "INSERT OR IGNORE INTO arrivals (app_id, version_code, time) VALUES (?, ?, ?)",
+                    [(app_id, code, now) for app_id, code in versions],
+                )
+        except sqlite3.Error as error:
+            log.warning("the versions could not be dated: %s", error)
 
     def forget(self, key: str) -> None:
         if self._db is not None:
