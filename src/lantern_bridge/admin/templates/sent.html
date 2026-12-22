@@ -5,7 +5,7 @@
 <h1>{{ _("Messages sent") }}</h1>
 {% if not on %}<p class="empty card">{{ _("Messages are off.") }} <a href="/admin/config#messages">{{ _("Settings") }}</a></p>
 {% else %}
-<p class="lede">{{ _("What you announced to everyone, and what came back.") }} {% if views %}{{ _("The views come from the people who agree to share them with this server. The others count neither as having seen a message nor as not having seen it.") }}{% endif %}</p>
+<p class="lede">{{ _("What you sent to everyone or to consoles you chose, and what came back.") }} {% if views %}{{ _("The views come from the people who agree to share them with this server. The others count neither as having seen a message nor as not having seen it.") }}{% endif %}</p>
 {% if not views %}<p class="note" role="status">{{ _("The views are off: nobody is asked whether they saw a message.") }} <a href="/admin/config#messages">{{ _("Settings") }}</a></p>{% endif %}
 <div id="live" data-live="/admin/messages/sent?fragment=1&amp;page={{ number }}{% if whole %}&amp;of={{ whole.message.id | urlencode }}{% endif %}">{% include "_sent.html" %}</div>
 {% endif %}

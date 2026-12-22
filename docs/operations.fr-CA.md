@@ -542,6 +542,17 @@ source, sa première lecture et son premier jumelage. Ensuite :
   bridge ne tienne cette liste, ou après son effacement, il ne sait pas : la
   page le dit, jamais « aucun ». Avec `activity_days` à 0 ou les pages des
   comptes fermées, rien de cela n'est demandé ni lu.
+- **Écrire aux consoles de votre choix.** *Messages › Écrire aux consoles de
+  votre choix* part des mêmes filtres, puis écrit aux comptes des consoles
+  trouvées : celles dont le système est ancien, celles qui n'ont pas un jeu.
+  Seules les consoles dont la personne a aussi accepté cet usage sont
+  regardées, et la page dit combien elle en laisse de côté et pourquoi. Une
+  console n'est nommée que si sa personne a aussi accepté qu'elle soit vue.
+  Chaque compte reçoit le message une seule fois ; il dit qu'il a été choisi
+  d'après ce qu'une console partage, et mène à `/account/telemetry`, où la
+  personne l'arrête. *Messages envoyés* le montre avec les annonces. Les
+  filtres ne sont pas gardés avec le message. `messages = false` dans
+  `[telemetry]` le désactive : les apps ne le demandent plus.
 - **Réglages.** `[telemetry]` contient `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play` : le pont ne demande rien d'autre, et une partie
   retirée est effacée pour toutes les consoles) et `days` (180 par défaut, de

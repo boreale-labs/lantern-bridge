@@ -372,7 +372,7 @@ def telemetry(app) -> None:  # type: ignore[no-untyped-def]
         document = {
             "schema": 1,
             "consent": new_uid(),
-            "uses": ["view", "statistics", "history"],
+            "uses": ["view", "statistics", "messages", "history"],
             "history_days": 365,
             "refused": refused,
             "app": {"name": name, "version": version},
@@ -490,6 +490,7 @@ def fleet(app) -> None:  # type: ignore[no-untyped-def]
         ][: 1 + number % 3]
         document = {"schema": 1, "consent": new_uid(), "refused": [], "apps": apps}
         document["uses"] = ["view", "statistics", *(["downloads"] if number % 5 != 4 else [])]
+        document["uses"] += ["messages"] if number % 5 else []
         document["homebrew"] = brewed
         document |= {"app": {"name": name, "version": version}, "system": system}
         if user != "rosa":  # she kept the time played to herself

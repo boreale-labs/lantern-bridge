@@ -1,12 +1,12 @@
-{# The announcements, and one of them whole: `rows` and `whole` (views.Sent), `shown` its content, `views` whether views are taken. #}
+{# What was sent to everyone or to consoles chosen, and one of them whole: `rows` and `whole` (views.Sent), `shown` its content, `views` whether views are taken. #}
 {% import "_message.html" as show with context %}
 {% macro said(r) %}{% if r.state == "seen" %}{{ r.seen | stamp }}{% elif r.state == "not_yet" %}<span class="dim">{{ _("Not seen yet") }}</span>{% elif r.state == "later" %}<span class="dim">{{ _("Not known: agreed after it was sent") }}</span>{% else %}<span class="dim">{{ _("Does not share their views") }}</span>{% endif %}{% endmacro %}
-{% if not rows %}<p class="empty card">{{ _("Nothing was announced yet.") }}</p>
+{% if not rows %}<p class="empty card">{{ _("Nothing was sent to everyone or to consoles you chose yet.") }}</p>
 {% else %}
 <div class="scroll"><table class="sent">
   <thead><tr><th>{{ _("Message") }}</th><th>{{ _("Accounts") }}</th>{% if views %}<th>{{ _("Seen") }}</th>{% endif %}<th>{{ _("Answers") }}</th></tr></thead>
   <tbody>
-  {% for s in rows %}{% set m = s.message %}<tr{% if whole and m.id == whole.message.id %} aria-current="true"{% endif %}><td><a href="/admin/messages/sent?of={{ m.id | urlencode }}{% if number > 1 %}&amp;page={{ number }}{% endif %}#whole"><strong dir="auto">{{ s.title | truncate(70) }}</strong></a><br><span class="dim small">{{ m.created | stamp }}{% if m.level == "important" %} · {{ _("important") }}{% elif m.level == "quiet" %} · {{ _("quiet") }}{% endif %}{% if m.display %} · {{ _(words.DISPLAY_NAMES[m.display]) }}{% endif %}</span></td><td>{{ s.readers | length }}</td>
+  {% for s in rows %}{% set m = s.message %}<tr{% if whole and m.id == whole.message.id %} aria-current="true"{% endif %}><td><a href="/admin/messages/sent?of={{ m.id | urlencode }}{% if number > 1 %}&amp;page={{ number }}{% endif %}#whole"><strong dir="auto">{{ s.title | truncate(70) }}</strong></a><br><span class="dim small">{{ m.created | stamp }}{% if m.user %} · {{ _("to consoles chosen") }}{% endif %}{% if m.level == "important" %} · {{ _("important") }}{% elif m.level == "quiet" %} · {{ _("quiet") }}{% endif %}{% if m.display %} · {{ _(words.DISPLAY_NAMES[m.display]) }}{% endif %}</span></td><td>{{ s.readers | length }}</td>
     {%- if views %}<td>{% if s.sharing %}{{ _("{n} of {total}", n=s.seen, total=s.sharing) }}<progress class="mini" max="{{ s.sharing }}" value="{{ s.seen }}" aria-hidden="true"></progress>{% else %}<span class="dim">–</span>{% endif %}</td>{% endif %}<td>{% if s.asks is not none %}{{ s.answered }}{% else %}<span class="dim">–</span>{% endif %}</td></tr>
   {% endfor %}
   </tbody>
@@ -29,10 +29,12 @@
   </div>{% endif %}
   {% if whole.readers and (views or whole.asks is not none) %}<div class="scroll"><table>
     <thead><tr><th>{{ _("Account") }}</th>{% if views %}<th>{{ _("Seen") }}</th>{% endif %}{% if whole.asks is not none %}<th>{{ _("Answer") }}</th>{% endif %}</tr></thead>
-    <tbody>{% for r in whole.readers %}<tr><td><a href="/admin/messages/with/{{ r.user }}"><strong>{{ r.user }}</strong></a></td>{% if views %}<td>{{ said(r) }}</td>{% endif %}{% if whole.asks is not none %}<td dir="auto">{{ r.answer or "–" }}</td>{% endif %}</tr>
+    <tbody>{% for r in whole.readers | selectattr("named") %}<tr><td><a href="/admin/messages/with/{{ r.user }}"><strong>{{ r.user }}</strong></a></td>{% if views %}<td>{{ said(r) }}</td>{% endif %}{% if whole.asks is not none %}<td dir="auto">{{ r.answer or "–" }}</td>{% endif %}</tr>
     {% endfor %}</tbody>
   </table></div>{% endif %}
   </div>
+  {% set hidden = whole.readers | rejectattr("named") | list | length %}
+  {% if hidden %}<p class="muted small">{{ _("Chosen but not named: {count}. Their user did not agree to be seen one by one.", count=hidden) }}</p>{% endif %}
   <p class="dim small">{{ _("Erased with the message, after {days} days.", days=days) }} {% if views %}{{ _("A view is also erased as soon as its person stops sharing them. Seen does not say understood.") }}{% endif %}</p>
 </section>
 {% endif %}

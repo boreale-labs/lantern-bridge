@@ -545,6 +545,18 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   Liste führte oder nachdem eine Person sie gelöscht hat, weiß sie es nicht: Die
   Seite sagt das, nie „keine“. Mit `activity_days` auf 0 oder geschlossenen
   Kontoseiten wird nichts davon gefragt oder gelesen.
+- **An ausgewählte Konsolen schreiben.** *Nachrichten › An ausgewählte
+  Konsolen schreiben* geht von denselben Filtern aus und schreibt dann an die
+  Konten der gefundenen Konsolen: solche mit altem System, solche ohne ein
+  bestimmtes Spiel. Berücksichtigt werden nur Konsolen, für die auch dieser
+  Verwendung zugestimmt wurde, und die Seite sagt, wie viele sie auslässt und
+  warum. Eine Konsole wird nur genannt, wenn ihre Person auch zugestimmt hat,
+  gesehen zu werden. Jedes Konto erhält die Nachricht einmal; sie sagt, dass
+  sie nach den Angaben einer Konsole ausgewählt wurde, und führt zu
+  `/account/telemetry`, wo die Person es beendet. *Gesendete Nachrichten*
+  führt sie zusammen mit den Ankündigungen auf. Die Filter werden nicht mit
+  der Nachricht gespeichert. `messages = false` in `[telemetry]` schaltet es
+  aus: Die Apps fragen dann nicht mehr danach.
 - **Einstellungen.** `[telemetry]` enthält `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`: nach mehr fragt die Bridge nicht, und ein
   entfernter Teil wird für alle Konsolen gelöscht) und `days` (standardmäßig

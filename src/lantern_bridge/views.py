@@ -9,7 +9,7 @@ before is never said. The same people are left out of every share.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -32,6 +32,7 @@ class Reader:
     state: str
     seen: str | None = None
     answer: str | None = None
+    named: bool = True  # False: a page counts it, and never says who it is
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,17 +72,27 @@ def state(message: StoredMessage, found: Recipient, since: str | None) -> str:
     return NOT_YET if since is not None and since <= message.created else LATER
 
 
-def follow(store: BridgeMessages, message: StoredMessage, users: Mapping[str, User]) -> Sent:
-    """A message and those it was sent to. An account that may not read messages, and never did, is not one that has
-    yet to: it is left out."""
+def follow(
+    store: BridgeMessages,
+    message: StoredMessage,
+    users: Mapping[str, User],
+    *others: StoredMessage,
+    unnamed: Collection[str] = (),
+) -> Sent:
+    """A message and those it was sent to; `others`: the same one, written to other accounts in the same sending. An
+    account that may not read messages, and never did, is not one that has yet to: it is left out.
+    `unnamed`: the ids of those whose account no page may name."""
     asked = next((a for a in message.actions or () if a["kind"] == "answer"), None)
     offered = asked["choices"] if asked is not None else None
     labels = (
         {str(c["id"]): str(c["label"]) for c in offered if isinstance(c, dict)} if isinstance(offered, list) else {}
     )
     readers = tuple(
-        Reader(r.user, state(message, r, store.shares_since(r.user)), r.seen, labels.get(r.choice or ""))
-        for r in store.recipients(message.id)
+        Reader(
+            r.user, state(one, r, store.shares_since(r.user)), r.seen, labels.get(r.choice or ""), one.id not in unnamed
+        )
+        for one in (message, *others)
+        for r in store.recipients(one.id)
         if (user := users.get(r.user)) is not None and (r.choice or r.seen or "messages" in user.scopes)
     )
     asks = tuple((label, sum(r.answer == label for r in readers)) for label in labels.values())

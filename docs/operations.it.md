@@ -528,6 +528,17 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   Prima che il bridge tenesse quell'elenco, o dopo che una persona l'ha
   cancellato, non lo sa: la pagina lo dice, mai «nessuna». Con `activity_days` a
   0 o le pagine degli account chiuse, nulla di tutto ciò viene chiesto né letto.
+- **Scrivere alle console che sceglie.** *Messaggi › Scrivi alle console che
+  sceglie* parte dagli stessi filtri, poi scrive agli account delle console
+  trovate: quelle con un sistema vecchio, quelle senza un gioco. Si guardano
+  solo le console per cui la persona ha accettato anche questo uso, e la
+  pagina dice quante ne lascia fuori e perché. Una console è nominata solo se
+  la persona ha accettato anche che sia vista. Ogni account riceve il
+  messaggio una sola volta; dice che è stato scelto in base a ciò che una
+  console condivide e porta a `/account/telemetry`, dove la persona lo
+  interrompe. *Messaggi inviati* lo elenca insieme agli annunci. I filtri non
+  sono conservati con il messaggio. `messages = false` in `[telemetry]` lo
+  disattiva: le app non lo chiedono più.
 - **Impostazioni.** `[telemetry]` contiene `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`: il bridge non chiede altro, e una parte tolta
   viene cancellata per tutte le console) e `days` (180 per impostazione

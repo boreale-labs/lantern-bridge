@@ -505,6 +505,16 @@ primeira leitura e pelo primeiro pareamento. Depois:
   depois que uma pessoa a apaga, não se sabe: a página informa isso, nunca
   "nenhum". Com `activity_days` em 0 ou as páginas das contas fechadas, nada
   disso é pedido nem lido.
+- **Escrever aos consoles que escolher.** *Mensagens › Escrever aos consoles
+  que escolher* parte dos mesmos filtros e depois escreve às contas dos
+  consoles encontrados: os que têm um sistema antigo, os que não têm um jogo.
+  Só são vistos os consoles cuja pessoa também aceitou esse uso, e a página
+  diz quantos deixa de fora e por quê. Um console só é nomeado se a pessoa
+  também aceitou que ele fosse visto. Cada conta recebe a mensagem uma única
+  vez; ela diz que foi escolhida pelo que um console compartilha e leva a
+  `/account/telemetry`, onde a pessoa interrompe isso. *Mensagens enviadas* a
+  mostra junto com os anúncios. Os filtros não são guardados com a mensagem.
+  `messages = false` em `[telemetry]` desativa isso: os apps deixam de pedir.
 - **Configurações.** `[telemetry]` contém `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`: a ponte não pede mais nada, e uma parte retirada
   é apagada para todos os consoles) e `days` (180 por padrão, de 30 a 366: o

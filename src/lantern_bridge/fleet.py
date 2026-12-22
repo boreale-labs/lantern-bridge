@@ -42,6 +42,7 @@ from datetime import UTC, date, datetime, timedelta
 from datetime import time as clock
 from functools import partial
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlencode
 
 from lantern.homebrew import packages_of
@@ -421,12 +422,17 @@ def choose(rule: Rule | None, fleet: Iterable[Unit], now: datetime) -> tuple[lis
     return chosen, unknown
 
 
-def with_condition(rule: Rule | None, row: Mapping[str, object]) -> Rule:
-    """The rule with one more condition, which has to be true as well. Raises `RuleError`."""
-    rows: list[Mapping[str, object]] = to_document(rule)["conditions"] if rule is not None else []
+def with_condition(rule: Rule | None, row: Mapping[str, object], *, either: bool = False) -> Rule:
+    """The rule with one more condition, which has to be true as well, or, with `either`, it or the last one. Raises
+    `RuleError`."""
+    rows: list[Any] = to_document(rule)["conditions"] if rule is not None else []
     if rule is not None and rule.match is Match.ANY:
         rows = [{"match": "any", "conditions": rows}]
-    if row not in rows:
+    if either and rows:
+        last = rows.pop()
+        held = last["conditions"] if last.get("match") == "any" else [last]
+        rows.append({"match": "any", "conditions": [*held, *([row] if row not in held else [])]})
+    elif row not in rows:
         rows.append(row)
     return parse({"schema": 1, "match": "all", "conditions": rows}, FIELDS)
 

@@ -80,6 +80,14 @@ NEWS = (
         lambda config: config.messages.enabled and config.messages.rich,
     ),
     New(
+        "targeted_messages",
+        "New: you can write to the consoles you choose by what they share, those on an old system for example. It is "
+        "on. Each person has to agree to it in their app first, and can stop it. You can turn it off in the settings.",
+        "/admin/messages/consoles",
+        "Choose the consoles",
+        lambda config: config.messages.enabled and config.telemetry.enabled and config.telemetry.messages,
+    ),
+    New(
         "message_views",
         "New: people can choose to say which of your messages they saw. It is on, and nothing is said before they "
         "agree. You can turn it off in the settings.",

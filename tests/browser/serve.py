@@ -72,7 +72,7 @@ def play_time(app) -> None:  # type: ignore[no-untyped-def]
             {
                 "schema": 1,
                 "consent": consent,
-                "uses": ["view", "statistics", "downloads", "history"],
+                "uses": ["view", "statistics", "messages", "downloads", "history"],
                 "history_days": 365,
                 "refused": [],
                 "app": {"name": "Shelf", "version": "1.0.0"},
