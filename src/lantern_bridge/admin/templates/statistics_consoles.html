@@ -3,6 +3,9 @@
 {% macro th(key, label, down_first=False) %}{% set here = view.sort == key %}<th scope="col"{% if here %} aria-sort="{{ 'descending' if view.down else 'ascending' }}"{% endif %}><a class="sortlink" href="/admin/statistics/consoles{{ view.query(sort=key, down=(not view.down) if here else down_first) }}">{{ label }}{% if here %} <span aria-hidden="true">{{ '↓' if view.down else '↑' }}</span>{% endif %}</a></th>{% endmacro %}
 {% block body %}
 {% include "_statistics.html" %}
+{% if list %}<section class="card viewbar" aria-label="{{ _('Filters') }}">
+  {% set kept, unknown = list.total + list.unlisted, list.unknown %}{% include "_statistics_filters.html" %}
+</section>{% endif %}
 {% if list and list.total %}
 <p class="muted">{{ _("Each console as it said last, whatever the period.") }}{% if list.unlisted %} {{ _("{count} more are counted but not shown: their user did not agree to be seen one by one.", count=list.unlisted) }}{% endif %}</p>
 <div class="scroll"><table>
@@ -15,5 +18,6 @@
 {% if list.pages > 1 %}<nav class="chips" aria-label="{{ _('Pages') }}">{% if list.page > 1 %}<a href="/admin/statistics/consoles{{ view.query(page=list.page - 1) }}">{{ _("Previous") }}</a>{% endif %}<span class="dim">{{ list.page }} / {{ list.pages }}</span>{% if list.page < list.pages %}<a href="/admin/statistics/consoles{{ view.query(page=list.page + 1) }}">{{ _("Next") }}</a>{% endif %}</nav>{% endif %}
 <p class="dim small">{{ _("–: this console did not say. It stays at the end, whichever way the list is sorted.") }}</p>
 {% elif list and list.unlisted %}<p class="empty card">{{ _("{count} more are counted but not shown: their user did not agree to be seen one by one.", count=list.unlisted) }}</p>
+{% elif view.rule and list and counted %}<p class="empty card">{{ _("No console answers these filters.") }}</p>
 {% elif on %}<p class="empty card">{{ _("No console is counted yet. An app that can asks its user once, on the console: nothing is sent before they agree.") }}</p>{% endif %}
 {% endblock %}

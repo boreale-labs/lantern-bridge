@@ -10,7 +10,10 @@ each UTC day, how many consoles had a value ("8 on 23.6.0"), without an account,
 counts stay when a person stops or erases their telemetry, as the spec allows (L-5.10-40) and as the person's page
 says; a day older than `KEEP_DAYS` is dropped. A day the bridge did not count is absent: it is never read as zero.
 
-`View` is what the address of a page asks for (period, comparison, order), and `overview` what the page shows.
+`View` is what the address of a page asks for (period, comparison, filters, order), and `overview` what the page shows.
+
+**The filters** are a rule of conditions.py, judged on what each console said last. The counts of the days name nobody,
+so they cannot be filtered: with a filter, the page shows the consoles of today and no chart.
 """
 
 from __future__ import annotations
@@ -22,7 +25,7 @@ import sqlite3
 import threading
 import time
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -31,7 +34,25 @@ from urllib.parse import urlencode
 from lantern.server.accounts import parse_time
 from lantern.server.telemetry import TelemetryRecords
 
-from lantern_bridge.conditions import Kind, arrange, version_key
+from lantern_bridge.conditions import (
+    ABSENT,
+    UNKNOWN,
+    Answer,
+    Condition,
+    Group,
+    Kind,
+    Match,
+    Operator,
+    Rule,
+    RuleError,
+    arrange,
+    dumps,
+    judge,
+    loads,
+    parse,
+    to_document,
+    version_key,
+)
 from lantern_bridge.telemetry import SILENT_DAYS, Sheet, gathered, sheet
 
 log = logging.getLogger("lantern_bridge.fleet")
@@ -60,8 +81,12 @@ class Unit:
     """One console, once."""
 
     sheet: Sheet
-    games: int | None  # installed; None when no app says it
+    titles: Mapping[str, str | None] | None  # the games installed and their version, by id; None when no app says it
     stale: bool
+
+    @property
+    def games(self) -> int | None:
+        return len(self.titles) if self.titles is not None else None
 
     @property
     def key(self) -> tuple[str, str]:
@@ -77,7 +102,14 @@ def units(records: TelemetryRecords, use: str, now: datetime) -> list[Unit]:
         out.append(
             Unit(
                 sheet(kept, None, records.settings.sections),
-                len({a.title_id for a in apps if a.type in ("base", "update")}) if apps is not None else None,
+                {
+                    # The version is the update's, the last in this order
+                    a.title_id: a.version_name
+                    for a in sorted(apps, key=lambda a: a.version_code)
+                    if a.type in ("base", "update")
+                }
+                if apps is not None
+                else None,
                 received is None or received < now - STALE,
             )
         )
@@ -185,6 +217,141 @@ def counter(records: TelemetryRecords, counts: Counts) -> Callable[[], None]:
     return count
 
 
+# -- the filters -----------------------------------------------------------------------
+
+_PLAIN = {"model": Kind.TEXT, "firmware": Kind.VERSION, "received": Kind.DATE}
+_THING = re.compile(r"(custom|app|module|game)(-version)?:(.{1,260})", re.DOTALL)
+_TITLE = re.compile(r"[0-9A-F]{16}")
+
+
+class _Fields(Mapping[str, Kind]):
+    """What a filter can ask: the plain fields, and for a modified system or something that runs in the background (by
+    its name), an app or a game (by its id), whether it is there (`app:<id>`) and its version (`app-version:<id>`).
+    Two fields, because a version nobody can read must not hide that the thing is there."""
+
+    def __getitem__(self, name: str) -> Kind:
+        if name in _PLAIN:
+            return _PLAIN[name]
+        found = _THING.fullmatch(name)
+        if found is None or not found[3].isprintable() or (found[1] == "game" and not _TITLE.fullmatch(found[3])):
+            raise KeyError(name)
+        return Kind.VERSION if found[2] else Kind.TEXT
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(_PLAIN)
+
+    def __len__(self) -> int:
+        return len(_PLAIN)
+
+
+FIELDS = _Fields()
+
+
+def _value(unit: Unit, name: str) -> object:
+    """What a console says of a field. Only its games are a whole list: an app that did not speak, or something in the
+    background that no app told of, may well be there."""
+    s = unit.sheet
+    if name in _PLAIN:
+        return {"model": s.model, "firmware": s.version, "received": parse_time(s.received)}[name]
+    found = _THING.fullmatch(name)
+    if found is None:
+        return UNKNOWN
+    what, version, id_ = found.groups()
+    held: Mapping[str, str | None] | None
+    if what == "game":
+        held = unit.titles
+    elif what == "app":
+        held = {key: number for key, (_, number) in s.apps.items()}
+    elif what == "module":
+        held = dict(s.modules)
+    else:
+        held = {s.custom: s.custom_version} if s.custom else None
+    if held is None:
+        return UNKNOWN
+    if id_ not in held:
+        return ABSENT if what in ("game", "custom") else UNKNOWN
+    return held[id_] if version else "here"
+
+
+def _asked(rule: Rule | Group) -> Iterator[Condition]:
+    for one in rule.conditions:
+        if isinstance(one, Group):
+            yield from _asked(one)
+        else:
+            yield one
+
+
+def choose(rule: Rule | None, fleet: Iterable[Unit], now: datetime) -> tuple[list[Unit], int]:
+    """The consoles a filter keeps, and how many it leaves out because they did not say what it asks."""
+    if rule is None:
+        return list(fleet), 0
+    names = {condition.field for condition in _asked(rule)}
+    chosen, unknown = [], 0
+    for unit in fleet:
+        answer = judge(rule, {name: _value(unit, name) for name in names}, now=now).answer
+        if answer is Answer.YES:
+            chosen.append(unit)
+        unknown += answer is Answer.UNKNOWN
+    return chosen, unknown
+
+
+def with_condition(rule: Rule | None, row: Mapping[str, object]) -> Rule:
+    """The rule with one more condition, which has to be true as well. Raises `RuleError`."""
+    rows: list[Mapping[str, object]] = to_document(rule)["conditions"] if rule is not None else []
+    if rule is not None and rule.match is Match.ANY:
+        rows = [{"match": "any", "conditions": rows}]
+    if row not in rows:
+        rows.append(row)
+    return parse({"schema": 1, "match": "all", "conditions": rows}, FIELDS)
+
+
+def typed(asked: Mapping[str, str]) -> dict[str, object]:
+    """The condition of the page's form: `field`, `op` and `value`. It is `parse` that checks it."""
+    name, operator, value = asked.get("field", ""), asked.get("op", ""), asked.get("value", "").strip()
+    if operator in (Operator.PRESENT, Operator.ABSENT):
+        return {"field": name.replace("-version:", ":", 1), "operator": operator}
+    if name == "received" and operator in (Operator.WITHIN, Operator.OLDER):
+        value += "d"
+    return {"field": name, "operator": operator, "value": value}
+
+
+@dataclass(frozen=True, slots=True)
+class Choices:
+    """What the form offers, from the consoles there are; `names` says how to call a thing, by its field."""
+
+    models: list[str]
+    versions: list[str]  # fields
+    games: list[str]  # fields
+    names: Mapping[str, str]
+
+
+def choices(rule: Rule | None, fleet: Sequence[Unit], title: Callable[[str], str | None]) -> Choices:
+    """`title` names a game."""
+    apps = {id_: name for unit in fleet for id_, (name, _) in unit.sheet.apps.items()}
+    names = {f"app-version:{id_}": name for id_, name in apps.items()}
+    names |= {f"custom-version:{u.sheet.custom}": u.sheet.custom for u in fleet if u.sheet.custom}
+    names |= {f"module-version:{name}": name for unit in fleet for name, _ in unit.sheet.modules}
+    versions = sorted(
+        (f for f in names if f in FIELDS), key=lambda f: (not f.startswith("custom"), names[f].casefold())
+    )
+    held = {id_ for unit in fleet for id_ in unit.titles or ()}
+    games = {f"game-version:{id_}": title(id_) or id_ for id_ in held}
+    names |= games
+    for condition in _asked(rule) if rule is not None else ():
+        found = _THING.fullmatch(condition.field)
+        if found is not None:
+            what, _, id_ = found.groups()
+            known = names.get(f"{what}-version:{id_}") or (title(id_) if what == "game" else None)
+            names[condition.field] = known or id_
+    return Choices(
+        sorted({u.sheet.model for u in fleet if u.sheet.model}, key=str.casefold),
+        ["firmware", *versions],
+        # Those nobody can name, last
+        sorted((f for f in games if f in FIELDS), key=lambda f: (f.endswith(games[f]), games[f].casefold(), f)),
+        names,
+    )
+
+
 # -- what an address asks for ----------------------------------------------------------
 
 
@@ -200,21 +367,44 @@ class View:
     sort: str = "received"
     down: bool = True
     page: int = 1
+    rule: Rule | None = None  # the filters
     odd: bool = False  # the address asked for something that cannot be read: this is the usual view instead
 
-    def query(self, **changes: object) -> str:
-        """The address of this view with `changes`, ready to follow a page's path."""
+    def asked(self, **changes: object) -> dict[str, object]:
+        """What an address says for this view with `changes`: what is usual is left out."""
         v = replace(self, **{"page": 1, **changes})  # type: ignore[arg-type]
         asked: dict[str, object] = {"days": v.days} if v.days else {"from": v.first, "to": v.last}
         if v.days == _USUAL:
             asked = {}
+        if v.rule is not None:
+            asked["filter"] = dumps(v.rule)
         if v.compare:
             asked["compare"] = 1
         if (v.sort, v.down) != ("received", True):
             asked |= {"sort": v.sort, "dir": "desc" if v.down else "asc"}
         if v.page > 1:
             asked["page"] = v.page
+        return asked
+
+    def query(self, **changes: object) -> str:
+        """The address of this view with `changes`, ready to follow a page's path."""
+        asked = self.asked(**changes)
         return f"?{urlencode(asked)}" if asked else ""
+
+    def without(self, at: int) -> str:
+        """The address of this view without one of its filters."""
+        rule = self.rule
+        rest = rule.conditions[:at] + rule.conditions[at + 1 :] if rule is not None else ()
+        return self.query(rule=replace(rule, conditions=rest) if rule is not None and rest else None)
+
+    @property
+    def open(self) -> bool:
+        """Whether one more filter can be added."""
+        try:
+            with_condition(self.rule, {"field": "received", "operator": "within", "value": "399d"})
+        except RuleError:
+            return False
+        return True
 
     @property
     def before(self) -> tuple[date, date]:
@@ -248,6 +438,11 @@ def read_view(asked: Mapping[str, str], today: date) -> View:
     known = sort in COLUMNS or (sort.startswith("app:") and len(sort) <= 260)
     if not known or way not in ("asc", "desc") or not re.fullmatch(r"[1-9][0-9]{0,5}", page):
         return odd
+    if "filter" in asked:
+        try:
+            view = replace(view, rule=loads(asked["filter"], FIELDS))
+        except RuleError:  # of a newer bridge too: everybody instead of the few that were asked would be a wrong figure
+            return odd
     return replace(view, compare=asked.get("compare") == "1", sort=sort, down=way == "desc", page=int(page))
 
 
@@ -264,6 +459,7 @@ class Row:
     before: int | None = None
     newest: bool = False
     others: int = 0  # this row adds up so many values
+    what: str = ""  # the field it counts
 
     @property
     def change(self) -> int | None:
@@ -313,6 +509,8 @@ class Overview:
     bars: list[Bar] = field(default_factory=list)
     top: int = 2  # the top of the chart's scale
     weekly: bool = False
+    total: int = 0  # with a filter: how many consoles are counted, and how many did not say what it asks
+    unknown: int = 0
 
     @property
     def gaps(self) -> bool:
@@ -324,9 +522,9 @@ def _newest(versions: Iterable[str]) -> str | None:
     return max(known)[1] if known else None
 
 
-def _rows(what: str, counts: Census, earlier: Census | None) -> list[Row]:
+def _rows(what: str, counts: Census, earlier: Census | None, everyone: Census) -> list[Row]:
     """The values of one field, the names most consoles have first, and for each the newest version first; what is not
-    known comes last."""
+    known comes last. The newest version is that of `everyone`, whom a filter does not change."""
     found = {(name, version): n for (kind, name, version), n in counts.items() if kind == what}
     if earlier is not None:  # what nobody has any more is a change too
         found = {(name, version): 0 for kind, name, version in earlier if kind == what} | found
@@ -336,11 +534,12 @@ def _rows(what: str, counts: Census, earlier: Census | None) -> list[Row]:
     rows = []
     for name in sorted(weight, key=lambda n: (-weight[n], n.casefold(), n)):
         versions = [v for n, v in found if n == name]
-        top = _newest(v for v in versions if found[(name, v)])
+        seen = {v for (kind, n, v), count in everyone.items() if kind == what and n == name and count}
+        top = _newest(sorted(seen))
         for version in arrange(sorted(versions), Kind.VERSION, lambda v: v, descending=True):
             before = earlier.get((what, name, version), 0) if earlier is not None else None
-            newest = version == top and len(versions) > 1
-            rows.append(Row(name, version, found[(name, version)], before, newest))
+            newest = version == top and len(seen | set(versions)) > 1
+            rows.append(Row(name, version, found[(name, version)], before, newest, what=what))
     rows.sort(key=lambda r: not (r.name or r.version))
     if len(rows) > _ROWS + 1:
         rest = rows[_ROWS:]
@@ -407,6 +606,27 @@ def _bars(view: View, days: Mapping[date, Census], bands: Sequence[Band], step: 
     return out[::-1]
 
 
+def _figures(out: Overview, now: Census, then: Census | None, everyone: Census) -> None:
+    """The figures of a day. `everyone` differs from `now` with a filter: the newest version is not the filter's."""
+
+    def whole(what: str) -> Row:
+        key = (what, "", "")
+        return Row("", "", now.get(key, 0), then.get(key, 0) if then is not None else None, what=what)
+
+    def top(what: str, name: str) -> Row | None:
+        best = _newest(v for (kind, n, v), count in everyone.items() if kind == what and n == name and count)
+        if best is None:
+            return None
+        before = then.get((what, name, best), 0) if then is not None else None
+        return Row(name, best, now.get((what, name, best), 0), before, what=what)
+
+    out.consoles, out.stale, out.newest = whole("consoles"), whole("stale"), top("firmware", "")
+    out.firmware, out.customs = _rows("firmware", now, then, everyone), _rows("custom", now, then, everyone)
+    out.models = _rows("model", now, then, everyone)
+    out.apps = [*_rows("app", now, then, everyone), *_rows("module", now, then, everyone)]
+    out.custom = top("custom", out.customs[0].name) if out.customs and out.customs[0].name else None
+
+
 def overview(view: View, counts: Counts, live: tuple[date, Census] | None) -> Overview:
     """The figures at the end of the period, and the systems over it. `live`: today, as it is now."""
     start, end = view.before
@@ -420,32 +640,57 @@ def overview(view: View, counts: Counts, live: tuple[date, Census] | None) -> Ov
     out.comparable = earlier is not None and out.since is not None and out.since <= start
     if out.day is None:
         return out
-    now, then = days[out.day], None
+    then = None
     if view.compare and out.comparable and earlier is not None:
         out.earlier, then = earlier, days[earlier]
 
-    def whole(what: str) -> Row:
-        key = (what, "", "")
-        return Row("", "", now.get(key, 0), then.get(key, 0) if then is not None else None)
-
-    def top(what: str, name: str) -> Row | None:
-        best = _newest(v for (kind, n, v), count in now.items() if kind == what and n == name and count)
-        if best is None:
-            return None
-        before = then.get((what, name, best), 0) if then is not None else None
-        return Row(name, best, now[(what, name, best)], before)
-
-    out.consoles, out.stale, out.newest = whole("consoles"), whole("stale"), top("firmware", "")
-    out.firmware, out.customs = _rows("firmware", now, then), _rows("custom", now, then)
-    out.models = _rows("model", now, then)
-    out.apps = [*_rows("app", now, then), *_rows("module", now, then)]
-    out.custom = top("custom", out.customs[0].name) if out.customs and out.customs[0].name else None
+    _figures(out, days[out.day], then, days[out.day])
     length = (view.last - view.first).days + 1
     out.weekly = length > _DAILY
     out.bands = _bands(here.values())
     out.bars = _bars(view, here, out.bands, 7 if out.weekly else 1)
     out.top = _scale(max((bar.total for bar in out.bars), default=0))
     return out
+
+
+def filtered(view: View, fleet: Sequence[Unit], now: datetime) -> Overview:
+    """The figures of the consoles the filters keep, as they are now: whatever the period, and without a chart."""
+    chosen, unknown = choose(view.rule, fleet, now)
+    out = Overview(view, now.date(), total=len(fleet), unknown=unknown)
+    _figures(out, census(chosen), None, census(fleet))
+    return out
+
+
+def leads(view: View, fleet: Iterable[Unit]) -> Callable[[Row], str]:
+    """What gives a figure of today the address of the consoles behind it: the filters of the page and that value. It
+    is empty for one that no filter says exactly, such as "not known" or a version that cannot be read."""
+    ids: dict[str, set[str]] = {}
+    for unit in fleet:
+        for id_, (name, _) in unit.sheet.apps.items():
+            ids.setdefault(name, set()).add(id_)
+
+    def lead(row: Row) -> str:
+        if not row.count or row.others:
+            return ""
+        asked: dict[str, object] = {"operator": "eq", "value": row.version}
+        if row.what == "stale":
+            asked = {"field": "received", "operator": "older", "value": f"{SILENT_DAYS}d"}
+        elif row.what == "firmware":
+            asked["field"] = "firmware"
+        elif row.what == "model":
+            asked |= {"field": "model", "value": row.name}
+        elif row.what == "app":
+            if len(ids.get(row.name, ())) != 1:  # two apps of the same name are counted together
+                return ""
+            asked["field"] = f"app-version:{next(iter(ids[row.name]))}"
+        else:
+            asked["field"] = f"{row.what}-version:{row.name}"
+        try:
+            return view.query(rule=with_condition(view.rule, asked))
+        except RuleError:
+            return ""
+
+    return lead
 
 
 # -- the list ------------------------------------------------------------------------------
@@ -468,12 +713,18 @@ class Listing:
     apps: list[tuple[str, str]]  # a column for each of the two apps most of them have: its id and its name
     page: int
     pages: int
+    unknown: int = 0  # left out by the filters: they did not say what these ask
 
 
 def listing(records: TelemetryRecords, view: View, now: datetime) -> Listing:
-    """The consoles behind the figures, one by one: those that are counted and whose user also agreed to be seen."""
-    counted = {u.key for u in units(records, "statistics", now)}
-    found = [u for u in units(records, "view", now) if u.key in counted]
+    """The consoles behind the figures, one by one: those that are counted and whose user also agreed to be seen.
+    A filter names a console only for what it shows: it is judged on what may be seen, not on what is only counted."""
+    counted = units(records, "statistics", now)
+    keys = {u.key for u in counted}
+    seen = [u for u in units(records, "view", now) if u.key in keys]
+    found, unknown = choose(view.rule, seen, now)
+    shown_keys = {u.key for u in seen}
+    rest, silent = choose(view.rule, [u for u in counted if u.key not in shown_keys], now)
     names: dict[str, str] = {}
     held: Counter[str] = Counter()
     for unit in found:
@@ -492,4 +743,4 @@ def listing(records: TelemetryRecords, view: View, now: datetime) -> Listing:
     pages = max(1, -(-len(found) // PAGE))
     page = min(view.page, pages)
     shown = found[(page - 1) * PAGE : page * PAGE]
-    return Listing(shown, len(found), len(counted) - len(found), apps, page, pages)
+    return Listing(shown, len(found), len(rest), apps, page, pages, unknown + silent)

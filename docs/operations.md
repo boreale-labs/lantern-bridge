@@ -414,8 +414,14 @@ and its first pairing. Then:
   too: which systems, models and apps they have, today and over a period (7,
   30 or 90 days, or two dates), compared with the period before if you ask.
   *Consoles* lists them one by one, sorted by any column, for those who also
-  agreed to be seen; the page only says how many others there are. The address
-  of a page holds its period and its order, so you can keep it. Once a day the
+  agreed to be seen; the page only says how many others there are. Filters narrow both
+  pages down: a model, a version of the system or of an app, a game installed
+  or not, how long ago a console was heard. Each figure of today opens the
+  consoles behind it. A filter judges what each console said last, and a
+  console that did not say is never chosen; the page says how many there are.
+  The counts of past days name nobody, so they cannot be filtered: with a
+  filter, the page shows today and no chart. The address of a page holds its
+  period, its filters and its order, so you can keep it. Once a day the
   bridge notes how many consoles had what, by UTC day, with nobody's name.
   These counts stay 400 days, even after a person stops or erases their
   telemetry, and their page says so. In a small group, one can still guess

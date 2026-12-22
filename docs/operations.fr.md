@@ -439,8 +439,15 @@ son premier appairage. Ensuite :
   et sur une période (7, 30 ou 90 jours, ou deux dates), comparés à la période
   précédente si vous le demandez. *Consoles* les liste une par une, triées par
   la colonne de votre choix, pour celles dont la personne a aussi accepté
-  qu'on les voie ; la page dit seulement combien il y en a d'autres. L'adresse
-  d'une page contient sa période et son tri : vous pouvez la garder. Une fois
+  qu'on les voie ; la page dit seulement combien il y en a d'autres. Des
+  filtres resserrent les deux pages : un modèle, une version du système ou
+  d'une app, un jeu installé ou non, depuis quand une console a donné de ses
+  nouvelles. Chaque chiffre du jour ouvre les consoles qui sont derrière. Un
+  filtre juge ce que chaque console a dit en dernier, et une console qui ne
+  l'a pas dit n'est jamais choisie ; la page dit combien il y en a. Les
+  comptes des jours passés ne nomment personne, donc ils ne se filtrent pas :
+  avec un filtre, la page montre aujourd'hui, sans graphique. L'adresse d'une
+  page contient sa période, ses filtres et son tri : vous pouvez la garder. Une fois
   par jour, le pont note combien de consoles avaient quoi, par jour UTC, sans
   aucun nom. Ces comptes restent 400 jours, même quand une personne arrête ou
   efface sa télémétrie, et sa page le dit. Dans un petit groupe, on peut quand

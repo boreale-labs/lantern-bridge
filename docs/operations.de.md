@@ -467,8 +467,15 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   Zeitraum (7, 30 oder 90 Tage oder zwei Daten), auf Wunsch verglichen mit dem
   Zeitraum davor. *Konsolen* listet sie einzeln auf, nach jeder Spalte
   sortierbar, sofern auch der Anzeige zugestimmt wurde; von den übrigen nennt
-  die Seite nur die Anzahl. Die Adresse einer Seite enthält Zeitraum und
-  Sortierung, Sie können sie also aufheben. Einmal am Tag hält die Bridge
+  die Seite nur die Anzahl. Filter grenzen beide Seiten ein: ein Modell,
+  eine Version des Systems oder einer App, ein installiertes oder fehlendes
+  Spiel, wie lange die letzte Meldung her ist. Jede Zahl von heute öffnet die
+  Konsolen dahinter. Ein Filter beurteilt, was jede Konsole zuletzt gemeldet
+  hat; eine Konsole, die es nicht gemeldet hat, wird nie ausgewählt, und die
+  Seite nennt ihre Anzahl. Die Zahlen vergangener Tage enthalten keine Namen
+  und lassen sich deshalb nicht filtern: Mit einem Filter zeigt die Seite den
+  heutigen Tag, ohne Diagramm. Die Adresse einer Seite enthält Zeitraum,
+  Filter und Sortierung, Sie können sie also aufheben. Einmal am Tag hält die Bridge
   fest, wie viele Konsolen was hatten, nach UTC-Tagen und ohne Namen. Diese
   Zahlen bleiben 400 Tage, auch wenn jemand die eigene Telemetrie beendet oder
   löscht, und die Seite der Person sagt das. In einer kleinen Gruppe lässt

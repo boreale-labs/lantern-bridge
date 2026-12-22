@@ -514,5 +514,17 @@
  "The consoles whose user agreed, in an app, to be counted on this server.": "Os consoles cuja pessoa aceitou, em um app, que fossem contados neste servidor.",
  "Consoles": "Consoles",
  "This address asks for something that cannot be read: here is the usual view.": "Este endereço pede algo que não dá para ler: esta é a visualização habitual.",
- "Telemetry is off: no console is counted any more.": "A telemetria está desativada: nenhum console é mais contado."
+ "Telemetry is off: no console is counted any more.": "A telemetria está desativada: nenhum console é mais contado.",
+ "Remove this filter: {filter}": "Remover este filtro: {filter}",
+ "There is no room for one more filter: remove one first.": "Não cabe mais nenhum filtro: remova um primeiro.",
+ "This filter cannot be read: write a version such as 23.0.1, or a whole number of days, 400 at most.": "Não foi possível ler este filtro: escreva uma versão como 23.0.1, ou um número inteiro de dias, no máximo 400.",
+ "System or app": "Sistema ou app",
+ "{count} of {total} consoles": "{count} de {total} consoles",
+ "Every filter has to be true.": "Todos os filtros precisam ser verdadeiros.",
+ "The filters judge what each console said last, whatever the period.": "Os filtros avaliam o que cada console disse por último, seja qual for o período.",
+ "Remove the filters": "Remover os filtros",
+ "No console answers these filters.": "Nenhum console responde a estes filtros.",
+ "consoles, of the {total} counted": "consoles, dos {total} contados",
+ "The days are counted without a name, so they cannot be filtered: these figures are those of today.": "Os dias são contados sem nenhum nome, então não podem ser filtrados: estes números são os de hoje.",
+ "See every console over time": "Ver todos os consoles ao longo do tempo"
 }

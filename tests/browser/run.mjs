@@ -52,6 +52,21 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     }
   });
 
+  await test(`${label}: a filter of the statistics is added, kept from page to page and removed`, size, async (page) => {
+    await page.goto(`${BASE}/statistics?days=7`);
+    await page.locator(".filters summary").click();
+    assert.ok(await noSideScroll(page), "the form scrolls sideways");
+    const form = page.locator(".choices form", { has: page.locator("input[value=received]") });
+    await form.getByRole("spinbutton").fill("12");
+    await form.getByRole("button", { name: "Add" }).click();
+    await page.waitForURL(/\/statistics\?days=7&filter=/);
+    await page.getByRole("link", { name: "Consoles", exact: true }).click();
+    await page.waitForURL(/\/statistics\/consoles\?days=7&filter=/);
+    assert.ok(await noSideScroll(page), "the filters scroll sideways");
+    await page.getByRole("link", { name: "Remove this filter: Received: in the last 12 days" }).click();
+    await page.waitForURL(/\/statistics\/consoles\?days=7$/);
+  });
+
   await test(`${label}: the library filters as you type`, size, async (page) => {
     await page.goto(`${BASE}/library`);
     await page.fill("#q", "harbor");
@@ -146,7 +161,7 @@ await test("desktop: the search shortcut", { width: 1280, height: 800 }, async (
 
 await test("light theme: the text of every page has an AA contrast", { width: 1200, height: 900 }, async (page) => {
   await page.context().addCookies([{ name: "lb_theme", value: "light", url: `${BASE}/` }]);
-  for (const path of ["", "library", "library?view=list", "library/0100AAAA00000000", "activity", "events", "devices", "pairings", "config", "sources", "logs", "diagnostic", "statistics", "statistics/consoles"]) {
+  for (const path of ["", "library", "library?view=list", "library/0100AAAA00000000", "activity", "events", "devices", "pairings", "config", "sources", "logs", "diagnostic", "statistics", "statistics/consoles", "statistics?field=firmware&op=ge&value=23.0.1", "statistics?field=firmware&op=ge&value=no"]) {
     await page.goto(`${BASE}/${path}`);
     const bad = await page.evaluate(() => {
       const lum = (c) => { const a = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]; };

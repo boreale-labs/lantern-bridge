@@ -446,8 +446,15 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   periode (7, 30 of 90 dagen, of twee datums), desgewenst vergeleken met de
   periode ervoor. *Consoles* toont ze één voor één, gesorteerd op elke kolom,
   als er ook met tonen is ingestemd; van de andere zegt de pagina alleen
-  hoeveel het er zijn. Het adres van een pagina bevat de periode en de
-  volgorde, dus u kunt het bewaren. Eén keer per dag noteert de bridge hoeveel
+  hoeveel het er zijn. Filters maken beide pagina's smaller: een model, een
+  versie van het systeem of van een app, een spel dat wel of niet is
+  geïnstalleerd, hoe lang geleden een console iets liet horen. Elk cijfer van
+  vandaag opent de consoles erachter. Een filter beoordeelt wat elke console
+  het laatst zei, en een console die het niet zei, wordt nooit gekozen; de
+  pagina zegt hoeveel dat er zijn. De tellingen van voorbije dagen noemen
+  niemand en zijn dus niet te filteren: met een filter toont de pagina
+  vandaag, zonder grafiek. Het adres van een pagina bevat de periode, de
+  filters en de volgorde, dus u kunt het bewaren. Eén keer per dag noteert de bridge hoeveel
   consoles wat hadden, per UTC-dag en zonder enige naam. Deze tellingen
   blijven 400 dagen, ook wanneer iemand de eigen telemetrie stopt of wist, en
   de pagina van die persoon zegt dat. In een kleine groep is toch te raden van
