@@ -40,6 +40,7 @@ def build(role: str | None, developer: bool, _: Callable[..., str]) -> Menu:
         Entry("accounts", _("Accounts"), "/admin/accounts"),
         Entry("messages", _("Messages"), "/admin/messages"),
         Entry("app-backups", _("App backups"), "/admin/app-backups"),
+        Entry("telemetry", _("Telemetry"), "/admin/telemetry"),
         Entry("operators", _("Operators"), "/admin/operators"),
         Entry("sessions", _("Sessions"), "/admin/sessions"),
         Entry("invitations", _("Invitations"), "/admin/invitations"),

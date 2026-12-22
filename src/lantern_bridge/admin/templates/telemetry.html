@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Telemetry") }}{% endblock %}
+{% block body %}
+<h1>{{ _("Telemetry") }}</h1>
+<p class="lede">{{ _("What the consoles say of themselves, once the person who uses them agreed to it in an app. They can see it, stop it and erase it at any time.") }}</p>
+{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
+{% if not usable %}<p class="error" role="alert">{{ _("What the consoles sent cannot be read, or comes from a newer version of the bridge: nothing is taken. The log says more.") }}</p>
+{% elif not on %}<p class="note" role="status">{{ _("Telemetry is off: no console is asked, and nothing is taken.") }} {% if can("/admin/config") %}<a href="/admin/config#telemetry">{{ _("Settings") }}</a>{% endif %}</p>
+{% if kept %}<form method="post" action="/admin/telemetry/erase" class="card">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <p class="muted">{{ _("What was sent before is still kept, and nobody but its owners sees it. It goes {days} days after a console's last sending, or now.", days=plan.days) }}</p>
+  {% if can("/admin/telemetry/erase", "POST") %}<button class="danger" data-confirm="{{ _('Erase what every console sent? It cannot be undone.') }}">{{ _("Erase it all now") }}</button>{% endif %}
+</form>{% endif %}
+{% elif sheets %}
+<div class="scroll"><table>
+  <thead><tr><th>{{ _("Console") }}</th><th>{{ _("Model") }}</th><th>{{ _("Firmware") }}</th><th>{{ _("Modified system") }}</th><th>{{ _("Games") }}</th><th>{{ _("Received") }}</th></tr></thead>
+  <tbody>
+  {% for s in sheets %}<tr><td><a href="/admin/telemetry/{{ s.user }}/{{ s.console }}"><strong>{{ s.user }}</strong> · {{ s.device }}</a></td><td>{{ s.model or "–" }}</td><td>{{ s.version or "–" }}</td><td>{% if s.custom %}{{ s.custom }}{% if s.custom_version %} {{ s.custom_version }}{% endif %}{% else %}–{% endif %}</td><td>{{ s.installed if s.installed is not none else "–" }}</td><td>{{ s.received | stamp }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p class="empty card">{{ _("No console shares anything yet. An app that can asks its user once, on the console: nothing is sent before they agree.") }}</p>{% endif %}
+{% if usable and on %}<p class="muted">{{ _("The bridge asks for:") }} {% for s in plan.sections %}{{ _(words[s]) }}{% if not loop.last %}, {% endif %}{% endfor %}.{% if can("/admin/config") %} <a href="/admin/config#telemetry">{{ _("Settings") }}</a>{% endif %}</p>
+<p class="dim small">{{ _("Kept until its owner stops it, the device is revoked, the account is deleted, or {days} days pass without news. The bridge's own backup does not hold it.", days=plan.days) }}</p>{% endif %}
+{% endblock %}

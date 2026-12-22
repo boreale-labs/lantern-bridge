@@ -45,6 +45,14 @@ NEWS = (
         "App backups",
         lambda config: config.app_backups.enabled,
     ),
+    New(
+        "telemetry",
+        "New: people can share what their console says of itself with you (system, games, homebrew, play time). It is "
+        "on, and nothing is sent before they agree. You can turn it off in the settings.",
+        "/admin/telemetry",
+        "Telemetry",
+        lambda config: config.telemetry.enabled,
+    ),
 )
 
 

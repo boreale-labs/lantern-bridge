@@ -143,5 +143,5 @@ def test_the_bridge_reaches_lantern_core(bridge: tuple[str, Path]) -> None:
     print(result.stdout)
     assert result.returncode == 0, "\n".join(line for line in result.stdout.splitlines() if line.startswith("FAIL"))
     reached = next(line for line in result.stdout.splitlines() if line.startswith("Levels reached"))
-    for level in ("Lantern Core", "+titles", "+homebrew", "+account", "+messages", "+app_backups"):
+    for level in ("Lantern Core", "+titles", "+homebrew", "+account", "+messages", "+app_backups", "+telemetry"):
         assert level in reached, reached

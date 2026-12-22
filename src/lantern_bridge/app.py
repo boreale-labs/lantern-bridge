@@ -39,6 +39,7 @@ from lantern_bridge.metrics import render
 from lantern_bridge.reload import Reloadable
 from lantern_bridge.runtime import Runtime
 from lantern_bridge.sources.certificates import Guard
+from lantern_bridge.telemetry import open_telemetry, settings_of, sweeper
 from lantern_bridge.traffic import TrafficMiddleware
 from lantern_bridge.upstream import BridgeLibrary
 
@@ -114,7 +115,15 @@ def _build(
     library = BridgeLibrary(base="/api/lantern")
     runtime = Runtime(config, state_dir, library, config_path=config_path, certificates=guard)
     backups = open_app_backups(state_dir, config.app_backups)
-    accounts = BridgeAccounts(state_dir / "accounts.sqlite3", people, runtime.diary, open_messages(state_dir), backups)
+    telemetry = open_telemetry(state_dir)
+    accounts = BridgeAccounts(
+        state_dir / "accounts.sqlite3",
+        people,
+        runtime.diary,
+        open_messages(state_dir),
+        backups,
+        telemetry=telemetry,
+    )
     kept = config.messages
     messages = accounts.messages if kept.enabled else None
     app = FastAPI(title="lantern-bridge", docs_url=None, redoc_url=None, openapi_url=None)
@@ -138,6 +147,8 @@ def _build(
         app_backups=backups,
         app_backups_mode="off" if backups is None else "open" if config.app_backups.enabled else "closed",
         app_backup_limits=limits_of(config.app_backups),
+        telemetry=telemetry,
+        telemetry_settings=settings_of(config.telemetry) if telemetry is not None else None,
         motd=config.motd,
         activity=runtime.diary if runtime.diary.on else None,
         activity_days=runtime.diary.days,
@@ -157,7 +168,9 @@ def _build(
     runtime.traffic.identify = identify
     accounts.listen(runtime)
     if accounts.messages is not None:
-        runtime.tidy = partial(accounts.messages.tidy, kept.days)
+        runtime.tidy.append(partial(accounts.messages.tidy, kept.days))
+    if lantern.telemetry is not None:
+        runtime.tidy.append(sweeper(lantern.telemetry))
     if messages is not None:
         runtime.messages = messages
         # the operators learn that somebody wrote, and from which device; the text stays in the conversation

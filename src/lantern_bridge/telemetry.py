@@ -1,0 +1,325 @@
+# SPDX-FileCopyrightText: 2026 JigSawFr
+# SPDX-License-Identifier: MIT
+"""What the consoles say of themselves once their user agreed (Lantern spec § 5.10), as the bridge keeps and shows it.
+
+The SDK does the protocol, the agreement and the file (``telemetry.sqlite3``, ``schema`` 1). This adds the bridge's
+settings, what erases it from the command line, and what the pages show: `Sheet`, one console read from the documents
+of its apps.
+
+The bridge makes one use of telemetry today, ``view``: the people who run it see a console's sheet. A use is announced
+only by the version that makes it. The documents go to no log, and the file is not in the bridge's own backup: a
+restoration would bring back what somebody erased.
+"""
+
+from __future__ import annotations
+
+import logging
+import sqlite3
+import time
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, field
+from datetime import timedelta
+from pathlib import Path
+
+from lantern._base import DocumentError, JSONObject
+from lantern.homebrew import packages_of
+from lantern.models import Telemetry, TelemetryApp, TelemetryPlay
+from lantern.server.sqlite_telemetry import SqliteTelemetry, TelemetrySchemaError
+from lantern.server.telemetry import StoredTelemetry, TelemetryRecords, TelemetrySettings
+from lantern.telemetry import SECTIONS, week_of, week_start
+
+from lantern_bridge.config import TelemetryPlan
+from lantern_bridge.library import Projection
+
+log = logging.getLogger("lantern_bridge.telemetry")
+
+FILE = "telemetry.sqlite3"
+#: What the bridge does with it: a use joins this list with the page that makes it.
+USES = ("view",)
+_SWEEP = 3600.0
+_WEEKS = 4  # how many weeks of play a sheet adds up
+#: The words of the pages for what a document holds (translated there).
+SECTION_NAMES = {"system": "System", "apps": "Games", "homebrew": "Homebrew", "play": "Play time"}
+MODELS = {
+    "switch": "Switch",
+    "switch-lite": "Switch Lite",
+    "switch-oled": "Switch OLED",
+    "switch-2": "Switch 2",
+}
+CUSTOM = {"atmosphere": "Atmosphère"}
+
+
+def settings_of(plan: TelemetryPlan) -> TelemetrySettings:
+    """What the SDK holds to, and tells the apps. Off, no use is offered: what is kept can still be erased."""
+    return TelemetrySettings(sections=plan.sections, uses=USES if plan.enabled else (), days=plan.days)
+
+
+def open_telemetry(state_dir: Path) -> SqliteTelemetry | None:
+    """The store; None, and the file left alone, when a newer bridge wrote it or it cannot be read."""
+    try:
+        return SqliteTelemetry(state_dir / FILE)
+    except TelemetrySchemaError as error:
+        log.warning("telemetry is off: %s", error)
+    except (OSError, sqlite3.Error) as error:
+        log.warning("telemetry is off: %s cannot be used (%s)", FILE, type(error).__name__)
+    return None
+
+
+def sweeper(records: TelemetryRecords) -> Callable[[], None]:
+    """What erases the entries that are too old, once an hour at most, also when nobody reads them."""
+    last: float | None = None
+
+    def sweep() -> None:
+        nonlocal last
+        if last is None or time.monotonic() - last >= _SWEEP:
+            last = time.monotonic()
+            records.sweep()
+
+    return sweep
+
+
+def erase_all(records: TelemetryRecords) -> int:
+    """Erases what every console sent, and says how many entries that was. It is the server's doing, not a person's
+    refusal: their agreement is not marked as ended."""
+    with records._lock:  # the SDK calls the store under it
+        entries = records.store.entries()
+        for entry in entries:
+            records.store.drop(entry.key)
+    return len(entries)
+
+
+# -- one console, for a page ------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class Item:
+    """A game or a homebrew of a console. `version` is what is installed there, None when it is not known; `newer` the
+    version this server has beyond it; `known` whether the server has the thing at all."""
+
+    id: str
+    name: str | None
+    version: str | None = None
+    newer: str | None = None
+    known: bool = False
+    addons: int = 0
+    minutes: int | None = None
+    manual: bool = False  # copied to the card by hand
+
+
+@dataclass(slots=True)
+class Sheet:
+    """A console as its apps describe it: each section from the last document that has it."""
+
+    entries: list[StoredTelemetry]  # one for each app, the last received first
+    apps: dict[str, tuple[str, str]] = field(default_factory=dict)  # homebrew id -> the app's name and version
+    model: str | None = None
+    version: str | None = None
+    custom: str | None = None
+    custom_version: str | None = None
+    modules: list[tuple[str, str | None]] = field(default_factory=list)
+    games: list[Item] | None = None  # None: no app says which; played ones alone when `listed` is false
+    listed: bool = False  # an app says which games are installed
+    homebrew: list[Item] | None = None
+    minutes: int | None = None  # played in `weeks`; None: not known
+    weeks: int = 0
+    partial: bool = False  # one of these weeks is not covered whole
+    refused: list[str] = field(default_factory=list)
+    unknown: list[str] = field(default_factory=list)  # neither sent nor refused
+
+    @property
+    def user(self) -> str:
+        return self.entries[0].user
+
+    @property
+    def console(self) -> str:
+        return self.entries[0].console
+
+    @property
+    def received(self) -> str:
+        return self.entries[0].received
+
+    @property
+    def device(self) -> str:
+        return ", ".join(dict.fromkeys(e.device for e in self.entries))
+
+    @property
+    def installed(self) -> int | None:
+        return sum(1 for g in self.games or () if g.version is not None) if self.listed else None
+
+
+def _is_update(app_id: str, title_id: str) -> bool:
+    """Whether what is merged into a game's file is its update, and not one of its add-ons."""
+    try:
+        return int(app_id, 16) == int(title_id, 16) + 0x800
+    except ValueError:
+        return False
+
+
+class Shelf:
+    """What the library has and how it names things, for the sheets of one page."""
+
+    def __init__(self, projection: Projection, wanted: Iterable[str]) -> None:
+        self.projection = projection
+        titles = set(wanted)
+        self.latest: dict[str, tuple[int, str]] = {}
+        for app in projection.library.apps():
+            if app.title_id not in titles:
+                continue
+            held = [(app.version_code, app.version_name)] if app.type in ("base", "update") else []
+            held += [(o.version_code, None) for o in app.includes or () if _is_update(o.app_id, app.title_id)]
+            for code, name in held:
+                if code >= self.latest.get(app.title_id, (-1, ""))[0]:
+                    self.latest[app.title_id] = code, name or f"v{code}"
+        self.homebrew = {entry.id: entry for entry in projection.library.homebrew(())}
+
+    def title(self, title_id: str) -> str | None:
+        sheet, atlas = self.projection.title(title_id), self.projection.atlas
+        if sheet is not None and sheet.name:
+            return sheet.name
+        return atlas.title_name(title_id) if atlas is not None else None
+
+
+def _weeks(play: TelemetryPlay) -> list[str]:
+    """The last weeks the document covers, four at most."""
+    first, last = week_start(play.first_week), week_start(play.last_week)
+    if first is None or last is None:
+        return []
+    days = [last - timedelta(weeks=n) for n in range(_WEEKS)]
+    return [week_of(day) for day in days if day >= first]
+
+
+def _games(apps: Sequence[TelemetryApp], played: dict[str, int] | None, shelf: Shelf) -> list[Item]:
+    here: dict[str, list[TelemetryApp]] = {}
+    for app in apps:
+        here.setdefault(app.title_id, []).append(app)
+    items = []
+    for title_id in dict.fromkeys((*here, *(t for t, n in (played or {}).items() if n))):
+        found = here.get(title_id, [])
+        top = max((a for a in found if a.type in ("base", "update")), key=lambda a: a.version_code, default=None)
+        latest = shelf.latest.get(title_id)
+        items.append(
+            Item(
+                id=title_id,
+                name=shelf.title(title_id),
+                version=(top.version_name or f"v{top.version_code}") if top is not None else None,
+                newer=latest[1] if latest and top is not None and latest[0] > top.version_code else None,
+                known=latest is not None and top is not None,
+                addons=sum(1 for a in found if a.type == "dlc"),
+                minutes=played.get(title_id, 0) if played is not None else None,
+            )
+        )
+    return sorted(items, key=lambda i: (-(i.minutes or 0), (i.name or i.id).casefold(), i.id))
+
+
+def _homebrew(document: Telemetry, shelf: Shelf) -> list[Item]:
+    items = []
+    for entry in document.homebrew or ():
+        ours = shelf.homebrew.get(entry.id) if entry.id else None
+        # Two versions are compared by their build alone: their texts have no order of their own.
+        older = ours is not None and bool(packages_of(ours)) and entry.build is not None and entry.build < ours.build
+        items.append(
+            Item(
+                id=entry.id or "",
+                name=entry.name or (ours.name if ours is not None else None),
+                version=entry.version or (str(entry.build) if entry.build is not None else None),
+                newer=ours.version if ours is not None and older else None,
+                known=ours is not None and entry.build is not None,
+                manual=entry.source == "manual",
+            )
+        )
+    return sorted(items, key=lambda i: (i.name or i.id).casefold())
+
+
+def sheet(
+    kept: Sequence[tuple[StoredTelemetry, Telemetry]], projection: Projection, wanted: Sequence[str] = SECTIONS
+) -> Sheet:
+    """One console from what its apps sent, the last received first. `wanted`: the sections the server asks for."""
+    out = Sheet([entry for entry, _ in kept])
+    out.apps = {entry.homebrew: (doc.app.name, doc.app.version) for entry, doc in kept}
+
+    def last(section: str) -> Telemetry | None:
+        return next((doc for _, doc in kept if getattr(doc, section) is not None), None)
+
+    if (found := last("system")) is not None and (system := found.system) is not None:
+        out.model = MODELS.get(system.model, system.model) if system.model else None
+        out.version = system.version
+        if system.custom is not None:
+            out.custom = CUSTOM.get(system.custom.name, system.custom.name)
+            out.custom_version = system.custom.version
+        out.modules = [(m.name, m.version) for m in system.modules or ()]
+    played: dict[str, int] | None = None
+    if (found := last("play")) is not None and found.play is not None:
+        weeks = _weeks(found.play)
+        played = {t.title_id: sum(t.weeks.get(w, 0) for w in weeks) for t in found.play.titles}
+        out.minutes, out.weeks = sum(played.values()), len(weeks)
+        out.partial = bool(set(weeks) & set(found.play.partial or ()))
+    listed = last("apps")
+    apps = listed.apps or [] if listed is not None else []
+    shelf = Shelf(projection, {a.title_id for a in apps})
+    if listed is not None or played is not None:
+        out.games, out.listed = _games(apps, played, shelf), listed is not None
+    if (found := last("homebrew")) is not None:
+        out.homebrew = _homebrew(found, shelf)
+    missing = [s for s in wanted if last(s) is None]
+    said = {s for entry, _ in kept for s in (*entry.refused, *entry.stopped)}
+    out.refused = [s for s in missing if s in said]
+    out.unknown = [s for s in missing if s not in said]
+    return out
+
+
+def _read(document: JSONObject) -> Telemetry | None:
+    try:
+        return Telemetry.from_json(document)
+    except DocumentError:  # a file somebody edited
+        return None
+
+
+def consoles(
+    records: TelemetryRecords,
+    projection: Projection,
+    use: str,
+    *,
+    user: str | None = None,
+    console: str | None = None,
+) -> list[Sheet]:
+    """The consoles this use is in effect for, the last heard first: every one, those of an account, or one. Two apps
+    of one console are one sheet."""
+    kept: dict[tuple[str, str], list[tuple[StoredTelemetry, Telemetry]]] = {}
+    for entry in records.entries(user, use=use):
+        if console not in (None, entry.console):
+            continue
+        document = records.document(*entry.key, use=use)
+        if document is not None and (read := _read(document)) is not None:
+            kept.setdefault((entry.user, entry.console), []).append((entry, read))
+    return [sheet(some, projection, records.settings.sections) for some in kept.values()]
+
+
+# -- for the account itself ---------------------------------------------------------
+
+
+def without_hidden(document: JSONObject, hides: Callable[[str], bool]) -> JSONObject:
+    """A document without the games the account's age limit hides (L-5.10-26)."""
+
+    def shown(games: object) -> list[JSONObject]:
+        listed = games if isinstance(games, list) else []
+        return [g for g in listed if isinstance(g, dict) and not hides(str(g.get("title_id")))]
+
+    out = dict(document)
+    if "apps" in out:
+        out["apps"] = [*shown(out["apps"])]
+    if isinstance(play := out.get("play"), dict):
+        out["play"] = {**play, "titles": [*shown(play.get("titles"))]}
+    return out
+
+
+def own(
+    records: TelemetryRecords, projection: Projection, user: str, hides: Callable[[str], bool]
+) -> list[tuple[StoredTelemetry, Sheet]]:
+    """What an account's consoles sent, app by app, as its person reads it before erasing any of it."""
+    out = []
+    for entry in records.entries(user):
+        document = records.document(*entry.key)
+        read = _read(without_hidden(document, hides)) if document is not None else None
+        if read is not None:
+            out.append((entry, sheet([(entry, read)], projection, records.settings.sections)))
+    return out

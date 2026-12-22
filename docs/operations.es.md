@@ -367,10 +367,10 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   puede abrir: dígaselo a quienes usan el servidor.
 - **Una copia de sus datos.** *Descargar una copia*, en su página, da todo lo
   que el puente guarda sobre la cuenta en un archivo ZIP: dispositivos,
-  actividad, mensajes, solicitudes, copias de partidas y copias de apps. No
-  contiene contraseñas ni códigos, ni nombra a ningún operador. Sí contiene la
-  última dirección de red de cada dispositivo, y todas las personas que
-  comparten la cuenta pueden descargarlo.
+  actividad, mensajes, solicitudes, copias de partidas, copias de apps y
+  telemetría. No contiene contraseñas ni códigos, ni nombra a ningún operador.
+  Sí contiene la última dirección de red de cada dispositivo, y todas las
+  personas que comparten la cuenta pueden descargarlo.
 - **En la consola.** Una app Lantern que pide el permiso `account` muestra la
   misma cuenta, los mismos dispositivos y la misma actividad, y puede borrar la
   actividad. *Completo* e *Infantil* tienen este permiso; *Invitado* no. Un
@@ -434,6 +434,32 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   copie usted esa carpeta, con el puente detenido, si las quiere tras una
   restauración en una máquina nueva. Nadie puede ayudar a quien perdió la
   clave: solo su app la tiene.
+
+### Telemetría
+
+- **Qué es.** Una consola puede hablarle de sí misma: su sistema, los juegos y
+  el homebrew instalados, y el tiempo de juego por semana. Una app que habla
+  Lantern lo pregunta antes a la persona, en la consola, parte por parte, y no
+  envía nada antes de su acuerdo. Está activada por defecto; mientras ninguna
+  app lo pregunte, *Telemetría* está vacía.
+- **Quién la ve.** Usted y los gestores, en *Telemetría* y en la página del
+  dispositivo, con el nombre de la cuenta y el del dispositivo. Cada persona
+  ve en `/account/telemetry` lo que enviaron sus consolas, y lo detiene allí:
+  una parte, una app o todo. Lo que se detiene se borra aquí de inmediato.
+- **Ajustes.** `[telemetry]` contiene `enabled`, `sections` (`system`, `apps`,
+  `homebrew`, `play`: el puente no pide nada más, y una parte que se quita se
+  borra para todas las consolas) y `days` (180 por defecto, de 30 a 366: lo
+  que envió una consola se borra pasado ese plazo desde su último envío).
+- **Desactivarla.** Con `enabled = false`, no se pregunta a ninguna consola y
+  no se acepta nada nuevo. Lo guardado ya no se le muestra; sus dueños aún
+  pueden borrarlo, y un administrador puede borrarlo todo desde *Telemetría*.
+- **Borrado y copia de seguridad.** Revocar un dispositivo o cerrar su sesión
+  borra lo que envió, y eliminar una cuenta borra todo lo suyo. Está en
+  `telemetry.sqlite3`, que la copia de seguridad del puente no contiene.
+- **Si su servidor está abierto a personas que no conoce,** usted es
+  responsable de lo que guarda sobre ellas, y la ley puede darles derechos (el
+  RGPD, en Europa). Dígales quién administra el servidor, por qué lee estos
+  datos y cuánto tiempo los guarda, y pida solo las partes que utiliza.
 
 ## 7. Vigilancia
 

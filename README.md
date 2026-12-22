@@ -34,6 +34,7 @@ A gateway that presents a library which does not speak [Lantern](https://github.
 - 👤 **Pages for each account** — a person signs in at `/account`, sees their devices and their activity, and approves a new device for themselves, without the administration. A Lantern app can show them the same on the console.
 - 💬 **Messages** — people write to whoever runs the server from their Lantern app or their page, and the administrators answer, or announce something to everyone.
 - 🗝️ **App backups** — the consoles' apps keep encrypted backups of their own settings and activity here. The bridge cannot read them; it shows who keeps how many, their size and their date.
+- 📊 **Telemetry, with their agreement** — a console can tell you its system, its games, its homebrew and its play time by week. Its app asks first, and the person sees, stops and erases what was sent.
 - 🖥️ **A small web interface** — status of the sources and of the hashing queue, devices to approve, live logs, configuration.
 - 📡 **Found on its own** — on the local network the bridge answers Lantern's discovery datagram (UDP 47115) and announces itself with DNS-SD (`_lantern._tcp`), so a console or a phone lists it without an address typed.
 - 🛡️ **Distrustful of its upstream** — it follows no URL outside the origin it was configured with, and caps what it reads.
@@ -219,7 +220,7 @@ What an administrator types is trusted: a source's address, the webhook and the 
 
 A `.nup` of a RomM or of a Tinfoil shop is the same app, checked the same way: its header is read with range requests, then the file is hashed and relayed like any other of that shop. It is listed on the same page; until its header is read, and when it is refused, *Library › Ignored files* says so with the reason. A NUP split into parts is only read in a folder. Ownfoil and AeroFoil do not list NUP files.
 
-**Backup.** *Settings › Backup* downloads a zip, and `lantern-bridge backup -o file.zip` writes one (the bridge may run): the settings (`config.toml`, no secret in it: passwords are read from the environment) with the logo the pages keep, the index with the hashes already computed and the activity history. Pairings are not in it, so a device pairs again, and neither are the messages nor the app backups. To restore, stop the bridge and run `lantern-bridge restore file.zip` (in a container, with the file in the `./config` volume: `docker run --rm -v ./config:/config lantern-bridge restore file.zip`); it refuses an archive of a newer schema, and keeps what it replaces beside it as `.before-restore`.
+**Backup.** *Settings › Backup* downloads a zip, and `lantern-bridge backup -o file.zip` writes one (the bridge may run): the settings (`config.toml`, no secret in it: passwords are read from the environment) with the logo the pages keep, the index with the hashes already computed and the activity history. Pairings are not in it, so a device pairs again, and neither are the messages, the app backups nor the telemetry. To restore, stop the bridge and run `lantern-bridge restore file.zip` (in a container, with the file in the `./config` volume: `docker run --rm -v ./config:/config lantern-bridge restore file.zip`); it refuses an archive of a newer schema, and keeps what it replaces beside it as `.before-restore`.
 
 **Scheduled backup.** Off by default, because it writes to the disk: turn it on in *Settings › Scheduled backup*, or in `config.toml`:
 
@@ -333,7 +334,7 @@ tls_certificate = "/certs/fullchain.pem"   # the PEM file, or instead the SHA-25
 - With OpenID Connect, register `<public_url>/account/login/oidc/callback` as well at the provider. The person is linked by the provider's own identifier when they use the link, so a name given again to somebody else does not open the account.
 - A Lantern app shows the same on the console: the account, its devices and its activity, which it can erase (Lantern spec § 5.8). It needs the right `account`, in the presets *Full* and *Child*, not in *Guest*; a device paired before its app asked for it pairs again. A device that signs itself out loses its access on the server at once, whatever its rights.
 - The activity holds the devices paired and signed out, the downloads (with their titles), the save backups and the requests, for 30 days. For each download it also keeps the versions and when each was last downloaded, which goes with it. It holds no address. The person can erase it, everybody who shares the account sees the same list, and deleting the account erases it. The administration pages do not show it, but it is a file on your machine (`diary.sqlite3`), and the page tells people so.
-- *Download a copy*, on the account's page, gives its person everything the bridge keeps about the account: a ZIP with `account.json` (a versioned document: devices, activity with the versions, messages, requests, the journal's lines about it), the save backups and the app backups, still encrypted. No password, token or code is in it, nor anybody else's data or an operator's name. It holds the last network address of each device; everybody who shares the account can download it. [What each part holds](docs/account-export.md).
+- *Download a copy*, on the account's page, gives its person everything the bridge keeps about the account: a ZIP with `account.json` (a versioned document: devices, activity with the versions, messages, requests, the journal's lines about it), the save backups, the app backups, still encrypted, and the last telemetry of its consoles. No password, token or code is in it, nor anybody else's data or an operator's name. It holds the last network address of each device; everybody who shares the account can download it. [What each part holds](docs/account-export.md).
 
 ```toml
 [account_pages]
@@ -372,6 +373,20 @@ kept = 10            # of each app on each console: the oldest goes (1 to 100)
 device_mib = 128     # what one console keeps, all its apps together
 account_mib = 256    # what one account keeps, all its consoles together
 account_kept = 200   # and how many (1 to 5000)
+```
+
+**Telemetry.** A console can say things of itself to the server (Lantern spec § 5.10): its system, the games and the homebrew installed, the time played by week. An app asks its user on the console first, part by part, and sends nothing before they agree. *Telemetry*, in the administration, shows what each console said last, and so does the page of its device: the managers and the administrators see it, a read-only operator does not.
+
+- The person sees at `/account/telemetry` what was sent, word for word, and stops there one part, one app or everything. What is stopped is erased at once, and the app has to ask again. The right is `account`, in the presets *Full* and *Child*.
+- The bridge asks to *see* it, and for nothing else. What an app did not say reads as not known, and what the person kept to themselves as not shared.
+- Turned off, no console is asked and nothing is taken. What is kept stays hidden from the operators; its owners can erase it, or an administrator erases it all from *Telemetry*.
+- It is in `telemetry.sqlite3`, for the bridge's user only. It is erased `days` days after a console's last sending, with the device, and with the account. It is in the person's *Download a copy*, never in the logs nor in the bridge's backup.
+
+```toml
+[telemetry]
+enabled = true                                    # false: the apps are told nothing of it
+sections = ["system", "apps", "homebrew", "play"] # what the bridge asks for; one taken out is erased
+days = 180                                        # without news of a console (30 to 366)
 ```
 
 **Message of the day.** *Settings › Server* (`motd`) sets a short text the Lantern apps show in their catalog. Anyone who reaches the server can read it, without pairing.

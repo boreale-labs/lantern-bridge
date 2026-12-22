@@ -351,10 +351,10 @@ primeira leitura e pelo primeiro pareamento. Depois:
   usa o servidor.
 - **Uma cópia dos seus dados.** *Baixar uma cópia*, na página da pessoa, dá
   tudo o que a ponte guarda sobre a conta em um arquivo ZIP: dispositivos,
-  atividade, mensagens, solicitações, backups de saves e backups de apps. Não
-  contém senhas nem códigos, nem nomeia nenhum operador. Contém o último
-  endereço de rede de cada dispositivo, e todas as pessoas que compartilham a
-  conta podem baixá-lo.
+  atividade, mensagens, solicitações, backups de saves, backups de apps e
+  telemetria. Não contém senhas nem códigos, nem nomeia nenhum operador.
+  Contém o último endereço de rede de cada dispositivo, e todas as pessoas que
+  compartilham a conta podem baixá-lo.
 - **No console.** Um app Lantern que pede a permissão `account` mostra a mesma
   conta, os mesmos dispositivos e a mesma atividade, e pode apagar a atividade.
   *Completo* e *Criança* têm essa permissão; *Convidado* não. Um dispositivo
@@ -414,6 +414,33 @@ primeira leitura e pelo primeiro pareamento. Depois:
   backup da ponte não os contém: copie essa pasta você mesmo, com a ponte
   parada, se quiser tê-los depois de uma restauração em uma máquina nova.
   Ninguém pode ajudar quem perdeu a chave: só o app a tem.
+
+### Telemetria
+
+- **O que é.** Um console pode falar de si mesmo para você: o sistema, os
+  jogos e o homebrew instalados, e o tempo de jogo por semana. Um app que fala
+  Lantern pergunta primeiro à pessoa, no console, parte por parte, e não envia
+  nada antes do acordo dela. Vem ativada por padrão; enquanto nenhum app
+  perguntar, *Telemetria* fica vazia.
+- **Quem vê.** Você e os gerentes, em *Telemetria* e na página do dispositivo,
+  com o nome da conta e o do dispositivo. Cada pessoa vê em
+  `/account/telemetry` o que os seus consoles enviaram, e para por ali: uma
+  parte, um app ou tudo. O que é parado é apagado aqui na hora.
+- **Configurações.** `[telemetry]` contém `enabled`, `sections` (`system`,
+  `apps`, `homebrew`, `play`: a ponte não pede mais nada, e uma parte retirada
+  é apagada para todos os consoles) e `days` (180 por padrão, de 30 a 366: o
+  que um console enviou é apagado depois desse prazo, contado do último
+  envio).
+- **Desativar.** Com `enabled = false`, nada é pedido aos consoles e nada de
+  novo é aceito. O que estava guardado não é mais mostrado a você; os donos
+  ainda podem apagar, e um administrador pode apagar tudo em *Telemetria*.
+- **Apagar e backup.** Revogar ou desconectar um dispositivo apaga o que ele
+  enviou, e excluir uma conta apaga tudo o que é dela. Fica em
+  `telemetry.sqlite3`, que o backup da ponte não contém.
+- **Se o seu servidor é aberto a pessoas que você não conhece,** você é
+  responsável pelo que ele guarda sobre elas, e a lei pode dar direitos a elas
+  (a LGPD, no Brasil). Diga quem administra o servidor, por que você lê esses
+  dados e por quanto tempo os guarda, e peça apenas as partes que usa.
 
 ## 7. Monitoramento
 

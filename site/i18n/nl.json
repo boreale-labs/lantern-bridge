@@ -141,6 +141,8 @@
   "acc_msg_x": "Een speler schrijft u vanuit de eigen Lantern-app of de eigen pagina, en u antwoordt vanuit het beheer of kondigt iets aan iedereen aan. Uw meldingen zeggen wie heeft geschreven, nooit wat.",
   "acc_appbk_t": "Versleutelde app-back-ups",
   "acc_appbk_x": "De apps op de consoles bewaren op uw server een back-up van hun instellingen en activiteit, versleuteld op de console. U ziet de grootte en de datum, nooit de inhoud; de eigenaar haalt hem terug of wist hem.",
+  "acc_tel_t": "Wat de consoles melden, met instemming",
+  "acc_tel_x": "Een console kan uw server haar systeem, spellen, homebrew en speeltijd melden. De app vraagt het eerst, en de persoon ziet, stopt en wist wat is verzonden.",
   "acc_consoles_t": "Een pagina voor elke console",
   "acc_consoles_x": "Geef hem een naam, neem rechten weg, stel een eigen leeftijdsgrens in, zet hem een tijdje stil of trek hem in. Als een console koppelt, vergelijk dan de vingerafdruk van zijn sleutel met die op de console voordat u goedkeurt.",
   "acc_signin_t": "Uw eigen aanmelding",

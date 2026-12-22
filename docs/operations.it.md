@@ -369,10 +369,10 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   aprire: dillo a chi usa il server.
 - **Una copia dei propri dati.** *Scarica una copia*, nella loro pagina, dà
   tutto ciò che il bridge conserva sull'account in un file ZIP: dispositivi,
-  attività, messaggi, richieste, backup dei salvataggi e backup delle app. Non
-  contiene password né codici e non nomina alcun operatore. Contiene però
-  l'ultimo indirizzo di rete di ogni dispositivo, e chiunque condivida
-  l'account può scaricarlo.
+  attività, messaggi, richieste, backup dei salvataggi, backup delle app e
+  telemetria. Non contiene password né codici e non nomina alcun operatore.
+  Contiene però l'ultimo indirizzo di rete di ogni dispositivo, e chiunque
+  condivida l'account può scaricarlo.
 - **Sulla console.** Un'app Lantern che chiede il permesso `account` mostra lo
   stesso account, gli stessi dispositivi e la stessa attività, e può cancellare
   l'attività. *Completo* e *Bambino* hanno questo permesso, *Ospite* no. Un
@@ -435,6 +435,35 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   bridge, e il backup del bridge non li contiene: copi lei quella cartella, a
   bridge fermo, se li vuole dopo un ripristino su una nuova macchina. Nessuno
   può aiutare chi ha perso la chiave: ce l'ha solo la sua app.
+
+### Telemetria
+
+- **Che cos'è.** Una console può parlarle di sé: il suo sistema, i giochi e
+  gli homebrew installati e il tempo di gioco per settimana. Un'app che parla
+  Lantern lo chiede prima alla persona, sulla console, parte per parte, e non
+  invia nulla prima del suo consenso. È attiva per impostazione predefinita;
+  finché nessuna app lo chiede, *Telemetria* è vuota.
+- **Chi la vede.** Lei e i gestori, in *Telemetria* e nella pagina del
+  dispositivo, con il nome dell'account e quello del dispositivo. Ogni persona
+  vede in `/account/telemetry` ciò che le sue console hanno inviato e lo
+  interrompe lì: una parte, un'app o tutto. Ciò che viene interrotto è
+  cancellato qui subito.
+- **Impostazioni.** `[telemetry]` contiene `enabled`, `sections` (`system`,
+  `apps`, `homebrew`, `play`: il bridge non chiede altro, e una parte tolta
+  viene cancellata per tutte le console) e `days` (180 per impostazione
+  predefinita, da 30 a 366: ciò che una console ha inviato è cancellato
+  trascorso questo tempo dal suo ultimo invio).
+- **Disattivarla.** Con `enabled = false`, a nessuna console viene chiesto
+  nulla e nulla di nuovo viene accettato. Ciò che era conservato non le viene
+  più mostrato; i proprietari possono ancora cancellarlo, e un amministratore
+  può cancellare tutto da *Telemetria*.
+- **Cancellazione e backup.** Revocare o disconnettere un dispositivo cancella
+  ciò che ha inviato, ed eliminare un account cancella tutto ciò che è suo. Si
+  trova in `telemetry.sqlite3`, che il backup del bridge non contiene.
+- **Se il suo server è aperto a persone che non conosce,** lei è responsabile
+  di ciò che conserva su di loro, e la legge può dare loro dei diritti (il
+  GDPR, in Europa). Dica loro chi gestisce il server, perché legge questi dati
+  e per quanto tempo li conserva, e chieda solo le parti che usa.
 
 ## 7. Monitoraggio
 

@@ -309,6 +309,24 @@ APP_BACKUP_LIMITS = {
 }
 
 
+#: What a console may say of itself (Lantern spec § 5.10); the bridge asks for all of it unless told otherwise.
+TELEMETRY_SECTIONS = ("system", "apps", "homebrew", "play")
+
+
+@dataclass(slots=True)
+class TelemetryPlan:
+    """What the consoles may say of themselves, each only once its user agreed (see telemetry.py)."""
+
+    enabled: bool = True  # false: nothing is taken any more; what is kept can still be erased
+    sections: tuple[str, ...] = TELEMETRY_SECTIONS  # a section taken out is erased at once
+    days: int = 180  # without news of a console, before what it sent is erased
+    # Everything this version does not know, kept to be written back.
+    extra: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def table(self) -> dict[str, Any]:
+        return {**self.extra, "enabled": self.enabled, "sections": list(self.sections), "days": self.days}
+
+
 @dataclass(slots=True)
 class About:
     """What the server says of itself to anyone who reaches it, before any pairing (see about.py). Nothing unless the
@@ -386,6 +404,24 @@ def parse_app_backups(raw: object) -> AppBackups:
         raise ConfigError("`app_backups`: one backup fits in what a console keeps, and a console in its account")
     extra = {k: v for k, v in raw.items() if k != "enabled" and k not in APP_BACKUP_LIMITS}
     return AppBackups(enabled, **limits, extra=extra)
+
+
+def parse_telemetry(raw: object) -> TelemetryPlan:
+    if raw is None:
+        return TelemetryPlan()
+    if not isinstance(raw, dict):
+        raise ConfigError("`telemetry` must be a table")
+    enabled = raw.get("enabled", True)
+    if not isinstance(enabled, bool):
+        raise ConfigError("`telemetry.enabled` must be true or false")
+    sections = raw.get("sections", list(TELEMETRY_SECTIONS))
+    if not isinstance(sections, list) or not sections or any(s not in TELEMETRY_SECTIONS for s in sections):
+        raise ConfigError(f"`telemetry.sections` must list one or more of {', '.join(TELEMETRY_SECTIONS)}")
+    days = raw.get("days", TelemetryPlan().days)
+    if isinstance(days, bool) or not isinstance(days, int) or not 30 <= days <= 366:
+        raise ConfigError("`telemetry.days` must be a number from 30 to 366")
+    extra = {k: v for k, v in raw.items() if k not in ("enabled", "sections", "days")}
+    return TelemetryPlan(enabled, tuple(s for s in TELEMETRY_SECTIONS if s in sections), days, extra)
 
 
 def parse_account_pages(raw: object) -> AccountPages:
@@ -480,6 +516,7 @@ class Config:
     account_pages: AccountPages = field(default_factory=AccountPages)
     messages: Messages = field(default_factory=Messages)
     app_backups: AppBackups = field(default_factory=AppBackups)
+    telemetry: TelemetryPlan = field(default_factory=TelemetryPlan)
     # Sign-in through a trusted proxy or an OpenID Connect provider; None: the operators' passwords only.
     sign_in: SignIn | None = None
     # Megabytes free on the volume of the state below which the health says to look (it fails below 20).
@@ -546,6 +583,7 @@ class Config:
         data["account_pages"] = self.account_pages.table()
         data["messages"] = self.messages.table()
         data["app_backups"] = self.app_backups.table()
+        data["telemetry"] = self.telemetry.table()
         if self.sign_in is not None:
             data["sign_in"] = deepcopy(self.sign_in.table)
         if self.webhook is not None:
@@ -867,6 +905,7 @@ def _parse(data: dict[str, Any]) -> Config:
         "account_pages",
         "messages",
         "app_backups",
+        "telemetry",
         "sign_in",
         "webhook",
         "notify",
@@ -938,6 +977,7 @@ def _parse(data: dict[str, Any]) -> Config:
     account_pages = parse_account_pages(data.get("account_pages"))
     messages = parse_messages(data.get("messages"))
     app_backups = parse_app_backups(data.get("app_backups"))
+    telemetry = parse_telemetry(data.get("telemetry"))
     sign_in = parse_sign_in(data.get("sign_in"), trusted_proxies)
     webhook = parse_webhook(data.get("webhook"))
     notify = parse_webhook(data.get("notify"), "notify")
@@ -1044,6 +1084,7 @@ def _parse(data: dict[str, Any]) -> Config:
         account_pages=account_pages,
         messages=messages,
         app_backups=app_backups,
+        telemetry=telemetry,
         sign_in=sign_in,
         update_check=update_check,
         announce=announce,

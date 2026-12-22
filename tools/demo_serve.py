@@ -14,7 +14,7 @@ import os
 import sys
 import tempfile
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import uvicorn
@@ -118,6 +118,7 @@ def people(app) -> None:  # type: ignore[no-untyped-def]
             diary.flush()
     app_backups(app)
     lantern = app.state.admin_pages.lantern
+    telemetry(app)
     for user, device, text in (
         ("mia", "Kids room", "Can I have Tidepool Racers on my console too?"),
         ("noah", "Travel Lite", "Kite Valley stops at the second level since its update."),
@@ -159,6 +160,109 @@ def app_backups(app) -> None:  # type: ignore[no-untyped-def]
             ),
             data,
         )
+
+
+def telemetry(app) -> None:  # type: ignore[no-untyped-def]
+    """What made-up consoles say of themselves, as their apps would send it."""
+    records, now = app.state.admin_pages.lantern.telemetry, datetime.now(UTC)
+    devices = {(d.user, d.device): d.id for d in app.state.accounts.devices()}
+
+    def week(back: int) -> str:
+        year, number, _ = (now - timedelta(weeks=back)).isocalendar()
+        return f"{year}-W{number:02d}"
+
+    def app_of(number: int, code: int = 0, name: str = "") -> list[dict[str, object]]:
+        title = f"0100ABCD{number:04X}0000"
+        base: dict[str, object] = {"title_id": title, "app_id": title, "type": "base", "version_code": 0}
+        if not code:
+            return [base]
+        update = {"title_id": title, "app_id": f"0100ABCD{number:04X}0800", "type": "update", "version_code": code}
+        return [base, update | {"version_name": name}]
+
+    def play(**weeks: tuple[int, ...]) -> dict[str, object]:
+        titles = [
+            {
+                "title_id": f"0100ABCD{int(number[1:]):04X}0000",
+                "weeks": {week(back): minutes for back, minutes in enumerate(times) if minutes},
+            }
+            for number, times in weeks.items()
+        ]
+        return {"first_week": week(7), "last_week": week(0), "partial": [week(0)], "titles": titles}
+
+    shelf, watch = (
+        ("org.example.pocket-shelf", "Pocket Shelf", "2.7.0"),
+        ("org.example.tidewatch", "Tidewatch", "1.4.2"),
+    )
+    living = {
+        "model": "switch-oled",
+        "version": "23.0.1",
+        "custom": {"name": "atmosphere", "version": "1.12.0"},
+        "modules": [{"name": "Tidewatch agent", "version": "1.4.2"}],
+    }
+    for user, device, (homebrew, name, version), ago, refused, sections in (
+        (
+            "noah",
+            "Living room",
+            shelf,
+            7200,
+            [],
+            {
+                "system": living,
+                "apps": [
+                    *app_of(1, 196608, "3.0.0"),
+                    *app_of(4),
+                    *app_of(5, 65536, "1.1.0"),
+                    *app_of(9, 131072, "2.0.0"),
+                ],
+                "homebrew": [
+                    {"name": "Pocket Shelf", "version": "2.7.0", "source": "store"},
+                    {"name": "Tidewatch", "version": "1.4.2", "source": "store"},
+                    {"name": "Pocket Radio", "version": "0.6.0", "source": "manual"},
+                ],
+            },
+        ),
+        (
+            "noah",
+            "Living room",
+            watch,
+            5400,
+            [],
+            {"play": play(n1=(95, 340, 210, 0, 480, 610, 120, 60), n5=(45, 0, 130, 220, 90), n9=(0, 25, 0, 0, 0, 40))},
+        ),
+        (
+            "noah",
+            "Travel Lite",
+            shelf,
+            4 * 86400,
+            ["homebrew", "play"],
+            {"system": {"model": "switch-lite", "version": "22.1.0"}, "apps": [*app_of(4, 65536, "1.1.0"), *app_of(9)]},
+        ),
+        (
+            "mia",
+            "Kids room",
+            watch,
+            5 * 3600,
+            ["apps", "homebrew"],
+            {
+                "system": {"model": "switch", "version": "23.0.1"},
+                "play": play(n5=(150, 200, 180, 240, 90, 160, 210, 75)),
+            },
+        ),
+    ):
+        records.now = lambda ago=ago: now - timedelta(seconds=ago)
+        document = {
+            "schema": 1,
+            "consent": new_uid(),
+            "uses": ["view"],
+            "refused": refused,
+            "app": {"name": name, "version": version},
+            **sections,
+        }
+        console = f"demo-{device.lower().replace(' ', '-')}-0123456789"[:22]
+        records.put(
+            user, console, homebrew, document, platform="switch", device=device, device_id=devices[(user, device)]
+        )
+    records.now = lambda: datetime.now(UTC)
 
 
 def activity(app) -> None:  # type: ignore[no-untyped-def]

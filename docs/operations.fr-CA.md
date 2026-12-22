@@ -378,8 +378,8 @@ source, sa première lecture et son premier jumelage. Ensuite :
   ouvrir : dites-le aux personnes qui utilisent le serveur.
 - **Une copie de leurs données.** *Télécharger une copie*, sur leur page,
   donne tout ce que le pont garde sur le compte dans un fichier ZIP :
-  appareils, activité, messages, demandes, sauvegardes de parties et
-  sauvegardes d'apps. Il ne contient ni mot de passe ni code, et ne nomme
+  appareils, activité, messages, demandes, sauvegardes de parties, sauvegardes
+  d'apps et télémétrie. Il ne contient ni mot de passe ni code, et ne nomme
   aucun opérateur. Il contient la dernière adresse réseau de chaque appareil,
   et toutes les personnes qui partagent le compte peuvent le prendre.
 - **Sur la console.** Une app Lantern qui demande le droit `account` montre le
@@ -446,6 +446,36 @@ source, sa première lecture et son premier jumelage. Ensuite :
   dossier vous-même, pont arrêté, si vous voulez les retrouver après une
   restauration sur une nouvelle machine. Personne ne peut aider quelqu'un qui
   a perdu la clé : seule son app l'a.
+
+### Télémétrie
+
+- **Ce que c'est.** Une console peut vous parler d'elle-même : son système,
+  les jeux et les homebrews installés, et le temps de jeu par semaine. Une app
+  qui parle Lantern le demande d'abord à la personne, sur la console, partie
+  par partie, et n'envoie rien avant son accord. C'est activé par défaut ;
+  tant qu'aucune app ne le demande, *Télémétrie* est vide.
+- **Qui la voit.** Vous et les gestionnaires, dans *Télémétrie* et sur la page
+  de l'appareil, avec le nom du compte et celui de l'appareil. Chaque personne
+  voit dans `/account/telemetry` ce que ses consoles ont envoyé, et l'arrête
+  là : une partie, une app ou tout. Ce qui est arrêté est effacé ici tout de
+  suite.
+- **Réglages.** `[telemetry]` contient `enabled`, `sections` (`system`,
+  `apps`, `homebrew`, `play` : le pont ne demande rien d'autre, et une partie
+  retirée est effacée pour toutes les consoles) et `days` (180 par défaut, de
+  30 à 366 : ce qu'une console a envoyé est effacé au bout de ce délai après
+  son dernier envoi).
+- **La désactiver.** Avec `enabled = false`, rien n'est demandé aux consoles
+  et rien de nouveau n'est pris. Ce qui était gardé ne vous est plus montré ;
+  ses propriétaires peuvent encore l'effacer, et un administrateur peut tout
+  effacer depuis *Télémétrie*.
+- **Effacement et sauvegarde.** Révoquer ou déconnecter un appareil efface ce
+  qu'il a envoyé, et supprimer un compte efface tout ce qui est à lui. Elle
+  est dans `telemetry.sqlite3`, que la sauvegarde du pont ne contient pas.
+- **Si votre serveur est ouvert à des personnes que vous ne connaissez pas,**
+  vous êtes responsable de ce qu'il garde sur elles, et la loi peut leur
+  donner des droits (la Loi 25 au Québec, le RGPD en Europe). Dites-leur qui
+  gère le serveur, pourquoi vous lisez ces données et combien de temps vous
+  les gardez, et ne demandez que les parties qui vous servent.
 
 ## 7. Surveillance
 
