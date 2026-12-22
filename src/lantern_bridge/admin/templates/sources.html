@@ -9,6 +9,7 @@
 {% if can_undo %}<form method="post" action="/admin/config/undo" class="row"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="back" value="sources"><button class="ghost small" data-confirm="{{ _('Bring back the settings from before the last change?') }}">{{ _("Undo the last change") }}</button></form>{% endif %}
 {% if tested %}<p class="{{ 'good' if tested.ok else 'note' }}" role="status"><strong>{{ tested.id }}</strong>: {{ tested.text }}</p>{% endif %}
 
+<div data-live="/admin/sources?fragment=certificates">{% include "_certificates.html" %}</div>
 <p class="muted">{{ _("When two sources have the same file, the first one in this list serves it (a folder before a shop).") }}</p>
 <div class="scroll"><table>
   <thead><tr><th>#</th><th>{{ _("Source") }}</th><th>{{ _("Kind") }}</th><th>{{ _("Location") }}</th><th>{{ _("Login") }}</th><th></th></tr></thead>

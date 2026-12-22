@@ -208,6 +208,35 @@ gezondheidscontrole waarschuwt onder `low_disk_mb` (standaard 500 MiB) en
 mislukt onder 20 MiB. Een map vol games is geen fout; de ruimte ervan wordt
 getoond, niet beoordeeld.
 
+### Een shop met een zelfondertekend certificaat
+
+Als geen enkele instantie die de bridge kent instaat voor het certificaat van
+een `https://`-shop (vaak het geval bij een Ownfoil thuis), leest de bridge de
+shop niet en stuurt hij er niets naartoe, zelfs niet de aanmeldgegevens.
+*Bronnen* toont dan de vingerafdruk van de sleutel van de shop en drie keuzes:
+
+- **Deze keer vertrouwen**: de bridge accepteert deze sleutel tot hij opnieuw
+  start.
+- **Deze sleutel vastzetten**: de bridge accepteert hem altijd (`pin_spki` in de
+  configuratie).
+- **Weigeren**: de bridge stuurt niets naar deze shop en vraagt het niet meer
+  (`refuse_spki`). Zolang je niets kiest, wordt er ook niets verstuurd.
+
+Iemand tussen de bridge en de shop zou er precies hetzelfde uitzien: vergelijk
+de vingerafdruk voordat je hem accepteert. Op de machine van de shop toont deze
+opdracht hem:
+
+```sh
+openssl x509 -in cert.pem -noout -pubkey | openssl pkey -pubin -outform der | openssl sha256
+```
+
+Zodra een sleutel is geaccepteerd, accepteert de bridge alleen die. Toont de
+shop een andere, dan leest de bridge de shop niet meer en vraagt hij het je
+opnieuw; een certificaat dat met dezelfde sleutel is vernieuwd, blijft
+geaccepteerd. Elke keuze kun je op dezelfde pagina wijzigen. Een shop met een
+erkend certificaat werkt zoals voorheen, zonder dat je iets hoeft te beslissen.
+Deze regels zijn van de bridge zelf; de Lantern-specificatie behandelt ze niet.
+
 ## 5. Updates
 
 Er is nog niets uitgebracht, dus een update is een nieuwe checkout:

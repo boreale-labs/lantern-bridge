@@ -314,5 +314,12 @@
  "link not used yet": "link ainda não usado",
  "password set": "senha definida",
  "Stated by the package: a console on an older system is warned before the download, and may refuse it.": "Informado pelo pacote: um console com um sistema mais antigo é avisado antes do download e pode recusá-lo.",
- "Worked out from the game's ticket: a console on an older system is only warned before the download.": "Deduzido do ticket do jogo: um console com um sistema mais antigo é apenas avisado antes do download."
+ "Worked out from the game's ticket: a console on an older system is only warned before the download.": "Deduzido do ticket do jogo: um console com um sistema mais antigo é apenas avisado antes do download.",
+ "trusted until a restart": "aceito até reiniciar",
+ "You refused this key: the bridge sends nothing to this shop. You can still change your mind.": "Recusou esta chave: a ponte não envia nada a esta loja. Ainda pode mudar de ideia.",
+ "The bridge accepts this key, and only this one, until it restarts. Pin it to keep it.": "A ponte aceita esta chave, e só esta, até reiniciar. Fixe-a para mantê-la.",
+ "Someone between the bridge and the shop would look just the same. Compare this fingerprint with the shop's own before you accept it: the login of this source is then sent there.": "Alguém entre a ponte e a loja teria exatamente a mesma aparência. Compare esta impressão digital com a da loja antes de a aceitar: as credenciais desta fonte são depois enviadas para lá.",
+ "Trusted until the bridge restarts: the shop is being read.": "Aceito até a ponte reiniciar: a loja está sendo lida.",
+ "This key is pinned: the shop is being read.": "Esta chave está fixada: a loja está sendo lida.",
+ "The shop's certificate is not accepted: nothing was sent to it.": "O certificado da loja não é aceito: nada lhe foi enviado."
 }

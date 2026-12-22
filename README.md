@@ -80,6 +80,17 @@ password_env = "SHOP_PASSWORD"
 
 The bridge reads the shop's JSON index (and the directories it names), then reads each file **once**, in the background and at `remote_rate` megabytes per second (10 by default, `0` for no limit), to compute its SHA-256, and relays the shop's bytes afterwards, ranges included. The first pass therefore moves the whole library through the bridge: **mounting the games read-only in the bridge and using a `folder` source is faster and recommended**. The shop is treated as untrusted: the bridge follows nothing outside its origin, caps what it reads and ignores names that would leave a folder. A file present in a folder and in a shop is one app, served by the folder.
 
+#### A shop with a self-signed certificate
+
+A shop on `https://` is read only if its certificate passes the usual check. Otherwise (self-signed, expired, made for another name…) the bridge sends it **nothing, not even the login**, and the *Sources* page shows the fingerprint of its key (SHA-256 of the certificate's public key, the form Lantern uses) with three choices: trust it until the bridge restarts, pin it, or refuse it. Refusing is the default, and every choice can be changed there. The last two are kept with the source, and can be written by hand:
+
+```toml
+pin_spki = "<64 hexadecimal digits>"      # accept this key, and only this one
+# refuse_spki = "<64 hexadecimal digits>" # or: never accept it, and stop asking
+```
+
+With an accepted key, the certificate is compared at the end of each TLS handshake, before a byte of the request is written; another key, even under a recognised certificate, blocks the shop and the bridge asks again. A certificate renewed with the same key stays accepted. Without a decision the usual check applies: it is never turned off for all shops. This applies to `tinfoil`, `ownfoil` and `aerofoil` sources; it is a rule of the bridge, outside the Lantern specification (which covers a client and its Lantern server).
+
 ### 🦊 An Ownfoil as a source
 
 ```toml

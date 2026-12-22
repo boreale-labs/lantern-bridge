@@ -6,6 +6,7 @@ import json
 import random
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
@@ -33,7 +34,7 @@ NAME = "Frost Garden [0100ABCD00010000][v0].nsp"
 PAYLOAD = b"frost" * 2000
 
 
-def _shop(handler: Callable[[httpx.Request], httpx.Response], url: str = BASE, **kw: str) -> Shop:
+def _shop(handler: Callable[[httpx.Request], httpx.Response], url: str = BASE, **kw: Any) -> Shop:
     return Shop(url, client=httpx.Client(transport=httpx.MockTransport(handler)), **kw)
 
 

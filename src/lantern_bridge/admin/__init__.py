@@ -42,6 +42,7 @@ from lantern import signatures as sig
 from lantern.server import AccountError, LanternApp
 from lantern.server.accounts import parse_time, typed_code
 from lantern.server.pairing import Limiter
+from lantern.spki import short
 from markupsafe import Markup
 from starlette.background import BackgroundTask
 
@@ -80,6 +81,7 @@ from lantern_bridge.hashing import sha_instructions, workers
 from lantern_bridge.history import MAX_EVENTS
 from lantern_bridge.logs import LEVELS, LogRing
 from lantern_bridge.runtime import Runtime
+from lantern_bridge.sources.certificates import Guard, Standing
 
 if TYPE_CHECKING:
     from lantern_bridge.account.pages import Space
@@ -151,6 +153,10 @@ _DONE = {
     "homebrew_added": "The repository is added: its latest release is read in a moment.",
     "homebrew_removed": "The repository is removed.",
     "homebrew_checking": "Reading GitHub again.",
+    "certificate_once": "Trusted until the bridge restarts: the shop is being read.",
+    "certificate_pin": "This key is pinned: the shop is being read.",
+    "certificate_refuse": "Refused: the bridge sends nothing to this shop.",
+    "certificate_forget": "Forgotten: the usual check applies again.",
 }
 #: The kinds of the journal, in the order of its filter.
 _JOURNAL = (
@@ -227,6 +233,7 @@ _FOLLOWED = (
     "/admin/api/state",
     "/admin/api/badges",
     "/admin/tasks",
+    "/admin/sources",
 )
 
 
@@ -409,6 +416,7 @@ class Admin:
                     "error": seen.error if seen else None,
                     "degraded": seen.degraded if seen else False,
                     "latency": seen.latency if seen else None,
+                    "certificate": held.state if (held := self.standing(source)) else None,
                     "free": seen.free if seen else None,
                     "hashed": c["hashed"],
                     "pending": c["pending"],
@@ -426,6 +434,10 @@ class Admin:
             "sources": sources,
             "waiting": len(self.lantern.desk.waiting()) if self.lantern.desk is not None else 0,
         }
+
+    def standing(self, source: Source) -> Standing | None:
+        """Where a source stands with its certificate: None for a folder, and for a shop the usual check accepts."""
+        return self.runtime.certificate(source) if isinstance(source, ShopSource) else None
 
     # -- settings file -------------------------------------------------------
 
@@ -611,6 +623,7 @@ class Admin:
                 parts = urlsplit(source.url)
                 row["address"] = f"{parts.scheme}://{parts.hostname}{f':{parts.port}' if parts.port else ''}/"
                 row["user_set"] = source.user is not None
+                row["certificate"] = held.state if (held := self.standing(source)) else None
                 row["password_env"] = source.password_env
                 row["password_set"] = source.password_env in os.environ if source.password_env else None
             if isinstance(source, AerofoilSource):
@@ -2309,6 +2322,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
     ) -> Response:
         t = admin.tr(request)
         sources_view = request.url.path.startswith(("/admin/sources", "/admin/config/sources"))
+        fragment = sources_view and request.query_params.get("fragment") == "certificates"
         try:
             file = admin.file()
         except ConfigError as problem:
@@ -2344,13 +2358,14 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "password_set": bool(getattr(x, "password_env", None)) and getattr(x, "password_env", "") in os.environ,
                 "hauth_env": getattr(x, "hauth_env", None),
                 "hauth_set": bool(getattr(x, "hauth_env", None)) and getattr(x, "hauth_env", "") in os.environ,
+                "certificate": admin.standing(x),
             }
             for x in file.sources
         ]
         done = _DONE.get(request.query_params.get("m", ""))
         return admin.page(
             request,
-            "sources.html" if sources_view else "config.html",
+            "_certificates.html" if fragment else "sources.html" if sources_view else "config.html",
             session,
             status=status,
             active="sources" if sources_view else "config",
@@ -2407,6 +2422,58 @@ def mount(app: FastAPI, admin: Admin) -> None:
         "Choose a kind from the list.",
         "That repository is not there.",
     }
+    _CERTIFICATE = ("once", "pin", "refuse", "forget")
+
+    @router.post("/config/sources/{sid}/certificate")
+    async def config_certificate(sid: str, request: Request) -> Response:
+        """What to do of a shop's certificate that the usual check does not accept (sources/certificates.py)."""
+        session, fields, refused = await authed(request)
+        if refused is not None:
+            return refused
+        t = admin.tr(request)
+        action = fields.get("action", "")
+        try:
+            config = admin.file()
+            at = find(config, sid)
+            source = config.sources[at] if at is not None else None
+            if at is None or not isinstance(source, ShopSource) or action not in _CERTIFICATE:
+                return settings_page(request, session, 404, error=t("No such source."))
+            guard, shown = admin.runtime.certificates, admin.standing(source)
+            # The key named is the one the page showed: another may have come since, which nobody compared.
+            if action != "forget" and (shown is None or fields.get("spki") != shown.spki):
+                gone = "The certificate changed since this page was shown: compare its fingerprint again."
+                return settings_page(request, session, 409, error=t(gone))
+            spki = shown.spki if shown is not None else ""
+            pin, refuse = source.pin_spki, source.refuse_spki
+            if action == "pin":
+                pin, refuse = spki, None
+            elif action == "refuse":
+                pin, refuse = None if pin == spki else pin, spki
+            elif action == "forget":
+                pin = refuse = None
+            elif refuse == spki:
+                refuse = None
+            changed = (pin, refuse) != (source.pin_spki, source.refuse_spki)
+            if changed:
+                config.sources[at] = dataclasses.replace(source, pin_spki=pin, refuse_spki=refuse)
+                admin.write(config)
+        except ConfigError as error:
+            return settings_page(request, session, 400, error=str(error))
+        except OSError as error:
+            return settings_page(request, session, 500, error=f"{error.strerror or error}")
+        said = {"once": "trusted for now", "pin": "pinned", "refuse": "refused", "forget": "forgotten"}[action]
+        key = f" (key {short(spki)})" if spki else ""
+        log.info("source %s: certificate %s from the pages%s", source.id, said, key)
+        admin.audit(session, [f"{source.id}{key}"], f"certificate {said}")
+        if changed:
+            await admin.apply()
+        if not (action == "refuse" and shown is not None and shown.blocked):  # else the page goes on showing it
+            guard.forget(source.server, cut=action in ("refuse", "forget"))
+        if action == "once":
+            guard.trust(source.server, spki)
+        current = admin.reloader.state.runtime if admin.reloader is not None else admin.runtime
+        current.read_now(source.id)
+        return redirect(f"/sources?m=certificate_{action}", request)
 
     @router.get("/start")
     async def start(request: Request) -> Response:
@@ -2664,7 +2731,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             source = build(fields)
         except ConfigError as error:
             return settings_page(request, session, 400, error=t(str(error)), draft=typed)
-        ok, text = await probe_source(source, t)
+        ok, text = await probe_source(source, t, Guard())
         shown = {"id": source.id or t("New source"), "ok": ok, "text": text}
         return settings_page(request, session, tested=shown, draft=typed)
 
@@ -2830,18 +2897,26 @@ def mount(app: FastAPI, admin: Admin) -> None:
         ok, text = await probe_source(source, t)
         return settings_page(request, session, tested={"id": sid, "ok": ok, "text": text})
 
-    async def probe_source(source: Source, t: Any) -> tuple[bool, str]:
-        """Whether a source can be read: a folder is looked at, a shop is asked for its listing."""
+    async def probe_source(source: Source, t: Any, guard: Guard | None = None) -> tuple[bool, str]:
+        """Whether a source can be read: a folder is looked at, a shop is asked for its listing. `guard`: what
+        remembers its certificate, for a source that is not in the settings."""
         if isinstance(source, FolderSource):
             ok = source.path.is_dir() and os.access(source.path, os.R_OK | os.X_OK)
             return ok, t("The folder is there and can be read.") if ok else t("The folder cannot be read.")
-        shop = admin.runtime.open_shop(source)
+        shop = admin.runtime.open_shop(source, guard)
 
         def probe() -> tuple[bool, str]:
-            from lantern_bridge.sources.tinfoil import UpstreamError
+            from lantern_bridge.sources.tinfoil import CertificateBlocked, UpstreamError
 
             try:
                 first = next(iter(shop.listing()), None)
+            except CertificateBlocked:
+                if guard is None:  # the page shows the certificate, with what can be done
+                    admin.runtime.read_now(source.id)  # the source is down: the overview says so without waiting
+                    return False, t("The shop's certificate is not accepted: nothing was sent to it.")
+                told = t("The shop's certificate is not recognised. Add the source: this page then lets you decide.")
+                seen = guard.seen(source.server)
+                return False, f"{told} {short(seen.spki)}" if seen is not None else told
             except UpstreamError as error:
                 return False, f"{t('The shop did not answer')}: {error}"
             finally:

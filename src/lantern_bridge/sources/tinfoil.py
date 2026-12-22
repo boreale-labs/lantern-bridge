@@ -20,6 +20,7 @@ import httpx
 from lantern.server.file_index import Entry
 
 from lantern_bridge.identify import identify
+from lantern_bridge.sources.certificates import Door, Untrusted
 
 log = logging.getLogger("lantern_bridge.tinfoil")
 
@@ -38,6 +39,20 @@ USER_AGENT = "Tinfoil-compatible lantern-bridge"
 
 class UpstreamError(Exception):
     """The shop cannot be read; the message says why (never a secret)."""
+
+
+class CertificateBlocked(UpstreamError):
+    """The shop's certificate was not accepted: nothing was sent to it, and someone has to decide."""
+
+
+def unreachable(error: BaseException, what: str) -> UpstreamError:
+    """The error for a call httpx could not make: `what` and its kind, or why the certificate was not accepted."""
+    cause: BaseException | None = error
+    while cause is not None:
+        if isinstance(cause, Untrusted):
+            return CertificateBlocked(str(cause))
+        cause = cause.__cause__ or cause.__context__
+    return UpstreamError(f"{what} ({type(error).__name__})")
 
 
 @dataclass(frozen=True, slots=True)
@@ -160,11 +175,13 @@ class Shop:
         password: str | None = None,
         client: httpx.Client | None = None,
         hauth: str | None = None,
+        door: Door | None = None,
     ) -> None:
         self.url = url
+        self.door = door  # what decides on the certificate of a shop reached over HTTPS
         self.hauth = hauth
         self._auth = httpx.BasicAuth(user, password) if user is not None and password is not None else None
-        self._client = client or httpx.Client(timeout=TIMEOUT, follow_redirects=False)
+        self._client = client or httpx.Client(timeout=TIMEOUT, follow_redirects=False, verify=door or True)
         self._owns = client is None
 
     def headers(self, **extra: str) -> dict[str, str]:
@@ -210,7 +227,7 @@ class Shop:
                             raise UpstreamError(f"the answer is larger than {limit >> 20} MiB")
                     return bytes(received)
             except httpx.HTTPError as error:
-                raise UpstreamError(f"the shop cannot be reached ({type(error).__name__})") from error
+                raise unreachable(error, "the shop cannot be reached") from error
         raise UpstreamError("too many redirects")
 
     def stream(self, path: str, first: int = 0, length: int | None = None) -> Iterator[bytes]:
@@ -247,7 +264,7 @@ class Shop:
                         raise UpstreamError("the shop closed the file early")
                     return
             except httpx.HTTPError as error:
-                raise UpstreamError(f"the shop cannot be read ({type(error).__name__})") from error
+                raise unreachable(error, "the shop cannot be read") from error
         raise UpstreamError("too many redirects")
 
     def index_data(self, data: bytes) -> bytes:

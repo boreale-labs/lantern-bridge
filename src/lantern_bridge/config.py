@@ -62,6 +62,16 @@ class ShopSource:
     #: The environment variable that holds the shop's host-verification value (the `Hauth` header Tinfoil
     #: sends); only a shop that checks its host (behind HTTPS) needs it.
     hauth_env: str | None = None
+    #: The key of the shop's certificate the bridge accepts instead of the usual check, and one it was told to refuse
+    #: (the SHA-256 of each key, hex): see sources/certificates.py.
+    pin_spki: str | None = None
+    refuse_spki: str | None = None
+
+    @property
+    def server(self) -> tuple[str, str, int]:
+        """This source and the server it names, which a decision on a certificate is kept for."""
+        parts = urlsplit(self.url)
+        return self.id, (parts.hostname or "").lower(), parts.port or (443 if parts.scheme.lower() == "https" else 80)
 
     @property
     def location(self) -> str:
@@ -409,6 +419,10 @@ def _source_table(source: Source) -> dict[str, Any]:
         table["password_env"] = source.password_env
     if source.hauth_env is not None:
         table["hauth_env"] = source.hauth_env
+    if source.pin_spki is not None:
+        table["pin_spki"] = source.pin_spki
+    if source.refuse_spki is not None:
+        table["refuse_spki"] = source.refuse_spki
     if isinstance(source, AerofoilSource) and source.index_key_file is not None:
         table["index_key_file"] = source.index_key_file
     if isinstance(source, AerofoilSource) and source.logins:
@@ -455,10 +469,29 @@ def parse_tls(certificate: object, spki: object) -> tuple[str | None, str | None
     if certificate is not None and (not isinstance(certificate, str) or not Path(certificate).is_absolute()):
         raise ConfigError("`tls_certificate` must be the full path of a PEM file")
     if spki is not None:
-        spki = spki.replace(":", "").strip().lower() if isinstance(spki, str) else ""
-        if not re.fullmatch(r"[0-9a-f]{64}", spki):
-            raise ConfigError("`tls_spki` must be the SHA-256 of the key, 64 hexadecimal digits")
+        spki = parse_spki(spki, "`tls_spki`")
     return certificate, spki
+
+
+def parse_spki(raw: object, what: str) -> str:
+    """The SHA-256 of a certificate's key, in hexadecimal (colons are fine)."""
+    spki = raw.replace(":", "").strip().lower() if isinstance(raw, str) else ""
+    if not re.fullmatch(r"[0-9a-f]{64}", spki):
+        raise ConfigError(f"{what} must be the SHA-256 of the key, 64 hexadecimal digits")
+    return spki
+
+
+def _certificate_keys(sid: str, raw: dict[str, Any]) -> tuple[str | None, str | None]:
+    """The pinned and the refused key of a shop (`pin_spki`, `refuse_spki`)."""
+    pin, refuse = (
+        parse_spki(raw[key], f"source {sid!r}: `{key}`") if raw.get(key) is not None else None
+        for key in ("pin_spki", "refuse_spki")
+    )
+    if (pin or refuse) and urlsplit(str(raw.get("url"))).scheme.lower() != "https":
+        raise ConfigError(f"source {sid!r}: `pin_spki` and `refuse_spki` need an https address")
+    if pin is not None and pin == refuse:
+        raise ConfigError(f"source {sid!r}: the same key is pinned and refused")
+    return pin, refuse
 
 
 def parse_webhook(raw: object, key: str = "webhook") -> str | None:
@@ -625,6 +658,9 @@ def _parse_url(sid: str, url: object) -> str:
     return url
 
 
+_SHOP_KEYS = {"id", "kind", "url", "user", "password_env", "hauth_env", "pin_spki", "refuse_spki"}
+
+
 def _parse(data: dict[str, Any]) -> Config:
     schema = data.get("schema", SCHEMA)
     if not isinstance(schema, int) or isinstance(schema, bool) or schema < 1:
@@ -765,6 +801,7 @@ def _parse(data: dict[str, Any]) -> Config:
             if hauth is not None and (not isinstance(hauth, str) or not hauth):
                 raise ConfigError(f"source {sid!r}: `hauth_env` must be a non-empty string")
             url = _parse_url(sid, raw.get("url"))
+            pin, refuse = _certificate_keys(sid, raw)
             if kind == "aerofoil":
                 key_file = raw.get("index_key_file")
                 if key_file is not None and (not isinstance(key_file, str) or not key_file):
@@ -776,15 +813,27 @@ def _parse(data: dict[str, Any]) -> Config:
                         user=user,
                         password_env=env,
                         hauth_env=hauth,
+                        pin_spki=pin,
+                        refuse_spki=refuse,
                         logins=_logins(sid, raw),
                         index_key_file=key_file,
                     )
                 )
-                own = {"id", "kind", "url", "user", "password_env", "hauth_env", "logins", "index_key_file"}
+                own = _SHOP_KEYS | {"logins", "index_key_file"}
             else:
                 shop = OwnfoilSource if kind == "ownfoil" else TinfoilSource
-                sources.append(shop(id=sid, url=url, user=user, password_env=env, hauth_env=hauth))
-                own = {"id", "kind", "url", "user", "password_env", "hauth_env"}
+                sources.append(
+                    shop(
+                        id=sid,
+                        url=url,
+                        user=user,
+                        password_env=env,
+                        hauth_env=hauth,
+                        pin_spki=pin,
+                        refuse_spki=refuse,
+                    )
+                )
+                own = _SHOP_KEYS
         else:
             raise ConfigError(f"source {sid!r}: kind {kind!r} is not supported by this version")
         extra_sources[sid] = {k: v for k, v in raw.items() if k not in own}

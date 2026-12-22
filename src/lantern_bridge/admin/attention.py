@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from lantern_bridge import health
+from lantern_bridge.config import ShopSource
 
 if TYPE_CHECKING:
     from lantern_bridge.runtime import Runtime
@@ -42,7 +43,16 @@ def collect(runtime: Runtime, waiting: int, restart: bool, paired: int | None = 
             continue
         level = BAD if check.status == health.FAIL else WAIT
         kind, _, name = check.name.partition(":")
-        if kind == "source":
+        shop = next((s for s in runtime.config.sources if s.id == name and isinstance(s, ShopSource)), None)
+        held = runtime.certificate(shop) if kind == "source" and shop is not None else None
+        if held is not None and held.state in ("unknown", "changed"):
+            title = (
+                "The certificate of a shop changed: the bridge no longer reads it"
+                if held.state == "changed"
+                else "The certificate of a shop is not recognised: nothing was sent to it"
+            )
+            items.append(Item(BAD, title, f"{name}: {held.short}", "/admin/sources#certificates", "Decide"))
+        elif kind == "source":
             title = (
                 "A source is slow or unstable" if check.detail.startswith("degraded") else "A source does not answer"
             )

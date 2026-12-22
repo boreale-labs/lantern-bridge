@@ -29,6 +29,7 @@ from lantern_bridge.logs import LogRing, install
 from lantern_bridge.metrics import render
 from lantern_bridge.reload import Reloadable
 from lantern_bridge.runtime import Runtime
+from lantern_bridge.sources.certificates import Guard
 from lantern_bridge.traffic import TrafficMiddleware
 from lantern_bridge.upstream import BridgeLibrary
 
@@ -57,8 +58,12 @@ def make_app(
     if (locked := people.locked) is not None:
         logging.getLogger("lantern_bridge.account").warning("the accounts' own pages are off: %s", locked)
     compressor = Compressor(state_dir)  # shared: a job goes on through a settings reload
+    guard = Guard()  # shared: a certificate trusted until the bridge stops stays so through a settings reload
     return Reloadable(
-        lambda cfg, shell: _build(cfg, state_dir, path, (store, people, ring, compressor), shell), config, path, run=run
+        lambda cfg, shell: _build(cfg, state_dir, path, (store, people, ring, compressor, guard), shell),
+        config,
+        path,
+        run=run,
     )
 
 
@@ -71,14 +76,14 @@ def _build(
     config: Config,
     state_dir: Path,
     config_path: Path,
-    shared: tuple[AdminStore, PeopleStore, LogRing, Compressor],
+    shared: tuple[AdminStore, PeopleStore, LogRing, Compressor, Guard],
     shell: Reloadable,
 ) -> FastAPI:
     """One Lantern server for `config`: what a reload makes again. What outlives it is `shared`: the operators'
-    and the accounts' sessions, the recent log and the compression jobs."""
-    store, people, ring, compressor = shared
+    and the accounts' sessions, the recent log, the compression jobs and what was seen of the shops' certificates."""
+    store, people, ring, compressor, guard = shared
     library = BridgeLibrary(base="/api/lantern")
-    runtime = Runtime(config, state_dir, library, config_path=config_path)
+    runtime = Runtime(config, state_dir, library, config_path=config_path, certificates=guard)
     accounts = BridgeAccounts(state_dir / "accounts.sqlite3", people, runtime.diary)
     app = FastAPI(title="lantern-bridge", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.runtime = runtime
