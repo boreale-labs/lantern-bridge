@@ -5,7 +5,7 @@
 {% block body %}
 <h1>{{ _("Library") }}</h1>
 {% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
-<p class="lede">{{ _("Everything the bridge knows, from every source: games, their updates and their DLC.") }}{% if ignored %} <a href="/admin/library/ignored">{{ ignored }} {{ _("files ignored") }}</a>{% endif %}{% if nups %} <a href="/admin/library/nup">{{ nups }} {{ _("NUP files") }}</a>{% endif %}{% if issues %} <a href="/admin/library/checks">{{ issues }} {{ _("things to check") }}</a>{% endif %} <a href="/admin/library/export">{{ _("Export") }} JSON</a> · <a href="/admin/library/export?format=csv">CSV</a></p>
+<p class="lede">{{ _("Everything the bridge knows, from every source: games, their updates and their DLC.") }}{% if ignored %} <a href="/admin/library/ignored">{{ ignored }} {{ _("files ignored") }}</a>{% endif %}{% if by_hand %} <a href="/admin/library/ignored#chosen">{{ by_hand }} {{ _("chosen by hand") }}</a>{% endif %}{% if nups %} <a href="/admin/library/nup">{{ nups }} {{ _("NUP files") }}</a>{% endif %}{% if issues %} <a href="/admin/library/checks">{{ issues }} {{ _("things to check") }}</a>{% endif %} <a href="/admin/library/export">{{ _("Export") }} JSON</a> · <a href="/admin/library/export?format=csv">CSV</a></p>
 
 <form class="toolbar" method="get" action="/admin/library" role="search" data-autosubmit>
   <label class="grow">{{ _("Search") }} <span class="searchbox"><input type="search" name="q" id="q" value="{{ f.q }}" placeholder="{{ _('A name or a title id') }}" maxlength="100"><kbd class="key" aria-hidden="true">/</kbd></span></label>

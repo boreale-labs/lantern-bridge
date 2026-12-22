@@ -274,7 +274,12 @@ l'en-tête de son paquet, que le pont lit en quelques petites requêtes (RomM
 note chacune comme un téléchargement). Cela vaut pour toutes les boutiques et
 ne demande aucune clé. Une copie de cartouche (XCI) et un paquet sans ticket ne
 disent en général pas de quel jeu il s'agit : ajoutez `[identifiant de titre]`
-à leur nom.
+à leur nom. Ou, si vous êtes administrateur, appuyez sur *Choisir le jeu* dans
+*Bibliothèque › Fichiers ignorés* : cherchez-le par son nom ou saisissez son
+identifiant, et dites si le fichier est le jeu, une mise à jour ou un DLC. Le
+fichier n'est pas modifié. Le choix tient jusqu'à ce que vous le retiriez ou
+que le fichier soit remplacé, n'est pas utilisé si le fichier se révèle dire un
+autre jeu, et il est dans la sauvegarde.
 
 Le pont reprend aussi ce que vous avez choisi dans RomM pour chaque jeu : nom,
 texte, genres, éditeur, date, jaquette, captures et âges conseillés. Ces fiches

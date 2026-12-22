@@ -26,7 +26,7 @@ import sqlite3
 import tempfile
 import threading
 import time
-from collections.abc import AsyncIterator, Iterable
+from collections.abc import AsyncIterator, Iterable, Iterator, Mapping
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 from importlib import resources
@@ -47,7 +47,7 @@ from lantern.spki import short
 from markupsafe import Markup
 from starlette.background import BackgroundTask
 
-from lantern_bridge import SPEC_DRAFT, __version__, about, backup, build, health, releases, selfcheck, tls
+from lantern_bridge import SPEC_DRAFT, __version__, about, associations, backup, build, health, releases, selfcheck, tls
 from lantern_bridge.admin import attention, nav, netguard, presets, signin
 from lantern_bridge.admin.auth import ROLES, AdminStore, Session
 from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
@@ -84,13 +84,15 @@ from lantern_bridge.config import (
 )
 from lantern_bridge.hashing import sha_instructions, workers
 from lantern_bridge.history import MAX_EVENTS
-from lantern_bridge.identify import identify
+from lantern_bridge.identify import build as build_identity
+from lantern_bridge.identify import console_of
 from lantern_bridge.logs import LEVELS, LogRing
 from lantern_bridge.messages import Desk, refusal, typed
-from lantern_bridge.runtime import Runtime
+from lantern_bridge.rows import known_facts
+from lantern_bridge.runtime import Ignored, Runtime
 from lantern_bridge.sources.certificates import Guard, Standing
 from lantern_bridge.sources.romm import Romm
-from lantern_bridge.split import is_head
+from lantern_bridge.split import classify, is_head, parts_of
 
 if TYPE_CHECKING:
     from lantern_bridge.account.pages import Space
@@ -165,6 +167,8 @@ _DONE = {
     "message_sent": "Message sent.",
     "message_settled": "Settled: this conversation no longer waits for an answer.",
     "message_rights": "Right given. The devices already paired have to pair again to get it.",
+    "associated": "Associated: the file joins the library once it is hashed.",
+    "dissociated": "Removed: the file goes back to the ignored files at the next read of its source.",
     "certificate_once": "Trusted until the bridge restarts: the shop is being read.",
     "certificate_pin": "This key is pinned: the shop is being read.",
     "certificate_refuse": "Refused: the bridge sends nothing to this shop.",
@@ -190,6 +194,10 @@ _JOURNAL = (
     "index_corrupt",
     "deleted",
     "converted",
+    "associated",
+    "association_removed",
+    "association_lost",
+    "association_conflict",
     "signin_blocked",
     "signin_denied",
     "session_ended",
@@ -1474,13 +1482,187 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if refused is not None:
             return refused
         stats = admin.runtime.stats
-        files = [
-            (source, path, size, "gap" if is_head(path) and identify(path) is not None else "id", "")
-            for source, found in stats.ignored.items()
-            for path, size in found
+
+        # source, name, size, why, and the key of the file when a person may say which game it is
+        def in_folders() -> list[tuple[str, str, int, str, str, str]]:
+            return [
+                (source, path, size, "gap", "", "") if gap(source, path) else (source, path, size, "id", "", path)
+                for source, found in list(stats.ignored.items())
+                for path, size in found
+            ]
+
+        def gap(source: str, path: str) -> bool:
+            root = admin.runtime.roots.get(source)
+            return classify(path) is not None and (not is_head(path) or root is None or parts_of(root, path) is None)
+
+        files = await asyncio.to_thread(in_folders)  # the parts of a cut package are looked at on the disk
+        files += [
+            (source, x.path, x.size, x.why, x.detail, x.key if x.why in associations.SETTLED else "")
+            for source, found in stats.left_out.items()
+            for x in found
         ]
-        files += [(source, x.path, x.size, x.why, x.detail) for source, found in stats.left_out.items() for x in found]
-        return admin.page(request, "ignored.html", session, active="library", files=sorted(files))
+        chosen = [
+            {
+                "one": one,
+                "state": state,
+                "game": one.identity,
+                "name": game_name(one.identity.title_id) or one.name or one.identity.title_id,
+                "listed": one.identity.title_id in admin.runtime.browser.catalog().titles,
+            }
+            for one, state in admin.runtime.chosen_files()
+        ]
+        done = _DONE.get(request.query_params.get("m", ""))
+        return admin.page(
+            request,
+            "ignored.html",
+            session,
+            active="library",
+            files=sorted(files),
+            chosen=chosen,
+            locked=admin.runtime.associations.locked is not None,
+            message=admin.tr(request)(done) if done else None,
+        )
+
+    def game_name(title_id: str) -> str | None:
+        """The name the bridge has for a game: its sheet's, else Atlas's."""
+        sheet, atlas = admin.runtime.projection.title(title_id), admin.runtime.atlas
+        if sheet is not None and sheet.name:
+            return sheet.name
+        known = atlas.get(title_id) if atlas is not None else None
+        return known.name if known is not None else (atlas.title_name(title_id) if atlas is not None else None)
+
+    def game_names() -> Iterator[tuple[str, str]]:
+        """Every game the bridge has a name for: its library's, the sheets of its sources, then Atlas's."""
+        for title in admin.runtime.browser.catalog().titles.values():
+            yield title.title_id, title.name
+        for sheets in list(admin.runtime.projection.sheets.values()):
+            for title_id, sheet in list(sheets.items()):
+                if sheet.name:
+                    yield title_id, sheet.name
+        if admin.runtime.atlas is not None:
+            yield from admin.runtime.atlas.names()
+
+    async def associate_view(
+        request: Request, session: Session | None, file: Ignored, fields: Mapping[str, str], error: str | None = None
+    ) -> Response:
+        """The page that asks which game a file is: what it may be, from its name or from what was typed."""
+        runtime = admin.runtime
+        before = runtime.associations.get(file.source, file.path)
+        typed = fields.get("q")
+        query = (typed if typed is not None else associations.query_of(file.path))[:100]
+        found = await asyncio.to_thread(lambda: associations.candidates(query, game_names()))
+        stated = {
+            build_identity(i, 0, "", "nsp").title_id
+            for i in associations.stated(
+                known_facts(runtime.roots.get(file.source), file.path, file.size, file.mtime_ns, shop=file.source)
+            )
+        }
+        first = sorted(stated | ({before.identity.title_id} if before is not None else set()))
+        games = [
+            *(associations.Candidate(i, game_name(i) or i) for i in first if console_of(i) is not None),
+            *(c for c in found if c.title_id not in first),
+        ]
+        library = runtime.browser.catalog().titles
+        defaults = {
+            "game": before.identity.title_id if before is not None else "",
+            "kind": before.identity.type if before is not None else ("update" if file.why == "version" else "base"),
+            "version": str(before.version) if before is not None and before.version else "",
+            "dlc": before.app_id if before is not None and before.identity.type == "dlc" else "",
+            "other": "",
+        }
+        return admin.page(
+            request,
+            "associate.html",
+            session,
+            400 if error else 200,
+            active="library",
+            file=file,
+            file_name=file.path.rsplit("#", 1)[-1],
+            before=before,
+            query=query,
+            suggested=typed is None,
+            games=[
+                {
+                    "id": c.title_id,
+                    "name": c.name,
+                    "stated": c.title_id in stated,
+                    "listed": c.title_id in library,
+                    "latest": runtime.atlas.latest(c.title_id) if runtime.atlas is not None else None,
+                }
+                for c in games
+            ],
+            f={k: fields.get(k, v) for k, v in defaults.items()},
+            atlas=runtime.atlas is not None and len(runtime.atlas) > 0,
+            error=error,
+        )
+
+    @router.get("/library/ignored/file")
+    async def associate_page(request: Request) -> Response:
+        """Asks which game an ignored file is (`source` and `path`), with a search (`q`)."""
+        session, _, refused = await authed(request)
+        if refused is not None:
+            return refused
+        q = request.query_params
+        file = await asyncio.to_thread(admin.runtime.ignored_file, q.get("source", ""), q.get("path", ""))
+        if file is None:
+            return admin.page(request, "missing.html", session, status=404, active="library", file=True)
+        return await associate_view(request, session, file, q)
+
+    @router.post("/library/ignored/file")
+    async def associate_save(request: Request) -> Response:
+        """Keeps which game a person says a file is."""
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        t, runtime = admin.tr(request), admin.runtime
+        file = await asyncio.to_thread(runtime.ignored_file, fields.get("source", ""), fields.get("path", ""))
+        if file is None:
+            return admin.page(request, "missing.html", session, status=404, active="library", file=True)
+        if fields.get("seen") != f"{file.size}-{file.mtime_ns}":
+            return await associate_view(
+                request, session, file, fields, t("The file changed since this page was opened: look at it again.")
+            )
+        try:
+            app_id, version = associations.choice(
+                fields.get("kind", ""),
+                fields.get("other", "").strip() or fields.get("game", ""),
+                fields.get("version", "") if fields.get("kind") != "base" else "",
+                fields.get("dlc", ""),
+            )
+        except associations.ChoiceError as error:
+            return await associate_view(request, session, file, fields, t(str(error)))
+        if said := runtime.says(file, app_id, version):
+            return await associate_view(
+                request,
+                session,
+                file,
+                fields,
+                t("The header of this file says it is {id}: it cannot be served as {chosen}.", id=said, chosen=app_id),
+            )
+        name = game_name(build_identity(app_id, 0, "", "nsp").title_id) or ""
+        try:
+            runtime.associate(file, app_id, version, name, session.name)
+        except OSError as error:
+            log.warning("a choice could not be kept: %s", error.strerror or error)
+            return await associate_view(
+                request, session, file, fields, t("The choice could not be written: see the logs.")
+            )
+        return redirect("/library/ignored?m=associated", request)
+
+    @router.post("/library/ignored/forget")
+    async def associate_forget(request: Request) -> Response:
+        """Forgets which game a person said a file is."""
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        try:
+            known = admin.runtime.dissociate(fields.get("source", ""), fields.get("path", ""), session.name)
+        except OSError as error:
+            log.warning("a choice could not be removed: %s", error.strerror or error)
+            return Response(admin.tr(request)("The choice could not be written: see the logs."), 500, headers=_HEADERS)
+        if not known:
+            return admin.page(request, "missing.html", session, status=404, active="library", file=True)
+        return redirect("/library/ignored?m=dissociated", request)
 
     @router.get("/library/nup")
     async def nup_files(request: Request) -> Response:
@@ -1577,6 +1759,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             icons=icons_of(t.title_id for t in found.titles),
             ignored=sum(len(v) for v in admin.runtime.stats.ignored.values())
             + sum(len(v) for v in admin.runtime.stats.left_out.values()),
+            by_hand=len(admin.runtime.associations.all()),
             nups=sum(len(v) for v in admin.runtime.stats.nups.values()),
             issues=sum(len(v) for v in flagged.values()),
             flagged=flagged.keys(),

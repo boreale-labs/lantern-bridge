@@ -266,7 +266,12 @@ Un gioco senza id del titolo nel nome viene riconosciuto dall'intestazione del
 suo pacchetto, che il bridge legge con poche piccole richieste (RomM annota
 ognuna come un download). Vale per qualsiasi negozio e non serve alcuna chiave.
 Una copia di cartuccia (XCI) e un pacchetto senza ticket di solito non dicono
-di che gioco si tratta: aggiungi `[id del titolo]` al loro nome.
+di che gioco si tratta: aggiungi `[id del titolo]` al loro nome. Oppure, come
+amministratore, premi *Scegli il gioco* in *Libreria › File ignorati*: cercalo
+per nome o scrivi il suo id, e indica se il file è il gioco, un aggiornamento o
+un DLC. Il file non viene modificato. La scelta vale finché non la rimuovi o il
+file non viene sostituito, non viene usata se il file risulta indicare un altro
+gioco, ed è nel backup.
 
 Il bridge prende anche ciò che hai scelto in RomM per ogni gioco: nome, testo,
 generi, editore, data, copertina, schermate e classificazione per età. Questi

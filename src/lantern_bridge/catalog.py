@@ -48,6 +48,7 @@ class FileInfo:
     #: The oldest system version the package asks for; `system_exact` when it states it, else a floor (`Identity`).
     system: str | None = None
     system_exact: bool = False
+    by_hand: bool = False  # a person said which game it is (`associations`)
 
 
 @dataclass(slots=True)
@@ -288,6 +289,7 @@ def build(index: SqliteIndex, projection: Projection) -> Catalog:
                 problem=identity.problem,
                 system=identity.system,
                 system_exact=identity.system_exact,
+                by_hand=identity.confidence == "hand",
             )
         )
     for title_id, title in titles.items():

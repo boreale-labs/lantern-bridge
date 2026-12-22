@@ -29,6 +29,7 @@ def scan_packages(
     root: Path,
     ignored: list[tuple[str, int]] | None = None,
     nups: list[tuple[str, int, int]] | None = None,
+    source: str | None = None,
 ) -> Iterator[Entry]:
     """The Switch packages under ``root`` the names identify, with their queue priority.
 
@@ -36,7 +37,8 @@ def scan_packages(
     `ignored` as (path, size) when that list is given. A ``.nup`` is identified by what the file says of itself: a
     valid one is a package of the library like the others, a broken or unfinished one is not hashed; every ``.nup``
     (and the first part of a split one, ``.nup.001``) is also appended to `nups` as (path, size, mtime_ns) when that
-    list is given, for the page that says what each one is.
+    list is given, for the page that says what each one is. With `source`, a file a person said the game of
+    (`associations`) is identified too.
     """
     cut: dict[str, list[Entry]] = {}  # a package cut in parts: its path as a whole -> its parts
     for entry in scan(root):
@@ -55,23 +57,26 @@ def scan_packages(
             entry = Entry(entry.path, size, mtime_ns, entry.priority)  # noqa: PLW2901
         if lower.endswith((".nup", ".nup.001")) and nups is not None and len(nups) < IGNORED_LIMIT:
             nups.append((entry.path, entry.size, entry.mtime_ns))
-        identity = identify_row(root, entry.path, entry.size, entry.mtime_ns)
+        identity = identify_row(root, entry.path, entry.size, entry.mtime_ns, shop=source)
         if identity is not None:
             yield Entry(entry.path, entry.size, entry.mtime_ns, identity.priority)
         elif ignored is not None and entry.path.lower().endswith(_PACKAGE_SUFFIXES) and len(ignored) < IGNORED_LIMIT:
             ignored.append((entry.path, entry.size))
-    yield from _cut_packages(root, cut, ignored)
+    yield from _cut_packages(root, cut, ignored, source)
 
 
-def _cut_packages(root: Path, cut: dict[str, list[Entry]], ignored: list[tuple[str, int]] | None) -> Iterator[Entry]:
+def _cut_packages(
+    root: Path, cut: dict[str, list[Entry]], ignored: list[tuple[str, int]] | None, source: str | None
+) -> Iterator[Entry]:
     """The packages cut in parts, one row each (the first part's path, the parts' total size and newest date), when
     the name identifies them and the parts run from 0 without a gap; any other set is reported as ignored."""
     for whole, entries in sorted(cut.items()):
         head = min(entries, key=lambda e: classify(e.path)[1])  # type: ignore[index]
-        identity = identify_row(root, head.path, head.size, head.mtime_ns)
         parts = parts_of(root, head.path) if classify(head.path) == (whole, 0) else None
-        if identity is not None and parts is not None:
-            size, mtime_ns = total(parts)
+        # known by the size and the date the index keeps for it, those of the whole
+        size, mtime_ns = total(parts) if parts is not None else (head.size, head.mtime_ns)
+        identity = identify_row(root, head.path, size, mtime_ns, shop=source) if parts is not None else None
+        if identity is not None:
             yield Entry(head.path, size, mtime_ns, identity.priority)
         elif ignored is not None and len(ignored) < IGNORED_LIMIT and whole.lower().endswith(_PACKAGE_SUFFIXES):
             ignored.append((head.path, sum(e.size for e in entries)))

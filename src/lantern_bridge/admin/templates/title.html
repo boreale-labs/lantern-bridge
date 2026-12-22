@@ -101,6 +101,7 @@
         {% if f.system %}<span class="badge" title="{{ _("Stated by the package: a console on an older system is warned before the download, and may refuse it.") if f.system_exact else _("Worked out from the game's ticket: a console on an older system is only warned before the download.") }}">{% if not f.system_exact %}≈ {% endif %}{{ _("System {version} or later", version=f.system) }}</span>{% endif %}
         <span>{{ f.size | size }}</span>
         <span class="dim">{{ f.source }}</span>
+        {% if f.by_hand %}<span class="badge" title="{{ _("Nothing in the file says which game it is: an administrator did.") }}">{{ _("chosen by hand") }}</span>{% if can("/admin/library/ignored/file") %} <a class="small" href="/admin/library/ignored/file?{{ {"source": f.source, "path": f.path} | urlencode }}">{{ _("Choose again") }}</a>{% endif %}{% endif %}
         {% if f.sha256 %}<span class="pill ok">{{ _("hashed") }}</span>{% else %}<span class="pill wait">{{ _("waiting") }}</span>{% endif %}
       </div>
       {% if f.source in open_folders %}<div class="factions">

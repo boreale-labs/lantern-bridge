@@ -152,7 +152,7 @@ def reconcile(path: str, facts: Facts | None) -> Identity | None:
         if not named_id:
             return None
         base = build(named_id, named_version or 0, name, fmt)
-        return _enriched(base, facts, None)
+        return enriched(base, facts, None)
     app_id, version, kind = found
     problems: list[str] = []
     if named_id and named_id != app_id:
@@ -164,7 +164,7 @@ def reconcile(path: str, facts: Facts | None) -> Identity | None:
         problems.append(f"the package says {kind}, its id says {base.type}")
     confidence = "conflict" if problems else ("sure" if named_id else "package")
     chosen = next((x for x in facts.xml if x["id"] == app_id), None)
-    return _enriched(replace(base, confidence=confidence, problem="; ".join(problems)), facts, chosen)
+    return enriched(replace(base, confidence=confidence, problem="; ".join(problems)), facts, chosen)
 
 
 def _pick(named_id: str, facts: Facts) -> tuple[str, int | None, str | None] | None:
@@ -184,7 +184,7 @@ def _pick(named_id: str, facts: Facts) -> tuple[str, int | None, str | None] | N
     return None
 
 
-def _enriched(identity: Identity, facts: Facts, xml: dict[str, str] | None) -> Identity:
+def enriched(identity: Identity, facts: Facts, xml: dict[str, str] | None) -> Identity:
     """The identity with what the package adds to it: the size installed, the version people read (the display
     version of the `*.nacp.xml`) and the system version the game asks of the console. The system version is **exact**
     when a `*.cnmt.xml` states it; else it is the floor a ticket's key generation implies (never exact)."""
