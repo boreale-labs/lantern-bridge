@@ -90,7 +90,7 @@ def _fake(
     return handler
 
 
-def _ownfoil(handler: Callable[[httpx.Request], httpx.Response], **kw: str) -> Ownfoil:
+def _ownfoil(handler: Callable[[httpx.Request], httpx.Response], **kw: Any) -> Ownfoil:
     return Ownfoil(BASE, client=httpx.Client(transport=httpx.MockTransport(handler)), **kw)
 
 

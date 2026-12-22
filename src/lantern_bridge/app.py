@@ -26,6 +26,7 @@ from lantern_bridge.logs import LogRing, install
 from lantern_bridge.metrics import render
 from lantern_bridge.reload import Reloadable
 from lantern_bridge.runtime import Runtime
+from lantern_bridge.sources.certificates import Guard
 from lantern_bridge.traffic import TrafficMiddleware
 from lantern_bridge.upstream import BridgeLibrary
 
@@ -51,8 +52,9 @@ def make_app(
             "no administrator yet: open /admin/ and enter the setup code %s", store.setup_code()
         )
     compressor = Compressor(state_dir)  # shared: a job goes on through a settings reload
+    guard = Guard()  # shared: a certificate trusted until the bridge stops stays so through a settings reload
     return Reloadable(
-        lambda cfg, shell: _build(cfg, state_dir, path, (store, ring, compressor), shell), config, path, run=run
+        lambda cfg, shell: _build(cfg, state_dir, path, (store, ring, compressor, guard), shell), config, path, run=run
     )
 
 
@@ -65,14 +67,14 @@ def _build(
     config: Config,
     state_dir: Path,
     config_path: Path,
-    shared: tuple[AdminStore, LogRing, Compressor],
+    shared: tuple[AdminStore, LogRing, Compressor, Guard],
     shell: Reloadable,
 ) -> FastAPI:
     """One Lantern server for `config`: what a reload makes again. What outlives it is `shared`: the administrator's
-    sessions, the recent log and the compression jobs."""
-    store, ring, compressor = shared
+    sessions, the recent log, the compression jobs and what was seen of the shops' certificates."""
+    store, ring, compressor, guard = shared
     library = BridgeLibrary(base="/api/lantern")
-    runtime = Runtime(config, state_dir, library, config_path=config_path)
+    runtime = Runtime(config, state_dir, library, config_path=config_path, certificates=guard)
     accounts = SqliteAccounts(state_dir / "accounts.sqlite3")
     app = FastAPI(title="lantern-bridge", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.runtime = runtime

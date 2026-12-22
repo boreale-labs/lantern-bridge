@@ -28,6 +28,7 @@ from websockets.exceptions import WebSocketException
 from websockets.sync.client import connect
 
 from lantern_bridge.identify import identify
+from lantern_bridge.sources.certificates import Door
 from lantern_bridge.sources.tinfoil import (
     MAX_DEPTH,
     MAX_FILES,
@@ -157,9 +158,15 @@ class Ownfoil(Shop):
     """One Ownfoil: a `Shop` whose list of files, sheets and images come from its GraphQL API."""
 
     def __init__(
-        self, url: str, *, user: str | None = None, password: str | None = None, client: httpx.Client | None = None
+        self,
+        url: str,
+        *,
+        user: str | None = None,
+        password: str | None = None,
+        client: httpx.Client | None = None,
+        door: Door | None = None,
     ) -> None:
-        super().__init__(url, user=user, password=password, client=client)
+        super().__init__(url, user=user, password=password, client=client, door=door)
         self._basic = (
             "Basic " + base64.b64encode(f"{user}:{password}".encode()).decode()
             if user is not None and password is not None
@@ -300,7 +307,9 @@ class Ownfoil(Shop):
         wait, said = 30.0, False
         while not stop.is_set():
             try:
-                with connect(address, additional_headers=headers, max_size=MAX_MESSAGE, open_timeout=10) as socket:
+                with connect(
+                    address, ssl=self.door, additional_headers=headers, max_size=MAX_MESSAGE, open_timeout=10
+                ) as socket:
                     wait = 30.0
                     while not stop.is_set():
                         try:

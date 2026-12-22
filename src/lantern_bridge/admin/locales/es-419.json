@@ -42,5 +42,6 @@
  "Only a repository of github.com can be added.": "Solo se puede agregar un repositorio de github.com.",
  "The releases of GitHub repositories, served to devices as homebrew: the bridge reads the latest release of each, keeps its .nro or .zip, and serves it again by itself when a newer one comes out. Only public repositories are read.": "Las releases de repositorios de GitHub, servidas a los dispositivos como homebrew: el bridge lee la última release de cada uno, conserva su .nro o su .zip y lo vuelve a servir solo cuando sale una más reciente. Solo se leen repositorios públicos.",
  "The repository is added: its latest release is read in a moment.": "El repositorio se agregó: su última release se leerá en un momento.",
- "The repository is removed.": "El repositorio se eliminó."
+ "The repository is removed.": "El repositorio se eliminó.",
+ "The shop's certificate is not recognised. Add the source: this page then lets you decide.": "El certificado de la tienda no está reconocido. Agregue la fuente: después podrá decidir en esta página."
 }

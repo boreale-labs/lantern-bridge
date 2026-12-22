@@ -39,8 +39,9 @@ from lantern_bridge.push import Push
 from lantern_bridge.releases import Releases
 from lantern_bridge.sources import shopkey
 from lantern_bridge.sources.aerofoil import AeroFoil
+from lantern_bridge.sources.certificates import Door, Guard, Standing, standing
 from lantern_bridge.sources.ownfoil import Ownfoil
-from lantern_bridge.sources.tinfoil import Shop, UpstreamError
+from lantern_bridge.sources.tinfoil import CertificateBlocked, Shop, UpstreamError
 from lantern_bridge.traffic import Traffic
 from lantern_bridge.updates import Updates
 from lantern_bridge.upstream import AeroRequests, AeroSaves, BridgeLibrary, Cheats, Ledger, Logins
@@ -117,9 +118,16 @@ class Stats:
 
 class Runtime:
     def __init__(
-        self, config: Config, state_dir: Path, library: MemoryLibrary, config_path: Path | None = None
+        self,
+        config: Config,
+        state_dir: Path,
+        library: MemoryLibrary,
+        config_path: Path | None = None,
+        certificates: Guard | None = None,
     ) -> None:
         self.config = config
+        #: What was seen of the shops' certificates; the application's own, so that it outlives a reload.
+        self.certificates = certificates or Guard()
         self.state_dir = state_dir
         self.index, self.index_aside = open_sound(state_dir / "index.sqlite3")
         package_facts.STORE = package_facts.Store(state_dir / "packages.sqlite3")
@@ -207,7 +215,7 @@ class Runtime:
         self._remote_thread: threading.Thread | None = None
         self._atlas_thread: threading.Thread | None = None
 
-    def _shop(self, source: ShopSource) -> Shop:
+    def _shop(self, source: ShopSource, guard: Guard | None = None) -> Shop:
         password = os.environ.get(source.password_env) if source.password_env else None
         if source.password_env and password is None:
             log.warning(
@@ -220,6 +228,9 @@ class Runtime:
             log.warning(
                 "source %s: the variable %s is not set; no host verification is sent", source.id, source.hauth_env
             )
+        door = None
+        if source.url.lower().startswith("https:"):
+            door = Door(guard or self.certificates, source.server, source.pin_spki, source.refuse_spki)
         if isinstance(source, AerofoilSource):
             key = None
             if source.index_key_file:
@@ -227,14 +238,26 @@ class Runtime:
                     key = shopkey.load(source.index_key_file)
                 except (OSError, ValueError) as error:
                     log.warning("source %s: the index key cannot be read (%s)", source.id, type(error).__name__)
-            return AeroFoil(source.url, user=user, password=password, hauth=hauth, index_key=key)
+            return AeroFoil(source.url, user=user, password=password, hauth=hauth, index_key=key, door=door)
         if isinstance(source, OwnfoilSource):
-            return Ownfoil(source.url, user=user, password=password)
-        return Shop(source.url, user=user, password=password, hauth=hauth)
+            return Ownfoil(source.url, user=user, password=password, door=door)
+        return Shop(source.url, user=user, password=password, hauth=hauth, door=door)
 
-    def open_shop(self, source: ShopSource) -> Shop:
-        """A client for a shop of the configuration (the caller closes it)."""
-        return self._shop(source)
+    def open_shop(self, source: ShopSource, guard: Guard | None = None) -> Shop:
+        """A client for a shop (the caller closes it). `guard`: one of its own, for a shop that is only being tried."""
+        return self._shop(source, guard)
+
+    def certificate(self, source: ShopSource) -> Standing | None:
+        """What was decided, or is to decide, on the certificate of a shop."""
+        return standing(self.certificates, source.server, source.pin_spki, source.refuse_spki)
+
+    def read_now(self, source: str) -> None:
+        """Read a shop again at once, failed reads and files put off included: what kept it away was settled."""
+        self._shop_scanned.pop(source, None)
+        self._shop_delay.pop(source, None)
+        for key in [k for k in self._remote_failed if k[0] == source]:
+            self._remote_failed.pop(key, None)
+        self.wake()
 
     def _reach(self, source: str, state: SourceState, error: BaseException | None) -> None:
         """A source answered, or did not; the journal gets the turn from one to the other, not every pass."""
@@ -325,7 +348,8 @@ class Runtime:
                 self._shop_delay[source],
                 error,
             )
-            if state.failures >= DOWN_AFTER:
+            # A certificate to decide on is no hiccup: the shop is blocked until someone does, so it is down at once.
+            if state.failures >= DOWN_AFTER or isinstance(error, CertificateBlocked):
                 state.degraded = False  # down says more than degraded: the journal gets the one event
                 self._reach(source, state, error)
             else:

@@ -1,0 +1,45 @@
+{% set held = sources | selectattr("certificate") | list %}
+{% if held %}
+<section class="certs" id="certificates" aria-labelledby="certificates-title">
+  <h2 id="certificates-title">{{ _("Certificates to know about") }}</h2>
+  {% for s in held %}{% set c = s.certificate %}
+  <form method="post" action="/admin/config/sources/{{ s.id }}/certificate" class="card cert {{ 'bad' if c.state in ('unknown', 'changed') else 'wait' if c.state == 'refused' else 'ok' }}">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="back" value="sources"><input type="hidden" name="spki" value="{{ c.spki }}">
+    <h3>{{ s.id }} {% if c.state == "unknown" %}<span class="pill bad">{{ _("not recognised") }}</span>{% elif c.state == "changed" %}<span class="pill bad">{{ _("changed") }}</span>{% elif c.state == "refused" %}<span class="pill wait">{{ _("refused") }}</span>{% elif c.state == "trusted" %}<span class="pill wait">{{ _("trusted until a restart") }}</span>{% else %}<span class="pill ok">{{ _("pinned") }}</span>{% endif %}</h3>
+    {% if c.state == "unknown" %}
+    <p>{{ _("Nobody the bridge knows vouches for the certificate of this shop:") }} {{ _(c.reason) }}. {{ _("Nothing was sent to it, not even the login.") }}</p>
+    {% elif c.state == "changed" %}
+    <p>{{ _("This shop no longer shows the key you trusted. The bridge has stopped reading it and sends it nothing until you decide.") }}</p>
+    {% elif c.state == "refused" %}
+    <p>{{ _("You refused this key: the bridge sends nothing to this shop. You can still change your mind.") }}</p>
+    {% elif c.state == "trusted" %}
+    <p>{{ _("The bridge accepts this key, and only this one, until it restarts. Pin it to keep it.") }}</p>
+    {% else %}
+    <p>{{ _("The bridge accepts this key, and only this one, for this shop.") }}</p>
+    {% endif %}
+    {% if c.recognised %}<p class="note">{{ _("The new certificate passes the usual check. If you gave the shop a recognised certificate, forget the old key.") }}</p>{% endif %}
+    <dl>
+      <dt>{{ _("Location") }}</dt><dd><code>{{ s.location }}</code></dd>
+      <dt>{{ _("Fingerprint of the key") }}</dt><dd><code class="code">{{ c.short }}</code></dd>
+      {% if c.pinned_short and c.pinned_short != c.short %}<dt>{{ _("Pinned key") }}</dt><dd><code>{{ c.pinned_short }}</code></dd>{% endif %}
+    </dl>
+    {% if c.state in ("unknown", "changed", "refused") %}
+    <p class="dim small">{{ _("Someone between the bridge and the shop would look just the same. Compare this fingerprint with the shop's own before you accept it: the login of this source is then sent there.") }}</p>
+    {% endif %}
+    <details>
+      <summary>{{ _("Compare with the shop") }}</summary>
+      <p class="small">{{ _("On the machine of the shop, this command prints the whole fingerprint of its certificate:") }}</p>
+      <pre><code>openssl x509 -in cert.pem -noout -pubkey | openssl pkey -pubin -outform der | openssl sha256</code></pre>
+      <p class="small">{{ _("It must be:") }} <code class="whole">{{ c.spki }}</code> <button type="button" class="link" data-copy-text="{{ c.spki }}">{{ _("Copy") }}</button></p>
+    </details>
+    <div class="row">
+      {% if c.recognised %}<button name="action" value="forget">{{ _("Forget the old key") }}</button>{% endif %}
+      {% if c.blocked %}<button class="ghost" name="action" value="once" data-confirm="{{ _('Send the login of this source to the holder of this key, until the bridge restarts?') }}">{{ _("Trust this time") }}</button>{% endif %}
+      {% if c.state != "pinned" %}<button class="ghost" name="action" value="pin" data-confirm="{{ _('Always accept this key for this shop? Compare the fingerprint first.') }}">{{ _("Pin this key") }}</button>{% endif %}
+      {% if c.state in ("unknown", "changed") %}<button class="danger" name="action" value="refuse">{{ _("Refuse") }}</button>{% endif %}
+      {% if c.state in ("trusted", "pinned") %}<button class="danger" name="action" value="forget" data-confirm="{{ _('Stop accepting this key? The bridge no longer reads this shop until you decide again.') }}">{{ _("Stop trusting it") }}</button>{% endif %}
+    </div>
+  </form>
+  {% endfor %}
+</section>
+{% endif %}

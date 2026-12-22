@@ -24,7 +24,7 @@ import httpx
 from Crypto.PublicKey.RSA import RsaKey
 
 from lantern_bridge.sources import shopkey
-from lantern_bridge.sources.tinfoil import Shop, UpstreamError
+from lantern_bridge.sources.tinfoil import Shop, UpstreamError, unreachable
 
 #: The largest answer read from a call (a save archive is read whole, to be hashed).
 MAX_CALL = 64 << 20
@@ -114,7 +114,7 @@ class AeroFoil(Shop):
                 self._root() + "/login", data=self._login_form, headers=self.headers(Accept="text/html, */*")
             )
         except httpx.HTTPError as error:
-            raise UpstreamError(f"the AeroFoil cannot be reached ({type(error).__name__})") from error
+            raise unreachable(error, "the AeroFoil cannot be reached") from error
         cookie = reply.cookies.get("session")
         self._client.cookies.clear()  # the connection is shared: a session belongs to its user, not to the jar
         # A refused login is sent back to the login page; an accepted one is sent on, with a session.
@@ -198,7 +198,7 @@ class AeroFoil(Shop):
                         raise UpstreamError(f"the answer is larger than {limit >> 20} MiB")
                 return bytes(received)
         except httpx.HTTPError as error:
-            raise UpstreamError(f"the AeroFoil cannot be reached ({type(error).__name__})") from error
+            raise unreachable(error, "the AeroFoil cannot be reached") from error
 
     def _json(self, method: str, path: str, **kw: Any) -> dict[str, Any]:
         try:
