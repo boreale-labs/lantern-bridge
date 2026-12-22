@@ -172,6 +172,7 @@ class Watch:
             "checked": self.checked,
             "error": self.error,
             "served": self.entry is not None,
+            "consoles": ((self.entry or {}).get("package") or {}).get("consoles") or [],
         }
 
 

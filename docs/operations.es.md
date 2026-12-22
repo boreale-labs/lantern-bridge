@@ -119,6 +119,7 @@ arriba.
 Haga copia de los ajustes, del índice (con los hashes ya calculados) y del
 historial de actividad. Las vinculaciones no van en la copia, así que los
 dispositivos se vuelven a vincular tras una restauración.
+El logotipo elegido desde las páginas se copia con los ajustes.
 
 - **Desde las páginas:** *Ajustes › Copia de seguridad* descarga un zip (rol de
   propietario).

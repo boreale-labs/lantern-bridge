@@ -138,6 +138,8 @@
   "acc_consoles_x": "Póngale un nombre, quítele derechos, fíjele un límite de edad propio, suspéndala un tiempo o revóquela. Cuando una consola se vincula, compare la huella de su clave con la que muestra la consola antes de aprobar.",
   "acc_signin_t": "Su propio inicio de sesión",
   "acc_signin_x": "Deje entrar a la gente mediante un proxy de autenticación (Authelia, Authentik…) o un proveedor OpenID Connect: sus grupos dan su rol. Cada cambio es una línea del registro que dice quién lo hizo.",
+  "acc_about_t": "Un nombre y un logotipo",
+  "acc_about_x": "Diga quién ofrece la biblioteca y añada un texto breve, un logotipo, un sitio web y la página donde cada persona gestiona su cuenta. Las aplicaciones Lantern pueden mostrarlo antes de vincular nada. No se publica nada hasta que usted lo escribe.",
   "shots_accounts": "Cuentas: ajustes predefinidos, límites de edad, congelación y cuántas consolas tiene cada una.",
   "shots_console": "Una consola: su cuenta, sus derechos, su límite de edad y la huella de su clave.",
   "shots_operators": "Operadores: quién inicia sesión en las páginas, y con qué rol.",

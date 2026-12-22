@@ -138,6 +138,8 @@
   "acc_consoles_x": "Geben Sie ihr einen Namen, nehmen Sie Rechte weg, setzen Sie eine eigene Altersgrenze, setzen Sie sie eine Weile aus oder widerrufen Sie sie. Beim Koppeln vergleichen Sie den Fingerabdruck ihres Schlüssels mit dem, den die Konsole anzeigt, bevor Sie zustimmen.",
   "acc_signin_t": "Ihre eigene Anmeldung",
   "acc_signin_x": "Lassen Sie Leute über einen Authentifizierungs-Proxy (Authelia, Authentik …) oder einen OpenID-Connect-Anbieter herein: Ihre Gruppen ergeben ihre Rolle. Jede Änderung ist eine Zeile im Journal, die sagt, wer sie vorgenommen hat.",
+  "acc_about_t": "Ein Name und ein Logo",
+  "acc_about_x": "Sagen Sie, wer die Bibliothek bereitstellt, und ergänzen Sie einen kurzen Text, ein Logo, eine Website und die Seite, auf der man sein Konto verwaltet. Lantern-Apps können das vor jeder Kopplung anzeigen. Nichts wird veröffentlicht, solange Sie es nicht eintragen.",
   "shots_accounts": "Konten: Voreinstellungen, Altersgrenzen, Sperren und wie viele Konsolen jedes hat.",
   "shots_console": "Eine Konsole: ihr Konto, ihre Rechte, ihre Altersgrenze und der Fingerabdruck ihres Schlüssels.",
   "shots_operators": "Operatoren: wer sich an den Seiten anmeldet, und mit welcher Rolle.",

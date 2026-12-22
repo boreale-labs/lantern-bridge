@@ -14,7 +14,8 @@ import time
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
-from lantern.models import RatingCap
+from lantern.homebrew import packages_of
+from lantern.models import ClientApp, RatingCap
 from lantern.server import SqliteAccounts
 from lantern.server.accounts import Device
 
@@ -53,9 +54,10 @@ class BridgeAccounts(SqliteAccounts):
         rating_cap: RatingCap | None = None,
         invitation: str | None = None,
         lifetime: float | None = None,
+        app: ClientApp | None = None,
     ) -> tuple[str, Device]:
         token, found = super().issue(
-            user, device, scopes, key=key, rating_cap=rating_cap, invitation=invitation, lifetime=lifetime
+            user, device, scopes, key=key, rating_cap=rating_cap, invitation=invitation, lifetime=lifetime, app=app
         )
         self._note("signed_in", found)
         return token, found
@@ -135,7 +137,7 @@ class BridgeAccounts(SqliteAccounts):
                 name = (sheet.name if sheet is not None else None) or app.name or ""
                 found[app.file.rpartition("/")[2]] = (app.title_id, name, app.type)
             for entry in library.homebrew(()):
-                for package in (entry.package, *(entry.packages or ())):
+                for package in packages_of(entry):
                     found[package.file.rpartition("/")[2]] = (entry.id, entry.name, "homebrew")
             self._files = found
         return self._files.get(file_id)

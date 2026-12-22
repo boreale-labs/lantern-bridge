@@ -14,6 +14,61 @@
     input.files[0].text().then((text) => { if (box) box.value = text; }).catch(() => {});
   });
 
+  // The server's logo: drawn again as a square PNG of at most 512 pixels and 256 KiB, which drops what the file says of
+  // its place and date, then put in the form as base64. The server checks it again.
+  const logo = document.querySelector("input[data-logo]");
+  if (logo) {
+    const form = logo.closest("form");  // the file itself is never sent
+    const pick = (name) => form.querySelector(`[data-logo-${name}]`);
+    const square = (image, side) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = side;
+      const scale = side / Math.max(image.width, image.height);
+      const [w, h] = [Math.max(1, image.width * scale), Math.max(1, image.height * scale)];
+      const pen = canvas.getContext("2d");
+      pen.imageSmoothingQuality = "high";
+      pen.drawImage(image, (side - w) / 2, (side - h) / 2, w, h);
+      return canvas;
+    };
+    // the card's own button and the bar that saves every card: neither sends a logo that is not ready
+    const hold = (on) => { for (const b of document.querySelectorAll("[data-saveall] button")) b.disabled = on; form.querySelector(".savebar button").disabled = on; };
+    let turn = 0;
+    pick("field").hidden = false;
+    logo.addEventListener("change", async () => {
+      const mine = (turn += 1);
+      const [now, fresh, data, problem] = [pick("now"), pick("new"), pick("data"), pick("error")];
+      data.value = "";
+      fresh.hidden = true;
+      problem.hidden = true;
+      if (now) now.hidden = false;
+      if (!logo.files[0]) { hold(false); return; }
+      hold(true);
+      try {
+        const image = await createImageBitmap(logo.files[0]);
+        const largest = Math.min(512, Math.max(64, image.width, image.height));
+        let url = "";
+        for (const side of [largest, 384, 256, 192].filter((n) => n <= largest)) {
+          url = square(image, side).toDataURL("image/png").split(",")[1];
+          if (url.length * 0.75 <= 256 * 1024) break;
+        }
+        if (mine !== turn) return;
+        data.value = url;
+        const pen = fresh.getContext("2d");
+        pen.clearRect(0, 0, fresh.width, fresh.height);
+        pen.drawImage(square(image, fresh.width), 0, 0);
+        fresh.hidden = false;
+        if (now) now.hidden = true;
+        const remove = form.querySelector("[name=icon_remove]");
+        if (remove) remove.checked = false;
+      } catch {
+        if (mine !== turn) return;
+        problem.textContent = logo.dataset.failed;
+        problem.hidden = false;
+      }
+      hold(false);
+    });
+  }
+
   // A first-access link carries its code after the "#", which no browser sends: the page puts it in the form, and takes
   // it off the address, so that it stays neither in the history nor on the screen.
   const linked = document.querySelector("input[data-from-hash]");
