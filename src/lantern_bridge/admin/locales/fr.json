@@ -1430,7 +1430,6 @@
  "Seen, by priority": "Vus, selon la priorité",
  "messages: {count}": "messages : {count}",
  "A message is erased after {days} days, and counts no more. How a message was really shown is each person's choice: their app does not say it.": "Un message est effacé après {days} jours et ne compte plus. La façon dont il s'est vraiment affiché est le choix de chacun : l'app ne la dit pas.",
- "A console speaks of the last {count} weeks only.": "Une console ne parle que des {count} dernières semaines.",
  "Before {when}, this server does not know it all: –, rather than none.": "Avant le {when}, ce serveur ne sait pas tout : –, plutôt que zéro.",
  "Downloaded": "Téléchargé",
  "Downloads": "Téléchargements",
@@ -1518,5 +1517,13 @@
  "A reminder is always written by hand. It reaches only the people who agreed to be chosen for a message by what their console shares.": "Une relance s'écrit toujours à la main. Elle n'atteint que les personnes qui ont accepté d'être choisies pour un message d'après ce que leur console partage.",
  "“Not seen” is said only of those who share their views.": "« Pas vu » ne se dit que de celles qui partagent leurs vues.",
  "Never looked at, because their user did not agree to be seen one by one, and a message with another filter would say who they are: {count}.": "Jamais regardées, parce que leur utilisateur n'a pas accepté qu'elles soient vues une par une, et qu'un message avec un autre filtre dirait qui c'est : {count}.",
- "If you also agreed to be chosen for messages by what a console shares, they may write again to you when you have not seen one. Stopping either is enough to end it.": "Si vous avez aussi accepté d'être choisi pour des messages d'après ce qu'une console partage, ils peuvent vous réécrire quand vous n'en avez pas vu un. Arrêter l'un des deux suffit pour que cela cesse."
+ "If you also agreed to be chosen for messages by what a console shares, they may write again to you when you have not seen one. Stopping either is enough to end it.": "Si vous avez aussi accepté d'être choisi pour des messages d'après ce qu'une console partage, ils peuvent vous réécrire quand vous n'en avez pas vu un. Arrêter l'un des deux suffit pour que cela cesse.",
+ "With a filter, only the chart follows the period: the other figures are those of today, and are not compared.": "Avec un filtre, seul le graphique suit la période : les autres chiffres sont ceux d'aujourd'hui, et ne sont pas comparés.",
+ "Drawn from the consoles that have a history: {count} of the {total} chosen.": "Tracé à partir des consoles qui ont un historique : {count} sur les {total} choisies.",
+ "The first history begins on {day}.": "Le premier historique commence le {day}.",
+ "no history yet": "pas encore d'historique",
+ "A console is in the chart from the day its history began: a lower bar on the left is not a fall. After more than 30 days without news, it is not known from its last news on.": "Une console entre dans le graphique le jour où son historique commence : une barre plus basse à gauche n'est pas une baisse. Après plus de 30 jours sans nouvelles, son état n'est pas connu depuis ses dernières nouvelles.",
+ "None of these consoles has a history over this period, so there is nothing to draw. A person chooses to have one kept, in the app.": "Aucune de ces consoles n'a d'historique sur cette période, il n'y a donc rien à tracer. C'est la personne qui choisit, dans l'app, d'en faire garder un.",
+ "Beyond the {count} weeks a console sends, only those that have a history are known.": "Au-delà des {count} semaines qu'une console envoie, seules celles qui ont un historique sont connues.",
+ "Nothing is known before the week of {day}.": "Rien n'est connu avant la semaine du {day}."
 }

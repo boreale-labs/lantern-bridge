@@ -20,7 +20,8 @@
     {% if all.comparable %}<a href="{{ where }}{{ view.query(compare=not view.compare) }}"{% if view.compare %} aria-current="true"{% endif %}>{{ _("Compare with the period before") }}</a>{% endif %}
   </div>
   <p class="muted small">{% include "_statistics_came.html" %} {% if length %}{{ _("From {first} to {last}, by whole weeks: a console says neither the day nor the hour.", first=first, last=last) }}{% endif %}
-    {% if view.since and view.since.at.date() < mondays[0] %}{{ _("A console speaks of the last {count} weeks only.", count=mondays | length) }}{% endif %}
+    {% if view.since and view.since.at.date() < mondays[0] %}{{ _("Nothing is known before the week of {day}.", day=mondays[0]) }}{% endif %}
+    {% if length and first < sent %}{{ _("Beyond the {count} weeks a console sends, only those that have a history are known.", count=sent_weeks) }}{% endif %}
     {% if length and all.weeks[-1].now %}{{ _("The last week is not over.") }}{% endif %}
     {% if all.compared %}{{ _("Compared over the consoles that cover both periods whole: {count}.", count=all.comparable) }}{% elif all.counted and not all.comparable %}{{ _("There is nothing to compare with: no console covers this period and the one before whole.") }}{% endif %}</p>
   {% set kept, counted, unknown = all.kept, all.total, all.unknown %}{% include "_statistics_filters.html" %}
@@ -47,10 +48,10 @@
   <div class="plot weeks" aria-hidden="true">
     <div class="scale"><span>{{ all.top }} h</span><span>{{ all.top // 2 }} h</span><span>0 h</span></div>
     <div class="days">
-      {% set high = all.top * 60 %}
+      {% set high, every = all.top * 60, [1, (length / 12) | round(0, "ceil") | int] | max %}
       {% for w in all.weeks %}<div class="day">{% if w.minutes is none %}<div class="gap" title="{{ w.monday }} · {{ _('not known') }}"></div>{% else %}<svg viewBox="0 0 {{ 20 if all.compared else 10 }} {{ high }}" preserveAspectRatio="none"><title>{{ _("Week of") }} {{ w.monday }}: {{ time(w.minutes) }}
 {{ _("Consoles: {count}", count=w.consoles) }}{% if all.compared %}
-{{ _("the period before") }}: {{ time(w.before) }}{% endif %}</title><rect class="hit" width="100%" height="{{ high }}"/>{% if all.compared %}<rect class="unknown" width="10" y="{{ high - w.before }}" height="{{ w.before }}"/>{% endif %}<rect class="{{ 'older' if w.now else 'same' }}" x="{{ 10 if all.compared else 0 }}" width="10" y="{{ high - w.minutes }}" height="{{ w.minutes }}"/></svg>{% endif %}<span class="tick{% if loop.revindex0 % 2 %} odd{% endif %}">{{ w.monday.strftime("%m-%d") }}</span></div>
+{{ _("the period before") }}: {{ time(w.before) }}{% endif %}</title><rect class="hit" width="100%" height="{{ high }}"/>{% if all.compared %}<rect class="unknown" width="10" y="{{ high - w.before }}" height="{{ w.before }}"/>{% endif %}<rect class="{{ 'older' if w.now else 'same' }}" x="{{ 10 if all.compared else 0 }}" width="10" y="{{ high - w.minutes }}" height="{{ w.minutes }}"/></svg>{% endif %}{% if loop.revindex0 % every == 0 %}<span class="tick{% if (loop.revindex0 // every) % 2 %} odd{% endif %}">{{ w.monday.strftime("%m-%d") }}</span>{% endif %}</div>
       {% endfor %}
     </div>
   </div>

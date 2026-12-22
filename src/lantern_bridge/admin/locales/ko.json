@@ -1430,7 +1430,6 @@
  "Seen, by priority": "우선순위별 확인 비율",
  "messages: {count}": "메시지: {count}",
  "A message is erased after {days} days, and counts no more. How a message was really shown is each person's choice: their app does not say it.": "메시지는 {days}일 뒤 지워지며 더는 집계되지 않습니다. 실제로 어떻게 표시되었는지는 각자의 선택이며 앱은 이를 알리지 않습니다.",
- "A console speaks of the last {count} weeks only.": "콘솔은 최근 {count}주에 대해서만 알립니다.",
  "Before {when}, this server does not know it all: –, rather than none.": "{when} 이전은 이 서버가 모두 알지는 못합니다. 그래서 0이 아니라 –로 표시합니다.",
  "Downloaded": "다운로드함",
  "Downloads": "다운로드",
@@ -1518,5 +1517,13 @@
  "A reminder is always written by hand. It reaches only the people who agreed to be chosen for a message by what their console shares.": "다시 알리는 메시지는 항상 직접 씁니다. 콘솔이 공유하는 내용으로 메시지 대상에 선택되는 데 동의한 사람에게만 전달됩니다.",
  "“Not seen” is said only of those who share their views.": "“보지 않음”은 확인 여부를 공유하는 사람에게만 표시됩니다.",
  "Never looked at, because their user did not agree to be seen one by one, and a message with another filter would say who they are: {count}.": "사용자가 하나씩 보이는 데 동의하지 않았고, 메시지와 다른 필터를 함께 쓰면 누구인지 드러나므로 살펴보지 않음: {count}대.",
- "If you also agreed to be chosen for messages by what a console shares, they may write again to you when you have not seen one. Stopping either is enough to end it.": "콘솔이 공유하는 내용으로 메시지 대상에 선택되는 데에도 동의했다면, 보지 않은 메시지가 있을 때 다시 메시지를 받을 수 있습니다. 둘 중 하나만 중지하면 끝납니다."
+ "If you also agreed to be chosen for messages by what a console shares, they may write again to you when you have not seen one. Stopping either is enough to end it.": "콘솔이 공유하는 내용으로 메시지 대상에 선택되는 데에도 동의했다면, 보지 않은 메시지가 있을 때 다시 메시지를 받을 수 있습니다. 둘 중 하나만 중지하면 끝납니다.",
+ "With a filter, only the chart follows the period: the other figures are those of today, and are not compared.": "필터를 쓰면 그래프만 기간을 따릅니다. 다른 숫자는 오늘의 것이며 비교하지 않습니다.",
+ "Drawn from the consoles that have a history: {count} of the {total} chosen.": "기록이 있는 콘솔로 그렸습니다: 선택된 {total}대 중 {count}대.",
+ "The first history begins on {day}.": "첫 기록은 {day}에 시작됩니다.",
+ "no history yet": "아직 기록 없음",
+ "A console is in the chart from the day its history began: a lower bar on the left is not a fall. After more than 30 days without news, it is not known from its last news on.": "콘솔은 기록이 시작된 날부터 그래프에 들어갑니다. 왼쪽 막대가 낮아도 줄어든 것이 아닙니다. 30일 넘게 소식이 없으면 마지막 소식 이후는 알 수 없음으로 표시합니다.",
+ "None of these consoles has a history over this period, so there is nothing to draw. A person chooses to have one kept, in the app.": "이 기간에 기록이 있는 콘솔이 없어 그릴 것이 없습니다. 기록을 보관할지는 사용자가 앱에서 선택합니다.",
+ "Beyond the {count} weeks a console sends, only those that have a history are known.": "콘솔이 보내는 {count}주보다 이전은 기록이 있는 콘솔만 알 수 있습니다.",
+ "Nothing is known before the week of {day}.": "{day} 주 이전은 알 수 없습니다."
 }

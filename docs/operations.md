@@ -448,8 +448,12 @@ and its first pairing. Then:
   long ago a console was heard. Each figure of today opens the consoles behind
   it. A filter judges what each console said last, and a console that did not
   say is never chosen; the page says how many there are. The counts of past
-  days name nobody, so they cannot be filtered: with a filter, the page shows
-  today and no chart. The address of a page holds its period, its filters and
+  days name nobody, so they cannot be filtered. With a filter, the figures are
+  those of today, and the chart of the systems over the period is drawn from
+  the consoles that have a history (see below), each from the day its history
+  began; the page says how many of the chosen ones that is. With none, a
+  sentence takes the place of the chart. *Games and homebrew* shows today
+  alone with a filter. The address of a page holds its period, its filters and
   its order, so you can keep it. Once a day the bridge notes how many consoles
   had what, by UTC day, with nobody's name. These counts stay 400 days, even
   after a person stops or erases their telemetry, and their page says so. In a
@@ -461,14 +465,16 @@ and its first pairing. Then:
   counted. A console says neither who played, nor the day, nor the hour, so a
   period is made of whole weeks, Monday to Sunday: the last week or the last 4
   that are over, the 12 a console sends (with the one under way), or the weeks
-  between two you pick. A week a console does not cover is not known: it is
-  left out and shown as a gap when no console covers it, never as zero. The
-  page says how many consoles are left out, and why. A comparison with the
-  period before is between the same consoles, those that cover both whole. The
-  filters are those of the other pages, and only consoles whose user agreed to
-  be seen are named. *Consoles* has the time played over the same weeks as a
-  column. Nothing more is kept: when a person stops sharing it, it is gone from
-  here at once.
+  between two you pick. The consoles that have a history are known further
+  back: the page then offers the last 26 and 52 weeks too, and the last 12 that
+  are over can be compared with the 12 before. A week a console does not cover
+  is not known: it is left out and shown as a gap when no console covers it,
+  never as zero. The page says how many consoles are left out, and why. A
+  comparison with the period before is between the same consoles, those that
+  cover both whole. The filters are those of the other pages, and only consoles
+  whose user agreed to be seen are named. *Consoles* has the time played over
+  the same weeks as a column. Nothing more is kept: when a person stops sharing
+  it, it is gone from here at once.
 - **Since a version.** On every page of *Statistics*, a period can also start
   when a version came to this server: pick one of the last 50 games, updates or
   homebrew. The date is the moment the bridge saw it come. For what was there

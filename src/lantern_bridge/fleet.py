@@ -18,7 +18,9 @@ knows one; of a homebrew, when the server has a newer build. Without either, not
 consoles were behind in something, never in what.
 
 **The filters** are a rule of conditions.py, judged on what each console said last. The counts of the days name nobody,
-so they cannot be filtered: with a filter, the page shows the consoles of today and no chart.
+so they cannot be filtered: with a filter, the figures are those of today, and the systems over the period are read
+from the consoles whose user also chose to have a history kept (console_history.py). The page says how many of them
+there are, and the two charts are never one over the other: they do not count the same thing.
 
 **What was downloaded here** is read from the accounts' activity (downloads.py) for the consoles whose user agreed to
 that as well, the use ``downloads``: a filter ("did not download 1.3.0 since it came"), and a column of the games.
@@ -70,6 +72,7 @@ from lantern_bridge.conditions import (
     to_document,
     version_key,
 )
+from lantern_bridge.console_history import Past, past
 from lantern_bridge.downloads import Downloads, Taken, titles
 from lantern_bridge.telemetry import SILENT_DAYS, Sheet, Shelf, gathered, sheet
 
@@ -81,8 +84,11 @@ KEEP_DAYS = 400
 #: Counted all the same, and said: a console that sent nothing for this long.
 STALE = timedelta(days=SILENT_DAYS)
 PERIODS = (7, 30, 90)
-#: The time played goes by whole weeks: a console says neither the day nor the hour. The last is all it sends.
-WEEKS = (1, 4, 12)
+#: The time played goes by whole weeks: a console says neither the day nor the hour. It sends `SENT_WEEKS` of them; the
+#: periods beyond, and any week up to `KEPT_WEEKS` ago, are for the consoles that have a history.
+WEEKS = (1, 4, 12, 26, 52)
+SENT_WEEKS = 12
+KEPT_WEEKS = 105
 PAGE = 50
 _USUAL = 30
 _USUAL_WEEKS = 4
@@ -135,6 +141,7 @@ class Unit:
     play: TelemetryPlay | None = None  # None when no app says it
 
     taken: Taken | None = None  # what it downloaded here; None when its user did not agree to have it read
+    past: Past | None = None  # None when no history is kept, or when it was not asked for
 
     @property
     def games(self) -> int | None:
@@ -176,9 +183,11 @@ def units(
     now: datetime,
     shelf: Shelf | None = None,
     downloads: Downloads | None = None,
+    *,
+    histories: bool = False,
 ) -> list[Unit]:
     """The consoles this use is in effect for, the last heard first. Without a `shelf`, nothing is said to be behind;
-    without `downloads`, nor of what was downloaded."""
+    without `downloads`, nor of what was downloaded. `histories`: with the past of those that have one."""
     out = []
     for kept in gathered(records, use):
         apps = next((doc.apps for _, doc in kept if doc.apps is not None), None)
@@ -197,6 +206,7 @@ def units(
                 },
                 next((doc.play for _, doc in kept if doc.play is not None), None),
                 downloads.of([entry for entry, _ in kept]) if downloads is not None else None,
+                past(records, [entry for entry, _ in kept], use, now.date()) if histories else None,
             )
         )
     return out
@@ -677,10 +687,11 @@ def _date(text: str | None) -> date | None:
 _PERIOD = ("days", "from", "to", "weeks", "week_from", "week_to", "since")
 
 
-def play_weeks(today: date) -> list[date]:
-    """The Mondays of the weeks a console can speak of: the one under way and those before it."""
+def play_weeks(today: date, count: int = SENT_WEEKS) -> list[date]:
+    """The Mondays of the last `count` weeks, the one under way among them: without a history, a console speaks of no
+    other than those it sends."""
     monday = today - timedelta(days=today.weekday())
-    return [monday - timedelta(weeks=n) for n in range(WEEKS[-1] - 1, -1, -1)]
+    return [monday - timedelta(weeks=n) for n in range(count - 1, -1, -1)]
 
 
 def read_view(
@@ -699,7 +710,7 @@ def read_view(
         if since is None or since.at.date() > today:
             return odd
         asked = {key: value for key, value in asked.items() if key not in _PERIOD}
-        weeks_known = play_weeks(today)
+        weeks_known = play_weeks(today, KEPT_WEEKS)
         came = since.at.date()
         monday = came + timedelta(days=7 - came.weekday())  # the week it came in is not whole
         usual = replace(
@@ -721,7 +732,7 @@ def read_view(
         pass
     elif "week_from" in asked or "week_to" in asked:
         begin, end = week_start(asked.get("week_from")), week_start(asked.get("week_to"))
-        now, oldest_week = play_weeks(today)[-1], play_weeks(today)[0]
+        oldest_week, *_, now = play_weeks(today, KEPT_WEEKS)
         if begin is None or end is None or begin > end or begin > now or end < oldest_week:
             return odd
         view = replace(view, weeks=None, week_from=max(begin, oldest_week), week_to=min(end, now))
@@ -808,6 +819,7 @@ class Overview:
     weekly: bool = False
     total: int = 0  # with a filter: how many consoles are counted, and how many did not say what it asks
     unknown: int = 0
+    kept: int = 0  # with a filter: how many of the consoles it keeps have a history that began by the end of the period
 
     @property
     def gaps(self) -> bool:
@@ -850,9 +862,16 @@ def _major(version: str) -> int:
     return key[0][0] if key is not None and key[0] else 0
 
 
-def _bands(days: Iterable[Census]) -> list[Band]:
-    """The versions seen over the period in three groups at most, and the consoles that did not say."""
-    seen = {version for counts in days for (what, _, version), n in counts.items() if what == "firmware" and n}
+def _systems(days: Iterable[Census]) -> set[str]:
+    return {version for counts in days for (what, _, version), n in counts.items() if what == "firmware" and n}
+
+
+def _bands(days: Iterable[Census], everyone: Iterable[Census] = ()) -> list[Band]:
+    """The versions seen over the period in three groups at most, and the consoles that did not say. The newest is that
+    of `everyone` too, whom a filter does not change."""
+    seen = _systems(days)
+    if (top := _newest(_systems(everyone))) is not None:
+        seen.add(top)
     known = arrange(sorted(v for v in seen if version_key(v)), Kind.VERSION, lambda v: v)
     out = []
     if known:
@@ -950,11 +969,32 @@ def overview(view: View, counts: Counts, live: tuple[date, Census] | None) -> Ov
     return out
 
 
-def filtered(view: View, fleet: Sequence[Unit], now: datetime) -> Overview:
-    """The figures of the consoles the filters keep, as they are now: whatever the period, and without a chart."""
+def filtered(view: View, fleet: Sequence[Unit], now: datetime, counts: Counts | None = None) -> Overview:
+    """The figures of the consoles the filters keep, as they are now, and the systems over the period of those of them
+    that have a history: a console is in a day from the one its history began. `counts` tells which was the newest."""
     chosen, unknown = choose(view.rule, fleet, now)
+    everyone = census(fleet)
     out = Overview(view, now.date(), total=len(fleet), unknown=unknown)
-    _figures(out, census(chosen), None, census(fleet))
+    _figures(out, census(chosen), None, everyone)
+
+    pasts = [u.past for u in chosen if u.past is not None and u.past.since <= view.last]
+    out.kept, out.since = len(pasts), min((p.since for p in pasts), default=None)
+    length = (view.last - view.first).days + 1
+    out.weekly = length > _DAILY
+    step = 7 if out.weekly else 1
+    days: dict[date, Census] = {}
+    for back in range(0, length, step):  # the last day of each bar
+        day = view.last - timedelta(days=back)
+        if here := [p for p in pasts if p.since <= day]:
+            days[day] = Counter(("firmware", "", p.firmware(day) or "") for p in here)
+    if not days:
+        return out
+    whole = list(counts.read(view.first, view.last).values()) if counts is not None else []
+    if view.last == now.date():
+        whole.append(everyone)
+    out.bands = _bands(days.values(), whole)
+    out.bars = _bars(view, days, partial(_parts, out.bands), step)
+    out.top = _scale(max(bar.total for bar in out.bars))
     return out
 
 
@@ -1234,7 +1274,7 @@ def listing(
     `played`: the minutes of a console over the weeks of the view."""
     counted = units(records, "statistics", now, shelf, downloads)
     keys = {u.key for u in counted}
-    seen = [u for u in units(records, "view", now, shelf, downloads) if u.key in keys]
+    seen = [u for u in units(records, "view", now, shelf, downloads, histories=True) if u.key in keys]
     found, unknown = choose(view.rule, seen, now)
     shown_keys = {u.key for u in seen}
     rest, silent = choose(view.rule, [u for u in counted if u.key not in shown_keys], now)

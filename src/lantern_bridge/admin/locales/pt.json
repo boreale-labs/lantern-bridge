@@ -1430,7 +1430,6 @@
  "Seen, by priority": "Vistos, por prioridade",
  "messages: {count}": "mensagens: {count}",
  "A message is erased after {days} days, and counts no more. How a message was really shown is each person's choice: their app does not say it.": "Uma mensagem é apagada após {days} dias e deixa de contar. A forma como foi realmente mostrada é escolha de cada pessoa: a app não o diz.",
- "A console speaks of the last {count} weeks only.": "Uma consola só fala das últimas {count} semanas.",
  "Before {when}, this server does not know it all: –, rather than none.": "Antes de {when}, este servidor não sabe tudo: –, em vez de zero.",
  "Downloaded": "Transferido",
  "Downloads": "Transferências",
@@ -1518,5 +1517,13 @@
  "A reminder is always written by hand. It reaches only the people who agreed to be chosen for a message by what their console shares.": "Um lembrete é sempre escrito à mão. Só chega às pessoas que aceitaram ser escolhidas para uma mensagem pelo que a sua consola partilha.",
  "“Not seen” is said only of those who share their views.": "«Não vista» só se diz de quem partilha o que viu.",
  "Never looked at, because their user did not agree to be seen one by one, and a message with another filter would say who they are: {count}.": "Nunca vistas, porque o utilizador não aceitou que fossem vistas uma a uma, e uma mensagem com outro filtro diria quem são: {count}.",
- "If you also agreed to be chosen for messages by what a console shares, they may write again to you when you have not seen one. Stopping either is enough to end it.": "Se também aceitou ser escolhido para mensagens pelo que uma consola partilha, podem voltar a escrever-lhe quando não tiver visto uma. Basta parar uma das duas coisas para que isso termine."
+ "If you also agreed to be chosen for messages by what a console shares, they may write again to you when you have not seen one. Stopping either is enough to end it.": "Se também aceitou ser escolhido para mensagens pelo que uma consola partilha, podem voltar a escrever-lhe quando não tiver visto uma. Basta parar uma das duas coisas para que isso termine.",
+ "With a filter, only the chart follows the period: the other figures are those of today, and are not compared.": "Com um filtro, só o gráfico segue o período: os outros números são os de hoje e não são comparados.",
+ "Drawn from the consoles that have a history: {count} of the {total} chosen.": "Desenhado a partir das consolas que têm um histórico: {count} das {total} escolhidas.",
+ "The first history begins on {day}.": "O primeiro histórico começa em {day}.",
+ "no history yet": "ainda sem histórico",
+ "A console is in the chart from the day its history began: a lower bar on the left is not a fall. After more than 30 days without news, it is not known from its last news on.": "Uma consola entra no gráfico no dia em que o seu histórico começa: uma barra mais baixa à esquerda não é uma descida. Após mais de 30 dias sem notícias, o seu estado não se sabe desde a última notícia.",
+ "None of these consoles has a history over this period, so there is nothing to draw. A person chooses to have one kept, in the app.": "Nenhuma destas consolas tem um histórico neste período, por isso não há nada para desenhar. É a pessoa que escolhe, na app, que seja guardado.",
+ "Beyond the {count} weeks a console sends, only those that have a history are known.": "Para lá das {count} semanas que uma consola envia, só se conhecem as que têm um histórico.",
+ "Nothing is known before the week of {day}.": "Nada se sabe antes da semana de {day}."
 }

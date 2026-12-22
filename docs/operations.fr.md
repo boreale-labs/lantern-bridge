@@ -479,13 +479,17 @@ son premier appairage. Ensuite :
   derrière. Un filtre juge ce que chaque console a dit en dernier, et une
   console qui ne l'a pas dit n'est jamais choisie ; la page dit combien il y
   en a. Les comptes des jours passés ne nomment personne, donc ils ne se
-  filtrent pas : avec un filtre, la page montre aujourd'hui, sans graphique.
-  L'adresse d'une page contient sa période, ses filtres et son tri : vous
-  pouvez la garder. Une fois par jour, le pont note combien de consoles
-  avaient quoi, par jour UTC, sans aucun nom. Ces comptes restent 400 jours,
-  même quand une personne arrête ou efface sa télémétrie, et sa page le dit.
-  Dans un petit groupe, on peut quand même deviner à qui est une console. Un
-  jour que le pont n'a pas compté apparaît comme un trou, jamais comme un
+  filtrent pas : avec un filtre, les chiffres sont ceux d'aujourd'hui, et le
+  graphique des systèmes sur la période est tracé à partir des consoles qui
+  ont un historique (plus bas), chacune depuis le jour où il commence ; la
+  page dit combien des consoles choisies cela fait. S'il n'y en a aucune, une
+  phrase remplace le graphique. *Jeux et homebrews* ne montre qu'aujourd'hui
+  avec un filtre. L'adresse d'une page contient sa période, ses filtres et son
+  tri : vous pouvez la garder. Une fois par jour, le pont note combien de
+  consoles avaient quoi, par jour UTC, sans aucun nom. Ces comptes restent 400
+  jours, même quand une personne arrête ou efface sa télémétrie, et sa page le
+  dit. Dans un petit groupe, on peut quand même deviner à qui est une console.
+  Un jour que le pont n'a pas compté apparaît comme un trou, jamais comme un
   zéro. Ils sont dans `statistics.sqlite3`, que la sauvegarde du pont
   contient.
 - **Temps de jeu.** *Statistiques › Temps de jeu* additionne le temps joué par
@@ -494,15 +498,17 @@ son premier appairage. Ensuite :
   jour, ni l'heure : une période est donc faite de semaines entières, du lundi
   au dimanche. C'est la dernière semaine finie ou les 4 dernières, les 12
   qu'une console envoie (avec celle en cours), ou les semaines entre deux que
-  vous choisissez. Une semaine qu'une console ne couvre pas n'est pas connue :
-  elle est laissée de côté, et apparaît comme un trou si aucune console ne la
-  couvre, jamais comme un zéro. La page dit combien de consoles sont laissées
-  de côté, et pourquoi. La comparaison avec la période précédente porte sur les
-  mêmes consoles, celles qui couvrent les deux en entier. Les filtres sont ceux
-  des autres pages, et seules les consoles dont la personne a accepté qu'on les
-  voie sont nommées. *Consoles* a une colonne avec le temps joué sur ces mêmes
-  semaines. Rien de plus n'est gardé : quand une personne cesse de le partager,
-  il disparaît d'ici aussitôt.
+  vous choisissez. Les consoles qui ont un historique sont connues plus loin :
+  la page propose alors aussi les 26 et les 52 dernières semaines, et les 12
+  dernières finies se comparent aux 12 d'avant. Une semaine qu'une console ne
+  couvre pas n'est pas connue : elle est laissée de côté, et apparaît comme un
+  trou si aucune console ne la couvre, jamais comme un zéro. La page dit
+  combien de consoles sont laissées de côté, et pourquoi. La comparaison avec
+  la période précédente porte sur les mêmes consoles, celles qui couvrent les
+  deux en entier. Les filtres sont ceux des autres pages, et seules les
+  consoles dont la personne a accepté qu'on les voie sont nommées. *Consoles* a
+  une colonne avec le temps joué sur ces mêmes semaines. Rien de plus n'est
+  gardé : quand une personne cesse de le partager, il disparaît d'ici aussitôt.
 - **Depuis une version.** Sur chaque page de *Statistiques*, une période peut
   aussi commencer à l'arrivée d'une version sur ce serveur : choisissez parmi
   les 50 derniers jeux, mises à jour ou homebrews. La date est le moment où le

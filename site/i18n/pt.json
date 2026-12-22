@@ -144,7 +144,7 @@
   "acc_tel_t": "O que as consolas dizem, com acordo",
   "acc_tel_x": "Uma consola pode dizer ao seu servidor o sistema, os jogos, o homebrew e o tempo de jogo. A aplicação pergunta primeiro, e a pessoa vê, para e apaga o que foi enviado. Se assim o escolher, o seu servidor guarda também o histórico das alterações.",
   "acc_stat_t": "Estatísticas sem nomes",
-  "acc_stat_x": "Veja que sistemas, modelos, aplicações e jogos têm as suas consolas e quais estão desatualizados, dia a dia, compare dois períodos e encontre com filtros as consolas por trás de cada número. O tempo de jogo também lá está, semana a semana, de quem o partilha. Com mais um acordo, veja quantas transferiram uma atualização desde que chegou. Só são contadas as consolas cuja pessoa aceitou, e o que fica são números.",
+  "acc_stat_x": "Veja que sistemas, modelos, aplicações e jogos têm as suas consolas e quais estão desatualizados, dia a dia, compare dois períodos e encontre com filtros as consolas por trás de cada número. Com um filtro, o gráfico mostra as consolas que guardam um histórico. O tempo de jogo também lá está, semana a semana, de quem o partilha. Com mais um acordo, veja quantas transferiram uma atualização desde que chegou. Só são contadas as consolas cuja pessoa aceitou, e o que fica são números.",
   "acc_consoles_t": "Uma página para cada consola",
   "acc_consoles_x": "Dê-lhe um nome, retire-lhe direitos, defina-lhe um limite de idade próprio, suspenda-a por um tempo ou revogue-a. Quando uma consola emparelha, compare a impressão digital da sua chave com a que a consola mostra antes de aprovar.",
   "acc_signin_t": "O seu próprio início de sessão",

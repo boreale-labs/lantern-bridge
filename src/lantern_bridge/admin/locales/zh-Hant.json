@@ -1430,7 +1430,6 @@
  "Seen, by priority": "依優先順序統計的查看比例",
  "messages: {count}": "訊息：{count}",
  "A message is erased after {days} days, and counts no more. How a message was really shown is each person's choice: their app does not say it.": "訊息會在 {days} 天後刪除，之後不再計入。訊息實際如何顯示由每個人自己決定，應用程式不會告知。",
- "A console speaks of the last {count} weeks only.": "遊戲機只回報最近 {count} 週的情況。",
  "Before {when}, this server does not know it all: –, rather than none.": "在 {when} 之前，此伺服器並不了解全部情況：顯示 –，而不是零。",
  "Downloaded": "已下載",
  "Downloads": "下載",
@@ -1518,5 +1517,13 @@
  "A reminder is always written by hand. It reaches only the people who agreed to be chosen for a message by what their console shares.": "提醒一律由您手動撰寫，只會傳給同意依其遊戲機分享的內容被選為訊息收件人的人。",
  "“Not seen” is said only of those who share their views.": "只有分享查看情況的人才會顯示為「未查看」。",
  "Never looked at, because their user did not agree to be seen one by one, and a message with another filter would say who they are: {count}.": "未納入，因為其使用者未同意被逐台查看，而訊息與其他篩選條件一起使用會透露他們是誰：{count} 台。",
- "If you also agreed to be chosen for messages by what a console shares, they may write again to you when you have not seen one. Stopping either is enough to end it.": "如果您也同意依遊戲機分享的內容被選為訊息收件人，當您有訊息未查看時，他們可能會再次寫訊息給您。停止其中任何一項即可終止。"
+ "If you also agreed to be chosen for messages by what a console shares, they may write again to you when you have not seen one. Stopping either is enough to end it.": "如果您也同意依遊戲機分享的內容被選為訊息收件人，當您有訊息未查看時，他們可能會再次寫訊息給您。停止其中任何一項即可終止。",
+ "With a filter, only the chart follows the period: the other figures are those of today, and are not compared.": "使用篩選條件時，只有圖表隨期間變化：其他數字是今天的，且不作比較。",
+ "Drawn from the consoles that have a history: {count} of the {total} chosen.": "根據有歷史記錄的遊戲機繪製：所選 {total} 台中的 {count} 台。",
+ "The first history begins on {day}.": "最早的歷史記錄從 {day} 開始。",
+ "no history yet": "尚無歷史記錄",
+ "A console is in the chart from the day its history began: a lower bar on the left is not a fall. After more than 30 days without news, it is not known from its last news on.": "遊戲機從其歷史記錄開始的那天起計入圖表：左側較低的長條並不表示減少。超過 30 天沒有消息時，自最後一次消息起視為未知。",
+ "None of these consoles has a history over this period, so there is nothing to draw. A person chooses to have one kept, in the app.": "這些遊戲機在此期間內都沒有歷史記錄，因此沒有可繪製的內容。是否保留歷史記錄由使用者在應用程式中選擇。",
+ "Beyond the {count} weeks a console sends, only those that have a history are known.": "在遊戲機傳送的 {count} 週之前，只能了解有歷史記錄的遊戲機。",
+ "Nothing is known before the week of {day}.": "{day} 那一週之前的情況未知。"
 }
