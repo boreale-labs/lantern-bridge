@@ -357,7 +357,8 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   transferência, a lista contém também as versões e quando cada uma foi
   transferida pela última vez; a página di-lo. As páginas de administração não
   mostram esta lista, mas ela está em `diary.sqlite3`, que pode abrir: diga-o a
-  quem usa o servidor.
+  quem usa o servidor. Com o seu acordo, *Estatísticas* lê as transferências que
+  ela contém (ver *Telemetria*).
 - **Uma cópia dos seus dados.** *Transferir uma cópia*, na página da pessoa,
   dá tudo o que a ponte guarda sobre a conta num ficheiro ZIP: dispositivos,
   atividade, mensagens, pedidos, cópias de jogos guardados, cópias de apps e
@@ -489,6 +490,22 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   vistas. *Consolas* tem uma coluna com o tempo jogado nessas mesmas semanas.
   Nada mais é guardado: quando uma pessoa deixa de o partilhar, desaparece
   daqui de imediato.
+- **Desde uma versão.** Em cada página de *Estatísticas*, um período também pode
+  começar quando uma versão chegou a este servidor: escolha entre os últimos 50
+  jogos, atualizações ou homebrew. A data é o momento em que a ponte a viu
+  chegar. Para o que já cá estava, é a data do ficheiro; para um homebrew, o dia
+  em que foi publicado. A página diz qual. O tempo de jogo começa então na
+  primeira semana inteira que se segue.
+- **Transferências.** Uma app pode pedir à pessoa mais um acordo: que seja lido
+  o que a sua consola transferiu aqui. *Jogos e homebrew* tem então uma coluna
+  *Transferido*, quantas consolas obtiveram cada título durante o período, e um
+  filtro escolhe as consolas que o transferiram, ou não, nos últimos dias, desde
+  que chegou a versão mais recente ou entre dois momentos (UTC). Nada mais é
+  guardado para isso: é a lista da página *Atividade* da pessoa. Uma consola sem
+  esse acordo nunca é escolhida, seja qual for a pergunta. Antes de a ponte
+  manter essa lista, ou depois de uma pessoa a apagar, não se sabe: a página
+  di-lo, nunca «nenhuma». Com `activity_days` a 0 ou as páginas das contas
+  fechadas, nada disto é pedido nem lido.
 - **Definições.** `[telemetry]` contém `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`: a ponte não pede mais nada, e uma parte retirada
   é apagada para todas as consolas) e `days` (180 por predefinição, de 30 a

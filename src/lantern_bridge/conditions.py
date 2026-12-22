@@ -24,6 +24,11 @@ operator, `ne`, `present` and `absent` included. A console is chosen only by a y
 to leave it out; with "any", another condition that says yes still chooses it. `ABSENT` is a value of its own: the
 console told what it has, and this is not there. It answers `absent`, and no to every comparison, `ne` included.
 
+**What happened, and when** (`Kind.EVENT`): a download, for example. A console has a `Log` of it, not one value, and the
+rule asks whether it happened (`done`) or not (`not_done`) in a window: the last "7d", since an instant, or between two.
+A log knows nothing of before it began, and may know of a time only within a range: "not done" is said only of a window
+it covers whole.
+
 A key that is not known in a rule is skipped. A change in what a rule means raises `SCHEMA`, and a newer schema is
 refused with the code ``newer``: the caller treats that rule as absent and does not write over it.
 """
@@ -59,6 +64,7 @@ class Kind(StrEnum):
     NUMBER = "number"
     DATE = "date"  # an instant: RFC 3339 with its offset, or an aware datetime; to the second
     TEXT = "text"  # compared without regard to case
+    EVENT = "event"  # what happened, and when: a `Log`
 
 
 class Operator(StrEnum):
@@ -74,6 +80,8 @@ class Operator(StrEnum):
     CONTAINS = "contains"
     PRESENT = "present"
     ABSENT = "absent"
+    DONE = "done"  # in the window of its value: "7d", an instant (since then), or two (the end is excluded)
+    NOT_DONE = "not_done"
 
 
 class Match(StrEnum):
@@ -103,6 +111,7 @@ class Reason(StrEnum):
 
     NOT_SENT = "not_sent"
     UNREADABLE = "unreadable"
+    NOT_COVERED = "not_covered"  # what is kept does not go back so far, or does not say it to the hour
 
 
 class RuleError(ValueError):
@@ -113,6 +122,17 @@ class RuleError(ValueError):
         super().__init__(f"{where}: {code}" if where else code)
         self.code = code
         self.where = where
+
+
+@dataclass(frozen=True, slots=True)
+class Log:
+    """When something happened on a console, all of them aware datetimes. `at`: it did at these instants. `maybe`: it
+    may have, once or more, from the first to the second of each pair, both included. `since`: from when on the log is
+    whole; None: never, so that it can only say what did happen."""
+
+    at: tuple[datetime, ...] = ()
+    maybe: tuple[tuple[datetime, datetime], ...] = ()
+    since: datetime | None = None
 
 
 _COMPARE: dict[Operator, Callable[[Any, Any], bool]] = {
@@ -126,13 +146,15 @@ _COMPARE: dict[Operator, Callable[[Any, Any], bool]] = {
 }
 _PRESENCE = frozenset({Operator.PRESENT, Operator.ABSENT})
 _ROLLING = frozenset({Operator.WITHIN, Operator.OLDER})
-_ORDERED = frozenset(Operator) - _ROLLING - {Operator.CONTAINS}
+_EVENTS = frozenset({Operator.DONE, Operator.NOT_DONE})
+_ORDERED = frozenset(Operator) - _ROLLING - _EVENTS - {Operator.CONTAINS}
 #: What each kind of field can be asked.
 OPERATORS: dict[Kind, frozenset[Operator]] = {
     Kind.VERSION: _ORDERED,
     Kind.NUMBER: _ORDERED,
     Kind.DATE: _ORDERED | _ROLLING,
     Kind.TEXT: _PRESENCE | {Operator.EQ, Operator.NE, Operator.CONTAINS},
+    Kind.EVENT: _EVENTS,
 }
 
 
@@ -252,11 +274,16 @@ def _text(raw: object) -> str | None:
     return raw.strip().casefold() or None
 
 
+def _log(raw: object) -> Log | None:
+    return raw if isinstance(raw, Log) else None
+
+
 _READ: dict[Kind, Callable[[object], Any]] = {
     Kind.VERSION: version_key,
     Kind.NUMBER: _number,
     Kind.DATE: _instant,
     Kind.TEXT: _text,
+    Kind.EVENT: _log,
 }
 
 
@@ -349,14 +376,18 @@ def _condition(row: object, fields: Mapping[str, Kind], where: str) -> Condition
         if value is not None:
             raise RuleError("value", place)
         return Condition(name, kind, operator, None, ())
-    if operator is not Operator.BETWEEN:
+    if operator in _EVENTS and not isinstance(value, list):
+        since = _span(value) or _operand(_instant, value, place)
+        return Condition(name, kind, operator, _plain(value, since), (since,))
+    if operator is not Operator.BETWEEN and operator not in _EVENTS:
         operand = _operand(_span if operator in _ROLLING else _READ[kind], value, place)
         return Condition(name, kind, operator, _plain(value, operand), (operand,))
     if not isinstance(value, list) or len(value) != 2:
         raise RuleError("value", place)
-    low, high = (_operand(_READ[kind], end, f"{place}[{n}]") for n, end in enumerate(value))
+    read = _instant if operator in _EVENTS else _READ[kind]
+    low, high = (_operand(read, end, f"{place}[{n}]") for n, end in enumerate(value))
     # An end that is excluded has to come after the start, or the range holds nothing
-    if low > high or (kind is Kind.DATE and low == high):
+    if low > high or (kind in (Kind.DATE, Kind.EVENT) and low == high):
         raise RuleError("range", place)
     return Condition(name, kind, operator, [_plain(value[0], low), _plain(value[1], high)], (low, high))
 
@@ -425,6 +456,11 @@ def _judge_condition(condition: Condition, raw: object, now: datetime) -> Judgem
     value = _READ[condition.kind](raw)
     if value is None:
         return Judgement(Answer.UNKNOWN, (Doubt(condition.field, Reason.UNREADABLE),))
+    if condition.kind is Kind.EVENT:
+        done = happened(value, *_window(condition, now))
+        if done is None:
+            return Judgement(Answer.UNKNOWN, (Doubt(condition.field, Reason.NOT_COVERED),))
+        return _answer(done is (condition.operator is Operator.DONE))
     if condition.operator in _PRESENCE:
         return _answer(condition.operator is Operator.PRESENT)
     if condition.operator in _ROLLING:
@@ -434,6 +470,24 @@ def _judge_condition(condition: Condition, raw: object, now: datetime) -> Judgem
         low, high = condition.operands
         return _answer(low <= value and (value < high if condition.kind is Kind.DATE else value <= high))
     return _answer(_COMPARE[condition.operator](value, condition.operands[0]))
+
+
+def _window(condition: Condition, now: datetime) -> tuple[datetime, datetime]:
+    """From when, included, to when, excluded. Now is included: nothing kept is later."""
+    first, *rest = condition.operands
+    end = now + timedelta(seconds=1)
+    if isinstance(first, timedelta):
+        return now - first, end
+    return first, rest[0] if rest else end
+
+
+def happened(log: Log, start: datetime, end: datetime) -> bool | None:
+    """Whether it happened from `start`, included, to `end`, excluded; None when the log cannot tell."""
+    if any(start <= at < end for at in log.at):
+        return True
+    if any(first < end and last >= start for first, last in log.maybe):
+        return None
+    return False if log.since is not None and log.since <= start else None
 
 
 def arrange[T](items: Iterable[T], kind: Kind, value: Callable[[T], object], *, descending: bool = False) -> list[T]:

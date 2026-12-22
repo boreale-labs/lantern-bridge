@@ -9,8 +9,14 @@ went (the game, its update, a DLC) and how many bytes; and, for each version tha
 not list the versions but says that they are kept. All of it hangs on the download's line and goes with it.
 
 It is kept for a number of days (`[account_pages] activity_days`, 30 by default; 0 keeps nothing and erases what was
-there), its person can erase it, and it goes with the account. No address is in it. The administration pages never
-read it, but whoever runs the machine can open the file (``diary.sqlite3``).
+there), its person can erase it, and it goes with the account. No address is in it.
+
+The administration pages do not show it. They read what a console downloaded (`downloads`) when its user agreed to it
+with the telemetry, the use ``downloads`` (spec § 5.10, L-5.10-41), to count it and to choose consoles by it: see
+fleet.py. For anybody else they read nothing. Whoever runs the machine can open the file (``diary.sqlite3``).
+
+So that "did not download" is never said of a time nothing is known of, the file holds from when on it is whole: for
+everybody (`whole`, an empty account), and for an account since it was last erased or cut to `MAX_LINES`.
 """
 
 from __future__ import annotations
@@ -21,7 +27,7 @@ import os
 import sqlite3
 import threading
 import time
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -50,6 +56,8 @@ _TABLES = (
         content TEXT NOT NULL, code INTEGER NOT NULL, version TEXT, sent INTEGER NOT NULL, last TEXT,
         PRIMARY KEY (seq, part, content, code)) WITHOUT ROWID""",
 )
+#: Beside them since it was first needed, without a new schema: nothing else reads it.
+_WHOLE = "CREATE TABLE IF NOT EXISTS whole (account TEXT PRIMARY KEY, since TEXT NOT NULL) WITHOUT ROWID"
 _COLUMNS = "id, account, kind, time, device, device_id, platform, title_id, homebrew, name"
 
 
@@ -60,6 +68,15 @@ class Content:
     id: str = ""  # the application id (a game, its update, a DLC) or the homebrew's id; empty: not known
     code: int = -1  # its version code, or the homebrew's build; -1: not known
     version: str | None = None  # as it is shown, when the file says it
+
+
+@dataclass(frozen=True, slots=True)
+class Download:
+    """A line of what a device downloaded: a title or a homebrew, within a day."""
+
+    what: str  # the title's id, or the homebrew's
+    time: str  # when it began
+    went: tuple[tuple[Content, str | None], ...]  # the versions, and when each was last read; None: not known
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,6 +115,7 @@ class Diary:
             db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
             if self._ready(db):
                 self._db = db
+                self._begin()
                 self.purge(_at(time.time() - days * DAY))
                 return
             log.warning("%s is of a newer version: the accounts' activity is off", path.name)
@@ -119,8 +137,26 @@ class Diary:
                 for statement in _TABLES:
                     db.execute(statement)
                 db.execute(f"PRAGMA user_version = {SCHEMA}")
+            db.execute(_WHOLE)
         db.execute("PRAGMA foreign_keys = ON")
         return True
+
+    def _begin(self) -> None:
+        """The list is whole from now on, unless it already was; one that keeps nothing never is."""
+        if self._db is None:
+            return
+        if self.days > 0:
+            self._db.execute("INSERT OR IGNORE INTO whole VALUES ('', ?)", (_at(time.time()),))
+        else:
+            self._db.execute("DELETE FROM whole")
+
+    @staticmethod
+    def _whole_from(db: sqlite3.Connection, account: str, since: str) -> None:
+        """What was before `since` is gone, for one account or for all of them (an empty name)."""
+        db.execute(
+            "INSERT INTO whole VALUES (?, ?) ON CONFLICT (account) DO UPDATE SET since = MAX(since, excluded.since)",
+            (account, since),
+        )
 
     @property
     def on(self) -> bool:
@@ -145,11 +181,14 @@ class Diary:
                     ):
                         return False
                     _insert(db, item, born)
-                    db.execute(
-                        "DELETE FROM activity WHERE account = ? AND seq <= "
-                        "(SELECT seq FROM activity WHERE account = ? ORDER BY seq DESC LIMIT 1 OFFSET ?)",
-                        (item.user, item.user, self.limit),
-                    )
+                    cut = db.execute(
+                        "SELECT seq, time FROM activity WHERE account = ? ORDER BY seq DESC LIMIT 1 OFFSET ?",
+                        (item.user, self.limit),
+                    ).fetchone()
+                    if cut is not None:
+                        db.execute("DELETE FROM activity WHERE account = ? AND seq <= ?", (item.user, cut[0]))
+                        # Its line may have gone on for a day
+                        self._whole_from(db, item.user, _at(datetime.fromisoformat(cut[1]).timestamp() + DAY))
             except sqlite3.Error as error:
                 log.warning("an account's activity could not be written: %s", error)
                 return False
@@ -176,7 +215,11 @@ class Diary:
             if self._db is None:
                 return
             try:
-                self._db.execute("DELETE FROM activity WHERE time <= ?", (until,))
+                with _writing(self._db) as db:
+                    db.execute("DELETE FROM activity WHERE time <= ?", (until,))
+                    if self.days > 0:
+                        # To within a day: a line goes by when it began, and may have held a later download
+                        self._whole_from(db, "", until)
             except sqlite3.Error as error:
                 log.warning("the accounts' old activity could not be erased: %s", error)
 
@@ -185,7 +228,12 @@ class Diary:
         with self._lock:
             self._going = {k: v for k, v in self._going.items() if k[0] != user}
             if self._db is not None:
-                self._db.execute("DELETE FROM activity WHERE account = ?", (user,))
+                with _writing(self._db) as db:
+                    db.execute("DELETE FROM activity WHERE account = ?", (user,))
+                    if self.days > 0 and self.born(user) is not None:
+                        self._whole_from(db, user, _at(time.time()))
+                    else:
+                        db.execute("DELETE FROM whole WHERE account = ? AND account != ''", (user,))
 
     # -- what the bridge adds ---------------------------------------------------------
 
@@ -243,6 +291,38 @@ class Diary:
             for kind, at, device, title_id, homebrew, name, parts, sent in rows
         ]
 
+    def downloads(self, user: str, devices: Collection[str]) -> tuple[list[Download], str | None]:
+        """What these devices of an account downloaded, the newest first, and from when on that is all of it; None when
+        nothing is kept. The caller asks only for the devices whose user agreed to it."""
+        born = self.born(user)
+        with self._lock:
+            if not self.on or self._db is None or born is None or not devices:
+                return [], None
+            self.flush()
+            some = ",".join("?" * len(devices))
+            rows = self._db.execute(
+                "SELECT seq, COALESCE(title_id, homebrew), time FROM activity WHERE account = ? AND born = ? "  # noqa: S608
+                f"AND kind = 'download' AND time > ? AND device_id IN ({some}) ORDER BY seq DESC",
+                (user, born, _at(time.time() - self.days * DAY), *devices),
+            ).fetchall()
+            went: dict[int, list[tuple[Content, str | None]]] = {}
+            for seq, content, code, version, last in self._db.execute(
+                "SELECT seq, content, code, version, last FROM sent JOIN activity USING (seq) "  # noqa: S608
+                f"WHERE account = ? AND born = ? AND device_id IN ({some})",
+                (user, born, *devices),
+            ):
+                went.setdefault(seq, []).append((Content(content, code, version), last))
+            whole = self.whole_since(user)
+        return [Download(what, at, tuple(went.get(seq, ()))) for seq, what, at in rows if what], whole
+
+    def whole_since(self, user: str = "") -> str | None:
+        """From when on the list is whole, for everybody or for an account."""
+        with self._lock:
+            if not self.on or self._db is None:
+                return None
+            row = self._db.execute("SELECT MAX(since) FROM whole WHERE account IN ('', ?)", (user,)).fetchone()
+        return str(row[0]) if row[0] else None
+
     def whole(self, user: str, born: str) -> list[tuple[StoredActivity, list[dict[str, Any]]]]:
         """Everything kept for the account made at `born`, newest first, for the copy its person takes: each line, and
         for a download what went of each version (`part`, `id`, `version_code`, `version`, `sent`, `last`; None: not
@@ -275,6 +355,10 @@ class Diary:
             for name, born in self._db.execute("SELECT DISTINCT account, born FROM activity").fetchall():
                 if (name, born) not in there:
                     self._db.execute("DELETE FROM activity WHERE account = ? AND born = ?", (name, born))
+            names = {name for name, _ in there} | {""}
+            for (name,) in self._db.execute("SELECT account FROM whole").fetchall():
+                if name not in names:
+                    self._db.execute("DELETE FROM whole WHERE account = ?", (name,))
 
     def close(self) -> None:
         with self._lock:

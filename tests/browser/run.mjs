@@ -44,9 +44,11 @@ const test = async (name, size, body) => {
 const noSideScroll = (page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
+const since = ["statistics", "statistics/play", "statistics/games"].map((path) => `${path}?since=0100AAAA00000000%3A0`);
+
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
   await test(`${label}: every page fits the width`, size, async (page) => {
-    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", "diagnostic", "messages", "messages/sent", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?compare=1", "statistics/games", "statistics/consoles"]) {
+    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", "diagnostic", "messages", "messages/sent", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?compare=1", "statistics/games", "statistics/consoles", ...since]) {
       await page.goto(`${BASE}/${path}`);
       assert.ok(await noSideScroll(page), `${path || "overview"} scrolls sideways`);
     }
@@ -65,6 +67,26 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     assert.ok(await noSideScroll(page), "the filters scroll sideways");
     await page.getByRole("link", { name: "Remove this filter: Received: in the last 12 days" }).click();
     await page.waitForURL(/\/statistics\/consoles\?days=7$/);
+  });
+
+  await test(`${label}: the statistics start from a version, and a filter asks who has not downloaded it`, size, async (page) => {
+    await page.goto(`${BASE}/statistics/games`);
+    await page.getByText("Since a version", { exact: true }).click();
+    await page.locator("select[name=since]").selectOption({ index: 0 });
+    await page.locator("form", { has: page.locator("select[name=since]") }).getByRole("button", { name: "Show" }).click();
+    await page.waitForURL(/\/statistics\/games\?since=/);
+    await page.locator(".filters summary").click();
+    const form = page.locator(".choices form", { has: page.locator("select[data-when]") });
+    const [days, start] = [form.locator("input[name=value]"), form.locator("input[name=start]")];
+    assert.ok((await days.isVisible()) && !(await start.isVisible()), "only what the choice needs is shown");
+    await form.locator("select[data-when]").selectOption("between");
+    assert.ok(!(await days.isVisible()) && (await start.isVisible()), "two times are asked for");
+    assert.ok(await noSideScroll(page), "the form scrolls sideways");
+    await form.locator("select[data-when]").selectOption("arrived");
+    await form.locator("select[name=op]").selectOption("not_done");
+    await form.getByRole("button", { name: "Add" }).click();
+    await page.waitForURL(/\/statistics\/games\?since=.*filter=/);
+    assert.ok((await page.locator(".filters").innerText()).includes("not downloaded since"));
   });
 
   await test(`${label}: the library filters as you type`, size, async (page) => {
@@ -161,7 +183,7 @@ await test("desktop: the search shortcut", { width: 1280, height: 800 }, async (
 
 await test("light theme: the text of every page has an AA contrast", { width: 1200, height: 900 }, async (page) => {
   await page.context().addCookies([{ name: "lb_theme", value: "light", url: `${BASE}/` }]);
-  for (const path of ["", "library", "library?view=list", "library/0100AAAA00000000", "activity", "events", "devices", "pairings", "config", "sources", "logs", "diagnostic", "statistics", "statistics/play?weeks=12", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/messages", "messages", "messages/sent", "statistics?field=firmware&op=ge&value=23.0.1", "statistics?field=firmware&op=ge&value=no"]) {
+  for (const path of ["", "library", "library?view=list", "library/0100AAAA00000000", "activity", "events", "devices", "pairings", "config", "sources", "logs", "diagnostic", "statistics", "statistics/play?weeks=12", "statistics/play?compare=1", "statistics/games", "statistics/consoles", ...since, "statistics/messages", "messages", "messages/sent", "statistics?field=firmware&op=ge&value=23.0.1", "statistics?field=firmware&op=ge&value=no"]) {
     await page.goto(`${BASE}/${path}`);
     const bad = await page.evaluate(() => {
       const lum = (c) => { const a = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]; };

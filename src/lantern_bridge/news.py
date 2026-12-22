@@ -62,6 +62,16 @@ NEWS = (
         lambda config: config.telemetry.enabled and config.telemetry.history,
     ),
     New(
+        "telemetry_downloads",
+        "New: people can also agree to have what their console downloads here counted, and to be chosen by it. Their "
+        "apps ask them again; until then, nothing of it is read. The statistics can start from the day a version came.",
+        "/admin/statistics/games",
+        "Statistics",
+        lambda config: (
+            config.telemetry.enabled and config.account_pages.enabled and config.account_pages.activity_days > 0
+        ),
+    ),
+    New(
         "rich_messages",
         "New: your messages can have a heading, lists, an image and buttons, and ask for an answer. It is on; an app "
         "that does not know them shows the text. You can turn it off in the settings.",

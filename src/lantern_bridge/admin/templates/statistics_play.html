@@ -4,26 +4,30 @@
 {% macro share(name, minutes, most, href="", note="") %}<li><span class="name">{% if href %}<a href="{{ href }}">{{ name }}</a>{% else %}{{ name }}{% endif %}{% if note %} <span class="dim small">{{ note }}</span>{% endif %}</span><progress max="{{ most or 1 }}" value="{{ minutes }}" aria-hidden="true"></progress><span class="figure">{{ time(minutes) }}</span></li>{% endmacro %}
 {% block body %}
 {% include "_statistics.html" %}
-{% set first, last, length = all.weeks[0].monday, all.last_day, all.weeks | length %}
+{% set length = all.weeks | length %}
+{% if length %}{% set first, last = all.weeks[0].monday, all.last_day %}{% endif %}
 <section class="card viewbar" aria-label="{{ _('Period and filters') }}">
   <div class="chips"><span class="dim small">{{ _("Period") }}</span>
     {% for n in periods %}<a href="{{ where }}{{ view.query(weeks=n) }}"{% if view.weeks == n %} aria-current="true"{% endif %}>{{ _("1 week") if n == 1 else _("{count} weeks", count=n) }}</a>{% endfor %}
-    <details{% if not view.weeks %} open{% endif %}><summary>{{ _("Between two weeks") }}</summary>
+    <details{% if not view.weeks and not view.since %} open{% endif %}><summary>{{ _("Between two weeks") }}</summary>
       <form method="get" action="{{ where }}" class="row">
-        {% for name, label, at in (("week_from", _("First week"), first), ("week_to", _("Last week"), all.weeks[-1].monday)) %}<label>{{ label }} <select name="{{ name }}">{% for day in mondays | reverse %}<option value="{{ week_of(day) }}"{% if day == at %} selected{% endif %}>{{ _("Week of") }} {{ day }}</option>{% endfor %}</select></label>
-        {% endfor %}{% for name, value in view.asked(page=1).items() if name not in ("weeks", "week_from", "week_to") %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+        {% for name, label, at in (("week_from", _("First week"), view.week_from or all.weeks[0].monday), ("week_to", _("Last week"), view.week_to or all.weeks[-1].monday)) %}<label>{{ label }} <select name="{{ name }}">{% for day in mondays | reverse %}<option value="{{ week_of(day) }}"{% if day == at %} selected{% endif %}>{{ _("Week of") }} {{ day }}</option>{% endfor %}</select></label>
+        {% endfor %}{% for name, value in view.asked(page=1).items() if name not in ("weeks", "week_from", "week_to", "since") %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
         <button class="small">{{ _("Show") }}</button>
       </form>
     </details>
+    {% include "_statistics_since.html" %}
     {% if all.comparable %}<a href="{{ where }}{{ view.query(compare=not view.compare) }}"{% if view.compare %} aria-current="true"{% endif %}>{{ _("Compare with the period before") }}</a>{% endif %}
   </div>
-  <p class="muted small">{{ _("From {first} to {last}, by whole weeks: a console says neither the day nor the hour.", first=first, last=last) }}
-    {% if all.weeks[-1].now %}{{ _("The last week is not over.") }}{% endif %}
+  <p class="muted small">{% include "_statistics_came.html" %} {% if length %}{{ _("From {first} to {last}, by whole weeks: a console says neither the day nor the hour.", first=first, last=last) }}{% endif %}
+    {% if view.since and view.since.at.date() < mondays[0] %}{{ _("A console speaks of the last {count} weeks only.", count=mondays | length) }}{% endif %}
+    {% if length and all.weeks[-1].now %}{{ _("The last week is not over.") }}{% endif %}
     {% if all.compared %}{{ _("Compared over the consoles that cover both periods whole: {count}.", count=all.comparable) }}{% elif all.counted and not all.comparable %}{{ _("There is nothing to compare with: no console covers this period and the one before whole.") }}{% endif %}</p>
   {% set kept, counted, unknown = all.kept, all.total, all.unknown %}{% include "_statistics_filters.html" %}
 </section>
 {% if not on %}
 {% elif not all.total %}<p class="empty card">{{ _("No console is counted yet. An app that can asks its user once, on the console: nothing is sent before they agree.") }}</p>
+{% elif not length %}<p class="empty card">{{ _("No whole week has begun since this version came: the first one starts on {day}.", day=view.week_from) }}</p>
 {% elif not all.kept %}<p class="empty card">{{ _("No console answers these filters.") }}</p>
 {% else %}
 {% if all.silent or all.away or all.partial %}<p class="muted small">

@@ -34,6 +34,7 @@ from lantern.server.library import Account, make_package
 from lantern.uid import new_uid
 
 from lantern_bridge import composer
+from lantern_bridge.account.diary import Content
 from lantern_bridge.admin import presets
 from lantern_bridge.app import make_app
 from lantern_bridge.config import Config, FolderSource
@@ -127,6 +128,7 @@ def people(app) -> None:  # type: ignore[no-untyped-def]
     telemetry(app)
     brews(app)
     fleet(app)
+    downloads(app)
     for user, device, text in (
         ("mia", "Kids room", "Can I have Tidepool Racers on my console too?"),
         ("noah", "Travel Lite", "Kite Valley stops at the second level since its update."),
@@ -486,7 +488,8 @@ def fleet(app) -> None:  # type: ignore[no-untyped-def]
             },
             {"name": "Pocket Radio", "version": "0.6.0", "source": "manual"},
         ][: 1 + number % 3]
-        document = {"schema": 1, "consent": new_uid(), "uses": ["view", "statistics"], "refused": [], "apps": apps}
+        document = {"schema": 1, "consent": new_uid(), "refused": [], "apps": apps}
+        document["uses"] = ["view", "statistics", *(["downloads"] if number % 5 != 4 else [])]
         document["homebrew"] = brewed
         document |= {"app": {"name": name, "version": version}, "system": system}
         if user != "rosa":  # she kept the time played to herself
@@ -503,6 +506,44 @@ def fleet(app) -> None:  # type: ignore[no-untyped-def]
             device_id=held.id,
         )
     lantern.telemetry.now = lambda: datetime.now(UTC)
+
+
+def downloads(app) -> None:  # type: ignore[no-untyped-def]
+    """When the newest versions came, and what the club downloaded since, as if the bridge had run for two months."""
+    state, now, day = app.state.runtime, time.time(), 86400
+    for number, (_, game, _, update, _) in enumerate(GAMES):
+        came = now - (3 + 5 * number) * day
+        for app_id in (f"0100ABCD{game:04X}0000", f"0100ABCD{game:04X}0800"):
+            state.history._db.execute(
+                "UPDATE arrivals SET time = ? WHERE app_id = ? AND version_code = ?",
+                (came - (40 * day if app_id.endswith("0000") and update else 0), app_id, update * (app_id[-3] == "8")),
+            )
+    state.history._db.commit()
+    begun = utc(datetime.fromtimestamp(now - 60 * day, UTC))
+    state.diary._db.execute("UPDATE whole SET since = ?", (begun,))
+    accounts = app.state.accounts
+    accounts._db.execute("UPDATE devices SET created = ?", (begun,))
+    accounts._db.commit()
+    club = [device for device in accounts.devices() if device.user not in ("noah", "mia", "zoe")]
+    for number, device in enumerate(club):
+        for name, game, size, update, update_size in GAMES[: 3 + number]:
+            if (number + game) % 3 == 0:
+                continue
+            code, ago = (update, 5 * game - 3 - number % 3) if update else (0, 5 * game + number)
+            at, what = now - max(1, ago) * day + 3600 * number, f"0100ABCD{game:04X}0000"
+            stamp, content = utc(datetime.fromtimestamp(at, UTC)), f"{what[:13]}{'8' if update else '0'}00"
+            line = StoredActivity(
+                new_activity_id(), device.user, "download", stamp, device.device, device.id, "switch", what
+            )
+            state.diary.add(dataclasses.replace(line, name=name), begun)
+            held = (Content(content, code, ""),)
+            part = "update" if update else "base"
+            state.diary.sent(device.user, device.id, what, part, (update_size or size) * MB, held=held)
+            state.diary.flush()
+            state.diary._db.execute(
+                "UPDATE sent SET last = ? WHERE seq = (SELECT MAX(seq) FROM sent)",
+                (utc(datetime.fromtimestamp(at + 600, UTC)),),
+            )
 
 
 def activity(app) -> None:  # type: ignore[no-untyped-def]

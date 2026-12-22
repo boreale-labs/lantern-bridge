@@ -366,7 +366,8 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   pagine). Per ogni download l'elenco contiene anche le versioni e quando
   ciascuna è stata scaricata l'ultima volta; la pagina lo dice. Le pagine di
   amministrazione non mostrano questo elenco, ma è in `diary.sqlite3`, che puoi
-  aprire: dillo a chi usa il server.
+  aprire: dillo a chi usa il server. Con il loro consenso, *Statistiche* ne
+  legge i download (vedi *Telemetria*).
 - **Una copia dei propri dati.** *Scarica una copia*, nella loro pagina, dà
   tutto ciò che il bridge conserva sull'account in un file ZIP: dispositivi,
   attività, messaggi, richieste, backup dei salvataggi, backup delle app e
@@ -504,6 +505,22 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   persona ha accettato che siano viste. *Console* ha una colonna con il tempo
   giocato nelle stesse settimane. Non si conserva altro: quando una persona
   smette di condividerlo, sparisce subito da qui.
+- **Da una versione.** In ogni pagina di *Statistiche* un periodo può anche
+  iniziare quando una versione è arrivata su questo server: scegli tra gli
+  ultimi 50 giochi, aggiornamenti o homebrew. La data è il momento in cui il
+  bridge l'ha vista arrivare. Per ciò che c'era già, è la data del file; per un
+  homebrew, il giorno della pubblicazione. La pagina dice quale. Il tempo di
+  gioco inizia allora dalla prima settimana intera che segue.
+- **Download.** Un'app può chiedere alla persona un consenso in più: far leggere
+  ciò che la sua console ha scaricato qui. *Giochi e homebrew* ha allora una
+  colonna *Scaricato*, quante console hanno preso ogni titolo nel periodo, e un
+  filtro sceglie le console che l'hanno scaricato, o no, negli ultimi giorni,
+  dall'arrivo della versione più recente o tra due momenti (UTC). Per questo non
+  si conserva altro: è l'elenco della pagina *Attività* della persona. Una
+  console senza questo consenso non viene mai scelta, in un senso o nell'altro.
+  Prima che il bridge tenesse quell'elenco, o dopo che una persona l'ha
+  cancellato, non lo sa: la pagina lo dice, mai «nessuna». Con `activity_days` a
+  0 o le pagine degli account chiuse, nulla di tutto ciò viene chiesto né letto.
 - **Impostazioni.** `[telemetry]` contiene `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`: il bridge non chiede altro, e una parte tolta
   viene cancellata per tutte le console) e `days` (180 per impostazione

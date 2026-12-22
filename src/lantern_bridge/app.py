@@ -152,7 +152,7 @@ def _build(
         app_backups_mode="off" if backups is None else "open" if config.app_backups.enabled else "closed",
         app_backup_limits=limits_of(config.app_backups),
         telemetry=telemetry,
-        telemetry_settings=settings_of(config.telemetry) if telemetry is not None else None,
+        telemetry_settings=settings_of(config.telemetry, runtime.diary.on) if telemetry is not None else None,
         motd=config.motd,
         activity=runtime.diary if runtime.diary.on else None,
         activity_days=runtime.diary.days,
