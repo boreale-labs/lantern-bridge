@@ -31,7 +31,7 @@ A gateway that presents a library which does not speak [Lantern](https://github.
 - 🗂️ **Sources** — plain folders, any Tinfoil shop, Ownfoil (its GraphQL API and live changes) and AeroFoil (saves, cheats, requests, content rating), several at once, merged by SHA-256.
 - #️⃣ **Hashes** — Lantern asks for the SHA-256 of every file. The recommended way is to mount the games read-only in the bridge, which hashes them on disk and serves them itself; a remote mode, slower and documented as a fallback, hashes what it downloads once.
 - 🔐 **Pairing and tokens** — everything the SDK's toolkit does: pairing with a code or a QR code, device-bound tokens, invitations, a rating cap carried by the token.
-- 👤 **Pages for each account** — a person signs in at `/account`, sees their devices and their activity, and approves a new device for themselves, without the administration.
+- 👤 **Pages for each account** — a person signs in at `/account`, sees their devices and their activity, and approves a new device for themselves, without the administration. A Lantern app can show them the same on the console.
 - 🖥️ **A small web interface** — status of the sources and of the hashing queue, devices to approve, live logs, configuration.
 - 📡 **Found on its own** — on the local network the bridge answers Lantern's discovery datagram (UDP 47115) and announces itself with DNS-SD (`_lantern._tcp`), so a console or a phone lists it without an address typed.
 - 🛡️ **Distrustful of its upstream** — it follows no URL outside the origin it was configured with, and caps what it reads.
@@ -295,6 +295,7 @@ tls_certificate = "/certs/fullchain.pem"   # the PEM file, or instead the SHA-25
 - An account never opens `/admin/`: its sessions (24 hours, 2 hours idle), cookies, form tokens and sign-in limits are its own.
 - The pages answer wherever the library does, over HTTPS; `http://` only from the machine itself. Serve a certificate browsers accept: [the operating guide](docs/operations.md#the-accounts-own-pages) says how. After a browser's warning, nobody should type a password: use an invitation code, or approve the device yourself.
 - With OpenID Connect, register `<public_url>/account/login/oidc/callback` as well at the provider. The person is linked by the provider's own identifier when they use the link, so a name given again to somebody else does not open the account.
+- A Lantern app shows the same on the console: the account, its devices and its activity, which it can erase (Lantern spec § 5.8). It needs the right `account`, in the presets *Full* and *Child*, not in *Guest*; a device paired before its app asked for it pairs again. The accounts made before this version, except those that only read the library, received the right once; an administrator can take it back. A device that signs itself out loses its access on the server at once, whatever its rights.
 - The activity holds the devices paired and signed out, the downloads (with their titles), the save backups and the requests, for 30 days. It holds no address. The person can erase it, everybody who shares the account sees the same list, and deleting the account erases it. The administration pages do not show it, but it is a file on your machine (`diary.sqlite3`), and the page tells people so.
 
 ```toml
@@ -327,7 +328,7 @@ icon = "logo.png"                                     # a relative path is read 
 
 | Preset | Scopes |
 |---|---|
-| Full | library, saves, cheats, requests, sync |
+| Full | library, saves, cheats, requests, sync, account |
 | Child | the same without cheats, and an age limit (12 when the field is left empty) |
 | Guest | the library only |
 | Custom | the scopes ticked, `cheats.write` and `admin` only for an administrator |

@@ -9,13 +9,17 @@ The games are made up (names and ids), the files are sparse and empty; nothing h
 
 from __future__ import annotations
 
+import dataclasses
 import sys
 import tempfile
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 
 import uvicorn
 from lantern import signatures as sig
+from lantern.server.accounts import utc
+from lantern.server.activity import StoredActivity, new_activity_id
 from lantern.uid import new_uid
 
 from lantern_bridge.admin import presets
@@ -85,7 +89,7 @@ def people(app) -> None:  # type: ignore[no-untyped-def]
         accounts.issue(user, device, accounts.user(user).scopes, key=key)
     # noah signs in to their own pages (over http, on this very machine only)
     app.state.people.use_link(app.state.people.make_link(accounts.user("noah")), password=PASSWORD)
-    diary, noah, now = app.state.runtime.diary, accounts.user("noah"), time.time()
+    diary, now = app.state.runtime.diary, time.time()
     diary.forget("noah")
     for ago, kind, device, number, part, size in (
         (25 * 86400, "signed_in", "Living room", 0, "", 0),
@@ -93,16 +97,18 @@ def people(app) -> None:  # type: ignore[no-untyped-def]
         (24 * 86400 - 900, "download", "Living room", 1, "update", 90),
         (12 * 86400, "signed_in", "Travel Lite", 0, "", 0),
         (12 * 86400 - 600, "download", "Travel Lite", 9, "base", 380),
-        (6 * 86400, "request", "", 0, "", 0),
-        (2 * 86400, "save", "", 1, "", 0),
+        (6 * 86400, "request", "Living room", 0, "", 0),
+        (2 * 86400, "save", "Travel Lite", 1, "", 0),
         (5400, "download", "Travel Lite", 4, "base", 180),
     ):
         name = GAMES[number - 1][0] if number else "Lighthouse Letters" if kind == "request" else ""
-        what = f"0100ABCD{number:04X}0000" if number else ""
-        diary.note(
-            "noah", noah.created, kind, device=device, what=what, name=name, part=part, sent=size * MB, now=now - ago
-        )
-    diary.flush()
+        what = f"0100ABCD{number:04X}0000" if number else "0100ABCD00F00000" if kind == "request" else None
+        at = utc(datetime.fromtimestamp(now - ago, UTC))
+        item = StoredActivity(new_activity_id(), "noah", kind, at, device, device, "switch" if what else None, what)
+        diary.add(dataclasses.replace(item, name=name or None), utc(datetime.fromtimestamp(now - ago - 86400, UTC)))
+        if size and what:
+            diary.sent("noah", device, what, part, size * MB)
+            diary.flush()
 
 
 def activity(app) -> None:  # type: ignore[no-untyped-def]

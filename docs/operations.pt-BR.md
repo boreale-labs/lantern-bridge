@@ -302,6 +302,12 @@ primeira leitura e pelo primeiro pareamento. Depois:
   a 90; 0 não guarda nada) e `enabled` (`false` fecha as páginas). As páginas
   de administração não mostram esta lista, mas ela está em `diary.sqlite3`, que
   você pode abrir: avise quem usa o servidor.
+- **No console.** Um app Lantern que pede a permissão `account` mostra a mesma
+  conta, os mesmos dispositivos e a mesma atividade, e pode apagar a atividade.
+  *Completo* e *Criança* têm essa permissão; *Convidado* não. Um dispositivo
+  pareado antes de o app pedi-la precisa ser pareado de novo. Qualquer
+  dispositivo pode encerrar a própria sessão: o acesso termina também no
+  servidor.
 - **Backup.** O backup não contém nem as senhas (`people.json`) nem a
   atividade. Depois de uma restauração, dê novos links.
 

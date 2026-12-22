@@ -676,7 +676,7 @@
  "Freeze": "凍結",
  "Freeze this account? Its devices can do nothing until you thaw it.": "このアカウントを凍結しますか？ 解凍するまで、そのデバイスは何もできません。",
  "Full": "フル",
- "Full: library, saves, cheats, requests and sync. Child: the same without cheats, and an age limit (12 when left empty). Guest: the library only. Custom: the scopes ticked below.": "フル：ライブラリ、セーブ、チート、リクエスト、同期。子ども：チートなしで年齢制限つき（空欄なら12）。ゲスト：ライブラリのみ。カスタム：下でチェックしたスコープ。",
+ "Full: library, saves, cheats, requests, sync and account. Child: the same without cheats, and an age limit (12 when left empty). Guest: the library only. Custom: the scopes ticked below.": "フル：ライブラリ、セーブ、チート、リクエスト、同期、アカウント。子ども：チートなしで年齢制限つき（空欄なら12）。ゲスト：ライブラリのみ。カスタム：下でチェックしたスコープ。",
  "Guest": "ゲスト",
  "Hide what has no rating": "評価のないものを隠す",
  "If new, its rights": "新規の場合の権限",
@@ -900,5 +900,6 @@
  "The logo is not a PNG or a JPEG.": "ロゴが PNG でも JPEG でもありません。",
  "The logo is animated: give a still image.": "ロゴがアニメーションです。静止画を指定してください。",
  "The logo is a square of 64 to 512 pixels a side.": "ロゴは一辺 64～512 ピクセルの正方形にしてください。",
- "The logo file cannot be read.": "ロゴのファイルを読み込めません。"
+ "The logo file cannot be read.": "ロゴのファイルを読み込めません。",
+ "See this account, its devices and its activity": "このアカウントとそのデバイス、アクティビティを見る"
 }

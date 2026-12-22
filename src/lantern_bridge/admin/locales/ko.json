@@ -676,7 +676,7 @@
  "Freeze": "동결",
  "Freeze this account? Its devices can do nothing until you thaw it.": "이 계정을 동결할까요? 해제할 때까지 기기는 아무것도 할 수 없습니다.",
  "Full": "전체",
- "Full: library, saves, cheats, requests and sync. Child: the same without cheats, and an age limit (12 when left empty). Guest: the library only. Custom: the scopes ticked below.": "전체: 라이브러리, 세이브, 치트, 요청, 동기화. 어린이: 치트 없이 같고 연령 제한이 있음(비워 두면 12). 게스트: 라이브러리만. 사용자 지정: 아래에서 체크한 범위.",
+ "Full: library, saves, cheats, requests, sync and account. Child: the same without cheats, and an age limit (12 when left empty). Guest: the library only. Custom: the scopes ticked below.": "전체: 라이브러리, 세이브, 치트, 요청, 동기화, 계정. 어린이: 치트 없이 같고 연령 제한이 있음(비워 두면 12). 게스트: 라이브러리만. 사용자 지정: 아래에서 체크한 범위.",
  "Guest": "게스트",
  "Hide what has no rating": "등급이 없는 것 숨기기",
  "If new, its rights": "새 계정이면 부여할 권한",
@@ -900,5 +900,6 @@
  "The logo is not a PNG or a JPEG.": "로고가 PNG나 JPEG가 아닙니다.",
  "The logo is animated: give a still image.": "로고가 움직이는 이미지입니다. 정지 이미지를 사용하세요.",
  "The logo is a square of 64 to 512 pixels a side.": "로고는 한 변이 64~512픽셀인 정사각형이어야 합니다.",
- "The logo file cannot be read.": "로고 파일을 읽을 수 없습니다."
+ "The logo file cannot be read.": "로고 파일을 읽을 수 없습니다.",
+ "See this account, its devices and its activity": "이 계정과 그 기기, 활동 보기"
 }

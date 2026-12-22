@@ -1,7 +1,11 @@
 # SPDX-FileCopyrightText: 2026 JigSawFr
 # SPDX-License-Identifier: MIT
-"""What the devices of an account did, for that account's own page and nobody else's: signed in and out, downloaded
-a title, sent a save backup, asked for a game.
+"""What the devices of an account did, for that account and nobody else's: signed in and out, downloaded a title,
+sent a save backup, asked for a game.
+
+It is the SDK's ``ActivityStore`` (Lantern spec § 5.8): the SDK writes each line as it happens, and gives them to the
+account's apps. The bridge adds what the protocol does not carry, for the account's own page: which parts of a title
+went (the game, its update, a DLC) and how many bytes.
 
 It is kept for a number of days (`[account_pages] activity_days`, 30 by default; 0 keeps nothing and erases what was
 there), its person can erase it, and it goes with the account. No address is in it. The administration pages never
@@ -10,167 +14,212 @@ read it, but whoever runs the machine can open the file (``diary.sqlite3``).
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 import sqlite3
 import threading
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
+
+from lantern.server.accounts import utc
+from lantern.server.activity import StoredActivity, new_activity_id
 
 log = logging.getLogger("lantern_bridge.account")
 
-SCHEMA = 1
+SCHEMA = 2
 MAX_LINES = 2000  # for one account
-#: A title asked for again within this long is the same download (a console reads a file in many ranges).
-SAME = 6 * 3600.0
-FLUSH = 15.0  # seconds between two writes of the downloads going on
-KINDS = ("signed_in", "signed_out", "download", "save", "request")
+FLUSH = 15.0  # seconds between two writes of the bytes going out
+DAY = 86400
+
+_TABLES = (
+    """CREATE TABLE activity (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL, account TEXT NOT NULL,
+        born TEXT NOT NULL, kind TEXT NOT NULL, time TEXT NOT NULL, device TEXT NOT NULL, device_id TEXT NOT NULL,
+        platform TEXT, title_id TEXT, homebrew TEXT, name TEXT)""",
+    "CREATE INDEX activity_account ON activity (account, seq)",
+    "CREATE INDEX activity_time ON activity (time)",
+    """CREATE TABLE sent (seq INTEGER NOT NULL REFERENCES activity (seq) ON DELETE CASCADE, part TEXT NOT NULL,
+        sent INTEGER NOT NULL, PRIMARY KEY (seq, part)) WITHOUT ROWID""",
+)
+_COLUMNS = "id, account, kind, time, device, device_id, platform, title_id, homebrew, name"
 
 
 @dataclass(frozen=True, slots=True)
 class Line:
-    kind: str  # one of KINDS
+    """A line of the account's own page."""
+
+    kind: str
+    time: str
     device: str  # its name then, or empty
-    what: str  # a title id or a homebrew's id, or empty
-    name: str
-    part: str  # base, update, dlc, homebrew, or empty
+    title_id: str | None
+    homebrew: str | None
+    name: str | None
+    parts: tuple[str, ...]  # among base, update, dlc, homebrew
     sent: int
-    first: float
-    last: float
 
 
-@dataclass(slots=True)
-class _Going:
-    name: str
-    sent: int
-    first: float
-    last: float
+def _at(seconds: float) -> str:
+    return utc(datetime.fromtimestamp(seconds, UTC))
 
 
 class Diary:
-    def __init__(self, path: Path, days: int) -> None:
-        self.days = days
+    def __init__(self, path: Path, days: int, *, limit: int = MAX_LINES) -> None:
+        self.days, self.limit = days, limit
+        #: When the account of this name was made, None when there is none. An account made again under the same name
+        #: does not find the lines of the one before.
+        self.born: Callable[[str], str | None] = lambda _: ""
         self._lock = threading.RLock()
-        self._going: dict[tuple[str, str, str, str, str], _Going] = {}
-        self._flushed = self._pruned = time.monotonic()
+        self._going: dict[tuple[str, str, str, str], int] = {}  # account, device id, title, part -> bytes
+        self._flushed = time.monotonic()
         self._db: sqlite3.Connection | None = None
+        db: sqlite3.Connection | None = None
         try:
             if not path.exists():
                 os.close(os.open(path, os.O_WRONLY | os.O_CREAT, 0o600))
-            db = sqlite3.connect(path, check_same_thread=False)
-            if db.execute("PRAGMA user_version").fetchone()[0] > SCHEMA:  # a newer bridge's: left alone
-                log.warning("%s is of a newer version: the accounts' activity is off", path.name)
-                db.close()
+            db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
+            if self._ready(db):
+                self._db = db
+                self.purge(_at(time.time() - days * DAY))
                 return
-            db.executescript(
-                """
-                CREATE TABLE IF NOT EXISTS lines (id INTEGER PRIMARY KEY, account TEXT NOT NULL, born TEXT NOT NULL,
-                    kind TEXT NOT NULL, device TEXT NOT NULL, what TEXT NOT NULL, name TEXT NOT NULL,
-                    part TEXT NOT NULL, sent INTEGER NOT NULL, first REAL NOT NULL, last REAL NOT NULL);
-                CREATE INDEX IF NOT EXISTS lines_account ON lines (account, last);
-                """
-            )
-            db.execute(f"PRAGMA user_version = {SCHEMA}")
-            self._db = db
-            self._prune()
+            log.warning("%s is of a newer version: the accounts' activity is off", path.name)
         except (OSError, sqlite3.Error) as error:
             log.warning("the accounts' activity is off: %s", error)
+            self._db = None
+        if db is not None:
+            db.close()
+
+    @staticmethod
+    def _ready(db: sqlite3.Connection) -> bool:
+        """Makes the tables, or takes up those of schema 1; False for a file of a newer version, left alone."""
+        if db.execute("PRAGMA user_version").fetchone()[0] > SCHEMA:
+            return False
+        db.execute("PRAGMA foreign_keys = ON")
+        with _writing(db):
+            found = db.execute("PRAGMA user_version").fetchone()[0]  # again: another process may have been faster
+            if found < SCHEMA:
+                for statement in _TABLES:
+                    db.execute(statement)
+                if found == 1:
+                    _take_up(db)
+                db.execute(f"PRAGMA user_version = {SCHEMA}")
+        return True
 
     @property
     def on(self) -> bool:
         return self._db is not None and self.days > 0
 
-    def _prune(self) -> None:
-        if self._db is None:
-            return
-        self._pruned = time.monotonic()
-        with self._lock, self._db:
-            self._db.execute("DELETE FROM lines WHERE last < ?", (time.time() - self.days * 86400,))
+    # -- the SDK's ActivityStore. A line is not worth an error to the device: what cannot be written is only logged.
 
-    def note(
-        self,
-        account: str,
-        born: str,
-        kind: str,
-        *,
-        device: str = "",
-        what: str = "",
-        name: str = "",
-        part: str = "",
-        sent: int = 0,
-        now: float | None = None,
-    ) -> None:
-        """One line for the account made at `born`; nothing when the activity is off."""
-        if not self.on:
-            return
-        when = time.time() if now is None else now
+    def add(self, item: StoredActivity, since: str) -> bool:
+        born = self.born(item.user)
         with self._lock:
-            if kind == "download":
-                going = self._going.setdefault(
-                    (account, born, device[:64], what[:64], part), _Going(name[:200], 0, when, when)
-                )
-                going.sent += sent
-                going.last = max(going.last, when)
-                if time.monotonic() - self._flushed >= FLUSH:
-                    self.flush()
-                return
-            self._insert(account, born, kind, device[:64], what[:64], name[:200], part, sent, when, when)
+            if not self.on or self._db is None or born is None:
+                return False
+            try:
+                with _writing(self._db) as db:
+                    if (
+                        item.kind == "download"
+                        and db.execute(
+                            "SELECT 1 FROM activity WHERE account = ? AND born = ? AND kind = 'download' AND time > ? "
+                            "AND device_id = ? AND platform IS ? AND title_id IS ? AND homebrew IS ?",
+                            (item.user, born, since, item.device_id, item.platform, item.title_id, item.homebrew),
+                        ).fetchone()
+                    ):
+                        return False
+                    _insert(db, item, born)
+                    db.execute(
+                        "DELETE FROM activity WHERE account = ? AND seq <= "
+                        "(SELECT seq FROM activity WHERE account = ? ORDER BY seq DESC LIMIT 1 OFFSET ?)",
+                        (item.user, item.user, self.limit),
+                    )
+            except sqlite3.Error as error:
+                log.warning("an account's activity could not be written: %s", error)
+                return False
+        return True
 
-    def _insert(self, *row: str | int | float) -> None:
-        if self._db is None:
-            return
-        try:
-            with self._db:
-                self._db.execute(
-                    "INSERT INTO lines (account, born, kind, device, what, name, part, sent, first, last) "
-                    "VALUES (?,?,?,?,?,?,?,?,?,?)",
-                    row,
-                )
-                self._db.execute(
-                    "DELETE FROM lines WHERE account = ? AND id NOT IN "
-                    "(SELECT id FROM lines WHERE account = ? ORDER BY last DESC, id DESC LIMIT ?)",
-                    (row[0], row[0], MAX_LINES),
-                )
-        except sqlite3.Error as error:
-            log.warning("an account's activity could not be written: %s", error)
-        if time.monotonic() - self._pruned > 3600:
-            self._prune()
-
-    def flush(self) -> None:
-        """Writes the downloads going on: into the line they continue, else into a new one."""
+    def activity(self, user: str, since: str) -> list[StoredActivity]:
+        born = self.born(user)
         with self._lock:
-            going, self._going, self._flushed = self._going, {}, time.monotonic()
+            if not self.on or self._db is None or born is None:
+                return []
+            try:
+                rows = self._db.execute(
+                    f"SELECT {_COLUMNS}, seq FROM activity WHERE account = ? AND born = ? AND time > ? "  # noqa: S608
+                    "ORDER BY seq DESC",
+                    (user, born, since),
+                ).fetchall()
+            except sqlite3.Error as error:
+                log.warning("an account's activity could not be read: %s", error)
+                return []
+        return [StoredActivity(*r) for r in rows]
+
+    def purge(self, until: str) -> None:
+        with self._lock:
             if self._db is None:
                 return
-            for (account, born, device, what, part), g in going.items():
-                try:
-                    with self._db:
-                        done = self._db.execute(
-                            "UPDATE lines SET sent = sent + ?, last = MAX(last, ?) WHERE id = (SELECT id FROM lines "
-                            "WHERE account = ? AND born = ? AND kind = 'download' AND device = ? AND what = ? "
-                            "AND part = ? AND last > ? ORDER BY last DESC LIMIT 1)",
-                            (g.sent, g.last, account, born, device, what, part, g.first - SAME),
-                        ).rowcount
-                except sqlite3.Error as error:
-                    log.warning("an account's activity could not be written: %s", error)
-                    return
-                if not done:
-                    self._insert(account, born, "download", device, what, g.name, part, g.sent, g.first, g.last)
+            try:
+                self._db.execute("DELETE FROM activity WHERE time <= ?", (until,))
+            except sqlite3.Error as error:
+                log.warning("the accounts' old activity could not be erased: %s", error)
 
-    def lines(self, account: str, born: str) -> list[Line]:
-        """What is kept for the account, newest first."""
-        if not self.on or self._db is None:
-            return []
+    def forget(self, user: str) -> None:
+        """Erases what is kept for an account. This one does fail aloud: nobody is told of an erasure not done."""
         with self._lock:
+            self._going = {k: v for k, v in self._going.items() if k[0] != user}
+            if self._db is not None:
+                self._db.execute("DELETE FROM activity WHERE account = ?", (user,))
+
+    # -- what the bridge adds ---------------------------------------------------------
+
+    def sent(self, user: str, device_id: str, what: str, part: str, size: int) -> None:
+        """Bytes of a title (or a homebrew) that went to a device: they count on its latest download of it."""
+        with self._lock:
+            if not self.on:
+                return
+            key = (user, device_id, what, part)
+            self._going[key] = self._going.get(key, 0) + size
+            if time.monotonic() - self._flushed >= FLUSH:
+                self.flush()
+
+    def flush(self) -> None:
+        """Writes the bytes gone out since the last time."""
+        with self._lock:
+            going, self._going, self._flushed = self._going, {}, time.monotonic()
+            if self._db is None or not going:
+                return
+            try:
+                with _writing(self._db) as db:
+                    for (user, device_id, what, part), size in going.items():
+                        db.execute(
+                            "INSERT INTO sent (seq, part, sent) SELECT seq, ?, ? FROM activity WHERE account = ? "
+                            "AND kind = 'download' AND device_id = ? AND COALESCE(title_id, homebrew) = ? "
+                            "ORDER BY seq DESC LIMIT 1 "
+                            "ON CONFLICT (seq, part) DO UPDATE SET sent = sent + excluded.sent",
+                            (part, size, user, device_id, what),
+                        )
+            except sqlite3.Error as error:
+                log.warning("an account's activity could not be written: %s", error)
+
+    def lines(self, user: str, born: str) -> list[Line]:
+        """What is kept for the account made at `born`, newest first, for its own page."""
+        with self._lock:
+            if not self.on or self._db is None:
+                return []
             self.flush()
             rows = self._db.execute(
-                "SELECT kind, device, what, name, part, sent, first, last FROM lines "
-                "WHERE account = ? AND born = ? AND last >= ? ORDER BY last DESC, id DESC",
-                (account, born, time.time() - self.days * 86400),
+                "SELECT kind, time, device, title_id, homebrew, name, "
+                "(SELECT GROUP_CONCAT(part) FROM sent WHERE sent.seq = activity.seq), "
+                "(SELECT COALESCE(SUM(sent), 0) FROM sent WHERE sent.seq = activity.seq) "
+                "FROM activity WHERE account = ? AND born = ? AND time > ? ORDER BY seq DESC",
+                (user, born, _at(time.time() - self.days * DAY)),
             ).fetchall()
-        return [Line(*r) for r in rows]
+        return [
+            Line(kind, at, device, title_id, homebrew, name, tuple(parts.split(",")) if parts else (), sent)
+            for kind, at, device, title_id, homebrew, name, parts, sent in rows
+        ]
 
     def keep(self, accounts: Iterable[tuple[str, str]]) -> None:
         """Erases what is kept for accounts that are no longer there."""
@@ -178,18 +227,9 @@ class Diary:
         with self._lock:
             if self._db is None:
                 return
-            with self._db:
-                for name, born in self._db.execute("SELECT DISTINCT account, born FROM lines").fetchall():
-                    if (name, born) not in there:
-                        self._db.execute("DELETE FROM lines WHERE account = ? AND born = ?", (name, born))
-
-    def forget(self, account: str) -> None:
-        """Erases what is kept for an account."""
-        with self._lock:
-            self._going = {k: v for k, v in self._going.items() if k[0] != account}
-            if self._db is not None:
-                with self._db:
-                    self._db.execute("DELETE FROM lines WHERE account = ?", (account,))
+            for name, born in self._db.execute("SELECT DISTINCT account, born FROM activity").fetchall():
+                if (name, born) not in there:
+                    self._db.execute("DELETE FROM activity WHERE account = ? AND born = ?", (name, born))
 
     def close(self) -> None:
         with self._lock:
@@ -197,3 +237,61 @@ class Diary:
             if self._db is not None:
                 self._db.close()
                 self._db = None
+
+
+@contextlib.contextmanager
+def _writing(db: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
+    """Everything it does, or nothing."""
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        yield db
+    except BaseException:
+        db.execute("ROLLBACK")
+        raise
+    db.execute("COMMIT")
+
+
+def _insert(db: sqlite3.Connection, item: StoredActivity, born: str) -> int:
+    row = (item.id, item.user, item.kind, item.time, item.device, item.device_id)
+    what = (item.platform, item.title_id, item.homebrew, item.name)
+    done = db.execute(
+        f"INSERT INTO activity ({_COLUMNS}, born) VALUES (?,?,?,?,?,?,?,?,?,?,?)",  # noqa: S608
+        (*row, *what, born),
+    )
+    return int(done.lastrowid or 0)
+
+
+def _take_up(db: sqlite3.Connection) -> None:
+    """Moves the lines of a file of schema 1 (one per part of a title) into these tables, then drops them. It happens
+    once and goes before the first release, with the other schema-1 takeovers (plans/lantern/suivi.md)."""
+    downloads: dict[tuple[str, ...], tuple[float, int]] = {}  # the one item of a day each: when it began, its seq
+    rows = db.execute(
+        "SELECT account, born, kind, device, what, name, part, sent, last FROM lines ORDER BY last, id"
+    ).fetchall()
+    for account, born, kind, device, what, name, part, sent, last in rows:
+        key = (account, born, device, what, str(part == "homebrew"))
+        began, seq = downloads.get(key, (0.0, 0))
+        if kind != "download" or last - began >= DAY:
+            homebrew = part == "homebrew"
+            item = StoredActivity(
+                id=new_activity_id(),
+                user=account,
+                kind=kind,
+                time=_at(last),
+                device=device,
+                device_id="",  # schema 1 knew the device by its name alone
+                platform="switch" if what else None,
+                title_id=what if what and not homebrew else None,
+                homebrew=what if what and homebrew else None,
+                name=name or None,
+            )
+            seq = _insert(db, item, born)
+            if kind == "download":
+                downloads[key] = (last, seq)
+        if kind == "download":
+            db.execute(
+                "INSERT INTO sent (seq, part, sent) VALUES (?, ?, ?) "
+                "ON CONFLICT (seq, part) DO UPDATE SET sent = sent + excluded.sent",
+                (seq, part, sent),
+            )
+    db.execute("DROP TABLE lines")

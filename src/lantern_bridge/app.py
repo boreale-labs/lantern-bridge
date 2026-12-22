@@ -8,12 +8,15 @@ its accounts, kept in the state directory.
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from lantern.server import LanternApp, ServerRequest, ServerResponse
 from lantern.server.fastapi import include
+from lantern.server.library import Account, Library
 
 from lantern_bridge import health
 from lantern_bridge.about import server_about
@@ -26,6 +29,7 @@ from lantern_bridge.admin.i18n import translator
 from lantern_bridge.announce import Announcer
 from lantern_bridge.compress import Compressor
 from lantern_bridge.config import Config
+from lantern_bridge.history import History
 from lantern_bridge.logs import LogRing, install
 from lantern_bridge.metrics import render
 from lantern_bridge.reload import Reloadable
@@ -73,6 +77,20 @@ def _no_page(_: ServerRequest) -> ServerResponse:
     raise RuntimeError("/pair is a route of the application")
 
 
+class _Server(LanternApp):
+    """The SDK's server, whose sign-out by a device leaves its line in the bridge's journal too."""
+
+    def __init__(self, history: History, library: Library, **how: Any) -> None:
+        super().__init__(library, **how)
+        self.history = history
+
+    def h_account_sign_out(self, request: ServerRequest, account: Account, args: Sequence[str]) -> ServerResponse:
+        answer = super().h_account_sign_out(request, account, args)
+        name = account.name or ""
+        self.history.event("revoked", name, (account.device_name or "")[:64], actor=name)
+        return answer
+
+
 def _build(
     config: Config,
     state_dir: Path,
@@ -86,13 +104,15 @@ def _build(
     library = BridgeLibrary(base="/api/lantern")
     runtime = Runtime(config, state_dir, library, config_path=config_path, certificates=guard)
     accounts = BridgeAccounts(state_dir / "accounts.sqlite3", people, runtime.diary)
+    accounts.grant_once("account")
     app = FastAPI(title="lantern-bridge", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.runtime = runtime
     app.state.accounts = accounts
     app.state.compressor = compressor
     runtime.compressor = compressor
     compressor.attach(runtime)
-    lantern = LanternApp(
+    lantern = _Server(
+        runtime.history,
         library,
         uid=config.uid,
         name=config.name,
@@ -102,6 +122,8 @@ def _build(
         encrypted_saves=False,  # the AeroFoil keeps plain zip archives
         requests=runtime.requests,
         motd=config.motd,
+        activity=runtime.diary if runtime.diary.on else None,
+        activity_days=runtime.diary.days,
         about=server_about(config.about, config_path),
         pair_page=_no_page,  # the bridge's own, below: it signs the operator in and approves
     )

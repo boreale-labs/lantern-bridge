@@ -676,7 +676,7 @@
  "Freeze": "Bevriezen",
  "Freeze this account? Its devices can do nothing until you thaw it.": "Dit account bevriezen? De apparaten kunnen niets doen tot u het ontdooit.",
  "Full": "Volledig",
- "Full: library, saves, cheats, requests and sync. Child: the same without cheats, and an age limit (12 when left empty). Guest: the library only. Custom: the scopes ticked below.": "Volledig: bibliotheek, savegames, cheats, verzoeken en synchronisatie. Kind: hetzelfde zonder cheats en met een leeftijdsgrens (12 als het leeg blijft). Gast: alleen de bibliotheek. Aangepast: de hieronder aangevinkte rechten.",
+ "Full: library, saves, cheats, requests, sync and account. Child: the same without cheats, and an age limit (12 when left empty). Guest: the library only. Custom: the scopes ticked below.": "Volledig: bibliotheek, savegames, cheats, verzoeken, synchronisatie en account. Kind: hetzelfde zonder cheats en met een leeftijdsgrens (12 als het leeg blijft). Gast: alleen de bibliotheek. Aangepast: de hieronder aangevinkte rechten.",
  "Guest": "Gast",
  "Hide what has no rating": "Verberg wat geen classificatie heeft",
  "If new, its rights": "Indien nieuw, de rechten",
@@ -900,5 +900,6 @@
  "The logo is not a PNG or a JPEG.": "Het logo is geen PNG of JPEG.",
  "The logo is animated: give a still image.": "Het logo is geanimeerd: geef een stilstaand beeld.",
  "The logo is a square of 64 to 512 pixels a side.": "Het logo is een vierkant van 64 tot 512 pixels per zijde.",
- "The logo file cannot be read.": "Het logobestand kan niet worden gelezen."
+ "The logo file cannot be read.": "Het logobestand kan niet worden gelezen.",
+ "See this account, its devices and its activity": "Dit account, de apparaten en de activiteit ervan bekijken"
 }

@@ -676,7 +676,7 @@
  "Freeze": "冻结",
  "Freeze this account? Its devices can do nothing until you thaw it.": "冻结此账户？在解冻之前，它的设备什么都做不了。",
  "Full": "完整",
- "Full: library, saves, cheats, requests and sync. Child: the same without cheats, and an age limit (12 when left empty). Guest: the library only. Custom: the scopes ticked below.": "完整：媒体库、存档、金手指、请求和同步。儿童：同上但没有金手指，并有年龄限制（留空为 12）。访客：只有媒体库。自定义：下面勾选的权限范围。",
+ "Full: library, saves, cheats, requests, sync and account. Child: the same without cheats, and an age limit (12 when left empty). Guest: the library only. Custom: the scopes ticked below.": "完整：媒体库、存档、金手指、请求、同步和账户。儿童：同上但没有金手指，并有年龄限制（留空为 12）。访客：只有媒体库。自定义：下面勾选的权限范围。",
  "Guest": "访客",
  "Hide what has no rating": "隐藏没有分级的内容",
  "If new, its rights": "若为新账户，其权限",
@@ -900,5 +900,6 @@
  "The logo is not a PNG or a JPEG.": "徽标不是 PNG 或 JPEG。",
  "The logo is animated: give a still image.": "徽标是动画：请提供静态图片。",
  "The logo is a square of 64 to 512 pixels a side.": "徽标应为边长 64 到 512 像素的正方形。",
- "The logo file cannot be read.": "无法读取徽标文件。"
+ "The logo file cannot be read.": "无法读取徽标文件。",
+ "See this account, its devices and its activity": "查看此账户、其设备和活动"
 }

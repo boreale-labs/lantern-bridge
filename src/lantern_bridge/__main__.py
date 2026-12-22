@@ -153,11 +153,13 @@ def _invite(args: argparse.Namespace) -> int:
     from lantern.server import SqliteAccounts
     from lantern.server.accounts import SCOPES, utc
 
+    from lantern_bridge.admin.presets import PRESETS
+
     if args.devices < 1 or args.hours < 1:
         print("lantern-bridge: --devices and --hours are at least 1", file=sys.stderr)
         return 1
     accounts_file = args.config.resolve().parent / "accounts.sqlite3"
-    scopes = SCOPES if args.admin else ("library", "saves", "cheats", "requests", "sync.read", "sync.write")
+    scopes = SCOPES if args.admin else PRESETS["full"]
     with SqliteAccounts(accounts_file) as accounts:
         user = accounts.user(args.user) or accounts.create_user(args.user, scopes)
         expires = utc(datetime.now(UTC) + timedelta(hours=args.hours))

@@ -231,7 +231,7 @@ def _device(args: argparse.Namespace, accounts: Any, state: Path) -> int:
     if found is None:
         raise AccountError(404, "not_found", "No such console.")
     if args.action == "revoke":
-        accounts.revoke(found.id)
+        accounts.sign_out(found)
         _note(state, "revoked", found.user, found.device[:64])
         print(f"The console {found.device} of {found.user} is revoked.")
         return 0

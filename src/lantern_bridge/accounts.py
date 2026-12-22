@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: MIT
 """The bridge's accounts: the SDK's store, which also keeps what belongs to an account's own pages in step.
 
-Whoever adds a device, takes one off or deletes an account (the pages, an invitation, the administration API, the
-command line) goes through here, so the account's activity has its line, and nothing of a deleted account stays.
+Whoever deletes an account (the pages, the administration API, the command line) goes through here, so that nothing of
+it stays. The SDK notes the accounts' activity (``account/diary.py``); the bytes each device was sent come from here.
 """
 
 from __future__ import annotations
@@ -11,13 +11,13 @@ from __future__ import annotations
 import contextlib
 import logging
 import time
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator
 from pathlib import Path
 
 from lantern.homebrew import packages_of
-from lantern.models import ClientApp, RatingCap
 from lantern.server import SqliteAccounts
-from lantern.server.accounts import Device
+from lantern.server.accounts import Device, ordered_scopes, utc
+from lantern.server.activity import StoredActivity, new_activity_id
 
 from lantern_bridge.account.diary import Diary
 from lantern_bridge.account.store import PeopleStore
@@ -34,40 +34,34 @@ class BridgeAccounts(SqliteAccounts):
     def __init__(self, path: Path, people: PeopleStore, diary: Diary | None) -> None:
         super().__init__(path)
         self.people, self.diary = people, diary
-        self._files: dict[str, tuple[str, str, str]] = {}  # file id -> title id, name, part
+        self._files: dict[str, tuple[str, str]] = {}  # file id -> title id, part
         self._read = 0.0
         if diary is not None:
+            diary.born = self._born
             diary.keep([(u.name, u.created) for u in self.users()])  # one deleted while the bridge was off
 
-    def _note(self, kind: str, device: Device) -> None:
-        owner = self.user(device.user)
-        if self.diary is not None and owner is not None:
-            self.diary.note(owner.name, owner.created, kind, device=device.device)
+    def _born(self, name: str) -> str | None:
+        user = self.user(name)
+        return user.created if user is not None else None
 
-    def issue(
-        self,
-        user: str,
-        device: str,
-        scopes: Sequence[str],
-        *,
-        key: bytes | None = None,
-        rating_cap: RatingCap | None = None,
-        invitation: str | None = None,
-        lifetime: float | None = None,
-        app: ClientApp | None = None,
-    ) -> tuple[str, Device]:
-        token, found = super().issue(
-            user, device, scopes, key=key, rating_cap=rating_cap, invitation=invitation, lifetime=lifetime, app=app
-        )
-        self._note("signed_in", found)
-        return token, found
-
-    def revoke(self, device_id: str) -> bool:
-        found = next((d for d in self.devices() if d.id == device_id), None)
-        done = super().revoke(device_id)
-        if done and found is not None:
-            self._note("signed_out", found)
+    def sign_out(self, device: Device) -> bool:
+        """Revokes a device from outside the running server (the command line), which notes it otherwise."""
+        done = self.revoke(device.id)
+        if done and self.diary is not None:
+            item = StoredActivity(new_activity_id(), device.user, "signed_out", utc(), device.device, device.id)
+            self.diary.add(item, "")
         return done
+
+    def grant_once(self, scope: str) -> None:
+        """Gives a scope this version brings to the accounts made before it: those that hold more than the library (a
+        guest's account is often shared). Once for each scope: an operator may take it back. The paired devices keep
+        the rights they have. It goes before the first release, with the schema-1 takeovers (plans/lantern/suivi.md).
+        """
+        if not self.people.first_time(scope):
+            return
+        for user in self.users():
+            if scope not in user.scopes and set(user.scopes) - {"library"}:
+                self.update_user(user.name, scopes=ordered_scopes((*user.scopes, scope)))
 
     def delete_user(self, name: str) -> None:
         super().delete_user(name)
@@ -78,21 +72,7 @@ class BridgeAccounts(SqliteAccounts):
     # -- what the devices do, for the account's own page -----------------------------
 
     def listen(self, runtime: Runtime) -> None:
-        """Hears of the downloads, the save backups and the requests of this server."""
-
-        def line(user: str, kind: str, title_id: str, name: str | None) -> None:
-            owner = self.user(user)
-            if self.diary is None or owner is None or not self.diary.on:
-                return
-            sheet = runtime.projection.title(title_id)
-            self.diary.note(
-                owner.name, owner.created, kind, what=title_id, name=name or (sheet.name if sheet else "") or ""
-            )
-
-        if runtime.saves is not None:
-            runtime.saves.kept = lambda user, save: line(user, "save", save.title_id, None)
-        if runtime.requests is not None:
-            runtime.requests.asked = lambda asked: line(asked.user, "request", asked.title_id, asked.name)
+        """Hears of the bytes each device was sent. The rest of the activity is noted by the SDK."""
         runtime.traffic.ended = lambda transfer: self._sent(runtime, transfer)
 
     def _sent(self, runtime: Runtime, transfer: Transfer) -> None:
@@ -109,36 +89,22 @@ class BridgeAccounts(SqliteAccounts):
         try:
             known = self._file(runtime, transfer.path.rpartition(_FILES)[2])
             device = next((d for d in self.devices() if f"device:{d.id}" == transfer.key), None)
-            owner = self.user(device.user) if device is not None else None
         except Exception as error:  # noqa: BLE001  (the answer is already sent: a line is not worth an error)
             log.warning("a download could not be noted: %s", type(error).__name__)
             return
-        if known is not None and device is not None and owner is not None:
-            what, name, part = known
-            self.diary.note(
-                owner.name,
-                owner.created,
-                "download",
-                device=device.device,
-                what=what,
-                name=name,
-                part=part,
-                sent=transfer.sent,
-            )
+        if known is not None and device is not None:
+            self.diary.sent(device.user, device.id, *known, transfer.sent)
 
-    def _file(self, runtime: Runtime, file_id: str) -> tuple[str, str, str] | None:
-        """The title behind a file's address. The addresses are read again when one is new (at most every second)."""
+    def _file(self, runtime: Runtime, file_id: str) -> tuple[str, str] | None:
+        """What is behind a file's address: a title's or a homebrew's id, and the part of it. The addresses are read
+        again when one is new (at most every second)."""
         if file_id not in self._files and time.monotonic() - self._read > 1:
             self._read = time.monotonic()
             library = runtime.projection.library
-            found = {}
-            for app in library.apps():
-                sheet = runtime.projection.title(app.title_id)
-                name = (sheet.name if sheet is not None else None) or app.name or ""
-                found[app.file.rpartition("/")[2]] = (app.title_id, name, app.type)
+            found = {app.file.rpartition("/")[2]: (app.title_id, app.type) for app in library.apps()}
             for entry in library.homebrew(()):
                 for package in packages_of(entry):
-                    found[package.file.rpartition("/")[2]] = (entry.id, entry.name, "homebrew")
+                    found[package.file.rpartition("/")[2]] = (entry.id, "homebrew")
             self._files = found
         return self._files.get(file_id)
 

@@ -315,6 +315,12 @@ fuente, su primera lectura y su primera vinculación. Después:
   predeterminada, de 0 a 90; 0 no guarda nada) y `enabled` (`false` cierra las
   páginas). Las páginas de administración no muestran esta lista, pero está en
   `diary.sqlite3`, que usted puede abrir: dígaselo a quienes usan el servidor.
+- **En la consola.** Una app Lantern que pide el permiso `account` muestra la
+  misma cuenta, los mismos dispositivos y la misma actividad, y puede borrar la
+  actividad. *Completo* e *Infantil* tienen este permiso; *Invitado* no. Un
+  dispositivo vinculado antes de que su app lo pidiera debe vincularse de nuevo.
+  Todo dispositivo puede cerrar su propia sesión: su acceso termina también en
+  el servidor.
 - **Copia de seguridad.** La copia no contiene ni las contraseñas
   (`people.json`) ni la actividad. Después de una restauración, dé enlaces
   nuevos.
