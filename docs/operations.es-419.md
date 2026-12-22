@@ -255,7 +255,9 @@ puente, a la velocidad `remote_rate`, para calcular los hashes, y RomM anota
 cada archivo como una descarga en su propio registro. Con RomM apagado, las
 demás fuentes siguen como siempre y sus juegos vuelven a poder descargarse
 cuando regresa. Los paquetes cortados en partes, los archivos comprimidos y el
-homebrew se dejan fuera: *Archivos ignorados* dice por qué en cada caso.
+homebrew se dejan fuera: *Archivos ignorados* dice por qué en cada caso. Un
+`.nup` se sirve igual que desde una carpeta, en cuanto el puente ha leído su
+encabezado.
 
 Un juego sin id de título en el nombre se reconoce por el encabezado de su
 paquete, que el puente lee con unas pocas solicitudes pequeñas (RomM anota cada

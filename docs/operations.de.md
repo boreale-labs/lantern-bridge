@@ -268,7 +268,9 @@ mit `remote_rate`, um die Prüfsummen zu berechnen, und RomM vermerkt jede Datei
 in seinem eigenen Protokoll als Download. Ist RomM ausgeschaltet, arbeiten die
 anderen Quellen normal weiter, und seine Spiele lassen sich wieder laden,
 sobald es zurück ist. In Teile zerlegte Pakete, Archive und Homebrew werden
-ausgelassen: *Ignorierte Dateien* nennt jeweils den Grund.
+ausgelassen: *Ignorierte Dateien* nennt jeweils den Grund. Eine `.nup`-Datei
+wird wie aus einem Ordner ausgeliefert, sobald die Bridge ihren Kopf gelesen
+hat.
 
 Ein Spiel ohne Titel-ID im Namen wird am Kopf seines Pakets erkannt, den die
 Bridge mit wenigen kleinen Anfragen liest (RomM vermerkt jede als Download).

@@ -128,7 +128,7 @@
   "faq_5_q": "Qui peut lire ma bibliothèque ?",
   "faq_5_a": "Seulement les appareils que vous avez appairés : un nouvel appareil saisit un code créé avec la commande invite, et d'ici là seule la poignée de main est ouverte. Laisser n'importe qui la lire est un réglage, déconseillé hors d'un réseau de confiance.",
   "faq_6_q": "Sert-il les fichiers NUP ?",
-  "faq_6_a": "Oui. Un NUP complet et valide est proposé comme une app de format nup qui demande un launcher sur la carte SD de la console : le client le dépose dans le dossier Games et rien n'est installé. Le pont lit l'id, la version et le nom du jeu dans le fichier lui-même, pas dans son nom. Un NUP découpé en parties (.nup.001, .nup.002…) est servi comme un seul fichier dès que toutes ses parties sont là.",
+  "faq_6_a": "Oui. Un NUP complet et valide est proposé comme une app de format nup qui demande un launcher sur la carte SD de la console : le client le dépose dans le dossier Games et rien n'est installé. Le pont lit l'id, la version et le nom du jeu dans le fichier lui-même, pas dans son nom. Un NUP découpé en parties (.nup.001, .nup.002…) est servi comme un seul fichier dès que toutes ses parties sont là. Il peut venir d'un dossier, d'un RomM ou d'une boutique Tinfoil ; découpé en parties, d'un dossier seulement.",
   "accounts_title": "Qui peut faire quoi",
   "accounts_lede": "Plusieurs personnes peuvent gérer le pont, et chaque joueur a un compte qui n'a que les droits que vous choisissez. Tout se fait dans les pages d'administration, et depuis un terminal sur une machine sans navigateur. Les noms ci-dessous sont inventés.",
   "acc_ops_t": "Opérateurs et rôles",

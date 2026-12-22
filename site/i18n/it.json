@@ -128,7 +128,7 @@
   "faq_5_q": "Chi può leggere la mia libreria?",
   "faq_5_a": "Solo i dispositivi che hai associato: un nuovo dispositivo inserisce un codice creato con il comando invite e fino ad allora è aperto solo l'handshake. Lasciare che chiunque la legga è un'impostazione, sconsigliata fuori da una rete fidata.",
   "faq_6_q": "Serve anche i file NUP?",
-  "faq_6_a": "Sì. Un NUP completo e valido è offerto come app di formato nup che richiede un launcher sulla scheda SD della console: il client lo deposita nella cartella Games e non si installa nulla. Il bridge legge id, versione e nome del gioco dal file stesso, non dal suo nome. Un NUP diviso in parti (.nup.001, .nup.002…) è servito come un solo file quando ci sono tutte le parti.",
+  "faq_6_a": "Sì. Un NUP completo e valido è offerto come app di formato nup che richiede un launcher sulla scheda SD della console: il client lo deposita nella cartella Games e non si installa nulla. Il bridge legge id, versione e nome del gioco dal file stesso, non dal suo nome. Un NUP diviso in parti (.nup.001, .nup.002…) è servito come un solo file quando ci sono tutte le parti. Può venire da una cartella, da un RomM o da uno shop Tinfoil; diviso in parti, solo da una cartella.",
   "accounts_title": "Chi può fare cosa",
   "accounts_lede": "Più persone possono gestire il bridge, e ogni giocatore ha un account con i soli diritti che scegli tu. Tutto è nelle pagine di amministrazione, e da un terminale su una macchina senza browser. I nomi qui sotto sono inventati.",
   "acc_ops_t": "Operatori e ruoli",

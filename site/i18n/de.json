@@ -128,7 +128,7 @@
   "faq_5_q": "Wer kann meine Bibliothek lesen?",
   "faq_5_a": "Nur Geräte, die Sie gekoppelt haben: Ein neues Gerät gibt einen mit dem Befehl invite erzeugten Code ein, und bis dahin ist nur der Handshake offen. Jeden lesen zu lassen ist eine Einstellung, außerhalb eines vertrauenswürdigen Netzes nicht empfohlen.",
   "faq_6_q": "Liefert die Bridge NUP-Dateien aus?",
-  "faq_6_a": "Ja. Ein vollständiges, gültiges NUP wird als App im Format nup angeboten, die einen Launcher auf der SD-Karte der Konsole braucht: Der Client legt es im Ordner Games ab, installiert wird nichts. Die Bridge liest ID, Version und Namen des Spiels aus der Datei selbst, nicht aus ihrem Namen. Ein in Teile aufgeteiltes NUP (.nup.001, .nup.002…) wird als eine Datei ausgeliefert, sobald alle Teile da sind.",
+  "faq_6_a": "Ja. Ein vollständiges, gültiges NUP wird als App im Format nup angeboten, die einen Launcher auf der SD-Karte der Konsole braucht: Der Client legt es im Ordner Games ab, installiert wird nichts. Die Bridge liest ID, Version und Namen des Spiels aus der Datei selbst, nicht aus ihrem Namen. Ein in Teile aufgeteiltes NUP (.nup.001, .nup.002…) wird als eine Datei ausgeliefert, sobald alle Teile da sind. Es kann aus einem Ordner, einem RomM oder einem Tinfoil-Shop kommen; in Teile aufgeteilt nur aus einem Ordner.",
   "accounts_title": "Wer was darf",
   "accounts_lede": "Mehrere Personen können die Bridge verwalten, und jede Spielerin und jeder Spieler hat ein Konto mit genau den Rechten, die Sie vergeben. Alles geht auf den Verwaltungsseiten, und in einem Terminal auf einem Rechner ohne Browser. Die Namen unten sind erfunden.",
   "acc_ops_t": "Operatoren und Rollen",

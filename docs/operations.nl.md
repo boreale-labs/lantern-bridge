@@ -257,7 +257,8 @@ met `remote_rate`, om de hashes te berekenen, en RomM noteert elk bestand als
 download in zijn eigen logboek. Staat RomM uit, dan werken de andere bronnen
 gewoon door en zijn de games ervan weer te downloaden zodra het terug is. In
 delen geknipte pakketten, archieven en homebrew worden overgeslagen:
-*Genegeerde bestanden* zegt per bestand waarom.
+*Genegeerde bestanden* zegt per bestand waarom. Een `.nup` wordt geserveerd zoals
+uit een map, zodra de bridge de header heeft gelezen.
 
 Een spel zonder titel-id in de naam wordt herkend aan de header van het pakket,
 die de bridge met een paar kleine verzoeken leest (RomM noteert elk ervan als

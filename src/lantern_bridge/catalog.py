@@ -21,7 +21,7 @@ from lantern.server.file_index import SqliteIndex
 from lantern_bridge.atlas import Latest
 from lantern_bridge.identify import SWITCH_1, SWITCH_2, console_of
 from lantern_bridge.library import Projection
-from lantern_bridge.nup import identify_row
+from lantern_bridge.rows import identify_row
 from lantern_bridge.split import logical
 
 TYPES = ("base", "update", "dlc")

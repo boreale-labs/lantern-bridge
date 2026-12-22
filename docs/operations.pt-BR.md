@@ -246,7 +246,8 @@ velocidade `remote_rate`, para calcular os hashes, e o RomM anota cada arquivo
 como um download no próprio log. Com o RomM desligado, as outras fontes
 continuam normalmente e os jogos dele voltam a poder ser baixados quando ele
 voltar. Pacotes cortados em partes, arquivos compactados e homebrew ficam de
-fora: *Arquivos ignorados* diz o motivo de cada um.
+fora: *Arquivos ignorados* diz o motivo de cada um. Um `.nup` é servido como se
+estivesse em uma pasta, assim que a ponte lê o cabeçalho dele.
 
 Um jogo sem id do título no nome é reconhecido pelo cabeçalho do pacote, que a
 ponte lê com algumas requisições pequenas (o RomM anota cada uma como um

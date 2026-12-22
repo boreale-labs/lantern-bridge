@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from lantern_bridge.hashing import scan_packages
-from lantern_bridge.nup import MAX_TOC, NupError, read_nup
+from lantern_bridge.nup import MAX_PACKAGES, MAX_TOC, NupError, read_nup
 
 
 def make_nup(
@@ -116,6 +116,13 @@ def test_a_huge_table_of_contents_is_not_read(tmp_path: Path) -> None:
         read_nup(file)
 
 
+def test_a_file_of_too_many_packages_is_refused(tmp_path: Path) -> None:
+    file = tmp_path / "g.nup"
+    file.write_bytes(make_nup([(0x0100AAAA00000000, 0, 0)] + [(0x0100AAAA00001001, 2, 0)] * MAX_PACKAGES))
+    with pytest.raises(NupError):
+        read_nup(file)
+
+
 def test_the_scan_lists_nups_and_keeps_the_valid_ones(tmp_path: Path) -> None:
     (tmp_path / "Game [0100AAAA00000000][v0].nsp").write_bytes(b"x")
     (tmp_path / "Other.NUP").write_bytes(make_nup([(0x0400AAAA00000000, 0, 0)]))
@@ -126,7 +133,7 @@ def test_the_scan_lists_nups_and_keeps_the_valid_ones(tmp_path: Path) -> None:
 
 
 def test_the_identity_of_a_nup_comes_from_the_file(tmp_path: Path) -> None:
-    from lantern_bridge.nup import identify_row
+    from lantern_bridge.rows import identify_row
 
     path = tmp_path / "whatever.nup"
     path.write_bytes(
@@ -148,7 +155,8 @@ def test_the_identity_of_a_nup_comes_from_the_file(tmp_path: Path) -> None:
 
 
 def test_an_addon_alone_is_a_dlc_and_includes_are_capped(tmp_path: Path) -> None:
-    from lantern_bridge.nup import INCLUDES_MAX, identify_row
+    from lantern_bridge.nup import INCLUDES_MAX
+    from lantern_bridge.rows import identify_row
 
     path = tmp_path / "a.nup"
     path.write_bytes(make_nup([(0x0100AAAA00002001, 2, 0)]))
@@ -175,7 +183,8 @@ def _split(path: Path, data: bytes, cut: int) -> list[Path]:
 
 
 def test_a_split_nup_is_one_file_of_the_library(tmp_path: Path) -> None:
-    from lantern_bridge.nup import identify_row, part_files, read_parts, sha256_of, stat_of
+    from lantern_bridge.nup import part_files, read_parts, sha256_of, stat_of
+    from lantern_bridge.rows import identify_row
 
     data = make_nup([(0x0400AAAA00000000, 0, 0x10000)])
     # The header says the file's size: the NUP is complete only when all the parts are there.
@@ -197,7 +206,7 @@ def test_a_split_nup_is_one_file_of_the_library(tmp_path: Path) -> None:
 
 
 def test_a_split_nup_with_a_missing_part_waits(tmp_path: Path) -> None:
-    from lantern_bridge.nup import identify_row
+    from lantern_bridge.rows import identify_row
 
     data = make_nup([(0x0100AAAA00000000, 0, 0)])
     parts = _split(tmp_path / "Game.nup", data, 100)

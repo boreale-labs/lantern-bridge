@@ -12,7 +12,7 @@ from lantern_bridge import package as pkg
 from lantern_bridge import package_facts as facts
 from lantern_bridge.identify import build
 from lantern_bridge.library import _min_system
-from lantern_bridge.nup import identify_row
+from lantern_bridge.rows import identify_row
 from test_package import NCA, TITLE, Memory, pfs0, rights, ticket
 
 APP = "0100ABCD00010000"

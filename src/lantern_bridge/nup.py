@@ -13,17 +13,20 @@ from __future__ import annotations
 
 import hashlib
 import io
+import re
 import struct
 from collections.abc import Iterator
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import Path
+from typing import Any, BinaryIO
 
-from lantern_bridge.identify import SWITCH_2, VERSION_NAME_MAX, Identity, console_of, identify, name_parts
-from lantern_bridge.package_facts import facts_of, reconcile
-from lantern_bridge.shop_headers import identity_of as shop_identity
+from lantern_bridge.identify import SWITCH_2, VERSION_NAME_MAX, Identity, console_of
+from lantern_bridge.package import ReadAt
 
 #: The largest table of contents read. A dump of a big game holds some tens of thousands of files (a few MiB).
 MAX_TOC = 64 * 1024 * 1024
+#: The most packages one file may hold: a game, its update and every add-on an id leaves room for are far fewer.
+MAX_PACKAGES = 8192
 #: The largest meta block read for one package (icons are a few hundred KiB at most).
 MAX_META = 16 * 1024 * 1024
 
@@ -32,6 +35,8 @@ _SUPERBLOCK = struct.Struct("<4sHHQQ32sQQII16s32s")  # 0x80 bytes
 _TOC_HEAD = struct.Struct("<4sIQQQQQ")  # 0x30 bytes
 _PACKAGE = struct.Struct("<QIIIIBBHIQI20s")  # 0x40 bytes
 _TLV = struct.Struct("<HHI")
+#: The most bytes read of one NUP: its superblock, its table, and the meta blocks of its first package and its base.
+MAX_READ = _SUPERBLOCK.size + MAX_TOC + 2 * MAX_META
 _KINDS = {0: "base", 1: "update", 2: "addon"}
 _NAME, _DISPLAY_VERSION, _PUBLISHER = 0x0005, 0x0004, 0x0006
 
@@ -39,7 +44,18 @@ _NAME, _DISPLAY_VERSION, _PUBLISHER = 0x0005, 0x0004, 0x0006
 #: The first part of a NUP split for a FAT32 card (``name.nup.001``, then ``.002``…): the parts, put end to end, are
 #: the NUP (the launcher's own rule, PlayShelf ``nup_place``).
 FIRST_PART = ".nup.001"
+_PART = re.compile(r"(?<=\.nup)\.\d{3}$", re.IGNORECASE)
 _READ = 1024 * 1024
+
+
+def is_nup(path: str) -> bool:
+    """Whether a name is the one of a NUP in a single file."""
+    return path.lower().endswith(".nup")
+
+
+def whole_of(path: str) -> str:
+    """The path of a NUP as if it were one file: `path` itself unless it is a part of a split one."""
+    return _PART.sub("", path)
 
 
 def is_first_part(path: str) -> bool:
@@ -165,17 +181,38 @@ class NupInfo:
         """Whether the title id is of a Switch 2 title (its ids start with 04, Switch 1's with 01)."""
         return console_of(self.title_id) == SWITCH_2
 
+    def record(self) -> dict[str, Any]:
+        """What the file says, as plain values to keep; `from_record` reads it back."""
+        return {
+            "packages": [[p.title_id, p.kind, p.version, p.standalone_update] for p in self.packages],
+            "name": self.name,
+            "display_version": self.display_version,
+            "publisher": self.publisher,
+        }
+
+    @classmethod
+    def from_record(cls, raw: dict[str, Any]) -> NupInfo | None:
+        """The same from what was kept, None when that is not whole."""
+        try:
+            packages = tuple(
+                NupPackage(f"{int(title_id, 16):016X}", str(kind), int(version), bool(standalone))
+                for title_id, kind, version, standalone in raw["packages"]
+            )
+            texts = [str(raw[key]) for key in ("name", "display_version", "publisher")]
+        except (KeyError, TypeError, ValueError):
+            return None
+        return cls(packages, *texts) if packages and all(p.kind in _KINDS.values() for p in packages) else None
+
 
 def _text(payload: bytes) -> str:
     return payload.decode("utf-8", errors="replace").replace("\x00", "").strip()[:200]
 
 
-def _meta(handle, offset: int, size: int, file_size: int) -> dict[int, bytes]:  # type: ignore[no-untyped-def]
+def _meta(source: ReadAt, offset: int, size: int) -> dict[int, bytes]:
     """The TLV records of a meta block that matter here; unknown ones are skipped, a broken block gives none."""
-    if size == 0 or size > MAX_META or offset + size > file_size:
+    if size == 0 or size > MAX_META or offset + size > source.size:
         return {}
-    handle.seek(offset)
-    block = handle.read(size)
+    block = source.read_at(offset, size)
     found: dict[int, bytes] = {}
     at = 0
     while at + _TLV.size <= len(block):
@@ -189,57 +226,77 @@ def _meta(handle, offset: int, size: int, file_size: int) -> dict[int, bytes]:  
     return found
 
 
+class _Handle:
+    """An open file as `read_source` reads it."""
+
+    def __init__(self, handle: BinaryIO | _Parts, size: int) -> None:
+        self.handle, self.size = handle, size
+
+    def read_at(self, offset: int, length: int) -> bytes:
+        self.handle.seek(offset)
+        return self.handle.read(length)
+
+
 def read_nup(path: Path) -> NupInfo:
-    """What a NUP file says: its packages (title id, kind, version) and the name, version and publisher of its base.
+    """What a NUP file of a folder says (`read_source`), its parts read as one file when it is split. Raises
+    `NupError`, or OSError when the file cannot be read."""
+    parts = part_files(path)
+    if len(parts) > 1 or is_first_part(path.name):
+        with _Parts(parts) as split:
+            return read_source(_Handle(split, split.size))
+    with path.open("rb") as handle:
+        return read_source(_Handle(handle, path.stat().st_size))
+
+
+def read_source(source: ReadAt) -> NupInfo:
+    """What a NUP says, wherever it is: its packages (title id, kind, version) and the name, version and publisher of
+    its base. At most `MAX_READ` bytes of it are asked for.
 
     Raises `NupError` for anything that is not a valid v1 container; the table of contents is verified against
-    its SHA-256 before any of it is used. Raises OSError when the file cannot be read.
+    its SHA-256 before any of it is used.
     """
-    parts = part_files(path)
-    with _Parts(parts) if len(parts) > 1 or is_first_part(path.name) else path.open("rb") as handle:
-        size = handle.size if isinstance(handle, _Parts) else path.stat().st_size
-        head = handle.read(_SUPERBLOCK.size)
-        if len(head) < _SUPERBLOCK.size:
-            raise NupError("too short")
-        (magic, header_size, _, toc_offset, toc_size, toc_sha, blob_offset, file_size, count, flags, _, _) = (
-            _SUPERBLOCK.unpack(head)
+    size = source.size
+    head = source.read_at(0, _SUPERBLOCK.size)
+    if len(head) < _SUPERBLOCK.size:
+        raise NupError("too short")
+    (magic, header_size, _, toc_offset, toc_size, toc_sha, blob_offset, file_size, count, flags, _, _) = (
+        _SUPERBLOCK.unpack(head)
+    )
+    if magic != _MAGIC:
+        raise NupError("not a NUP (version 1) file")
+    if flags != 0:
+        raise NupError("unknown flags")
+    if header_size < _SUPERBLOCK.size or toc_offset != header_size or blob_offset % 16:
+        raise NupError("bad layout")
+    if file_size != size or blob_offset < toc_offset + toc_size or blob_offset > size:
+        raise NupError("sizes do not match the file")
+    if not 1 <= count <= MAX_PACKAGES or toc_size < _TOC_HEAD.size + count * _PACKAGE.size or toc_size > MAX_TOC:
+        raise NupError("bad table of contents")
+    toc = source.read_at(toc_offset, toc_size)
+    if len(toc) != toc_size or hashlib.sha256(toc).digest() != toc_sha:
+        raise NupError("table of contents does not match its hash")
+    toc_magic, toc_count, *_ = _TOC_HEAD.unpack_from(toc)
+    if toc_magic != b"TOC\x01" or toc_count != count:
+        raise NupError("bad table of contents")
+    packages: list[NupPackage] = []
+    meta: dict[int, bytes] = {}
+    picked = False  # the metadata is the base's, else the first package's
+    for n in range(count):
+        (title_id, _, _, _, version, kind, pflags, _, _, meta_offset, meta_size, _) = _PACKAGE.unpack_from(
+            toc, _TOC_HEAD.size + n * _PACKAGE.size
         )
-        if magic != _MAGIC:
-            raise NupError("not a NUP (version 1) file")
-        if flags != 0:
-            raise NupError("unknown flags")
-        if header_size < _SUPERBLOCK.size or toc_offset != header_size or blob_offset % 16:
-            raise NupError("bad layout")
-        if file_size != size or blob_offset < toc_offset + toc_size or blob_offset > size:
-            raise NupError("sizes do not match the file")
-        if count < 1 or toc_size < _TOC_HEAD.size + count * _PACKAGE.size or toc_size > MAX_TOC:
-            raise NupError("bad table of contents")
-        handle.seek(toc_offset)
-        toc = handle.read(toc_size)
-        if len(toc) != toc_size or hashlib.sha256(toc).digest() != toc_sha:
-            raise NupError("table of contents does not match its hash")
-        toc_magic, toc_count, *_ = _TOC_HEAD.unpack_from(toc)
-        if toc_magic != b"TOC\x01" or toc_count != count:
-            raise NupError("bad table of contents")
-        packages: list[NupPackage] = []
-        meta: dict[int, bytes] = {}
-        picked = False  # the metadata is the base's, else the first package's
-        for n in range(count):
-            (title_id, _, _, _, version, kind, pflags, _, _, meta_offset, meta_size, _) = _PACKAGE.unpack_from(
-                toc, _TOC_HEAD.size + n * _PACKAGE.size
-            )
-            if kind not in _KINDS:
-                raise NupError("unknown package kind")
-            packages.append(NupPackage(f"{title_id:016X}", _KINDS[kind], version, bool(pflags & 1)))
-            if (kind == 0 and not picked) or n == 0:
-                meta = _meta(handle, meta_offset, meta_size, size)
-                picked = picked or kind == 0
-        return NupInfo(
-            tuple(packages),
-            name=_text(meta.get(_NAME, b"")),
-            display_version=_text(meta.get(_DISPLAY_VERSION, b"")),
-            publisher=_text(meta.get(_PUBLISHER, b"")),
-        )
+        if kind not in _KINDS:
+            raise NupError("unknown package kind")
+        packages.append(NupPackage(f"{title_id:016X}", _KINDS[kind], version, bool(pflags & 1)))
+        if (kind == 0 and not picked) or n == 0:
+            meta = _meta(source, meta_offset, meta_size)
+            picked = picked or kind == 0
+    return NupInfo(
+        tuple(packages),
+        name=_text(meta.get(_NAME, b"")),
+        display_version=_text(meta.get(_DISPLAY_VERSION, b"")),
+        publisher=_text(meta.get(_PUBLISHER, b"")),
+    )
 
 
 #: A server gives every app of format `nup` this token (SPEC.md L-A.1-1).
@@ -247,8 +304,6 @@ REQUIRES = "sd-launcher"
 #: At most this many versions in `includes` (SPEC.md § 6.1).
 INCLUDES_MAX = 16
 _BASE_MASK = ~0xFFF
-_IDENTITIES: dict[tuple[str, int, int], Identity | None] = {}
-_CACHE_MAX = 20000
 
 
 def _app_id(package: NupPackage) -> str:
@@ -288,34 +343,3 @@ def identity_of(info: NupInfo, name_fallback: str = "") -> Identity:
         requires=(REQUIRES,),
         includes=tuple(held[:INCLUDES_MAX]),
     )
-
-
-def identify_row(root: Path | None, path: str, size: int, mtime_ns: int, *, shop: str | None = None) -> Identity | None:
-    """What a file of a folder is: the name's answer, or for a ``.nup`` what the file says of itself. Without a
-    `root`, the file is one of the source `shop`, which is asked nothing here (`shop_headers.identity_of`).
-
-    A ``.nup`` that is not complete or valid (a copy in progress, a broken file) is nothing yet: it is not hashed
-    nor offered, and the pages say why. The answer is kept for as long as the size and the date stay the same.
-    """
-    if root is None and shop is not None:
-        return shop_identity(shop, path, size, mtime_ns)
-    found = identify(path)
-    if root is not None and (parts := name_parts(path)) is not None:
-        # a package says more of itself than its name: its ticket and its cnmt.xml come first. Only a file whose name
-        # says no id is read here (it is nothing without); the others are read when they are hashed.
-        facts = facts_of(root, path, size, mtime_ns, read_now=not parts[0])
-        if facts is not None or not parts[0]:
-            return reconcile(path, facts)
-    if found is not None or root is None or not path.lower().endswith((".nup", FIRST_PART)):
-        return found
-    key = (str(root / path), size, mtime_ns)
-    if key in _IDENTITIES:
-        return _IDENTITIES[key]
-    try:
-        value: Identity | None = identity_of(read_nup(root / path), PurePosixPath(path).stem)
-    except (NupError, OSError):
-        value = None
-    if len(_IDENTITIES) >= _CACHE_MAX:
-        _IDENTITIES.clear()
-    _IDENTITIES[key] = value
-    return value

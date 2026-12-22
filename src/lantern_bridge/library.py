@@ -23,7 +23,8 @@ from lantern.server.library import MemoryLibrary
 from lantern_bridge.atlas import Atlas, Entry, genres_of
 from lantern_bridge.atlas_images import AtlasImages
 from lantern_bridge.identify import Identity
-from lantern_bridge.nup import identify_row, is_first_part, part_files, read_parts
+from lantern_bridge.nup import is_first_part, part_files, read_parts
+from lantern_bridge.rows import identify_row
 from lantern_bridge.shop_images import TYPES, ShopImages
 from lantern_bridge.sources.sheets import Picture, Sheet, SheetShop
 from lantern_bridge.sources.tinfoil import Shop, UpstreamError

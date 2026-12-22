@@ -36,6 +36,7 @@ from lantern.server.file_index import Entry
 
 from lantern_bridge.atlas import genres_of
 from lantern_bridge.identify import Identity, identify
+from lantern_bridge.nup import whole_of
 from lantern_bridge.sources.certificates import Door
 from lantern_bridge.sources.sheets import MAX_SCREENSHOTS, Picture, Sheet, SheetShop
 from lantern_bridge.sources.tinfoil import (
@@ -75,7 +76,7 @@ MAX_LABEL, MAX_TEXT = 512, 4096
 #: The most characters of a text that is a summary; a longer one is a description.
 SHORT = 500
 
-_PACKAGES = frozenset({".nsp", ".nsz", ".xci", ".xcz"})
+_PACKAGES = frozenset({".nsp", ".nsz", ".xci", ".xcz", ".nup"})
 _ARCHIVES = frozenset({".zip", ".7z", ".rar"})
 _VERSION = re.compile(r"[0-9A-Za-z][0-9A-Za-z.+_-]{0,39}", re.ASCII)
 _NUMBERS = re.compile(r"v?(\d{1,6})\.(\d{1,6})(?:\.(\d{1,6}))?", re.ASCII)
@@ -222,10 +223,15 @@ def from_providers(game: dict[str, Any]) -> tuple[tuple[str, str], ...]:
     return _strictest(found)
 
 
+def _whole(path: str) -> str:
+    """The path of a package as if it were one file: `path` itself unless it is a part of one."""
+    return whole_of(logical(path))
+
+
 def why_left_out(path: str) -> str | None:
     """Why a file of the library is not offered: `parts`, `archive` or `homebrew`. None when it may be, or when it
     is nothing a console would install (a manual, an image…), which goes without saying."""
-    if logical(path) != path:
+    if _whole(path) != path:
         return "parts"
     suffix = PurePosixPath(path).suffix.lower()
     return "archive" if suffix in _ARCHIVES else "homebrew" if suffix == ".nro" else None
@@ -386,7 +392,7 @@ class Romm(SheetShop):
                     name = path.rsplit("/", 1)[-1]
                     files[path] = File(number, path, name, size, modified(item.get("last_modified")))
                     continue
-                whole = logical(path)  # the parts of a cut package are one line
+                whole = _whole(path)  # the parts of a cut package are one line
                 if whole in out:
                     size += out[whole].size
                 elif len(out) >= LEFT_OUT_LIMIT:
@@ -487,7 +493,7 @@ class Romm(SheetShop):
 
     def _identity(self, path: str, item: dict[str, Any]) -> Identity | None:
         """What a file of a game is, by its name (the whole one's for a part of a cut package) or its header."""
-        whole = logical(path)
+        whole = _whole(path)
         if whole != path:
             return identify(whole)
         return self.known(path, _count(item.get("file_size_bytes")) or 0, modified(item.get("last_modified")))
