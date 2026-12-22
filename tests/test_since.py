@@ -59,7 +59,9 @@ def test_the_time_played_starts_with_the_first_whole_week_after_it() -> None:
         assert span(view, tuesday)[0] == date(2026, 12, first) and span(view, tuesday)[-1] == date(2026, 12, 21)
     assert span(_read(datetime(2026, 12, 22, 1, tzinfo=UTC), tuesday), tuesday) == [], "none has begun yet"
     long_ago = _read(datetime(2026, 2, 1, tzinfo=UTC), tuesday)
-    assert span(long_ago, tuesday) == play_weeks(tuesday), "no further back than what a console says"
+    assert played(long_ago, [], [], datetime(2026, 12, 22, tzinfo=UTC)).weeks[0].monday == play_weeks(tuesday)[0], (
+        "no further back than what the consoles say"
+    )
     assert long_ago.first == date(2026, 2, 1)
 
 

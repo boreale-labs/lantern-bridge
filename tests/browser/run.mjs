@@ -48,7 +48,7 @@ const since = ["statistics", "statistics/play", "statistics/games"].map((path) =
 
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
   await test(`${label}: every page fits the width`, size, async (page) => {
-    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", "diagnostic", "messages", "messages/sent", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?compare=1", "statistics/games", "statistics/consoles", ...since]) {
+    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", "diagnostic", "messages", "messages/sent", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", ...since]) {
       await page.goto(`${BASE}/${path}`);
       assert.ok(await noSideScroll(page), `${path || "overview"} scrolls sideways`);
     }
@@ -67,6 +67,16 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     assert.ok(await noSideScroll(page), "the filters scroll sideways");
     await page.getByRole("link", { name: "Remove this filter: Received: in the last 12 days" }).click();
     await page.waitForURL(/\/statistics\/consoles\?days=7$/);
+  });
+
+  await test(`${label}: with a filter, the chart is of the consoles with a history`, size, async (page) => {
+    await page.goto(`${BASE}/statistics?field=firmware&op=ge&value=23.0.1`);
+    await page.getByText("Drawn from the consoles that have a history: 1 of the 1 chosen.").waitFor();
+    assert.ok((await page.locator(".plot .gap").count()) > 0, "the days before the history are not drawn as a gap");
+    assert.ok((await page.locator(".plot .older").count()) > 0 && (await page.locator(".plot .newest").count()) > 0);
+    await page.getByRole("link", { name: "7 days", exact: true }).click();
+    await page.waitForURL(/\/statistics\?days=7&filter=/);
+    assert.equal(await page.locator(".plot .day").count(), 7, "the chart does not follow the period");
   });
 
   await test(`${label}: the statistics start from a version, and a filter asks who has not downloaded it`, size, async (page) => {
@@ -183,7 +193,7 @@ await test("desktop: the search shortcut", { width: 1280, height: 800 }, async (
 
 await test("light theme: the text of every page has an AA contrast", { width: 1200, height: 900 }, async (page) => {
   await page.context().addCookies([{ name: "lb_theme", value: "light", url: `${BASE}/` }]);
-  for (const path of ["", "library", "library?view=list", "library/0100AAAA00000000", "activity", "events", "devices", "pairings", "config", "sources", "logs", "diagnostic", "statistics", "statistics/play?weeks=12", "statistics/play?compare=1", "statistics/games", "statistics/consoles", ...since, "statistics/messages", "messages", "messages/sent", "statistics?field=firmware&op=ge&value=23.0.1", "statistics?field=firmware&op=ge&value=no"]) {
+  for (const path of ["", "library", "library?view=list", "library/0100AAAA00000000", "activity", "events", "devices", "pairings", "config", "sources", "logs", "diagnostic", "statistics", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", ...since, "statistics/messages", "messages", "messages/sent", "statistics?field=firmware&op=ge&value=23.0.1", "statistics?field=firmware&op=ge&value=no"]) {
     await page.goto(`${BASE}/${path}`);
     const bad = await page.evaluate(() => {
       const lum = (c) => { const a = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]; };

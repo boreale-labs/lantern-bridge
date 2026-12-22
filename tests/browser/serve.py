@@ -55,29 +55,35 @@ def build(root: Path):  # type: ignore[no-untyped-def]
 
 
 def play_time(app) -> None:  # type: ignore[no-untyped-def]
-    """A console that shares its time played and what it downloaded, for the pages of the statistics."""
+    """A console with a history, its time played and what it downloaded, for the pages of the statistics."""
     today = datetime.now(UTC).date()
     weeks = [week_of(today - timedelta(weeks=back)) for back in range(11, -1, -1)]
     device, scopes = "The console of the big living room", app.state.accounts.user("noah").scopes
     app.state.accounts.issue("noah", device, scopes)
     (held,) = app.state.accounts.devices("noah")
     titles = [{"title_id": t, "weeks": {w: 90 + 60 * n for n, w in enumerate(weeks)}} for t in TITLES.values()]
-    app.state.admin_pages.lantern.telemetry.put(
-        "noah",
-        "browser-tests-0123456789",
-        "org.example.shelf",
-        {
-            "schema": 1,
-            "consent": new_uid(),
-            "uses": ["view", "statistics", "downloads"],
-            "refused": [],
-            "app": {"name": "Shelf", "version": "1.0.0"},
-            "play": {"first_week": weeks[0], "last_week": weeks[-1], "partial": [weeks[-1]], "titles": titles},
-        },
-        platform="switch",
-        device=device,
-        device_id=held.id,
-    )
+    records, consent = app.state.admin_pages.lantern.telemetry, new_uid()
+    for ago, version in ((20, "22.1.0"), (0, "23.0.1")):
+        records.now = lambda ago=ago: datetime.now(UTC) - timedelta(days=ago)
+        records.put(
+            "noah",
+            "browser-tests-0123456789",
+            "org.example.shelf",
+            {
+                "schema": 1,
+                "consent": consent,
+                "uses": ["view", "statistics", "downloads", "history"],
+                "history_days": 365,
+                "refused": [],
+                "app": {"name": "Shelf", "version": "1.0.0"},
+                "system": {"version": version},
+                "play": {"first_week": weeks[0], "last_week": weeks[-1], "partial": [weeks[-1]], "titles": titles},
+            },
+            platform="switch",
+            device=device,
+            device_id=held.id,
+        )
+    records.now = lambda: datetime.now(UTC)
     taken = StoredActivity(
         new_activity_id(), "noah", "download", utc(datetime.now(UTC)), device, held.id, "switch", TITLES["Kite Race"]
     )

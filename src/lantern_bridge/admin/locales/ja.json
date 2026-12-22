@@ -1432,7 +1432,6 @@
  "Seen, by priority": "既読の割合（優先度別）",
  "messages: {count}": "メッセージ: {count}",
  "A message is erased after {days} days, and counts no more. How a message was really shown is each person's choice: their app does not say it.": "メッセージは {days} 日後に消去され、集計から外れます。実際の表示方法は各自の設定によるもので、アプリからは伝わりません。",
- "A console speaks of the last {count} weeks only.": "コンソールが伝えるのは直近の {count} 週間だけです。",
  "Before {when}, this server does not know it all: –, rather than none.": "{when} より前のことは、このサーバーはすべてを把握していません。そのため 0 ではなく – と表示します。",
  "Downloaded": "ダウンロード済み",
  "Downloads": "ダウンロード",
@@ -1463,5 +1462,13 @@
  "{name}: not downloaded in the last {span}": "{name}：直近 {span}は未ダウンロード",
  "{name}: not downloaded since {start}": "{name}：{start} 以降は未ダウンロード",
  "Stopped: this server no longer reads what this console downloaded.": "停止しました。このサーバーは、このコンソールがダウンロードしたものをもう読み取りません。",
- "New: people can also agree to have what their console downloads here counted, and to be chosen by it. Their apps ask them again; until then, nothing of it is read. The statistics can start from the day a version came.": "新機能：利用者は、自分のコンソールがここからダウンロードしたものを集計し、選択に使うことにも同意できます。アプリがあらためて尋ね、それまでは何も読み取られません。統計は、バージョンが届いた日から始めることができます。"
+ "New: people can also agree to have what their console downloads here counted, and to be chosen by it. Their apps ask them again; until then, nothing of it is read. The statistics can start from the day a version came.": "新機能：利用者は、自分のコンソールがここからダウンロードしたものを集計し、選択に使うことにも同意できます。アプリがあらためて尋ね、それまでは何も読み取られません。統計は、バージョンが届いた日から始めることができます。",
+ "With a filter, only the chart follows the period: the other figures are those of today, and are not compared.": "フィルターを使うと、期間に従うのはグラフだけです。ほかの数字は今日のもので、比較はされません。",
+ "Drawn from the consoles that have a history: {count} of the {total} chosen.": "履歴のあるコンソールから描いています：選ばれた {total} 台のうち {count} 台。",
+ "The first history begins on {day}.": "最初の履歴は {day} に始まります。",
+ "no history yet": "まだ履歴なし",
+ "A console is in the chart from the day its history began: a lower bar on the left is not a fall. After more than 30 days without news, it is not known from its last news on.": "コンソールは履歴が始まった日からグラフに入ります。左側の棒が低くても、減ったわけではありません。30 日を超えて連絡がない場合、最後の連絡より後は不明とします。",
+ "None of these consoles has a history over this period, so there is nothing to draw. A person chooses to have one kept, in the app.": "この期間に履歴のあるコンソールはないため、描くものがありません。履歴を保存するかどうかは、本人がアプリで選びます。",
+ "Beyond the {count} weeks a console sends, only those that have a history are known.": "コンソールが送る {count} 週間より前は、履歴のあるコンソールしか分かりません。",
+ "Nothing is known before the week of {day}.": "{day} の週より前のことは分かりません。"
 }

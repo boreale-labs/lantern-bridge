@@ -13,7 +13,7 @@
 {% block body %}
 {% include "_statistics.html" %}
 <section class="card viewbar" aria-label="{{ _('Period and filters') }}">
-  {% include "_statistics_period.html" %}
+  {% set spans = on %}{% include "_statistics_period.html" %}
   {% set kept, counted, unknown = all.consoles.count if all.consoles else 0, all.total, all.unknown %}{% include "_statistics_filters.html" %}
 </section>
 {% if view.rule and not on %}
@@ -29,11 +29,14 @@
   {% if all.custom %}{{ show.tile(all.custom, _("on {name} {version}, the newest seen here", name=all.custom.name, version=all.custom.version), lead(all.custom)) }}{% endif %}
   {{ show.tile(all.stale, _("without news for 30 days, counted all the same"), lead(all.stale)) }}
 </div>
-{% if view.rule %}<section class="card overtime">
+{% set title = _("Firmware, week by week") if all.weekly else _("Firmware, day by day") %}
+{% if not view.rule %}{{ show.chart(title, all, says) }}
+{% elif all.bars %}{% set lead %}{{ _("Drawn from the consoles that have a history: {count} of the {total} chosen.", count=all.kept, total=all.consoles.count) }}{% if all.since > view.first %} {{ _("The first history begins on {day}.", day=all.since) }}{% endif %}{% endset %}
+{{ show.chart(title, all, says, gap=_("no history yet"), lead=lead, note=_("A console is in the chart from the day its history began: a lower bar on the left is not a fall. After more than 30 days without news, it is not known from its last news on.")) }}
+{% else %}<section class="card overtime">
   <h2>{{ _("Over time") }}</h2>
-  <p>{{ _("The days are counted without a name, so they cannot be filtered: these figures are those of today.") }} <a href="/admin/statistics{{ view.query(rule=none) }}">{{ _("See every console over time") }}</a></p>
-</section>
-{% else %}{{ show.chart(_("Firmware, week by week") if all.weekly else _("Firmware, day by day"), all, says) }}{% endif %}
+  <p>{{ _("None of these consoles has a history over this period, so there is nothing to draw. A person chooses to have one kept, in the app.") }} <a href="/admin/statistics{{ view.query(rule=none) }}">{{ _("See every console over time") }}</a></p>
+</section>{% endif %}
 <div class="shares">
   {{ card(_("Firmware"), all.firmware, all.consoles.count) }}
   {{ card(_("Modified system"), all.customs, all.consoles.count) }}

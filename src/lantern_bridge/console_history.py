@@ -6,6 +6,9 @@ The SDK writes it: for each app of a console, the differences between two docume
 came, and the minutes of the weeks that were over. This reads it for a page: `read()` puts the histories of a
 console's apps together, so that what two of them say is said once, and turns packages into games and versions.
 
+`past()` reads the same for the statistics (fleet.py, play_time.py), which count and name nobody: the system a console
+was on, day after day, and the minutes of each week that is over.
+
 What is not known stays so: a part no app says any more, a part said for the first time and a silence have their own
 rows, and none of them reads as "installed" or "removed".
 """
@@ -279,14 +282,20 @@ class _Console:
         return sorted(rows, key=lambda r: r.name.casefold())
 
 
-def _weeks(histories: Iterable[TelemetryHistory], shelf: Shelf) -> list[Week]:
-    """The weeks from the first one kept to the last, those nobody said in between among them."""
+def _played(histories: Iterable[TelemetryHistory]) -> dict[str, dict[str, int]]:
+    """The minutes by game of each week kept. What two apps say of the same week is said once."""
     played: dict[str, dict[str, int]] = {}
     for history in histories:
         for week, minutes in history.play.items():
             held = played.setdefault(week, {})
             for title, count in minutes.items():
                 held[title] = max(count, held.get(title, 0))
+    return played
+
+
+def _weeks(histories: Iterable[TelemetryHistory], shelf: Shelf) -> list[Week]:
+    """The weeks from the first one kept to the last, those nobody said in between among them."""
+    played = _played(histories)
     mondays = sorted(day for week in played if (day := week_start(week)) is not None)
     if not mondays:
         return []
@@ -347,6 +356,96 @@ def read(
         rows=console.rows[::-1],
         weeks=_weeks((h for _, _, h in kept), shelf),
         silent=last[:10] if days_between(last, now) > SILENT_DAYS else None,
+    )
+
+
+# -- for the statistics ------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class _Spell:
+    """From `day` on, an app says that the console is on this system; None: it does not say."""
+
+    day: date
+    version: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class Past:
+    """What the histories of a console's apps say of its past, for a count: no name, and no game but in `play`."""
+
+    since: date
+    play: Mapping[str, Mapping[str, int]]  # week -> game -> minutes, for the weeks that were over
+    spells: tuple[_Spell, ...] = ()  # in order
+
+    def firmware(self, day: date) -> str | None:
+        """The system the console was on at the end of this day, None when it is not known."""
+        found = None
+        for spell in self.spells:
+            if spell.day > day:
+                break
+            found = spell.version
+        return found
+
+
+def _spells(history: TelemetryHistory, entry: StoredTelemetry, document: JSONObject, today: date) -> list[_Spell]:
+    """What one app says of the system. It is not known from the day after its last news before a silence of more than
+    `SILENT_DAYS`, until the day it is back."""
+
+    def version(system: object) -> str | None:
+        return _text(system.get("version")) if isinstance(system, dict) else None
+
+    first = date.fromisoformat(str(entry.since))
+    changes = [c for c in history.changes if c.get("part") == "system"]
+    out: list[_Spell] = []
+    if not any(c.get("part") == "app" and "before" not in c for c in history.changes):
+        # The first document was erased by its age: before the first change kept, what that change replaced
+        held = changes[0].get("before") if changes else document.get("system")
+        out.append(_Spell(first, version(held)))
+    out += [_Spell(date.fromisoformat(str(c["day"])), version(c.get("after"))) for c in changes]
+    silences = [
+        (date.fromisoformat(str(c["since"])), date.fromisoformat(str(c["day"])))
+        for c in history.changes
+        if c.get("part") == SILENCE
+    ]
+    last = date.fromisoformat(entry.received[:10])
+    if (today - last).days > SILENT_DAYS:
+        silences.append((last, date.max))
+    for gone, back in silences:
+        held_after = [s for s in out if s.day <= back]
+        out = [s for s in out if s.day <= gone or s.day >= back]
+        out.append(_Spell(max(gone + timedelta(days=1), first), None))
+        if back != date.max and not any(s.day == back for s in out) and held_after:
+            out.append(_Spell(back, held_after[-1].version))  # it came back as it was
+        out.sort(key=lambda s: s.day)
+    return out
+
+
+def _together(apps: Sequence[Sequence[_Spell]]) -> tuple[_Spell, ...]:
+    """The system as the apps of a console say it together: of those that say one, the one whose word is the latest."""
+    out: list[_Spell] = []
+    for day in sorted({spell.day for spells in apps for spell in spells}):
+        said = [last for spells in apps if (last := next((s for s in reversed(spells) if s.day <= day), None))]
+        known = [spell for spell in said if spell.version is not None]
+        version = max(known, key=lambda s: s.day).version if known else None
+        if not out or out[-1].version != version:
+            out.append(_Spell(day, version))
+    return tuple(out)
+
+
+def past(records: TelemetryRecords, entries: Iterable[StoredTelemetry], use: str, today: date) -> Past | None:
+    """The past of one console, from the histories this use is in effect for; None without any."""
+    kept = []
+    for entry in entries:
+        history, document = records.history(*entry.key, use=use), records.document(*entry.key, use=use)
+        if history is not None and document is not None and entry.since is not None:
+            kept.append((entry, document, history))
+    if not kept:
+        return None
+    return Past(
+        min(date.fromisoformat(str(entry.since)) for entry, _, _ in kept),
+        _played(history for _, _, history in kept),
+        _together([_spells(history, entry, document, today) for entry, document, history in kept]),
     )
 
 

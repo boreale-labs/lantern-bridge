@@ -1432,7 +1432,6 @@
  "Seen, by priority": "依優先順序統計的查看比例",
  "messages: {count}": "訊息：{count}",
  "A message is erased after {days} days, and counts no more. How a message was really shown is each person's choice: their app does not say it.": "訊息會在 {days} 天後刪除，之後不再計入。訊息實際如何顯示由每個人自己決定，應用程式不會告知。",
- "A console speaks of the last {count} weeks only.": "遊戲機只回報最近 {count} 週的情況。",
  "Before {when}, this server does not know it all: –, rather than none.": "在 {when} 之前，此伺服器並不了解全部情況：顯示 –，而不是零。",
  "Downloaded": "已下載",
  "Downloads": "下載",
@@ -1463,5 +1462,13 @@
  "{name}: not downloaded in the last {span}": "{name}：最近 {span}內未下載",
  "{name}: not downloaded since {start}": "{name}：自 {start} 起未下載",
  "Stopped: this server no longer reads what this console downloaded.": "已停止：此伺服器不再讀取這台遊戲機下載的內容。",
- "New: people can also agree to have what their console downloads here counted, and to be chosen by it. Their apps ask them again; until then, nothing of it is read. The statistics can start from the day a version came.": "新功能：使用者還可以同意統計其遊戲機在這裡下載的內容，並據此選擇該遊戲機。應用程式會再次詢問；在此之前不會讀取任何相關內容。統計可以從某個版本到來的那天開始。"
+ "New: people can also agree to have what their console downloads here counted, and to be chosen by it. Their apps ask them again; until then, nothing of it is read. The statistics can start from the day a version came.": "新功能：使用者還可以同意統計其遊戲機在這裡下載的內容，並據此選擇該遊戲機。應用程式會再次詢問；在此之前不會讀取任何相關內容。統計可以從某個版本到來的那天開始。",
+ "With a filter, only the chart follows the period: the other figures are those of today, and are not compared.": "使用篩選條件時，只有圖表隨期間變化：其他數字是今天的，且不作比較。",
+ "Drawn from the consoles that have a history: {count} of the {total} chosen.": "根據有歷史記錄的遊戲機繪製：所選 {total} 台中的 {count} 台。",
+ "The first history begins on {day}.": "最早的歷史記錄從 {day} 開始。",
+ "no history yet": "尚無歷史記錄",
+ "A console is in the chart from the day its history began: a lower bar on the left is not a fall. After more than 30 days without news, it is not known from its last news on.": "遊戲機從其歷史記錄開始的那天起計入圖表：左側較低的長條並不表示減少。超過 30 天沒有消息時，自最後一次消息起視為未知。",
+ "None of these consoles has a history over this period, so there is nothing to draw. A person chooses to have one kept, in the app.": "這些遊戲機在此期間內都沒有歷史記錄，因此沒有可繪製的內容。是否保留歷史記錄由使用者在應用程式中選擇。",
+ "Beyond the {count} weeks a console sends, only those that have a history are known.": "在遊戲機傳送的 {count} 週之前，只能了解有歷史記錄的遊戲機。",
+ "Nothing is known before the week of {day}.": "{day} 那一週之前的情況未知。"
 }

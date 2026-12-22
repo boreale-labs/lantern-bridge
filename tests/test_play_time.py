@@ -13,7 +13,7 @@ from lantern.telemetry import week_of
 
 from lantern_bridge.admin.permissions import may
 from lantern_bridge.fleet import View, listing, play_weeks, read_view, units
-from lantern_bridge.play_time import PlayTime, minutes, played, span
+from lantern_bridge.play_time import PlayTime, known_from, minutes, periods, played, span
 from test_account_pages import _bridge, _operator, _post, _signed
 from test_fleet import BOTH, _people, _records
 from test_telemetry import CONSOLE, GUARD, KART, QUEST, SHELF, _full, _send
@@ -41,7 +41,8 @@ def _all(app: Any, **asked: str) -> PlayTime:
     records = _records(app)
     view = read_view(asked, TODAY)
     assert not view.odd
-    return played(view, units(records, "statistics", NOW), units(records, "view", NOW), NOW)
+    counted, seen = (units(records, use, NOW, histories=True) for use in ("statistics", "view"))
+    return played(view, counted, seen, NOW)
 
 
 # -- the weeks ---------------------------------------------------------------------------
@@ -55,7 +56,12 @@ def test_a_few_weeks_are_over_and_twelve_end_with_the_one_under_way() -> None:
     twelve = span(read_view({"weeks": "12"}, tuesday), tuesday)
     assert (twelve[0], twelve[-1], len(twelve)) == (date(2026, 10, 5), date(2026, 12, 21), 12)
     chosen = read_view({"week_from": "2026-W01", "week_to": "2026-W42"}, tuesday)
-    assert span(chosen, tuesday) == [date(2026, 10, 5), date(2026, 10, 12)], "no further back than what is known"
+    weeks = span(chosen, tuesday)
+    assert (weeks[0], weeks[-1]) == (date(2025, 12, 29), date(2026, 10, 12)), "a history can go that far"
+    compared = span(read_view({"weeks": "12", "compare": "1"}, tuesday), tuesday)
+    assert (compared[0], compared[-1], len(compared)) == (date(2026, 9, 28), date(2026, 12, 14), 12), "all are over"
+    year = span(read_view({"weeks": "52"}, tuesday), tuesday)
+    assert (year[0], year[-1], len(year)) == (date(2025, 12, 22), date(2026, 12, 14), 52)
     january = date(2027, 1, 5)  # 2026 has 53 weeks
     assert [week_of(day) for day in span(read_view({"weeks": "4"}, january), january)][-2:] == ["2026-W52", "2026-W53"]
 
@@ -83,6 +89,73 @@ def test_the_weeks_are_in_the_address_beside_the_days() -> None:
 def test_weeks_that_cannot_be_read_give_the_usual_view(asked: dict[str, str]) -> None:
     view = read_view(asked, TODAY)
     assert view.odd and view.query() == ""
+
+
+def _kept(
+    app: Any, console: Any, *sent: tuple[int, dict[str, Any]], uses: Any = (*BOTH, "history"), **more: Any
+) -> None:
+    """What a console with a history sent, each document so many weeks ago."""
+    for ago, play in sent:
+        _records(app).now = lambda ago=ago: NOW - timedelta(weeks=ago)
+        _send(console, uses=list(uses), history_days=365, play=play, **more)
+    _records(app).now = lambda: datetime.now(UTC)
+
+
+def test_a_history_goes_beyond_the_twelve_weeks_a_console_sends(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    _people(app, "tom")
+    assert periods(View(TODAY, TODAY), known_from([], TODAY), TODAY) == [1, 4, 12], "nobody has one"
+    old, new = (
+        _play(23, 12, {QUEST: {20: 100, 13: 50}}, (12,)),
+        _play(11, 0, {QUEST: {11: 30, 1: 200}, KART: {0: 9}}, (0,)),
+    )
+    _kept(app, _full(app), (12, old), (0, new))
+    _send(_full(app, "tom"), uses=BOTH, play=_play(11, 0, {QUEST: {1: 60}}, (0,)))
+    counted = units(_records(app), "statistics", NOW, histories=True)
+    known = known_from(counted, TODAY)
+    assert known == WEEKS[-1] - timedelta(weeks=23) and periods(View(TODAY, TODAY), known, TODAY) == [1, 4, 12, 26]
+    half = _all(app, weeks="26")
+    assert [w.minutes for w in half.weeks[:4]] == [None, None, None, 0] and half.gaps, "before its history, not known"
+    assert half.weeks[-20].minutes == 100 and half.weeks[-12].minutes is None, "the week it was in part, then"
+    assert half.minutes == 100 + 50 + 30 + 200 + 60 and half.weeks[-1].consoles == 2
+    lea, _tom = half.consoles
+    assert (lea.minutes, lea.weeks) == (380, 22)
+    far = _all(app, week_from=week_of(WEEKS[-1] - timedelta(weeks=60)), week_to=week_of(WEEKS[-1]))
+    assert len(far.weeks) == 24, "none is from before anybody can say"
+    lost = _all(
+        app, week_from=week_of(WEEKS[-1] - timedelta(weeks=60)), week_to=week_of(WEEKS[-1] - timedelta(weeks=58))
+    )
+    assert len(lost.weeks) == 3 and lost.counted == 0
+    page = _operator(app).get("/admin/statistics/play?weeks=26").text
+    assert "only those that have a history are known" in page and ">26 weeks<" in page and ">52 weeks<" not in page
+
+
+@pytest.mark.parametrize("whole", [False, True])
+def test_twelve_weeks_are_compared_with_the_twelve_before_by_the_histories(tmp_path: Path, whole: bool) -> None:
+    app = _bridge(tmp_path)
+    _people(app, "tom")
+    old, now = _play(24, 13, {QUEST: {24: 40, 13: 60}}), _play(11, 0, {QUEST: {1: 300, 0: 999}}, (0,))
+    between = [(5, _play(16, 5, {QUEST: {12: 20, 13: 60}}, (5,)))] if whole else []
+    _kept(app, _full(app), (13, old), *between, (0, now))
+    _send(_full(app, "tom"), uses=BOTH, play=_play(11, 0, {QUEST: {1: 60}}, (0,)))
+    plain = _all(app, weeks="12")
+    assert plain.weeks[-1].now and plain.minutes == 300 + 999 + 60
+    assert plain.comparable == whole, "a week nobody said whole is in one of the periods"
+    both = _all(app, weeks="12", compare="1")
+    assert both.compared == whole and both.weeks[-1].now != whole
+    if whole:
+        assert (both.minutes, both.before, both.counted) == (320, 100, 1)
+
+
+def test_a_history_is_read_for_what_its_person_agreed_to_and_goes_with_it(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    old, now = _play(23, 12, {QUEST: {20: 100}}, (12,)), _play(11, 0, {QUEST: {1: 5}}, (0,))
+    _kept(app, _full(app), (12, old), (0, now), uses=["statistics", "history"])
+    asked = {"week_from": week_of(WEEKS[-1] - timedelta(weeks=20)), "week_to": week_of(WEEKS[-1])}
+    found = _all(app, **asked)
+    assert found.minutes == 105 and not found.consoles and found.unlisted == 1
+    _records(app).stop_choice("lea", CONSOLE, SHELF, "history")
+    assert _all(app, **asked).minutes == 5
 
 
 # -- the figures -------------------------------------------------------------------------

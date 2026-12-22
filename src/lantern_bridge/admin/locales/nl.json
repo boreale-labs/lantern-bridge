@@ -1432,7 +1432,6 @@
  "Seen, by priority": "Gezien, naar prioriteit",
  "messages: {count}": "berichten: {count}",
  "A message is erased after {days} days, and counts no more. How a message was really shown is each person's choice: their app does not say it.": "Een bericht wordt na {days} dagen gewist en telt dan niet meer mee. Hoe het echt is getoond, kiest ieder zelf: de app zegt het niet.",
- "A console speaks of the last {count} weeks only.": "Een console spreekt alleen over de laatste {count} weken.",
  "Before {when}, this server does not know it all: –, rather than none.": "Vóór {when} weet deze server niet alles: – in plaats van nul.",
  "Downloaded": "Gedownload",
  "Downloads": "Downloads",
@@ -1463,5 +1462,13 @@
  "{name}: not downloaded in the last {span}": "{name}: niet gedownload in de laatste {span}",
  "{name}: not downloaded since {start}": "{name}: niet gedownload sinds {start}",
  "Stopped: this server no longer reads what this console downloaded.": "Gestopt: deze server leest niet meer wat deze console heeft gedownload.",
- "New: people can also agree to have what their console downloads here counted, and to be chosen by it. Their apps ask them again; until then, nothing of it is read. The statistics can start from the day a version came.": "Nieuw: mensen kunnen er ook mee instemmen dat wordt geteld wat hun console hier downloadt, en dat ze daarop wordt gekozen. Hun apps vragen het opnieuw; tot dan wordt er niets van gelezen. De statistieken kunnen beginnen op de dag dat een versie binnenkwam."
+ "New: people can also agree to have what their console downloads here counted, and to be chosen by it. Their apps ask them again; until then, nothing of it is read. The statistics can start from the day a version came.": "Nieuw: mensen kunnen er ook mee instemmen dat wordt geteld wat hun console hier downloadt, en dat ze daarop wordt gekozen. Hun apps vragen het opnieuw; tot dan wordt er niets van gelezen. De statistieken kunnen beginnen op de dag dat een versie binnenkwam.",
+ "With a filter, only the chart follows the period: the other figures are those of today, and are not compared.": "Met een filter volgt alleen de grafiek de periode: de andere cijfers zijn die van vandaag en worden niet vergeleken.",
+ "Drawn from the consoles that have a history: {count} of the {total} chosen.": "Getekend op basis van de consoles met een geschiedenis: {count} van de {total} gekozen.",
+ "The first history begins on {day}.": "De eerste geschiedenis begint op {day}.",
+ "no history yet": "nog geen geschiedenis",
+ "A console is in the chart from the day its history began: a lower bar on the left is not a fall. After more than 30 days without news, it is not known from its last news on.": "Een console staat in de grafiek vanaf de dag waarop haar geschiedenis begon: een lagere balk links is geen daling. Na meer dan 30 dagen zonder nieuws is haar toestand vanaf het laatste nieuws niet bekend.",
+ "None of these consoles has a history over this period, so there is nothing to draw. A person chooses to have one kept, in the app.": "Geen van deze consoles heeft een geschiedenis in deze periode, dus er valt niets te tekenen. De persoon kiest in de app of die wordt bewaard.",
+ "Beyond the {count} weeks a console sends, only those that have a history are known.": "Verder terug dan de {count} weken die een console stuurt, zijn alleen de consoles met een geschiedenis bekend.",
+ "Nothing is known before the week of {day}.": "Vóór de week van {day} is niets bekend."
 }

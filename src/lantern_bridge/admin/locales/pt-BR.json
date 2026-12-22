@@ -589,7 +589,6 @@
  "New: people can choose to say which of your messages they saw. It is on, and nothing is said before they agree. You can turn it off in the settings.": "Novidade: cada pessoa pode escolher dizer quais das suas mensagens viu. Está ativado e nada é dito antes de ela aceitar. Você pode desativar nas configurações.",
  "Nothing is said before they agree. Turned off, or with the messages off, every view is erased at once, and they have to agree again.": "Nada é dito antes de aceitarem. Se isto, ou as mensagens, for desativado, todas as visualizações são apagadas na hora e será preciso aceitar de novo.",
  "A message is erased after {days} days, and counts no more. How a message was really shown is each person's choice: their app does not say it.": "Uma mensagem é apagada após {days} dias e deixa de contar. A forma como foi realmente mostrada é escolha de cada pessoa: o app não informa.",
- "A console speaks of the last {count} weeks only.": "Um console só fala das últimas {count} semanas.",
  "Downloaded": "Baixado",
  "Downloads": "Downloads",
  "Downloaded: how many consoles took it here over the period, among the {count} whose user agreed to have that read.": "Baixado: quantos consoles o pegaram aqui durante o período, entre os {count} cuja pessoa aceitou que isso seja lido.",
@@ -609,5 +608,9 @@
  "{name}: not downloaded in the last {span}": "{name}: não baixado nos últimos {span}",
  "{name}: not downloaded since {start}": "{name}: não baixado desde {start}",
  "Stopped: this server no longer reads what this console downloaded.": "Parado: este servidor não lê mais o que este console baixou.",
- "New: people can also agree to have what their console downloads here counted, and to be chosen by it. Their apps ask them again; until then, nothing of it is read. The statistics can start from the day a version came.": "Novidade: as pessoas também podem aceitar que o que o seu console baixa aqui seja contado, e que ele seja escolhido com base nisso. Os apps perguntam de novo; até lá, nada disso é lido. As estatísticas podem começar no dia em que uma versão chegou."
+ "New: people can also agree to have what their console downloads here counted, and to be chosen by it. Their apps ask them again; until then, nothing of it is read. The statistics can start from the day a version came.": "Novidade: as pessoas também podem aceitar que o que o seu console baixa aqui seja contado, e que ele seja escolhido com base nisso. Os apps perguntam de novo; até lá, nada disso é lido. As estatísticas podem começar no dia em que uma versão chegou.",
+ "Drawn from the consoles that have a history: {count} of the {total} chosen.": "Desenhado a partir dos consoles que têm um histórico: {count} dos {total} escolhidos.",
+ "A console is in the chart from the day its history began: a lower bar on the left is not a fall. After more than 30 days without news, it is not known from its last news on.": "Um console entra no gráfico no dia em que o seu histórico começa: uma barra mais baixa à esquerda não é uma queda. Após mais de 30 dias sem notícias, o seu estado não é conhecido desde a última notícia.",
+ "None of these consoles has a history over this period, so there is nothing to draw. A person chooses to have one kept, in the app.": "Nenhum destes consoles tem um histórico neste período, então não há nada para desenhar. É a pessoa que escolhe, no app, que ele seja guardado.",
+ "Beyond the {count} weeks a console sends, only those that have a history are known.": "Além das {count} semanas que um console envia, só são conhecidos os que têm um histórico."
 }

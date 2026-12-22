@@ -1432,7 +1432,6 @@
  "Seen, by priority": "Просмотры по приоритету",
  "messages: {count}": "сообщений: {count}",
  "A message is erased after {days} days, and counts no more. How a message was really shown is each person's choice: their app does not say it.": "Сообщение удаляется через {days} дн. и больше не учитывается. Как оно было показано на самом деле, решает каждый сам: приложение об этом не сообщает.",
- "A console speaks of the last {count} weeks only.": "Консоль сообщает только о последних {count} нед.",
  "Before {when}, this server does not know it all: –, rather than none.": "До {when} этот сервер знает не всё: –, а не ноль.",
  "Downloaded": "Скачано",
  "Downloads": "Загрузки",
@@ -1463,5 +1462,13 @@
  "{name}: not downloaded in the last {span}": "{name}: не скачано за последние {span}",
  "{name}: not downloaded since {start}": "{name}: не скачано с {start}",
  "Stopped: this server no longer reads what this console downloaded.": "Остановлено: этот сервер больше не читает, что скачала эта консоль.",
- "New: people can also agree to have what their console downloads here counted, and to be chosen by it. Their apps ask them again; until then, nothing of it is read. The statistics can start from the day a version came.": "Новое: люди могут также согласиться, чтобы учитывалось, что их консоль скачивает здесь, и чтобы её выбирали по этому. Их приложения спросят ещё раз; до этого ничего из этого не читается. Статистику можно начать со дня появления версии."
+ "New: people can also agree to have what their console downloads here counted, and to be chosen by it. Their apps ask them again; until then, nothing of it is read. The statistics can start from the day a version came.": "Новое: люди могут также согласиться, чтобы учитывалось, что их консоль скачивает здесь, и чтобы её выбирали по этому. Их приложения спросят ещё раз; до этого ничего из этого не читается. Статистику можно начать со дня появления версии.",
+ "With a filter, only the chart follows the period: the other figures are those of today, and are not compared.": "С фильтром за периодом следует только график: остальные числа сегодняшние и не сравниваются.",
+ "Drawn from the consoles that have a history: {count} of the {total} chosen.": "Построено по консолям, у которых есть история: {count} из {total} выбранных.",
+ "The first history begins on {day}.": "Первая история начинается {day}.",
+ "no history yet": "истории ещё нет",
+ "A console is in the chart from the day its history began: a lower bar on the left is not a fall. After more than 30 days without news, it is not known from its last news on.": "Консоль появляется на графике со дня, когда началась её история: более низкий столбец слева — не спад. Если вестей не было больше 30 дней, состояние консоли неизвестно с момента последних вестей.",
+ "None of these consoles has a history over this period, so there is nothing to draw. A person chooses to have one kept, in the app.": "Ни у одной из этих консолей нет истории за этот период, поэтому строить нечего. Хранить ли её, человек решает в приложении.",
+ "Beyond the {count} weeks a console sends, only those that have a history are known.": "Раньше тех {count} нед., что отправляет консоль, известны только консоли с историей.",
+ "Nothing is known before the week of {day}.": "До недели с {day} ничего не известно."
 }

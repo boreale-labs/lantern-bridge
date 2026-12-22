@@ -144,7 +144,7 @@
   "acc_tel_t": "What the consoles say, if people agree",
   "acc_tel_x": "A console can tell your server its system, its games, its homebrew and its play time. The app asks first, and the person sees, stops and erases what was sent. If they choose, your server also keeps the history of what changed.",
   "acc_stat_t": "Statistics that name nobody",
-  "acc_stat_x": "See which systems, models, apps and games your consoles have and which are outdated, day by day, compare two periods, and open the consoles behind each figure with filters. Play time is there too, week by week, for those who share it. With one more agreement, see how many downloaded an update since it came. Only consoles whose user agreed are counted, and what stays is numbers.",
+  "acc_stat_x": "See which systems, models, apps and games your consoles have and which are outdated, day by day, compare two periods, and open the consoles behind each figure with filters. With a filter, the chart is drawn from the consoles that keep a history. Play time is there too, week by week, for those who share it. With one more agreement, see how many downloaded an update since it came. Only consoles whose user agreed are counted, and what stays is numbers.",
   "acc_consoles_t": "A page for each console",
   "acc_consoles_x": "Give it a name, take rights away, set an age limit of its own, suspend it for a while or revoke it. When a console pairs, compare its key's fingerprint with the console's own before you approve.",
   "acc_signin_t": "Your own sign-in",

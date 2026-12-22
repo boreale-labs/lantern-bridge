@@ -4113,9 +4113,14 @@ def mount(app: FastAPI, admin: Admin) -> None:
         view, error, arrivals = read
         records = admin.lantern.telemetry if admin.config.telemetry.enabled else None
         shelf = telemetry.Shelf(admin.runtime.projection)
-        units = fleet.units(records, "statistics", now, shelf, statistics_downloads()) if records is not None else []
-        if view.rule is not None:
-            figures = fleet.filtered(view, units, now)
+        narrow = view.rule is not None
+        units = (
+            fleet.units(records, "statistics", now, shelf, statistics_downloads(), histories=narrow)
+            if records is not None
+            else []
+        )
+        if narrow:
+            figures = fleet.filtered(view, units, now, admin.runtime.counts)
         else:
             live = (now.date(), fleet.census(units)) if records is not None else None
             figures = fleet.overview(view, admin.runtime.counts, live)
@@ -4199,8 +4204,12 @@ def mount(app: FastAPI, admin: Admin) -> None:
         view, error, arrivals = read
         records = admin.lantern.telemetry if admin.config.telemetry.enabled else None
         shelf = telemetry.Shelf(admin.runtime.projection)
-        counted = fleet.units(records, "statistics", now, shelf, statistics_downloads()) if records is not None else []
-        seen = fleet.units(records, "view", now, shelf, statistics_downloads()) if records is not None else []
+        downloads = statistics_downloads()
+        counted, seen = (
+            fleet.units(records, use, now, shelf, downloads, histories=True) if records is not None else []
+            for use in ("statistics", "view")
+        )
+        known = play_time.known_from(counted, now.date())
         return admin.page(
             request,
             "statistics_play.html",
@@ -4214,10 +4223,12 @@ def mount(app: FastAPI, admin: Admin) -> None:
             choices=fleet.choices(view.rule, counted, shelf, arrivals),
             all=play_time.played(view, counted, seen, now),
             title=shelf.title,
-            periods=fleet.WEEKS,
+            periods=play_time.periods(view, known, now.date()),
             versions=versions(arrivals, counted, now),
             shown=play_time.TOP,
-            mondays=fleet.play_weeks(now.date()),
+            mondays=[day for day in fleet.play_weeks(now.date(), fleet.KEPT_WEEKS) if day >= known],
+            sent=fleet.play_weeks(now.date())[0],
+            sent_weeks=fleet.SENT_WEEKS,
             week_of=week_of,
         )
 

@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: MIT
 """The time played on the consoles, week by week, by game and by console (the page *Play time* of the statistics).
 
-It reads the part ``play`` of the telemetry of the consoles whose user agreed to be counted (fleet.py). A console says
+It reads the part ``play`` of the telemetry of the consoles whose user agreed to be counted (fleet.py) and, for those
+that have a history (console_history.py), the weeks that were over before the twelve a console sends. A console says
 the minutes of a game in a week, all its users together: never who, which day or at what hour. So a period is made of
 whole weeks, Monday to Sunday in the console's own time.
 
@@ -15,24 +16,42 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 
 from lantern.telemetry import week_of, week_start
 
-from lantern_bridge.fleet import WEEKS, Unit, View, _scale, choose, play_weeks
+from lantern_bridge.fleet import KEPT_WEEKS, SENT_WEEKS, WEEKS, Unit, View, _scale, choose, play_weeks
 
 TOP = 8  # the games, and the consoles, one card lists
 _WEEK = timedelta(weeks=1)
 
 
 def span(view: View, today: date) -> list[date]:
-    """The weeks of a view, by their Mondays. A few weeks are the last ones that are over; as many as a console sends
-    has to end with the one under way, for its twelve hold it."""
-    known = play_weeks(today)
+    """The weeks of a view, by their Mondays: the last ones that are over. As many as a console sends end with the one
+    under way, for its twelve hold it; not in a comparison, which is between whole weeks."""
+    known = play_weeks(today, KEPT_WEEKS)
     if view.weeks is None:
         return [day for day in known if view.week_from and view.week_to and view.week_from <= day <= view.week_to]
-    return known if view.weeks == WEEKS[-1] else known[-1 - view.weeks : -1]
+    return known[-SENT_WEEKS:] if view.weeks == SENT_WEEKS and not view.compare else known[-1 - view.weeks : -1]
+
+
+def known_from(fleet: Iterable[Unit], today: date) -> date:
+    """The first week one of these consoles can speak of: further back than those a console sends with a history."""
+    oldest, *_ = play_weeks(today, KEPT_WEEKS)
+    kept = [day for u in fleet if u.past is not None for week in u.past.play if (day := week_start(week)) is not None]
+    return max(oldest, min([play_weeks(today)[0], *kept]))
+
+
+def periods(view: View, known: date, today: date) -> list[int]:
+    """The numbers of weeks to offer, `known` being the first week that is: a longer one when it adds a week to the one
+    before it, and the one asked."""
+    monday = play_weeks(today)[-1]
+    return [
+        n
+        for n, less in zip(WEEKS, (0, *WEEKS), strict=False)
+        if n <= SENT_WEEKS or n == view.weeks or known < monday - _WEEK * less
+    ]
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,18 +70,24 @@ class _Told:
 
 
 def _told(unit: Unit, weeks: Sequence[date]) -> _Told | None:
-    """None when it says nothing of any of these weeks."""
-    play = unit.play
-    if play is None:
-        return None
-    first, last = week_start(play.first_week), week_start(play.last_week)
-    if first is None or last is None:
-        return None
-    names = {day: week_of(day) for day in weeks if first <= day <= last}
-    if not names:
-        return None
-    games = {day: {t.title_id: n for t in play.titles if (n := t.weeks.get(week, 0))} for day, week in names.items()}
-    return _Told(games, frozenset(day for day, week in names.items() if week in (play.partial or ())))
+    """None when it says nothing of any of these weeks. A week it sent whole once is known by its history, even
+    when what it sent last does not cover it, or only in part."""
+    play, kept = unit.play, unit.past.play if unit.past is not None else {}
+    first = week_start(play.first_week) if play is not None else None
+    last = week_start(play.last_week) if play is not None else None
+    games: dict[date, Mapping[str, int]] = {}
+    partial = set()
+    for day in weeks:
+        week = week_of(day)
+        sent = play is not None and first is not None and last is not None and first <= day <= last
+        part = play is not None and week in (play.partial or ())
+        if play is not None and sent and not (part and week in kept):
+            games[day] = {t.title_id: n for t in play.titles if (n := t.weeks.get(week, 0))}
+            if part:
+                partial.add(day)
+        elif week in kept:
+            games[day] = kept[week]
+    return _Told(games, frozenset(partial)) if games else None
 
 
 def minutes(unit: Unit, weeks: Sequence[date]) -> int | None:
@@ -126,17 +151,27 @@ class PlayTime:
 def played(view: View, counted: Sequence[Unit], seen: Sequence[Unit], now: datetime) -> PlayTime:
     """The figures of the consoles `counted` that the filters keep, and the names of those that may be `seen`: these
     are judged, and their time read, on what their user lets be seen."""
-    days = span(view, now.date())
-    earlier = [day - _WEEK * len(days) for day in days]
+    known = known_from(counted, now.date())
+
+    def asked(compare: bool) -> tuple[list[date], list[date]]:
+        """The weeks, and those of the period before. Between two dates, none is from before anybody can say."""
+        days = span(replace(view, compare=compare), now.date())
+        if view.weeks is None:
+            days = [day for day in days if day >= known] or days
+        return days, [day - _WEEK * len(days) for day in days]
+
+    days, earlier = asked(True)
     chosen, unknown = choose(view.rule, counted, now)
     out = PlayTime([], kept=len(chosen), total=len(counted), unknown=unknown)
 
     both = [u for u in chosen if (t := _told(u, [*earlier, *days])) is not None and t.whole([*earlier, *days])]
     out.comparable = len(both)
     out.compared = view.compare and bool(both)
+    if not out.compared:
+        days, earlier = asked(False)
     told = {u.key: t for u in (both if out.compared else chosen) if (t := _told(u, days)) is not None}
     out.counted = len(told)
-    out.silent = sum(1 for u in chosen if u.play is None)
+    out.silent = sum(1 for u in chosen if u.play is None and not (u.past is not None and u.past.play))
     out.away = 0 if out.compared else len(chosen) - out.silent - len(told)
 
     current = play_weeks(now.date())[-1]

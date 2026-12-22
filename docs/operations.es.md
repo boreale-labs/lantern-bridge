@@ -479,29 +479,36 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   dio noticias. Cada cifra de hoy abre las consolas que hay detrás. Un filtro
   juzga lo último que dijo cada consola, y una consola que no lo dijo nunca se
   elige; la página dice cuántas hay. Los recuentos de los días pasados no
-  nombran a nadie, así que no se pueden filtrar: con un filtro, la página
-  muestra el día de hoy, sin gráfico. La dirección de una página contiene su
-  período, sus filtros y su orden, así que puede guardarla. Una vez al día, el
-  puente anota cuántas consolas tenían qué, por día UTC y sin ningún nombre.
-  Estos recuentos se quedan 400 días, incluso cuando una persona detiene o
-  borra su telemetría, y su página lo dice. En un grupo pequeño, aún se puede
-  adivinar de quién es una consola. Un día que el puente no contó aparece como
-  un hueco, nunca como un cero. Están en `statistics.sqlite3`, que la copia de
+  nombran a nadie, así que no se pueden filtrar: con un filtro, las cifras son
+  las de hoy, y el gráfico de los sistemas durante el período se dibuja con
+  las consolas que tienen un historial (más abajo), cada una desde el día en
+  que empieza; la página dice cuántas de las elegidas son. Si no hay ninguna,
+  una frase ocupa el lugar del gráfico. *Juegos y homebrew* solo muestra el
+  día de hoy con un filtro. La dirección de una página contiene su período,
+  sus filtros y su orden, así que puede guardarla. Una vez al día, el puente
+  anota cuántas consolas tenían qué, por día UTC y sin ningún nombre. Estos
+  recuentos se quedan 400 días, incluso cuando una persona detiene o borra su
+  telemetría, y su página lo dice. En un grupo pequeño, aún se puede adivinar
+  de quién es una consola. Un día que el puente no contó aparece como un
+  hueco, nunca como un cero. Están en `statistics.sqlite3`, que la copia de
   seguridad del puente sí contiene.
 - **Tiempo de juego.** *Estadísticas › Tiempo de juego* suma el tiempo jugado
   por semana, por juego y por consola, en las consolas cuya persona aceptó
   compartirlo y que se cuente. Una consola no dice quién jugó, ni el día ni la
   hora, así que un período se compone de semanas enteras, de lunes a domingo:
   la última o las 4 últimas terminadas, las 12 que envía una consola (con la
-  que está en curso) o las semanas entre dos que elija. Una semana que una
-  consola no cubre no se conoce: se excluye y aparece como un hueco si ninguna
-  consola la cubre, nunca como un cero. La página dice cuántas consolas se
-  excluyen y por qué. La comparación con el período anterior se hace entre las
-  mismas consolas, las que cubren los dos enteros. Los filtros son los de las
-  otras páginas, y solo se nombran las consolas cuya persona aceptó que se
-  vean. *Consolas* tiene una columna con el tiempo jugado en esas mismas
-  semanas. No se guarda nada más: cuando una persona deja de compartirlo,
-  desaparece de aquí enseguida.
+  que está en curso) o las semanas entre dos que elija. Las consolas que
+  tienen un historial se conocen desde más atrás: la página ofrece entonces
+  también las últimas 26 y 52 semanas, y las 12 últimas terminadas se pueden
+  comparar con las 12 anteriores. Una semana que una consola no cubre no se
+  conoce: se excluye y aparece como un hueco si ninguna consola la cubre,
+  nunca como un cero. La página dice cuántas consolas se excluyen y por qué.
+  La comparación con el período anterior se hace entre las mismas consolas,
+  las que cubren los dos enteros. Los filtros son los de las otras páginas, y
+  solo se nombran las consolas cuya persona aceptó que se vean. *Consolas*
+  tiene una columna con el tiempo jugado en esas mismas semanas. No se guarda
+  nada más: cuando una persona deja de compartirlo, desaparece de aquí
+  enseguida.
 - **Desde una versión.** En cada página de *Estadísticas*, un período también
   puede empezar cuando una versión llegó a este servidor: elija entre los
   últimos 50 juegos, actualizaciones o homebrew. La fecha es el momento en que

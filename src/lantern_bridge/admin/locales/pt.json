@@ -1432,7 +1432,6 @@
  "Seen, by priority": "Vistos, por prioridade",
  "messages: {count}": "mensagens: {count}",
  "A message is erased after {days} days, and counts no more. How a message was really shown is each person's choice: their app does not say it.": "Uma mensagem é apagada após {days} dias e deixa de contar. A forma como foi realmente mostrada é escolha de cada pessoa: a app não o diz.",
- "A console speaks of the last {count} weeks only.": "Uma consola só fala das últimas {count} semanas.",
  "Before {when}, this server does not know it all: –, rather than none.": "Antes de {when}, este servidor não sabe tudo: –, em vez de zero.",
  "Downloaded": "Transferido",
  "Downloads": "Transferências",
@@ -1463,5 +1462,13 @@
  "{name}: not downloaded in the last {span}": "{name}: não transferido nos últimos {span}",
  "{name}: not downloaded since {start}": "{name}: não transferido desde {start}",
  "Stopped: this server no longer reads what this console downloaded.": "Parado: este servidor já não lê o que esta consola transferiu.",
- "New: people can also agree to have what their console downloads here counted, and to be chosen by it. Their apps ask them again; until then, nothing of it is read. The statistics can start from the day a version came.": "Novidade: as pessoas também podem aceitar que o que a sua consola transfere aqui seja contado, e que ela seja escolhida com base nisso. As suas apps voltam a perguntar; até lá, nada disso é lido. As estatísticas podem começar no dia em que uma versão chegou."
+ "New: people can also agree to have what their console downloads here counted, and to be chosen by it. Their apps ask them again; until then, nothing of it is read. The statistics can start from the day a version came.": "Novidade: as pessoas também podem aceitar que o que a sua consola transfere aqui seja contado, e que ela seja escolhida com base nisso. As suas apps voltam a perguntar; até lá, nada disso é lido. As estatísticas podem começar no dia em que uma versão chegou.",
+ "With a filter, only the chart follows the period: the other figures are those of today, and are not compared.": "Com um filtro, só o gráfico segue o período: os outros números são os de hoje e não são comparados.",
+ "Drawn from the consoles that have a history: {count} of the {total} chosen.": "Desenhado a partir das consolas que têm um histórico: {count} das {total} escolhidas.",
+ "The first history begins on {day}.": "O primeiro histórico começa em {day}.",
+ "no history yet": "ainda sem histórico",
+ "A console is in the chart from the day its history began: a lower bar on the left is not a fall. After more than 30 days without news, it is not known from its last news on.": "Uma consola entra no gráfico no dia em que o seu histórico começa: uma barra mais baixa à esquerda não é uma descida. Após mais de 30 dias sem notícias, o seu estado não se sabe desde a última notícia.",
+ "None of these consoles has a history over this period, so there is nothing to draw. A person chooses to have one kept, in the app.": "Nenhuma destas consolas tem um histórico neste período, por isso não há nada para desenhar. É a pessoa que escolhe, na app, que seja guardado.",
+ "Beyond the {count} weeks a console sends, only those that have a history are known.": "Para lá das {count} semanas que uma consola envia, só se conhecem as que têm um histórico.",
+ "Nothing is known before the week of {day}.": "Nada se sabe antes da semana de {day}."
 }
