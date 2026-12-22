@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Sign in") }}{% endblock %}
+{% block body %}
+<div class="auth">
+<img class="mark" src="/account/static/bridge.svg" alt="" width="72" height="72">
+<h1>{{ _("Sign in") }}</h1>
+<p class="lede">{{ _("Your account on this server: your devices, what they did, and a new one to add.") }}</p>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if note %}<p class="good" role="status">{{ note }}</p>{% elif pairing %}<p class="good" role="status">{{ _("Sign in to approve the device that is waiting.") }}</p>{% endif %}
+{% if oidc %}<p><a class="button" href="/account/login/oidc">{% if oidc_label %}{{ _("Sign in with {name}", name=oidc_label) }}{% else %}{{ _("Sign in with your single sign-on") }}{% endif %}</a></p>{% endif %}
+<form method="post" action="/account/login" class="stack">
+  <label>{{ _("Account") }} <input name="name" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required autofocus></label>
+  <label>{{ _("Password") }} <span class="reveal"><input name="password" type="password" autocomplete="current-password" required><button type="button" class="link" data-reveal>{{ _("Show") }}</button></span></label>
+  <button>{{ _("Sign in") }}</button>
+</form>
+<p class="note">{{ _("Did your browser warn you about this address? Then do not type a password: ask the person who runs the server for an invitation code, or to approve your device.") }}</p>
+<p class="dim small">{{ _("No password yet, or forgotten? The person who runs the server can give you a link.") }}</p>
+</div>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Security") }}{% endblock %}
+{% block body %}
+<h1>{{ _("Security") }}</h1>
+{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if access.sso is not none %}<div class="card"><h2>{{ _("Single sign-on") }}</h2><p>{{ _("This account is tied to {name}.", name=access.sso) }}</p></div>{% endif %}
+{% if access.password %}
+<form method="post" action="/account/security/password" class="card">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <h2>{{ _("Change my password") }}</h2>
+  <div class="form-grid">
+    <label>{{ _("Current password") }} <input name="current" type="password" autocomplete="current-password" required></label>
+    <label>{{ _("New password") }} <input name="password" type="password" minlength="10" autocomplete="new-password" required></label>
+    <label>{{ _("New password again") }} <input name="again" type="password" minlength="10" autocomplete="new-password" required></label>
+  </div>
+  <p class="dim small">{{ _("Your other sessions end when the password changes.") }} {{ _("Your devices stay paired: a password only opens these pages.") }}</p>
+  <button>{{ _("Save") }}</button>
+</form>
+{% else %}
+<p class="dim">{{ _("To sign in with a password too, ask the person who runs the server for a new link.") }}</p>
+{% endif %}
+<form method="post" action="/account/security/others" class="card">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <h2>{{ _("Other browsers") }}</h2>
+  <p>{{ _("Signed in to these pages elsewhere: {n}.", n=others) }}</p>
+  <button class="ghost"{% if not others %} disabled{% endif %}>{{ _("Sign them out") }}</button>
+</form>
+{% endblock %}

@@ -132,6 +132,8 @@
   "acc_ops_x": "Cuatro roles fijos: propietario, administrador, gestor (para un padre o una madre que se ocupa de las consolas de la familia) y solo lectura. El servidor comprueba el rol en cada petición, no solo en el menú.",
   "acc_players_t": "Cuentas con ajustes predefinidos",
   "acc_players_x": "Completo, Niño (sin trucos y con un límite de edad) o Invitado (solo la biblioteca), o derecho por derecho. Congele una cuenta, o elimínela con todo lo que se guarda para ella.",
+  "acc_own_t": "Sus propias páginas",
+  "acc_own_x": "Dé a un jugador un enlace de un solo uso: inicia sesión con una contraseña o con su proveedor, ve sus dispositivos y sus últimos 30 días de actividad, y aprueba él mismo una consola nueva escaneando su código QR. Nunca ve la administración.",
   "acc_consoles_t": "Una página para cada consola",
   "acc_consoles_x": "Póngale un nombre, quítele derechos, fíjele un límite de edad propio, suspéndala un tiempo o revóquela. Cuando una consola se vincula, compare la huella de su clave con la que muestra la consola antes de aprobar.",
   "acc_signin_t": "Su propio inicio de sesión",

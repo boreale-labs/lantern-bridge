@@ -31,7 +31,7 @@ from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 from importlib import resources
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import parse_qs, urlsplit
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
@@ -40,7 +40,7 @@ from jinja2 import Environment, PackageLoader, select_autoescape
 from lantern import ratings
 from lantern import signatures as sig
 from lantern.server import AccountError, LanternApp
-from lantern.server.accounts import typed_code
+from lantern.server.accounts import parse_time, typed_code
 from lantern.server.pairing import Limiter
 from markupsafe import Markup
 from starlette.background import BackgroundTask
@@ -68,6 +68,7 @@ from lantern_bridge.config import (
     changes,
     check,
     load,
+    parse_account_pages,
     parse_backup,
     parse_motd,
     parse_mqtt,
@@ -79,6 +80,9 @@ from lantern_bridge.hashing import sha_instructions, workers
 from lantern_bridge.history import MAX_EVENTS
 from lantern_bridge.logs import LEVELS, LogRing
 from lantern_bridge.runtime import Runtime
+
+if TYPE_CHECKING:
+    from lantern_bridge.account.pages import Space
 
 log = logging.getLogger("lantern_bridge.admin")
 
@@ -290,6 +294,12 @@ def _when(stamp: float | None) -> Markup | str:
     )
 
 
+def _stamp(text: str | None) -> Markup | str:
+    """A moment of the accounts' store (`2026-12-21T18:00:00Z`), shown as `_when` does."""
+    moment = parse_time(text)
+    return _when(moment.timestamp()) if moment is not None else "-"
+
+
 def _size(count: float) -> str:
     for unit in ("B", "KiB", "MiB", "GiB", "TiB"):
         if count < 1024 or unit == "TiB":
@@ -347,6 +357,7 @@ class Admin:
     ) -> None:
         self.config, self.runtime, self.lantern, self.ring, self.store = config, runtime, lantern, ring, store
         self.config_path = config_path
+        self.space: Space | None = None  # the accounts' own pages, once mounted (see account/pages.py)
         self.reloader: Any = None  # the server that swaps itself for a new one when the settings change
         self.networks = netguard.parse_networks(config.admin_allow)
         self.proxies = netguard.parse_networks(config.trusted_proxies)
@@ -373,6 +384,7 @@ class Admin:
         self.env.filters["clock"] = lambda t: time.strftime("%H:%M:%S", time.localtime(t))
         self.env.filters["iso"] = lambda t: datetime.fromtimestamp(t, UTC).isoformat(timespec="seconds")
         self.env.filters["when"] = _when
+        self.env.filters["stamp"] = _stamp
         self.env.filters["duration"] = _duration
 
     # -- state ---------------------------------------------------------------
@@ -536,7 +548,12 @@ class Admin:
         guard would refuse to a stranger; its one style block is allowed by its hash."""
         lang = self.lang(request)
         html = self.env.get_template("home.html").render(
-            lang=lang, name=self.config.name, status=status, admin=self.reachable(request), _=translator(lang)
+            lang=lang,
+            name=self.config.name,
+            status=status,
+            admin=self.reachable(request),
+            _=translator(lang),
+            account=self.space is not None and self.space.offered(request),
         )
         return self.alone(html)
 
@@ -554,7 +571,8 @@ class Admin:
 
     def pair(self, request: Request) -> Response:
         """`/pair`, where a device's QR code leads: the code and the server's key, to compare with the device before
-        any password is typed, and the way on to the administration, which signs in and approves. A page, not a
+        any password is typed, and the ways on: the person's own account, which approves for itself, and the
+        administration, which signs in and approves for anybody. A page, not a
         redirect (spec § 2.4), which also lets the strict session cookie go with the next click. It approves nothing,
         and never says whether a code is a good one."""
         invitation = pair_code(request.query_params.get("invitation"))
@@ -571,6 +589,9 @@ class Admin:
             code=_grouped(invitation or code),
             invitation=bool(invitation),
             onward="/admin/pair" + (f"?code={code}" if code else "") if here else None,
+            account="/account/pair" + (f"?code={code}" if code else "")
+            if self.space is not None and self.space.offered(request)
+            else None,
             server_key=tls.server_key(self.config),
             _=translator(lang),
         )
@@ -2445,6 +2466,15 @@ def mount(app: FastAPI, admin: Admin) -> None:
             if owner:
                 config.public = "public" in f
                 config.admin_lan_only = "admin_lan_only" in f
+                config.account_pages = parse_account_pages(
+                    {
+                        **config.account_pages.extra,
+                        "enabled": "account_pages" in f,
+                        "activity_days": int(f["activity_days"])
+                        if f.get("activity_days", "").isdecimal()
+                        else config.account_pages.activity_days,
+                    }
+                )
             config.developer = "developer" in f
             config.atlas = "atlas" in f
             config.atlas_images = "atlas_images" in f
@@ -2893,6 +2923,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         status: int = 200,
         error: str | None = None,
         values: dict[str, Any] | None = None,
+        link: tuple[str, str] | None = None,
     ) -> Response:
         accounts = admin.lantern.accounts
         user = accounts.user(name) if accounts is not None else None
@@ -2909,6 +2940,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             devices=accounts.devices(name),
             invitations=[i for i in accounts.invitations() if i.user == name],
             values=values or account_values(user),
+            access=admin.space.people.access(user) if admin.space is not None else None,
+            link=link,
             choices=presets.grantable(session.role),
             editable=not presets.holds_more_than(user.scopes, session.role),
             message=admin.tr(request)(done) if done else None,
@@ -3011,6 +3044,40 @@ def mount(app: FastAPI, admin: Admin) -> None:
         log.info("account %s is now %s", _log_safe(account), _log_safe(state))
         admin.runtime.history.event("account_changed", account, state, actor=session.name)
         return redirect(f"/accounts/{account}?m=account_changed", request)
+
+    @router.post("/accounts/{account}/access")
+    async def account_access(account: str, request: Request) -> Response:
+        """The way in to the account's own pages: a new first-access link, shown once, or none at all."""
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        t, accounts, space = admin.tr(request), admin.lantern.accounts, admin.space
+        user = accounts.user(account) if accounts is not None else None
+        if user is None:
+            return Response("No such account.", 404, headers=_HEADERS)
+        if space is None or not admin.config.account_pages.enabled or space.people.locked is not None:
+            return account_view(request, session, account, status=409, error=t("The accounts' own pages are off."))
+        if presets.holds_more_than(user.scopes, session.role):  # its link would open the rights of that account
+            return account_view(
+                request,
+                session,
+                account,
+                status=403,
+                error=t("This account holds a scope that only an administrator may change."),
+            )
+        if fields.get("do") == "remove":
+            space.people.remove(account)
+            log.info("the way in of account %s to its pages was removed", _log_safe(account))
+            admin.runtime.history.event("account_changed", account, "own pages: no access", actor=session.name)
+            return redirect(f"/accounts/{account}?m=account_changed", request)
+        code = space.people.make_link(user)
+        log.info("a first-access link was made for account %s", _log_safe(account))
+        admin.runtime.history.event("account_changed", account, "own pages: first-access link", actor=session.name)
+        if admin.oidc is not None:
+            base = admin.oidc.oidc.public_url
+        else:  # the name the operator uses, when it is one a password may be typed at
+            base = f"https://{request.headers.get('host', '')}" if admin.secure(request) else ""
+        return account_view(request, session, account, link=(f"{base}/account/first#{code}" if base else "", code))
 
     @router.post("/accounts/{account}/delete")
     async def account_delete(account: str, request: Request) -> Response:

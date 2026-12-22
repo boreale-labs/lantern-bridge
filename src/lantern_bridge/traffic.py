@@ -27,8 +27,8 @@ Receive = Callable[[], Awaitable[Message]]
 Send = Callable[[Message], Awaitable[None]]
 App = Callable[[Scope, Receive, Send], Awaitable[None]]
 
-#: The requests of the administration pages are not the library's traffic.
-_OWN = ("/admin", "/healthz", "/metrics")
+#: The requests of the administration pages, and of the accounts' own, are not the library's traffic.
+_OWN = ("/admin", "/account", "/healthz", "/metrics")
 #: What a browser, a scanner or a health check asks for: it moves no library data and says who asks nobody.
 _SIMPLE = ("/", "/favicon.ico", "/robots.txt", "/apple-touch-icon.png", "/apple-touch-icon-precomposed.png")
 WINDOW = 60  # seconds of history for the rates
@@ -112,6 +112,8 @@ class Traffic:
     history: History | None = None
     #: Maps a bearer token to (device id, label) for a paired device; set by the application.
     identify: Callable[[str], tuple[str, str] | None] | None = None
+    #: Told of each request a paired device made, once it is over (the account's own activity).
+    ended: Callable[[Transfer], object] | None = None
     #: Bumped when a transfer starts or ends, so the pages' live blocks look again at once.
     pulse: Pulse | None = None
     _pending: dict[str, list[Any]] = field(default_factory=dict)
@@ -239,6 +241,8 @@ class Traffic:
                 pend[6] += transfer.sent
                 pend[7] += 1 if transfer.status >= 500 else 0
         self.flush()
+        if self.ended is not None and transfer.key.startswith("device:"):
+            self.ended(transfer)
         if self.pulse is not None:
             self.pulse.bump()
 

@@ -91,8 +91,10 @@ def to_html(markdown: str) -> str:
 
     def emit_code(indent: str, language: str, code: list[str]) -> None:
         cls = f' class="language-{html.escape(language)}"' if language else ""
-        content = "\n".join(line[len(indent):] if line.startswith(indent) else line for line in code)
-        out.append(f'<div class="code-wrap"><pre tabindex="0"><code{cls}>{html.escape(content, quote=False)}</code></pre></div>')
+        content = "\n".join(line[len(indent) :] if line.startswith(indent) else line for line in code)
+        out.append(
+            f'<div class="code-wrap"><pre tabindex="0"><code{cls}>{html.escape(content, quote=False)}</code></pre></div>'
+        )
 
     while i < len(lines):
         line = lines[i]

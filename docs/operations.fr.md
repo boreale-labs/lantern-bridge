@@ -246,6 +246,32 @@ son premier appairage. Ensuite :
 - **Le journal** note les changements (qui, quoi, quand) sans chemins ni secrets.
   Exportez-le depuis les pages (`/admin/events/export`) pour le garder.
 
+### Les pages des comptes
+
+- **Ouvrir un compte à sa personne.** Sur la page du compte, *Créer un lien*
+  donne un lien qui sert une seule fois, dans les sept jours. La personne y
+  choisit un mot de passe, ou se connecte par votre fournisseur OpenID Connect.
+  Sur `/account`, elle voit ses appareils et son activité, et approuve
+  elle-même un nouvel appareil, dans la limite des droits du compte. Elle
+  n'accède jamais à `/admin/`.
+- **Prendre un certificat accepté par les navigateurs.** Ces pages répondent
+  partout où la bibliothèque répond, avec ou sans `admin_lan_only`, et refusent
+  `http://` depuis une autre machine. Donnez au proxy un certificat d'une
+  autorité publique ; pour un serveur joignable seulement sur votre réseau, le
+  défi DNS de l'autorité en donne un sans ouvrir de port. Personne ne devrait
+  taper un mot de passe après un avertissement du navigateur : approuvez
+  vous-même l'appareil, ou donnez un code d'invitation.
+- **Fournisseur.** Avec OpenID Connect, déclarez aussi
+  `<public_url>/account/login/oidc/callback` comme adresse de retour.
+- **Activité.** `[account_pages]` contient `activity_days` (30 par défaut, de 0
+  à 90 ; 0 ne garde rien) et `enabled` (`false` ferme les pages). Les pages
+  d'administration ne montrent pas cette liste, mais elle est dans
+  `diary.sqlite3`, que vous pouvez ouvrir : dites-le aux personnes qui
+  utilisent le serveur.
+- **Sauvegarde.** La sauvegarde ne contient ni les mots de passe
+  (`people.json`) ni l'activité. Après une restauration, donnez de nouveaux
+  liens.
+
 ## 7. Surveiller
 
 - `/healthz` renvoie le pire des contrôles de santé, pour un répartiteur de charge ou

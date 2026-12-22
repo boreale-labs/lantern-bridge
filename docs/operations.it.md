@@ -263,6 +263,31 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   né segreti. Esportala dalle pagine (`/admin/events/export`) quando devi
   conservarla.
 
+### Le pagine degli account
+
+- **Aprire un account alla sua persona.** Nella pagina dell'account, *Crea un
+  link* dà un link che funziona una sola volta, entro sette giorni. La persona
+  sceglie lì una password, oppure accede tramite il tuo provider OpenID
+  Connect. Su `/account` vede i suoi dispositivi e la sua attività, e approva
+  da sé un nuovo dispositivo, entro i diritti dell'account. Non raggiunge mai
+  `/admin/`.
+- **Usare un certificato accettato dai browser.** Queste pagine rispondono
+  ovunque risponda la libreria, con o senza `admin_lan_only`, e rifiutano
+  `http://` da un'altra macchina. Dai al proxy un certificato di un'autorità
+  pubblica; per un server raggiungibile solo dalla tua rete, la verifica DNS
+  dell'autorità ne fornisce uno senza aprire porte. Nessuno dovrebbe digitare
+  una password dopo un avviso del browser: approva tu il dispositivo, oppure
+  dai un codice di invito.
+- **Provider.** Con OpenID Connect, registra anche
+  `<public_url>/account/login/oidc/callback` come indirizzo di
+  reindirizzamento.
+- **Attività.** `[account_pages]` contiene `activity_days` (30 per impostazione
+  predefinita, da 0 a 90; 0 non conserva nulla) ed `enabled` (`false` chiude le
+  pagine). Le pagine di amministrazione non mostrano questo elenco, ma è in
+  `diary.sqlite3`, che puoi aprire: dillo a chi usa il server.
+- **Backup.** Il backup non contiene né le password (`people.json`) né
+  l'attività. Dopo un ripristino, dai nuovi link.
+
 ## 7. Monitoraggio
 
 - `/healthz` restituisce il peggiore dei controlli di integrità, per un load

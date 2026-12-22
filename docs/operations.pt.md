@@ -256,6 +256,30 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   segredos. Exporte-o a partir das páginas (`/admin/events/export`) quando
   precisar de o guardar.
 
+### As páginas das contas
+
+- **Abrir uma conta à sua pessoa.** Na página da conta, *Criar uma ligação* dá
+  uma ligação que funciona uma só vez, no prazo de sete dias. A pessoa escolhe
+  aí uma palavra-passe, ou inicia sessão através do seu fornecedor OpenID
+  Connect. Em `/account` vê os seus dispositivos e a sua atividade, e aprova
+  ela própria um dispositivo novo, dentro dos direitos da conta. Nunca chega a
+  `/admin/`.
+- **Usar um certificado que os navegadores aceitem.** Estas páginas respondem
+  onde quer que a biblioteca responda, com ou sem `admin_lan_only`, e recusam
+  `http://` a partir de outra máquina. Dê ao proxy um certificado de uma
+  autoridade pública; para um servidor acessível apenas na sua rede, o desafio
+  DNS da autoridade dá um sem abrir nenhuma porta. Ninguém deve escrever uma
+  palavra-passe depois de um aviso do navegador: aprove o dispositivo, ou dê um
+  código de convite.
+- **Fornecedor.** Com OpenID Connect, registe também
+  `<public_url>/account/login/oidc/callback` como endereço de redirecionamento.
+- **Atividade.** `[account_pages]` contém `activity_days` (30 por predefinição,
+  de 0 a 90; 0 não guarda nada) e `enabled` (`false` fecha as páginas). As
+  páginas de administração não mostram esta lista, mas ela está em
+  `diary.sqlite3`, que pode abrir: diga-o a quem usa o servidor.
+- **Cópia de segurança.** A cópia não contém nem as palavras-passe
+  (`people.json`) nem a atividade. Depois de um restauro, dê novas ligações.
+
 ## 7. Vigiar
 
 - `/healthz` devolve o pior resultado das verificações de estado, para um
