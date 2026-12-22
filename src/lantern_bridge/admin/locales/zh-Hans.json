@@ -1501,5 +1501,22 @@
  "The consoles are not the same any more: look at the list again, then send.": "游戏机已有变化：请重新查看列表，然后再发送。",
  "What you sent to everyone or to consoles you chose, and what came back.": "您发送给所有人或所选游戏机的内容，以及收到的反馈。",
  "Nothing was sent to everyone or to consoles you chose yet.": "尚未向所有人或所选游戏机发送任何内容。",
- "to consoles chosen": "发送给所选游戏机"
+ "to consoles chosen": "发送给所选游戏机",
+ "{name}: seen": "{name}：已查看",
+ "{name}: not seen": "{name}：未查看",
+ "{name}: answered": "{name}：已回答",
+ "{name}: not answered": "{name}：未回答",
+ "{name}: answered {answer}": "{name}：回答了“{answer}”",
+ "A message no longer kept": "已不再保留的消息",
+ "seen": "已查看",
+ "not seen": "未查看",
+ "answered": "已回答",
+ "not answered": "未回答",
+ "Write to those who have not seen it ({count})": "给未查看的人写消息（{count}）",
+ "Write to those who have not answered ({count})": "给未回答的人写消息（{count}）",
+ "Write to those who answered {answer} ({count})": "给回答“{answer}”的人写消息（{count}）",
+ "A reminder is always written by hand. It reaches only the people who agreed to be chosen for a message by what their console shares.": "提醒始终由您手动撰写，只会发给同意根据其游戏机共享的内容被选为消息收件人的人。",
+ "“Not seen” is said only of those who share their views.": "只有共享查看情况的人才会显示为“未查看”。",
+ "Never looked at, because their user did not agree to be seen one by one, and a message with another filter would say who they are: {count}.": "未纳入，因为其用户未同意被逐台查看，而消息与其他筛选条件一起使用会暴露他们是谁：{count} 台。",
+ "If you also agreed to be chosen for messages by what a console shares, they may write again to you when you have not seen one. Stopping either is enough to end it.": "如果您也同意根据游戏机共享的内容被选为消息收件人，当您有消息未查看时，他们可能会再次给您写消息。停止其中任何一项即可终止。"
 }

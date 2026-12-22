@@ -795,6 +795,7 @@ def mount(app: FastAPI, space: Space) -> None:
             page=page,
             buttons=own_buttons,
             views=space.lantern.message_parts.views,
+            chooses=(records := space.lantern.telemetry) is not None and "messages" in records.settings.uses,
             shares=store.shares_views(user.name),
             telling=telling,
             words=composer,

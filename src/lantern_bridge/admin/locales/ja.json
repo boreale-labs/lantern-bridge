@@ -1501,5 +1501,22 @@
  "The consoles are not the same any more: look at the list again, then send.": "コンソールの一覧が変わりました。もう一度確認してから送信してください。",
  "What you sent to everyone or to consoles you chose, and what came back.": "全員または選んだコンソールに送ったものと、その反応です。",
  "Nothing was sent to everyone or to consoles you chose yet.": "全員または選んだコンソールに送ったものはまだありません。",
- "to consoles chosen": "選んだコンソールへ"
+ "to consoles chosen": "選んだコンソールへ",
+ "{name}: seen": "{name}：既読",
+ "{name}: not seen": "{name}：未読",
+ "{name}: answered": "{name}：回答済み",
+ "{name}: not answered": "{name}：未回答",
+ "{name}: answered {answer}": "{name}：「{answer}」と回答",
+ "A message no longer kept": "保存期間が過ぎたメッセージ",
+ "seen": "既読",
+ "not seen": "未読",
+ "answered": "回答済み",
+ "not answered": "未回答",
+ "Write to those who have not seen it ({count})": "未読の人に書く（{count}）",
+ "Write to those who have not answered ({count})": "未回答の人に書く（{count}）",
+ "Write to those who answered {answer} ({count})": "「{answer}」と回答した人に書く（{count}）",
+ "A reminder is always written by hand. It reaches only the people who agreed to be chosen for a message by what their console shares.": "再送のお知らせは必ず手動で書きます。届くのは、ゲーム機が共有する内容によってメッセージの送り先に選ばれることに同意した人だけです。",
+ "“Not seen” is said only of those who share their views.": "「未読」と表示されるのは、既読を共有している人だけです。",
+ "Never looked at, because their user did not agree to be seen one by one, and a message with another filter would say who they are: {count}.": "1 台ずつ見られることに利用者が同意しておらず、メッセージと別のフィルターを組み合わせると誰かがわかってしまうため対象外：{count} 台。",
+ "If you also agreed to be chosen for messages by what a console shares, they may write again to you when you have not seen one. Stopping either is enough to end it.": "ゲーム機が共有する内容によってメッセージの送り先に選ばれることにも同意している場合、見ていないメッセージがあると、もう一度書かれることがあります。どちらか一方を停止すれば終わります。"
 }

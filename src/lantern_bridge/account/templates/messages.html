@@ -19,7 +19,8 @@
 {% if views %}<form method="post" action="/account/messages/views" class="card" id="views">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   <h2>{{ _("Say which messages I saw") }}</h2>
-  {% if shares %}<p class="muted">{{ _("The people who run this server know that this account saw a message, and the minute it did. Nothing else: not the console, nor how long.") }}</p>
+  {% if chooses %}<p class="muted">{{ _("If you also agreed to be chosen for messages by what a console shares, they may write again to you when you have not seen one. Stopping either is enough to end it.") }}</p>
+  {% endif %}  {% if shares %}<p class="muted">{{ _("The people who run this server know that this account saw a message, and the minute it did. Nothing else: not the console, nor how long.") }}</p>
   <button class="ghost" name="share" value="" data-confirm="{{ _('Stop, and erase here what was said?') }}">{{ _("Stop and erase") }}</button>
   {% else %}<p class="muted">{{ _("Off: they are told nothing. If you turn it on, they will know that this account saw a message, and the minute it did, from now on. It holds for this page and all your consoles; to stop erases what was said.") }}</p>
   <button class="ghost" name="share" value="1">{{ _("Turn on") }}</button>{% endif %}

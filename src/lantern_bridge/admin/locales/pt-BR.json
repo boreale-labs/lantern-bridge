@@ -633,5 +633,13 @@
  "The consoles are not the same any more: look at the list again, then send.": "Os consoles não são mais os mesmos: veja a lista de novo e depois envie.",
  "What you sent to everyone or to consoles you chose, and what came back.": "O que você enviou a todos ou a consoles escolhidos, e o que voltou.",
  "Nothing was sent to everyone or to consoles you chose yet.": "Nada foi enviado ainda a todos nem a consoles escolhidos.",
- "to consoles chosen": "a consoles escolhidos"
+ "to consoles chosen": "a consoles escolhidos",
+ "Write to those who have not seen it ({count})": "Escrever para quem não a viu ({count})",
+ "Write to those who have not answered ({count})": "Escrever para quem não respondeu ({count})",
+ "Write to those who answered {answer} ({count})": "Escrever para quem respondeu {answer} ({count})",
+ "A message no longer kept": "Uma mensagem que não é mais guardada",
+ "A reminder is always written by hand. It reaches only the people who agreed to be chosen for a message by what their console shares.": "Um lembrete é sempre escrito à mão. Ele só chega às pessoas que aceitaram ser escolhidas para uma mensagem pelo que o console delas compartilha.",
+ "“Not seen” is said only of those who share their views.": "“Não vista” só se diz de quem compartilha o que viu.",
+ "Never looked at, because their user did not agree to be seen one by one, and a message with another filter would say who they are: {count}.": "Nunca vistos, porque o usuário não aceitou que fossem vistos um a um, e uma mensagem com outro filtro diria quem são: {count}.",
+ "If you also agreed to be chosen for messages by what a console shares, they may write again to you when you have not seen one. Stopping either is enough to end it.": "Se você também aceitou ser escolhido para mensagens pelo que um console compartilha, podem escrever de novo quando você não tiver visto uma. Basta parar uma das duas coisas para que isso termine."
 }

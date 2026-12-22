@@ -1,4 +1,4 @@
-{# What was sent to everyone or to consoles chosen, and one of them whole: `rows` and `whole` (views.Sent), `shown` its content, `views` whether views are taken. #}
+{# What was sent to everyone or to consoles chosen, and one of them whole: `rows` and `whole` (views.Sent), `shown` its content, `views` whether views are taken, `reminders` the buttons that write again (targeting.Reminder). #}
 {% import "_message.html" as show with context %}
 {% macro said(r) %}{% if r.state == "seen" %}{{ r.seen | stamp }}{% elif r.state == "not_yet" %}<span class="dim">{{ _("Not seen yet") }}</span>{% elif r.state == "later" %}<span class="dim">{{ _("Not known: agreed after it was sent") }}</span>{% else %}<span class="dim">{{ _("Does not share their views") }}</span>{% endif %}{% endmacro %}
 {% if not rows %}<p class="empty card">{{ _("Nothing was sent to everyone or to consoles you chose yet.") }}</p>
@@ -21,6 +21,10 @@
   {% if views and whole.readers %}
   <svg class="split" viewBox="0 0 {{ whole.readers | length }} 1" preserveAspectRatio="none" aria-hidden="true"><rect class="newest" width="{{ whole.seen }}" height="1"/><rect class="older" x="{{ whole.seen }}" width="{{ whole.sharing - whole.seen }}" height="1"/><rect class="unknown" x="{{ whole.sharing }}" width="{{ silent }}" height="1"/></svg>
   <ul class="legend"><li><span class="swatch newest" aria-hidden="true"></span>{{ _("{count} saw it", count=whole.seen) }}</li><li><span class="swatch older" aria-hidden="true"></span>{{ _("{count} not yet", count=whole.sharing - whole.seen) }}</li><li><span class="swatch unknown" aria-hidden="true"></span>{{ _("{count} not known: they do not share their views, or agreed after it was sent", count=silent) }}</li></ul>
+  {% endif %}
+  {% if reminds and whole.readers and (views or whole.asks is not none) %}
+  {% if reminders %}<p class="chips reminders">{% for r in reminders %}<a class="button ghost small" href="{{ r.href }}">{% if r.ask == "not_seen" %}{{ _("Write to those who have not seen it ({count})", count=r.accounts) }}{% elif r.ask == "not_answered" %}{{ _("Write to those who have not answered ({count})", count=r.accounts) }}{% else %}{{ _("Write to those who answered {answer} ({count})", answer=r.answer, count=r.accounts) }}{% endif %}</a> {% endfor %}</p>{% endif %}
+  <p class="muted small">{{ _("A reminder is always written by hand. It reaches only the people who agreed to be chosen for a message by what their console shares.") }}{% if views %} {{ _("“Not seen” is said only of those who share their views.") }}{% endif %}</p>
   {% endif %}
   <div class="shares">
   {% if whole.asks is not none %}<div class="share"><h2>{{ _("Answers") }}</h2>

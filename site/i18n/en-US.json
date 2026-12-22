@@ -138,7 +138,7 @@
   "acc_own_t": "Pages of their own",
   "acc_own_x": "Give a player a link, used once: they sign in with a password or your provider, see their devices and their last 30 days of activity, and approve a new console for themselves by scanning its QR code. They never see the administration. A Lantern app that supports it shows them the same on the console.",
   "acc_msg_t": "Messages both ways",
-  "acc_msg_x": "A player writes to you from their Lantern app or their own page, and you answer from the administration or announce something to everyone. Add a title, an image or a question with its answers, and see who picked what and, if they agree, who saw it. Your notifications say who wrote, never what. You can also write only to the consoles your filters find, once their users agreed to it.",
+  "acc_msg_x": "A player writes to you from their Lantern app or their own page, and you answer from the administration or announce something to everyone. Add a title, an image or a question with its answers, and see who picked what and, if they agree, who saw it. Your notifications say who wrote, never what. You can also write only to the consoles your filters find, once their users agreed to it. And remind those who have not seen or answered a message, on the same terms.",
   "acc_appbk_t": "Encrypted app backups",
   "acc_appbk_x": "The consoles' apps keep a backup of their settings and activity on your server, encrypted on the console. You see its size and date, never what is in it; its owner takes it back or erases it.",
   "acc_tel_t": "What the consoles say, if people agree",

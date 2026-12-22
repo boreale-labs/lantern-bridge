@@ -389,6 +389,15 @@ primeira leitura e pelo primeiro pareamento. Depois:
   e o minuto, nada mais. Os outros ficam como “desconhecido”, nunca como “não
   visto”. *Parar e apagar* apaga o que foi dito. `views = false`, ou desativar
   as mensagens, apaga todas as visualizações e todos os acordos.
+- **Lembrar.** Abaixo de uma mensagem em *Mensagens enviadas*, há botões para
+  escrever para quem não a viu, quem não respondeu ou quem deu uma resposta:
+  eles abrem *Escrever aos consoles que escolher* com esse filtro, e a mensagem
+  ainda fica por escrever. Nada é enviado sozinho. Um lembrete só chega às
+  pessoas que também aceitaram ser escolhidas para mensagens, na telemetria do
+  console delas; o botão diz quantas são. “Não vista” só se diz de quem
+  compartilha o que viu. Se você juntar outro filtro, os consoles que não podem
+  ser nomeados deixam de ser considerados: as duas coisas juntas diriam quem
+  são.
 - **Quem pode escrever.** Uma conta nova com o perfil *Completo* ou *Criança*.
   Uma conta anterior às mensagens não tem essa permissão até você marcá-la em
   *Mensagens*, e depois os dispositivos dela precisam ser pareados de novo: um

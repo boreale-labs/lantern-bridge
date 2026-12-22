@@ -420,6 +420,7 @@ history_days = 365                                # how long one is kept (90 to 
 - Only the consoles whose user agreed to be chosen this way are looked at, which an app asks on the console. Without a filter nobody is chosen. By default, a console not heard of for 30 days is left out. The page says how many it leaves out, and why.
 - A console is named only if its user also agreed to be *seen*; the others are a number, there and in *Messages sent*.
 - Each account receives the message once, whatever the number of its consoles. The message says that it was chosen by what a console shares, and leads to `/account/telemetry`, where the person stops it; an announcement to everyone still reaches them.
+- A message sent before chooses too: who has not seen it, who has not answered, who gave an answer. *Messages sent* has a button for each, with how many accounts it reaches, and the message is still yours to write: nothing is ever sent by itself. *Not seen* is said only of a person who shares their views; anybody else is not known, and not chosen. With another filter, the consoles that may not be named are not looked at, since the two together would say who they are.
 - If the consoles are not the same any more when you press *Send*, nothing leaves and the page shows the list again. The filters are kept nowhere: the journal says to how many accounts it went, not how they were chosen.
 - `messages = false` in `[telemetry]` turns it off, and so does turning the messages or the telemetry off.
 

@@ -774,6 +774,34 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
   });
 }
 
+for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
+  await test(`${label}: a message without an answer leads to a reminder, still to write`, size, async (page) => {
+    const words = `Kart night ${label}?`;
+    await page.goto(`${BASE}/messages`);
+    await page.fill("[name=body]", words);
+    await page.locator("[data-more]").click();
+    await page.locator("[name=action1]").selectOption("answer");
+    await page.locator("[name=action1_answer]").fill("Yes / No");
+    await page.getByRole("button", { name: /^Send to every/ }).click();
+    await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
+    await page.waitForURL(/m=message_sent/);
+    await page.goto(`${BASE}/messages/sent`);
+    assert.ok(await noSideScroll(page), "the buttons scroll the page sideways");
+    await page.getByRole("link", { name: "Write to those who have not answered (1)" }).click();
+    await page.waitForURL(/messages\/consoles\?filter=/);
+    assert.ok((await page.locator(".filters").first().innerText()).includes(`${words}: not answered`));
+    assert.ok((await page.locator("main table").innerText()).includes("noah"));
+    assert.ok(await noSideScroll(page), "the list scrolls sideways");
+    await page.getByRole("link", { name: "Continue" }).click();
+    await page.waitForURL(/step=write/);
+    assert.equal(await page.inputValue("[name=body]"), "", "nothing is written in the person's place");
+    await page.fill("[name=body]", "Are you coming?");
+    await page.getByRole("button", { name: "Send to the accounts chosen (1)" }).click();
+    await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
+    await page.waitForURL(/sent=1&of=1/);
+  });
+}
+
 await browser.close();
 server.kill();
 process.exit(failed ? 1 : 0);

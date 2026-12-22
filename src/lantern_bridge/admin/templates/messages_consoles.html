@@ -41,9 +41,10 @@
 {% elif not view.rule %}<p class="empty card">{% if counted %}{{ _("Add a filter to choose. Consoles that can be chosen: {count}.", count=counted) }}{% else %}{{ _("No console can be chosen yet: an app that can asks its user for it, on the console.") }}{% endif %}</p>
 {% else %}<p class="empty card">{{ _("No console answers these filters.") }}</p>{% endif %}
 {% if not writing %}
-{% if found.old or found.barred or found.unasked %}<ul class="muted small">
+{% if found.old or found.barred or found.masked or found.unasked %}<ul class="muted small">
   {% if found.old %}<li>{{ _("Left out, without news for {days} days: {count}.", days=view.age, count=found.old) }}</li>{% endif %}
   {% if found.barred %}<li>{{ _("Left out, because their account cannot read messages: {count}.", count=found.barred) }} <a href="/admin/messages#rights">{{ _("Give the right") }}</a></li>{% endif %}
+  {% if found.masked %}<li>{{ _("Never looked at, because their user did not agree to be seen one by one, and a message with another filter would say who they are: {count}.", count=found.masked) }}</li>{% endif %}
   {% if found.unasked %}<li>{{ _("Never looked at, because their user did not agree to be chosen: {count}. The app asks them the next time it can.", count=found.unasked) }}</li>{% endif %}
 </ul>{% endif %}
 {% else %}

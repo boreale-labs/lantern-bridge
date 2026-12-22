@@ -1,11 +1,15 @@
-{# The filters of a page of statistics, or of the page that chooses whom to write to: `view`, `choices` and `error`, `where` (its path), `kept`, `counted` and `unknown` (how many consoles); `joins` offers OR, `write_to` is where these filters choose whom to write to. #}
+{# The filters of a page of statistics, or of the page that chooses whom to write to: `view`, `choices` and `error`, `where` (its path), `kept`, `counted` and `unknown` (how many consoles); `joins` offers OR, `recent` the messages sent and `echoes` what came back of those asked about, `write_to` is where these filters choose whom to write to. #}
 {% set signs = {"eq": "=", "ne": "≠", "ge": "≥", "gt": ">", "le": "≤", "lt": "<"} %}
 {% macro clock(value) %}{{ value[:16] | replace("T", " ") }} UTC{% endmacro %}
 {% macro got(c) %}{% set name, value, did = choices.names[c.field], c.value, c.operator.value == "done" %}
 {%- if value is not string %}{{ _("{name}: downloaded from {start} to {end}", name=name, start=clock(value[0]), end=clock(value[1])) if did else _("{name}: not downloaded from {start} to {end}", name=name, start=clock(value[0]), end=clock(value[1])) }}
 {%- elif "T" in value %}{{ _("{name}: downloaded since {start}", name=name, start=clock(value)) if did else _("{name}: not downloaded since {start}", name=name, start=clock(value)) }}
 {%- else %}{{ _("{name}: downloaded in the last {span}", name=name, span=span(value)) if did else _("{name}: not downloaded in the last {span}", name=name, span=span(value)) }}{% endif %}{% endmacro %}
-{% macro says(c) %}{% if c.field.startswith("got-") %}{{ got(c) }}{% elif c.field in ("late-games", "late-homebrew") and c.operator.value == "gt" and c.value == 0 %}{{ _("A game is outdated") if c.field == "late-games" else _("A homebrew is outdated") }}{% elif c.field.startswith(("game-late:", "homebrew-late:")) %}{{ choices.names[c.field] }}: {{ _("outdated") if c.operator.value == "present" else _("not outdated") }}{% else %}{{ asks(c) }}{% endif %}{% endmacro %}
+{% macro echoed(c) %}{% set what, ident = c.field.split(":") %}{% set one = echoes.get(ident) %}{% set name = one.title | truncate(40) if one else _("A message no longer kept") %}
+{%- if what == "answer" %}{{ _("{name}: answered {answer}", name=name, answer=one.asks.get(c.value, c.value) if one else c.value) }}
+{%- elif what == "seen" %}{{ _("{name}: seen", name=name) if c.value == "yes" else _("{name}: not seen", name=name) }}
+{%- else %}{{ _("{name}: answered", name=name) if c.value == "yes" else _("{name}: not answered", name=name) }}{% endif %}{% endmacro %}
+{% macro says(c) %}{% if c.field.startswith("got-") %}{{ got(c) }}{% elif c.field.startswith(("seen:", "answered:", "answer:")) %}{{ echoed(c) }}{% elif c.field in ("late-games", "late-homebrew") and c.operator.value == "gt" and c.value == 0 %}{{ _("A game is outdated") if c.field == "late-games" else _("A homebrew is outdated") }}{% elif c.field.startswith(("game-late:", "homebrew-late:")) %}{{ choices.names[c.field] }}: {{ _("outdated") if c.operator.value == "present" else _("not outdated") }}{% else %}{{ asks(c) }}{% endif %}{% endmacro %}
 {% macro asks(c) %}{% if c.field == "model" %}{{ _("Model") }}{% elif c.field == "firmware" %}{{ _("Firmware") }}{% elif c.field == "received" %}{{ _("Received") }}{% elif c.field == "late-games" %}{{ _("Outdated games") }}{% elif c.field == "late-homebrew" %}{{ _("Outdated homebrew") }}{% else %}{{ choices.names[c.field] }}{% endif %}{% set op = c.operator.value %}
 {%- if op in signs %} {{ signs[op] }} {{ c.value }}
 {%- elif op == "between" %} {{ c.value[0] }} – {{ c.value[1] }}
@@ -54,6 +58,11 @@
         <label data-when-is="last">{{ _("Days") }} <input type="number" name="value" min="1" max="400" value="7"></label>
         <label data-when-is="between">{{ _("From (UTC)") }} <input type="datetime-local" name="start"></label>
         <label data-when-is="between">{{ _("To (UTC)") }} <input type="datetime-local" name="end"></label>
+        {{ joined() }}<button class="small">{{ _("Add") }}</button>
+      </form>{% endif %}
+      {% if recent %}<form method="get" action="{{ where }}" class="row">{{ kept_view() }}
+        <label class="first">{{ _("Message") }} <select name="message">{% for ident, title, at in recent %}<option value="{{ ident }}">{{ title | truncate(50) }} · {{ at[:10] }}</option>{% endfor %}</select></label>
+        <label>{{ _("Compared") }} <select name="op">{% if seeing %}<option value="not_seen">{{ _("not seen") }}</option><option value="seen">{{ _("seen") }}</option>{% endif %}<option value="not_answered">{{ _("not answered") }}</option><option value="answered">{{ _("answered") }}</option></select></label>
         {{ joined() }}<button class="small">{{ _("Add") }}</button>
       </form>{% endif %}
       <form method="get" action="{{ where }}" class="row">{{ kept_view() }}<input type="hidden" name="field" value="received">

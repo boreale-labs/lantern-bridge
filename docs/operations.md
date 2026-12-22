@@ -372,6 +372,14 @@ and its first pairing. Then:
   account and the minute, nothing else. The others are “not known”, never “not
   seen”. *Stop and erase* erases what was said. `views = false`, or turning the
   messages off, erases every view and every agreement.
+- **Reminding.** Under a message in *Messages sent*, buttons write to those who
+  have not seen it, who have not answered or who gave an answer: they open
+  *Write to consoles you choose* with that filter, and the message is still
+  yours to write. Nothing is ever sent by itself. A reminder reaches only the
+  people who also agreed to be chosen for messages, in the telemetry of their
+  console; the button says how many. "Not seen" is said only of those who share
+  their views. If you add another filter, the consoles that may not be named
+  are no longer looked at: the two together would say who they are.
 - **Who may write.** A new account with the *Full* or *Child* preset. An
   account made before messages existed has no such right until you tick it in
   *Messages*, and its devices then have to pair again: a paired device never

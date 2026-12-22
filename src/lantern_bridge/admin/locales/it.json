@@ -1501,5 +1501,22 @@
  "The consoles are not the same any more: look at the list again, then send.": "Le console non sono più le stesse: riguardi l'elenco, poi invii.",
  "What you sent to everyone or to consoles you chose, and what came back.": "Ciò che ha inviato a tutti o a console scelte, e ciò che ne è tornato.",
  "Nothing was sent to everyone or to consoles you chose yet.": "Non è ancora stato inviato nulla a tutti né a console scelte.",
- "to consoles chosen": "a console scelte"
+ "to consoles chosen": "a console scelte",
+ "{name}: seen": "{name}: visto",
+ "{name}: not seen": "{name}: non visto",
+ "{name}: answered": "{name}: con risposta",
+ "{name}: not answered": "{name}: senza risposta",
+ "{name}: answered {answer}": "{name}: risposta {answer}",
+ "A message no longer kept": "Un messaggio non più conservato",
+ "seen": "visto",
+ "not seen": "non visto",
+ "answered": "con risposta",
+ "not answered": "senza risposta",
+ "Write to those who have not seen it ({count})": "Scrivi a chi non l'ha visto ({count})",
+ "Write to those who have not answered ({count})": "Scrivi a chi non ha risposto ({count})",
+ "Write to those who answered {answer} ({count})": "Scrivi a chi ha risposto {answer} ({count})",
+ "A reminder is always written by hand. It reaches only the people who agreed to be chosen for a message by what their console shares.": "Un promemoria si scrive sempre a mano. Raggiunge solo le persone che hanno accettato di essere scelte per un messaggio in base a ciò che la loro console condivide.",
+ "“Not seen” is said only of those who share their views.": "«Non visto» si dice solo di chi condivide le visualizzazioni.",
+ "Never looked at, because their user did not agree to be seen one by one, and a message with another filter would say who they are: {count}.": "Mai guardate, perché il loro utente non ha accettato che fossero viste una per una, e un messaggio insieme a un altro filtro direbbe chi sono: {count}.",
+ "If you also agreed to be chosen for messages by what a console shares, they may write again to you when you have not seen one. Stopping either is enough to end it.": "Se ha anche accettato di essere scelto per i messaggi in base a ciò che una console condivide, possono scriverle di nuovo quando non ne ha visto uno. Basta interrompere una delle due cose perché finisca."
 }

@@ -44,6 +44,7 @@ from lantern.models import AppBackup
 from lantern.server import AccountError, LanternApp
 from lantern.server.accounts import User, parse_time, typed_code, utc
 from lantern.server.http import ProblemError, ServerResponse
+from lantern.server.messages import StoredMessage
 from lantern.server.pairing import Limiter
 from lantern.spki import short
 from lantern.telemetry import week_of
@@ -63,6 +64,7 @@ from lantern_bridge import (
     health,
     play_time,
     releases,
+    reminders,
     selfcheck,
     targeting,
     telemetry,
@@ -3799,15 +3801,16 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if records is None or not chooses():
             return admin.page(request, "messages_consoles.html", session, status=status, active="messages", on=False)
         shelf = telemetry.Shelf(admin.runtime.projection)
-        found = targeting.pick(records, readers(), aim, now, shelf=shelf, downloads=shared_downloads())
+        said, held = echoes(aim)
+        found = targeting.pick(records, readers(), aim, now, shelf=shelf, downloads=shared_downloads(), echoes=held)
         arrivals = Arrivals(admin.runtime.history, admin.runtime.projection)
         q = request.query_params
         sent, asked = (q.get(k, "") for k in ("sent", "of"))
-        said = None
+        note = None
         if re.fullmatch(r"[0-9]{1,6}", sent) and re.fullmatch(r"[0-9]{1,6}", asked):
-            said = t("Sent. Accounts that received it: {count}.", count=sent)
+            note = t("Sent. Accounts that received it: {count}.", count=sent)
             if sent != asked:
-                said += " " + t(
+                note += " " + t(
                     "Left out, because they stopped being chosen meanwhile: {count}.", count=int(asked) - int(sent)
                 )
         context = composing(request, form)
@@ -3827,14 +3830,26 @@ def mount(app: FastAPI, admin: Admin) -> None:
             choices=fleet.choices(aim.rule, found.fleet, shelf, arrivals),
             counted=len(found.fleet),
             ages=targeting.AGES,
+            echoes=held,
+            recent=[(g[0].id, views.first_words(g[0]), g[0].created) for g in said[: views.PER_PAGE]],
+            seeing=admin.config.messages.views,
             writing=writing and bool(found.chosen),
             rule=dumps(aim.rule) if aim.rule is not None else "",
             drawn=utc(now),
             problem=problem,
-            message=said,
+            message=note,
             **context,
             error=error,
         )
+
+    def echoes(aim: targeting.Aim) -> tuple[list[list[StoredMessage]], dict[str, reminders.Echo]]:
+        """What was sent to many, and what came back of the messages the filters ask about."""
+        store = admin.runtime.messages
+        if store is None:
+            return [], {}
+        targets = store.targets()
+        said = targeting.sendings(admin.lantern.every_message(), targets)
+        return said, reminders.echoes(store, said, targets, reminders.about(aim.rule))
 
     def readers() -> set[str]:
         accounts = admin.lantern.accounts
@@ -3963,6 +3978,10 @@ def mount(app: FastAPI, admin: Admin) -> None:
         whole = (
             views.follow(store, group[0], people, *group[1:], unnamed=hidden) if store is not None and group else None
         )
+        records, reminded = admin.lantern.telemetry, []
+        if store is not None and group and records is not None and chooses():
+            back = reminders.echo(store, group, store.targets())
+            reminded = targeting.remind(records, readers(), back, datetime.now(UTC), views=admin.config.messages.views)
         return admin.page(
             request,
             "_sent.html" if q.get("fragment") else "sent.html",
@@ -3972,6 +3991,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             views=admin.config.messages.views,
             rows=[views.follow(store, g[0], people, *g[1:]) for g in listed] if store is not None else [],
             whole=whole,
+            reminders=reminded,
+            reminds=chooses(),
             shown={**dataclasses.asdict(chosen), "image": {"sha256": chosen.image} if chosen.image else None}
             if chosen is not None
             else None,
@@ -3988,11 +4009,12 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return refused or redirect("/login", request)
         asked = request.query_params
         aim, problem = targeting.read_aim(asked, datetime.now(UTC).date()), ""
-        if "field" in asked:
+        if "field" in asked or "message" in asked:
             try:
                 shelf = telemetry.Shelf(admin.runtime.projection)
                 newest = fleet.newest_here(shelf, Arrivals(admin.runtime.history, admin.runtime.projection))
-                rule = fleet.with_condition(aim.rule, fleet.typed(asked, newest), either=asked.get("join") == "or")
+                row = reminders.condition(asked) or fleet.typed(asked, newest)
+                rule = fleet.with_condition(aim.rule, row, either=asked.get("join") == "or", fields=aim.fields)
                 return redirect("/messages/consoles" + aim.query(rule=rule), request)
             except RuleError as error:
                 problem = refused_filter(error)
@@ -4017,7 +4039,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
             composer.keep_image(admin.lantern, fields)
             draft = composer.compose(fields, admin.lantern.message_parts, admin.shelf())
             shelf = telemetry.Shelf(admin.runtime.projection)
-            found = targeting.pick(records, readers(), aim, now, shelf=shelf, downloads=shared_downloads())
+            found = targeting.pick(
+                records, readers(), aim, now, shelf=shelf, downloads=shared_downloads(), echoes=echoes(aim)[1]
+            )
             if aim.odd or not found.chosen or fields.get("mark") != found.mark:
                 return again(409, "The consoles are not the same any more: look at the list again, then send.")
             draft["expires"] = targeting.until(fields.get("days", ""), fields.get("drawn", ""), now)

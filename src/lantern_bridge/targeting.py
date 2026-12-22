@@ -9,6 +9,8 @@ is named on the page only when its user also agreed to be seen (``view``); the o
 The message goes to an account, once, and says for which of its consoles: the SDK writes it, and leaves out whoever
 stopped in between. Nothing here is kept: neither the filters nor the list outlive the page, so that nothing says later
 what a console was once chosen by.
+
+Whether a message sent before was seen or answered chooses too (reminders.py), alone or with those filters.
 """
 
 from __future__ import annotations
@@ -18,14 +20,17 @@ import hashlib
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
+from typing import ClassVar
 
 from lantern.server.accounts import parse_time
 from lantern.server.messages import StoredMessage, Target
 from lantern.server.telemetry import StoredTelemetry, TelemetryRecords
 
-from lantern_bridge.conditions import Rule, dumps
+from lantern_bridge import reminders
+from lantern_bridge.conditions import Kind, Rule, dumps, parse
 from lantern_bridge.downloads import Downloads
-from lantern_bridge.fleet import PAGE, Unit, View, choose, read_view, units
+from lantern_bridge.fleet import FIELDS, PAGE, Unit, View, choose, read_view, units, value_of
+from lantern_bridge.reminders import ALL_FIELDS, Echo
 from lantern_bridge.telemetry import Shelf
 
 USE = "messages"
@@ -41,6 +46,7 @@ class Aim(View):
     """What the address of the page says: the filters, and how recent the news of a console has to be."""
 
     age: int = _AGE
+    fields: ClassVar[Mapping[str, Kind]] = ALL_FIELDS
 
     def asked(self, **changes: object) -> dict[str, object]:
         age = changes.get("age", self.age)
@@ -49,7 +55,9 @@ class Aim(View):
 
 def read_aim(asked: Mapping[str, str], today: date) -> Aim:
     """The page has no period and no order: only the filters and the page number are read as the statistics do."""
-    view = read_view({k: asked[k] for k in ("filter", "page") if k in asked}, today)
+    view = read_view({k: asked[k] for k in ("filter", "page") if k in asked}, today, fields=ALL_FIELDS)
+    if not reminders.readable(view.rule):
+        view = dataclasses.replace(view, rule=None, odd=True)
     age = asked.get("age", str(_AGE))
     known = age in map(str, AGES)
     fields = {f.name: getattr(view, f.name) for f in dataclasses.fields(View)}
@@ -68,6 +76,7 @@ class Pick:
     unknown: int = 0  # left out: they did not say what is asked
     old: int = 0  # left out: without news for too long
     barred: int = 0  # left out: their account does not read messages
+    masked: int = 0  # never looked at: not to be named, and these filters would say who they are
     unasked: int = 0  # shown to the administrators, but not to be chosen: their user did not agree to it
     mark: str = ""  # of these filters and this very list
 
@@ -78,8 +87,7 @@ class Pick:
     @property
     def named(self) -> list[Unit]:
         """Those the page may name, the last heard first."""
-        seen = [u for u in self.chosen if all("view" in e.uses for e in u.sheet.entries)]
-        return sorted(seen, key=lambda u: u.sheet.received, reverse=True)
+        return sorted(filter(_nameable, self.chosen), key=lambda u: u.sheet.received, reverse=True)
 
     @property
     def entries(self) -> list[StoredTelemetry]:
@@ -93,6 +101,10 @@ class Pick:
         return self.named[(page - 1) * PAGE : page * PAGE]
 
 
+def _nameable(unit: Unit) -> bool:
+    return all("view" in entry.uses for entry in unit.sheet.entries)
+
+
 def pick(
     records: TelemetryRecords,
     readers: Collection[str],
@@ -101,22 +113,71 @@ def pick(
     *,
     shelf: Shelf | None = None,
     downloads: Downloads | None = None,
+    echoes: Mapping[str, Echo] | None = None,
 ) -> Pick:
     """The consoles the filters choose now. `readers`: the accounts that can read a message. Without a filter nobody is
     chosen: what goes to everyone is an announcement. `shelf`: what is outdated is judged by. `downloads`: what each
-    downloaded, for those whose user agreed to that as well."""
+    downloaded, for those whose user agreed to that as well. `echoes`: what came back of the messages the filters ask
+    about."""
     fleet = units(records, USE, now, shelf, downloads)
     keys = {u.key for u in fleet}
     unasked = len({(e.user, e.console) for e in records.entries(use="view")} - keys)
+    return dataclasses.replace(_among(fleet, readers, aim, now, echoes or {}), unasked=unasked)
+
+
+def _among(fleet: list[Unit], readers: Collection[str], aim: Aim, now: datetime, echoes: Mapping[str, Echo]) -> Pick:
     if aim.rule is None:
-        return Pick(fleet, [], unasked=unasked)
-    found, unknown = choose(aim.rule, fleet, now)
+        return Pick(fleet, [])
+    asked = reminders.about(aim.rule)
+
+    def tell(unit: Unit, name: str) -> object:
+        return value_of(unit, name) if name in FIELDS else reminders.value(unit, name, echoes)
+
+    judged = [u for u in fleet if _nameable(u)] if reminders.mixes(aim.rule) else fleet
+    found, unknown = choose(aim.rule, judged, now, tell if asked else value_of)
     able = [u for u in found if u.sheet.user in readers]
     limit = now - timedelta(days=aim.age) if aim.age else None
     fresh = [u for u in able if limit is None or ((at := parse_time(u.sheet.received)) is not None and at >= limit)]
     told = "\n".join([dumps(aim.rule), *sorted(f"{user} {console}" for user, console in (u.key for u in fresh))])
     mark = hashlib.sha256(told.encode()).hexdigest()
-    return Pick(fleet, fresh, unknown, len(able) - len(fresh), len(found) - len(able), unasked, mark)
+    return Pick(
+        fleet,
+        fresh,
+        unknown,
+        len(able) - len(fresh),
+        len(found) - len(able),
+        masked=len(fleet) - len(judged),
+        mark=mark,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class Reminder:
+    """A button under a message sent: whom it writes to, how many accounts that is now, and where it leads."""
+
+    ask: str  # one of reminders.ASKS, or "answer"
+    answer: str  # its words, for "answer"
+    accounts: int
+    href: str
+
+
+def remind(
+    records: TelemetryRecords, readers: Collection[str], echo: Echo, now: datetime, *, views: bool
+) -> list[Reminder]:
+    """The reminders a message may be followed by, those that reach nobody left out. Each opens the page that chooses,
+    where the message is still to write: nothing is sent from here. `views`: whether the views are taken."""
+    asks = [("not_seen", "")] if views else []
+    if echo.asks:
+        asks += [("not_answered", ""), *(("answer", ident) for ident in echo.asks)]
+    fleet, out = units(records, USE, now), []
+    for ask, ident in asks:
+        what, value = reminders.ASKS.get(ask, ("answer", ident))
+        row = {"field": f"{what}:{echo.id}", "operator": "eq", "value": value}
+        rule = parse({"schema": 1, "match": "all", "conditions": [row]}, ALL_FIELDS)
+        found = _among(fleet, readers, dataclasses.replace(read_aim({}, now.date()), rule=rule), now, {echo.id: echo})
+        if found.chosen:
+            out.append(Reminder(ask, echo.asks.get(ident, ""), len(found.users), address(rule, now.date())))
+    return out
 
 
 def until(days: str, drawn: str, now: datetime) -> str | None:

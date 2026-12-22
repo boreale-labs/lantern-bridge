@@ -1501,5 +1501,22 @@
  "The consoles are not the same any more: look at the list again, then send.": "콘솔 목록이 바뀌었습니다. 목록을 다시 확인한 뒤 보내세요.",
  "What you sent to everyone or to consoles you chose, and what came back.": "모두에게 또는 선택한 콘솔에 보낸 것과 그 반응입니다.",
  "Nothing was sent to everyone or to consoles you chose yet.": "모두에게 또는 선택한 콘솔에 보낸 것이 아직 없습니다.",
- "to consoles chosen": "선택한 콘솔에"
+ "to consoles chosen": "선택한 콘솔에",
+ "{name}: seen": "{name}: 봄",
+ "{name}: not seen": "{name}: 보지 않음",
+ "{name}: answered": "{name}: 답함",
+ "{name}: not answered": "{name}: 답하지 않음",
+ "{name}: answered {answer}": "{name}: {answer}(으)로 답함",
+ "A message no longer kept": "더는 보관되지 않는 메시지",
+ "seen": "봄",
+ "not seen": "보지 않음",
+ "answered": "답함",
+ "not answered": "답하지 않음",
+ "Write to those who have not seen it ({count})": "보지 않은 사람에게 쓰기({count})",
+ "Write to those who have not answered ({count})": "답하지 않은 사람에게 쓰기({count})",
+ "Write to those who answered {answer} ({count})": "{answer}(으)로 답한 사람에게 쓰기({count})",
+ "A reminder is always written by hand. It reaches only the people who agreed to be chosen for a message by what their console shares.": "다시 알리는 메시지는 항상 직접 씁니다. 콘솔이 공유하는 내용으로 메시지 대상에 선택되는 데 동의한 사람에게만 전달됩니다.",
+ "“Not seen” is said only of those who share their views.": "“보지 않음”은 확인 여부를 공유하는 사람에게만 표시됩니다.",
+ "Never looked at, because their user did not agree to be seen one by one, and a message with another filter would say who they are: {count}.": "사용자가 하나씩 보이는 데 동의하지 않았고, 메시지와 다른 필터를 함께 쓰면 누구인지 드러나므로 살펴보지 않음: {count}대.",
+ "If you also agreed to be chosen for messages by what a console shares, they may write again to you when you have not seen one. Stopping either is enough to end it.": "콘솔이 공유하는 내용으로 메시지 대상에 선택되는 데에도 동의했다면, 보지 않은 메시지가 있을 때 다시 메시지를 받을 수 있습니다. 둘 중 하나만 중지하면 끝납니다."
 }

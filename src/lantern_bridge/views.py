@@ -59,8 +59,12 @@ class Sent:
 
     @property
     def title(self) -> str:
-        """Its first words: its title, or its first line."""
-        return next((line.strip() for line in self.message.body.split("\n") if line.strip()), "")
+        return first_words(self.message)
+
+
+def first_words(message: StoredMessage) -> str:
+    """Its title, or its first line."""
+    return next((line.strip() for line in message.body.split("\n") if line.strip()), "")
 
 
 def state(message: StoredMessage, found: Recipient, since: str | None) -> str:

@@ -407,6 +407,15 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   mai «non visto». *Interrompi e cancella* cancella quanto è stato detto. `views
   = false`, o la disattivazione dei messaggi, cancella tutte le visualizzazioni
   e tutti i consensi.
+- **Ricordare.** Sotto un messaggio di *Messaggi inviati*, alcuni pulsanti
+  scrivono a chi non l'ha visto, a chi non ha risposto o a chi ha dato una
+  risposta: aprono *Scrivi alle console che sceglie* con quel filtro, e il
+  messaggio resta da scrivere. Nulla parte mai da solo. Un promemoria raggiunge
+  solo le persone che hanno accettato anche di essere scelte per i messaggi,
+  nella telemetria della loro console; il pulsante dice quante sono. «Non
+  visto» si dice solo di chi condivide le visualizzazioni. Se si aggiunge un
+  altro filtro, le console da non nominare non vengono più guardate: le due
+  cose insieme direbbero chi sono.
 - **Chi può scrivere.** Un nuovo account con il profilo *Completo* o
   *Bambino*. Un account creato prima dei messaggi non ha questo permesso
   finché non lo spunta in *Messaggi*, e poi i suoi dispositivi devono essere
