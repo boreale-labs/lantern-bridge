@@ -496,6 +496,21 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   gehört. Ein Tag, den die Bridge nicht gezählt hat, erscheint als Lücke, nie
   als Null. Die Zahlen liegen in `statistics.sqlite3`, und die Sicherung der
   Bridge enthält diese Datei.
+- **Spielzeit.** *Statistik › Spielzeit* zählt die gespielte Zeit nach Woche,
+  Spiel und Konsole zusammen, für die Konsolen, bei denen dem Teilen und dem
+  Zählen zugestimmt wurde. Eine Konsole nennt weder, wer gespielt hat, noch Tag
+  oder Stunde. Ein Zeitraum besteht deshalb aus ganzen Wochen, von Montag bis
+  Sonntag: die letzte oder die letzten 4 abgeschlossenen Wochen, die 12, die
+  eine Konsole sendet (mit der laufenden), oder die Wochen zwischen zwei
+  gewählten. Eine Woche, die eine Konsole nicht abdeckt, ist nicht bekannt: Sie
+  wird ausgelassen und erscheint als Lücke, wenn keine Konsole sie abdeckt, nie
+  als Null. Die Seite sagt, wie viele Konsolen ausgelassen sind und warum. Der
+  Vergleich mit dem Zeitraum davor gilt denselben Konsolen, nämlich denen, die
+  beide ganz abdecken. Die Filter sind die der anderen Seiten, und nur
+  Konsolen, bei denen auch der Anzeige zugestimmt wurde, werden genannt.
+  *Konsolen* zeigt die Spielzeit derselben Wochen als Spalte. Mehr wird nicht
+  aufbewahrt: Wer das Teilen beendet, dessen Spielzeit verschwindet hier
+  sofort.
 - **Einstellungen.** `[telemetry]` enthält `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`: nach mehr fragt die Bridge nicht, und ein
   entfernter Teil wird für alle Konsolen gelöscht) und `days` (standardmäßig

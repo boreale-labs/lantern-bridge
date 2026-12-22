@@ -478,6 +478,20 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   adivinar de quién es una consola. Un día que el puente no contó aparece como
   un hueco, nunca como un cero. Están en `statistics.sqlite3`, que la copia de
   seguridad del puente sí contiene.
+- **Tiempo de juego.** *Estadísticas › Tiempo de juego* suma el tiempo jugado
+  por semana, por juego y por consola, en las consolas cuya persona aceptó
+  compartirlo y que se cuente. Una consola no dice quién jugó, ni el día ni la
+  hora, así que un período se compone de semanas enteras, de lunes a domingo:
+  la última o las 4 últimas terminadas, las 12 que envía una consola (con la
+  que está en curso) o las semanas entre dos que elija. Una semana que una
+  consola no cubre no se conoce: se excluye y aparece como un hueco si ninguna
+  consola la cubre, nunca como un cero. La página dice cuántas consolas se
+  excluyen y por qué. La comparación con el período anterior se hace entre las
+  mismas consolas, las que cubren los dos enteros. Los filtros son los de las
+  otras páginas, y solo se nombran las consolas cuya persona aceptó que se
+  vean. *Consolas* tiene una columna con el tiempo jugado en esas mismas
+  semanas. No se guarda nada más: cuando una persona deja de compartirlo,
+  desaparece de aquí enseguida.
 - **Ajustes.** `[telemetry]` contiene `enabled`, `sections` (`system`, `apps`,
   `homebrew`, `play`: el puente no pide nada más, y una parte que se quita se
   borra para todas las consolas) y `days` (180 por defecto, de 30 a 366: lo

@@ -558,5 +558,19 @@
  "Consoles with an outdated game, day by day": "Consoles com um jogo desatualizado, dia a dia",
  "Consoles with an outdated homebrew, week by week": "Consoles com um homebrew desatualizado, semana a semana",
  "Consoles with an outdated homebrew, day by day": "Consoles com um homebrew desatualizado, dia a dia",
- "Once a day, the bridge keeps how many consoles had something outdated, never what nor whose they are: these counts stay {days} days, even when a person erases their telemetry.": "Uma vez por dia, o bridge guarda quantas consoles tinham algo desatualizado, nunca o quê nem de quem são: estas contagens ficam {days} dias, mesmo quando uma pessoa apaga a sua telemetria."
+ "Once a day, the bridge keeps how many consoles had something outdated, never what nor whose they are: these counts stay {days} days, even when a person erases their telemetry.": "Uma vez por dia, o bridge guarda quantas consoles tinham algo desatualizado, nunca o quê nem de quem são: estas contagens ficam {days} dias, mesmo quando uma pessoa apaga a sua telemetria.",
+ "The time played by game and by week, on the consoles whose user agreed to share it and to be counted. Never who played, which day or at what hour.": "O tempo jogado por jogo e por semana, nos consoles cuja pessoa aceitou compartilhá-lo e que fosse contado. Nunca quem jogou, em que dia ou a que horas.",
+ "From {first} to {last}, by whole weeks: a console says neither the day nor the hour.": "De {first} a {last}, por semanas inteiras: um console não diz nem o dia nem a hora.",
+ "Compared over the consoles that cover both periods whole: {count}.": "Comparado nos consoles que cobrem os dois períodos por inteiro: {count}.",
+ "There is nothing to compare with: no console covers this period and the one before whole.": "Não há nada com que comparar: nenhum console cobre por inteiro este período e o anterior.",
+ "No console says what was played over this period.": "Nenhum console diz o que foi jogado neste período.",
+ "per console and per week": "por console e por semana",
+ "Each week by its Monday. A week that fewer consoles cover, or cover in part, is lower for that reason alone.": "Cada semana é indicada pela sua segunda-feira. Uma semana que menos consoles cobrem, ou cobrem em parte, é mais baixa só por isso.",
+ "By console": "Por console",
+ "Nothing was played.": "Nada foi jogado.",
+ "See every console": "Ver todos os consoles",
+ "Consoles left out, for they do not share the time played: {count}.": "Consoles deixados de fora, porque não compartilham o tempo de jogo: {count}.",
+ "Consoles left out, without news of this period: {count}.": "Consoles deixados de fora, sem notícias deste período: {count}.",
+ "Consoles counted for what is known, a week being covered in part: {count}.": "Consoles contados pelo que se sabe, com uma semana coberta só em parte: {count}.",
+ "Consoles: {count}": "Consoles: {count}"
 }

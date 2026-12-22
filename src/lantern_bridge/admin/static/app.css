@@ -616,6 +616,8 @@ form[role=search]{max-width:46rem}form[role=search] .grow{flex:1 1 14rem}
 .plot .hit{fill:transparent;stroke:none}.plot .day:hover .hit{fill:var(--line);opacity:.5}
 .plot .newest{fill:var(--band-newest)}.plot .same{fill:var(--band-same)}.plot .older{fill:var(--band-older)}.plot .unknown{fill:var(--band-unknown)}.plot .late{fill:var(--band-late)}.plot .current{fill:var(--band-same)}
 .plot .tick{position:absolute;top:calc(100% + .45rem);left:50%;transform:translateX(-50%);font:500 .72rem/1 var(--mono);color:var(--dusk);white-space:nowrap}
+.plot.weeks .day svg,.plot.weeks .day .gap{max-width:6rem}
+@media (max-width:40rem){.plot.weeks .day:nth-last-child(n+7)~.day .tick.odd,.plot.weeks .day:first-child:nth-last-child(n+7) .tick.odd{display:none}}
 .overtime details summary{cursor:pointer;color:var(--mist)}.overtime details[open] summary{margin-bottom:.7rem}
 .shares{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr));gap:0 1rem}
 .share ul{display:grid;grid-template-columns:fit-content(60%) minmax(3rem,1fr) max-content;gap:.7rem .9rem;align-items:center;margin:0;padding:0;list-style:none}

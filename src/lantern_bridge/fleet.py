@@ -38,9 +38,10 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 from lantern.homebrew import packages_of
-from lantern.models import TelemetryApp, TelemetryHomebrew
+from lantern.models import TelemetryApp, TelemetryHomebrew, TelemetryPlay
 from lantern.server.accounts import parse_time
 from lantern.server.telemetry import TelemetryRecords
+from lantern.telemetry import week_of, week_start
 
 from lantern_bridge.conditions import (
     ABSENT,
@@ -71,8 +72,11 @@ KEEP_DAYS = 400
 #: Counted all the same, and said: a console that sent nothing for this long.
 STALE = timedelta(days=SILENT_DAYS)
 PERIODS = (7, 30, 90)
+#: The time played goes by whole weeks: a console says neither the day nor the hour. The last is all it sends.
+WEEKS = (1, 4, 12)
 PAGE = 50
 _USUAL = 30
+_USUAL_WEEKS = 4
 _COUNT = 3600.0  # the day under way is counted again this often, and settles when it ends
 _DAILY = 31  # up to so many days, one bar a day; beyond, one a week
 _ROWS = 12  # the values one card lists; the others are added up
@@ -119,6 +123,7 @@ class Unit:
     homebrew: Mapping[str, Held] | None  # by id or, without one, by name
     stale: bool
     versions: Mapping[tuple[str, int], str] = field(default_factory=dict)  # a game's id and version code -> its name
+    play: TelemetryPlay | None = None  # None when no app says it
 
     @property
     def games(self) -> int | None:
@@ -172,6 +177,7 @@ def units(records: TelemetryRecords, use: str, now: datetime, shelf: Shelf | Non
                     for a in apps or ()
                     if a.version_name and a.type != "dlc"
                 },
+                next((doc.play for _, doc in kept if doc.play is not None), None),
             )
         )
     return out
@@ -461,7 +467,8 @@ def choices(rule: Rule | None, fleet: Sequence[Unit], shelf: Shelf) -> Choices:
 @dataclass(frozen=True, slots=True)
 class View:
     """The same for every page of statistics, so that a page is found again, or shared, by its address. It holds no
-    name. `days` is a period that follows today; without it, `first` and `last` are the dates somebody chose."""
+    name. `days` is a period that follows today; without it, `first` and `last` are the dates somebody chose. `weeks`,
+    `week_from` and `week_to` (their Mondays) are the same for the time played (play_time.py)."""
 
     first: date
     last: date
@@ -472,6 +479,9 @@ class View:
     page: int = 1
     more: int = 1  # the page of a second list, where there is one
     rule: Rule | None = None  # the filters
+    weeks: int | None = _USUAL_WEEKS
+    week_from: date | None = None
+    week_to: date | None = None
     odd: bool = False  # the address asked for something that cannot be read: this is the usual view instead
 
     def asked(self, **changes: object) -> dict[str, object]:
@@ -480,6 +490,10 @@ class View:
         asked: dict[str, object] = {"days": v.days} if v.days else {"from": v.first, "to": v.last}
         if v.days == _USUAL:
             asked = {}
+        if v.weeks is None and v.week_from is not None and v.week_to is not None:
+            asked |= {"week_from": week_of(v.week_from), "week_to": week_of(v.week_to)}
+        elif v.weeks not in (None, _USUAL_WEEKS):
+            asked["weeks"] = v.weeks
         if v.rule is not None:
             asked["filter"] = dumps(v.rule)
         if v.compare:
@@ -530,6 +544,12 @@ def _date(text: str | None) -> date | None:
         return None
 
 
+def play_weeks(today: date) -> list[date]:
+    """The Mondays of the weeks a console can speak of: the one under way and those before it."""
+    monday = today - timedelta(days=today.weekday())
+    return [monday - timedelta(weeks=n) for n in range(WEEKS[-1] - 1, -1, -1)]
+
+
 def read_view(asked: Mapping[str, str], today: date) -> View:
     """The view of an address. What cannot be read gives the usual view, and says so: never a wrong figure."""
     usual = View(today - timedelta(days=_USUAL - 1), today)
@@ -544,9 +564,19 @@ def read_view(asked: Mapping[str, str], today: date) -> View:
         view = replace(usual, first=today - timedelta(days=int(days) - 1), days=int(days))
     else:
         return odd
+    if "week_from" in asked or "week_to" in asked:
+        begin, end = week_start(asked.get("week_from")), week_start(asked.get("week_to"))
+        now, oldest_week = play_weeks(today)[-1], play_weeks(today)[0]
+        if begin is None or end is None or begin > end or begin > now or end < oldest_week:
+            return odd
+        view = replace(view, weeks=None, week_from=max(begin, oldest_week), week_to=min(end, now))
+    elif (weeks := asked.get("weeks", str(_USUAL_WEEKS))) in map(str, WEEKS):
+        view = replace(view, weeks=int(weeks))
+    else:
+        return odd
     sort, way = asked.get("sort", "received"), asked.get("dir", "desc")
     page, more = asked.get("page", "1"), asked.get("more", "1")
-    known = sort in COLUMNS or sort in THINGS or (sort.startswith("app:") and len(sort) <= 260)
+    known = sort in COLUMNS or sort in THINGS or sort == "played" or (sort.startswith("app:") and len(sort) <= 260)
     if not known or way not in ("asc", "desc") or not all(re.fullmatch(r"[1-9][0-9]{0,5}", n) for n in (page, more)):
         return odd
     if "filter" in asked:
@@ -1013,9 +1043,16 @@ class Listing:
     unknown: int = 0  # left out by the filters: they did not say what these ask
 
 
-def listing(records: TelemetryRecords, view: View, now: datetime, shelf: Shelf | None = None) -> Listing:
+def listing(
+    records: TelemetryRecords,
+    view: View,
+    now: datetime,
+    shelf: Shelf | None = None,
+    played: Callable[[Unit], int | None] = lambda _: None,
+) -> Listing:
     """The consoles behind the figures, one by one: those that are counted and whose user also agreed to be seen.
-    A filter names a console only for what it shows: it is judged on what may be seen, not on what is only counted."""
+    A filter names a console only for what it shows: it is judged on what may be seen, not on what is only counted.
+    `played`: the minutes of a console over the weeks of the view."""
     counted = units(records, "statistics", now, shelf)
     keys = {u.key for u in counted}
     seen = [u for u in units(records, "view", now, shelf) if u.key in keys]
@@ -1029,9 +1066,11 @@ def listing(records: TelemetryRecords, view: View, now: datetime, shelf: Shelf |
             held[id_] += 1
             names.setdefault(id_, name)
     apps = [(id_, names[id_]) for id_ in sorted(held, key=lambda i: (-held[i], names[i].casefold(), i))[:2]]
-    sort, down = view.order([*COLUMNS, *([view.sort] if view.sort.startswith("app:") else ())], "received")
+    sort, down = view.order([*COLUMNS, "played", *([view.sort] if view.sort.startswith("app:") else ())], "received")
     if sort in COLUMNS:
         kind, value = COLUMNS[sort]
+    elif sort == "played":
+        kind, value = Kind.NUMBER, played
     else:
         id_ = sort.removeprefix("app:")
         kind, value = Kind.VERSION, lambda u: u.sheet.apps[id_][1] if id_ in u.sheet.apps else None
