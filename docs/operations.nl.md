@@ -411,7 +411,8 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
 - **Wie mag dit.** Een nieuw account met het profiel *Volledig* of *Kind*. Een
   ouder account heeft dit recht pas als u het in *App-back-ups* aanvinkt, en
   de apparaten moeten daarna opnieuw worden gekoppeld. Op de console moet de
-  persoon de back-up ook nog in de app aanzetten.
+  persoon de back-up ook nog in de app aanzetten. Na de update die ze brengt,
+  meldt het overzicht dit totdat u op *Begrepen* drukt.
 - **Limieten.** `[app_backups]` bevat `size_mib` (8, de grootste back-up),
   `kept` (10 per app en per console: de oudste verdwijnt), `device_mib` (128
   voor één console), `account_mib` (256) en `account_kept` (200) voor één
@@ -419,11 +420,14 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
 - **Uitzetten.** Met `enabled = false` wordt geen nieuwe back-up aangenomen.
   De eigenaars kunnen de bewaarde back-ups nog terughalen en wissen; als er
   geen meer is, zien de apps de functie niet meer.
-- **Wissen en back-up.** Een account verwijderen wist de app-back-ups ervan.
-  Ze staan in de map `app-backups`, naast de andere bestanden van de bridge,
-  en de back-up van de bridge bevat ze niet: kopieer die map zelf, met de
-  bridge gestopt, als u ze na een herstel op een nieuwe machine wilt hebben.
-  Wie de sleutel kwijt is, kan niemand helpen: alleen de app heeft hem.
+- **Wissen en back-up.** Een account verwijderen wist de app-back-ups ervan. U
+  kunt ze ook allemaal wissen op de pagina van het account: het account en de
+  apparaten blijven. Wat een verdwenen account achterlaat (bijvoorbeeld na een
+  herstel), blijft in *App-back-ups* staan, waar u het wist. Ze staan in de
+  map `app-backups`, naast de andere bestanden van de bridge, en de back-up
+  van de bridge bevat ze niet: kopieer die map zelf, met de bridge gestopt,
+  als u ze na een herstel op een nieuwe machine wilt hebben. Wie de sleutel
+  kwijt is, kan niemand helpen: alleen de app heeft hem.
 
 ## 7. In de gaten houden
 

@@ -1090,7 +1090,7 @@
  "App backups are off.": "应用备份已关闭。",
  "No app has sent a backup yet. A person starts it from the app, on their console.": "还没有应用发送过备份。每个人在自己游戏机上的应用中开始备份。",
  "The bridge keeps up to {kept} backups of {size} of each app on each console, {device} for a console and {account} for an account.": "对于每台游戏机上的每个应用，桥接器最多保留 {kept} 个不超过 {size} 的备份；每台游戏机上限 {device}，每个账户上限 {account}。",
- "A backup goes when its owner erases it, when newer ones replace it, or with its account. The bridge's own backup does not hold them.": "备份会在所有者清除、被更新的备份取代或账户删除时消失。桥接器自身的备份不包含它们。",
+ "A backup goes when its owner or an operator erases it, when newer ones replace it, or with its account. The bridge's own backup does not hold them.": "备份会在所有者或操作员清除、被更新的备份取代或账户删除时消失。桥接器自身的备份不包含它们。",
  "Accounts without app backups": "没有应用备份权限的账户",
  "These accounts do not have the right to keep app backups here. Tick those you want to give it to. A device already paired never gains a right by itself, so it has to pair again.": "这些账户没有在这里保存应用备份的权限。请勾选要授予权限的账户。已配对的设备绝不会自动获得权限，因此必须重新配对。",
  "Encrypted on the console: neither you nor the bridge can read them.": "在游戏机上加密：您和桥接器都无法读取。",
@@ -1101,5 +1101,15 @@
  "Backups kept of each app on each console": "每台游戏机上每个应用保留的备份数",
  "Space for one console (MiB)": "每台游戏机的空间（MiB）",
  "Space for one account (MiB)": "每个账户的空间（MiB）",
- "Backups kept for one account": "每个账户保留的备份数"
+ "Backups kept for one account": "每个账户保留的备份数",
+ "New: the consoles' apps can keep encrypted backups here. New accounts may use it; for those you already have, you choose.": "新功能：主机上的应用可以在这里保存加密备份。新账户可以使用；已有的账户由您决定。",
+ "Got it": "知道了",
+ "The app backups of this account were erased.": "此账户的应用备份已清除。",
+ "The app backups could not be erased. The log says more.": "无法清除应用备份。详情见日志。",
+ "no such account any more": "此账户已不存在",
+ "Erase the app backups left by {name}? It cannot be undone.": "清除 {name} 留下的应用备份？此操作无法撤销。",
+ "Backups without an account are kept: an account made again under the same name finds them.": "没有账户的备份会保留：以相同名称重新创建的账户可以找回它们。",
+ "Erase all the app backups of {name}, from every console? Neither you nor this person can bring them back. The account and its devices stay.": "清除 {name} 在所有主机上的全部应用备份？您和此人都无法找回。账户及其设备会保留。",
+ "Erase its app backups": "清除其应用备份",
+ "An app whose backup is on can send a new one. To stop it, take the right away above.": "开启了备份的应用可能会再次发送。要停止，请在上方取消该权限。"
 }

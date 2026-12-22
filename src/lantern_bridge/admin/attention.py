@@ -30,6 +30,7 @@ class Item:
     link: str = ""  # the words of the link (English)
     scan: str = ""  # a source to read again: the page shows a button when set
     external: bool = False
+    news: str = ""  # what an update brought: the page shows a button that settles it
 
 
 def collect(runtime: Runtime, waiting: int, restart: bool, paired: int | None = None) -> list[Item]:
@@ -109,6 +110,8 @@ def collect(runtime: Runtime, waiting: int, restart: bool, paired: int | None = 
         items.append(
             Item(INFO, "Newer versions exist than the library holds", str(behind), "/admin/library", "Library")
         )
+    for one in runtime.news.waiting(runtime.config):
+        items.append(Item(INFO, one.text, href=one.href, link=one.link, news=one.id))
     updates = runtime.updates
     if updates is not None and updates.available:
         items.append(

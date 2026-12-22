@@ -39,6 +39,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Resp
 from jinja2 import Environment, PackageLoader, select_autoescape
 from lantern import ratings
 from lantern import signatures as sig
+from lantern._base import DocumentError
 from lantern.models import AppBackup
 from lantern.server import AccountError, LanternApp
 from lantern.server.accounts import parse_time, typed_code
@@ -171,6 +172,7 @@ _DONE = {
     "message_sent": "Message sent.",
     "message_settled": "Settled: this conversation no longer waits for an answer.",
     "app_backup_rights": "Right given. The devices already paired have to pair again to get it.",
+    "app_backups_erased": "The app backups of this account were erased.",
     "message_rights": "Right given. The devices already paired have to pair again to get it.",
     "associated": "Associated: the file joins the library once it is hashed.",
     "dissociated": "Removed: the file goes back to the ignored files at the next read of its source.",
@@ -1374,6 +1376,14 @@ def mount(app: FastAPI, admin: Admin) -> None:
             public=admin.config.public,
             message=admin.tr(request)(_DONE[done]) if (done := request.query_params.get("m", "")) in _DONE else None,
         )
+
+    @router.post("/news")
+    async def news(request: Request) -> Response:
+        _, fields, refused = await authed(request)
+        if refused is not None:
+            return refused
+        admin.runtime.news.settle([fields.get("id", "")])
+        return redirect("/", request)
 
     @router.get("/api/state")
     async def state(request: Request) -> Response:
@@ -3731,6 +3741,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             limits=admin.config.app_backups,
             held=held,
             total=sum(line.size for line in held),
+            known={u.name for u in accounts.users()} if (accounts := admin.lantern.accounts) is not None else set(),
             without=without("app_backups", session),
             message=admin.tr(request)(done) if done else None,
             error=error,
@@ -3749,6 +3760,37 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if not give(session, fields, "app_backups"):
             return app_backups_page(request, session, 400, admin.tr(request)("Tick at least one account."))
         return redirect("/app-backups?m=app_backup_rights", request)
+
+    @router.post("/app-backups/erase")
+    async def app_backups_erase(request: Request) -> Response:
+        """All that one account keeps, the account staying as it is; or what is left of an account that is gone."""
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        name, t = fields.get("user", ""), admin.tr(request)
+        store = admin.space.accounts.app_backups if admin.space is not None else None
+        user = accounts.user(name) if (accounts := admin.lantern.accounts) is not None else None
+        if store is None or (user is None and not any(line.user == name for line in store.held())):
+            return Response("No such account.", 404, headers=_HEADERS)
+
+        def back(status: int, error: str) -> Response:
+            if user is None:
+                return app_backups_page(request, session, status, error)
+            return account_view(request, session, name, status=status, error=error)
+
+        if user is not None and presets.holds_more_than(user.scopes, session.role):
+            return back(403, t("This account holds a scope that only an administrator may change."))
+        try:
+            count = store.erase(name)
+        except (ProblemError, DocumentError, OSError) as error:
+            log.error("the app backups of %s could not be erased: %s", _log_safe(name), type(error).__name__)
+            return back(503, t("The app backups could not be erased. The log says more."))
+        log.info("the app backups of %s were erased from the pages (%d)", _log_safe(name), count)
+        if user is None:
+            return redirect("/app-backups?m=app_backups_erased", request)
+        if count:
+            admin.runtime.history.event("account_changed", name, f"app backups erased: {count}", actor=session.name)
+        return redirect(f"/accounts/{name}?m=app_backups_erased", request)
 
     @router.get("/messages/with/{account}")
     async def conversation_get(account: str, request: Request) -> Response:

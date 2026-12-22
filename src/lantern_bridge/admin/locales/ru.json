@@ -1090,7 +1090,7 @@
  "App backups are off.": "Копии приложений отключены.",
  "No app has sent a backup yet. A person starts it from the app, on their console.": "Ни одно приложение ещё не отправило копию. Каждый запускает копирование из приложения на своей консоли.",
  "The bridge keeps up to {kept} backups of {size} of each app on each console, {device} for a console and {account} for an account.": "Для каждого приложения на каждой консоли мост хранит до {kept} копий по {size}, но не больше {device} на консоль и {account} на учётную запись.",
- "A backup goes when its owner erases it, when newer ones replace it, or with its account. The bridge's own backup does not hold them.": "Копия исчезает, когда её стирает владелец, когда её заменяют более новые или вместе с учётной записью. В резервной копии самого моста их нет.",
+ "A backup goes when its owner or an operator erases it, when newer ones replace it, or with its account. The bridge's own backup does not hold them.": "Копия исчезает, когда её стирает владелец или оператор, когда её заменяют более новые или вместе с учётной записью. В резервной копии самого моста их нет.",
  "Accounts without app backups": "Учётные записи без копий приложений",
  "These accounts do not have the right to keep app backups here. Tick those you want to give it to. A device already paired never gains a right by itself, so it has to pair again.": "У этих учётных записей нет права хранить здесь копии приложений. Отметьте те, которым хотите его дать. Уже сопряжённое устройство само никогда не получает прав, поэтому его нужно сопрячь заново.",
  "Encrypted on the console: neither you nor the bridge can read them.": "Зашифрованы на консоли: ни вы, ни мост не можете их прочитать.",
@@ -1101,5 +1101,15 @@
  "Backups kept of each app on each console": "Сколько копий каждого приложения хранить на каждую консоль",
  "Space for one console (MiB)": "Место для одной консоли (МиБ)",
  "Space for one account (MiB)": "Место для одной учётной записи (МиБ)",
- "Backups kept for one account": "Сколько копий хранить для одной учётной записи"
+ "Backups kept for one account": "Сколько копий хранить для одной учётной записи",
+ "New: the consoles' apps can keep encrypted backups here. New accounts may use it; for those you already have, you choose.": "Новое: приложения на консолях могут хранить здесь зашифрованные копии. Новым учётным записям это разрешено; для уже имеющихся решаете вы.",
+ "Got it": "Понятно",
+ "The app backups of this account were erased.": "Копии приложений этой учётной записи стёрты.",
+ "The app backups could not be erased. The log says more.": "Не удалось стереть копии приложений. Подробности в журнале.",
+ "no such account any more": "такой учётной записи больше нет",
+ "Erase the app backups left by {name}? It cannot be undone.": "Стереть копии приложений, оставшиеся от {name}? Это нельзя отменить.",
+ "Backups without an account are kept: an account made again under the same name finds them.": "Копии без учётной записи сохраняются: запись, созданная снова под тем же именем, найдёт их.",
+ "Erase all the app backups of {name}, from every console? Neither you nor this person can bring them back. The account and its devices stay.": "Стереть все копии приложений {name} со всех консолей? Ни вы, ни этот человек не сможете их вернуть. Учётная запись и её устройства останутся.",
+ "Erase its app backups": "Стереть её копии приложений",
+ "An app whose backup is on can send a new one. To stop it, take the right away above.": "Приложение с включённым копированием может прислать новую копию. Чтобы это прекратить, снимите право выше."
 }

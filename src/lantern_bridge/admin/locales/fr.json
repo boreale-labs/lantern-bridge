@@ -1090,7 +1090,7 @@
  "App backups are off.": "Les sauvegardes d'apps sont désactivées.",
  "No app has sent a backup yet. A person starts it from the app, on their console.": "Aucune app n'a encore envoyé de sauvegarde. Chacun la lance depuis l'app, sur sa console.",
  "The bridge keeps up to {kept} backups of {size} of each app on each console, {device} for a console and {account} for an account.": "Le pont garde jusqu'à {kept} sauvegardes de {size} de chaque app sur chaque console, {device} pour une console et {account} pour un compte.",
- "A backup goes when its owner erases it, when newer ones replace it, or with its account. The bridge's own backup does not hold them.": "Une sauvegarde part quand son propriétaire l'efface, quand de plus récentes la remplacent, ou avec son compte. La sauvegarde du pont ne les contient pas.",
+ "A backup goes when its owner or an operator erases it, when newer ones replace it, or with its account. The bridge's own backup does not hold them.": "Une sauvegarde part quand son propriétaire ou un opérateur l'efface, quand de plus récentes la remplacent, ou avec son compte. La sauvegarde du pont ne les contient pas.",
  "Accounts without app backups": "Comptes sans sauvegardes d'apps",
  "These accounts do not have the right to keep app backups here. Tick those you want to give it to. A device already paired never gains a right by itself, so it has to pair again.": "Ces comptes n'ont pas le droit de garder des sauvegardes d'apps ici. Cochez ceux à qui vous voulez le donner. Un appareil déjà appairé ne gagne jamais un droit tout seul : il doit s'appairer de nouveau.",
  "Encrypted on the console: neither you nor the bridge can read them.": "Chiffrées sur la console : ni vous ni le pont ne pouvez les lire.",
@@ -1101,5 +1101,15 @@
  "Backups kept of each app on each console": "Sauvegardes gardées de chaque app sur chaque console",
  "Space for one console (MiB)": "Place pour une console (Mio)",
  "Space for one account (MiB)": "Place pour un compte (Mio)",
- "Backups kept for one account": "Sauvegardes gardées pour un compte"
+ "Backups kept for one account": "Sauvegardes gardées pour un compte",
+ "New: the consoles' apps can keep encrypted backups here. New accounts may use it; for those you already have, you choose.": "Nouveau : les apps des consoles peuvent garder des sauvegardes chiffrées ici. Les nouveaux comptes y ont droit ; pour ceux que vous avez déjà, vous choisissez.",
+ "Got it": "Compris",
+ "The app backups of this account were erased.": "Les sauvegardes d'apps de ce compte ont été effacées.",
+ "The app backups could not be erased. The log says more.": "Les sauvegardes d'apps n'ont pas pu être effacées. Le journal en dit plus.",
+ "no such account any more": "ce compte n'existe plus",
+ "Erase the app backups left by {name}? It cannot be undone.": "Effacer les sauvegardes d'apps laissées par {name} ? Cela ne s'annule pas.",
+ "Backups without an account are kept: an account made again under the same name finds them.": "Les sauvegardes sans compte sont gardées : un compte recréé sous le même nom les retrouve.",
+ "Erase all the app backups of {name}, from every console? Neither you nor this person can bring them back. The account and its devices stay.": "Effacer toutes les sauvegardes d'apps de {name}, de toutes les consoles ? Ni vous ni cette personne ne pourrez les retrouver. Le compte et ses appareils restent.",
+ "Erase its app backups": "Effacer ses sauvegardes d'apps",
+ "An app whose backup is on can send a new one. To stop it, take the right away above.": "Une app dont la sauvegarde est activée peut en envoyer une nouvelle. Pour l'arrêter, retirez le droit plus haut."
 }

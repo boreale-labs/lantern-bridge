@@ -426,7 +426,8 @@ source, sa première lecture et son premier jumelage. Ensuite :
   compte créé avant n'a pas ce droit tant que vous ne l'avez pas coché dans
   *Sauvegardes d'apps*, et ses appareils doivent ensuite se jumeler de
   nouveau. Sur la console, la personne doit encore activer la sauvegarde dans
-  l'app.
+  l'app. Après la mise à jour qui les apporte, la vue d'ensemble le dit
+  jusqu'à ce que vous appuyiez sur *Compris*.
 - **Limites.** `[app_backups]` contient `size_mib` (8, la plus grosse
   sauvegarde), `kept` (10 par app et par console : la plus ancienne s'en va),
   `device_mib` (128 pour une console), `account_mib` (256) et `account_kept`
@@ -437,11 +438,14 @@ source, sa première lecture et son premier jumelage. Ensuite :
   propriétaires; quand il n'en reste plus, les apps ne voient plus la
   fonction.
 - **Effacement et sauvegarde.** Supprimer un compte efface ses sauvegardes
-  d'apps. Elles sont dans le dossier `app-backups`, à côté des autres fichiers
-  du pont, et la sauvegarde du pont ne les contient pas : copiez ce dossier
-  vous-même, pont arrêté, si vous voulez les retrouver après une restauration
-  sur une nouvelle machine. Personne ne peut aider quelqu'un qui a perdu la
-  clé : seule son app l'a.
+  d'apps. Vous pouvez aussi les effacer toutes depuis la page du compte : le
+  compte et ses appareils restent. Ce que laisse un compte disparu (après une
+  restauration, par exemple) reste affiché dans *Sauvegardes d'apps*, où vous
+  l'effacez. Elles sont dans le dossier `app-backups`, à côté des autres
+  fichiers du pont, et la sauvegarde du pont ne les contient pas : copiez ce
+  dossier vous-même, pont arrêté, si vous voulez les retrouver après une
+  restauration sur une nouvelle machine. Personne ne peut aider quelqu'un qui
+  a perdu la clé : seule son app l'a.
 
 ## 7. Surveillance
 

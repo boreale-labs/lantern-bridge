@@ -429,7 +429,9 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
 - **Wer das darf.** Ein neues Konto mit der Vorgabe *Voll* oder *Kind*. Ein
   älteres Konto hat dieses Recht erst, wenn Sie es unter *App-Sicherungen*
   ankreuzen, und seine Geräte müssen danach erneut gekoppelt werden. Auf der
-  Konsole muss die Person die Sicherung außerdem in der App einschalten.
+  Konsole muss die Person die Sicherung außerdem in der App einschalten. Nach
+  dem Update, das sie bringt, weist die Übersicht darauf hin, bis Sie auf
+  *Verstanden* drücken.
 - **Grenzen.** `[app_backups]` enthält `size_mib` (8, die größte Sicherung),
   `kept` (10 je App und Konsole: die älteste fällt weg), `device_mib` (128 für
   eine Konsole), `account_mib` (256) und `account_kept` (200) für ein Konto.
@@ -438,11 +440,15 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   Die vorhandenen können ihre Besitzer weiterhin zurückholen und löschen; ist
   keine mehr da, sehen die Apps die Funktion nicht mehr.
 - **Löschen und Sicherung.** Wird ein Konto gelöscht, werden seine
-  App-Sicherungen gelöscht. Sie liegen im Ordner `app-backups` neben den
-  anderen Dateien der Bridge, und die Sicherung der Bridge enthält sie nicht:
-  Kopieren Sie diesen Ordner selbst, bei gestoppter Bridge, wenn Sie sie nach
-  einer Wiederherstellung auf einem neuen Rechner brauchen. Wer den Schlüssel
-  verloren hat, dem kann niemand helfen: Nur die App hat ihn.
+  App-Sicherungen gelöscht. Sie können sie auch alle auf der Seite des Kontos
+  löschen: Das Konto und seine Geräte bleiben. Was ein verschwundenes Konto
+  hinterlässt (etwa nach einer Wiederherstellung), bleibt unter
+  *App-Sicherungen* aufgeführt, und Sie löschen es dort. Sie liegen im Ordner
+  `app-backups` neben den anderen Dateien der Bridge, und die Sicherung der
+  Bridge enthält sie nicht: Kopieren Sie diesen Ordner selbst, bei gestoppter
+  Bridge, wenn Sie sie nach einer Wiederherstellung auf einem neuen Rechner
+  brauchen. Wer den Schlüssel verloren hat, dem kann niemand helfen: Nur die
+  App hat ihn.
 
 ## 7. Überwachen
 

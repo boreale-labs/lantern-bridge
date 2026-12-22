@@ -53,6 +53,13 @@
 {% if app_backups %}
 <h2 id="app-backups">{{ _("App backups") }}</h2>
 {% set by_device = true %}{% include "_app_backups.html" %}
+{% if editable %}
+<form method="post" action="/admin/app-backups/erase">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <button class="danger" name="user" value="{{ account.name }}" data-confirm="{{ _('Erase all the app backups of {name}, from every console? Neither you nor this person can bring them back. The account and its devices stay.', name=account.name) }}">{{ _("Erase its app backups") }}</button>
+  <p class="dim small">{{ _("An app whose backup is on can send a new one. To stop it, take the right away above.") }}</p>
+</form>
+{% endif %}
 {% endif %}
 <h2>{{ _("Open invitations") }}</h2>
 <div class="scroll"><table>

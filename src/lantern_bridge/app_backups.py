@@ -135,6 +135,13 @@ class BridgeAppBackups(FileAppBackups):
         except (ProblemError, DocumentError, OSError) as error:
             log.error("the apps' backups of a deleted account are still in %s: %s", FOLDER, type(error).__name__)
 
+    def erase(self, user: str) -> int:
+        """Erases all an account keeps, and says how many. Raises when the disk or a newer index refuses."""
+        with self._lock:
+            count = len(self.backups(user))
+            super().forget(user)
+        return count
+
     # -- for the pages ---------------------------------------------------------------------------
 
     def held(self) -> list[Held]:

@@ -406,7 +406,8 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
 - **Quem pode.** Uma conta nova com o perfil *Completo* ou *Criança*. Uma
   conta anterior não tem esta permissão até a assinalar em *Cópias de apps*, e
   os seus dispositivos têm depois de ser emparelhados de novo. Na consola, a
-  pessoa ainda tem de ativar a cópia na aplicação.
+  pessoa ainda tem de ativar a cópia na aplicação. Depois da atualização que
+  as traz, a vista geral di-lo até carregar em *Percebi*.
 - **Limites.** `[app_backups]` contém `size_mib` (8, a maior cópia), `kept`
   (10 por aplicação e por consola: a mais antiga sai), `device_mib` (128 para
   uma consola), `account_mib` (256) e `account_kept` (200) para uma conta.
@@ -415,8 +416,11 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   proprietários ainda podem recuperar e apagar as que existem; quando não
   resta nenhuma, as aplicações deixam de ver a função.
 - **Apagar e cópia de segurança.** Eliminar uma conta apaga as suas cópias de
-  apps. Estão na pasta `app-backups`, ao lado dos outros ficheiros da ponte, e
-  a cópia de segurança da ponte não as contém: copie essa pasta, com a ponte
+  apps. Também pode apagá-las todas na página da conta: a conta e os seus
+  dispositivos ficam. O que uma conta desaparecida deixa (depois de um
+  restauro, por exemplo) continua listado em *Cópias de apps*, onde o apaga.
+  Estão na pasta `app-backups`, ao lado dos outros ficheiros da ponte, e a
+  cópia de segurança da ponte não as contém: copie essa pasta, com a ponte
   parada, se as quiser depois de um restauro numa máquina nova. Ninguém pode
   ajudar quem perdeu a chave: só a aplicação a tem.
 

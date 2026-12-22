@@ -381,7 +381,8 @@ and its first pairing. Then:
 - **Who may.** A new account with the *Full* or *Child* preset. An account
   made before has no such right until you tick it in *App backups*, and its
   devices then have to pair again. On the console, the person still has to
-  turn it on in the app.
+  turn it on in the app. After the update that brings them, the overview says
+  so until you press *Got it*.
 - **Limits.** `[app_backups]` holds `size_mib` (8, the largest backup), `kept`
   (10 of each app on each console: the oldest goes), `device_mib` (128 for one
   console), `account_mib` (256) and `account_kept` (200) for one account. Past
@@ -389,11 +390,14 @@ and its first pairing. Then:
 - **Turning them off.** With `enabled = false`, no new backup is taken. Those
   kept can still be taken back and erased by their owners; once none is left,
   the apps no longer see the feature.
-- **Erasing and backup.** Deleting an account erases its app backups. They are
-  in the `app-backups` folder, beside the bridge's other files, and the
-  bridge's own backup does not hold them: copy that folder yourself, with the
-  bridge stopped, if you want them after a restore on a new machine. Nobody
-  can help a person who lost the key: only their app has it.
+- **Erasing and backup.** Deleting an account erases its app backups. You can
+  also erase them all from the account's page: the account and its devices
+  stay. What an account left when it vanished (after a restore, for example)
+  stays listed in *App backups*, and you erase it there. They are in the
+  `app-backups` folder, beside the bridge's other files, and the bridge's own
+  backup does not hold them: copy that folder yourself, with the bridge
+  stopped, if you want them after a restore on a new machine. Nobody can help
+  a person who lost the key: only their app has it.
 
 ## 7. Watching it
 

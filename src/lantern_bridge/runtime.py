@@ -38,6 +38,7 @@ from lantern_bridge.index_check import EVERY, open_sound, problems
 from lantern_bridge.library import Projection
 from lantern_bridge.messages import BridgeMessages
 from lantern_bridge.mqtt import Publisher
+from lantern_bridge.news import News
 from lantern_bridge.notify import Notifier
 from lantern_bridge.nup import NupError, NupInfo, is_nup, read_nup
 from lantern_bridge.pulse import Pulse
@@ -158,6 +159,7 @@ class Runtime:
         #: What was seen of the shops' certificates; the application's own, so that it outlives a reload.
         self.certificates = certificates or Guard()
         self.state_dir = state_dir
+        self.news = News(state_dir, first=not (state_dir / "index.sqlite3").exists())
         self.index, self.index_aside = open_sound(state_dir / "index.sqlite3")
         package_facts.STORE = package_facts.Store(state_dir / "packages.sqlite3")
         self.associations = associations.STORE = associations.Store(state_dir / "associations.json")

@@ -397,7 +397,8 @@ primeira leitura e pelo primeiro pareamento. Depois:
 - **Quem pode.** Uma conta nova com o perfil *Completo* ou *Criança*. Uma
   conta anterior não tem essa permissão até você marcá-la em *Backups de
   apps*, e depois os dispositivos dela precisam ser pareados de novo. No
-  console, a pessoa ainda precisa ativar o backup no app.
+  console, a pessoa ainda precisa ativar o backup no app. Depois da
+  atualização que os traz, a visão geral avisa até você clicar em *Entendi*.
 - **Limites.** `[app_backups]` contém `size_mib` (8, o maior backup), `kept`
   (10 por app e por console: o mais antigo sai), `device_mib` (128 para um
   console), `account_mib` (256) e `account_kept` (200) para uma conta. Acima
@@ -405,7 +406,10 @@ primeira leitura e pelo primeiro pareamento. Depois:
 - **Desativar.** Com `enabled = false`, nenhum backup novo é aceito. Os donos
   ainda podem recuperar e apagar os que existem; quando não resta nenhum, os
   apps deixam de ver a função.
-- **Exclusão e backup.** Excluir uma conta apaga os backups de apps dela. Eles
+- **Exclusão e backup.** Excluir uma conta apaga os backups de apps dela. Você
+  também pode apagar todos na página da conta: a conta e os dispositivos
+  ficam. O que uma conta desaparecida deixa (depois de uma restauração, por
+  exemplo) continua listado em *Backups de apps*, onde você o apaga. Eles
   ficam na pasta `app-backups`, ao lado dos outros arquivos da ponte, e o
   backup da ponte não os contém: copie essa pasta você mesmo, com a ponte
   parada, se quiser tê-los depois de uma restauração em uma máquina nova.
