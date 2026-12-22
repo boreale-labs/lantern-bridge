@@ -149,5 +149,8 @@
   "shots_events": "Registro: o que aconteceu com a ponte, do mais recente para o mais antigo, com filtros e exportação.",
   "shots_config": "Configurações: cada opção do arquivo de configuração, por seções, com busca.",
   "shots_phone_overview": "No celular: a visão geral, em uma só coluna.",
-  "shots_phone_library": "No celular: a biblioteca, com os filtros empilhados."
+  "shots_phone_library": "No celular: a biblioteca, com os filtros empilhados.",
+  "ops_title": "Operar a ponte",
+  "ops_description": "Como executar a ponte em produção: instalação reforçada, cópias de segurança e restauração, o índice, as fontes que deixam de responder, as atualizações e o acesso às páginas.",
+  "ops_link": "Como operá-la: o guia de operação"
 }
