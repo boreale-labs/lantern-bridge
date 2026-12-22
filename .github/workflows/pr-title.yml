@@ -1,0 +1,25 @@
+# Pull requests are squash-merged, so the title becomes the commit
+# release-please reads: it must be a Conventional Commit with a scope
+# (feat(folder): …, fix(web): …).
+name: pr-title
+
+on:
+  pull_request:
+    types: [ opened, edited, synchronize, reopened ]
+
+permissions:
+  pull-requests: read
+
+# `opened` and `edited` often come together: only the newest check of a pull
+# request runs.
+concurrency:
+  group: pr-title-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  conventional-title:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      # The types and the scope are the organisation's.
+      - uses: boreale-labs/.github/.github/actions/pr-title@4d54434b6147c3b9073f744654766576316976db

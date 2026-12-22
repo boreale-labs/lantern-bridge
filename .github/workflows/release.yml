@@ -133,6 +133,12 @@ jobs:
         with:
           name: release-python
           path: dist
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG }}
+          path: source
+          persist-credentials: false
+          sparse-checkout: .github/release-notes
       - name: SHA256SUMS
         working-directory: dist
         run: |
@@ -174,6 +180,19 @@ jobs:
             cat dist/SHA256SUMS
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      # The summary written by hand (.github/release-notes/X.Y.Z.md), when there
+      # is one, above release-please's lists; once, even when run again
+      - name: The summary on the release page
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          summary="source/.github/release-notes/$VERSION.md"
+          if [ ! -f "$summary" ]; then echo "No $summary: the page keeps the lists alone."; exit 0; fi
+          gh release view "$TAG" --json body --jq .body > "$RUNNER_TEMP/body.md"
+          if grep -qF '<!-- summary -->' "$RUNNER_TEMP/body.md"; then echo "The summary is already there."; exit 0; fi
+          { echo '<!-- summary -->'; cat "$summary"; echo; cat "$RUNNER_TEMP/body.md"; } > "$RUNNER_TEMP/notes.md"
+          gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
 
   # PyPI, by trusted publishing: PyPI trusts this workflow, in the pypi
   # environment, of this repository (RELEASING.md). Only when the repository's
