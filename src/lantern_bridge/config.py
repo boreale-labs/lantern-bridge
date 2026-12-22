@@ -311,6 +311,8 @@ APP_BACKUP_LIMITS = {
 
 #: What a console may say of itself (Lantern spec § 5.10); the bridge asks for all of it unless told otherwise.
 TELEMETRY_SECTIONS = ("system", "apps", "homebrew", "play")
+#: How long a console's history may be kept, in days; 0 keeps it without an end.
+HISTORY_DAYS = (90, 730)
 
 
 @dataclass(slots=True)
@@ -320,11 +322,20 @@ class TelemetryPlan:
     enabled: bool = True  # false: nothing is taken any more; what is kept can still be erased
     sections: tuple[str, ...] = TELEMETRY_SECTIONS  # a section taken out is erased at once
     days: int = 180  # without news of a console, before what it sent is erased
+    history: bool = True  # whether a person may also have what changed on their console kept; false erases it
+    history_days: int = 365  # how long; 0: without an end, and then `days` does not erase that console either
     # Everything this version does not know, kept to be written back.
     extra: dict[str, Any] = field(default_factory=dict, repr=False)
 
     def table(self) -> dict[str, Any]:
-        return {**self.extra, "enabled": self.enabled, "sections": list(self.sections), "days": self.days}
+        return {
+            **self.extra,
+            "enabled": self.enabled,
+            "sections": list(self.sections),
+            "days": self.days,
+            "history": self.history,
+            "history_days": self.history_days,
+        }
 
 
 @dataclass(slots=True)
@@ -420,8 +431,16 @@ def parse_telemetry(raw: object) -> TelemetryPlan:
     days = raw.get("days", TelemetryPlan().days)
     if isinstance(days, bool) or not isinstance(days, int) or not 30 <= days <= 366:
         raise ConfigError("`telemetry.days` must be a number from 30 to 366")
-    extra = {k: v for k, v in raw.items() if k not in ("enabled", "sections", "days")}
-    return TelemetryPlan(enabled, tuple(s for s in TELEMETRY_SECTIONS if s in sections), days, extra)
+    history = raw.get("history", True)
+    if not isinstance(history, bool):
+        raise ConfigError("`telemetry.history` must be true or false")
+    kept, (least, most) = raw.get("history_days", TelemetryPlan().history_days), HISTORY_DAYS
+    if isinstance(kept, bool) or not isinstance(kept, int) or not (kept == 0 or least <= kept <= most):
+        raise ConfigError(f"`telemetry.history_days` must be a number from {least} to {most}, or 0 for no end")
+    extra = {k: v for k, v in raw.items() if k not in ("enabled", "sections", "days", "history", "history_days")}
+    return TelemetryPlan(
+        enabled, tuple(s for s in TELEMETRY_SECTIONS if s in sections), days, history, kept, extra=extra
+    )
 
 
 def parse_account_pages(raw: object) -> AccountPages:

@@ -62,6 +62,14 @@
   <p>{% for s in ("system", "apps", "homebrew", "play") %}<label class="check"><input type="checkbox" name="telemetry_{{ s }}"{% if s in file.telemetry.sections %} checked{% endif %}> {{ _({"system": "System", "apps": "Games", "homebrew": "Homebrew", "play": "Play time"}[s]) }}</label> {% endfor %}</p>
   <p class="dim small">{{ _("What you untick is erased at once for every console. Turned off, nothing new is taken; what is kept can still be erased, by its owners or from the Telemetry page.") }}</p>
   <p><label>{{ _("Days without news before a console's telemetry is erased") }} <input name="telemetry_days" type="number" min="30" max="366" step="1" value="{{ file.telemetry.days }}" required></label></p>
+  <p><label class="check"><input type="checkbox" name="telemetry_history"{% if file.telemetry.history %} checked{% endif %}> {{ _("People may also have the history of their console kept: what changed, by day, and the time played by week") }}</label></p>
+  <p><label>{{ _("How long a history is kept") }} <select name="telemetry_history_days">
+    {% for days, months in history_spans.items() %}<option value="{{ days }}"{% if days == file.telemetry.history_days %} selected{% endif %}>{{ _("{count} months", count=months) }}</option>
+    {% endfor %}{% if file.telemetry.history_days and file.telemetry.history_days not in history_spans %}<option value="{{ file.telemetry.history_days }}" selected>{{ _("{count} days", count=file.telemetry.history_days) }}</option>
+    {% endif %}<option value="0"{% if file.telemetry.history_days == 0 %} selected{% endif %}>{{ _("Without an end") }}</option>
+  </select></label></p>
+  <p class="dim small">{{ _("Made shorter, what is older is erased at once; turned off, or with telemetry off, every history is. Made longer, the old duration stays for each person until they agree to the new one. Without an end, a console without news is not erased either: it stays until its owner stops it.") }}</p>
+  {% if histories_kept and histories_kept[0] %}<p class="dim small">{{ _("Histories kept now: {count}, {size} in all.", count=histories_kept[0], size=histories_kept[1] | size) }}</p>{% endif %}
   </fieldset>
   <fieldset class="group" id="integrations"><legend>{{ _("Integrations") }}</legend>
   <p><label class="check"><input type="checkbox" name="atlas"{% if file.atlas %} checked{% endif %}> {{ _("Atlas: fill in genres, developer, publisher, release date, players and tags (the bridge fetches one public file once a day)") }}</label></p>

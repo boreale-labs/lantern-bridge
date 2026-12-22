@@ -453,6 +453,17 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   viene cancellata per tutte le console) e `days` (180 per impostazione
   predefinita, da 30 a 366: ciò che una console ha inviato è cancellato
   trascorso questo tempo dal suo ultimo invio).
+- **La cronologia di una console.** Una persona può anche scegliere, nell'app,
+  di far conservare la cronologia della sua console: ogni modifica del
+  sistema, dei giochi e degli homebrew, con la data in cui questo server l'ha
+  saputa, e il tempo di gioco per settimana oltre le 12 settimane che un'app
+  invia. Lei la vede nella pagina della console, la persona in
+  `/account/telemetry`. `history = false` non la propone più e cancella tutte
+  le cronologie. `history_days` è la sua durata: 365 per impostazione
+  predefinita, da 90 a 730, oppure `0` senza scadenza; in tal caso neppure una
+  console che tace viene cancellata dopo `days`. Una durata più breve cancella
+  subito; una più lunga attende che ogni persona la accetti. Disattivare la
+  telemetria cancella anche le cronologie.
 - **Disattivarla.** Con `enabled = false`, a nessuna console viene chiesto
   nulla e nulla di nuovo viene accettato. Ciò che era conservato non le viene
   più mostrato; i proprietari possono ancora cancellarlo, e un amministratore

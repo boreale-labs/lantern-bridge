@@ -5,6 +5,11 @@
 <h1>{{ sheet.user }} · {{ sheet.device }}</h1>
 <p class="lede">{{ _("What this console said last, which its user agreed to show you.") }}</p>
 {% include "_telemetry.html" %}
+{% if history %}
+<h2 id="history">{{ _("History") }}</h2>
+<p class="muted">{{ _("Its user chose to have the history of this console kept, since {day}. They can stop it at any time, which erases it.", day=history.since) }}</p>
+{% include "_history.html" %}
+{% endif %}
 <h2>{{ _("Sent by") }}</h2>
 <div class="scroll"><table>
   <thead><tr><th>{{ _("App") }}</th><th>{{ _("Device") }}</th><th>{{ _("What") }}</th><th>{{ _("Received") }}</th></tr></thead>
@@ -13,6 +18,7 @@
   {% endfor %}
   </tbody>
 </table></div>
-<p class="dim small">{{ _("Kept until its owner stops it, the device is revoked, the account is deleted, or {days} days pass without news. The bridge's own backup does not hold it.", days=days) }}</p>
+{% if endless %}<p class="dim small">{{ _("Kept without an end, as its user was told: until they stop it, the device is revoked or the account is deleted. The bridge's own backup does not hold it.") }}</p>
+{% else %}<p class="dim small">{{ _("Kept until its owner stops it, the device is revoked, the account is deleted, or {days} days pass without news. The bridge's own backup does not hold it.", days=days) }}</p>{% endif %}
 {% if writes and can("/admin/messages/with/" ~ sheet.user) %}<p><a class="button" href="/admin/messages/with/{{ sheet.user }}">{{ _("Write to {name}", name=sheet.user) }}</a></p>{% endif %}
 {% endblock %}

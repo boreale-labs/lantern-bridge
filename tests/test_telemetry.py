@@ -137,9 +137,9 @@ def test_the_page_writes_the_settings(tmp_path: Path) -> None:
 def test_only_the_use_the_bridge_makes_is_announced(tmp_path: Path) -> None:
     console = _full(_bridge(tmp_path))
     family, said = _offer(console)
-    assert family == 1 and said == {"sections": ["system", "apps", "homebrew", "play"], "uses": ["view"]}
+    assert family == 1 and said == {"sections": ["system", "apps", "homebrew", "play"], "uses": ["view", "history"]}
     limits = console.get("/.well-known/lantern").json()["limits"]
-    assert limits["telemetry_days"] == 180 and "telemetry_history_days" not in limits
+    assert limits["telemetry_days"] == 180 and limits["telemetry_history_days"] == 365
     refused = console.put(f"{API}/{CONSOLE}/{SHELF}?platform=switch", json={**_document(), "uses": ["statistics"]})
     assert refused.status_code == 403 and _kept(console) == []
 

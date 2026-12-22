@@ -53,6 +53,14 @@ NEWS = (
         "Telemetry",
         lambda config: config.telemetry.enabled,
     ),
+    New(
+        "telemetry_history",
+        "New: people can also choose to have the history of their console kept: what changed, by day. It is on, for "
+        "12 months. You can change that or turn it off in the settings.",
+        "/admin/telemetry",
+        "Telemetry",
+        lambda config: config.telemetry.enabled and config.telemetry.history,
+    ),
 )
 
 

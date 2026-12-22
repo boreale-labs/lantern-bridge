@@ -142,7 +142,7 @@
   "acc_appbk_t": "Copias de apps cifradas",
   "acc_appbk_x": "Las apps de las consolas guardan en su servidor una copia de sus ajustes y de su actividad, cifrada en la consola. Usted ve su tamaño y su fecha, nunca su contenido; su propietario la recupera o la borra.",
   "acc_tel_t": "Lo que dicen las consolas, con acuerdo",
-  "acc_tel_x": "Una consola puede decirle a su servidor su sistema, sus juegos, su homebrew y su tiempo de juego. La app pregunta antes, y la persona ve, detiene y borra lo enviado.",
+  "acc_tel_x": "Una consola puede decirle a su servidor su sistema, sus juegos, su homebrew y su tiempo de juego. La app pregunta antes, y la persona ve, detiene y borra lo enviado. Si así lo elige, su servidor guarda también el historial de los cambios.",
   "acc_consoles_t": "Una página para cada consola",
   "acc_consoles_x": "Póngale un nombre, quítele derechos, fíjele un límite de edad propio, suspéndala un tiempo o revóquela. Cuando una consola se vincula, compare la huella de su clave con la que muestra la consola antes de aprobar.",
   "acc_signin_t": "Su propio inicio de sesión",
