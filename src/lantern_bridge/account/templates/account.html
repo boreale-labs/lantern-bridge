@@ -14,6 +14,7 @@
   <details><summary>{{ _("Rights") }}</summary>
     <ul>{% for s in d.scopes %}<li>{{ _(words[s]) if s in words else s }}</li>{% endfor %}</ul>
   </details>
+  {% if unread is not none and "messages" in account.scopes and "messages" not in d.scopes %}<p class="dim small">{{ _("This device does not show your messages: sign it out, then pair it again, to add them.") }}</p>{% endif %}
   <details><summary>{{ _("Rename") }}</summary>
     <form method="post" action="/account/devices/{{ d.id }}/rename" class="row">
       <input type="hidden" name="csrf" value="{{ session.csrf }}">

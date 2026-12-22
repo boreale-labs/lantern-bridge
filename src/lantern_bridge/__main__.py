@@ -157,7 +157,7 @@ def _invite(args: argparse.Namespace) -> int:
         print("lantern-bridge: --devices and --hours are at least 1", file=sys.stderr)
         return 1
     accounts_file = args.config.resolve().parent / "accounts.sqlite3"
-    scopes = SCOPES if args.admin else ("library", "saves", "cheats", "requests", "sync.read", "sync.write")
+    scopes = SCOPES if args.admin else ("library", "saves", "cheats", "requests", "sync.read", "sync.write", "messages")
     with SqliteAccounts(accounts_file) as accounts:
         user = accounts.user(args.user) or accounts.create_user(args.user, scopes)
         expires = utc(datetime.now(UTC) + timedelta(hours=args.hours))

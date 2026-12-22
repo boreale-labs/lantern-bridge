@@ -1,0 +1,267 @@
+# SPDX-FileCopyrightText: 2026 JigSawFr
+# SPDX-License-Identifier: MIT
+"""The messages between an account and whoever runs the server (Lantern spec § 5.9), as the bridge keeps them.
+
+The SDK does the protocol and its store (``messages.sqlite3``); this adds what a bridge needs around it: which
+conversations wait for an answer, a word to the operators when a person writes (never the text), and the erasing of
+what is too old even when nobody reads anything.
+
+``messages-handled.json`` (0600, ``schema`` 1) remembers the last message an operator settled without answering. A
+file of a newer schema is read as absent and never written over. Neither file is in the backup.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import json
+import logging
+import os
+import sqlite3
+import threading
+import time
+from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from lantern.models import RatingCap
+from lantern.server import LanternApp, ServerRequest, SqliteMessages
+from lantern.server.accounts import utc
+from lantern.server.http import ProblemError
+from lantern.server.library import Account
+from lantern.server.messages import StoredMessage
+from lantern.server.sqlite_messages import MessagesSchemaError
+
+log = logging.getLogger("lantern_bridge.messages")
+
+FILE = "messages.sqlite3"
+HANDLED = "messages-handled.json"
+SCHEMA = 1
+#: One account that writes several messages in a row is announced once in this many seconds.
+QUIET = 600.0
+_TIDY = 3600.0
+_FRESH = 30.0  # another process (the command line) may delete an account: the summary is not older than this
+
+
+@dataclass(frozen=True, slots=True)
+class Conversation:
+    user: str
+    last: StoredMessage
+    count: int
+    waiting: bool  # its last message is the person's, and no operator settled it
+
+
+class BridgeMessages(SqliteMessages):
+    def __init__(self, state_dir: Path) -> None:
+        super().__init__(state_dir / FILE)
+        self._handled_path = state_dir / HANDLED
+        self._lock = threading.RLock()
+        self._handled = self._read()
+        self._told: dict[str, float] = {}
+        self._summary: list[Conversation] | None = None
+        self._summed = 0.0
+        self._tidied: float | None = None
+        #: Called with (account, device) when a person writes, from a thread of its own: what listens may be slow.
+        self.wrote: Callable[[str, str], None] | None = None
+        self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="lantern-bridge-messages")
+
+    def close(self) -> None:
+        self._pool.shutdown(wait=True)
+        super().close()
+
+    # -- what was settled without an answer ------------------------------------------
+
+    def _read(self) -> dict[str, Any] | None:
+        """The file's document; None when it must not be written over."""
+        try:
+            data = json.loads(self._handled_path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return {"schema": SCHEMA, "handled": {}}
+        except (OSError, ValueError) as error:
+            log.warning("%s cannot be read (%s): it is left as it is", HANDLED, type(error).__name__)
+            return None
+        schema = data.get("schema") if isinstance(data, dict) else None
+        if isinstance(schema, bool) or not isinstance(schema, int) or not 1 <= schema <= SCHEMA:
+            log.warning("%s is of another version: it is left as it is", HANDLED)
+            return None
+        if not isinstance(data.get("handled"), dict):
+            data["handled"] = {}
+        return dict(data)
+
+    def _write(self) -> None:
+        tmp = self._handled_path.with_name(f".{HANDLED}.tmp")
+        try:
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                json.dump(self._handled, handle, indent=2)
+            tmp.replace(self._handled_path)
+        except OSError as error:
+            log.warning("%s could not be written: %s", HANDLED, type(error).__name__)
+        finally:
+            with contextlib.suppress(OSError):
+                tmp.unlink(missing_ok=True)
+
+    def settle(self, user: str, message_id: str) -> None:
+        """Nothing to answer up to this message: the conversation no longer waits, until the person writes again."""
+        with self._lock:
+            if self._handled is not None:
+                self._handled["handled"][user] = message_id
+                self._write()
+            self._summary = None
+
+    # -- the conversations ---------------------------------------------------------------
+
+    def conversations(self) -> list[Conversation]:
+        """One line for each account that has messages, those that wait first, then the latest."""
+        with self._lock:
+            if self._summary is None or time.monotonic() - self._summed > _FRESH:
+                last: dict[str, StoredMessage] = {}
+                count: dict[str, int] = {}
+                for message in self.every():
+                    if message.user is not None:
+                        last[message.user] = message
+                        count[message.user] = count.get(message.user, 0) + 1
+                settled = self._handled["handled"] if self._handled is not None else {}
+                found = [
+                    Conversation(user, m, count[user], m.sender == "account" and settled.get(user) != m.id)
+                    for user, m in last.items()
+                ]
+                self._summary = sorted(found, key=lambda c: (not c.waiting, -c.last.seq))
+                self._summed = time.monotonic()
+            return self._summary
+
+    def waiting(self) -> int:
+        return sum(1 for c in self.conversations() if c.waiting)
+
+    # -- the store, whatever writes to it (a device, an admin app, the pages) ----------------
+
+    def add(self, message: StoredMessage, to: Sequence[str] = ()) -> StoredMessage:
+        kept = super().add(message, to)
+        if kept.id != message.id:  # the same one, sent again
+            return kept
+        with self._lock:
+            self._summary = None
+            user, now = kept.user, time.monotonic()
+            if user is None:
+                return kept
+            if kept.sender == "server":
+                self._told.pop(user, None)  # answered: what the person writes next is news
+                return kept
+            told = self._told.get(user)
+            if self.wrote is None or (told is not None and now - told < QUIET):
+                return kept
+            self._told[user] = now
+        self._pool.submit(self._tell, user, kept.device or "")
+        return kept
+
+    def _tell(self, user: str, device: str) -> None:
+        try:
+            if self.wrote is not None:
+                self.wrote(user, device)
+        except Exception:
+            log.exception("the operators could not be told of a message")
+
+    def trim(self, user: str | None, kept: int) -> None:
+        super().trim(user, kept)
+        with self._lock:
+            self._summary = None
+
+    def purge(self, until: str, now: str) -> None:
+        super().purge(until, now)
+        with self._lock:
+            self._summary = None
+
+    def forget(self, user: str) -> None:
+        super().forget(user)
+        with self._lock:
+            self._told.pop(user, None)
+            self._summary = None
+            if self._handled is not None and self._handled["handled"].pop(user, None) is not None:
+                self._write()
+
+    def tidy(self, days: int) -> None:
+        """Erases what is too old (once an hour at most), also while messages are off or nobody reads them."""
+        now = time.monotonic()
+        if self._tidied is not None and now - self._tidied < _TIDY:
+            return
+        self._tidied = now
+        self.purge(utc(datetime.now(UTC) - timedelta(days=days)), utc())
+
+
+PER_PAGE = 50
+
+
+@dataclass(frozen=True, slots=True)
+class Desk:
+    """The routes of § 5.9 as the bridge's own pages call them, for a caller whose session the page checked: the
+    same text rules, limits, events and age limit as for a device, with no token."""
+
+    lantern: LanternApp
+    account: Account
+
+    @classmethod
+    def of(cls, lantern: LanternApp, user: str, scopes: Sequence[str], cap: RatingCap | None) -> Desk:
+        """The account's own side, with its rights and its age limit."""
+        return cls(lantern, Account(scopes=frozenset(scopes), name=user, rating_cap=cap))
+
+    @classmethod
+    def operators(cls, lantern: LanternApp) -> Desk:
+        return cls(lantern, Account(scopes=frozenset({"admin", "library"}), name=""))
+
+    def page(self, user: str | None = None, cursor: str = "") -> dict[str, Any]:
+        """Messages, the newest first; `user`: the conversation an operator reads. A cursor of no page (an old
+        link) starts from the newest."""
+        query = {"page_size": str(PER_PAGE)}
+        if user is not None:
+            query["user"] = user
+        if cursor:
+            with contextlib.suppress(ProblemError):
+                return self._page({**query, "cursor": cursor})
+        return self._page(query)
+
+    def _page(self, query: dict[str, str]) -> dict[str, Any]:
+        route = self.lantern.h_admin_messages if "admin" in self.account.scopes else self.lantern.h_messages
+        return dict(json.loads(b"".join(route(ServerRequest("GET", "/", query), self.account, ()).iter_body())))
+
+    def write(self, body: str, client_id: str) -> None:
+        """ProblemError as the route answers: 400 for a text that is not one, 413 too long, 429 too many."""
+        document = json.dumps({"schema": 1, "client_id": client_id, "body": body}).encode()
+        self.lantern.h_messages(ServerRequest("POST", "/", body=document), self.account, ())
+
+    def read(self, message_id: str) -> None:
+        document = json.dumps({"schema": 1, "up_to": message_id}).encode()
+        with contextlib.suppress(ProblemError):  # erased meanwhile
+            self.lantern.h_messages_read(ServerRequest("POST", "/", body=document), self.account, ())
+
+    def remove(self, message_id: str) -> None:
+        with contextlib.suppress(ProblemError):  # already gone
+            self.lantern.h_message_delete(ServerRequest("DELETE", "/"), self.account, (message_id,))
+
+
+def typed(text: str) -> str:
+    """What a form sends, as a message holds it: its line ends are CR LF, a message's are LF."""
+    return text.replace("\r\n", "\n").replace("\r", "\n").strip()
+
+
+def refusal(error: ProblemError) -> str:
+    """Why a message was not taken, as one of the fixed texts of the pages."""
+    if error.status == 413:
+        return "The message is too long."
+    if error.status == 429:
+        return "Too many messages: wait a little before writing again."
+    if error.status == 409:
+        return "This form was already sent: open the page again before writing another message."
+    return "Write a message: plain text, not empty."
+
+
+def open_messages(state_dir: Path) -> BridgeMessages | None:
+    """The messages' store; None, and the file left alone, when a newer bridge wrote it or it cannot be read."""
+    try:
+        return BridgeMessages(state_dir)
+    except MessagesSchemaError as error:
+        log.warning("messages are off: %s", error)
+    except (OSError, sqlite3.Error) as error:
+        log.warning("messages are off: %s cannot be used (%s)", FILE, type(error).__name__)
+    return None

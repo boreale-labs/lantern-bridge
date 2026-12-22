@@ -9,6 +9,7 @@ import logging
 import os
 import random
 import shutil
+import sqlite3
 import threading
 import time
 from collections import deque
@@ -32,6 +33,7 @@ from lantern_bridge.hashing import hash_many, scan_packages, workers
 from lantern_bridge.history import History
 from lantern_bridge.index_check import EVERY, open_sound, problems
 from lantern_bridge.library import Projection
+from lantern_bridge.messages import BridgeMessages
 from lantern_bridge.mqtt import Publisher
 from lantern_bridge.notify import Notifier
 from lantern_bridge.nup import NupError, NupInfo, identify_row, read_nup
@@ -193,6 +195,9 @@ class Runtime:
         self.pulse = Pulse()  # what the pages' live blocks wait on
         self.history.listeners.append(lambda _event: self.pulse.bump())
         self.traffic = Traffic(history=self.history, pulse=self.pulse)
+        #: Set by the application: the conversations with the accounts (None: off), and what erases the old ones.
+        self.messages: BridgeMessages | None = None
+        self.tidy: Callable[[], None] | None = None
         self.stats = Stats(sources={source.id: SourceState() for source in config.sources})
         # The first AeroFoil of the configuration keeps the saves, cheats and requests.
         self.ledger: Ledger | None = None
@@ -471,6 +476,11 @@ class Runtime:
 
     def cycle(self, batch: int = 20, *, scan: bool = True) -> int:
         """One pass: scan the sources (unless `scan` is off), hash a batch, refresh the library."""
+        if self.tidy is not None:
+            try:
+                self.tidy()
+            except sqlite3.Error as error:
+                log.warning("the old messages could not be erased: %s", type(error).__name__)
         self._scan_shops()
         for source, root in self.roots.items() if scan else ():
             state = self.stats.sources.setdefault(source, SourceState())

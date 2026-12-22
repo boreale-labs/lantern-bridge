@@ -230,7 +230,7 @@
   };
   // What shows up while the page is open is said where the eyes are: a toast, once, when a count grows.
   const announce = (badges, was) => {
-    for (const key of ["overview", "pairings", "sources", "tasks"]) {
+    for (const key of ["overview", "pairings", "messages", "sources", "tasks"]) {
       const now = badges[key], text = say(`t${key[0].toUpperCase()}${key.slice(1)}`);
       if (now && now.level !== "info" && text && (!was[key] || now.n > was[key].n || was[key].level === "info")) toast(text, now.level === "bad" ? "bad" : "wait", `/admin/${key === "overview" ? "" : key === "tasks" ? "tasks" : key}`);
     }
@@ -247,7 +247,7 @@
     if (before !== null && alertsOn() && navigator.serviceWorker) {
       let texts = {};
       try { texts = JSON.parse(store(TEXTS) || "{}"); } catch (_) { /* skipped */ }
-      for (const key of ["overview", "pairings", "sources", "tasks"]) {
+      for (const key of ["overview", "pairings", "messages", "sources", "tasks"]) {
         const now = badges[key], was = before[key];
         if (now && now.level !== "info" && texts[key] && (!was || now.n > was.n || was.level === "info")) {
           navigator.serviceWorker.ready.then((reg) => reg.showNotification(texts.title || "Lantern Bridge", { body: texts[key], tag: `lb-${key}`, icon: "/admin/static/icon-192.png", data: { url: "/admin/" } })).catch(() => {});

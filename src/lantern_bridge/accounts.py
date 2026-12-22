@@ -22,6 +22,7 @@ from lantern.server.accounts import Device
 from lantern_bridge.account.diary import Diary
 from lantern_bridge.account.store import PeopleStore
 from lantern_bridge.config import ConfigError, load
+from lantern_bridge.messages import BridgeMessages, open_messages
 from lantern_bridge.runtime import Runtime
 from lantern_bridge.traffic import Transfer
 
@@ -31,9 +32,10 @@ _FILES = "/v1/files/"
 
 
 class BridgeAccounts(SqliteAccounts):
-    def __init__(self, path: Path, people: PeopleStore, diary: Diary | None) -> None:
+    def __init__(self, path: Path, people: PeopleStore, diary: Diary | None, messages: BridgeMessages | None) -> None:
         super().__init__(path)
         self.people, self.diary = people, diary
+        self.messages = messages  # there even when messages are off: a deleted account's go all the same
         self._files: dict[str, tuple[str, str, str]] = {}  # file id -> title id, name, part
         self._read = 0.0
         if diary is not None:
@@ -72,8 +74,15 @@ class BridgeAccounts(SqliteAccounts):
     def delete_user(self, name: str) -> None:
         super().delete_user(name)
         self.people.remove(name)
+        if self.messages is not None:
+            self.messages.forget(name)
         if self.diary is not None:
             self.diary.forget(name)
+
+    def close(self) -> None:
+        if self.messages is not None:
+            self.messages.close()
+        super().close()
 
     # -- what the devices do, for the account's own page -----------------------------
 
@@ -152,7 +161,9 @@ def opened(state: Path, config_path: Path) -> Iterator[BridgeAccounts]:
     except (ConfigError, OSError):
         days = 0
     diary = Diary(state / "diary.sqlite3", days) if days else None
-    accounts = BridgeAccounts(state / "accounts.sqlite3", PeopleStore(state / "people.json"), diary)
+    accounts = BridgeAccounts(
+        state / "accounts.sqlite3", PeopleStore(state / "people.json"), diary, open_messages(state)
+    )
     try:
         yield accounts
     finally:

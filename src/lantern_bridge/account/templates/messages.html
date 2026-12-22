@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Messages") }}{% endblock %}
+{% block body %}
+<h1>{{ _("Messages") }}</h1>
+<p class="lede">{{ _("Between you and the people who run this server. Nobody else reads them, but everybody who uses this account does.") }}</p>
+{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if not open %}
+<p class="empty card">{% if account.state != "active" %}{{ _("Your account is frozen: your messages come back once it is thawed.") }}{% else %}{{ _("Your account cannot read or write messages yet: ask the person who runs the server.") }}{% endif %}</p>
+{% else %}
+<form method="post" action="/account/messages" class="card">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <input type="hidden" name="client_id" value="{{ client_id }}">
+  <label>{{ _("Message") }} <textarea name="body" rows="4" maxlength="{{ size }}" dir="auto" required>{{ body }}</textarea></label>
+  <p class="dim small">{{ _("Never write a password or a pairing code here: nobody needs to ask you for one.") }}</p>
+  <button>{{ _("Send") }}</button>
+</form>
+<ol class="talk">{% for m in page["items"] %}
+  <li class="{{ 'mine' if m.from == 'account' else 'theirs' }}{% if m.level == 'important' %} important{% endif %}">
+    <p class="who">{% if m.from == "account" %}{{ _("You") }}{% if m.device %} · <bdi>{{ m.device }}</bdi>{% endif %}{% else %}{% if m.author %}<bdi>{{ m.author }}</bdi>{% else %}{{ _("Administrators") }}{% endif %}{% if m.announcement %} · {{ _("to everyone") }}{% endif %}{% endif %} · {{ m.created | stamp }}{% if m.from == "server" and not m.read %} <span class="pill ok">{{ _("new") }}</span>{% endif %}{% if m.level == "important" %} <span class="pill wait">{{ _("important") }}</span>{% endif %}</p>
+    {% if m.subject %}<p class="about small">{{ _("About") }} <bdi>{{ m.subject.name or m.subject.title_id or m.subject.homebrew }}</bdi></p>{% endif %}
+    <p class="body" dir="auto">{{ m.body }}</p>
+    <form method="post" action="/account/messages/{{ m.id }}/remove"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="link small" data-confirm="{{ _('Remove this message from your view? The administrators keep it.') }}">{{ _("Remove") }}</button></form>
+  </li>{% else %}<li class="none">{{ _("No message yet.") }}</li>{% endfor %}
+</ol>
+{% if page.next %}<p><a href="/account/messages?c={{ page.next | urlencode }}">{{ _("Older messages") }} →</a></p>{% endif %}
+<p class="dim small">{{ _("A message is erased after {days} days.", days=days) }}</p>
+{% endif %}
+{% endblock %}

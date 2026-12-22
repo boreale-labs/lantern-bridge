@@ -90,6 +90,9 @@ def collect(runtime: Runtime, waiting: int, restart: bool, paired: int | None = 
         )
     if waiting:
         items.append(Item(INFO, "Devices are waiting to be paired", str(waiting), "/admin/pairings", "Pairings"))
+    unanswered = runtime.messages.waiting() if runtime.messages is not None else 0
+    if unanswered:
+        items.append(Item(INFO, "Messages are waiting for an answer", str(unanswered), "/admin/messages", "Messages"))
     behind = sum(1 for t in runtime.browser.catalog().titles.values() if t.update_exists)
     if behind:
         items.append(

@@ -40,6 +40,7 @@
   <p class="dim small">{{ _("A new link also serves when the password is forgotten.") }}</p>
 </section>
 {% endif %}
+{% if messages and can("/admin/messages") %}<p><a href="/admin/messages/with/{{ account.name }}">{{ _("Messages") }}</a>{% if "messages" not in account.scopes %} <span class="dim small">{{ _("This account cannot read or write messages yet.") }}</span>{% endif %}</p>{% endif %}
 <h2>{{ _("Devices") }}</h2>
 <div class="scroll"><table>
   <thead><tr><th>{{ _("Device") }}</th><th>{{ _("Scopes") }}</th><th>{{ _("Paired") }}</th><th>{{ _("Last used") }}</th></tr></thead>
