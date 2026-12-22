@@ -149,5 +149,8 @@
   "shots_events": "Registro: lo que le pasó al puente, de lo más reciente a lo más antiguo, con filtros y exportación.",
   "shots_config": "Ajustes: cada opción del archivo de configuración, por secciones, con buscador.",
   "shots_phone_overview": "En el celular: el resumen, en una sola columna.",
-  "shots_phone_library": "En el celular: la biblioteca, con los filtros apilados."
+  "shots_phone_library": "En el celular: la biblioteca, con los filtros apilados.",
+  "ops_title": "Operar el puente",
+  "ops_description": "Cómo ejecutar el puente en producción: instalación reforzada, respaldos y restauración, el índice, las fuentes que dejan de responder, las actualizaciones y el acceso a las páginas.",
+  "ops_link": "Cómo operarlo: la guía de operación"
 }

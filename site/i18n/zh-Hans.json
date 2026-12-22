@@ -149,5 +149,8 @@
   "shots_events": "日志：桥接器发生过的事，按时间从新到旧，带筛选和导出。",
   "shots_config": "设置：配置文件的每个选项，按分区排列，带搜索。",
   "shots_phone_overview": "在手机上：概览，单列显示。",
-  "shots_phone_library": "在手机上：媒体库，筛选项纵向排列。"
+  "shots_phone_library": "在手机上：媒体库，筛选项纵向排列。",
+  "ops_title": "运行桥接器",
+  "ops_description": "在生产环境中运行桥接器：加固的安装、备份与恢复、索引、停止响应的源、更新以及管理页面的访问。",
+  "ops_link": "运行方法：运维指南"
 }
