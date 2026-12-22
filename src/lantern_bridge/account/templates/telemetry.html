@@ -7,6 +7,7 @@
 <p class="note">{{ _("The people who run this server read it, with the name of your account and of your device. Everybody who uses this account sees this page.") }}</p>
 {% if on %}<p class="muted">{{ _("If you agreed to it, your consoles are also counted with the others. These counts name nobody; the server keeps them for {days} days, even after you stop or erase.", days=keep) }}</p>{% endif %}
 {% if downloads %}<p class="muted">{{ _("If you agreed to it, what a console downloaded here is read too, to count it and to choose consoles by it. It is the list of your Activity page: erase it there and it is no longer read.") }}</p>{% endif %}
+{% if on and chooses %}<p class="muted">{{ _("If you agreed to it, the people who run this server may also choose by it whom to write to. Each of these messages says so, and you can stop it here: what is announced to everyone still reaches you.") }}</p>{% endif %}
 {% if not on %}<p class="note" role="status">{{ _("This server takes no telemetry any more. What it still has is below, for you to erase.") if shared else _("This server takes no telemetry.") }}</p>
 {% elif "account" not in account.scopes %}<p class="note" role="status">{{ _("Your account may not share telemetry: no app will ask you for it.") }}</p>{% endif %}
 {% for entry, sheet in shared %}
@@ -24,6 +25,7 @@
     {% for s in entry.sections %}<button class="ghost small" name="section" value="{{ s }}" data-confirm="{{ _('Stop sharing this and erase it here? The app will not send it again unless you agree again there.') }}">{{ _("Stop:") }} {{ _(words[s]) }}</button>
     {% endfor %}{% if "downloads" in entry.uses %}<button class="ghost small" name="section" value="downloads" data-confirm="{{ _('Stop having what this console downloaded read? Your Activity page keeps its list. The app will not offer it again unless you agree again there.') }}">{{ _("Stop:") }} {{ _("Downloads") }}</button>
     {% endif %}{% if history %}<button class="ghost small" name="section" value="history" data-confirm="{{ _('Stop the history of this console and erase it here? The rest goes on. Taken up again, it starts from nothing.') }}">{{ _("Stop:") }} {{ _("History") }}</button>
+    {% endif %}{% if "messages" in entry.uses and ("view" in entry.uses or "statistics" in entry.uses) %}<button class="ghost small" name="section" value="messages" data-confirm="{{ _('Stop being chosen for a message by what this app shares? The rest goes on.') }}">{{ _("Stop:") }} {{ _("Being chosen for messages") }}</button>
     {% endif %}<button class="danger small" name="section" value="" data-confirm="{{ _('Stop everything from this app and erase it here? The app will not send it again unless you agree again there.') }}">{{ _("Stop it all") }}</button>
   </form>
 </article>

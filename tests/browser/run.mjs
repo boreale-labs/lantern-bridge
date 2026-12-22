@@ -48,7 +48,7 @@ const since = ["statistics", "statistics/play", "statistics/games"].map((path) =
 
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
   await test(`${label}: every page fits the width`, size, async (page) => {
-    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", "diagnostic", "messages", "messages/sent", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?compare=1", "statistics/games", "statistics/consoles", ...since]) {
+    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", "diagnostic", "messages", "messages/consoles", "messages/sent", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?compare=1", "statistics/games", "statistics/consoles", ...since]) {
       await page.goto(`${BASE}/${path}`);
       assert.ok(await noSideScroll(page), `${path || "overview"} scrolls sideways`);
     }
@@ -183,7 +183,7 @@ await test("desktop: the search shortcut", { width: 1280, height: 800 }, async (
 
 await test("light theme: the text of every page has an AA contrast", { width: 1200, height: 900 }, async (page) => {
   await page.context().addCookies([{ name: "lb_theme", value: "light", url: `${BASE}/` }]);
-  for (const path of ["", "library", "library?view=list", "library/0100AAAA00000000", "activity", "events", "devices", "pairings", "config", "sources", "logs", "diagnostic", "statistics", "statistics/play?weeks=12", "statistics/play?compare=1", "statistics/games", "statistics/consoles", ...since, "statistics/messages", "messages", "messages/sent", "statistics?field=firmware&op=ge&value=23.0.1", "statistics?field=firmware&op=ge&value=no"]) {
+  for (const path of ["", "library", "library?view=list", "library/0100AAAA00000000", "activity", "events", "devices", "pairings", "config", "sources", "logs", "diagnostic", "statistics", "statistics/play?weeks=12", "statistics/play?compare=1", "statistics/games", "statistics/consoles", ...since, "statistics?field=firmware&op=ge&value=23.0.1", "statistics?field=firmware&op=ge&value=no", "statistics/messages", "messages", "messages/sent", "messages/consoles", "messages/consoles?field=firmware&op=ge&value=20.0.0"]) {
     await page.goto(`${BASE}/${path}`);
     const bad = await page.evaluate(() => {
       const lum = (c) => { const a = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]; };
@@ -741,6 +741,29 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     assert.ok((await page.locator("main").innerText()).includes(words));
     assert.ok(await noSideScroll(page), "the page scrolls sideways once it is sent");
     assert.deepEqual(refused, []);
+  });
+}
+
+for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
+  await test(`${label}: consoles are chosen by a filter, then written to`, size, async (page) => {
+    await page.goto(`${BASE}/messages/consoles`);
+    assert.equal(await page.locator("main table").count(), 0, "nobody is chosen without a filter");
+    await page.locator(".filters summary").click();
+    const form = page.locator(".choices form", { has: page.locator("input[value=received]") });
+    await form.getByRole("spinbutton").fill("12");
+    await form.getByRole("button", { name: "Add" }).click();
+    await page.waitForURL(/filter=/);
+    assert.ok((await page.locator("main table").innerText()).includes("noah"));
+    assert.ok(await noSideScroll(page), "the list scrolls sideways");
+    await page.getByRole("link", { name: "Continue" }).click();
+    await page.waitForURL(/step=write/);
+    const words = `Chosen ${label}`;
+    await page.fill("[name=body]", `**${words}**`);
+    await page.locator("[data-preview] strong", { hasText: words }).waitFor();
+    assert.ok(await noSideScroll(page), "the form scrolls sideways");
+    await page.getByRole("button", { name: "Send to the accounts chosen (1)" }).click();
+    await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
+    await page.waitForURL(/sent=1&of=1/);
   });
 }
 

@@ -232,7 +232,7 @@ def test_the_list_has_pages_and_opens_one_message(tmp_path: Path, monkeypatch: p
     monkeypatch.setattr(views, "PER_PAGE", 2)
     app = _bridge(tmp_path)
     boss = _operator(app)
-    assert "Nothing was announced yet" in boss.get("/admin/messages/sent").text
+    assert "Nothing was sent to everyone or to consoles you chose yet" in boss.get("/admin/messages/sent").text
     sent = [_write(app, f"Text {n}\nmore of {n}") for n in range(3)]
     page = boss.get("/admin/messages/sent").text
     assert "Text 2" in page and "more of 2" in page and "Text 0" not in page and "Older messages" in page

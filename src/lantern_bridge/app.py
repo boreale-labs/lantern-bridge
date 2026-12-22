@@ -152,13 +152,17 @@ def _build(
         app_backups_mode="off" if backups is None else "open" if config.app_backups.enabled else "closed",
         app_backup_limits=limits_of(config.app_backups),
         telemetry=telemetry,
-        telemetry_settings=settings_of(config.telemetry, runtime.diary.on) if telemetry is not None else None,
+        telemetry_settings=settings_of(config.telemetry, messages=messages is not None, activity=runtime.diary.on)
+        if telemetry is not None
+        else None,
         motd=config.motd,
         activity=runtime.diary if runtime.diary.on else None,
         activity_days=runtime.diary.days,
         about=server_about(config.about, config_path),
         pair_page=_no_page,  # the bridge's own, below: it signs the operator in and approves
     )
+    if messages is None and accounts.messages is not None:
+        accounts.messages.untarget()  # nobody is chosen any more while they are off, and the SDK does not see them
     runtime.answer_request = lantern.answer_request
     if config.announce:
         runtime.announcer = Announcer(lantern, config.announce_port)

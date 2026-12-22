@@ -1,4 +1,4 @@
-{# The filters of a page of statistics: `view`, `choices` and `error`, `where` (its path), `kept`, `counted` and `unknown` (how many consoles). #}
+{# The filters of a page of statistics, or of the page that chooses whom to write to: `view`, `choices` and `error`, `where` (its path), `kept`, `counted` and `unknown` (how many consoles); `joins` offers OR, `write_to` is where these filters choose whom to write to. #}
 {% set signs = {"eq": "=", "ne": "≠", "ge": "≥", "gt": ">", "le": "≤", "lt": "<"} %}
 {% macro clock(value) %}{{ value[:16] | replace("T", " ") }} UTC{% endmacro %}
 {% macro got(c) %}{% set name, value, did = choices.names[c.field], c.value, c.operator.value == "done" %}
@@ -16,6 +16,7 @@
 {%- else %}: {{ _("absent") }}{% endif %}{% endmacro %}
 {% macro span(value) %}{% if value.endswith("h") %}{{ _("{count} h", count=value[:-1]) }}{% else %}{{ _("{count} days", count=value[:-1]) }}{% endif %}{% endmacro %}
 {% macro kept_view() %}{% for name, value in view.asked(page=1).items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}{% endmacro %}
+{% macro joined() %}{% if joins and view.rule %}<label>{{ _("Joined") }} <select name="join"><option value="and">{{ _("AND") }}</option><option value="or">{{ _("OR") }}</option></select></label>{% endif %}{% endmacro %}
 {% macro compare() %}<label>{{ _("Compared") }} <select name="op">{% for op, sign in signs.items() %}<option value="{{ op }}">{{ sign }}</option>{% endfor %}{{ caller() if caller else "" }}</select></label>{% endmacro %}
 <div class="chips filters"><span class="dim small">{{ _("Filters") }}</span>
   {% for one in view.rule.conditions if view.rule %}{% set text %}{% if one.conditions is defined %}{% for c in one.conditions %}{% if not loop.first %} {{ _("OR") if one.match.value == "any" else _("AND") }} {% endif %}{{ says(c) }}{% endfor %}{% else %}{{ says(one) }}{% endif %}{% endset %}
@@ -26,24 +27,24 @@
       {% if choices.models %}<form method="get" action="{{ where }}" class="row">{{ kept_view() }}<input type="hidden" name="field" value="model">
         <label>{{ _("Compared") }} <select name="op"><option value="eq">=</option><option value="ne">≠</option></select></label>
         <label class="first">{{ _("Model") }} <select name="value">{% for model in choices.models %}<option>{{ model }}</option>{% endfor %}</select></label>
-        <button class="small">{{ _("Add") }}</button>
+        {{ joined() }}<button class="small">{{ _("Add") }}</button>
       </form>{% endif %}
       <form method="get" action="{{ where }}" class="row">{{ kept_view() }}
         <label class="first">{{ _("System or app") }} <select name="field">{% for f in choices.versions %}<option value="{{ f }}">{{ _("Firmware") if f == "firmware" else choices.names[f] }}</option>{% endfor %}</select></label>
         {% call compare() %}<option value="present">{{ _("present") }}</option>{% endcall %}
         <label>{{ _("Version") }} <input name="value" maxlength="64" placeholder="23.0.1" autocomplete="off" spellcheck="false"></label>
-        <button class="small">{{ _("Add") }}</button>
+        {{ joined() }}<button class="small">{{ _("Add") }}</button>
       </form>
       {% for label, fields in ((_("Game"), choices.games), (_("Homebrew"), choices.homebrew)) if fields %}<form method="get" action="{{ where }}" class="row">{{ kept_view() }}
         <label class="first">{{ label }} <select name="field">{% for f in fields %}<option value="{{ f }}">{{ choices.names[f] }}</option>{% endfor %}</select></label>
         <label>{{ _("Compared") }} <select name="op"><option value="present">{{ _("present") }}</option><option value="absent">{{ _("absent") }}</option><option value="late">{{ _("outdated") }}</option>{% for op, sign in signs.items() %}<option value="{{ op }}">{{ sign }}</option>{% endfor %}</select></label>
         <label>{{ _("Version") }} <input name="value" maxlength="64" placeholder="1.1.0" autocomplete="off" spellcheck="false"></label>
-        <button class="small">{{ _("Add") }}</button>
+        {{ joined() }}<button class="small">{{ _("Add") }}</button>
       </form>
       {% endfor %}
       <form method="get" action="{{ where }}" class="row">{{ kept_view() }}<input type="hidden" name="op" value="late">
         <label class="first">{{ _("Outdated") }} <select name="field"><option value="late-games">{{ _("A game is outdated") }}</option><option value="late-homebrew">{{ _("A homebrew is outdated") }}</option></select></label>
-        <button class="small">{{ _("Add") }}</button>
+        {{ joined() }}<button class="small">{{ _("Add") }}</button>
       </form>
       {% if choices.downloads %}<form method="get" action="{{ where }}" class="row wide">{{ kept_view() }}
         <label class="first">{{ _("Download") }} <select name="field">{% for f in choices.downloads %}<option value="{{ f }}">{{ choices.names[f] }}</option>{% endfor %}</select></label>
@@ -53,15 +54,17 @@
         <label data-when-is="last">{{ _("Days") }} <input type="number" name="value" min="1" max="400" value="7"></label>
         <label data-when-is="between">{{ _("From (UTC)") }} <input type="datetime-local" name="start"></label>
         <label data-when-is="between">{{ _("To (UTC)") }} <input type="datetime-local" name="end"></label>
-        <button class="small">{{ _("Add") }}</button>
+        {{ joined() }}<button class="small">{{ _("Add") }}</button>
       </form>{% endif %}
       <form method="get" action="{{ where }}" class="row">{{ kept_view() }}<input type="hidden" name="field" value="received">
         <label class="first">{{ _("Received") }} <select name="op"><option value="within">{{ _("in the last days") }}</option><option value="older">{{ _("before that") }}</option></select></label>
         <label>{{ _("Days") }} <input type="number" name="value" min="1" max="400" value="30" required></label>
-        <button class="small">{{ _("Add") }}</button>
+        {{ joined() }}<button class="small">{{ _("Add") }}</button>
       </form>
     </div>
+    {% if joins and view.rule %}<p class="dim small">{{ _("OR joins the new filter to the last one alone; AND, to all of them.") }}</p>{% endif %}
   </details>{% endif %}
   {% if view.rule and on %}<span class="muted">{{ _("{count} of {total} consoles", count=kept, total=counted) }}</span>{% endif %}
 </div>
-{% if view.rule %}<p class="muted small">{% if view.rule.conditions | length > 1 %}{{ _("Every filter has to be true.") if view.rule.match.value == "all" else _("One true filter is enough.") }} {% endif %}{% if tab != "consoles" %}{{ _("The filters judge what each console said last, whatever the period.") }}{% endif %}{% if unknown %} {{ _("{count} did not say what is asked: they are left out.", count=unknown) }}{% endif %} <a href="{{ where }}{{ view.query(rule=none) }}">{{ _("Remove the filters") }}</a></p>{% endif %}
+{% if view.rule %}<p class="muted small">{% if view.rule.conditions | length > 1 %}{{ _("Every filter has to be true.") if view.rule.match.value == "all" else _("One true filter is enough.") }} {% endif %}{% if tab and tab != "consoles" %}{{ _("The filters judge what each console said last, whatever the period.") }}{% endif %}{% if unknown %} {{ _("{count} did not say what is asked: they are left out.", count=unknown) }}{% endif %} <a href="{{ where }}{{ view.query(rule=none) }}">{{ _("Remove the filters") }}</a></p>
+{% if write_to and can("/admin/messages/consoles") %}<p><a class="button ghost small" href="{{ write_to }}">{{ _("Write to these consoles") }}</a></p>{% endif %}{% endif %}

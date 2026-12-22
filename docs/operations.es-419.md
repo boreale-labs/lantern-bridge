@@ -516,6 +516,17 @@ fuente, su primera lectura y su primera vinculación. Después:
   que el puente llevara esa lista, o después de que una persona la borre, no lo
   sabe: la página lo dice, nunca «ninguna». Con `activity_days` en 0 o las
   páginas de las cuentas cerradas, no se pide ni se lee nada de esto.
+- **Escribir a las consolas que elija.** *Mensajes › Escribir a las consolas
+  que elija* parte de los mismos filtros y escribe después a las cuentas de
+  las consolas encontradas: las que tienen un sistema antiguo, las que no
+  tienen un juego. Solo se miran las consolas cuya persona también aceptó ese
+  uso, y la página dice cuántas deja fuera y por qué. Una consola solo se
+  nombra si su persona aceptó también que se vea. Cada cuenta recibe el
+  mensaje una sola vez; este dice que se eligió por lo que comparte una
+  consola y lleva a `/account/telemetry`, donde la persona lo detiene.
+  *Mensajes enviados* lo muestra junto a los anuncios. Los filtros no se
+  guardan con el mensaje. `messages = false` en `[telemetry]` lo desactiva:
+  las apps dejan de pedirlo.
 - **Configuración.** `[telemetry]` contiene `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`: el puente no pide nada más, y una parte que se
   quita se borra para todas las consolas) y `days` (180 de forma
