@@ -468,6 +468,20 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   wie een console is. Een dag die de bridge niet heeft geteld, verschijnt als
   een gat, nooit als nul. Ze staan in `statistics.sqlite3`, en de back-up van
   de bridge bevat dat bestand wel.
+- **Speeltijd.** *Statistieken › Speeltijd* telt de gespeelde tijd op per week,
+  per spel en per console, voor de consoles waarvoor met delen en tellen is
+  ingestemd. Een console zegt niet wie er speelde, op welke dag of hoe laat,
+  dus een periode bestaat uit hele weken, van maandag tot en met zondag: de
+  laatste of de laatste 4 die voorbij zijn, de 12 die een console stuurt (met
+  de lopende), of de weken tussen twee die u kiest. Een week die een console
+  niet dekt, is niet bekend: die wordt weggelaten en verschijnt als een gat als
+  geen console haar dekt, nooit als nul. De pagina zegt hoeveel consoles zijn
+  weggelaten en waarom. De vergelijking met de periode ervoor gaat over
+  dezelfde consoles, die beide helemaal dekken. De filters zijn die van de
+  andere pagina's, en alleen consoles waarvoor ook met tonen is ingestemd,
+  worden genoemd. *Consoles* heeft een kolom met de speeltijd over dezelfde
+  weken. Meer wordt niet bewaard: wie stopt met delen, ziet het hier meteen
+  verdwijnen.
 - **Instellingen.** `[telemetry]` bevat `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`: de bridge vraagt niets anders, en een deel dat u
   weghaalt wordt voor alle consoles gewist) en `days` (standaard 180, van 30

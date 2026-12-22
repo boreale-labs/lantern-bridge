@@ -35,7 +35,7 @@ A gateway that presents a library which does not speak [Lantern](https://github.
 - 💬 **Messages** — people write to whoever runs the server from their Lantern app or their page, and the administrators answer, or announce something to everyone: with a title, an image, buttons that open a game or a link, and a question whose answers they count.
 - 🗝️ **App backups** — the consoles' apps keep encrypted backups of their own settings and activity here. The bridge cannot read them; it shows who keeps how many, their size and their date.
 - 📊 **Telemetry, with their agreement** — a console can tell you its system, its games, its homebrew and its play time by week. Its app asks first, and the person sees, stops and erases what was sent. If they choose it, the bridge also keeps the history of what changed.
-- 📈 **Statistics** — how many consoles are on which system, model and app, today and day by day, with a comparison, filters and a list to sort. Only the consoles whose user agreed are counted, and the counts name nobody.
+- 📈 **Statistics** — how many consoles are on which system, model and app, today and day by day, with a comparison, filters and a list to sort, and the time played week by week. Only the consoles whose user agreed are counted, and the counts name nobody.
 - 🖥️ **A small web interface** — status of the sources and of the hashing queue, devices to approve, live logs, configuration.
 - 📡 **Found on its own** — on the local network the bridge answers Lantern's discovery datagram (UDP 47115) and announces itself with DNS-SD (`_lantern._tcp`), so a console or a phone lists it without an address typed.
 - 🛡️ **Distrustful of its upstream** — it follows no URL outside the origin it was configured with, and caps what it reads.
@@ -399,6 +399,7 @@ history_days = 365                                # how long one is kept (90 to 
 **Statistics.** *Statistics*, in the administration, counts the consoles whose user agreed to be counted, once each however many apps speak for them.
 
 - *Fleet* gives the systems, the modified systems, the models and the apps, now and over 7, 30 or 90 days or between two dates, compared with the period before if you ask. A comparison is only offered when that period was counted whole.
+- *Play time* adds up the minutes of the consoles that share them, by week, by game and by console: the last week or the last 4 that are over, the 12 a console sends, or the weeks between two. A console says neither who played, nor the day, nor the hour. A week it does not cover is left out, never read as zero, and a comparison is between the consoles that cover both periods whole. Nothing of it is kept beyond the telemetry itself.
 - *Consoles* lists them one by one, sorted by any column; what a console did not say stays last. It shows those whose user also agreed to be *seen*, and says how many others there are.
 - *Filters* narrow both pages down: a model, a version of the system, of an app or of what runs in the background, a game installed or not, how long ago a console was heard. Each figure of today is a link to the consoles behind it. A filter judges what each console said last. One that did not say is never chosen, and the page says how many those are.
 - The counts of past days name nobody, so they cannot be filtered: with a filter, *Fleet* shows today, and no chart.
