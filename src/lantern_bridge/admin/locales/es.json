@@ -1430,7 +1430,6 @@
  "Seen, by priority": "Vistos, según la prioridad",
  "messages: {count}": "mensajes: {count}",
  "A message is erased after {days} days, and counts no more. How a message was really shown is each person's choice: their app does not say it.": "Un mensaje se borra a los {days} días y deja de contar. Cómo se mostró de verdad lo elige cada persona: su app no lo dice.",
- "A console speaks of the last {count} weeks only.": "Una consola solo habla de las últimas {count} semanas.",
  "Before {when}, this server does not know it all: –, rather than none.": "Antes del {when}, este servidor no lo sabe todo: –, en lugar de cero.",
  "Downloaded": "Descargado",
  "Downloads": "Descargas",
@@ -1501,5 +1500,13 @@
  "The consoles are not the same any more: look at the list again, then send.": "Las consolas ya no son las mismas: vuelva a mirar la lista y envíe después.",
  "What you sent to everyone or to consoles you chose, and what came back.": "Lo que envió a todos o a consolas elegidas, y lo que volvió.",
  "Nothing was sent to everyone or to consoles you chose yet.": "Todavía no se envió nada a todos ni a consolas elegidas.",
- "to consoles chosen": "a consolas elegidas"
+ "to consoles chosen": "a consolas elegidas",
+ "With a filter, only the chart follows the period: the other figures are those of today, and are not compared.": "Con un filtro, solo el gráfico sigue el período: las demás cifras son las de hoy y no se comparan.",
+ "Drawn from the consoles that have a history: {count} of the {total} chosen.": "Dibujado con las consolas que tienen un historial: {count} de las {total} elegidas.",
+ "The first history begins on {day}.": "El primer historial empieza el {day}.",
+ "no history yet": "todavía sin historial",
+ "A console is in the chart from the day its history began: a lower bar on the left is not a fall. After more than 30 days without news, it is not known from its last news on.": "Una consola entra en el gráfico el día en que empieza su historial: una barra más baja a la izquierda no es un descenso. Tras más de 30 días sin noticias, su estado no se sabe desde su última noticia.",
+ "None of these consoles has a history over this period, so there is nothing to draw. A person chooses to have one kept, in the app.": "Ninguna de estas consolas tiene un historial en este período, así que no hay nada que dibujar. Cada persona elige en la app que se guarde.",
+ "Beyond the {count} weeks a console sends, only those that have a history are known.": "Más allá de las {count} semanas que envía una consola, solo se conocen las que tienen un historial.",
+ "Nothing is known before the week of {day}.": "No se sabe nada antes de la semana del {day}."
 }

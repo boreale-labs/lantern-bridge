@@ -12,7 +12,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
 import pytest
 
@@ -47,9 +47,10 @@ from lantern_bridge.fleet import (
 )
 from lantern_bridge.telemetry import Newest
 from test_account_pages import _bridge, _operator, _signed
-from test_telemetry import APPS, GUARD, KART, QUEST, SHELF, SYSTEM, _again, _full, _send
+from test_telemetry import APPS, CONSOLE, GUARD, KART, QUEST, SHELF, SYSTEM, _again, _full, _send
 
 TODAY = date(2026, 12, 22)
+THIS_DAY = datetime.now(UTC).date()
 BOTH = ["view", "statistics"]
 GUARDIAN = {"name": "ExampleGuard", "version": "1.4.0"}
 
@@ -623,6 +624,124 @@ def test_the_page_of_the_games(tmp_path: Path) -> None:
     assert "Telemetry is off" in page and QUEST not in page
 
 
+# -- over time, with a filter --------------------------------------------------------------
+
+
+def _past(
+    app: Any, console: Any, *sent: tuple[int, dict[str, Any]], uses: Any = (*BOTH, "history"), **more: Any
+) -> None:
+    """What a console with a history sent, each document so many days ago."""
+    now = datetime.now(UTC)
+    for ago, parts in sent:
+        _records(app).now = lambda ago=ago: now - timedelta(days=ago)
+        _send(console, uses=list(uses), **({"history_days": 365} | parts | more))
+    _records(app).now = lambda: datetime.now(UTC)
+
+
+def _drawn(app: Any, now: Any = None, **asked: Any) -> Any:
+    now = now or datetime.now(UTC)
+    view = read_view({"filter": EVERYBODY} | asked, now.date())
+    assert not view.odd
+    return filtered(view, units(_records(app), "statistics", now, histories=True), now)
+
+
+EVERYBODY = dumps(with_condition(None, {"field": "received", "operator": "within", "value": "399d"}))
+
+
+def _figures(found: Any) -> dict[int, tuple[int, ...] | None]:
+    """The parts of each day, by how long ago it was."""
+    return {(found.view.last - bar.last).days: bar.parts for bar in found.bars}
+
+
+def test_a_filtered_chart_is_of_the_consoles_with_a_history(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    _people(app, "tom", "mia")
+    _past(app, _full(app), (9, {"system": _system("22.1.0")}), (4, {"system": _system("23.0.1")}))
+    _past(app, _full(app, "tom"), (2, {"system": _system("22.1.0")}))
+    _send(_full(app, "mia"), uses=BOTH, system=_system("23.6.0"))
+    found = _drawn(app)
+    assert found.consoles.count == 3 and found.kept == 2 and not found.comparable
+    assert found.since == datetime.now(UTC).date() - timedelta(days=9) and found.gaps
+    assert [(b.kind, b.high) for b in found.bands] == [("older", "22.1.0"), ("same", "23.0.1"), ("newest", "23.6.0")]
+    days = _figures(found)
+    assert days[10] is None, "no history yet is not nobody"
+    assert days[9] == days[5] == (1, 0, 0) and days[4] == days[3] == (0, 1, 0)
+    assert days[2] == days[0] == (1, 1, 0), "a console is there from the day its history began"
+    assert _drawn(app, days="7").bars[0].parts == (1, 0, 0), "a history from before the period has its first day"
+    ninety = _drawn(app, days="90")
+    assert ninety.weekly and [bar.parts for bar in ninety.bars[-3:]] == [None, (1, 0, 0), (1, 1, 0)]
+
+
+def test_a_silence_is_not_known_and_neither_is_what_is_kept_back(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    lea = _full(app)
+    said = {"system": _system("23.0.1")}
+    _past(app, lea, (80, said), (60, said), (20, said), (10, {}), (5, said))
+    days = _figures(
+        _drawn(app, **{"from": str(datetime.now(UTC).date() - timedelta(days=30))}, to=str(datetime.now(UTC).date()))
+    )
+    assert days[21] == (0, 1) and days[20] == days[11] == (1, 0), "back as it was, it is known again"
+    assert days[10] == days[6] == (0, 1) and days[5] == (1, 0)
+    past = {ago: _figures(_drawn(app, **_only(ago)))[0] for ago in (61, 60, 59)}
+    assert past == {61: (1,), 60: (1,), 59: (1,)}, "alone in its day, not known is its only band"
+    later = datetime.now(UTC) + timedelta(days=40)
+    end = _figures(_drawn(app, later, **{"from": str(THIS_DAY - timedelta(days=9)), "to": str(THIS_DAY)}))
+    assert end[0] == end[4] == (0, 1) and end[5] == (1, 0), "silent now: not known since its last news"
+
+
+def _only(ago: int) -> dict[str, str]:
+    day = str(datetime.now(UTC).date() - timedelta(days=ago))
+    return {"from": day, "to": day}
+
+
+def test_two_apps_of_a_console_are_one_in_the_chart(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    lea = _full(app)
+    _past(app, lea, (9, {"system": _system("22.1.0")}))
+    for ago, version in ((8, "22.1.0"), (4, "23.0.1")):
+        _records(app).now = lambda ago=ago: datetime.now(UTC) - timedelta(days=ago)
+        _send(lea, GUARD, uses=[*BOTH, "history"], history_days=365, app=GUARDIAN, system=_system(version))
+    _records(app).now = lambda: datetime.now(UTC)
+    days = _figures(_drawn(app))
+    assert days[8] == days[5] == (1, 0) and days[4] == days[0] == (0, 1), "the last word is right, whoever said it"
+
+
+def test_a_history_whose_beginning_is_too_old_still_says_the_system(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    lea = _full(app)
+    _past(
+        app,
+        lea,
+        (120, {"system": _system("22.1.0")}),
+        (95, {"system": _system("22.1.0")}),
+        (70, {"system": _system("22.1.0")}),
+        (50, {"system": _system("22.1.0")}),
+        (25, {"system": _system("22.1.0")}),
+        (3, {"system": _system("23.0.1")}),
+        history_days=90,
+    )
+    (unit,) = units(_records(app), "statistics", datetime.now(UTC), histories=True)
+    assert unit.past is not None and unit.past.since == datetime.now(UTC).date() - timedelta(days=90)
+    days = _figures(_drawn(app))
+    assert days[29] == days[4] == (1, 0) and days[3] == (0, 1)
+
+
+def test_a_history_no_longer_counted_is_not_drawn(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    _people(app, "tom")
+    lea = _full(app)
+    _past(app, lea, (9, {"system": _system("22.1.0")}))
+    _past(app, _full(app, "tom"), (9, {"system": _system("23.0.1")}), uses=["view", "history"])
+    assert _drawn(app).kept == 1, "one who did not agree to be counted is in no chart"
+    assert not _drawn(app, **_only(12)).bars, "before any history, nothing is drawn"
+    boss = _operator(app)
+    page = boss.get(f"/admin/statistics?filter={quote(EVERYBODY)}").text
+    assert 'class="plot"' in page and "1 of the 1 chosen" in page and "no history yet" in page
+    assert not re.search(r"\b(lea|tom)\b", page), "the page of the whole names nobody"
+    _records(app).stop_choice("lea", CONSOLE, SHELF, "history")
+    assert "None of these consoles has a history" in boss.get(f"/admin/statistics?filter={quote(EVERYBODY)}").text
+
+
 # -- the pages ---------------------------------------------------------------------------
 
 
@@ -644,7 +763,8 @@ def test_the_pages_with_filters(tmp_path: Path) -> None:
         assert "&lt;b&gt;" in page and "<b>" not in page
         assert "here is the usual view" in boss.get(f"{path}?filter=%7B").text
     page = boss.get("/admin/statistics?field=firmware&op=lt&value=10.0").text
-    assert "they cannot be filtered" in page and 'class="plot"' not in page
+    assert "None of these consoles has a history" in page and 'class="plot"' not in page
+    assert "There is nothing to compare with" not in page and "only the chart follows the period" in page
     assert not re.search(r"\b(lea|tom)\b", page), "the page of the whole names nobody"
 
 

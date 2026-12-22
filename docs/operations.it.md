@@ -482,8 +482,12 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   oggi apre le console che ci sono dietro. Un filtro giudica ciò che ogni
   console ha detto per ultimo, e una console che non l'ha detto non viene mai
   scelta; la pagina dice quante sono. I conteggi dei giorni passati non
-  nominano nessuno, quindi non si possono filtrare: con un filtro la pagina
-  mostra oggi, senza grafico. L'indirizzo di una pagina contiene il periodo, i
+  nominano nessuno, quindi non si possono filtrare: con un filtro le cifre
+  sono quelle di oggi, e il grafico dei sistemi nel periodo è tracciato dalle
+  console che hanno una cronologia (più sotto), ognuna dal giorno in cui
+  inizia; la pagina dice quante delle console scelte sono. Se non ce n'è
+  nessuna, una frase prende il posto del grafico. *Giochi e homebrew* con un
+  filtro mostra solo oggi. L'indirizzo di una pagina contiene il periodo, i
   filtri e l'ordine, quindi può conservarlo. Una volta al giorno il bridge
   annota quante console avevano cosa, per giorno UTC e senza alcun nome.
   Questi conteggi restano 400 giorni, anche quando una persona interrompe o
@@ -496,15 +500,18 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   accettato di condividerlo e di farlo contare. Una console non dice chi ha
   giocato, né il giorno né l'ora, quindi un periodo è fatto di settimane
   intere, da lunedì a domenica: l'ultima o le ultime 4 finite, le 12 che una
-  console invia (con quella in corso) o le settimane tra due a scelta. Una
-  settimana che una console non copre non è nota: viene esclusa e appare come
-  un vuoto se nessuna console la copre, mai come uno zero. La pagina dice
-  quante console sono escluse e perché. Il confronto con il periodo precedente
-  riguarda le stesse console, quelle che coprono entrambi per intero. I filtri
-  sono quelli delle altre pagine, e sono nominate solo le console per cui la
-  persona ha accettato che siano viste. *Console* ha una colonna con il tempo
-  giocato nelle stesse settimane. Non si conserva altro: quando una persona
-  smette di condividerlo, sparisce subito da qui.
+  console invia (con quella in corso) o le settimane tra due a scelta. Le
+  console che hanno una cronologia sono note più indietro: la pagina propone
+  allora anche le ultime 26 e 52 settimane, e le ultime 12 finite si possono
+  confrontare con le 12 precedenti. Una settimana che una console non copre non
+  è nota: viene esclusa e appare come un vuoto se nessuna console la copre, mai
+  come uno zero. La pagina dice quante console sono escluse e perché. Il
+  confronto con il periodo precedente riguarda le stesse console, quelle che
+  coprono entrambi per intero. I filtri sono quelli delle altre pagine, e sono
+  nominate solo le console per cui la persona ha accettato che siano viste.
+  *Console* ha una colonna con il tempo giocato nelle stesse settimane. Non si
+  conserva altro: quando una persona smette di condividerlo, sparisce subito da
+  qui.
 - **Da una versione.** In ogni pagina di *Statistiche* un periodo può anche
   iniziare quando una versione è arrivata su questo server: scegli tra gli
   ultimi 50 giochi, aggiornamenti o homebrew. La data è il momento in cui il

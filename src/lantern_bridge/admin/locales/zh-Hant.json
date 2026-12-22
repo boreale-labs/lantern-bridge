@@ -1430,7 +1430,6 @@
  "Seen, by priority": "依優先順序統計的查看比例",
  "messages: {count}": "訊息：{count}",
  "A message is erased after {days} days, and counts no more. How a message was really shown is each person's choice: their app does not say it.": "訊息會在 {days} 天後刪除，之後不再計入。訊息實際如何顯示由每個人自己決定，應用程式不會告知。",
- "A console speaks of the last {count} weeks only.": "遊戲機只回報最近 {count} 週的情況。",
  "Before {when}, this server does not know it all: –, rather than none.": "在 {when} 之前，此伺服器並不了解全部情況：顯示 –，而不是零。",
  "Downloaded": "已下載",
  "Downloads": "下載",
@@ -1501,5 +1500,13 @@
  "The consoles are not the same any more: look at the list again, then send.": "遊戲機已有變動：請重新查看清單，然後再傳送。",
  "What you sent to everyone or to consoles you chose, and what came back.": "您傳送給所有人或所選遊戲機的內容，以及收到的回饋。",
  "Nothing was sent to everyone or to consoles you chose yet.": "尚未向所有人或所選遊戲機傳送任何內容。",
- "to consoles chosen": "傳送給所選遊戲機"
+ "to consoles chosen": "傳送給所選遊戲機",
+ "With a filter, only the chart follows the period: the other figures are those of today, and are not compared.": "使用篩選條件時，只有圖表隨期間變化：其他數字是今天的，且不作比較。",
+ "Drawn from the consoles that have a history: {count} of the {total} chosen.": "根據有歷史記錄的遊戲機繪製：所選 {total} 台中的 {count} 台。",
+ "The first history begins on {day}.": "最早的歷史記錄從 {day} 開始。",
+ "no history yet": "尚無歷史記錄",
+ "A console is in the chart from the day its history began: a lower bar on the left is not a fall. After more than 30 days without news, it is not known from its last news on.": "遊戲機從其歷史記錄開始的那天起計入圖表：左側較低的長條並不表示減少。超過 30 天沒有消息時，自最後一次消息起視為未知。",
+ "None of these consoles has a history over this period, so there is nothing to draw. A person chooses to have one kept, in the app.": "這些遊戲機在此期間內都沒有歷史記錄，因此沒有可繪製的內容。是否保留歷史記錄由使用者在應用程式中選擇。",
+ "Beyond the {count} weeks a console sends, only those that have a history are known.": "在遊戲機傳送的 {count} 週之前，只能了解有歷史記錄的遊戲機。",
+ "Nothing is known before the week of {day}.": "{day} 那一週之前的情況未知。"
 }

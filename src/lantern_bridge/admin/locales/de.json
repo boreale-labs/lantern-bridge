@@ -1430,7 +1430,6 @@
  "Seen, by priority": "Gesehen, nach Priorität",
  "messages: {count}": "Nachrichten: {count}",
  "A message is erased after {days} days, and counts no more. How a message was really shown is each person's choice: their app does not say it.": "Eine Nachricht wird nach {days} Tagen gelöscht und zählt dann nicht mehr. Wie sie wirklich angezeigt wurde, entscheidet jede Person selbst: Die App teilt es nicht mit.",
- "A console speaks of the last {count} weeks only.": "Eine Konsole berichtet nur über die letzten {count} Wochen.",
  "Before {when}, this server does not know it all: –, rather than none.": "Vor {when} weiß dieser Server nicht alles: – statt null.",
  "Downloaded": "Heruntergeladen",
  "Downloads": "Downloads",
@@ -1501,5 +1500,13 @@
  "The consoles are not the same any more: look at the list again, then send.": "Die Konsolen sind nicht mehr dieselben: Sehen Sie die Liste noch einmal an und senden Sie dann.",
  "What you sent to everyone or to consoles you chose, and what came back.": "Was Sie an alle oder an ausgewählte Konsolen gesendet haben, und was zurückkam.",
  "Nothing was sent to everyone or to consoles you chose yet.": "Noch wurde nichts an alle oder an ausgewählte Konsolen gesendet.",
- "to consoles chosen": "an ausgewählte Konsolen"
+ "to consoles chosen": "an ausgewählte Konsolen",
+ "With a filter, only the chart follows the period: the other figures are those of today, and are not compared.": "Mit einem Filter folgt nur das Diagramm dem Zeitraum: Die übrigen Zahlen sind die von heute und werden nicht verglichen.",
+ "Drawn from the consoles that have a history: {count} of the {total} chosen.": "Gezeichnet aus den Konsolen mit einem Verlauf: {count} der {total} ausgewählten.",
+ "The first history begins on {day}.": "Der erste Verlauf beginnt am {day}.",
+ "no history yet": "noch kein Verlauf",
+ "A console is in the chart from the day its history began: a lower bar on the left is not a fall. After more than 30 days without news, it is not known from its last news on.": "Eine Konsole ist ab dem Tag im Diagramm, an dem ihr Verlauf beginnt: Ein niedrigerer Balken links ist kein Rückgang. Nach mehr als 30 Tagen ohne Nachricht ist ihr Stand ab der letzten Nachricht nicht bekannt.",
+ "None of these consoles has a history over this period, so there is nothing to draw. A person chooses to have one kept, in the app.": "Keine dieser Konsolen hat in diesem Zeitraum einen Verlauf, es gibt also nichts zu zeichnen. Ob er gespeichert wird, entscheidet die Person in der App.",
+ "Beyond the {count} weeks a console sends, only those that have a history are known.": "Über die {count} Wochen hinaus, die eine Konsole sendet, sind nur die Konsolen mit einem Verlauf bekannt.",
+ "Nothing is known before the week of {day}.": "Vor der Woche vom {day} ist nichts bekannt."
 }

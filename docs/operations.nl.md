@@ -476,29 +476,35 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   vandaag opent de consoles erachter. Een filter beoordeelt wat elke console
   het laatst zei, en een console die het niet zei, wordt nooit gekozen; de
   pagina zegt hoeveel dat er zijn. De tellingen van voorbije dagen noemen
-  niemand en zijn dus niet te filteren: met een filter toont de pagina
-  vandaag, zonder grafiek. Het adres van een pagina bevat de periode, de
-  filters en de volgorde, dus u kunt het bewaren. Eén keer per dag noteert de
-  bridge hoeveel consoles wat hadden, per UTC-dag en zonder enige naam. Deze
-  tellingen blijven 400 dagen, ook wanneer iemand de eigen telemetrie stopt of
-  wist, en de pagina van die persoon zegt dat. In een kleine groep is toch te
-  raden van wie een console is. Een dag die de bridge niet heeft geteld,
-  verschijnt als een gat, nooit als nul. Ze staan in `statistics.sqlite3`, en
-  de back-up van de bridge bevat dat bestand wel.
+  niemand en zijn dus niet te filteren: met een filter zijn de cijfers die van
+  vandaag, en de grafiek van de systemen over de periode wordt getekend op
+  basis van de consoles met een geschiedenis (zie hieronder), elk vanaf de dag
+  waarop die begon; de pagina zegt hoeveel van de gekozen consoles dat zijn.
+  Zijn er geen, dan staat er een zin in plaats van de grafiek. *Games en
+  homebrew* toont met een filter alleen vandaag. Het adres van een pagina
+  bevat de periode, de filters en de volgorde, dus u kunt het bewaren. Eén
+  keer per dag noteert de bridge hoeveel consoles wat hadden, per UTC-dag en
+  zonder enige naam. Deze tellingen blijven 400 dagen, ook wanneer iemand de
+  eigen telemetrie stopt of wist, en de pagina van die persoon zegt dat. In
+  een kleine groep is toch te raden van wie een console is. Een dag die de
+  bridge niet heeft geteld, verschijnt als een gat, nooit als nul. Ze staan in
+  `statistics.sqlite3`, en de back-up van de bridge bevat dat bestand wel.
 - **Speeltijd.** *Statistieken › Speeltijd* telt de gespeelde tijd op per week,
   per spel en per console, voor de consoles waarvoor met delen en tellen is
   ingestemd. Een console zegt niet wie er speelde, op welke dag of hoe laat,
   dus een periode bestaat uit hele weken, van maandag tot en met zondag: de
   laatste of de laatste 4 die voorbij zijn, de 12 die een console stuurt (met
-  de lopende), of de weken tussen twee die u kiest. Een week die een console
-  niet dekt, is niet bekend: die wordt weggelaten en verschijnt als een gat als
-  geen console haar dekt, nooit als nul. De pagina zegt hoeveel consoles zijn
-  weggelaten en waarom. De vergelijking met de periode ervoor gaat over
-  dezelfde consoles, die beide helemaal dekken. De filters zijn die van de
-  andere pagina's, en alleen consoles waarvoor ook met tonen is ingestemd,
-  worden genoemd. *Consoles* heeft een kolom met de speeltijd over dezelfde
-  weken. Meer wordt niet bewaard: wie stopt met delen, ziet het hier meteen
-  verdwijnen.
+  de lopende), of de weken tussen twee die u kiest. Consoles met een
+  geschiedenis zijn verder terug bekend: de pagina biedt dan ook de laatste 26
+  en 52 weken aan, en de laatste 12 die voorbij zijn, zijn te vergelijken met
+  de 12 ervoor. Een week die een console niet dekt, is niet bekend: die wordt
+  weggelaten en verschijnt als een gat als geen console haar dekt, nooit als
+  nul. De pagina zegt hoeveel consoles zijn weggelaten en waarom. De
+  vergelijking met de periode ervoor gaat over dezelfde consoles, die beide
+  helemaal dekken. De filters zijn die van de andere pagina's, en alleen
+  consoles waarvoor ook met tonen is ingestemd, worden genoemd. *Consoles*
+  heeft een kolom met de speeltijd over dezelfde weken. Meer wordt niet
+  bewaard: wie stopt met delen, ziet het hier meteen verdwijnen.
 - **Sinds een versie.** Op elke pagina van *Statistieken* kan een periode ook
   beginnen toen een versie op deze server kwam: kies uit de laatste 50 games,
   updates of homebrew. De datum is het moment waarop de bridge haar zag komen.

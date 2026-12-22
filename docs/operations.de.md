@@ -498,30 +498,36 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   zuletzt gemeldet hat; eine Konsole, die es nicht gemeldet hat, wird nie
   ausgewählt, und die Seite nennt ihre Anzahl. Die Zahlen vergangener Tage
   enthalten keine Namen und lassen sich deshalb nicht filtern: Mit einem
-  Filter zeigt die Seite den heutigen Tag, ohne Diagramm. Die Adresse einer
-  Seite enthält Zeitraum, Filter und Sortierung, Sie können sie also aufheben.
-  Einmal am Tag hält die Bridge fest, wie viele Konsolen was hatten, nach
-  UTC-Tagen und ohne Namen. Diese Zahlen bleiben 400 Tage, auch wenn jemand
-  die eigene Telemetrie beendet oder löscht, und die Seite der Person sagt
-  das. In einer kleinen Gruppe lässt sich trotzdem erraten, wem eine Konsole
-  gehört. Ein Tag, den die Bridge nicht gezählt hat, erscheint als Lücke, nie
-  als Null. Die Zahlen liegen in `statistics.sqlite3`, und die Sicherung der
-  Bridge enthält diese Datei.
+  Filter sind die Zahlen die von heute, und das Diagramm der Systeme über den
+  Zeitraum entsteht aus den Konsolen mit einem Verlauf (siehe unten), jede ab
+  dem Tag, an dem ihr Verlauf beginnt; die Seite sagt, wie viele der
+  ausgewählten das sind. Gibt es keine, steht ein Satz an der Stelle des
+  Diagramms. *Spiele und Homebrew* zeigt mit einem Filter nur den heutigen
+  Tag. Die Adresse einer Seite enthält Zeitraum, Filter und Sortierung, Sie
+  können sie also aufheben. Einmal am Tag hält die Bridge fest, wie viele
+  Konsolen was hatten, nach UTC-Tagen und ohne Namen. Diese Zahlen bleiben 400
+  Tage, auch wenn jemand die eigene Telemetrie beendet oder löscht, und die
+  Seite der Person sagt das. In einer kleinen Gruppe lässt sich trotzdem
+  erraten, wem eine Konsole gehört. Ein Tag, den die Bridge nicht gezählt hat,
+  erscheint als Lücke, nie als Null. Die Zahlen liegen in
+  `statistics.sqlite3`, und die Sicherung der Bridge enthält diese Datei.
 - **Spielzeit.** *Statistik › Spielzeit* zählt die gespielte Zeit nach Woche,
   Spiel und Konsole zusammen, für die Konsolen, bei denen dem Teilen und dem
   Zählen zugestimmt wurde. Eine Konsole nennt weder, wer gespielt hat, noch Tag
   oder Stunde. Ein Zeitraum besteht deshalb aus ganzen Wochen, von Montag bis
   Sonntag: die letzte oder die letzten 4 abgeschlossenen Wochen, die 12, die
   eine Konsole sendet (mit der laufenden), oder die Wochen zwischen zwei
-  gewählten. Eine Woche, die eine Konsole nicht abdeckt, ist nicht bekannt: Sie
-  wird ausgelassen und erscheint als Lücke, wenn keine Konsole sie abdeckt, nie
-  als Null. Die Seite sagt, wie viele Konsolen ausgelassen sind und warum. Der
-  Vergleich mit dem Zeitraum davor gilt denselben Konsolen, nämlich denen, die
-  beide ganz abdecken. Die Filter sind die der anderen Seiten, und nur
-  Konsolen, bei denen auch der Anzeige zugestimmt wurde, werden genannt.
-  *Konsolen* zeigt die Spielzeit derselben Wochen als Spalte. Mehr wird nicht
-  aufbewahrt: Wer das Teilen beendet, dessen Spielzeit verschwindet hier
-  sofort.
+  gewählten. Konsolen mit einem Verlauf sind weiter zurück bekannt: Die Seite
+  bietet dann auch die letzten 26 und 52 Wochen an, und die letzten 12
+  abgeschlossenen lassen sich mit den 12 davor vergleichen. Eine Woche, die
+  eine Konsole nicht abdeckt, ist nicht bekannt: Sie wird ausgelassen und
+  erscheint als Lücke, wenn keine Konsole sie abdeckt, nie als Null. Die Seite
+  sagt, wie viele Konsolen ausgelassen sind und warum. Der Vergleich mit dem
+  Zeitraum davor gilt denselben Konsolen, nämlich denen, die beide ganz
+  abdecken. Die Filter sind die der anderen Seiten, und nur Konsolen, bei denen
+  auch der Anzeige zugestimmt wurde, werden genannt. *Konsolen* zeigt die
+  Spielzeit derselben Wochen als Spalte. Mehr wird nicht aufbewahrt: Wer das
+  Teilen beendet, dessen Spielzeit verschwindet hier sofort.
 - **Seit einer Version.** Auf jeder Seite von *Statistik* kann ein Zeitraum auch
   beginnen, als eine Version auf diesem Server eintraf: Wählen Sie eines der
   letzten 50 Spiele, Updates oder Homebrews. Das Datum ist der Moment, in dem

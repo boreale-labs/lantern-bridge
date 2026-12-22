@@ -497,15 +497,30 @@ def fleet(app) -> None:  # type: ignore[no-untyped-def]
             document["play"] = club_play(number, datetime.now(UTC) - timedelta(days=41 if user == "hugo" else 0))
         app.state.accounts.issue(user, device, app.state.accounts.user(user).scopes)
         (held,) = app.state.accounts.devices(user)
-        lantern.telemetry.put(
-            user,
-            f"demo-{user}-0123456789012345"[:22],
-            homebrew,
-            document,
-            platform="switch",
-            device=device,
-            device_id=held.id,
-        )
+        began = -1
+        if number % 5 != 4:  # these have a history, which began on one day or another
+            document["uses"].append("history")
+            document["history_days"] = 365
+            began = max(75 - 9 * number, 48) if number else 172
+        for days in (*range(began, 0, -8), 0):
+            back = max(timedelta(days=days), timedelta(seconds=ago))
+            if days and days * 86400 <= ago:
+                continue
+            then = datetime.now(UTC) - back
+            lantern.telemetry.now = lambda then=then: then
+            older = "22.1.0" if days > 26 + 5 * number else min("23.0.1", str(system["version"]))
+            past = {"system": system | {"version": older}} if days > number % 3 * 9 else {}
+            if "play" in document:
+                past["play"] = club_play(number, then)
+            lantern.telemetry.put(
+                user,
+                f"demo-{user}-0123456789012345"[:22],
+                homebrew,
+                document | past,
+                platform="switch",
+                device=device,
+                device_id=held.id,
+            )
     lantern.telemetry.now = lambda: datetime.now(UTC)
 
 

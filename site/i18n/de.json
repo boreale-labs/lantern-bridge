@@ -144,7 +144,7 @@
   "acc_tel_t": "Was die Konsolen melden, mit Zustimmung",
   "acc_tel_x": "Eine Konsole kann Ihrem Server ihr System, ihre Spiele, ihre Homebrew und ihre Spielzeit melden. Die App fragt zuerst, und die Person sieht, beendet und löscht das Gesendete. Auf Wunsch speichert Ihr Server auch den Verlauf der Änderungen.",
   "acc_stat_t": "Statistik ohne Namen",
-  "acc_stat_x": "Sehen Sie Tag für Tag, welche Systeme, Modelle, Apps und Spiele Ihre Konsolen haben und was veraltet ist, vergleichen Sie zwei Zeiträume, und finden Sie mit Filtern die Konsolen hinter jeder Zahl. Auch die Spielzeit ist dabei, Woche für Woche, für alle, die sie teilen. Mit einer weiteren Zustimmung sehen Sie auch, wie viele ein Update seit seinem Eintreffen heruntergeladen haben. Gezählt wird nur, wo zugestimmt wurde, und es bleiben nur Zahlen.",
+  "acc_stat_x": "Sehen Sie Tag für Tag, welche Systeme, Modelle, Apps und Spiele Ihre Konsolen haben und was veraltet ist, vergleichen Sie zwei Zeiträume, und finden Sie mit Filtern die Konsolen hinter jeder Zahl. Mit einem Filter zeigt das Diagramm die Konsolen, die einen Verlauf speichern. Auch die Spielzeit ist dabei, Woche für Woche, für alle, die sie teilen. Mit einer weiteren Zustimmung sehen Sie auch, wie viele ein Update seit seinem Eintreffen heruntergeladen haben. Gezählt wird nur, wo zugestimmt wurde, und es bleiben nur Zahlen.",
   "acc_consoles_t": "Eine Seite für jede Konsole",
   "acc_consoles_x": "Geben Sie ihr einen Namen, nehmen Sie Rechte weg, setzen Sie eine eigene Altersgrenze, setzen Sie sie eine Weile aus oder widerrufen Sie sie. Beim Koppeln vergleichen Sie den Fingerabdruck ihres Schlüssels mit dem, den die Konsole anzeigt, bevor Sie zustimmen.",
   "acc_signin_t": "Ihre eigene Anmeldung",

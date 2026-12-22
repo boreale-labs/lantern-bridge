@@ -13,6 +13,7 @@
   {% if all.comparable %}<a href="{{ where }}{{ view.query(compare=not view.compare) }}"{% if view.compare %} aria-current="true"{% endif %}>{{ _("Compare with the period before") }}</a>{% endif %}
 </div>
 <p class="muted small">{% include "_statistics_came.html" %} {{ _("From {first} to {last}, both included, by UTC day.", first=view.first, last=view.last) }}
-  {% if all.since and all.since > view.first %}{{ _("The counts begin on {day}.", day=all.since) }}{% endif %}
+  {% if view.rule and tab == "fleet" %}{{ _("With a filter, only the chart follows the period: the other figures are those of today, and are not compared.") }}
+  {% else %}{% if all.since and all.since > view.first %}{{ _("The counts begin on {day}.", day=all.since) }}{% endif %}
   {% if all.since and not all.comparable %}{{ _("There is nothing to compare with: the period before is not counted whole.") }}{% endif %}
-  {% if all.earlier %}{{ _("Compared with {day}.", day=all.earlier) }}{% endif %}</p>{% endif %}
+  {% if all.earlier %}{{ _("Compared with {day}.", day=all.earlier) }}{% endif %}{% endif %}</p>{% endif %}
