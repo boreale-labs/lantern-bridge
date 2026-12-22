@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Write to consoles you choose") }}{% endblock %}
+{% block body %}
+<p class="dim small"><a href="/admin/messages">← {{ _("Messages") }}</a></p>
+<h1>{{ _("Write to consoles you choose") }}</h1>
+<p class="lede">{{ _("Choose them by what they share, then write to their accounts. Only the consoles whose user agreed to be chosen this way are looked at; what you announce to everyone reaches the others too.") }}</p>
+{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if not on %}<p class="empty card">{{ _("This needs the messages, the telemetry and the choice of the consoles, all on.") }} <a href="/admin/config#telemetry">{{ _("Settings") }}</a></p>
+{% else %}
+{% if view.odd %}<p class="note" role="status">{{ _("This address asks for something that cannot be read: nobody is chosen.") }}</p>{% endif %}
+<nav class="chips" aria-label="{{ _('Steps') }}">
+  <a href="{{ where }}{{ view.query() }}"{% if not writing %} aria-current="page"{% endif %}>1 · {{ _("Who") }}</a>
+  {% if found.chosen %}<a href="{{ where }}{{ view.query() }}{{ '&' if view.query() else '?' }}step=write"{% if writing %} aria-current="page"{% endif %}>2 · {{ _("Message") }}</a>{% else %}<span class="dim">2 · {{ _("Message") }}</span>{% endif %}
+</nav>
+{% if not writing %}
+<section class="card viewbar" aria-label="{{ _('Filters') }}">
+  {% set kept, unknown, error = found.chosen | length, found.unknown, problem %}{% include "_statistics_filters.html" %}
+  <div class="chips filters"><span class="dim small">{{ _("Heard within") }}</span>
+    {% for age in ages %}<a href="{{ where }}{{ view.query(age=age) }}"{% if view.age == age %} aria-current="true"{% endif %}>{{ _("{count} days", count=age) if age else _("whatever its age") }}</a>{% endfor %}
+  </div>
+</section>
+{% endif %}
+{% if found.chosen %}
+<section class="card">
+  <h2>{{ _("Consoles chosen: {consoles} · accounts: {accounts}", consoles=found.chosen | length, accounts=found.users | length) }}</h2>
+  {% set page = [view.page, found.pages()] | min %}
+  {% if found.named %}{% if writing %}<details><summary>{{ _("See the list") }}</summary>{% endif %}
+  <div class="scroll"><table>
+    <thead><tr><th>{{ _("Console") }}</th><th>{{ _("Model") }}</th><th>{{ _("Firmware") }}</th><th>{{ _("Modified system") }}</th><th>{{ _("Apps") }}</th><th>{{ _("Received") }}</th></tr></thead>
+    <tbody>
+    {% for u in found.rows(page) %}{% set s = u.sheet %}<tr><td><a href="/admin/telemetry/{{ s.user }}/{{ s.console }}"><strong>{{ s.user }}</strong> · {{ s.device }}</a></td><td>{{ s.model or "–" }}</td><td>{{ s.version or "–" }}</td><td>{{ (s.custom ~ " " ~ (s.custom_version or "")) if s.custom else "–" }}</td><td>{% for name, version in s.apps.values() %}{% if not loop.first %}, {% endif %}{{ name }} {{ version }}{% endfor %}</td><td>{{ s.received | stamp }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% if found.pages() > 1 and not writing %}<nav class="chips" aria-label="{{ _('Pages') }}">{% if page > 1 %}<a href="{{ where }}{{ view.query(page=page - 1) }}">{{ _("Previous") }}</a>{% endif %}<span class="dim">{{ page }} / {{ found.pages() }}</span>{% if page < found.pages() %}<a href="{{ where }}{{ view.query(page=page + 1) }}">{{ _("Next") }}</a>{% endif %}</nav>{% endif %}
+  {% if writing %}</details>{% endif %}{% endif %}
+  {% if found.chosen | length > found.named | length %}<p class="muted">{{ _("Chosen but not named: {count}. Their user did not agree to be seen one by one.", count=found.chosen | length - found.named | length) }}</p>{% endif %}
+  {% if not writing %}<p><a class="button" href="{{ where }}{{ view.query() }}{{ '&' if view.query() else '?' }}step=write">{{ _("Continue") }}</a></p>{% endif %}
+</section>
+{% elif not view.rule %}<p class="empty card">{% if counted %}{{ _("Add a filter to choose. Consoles that can be chosen: {count}.", count=counted) }}{% else %}{{ _("No console can be chosen yet: an app that can asks its user for it, on the console.") }}{% endif %}</p>
+{% else %}<p class="empty card">{{ _("No console answers these filters.") }}</p>{% endif %}
+{% if not writing %}
+{% if found.old or found.barred or found.unasked %}<ul class="muted small">
+  {% if found.old %}<li>{{ _("Left out, without news for {days} days: {count}.", days=view.age, count=found.old) }}</li>{% endif %}
+  {% if found.barred %}<li>{{ _("Left out, because their account cannot read messages: {count}.", count=found.barred) }} <a href="/admin/messages#rights">{{ _("Give the right") }}</a></li>{% endif %}
+  {% if found.unasked %}<li>{{ _("Never looked at, because their user did not agree to be chosen: {count}. The app asks them the next time it can.", count=found.unasked) }}</li>{% endif %}
+</ul>{% endif %}
+{% else %}
+<form method="post" action="{{ where }}" class="card">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <input type="hidden" name="client_id" value="{{ client_id }}">
+  <input type="hidden" name="filter" value="{{ rule }}">
+  <input type="hidden" name="age" value="{{ view.age }}">
+  <input type="hidden" name="mark" value="{{ found.mark }}">
+  <input type="hidden" name="drawn" value="{{ form.drawn or drawn }}">
+  <h2>{{ _("Message") }}</h2>
+  <p class="muted">{{ _("Each account receives it once. It says that it was chosen by what a console shares, and leads to where that is stopped. It cannot be taken back.") }}</p>
+  {% include "_message_fields.html" %}
+  <button data-confirm="{{ _('Send this to the accounts chosen ({count})? It cannot be taken back.', count=found.users | length) }}">{{ _("Send to the accounts chosen ({count})", count=found.users | length) }}</button>
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

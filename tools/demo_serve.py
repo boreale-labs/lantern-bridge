@@ -323,7 +323,7 @@ def telemetry(app) -> None:  # type: ignore[no-untyped-def]
         document = {
             "schema": 1,
             "consent": new_uid(),
-            "uses": ["view", "statistics", "history"],
+            "uses": ["view", "statistics", "messages", "history"],
             "history_days": 365,
             "refused": refused,
             "app": {"name": name, "version": version},
@@ -393,6 +393,7 @@ def fleet(app) -> None:  # type: ignore[no-untyped-def]
             for t in (f"0100ABCD{n:04X}0000" for n in range(1, 3 + number))
         ]
         document = {"schema": 1, "consent": new_uid(), "uses": ["view", "statistics"], "refused": [], "apps": apps}
+        document["uses"] += ["messages"] if number % 5 else []
         document |= {"app": {"name": name, "version": version}, "system": system}
         app.state.accounts.issue(user, device, app.state.accounts.user(user).scopes)
         (held,) = app.state.accounts.devices(user)

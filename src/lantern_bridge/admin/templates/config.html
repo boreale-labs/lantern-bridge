@@ -63,6 +63,7 @@
   <p>{% for s in ("system", "apps", "homebrew", "play") %}<label class="check"><input type="checkbox" name="telemetry_{{ s }}"{% if s in file.telemetry.sections %} checked{% endif %}> {{ _({"system": "System", "apps": "Games", "homebrew": "Homebrew", "play": "Play time"}[s]) }}</label> {% endfor %}</p>
   <p class="dim small">{{ _("What you untick is erased at once for every console. Turned off, nothing new is taken; what is kept can still be erased, by its owners or from the Telemetry page.") }}</p>
   <p><label>{{ _("Days without news before a console's telemetry is erased") }} <input name="telemetry_days" type="number" min="30" max="366" step="1" value="{{ file.telemetry.days }}" required></label></p>
+  <p><label class="check"><input type="checkbox" name="telemetry_messages"{% if file.telemetry.messages %} checked{% endif %}> {{ _("You may choose by it whom to write to, once each person agreed to that too: every such message says so") }}</label></p>
   <p><label class="check"><input type="checkbox" name="telemetry_history"{% if file.telemetry.history %} checked{% endif %}> {{ _("People may also have the history of their console kept: what changed, by day, and the time played by week") }}</label></p>
   <p><label>{{ _("How long a history is kept") }} <select name="telemetry_history_days">
     {% for days, months in history_spans.items() %}<option value="{{ days }}"{% if days == file.telemetry.history_days %} selected{% endif %}>{{ _("{count} months", count=months) }}</option>

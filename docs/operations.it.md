@@ -475,6 +475,16 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   piccolo gruppo si può comunque indovinare di chi è una console. Un giorno
   che il bridge non ha contato appare come un vuoto, mai come uno zero. Si
   trovano in `statistics.sqlite3`, che il backup del bridge contiene.
+- **Scrivere alle console che sceglie.** *Messaggi › Scrivi alle console che
+  sceglie* parte dagli stessi filtri, poi scrive agli account delle console
+  trovate: quelle con un sistema vecchio, quelle senza un gioco. Si guardano
+  solo le console per cui la persona ha accettato anche questo uso, e la
+  pagina dice quante ne lascia fuori e perché. Una console è nominata solo se
+  la persona ha accettato anche che sia vista. Ogni account riceve il
+  messaggio una sola volta; dice che è stato scelto in base a ciò che una
+  console condivide e porta a `/account/telemetry`, dove la persona lo
+  interrompe. I filtri non sono conservati con il messaggio. `messages =
+  false` in `[telemetry]` lo disattiva: le app non lo chiedono più.
 - **Impostazioni.** `[telemetry]` contiene `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`: il bridge non chiede altro, e una parte tolta
   viene cancellata per tutte le console) e `days` (180 per impostazione

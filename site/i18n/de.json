@@ -138,7 +138,7 @@
   "acc_own_t": "Eigene Seiten",
   "acc_own_x": "Geben Sie einer Person einen Link, der einmal gilt: Sie meldet sich mit einem Passwort oder über Ihren Anbieter an, sieht ihre Geräte und ihre Aktivität der letzten 30 Tage und genehmigt eine neue Konsole selbst, indem sie den QR-Code scannt. Die Verwaltung sieht sie nie. Eine Lantern-App, die das unterstützt, zeigt ihr dasselbe auf der Konsole.",
   "acc_msg_t": "Nachrichten in beide Richtungen",
-  "acc_msg_x": "Eine Person schreibt Ihnen aus ihrer Lantern-App oder von ihrer eigenen Seite, und Sie antworten in der Verwaltung oder kündigen allen etwas an. Fügen Sie einen Titel, ein Bild oder eine Frage mit Antworten hinzu und sehen Sie, wer was gewählt hat. Ihre Benachrichtigungen sagen, wer geschrieben hat, nie was.",
+  "acc_msg_x": "Eine Person schreibt Ihnen aus ihrer Lantern-App oder von ihrer eigenen Seite, und Sie antworten in der Verwaltung oder kündigen allen etwas an. Fügen Sie einen Titel, ein Bild oder eine Frage mit Antworten hinzu und sehen Sie, wer was gewählt hat. Ihre Benachrichtigungen sagen, wer geschrieben hat, nie was. Sie können auch nur an die Konsolen schreiben, die Ihre Filter finden, wenn dem zugestimmt wurde.",
   "acc_appbk_t": "Verschlüsselte App-Sicherungen",
   "acc_appbk_x": "Die Apps der Konsolen legen auf Ihrem Server eine Sicherung ihrer Einstellungen und ihrer Aktivität ab, verschlüsselt auf der Konsole. Sie sehen Größe und Datum, nie den Inhalt; wem sie gehört, der holt sie zurück oder löscht sie.",
   "acc_tel_t": "Was die Konsolen melden, mit Zustimmung",

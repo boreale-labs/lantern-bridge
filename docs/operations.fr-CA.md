@@ -486,6 +486,16 @@ source, sa première lecture et son premier jumelage. Ensuite :
   même deviner à qui est une console. Un jour que le pont n'a pas compté
   apparaît comme un trou, jamais comme un zéro. Ils sont dans
   `statistics.sqlite3`, que la sauvegarde du pont contient.
+- **Écrire aux consoles de votre choix.** *Messages › Écrire aux consoles de
+  votre choix* part des mêmes filtres, puis écrit aux comptes des consoles
+  trouvées : celles dont le système est ancien, celles qui n'ont pas un jeu.
+  Seules les consoles dont la personne a aussi accepté cet usage sont
+  regardées, et la page dit combien elle en laisse de côté et pourquoi. Une
+  console n'est nommée que si sa personne a aussi accepté qu'elle soit vue.
+  Chaque compte reçoit le message une seule fois ; il dit qu'il a été choisi
+  d'après ce qu'une console partage, et mène à `/account/telemetry`, où la
+  personne l'arrête. Les filtres ne sont pas gardés avec le message. `messages
+  = false` dans `[telemetry]` le désactive : les apps ne le demandent plus.
 - **Réglages.** `[telemetry]` contient `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play` : le pont ne demande rien d'autre, et une partie
   retirée est effacée pour toutes les consoles) et `days` (180 par défaut, de

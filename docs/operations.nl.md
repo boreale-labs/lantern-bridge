@@ -468,6 +468,17 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   wie een console is. Een dag die de bridge niet heeft geteld, verschijnt als
   een gat, nooit als nul. Ze staan in `statistics.sqlite3`, en de back-up van
   de bridge bevat dat bestand wel.
+- **Schrijven aan consoles die u kiest.** *Berichten › Schrijven aan consoles
+  die u kiest* gaat uit van dezelfde filters en schrijft dan aan de accounts
+  van de gevonden consoles: die met een oud systeem, die zonder een bepaald
+  spel. Alleen consoles waarvoor ook met dit gebruik is ingestemd, worden
+  bekeken, en de pagina zegt hoeveel ze er weglaat en waarom. Een console
+  wordt alleen genoemd als de persoon er ook mee instemde dat die gezien
+  wordt. Elk account ontvangt het bericht één keer; het zegt dat het gekozen
+  is op basis van wat een console deelt, en leidt naar `/account/telemetry`,
+  waar de persoon het stopt. De filters worden niet bij het bericht bewaard.
+  `messages = false` in `[telemetry]` zet het uit: de apps vragen er dan niet
+  meer om.
 - **Instellingen.** `[telemetry]` bevat `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`: de bridge vraagt niets anders, en een deel dat u
   weghaalt wordt voor alle consoles gewist) en `days` (standaard 180, van 30

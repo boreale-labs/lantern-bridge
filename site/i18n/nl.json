@@ -138,7 +138,7 @@
   "acc_own_t": "Hun eigen pagina's",
   "acc_own_x": "Geef een speler een link die één keer werkt: die meldt zich aan met een wachtwoord of via uw provider, ziet de eigen apparaten en de activiteit van de laatste 30 dagen, en keurt zelf een nieuwe console goed door de QR-code te scannen. Het beheer blijft verborgen. Een Lantern-app die dit ondersteunt, toont hetzelfde op de console.",
   "acc_msg_t": "Berichten in beide richtingen",
-  "acc_msg_x": "Een speler schrijft u vanuit de eigen Lantern-app of de eigen pagina, en u antwoordt vanuit het beheer of kondigt iets aan iedereen aan. Voeg een titel, een afbeelding of een vraag met antwoorden toe, en zie wie wat koos. Uw meldingen zeggen wie heeft geschreven, nooit wat.",
+  "acc_msg_x": "Een speler schrijft u vanuit de eigen Lantern-app of de eigen pagina, en u antwoordt vanuit het beheer of kondigt iets aan iedereen aan. Voeg een titel, een afbeelding of een vraag met antwoorden toe, en zie wie wat koos. Uw meldingen zeggen wie heeft geschreven, nooit wat. U kunt ook alleen schrijven aan de consoles die uw filters vinden, als hun gebruikers daarmee instemden.",
   "acc_appbk_t": "Versleutelde app-back-ups",
   "acc_appbk_x": "De apps op de consoles bewaren op uw server een back-up van hun instellingen en activiteit, versleuteld op de console. U ziet de grootte en de datum, nooit de inhoud; de eigenaar haalt hem terug of wist hem.",
   "acc_tel_t": "Wat de consoles melden, met instemming",

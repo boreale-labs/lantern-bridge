@@ -46,7 +46,32 @@ def build(root: Path):  # type: ignore[no-untyped-def]
     app.state.runtime.cycle(batch=50)
     for name in ("noah", "mia"):  # one for each width of the accounts' own pages
         app.state.accounts.create_user(name, presets.PRESETS["full"])
+    share(app)
     return app
+
+
+def share(app) -> None:  # type: ignore[no-untyped-def]
+    """One console of noah's says what it is, and agreed to be seen, counted and chosen for messages."""
+    accounts = app.state.accounts
+    accounts.issue("noah", "Living room", accounts.user("noah").scopes)
+    (held,) = accounts.devices("noah")
+    document = {
+        "schema": 1,
+        "consent": new_uid(),
+        "uses": ["view", "statistics", "messages"],
+        "refused": ["apps", "homebrew", "play"],
+        "app": {"name": "Tidewatch", "version": "1.4.2"},
+        "system": {"model": "switch", "version": "23.0.1"},
+    }
+    app.state.admin_pages.lantern.telemetry.put(
+        "noah",
+        "browser-0123456789012",
+        "org.example.tidewatch",
+        document,
+        platform="switch",
+        device="Living room",
+        device_id=held.id,
+    )
 
 
 if __name__ == "__main__":

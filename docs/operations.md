@@ -434,6 +434,16 @@ and its first pairing. Then:
   whose console it is. A day the bridge did not count is shown as a gap, never
   as zero. They are in `statistics.sqlite3`, which the bridge's own backup
   does hold.
+- **Writing to the consoles you choose.** *Messages › Write to consoles you
+  choose* starts from the same filters, then writes to the accounts of the
+  consoles found: those on an old system, those without a game. Only the
+  consoles whose user agreed to that use too are looked at, and the page says
+  how many it leaves out and why. A console is named only if its user also
+  agreed to be seen. Each account receives the message once; it says that it
+  was chosen by what a console shares, and leads to `/account/telemetry`,
+  where the person stops it. The filters are not kept with the message.
+  `messages = false` in `[telemetry]` turns it off: the apps no longer ask for
+  it.
 - **Settings.** `[telemetry]` holds `enabled`, `sections` (`system`, `apps`,
   `homebrew`, `play`: the bridge asks for nothing else, and a part you take
   out is erased for every console) and `days` (180 by default, 30 to 366: what

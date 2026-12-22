@@ -18,6 +18,7 @@
   {% include "_message_fields.html" %}
   <button data-confirm="{{ _('Send this to every account? It cannot be taken back.') }}">{{ _("Send to everyone") }}</button>
 </form>
+{% if chooses %}<p><a class="button ghost" href="/admin/messages/consoles">{{ _("Write to consoles you choose") }}</a></p>{% endif %}
 {% if without %}
 <form method="post" action="/admin/messages/rights" class="card" id="rights">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">

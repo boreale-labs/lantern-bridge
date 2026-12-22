@@ -473,6 +473,16 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   una consola. Un día que el puente no contó aparece como un hueco, nunca como
   un cero. Están en `statistics.sqlite3`, que la copia de seguridad del puente
   sí contiene.
+- **Escribir a las consolas que elija.** *Mensajes › Escribir a las consolas
+  que elija* parte de los mismos filtros y escribe después a las cuentas de
+  las consolas encontradas: las que tienen un sistema antiguo, las que no
+  tienen un juego. Solo se miran las consolas cuya persona también aceptó ese
+  uso, y la página dice cuántas deja fuera y por qué. Una consola solo se
+  nombra si su persona aceptó también que se vea. Cada cuenta recibe el
+  mensaje una sola vez; este dice que se eligió por lo que comparte una
+  consola y lleva a `/account/telemetry`, donde la persona lo detiene. Los
+  filtros no se guardan con el mensaje. `messages = false` en `[telemetry]` lo
+  desactiva: las apps dejan de pedirlo.
 - **Ajustes.** `[telemetry]` contiene `enabled`, `sections` (`system`, `apps`,
   `homebrew`, `play`: el puente no pide nada más, y una parte que se quita se
   borra para todas las consolas) y `days` (180 por defecto, de 30 a 366: lo

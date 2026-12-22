@@ -32,7 +32,7 @@ A gateway that presents a library which does not speak [Lantern](https://github.
 - #️⃣ **Hashes** — Lantern asks for the SHA-256 of every file. The recommended way is to mount the games read-only in the bridge, which hashes them on disk and serves them itself; a remote mode, slower and documented as a fallback, hashes what it downloads once.
 - 🔐 **Pairing and tokens** — everything the SDK's toolkit does: pairing with a code or a QR code, device-bound tokens, invitations, a rating cap carried by the token.
 - 👤 **Pages for each account** — a person signs in at `/account`, sees their devices and their activity, and approves a new device for themselves, without the administration. A Lantern app can show them the same on the console.
-- 💬 **Messages** — people write to whoever runs the server from their Lantern app or their page, and the administrators answer, or announce something to everyone: with a title, an image, buttons that open a game or a link, and a question whose answers they count.
+- 💬 **Messages** — people write to whoever runs the server from their Lantern app or their page, and the administrators answer, or announce something to everyone: with a title, an image, buttons that open a game or a link, and a question whose answers they count. They can also write only to the consoles that filters find, those on an old system for example, once their users agreed to it.
 - 🗝️ **App backups** — the consoles' apps keep encrypted backups of their own settings and activity here. The bridge cannot read them; it shows who keeps how many, their size and their date.
 - 📊 **Telemetry, with their agreement** — a console can tell you its system, its games, its homebrew and its play time by week. Its app asks first, and the person sees, stops and erases what was sent. If they choose it, the bridge also keeps the history of what changed.
 - 📈 **Statistics** — how many consoles are on which system, model and app, today and day by day, with a comparison, filters and a list to sort. Only the consoles whose user agreed are counted, and the counts name nobody.
@@ -382,7 +382,7 @@ account_kept = 200   # and how many (1 to 5000)
 **Telemetry.** A console can say things of itself to the server (Lantern spec § 5.10): its system, the games and the homebrew installed, the time played by week. An app asks its user on the console first, part by part, and sends nothing before they agree. *Telemetry*, in the administration, shows what each console said last, and so does the page of its device: the managers and the administrators see it, a read-only operator does not.
 
 - The person sees at `/account/telemetry` what was sent, word for word, and stops there one part, one app or everything. What is stopped is erased at once, and the app has to ask again. The right is `account`, in the presets *Full* and *Child*.
-- The bridge asks for two things: to *see* it, and to *count* the console with the others (below). A person may agree to one without the other. What an app did not say reads as not known, and what the person kept to themselves as not shared.
+- The bridge asks for three things: to *see* it, to *count* the console with the others, and to *choose* by it whom to write to (both below). A person may agree to one without the others. What an app did not say reads as not known, and what the person kept to themselves as not shared.
 - *History* is a choice of its own: for who makes it, the bridge also keeps what changed on the console, by the day it learned of it, and the time played by week beyond the 12 weeks an app sends. It is on the console's page and at `/account/telemetry`, where stopping it erases it. A longer `history_days` waits for the person to agree again; without an end, a silent console is not erased either.
 - Turned off, no console is asked and nothing is taken; the histories are erased. What is kept stays hidden from the operators; its owners can erase it, or an administrator erases it all from *Telemetry*.
 - It is in `telemetry.sqlite3`, for the bridge's user only. It is erased `days` days after a console's last sending, with the device, and with the account. It is in the person's *Download a copy*, never in the logs nor in the bridge's backup.
@@ -392,6 +392,7 @@ account_kept = 200   # and how many (1 to 5000)
 enabled = true                                    # false: the apps are told nothing of it
 sections = ["system", "apps", "homebrew", "play"] # what the bridge asks for; one taken out is erased
 days = 180                                        # without news of a console (30 to 366)
+messages = true                                   # false: nobody is chosen by it for a message, and no app asks for that
 history = true                                    # false: no history is offered, and those kept are erased
 history_days = 365                                # how long one is kept (90 to 730), 0 for no end
 ```
@@ -404,7 +405,16 @@ history_days = 365                                # how long one is kept (90 to 
 - The counts of past days name nobody, so they cannot be filtered: with a filter, *Fleet* shows today, and no chart.
 - The address of a page holds its period, its filters and its order. The filters are a line of JSON with its own `schema`; an address that cannot be read opens the usual page and says so. It holds the identifiers of games and apps, never the name of an account or of a console.
 - Once an hour the bridge counts the day under way again, by UTC day: how many consoles had each value, without an account, a device or a console's identifier. These counts stay 400 days in `statistics.sqlite3`, even after a person stops or erases their telemetry, and their page says so. In a small group, one can still guess whose console it is. A day that was not counted is a gap, never a zero.
+- *Write to these consoles* takes the filters of the page to a message (administrators only).
 - The managers and the administrators see it, a read-only operator does not. There is no setting of its own: turning telemetry off stops the counting, and what was counted stays readable.
+
+**Writing to the consoles you choose.** *Messages › Write to consoles you choose* takes the same filters, then writes to the accounts of the consoles they find (Lantern spec § 5.9): those on an old system, those without a game.
+
+- Only the consoles whose user agreed to be chosen this way are looked at, which an app asks on the console. Without a filter nobody is chosen. By default, a console not heard of for 30 days is left out. The page says how many it leaves out, and why.
+- A console is named only if its user also agreed to be *seen*; the others are a number.
+- Each account receives the message once, whatever the number of its consoles. The message says that it was chosen by what a console shares, and leads to `/account/telemetry`, where the person stops it; an announcement to everyone still reaches them.
+- If the consoles are not the same any more when you press *Send*, nothing leaves and the page shows the list again. The filters are kept nowhere: the journal says to how many accounts it went, not how they were chosen.
+- `messages = false` in `[telemetry]` turns it off, and so does turning the messages or the telemetry off.
 
 **Message of the day.** *Settings › Server* (`motd`) sets a short text the Lantern apps show in their catalog. Anyone who reaches the server can read it, without pairing.
 

@@ -32,7 +32,7 @@ from lantern.server import LanternApp, ServerRequest, ServerResponse, SqliteMess
 from lantern.server.accounts import utc
 from lantern.server.http import ProblemError
 from lantern.server.library import Account
-from lantern.server.messages import StoredMessage
+from lantern.server.messages import StoredMessage, Target
 from lantern.server.sqlite_messages import MessagesSchemaError
 
 log = logging.getLogger("lantern_bridge.messages")
@@ -138,8 +138,10 @@ class BridgeMessages(SqliteMessages):
 
     # -- the store, whatever writes to it (a device, an admin app, the pages) ----------------
 
-    def add(self, message: StoredMessage, to: Sequence[str] = ()) -> StoredMessage:
-        kept = super().add(message, to)
+    def add(
+        self, message: StoredMessage, to: Sequence[str] = (), targets: Sequence[Target] | None = None
+    ) -> StoredMessage:
+        kept = super().add(message, to, targets)
         if kept.id != message.id:  # the same one, sent again
             return kept
         with self._lock:

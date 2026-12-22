@@ -60,5 +60,7 @@
  "Controller": "Control",
  "Nothing is published yet. The bridge filled this in for you: change what you like, then publish.": "Todavía no se publicó nada. El puente completó esto por usted: cambie lo que quiera y publíquelo.",
  "If this machine can mount RomM's library read-only, add its roms/switch as a folder instead: the bridge then reads the files on the disk.": "Si esta máquina puede montar la biblioteca de RomM en solo lectura, agregue mejor su roms/switch como carpeta: el puente lee entonces los archivos en el disco.",
- "Add a filter": "Agregar un filtro"
+ "Add a filter": "Agregar un filtro",
+ "Add a filter to choose. Consoles that can be chosen: {count}.": "Agregue un filtro para elegir. Consolas que se pueden elegir: {count}.",
+ "Stopped: nobody chooses you by what this console shares any more.": "Detenido: ya nadie lo elige por lo que comparte esta consola."
 }

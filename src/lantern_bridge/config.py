@@ -326,6 +326,7 @@ class TelemetryPlan:
     enabled: bool = True  # false: nothing is taken any more; what is kept can still be erased
     sections: tuple[str, ...] = TELEMETRY_SECTIONS  # a section taken out is erased at once
     days: int = 180  # without news of a console, before what it sent is erased
+    messages: bool = True  # whether a message may go to the consoles chosen by what they share (see targeting.py)
     history: bool = True  # whether a person may also have what changed on their console kept; false erases it
     history_days: int = 365  # how long; 0: without an end, and then `days` does not erase that console either
     # Everything this version does not know, kept to be written back.
@@ -337,6 +338,7 @@ class TelemetryPlan:
             "enabled": self.enabled,
             "sections": list(self.sections),
             "days": self.days,
+            "messages": self.messages,
             "history": self.history,
             "history_days": self.history_days,
         }
@@ -438,15 +440,19 @@ def parse_telemetry(raw: object) -> TelemetryPlan:
     days = raw.get("days", TelemetryPlan().days)
     if isinstance(days, bool) or not isinstance(days, int) or not 30 <= days <= 366:
         raise ConfigError("`telemetry.days` must be a number from 30 to 366")
+    messages = raw.get("messages", True)
+    if not isinstance(messages, bool):
+        raise ConfigError("`telemetry.messages` must be true or false")
     history = raw.get("history", True)
     if not isinstance(history, bool):
         raise ConfigError("`telemetry.history` must be true or false")
     kept, (least, most) = raw.get("history_days", TelemetryPlan().history_days), HISTORY_DAYS
     if isinstance(kept, bool) or not isinstance(kept, int) or not (kept == 0 or least <= kept <= most):
         raise ConfigError(f"`telemetry.history_days` must be a number from {least} to {most}, or 0 for no end")
-    extra = {k: v for k, v in raw.items() if k not in ("enabled", "sections", "days", "history", "history_days")}
+    known = ("enabled", "sections", "days", "messages", "history", "history_days")
+    extra = {k: v for k, v in raw.items() if k not in known}
     return TelemetryPlan(
-        enabled, tuple(s for s in TELEMETRY_SECTIONS if s in sections), days, history, kept, extra=extra
+        enabled, tuple(s for s in TELEMETRY_SECTIONS if s in sections), days, messages, history, kept, extra=extra
     )
 
 

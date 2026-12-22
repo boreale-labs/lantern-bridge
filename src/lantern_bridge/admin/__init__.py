@@ -28,7 +28,7 @@ import threading
 import time
 from collections.abc import AsyncIterator, Iterable, Iterator, Mapping
 from copy import deepcopy
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from importlib import resources
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -42,7 +42,7 @@ from lantern import signatures as sig
 from lantern._base import DocumentError
 from lantern.models import AppBackup
 from lantern.server import AccountError, LanternApp
-from lantern.server.accounts import parse_time, typed_code
+from lantern.server.accounts import parse_time, typed_code, utc
 from lantern.server.http import ProblemError, ServerResponse
 from lantern.server.pairing import Limiter
 from lantern.spki import short
@@ -62,6 +62,7 @@ from lantern_bridge import (
     health,
     releases,
     selfcheck,
+    targeting,
     telemetry,
     tls,
 )
@@ -73,7 +74,7 @@ from lantern_bridge.admin.permissions import may
 from lantern_bridge.app_backups import app_names
 from lantern_bridge.catalog import FIRST_DOWN, KINDS, SORTS, Catalog, TitleInfo, search
 from lantern_bridge.compress import CONVERSIONS
-from lantern_bridge.conditions import RuleError
+from lantern_bridge.conditions import RuleError, dumps
 from lantern_bridge.config import (
     APP_BACKUP_LIMITS,
     TELEMETRY_SECTIONS,
@@ -124,7 +125,7 @@ log = logging.getLogger("lantern_bridge.admin")
 
 _BODY_LIMIT = 8192
 #: The forms that may bring an image for a message.
-_COMPOSER = re.compile(r"/admin/messages(/with/[^/]+)?")
+_COMPOSER = re.compile(r"/admin/messages(/with/[^/]+|/consoles)?")
 _COOKIE = "lb_session"
 _THEME_COOKIE = "lb_theme"
 _OIDC_COOKIE = "lb_oidc"
@@ -2915,7 +2916,10 @@ def mount(app: FastAPI, admin: Admin) -> None:
                     "enabled": "telemetry" in f,
                     # a form without the boxes (an older page) leaves them; with them, none ticked is refused
                     **(
-                        {"sections": [s for s in TELEMETRY_SECTIONS if f"telemetry_{s}" in f]}
+                        {
+                            "sections": [s for s in TELEMETRY_SECTIONS if f"telemetry_{s}" in f],
+                            "messages": "telemetry_messages" in f,
+                        }
                         if "telemetry_days" in f
                         else {}
                     ),
@@ -3725,10 +3729,72 @@ def mount(app: FastAPI, admin: Admin) -> None:
             ],
             without=[] if fragment else without("messages", session),
             days=admin.config.messages.days,
+            chooses=chooses(),
             **composing(request, form),
             message=admin.tr(request)(done) if done else None,
             error=error,
         )
+
+    def chooses() -> bool:
+        """Whether a message may go to consoles chosen by what they share."""
+        records = admin.lantern.telemetry
+        return records is not None and targeting.USE in records.settings.uses
+
+    def consoles_page(
+        request: Request,
+        session: Session,
+        aim: targeting.Aim,
+        *,
+        writing: bool = False,
+        status: int = 200,
+        problem: str = "",
+        error: str | None = None,
+        form: dict[str, str] | None = None,
+    ) -> Response:
+        """Whom to write to, then, `writing`, the message. `problem`: why a filter cannot be added."""
+        records, now, t = admin.lantern.telemetry, datetime.now(UTC), admin.tr(request)
+        if records is None or not chooses():
+            return admin.page(request, "messages_consoles.html", session, status=status, active="messages", on=False)
+        found = targeting.pick(records, readers(), aim, now)
+        q = request.query_params
+        sent, asked = (q.get(k, "") for k in ("sent", "of"))
+        said = None
+        if re.fullmatch(r"[0-9]{1,6}", sent) and re.fullmatch(r"[0-9]{1,6}", asked):
+            said = t("Sent. Accounts that received it: {count}.", count=sent)
+            if sent != asked:
+                said += " " + t(
+                    "Left out, because they stopped being chosen meanwhile: {count}.", count=int(asked) - int(sent)
+                )
+        context = composing(request, form)
+        if form and form.get("client_id"):  # a sending cut half-way goes on, and nobody gets it twice
+            context["client_id"] = form["client_id"]
+        return admin.page(
+            request,
+            "messages_consoles.html",
+            session,
+            status=status,
+            active="messages",
+            on=True,
+            view=aim,
+            where="/admin/messages/consoles",
+            joins=True,
+            found=found,
+            choices=fleet.choices(aim.rule, found.fleet, telemetry.Shelf(admin.runtime.projection, ()).title),
+            counted=len(found.fleet),
+            ages=targeting.AGES,
+            writing=writing and bool(found.chosen),
+            rule=dumps(aim.rule) if aim.rule is not None else "",
+            drawn=utc(now),
+            problem=problem,
+            message=said,
+            **context,
+            error=error,
+        )
+
+    def readers() -> set[str]:
+        accounts = admin.lantern.accounts
+        users = accounts.users() if accounts is not None else []
+        return {u.name for u in users if "messages" in u.scopes and u.state == "active"}
 
     def conversation_page(
         request: Request,
@@ -3794,6 +3860,55 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if problem is not None:
             return messages_page(request, session, 400, admin.tr(request)(problem), fields)
         return redirect("/messages?m=message_sent", request)
+
+    @router.get("/messages/consoles")
+    async def messages_consoles(request: Request) -> Response:
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        asked = request.query_params
+        aim, problem = targeting.read_aim(asked, datetime.now(UTC).date()), ""
+        if "field" in asked:
+            try:
+                rule = fleet.with_condition(aim.rule, fleet.typed(asked), either=asked.get("join") == "or")
+                return redirect("/messages/consoles" + aim.query(rule=rule), request)
+            except RuleError as error:
+                problem = refused_filter(error)
+        return consoles_page(request, session, aim, writing=asked.get("step") == "write", problem=problem)
+
+    @router.post("/messages/consoles")
+    async def messages_to_consoles(request: Request) -> Response:
+        """Writes to the consoles that were on the page, and to no other: when the list is not the same any more, it is
+        shown again instead."""
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        now, t, records = datetime.now(UTC), admin.tr(request), admin.lantern.telemetry
+        aim = targeting.read_aim(fields, now.date())
+        if records is None or not chooses():
+            return consoles_page(request, session, aim, status=409)
+
+        def again(status: int, error: str) -> Response:
+            return consoles_page(request, session, aim, writing=True, status=status, error=t(error), form=fields)
+
+        try:
+            composer.keep_image(admin.lantern, fields)
+            draft = composer.compose(fields, admin.lantern.message_parts, admin.shelf())
+            found = targeting.pick(records, readers(), aim, now)
+            if aim.odd or not found.chosen or fields.get("mark") != found.mark:
+                return again(409, "The consoles are not the same any more: look at the list again, then send.")
+            draft["expires"] = targeting.until(fields.get("days", ""), fields.get("drawn", ""), now)
+            sent = admin.lantern.write_to_consoles(
+                draft.pop("body"), found.entries, client_id=fields.get("client_id") or None, **draft
+            )
+        except composer.ComposeError as error:
+            return again(400, str(error))
+        except ProblemError as error:
+            return again(400, refusal(error))
+        admin.runtime.history.event(
+            "message_sent", "", f"to consoles chosen by telemetry, accounts: {len(sent)}", actor=session.name
+        )
+        return redirect(f"/messages/consoles?sent={len(sent)}&of={len(found.users)}", request)
 
     @router.post("/messages/preview")
     async def messages_preview(request: Request) -> Response:
@@ -3979,6 +4094,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     # -- the consoles as a whole ----------------------------------------------------------
 
+    def refused_filter(error: RuleError) -> str:
+        return "full" if error.code in ("too_many", "too_long", "too_deep") else "unread"
+
+    def write_to(view: fleet.View, today: date) -> str:
+        """Where the filters of a page of statistics choose whom to write to."""
+        return targeting.address(view.rule, today) if view.rule is not None and chooses() else ""
+
     def statistics_view(request: Request, path: str, now: datetime) -> tuple[fleet.View, str] | Response:
         """The view of the address, and why the filter just typed cannot be added; one that can is, by its address."""
         asked = request.query_params
@@ -3988,7 +4110,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         try:
             rule = fleet.with_condition(view.rule, fleet.typed(asked))
         except RuleError as error:
-            return view, "full" if error.code in ("too_many", "too_long", "too_deep") else "unread"
+            return view, refused_filter(error)
         return redirect(path + view.query(rule=rule), request)
 
     @router.get("/statistics")
@@ -4027,6 +4149,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             oldest=now.date() - timedelta(days=fleet.KEEP_DAYS - 1),
             periods=fleet.PERIODS,
             keep=fleet.KEEP_DAYS,
+            write_to=write_to(view, now.date()),
             paired=len(accounts.devices()) if accounts else 0,
         )
 
@@ -4054,6 +4177,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             error=error,
             choices=fleet.choices(view.rule, units, telemetry.Shelf(admin.runtime.projection, ()).title),
             counted=len(units),
+            write_to=write_to(view, now.date()),
             list=fleet.listing(records, view, now) if records is not None else None,
         )
 

@@ -6,10 +6,11 @@ The SDK does the protocol, the agreement and the file (``telemetry.sqlite3``, ``
 settings, what erases it from the command line, and what the pages show: `Sheet`, one console read from the documents
 of its apps.
 
-The bridge makes two uses of telemetry: ``view``, the people who run it see a console's sheet, and ``statistics``, it
-counts it with the others (fleet.py). A use is announced only by the version that makes it. ``history``, a choice of
-its own, keeps what changed too (see console_history.py). The documents go to no log, and the file is not in the
-bridge's own backup: a restoration would bring back what somebody erased.
+The bridge makes three uses of telemetry: ``view``, the people who run it see a console's sheet, ``statistics``, it
+counts it with the others (fleet.py), and ``messages``, they choose by it whom to write to (targeting.py). A use is
+announced only by the version that makes it. ``history``, a choice of its own, keeps what changed too (see
+console_history.py). The documents go to no log, and the file is not in the bridge's own backup: a restoration would
+bring back what somebody erased.
 """
 
 from __future__ import annotations
@@ -52,9 +53,11 @@ MODELS = {
 CUSTOM = {"atmosphere": "Atmosphère"}
 
 
-def settings_of(plan: TelemetryPlan) -> TelemetrySettings:
-    """What the SDK holds to, and tells the apps. Off, no use is offered: what is kept can still be erased."""
-    uses = (*USES, *(("history",) if plan.history else ())) if plan.enabled else ()
+def settings_of(plan: TelemetryPlan, *, messages: bool) -> TelemetrySettings:
+    """What the SDK holds to, and tells the apps. Off, no use is offered: what is kept can still be erased. `messages`:
+    whether this server has messages, without which nobody is chosen to be written to."""
+    more = {"messages": messages and plan.messages, "history": plan.history}
+    uses = (*USES, *(use for use, on in more.items() if on)) if plan.enabled else ()
     return TelemetrySettings(sections=plan.sections, uses=uses, days=plan.days, history_days=plan.history_days or None)
 
 

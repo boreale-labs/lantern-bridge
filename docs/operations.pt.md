@@ -461,6 +461,16 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   grupo pequeno, ainda se pode adivinhar de quem é uma consola. Um dia que a
   ponte não contou aparece como uma falha, nunca como zero. Estão em
   `statistics.sqlite3`, que a cópia de segurança da ponte contém.
+- **Escrever às consolas que escolher.** *Mensagens › Escrever às consolas que
+  escolher* parte dos mesmos filtros e escreve depois às contas das consolas
+  encontradas: as que têm um sistema antigo, as que não têm um jogo. Só são
+  vistas as consolas cuja pessoa também aceitou esse uso, e a página diz
+  quantas deixa de fora e porquê. Uma consola só é nomeada se a pessoa também
+  aceitou que fosse vista. Cada conta recebe a mensagem uma só vez; esta diz
+  que foi escolhida pelo que uma consola partilha e leva a
+  `/account/telemetry`, onde a pessoa o para. Os filtros não são guardados com
+  a mensagem. `messages = false` em `[telemetry]` desliga-o: as aplicações
+  deixam de o pedir.
 - **Definições.** `[telemetry]` contém `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`: a ponte não pede mais nada, e uma parte retirada
   é apagada para todas as consolas) e `days` (180 por predefinição, de 30 a
