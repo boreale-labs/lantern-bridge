@@ -17,7 +17,7 @@ from pathlib import Path
 
 from lantern.homebrew import packages_of
 from lantern.server import SqliteAccounts
-from lantern.server.accounts import Device, ordered_scopes, utc
+from lantern.server.accounts import Device, utc
 from lantern.server.activity import StoredActivity, new_activity_id
 
 from lantern_bridge.account.diary import Content, Diary
@@ -54,17 +54,6 @@ class BridgeAccounts(SqliteAccounts):
             item = StoredActivity(new_activity_id(), device.user, "signed_out", utc(), device.device, device.id)
             self.diary.add(item, "")
         return done
-
-    def grant_once(self, scope: str) -> None:
-        """Gives a scope this version brings to the accounts made before it: those that hold more than the library (a
-        guest's account is often shared). Once for each scope: an operator may take it back. The paired devices keep
-        the rights they have. It goes before the first release, with the schema-1 takeovers (plans/lantern/suivi.md).
-        """
-        if not self.people.first_time(scope):
-            return
-        for user in self.users():
-            if scope not in user.scopes and set(user.scopes) - {"library"}:
-                self.update_user(user.name, scopes=ordered_scopes((*user.scopes, scope)))
 
     def delete_user(self, name: str) -> None:
         super().delete_user(name)

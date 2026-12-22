@@ -28,19 +28,20 @@ def test_a_line_keeps_who_did_it_and_the_bridge_s_own_lines_keep_nobody(tmp_path
     history.close()
 
 
-def test_a_journal_file_from_before_the_actor_is_taken_up_once(tmp_path: Path) -> None:
+def test_a_journal_of_an_older_version_starts_afresh(tmp_path: Path) -> None:
     path = tmp_path / "activity.sqlite3"
     old = sqlite3.connect(path)
     old.executescript(
         "CREATE TABLE events (ts REAL, kind TEXT, subject TEXT, detail TEXT);"
         "INSERT INTO events VALUES (strftime('%s','now'), 'scan', 'games', '+1');PRAGMA user_version = 1;"
     )
-    old.commit()
     old.close()
     history = History(path)
-    assert [(e.kind, e.actor) for e in history.events()] == [("scan", "")]
+    assert history.usable and history.events() == []
     history.event("settings", actor="Alex")
-    assert history.events(1)[0].actor == "Alex"
+    history.close()
+    history = History(path)
+    assert [(e.kind, e.actor) for e in history.events()] == [("settings", "Alex")]
     history.close()
 
 

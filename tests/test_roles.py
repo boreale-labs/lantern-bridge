@@ -279,27 +279,16 @@ def _file(tmp_path: Path, data: dict[str, object]) -> Path:
     return path
 
 
-def test_a_file_of_schema_1_is_taken_up_once(tmp_path: Path) -> None:
-    # An administrator and an observer, as schema 1 wrote them
-    from lantern_bridge.admin.auth import _SCRYPT, _hash
-
-    def entry(name: str, password: str) -> dict[str, object]:
-        salt = b"\x01" * 16
-        return {"name": name, "salt": salt.hex(), "hash": _hash(password, salt, **_SCRYPT), "scrypt": _SCRYPT}
-
-    path = _file(
-        tmp_path,
-        {"schema": 1, "future_key": "kept", **entry("boss", PASSWORD), "observer": entry("watcher", "watch-pass-123")},
-    )
+def test_a_file_of_an_older_version_holds_nobody_and_the_next_owner_replaces_it(tmp_path: Path) -> None:
+    path = _file(tmp_path, {"schema": 1, "name": "boss", "salt": "01", "hash": "02", "observer": {"name": "watcher"}})
     store = AdminStore(path)
-    assert [(o.name, o.role) for o in store.operators()] == [("boss", "owner"), ("watcher", "observer")]
-    assert store.identify("boss", PASSWORD) == "owner" and store.identify("watcher", "watch-pass-123") == "observer"
-    assert store.configured
+    assert store.locked is None and store.operators() == [] and not store.configured
+    code = store.setup_code()
+    assert code is not None and json.loads(path.read_text(encoding="utf-8"))["schema"] == 1
+    assert store.create(code, "noor", PASSWORD) is None
     written = json.loads(path.read_text(encoding="utf-8"))
-    assert written["schema"] == 2 and "observer" not in written and "hash" not in written  # the old shape is gone
-    assert written["future_key"] == "kept"  # what this version does not know stays
-    again = AdminStore(path)  # nothing left to take up
-    assert [o.name for o in again.operators()] == ["boss", "watcher"]
+    assert written["schema"] == 2 and [o["name"] for o in written["operators"]] == ["noor"]
+    assert "hash" not in written and "observer" not in written  # nothing of the old one stays
 
 
 def test_a_newer_file_is_not_read_nor_written(tmp_path: Path) -> None:

@@ -28,7 +28,9 @@ from pathlib import Path
 from typing import Any
 
 from lantern.server.accounts import utc
-from lantern.server.activity import StoredActivity, new_activity_id
+from lantern.server.activity import StoredActivity
+
+from lantern_bridge.history import drop_tables
 
 log = logging.getLogger("lantern_bridge.account")
 
@@ -43,7 +45,7 @@ _TABLES = (
         platform TEXT, title_id TEXT, homebrew TEXT, name TEXT)""",
     "CREATE INDEX activity_account ON activity (account, seq)",
     "CREATE INDEX activity_time ON activity (time)",
-    # `content` and `code` as in `Content`; `last`: when the latest request that read it ended (NULL: schema 2).
+    # `content` and `code` as in `Content`; `last`: when the latest request that read it ended.
     """CREATE TABLE sent (seq INTEGER NOT NULL REFERENCES activity (seq) ON DELETE CASCADE, part TEXT NOT NULL,
         content TEXT NOT NULL, code INTEGER NOT NULL, version TEXT, sent INTEGER NOT NULL, last TEXT,
         PRIMARY KEY (seq, part, content, code)) WITHOUT ROWID""",
@@ -107,21 +109,17 @@ class Diary:
 
     @staticmethod
     def _ready(db: sqlite3.Connection) -> bool:
-        """Makes the tables, or takes up those of an older schema; False for a file of a newer version, left alone."""
+        """Makes the tables, in place of those of an older schema; False for a file of a newer version, left alone."""
         if db.execute("PRAGMA user_version").fetchone()[0] > SCHEMA:
             return False
-        db.execute("PRAGMA foreign_keys = ON")
         with _writing(db):
             found = db.execute("PRAGMA user_version").fetchone()[0]  # again: another process may have been faster
             if found < SCHEMA:
-                if found == 2:
-                    _add_versions(db)
-                else:
-                    for statement in _TABLES:
-                        db.execute(statement)
-                if found == 1:
-                    _take_up(db)
+                drop_tables(db)
+                for statement in _TABLES:
+                    db.execute(statement)
                 db.execute(f"PRAGMA user_version = {SCHEMA}")
+        db.execute("PRAGMA foreign_keys = ON")
         return True
 
     @property
@@ -306,48 +304,3 @@ def _insert(db: sqlite3.Connection, item: StoredActivity, born: str) -> int:
         (*row, *what, born),
     )
     return int(done.lastrowid or 0)
-
-
-def _add_versions(db: sqlite3.Connection) -> None:
-    """Gives the bytes of a file of schema 2 their place for a version, which is not known for them. It happens once and
-    goes before the first release, with the schema-1 takeovers (plans/lantern/suivi.md)."""
-    db.execute("ALTER TABLE sent RENAME TO sent_before")
-    db.execute(_TABLES[-1])
-    db.execute("INSERT INTO sent (seq, part, content, code, sent) SELECT seq, part, '', -1, sent FROM sent_before")
-    db.execute("DROP TABLE sent_before")
-
-
-def _take_up(db: sqlite3.Connection) -> None:
-    """Moves the lines of a file of schema 1 (one per part of a title) into these tables, then drops them. It happens
-    once and goes before the first release, with the other schema-1 takeovers (plans/lantern/suivi.md)."""
-    downloads: dict[tuple[str, ...], tuple[float, int]] = {}  # the one item of a day each: when it began, its seq
-    rows = db.execute(
-        "SELECT account, born, kind, device, what, name, part, sent, last FROM lines ORDER BY last, id"
-    ).fetchall()
-    for account, born, kind, device, what, name, part, sent, last in rows:
-        key = (account, born, device, what, str(part == "homebrew"))
-        began, seq = downloads.get(key, (0.0, 0))
-        if kind != "download" or last - began >= DAY:
-            homebrew = part == "homebrew"
-            item = StoredActivity(
-                id=new_activity_id(),
-                user=account,
-                kind=kind,
-                time=_at(last),
-                device=device,
-                device_id="",  # schema 1 knew the device by its name alone
-                platform="switch" if what else None,
-                title_id=what if what and not homebrew else None,
-                homebrew=what if what and homebrew else None,
-                name=name or None,
-            )
-            seq = _insert(db, item, born)
-            if kind == "download":
-                downloads[key] = (last, seq)
-        if kind == "download":
-            db.execute(
-                "INSERT INTO sent (seq, part, content, code, sent) VALUES (?, ?, '', -1, ?) "
-                "ON CONFLICT (seq, part, content, code) DO UPDATE SET sent = sent + excluded.sent",
-                (seq, part, sent),
-            )
-    db.execute("DROP TABLE lines")

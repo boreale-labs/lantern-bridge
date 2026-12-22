@@ -139,17 +139,6 @@ def test_an_account_does_not_open_sessions_without_end(tmp_path: Path) -> None:
 # -- the diary -----------------------------------------------------------------
 
 
-SCHEMA_2 = """
-CREATE TABLE activity (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL, account TEXT NOT NULL,
-    born TEXT NOT NULL, kind TEXT NOT NULL, time TEXT NOT NULL, device TEXT NOT NULL, device_id TEXT NOT NULL,
-    platform TEXT, title_id TEXT, homebrew TEXT, name TEXT);
-CREATE INDEX activity_account ON activity (account, seq);
-CREATE INDEX activity_time ON activity (time);
-CREATE TABLE sent (seq INTEGER NOT NULL REFERENCES activity (seq) ON DELETE CASCADE, part TEXT NOT NULL,
-    sent INTEGER NOT NULL, PRIMARY KEY (seq, part)) WITHOUT ROWID;
-"""
-
-
 def _deed(user: str = "lea", kind: str = "signed_in", *, ago: float = 0, **more: Any) -> StoredActivity:
     at = utc(datetime.now(UTC) - timedelta(seconds=ago))
     return StoredActivity(new_activity_id(), user, kind, at, more.pop("device", "Switch"), "d_1", **more)
@@ -228,38 +217,6 @@ def test_a_file_that_holds_several_versions_counts_its_bytes_once(tmp_path: Path
     diary.close()
 
 
-def test_the_lines_of_schema_2_keep_everything_without_a_version(tmp_path: Path) -> None:
-    path = tmp_path / "diary.sqlite3"
-    at = utc(datetime.now(UTC) - timedelta(hours=1))
-    with contextlib.closing(sqlite3.connect(path)) as db:
-        db.executescript(SCHEMA_2)
-        db.execute(
-            "INSERT INTO activity VALUES "
-            "(7, 'a_1', 'lea', 'b', 'download', ?, 'Switch', 'd_1', 'switch', '01', NULL, 'Moss')",
-            (at,),
-        )
-        db.executemany("INSERT INTO sent VALUES (7, ?, ?)", [("base", 50), ("update", 7)])
-        db.execute("PRAGMA user_version = 2")
-        db.commit()
-    for _ in range(2):  # taken up, then only opened
-        diary = Diary(path, 30)
-        [line] = diary.lines("lea", "b")
-        assert (line.time, line.name, line.parts, line.sent) == (at, "Moss", ("base", "update"), 57)
-        diary.close()
-    assert _kept(path) == [("base", "", -1, None, 50, None), ("update", "", -1, None, 7, None)]
-    diary = Diary(path, 30)
-    diary.born = lambda _: "b"
-    diary.sent("lea", "d_1", "01", "base", 3, held=(Content("01", 0),))  # the same download goes on, with this version
-    [line] = diary.lines("lea", "b")
-    assert (line.parts, line.sent) == (("base", "update"), 60)
-    diary.forget("lea")
-    diary.close()
-    assert _kept(path) == []
-    with contextlib.closing(sqlite3.connect(path)) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (3,)
-        assert [n for (n,) in db.execute("SELECT name FROM sqlite_master WHERE name LIKE 'sent%'")] == ["sent"]
-
-
 def test_what_is_too_old_goes_and_zero_days_erases_everything(tmp_path: Path) -> None:
     path = tmp_path / "diary.sqlite3"
     diary = Diary(path, 30)
@@ -305,45 +262,29 @@ def test_an_account_made_again_does_not_find_the_lines_of_the_one_before(tmp_pat
     diary.close()
 
 
-def test_the_lines_of_schema_1_are_taken_up_once(tmp_path: Path) -> None:
+@pytest.mark.parametrize("schema", [1, 2])
+def test_a_diary_of_an_older_version_starts_afresh(tmp_path: Path, schema: int) -> None:
     path = tmp_path / "diary.sqlite3"
-    now = time.time()
     with contextlib.closing(sqlite3.connect(path)) as db:
-        db.execute(
-            "CREATE TABLE lines (id INTEGER PRIMARY KEY, account TEXT NOT NULL, born TEXT NOT NULL, kind TEXT NOT NULL,"
-            " device TEXT NOT NULL, what TEXT NOT NULL, name TEXT NOT NULL, part TEXT NOT NULL, sent INTEGER NOT NULL,"
-            " first REAL NOT NULL, last REAL NOT NULL)"
-        )
-        db.executemany(
-            "INSERT INTO lines (account, born, kind, device, what, name, part, sent, first, last) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?)",
-            [
-                ("lea", "b", kind, device, what, name, part, sent, now - ago, now - ago)
-                for kind, device, what, name, part, sent, ago in (
-                    ("signed_in", "Switch", "", "", "", 0, 90000 * 3),
-                    ("download", "Switch", "01", "Moss", "base", 50, 90000 * 2),
-                    ("download", "Switch", "01", "Moss", "update", 7, 90000 * 2 - 60),
-                    ("download", "Switch", "01", "Moss", "base", 50, 60),  # a day later: another download
-                    ("download", "Lite", "org.example.lamp", "Lamp", "homebrew", 4, 50),
-                    ("save", "", "01", "", "", 0, 40),
-                )
-            ],
-        )
-        db.execute("PRAGMA user_version = 1")
+        db.execute("CREATE TABLE lines (whole TEXT)")
+        db.execute("CREATE TABLE activity (seq INTEGER PRIMARY KEY, whole TEXT)")
+        db.execute("CREATE TABLE sent (seq INTEGER REFERENCES activity (seq), whole TEXT)")
+        db.execute("INSERT INTO activity VALUES (1, 'old')")
+        db.execute("INSERT INTO sent VALUES (1, 'old')")
+        db.execute(f"PRAGMA user_version = {schema}")
         db.commit()
-    for _ in range(2):  # taken up, then only opened
+    for _ in range(2):  # and what is written then stays
         diary = Diary(path, 30)
-        assert [(x.kind, x.title_id or x.homebrew, x.name, x.parts, x.sent) for x in diary.lines("lea", "b")] == [
-            ("save", "01", None, (), 0),
-            ("download", "org.example.lamp", "Lamp", ("homebrew",), 4),
-            ("download", "01", "Moss", ("base",), 50),
-            ("download", "01", "Moss", ("base", "update"), 57),
-            ("signed_in", None, None, (), 0),
-        ]
+        assert diary.on
+        diary.add(_deed(), "")
         diary.close()
+    diary = Diary(path, 30)
+    assert len(diary.lines("lea", "")) == 2
+    diary.close()
     with contextlib.closing(sqlite3.connect(path)) as db:
+        names = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        assert {"activity", "sent"} <= names and "lines" not in names
         assert db.execute("PRAGMA user_version").fetchone() == (3,)
-        assert db.execute("SELECT 1 FROM sqlite_master WHERE name LIKE 'lines%'").fetchone() is None
 
 
 def test_a_line_that_cannot_be_written_does_not_stop_the_device(
