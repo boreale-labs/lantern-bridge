@@ -187,7 +187,7 @@ openssl x509 -in cert.pem -noout -pubkey | openssl pkey -pubin -outform der | op
 
 如果网桥能以只读方式挂载 RomM 的媒体库，
 请将其中的 `roms/switch` 添加为文件夹：这样最快，
-而且 RomM 关闭时也能使用。否则请添加 RomM 本身（5.0 或更高版本）：
+而且 RomM 关闭时也能使用。否则请添加 RomM 本身（5.3 或更高版本）：
 
 1. 在 RomM 中为网桥创建一个不带管理员角色的用户，并为其创建只有两项权限的 API 令牌：
    `roms.read` 和 `platforms.read`。

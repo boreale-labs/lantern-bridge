@@ -241,7 +241,7 @@ no las trata.
 
 Si el puente puede montar la biblioteca de RomM en solo lectura, agrega su
 `roms/switch` como carpeta: es lo más rápido y funciona incluso con RomM
-apagado. Si no, agrega el propio RomM (5.0 o posterior):
+apagado. Si no, agrega el propio RomM (5.3 o posterior):
 
 1. En RomM, crea un usuario para el puente, sin el rol de administrador, y un
    token de API para él con dos permisos y ninguno más: `roms.read` y

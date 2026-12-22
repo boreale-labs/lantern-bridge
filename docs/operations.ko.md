@@ -210,7 +210,7 @@ openssl x509 -in cert.pem -noout -pubkey | openssl pkey -pubin -outform der | op
 
 브리지가 RomM 라이브러리를 읽기 전용으로 마운트할 수 있다면 그 안의
 `roms/switch`를 폴더로 추가하세요. 가장 빠르고 RomM이 꺼져 있어도 작동합니다.
-그럴 수 없다면 RomM 자체(5.0 이상)를 추가하세요.
+그럴 수 없다면 RomM 자체(5.3 이상)를 추가하세요.
 
 1. RomM에서 브리지용 사용자를 관리자 역할 없이 만들고, 그 사용자의 API 토큰을
    `roms.read`와 `platforms.read` 두 권한만으로 만드세요.

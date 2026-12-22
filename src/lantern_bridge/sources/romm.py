@@ -43,6 +43,7 @@ from lantern_bridge.sources.tinfoil import (
     MAX_FILES,
     LeftOut,
     Listed,
+    Outdated,
     UpstreamError,
     depth,
     safe_name,
@@ -53,10 +54,9 @@ log = logging.getLogger("lantern_bridge.romm")
 
 #: RomM's names for the consoles whose packages Lantern calls `switch`.
 PLATFORMS = frozenset({"switch", "switch-2"})
-#: The oldest version the bridge is meant for. An older one is read all the same, with a warning.
-OLDEST = (5, 0, 0)
-#: The first version whose planned scan sees a file replaced under the same name (`tests/test_real_romm.py`).
-ADVISED = (5, 3, 0)
+#: The oldest version the bridge reads: before it, RomM's planned scan does not see a file replaced under the same
+#: name, and the bridge would go on giving its old hash (`tests/test_real_romm.py`). An older one is refused.
+OLDEST = (5, 3, 0)
 #: Games asked for at once (RomM allows 1000; a game comes with its sheet, so a page is heavy).
 PAGE = 250
 #: The most bytes read from one answer of the API.
@@ -130,11 +130,10 @@ def modified(value: object) -> int:
         return 0
 
 
-def too_old(version: str | None, than: tuple[int, int, int] = OLDEST) -> bool:
-    """Whether this RomM is older than a version, the oldest the bridge is meant for when none is given; a
-    version that is not numbers is not judged."""
+def too_old(version: str | None) -> bool:
+    """Whether this RomM is older than the bridge reads; a version that is not numbers is not judged."""
     found = _NUMBERS.match(version or "")
-    return found is not None and tuple(int(n or 0) for n in found.groups()) < than
+    return found is not None and tuple(int(n or 0) for n in found.groups()) < OLDEST
 
 
 def _text(value: object, limit: int) -> str | None:
@@ -296,7 +295,8 @@ class Romm(SheetShop):
         return document
 
     def greet(self) -> None:
-        """Ask the server what it is, without the token; anything but a RomM is an error, and never sees it."""
+        """Ask the server what it is, without the token; anything but a RomM recent enough is an error, and never
+        sees it."""
         document = self._ask("heartbeat")
         system = document.get("SYSTEM") if isinstance(document, dict) else None
         version = system.get("VERSION") if isinstance(system, dict) else None
@@ -305,10 +305,10 @@ class Romm(SheetShop):
         shown = version if _VERSION.fullmatch(version) else "?"
         if shown != self.version:
             log.info("%s: RomM %s", self._base, shown)
-            if too_old(shown):
-                log.warning("%s: RomM %s is older than %s and may not be read right", self._base, shown, self.oldest)
-        self.version, self.outdated, self._named = shown, too_old(shown), True
-        self.advised = "{}.{}".format(*ADVISED) if too_old(shown, ADVISED) and not self.outdated else None
+        self.version, self.outdated = shown, too_old(shown)
+        self._named = not self.outdated
+        if self.outdated:
+            raise Outdated(f"this is RomM {shown}, and the bridge needs {self.oldest} or later: update RomM")
 
     def _platforms(self) -> list[int]:
         """RomM's numbers for the platforms the bridge reads."""

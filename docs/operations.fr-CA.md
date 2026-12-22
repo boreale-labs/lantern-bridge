@@ -252,7 +252,7 @@ parle pas.
 
 Si le pont peut monter la bibliothèque de RomM en lecture seule, ajoutez son
 `roms/switch` comme dossier : c'est le plus rapide, et cela marche même RomM
-éteint. Sinon, ajoutez RomM lui-même (5.0 ou plus récent) :
+éteint. Sinon, ajoutez RomM lui-même (5.3 ou plus récent) :
 
 1. Dans RomM, créez un utilisateur pour le pont, sans le rôle d'administrateur,
    et un jeton d'API pour lui avec deux droits et pas plus : `roms.read` et

@@ -236,7 +236,7 @@ Estas regras são próprias da ponte; a especificação Lantern não as aborda.
 
 Se a ponte puder montar a biblioteca do RomM só para leitura, adicione a pasta
 `roms/switch` dela: é a forma mais rápida e funciona mesmo com o RomM
-desligado. Caso contrário, adicione o próprio RomM (5.0 ou posterior):
+desligado. Caso contrário, adicione o próprio RomM (5.3 ou posterior):
 
 1. No RomM, crie um utilizador para a ponte, sem a função de administrador, e
    um token de API para ele com duas permissões e mais nenhuma: `roms.read` e
