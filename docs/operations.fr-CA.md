@@ -406,6 +406,17 @@ source, sa première lecture et son premier jumelage. Ensuite :
   compte alors les réponses et dit qui les a données. Un aperçu montre le
   résultat avant l'envoi. Une app qui ne sait pas afficher tout cela montre le
   texte. `rich = false` dans `[messages]` le désactive.
+- **Essayer d'abord.** *Me l'envoyer d'abord* donne le message au compte que
+  vous choisissez, et à personne d'autre. Quand quelqu'un répond à une question,
+  les notifications et les alertes de l'appareil le disent, jamais ce qui a été
+  répondu.
+- **Vu ou non.** *Messages envoyés* montre pour chaque annonce qui l'a vue et
+  qui a répondu, et *Statistiques* en fait le bilan. Seules les personnes qui
+  acceptent disent ce qu'elles ont vu, dans leur app ou avec *Dire quels
+  messages j'ai vus* sur leur page : le compte et la minute, rien d'autre. Les
+  autres sont « inconnus », jamais « pas vu ». *Arrêter et effacer* efface ce
+  qui a été dit. `views = false`, ou la désactivation des messages, efface
+  toutes les vues et tous les accords.
 - **Qui peut écrire.** Un nouveau compte avec le préréglage *Complet* ou
   *Enfant*. Un compte créé avant les messages n'a pas ce droit tant que vous
   ne l'avez pas coché dans *Messages*, et ses appareils doivent ensuite se

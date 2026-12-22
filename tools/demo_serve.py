@@ -24,7 +24,9 @@ import uvicorn
 from lantern import e2e
 from lantern import signatures as sig
 from lantern.digest import format_digest, sha256_hex
+from lantern.messages import plain_rich
 from lantern.models import AppBackup, AppEncryption, Homebrew
+from lantern.server import app_messages
 from lantern.server.accounts import utc
 from lantern.server.activity import StoredActivity, new_activity_id
 from lantern.server.app_backups import new_backup_id
@@ -135,7 +137,7 @@ def people(app) -> None:  # type: ignore[no-untyped-def]
             text, f"demo-message-{user}"
         )
     lantern.write_message("I put the previous update back: try again tonight.", user="noah", author="Maya")
-    lantern.write_message("The server is off on Sunday morning, for a new disk.", everyone=True, level="important")
+    message_views(app)
     rich_message(app)
 
 
@@ -180,7 +182,39 @@ def rich_message(app) -> None:  # type: ignore[no-untyped-def]
     draft = composer.compose(form, pages.lantern.message_parts, pages.shelf())
     sent = pages.lantern.write_message(**draft, everyone=True)
     for user, choice in (("mia", "c3"), ("noah", "c1")):
-        Desk(pages.lantern, Account(scopes=frozenset({"messages"}), name=user)).answer(sent.id, choice)
+        desk = Desk(pages.lantern, Account(scopes=frozenset({"messages"}), name=user))
+        desk.saw([sent.id])
+        desk.answer(sent.id, choice)
+
+
+def message_views(app) -> None:  # type: ignore[no-untyped-def]
+    """Two announcements of the last days, and who said they saw them: two people in three share their views."""
+    lantern, store = app.state.admin_pages.lantern, app.state.runtime.messages
+    people = [u.name for u in app.state.accounts.users() if "messages" in u.scopes]
+    sharing = [name for number, name in enumerate(people) if number % 3 != 2]
+    now = datetime.now(UTC)
+    for name in sharing:
+        store.share_views(name, True)
+        store._handled["views"][name] = utc(now - timedelta(days=30))
+    ask = {"kind": "answer", "choices": [{"id": f"c{n}", "label": w} for n, w in enumerate(("Yes", "No", "Maybe"), 1)]}
+    friday = [{"kind": "paragraph", "runs": [{"text": "At eight, on the "}, {"text": "big screen", "bold": True}]}]
+    for days, missed, line, more in (
+        (5, 7, "The server is off on Sunday morning, for a new disk.", {"level": "important", "display": "poster"}),
+        (2, 3, "Kart night on Friday?", {"display": "banner", "actions": [ask]}),
+    ):
+        if "actions" in more:
+            more["rich"] = [{"kind": "heading", "runs": [{"text": line}]}, *friday]
+        sent = now - timedelta(days=days)
+        app_messages.utc = lambda sent=sent: utc(sent)
+        body = plain_rich(more.get("rich", ())) or line
+        kept = lantern.write_message(body, everyone=True, expires=utc(now + timedelta(days=9)), **more)
+        app_messages.utc = utc
+        for number, name in enumerate(sharing):
+            seen = (sent + timedelta(minutes=37 * (number + 1) ** 2)).strftime("%Y-%m-%dT%H:%M:00Z")
+            if number % missed != missed - 1:
+                store.saw(name, [kept.id], seen)
+                if "actions" in more and number % 4:
+                    store.answer(name, kept.id, f"c{(number % 5) // 2 + 1}", seen)
 
 
 def app_backups(app) -> None:  # type: ignore[no-untyped-def]

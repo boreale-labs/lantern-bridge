@@ -42,7 +42,7 @@ from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
 from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, flag
 from lantern_bridge.app_backups import app_names
 from lantern_bridge.fleet import KEEP_DAYS
-from lantern_bridge.messages import Desk, refusal, typed
+from lantern_bridge.messages import PER_PAGE, Desk, refusal, typed
 from lantern_bridge.telemetry import SECTION_NAMES, own
 
 log = logging.getLogger("lantern_bridge.account")
@@ -87,6 +87,8 @@ _DONE = {
     "refused": "Refused: the device was told.",
     "message_sent": "Message sent.",
     "message_answered": "Your answer is sent.",
+    "views_on": "From now on, they know which messages you saw.",
+    "views_off": "Stopped: what was said of the messages you saw is erased.",
     "message_removed": "The message is removed from your view.",
     "erased": "Your activity was erased.",
     "backup_erased": "The backup was erased.",
@@ -764,10 +766,18 @@ def mount(app: FastAPI, space: Space) -> None:
             shown = composer.shown_actions(message.get("actions", ()), t, admin.shelf())
             return [a for a in shown if a["kind"] in ("answer", "link") or a.get("screen") in composer.OWN_SCREENS]
 
+        store, telling = space.runtime.messages, set()
+        since = store.shares_since(user.name)
         page: dict[str, Any] = {"items": [], "next": None, "unread": 0}
         if space.may_write(user):
             desk = Desk.of(space.lantern, user.name, user.scopes, user.rating_cap)
             page = desk.page(cursor=cursor)
+            # What was on a screen before the person agreed is never said (L-5.9-56)
+            telling = {
+                m["id"]
+                for m in page["items"]
+                if since is not None and m["from"] == "server" and (m["created"] >= since or not m["read"])
+            }
             if page["unread"] and page["items"] and not cursor:
                 desk.read(page["items"][0]["id"])  # what this page shows is read; the page still marks what was new
         return space.page(
@@ -779,6 +789,9 @@ def mount(app: FastAPI, space: Space) -> None:
             open=space.may_write(user),
             page=page,
             buttons=own_buttons,
+            views=space.lantern.message_parts.views,
+            shares=store.shares_views(user.name),
+            telling=telling,
             words=composer,
             body=body,
             size=space.lantern.message_limits.size,
@@ -821,6 +834,28 @@ def mount(app: FastAPI, space: Space) -> None:
             said = admin.tr(request)("This answer was not taken: the message may have changed or be gone.")
             return messages_page(request, who, 400, said)
         return redirect("/messages?m=message_answered")
+
+    @router.post("/messages/views")
+    async def share_views(request: Request) -> Response:
+        who, fields, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        user, on = who[1], bool(fields.get("share"))
+        if not space.may_write(user) or (on and not space.lantern.message_parts.views):
+            return messages_page(request, who, 403)
+        Desk.of(space.lantern, user.name, user.scopes, user.rating_cap).share(on)
+        return redirect("/messages?m=" + ("views_on" if on else "views_off"))
+
+    @router.post("/messages/seen")
+    async def saw_messages(request: Request) -> Response:
+        """The messages whose whole text came on this page's screen, as its script says it."""
+        who, fields, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        if space.may_write(who[1]):
+            ids = [i for i in fields.get("ids", "").split(",") if i][:PER_PAGE]
+            Desk.of(space.lantern, who[1].name, who[1].scopes, who[1].rating_cap).saw(ids)
+        return Response(status_code=204, headers=_HEADERS)
 
     @router.get("/messages/image/{sha256}")
     async def message_image(sha256: str, request: Request) -> Response:

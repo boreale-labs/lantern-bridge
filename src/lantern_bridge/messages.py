@@ -3,11 +3,13 @@
 """The messages between an account and whoever runs the server (Lantern spec § 5.9), as the bridge keeps them.
 
 The SDK does the protocol and its store (``messages.sqlite3``); this adds what a bridge needs around it: which
-conversations wait for an answer, a word to the operators when a person writes (never the text), and the erasing of
-what is too old even when nobody reads anything.
+conversations wait for an answer, a word to the operators when a person writes or answers (never the text), since when
+an account shares which messages it saw, and the erasing of what is too old even when nobody reads anything.
 
-``messages-handled.json`` (0600, ``schema`` 1) remembers the last message an operator settled without answering. A
-file of a newer schema is read as absent and never written over. Neither file is in the backup.
+``messages-handled.json`` (0600, ``schema`` 1) remembers the last message an operator settled without answering
+(``handled``), and when each account that shares its views agreed to (``views``): of a message sent before, the bridge
+cannot say that it was not seen. A file of a newer schema is read as absent and never written over. Neither file is in
+the backup.
 """
 
 from __future__ import annotations
@@ -61,11 +63,14 @@ class BridgeMessages(SqliteMessages):
         self._lock = threading.RLock()
         self._handled = self._read()
         self._told: dict[str, float] = {}
+        self._answers_told: dict[str, float] = {}  # by message
         self._summary: list[Conversation] | None = None
         self._summed = 0.0
         self._tidied: float | None = None
         #: Called with (account, device) when a person writes, from a thread of its own: what listens may be slow.
         self.wrote: Callable[[str, str], None] | None = None
+        #: Called with (account, whether the message went to everyone) when a person answers one, as `wrote` is.
+        self.answered: Callable[[str, bool], None] | None = None
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="lantern-bridge-messages")
 
     def close(self) -> None:
@@ -89,6 +94,8 @@ class BridgeMessages(SqliteMessages):
             return None
         if not isinstance(data.get("handled"), dict):
             data["handled"] = {}
+        if not isinstance(data.get("views", {}), dict):
+            data["views"] = {}
         return dict(data)
 
     def _write(self) -> None:
@@ -157,12 +164,68 @@ class BridgeMessages(SqliteMessages):
         self._pool.submit(self._tell, user, kept.device or "")
         return kept
 
+    def answer(self, user: str, message_id: str, choice: str, time_: str) -> bool:
+        """The operators are told of the first answer to a message, then once in `QUIET` seconds at most: an
+        announcement may bring many."""
+        changed = super().answer(user, message_id, choice, time_)
+        if not changed or self.answered is None:
+            return changed
+        message = next((m for m in self.every() if m.id == message_id), None)
+        if message is None:
+            return changed
+        with self._lock:
+            now = time.monotonic()
+            self._answers_told = {k: t for k, t in self._answers_told.items() if now - t < QUIET}
+            if message_id in self._answers_told:
+                return changed
+            self._answers_told[message_id] = now
+        self._pool.submit(self._tell_answer, user, message.user is None)
+        return changed
+
     def _tell(self, user: str, device: str) -> None:
         try:
             if self.wrote is not None:
                 self.wrote(user, device)
         except Exception:
             log.exception("the operators could not be told of a message")
+
+    def _tell_answer(self, user: str, everyone: bool) -> None:
+        try:
+            if self.answered is not None:
+                self.answered(user, everyone)
+        except Exception:
+            log.exception("the operators could not be told of an answer")
+
+    # -- who says which messages they saw ------------------------------------------------------
+
+    def share_views(self, user: str, share: bool) -> None:
+        with self._lock:
+            if share and self.shares_views(user):
+                return
+            super().share_views(user, share)
+            self._agreed(user, utc() if share else None)
+
+    def stop_views(self) -> None:
+        with self._lock:
+            super().stop_views()
+            if self._handled is not None and self._handled.pop("views", None):
+                self._write()
+
+    def shares_since(self, user: str) -> str | None:
+        """When an account agreed to share its views; None when it does not, or when that is not known."""
+        with self._lock:
+            since = self._handled.get("views", {}).get(user) if self._handled is not None else None
+            return since if isinstance(since, str) and self.shares_views(user) else None
+
+    def _agreed(self, user: str, since: str | None) -> None:
+        if self._handled is None:
+            return
+        views = self._handled.setdefault("views", {})
+        if since is not None:
+            views[user] = since
+        elif views.pop(user, None) is None:
+            return
+        self._write()
 
     def trim(self, user: str | None, kept: int) -> None:
         super().trim(user, kept)
@@ -184,6 +247,7 @@ class BridgeMessages(SqliteMessages):
         with self._lock:
             self._told.pop(user, None)
             self._summary = None
+            self._agreed(user, None)
             if self._handled is not None and self._handled["handled"].pop(user, None) is not None:
                 self._write()
 
@@ -200,7 +264,7 @@ class BridgeMessages(SqliteMessages):
 PER_PAGE = 50
 
 
-def _document(**fields: str) -> ServerRequest:
+def _document(**fields: str | list[str]) -> ServerRequest:
     body = json.dumps({"schema": 1, **fields}).encode()
     return ServerRequest("POST", "/", headers=Headers({"Content-Type": "application/json"}), body=body)
 
@@ -244,6 +308,18 @@ class Desk:
     def read(self, message_id: str) -> None:
         with contextlib.suppress(ProblemError):  # erased meanwhile
             self.lantern.h_messages_read(_document(up_to=message_id), self.account, ())
+
+    def share(self, on: bool) -> None:
+        """Whether this account says which messages it saw: its own choice, made on its page as in an app. To stop
+        erases what it said."""
+        if self.lantern.messages is not None and (self.lantern.message_parts.views or not on):
+            with self.lantern._messages_lock:  # the SDK calls the store under it
+                self.lantern.messages.share_views(self.lantern.owner(self.account), on)
+
+    def saw(self, message_ids: Sequence[str]) -> None:
+        """Messages whose whole text was on the account's screen; nothing is kept of it for one that did not agree."""
+        with contextlib.suppress(ProblemError):
+            self.lantern.h_messages_read(_document(seen=[*message_ids]), self.account, ())
 
     def answer(self, message_id: str, choice: str) -> bool:
         """The account's answer to a message that asks for one, in place of the one before; False when it is not one."""
