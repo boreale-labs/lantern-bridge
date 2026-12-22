@@ -112,6 +112,7 @@ relies on.
 Back up the settings, the index (with the hashes already computed) and the
 activity history. Pairings are not in the backup, so devices pair again after
 a restore.
+The logo the pages keep goes with the settings.
 
 - **From the pages:** *Settings › Backup* downloads a zip (owner role).
 - **From the command line, while the bridge runs.** The archive lands in the

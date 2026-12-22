@@ -123,6 +123,7 @@ ci-dessus.
 Sauvegardez les réglages, l'index (avec les empreintes déjà calculées) et
 l'historique d'activité. Les jumelages ne font pas partie de la sauvegarde : les
 appareils doivent donc être jumelés de nouveau après une restauration.
+Le logo choisi depuis les pages est sauvegardé avec les réglages.
 
 - **À partir des pages :** *Réglages › Sauvegarde* télécharge un fichier zip (rôle
   propriétaire).

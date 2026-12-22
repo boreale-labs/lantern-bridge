@@ -46,7 +46,7 @@ from lantern.spki import short
 from markupsafe import Markup
 from starlette.background import BackgroundTask
 
-from lantern_bridge import SPEC_DRAFT, __version__, backup, build, health, releases, selfcheck, tls
+from lantern_bridge import SPEC_DRAFT, __version__, about, backup, build, health, releases, selfcheck, tls
 from lantern_bridge.admin import attention, nav, netguard, presets, signin
 from lantern_bridge.admin.auth import ROLES, AdminStore, Session
 from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
@@ -69,6 +69,7 @@ from lantern_bridge.config import (
     changes,
     check,
     load,
+    parse_about,
     parse_account_pages,
     parse_backup,
     parse_motd,
@@ -471,7 +472,16 @@ class Admin:
                 with os.fdopen(fd, "w", encoding="utf-8") as handle:
                     handle.write(before.to_toml())
         save(self.config_path, checked)
+        self._prune_icons(checked)
         return done
+
+    def _prune_icons(self, config: Config) -> None:
+        """Deletes the logos neither these settings nor those the pages can bring back name."""
+        try:
+            before = load(self.previous_path).about.icon if self.previous_path.exists() else None
+        except (ConfigError, OSError):
+            return  # not known: nothing is deleted
+        about.prune(self.config_path, (config.about.icon, before))
 
     def audit(self, session: Any, done: list[str], how: str) -> None:
         """Puts in the journal who changed the settings, from where, and what (never a value that may be private)."""
@@ -826,10 +836,11 @@ class Admin:
         return is_local(address)
 
     async def form(self, request: Request) -> dict[str, str]:
+        limit = about.FORM_LIMIT if request.url.path == "/admin/config/about" else _BODY_LIMIT
         body = b""
         async for chunk in request.stream():
             body += chunk
-            if len(body) > _BODY_LIMIT:
+            if len(body) > limit:
                 return {}
         return {k: v[0] for k, v in parse_qs(body.decode("utf-8", "replace")).items()}
 
@@ -2346,7 +2357,17 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 updates=None,
                 preview=None,
                 imported="",
+                logo=None,
+                logo_error=None,
+                account_page="",
             )
+        shown = admin.lantern.about.icon_name() if admin.lantern.about is not None else None
+        logo_error = None
+        if file.about.icon is not None:
+            try:
+                about.read_icon(admin.config_path, file.about.icon)
+            except ConfigError as problem:
+                logo_error = t(str(problem))
         sources = [
             {
                 "id": x.id,
@@ -2383,6 +2404,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
             updates=admin.runtime.updates,
             preview=preview,
             imported=imported,
+            logo=f"{admin.lantern.base}/v1/server/icon/{shown}" if shown else None,
+            logo_error=logo_error,
+            account_page=f"https://{request.headers.get('host', '')}/account" if admin.secure(request) else "",
         )
 
     async def change(request: Request, edit: Any, done: str) -> Response:
@@ -2403,7 +2427,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             problem = f"{error.strerror or error}"
         if problem is not None:
             typed = {k: v for k, v in fields.items() if k != "csrf"}
-            said = t(problem) if problem in _FIXED or problem in releases.FIXED else problem
+            said = t(problem) if problem in _FIXED or problem in releases.FIXED or problem in about.FIXED else problem
             if fields.get("back") == "homebrew":
                 return homebrew_view(request, session, 400, error=said)
             return settings_page(request, session, 400, error=said, draft=typed)
@@ -2567,6 +2591,23 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 raise ConfigError("the threads are a number, 0 for automatic") from error
             config.webhook = parse_webhook(f.get("webhook", "").strip())
             config.notify = parse_webhook(f.get("notify", "").strip(), "notify")
+            return None
+
+        return await change(request, edit, "saved")
+
+    @router.post("/config/about")
+    async def config_about(request: Request) -> Response:
+        """What the server says of itself. The logo comes as base64 in `icon_data`, `icon_remove` takes it off."""
+
+        def edit(config: Config, f: dict[str, str]) -> str | None:
+            icon = None if "icon_remove" in f else config.about.icon
+            fresh = parse_about(
+                {**config.about.extra, **{k: f.get(k, "") for k in ("provider", "text", "website", "account_url")}}
+            )
+            if f.get("icon_data"):  # the last: a text that is refused leaves no file behind
+                icon = about.keep_icon(admin.config_path, about.decode_icon(f["icon_data"]))
+            fresh.icon = icon
+            config.about = fresh
             return None
 
         return await change(request, edit, "saved")

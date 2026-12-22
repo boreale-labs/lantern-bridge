@@ -117,6 +117,7 @@ elimina o isolamento de rede em que assentam as restrições acima.
 Faça cópia de segurança das definições, do índice (com os hashes já calculados) e
 do histórico de atividade. Os emparelhamentos não estão na cópia, por isso os
 dispositivos voltam a emparelhar depois de um restauro.
+O logótipo escolhido nas páginas é copiado com as definições.
 
 - **A partir das páginas:** *Definições › Cópia de segurança* transfere um zip
   (função de proprietário).

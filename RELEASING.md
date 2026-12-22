@@ -13,9 +13,17 @@ the tag, attested, listed in `SHA256SUMS` and attached to the GitHub release.
 
 1. `release-please.yml` keeps a `chore(main): release X.Y.Z` pull request up to
    date from the Conventional Commits (`CHANGELOG.md`, `src/lantern_bridge/_version.py`).
-2. **Merging it is the decision to release** and belongs to the maintainer.
+   A pull request's title becomes that commit: `pr-title.yml` checks it. Run by
+   hand on another branch, or with *dry-run*, the workflow only says what it
+   would do.
+2. While it is open, a short summary for the people who run the bridge is
+   written in `.github/release-notes/X.Y.Z.md` (its title gives the version)
+   and merged before it: a `### ` heading, a sentence, and a few bullets on
+   what they notice. `release.yml` puts it above the lists on the release page.
+   Without the file, the page has the lists alone.
+3. **Merging it is the decision to release** and belongs to the maintainer.
    It creates the `vX.Y.Z` tag and the GitHub release.
-3. `release.yml` starts on the published release:
+4. `release.yml` starts on the published release:
    - `python`: `tools/release_build.sh` builds the sdist, the wheel and the
      CycloneDX SBOM of the locked environment, with the tools pinned by hash in
      `tools/release-requirements.txt`;
@@ -35,9 +43,14 @@ CycloneDX schema; the amd64 image is built twice, with the commit's date as
 surprise the CI.
 
 The first release is `0.1.0` (`initial-version`). On release-please's pull
-request, `release-check.yml` also requires `sdk/` to be on a `vX.Y.Z` tag of
-the SDK: `main` may follow a commit of it, a release may not. The pull request
-stays red until then.
+request, `release-check.yml` also requires every submodule (`sdk/` and
+`library/boreale-site`) to be on a `vX.Y.Z` tag of its repository
+(`.github/scripts/check_pins.sh`): `main` may follow a commit, a release may
+not. The pull request stays red until then.
+
+`release-gate.yml` posts the status `release-ready` on every pull request:
+green on an ordinary one, pending on release-please's until the maintainer
+adds the `release-ready` label, then the result of the same check.
 
 ## The container images
 
@@ -80,8 +93,8 @@ tools/reproduce.sh release vX.Y.Z      # builds the tag again, compares with SHA
 ## Set up once (the maintainer)
 
 - The release GitHub App: variable `RELEASE_APP_CLIENT_ID` and secret
-  `RELEASE_APP_PRIVATE_KEY`, set for the whole organisation (see
-  `release-please.yml`).
+  `RELEASE_APP_PRIVATE_KEY`, set for the whole organisation. Without
+  them `release-please.yml` fails.
 - PyPI: a trusted publisher for `lantern-bridge`: owner `boreale-labs`, repository
   `lantern-bridge`, workflow `release.yml`, environment `pypi`; then the
   variable `PUBLISH_TO_PYPI=true`. The package requires `lantern-protocol`,

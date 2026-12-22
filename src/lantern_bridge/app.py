@@ -16,6 +16,7 @@ from lantern.server import LanternApp, ServerRequest, ServerResponse
 from lantern.server.fastapi import include
 
 from lantern_bridge import health
+from lantern_bridge.about import server_about
 from lantern_bridge.account import pages as own_pages
 from lantern_bridge.account.store import PeopleStore
 from lantern_bridge.accounts import BridgeAccounts
@@ -101,6 +102,7 @@ def _build(
         encrypted_saves=False,  # the AeroFoil keeps plain zip archives
         requests=runtime.requests,
         motd=config.motd,
+        about=server_about(config.about, config_path),
         pair_page=_no_page,  # the bridge's own, below: it signs the operator in and approves
     )
     runtime.answer_request = lantern.answer_request

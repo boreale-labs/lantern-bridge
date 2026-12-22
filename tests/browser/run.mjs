@@ -202,6 +202,37 @@ await test("settings: one bar saves every edited card, and a box finds a setting
   assert.equal(page.url(), before, "a refused value stays on the page");
 });
 
+await test("settings: a wide picture becomes a square logo, shown, saved and served", { width: 1280, height: 800 }, async (page) => {
+  await page.goto(`${BASE}/config#about`);
+  const wide = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [1400, 700];
+    const pen = canvas.getContext("2d");
+    const pixels = pen.createImageData(1400, 700); // noise: the PNG of 512 pixels is over 256 KiB, a smaller one is sent
+    for (let i = 0; i < pixels.data.length; i++) pixels.data[i] = i % 4 === 3 ? 255 : (i * 2654435761) >>> 24;
+    pen.putImageData(pixels, 0, 0);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  const save = page.locator("[data-saveall] button");
+  await page.setInputFiles("input[data-logo]", { name: "notes.png", mimeType: "image/png", buffer: Buffer.from("not an image") });
+  await page.locator("[data-logo-error]").waitFor();
+  assert.equal(await page.inputValue("[data-logo-data]"), "", "what is not an image is not sent");
+  await page.setInputFiles("input[data-logo]", { name: "wide.png", mimeType: "image/png", buffer: Buffer.from(wide, "base64") });
+  await page.locator("[data-logo-new]").waitFor();
+  assert.equal(await page.locator("[data-logo-error]").isVisible(), false);
+  await page.fill("input[name=provider]", "Camille");
+  await save.click();
+  await page.waitForURL(/config\?m=/);
+  const shown = page.locator("[data-logo-now]");
+  const [width, height] = await shown.evaluate(async (img) => { await img.decode(); return [img.naturalWidth, img.naturalHeight]; });
+  assert.ok(width === height && width >= 64 && width <= 512, `a square within the limits (${width}x${height})`);
+  await page.locator("input[name=icon_remove]").check();
+  await save.click();
+  await page.waitForURL(/config\?m=/);
+  await page.waitForFunction(() => !document.querySelector("[data-logo-now]"));
+  assert.equal(await page.inputValue("input[name=provider]"), "Camille");
+});
+
 for (const [scheme, expected] of [["light", "light"], ["dark", "dark"]]) {
   await test(`automatic theme follows a ${scheme} browser`, { width: 1200, height: 800 }, async (page) => {
     await page.emulateMedia({ colorScheme: scheme });
