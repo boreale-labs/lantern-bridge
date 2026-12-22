@@ -992,5 +992,10 @@
  "Cut in parts: only a folder source reads it": "Dividido en partes: solo lo lee una fuente de carpeta",
  "An archive: take the package out of it": "Un archivo comprimido: extraiga el paquete",
  "A homebrew app, not a game package": "Una aplicación homebrew, no un paquete de juego",
- "RomM no longer finds it on its disk": "RomM ya no lo encuentra en su disco"
+ "RomM no longer finds it on its disk": "RomM ya no lo encuentra en su disco",
+ "Age ratings": "Clasificación por edades",
+ "The shop answers; only its sheets and covers are taken.": "La tienda responde; solo se toman sus fichas y sus portadas.",
+ "Take only the sheets and the covers": "Tomar solo las fichas y las portadas",
+ "For a RomM whose folder is already a source: the files are read on the disk, and what you chose in RomM (name, text, cover, age) is shown with them.": "Para un RomM cuya carpeta ya es una fuente: los archivos se leen en el disco y se muestran con lo que usted eligió en RomM (nombre, texto, portada, edad).",
+ "sheets only": "solo fichas"
 }

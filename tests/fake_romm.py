@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: 2026 JigSawFr
 # SPDX-License-Identifier: MIT
 """A made-up RomM for the tests, written from what a running one answers (5.5.2): the heartbeat, the platforms, the
-paged list of games with their files, and the downloads, which look at the number of a file and never at its name."""
+paged list of games with their files and sheets, the images it keeps, and the downloads, which look at the number of a
+file and never at its name."""
 
 from __future__ import annotations
 
@@ -35,6 +36,8 @@ class FakeRomm:
         self.files: dict[str, bytes] = dict(files or {})
         self.dates: dict[str, str | None] = {}
         self.missing: set[str] = set()  # paths of games gone from the disk
+        self.said: dict[str, dict[str, Any]] = {}  # path of a game -> what RomM says of it beside its files
+        self.images: dict[str, bytes] = {}  # path under /assets/ -> bytes
         self.first = 10  # the number of the first file: a scan of RomM may number them all again
         self.requests: list[httpx.Request] = []
 
@@ -55,9 +58,22 @@ class FakeRomm:
                     "platform_id": slugs[slug],
                     "full_path": whole,
                     "missing_from_fs": whole in self.missing,
+                    "name": top.split(" [")[0],
+                    "fs_name_no_tags": top.split(" [")[0],
+                    "is_identified": False,
+                    "summary": None,
+                    "metadatum": {"genres": [], "age_ratings": [], "player_count": None, "first_release_date": None},
+                    "manual_metadata": {},
+                    "igdb_metadata": {},
+                    "ss_metadata": {},
+                    "path_cover_small": "",
+                    "path_cover_large": "",
+                    "merged_screenshots": [],
+                    "updated_at": MOMENT,
                     "title_id": None,
                     "url_cover": "https://covers.example.org/x.png",
                     "files": [],
+                    **self.said.get(whole, {}),
                 },
             )
             game["files"].append(
@@ -76,8 +92,15 @@ class FakeRomm:
 
     def page(self, request: httpx.Request) -> Any:
         query = request.url.params
-        wanted = {int(n) for n in query.get_list("platform_ids")}
-        found = [g for g in self.games() if g["platform_id"] in wanted]
+        found = self.games()
+        for key, field in (("platform_ids", "platform_id"), ("rom_ids", "id")):
+            if key in query:
+                wanted = {int(n) for n in query.get_list(key)}
+                found = [g for g in found if g[field] in wanted]
+        if query.get("with_provider_metadata") == "false":
+            found = [{**g, "igdb_metadata": None, "ss_metadata": None} for g in found]
+        if query.get("with_files") != "true":
+            found = [{**g, "files": []} for g in found]
         first, limit = int(query.get("offset", 0)), int(query.get("limit", 50))
         return {"items": found[first : first + limit], "total": len(found), "limit": limit, "offset": first}
 
@@ -86,6 +109,9 @@ class FakeRomm:
         path = request.url.path
         if path == "/api/heartbeat":
             return httpx.Response(200, json={"SYSTEM": {"VERSION": self.version}})
+        if path.startswith("/assets/"):  # RomM serves its images to anyone
+            image = self.images.get(path.removeprefix("/"))
+            return httpx.Response(404) if image is None else httpx.Response(200, content=image)
         if self.token is not None and request.headers.get("authorization") != f"Bearer {self.token}":
             return httpx.Response(401, json={"detail": "Not authenticated"})
         need = "platforms.read" if path == "/api/platforms" else "roms.read"

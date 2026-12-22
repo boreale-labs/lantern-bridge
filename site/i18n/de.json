@@ -27,7 +27,7 @@
   "bridge_src_aerofoil_t": "AeroFoil",
   "bridge_src_aerofoil_x": "Speicherstände, Cheats, Anfragen und Inhaltseinstufung.",
   "bridge_src_romm_t": "RomM",
-  "bridge_src_romm_x": "Seine Switch-Spiele, mit einem Nur-Lese-Token.",
+  "bridge_src_romm_x": "Seine Switch-Spiele, mit ihren Datenblättern und Covern, über ein Nur-Lese-Token.",
   "bridge_how_title": "So funktioniert es",
   "bridge_how_lede": "Eine Bibliothek, die die Clients schon verstehen, ohne Aufwand auf ihrer Seite.",
   "bridge_how_1_t": "Hashes",

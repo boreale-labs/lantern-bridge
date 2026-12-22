@@ -28,7 +28,7 @@ A gateway that presents a library which does not speak [Lantern](https://github.
 
 ## ✨ Features
 
-- 🗂️ **Sources** — plain folders, any Tinfoil shop, Ownfoil (its GraphQL API and live changes) AeroFoil (saves, cheats, requests, content rating) and RomM (its Switch games, with a read-only token), several at once, merged by SHA-256.
+- 🗂️ **Sources** — plain folders, any Tinfoil shop, Ownfoil (its GraphQL API and live changes) AeroFoil (saves, cheats, requests, content rating) and RomM (its Switch games with their sheets and covers, through a read-only token), several at once, merged by SHA-256.
 - #️⃣ **Hashes** — Lantern asks for the SHA-256 of every file. The recommended way is to mount the games read-only in the bridge, which hashes them on disk and serves them itself; a remote mode, slower and documented as a fallback, hashes what it downloads once.
 - 🔐 **Pairing and tokens** — everything the SDK's toolkit does: pairing with a code or a QR code, device-bound tokens, invitations, a rating cap carried by the token.
 - 👤 **Pages for each account** — a person signs in at `/account`, sees their devices and their activity, and approves a new device for themselves, without the administration. A Lantern app can show them the same on the console.
@@ -245,7 +245,13 @@ In RomM (5.0 or later; the *Sources* page says when it is older), make a user fo
 
 The bridge lists the games of the platforms `switch` and `switch-2`, page by page, and names each file by its path in RomM's library. A file RomM marks as missing from its disk is not served. A file that changes (its date or its size) is hashed again. Like any shop, each file is read **once** at `remote_rate` to compute its SHA-256, so the first pass moves the whole Switch library through the bridge, and RomM writes each of these reads, and each later download, as a download in its own log. The bytes are relayed afterwards, ranges included.
 
-Left out, and listed with the reason under *Library › Ignored files*: a package cut in parts (only a folder reads it), an archive (`.zip`, `.7z`…), a homebrew `.nro`, and a package whose name carries no title id. RomM's saves, favourites, collections, sheets and covers are not read.
+Left out, and listed with the reason under *Library › Ignored files*: a package cut in parts (only a folder reads it), an archive (`.zip`, `.7z`…), a homebrew `.nro`, and a package whose name carries no title id. RomM's saves, favourites and collections are not read.
+
+**Sheets and covers.** What was chosen in RomM for a game (name, text, genres, developer, publisher, date, players, small cover, up to four screenshots, age ratings) becomes the sheet of the title its files name. The order is the one of every sheet: the sources that have one, in the order of the configuration and field by field, then Atlas, then the file name. A name RomM only read from the file is not taken. An age rating counts only with its organisation (`PEGI`, `ESRB`…): one typed in RomM as `PEGI:7`, or one of IGDB's or ScreenScraper's; rating caps then apply to it. Uploaded screenshots that RomM keeps in the game's own folder are not read.
+
+The images are read from RomM's own address only, never from the addresses it notes elsewhere, judged by their first bytes, refused above 8 MiB, and served by the bridge from `/v1/media`; the token never goes to a client. Like those of an Ownfoil, they are kept in `shop-images/` of the state directory, 512 MiB at most, and removed once no sheet names them.
+
+**Only the sheets.** When RomM's folder is already a `folder` source, add RomM with `files = false` (*Take only the sheets and the covers* on the page): the files are read on the disk, once, and RomM is only asked for the sheets.
 
 If you cannot make a token, RomM's own Tinfoil feed can be added as a `tinfoil` source instead (`url = "http://nas.lan:8080/api/feeds/tinfoil"`, with the user and the password of that account); it gives no date, so a file replaced at the same size is not seen, and one platform per address.
 

@@ -27,7 +27,7 @@
   "bridge_src_aerofoil_t": "AeroFoil",
   "bridge_src_aerofoil_x": "세이브, 치트, 요청, 콘텐츠 등급.",
   "bridge_src_romm_t": "RomM",
-  "bridge_src_romm_x": "Switch 게임만, 읽기 전용 토큰으로.",
+  "bridge_src_romm_x": "Switch 게임과 그 정보 카드, 표지를 읽기 전용 토큰으로.",
   "bridge_how_title": "동작 방식",
   "bridge_how_lede": "클라이언트가 이미 이해하는 라이브러리, 클라이언트 쪽 작업은 없습니다.",
   "bridge_how_1_t": "해시",

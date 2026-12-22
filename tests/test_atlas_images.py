@@ -165,7 +165,7 @@ def test_an_image_a_source_gives_wins_over_atlas_and_nothing_is_taken(tmp_path: 
     from lantern._generated.models import Image
     from lantern.server.files import FileRef
 
-    from lantern_bridge.sources.ownfoil import Picture, Sheet
+    from lantern_bridge.sources.sheets import Picture, Sheet
 
     seen: list[httpx.Request] = []
     client = _with_images(tmp_path, seen)

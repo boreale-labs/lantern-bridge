@@ -257,6 +257,18 @@ demás fuentes siguen como siempre y sus juegos vuelven a poder descargarse
 cuando regresa. Los paquetes cortados en partes, los archivos comprimidos y el
 homebrew se dejan fuera: *Archivos ignorados* dice por qué en cada caso.
 
+El puente toma también lo que elegiste en RomM para cada juego: nombre, texto,
+géneros, editor, fecha, portada, capturas y clasificación por edades. Estos
+datos van antes que los de Atlas; cuando varias fuentes describen un juego, cada
+campo viene de la primera que lo tiene, en el orden de *Fuentes*. Un nombre que
+RomM solo leyó del archivo no se toma, y una clasificación por edades solo
+cuenta si RomM nombra el organismo que la dio. Las imágenes pasan por el puente,
+y el token no llega nunca a una consola ni a un teléfono.
+
+Si la carpeta de RomM ya es una fuente, agrega también RomM y marca *Tomar solo
+las fichas y las portadas* (`files = false`): los archivos se leen entonces en
+el disco y a RomM solo se le piden las fichas.
+
 ## 5. Actualizaciones
 
 Todavía no se ha publicado ninguna versión, así que actualizar significa traer

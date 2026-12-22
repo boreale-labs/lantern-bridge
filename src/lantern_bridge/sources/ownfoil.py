@@ -18,7 +18,6 @@ import logging
 import re
 import threading
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urljoin, urlsplit
 
@@ -29,11 +28,11 @@ from websockets.sync.client import connect
 
 from lantern_bridge.identify import identify
 from lantern_bridge.sources.certificates import Door
+from lantern_bridge.sources.sheets import MAX_SCREENSHOTS, Picture, Sheet, SheetShop
 from lantern_bridge.sources.tinfoil import (
     MAX_DEPTH,
     MAX_FILES,
     Listed,
-    Shop,
     UpstreamError,
     depth,
     index_path,
@@ -44,10 +43,6 @@ log = logging.getLogger("lantern_bridge.ownfoil")
 
 #: The most bytes read from one answer of the API (a page of apps or of titles).
 MAX_ANSWER = 8 << 20
-#: The most bytes of one image; Ownfoil's own renditions are far smaller.
-MAX_IMAGE = 8 << 20
-#: The most screenshots kept for a title.
-MAX_SCREENSHOTS = 4
 APPS_PAGE = 500
 TITLES_PAGE = 200
 #: The most bytes of one message of the websocket.
@@ -68,8 +63,6 @@ _TITLE_ID = re.compile(r"[0-9A-F]{16}")
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _LANGUAGE = re.compile(r"[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*")
 _MARKS = re.compile(r"[\[\]#/\\\x00-\x1f\x7f]")
-#: The first bytes of the images a Lantern server may show, and their extension.
-_IMAGES = ((b"\x89PNG\r\n\x1a\n", "png"), (b"\xff\xd8\xff", "jpg"), (b"GIF87a", "gif"), (b"GIF89a", "gif"))
 #: What Ownfoil's categories (the eShop's) are called in Lantern's list of genres; the others stay tags.
 _GENRES = {
     "action": "action",
@@ -95,48 +88,6 @@ _FORMATS = frozenset({"nsp", "nsz", "xci", "xcz"})
 _FINISHED = frozenset({"completed", "failed"})
 
 
-@dataclass(frozen=True, slots=True)
-class Picture:
-    """An image Ownfoil keeps: its address (inside the shop) and its size, as Ownfoil measured it."""
-
-    address: str
-    width: int | None = None
-    height: int | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class Sheet:
-    """What Ownfoil says of a game."""
-
-    title_id: str
-    name: str | None = None
-    summary: str | None = None
-    description: str | None = None
-    developer: str | None = None
-    publisher: str | None = None
-    release: str | None = None
-    genres: tuple[str, ...] = ()
-    tags: tuple[str, ...] = ()
-    languages: tuple[str, ...] = ()
-    icon: Picture | None = None
-    banner: Picture | None = None
-    screenshots: tuple[Picture, ...] = ()
-
-    def pictures(self) -> Iterator[Picture]:
-        for picture in (self.icon, self.banner, *self.screenshots):
-            if picture is not None:
-                yield picture
-
-
-def image_kind(data: bytes) -> str | None:
-    """The extension of an image the library may serve (judged by its first bytes, never by what the shop
-    says), or None."""
-    for magic, extension in _IMAGES:
-        if data.startswith(magic):
-            return extension
-    return "webp" if data[:4] == b"RIFF" and data[8:12] == b"WEBP" else None
-
-
 def _text(value: object, limit: int = 4000) -> str | None:
     return value.strip()[:limit] or None if isinstance(value, str) else None
 
@@ -154,7 +105,7 @@ def file_name(title: object, app_id: str, version: int, extension: str) -> str:
     return f"{name or app_id} [{app_id}][v{version}].{extension}"
 
 
-class Ownfoil(Shop):
+class Ownfoil(SheetShop):
     """One Ownfoil: a `Shop` whose list of files, sheets and images come from its GraphQL API."""
 
     def __init__(
@@ -282,14 +233,6 @@ class Ownfoil(Shop):
                 ),
             )
         return found
-
-    def image(self, picture: Picture) -> tuple[bytes, str]:
-        """The bytes of an image and its extension; UpstreamError when it is not an image the library serves."""
-        data = self.get(picture.address, limit=MAX_IMAGE, accept="image/*")
-        extension = image_kind(data)
-        if extension is None:
-            raise UpstreamError("the shop's image is not a png, jpg, webp or gif")
-        return data, extension
 
     # Changes.
 

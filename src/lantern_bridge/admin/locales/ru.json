@@ -992,5 +992,10 @@
  "Cut in parts: only a folder source reads it": "Разрезан на части: его читает только источник-папка",
  "An archive: take the package out of it": "Архив: извлеките из него пакет",
  "A homebrew app, not a game package": "Приложение homebrew, а не пакет игры",
- "RomM no longer finds it on its disk": "RomM больше не находит его на своём диске"
+ "RomM no longer finds it on its disk": "RomM больше не находит его на своём диске",
+ "Age ratings": "Возрастные рейтинги",
+ "The shop answers; only its sheets and covers are taken.": "Магазин отвечает; берутся только его карточки и обложки.",
+ "Take only the sheets and the covers": "Брать только карточки и обложки",
+ "For a RomM whose folder is already a source: the files are read on the disk, and what you chose in RomM (name, text, cover, age) is shown with them.": "Для RomM, папка которого уже является источником: файлы читаются с диска, а выбранное вами в RomM (название, текст, обложка, возраст) показывается вместе с ними.",
+ "sheets only": "только карточки"
 }

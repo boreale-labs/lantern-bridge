@@ -30,7 +30,7 @@ from typing import Any
 import httpx
 from lantern.digest import sha256_hex
 
-from lantern_bridge.sources.ownfoil import image_kind
+from lantern_bridge.sources.sheets import image_kind
 
 log = logging.getLogger("lantern_bridge.atlas_images")
 

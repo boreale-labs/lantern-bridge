@@ -27,7 +27,7 @@
   "bridge_src_aerofoil_t": "AeroFoil",
   "bridge_src_aerofoil_x": "Сохранения, читы, запросы и возрастная классификация.",
   "bridge_src_romm_t": "RomM",
-  "bridge_src_romm_x": "Его игры для Switch, с токеном только для чтения.",
+  "bridge_src_romm_x": "Его игры для Switch с карточками и обложками, по токену только для чтения.",
   "bridge_how_title": "Как это работает",
   "bridge_how_lede": "Библиотека, которую клиенты уже понимают, без работы с их стороны.",
   "bridge_how_1_t": "Хеши",

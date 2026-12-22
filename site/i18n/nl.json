@@ -27,7 +27,7 @@
   "bridge_src_aerofoil_t": "AeroFoil",
   "bridge_src_aerofoil_x": "Savegames, cheats, verzoeken en inhoudsclassificatie.",
   "bridge_src_romm_t": "RomM",
-  "bridge_src_romm_x": "De Switch-games ervan, met een alleen-lezen-token.",
+  "bridge_src_romm_x": "De Switch-games ervan, met hun bladen en covers, via een alleen-lezen-token.",
   "bridge_how_title": "Hoe het werkt",
   "bridge_how_lede": "Een bibliotheek die de clients al begrijpen, zonder werk aan hun kant.",
   "bridge_how_1_t": "Hashes",

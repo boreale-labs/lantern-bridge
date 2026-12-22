@@ -250,6 +250,18 @@ chaque fichier comme un téléchargement dans son propre journal. Quand RomM est
 de nouveau dès son retour. Les paquets coupés en morceaux, les archives et les
 homebrews sont laissés de côté : *Fichiers ignorés* dit pourquoi pour chacun.
 
+Le pont reprend aussi ce que vous avez choisi dans RomM pour chaque jeu : nom,
+texte, genres, éditeur, date, jaquette, captures et âges conseillés. Ces fiches
+passent avant ce que dit Atlas ; quand plusieurs sources décrivent un jeu,
+chaque champ vient de la première qui l'a, dans l'ordre de *Sources*. Un nom que
+RomM a seulement lu dans le fichier n'est pas repris, et un âge ne compte que si
+RomM nomme l'organisme qui l'a donné. Les images passent par le pont, et le
+jeton ne va jamais sur une console ni un téléphone.
+
+Si le dossier de RomM est déjà une source, ajoutez aussi RomM et cochez *Ne
+prendre que les fiches et les jaquettes* (`files = false`) : les fichiers se
+lisent alors sur le disque, et seules les fiches sont demandées à RomM.
+
 ## 5. Mises à jour
 
 Aucune version n'est encore publiée : une mise à jour est une image de
