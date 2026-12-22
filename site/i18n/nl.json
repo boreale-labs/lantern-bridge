@@ -142,7 +142,7 @@
   "acc_appbk_t": "Versleutelde app-back-ups",
   "acc_appbk_x": "De apps op de consoles bewaren op uw server een back-up van hun instellingen en activiteit, versleuteld op de console. U ziet de grootte en de datum, nooit de inhoud; de eigenaar haalt hem terug of wist hem.",
   "acc_tel_t": "Wat de consoles melden, met instemming",
-  "acc_tel_x": "Een console kan uw server haar systeem, spellen, homebrew en speeltijd melden. De app vraagt het eerst, en de persoon ziet, stopt en wist wat is verzonden.",
+  "acc_tel_x": "Een console kan uw server haar systeem, spellen, homebrew en speeltijd melden. De app vraagt het eerst, en de persoon ziet, stopt en wist wat is verzonden. Als die dat kiest, bewaart uw server ook de geschiedenis van de wijzigingen.",
   "acc_stat_t": "Statistieken zonder namen",
   "acc_stat_x": "Zie dag voor dag welke systemen, modellen en apps uw consoles hebben, en vergelijk twee periodes. Alleen consoles waarvoor is ingestemd tellen mee, en er blijven alleen getallen over.",
   "acc_consoles_t": "Een pagina voor elke console",

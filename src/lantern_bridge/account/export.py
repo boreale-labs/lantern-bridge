@@ -29,6 +29,7 @@ from lantern.server.accounts import Device, User, utc
 from lantern.server.app import LanternApp
 from lantern.server.files import FileRef
 
+from lantern_bridge import console_history
 from lantern_bridge.account.store import PeopleStore
 from lantern_bridge.accounts import BridgeAccounts
 from lantern_bridge.runtime import Runtime
@@ -192,15 +193,19 @@ class Export:
         return found
 
     def _telemetry(self, user: User) -> list[dict[str, Any]]:
-        """What its consoles say of themselves, app by app."""
+        """What its consoles say of themselves, app by app, and the history of those it is kept for."""
         records = self.lantern.telemetry  # there even when none is taken
         if records is None:
             return []
-        return [
-            {**records.entry_json(entry), "telemetry": without_hidden(document, partial(self.hides, user))}
-            for entry in records.entries(user.name)
-            if (document := records.document(*entry.key)) is not None
-        ]
+        hides, out = partial(self.hides, user), []
+        for entry in records.entries(user.name):
+            if (document := records.document(*entry.key)) is None:
+                continue
+            item: dict[str, Any] = {**records.entry_json(entry), "telemetry": without_hidden(document, hides)}
+            if (history := records.history(*entry.key)) is not None and isinstance(item.get("history"), dict):
+                item["history"] |= console_history.without_hidden(history, hides).to_json()
+            out.append(item)
+        return out
 
     # -- the archive -------------------------------------------------------------------
 

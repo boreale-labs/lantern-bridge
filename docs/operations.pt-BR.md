@@ -443,6 +443,16 @@ primeira leitura e pelo primeiro pareamento. Depois:
   é apagada para todos os consoles) e `days` (180 por padrão, de 30 a 366: o
   que um console enviou é apagado depois desse prazo, contado do último
   envio).
+- **O histórico de um console.** Uma pessoa também pode escolher, no app, que
+  o histórico do seu console seja guardado: cada mudança do sistema, dos jogos
+  e do homebrew, com o dia em que este servidor soube dela, e o tempo de jogo
+  por semana além das 12 semanas que um app envia. Você o vê na página do
+  console, e a pessoa em `/account/telemetry`. `history = false` deixa de
+  oferecê-lo e apaga todos os históricos. `history_days` é a duração: 365 por
+  padrão, de 90 a 730, ou `0` sem expiração; nesse caso, um console em
+  silêncio também não é apagado após `days`. Uma duração menor apaga na hora;
+  uma maior espera que cada pessoa a aceite. Desativar a telemetria também
+  apaga os históricos.
 - **Desativar.** Com `enabled = false`, nada é pedido aos consoles e nada de
   novo é aceito. O que estava guardado não é mais mostrado a você; os donos
   ainda podem apagar, e um administrador pode apagar tudo em *Telemetria*.

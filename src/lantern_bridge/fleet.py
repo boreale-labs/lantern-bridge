@@ -32,7 +32,7 @@ from lantern.server.accounts import parse_time
 from lantern.server.telemetry import TelemetryRecords
 
 from lantern_bridge.conditions import Kind, arrange, version_key
-from lantern_bridge.telemetry import Sheet, gathered, sheet
+from lantern_bridge.telemetry import SILENT_DAYS, Sheet, gathered, sheet
 
 log = logging.getLogger("lantern_bridge.fleet")
 
@@ -40,7 +40,7 @@ FILE = "statistics.sqlite3"
 SCHEMA = 1
 KEEP_DAYS = 400
 #: Counted all the same, and said: a console that sent nothing for this long.
-STALE = timedelta(days=30)
+STALE = timedelta(days=SILENT_DAYS)
 PERIODS = (7, 30, 90)
 PAGE = 50
 _USUAL = 30

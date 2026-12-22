@@ -32,7 +32,7 @@ from lantern.server.pairing import Limiter, Pending
 from lantern.telemetry import SECTIONS
 from markupsafe import Markup
 
-from lantern_bridge import tls
+from lantern_bridge import console_history, tls
 from lantern_bridge.account import export
 from lantern_bridge.account.diary import Line
 from lantern_bridge.account.store import SESSION_SECONDS, PeopleStore, PersonSession
@@ -672,32 +672,42 @@ def mount(app: FastAPI, space: Space) -> None:
         who, _, refused = await authed(request)
         if who is None:
             return refused or redirect("/login")
-        records, user = space.lantern.telemetry, who[1]
+        records, user, plan = space.lantern.telemetry, who[1], space.config.telemetry
+        hides = partial(space.hides, user)
+        shared = own(records, space.runtime.projection, user.name, hides) if records is not None else []
+        histories = {
+            (entry.console, entry.homebrew): found
+            for entry, _ in shared
+            if records is not None
+            and (found := console_history.read(records, space.runtime.projection, [entry], hides=hides)) is not None
+        }
         return space.page(
             request,
             "telemetry.html",
             who,
             active="telemetry",
-            shared=own(records, space.runtime.projection, user.name, partial(space.hides, user))
-            if records is not None
-            else [],
+            shared=shared,
+            histories=histories,
+            whole=request.query_params.get("history") == "all",
+            keeps=plan.enabled and plan.history,
+            endless=any(h.days is None for h in histories.values()),
             words=SECTION_NAMES,
-            on=records is not None and space.config.telemetry.enabled,
+            on=records is not None and plan.enabled,
             keep=KEEP_DAYS,
-            days=space.config.telemetry.days,
+            days=plan.days,
         )
 
     @router.post("/telemetry/stop")
     async def telemetry_stop(request: Request) -> Response:
-        """Stops one section of a console and an app, all of it, or everything: what was kept of it is erased, and
-        the console learns of it at its next sending."""
+        """Stops one section of a console and an app, its history, all of it, or everything: what was kept of it is
+        erased, and the console learns of it at its next sending."""
         who, fields, refused = await authed(request)
         if refused is not None or who is None:
             return refused or redirect("/login")
         records, name = space.lantern.telemetry, who[1].name
         console, homebrew, section = (fields.get(k, "") for k in ("console", "homebrew", "section"))
         if records is not None:
-            if section in SECTIONS:
+            if section in (*SECTIONS, "history"):
                 records.stop_choice(name, console, homebrew, section)
             elif console:
                 records.stop(name, console, homebrew)

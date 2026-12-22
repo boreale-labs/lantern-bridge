@@ -34,7 +34,7 @@ A gateway that presents a library which does not speak [Lantern](https://github.
 - 👤 **Pages for each account** — a person signs in at `/account`, sees their devices and their activity, and approves a new device for themselves, without the administration. A Lantern app can show them the same on the console.
 - 💬 **Messages** — people write to whoever runs the server from their Lantern app or their page, and the administrators answer, or announce something to everyone.
 - 🗝️ **App backups** — the consoles' apps keep encrypted backups of their own settings and activity here. The bridge cannot read them; it shows who keeps how many, their size and their date.
-- 📊 **Telemetry, with their agreement** — a console can tell you its system, its games, its homebrew and its play time by week. Its app asks first, and the person sees, stops and erases what was sent.
+- 📊 **Telemetry, with their agreement** — a console can tell you its system, its games, its homebrew and its play time by week. Its app asks first, and the person sees, stops and erases what was sent. If they choose it, the bridge also keeps the history of what changed.
 - 📈 **Statistics** — how many consoles are on which system, model and app, today and day by day, with a comparison and a list to sort. Only the consoles whose user agreed are counted, and the counts name nobody.
 - 🖥️ **A small web interface** — status of the sources and of the hashing queue, devices to approve, live logs, configuration.
 - 📡 **Found on its own** — on the local network the bridge answers Lantern's discovery datagram (UDP 47115) and announces itself with DNS-SD (`_lantern._tcp`), so a console or a phone lists it without an address typed.
@@ -380,7 +380,8 @@ account_kept = 200   # and how many (1 to 5000)
 
 - The person sees at `/account/telemetry` what was sent, word for word, and stops there one part, one app or everything. What is stopped is erased at once, and the app has to ask again. The right is `account`, in the presets *Full* and *Child*.
 - The bridge asks for two things: to *see* it, and to *count* the console with the others (below). A person may agree to one without the other. What an app did not say reads as not known, and what the person kept to themselves as not shared.
-- Turned off, no console is asked and nothing is taken. What is kept stays hidden from the operators; its owners can erase it, or an administrator erases it all from *Telemetry*.
+- *History* is a choice of its own: for who makes it, the bridge also keeps what changed on the console, by the day it learned of it, and the time played by week beyond the 12 weeks an app sends. It is on the console's page and at `/account/telemetry`, where stopping it erases it. A longer `history_days` waits for the person to agree again; without an end, a silent console is not erased either.
+- Turned off, no console is asked and nothing is taken; the histories are erased. What is kept stays hidden from the operators; its owners can erase it, or an administrator erases it all from *Telemetry*.
 - It is in `telemetry.sqlite3`, for the bridge's user only. It is erased `days` days after a console's last sending, with the device, and with the account. It is in the person's *Download a copy*, never in the logs nor in the bridge's backup.
 
 ```toml
@@ -388,6 +389,8 @@ account_kept = 200   # and how many (1 to 5000)
 enabled = true                                    # false: the apps are told nothing of it
 sections = ["system", "apps", "homebrew", "play"] # what the bridge asks for; one taken out is erased
 days = 180                                        # without news of a console (30 to 366)
+history = true                                    # false: no history is offered, and those kept are erased
+history_days = 365                                # how long one is kept (90 to 730), 0 for no end
 ```
 
 **Statistics.** *Statistics*, in the administration, counts the consoles whose user agreed to be counted, once each however many apps speak for them.

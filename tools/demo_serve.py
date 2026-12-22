@@ -163,6 +163,27 @@ def app_backups(app) -> None:  # type: ignore[no-untyped-def]
         )
 
 
+def was(days: int, firmware: str, custom: str, shelf: str, *games: tuple[int, int, str]):  # type: ignore[no-untyped-def]
+    """What the living room's console said so many days before, for its history: its versions and its games."""
+
+    def changes(document, app_of):  # type: ignore[no-untyped-def]
+        system = document["system"] | {"version": firmware, "custom": {"name": "atmosphere", "version": custom}}
+        homebrew = [h | ({"version": shelf} if h["name"] == "Pocket Shelf" else {}) for h in document["homebrew"][:2]]
+        apps = [app for game in games for app in app_of(*game)]
+        return {"app": {"name": "Pocket Shelf", "version": shelf}, "system": system, "apps": apps, "homebrew": homebrew}
+
+    return days, changes
+
+
+PAST = (
+    was(150, "22.1.0", "1.11.0", "2.5.0", (1, 131072, "2.1.0"), (5, 0, ""), (7, 0, "")),
+    was(122, "22.1.0", "1.11.1", "2.5.0", (1, 131072, "2.1.0"), (5, 65536, "1.1.0"), (7, 0, "")),
+    was(96, "23.0.0", "1.11.1", "2.6.0", (1, 131072, "2.1.0"), (5, 65536, "1.1.0"), (7, 0, "")),
+    was(51, "23.0.1", "1.12.0", "2.6.0", (1, 131072, "2.1.0"), (4, 0, ""), (5, 65536, "1.1.0")),
+    was(24, "23.0.1", "1.12.0", "2.6.0", (1, 196608, "3.0.0"), (4, 0, ""), (5, 65536, "1.1.0")),
+)
+
+
 def telemetry(app) -> None:  # type: ignore[no-untyped-def]
     """What made-up consoles say of themselves, as their apps would send it."""
     records, now = app.state.admin_pages.lantern.telemetry, datetime.now(UTC)
@@ -250,19 +271,28 @@ def telemetry(app) -> None:  # type: ignore[no-untyped-def]
             },
         ),
     ):
-        records.now = lambda ago=ago: now - timedelta(seconds=ago)
         document = {
             "schema": 1,
             "consent": new_uid(),
-            "uses": ["view", "statistics"],
+            "uses": ["view", "statistics", "history"],
+            "history_days": 365,
             "refused": refused,
             "app": {"name": name, "version": version},
             **sections,
         }
         console = f"demo-{device.lower().replace(' ', '-')}-0123456789"[:22]
-        records.put(
-            user, console, homebrew, document, platform="switch", device=device, device_id=devices[(user, device)]
-        )
+        past = PAST if device == "Living room" and "apps" in sections else ()
+        for before, changes in (*past, (0, lambda *_: {})):
+            records.now = lambda ago=ago, before=before: now - timedelta(days=before, seconds=ago)
+            records.put(
+                user,
+                console,
+                homebrew,
+                document | changes(document, app_of),
+                platform="switch",
+                device=device,
+                device_id=devices[(user, device)],
+            )
     records.now = lambda: datetime.now(UTC)
 
 

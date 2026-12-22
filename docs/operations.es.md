@@ -463,6 +463,17 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   `homebrew`, `play`: el puente no pide nada más, y una parte que se quita se
   borra para todas las consolas) y `days` (180 por defecto, de 30 a 366: lo
   que envió una consola se borra pasado ese plazo desde su último envío).
+- **El historial de una consola.** Una persona también puede elegir, en la
+  app, que se guarde el historial de su consola: cada cambio de su sistema, de
+  sus juegos y de su homebrew, con la fecha en que este servidor lo supo, y el
+  tiempo de juego por semana más allá de las 12 semanas que envía una app.
+  Usted lo ve en la ficha de la consola, y esa persona en
+  `/account/telemetry`. `history = false` deja de ofrecerlo y borra todos los
+  historiales. `history_days` es su duración: 365 por defecto, de 90 a 730, o
+  `0` sin caducidad; en ese caso, una consola en silencio tampoco se borra
+  después de `days`. Una duración más corta borra de inmediato; una más larga
+  espera a que cada persona la acepte. Desactivar la telemetría también borra
+  los historiales.
 - **Desactivarla.** Con `enabled = false`, no se pregunta a ninguna consola y
   no se acepta nada nuevo. Lo guardado ya no se le muestra; sus dueños aún
   pueden borrarlo, y un administrador puede borrarlo todo desde *Telemetría*.

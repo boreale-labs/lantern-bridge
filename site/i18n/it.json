@@ -142,7 +142,7 @@
   "acc_appbk_t": "Backup delle app cifrati",
   "acc_appbk_x": "Le app delle console tengono sul suo server un backup delle impostazioni e dell'attività, cifrato sulla console. Lei ne vede le dimensioni e la data, mai il contenuto; il proprietario lo riprende o lo cancella.",
   "acc_tel_t": "Ciò che dicono le console, con il consenso",
-  "acc_tel_x": "Una console può dire al suo server il sistema, i giochi, gli homebrew e il tempo di gioco. L'app chiede prima, e la persona vede, interrompe e cancella ciò che è stato inviato.",
+  "acc_tel_x": "Una console può dire al suo server il sistema, i giochi, gli homebrew e il tempo di gioco. L'app chiede prima, e la persona vede, interrompe e cancella ciò che è stato inviato. Se lo sceglie, il suo server conserva anche la cronologia delle modifiche.",
   "acc_stat_t": "Statistiche senza nomi",
   "acc_stat_x": "Veda quali sistemi, modelli e app hanno le sue console, giorno per giorno, e confronti due periodi. Si contano solo le console per cui la persona ha accettato, e restano solo numeri.",
   "acc_consoles_t": "Una pagina per ogni console",

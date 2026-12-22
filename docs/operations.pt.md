@@ -452,6 +452,17 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   é apagada para todas as consolas) e `days` (180 por predefinição, de 30 a
   366: o que uma consola enviou é apagado passado esse prazo desde o último
   envio).
+- **O histórico de uma consola.** Uma pessoa também pode escolher, na
+  aplicação, que o histórico da sua consola seja guardado: cada alteração do
+  sistema, dos jogos e do homebrew, com o dia em que este servidor soube dela,
+  e o tempo de jogo por semana para além das 12 semanas que uma aplicação
+  envia. O histórico aparece na página da consola, e para a pessoa em
+  `/account/telemetry`. `history = false` deixa de o propor e apaga todos os
+  históricos. `history_days` é a sua duração: 365 por predefinição, de 90 a
+  730, ou `0` sem expiração; nesse caso, uma consola em silêncio também não é
+  apagada após `days`. Uma duração mais curta apaga de imediato; uma mais
+  longa espera que cada pessoa a aceite. Desligar a telemetria também apaga os
+  históricos.
 - **Desligá-la.** Com `enabled = false`, nada é pedido às consolas e nada de
   novo é aceite. O que estava guardado deixa de lhe ser mostrado; os donos
   ainda o podem apagar, e um administrador pode apagar tudo em *Telemetria*.

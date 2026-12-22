@@ -459,6 +459,16 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   weghaalt wordt voor alle consoles gewist) en `days` (standaard 180, van 30
   tot 366: wat een console verzond, wordt zo lang na de laatste verzending
   gewist).
+- **De geschiedenis van een console.** Iemand kan er in de app ook voor kiezen
+  de geschiedenis van de eigen console te laten bewaren: elke wijziging van
+  systeem, spellen en homebrew, met de dag waarop deze server ervan hoorde, en
+  de speeltijd per week voorbij de 12 weken die een app verzendt. U ziet haar
+  op de pagina van de console, de gebruiker op `/account/telemetry`. `history
+  = false` biedt haar niet meer aan en wist elke geschiedenis. `history_days`
+  is de bewaartermijn: standaard 365, van 90 tot 730, of `0` zonder einde; dan
+  wordt ook een console die zwijgt niet na `days` gewist. Een kortere termijn
+  wist meteen; een langere wacht tot ieder ermee instemt. Telemetrie uitzetten
+  wist ook de geschiedenissen.
 - **Uitzetten.** Met `enabled = false` krijgt geen console de vraag en wordt
   er niets nieuws aangenomen. Wat bewaard was, ziet u niet meer; de eigenaars
   kunnen het nog wissen, en een beheerder kan alles wissen vanuit

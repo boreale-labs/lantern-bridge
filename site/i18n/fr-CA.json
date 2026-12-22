@@ -142,7 +142,7 @@
   "acc_appbk_t": "Des sauvegardes d'apps chiffrées",
   "acc_appbk_x": "Les apps des consoles gardent sur votre serveur une sauvegarde de leurs réglages et de leur activité, chiffrée sur la console. Vous voyez sa taille et sa date, jamais son contenu ; son propriétaire la reprend ou l'efface.",
   "acc_tel_t": "Ce que disent les consoles, avec accord",
-  "acc_tel_x": "Une console peut dire à votre serveur son système, ses jeux, ses homebrews et son temps de jeu. L'app demande d'abord, et la personne voit, arrête et efface ce qui a été envoyé.",
+  "acc_tel_x": "Une console peut dire à votre serveur son système, ses jeux, ses homebrews et son temps de jeu. L'app demande d'abord, et la personne voit, arrête et efface ce qui a été envoyé. Si elle le choisit, votre serveur garde aussi l'historique des changements.",
   "acc_stat_t": "Des statistiques sans aucun nom",
   "acc_stat_x": "Voyez quels systèmes, modèles et apps ont vos consoles, jour par jour, et comparez deux périodes. Seules les consoles dont la personne a accepté sont comptées, et il ne reste que des nombres.",
   "acc_consoles_t": "Une page par console",

@@ -56,6 +56,7 @@ from lantern_bridge import (
     associations,
     backup,
     build,
+    console_history,
     fleet,
     health,
     releases,
@@ -2628,6 +2629,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 tested=None,
                 prefill={},
                 can_undo=False,
+                history_spans=console_history.MONTHS,
+                histories_kept=None,
                 atlas_info=None,
                 images_info=None,
                 backups=None,
@@ -2679,6 +2682,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             }
             for x in file.sources
         ]
+        records = admin.lantern.telemetry
+        kept = [e.history_size for e in records.entries() if e.since is not None] if records is not None else []
         done = _DONE.get(request.query_params.get("m", ""))
         return admin.page(
             request,
@@ -2694,6 +2699,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             tested=tested,
             prefill=draft or {},
             can_undo=admin.previous_path.exists(),
+            history_spans=console_history.MONTHS,
+            histories_kept=(len(kept), sum(kept)),
             atlas_info=admin.runtime.atlas,
             images_info=admin.runtime.atlas_images,
             backups=admin.runtime.backups,
@@ -2893,6 +2900,11 @@ def mount(app: FastAPI, admin: Admin) -> None:
                         else {}
                     ),
                     **({"days": int(f["telemetry_days"])} if f.get("telemetry_days", "").isdecimal() else {}),
+                    **(
+                        {"history": "telemetry_history" in f, "history_days": int(f["telemetry_history_days"])}
+                        if f.get("telemetry_history_days", "").isdecimal()
+                        else {}
+                    ),
                 }
             )
             config.developer = "developer" in f
@@ -3859,6 +3871,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             usable=records is not None,
             on=plan.enabled,
             plan=plan,
+            months=console_history.MONTHS.get(plan.history_days),
             words=telemetry.SECTION_NAMES,
             sheets=told(),
             kept=len(records.entries()) if records is not None and not plan.enabled else 0,
@@ -3883,8 +3896,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         session, _, refused = await authed(request)
         if refused is not None or session is None:
             return refused or redirect("/login", request)
-        found = told(account, console=console)
-        if not found:
+        found, records = told(account, console=console), admin.lantern.telemetry
+        if not found or records is None:
             return Response("No such console.", 404, headers=_HEADERS)
         return admin.page(
             request,
@@ -3893,6 +3906,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
             active="telemetry",
             sheet=found[0],
             words=telemetry.SECTION_NAMES,
+            history=console_history.read(records, admin.runtime.projection, found[0].entries, use="view"),
+            whole=request.query_params.get("history") == "all",
+            endless=console_history.endless(records, found[0].entries),
             days=admin.config.telemetry.days,
             writes=admin.runtime.messages is not None,
         )
