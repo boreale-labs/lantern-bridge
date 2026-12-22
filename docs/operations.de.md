@@ -331,6 +331,29 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
 - **Sicherung.** Die Sicherung enthält weder die Passwörter (`people.json`)
   noch die Aktivität. Geben Sie nach einer Wiederherstellung neue Links.
 
+### Nachrichten
+
+- **Was das ist.** Eine Person schreibt Ihnen aus ihrer Lantern-App oder unter
+  `/account`, und Sie antworten unter *Nachrichten*. Sie können auch allen
+  Konten etwas ankündigen. Die Administratoren und der Eigentümer lesen diese
+  Unterhaltungen, die Manager und die schreibgeschützten Operatoren nicht.
+  Jedes Konto sieht nur seine eigene.
+- **Wer schreiben darf.** Ein neues Konto mit der Vorgabe *Voll* oder *Kind*.
+  Ein Konto aus der Zeit vor den Nachrichten hat dieses Recht erst, wenn Sie
+  es unter *Nachrichten* ankreuzen, und seine Geräte müssen danach erneut
+  gekoppelt werden: Ein gekoppeltes Gerät erhält nie von selbst ein Recht.
+  Eine früher erstellte Einladung behält ihre Rechte.
+- **Benachrichtigung.** Das Journal, die Benachrichtigungen und MQTT sagen,
+  wer geschrieben hat und von welchem Gerät, nie den Text.
+- **Grenzen.** `[messages]` enthält `enabled` (`false` schaltet sie aus),
+  `days` (standardmäßig 90, von 1 bis 365: danach wird eine Nachricht
+  gelöscht), `kept` (500 je Unterhaltung), `per_minute` (10) und `per_day`
+  (100) für das, was ein Konto schreiben darf.
+- **Löschen und Sicherung.** Wird ein Konto gelöscht, werden seine Nachrichten
+  gelöscht. Die Sicherung enthält keine davon (`messages.sqlite3`,
+  `messages-handled.json`): Nach einer Wiederherstellung auf einem neuen
+  Rechner sind die Unterhaltungen weg.
+
 ## 7. Überwachen
 
 - `/healthz` liefert das schlechteste Ergebnis der Zustandsprüfungen, für einen

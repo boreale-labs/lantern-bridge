@@ -134,6 +134,8 @@
   "acc_players_x": "Completo, Criança (sem batotas, com um limite de idade) ou Convidado (apenas a biblioteca), ou direito a direito. Congele uma conta, ou elimine-a com tudo o que é guardado para ela.",
   "acc_own_t": "As suas próprias páginas",
   "acc_own_x": "Dê a um jogador uma ligação que serve uma vez: inicia sessão com uma palavra-passe ou com o seu fornecedor, vê os seus dispositivos e os últimos 30 dias de atividade, e aprova ele próprio uma consola nova ao ler o código QR. Nunca vê a administração.",
+  "acc_msg_t": "Mensagens nos dois sentidos",
+  "acc_msg_x": "Um jogador escreve-lhe a partir da sua aplicação Lantern ou da sua própria página, e responde a partir da administração ou anuncia algo a todos. As notificações dizem quem escreveu, nunca o quê.",
   "acc_consoles_t": "Uma página para cada consola",
   "acc_consoles_x": "Dê-lhe um nome, retire-lhe direitos, defina-lhe um limite de idade próprio, suspenda-a por um tempo ou revogue-a. Quando uma consola emparelha, compare a impressão digital da sua chave com a que a consola mostra antes de aprovar.",
   "acc_signin_t": "O seu próprio início de sessão",

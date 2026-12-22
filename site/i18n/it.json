@@ -134,6 +134,8 @@
   "acc_players_x": "Completo, Bambino (senza trucchi, con un limite di età) od Ospite (solo la libreria), oppure diritto per diritto. Congela un account, oppure eliminalo con tutto ciò che è conservato per lui.",
   "acc_own_t": "Le loro pagine",
   "acc_own_x": "Dai a un giocatore un link, valido una volta: accede con una password o con il tuo provider, vede i suoi dispositivi e gli ultimi 30 giorni di attività, e approva da sé una nuova console scansionando il suo QR code. Non vede mai l'amministrazione.",
+  "acc_msg_t": "Messaggi nei due sensi",
+  "acc_msg_x": "Un giocatore le scrive dalla sua app Lantern o dalla sua pagina, e lei risponde dall'amministrazione o annuncia qualcosa a tutti. Le notifiche dicono chi ha scritto, mai che cosa.",
   "acc_consoles_t": "Una pagina per ogni console",
   "acc_consoles_x": "Dalle un nome, toglile dei diritti, dalle un limite di età proprio, sospendila per un po' o revocala. Quando una console si accoppia, confronta l'impronta della sua chiave con quella mostrata dalla console prima di approvare.",
   "acc_signin_t": "Il tuo accesso",

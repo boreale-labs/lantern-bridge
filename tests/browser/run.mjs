@@ -46,7 +46,7 @@ const noSideScroll = (page) =>
 
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
   await test(`${label}: every page fits the width`, size, async (page) => {
-    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", "diagnostic"]) {
+    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", "diagnostic", "messages"]) {
       await page.goto(`${BASE}/${path}`);
       assert.ok(await noSideScroll(page), `${path || "overview"} scrolls sideways`);
     }
@@ -590,10 +590,28 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       await new Promise((resolve) => setTimeout(resolve, asked.interval * 1000));
       const token = await (await fetch(new URL(asked.poll, origin))).json();
       assert.deepEqual(token.scopes, ["library"]);
-      for (const path of ["", "/activity", "/security", "/pair"]) {
+      for (const path of ["", "/activity", "/messages", "/security", "/pair"]) {
         await own.goto(`${origin}/account${path}`);
         assert.ok(await noSideScroll(own), `/account${path} scrolls sideways`);
       }
+      const long = `Kite${"o".repeat(200)} does not start`;
+      await own.goto(`${origin}/account/messages`);
+      await own.getByLabel("Message").fill(long);
+      await own.getByRole("button", { name: "Send" }).click();
+      await own.waitForURL(/\/account\/messages\?m=message_sent$/);
+      assert.ok(await noSideScroll(own), "a long word does not scroll the messages sideways");
+      await page.goto(`${BASE}/messages`);
+      assert.ok(await noSideScroll(page), "nor the list of the conversations");
+      await page.locator("#live").getByRole("link", { name }).click();
+      assert.ok((await page.locator(".talk").innerText()).includes(long));
+      assert.ok(await noSideScroll(page), "nor the conversation");
+      await page.getByLabel("Message").fill("Update it first.");
+      await page.getByRole("button", { name: "Send" }).click();
+      await page.waitForURL(/m=message_sent$/);
+      await own.goto(`${origin}/account`);
+      assert.match(await own.locator("nav a[href='/account/messages']").innerText(), /1/, "the menu says one is new");
+      await own.goto(`${origin}/account/messages`);
+      assert.ok((await own.locator(".talk").innerText()).includes("Update it first."));
       await own.goto(`${origin}/account`);
       await own.locator("article").filter({ hasText: `${name}'s console` }).getByRole("button", { name: "Sign this device out" }).click();
       await own.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
