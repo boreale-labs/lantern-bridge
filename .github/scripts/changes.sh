@@ -46,7 +46,7 @@ if grep -qE '^\.github/(workflows/ci\.yml|scripts/|actions/)' <<< "$files"; then
 # the plans change nothing here (site.yml checks the site).
 shared='^(src|tests)/|^(pyproject\.toml|uv\.lock|\.gitmodules|REUSE\.toml)$|^sdk$|^LICENSES/'
 declare -A pattern=(
-  [python]="$shared|^\.github/workflows/python\.yml$"
+  [python]="$shared|^tools/[^/]+\.py$|^\.github/workflows/python\.yml$"
   [docker]="^src/|^(Dockerfile|\.dockerignore|pyproject\.toml|uv\.lock)$|^sdk$|^\.github/workflows/(docker|publish-image)\.yml$"
   [browser]="^src/|^tests/browser/|^(pyproject\.toml|uv\.lock)$|^sdk$|^\.github/workflows/browser\.yml$"
   [release]="^src/|^tools/|^(Dockerfile|\.dockerignore|pyproject\.toml|uv\.lock)$|^sdk$|^(release-please-config|\.release-please-manifest)\.json$|^\.github/workflows/(release[^/]*|macos)\.yml$"
