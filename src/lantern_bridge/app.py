@@ -41,7 +41,7 @@ from lantern_bridge.metrics import render
 from lantern_bridge.reload import Reloadable
 from lantern_bridge.runtime import Runtime
 from lantern_bridge.sources.certificates import Guard
-from lantern_bridge.telemetry import open_telemetry, settings_of, sweeper
+from lantern_bridge.telemetry import Shelf, open_telemetry, settings_of, sweeper
 from lantern_bridge.traffic import TrafficMiddleware
 from lantern_bridge.upstream import BridgeLibrary
 
@@ -175,7 +175,7 @@ def _build(
         runtime.tidy.append(partial(accounts.messages.tidy, kept.days))
     if lantern.telemetry is not None:
         runtime.tidy.append(sweeper(lantern.telemetry))
-        runtime.tidy.append(counter(lantern.telemetry, runtime.counts))
+        runtime.tidy.append(counter(lantern.telemetry, runtime.counts, lambda: Shelf(runtime.projection)))
     if messages is not None:
         runtime.messages = messages
         # the operators learn that somebody wrote, and from which device; the text stays in the conversation

@@ -200,7 +200,7 @@ def test_the_filters_narrow_it_and_the_list_is_sorted_by_it(tmp_path: Path) -> N
 
     def order(way: str) -> list[str]:
         view = read_view({"sort": "played", "dir": way}, TODAY)
-        found = listing(_records(app), view, NOW, lambda u: minutes(u, span(view, TODAY)))
+        found = listing(_records(app), view, NOW, played=lambda u: minutes(u, span(view, TODAY)))
         return [u.sheet.user for u in found.units]
 
     assert order("desc") == ["tom", "lea", "mia"] and order("asc") == ["lea", "tom", "mia"]
