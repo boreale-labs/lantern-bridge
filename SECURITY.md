@@ -21,6 +21,8 @@ and what an attacker gains.
 - The bridge reading or serving a file outside the folders it was given, or
   fetching a URL outside the origin it was configured with, because an
   upstream said so (path traversal, SSRF, a redirect to another host).
+- A request or a login sent to an upstream shop whose certificate neither passes
+  the usual check nor carries the key the owner accepted for that source.
 - Reaching the web interface, the administration API or a device's data
   without being signed in or paired.
 - A hostile or broken upstream making the bridge crash, hang, or use
@@ -37,6 +39,12 @@ and what an attacker gains.
   and the Web Push messages by AES-GCM). A different mode would make the index unreadable, so the alerts stay,
   confined to those two files: the mode is read in one module (a test checks that no other file names it), which
   has no encrypting function. The option is off unless a source names an `index_key_file`.
+
+- **A TLS context that does not verify** (`src/lantern_bridge/sources/certificates.py`). It is used in two cases only:
+  to read the key of a certificate the usual check has just refused (a handshake, then the connection is closed:
+  nothing is sent), and to reach a shop whose key the owner accepted, where that key is compared at the end of the
+  handshake, before the first byte of the request. Any other key closes the connection. Every other source, and
+  every other request of the bridge, keeps the usual check.
 
 ## What happens next
 

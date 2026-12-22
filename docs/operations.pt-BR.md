@@ -200,6 +200,32 @@ O espaço livre no volume de estado também é verificado: a integridade emite u
 aviso abaixo de `low_disk_mb` (500 MiB por padrão) e falha abaixo de 20 MiB. Uma
 pasta cheia de jogos não é um defeito; o espaço dela é mostrado, não julgado.
 
+### Uma loja com certificado autoassinado
+
+Quando nenhuma autoridade conhecida pela ponte garante o certificado de uma loja
+`https://` (muitas vezes o caso de um Ownfoil em casa), a ponte não lê a loja e
+não envia nada a ela, nem mesmo as credenciais. *Fontes* mostra então a
+impressão digital da chave da loja e três opções:
+
+- **Confiar desta vez**: a ponte aceita esta chave até reiniciar.
+- **Fixar esta chave**: a ponte sempre a aceita (`pin_spki` na configuração).
+- **Recusar**: a ponte não envia nada a esta loja e para de perguntar
+  (`refuse_spki`). Enquanto você não escolher, nada é enviado também.
+
+Alguém entre a ponte e a loja daria exatamente o mesmo resultado: compare a
+impressão digital antes de aceitá-la. Na máquina da loja, este comando a mostra:
+
+```sh
+openssl x509 -in cert.pem -noout -pubkey | openssl pkey -pubin -outform der | openssl sha256
+```
+
+Depois que uma chave é aceita, a ponte só aceita essa. Se a loja apresentar
+outra, a ponte para de lê-la e pergunta de novo a você; um certificado renovado
+com a mesma chave continua aceito. Cada escolha pode ser alterada na mesma
+página. Uma loja com um certificado reconhecido funciona como antes, sem nada
+para decidir. Estas regras são próprias da ponte; a especificação Lantern não
+trata delas.
+
 ## 5. Atualizações
 
 Nada foi lançado ainda, então uma atualização é um novo clone:

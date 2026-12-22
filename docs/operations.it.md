@@ -211,6 +211,35 @@ integrità avvisa sotto `low_disk_mb` (500 MiB per impostazione predefinita) e
 fallisce sotto i 20 MiB. Una cartella piena di giochi non è un guasto; il suo
 spazio viene mostrato, non giudicato.
 
+### Un negozio con certificato autofirmato
+
+Quando nessuna autorità nota al bridge garantisce il certificato di un negozio
+`https://` (spesso il caso di un Ownfoil in casa), il bridge non legge il
+negozio e non gli invia nulla, nemmeno le credenziali. *Sorgenti* mostra allora
+l'impronta della chiave del negozio e tre scelte:
+
+- **Accetta per questa volta**: il bridge accetta questa chiave fino al suo
+  riavvio.
+- **Fissa questa chiave**: il bridge la accetta sempre (`pin_spki` nella
+  configurazione).
+- **Rifiuta**: il bridge non invia nulla a questo negozio e non chiede più
+  (`refuse_spki`). Finché non scegli, non viene comunque inviato nulla.
+
+Qualcuno tra il bridge e il negozio darebbe esattamente lo stesso risultato:
+confronta l'impronta prima di accettarla. Sulla macchina del negozio, questo
+comando la mostra:
+
+```sh
+openssl x509 -in cert.pem -noout -pubkey | openssl pkey -pubin -outform der | openssl sha256
+```
+
+Una volta accettata una chiave, il bridge accetta solo quella. Se il negozio ne
+presenta un'altra, il bridge smette di leggerlo e te lo chiede di nuovo; un
+certificato rinnovato con la stessa chiave resta accettato. Ogni scelta si può
+cambiare nella stessa pagina. Un negozio con un certificato riconosciuto
+funziona come prima, senza nulla da decidere. Queste regole sono proprie del
+bridge; la specifica Lantern non ne tratta.
+
 ## 5. Aggiornamenti
 
 Non è ancora stato pubblicato nulla, quindi un aggiornamento è un nuovo

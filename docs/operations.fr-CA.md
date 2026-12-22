@@ -216,6 +216,36 @@ L'espace libre sur le volume d'état est aussi vérifié : la vérification de s
 20 Mio. Un dossier rempli de jeux n'est pas une anomalie; son espace est affiché,
 sans être jugé.
 
+### Une boutique à certificat auto-signé
+
+Quand aucune autorité connue du pont ne garantit le certificat d'une boutique en
+`https://` (souvent le cas d'un Ownfoil à la maison), le pont ne lit pas la
+boutique et ne lui envoie rien, pas même les identifiants. *Sources* affiche
+alors l'empreinte de la clé de la boutique et trois choix :
+
+- **Faire confiance cette fois** : le pont accepte cette clé jusqu'à son
+  redémarrage.
+- **Épingler cette clé** : le pont l'accepte toujours (`pin_spki` dans la
+  configuration).
+- **Refuser** : le pont n'envoie rien à cette boutique et ne pose plus la
+  question (`refuse_spki`). Tant que vous ne choisissez rien, rien n'est envoyé
+  non plus.
+
+Quelqu'un placé entre le pont et la boutique donnerait exactement le même
+résultat : comparez l'empreinte avant de l'accepter. Sur la machine de la
+boutique, cette commande l'affiche :
+
+```sh
+openssl x509 -in cert.pem -noout -pubkey | openssl pkey -pubin -outform der | openssl sha256
+```
+
+Une fois une clé acceptée, le pont n'accepte plus qu'elle. Si la boutique en
+présente une autre, le pont cesse de la lire et vous redemande; un certificat
+renouvelé avec la même clé reste accepté. Chaque choix se change sur la même
+page. Une boutique dont le certificat est reconnu fonctionne comme avant, sans
+rien à décider. Ces règles sont propres au pont; la spécification Lantern n'en
+parle pas.
+
 ## 5. Mises à jour
 
 Rien n'est encore publié : une mise à jour consiste donc à récupérer le nouveau

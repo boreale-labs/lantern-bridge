@@ -217,6 +217,36 @@ Zustandsprüfung warnt unterhalb von `low_disk_mb` (standardmäßig 500 MiB) und
 schlägt unterhalb von 20 MiB fehl. Ein Ordner voller Spiele ist kein Fehler; sein
 Platz wird angezeigt, nicht bewertet.
 
+### Ein Shop mit selbstsigniertem Zertifikat
+
+Wenn keine der Bridge bekannte Stelle für das Zertifikat eines `https://`-Shops
+bürgt (bei einem Ownfoil zu Hause häufig), liest die Bridge den Shop nicht und
+sendet ihm nichts, nicht einmal die Anmeldedaten. *Quellen* zeigt dann den
+Fingerabdruck des Shop-Schlüssels und drei Möglichkeiten:
+
+- **Dieses Mal vertrauen**: Die Bridge akzeptiert diesen Schlüssel bis zu ihrem
+  Neustart.
+- **Diesen Schlüssel anheften**: Die Bridge akzeptiert ihn immer (`pin_spki` in
+  der Konfiguration).
+- **Ablehnen**: Die Bridge sendet diesem Shop nichts und fragt nicht mehr
+  (`refuse_spki`). Solange Sie nichts wählen, wird ebenfalls nichts gesendet.
+
+Jemand zwischen der Bridge und dem Shop sähe genauso aus: Vergleichen Sie den
+Fingerabdruck, bevor Sie ihn akzeptieren. Auf dem Rechner des Shops gibt ihn
+dieser Befehl aus:
+
+```sh
+openssl x509 -in cert.pem -noout -pubkey | openssl pkey -pubin -outform der | openssl sha256
+```
+
+Sobald ein Schlüssel akzeptiert ist, akzeptiert die Bridge nur noch diesen.
+Zeigt der Shop einen anderen, liest die Bridge ihn nicht mehr und fragt Sie
+erneut; ein mit demselben Schlüssel erneuertes Zertifikat bleibt akzeptiert.
+Jede Entscheidung lässt sich auf derselben Seite ändern. Ein Shop mit
+anerkanntem Zertifikat funktioniert wie bisher, ohne dass Sie etwas entscheiden
+müssen. Diese Regeln gehören zur Bridge; die Lantern-Spezifikation behandelt sie
+nicht.
+
 ## 5. Updates
 
 Noch ist nichts veröffentlicht, ein Update ist also ein neuer Checkout:

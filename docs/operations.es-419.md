@@ -208,6 +208,34 @@ advierte por debajo de `low_disk_mb` (500 MiB por defecto) y falla por debajo de
 20 MiB. Una carpeta llena de juegos no es una falla; su espacio se muestra, no
 se juzga.
 
+### Una tienda con certificado autofirmado
+
+Cuando ninguna autoridad conocida por el puente avala el certificado de una
+tienda `https://` (algo habitual con un Ownfoil en casa), el puente no lee la
+tienda y no le envía nada, ni siquiera las credenciales. *Fuentes* muestra
+entonces la huella de la clave de la tienda y tres opciones:
+
+- **Confiar esta vez**: el puente acepta esta clave hasta que se reinicie.
+- **Fijar esta clave**: el puente la acepta siempre (`pin_spki` en la
+  configuración).
+- **Rechazar**: el puente no envía nada a esta tienda y deja de preguntar
+  (`refuse_spki`). Mientras no elijas nada, tampoco se envía nada.
+
+Alguien ubicado entre el puente y la tienda daría exactamente el mismo
+resultado: compara la huella antes de aceptarla. En la computadora de la tienda,
+este comando la muestra:
+
+```sh
+openssl x509 -in cert.pem -noout -pubkey | openssl pkey -pubin -outform der | openssl sha256
+```
+
+Una vez aceptada una clave, el puente solo acepta esa. Si la tienda presenta
+otra, el puente deja de leerla y vuelve a preguntarte; un certificado renovado
+con la misma clave sigue aceptado. Cada decisión puede cambiarse en la misma
+página. Una tienda con un certificado reconocido funciona como antes, sin nada
+que decidir. Estas reglas son propias del puente; la especificación de Lantern
+no las trata.
+
 ## 5. Actualizaciones
 
 Todavía no se ha publicado ninguna versión, así que actualizar significa traer

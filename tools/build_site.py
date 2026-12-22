@@ -215,7 +215,7 @@ def page_html(template: str, language: str, catalog: dict, lost: bool = False, o
     return BRIDGE.links_out(fill(template, values))
 
 
-FAQ = tuple((f"faq_{n}_q", f"faq_{n}_a") for n in range(1, 10))
+FAQ = tuple((f"faq_{n}_q", f"faq_{n}_a") for n in range(1, 11))
 
 
 def faq(catalog: dict) -> str:

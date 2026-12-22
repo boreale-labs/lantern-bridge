@@ -195,6 +195,32 @@ Free space on the state volume is checked too: the health warns below
 `low_disk_mb` (500 MiB by default) and fails below 20 MiB. A folder full of
 games is not a fault; its room is shown, not judged.
 
+### A shop with a self-signed certificate
+
+When no authority the bridge knows vouches for the certificate of an `https://`
+shop (often the case of an Ownfoil at home), the bridge does not read the shop
+and sends it nothing, not even the login. *Sources* then shows the fingerprint
+of the shop's key and three choices:
+
+- **Trust this time**: the bridge accepts this key until it restarts.
+- **Pin this key**: the bridge always accepts it (`pin_spki` in the
+  configuration).
+- **Refuse**: the bridge sends nothing to this shop and stops asking
+  (`refuse_spki`). As long as you choose nothing, nothing is sent either.
+
+Someone between the bridge and the shop would look just the same: compare the
+fingerprint before you accept it. On the shop's machine, this command prints it:
+
+```sh
+openssl x509 -in cert.pem -noout -pubkey | openssl pkey -pubin -outform der | openssl sha256
+```
+
+Once a key is accepted, the bridge accepts only that one. If the shop shows
+another, the bridge stops reading it and asks you again; a certificate renewed
+with the same key stays accepted. Every choice can be changed on the same page.
+A shop whose certificate is recognised works as before, with nothing to decide.
+These rules are the bridge's own; the Lantern specification does not cover them.
+
 ## 5. Updates
 
 Nothing is released yet, so an update is a new checkout:
