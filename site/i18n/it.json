@@ -141,6 +141,8 @@
   "acc_msg_x": "Un giocatore le scrive dalla sua app Lantern o dalla sua pagina, e lei risponde dall'amministrazione o annuncia qualcosa a tutti. Le notifiche dicono chi ha scritto, mai che cosa.",
   "acc_appbk_t": "Backup delle app cifrati",
   "acc_appbk_x": "Le app delle console tengono sul suo server un backup delle impostazioni e dell'attività, cifrato sulla console. Lei ne vede le dimensioni e la data, mai il contenuto; il proprietario lo riprende o lo cancella.",
+  "acc_tel_t": "Ciò che dicono le console, con il consenso",
+  "acc_tel_x": "Una console può dire al suo server il sistema, i giochi, gli homebrew e il tempo di gioco. L'app chiede prima, e la persona vede, interrompe e cancella ciò che è stato inviato.",
   "acc_consoles_t": "Una pagina per ogni console",
   "acc_consoles_x": "Dalle un nome, toglile dei diritti, dalle un limite di età proprio, sospendila per un po' o revocala. Quando una console si accoppia, confronta l'impronta della sua chiave con quella mostrata dalla console prima di approvare.",
   "acc_signin_t": "Il tuo accesso",

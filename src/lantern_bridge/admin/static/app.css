@@ -307,6 +307,8 @@ table.dense td,table.dense th{padding:.45rem .7rem}
 .toc a:hover{color:var(--snow);border-color:var(--mist)}
 [id]{scroll-margin-top:4.5rem}
 .card h3{font:600 1rem var(--display);margin:1.4rem 0 .6rem}
+div.facts~h3{margin:1.4rem 0 .6rem}
+details+form.row{margin-top:.9rem}
 .card>h3:first-child,.card>ul:first-child{margin-top:0}
 .scroll+form{margin-top:1rem}
 fieldset.group{border:0;border-top:1px solid var(--line);margin:1.4rem 0 0;padding:0}

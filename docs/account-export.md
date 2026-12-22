@@ -27,6 +27,7 @@ bytes, and a field with nothing to say is absent.
 | `requests` | The games asked for, with their `status` and the `reason` of a refusal. |
 | `saves` | Each backup, with its `size`, `sha256` and the `file` that holds it in the archive (`null` when the server lost it). |
 | `app_backups` | Each app backup, with its `homebrew` (the app), `platform`, `device`, `created`, `size`, `sha256` and the `file` that holds it in the archive (`null` when the server lost it). |
+| `telemetry` | What the account's consoles said last of themselves, for each app that sent it: the `homebrew` (the app), the `console` (a random identifier that app chose), its `platform`, `device` and `device_id`, when it was `received`, its `size`, its `uses`, the `sections` kept, those `refused` and those `stopped`, and under `telemetry` the document as it is kept (Lantern spec § 5.10). |
 
 What is not in it:
 
@@ -34,7 +35,11 @@ What is not in it:
   invitations and links, the browser sessions;
 - the other people: another account's data, the name of the operator who did
   something, the note an operator put on an invitation;
-- in the activity and the messages, the titles the account's age limit hides;
+- in the activity, the messages and the telemetry, the titles the account's age
+  limit hides;
+- the telemetry that was stopped: it is erased. The server keeps only that this
+  app, on this console, no longer has the person's agreement, under those random
+  identifiers;
 - a backup still being sent, and the traffic of a device no longer paired.
 
 An account can take six copies an hour.

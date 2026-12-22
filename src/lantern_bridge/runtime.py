@@ -236,7 +236,7 @@ class Runtime:
         self.traffic = Traffic(history=self.history, pulse=self.pulse)
         #: Set by the application: the conversations with the accounts (None: off), and what erases the old ones.
         self.messages: BridgeMessages | None = None
-        self.tidy: Callable[[], None] | None = None
+        self.tidy: list[Callable[[], None]] = []
         self.stats = Stats(sources={source.id: SourceState() for source in config.sources})
         # The first AeroFoil of the configuration keeps the saves, cheats and requests.
         self.ledger: Ledger | None = None
@@ -759,11 +759,11 @@ class Runtime:
 
     def cycle(self, batch: int = 20, *, scan: bool = True) -> int:
         """One pass: scan the sources (unless `scan` is off), hash a batch, refresh the library."""
-        if self.tidy is not None:
+        for tidy in self.tidy:
             try:
-                self.tidy()
+                tidy()
             except sqlite3.Error as error:
-                log.warning("the old messages could not be erased: %s", type(error).__name__)
+                log.warning("old messages or telemetry could not be erased: %s", type(error).__name__)
         if not self._dating:
             self._dating = True
             self.history.start_arrivals(self._there)

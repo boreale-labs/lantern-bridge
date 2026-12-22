@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import sqlite3
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -19,6 +20,7 @@ from lantern.homebrew import packages_of
 from lantern.server import SqliteAccounts
 from lantern.server.accounts import Device, utc
 from lantern.server.activity import StoredActivity, new_activity_id
+from lantern.server.sqlite_telemetry import SqliteTelemetry
 
 from lantern_bridge.account.diary import Content, Diary
 from lantern_bridge.account.store import PeopleStore
@@ -26,6 +28,7 @@ from lantern_bridge.app_backups import BridgeAppBackups, open_app_backups
 from lantern_bridge.config import ConfigError, load
 from lantern_bridge.messages import BridgeMessages, open_messages
 from lantern_bridge.runtime import Runtime
+from lantern_bridge.telemetry import open_telemetry
 from lantern_bridge.traffic import Transfer
 
 log = logging.getLogger("lantern_bridge.account")
@@ -41,11 +44,14 @@ class BridgeAccounts(SqliteAccounts):
         diary: Diary | None,
         messages: BridgeMessages | None,
         app_backups: BridgeAppBackups | None,
+        *,
+        telemetry: SqliteTelemetry | None,
     ) -> None:
         super().__init__(path)
         self.people, self.diary = people, diary
         self.messages = messages  # there even when messages are off: a deleted account's go all the same
         self.app_backups = app_backups  # likewise
+        self.telemetry = telemetry  # likewise
         self._files: dict[str, tuple[str, str, tuple[Content, ...]]] = {}  # file id -> title id, part, versions
         self._read = 0.0
         if diary is not None:
@@ -62,6 +68,10 @@ class BridgeAccounts(SqliteAccounts):
         if done and self.diary is not None:
             item = StoredActivity(new_activity_id(), device.user, "signed_out", utc(), device.device, device.id)
             self.diary.add(item, "")
+        if done and self.telemetry is not None:  # what it sent goes with it (spec § 5.10)
+            for entry in self.telemetry.entries(device.user):
+                if entry.device_id == device.id:
+                    self.telemetry.drop(entry.key, entry.consent)
         return done
 
     def delete_user(self, name: str) -> None:
@@ -71,12 +81,19 @@ class BridgeAccounts(SqliteAccounts):
             self.messages.forget(name)
         if self.app_backups is not None:
             self.app_backups.forget(name)
+        if self.telemetry is not None:
+            try:
+                self.telemetry.forget(name)
+            except sqlite3.Error as error:  # the account is gone all the same, and the next sweep erases it
+                log.error("the telemetry of a deleted account is still kept: %s", type(error).__name__)
         if self.diary is not None:
             self.diary.forget(name)
 
     def close(self) -> None:
         if self.messages is not None:
             self.messages.close()
+        if self.telemetry is not None:
+            self.telemetry.close()
         super().close()
 
     # -- what the devices do, for the account's own page -----------------------------
@@ -144,6 +161,7 @@ def opened(state: Path, config_path: Path) -> Iterator[BridgeAccounts]:
         diary,
         open_messages(state),
         open_app_backups(state),
+        telemetry=open_telemetry(state),
     )
     try:
         yield accounts

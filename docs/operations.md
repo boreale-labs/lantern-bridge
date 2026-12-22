@@ -338,9 +338,9 @@ and its first pairing. Then:
   `diary.sqlite3`, which you can open: tell the people who use the server.
 - **A copy of their data.** *Download a copy*, on their page, gives everything
   the bridge keeps about the account in a ZIP file: devices, activity,
-  messages, requests, save backups and app backups. It holds no password and
-  no code, and names no operator. It does hold the last network address of
-  each device, and everybody who shares the account can take it.
+  messages, requests, save backups, app backups and telemetry. It holds no
+  password and no code, and names no operator. It does hold the last network
+  address of each device, and everybody who shares the account can take it.
 - **On the console.** A Lantern app that asks for the right `account` shows the
   same account, devices and activity, and can erase the activity. *Full* and
   *Child* have this right; *Guest* does not. A device paired before its app
@@ -398,6 +398,32 @@ and its first pairing. Then:
   backup does not hold them: copy that folder yourself, with the bridge
   stopped, if you want them after a restore on a new machine. Nobody can help
   a person who lost the key: only their app has it.
+
+### Telemetry
+
+- **What it is.** A console can tell you about itself: its system, the games
+  and the homebrew installed, and the time played by week. An app that speaks
+  Lantern asks its user on the console first, part by part, and sends nothing
+  before they agree. It is on by default; until an app asks, *Telemetry* is
+  empty.
+- **Who sees it.** You and the managers, in *Telemetry* and on the device's
+  page, with the name of the account and of the device. Each person sees at
+  `/account/telemetry` what their consoles sent, and stops it there: one part,
+  one app or everything. What is stopped is erased here at once.
+- **Settings.** `[telemetry]` holds `enabled`, `sections` (`system`, `apps`,
+  `homebrew`, `play`: the bridge asks for nothing else, and a part you take
+  out is erased for every console) and `days` (180 by default, 30 to 366: what
+  a console sent is erased that long after its last sending).
+- **Turning it off.** With `enabled = false`, no console is asked and nothing
+  new is taken. What was kept is no longer shown to you; its owners can still
+  erase it, and an administrator can erase it all from *Telemetry*.
+- **Erasing and backup.** Revoking or signing out a device erases what it
+  sent, and deleting an account erases all of its own. It is in
+  `telemetry.sqlite3`, which the bridge's own backup does not hold.
+- **If your server is open to people you do not know,** you are responsible
+  for what it keeps about them, and the law may give them rights (the GDPR, in
+  Europe). Tell them who runs the server, why you read this and for how long
+  you keep it, and ask only for the parts you use.
 
 ## 7. Watching it
 

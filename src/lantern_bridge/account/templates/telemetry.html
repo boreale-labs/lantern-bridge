@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Telemetry") }}{% endblock %}
+{% block body %}
+<h1>{{ _("Telemetry") }}</h1>
+{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
+<p class="lede">{{ _("What your consoles say of themselves to this server, because you agreed to it in an app: their system, their games, their homebrew and the time played by week.") }}</p>
+<p class="note">{{ _("The people who run this server read it, with the name of your account and of your device. Everybody who uses this account sees this page.") }}</p>
+{% if not on %}<p class="note" role="status">{{ _("This server takes no telemetry any more. What it still has is below, for you to erase.") if shared else _("This server takes no telemetry.") }}</p>
+{% elif "account" not in account.scopes %}<p class="note" role="status">{{ _("Your account may not share telemetry: no app will ask you for it.") }}</p>{% endif %}
+{% for entry, sheet in shared %}
+<article class="card">
+  <h2>{{ entry.device }} · {{ sheet.apps[entry.homebrew][0] }}</h2>
+  <p class="muted">{{ _("Received") }} {{ entry.received | stamp }} · {{ entry.size | size }}</p>
+  {% if entry.sections %}<details><summary>{{ _("See what was sent") }}</summary>{% include "shared/_telemetry.html" %}</details>{% endif %}
+  <form method="post" action="/account/telemetry/stop" class="row">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <input type="hidden" name="console" value="{{ entry.console }}">
+    <input type="hidden" name="homebrew" value="{{ entry.homebrew }}">
+    {% for s in entry.sections %}<button class="ghost small" name="section" value="{{ s }}" data-confirm="{{ _('Stop sharing this and erase it here? The app will not send it again unless you agree again there.') }}">{{ _("Stop:") }} {{ _(words[s]) }}</button>
+    {% endfor %}<button class="danger small" name="section" value="" data-confirm="{{ _('Stop everything from this app and erase it here? The app will not send it again unless you agree again there.') }}">{{ _("Stop it all") }}</button>
+  </form>
+</article>
+{% else %}{% if on %}<p class="empty card">{{ _("Nothing. An app that can share it asks you first, on the console, and sends nothing before you agree.") }}</p>{% endif %}
+{% endfor %}
+{% if shared | length > 1 %}
+<form method="post" action="/account/telemetry/stop">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <button class="danger" name="all" value="1" data-confirm="{{ _('Stop all telemetry, from every console, and erase it here?') }}">{{ _("Stop and erase everything") }}</button>
+</form>
+{% endif %}
+{% if shared %}<p class="dim small">{{ _("It is also erased {days} days after a console's last sending, when you sign the device out, or with your account.", days=days) }}</p>{% endif %}
+{% endblock %}

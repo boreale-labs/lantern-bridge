@@ -1,0 +1,36 @@
+{# One console as its apps describe it: `sheet` (telemetry.Sheet) and `words`, the names of the sections. The accounts' own pages show it too. #}
+<div class="cards facts">
+  {% if sheet.version %}<div class="tile"><span class="n small">{{ sheet.version }}</span><span class="what">{{ _("Firmware") }}</span></div>{% endif %}
+  {% if sheet.custom %}<div class="tile"><span class="n small">{{ sheet.custom_version or "–" }}</span><span class="what">{{ sheet.custom }}</span></div>{% endif %}
+  {% if sheet.installed is not none %}<div class="tile"><span class="n small">{{ sheet.installed }}</span><span class="what">{{ _("games installed") }}</span></div>{% endif %}
+  {% if sheet.minutes is not none %}<div class="tile"><span class="n small">{{ (sheet.minutes * 60) | playtime }}</span><span class="what">{{ _("played in {count} weeks", count=sheet.weeks) }}</span></div>{% endif %}
+</div>
+{% if sheet.model %}<p class="muted">{{ _("Model") }}: {{ sheet.model }}</p>{% endif %}
+{% if sheet.modules %}<p class="muted">{{ _("In the background") }}: {% for name, version in sheet.modules %}{{ name }}{% if version %} {{ version }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+{% if sheet.games is not none %}
+<h3>{{ _("Games") }}</h3>
+{% if sheet.games %}
+<div class="scroll"><table>
+  <thead><tr><th>{{ _("Game") }}</th><th>{{ _("Version") }}</th><th>{{ _("Update") }}</th>{% if sheet.minutes is not none %}<th>{{ _("Played") }}</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for g in sheet.games %}<tr><td><strong>{{ g.name or g.id }}</strong>{% if g.addons %} <span class="dim small">+ {{ g.addons }} {{ _("DLC") }}</span>{% endif %}</td><td>{{ g.version or "–" }}</td><td>{% if g.newer %}<span class="badge wait">{{ _("{version} is here", version=g.newer) }}</span>{% elif g.known %}<span class="dim">{{ _("up to date") }}</span>{% else %}–{% endif %}</td>{% if sheet.minutes is not none %}<td>{{ (g.minutes * 60) | playtime }}</td>{% endif %}</tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% if sheet.minutes is not none and sheet.partial %}<p class="dim small">{{ _("The week under way is counted so far.") }}</p>{% endif %}
+{% else %}<p class="dim">{{ _("None.") }}</p>{% endif %}
+{% endif %}
+{% if sheet.homebrew is not none %}
+<h3>{{ _("Homebrew") }}</h3>
+{% if sheet.homebrew %}
+<div class="scroll"><table>
+  <thead><tr><th>{{ _("Homebrew") }}</th><th>{{ _("Version") }}</th><th>{{ _("Update") }}</th></tr></thead>
+  <tbody>
+  {% for h in sheet.homebrew %}<tr><td><strong>{{ h.name or h.id }}</strong>{% if h.manual %} <span class="dim small">{{ _("copied by hand") }}</span>{% endif %}</td><td>{{ h.version or "–" }}</td><td>{% if h.newer %}<span class="badge wait">{{ _("{version} is here", version=h.newer) }}</span>{% elif h.known %}<span class="dim">{{ _("up to date") }}</span>{% else %}–{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p class="dim">{{ _("None.") }}</p>{% endif %}
+{% endif %}
+{% if sheet.refused %}<p class="muted">{{ _("Not shared, by choice:") }} {% for s in sheet.refused %}{{ _(words[s]) }}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+{% if sheet.unknown %}<p class="muted">{{ _("Not known, no app says it:") }} {% for s in sheet.unknown %}{{ _(words[s]) }}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}

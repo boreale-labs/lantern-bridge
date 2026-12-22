@@ -365,10 +365,10 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   de server gebruiken.
 - **Een kopie van de eigen gegevens.** *Een kopie downloaden*, op hun pagina,
   geeft alles wat de bridge over het account bewaart in een ZIP-bestand:
-  apparaten, activiteit, berichten, verzoeken, back-ups van savegames en
-  app-back-ups. Er staat geen wachtwoord of code in, en geen naam van een
-  operator. Het laatste netwerkadres van elk apparaat staat er wel in, en
-  iedereen die het account deelt, kan het downloaden.
+  apparaten, activiteit, berichten, verzoeken, back-ups van savegames,
+  app-back-ups en telemetrie. Er staat geen wachtwoord of code in, en geen
+  naam van een operator. Het laatste netwerkadres van elk apparaat staat er
+  wel in, en iedereen die het account deelt, kan het downloaden.
 - **Op de console.** Een Lantern-app die om het recht `account` vraagt, toont
   hetzelfde account, dezelfde apparaten en dezelfde activiteit, en kan de
   activiteit wissen. *Volledig* en *Kind* hebben dit recht, *Gast* niet. Een
@@ -428,6 +428,35 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   van de bridge bevat ze niet: kopieer die map zelf, met de bridge gestopt,
   als u ze na een herstel op een nieuwe machine wilt hebben. Wie de sleutel
   kwijt is, kan niemand helpen: alleen de app heeft hem.
+
+### Telemetrie
+
+- **Wat het is.** Een console kan u iets over zichzelf melden: het systeem, de
+  geïnstalleerde spellen en homebrew, en de speeltijd per week. Een app die
+  Lantern spreekt, vraagt het eerst aan de persoon op de console, deel voor
+  deel, en verzendt niets voordat die instemt. Het staat standaard aan; zolang
+  geen app het vraagt, is *Telemetrie* leeg.
+- **Wie het ziet.** U en de managers, in *Telemetrie* en
+  op de pagina van het apparaat, met de naam van het account en van het
+  apparaat. Iedereen ziet op `/account/telemetry` wat de eigen consoles hebben
+  verzonden, en stopt het daar: een deel, een app of alles. Wat gestopt is,
+  wordt hier meteen gewist.
+- **Instellingen.** `[telemetry]` bevat `enabled`, `sections` (`system`,
+  `apps`, `homebrew`, `play`: de bridge vraagt niets anders, en een deel dat u
+  weghaalt wordt voor alle consoles gewist) en `days` (standaard 180, van 30
+  tot 366: wat een console verzond, wordt zo lang na de laatste verzending
+  gewist).
+- **Uitzetten.** Met `enabled = false` krijgt geen console de vraag en wordt
+  er niets nieuws aangenomen. Wat bewaard was, ziet u niet meer; de eigenaars
+  kunnen het nog wissen, en een beheerder kan alles wissen vanuit
+  *Telemetrie*.
+- **Wissen en back-up.** Een apparaat intrekken of afmelden wist wat het
+  verzond, en een account verwijderen wist alles van dat account. Het staat in
+  `telemetry.sqlite3`, en de back-up van de bridge bevat dat bestand niet.
+- **Als uw server openstaat voor mensen die u niet kent,** bent u
+  verantwoordelijk voor wat hij over hen bewaart, en de wet kan hun rechten
+  geven (in Europa de AVG). Vertel hun wie de server beheert, waarom u dit
+  leest en hoelang u het bewaart, en vraag alleen de delen die u gebruikt.
 
 ## 7. In de gaten houden
 

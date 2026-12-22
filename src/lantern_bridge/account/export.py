@@ -21,6 +21,7 @@ import zipfile
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +32,7 @@ from lantern.server.files import FileRef
 from lantern_bridge.account.store import PeopleStore
 from lantern_bridge.accounts import BridgeAccounts
 from lantern_bridge.runtime import Runtime
+from lantern_bridge.telemetry import without_hidden
 
 SCHEMA = 1
 DOCUMENT = "account.json"
@@ -189,6 +191,17 @@ class Export:
             )
         return found
 
+    def _telemetry(self, user: User) -> list[dict[str, Any]]:
+        """What its consoles say of themselves, app by app."""
+        records = self.lantern.telemetry  # there even when none is taken
+        if records is None:
+            return []
+        return [
+            {**records.entry_json(entry), "telemetry": without_hidden(document, partial(self.hides, user))}
+            for entry in records.entries(user.name)
+            if (document := records.document(*entry.key)) is not None
+        ]
+
     # -- the archive -------------------------------------------------------------------
 
     def _backups(self, user: User) -> Iterator[tuple[dict[str, Any], FileRef | None]]:
@@ -245,6 +258,7 @@ class Export:
             "requests": [r.to_json() for r in requests.requests(user.name)] if requests is not None else [],
             "saves": saves,
             "app_backups": app_backups,
+            "telemetry": self._telemetry(user),
         }
 
     def stream(self, user: User) -> Iterator[bytes]:

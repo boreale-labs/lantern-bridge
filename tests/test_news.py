@@ -12,7 +12,7 @@ import pytest
 
 from lantern_bridge.admin.permissions import may
 from lantern_bridge.app import make_app
-from lantern_bridge.config import AppBackups, Config
+from lantern_bridge.config import AppBackups, Config, TelemetryPlan
 from lantern_bridge.news import FILE, NEWS, News
 from test_account_pages import _bridge, _operator, _post
 
@@ -44,12 +44,14 @@ def test_an_updated_bridge_says_it_until_somebody_settles_it(tmp_path: Path) -> 
     assert _post(boss, "/admin/news", "/admin/", id="app_backups").status_code == 303
     assert TEXT not in boss.get("/admin/").text
     assert app.state.admin_pages.badges() == dots  # it was for information: it put no dot on the menu
-    assert _again(tmp_path, config).state.runtime.news.waiting(config) == []  # nor after a restart
+    assert _again(tmp_path, config).state.runtime.news.waiting(config) == list(NEWS[1:])  # nor after a restart
 
 
 def test_what_is_turned_off_is_not_news(tmp_path: Path) -> None:
     news = News(tmp_path, first=False)
-    config = Config(uid="0" * 32, name="x", app_backups=AppBackups(enabled=False))
+    config = Config(
+        uid="0" * 32, name="x", app_backups=AppBackups(enabled=False), telemetry=TelemetryPlan(enabled=False)
+    )
     assert news.waiting(config) == []
     config.app_backups.enabled = True
     assert [n.id for n in news.waiting(config)] == ["app_backups"]

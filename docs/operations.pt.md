@@ -360,10 +360,10 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   quem usa o servidor.
 - **Uma cópia dos seus dados.** *Transferir uma cópia*, na página da pessoa,
   dá tudo o que a ponte guarda sobre a conta num ficheiro ZIP: dispositivos,
-  atividade, mensagens, pedidos, cópias de jogos guardados e cópias de apps.
-  Não contém palavras-passe nem códigos, nem nomeia nenhum operador. Contém o
-  último endereço de rede de cada dispositivo, e todas as pessoas que
-  partilham a conta podem transferi-lo.
+  atividade, mensagens, pedidos, cópias de jogos guardados, cópias de apps e
+  telemetria. Não contém palavras-passe nem códigos, nem nomeia nenhum
+  operador. Contém o último endereço de rede de cada dispositivo, e todas as
+  pessoas que partilham a conta podem transferi-lo.
 - **Na consola.** Uma aplicação Lantern que pede a permissão `account` mostra a
   mesma conta, os mesmos dispositivos e a mesma atividade, e pode apagar a
   atividade. *Completo* e *Criança* têm esta permissão; *Convidado* não. Um
@@ -423,6 +423,33 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   cópia de segurança da ponte não as contém: copie essa pasta, com a ponte
   parada, se as quiser depois de um restauro numa máquina nova. Ninguém pode
   ajudar quem perdeu a chave: só a aplicação a tem.
+
+### Telemetria
+
+- **O que é.** Uma consola pode falar-lhe de si mesma: o seu sistema, os jogos
+  e o homebrew instalados, e o tempo de jogo por semana. Uma aplicação que
+  fala Lantern pergunta primeiro à pessoa, na consola, parte por parte, e não
+  envia nada antes do seu acordo. Está ligada por predefinição; enquanto
+  nenhuma aplicação perguntar, *Telemetria* está vazia.
+- **Quem a vê.** Os administradores e os gestores, em *Telemetria* e na página do
+  dispositivo, com o nome da conta e o do dispositivo. Cada pessoa vê em
+  `/account/telemetry` o que as suas consolas enviaram, e para-o aí: uma
+  parte, uma aplicação ou tudo. O que é parado é apagado aqui de imediato.
+- **Definições.** `[telemetry]` contém `enabled`, `sections` (`system`,
+  `apps`, `homebrew`, `play`: a ponte não pede mais nada, e uma parte retirada
+  é apagada para todas as consolas) e `days` (180 por predefinição, de 30 a
+  366: o que uma consola enviou é apagado passado esse prazo desde o último
+  envio).
+- **Desligá-la.** Com `enabled = false`, nada é pedido às consolas e nada de
+  novo é aceite. O que estava guardado deixa de lhe ser mostrado; os donos
+  ainda o podem apagar, e um administrador pode apagar tudo em *Telemetria*.
+- **Apagar e cópia de segurança.** Revogar um dispositivo ou terminar a sua
+  sessão apaga o que ele enviou, e eliminar uma conta apaga tudo o que é dela.
+  Está em `telemetry.sqlite3`, que a cópia de segurança da ponte não contém.
+- **Se o seu servidor está aberto a pessoas que não conhece,** é responsável
+  pelo que ele guarda sobre elas, e a lei pode dar-lhes direitos (o RGPD, na
+  Europa). Diga-lhes quem gere o servidor, porque lê estes dados e durante
+  quanto tempo os guarda, e peça apenas as partes que usa.
 
 ## 7. Vigiar
 

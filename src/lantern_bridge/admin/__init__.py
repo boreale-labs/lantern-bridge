@@ -49,7 +49,19 @@ from lantern.spki import short
 from markupsafe import Markup
 from starlette.background import BackgroundTask
 
-from lantern_bridge import SPEC_DRAFT, __version__, about, associations, backup, build, health, releases, selfcheck, tls
+from lantern_bridge import (
+    SPEC_DRAFT,
+    __version__,
+    about,
+    associations,
+    backup,
+    build,
+    health,
+    releases,
+    selfcheck,
+    telemetry,
+    tls,
+)
 from lantern_bridge.admin import attention, nav, netguard, presets, signin
 from lantern_bridge.admin.auth import ROLES, AdminStore, Session
 from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
@@ -60,6 +72,7 @@ from lantern_bridge.catalog import FIRST_DOWN, KINDS, SORTS, Catalog, TitleInfo,
 from lantern_bridge.compress import CONVERSIONS
 from lantern_bridge.config import (
     APP_BACKUP_LIMITS,
+    TELEMETRY_SECTIONS,
     About,
     AerofoilSource,
     BackupPlan,
@@ -82,6 +95,7 @@ from lantern_bridge.config import (
     parse_messages,
     parse_motd,
     parse_mqtt,
+    parse_telemetry,
     parse_text,
     parse_webhook,
     save,
@@ -173,6 +187,7 @@ _DONE = {
     "message_settled": "Settled: this conversation no longer waits for an answer.",
     "app_backup_rights": "Right given. The devices already paired have to pair again to get it.",
     "app_backups_erased": "The app backups of this account were erased.",
+    "telemetry_erased": "What the consoles sent was erased.",
     "message_rights": "Right given. The devices already paired have to pair again to get it.",
     "associated": "Associated: the file joins the library once it is hashed.",
     "dissociated": "Removed: the file goes back to the ignored files at the next read of its source.",
@@ -359,6 +374,14 @@ def _duration(seconds: float) -> str:
     return f"{seconds // 86400} d"
 
 
+def _playtime(seconds: float) -> str:
+    """Time played: in hours however long it is, the minutes left out once they no longer matter."""
+    hours, minutes = divmod(int(seconds) // 60, 60)
+    if hours >= 10:
+        return f"{hours} h"
+    return f"{hours} h {minutes} min" if hours and minutes else f"{hours} h" if hours else f"{minutes} min"
+
+
 #: The fields of a title's sheet, as the "where it comes from" card names them.
 _SHEET_FIELDS = {
     "name": "Name",
@@ -421,6 +444,7 @@ class Admin:
         self.env.filters["when"] = _when
         self.env.filters["stamp"] = _stamp
         self.env.filters["duration"] = _duration
+        self.env.filters["playtime"] = _playtime
 
     # -- state ---------------------------------------------------------------
 
@@ -2301,6 +2325,16 @@ def mount(app: FastAPI, admin: Admin) -> None:
         store = admin.space.accounts.app_backups if admin.space is not None else None
         return store.of(user, device_id) if store is not None else []
 
+    def told(
+        user: str | None = None, *, device_id: str | None = None, console: str | None = None
+    ) -> list[telemetry.Sheet]:
+        """What the consoles say of themselves, for those whose user agreed that it is shown here."""
+        records = admin.lantern.telemetry
+        if records is None:
+            return []
+        found = telemetry.consoles(records, admin.runtime.projection, "view", user=user, console=console)
+        return [s for s in found if device_id is None or any(e.device_id == device_id for e in s.entries)]
+
     def device_view(
         request: Request,
         session: Session,
@@ -2329,6 +2363,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             seen=admin.runtime.traffic.clients.get(f"device:{device_id}"),
             app_backups=kept_for(found.user, device_id),
             app_names=app_names(admin.runtime.projection.library),
+            telemetry=told(found.user, device_id=device_id),
             in_force=in_force.age if in_force is not None else None,
             values=values
             or {
@@ -2844,6 +2879,19 @@ def mount(app: FastAPI, admin: Admin) -> None:
                     **config.app_backups.table(),
                     "enabled": "app_backups" in f,
                     **{k: int(v) for k in APP_BACKUP_LIMITS if (v := f.get(f"app_backup_{k}", "")).isdecimal()},
+                }
+            )
+            config.telemetry = parse_telemetry(
+                {
+                    **config.telemetry.table(),
+                    "enabled": "telemetry" in f,
+                    # a form without the boxes (an older page) leaves them; with them, none ticked is refused
+                    **(
+                        {"sections": [s for s in TELEMETRY_SECTIONS if f"telemetry_{s}" in f]}
+                        if "telemetry_days" in f
+                        else {}
+                    ),
+                    **({"days": int(f["telemetry_days"])} if f.get("telemetry_days", "").isdecimal() else {}),
                 }
             )
             config.developer = "developer" in f
@@ -3377,6 +3425,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             messages=admin.runtime.messages is not None,
             app_backups=kept_for(name),
             app_names=app_names(admin.runtime.projection.library),
+            telemetry=told(name),
             link=link,
             choices=presets.grantable(session.role),
             editable=not presets.holds_more_than(user.scopes, session.role),
@@ -3791,6 +3840,61 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if count:
             admin.runtime.history.event("account_changed", name, f"app backups erased: {count}", actor=session.name)
         return redirect(f"/accounts/{name}?m=app_backups_erased", request)
+
+    # -- what the consoles say of themselves --------------------------------------------
+
+    @router.get("/telemetry")
+    async def telemetry_get(request: Request) -> Response:
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        records, plan = admin.lantern.telemetry, admin.config.telemetry
+        done = _DONE.get(request.query_params.get("m", ""))
+        return admin.page(
+            request,
+            "telemetry.html",
+            session,
+            active="telemetry",
+            usable=records is not None,
+            on=plan.enabled,
+            plan=plan,
+            words=telemetry.SECTION_NAMES,
+            sheets=told(),
+            kept=len(records.entries()) if records is not None and not plan.enabled else 0,
+            message=admin.tr(request)(done) if done else None,
+        )
+
+    @router.post("/telemetry/erase")
+    async def telemetry_erase(request: Request) -> Response:
+        """Everything, once telemetry is off: on, the consoles would send it again."""
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        records = admin.lantern.telemetry
+        if records is None or admin.config.telemetry.enabled:
+            return redirect("/telemetry", request)
+        count = telemetry.erase_all(records)
+        log.info("the telemetry of the consoles was erased by %s (%d entries)", _log_safe(session.name), count)
+        return redirect("/telemetry?m=telemetry_erased", request)
+
+    @router.get("/telemetry/{account}/{console}")
+    async def telemetry_console(account: str, console: str, request: Request) -> Response:
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        found = told(account, console=console)
+        if not found:
+            return Response("No such console.", 404, headers=_HEADERS)
+        return admin.page(
+            request,
+            "telemetry_console.html",
+            session,
+            active="telemetry",
+            sheet=found[0],
+            words=telemetry.SECTION_NAMES,
+            days=admin.config.telemetry.days,
+            writes=admin.runtime.messages is not None,
+        )
 
     @router.get("/messages/with/{account}")
     async def conversation_get(account: str, request: Request) -> Response:

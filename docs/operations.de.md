@@ -381,10 +381,10 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   Sie es den Personen, die den Server benutzen.
 - **Eine Kopie der eigenen Daten.** *Kopie herunterladen* auf der Seite des
   Kontos liefert alles, was die Bridge zum Konto speichert, als ZIP-Datei:
-  Geräte, Aktivität, Nachrichten, Anfragen, Spielstand-Sicherungen und
-  App-Sicherungen. Sie enthält weder Passwörter noch Codes und nennt keinen
-  Operator. Sie enthält aber die letzte Netzwerkadresse jedes Geräts, und
-  alle, die das Konto teilen, können sie herunterladen.
+  Geräte, Aktivität, Nachrichten, Anfragen, Spielstand-Sicherungen,
+  App-Sicherungen und Telemetrie. Sie enthält weder Passwörter noch Codes und
+  nennt keinen Operator. Sie enthält aber die letzte Netzwerkadresse jedes
+  Geräts, und alle, die das Konto teilen, können sie herunterladen.
 - **Auf der Konsole.** Eine Lantern-App, die das Recht `account` anfragt, zeigt
   dasselbe Konto, dieselben Geräte und dieselbe Aktivität und kann die
   Aktivität löschen. *Voll* und *Kind* haben dieses Recht, *Gast* nicht. Ein
@@ -449,6 +449,37 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   Bridge, wenn Sie sie nach einer Wiederherstellung auf einem neuen Rechner
   brauchen. Wer den Schlüssel verloren hat, dem kann niemand helfen: Nur die
   App hat ihn.
+
+### Telemetrie
+
+- **Was das ist.** Eine Konsole kann Ihnen etwas über sich melden: ihr System,
+  die installierten Spiele und Homebrew und die Spielzeit pro Woche. Eine App,
+  die Lantern spricht, fragt zuerst die Person auf der Konsole, Teil für Teil,
+  und sendet nichts vor ihrer Zustimmung. Es ist standardmäßig eingeschaltet;
+  solange keine App fragt, ist *Telemetrie* leer.
+- **Wer sie sieht.** Sie und die Manager, unter *Telemetrie* und auf der
+  Seite des Geräts, mit dem Namen des Kontos und des Geräts. Jede Person sieht
+  unter `/account/telemetry`, was ihre Konsolen gesendet haben, und beendet es
+  dort: einen Teil, eine App oder alles. Was beendet wird, wird hier sofort
+  gelöscht.
+- **Einstellungen.** `[telemetry]` enthält `enabled`, `sections` (`system`,
+  `apps`, `homebrew`, `play`: nach mehr fragt die Bridge nicht, und ein
+  entfernter Teil wird für alle Konsolen gelöscht) und `days` (standardmäßig
+  180, 30 bis 366: so lange nach der letzten Sendung einer Konsole wird das
+  Gesendete gelöscht).
+- **Ausschalten.** Mit `enabled = false` wird keine Konsole gefragt und nichts
+  Neues angenommen. Gespeichertes wird Ihnen nicht mehr gezeigt; seine
+  Besitzer können es weiterhin löschen, und ein Administrator kann unter
+  *Telemetrie* alles löschen.
+- **Löschen und Sicherung.** Wird ein Gerät widerrufen oder abgemeldet, wird
+  gelöscht, was es gesendet hat; mit einem Konto wird alles gelöscht, was ihm
+  gehört. Die Daten liegen in `telemetry.sqlite3`, und die Sicherung der
+  Bridge enthält diese Datei nicht.
+- **Wenn Ihr Server Personen offensteht, die Sie nicht kennen,** sind Sie für
+  das verantwortlich, was er über sie speichert, und das Gesetz kann ihnen
+  Rechte geben (in Europa die DSGVO). Sagen Sie ihnen, wer den Server
+  betreibt, warum Sie diese Daten lesen und wie lange Sie sie behalten, und
+  fragen Sie nur nach den Teilen, die Sie nutzen.
 
 ## 7. Überwachen
 
