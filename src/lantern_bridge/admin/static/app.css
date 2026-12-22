@@ -515,3 +515,15 @@ body.tv table{font-size:clamp(1rem,1.8vw,1.5rem)}
 .card.cert details{margin:.6rem 0 1rem}.card.cert details summary{cursor:pointer}
 .card.cert pre{overflow-x:auto}.card.cert .whole{overflow-wrap:anywhere}
 @media (max-width:40rem){.card.cert dl{grid-template-columns:minmax(0,1fr);gap:.2rem}.card.cert dd{margin:0 0 .5rem;overflow-wrap:anywhere}}
+/* A conversation, newest first: the reader's own side on the right. The text is somebody's, and stays text. */
+.talk{list-style:none;margin:1.2rem 0;padding:0;display:grid;gap:.7rem}
+.talk li{max-width:min(100%,44rem);padding:.7rem 1rem;background:var(--surface);border:1px solid var(--line);border-radius:14px;justify-self:start}
+.talk li.mine{justify-self:end;border-color:color-mix(in srgb,var(--ice) 45%,var(--line))}
+.talk li.important{border-left:4px solid var(--warn)}
+.talk li.none{justify-self:center;border:0;background:none;color:var(--mist)}
+.talk p{margin:0}.talk form{margin:.3rem 0 0}.talk button.link{padding:0;justify-content:flex-start}
+.talk .who{font-size:.82rem;color:var(--mist)}
+.talk .about{margin-top:.25rem}
+.talk .body{margin-top:.35rem;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:isolate}
+.msg-options{margin:.8rem 0 1rem}.msg-options label.check{align-self:center}
+.excerpt{max-width:24rem;overflow-wrap:anywhere;unicode-bidi:isolate}

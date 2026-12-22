@@ -41,6 +41,7 @@ from lantern import ratings
 from lantern import signatures as sig
 from lantern.server import AccountError, LanternApp
 from lantern.server.accounts import parse_time, typed_code
+from lantern.server.http import ProblemError
 from lantern.server.pairing import Limiter
 from lantern.spki import short
 from markupsafe import Markup
@@ -72,6 +73,7 @@ from lantern_bridge.config import (
     parse_about,
     parse_account_pages,
     parse_backup,
+    parse_messages,
     parse_motd,
     parse_mqtt,
     parse_text,
@@ -81,6 +83,7 @@ from lantern_bridge.config import (
 from lantern_bridge.hashing import sha_instructions, workers
 from lantern_bridge.history import MAX_EVENTS
 from lantern_bridge.logs import LEVELS, LogRing
+from lantern_bridge.messages import Desk, refusal, typed
 from lantern_bridge.runtime import Runtime
 from lantern_bridge.sources.certificates import Guard, Standing
 
@@ -154,6 +157,9 @@ _DONE = {
     "homebrew_added": "The repository is added: its latest release is read in a moment.",
     "homebrew_removed": "The repository is removed.",
     "homebrew_checking": "Reading GitHub again.",
+    "message_sent": "Message sent.",
+    "message_settled": "Settled: this conversation no longer waits for an answer.",
+    "message_rights": "Right given. The devices already paired have to pair again to get it.",
     "certificate_once": "Trusted until the bridge restarts: the shop is being read.",
     "certificate_pin": "This key is pinned: the shop is being read.",
     "certificate_refuse": "Refused: the bridge sends nothing to this shop.",
@@ -190,6 +196,8 @@ _JOURNAL = (
     "account_changed",
     "account_deleted",
     "device_changed",
+    "message",
+    "message_sent",
 )
 
 
@@ -235,6 +243,7 @@ _FOLLOWED = (
     "/admin/api/badges",
     "/admin/tasks",
     "/admin/sources",
+    "/admin/messages",
 )
 
 
@@ -692,9 +701,10 @@ class Admin:
         failed = sum(1 for j in jobs if j.state == "failed" and time.time() - j.finished < 3600)
         busy = sum(1 for j in jobs if j.state in ("queued", "running"))
         put("tasks", failed or busy, "bad" if failed else "info")
+        put("messages", runtime.messages.waiting() if runtime.messages is not None else 0, "wait")
         # Only the pages the role may open carry a dot
         found = {k: v for k, v in found.items() if may(role, "GET", "/admin/" if k == "overview" else f"/admin/{k}")}
-        held = [found[k] for k in ("pairings", "sources", "homebrew", "tasks") if k in found]
+        held = [found[k] for k in ("pairings", "messages", "sources", "homebrew", "tasks") if k in found]
         put(
             "manage",
             sum(b["n"] for b in held),
@@ -2567,6 +2577,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
                         else config.account_pages.activity_days,
                     }
                 )
+            config.messages = parse_messages(
+                {
+                    **config.messages.table(),
+                    "enabled": "messages" in f,
+                    **({"days": int(f["message_days"])} if f.get("message_days", "").isdecimal() else {}),
+                }
+            )
             config.developer = "developer" in f
             config.atlas = "atlas" in f
             config.atlas_images = "atlas_images" in f
@@ -3058,6 +3075,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             invitations=[i for i in accounts.invitations() if i.user == name],
             values=values or account_values(user),
             access=admin.space.people.access(user) if admin.space is not None else None,
+            messages=admin.runtime.messages is not None,
             link=link,
             choices=presets.grantable(session.role),
             editable=not presets.holds_more_than(user.scopes, session.role),
@@ -3273,6 +3291,165 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if response.status_code == 303:
             return RedirectResponse(response.headers["location"].replace("/config", "/accounts"), 303, headers=_HEADERS)
         return response
+
+    # -- messages --------------------------------------------------------------
+
+    def without_messages(session: Session) -> list[dict[str, Any]]:
+        """The accounts that cannot write yet, those of before messages among them: nothing gives them the right but
+        the operator who ticks them. A guest's account is left unticked: it holds the library alone on purpose."""
+        accounts = admin.lantern.accounts
+        return [
+            {"name": u.name, "ticked": presets.preset_of(u.scopes) != "guest"}
+            for u in (accounts.users() if accounts is not None else [])
+            if "messages" not in u.scopes and not presets.holds_more_than(u.scopes, session.role)
+        ]
+
+    def messages_page(
+        request: Request, session: Session, status: int = 200, error: str | None = None, body: str = ""
+    ) -> Response:
+        store = admin.runtime.messages
+        done = _DONE.get(request.query_params.get("m", ""))
+        fragment = bool(request.query_params.get("fragment"))
+        said = [] if store is None or fragment else [m for m in admin.lantern.every_message() if m.user is None]
+        return admin.page(
+            request,
+            "_messages.html" if fragment else "messages.html",
+            session,
+            status=status,
+            active="messages",
+            on=store is not None,
+            conversations=store.conversations() if store is not None else [],
+            announcements=said[::-1][:20],
+            without=[] if fragment else without_messages(session),
+            days=admin.config.messages.days,
+            size=admin.lantern.message_limits.size,
+            client_id=secrets.token_urlsafe(18),
+            body=body,
+            message=admin.tr(request)(done) if done else None,
+            error=error,
+        )
+
+    def conversation_page(
+        request: Request,
+        session: Session,
+        name: str,
+        *,
+        status: int = 200,
+        error: str | None = None,
+        body: str = "",
+    ) -> Response:
+        store, accounts = admin.runtime.messages, admin.lantern.accounts
+        user = accounts.user(name) if accounts is not None else None
+        if store is None or user is None:
+            return Response("No such conversation.", 404, headers=_HEADERS)
+        done = _DONE.get(request.query_params.get("m", ""))
+        return admin.page(
+            request,
+            "conversation.html",
+            session,
+            status=status,
+            active="messages",
+            account=user,
+            page=Desk.operators(admin.lantern).page(name, request.query_params.get("c", "")),
+            waiting=any(c.user == name and c.waiting for c in store.conversations()),
+            size=admin.lantern.message_limits.size,
+            client_id=secrets.token_urlsafe(18),
+            body=body,
+            message=admin.tr(request)(done) if done else None,
+            error=error,
+        )
+
+    def send(session: Session, fields: dict[str, str], user: str | None) -> str | None:
+        """Writes to an account, or to everyone; the fixed text of what is wrong, or None once it is sent."""
+        days = fields.get("days", "")
+        if days not in ("", "1", "7", "30"):
+            return "Choose a duration from the list."
+        until = (datetime.now(UTC) + timedelta(days=int(days))).strftime("%Y-%m-%dT%H:%M:%SZ") if days else None
+        try:
+            admin.lantern.write_message(
+                typed(fields.get("body", "")),
+                user=user,
+                everyone=user is None,
+                client_id=fields.get("client_id") or None,
+                level="important" if fields.get("important") else "info",
+                expires=until,
+                author=fields.get("author", "").strip() or None,
+            )
+        except ProblemError as error:
+            return refusal(error)
+        admin.runtime.history.event("message_sent", user or "", "" if user else "to everyone", actor=session.name)
+        return None
+
+    @router.get("/messages")
+    async def messages_get(request: Request) -> Response:
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        return messages_page(request, session)
+
+    @router.post("/messages")
+    async def messages_announce(request: Request) -> Response:
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        if admin.runtime.messages is None:
+            return messages_page(request, session, 409)
+        problem = send(session, fields, None)
+        if problem is not None:
+            return messages_page(request, session, 400, admin.tr(request)(problem), fields.get("body", ""))
+        return redirect("/messages?m=message_sent", request)
+
+    @router.post("/messages/rights")
+    async def messages_rights(request: Request) -> Response:
+        """Gives the right to write to the accounts ticked, and to them only. Their devices keep what they have."""
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        accounts = admin.lantern.accounts
+        given = [a["name"] for a in without_messages(session) if fields.get(f"give.{a['name']}")]
+        if accounts is None or not given:
+            return messages_page(request, session, 400, admin.tr(request)("Tick at least one account."))
+        for name in given:
+            if (user := accounts.user(name)) is not None:
+                accounts.update_user(name, scopes=(*user.scopes, "messages"))
+                admin.runtime.history.event("account_changed", name, "right added: messages", actor=session.name)
+        log.info("%d accounts were given the right to write messages", len(given))
+        return redirect("/messages?m=message_rights", request)
+
+    @router.get("/messages/with/{account}")
+    async def conversation_get(account: str, request: Request) -> Response:
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        return conversation_page(request, session, account)
+
+    @router.post("/messages/with/{account}")
+    async def conversation_answer(account: str, request: Request) -> Response:
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        accounts = admin.lantern.accounts
+        if admin.runtime.messages is None or accounts is None or accounts.user(account) is None:
+            return Response("No such conversation.", 404, headers=_HEADERS)
+        problem = send(session, fields, account)
+        if problem is not None:
+            return conversation_page(
+                request, session, account, status=400, error=admin.tr(request)(problem), body=fields.get("body", "")
+            )
+        return redirect(f"/messages/with/{account}?m=message_sent", request)
+
+    @router.post("/messages/with/{account}/settle")
+    async def conversation_settle(account: str, request: Request) -> Response:
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        store = admin.runtime.messages
+        found = next((c for c in store.conversations() if c.user == account), None) if store is not None else None
+        if store is None or found is None:
+            return Response("No such conversation.", 404, headers=_HEADERS)
+        # the message the page showed: one that came meanwhile still waits
+        store.settle(account, fields.get("last", ""))
+        return redirect("/messages?m=message_settled", request)
 
     # -- invitations -----------------------------------------------------------
 

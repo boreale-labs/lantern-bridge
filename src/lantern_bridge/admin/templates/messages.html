@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Messages") }}{% endblock %}
+{% block body %}
+<h1>{{ _("Messages") }}</h1>
+<p class="lede">{{ _("What people write to you from their Lantern app or their own page. Each conversation is between one account and the administrators; accounts never see each other's.") }}</p>
+{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if not on %}<p class="empty card">{{ _("Messages are off.") }} <a href="/admin/config#messages">{{ _("Settings") }}</a></p>
+{% else %}
+<div id="live" data-live="/admin/messages?fragment=1">{% include "_messages.html" %}</div>
+<p class="dim small">{{ _("A message is erased after {days} days, or with its account. The backup does not hold them.", days=days) }}</p>
+<form method="post" action="/admin/messages" class="card">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <input type="hidden" name="client_id" value="{{ client_id }}">
+  <h2>{{ _("Announce to everyone") }}</h2>
+  <p class="muted">{{ _("Every account of today receives it; one made later does not. It cannot be taken back: give it an end when it only matters for a while.") }}</p>
+  {% include "_message_fields.html" %}
+  <button data-confirm="{{ _('Send this to every account? It cannot be taken back.') }}">{{ _("Send to everyone") }}</button>
+</form>
+{% if without %}
+<form method="post" action="/admin/messages/rights" class="card" id="rights">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <h2>{{ _("Accounts without messages") }}</h2>
+  <p class="muted">{{ _("These accounts do not have the right to read and write messages. Tick those you want to give it to. It works at once on their own page; a device already paired never gains a right by itself, so it has to pair again.") }}</p>
+  <p>{% for a in without %}<label class="check"><input type="checkbox" name="give.{{ a.name }}"{% if a.ticked %} checked{% endif %}> {{ a.name }}</label> {% endfor %}</p>
+  <button class="ghost">{{ _("Give the right") }}</button>
+</form>
+{% endif %}
+{% if announcements %}
+<h2>{{ _("Announcements") }}</h2>
+<ol class="talk">{% for m in announcements %}
+  <li{% if m.level == 'important' %} class="important"{% endif %}><p class="who">{% if m.author %}<bdi>{{ m.author }}</bdi> · {% endif %}{{ m.created | stamp }}{% if m.level == "important" %} <span class="pill wait">{{ _("important") }}</span>{% endif %}{% if m.expires %} · {{ _("until") }} {{ m.expires | stamp }}{% endif %}</p><p class="body" dir="auto">{{ m.body }}</p></li>{% endfor %}
+</ol>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -38,6 +38,7 @@ def build(role: str | None, developer: bool, _: Callable[..., str]) -> Menu:
         Entry("pairings", _("Pairings"), "/admin/pairings"),
         Entry("devices", _("Devices"), "/admin/devices"),
         Entry("accounts", _("Accounts"), "/admin/accounts"),
+        Entry("messages", _("Messages"), "/admin/messages"),
         Entry("operators", _("Operators"), "/admin/operators"),
         Entry("sessions", _("Sessions"), "/admin/sessions"),
         Entry("invitations", _("Invitations"), "/admin/invitations"),

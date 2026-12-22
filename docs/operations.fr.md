@@ -313,6 +313,29 @@ son premier appairage. Ensuite :
   (`people.json`) ni l'activité. Après une restauration, donnez de nouveaux
   liens.
 
+### Messages
+
+- **Ce que c'est.** Une personne vous écrit depuis son app Lantern ou depuis
+  `/account`, et vous répondez dans *Messages*. Vous pouvez aussi annoncer
+  quelque chose à tous les comptes. Les administrateurs et le propriétaire
+  lisent ces conversations ; les gestionnaires et les opérateurs en lecture
+  seule, non. Chaque compte ne voit que la sienne.
+- **Qui peut écrire.** Un nouveau compte avec le préréglage *Complet* ou
+  *Enfant*. Un compte créé avant les messages n'a pas ce droit tant que vous
+  ne l'avez pas coché dans *Messages*, et ses appareils doivent ensuite
+  s'appairer de nouveau : un appareil appairé ne gagne jamais un droit tout
+  seul. Une invitation créée avant garde les droits qu'elle avait.
+- **Être prévenu.** Le journal, les notifications et MQTT disent qui a écrit
+  et depuis quel appareil, jamais le texte.
+- **Limites.** `[messages]` contient `enabled` (`false` les désactive), `days`
+  (90 par défaut, de 1 à 365 : un message est effacé ensuite), `kept` (500 par
+  conversation), `per_minute` (10) et `per_day` (100) pour ce qu'un compte
+  peut écrire.
+- **Effacement et sauvegarde.** Supprimer un compte efface ses messages. La
+  sauvegarde n'en contient aucun (`messages.sqlite3`,
+  `messages-handled.json`) : après une restauration sur une nouvelle machine,
+  les conversations sont perdues.
+
 ## 7. Surveiller
 
 - `/healthz` renvoie le pire des contrôles de santé, pour un répartiteur de charge ou

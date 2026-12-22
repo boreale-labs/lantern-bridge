@@ -55,6 +55,7 @@ MAX_ENDPOINT = 1024
 KINDS = {
     "source_down": ("Source down", "high"),
     "source_up": ("Source back", "normal"),
+    "message": ("New message", "normal"),
     "update": ("Newer version out", "low"),
     "index_corrupt": ("Index damaged", "high"),
     "converted": ("File converted", "low"),
@@ -63,10 +64,13 @@ KINDS = {
 TAGS = {
     "source_down": "lb-sources",
     "source_up": "lb-sources",
+    "message": "lb-messages",
     "update": "lb-update",
     "converted": "lb-tasks",
     "index_corrupt": "lb-index",
 }
+#: Where an alert leads, when not to the journal.
+URLS = {"message": "/admin/messages"}
 VAPID_SUBJECT = "https://github.com/boreale-labs/lantern-bridge"  # RFC 8292: a contact the push service can look at
 TTL = 3600  # seconds a push service keeps a message for a device that is off
 
@@ -317,7 +321,7 @@ class Push:
     def text(self, event: Event, lang: str) -> dict[str, str]:
         what = self.translate(lang, KINDS[event.kind][0])
         body = f"{what}: {event.subject}" if event.subject else what
-        return {"title": self.name, "body": body, "tag": TAGS[event.kind], "url": "/admin/events"}
+        return {"title": self.name, "body": body, "tag": TAGS[event.kind], "url": URLS.get(event.kind, "/admin/events")}
 
     def on_event(self, event: Event) -> None:
         """A line of the journal: told to every subscription, without holding the one that wrote it."""

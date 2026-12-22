@@ -20,12 +20,14 @@ import uvicorn
 from lantern import signatures as sig
 from lantern.server.accounts import utc
 from lantern.server.activity import StoredActivity, new_activity_id
+from lantern.server.library import Account
 from lantern.uid import new_uid
 
 from lantern_bridge.admin import presets
 from lantern_bridge.app import make_app
 from lantern_bridge.config import Config, FolderSource
 from lantern_bridge.history import Delta
+from lantern_bridge.messages import Desk
 
 PASSWORD = "correct horse battery staple"
 MB = 1024 * 1024
@@ -109,6 +111,16 @@ def people(app) -> None:  # type: ignore[no-untyped-def]
         if size and what:
             diary.sent("noah", device, what, part, size * MB)
             diary.flush()
+    lantern = app.state.admin_pages.lantern
+    for user, device, text in (
+        ("mia", "Kids room", "Can I have Tidepool Racers on my console too?"),
+        ("noah", "Travel Lite", "Kite Valley stops at the second level since its update."),
+    ):
+        Desk(lantern, Account(scopes=frozenset({"messages"}), name=user, device_name=device)).write(
+            text, f"demo-message-{user}"
+        )
+    lantern.write_message("I put the previous update back: try again tonight.", user="noah", author="Maya")
+    lantern.write_message("The server is off on Sunday morning, for a new disk.", everyone=True, level="important")
 
 
 def activity(app) -> None:  # type: ignore[no-untyped-def]
