@@ -5,6 +5,7 @@
 {% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
 <p class="lede">{{ _("What your consoles say of themselves to this server, because you agreed to it in an app: their system, their games, their homebrew and the time played by week.") }}</p>
 <p class="note">{{ _("The people who run this server read it, with the name of your account and of your device. Everybody who uses this account sees this page.") }}</p>
+{% if on %}<p class="muted">{{ _("If you agreed to it, your consoles are also counted with the others. These counts name nobody; the server keeps them for {days} days, even after you stop or erase.", days=keep) }}</p>{% endif %}
 {% if not on %}<p class="note" role="status">{{ _("This server takes no telemetry any more. What it still has is below, for you to erase.") if shared else _("This server takes no telemetry.") }}</p>
 {% elif "account" not in account.scopes %}<p class="note" role="status">{{ _("Your account may not share telemetry: no app will ask you for it.") }}</p>{% endif %}
 {% for entry, sheet in shared %}

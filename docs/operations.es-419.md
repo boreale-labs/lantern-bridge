@@ -444,6 +444,19 @@ fuente, su primera lectura y su primera vinculación. Después:
   dispositivo, con el nombre de la cuenta y el del dispositivo. Cada persona
   ve en `/account/telemetry` lo que enviaron sus consolas, y lo detiene allí:
   una parte, una app o todo. Lo que se detiene se borra aquí de inmediato.
+- **Estadísticas.** *Estadísticas* cuenta las consolas cuya persona también
+  aceptó eso: qué sistemas, modelos y apps tienen, hoy y durante un período
+  (7, 30 o 90 días, o dos fechas), comparado con el período anterior si lo
+  pide. *Consolas* las muestra una por una, ordenadas por la columna que
+  elija, si la persona también aceptó que se vean; de las demás, la página
+  solo dice cuántas hay. La dirección de una página contiene su período y su
+  orden, así que puede guardarla. Una vez al día, el puente anota cuántas
+  consolas tenían qué, por día UTC y sin ningún nombre. Estos recuentos se
+  quedan 400 días, incluso cuando una persona detiene o borra su telemetría, y
+  su página lo dice. En un grupo pequeño, aún se puede adivinar de quién es
+  una consola. Un día que el puente no contó aparece como un hueco, nunca como
+  un cero. Están en `statistics.sqlite3`, que la copia de seguridad del puente
+  sí contiene.
 - **Configuración.** `[telemetry]` contiene `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`: el puente no pide nada más, y una parte que se
   quita se borra para todas las consolas) y `days` (180 de forma

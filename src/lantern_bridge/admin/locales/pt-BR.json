@@ -499,5 +499,20 @@
  "Shared from this day": "Compartilhado a partir deste dia",
  "Stop the history of this console and erase it here? The rest goes on. Taken up again, it starts from nothing.": "Parar o histórico deste console e apagar aqui? O resto continua. Se for retomado, começa do zero.",
  "New: people can also choose to have the history of their console kept: what changed, by day. It is on, for 12 months. You can change that or turn it off in the settings.": "Novidade: as pessoas também podem escolher guardar o histórico do seu console: o que mudou, por dia. Está ativado, por 12 meses. Você pode mudar isso ou desativar nas configurações.",
- "not known any more": "não se sabe mais"
+ "not known any more": "não se sabe mais",
+ "{count} more are counted but not shown: their user did not agree to be seen one by one.": "Mais {count} são contados, mas não mostrados: a pessoa não aceitou que fossem vistos um a um.",
+ "If you agreed to it, your consoles are also counted with the others. These counts name nobody; the server keeps them for {days} days, even after you stop or erase.": "Se você aceitou, seus consoles também são contados com os outros. Essas contagens não nomeiam ninguém; o servidor as guarda por {days} dias, mesmo depois de você parar ou apagar.",
+ "Not known, no app says it.": "Não se sabe, nenhum app informa.",
+ "No console is counted yet. An app that can asks its user once, on the console: nothing is sent before they agree.": "Nenhum console é contado ainda. Um app que pode fazer isso pergunta uma vez, no console: nada é enviado antes de a pessoa aceitar.",
+ "consoles counted": "consoles contados",
+ "{count} devices are paired": "{count} dispositivos estão pareados",
+ "without news for 30 days, counted all the same": "sem notícias há 30 dias, contados mesmo assim",
+ "Apps, and what runs in the background": "Apps, e o que roda em segundo plano",
+ "Once a day, the bridge keeps how many consoles had what, and nobody's name: these counts stay {days} days, even when a person erases their telemetry. With very few consoles, one can still guess whose they are.": "Uma vez por dia, o bridge anota quantos consoles tinham o quê, sem nenhum nome: essas contagens ficam {days} dias, mesmo quando uma pessoa apaga a própria telemetria. Com pouquíssimos consoles, ainda dá para adivinhar de quem são.",
+ "Each console as it said last, whatever the period.": "Cada console segundo o que disse por último, seja qual for o período.",
+ "–: this console did not say. It stays at the end, whichever way the list is sorted.": "–: este console não informou. Fica no fim, seja qual for a ordem da lista.",
+ "The consoles whose user agreed, in an app, to be counted on this server.": "Os consoles cuja pessoa aceitou, em um app, que fossem contados neste servidor.",
+ "Consoles": "Consoles",
+ "This address asks for something that cannot be read: here is the usual view.": "Este endereço pede algo que não dá para ler: esta é a visualização habitual.",
+ "Telemetry is off: no console is counted any more.": "A telemetria está desativada: nenhum console é mais contado."
 }
