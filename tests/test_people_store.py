@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import time
 from pathlib import Path
@@ -54,7 +55,8 @@ def test_what_this_version_does_not_know_is_kept(tmp_path: Path) -> None:
     people.make_link(LEA)
     data = json.loads(people.path.read_text())
     assert data["later"] == 1 and data["people"][0]["badge"] == 7
-    assert people.path.stat().st_mode & 0o777 == 0o600
+    if os.name != "nt":  # Windows has no such modes
+        assert people.path.stat().st_mode & 0o777 == 0o600
 
 
 # -- the link, the password, the sessions --------------------------------------
@@ -208,5 +210,6 @@ def test_a_diary_of_a_newer_version_is_left_alone(tmp_path: Path) -> None:
 
 def test_the_diary_is_for_its_owner_only(tmp_path: Path) -> None:
     diary = Diary(tmp_path / "diary.sqlite3", 30)
-    assert (tmp_path / "diary.sqlite3").stat().st_mode & 0o777 == 0o600
+    if os.name != "nt":  # Windows has no such modes
+        assert (tmp_path / "diary.sqlite3").stat().st_mode & 0o777 == 0o600
     diary.close()
