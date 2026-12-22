@@ -1,0 +1,720 @@
+# SPDX-FileCopyrightText: 2026 JigSawFr
+# SPDX-License-Identifier: MIT
+"""The routes of the accounts' own pages. What they hold to:
+
+- HTTPS, or the machine itself: a password never crosses a network in clear;
+- a session opens the pages of its own account and nothing else: every device, line and right is looked up through
+  the account of the session, never through a name or an id the browser sends alone;
+- a person approves a device for themselves only, within the rights of their account, and never the scope ``admin``;
+- wrong passwords and codes are counted before they are checked, per address and per name.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import ipaddress
+import logging
+import secrets
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from importlib import resources
+from typing import Any
+
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from jinja2 import Environment, PackageLoader, select_autoescape
+from lantern import ratings
+from lantern.server.accounts import Device, User
+from lantern.server.pairing import Limiter, Pending
+from markupsafe import Markup
+
+from lantern_bridge import tls
+from lantern_bridge.account.diary import Line
+from lantern_bridge.account.store import SESSION_SECONDS, PeopleStore, PersonSession
+from lantern_bridge.accounts import BridgeAccounts
+from lantern_bridge.admin import _HEADERS, _STATIC, Admin, is_loopback, pair_code, signin
+from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
+from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, flag
+
+log = logging.getLogger("lantern_bridge.account")
+
+COOKIE = "lb_account"
+_THEME_COOKIE = "lb_theme"
+_OIDC_COOKIE = "lb_account_oidc"
+#: The code of the device to approve, kept while its person signs in.
+_PAIR_COOKIE = "lb_account_pair"
+_HOME = ("localhost", "127.0.0.1", "::1")
+_PAGE = 100  # lines of activity on one page
+_OLD_FORM = "The form is out of date: go back and try again."
+_LOCKED = "The accounts' pages are off: people.json comes from a newer version of lantern-bridge or cannot be read."
+#: An account may hold it, but it is given by an operator: a password of these pages must not lead to it.
+OPERATORS_ONLY = "admin"
+#: What each scope lets a device do, in words.
+RIGHTS = {
+    "library": "Browse the library and download from it",
+    "saves": "Back up and restore saves",
+    "cheats": "Read cheats",
+    "cheats.write": "Write cheats",
+    "requests": "Ask for games",
+    "sync.read": "Read what is synced between devices",
+    "sync.write": "Sync between devices",
+    "admin": "Administer the server from an app",
+}
+KINDS = {
+    "signed_in": "Signed in",
+    "signed_out": "Signed out",
+    "download": "Download",
+    "save": "Save backup",
+    "request": "Request",
+}
+PARTS = {"base": "Game", "update": "Update", "dlc": "DLC", "homebrew": "Homebrew"}
+_DONE = {
+    "renamed": "Device changed.",
+    "signed_out": "The device is signed out: it has to pair again.",
+    "paired": "Approved: the device connects by itself in a few seconds.",
+    "refused": "Refused: the device was told.",
+    "erased": "Your activity was erased.",
+    "password_changed": "Password changed.",
+    "ended": "Your other sessions were ended.",
+    "welcome": "You are signed in. Next time, sign in the same way.",
+}
+
+
+@dataclass(slots=True)
+class _Linking:
+    code: str
+    expires: float
+
+
+def _by(address: str) -> str:
+    """What a limit counts by: an address, or the network of an IPv6 one (its owner has all of its /64)."""
+    try:
+        found = ipaddress.ip_address(address.partition("%")[0])
+    except ValueError:
+        return address
+    if isinstance(found, ipaddress.IPv6Address):
+        if found.ipv4_mapped is not None:
+            return str(found.ipv4_mapped)
+        return str(ipaddress.ip_network((found, 64), strict=False))
+    return str(found)
+
+
+def _host(header: str | None) -> str:
+    text = (header or "").strip().lower()
+    return text[1:].partition("]")[0] if text.startswith("[") else text.partition(":")[0]
+
+
+class Space:
+    """The accounts' own pages. It borrows from the administration what reads a request (address, HTTPS, language)."""
+
+    def __init__(self, admin: Admin, people: PeopleStore, accounts: BridgeAccounts) -> None:
+        self.admin, self.people, self.accounts = admin, people, accounts
+        self.config, self.runtime, self.lantern = admin.config, admin.runtime, admin.lantern
+        self.oidc: signin.OidcSignIn | None = None
+        if admin.oidc is not None:  # the same provider, its own way back and its own attempts
+            self.oidc = admin.oidc.sibling("/account")
+        self.linking: dict[str, _Linking] = {}  # the first-access code each sign-on under way will use
+        self.attempts = Limiter(10, 300.0)  # passwords and first-access codes, per address
+        self.names = Limiter(30, 900.0)  # passwords, per account
+        self.codes = Limiter(10, 600.0)  # pairing codes that name no device, per address (spec § 5.2)
+        self.starts = Limiter(20, 300.0)  # single sign-ons begun, per address
+        self.hashing = asyncio.Semaphore(2)  # each hash takes 64 MiB: a crowd waits instead of filling the memory
+        self.env = Environment(
+            loader=PackageLoader("lantern_bridge.account", "templates"), autoescape=select_autoescape(["html"])
+        )
+        self.env.filters.update(admin.env.filters)
+
+    # -- a request ---------------------------------------------------------------
+
+    def safe(self, request: Request) -> bool:
+        """Whether a password may be typed: over HTTPS, or in a browser on the machine itself."""
+        return self.admin.secure(request) or (
+            is_loopback(self.admin.client(request)) and _host(request.headers.get("host")) in _HOME
+        )
+
+    def offered(self, request: Request) -> bool:
+        """Whether a page may lead here: the pages are on, somebody can sign in, and this address is a safe one."""
+        return self.config.account_pages.enabled and self.people.anyone and self.safe(request)
+
+    def key(self, request: Request) -> str:
+        return _by(self.admin.client(request))
+
+    def signed(self, request: Request) -> tuple[PersonSession, User] | None:
+        """The session of this browser and its account as it is now (deleted, or made again: nobody)."""
+        session = self.people.session(request.cookies.get(COOKIE))
+        user = self.accounts.user(session.name) if session is not None else None
+        if session is None or user is None or user.created != session.created:
+            return None
+        return session, user
+
+    def cookie(self, response: Response, request: Request, name: str, value: str | None, **how: Any) -> None:
+        if value is None:
+            response.delete_cookie(name, path="/account")
+        else:
+            response.set_cookie(name, value, path="/account", httponly=True, secure=self.admin.secure(request), **how)
+
+    def page(
+        self,
+        request: Request,
+        template: str,
+        who: tuple[PersonSession, User] | None = None,
+        status: int = 200,
+        **ctx: Any,
+    ) -> HTMLResponse:
+        lang = self.admin.lang(request)
+        t = self.admin.tr(request)
+        mode = request.cookies.get(_THEME_COOKIE)
+        path = request.url.path
+        html = self.env.get_template(template).render(
+            session=who[0] if who else None,
+            account=who[1] if who else None,
+            name=self.config.name,
+            server_key=tls.server_key(self.config),
+            lang=lang,
+            htmllang=HTML_LANG[lang],
+            mode=mode if mode in ("light", "dark") else "auto",
+            languages=[(code, NAMES[code], flag(code)) for code in LANGUAGES],
+            # a form answered with a page is not an address to come back to
+            here=path if request.method == "GET" and path.startswith("/account/") else "/account",
+            message=t(_DONE[request.query_params["m"]]) if request.query_params.get("m") in _DONE else None,
+            _=t,
+            **ctx,
+        )
+        return HTMLResponse(html, status_code=status, headers=_HEADERS)
+
+    # -- what a page shows ---------------------------------------------------------
+
+    def devices(self, user: User) -> list[dict[str, Any]]:
+        active, clients, _ = self.runtime.traffic.snapshot()
+        busy = {t.key for t in active}
+        seen = {c.key: c for c in clients}
+        rows = []
+        for device in self.accounts.devices(user.name):
+            key = f"device:{device.id}"
+            rows.append({"device": device, "active": key in busy, "seen": seen.get(key)})
+        return rows
+
+    def own_device(self, user: User, device_id: str) -> Device | None:
+        return next((d for d in self.accounts.devices(user.name) if d.id == device_id), None)
+
+    def activity(self, user: User) -> list[Line]:
+        """The account's lines, without the titles its age limit hides now (spec § 5.6)."""
+        diary = self.runtime.diary
+        title = self.runtime.projection.title
+
+        def shown(line: Line) -> bool:
+            if not line.what or line.part == "homebrew":
+                return True
+            sheet = title(line.what)
+            return not ratings.hidden(sheet.ratings if sheet is not None else None, user.rating_cap)
+
+        return [line for line in diary.lines(user.name, user.created) if shown(line)]
+
+    def grantable(self, entry: Pending, user: User) -> tuple[str, ...]:
+        return tuple(s for s in entry.scopes if s in user.scopes and s != OPERATORS_ONLY)
+
+    def held_back(self, entry: Pending, user: User) -> bool:
+        """Whether this very device (by its key) is one an operator suspended."""
+        return entry.key is not None and any(
+            d.suspended and d.key == entry.key for d in self.accounts.devices(user.name)
+        )
+
+    async def hashed[T](self, work: Callable[[], T]) -> T:
+        async with self.hashing:
+            return await asyncio.to_thread(work)
+
+
+def mount(app: FastAPI, space: Space) -> None:
+    admin, people, accounts = space.admin, space.people, space.accounts
+
+    async def opened(request: Request) -> None:
+        if not space.config.account_pages.enabled:
+            raise HTTPException(404)
+        if people.locked is not None:
+            raise HTTPException(503, _LOCKED)
+
+    router = APIRouter(prefix="/account", dependencies=[Depends(opened)], include_in_schema=False)
+    static = resources.files("lantern_bridge.admin") / "static"
+
+    def redirect(path: str) -> RedirectResponse:
+        return RedirectResponse("/account" + path, status_code=303, headers=_HEADERS)
+
+    def old_form() -> Response:
+        return Response(_OLD_FORM, 403, headers=_HEADERS)
+
+    def unsafe(request: Request) -> Response | None:
+        """The page that says why nothing is asked here, over plain HTTP; None where it is safe."""
+        return None if space.safe(request) else space.page(request, "insecure.html", status=403)
+
+    def too_many(request: Request, wait: float) -> str:
+        return str(admin.tr(request)("Too many tries: wait {wait} s.", wait=f"{wait:.0f}"))
+
+    async def authed(
+        request: Request,
+    ) -> tuple[tuple[PersonSession, User] | None, dict[str, str], Response | None]:
+        """Who is signed in, the form of a POST, and the answer to give instead when the request is refused."""
+        if (refused := unsafe(request)) is not None:
+            return None, {}, refused
+        who = space.signed(request)
+        if who is None:
+            return None, {}, redirect("/login")
+        fields: dict[str, str] = {}
+        if request.method == "POST":
+            fields = await admin.form(request)
+            if not secrets.compare_digest(fields.get("csrf", "").encode(), who[0].csrf.encode()):
+                return None, {}, old_form()
+        return who, fields, None
+
+    # -- what every page needs -------------------------------------------------------
+
+    @router.get("/static/{name}")
+    async def asset(name: str) -> Response:
+        kind = _STATIC.get(name)
+        if kind is None or name == "manifest.webmanifest":
+            return Response(status_code=404)
+        return Response(
+            (static / name).read_bytes(), media_type=kind, headers={**_HEADERS, "Cache-Control": "max-age=3600"}
+        )
+
+    async def preference(request: Request, field: str, cookie: str, allowed: tuple[str, ...]) -> Response:
+        if not admin.own_form(request):
+            return old_form()
+        fields = await admin.form(request)
+        target = fields.get("next", "")
+        back = target if target.startswith("/account/") and "//" not in target and "\\" not in target else "/account"
+        response = RedirectResponse(back, status_code=303, headers=_HEADERS)
+        value = fields.get(field, "")
+        space.cookie(
+            response, request, cookie, value if value in allowed else None, max_age=365 * 86400, samesite="strict"
+        )
+        return response
+
+    @router.post("/lang")
+    async def language(request: Request) -> Response:
+        return await preference(request, "lang", LANG_COOKIE, tuple(LANGUAGES))
+
+    @router.post("/theme")
+    async def theme(request: Request) -> Response:
+        return await preference(request, "theme", _THEME_COOKIE, ("light", "dark"))
+
+    # -- signing in and out ------------------------------------------------------------
+
+    def login_page(request: Request, status: int = 200, error: str | None = None) -> Response:
+        label = admin.sign_in.oidc.label if admin.sign_in is not None and admin.sign_in.oidc is not None else ""
+        return space.page(
+            request,
+            "login.html",
+            status=status,
+            error=error,
+            note=admin.tr(request)("You are signed out.") if request.query_params.get("out") else None,
+            pairing=bool(pair_code(request.cookies.get(_PAIR_COOKIE))),
+            oidc=space.oidc is not None,
+            oidc_label=label,
+        )
+
+    def landing(request: Request, welcome: bool) -> str:
+        code = pair_code(request.cookies.get(_PAIR_COOKIE))
+        if code:
+            return f"/account/pair?code={code}"
+        return "/account?m=welcome" if welcome else "/account"
+
+    def sign_in(request: Request, user: User, source: str, *, welcome: bool = False) -> Response:
+        """Opens the session, on a page that leads on by itself: the cookie is strict, and a redirect that follows a
+        visit from another site (the provider) would be sent without it."""
+        people.close(request.cookies.get(COOKIE))
+        response = onward(request, landing(request, welcome))
+        space.cookie(response, request, COOKIE, people.open(user, source), max_age=SESSION_SECONDS, samesite="strict")
+        space.cookie(response, request, _PAIR_COOKIE, None)
+        space.cookie(response, request, _OIDC_COOKIE, None)
+        log.info("an account signed in to its own pages")
+        return response
+
+    def onward(request: Request, target: str) -> Response:
+        t = admin.tr(request)
+        link = Markup('<a href="{}">{}</a>').format(target, t("Continue"))
+        return HTMLResponse(
+            Markup('<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer">')
+            + Markup('<meta http-equiv="refresh" content="0;url={}"><title>{}</title><p>{}</p>').format(
+                target, t("Continue"), link
+            ),
+            headers=_HEADERS,
+        )
+
+    @router.get("/login")
+    async def login_form(request: Request) -> Response:
+        if (refused := unsafe(request)) is not None:
+            return refused
+        return redirect("") if space.signed(request) is not None else login_page(request)
+
+    @router.post("/login")
+    async def login_post(request: Request) -> Response:
+        if (refused := unsafe(request)) is not None:
+            return refused
+        if not admin.own_form(request):
+            return old_form()
+        fields = await admin.form(request)
+        name, password = fields.get("name", "").strip()[:128], fields.get("password", "")
+        key = space.key(request)
+        # counted before the check, so that many at once get no more tries than one after the other
+        if wait := space.attempts.hit(key) or space.names.hit(name):
+            log.warning("sign-ins to an account's pages are blocked for a while (from %s)", key)
+            return login_page(request, 429, too_many(request, wait))
+        user = accounts.user(name)
+        if not await space.hashed(lambda: people.check(user, password)) or user is None:
+            log.warning("a sign-in to an account's pages failed from %s", key)
+            if space.attempts.wait(key) or space.names.wait(name):  # this very failure shut the door
+                space.runtime.history.event("signin_blocked", detail="too many wrong passwords (accounts' pages)")
+            return login_page(request, 401, admin.tr(request)("Wrong name or password."))
+        return sign_in(request, user, "password")
+
+    @router.post("/logout")
+    async def logout(request: Request) -> Response:
+        who, _, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        people.close(request.cookies.get(COOKIE))
+        response = redirect("/login?out=1")
+        space.cookie(response, request, COOKIE, None)
+        return response
+
+    async def to_provider(request: Request, code: str | None) -> tuple[str, str] | Response:
+        """The provider's address and the cookie of the attempt; `code` is the first-access code it will use up."""
+        if space.oidc is None:
+            raise HTTPException(404)
+        if wait := space.starts.hit(space.key(request)):
+            return login_page(request, 429, too_many(request, wait))
+        try:
+            url, binder = await asyncio.to_thread(space.oidc.start)
+        except signin.SignInError as error:
+            log.warning("single sign-on could not start: %s", error)
+            return login_page(request, 502, admin.tr(request)(error.text))
+        now = time.monotonic()
+        space.linking = {b: x for b, x in space.linking.items() if x.expires > now}
+        if code is not None:
+            space.linking[binder] = _Linking(code, now + signin.ATTEMPT_SECONDS)
+        return url, binder
+
+    def bound(response: Response, request: Request, binder: str) -> Response:
+        # lax: sent when the provider sends the browser back
+        space.cookie(response, request, _OIDC_COOKIE, binder, max_age=signin.ATTEMPT_SECONDS, samesite="lax")
+        return response
+
+    @router.get("/login/oidc")
+    async def login_oidc(request: Request) -> Response:
+        if (refused := unsafe(request)) is not None:
+            return refused
+        found = await to_provider(request, None)
+        if isinstance(found, Response):
+            return found
+        return bound(RedirectResponse(found[0], status_code=303, headers=_HEADERS), request, found[1])
+
+    @router.get("/login/oidc/callback")
+    async def login_oidc_back(request: Request) -> Response:
+        if (refused := unsafe(request)) is not None:
+            return refused
+        if space.oidc is None:
+            raise HTTPException(404)
+        query, t = request.query_params, admin.tr(request)
+        code, state, binder = query.get("code", ""), query.get("state", ""), request.cookies.get(_OIDC_COOKIE)
+        if query.get("error") or not code or not state:
+            return login_page(request, 400, t(signin.FAILED))
+        try:
+            identity = await asyncio.to_thread(space.oidc.finish, code, state, binder)
+        except signin.SignInError as error:
+            log.warning("single sign-on failed: %s", error)
+            return login_page(request, 400, t(error.text))
+        issuer = space.oidc.oidc.issuer
+        linking = space.linking.pop(binder or "", None)
+        if linking is not None:
+            opens = people.link_opens(linking.code)
+            problem = people.use_link(linking.code, sso=(issuer, identity.subject, identity.name))
+            if problem is not None or opens is None:
+                return login_page(
+                    request, 400, t(problem or "This link has expired or was already used. Ask for a new one.")
+                )
+            found = opens
+        else:
+            tied = people.tied(issuer, identity.subject)
+            if tied is None:
+                log.warning("a single sign-on user is tied to no account")
+                return login_page(
+                    request,
+                    403,
+                    t("Your single sign-on is tied to no account here. Ask the person who runs the server for a link."),
+                )
+            found = tied
+        user = accounts.user(found[0])
+        if user is None or user.created != found[1]:
+            return login_page(request, 403, t("This account is no longer there."))
+        return sign_in(request, user, "sso", welcome=linking is not None)
+
+    # -- the first access -----------------------------------------------------------------
+
+    def first_page(request: Request, status: int = 200, error: str | None = None, code: str = "") -> Response:
+        label = admin.sign_in.oidc.label if admin.sign_in is not None and admin.sign_in.oidc is not None else ""
+        return space.page(
+            request,
+            "first.html",
+            status=status,
+            error=error,
+            code=code,
+            oidc=space.oidc is not None,
+            oidc_label=label,
+        )
+
+    @router.get("/first")
+    async def first_form(request: Request) -> Response:
+        """Where a first-access link leads. Its code is after the `#`: no browser sends it, so no log has it, and
+        a messenger that looks at the link uses nothing up. The page's script puts it in the form."""
+        return unsafe(request) or first_page(request)
+
+    @router.post("/first")
+    async def first_post(request: Request) -> Response:
+        if (refused := unsafe(request)) is not None:
+            return refused
+        if not admin.own_form(request):
+            return old_form()
+        fields, t = await admin.form(request), admin.tr(request)
+        code, password = fields.get("code", "")[:128], fields.get("password", "")
+        if wait := space.attempts.hit(space.key(request)):
+            return first_page(request, 429, too_many(request, wait))
+        opens = people.link_opens(code)
+        user = accounts.user(opens[0]) if opens is not None else None
+        if opens is None or user is None or user.created != opens[1]:
+            return first_page(request, 400, t("This link has expired or was already used. Ask for a new one."))
+        if fields.get("how") == "sso":
+            found = await to_provider(request, code)
+            if isinstance(found, Response):
+                return found
+            # a page that leads on: the policy of these pages lets no form end at another site
+            return bound(onward(request, found[0]), request, found[1])
+        if password != fields.get("again", ""):
+            return first_page(request, 400, t("The two new passwords differ."), code)
+        problem = await space.hashed(lambda: people.use_link(code, password=password))
+        if problem is not None:
+            return first_page(request, 400, t(problem), code)
+        return sign_in(request, user, "password", welcome=True)
+
+    # -- the account ------------------------------------------------------------------------
+
+    def account_page(
+        request: Request, who: tuple[PersonSession, User], status: int = 200, error: str | None = None
+    ) -> Response:
+        cap = who[1].rating_cap
+        return space.page(
+            request,
+            "account.html",
+            who,
+            status=status,
+            active="account",
+            devices=space.devices(who[1]),
+            rights=[RIGHTS.get(s, s) for s in who[1].scopes],
+            words=RIGHTS,
+            age=cap.age if cap is not None else None,
+            motd=space.config.motd,
+            error=error,
+        )
+
+    @router.get("")
+    async def home(request: Request) -> Response:
+        who, _, refused = await authed(request)
+        return refused or redirect("/login") if who is None else account_page(request, who)
+
+    @router.post("/devices/{device_id}/rename")
+    async def rename(device_id: str, request: Request) -> Response:
+        who, fields, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        found = space.own_device(who[1], device_id)
+        if found is None:
+            return Response("No such device.", 404, headers=_HEADERS)
+        name = " ".join(fields.get("name", "").split())
+        if not name or len(name) > 64 or not name.isprintable():
+            return account_page(request, who, 400, admin.tr(request)("A device name is 1 to 64 characters."))
+        accounts.update_device(found.id, device=name)
+        space.runtime.history.event("device_changed", who[1].name, name, actor=who[1].name)
+        return redirect("?m=renamed")
+
+    @router.post("/devices/{device_id}/signout")
+    async def sign_out_device(device_id: str, request: Request) -> Response:
+        who, _, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        found = space.own_device(who[1], device_id)
+        if found is None:
+            return Response("No such device.", 404, headers=_HEADERS)
+        if found.suspended:  # else it would come back by pairing again, no longer suspended
+            return account_page(
+                request,
+                who,
+                403,
+                admin.tr(request)(
+                    "This device was suspended by the person who runs the server: only they can remove it."
+                ),
+            )
+        accounts.revoke(found.id)
+        space.runtime.history.event("revoked", who[1].name, found.device[:64], actor=who[1].name)
+        return redirect("?m=signed_out")
+
+    @router.get("/activity")
+    async def activity(request: Request) -> Response:
+        who, _, refused = await authed(request)
+        if who is None:
+            return refused or redirect("/login")
+        lines = space.activity(who[1])
+        typed = request.query_params.get("p", "1")
+        last = max(1, (len(lines) + _PAGE - 1) // _PAGE)
+        number = min(last, max(1, int(typed))) if typed.isascii() and typed.isdigit() and len(typed) < 6 else 1
+        return space.page(
+            request,
+            "activity.html",
+            who,
+            active="activity",
+            lines=lines[(number - 1) * _PAGE : number * _PAGE],
+            number=number,
+            last=last,
+            on=space.runtime.diary.on,
+            days=space.config.account_pages.activity_days,
+            kinds=KINDS,
+            parts=PARTS,
+        )
+
+    @router.post("/activity/erase")
+    async def erase(request: Request) -> Response:
+        who, _, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        space.runtime.diary.forget(who[1].name)
+        return redirect("/activity?m=erased")
+
+    # -- the password ------------------------------------------------------------------------
+
+    def security_page(
+        request: Request, who: tuple[PersonSession, User], status: int = 200, error: str | None = None
+    ) -> Response:
+        return space.page(
+            request,
+            "security.html",
+            who,
+            status=status,
+            active="security",
+            access=people.access(who[1]),
+            others=people.others(request.cookies.get(COOKIE)),
+            error=error,
+        )
+
+    @router.get("/security")
+    async def security(request: Request) -> Response:
+        who, _, refused = await authed(request)
+        return refused or redirect("/login") if who is None else security_page(request, who)
+
+    @router.post("/security/password")
+    async def password(request: Request) -> Response:
+        who, fields, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        t, user = admin.tr(request), who[1]
+        new = fields.get("password", "")
+        if new != fields.get("again", ""):
+            return security_page(request, who, 400, t("The two new passwords differ."))
+        if wait := space.attempts.hit(space.key(request)) or space.names.hit(user.name):
+            return security_page(request, who, 429, too_many(request, wait))
+        if not await space.hashed(lambda: people.check(user, fields.get("current", ""))):
+            return security_page(request, who, 400, t("The current password is not right."))
+        keep = request.cookies.get(COOKIE)
+        problem = await space.hashed(lambda: people.set_password(user, new, keep))
+        if problem is not None:
+            return security_page(request, who, 400, t(problem))
+        log.info("an account changed the password of its own pages")
+        return redirect("/security?m=password_changed")
+
+    @router.post("/security/others")
+    async def end_others(request: Request) -> Response:
+        who, _, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        people.end_others(who[1], request.cookies.get(COOKIE))
+        return redirect("/security?m=ended")
+
+    # -- a device that waits --------------------------------------------------------------------
+
+    def pair_page(
+        request: Request,
+        who: tuple[PersonSession, User],
+        status: int = 200,
+        error: str | None = None,
+        entry: Pending | None = None,
+    ) -> Response:
+        return space.page(
+            request,
+            "pair.html",
+            who,
+            status=status,
+            active="pair",
+            entry=entry,
+            grantable=space.grantable(entry, who[1]) if entry is not None else (),
+            words=RIGHTS,
+            error=error,
+        )
+
+    def find(request: Request, typed: str) -> tuple[Pending | None, int, str | None]:
+        """The device that waits with this code, else the status and the text of the answer."""
+        t, key, desk = admin.tr(request), space.key(request), space.lantern.desk
+        if wait := space.codes.wait(key):
+            return None, 429, too_many(request, wait)
+        code = pair_code(typed)
+        entry = desk.by_code(code) if desk is not None and code else None
+        if entry is None:
+            space.codes.record(key)
+            return None, 404, t("No device is waiting with this code. It may have expired: start again on the device.")
+        return entry, 200, None
+
+    @router.get("/pair")
+    async def pair(request: Request) -> Response:
+        who, _, refused = await authed(request)
+        code = pair_code(request.query_params.get("code"))
+        if who is None:
+            response = refused or redirect("/login")
+            if code and space.safe(request):
+                space.cookie(response, request, _PAIR_COOKIE, code, max_age=600, samesite="lax")
+            return response
+        if not request.query_params.get("code"):
+            return pair_page(request, who)
+        entry, status, error = find(request, code)
+        return pair_page(request, who, status, error, entry)
+
+    @router.post("/pair")
+    async def decide(request: Request) -> Response:
+        who, fields, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        user, t, desk = who[1], admin.tr(request), space.lantern.desk
+        entry, status, error = find(request, fields.get("code", ""))  # the code again: an id proves nothing was seen
+        if entry is None or desk is None:
+            return pair_page(request, who, status, error)
+        if fields.get("decision") == "refuse":
+            desk.refuse(entry)
+            space.runtime.history.event("pairing_refused", detail=entry.device[:64], actor=user.name)
+            return redirect("?m=refused")
+        if fields.get("decision") != "approve":
+            return pair_page(request, who, 400, None, entry)
+        if user.state != "active":
+            return pair_page(request, who, 403, t("Your account is frozen: it cannot add a device."), entry)
+        if space.held_back(entry, user):
+            return pair_page(
+                request, who, 403, t("This device was suspended by the person who runs the server."), entry
+            )
+        kept = tuple(s for s in space.grantable(entry, user) if fields.get(f"scope.{s}"))
+        if not kept:
+            return pair_page(request, who, 400, t("Keep at least one right."), entry)
+        cap = None
+        for device in accounts.devices(user.name):  # the same device again keeps the limit an operator put on it
+            if entry.key is not None and device.key == entry.key:
+                cap = ratings.stricter(cap, device.rating_cap)
+        desk.approve(entry, user.name, scopes=kept, rating_cap=cap)
+        log.info("an account approved a device for itself: %s", ", ".join(kept))
+        space.runtime.history.event("paired", user.name, entry.device[:64], actor=user.name)
+        return redirect("?m=paired")
+
+    app.include_router(router)

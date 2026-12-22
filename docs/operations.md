@@ -266,6 +266,28 @@ and its first pairing. Then:
 - **The journal** records changes (who, what, when) without paths or secrets.
   Export it from the pages (`/admin/events/export`) when you need to keep it.
 
+### The accounts' own pages
+
+- **Open an account to its person.** On the account's page, *Make a link* gives
+  a link that works once, within seven days. The person chooses a password
+  there, or signs in through your OpenID Connect provider. At `/account` they
+  see their devices and their activity, and approve a new device for
+  themselves, within the account's rights. They never reach `/admin/`.
+- **Use a certificate browsers accept.** These pages answer wherever the
+  library does, `admin_lan_only` or not, and refuse `http://` from another
+  machine. Give the proxy a certificate from a public authority; for a server
+  only your network reaches, the authority's DNS challenge gives one without
+  opening a port. Nobody should type a password after a browser warning:
+  approve their device yourself, or give an invitation code.
+- **Provider.** With OpenID Connect, also register
+  `<public_url>/account/login/oidc/callback` as a redirect address.
+- **Activity.** `[account_pages]` holds `activity_days` (30 by default, 0 to
+  90; 0 keeps nothing) and `enabled` (`false` closes the pages). The
+  administration pages do not show this list, but it is in `diary.sqlite3`,
+  which you can open: tell the people who use the server.
+- **Backup.** The backup holds neither the passwords (`people.json`) nor the
+  activity. After a restore, give new links.
+
 ## 7. Watching it
 
 - `/healthz` returns the worst of the health checks, for a load balancer or

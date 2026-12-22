@@ -519,6 +519,62 @@ await test("a conversion that fails lights a dot in the menu, readable in both t
   }
 });
 
+// Last: once somebody can sign in to their account, a device's QR code offers it first.
+for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "noah"], ["phone", { width: 390, height: 800 }, "mia"]]) {
+  await test(`${label}: a person opens their account with a link, approves their device, and signs out`, size, async (page) => {
+    const origin = new URL(BASE).origin, word = "a long enough word";
+    await page.goto(`${BASE}/accounts/${name}`);
+    await page.getByRole("button", { name: "Make a link" }).click();
+    const code = await page.locator("#access code").innerText();
+    const context = await browser.newContext({ viewport: size }); // the person's own browser
+    const own = await context.newPage();
+    const errors = [];
+    own.on("pageerror", (error) => errors.push(String(error)));
+    own.on("console", (line) => line.type() === "error" && errors.push(line.text()));
+    try {
+      await own.goto(`${origin}/account/first#${code}`);
+      assert.equal(await own.inputValue("input[name=code]"), code, "the code of the link is in the form");
+      assert.ok(!own.url().includes(code), "and no longer in the address");
+      await own.fill("input[name=password]", word);
+      await own.fill("input[name=again]", word);
+      await own.getByRole("button", { name: "Save" }).click();
+      await own.waitForURL(/\/account\?m=welcome$/);
+      await own.getByRole("button", { name: "Sign out" }).click();
+      await own.waitForURL(/\/account\/login\?out=1$/);
+      const asked = await (await fetch(`${origin}/api/lantern/v1/pairing`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ schema: 1, device: `${name}'s console`, scopes: ["library", "saves"] }),
+      })).json();
+      await own.goto(asked.verify_complete);
+      await own.getByRole("link", { name: "Sign in with my account" }).click();
+      await own.fill("input[name=name]", name);
+      await own.fill("input[name=password]", word);
+      await own.locator("main").getByRole("button", { name: "Sign in" }).click();
+      const text = await own.locator("article.pairing").innerText();
+      assert.ok(text.includes(asked.code) && text.includes("3F9A 1C07 B2E4 55D0"), text);
+      await own.getByLabel("Back up and restore saves").uncheck();
+      await own.getByRole("button", { name: "Approve" }).click();
+      await own.waitForURL(/\/account\?m=paired$/);
+      await new Promise((resolve) => setTimeout(resolve, asked.interval * 1000));
+      const token = await (await fetch(new URL(asked.poll, origin))).json();
+      assert.deepEqual(token.scopes, ["library"]);
+      for (const path of ["", "/activity", "/security", "/pair"]) {
+        await own.goto(`${origin}/account${path}`);
+        assert.ok(await noSideScroll(own), `/account${path} scrolls sideways`);
+      }
+      await own.goto(`${origin}/account`);
+      await own.locator("article").filter({ hasText: `${name}'s console` }).getByRole("button", { name: "Sign this device out" }).click();
+      await own.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
+      await own.waitForURL(/\/account\?m=signed_out$/);
+      assert.ok(!(await own.locator("main").innerText()).includes(`${name}'s console`));
+      assert.deepEqual(errors, [], "no script error, nothing the policy refused");
+    } finally {
+      await context.close();
+    }
+  });
+}
+
 await browser.close();
 server.kill();
 process.exit(failed ? 1 : 0);

@@ -215,6 +215,37 @@ class BackupPlan:
         return table
 
 
+@dataclass(slots=True)
+class AccountPages:
+    """The pages of the accounts themselves, under `/account` (see the package `account`). They answer wherever the
+    library does, over HTTPS, and only for an account an operator gave access to."""
+
+    enabled: bool = True
+    # Days an account's activity is kept for its own page, the titles it downloaded included. 0: nothing is.
+    activity_days: int = 30
+    # Everything this version does not know, kept to be written back.
+    extra: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def table(self) -> dict[str, Any]:
+        return {**self.extra, "enabled": self.enabled, "activity_days": self.activity_days}
+
+
+ACTIVITY_DAYS = 90  # at most
+
+
+def parse_account_pages(raw: object) -> AccountPages:
+    if raw is None:
+        return AccountPages()
+    if not isinstance(raw, dict):
+        raise ConfigError("`account_pages` must be a table")
+    enabled, days = raw.get("enabled", True), raw.get("activity_days", 30)
+    if not isinstance(enabled, bool):
+        raise ConfigError("`account_pages.enabled` must be true or false")
+    if isinstance(days, bool) or not isinstance(days, int) or not 0 <= days <= ACTIVITY_DAYS:
+        raise ConfigError(f"`account_pages.activity_days` must be a number of days from 0 to {ACTIVITY_DAYS}")
+    return AccountPages(enabled, days, {k: v for k, v in raw.items() if k not in {"enabled", "activity_days"}})
+
+
 BACKUP_EVERY = ("daily", "weekly")
 
 
@@ -288,6 +319,8 @@ class Config:
     mqtt: Mqtt | None = None
     # The scheduled backup: off by default.
     backup: BackupPlan = field(default_factory=BackupPlan)
+    # The accounts' own pages.
+    account_pages: AccountPages = field(default_factory=AccountPages)
     # Sign-in through a trusted proxy or an OpenID Connect provider; None: the operators' passwords only.
     sign_in: SignIn | None = None
     # Megabytes free on the volume of the state below which the health says to look (it fails below 20).
@@ -349,6 +382,7 @@ class Config:
             data["mqtt"] = self.mqtt.table()
         if self.backup != BackupPlan():
             data["backup"] = self.backup.table()
+        data["account_pages"] = self.account_pages.table()
         if self.sign_in is not None:
             data["sign_in"] = deepcopy(self.sign_in.table)
         if self.webhook is not None:
@@ -663,6 +697,7 @@ def _parse(data: dict[str, Any]) -> Config:
         "motd",
         "mqtt",
         "backup",
+        "account_pages",
         "sign_in",
         "webhook",
         "notify",
@@ -730,6 +765,7 @@ def _parse(data: dict[str, Any]) -> Config:
     motd = parse_motd(data.get("motd"))
     mqtt = parse_mqtt(data.get("mqtt"))
     backup = parse_backup(data.get("backup"))
+    account_pages = parse_account_pages(data.get("account_pages"))
     sign_in = parse_sign_in(data.get("sign_in"), trusted_proxies)
     webhook = parse_webhook(data.get("webhook"))
     notify = parse_webhook(data.get("notify"), "notify")
@@ -818,6 +854,7 @@ def _parse(data: dict[str, Any]) -> Config:
         metrics=metrics,
         mqtt=mqtt,
         backup=backup,
+        account_pages=account_pages,
         sign_in=sign_in,
         update_check=update_check,
         announce=announce,

@@ -297,6 +297,32 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   Geheimnisse. Exportieren Sie es über die Seiten (`/admin/events/export`), wenn
   Sie es aufbewahren müssen.
 
+### Die eigenen Seiten der Konten
+
+- **Ein Konto für seine Person öffnen.** Auf der Seite des Kontos erstellt
+  *Link erstellen* einen Link, der einmal und innerhalb von sieben Tagen
+  funktioniert. Die Person wählt dort ein Passwort oder meldet sich über Ihren
+  OpenID-Connect-Anbieter an. Unter `/account` sieht sie ihre Geräte und ihre
+  Aktivität und genehmigt ein neues Gerät selbst, im Rahmen der Rechte des
+  Kontos. `/admin/` erreicht sie nie.
+- **Ein Zertifikat verwenden, das Browser akzeptieren.** Diese Seiten antworten
+  überall, wo die Bibliothek antwortet, mit oder ohne `admin_lan_only`, und
+  lehnen `http://` von einem anderen Rechner ab. Geben Sie dem Proxy ein
+  Zertifikat einer öffentlichen Zertifizierungsstelle; für einen Server, der
+  nur in Ihrem Netz erreichbar ist, liefert deren DNS-Challenge eines, ohne
+  einen Port zu öffnen. Niemand sollte nach einer Browserwarnung ein Passwort
+  eingeben: Genehmigen Sie das Gerät selbst oder geben Sie einen
+  Einladungscode.
+- **Anbieter.** Mit OpenID Connect registrieren Sie auch
+  `<public_url>/account/login/oidc/callback` als Weiterleitungsadresse.
+- **Aktivität.** `[account_pages]` enthält `activity_days` (standardmäßig 30,
+  von 0 bis 90; 0 behält nichts) und `enabled` (`false` schließt die Seiten).
+  Die Verwaltungsseiten zeigen diese Liste nicht, sie steht aber in
+  `diary.sqlite3`, das Sie öffnen können: Sagen Sie es den Personen, die den
+  Server benutzen.
+- **Sicherung.** Die Sicherung enthält weder die Passwörter (`people.json`)
+  noch die Aktivität. Geben Sie nach einer Wiederherstellung neue Links.
+
 ## 7. Überwachen
 
 - `/healthz` liefert das schlechteste Ergebnis der Zustandsprüfungen, für einen

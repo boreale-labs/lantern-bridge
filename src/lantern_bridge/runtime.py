@@ -20,6 +20,7 @@ from lantern.server import MemoryLibrary
 from lantern.server.file_index import Entry, SyncResult
 
 from lantern_bridge import __version__, package_facts
+from lantern_bridge.account.diary import Diary
 from lantern_bridge.announce import Announcer
 from lantern_bridge.atlas import Atlas
 from lantern_bridge.atlas_images import AtlasImages
@@ -167,6 +168,9 @@ class Runtime:
         )
         self.projection.atlas_images = self.atlas_images
         self.history = History(state_dir / "activity.sqlite3")
+        self.diary = Diary(
+            state_dir / "diary.sqlite3", config.account_pages.activity_days if config.account_pages.enabled else 0
+        )
         self.backups = (
             Scheduled(config.backup, state_dir, config_path or state_dir / "config.toml", self.history.event)
             if config.backup.enabled
@@ -692,6 +696,7 @@ class Runtime:
         self.push.close()
         self.traffic.close()
         self.history.close()
+        self.diary.close()
         self.index.close()
         if self.ledger is not None:
             self.ledger.close()

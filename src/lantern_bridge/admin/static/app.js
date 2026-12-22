@@ -14,6 +14,14 @@
     input.files[0].text().then((text) => { if (box) box.value = text; }).catch(() => {});
   });
 
+  // A first-access link carries its code after the "#", which no browser sends: the page puts it in the form, and takes
+  // it off the address, so that it stays neither in the history nor on the screen.
+  const linked = document.querySelector("input[data-from-hash]");
+  if (linked && location.hash.length > 1) {
+    linked.value = location.hash.slice(1).replace(/[^0-9A-Za-z-]/g, "");
+    history.replaceState(null, "", location.pathname);
+  }
+
   // -- motion: numbers count, bars glide, a changed value lights up once; nothing moves for who asked for less ------
   const calm = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const tween = (el, from, to, step, ms = 650) => {
@@ -194,7 +202,7 @@
     if (before !== null) announce(badges, before);
     before = badges;
   };
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/admin/sw.js", { scope: "/admin/" }).catch(() => {});
+  if ("serviceWorker" in navigator && location.pathname.startsWith("/admin")) navigator.serviceWorker.register("/admin/sw.js", { scope: "/admin/" }).catch(() => {});
   const card = document.getElementById("alerts");
   if (card) {
     const state = card.querySelector("[data-notify-state]"), button = card.querySelector("[data-notify-toggle]");
@@ -713,6 +721,7 @@
       if (help.open) help.close(); else help.showModal();
     };
     document.addEventListener("keydown", (e) => {
+      if (!say("shortcuts")) return; // the accounts' own pages have none
       if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target) || e.target.closest("dialog[open]") && e.key !== "?") return;
       if (e.key === "?") { e.preventDefault(); showHelp(); return; }
       const list = rows();

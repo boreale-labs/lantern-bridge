@@ -57,6 +57,18 @@ def _hash(password: str, salt: bytes, n: int, r: int, p: int) -> str:
     return hashlib.scrypt(password.encode(), salt=salt, n=n, r=r, p=p, dklen=32).hex()
 
 
+def hash_password(password: str) -> str:
+    """The Argon2id hash of a password, its salt and settings in it."""
+    return _ARGON2.hash(password)
+
+
+def password_matches(hashed: str, password: str) -> bool:
+    try:
+        return _ARGON2.verify(hashed, password)
+    except (VerificationError, InvalidHashError):
+        return False
+
+
 def _entry(name: str, role: str, password: str) -> dict[str, Any]:
     # ``kdf`` names how ``hash`` was made; an entry without it is scrypt (``salt`` and ``scrypt`` beside ``hash``).
     return {"name": name, "role": role, "kdf": "argon2id", "hash": _ARGON2.hash(password), "created": time.time()}
@@ -206,10 +218,7 @@ class AdminStore:
     def _matches(entry: dict[str, Any], password: str) -> bool:
         kdf = entry.get("kdf", "scrypt")
         if kdf == "argon2id":
-            try:
-                return _ARGON2.verify(str(entry.get("hash", "")), password)
-            except (VerificationError, InvalidHashError):
-                return False
+            return password_matches(str(entry.get("hash", "")), password)
         if kdf != "scrypt":  # made by a version that knows more: nobody signs in with it here
             return False
         params = entry.get("scrypt", _SCRYPT)

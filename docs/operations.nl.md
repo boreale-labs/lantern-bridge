@@ -286,6 +286,31 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   geheimen. Exporteer het vanaf de pagina's (`/admin/events/export`) als je het
   moet bewaren.
 
+### De eigen pagina's van de accounts
+
+- **Een account openen voor de persoon.** Op de pagina van het account geeft
+  *Link maken* een link die één keer werkt, binnen zeven dagen. De persoon
+  kiest daar een wachtwoord, of meldt zich aan via uw OpenID Connect-provider.
+  Op `/account` ziet die persoon de eigen apparaten en activiteit, en keurt
+  zelf een nieuw apparaat goed, binnen de rechten van het account. `/admin/`
+  blijft altijd gesloten.
+- **Een certificaat gebruiken dat browsers accepteren.** Deze pagina's
+  antwoorden overal waar de bibliotheek antwoordt, met of zonder
+  `admin_lan_only`, en weigeren `http://` vanaf een andere machine. Geef de
+  proxy een certificaat van een openbare autoriteit; voor een server die alleen
+  in uw netwerk bereikbaar is, levert de DNS-challenge van die autoriteit er
+  een zonder een poort te openen. Niemand hoort een wachtwoord te typen na een
+  browserwaarschuwing: keur het apparaat zelf goed, of geef een
+  uitnodigingscode.
+- **Provider.** Registreer met OpenID Connect ook
+  `<public_url>/account/login/oidc/callback` als omleidingsadres.
+- **Activiteit.** `[account_pages]` bevat `activity_days` (standaard 30, van 0
+  tot 90; 0 bewaart niets) en `enabled` (`false` sluit de pagina's). De
+  beheerpagina's tonen deze lijst niet, maar hij staat in `diary.sqlite3`, dat
+  u kunt openen: vertel het de mensen die de server gebruiken.
+- **Back-up.** De back-up bevat noch de wachtwoorden (`people.json`), noch de
+  activiteit. Geef na een herstel nieuwe links.
+
 ## 7. In de gaten houden
 
 - `/healthz` geeft het slechtste resultaat van de gezondheidscontroles terug,

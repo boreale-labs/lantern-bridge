@@ -50,7 +50,13 @@ def build(root: Path):  # type: ignore[no-untyped-def]
         if update:
             with (games / f"{name} [{title[:13]}800][v{update}].nsp").open("wb") as file:
                 file.truncate(update_size * MB)
-    config = Config(uid=new_uid(), name="Living room", atlas=False, sources=[FolderSource("games", games)])
+    config = Config(
+        uid=new_uid(),
+        name="Living room",
+        atlas=False,
+        tls_spki="3f9a1c07b2e455d0" + "ab" * 24,
+        sources=[FolderSource("games", games)],
+    )
     app = make_app(config, root / "state", run=False)
     store = app.state.admin
     assert store.create(store.setup_code() or "", "maya", PASSWORD) is None
@@ -77,6 +83,26 @@ def people(app) -> None:  # type: ignore[no-untyped-def]
     ):
         key = sig.DeviceKey(bytes([number + 1] * 32)).public
         accounts.issue(user, device, accounts.user(user).scopes, key=key)
+    # noah signs in to their own pages (over http, on this very machine only)
+    app.state.people.use_link(app.state.people.make_link(accounts.user("noah")), password=PASSWORD)
+    diary, noah, now = app.state.runtime.diary, accounts.user("noah"), time.time()
+    diary.forget("noah")
+    for ago, kind, device, number, part, size in (
+        (25 * 86400, "signed_in", "Living room", 0, "", 0),
+        (24 * 86400, "download", "Living room", 1, "base", 560),
+        (24 * 86400 - 900, "download", "Living room", 1, "update", 90),
+        (12 * 86400, "signed_in", "Travel Lite", 0, "", 0),
+        (12 * 86400 - 600, "download", "Travel Lite", 9, "base", 380),
+        (6 * 86400, "request", "", 0, "", 0),
+        (2 * 86400, "save", "", 1, "", 0),
+        (5400, "download", "Travel Lite", 4, "base", 180),
+    ):
+        name = GAMES[number - 1][0] if number else "Lighthouse Letters" if kind == "request" else ""
+        what = f"0100ABCD{number:04X}0000" if number else ""
+        diary.note(
+            "noah", noah.created, kind, device=device, what=what, name=name, part=part, sent=size * MB, now=now - ago
+        )
+    diary.flush()
 
 
 def activity(app) -> None:  # type: ignore[no-untyped-def]

@@ -12,10 +12,13 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, Response
-from lantern.server import LanternApp, ServerRequest, ServerResponse, SqliteAccounts
+from lantern.server import LanternApp, ServerRequest, ServerResponse
 from lantern.server.fastapi import include
 
 from lantern_bridge import health
+from lantern_bridge.account import pages as own_pages
+from lantern_bridge.account.store import PeopleStore
+from lantern_bridge.accounts import BridgeAccounts
 from lantern_bridge.admin import Admin, mount, netguard
 from lantern_bridge.admin.auth import AdminStore
 from lantern_bridge.admin.i18n import translator
@@ -51,10 +54,16 @@ def make_app(
         logging.getLogger("lantern_bridge.admin").warning(
             "no administrator yet: open /admin/ and enter the setup code %s", store.setup_code()
         )
+    people = PeopleStore(state_dir / "people.json")
+    if (locked := people.locked) is not None:
+        logging.getLogger("lantern_bridge.account").warning("the accounts' own pages are off: %s", locked)
     compressor = Compressor(state_dir)  # shared: a job goes on through a settings reload
     guard = Guard()  # shared: a certificate trusted until the bridge stops stays so through a settings reload
     return Reloadable(
-        lambda cfg, shell: _build(cfg, state_dir, path, (store, ring, compressor, guard), shell), config, path, run=run
+        lambda cfg, shell: _build(cfg, state_dir, path, (store, people, ring, compressor, guard), shell),
+        config,
+        path,
+        run=run,
     )
 
 
@@ -67,15 +76,15 @@ def _build(
     config: Config,
     state_dir: Path,
     config_path: Path,
-    shared: tuple[AdminStore, LogRing, Compressor, Guard],
+    shared: tuple[AdminStore, PeopleStore, LogRing, Compressor, Guard],
     shell: Reloadable,
 ) -> FastAPI:
-    """One Lantern server for `config`: what a reload makes again. What outlives it is `shared`: the administrator's
-    sessions, the recent log, the compression jobs and what was seen of the shops' certificates."""
-    store, ring, compressor, guard = shared
+    """One Lantern server for `config`: what a reload makes again. What outlives it is `shared`: the operators'
+    and the accounts' sessions, the recent log, the compression jobs and what was seen of the shops' certificates."""
+    store, people, ring, compressor, guard = shared
     library = BridgeLibrary(base="/api/lantern")
     runtime = Runtime(config, state_dir, library, config_path=config_path, certificates=guard)
-    accounts = SqliteAccounts(state_dir / "accounts.sqlite3")
+    accounts = BridgeAccounts(state_dir / "accounts.sqlite3", people, runtime.diary)
     app = FastAPI(title="lantern-bridge", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.runtime = runtime
     app.state.accounts = accounts
@@ -105,10 +114,12 @@ def _build(
         return (device.id, f"{device.device} · {device.user}") if device is not None else None
 
     runtime.traffic.identify = identify
+    accounts.listen(runtime)
     app.add_middleware(TrafficMiddleware, traffic=runtime.traffic)
     app.add_middleware(netguard.ForwardedScheme, trusted=netguard.parse_networks(config.trusted_proxies))
     app.state.admin = store
     app.state.logs = ring
+    app.state.people = people
 
     @app.get("/healthz", include_in_schema=False)
     async def healthz() -> JSONResponse:
@@ -120,6 +131,8 @@ def _build(
     pages.reloader = shell
     app.state.admin_pages = pages
     mount(app, pages)
+    pages.space = own_pages.Space(pages, people, accounts)
+    own_pages.mount(app, pages.space)
 
     @app.get("/", include_in_schema=False)
     async def home(request: Request) -> Response:

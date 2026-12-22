@@ -13,6 +13,7 @@ import uvicorn
 from lantern.uid import new_uid
 
 from lantern_bridge import compress
+from lantern_bridge.admin import presets
 from lantern_bridge.app import make_app
 from lantern_bridge.config import Config, FolderSource
 
@@ -43,6 +44,8 @@ def build(root: Path):  # type: ignore[no-untyped-def]
     store = app.state.admin
     assert store.create(store.setup_code() or "", "boss", PASSWORD) is None
     app.state.runtime.cycle(batch=50)
+    for name in ("noah", "mia"):  # one for each width of the accounts' own pages
+        app.state.accounts.create_user(name, presets.PRESETS["full"])
     return app
 
 

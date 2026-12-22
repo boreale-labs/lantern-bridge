@@ -132,6 +132,8 @@
   "acc_ops_x": "Vier feste Rollen: Eigentümer, Administrator, Verwalter (für ein Elternteil, das sich um die Konsolen der Familie kümmert) und nur lesen. Der Server prüft die Rolle bei jeder Anfrage, nicht nur im Menü.",
   "acc_players_t": "Konten mit Voreinstellungen",
   "acc_players_x": "Vollständig, Kind (ohne Cheats, mit Altersgrenze) oder Gast (nur die Bibliothek), oder Recht für Recht. Ein Konto sperren, oder es samt allem, was für es gespeichert ist, löschen.",
+  "acc_own_t": "Eigene Seiten",
+  "acc_own_x": "Geben Sie einer Person einen Link, der einmal gilt: Sie meldet sich mit einem Passwort oder über Ihren Anbieter an, sieht ihre Geräte und ihre Aktivität der letzten 30 Tage und genehmigt eine neue Konsole selbst, indem sie den QR-Code scannt. Die Verwaltung sieht sie nie.",
   "acc_consoles_t": "Eine Seite für jede Konsole",
   "acc_consoles_x": "Geben Sie ihr einen Namen, nehmen Sie Rechte weg, setzen Sie eine eigene Altersgrenze, setzen Sie sie eine Weile aus oder widerrufen Sie sie. Beim Koppeln vergleichen Sie den Fingerabdruck ihres Schlüssels mit dem, den die Konsole anzeigt, bevor Sie zustimmen.",
   "acc_signin_t": "Ihre eigene Anmeldung",
