@@ -362,7 +362,8 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   download bevat de lijst ook de versies en wanneer elke versie voor het laatst
   is gedownload; de pagina zegt dat. De beheerpagina's tonen deze lijst niet,
   maar hij staat in `diary.sqlite3`, dat u kunt openen: vertel het de mensen die
-  de server gebruiken.
+  de server gebruiken. Met hun toestemming leest *Statistieken* de downloads
+  erin (zie *Telemetrie*).
 - **Een kopie van de eigen gegevens.** *Een kopie downloaden*, op hun pagina,
   geeft alles wat de bridge over het account bewaart in een ZIP-bestand:
   apparaten, activiteit, berichten, verzoeken, back-ups van savegames,
@@ -487,6 +488,23 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   worden genoemd. *Consoles* heeft een kolom met de speeltijd over dezelfde
   weken. Meer wordt niet bewaard: wie stopt met delen, ziet het hier meteen
   verdwijnen.
+- **Sinds een versie.** Op elke pagina van *Statistieken* kan een periode ook
+  beginnen toen een versie op deze server kwam: kies uit de laatste 50 games,
+  updates of homebrew. De datum is het moment waarop de bridge haar zag komen.
+  Voor wat er al was, is het de datum van het bestand; voor een homebrew de dag
+  van publicatie. De pagina zegt welke. De speeltijd begint dan met de eerste
+  hele week daarna.
+- **Downloads.** Een app kan om nog een toestemming vragen: dat wordt gelezen
+  wat de console hier heeft gedownload. *Games en homebrew* heeft dan een kolom
+  *Gedownload*, hoeveel consoles elke titel in de periode hebben gehaald, en een
+  filter kiest de consoles die hem hebben gedownload, of niet, in de laatste
+  dagen, sinds de nieuwste versie er is of tussen twee tijdstippen (UTC). Er
+  wordt niets extra's voor bewaard: het is de lijst van de pagina *Activiteit*
+  van de persoon. Een console zonder die toestemming wordt nooit gekozen, hoe u
+  het ook vraagt. Van vóór de bridge die lijst bijhield, of nadat iemand haar
+  wiste, weet hij het niet: de pagina zegt dat, nooit "geen". Met
+  `activity_days` op 0 of gesloten accountpagina's wordt hier niets van gevraagd
+  of gelezen.
 - **Instellingen.** `[telemetry]` bevat `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`: de bridge vraagt niets anders, en een deel dat u
   weghaalt wordt voor alle consoles gewist) en `days` (standaard 180, van 30

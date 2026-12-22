@@ -335,7 +335,8 @@ and its first pairing. Then:
   0 keeps nothing) and `enabled` (`false` closes the pages). For each download,
   the list also holds the versions and when each was last downloaded; the page
   says so. The administration pages do not show this list, but it is in
-  `diary.sqlite3`, which you can open: tell the people who use the server.
+  `diary.sqlite3`, which you can open: tell the people who use the server. With
+  their agreement, *Statistics* reads the downloads in it (see *Telemetry*).
 - **A copy of their data.** *Download a copy*, on their page, gives everything
   the bridge keeps about the account in a ZIP file: devices, activity,
   messages, requests, save backups, app backups and telemetry. It holds no
@@ -451,6 +452,21 @@ and its first pairing. Then:
   be seen are named. *Consoles* has the time played over the same weeks as a
   column. Nothing more is kept: when a person stops sharing it, it is gone from
   here at once.
+- **Since a version.** On every page of *Statistics*, a period can also start
+  when a version came to this server: pick one of the last 50 games, updates or
+  homebrew. The date is the moment the bridge saw it come. For what was there
+  before, it is the date of the file; for a homebrew, the day it was published.
+  The page says which. Play time then starts with the first whole week after it.
+- **Downloads.** An app can ask its user for one more agreement: to have what
+  their console downloaded here read. *Games and homebrew* then has a
+  *Downloaded* column, how many consoles took each title over the period, and a
+  filter chooses the consoles that downloaded it, or did not, in the last days,
+  since the newest version came or between two times (UTC). Nothing more is kept
+  for it: it is the list of the person's *Activity* page. A console whose user
+  did not agree is never chosen, whichever way you ask. Before the bridge kept
+  that list, or after a person erased it, it does not know: the page says so,
+  never "none". With `activity_days` at 0 or the accounts' pages closed, nothing
+  of it is asked nor read.
 - **Settings.** `[telemetry]` holds `enabled`, `sections` (`system`, `apps`,
   `homebrew`, `play`: the bridge asks for nothing else, and a part you take
   out is erased for every console) and `days` (180 by default, 30 to 366: what

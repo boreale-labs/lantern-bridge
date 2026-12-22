@@ -350,7 +350,8 @@ son premier appairage. Ensuite :
   téléchargement, la liste contient aussi les versions et la date du dernier
   téléchargement de chacune ; la page le dit. Les pages d'administration ne
   montrent pas cette liste, mais elle est dans `diary.sqlite3`, que vous pouvez
-  ouvrir : dites-le aux personnes qui utilisent le serveur.
+  ouvrir : dites-le aux personnes qui utilisent le serveur. Avec leur accord,
+  *Statistiques* lit les téléchargements qu'elle contient (voir *Télémétrie*).
 - **Une copie de leurs données.** *Télécharger une copie*, sur leur page,
   donne tout ce que le pont garde sur le compte dans un fichier ZIP :
   appareils, activité, messages, demandes, sauvegardes de parties, sauvegardes
@@ -482,6 +483,23 @@ son premier appairage. Ensuite :
   voie sont nommées. *Consoles* a une colonne avec le temps joué sur ces mêmes
   semaines. Rien de plus n'est gardé : quand une personne cesse de le partager,
   il disparaît d'ici aussitôt.
+- **Depuis une version.** Sur chaque page de *Statistiques*, une période peut
+  aussi commencer à l'arrivée d'une version sur ce serveur : choisissez parmi
+  les 50 derniers jeux, mises à jour ou homebrews. La date est le moment où le
+  bridge l'a vue arriver. Pour ce qui était là avant, c'est la date du fichier ;
+  pour un homebrew, le jour de sa publication. La page dit laquelle. Le temps de
+  jeu commence alors à la première semaine entière qui suit.
+- **Téléchargements.** Une app peut demander à la personne un accord de plus :
+  laisser lire ce que sa console a téléchargé ici. *Jeux et homebrews* a alors
+  une colonne *Téléchargé*, le nombre de consoles qui ont pris chaque titre
+  pendant la période, et un filtre choisit les consoles qui l'ont téléchargé, ou
+  pas, dans les derniers jours, depuis l'arrivée de la dernière version ou entre
+  deux moments (UTC). Rien de plus n'est gardé pour cela : c'est la liste de la
+  page *Activité* de la personne. Une console dont la personne n'a pas donné cet
+  accord n'est jamais choisie, dans un sens comme dans l'autre. Avant que le
+  bridge ne tienne cette liste, ou après son effacement, il ne sait pas : la
+  page le dit, jamais « aucun ». Avec `activity_days` à 0 ou les pages des
+  comptes fermées, rien de cela n'est demandé ni lu.
 - **Réglages.** `[telemetry]` contient `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play` : le pont ne demande rien d'autre, et une partie
   retirée est effacée pour toutes les consoles) et `days` (180 par défaut, de

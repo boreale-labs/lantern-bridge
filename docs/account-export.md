@@ -23,6 +23,7 @@ bytes, and a field with nothing to say is absent.
 | `devices` | Each paired device: `name`, `created`, `last_used`, `scopes`, `suspended`, `app`, and `traffic`: its last `address` and `agent`, its `first` and `last` request, and its `requests` and bytes `sent`, in all and for each of the last 90 days. |
 | `invitations` | The invitations to pair a device with the account: `created`, `expires`, `scopes`, how many `devices` they are for and how many `used` them. |
 | `activity` | The lines of the *Activity* page. A download has its `files`: for each version, its `part`, `id`, `version_code`, `version`, the bytes `sent` and when it was `last` downloaded. The bytes of a file that holds several versions count on its first one. |
+| `activity_since` | Since when that list is whole: before it, a missing download may only be one the server did not keep. Absent when it keeps no activity. |
 | `journal` | What the server's journal says of the account: `time`, `kind`, `detail`. |
 | `messages` | The conversation with the people who run the server, and their announcements: `from` (`account` or `server`), `to` (`account` or `everyone`), `body`, `created`, whether it was `read`, and whether it was `removed` from the account's view. Where they were sent, also how it is shown (`display`), its formatted text (`rich`), its `image` (the file of `message-images/` that holds it in the archive), its buttons (`actions`) and the `answer` the account gave. |
 | `requests` | The games asked for, with their `status` and the `reason` of a refusal. |

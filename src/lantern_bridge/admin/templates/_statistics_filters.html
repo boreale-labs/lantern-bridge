@@ -49,10 +49,10 @@
         <label class="first">{{ _("Download") }} <select name="field">{% for f in choices.downloads %}<option value="{{ f }}">{{ choices.names[f] }}</option>{% endfor %}</select></label>
         <label>{{ _("Version") }} <select name="version"><option value="any">{{ _("any version") }}</option><option value="newest">{{ _("the newest here") }}</option></select></label>
         <label>{{ _("Compared") }} <select name="op"><option value="done">{{ _("downloaded") }}</option><option value="not_done">{{ _("not downloaded") }}</option></select></label>
-        <label>{{ _("When") }} <select name="when" data-when><option value="last">{{ _("in the last days") }}</option><option value="arrived">{{ _("since the newest version came") }}</option><option value="between">{{ _("between two times") }}</option></select></label>
+        <label class="when">{{ _("When") }} <select name="when" data-when><option value="last">{{ _("in the last days") }}</option><option value="arrived">{{ _("since the newest version came") }}</option><option value="between">{{ _("between two times") }}</option></select></label>
         <label data-when-is="last">{{ _("Days") }} <input type="number" name="value" min="1" max="400" value="7"></label>
-        <label data-when-is="between">{{ _("Start") }} (UTC) <input type="datetime-local" name="start"></label>
-        <label data-when-is="between">{{ _("End") }} (UTC) <input type="datetime-local" name="end"></label>
+        <label data-when-is="between">{{ _("From (UTC)") }} <input type="datetime-local" name="start"></label>
+        <label data-when-is="between">{{ _("To (UTC)") }} <input type="datetime-local" name="end"></label>
         <button class="small">{{ _("Add") }}</button>
       </form>{% endif %}
       <form method="get" action="{{ where }}" class="row">{{ kept_view() }}<input type="hidden" name="field" value="received">
