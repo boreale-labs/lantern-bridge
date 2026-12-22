@@ -42,7 +42,7 @@ _NAME, _DISPLAY_VERSION, _PUBLISHER = 0x0005, 0x0004, 0x0006
 
 
 #: The first part of a NUP split for a FAT32 card (``name.nup.001``, then ``.002``…): the parts, put end to end, are
-#: the NUP (the launcher's own rule, PlayShelf ``nup_place``).
+#: the NUP (the launcher's own rule, Pulka ``nup_place``).
 FIRST_PART = ".nup.001"
 _PART = re.compile(r"(?<=\.nup)\.\d{3}$", re.IGNORECASE)
 _READ = 1024 * 1024
