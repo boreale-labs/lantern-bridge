@@ -119,11 +119,11 @@ input[type=checkbox]{min-height:0;width:1.2rem;flex:none;height:1.2rem;accent-co
 input::placeholder{color:var(--dusk)}
 button,.button{font:600 .95rem var(--body);min-height:44px;padding:.55rem 1.1rem;border-radius:12px;border:1px solid var(--snow);background:var(--snow);color:var(--abyss);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 button:hover{box-shadow:0 0 0 3px rgb(0 255 204 / .25)}
-button.ghost{background:transparent;color:var(--snow);border-color:var(--line)}
-button.ghost:hover{border-color:var(--mist)}
+:is(button,a.button).ghost{background:transparent;color:var(--snow);border-color:var(--line)}
+:is(button,a.button).ghost:hover{border-color:var(--mist)}
 button.danger{background:transparent;color:var(--danger);border-color:rgb(255 138 128 / .5)}
 button.link{background:none;border:0;color:var(--mist);text-decoration:underline;padding:0 .4rem;min-height:36px}
-button.small{min-height:36px;padding:.25rem .8rem;font-size:.85rem}
+:is(button,a.button).small{min-height:36px;padding:.25rem .8rem;font-size:.85rem}
 .error{color:var(--danger)}.muted{color:var(--mist)}.dim{color:var(--dusk)}
 .note{border:1px solid rgb(255 209 102 / .4);background:rgb(255 209 102 / .08);color:var(--warn);border-radius:12px;padding:.7rem 1rem;margin:1rem 0}
 .good{border:1px solid rgb(0 255 204 / .35);background:rgb(0 255 204 / .07);color:var(--aurora);border-radius:12px;padding:.7rem 1rem;margin:1rem 0}
@@ -534,3 +534,19 @@ body.tv table{font-size:clamp(1rem,1.8vw,1.5rem)}
 .talk .body{margin-top:.35rem;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:isolate}
 .msg-options{margin:.8rem 0 1rem}.msg-options label.check{align-self:center}
 .excerpt{max-width:24rem;overflow-wrap:anywhere;unicode-bidi:isolate}
+
+/* Which game an ignored file is. */
+.file-asked code{font-size:1rem;overflow-wrap:anywhere}
+form.associate{max-width:46rem}
+form[role=search]{max-width:46rem}form[role=search] .grow{flex:1 1 14rem}
+.associate fieldset{min-width:0;display:grid;gap:1rem;overflow:visible}
+.associate legend{padding:0 .4rem;margin-left:-.4rem;font-weight:600;color:var(--snow)}
+.associate .games{display:grid;gap:.5rem}.associate .games p{margin:0}
+.associate .kinds{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem}
+.associate input[type=radio]{min-height:0;width:1.2rem;height:1.2rem;flex:none;margin:0;accent-color:var(--aurora)}
+.pick{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .8rem;padding:.6rem .8rem;min-height:44px;border:1px solid var(--line);border-radius:12px;cursor:pointer;font-size:.95rem}
+.pick>span:first-of-type{flex:1 1 12rem;min-width:0;overflow-wrap:anywhere}.pick strong{color:var(--snow)}
+.pick .badges{margin:0}.pick:hover{border-color:var(--mist)}.pick:has(:checked){border-color:var(--aurora)}
+.associate:has([name=kind][value=base]:checked) :is(.for-update,.for-dlc),.associate:has([name=kind][value=update]:checked) .for-dlc:not(.for-update){display:none}
+.timeline .ev.association_conflict,.timeline .ev.association_lost{border-left-color:var(--warn)}
+.timeline .ev.association_conflict::before,.timeline .ev.association_lost::before{background:var(--warn)}

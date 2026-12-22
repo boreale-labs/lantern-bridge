@@ -30,6 +30,7 @@ import os
 import re
 import threading
 import time
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -416,6 +417,12 @@ class Atlas:
         if found is None and (canonical := self.edition_of(key)) is not None:
             found = self.sides["names"].data.get(canonical)
         return found if isinstance(found, str) else None
+
+    def names(self) -> Iterator[tuple[str, str]]:
+        """Every game known by a name, as (title id, name): titledb's, then Atlas's own; an id may come twice."""
+        yield from self.sides["names"].data.items()
+        for title_id, raw in self._state[0].items():
+            yield title_id, raw["name"]
 
     def _facts(self, title_id: str) -> dict[str, Any]:
         data = self.sides["versions"].data

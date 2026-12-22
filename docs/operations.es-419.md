@@ -263,7 +263,12 @@ Un juego sin id de título en el nombre se reconoce por el encabezado de su
 paquete, que el puente lee con unas pocas solicitudes pequeñas (RomM anota cada
 una como una descarga). Sirve para cualquier tienda y no necesita ninguna
 clave. Un volcado de cartucho (XCI) y un paquete sin ticket no suelen decir qué
-juego son: agrega `[id de título]` a su nombre.
+juego son: agrega `[id de título]` a su nombre. O, como administrador, presiona
+*Elegir el juego* en *Biblioteca › Archivos ignorados*: búscalo por su nombre o
+escribe su id, e indica si el archivo es el juego, una actualización o un DLC.
+El archivo no se modifica. La elección vale hasta que la quites o el archivo
+sea reemplazado, no se usa si el archivo resulta decir otro juego, y está en la
+copia de seguridad.
 
 El puente toma también lo que elegiste en RomM para cada juego: nombre, texto,
 géneros, editor, fecha, portada, capturas y clasificación por edades. Estos

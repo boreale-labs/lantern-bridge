@@ -93,6 +93,17 @@ def collect(runtime: Runtime, waiting: int, restart: bool, paired: int | None = 
     unanswered = runtime.messages.waiting() if runtime.messages is not None else 0
     if unanswered:
         items.append(Item(INFO, "Messages are waiting for an answer", str(unanswered), "/admin/messages", "Messages"))
+    contradicted = sum(1 for one in runtime.associations.all() if one.against)
+    if contradicted:
+        items.append(
+            Item(
+                WAIT,
+                "A file says it is another game than the one chosen by hand",
+                str(contradicted),
+                "/admin/library/ignored",
+                "Decide",
+            )
+        )
     behind = sum(1 for t in runtime.browser.catalog().titles.values() if t.update_exists)
     if behind:
         items.append(

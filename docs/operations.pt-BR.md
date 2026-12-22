@@ -253,7 +253,12 @@ Um jogo sem id do título no nome é reconhecido pelo cabeçalho do pacote, que 
 ponte lê com algumas requisições pequenas (o RomM anota cada uma como um
 download). Vale para qualquer loja e não precisa de nenhuma chave. Uma cópia de
 cartucho (XCI) e um pacote sem ticket normalmente não dizem que jogo são:
-acrescente `[id do título]` ao nome.
+acrescente `[id do título]` ao nome. Ou, como administrador, clique em
+*Escolher o jogo* em *Biblioteca › Arquivos ignorados*: busque pelo nome ou
+digite o id, e indique se o arquivo é o jogo, uma atualização ou um DLC. O
+arquivo não é alterado. A escolha vale até você removê-la ou até o arquivo ser
+substituído, não é usada se o arquivo acabar indicando outro jogo, e está no
+backup.
 
 A ponte também usa o que você escolheu no RomM para cada jogo: nome, texto,
 gêneros, editora, data, capa, capturas de tela e classificação indicativa. Esses

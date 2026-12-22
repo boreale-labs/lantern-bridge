@@ -87,7 +87,7 @@ class Projection:
         self.shops = shops if shops is not None else {}
         self.order = {source: n for n, source in enumerate(order)}
         self._shown: dict[str, tuple[Row, Identity]] = {}  # app id -> the row that serves it
-        self._refused: dict[str, Row] = {}  # what the library refused, so that it is said once
+        self._refused: dict[str, tuple[Row, Identity]] = {}  # what the library refused, so that it is said once
         self._titles: dict[str, Title] = {}
         self.provenance: dict[str, dict[str, str]] = {}  # title id -> field -> where the value comes from
         self.arrived: Callable[[list[tuple[str, int]]], None] = lambda _: None  # told of the versions just listed
@@ -163,15 +163,15 @@ class Projection:
         for sha256, candidates in groups.items():
             wanted["a_" + sha256[:12]] = min(candidates, key=lambda c: self._rank(c[0]))
         removed = 0
-        for app_id, (row, _) in list(self._shown.items()):
-            if app_id not in wanted or wanted[app_id][0] != row:
+        for app_id, (row, identity) in list(self._shown.items()):
+            if app_id not in wanted or wanted[app_id][:2] != (row, identity):  # or another game than it was said to be
                 self.library.remove_app(app_id)
                 del self._shown[app_id]
                 removed += 1
         added = 0
         listed: list[tuple[str, int]] = []
         for app_id, (row, identity, ref) in wanted.items():
-            if app_id in self._shown or self._refused.get(app_id) == row:
+            if app_id in self._shown or self._refused.get(app_id) == (row, identity):
                 continue
             app = App(
                 id=app_id,
@@ -195,7 +195,7 @@ class Projection:
                 self.library.add_app(app, ref)
             except ValueError as error:
                 log.warning("not listed: %s/%s (%s)", row.source, row.path, error)
-                self._refused[app_id] = row
+                self._refused[app_id] = (row, identity)
                 continue
             self._refused.pop(app_id, None)
             self._shown[app_id] = (row, identity)

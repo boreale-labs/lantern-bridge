@@ -247,7 +247,11 @@ A game whose name carries no title id is known by the header of its package,
 which the bridge reads in a few small requests (RomM notes each as a download).
 It works for any shop, and needs no key. A cartridge dump (XCI) and a package
 without a ticket usually do not say which game they are: add `[title id]` to
-their name.
+their name. Or, as an administrator, press *Choose the game* on *Library ›
+Ignored files*: search for it by name or type its id, and say whether the file
+is the game, an update or a DLC. The file is not changed. The choice holds
+until you remove it or the file is replaced, is not used if the file turns out
+to say another game, and is in the backup.
 
 The bridge also takes what you chose in RomM for each game: its name, text,
 genres, publisher, date, cover, screenshots and age ratings. They come before

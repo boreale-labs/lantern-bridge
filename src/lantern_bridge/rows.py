@@ -6,9 +6,11 @@ from __future__ import annotations
 
 from pathlib import Path, PurePosixPath
 
+from lantern_bridge import associations
 from lantern_bridge.identify import Identity, identify, name_parts
 from lantern_bridge.nup import FIRST_PART, NupError, identity_of, read_nup
-from lantern_bridge.package_facts import facts_of, reconcile
+from lantern_bridge.package_facts import Facts, enriched, facts_of, reconcile
+from lantern_bridge.shop_headers import facts_of as shop_facts
 from lantern_bridge.shop_headers import identity_of as shop_identity
 
 _IDENTITIES: dict[tuple[str, int, int], Identity | None] = {}
@@ -16,6 +18,26 @@ _CACHE_MAX = 20000
 
 
 def identify_row(root: Path | None, path: str, size: int, mtime_ns: int, *, shop: str | None = None) -> Identity | None:
+    """What a file is: what it says of itself (`own_identity`), else what a person said of it (`associations`), unless
+    the file contradicts that. `shop` is its source, a folder or not."""
+    own = own_identity(root, path, size, mtime_ns, shop=shop)
+    chosen = associations.STORE.get(shop, path) if associations.STORE is not None and shop is not None else None
+    if own is not None or chosen is None or not chosen.fits(size, mtime_ns):
+        return own
+    facts = known_facts(root, path, size, mtime_ns, shop=chosen.source)
+    if associations.against(chosen, None, facts):
+        return None
+    return enriched(chosen.identity, facts, None) if facts is not None else chosen.identity
+
+
+def known_facts(root: Path | None, path: str, size: int, mtime_ns: int, *, shop: str) -> Facts | None:
+    """What was already read of the header of a file; nothing is read here."""
+    if root is None:
+        return shop_facts(shop, path, size, mtime_ns)
+    return facts_of(root, path, size, mtime_ns, read_now=False)
+
+
+def own_identity(root: Path | None, path: str, size: int, mtime_ns: int, *, shop: str | None = None) -> Identity | None:
     """What a file of a folder is: the name's answer, or for a ``.nup`` what the file says of itself. Without a
     `root`, the file is one of the source `shop`, which is asked nothing here (`shop_headers.identity_of`).
 

@@ -79,6 +79,7 @@ class LeftOut:
     size: int
     why: str
     detail: str = ""
+    key: str = ""  # its key in the index, for a file a person may say the game of (`associations`)
 
 
 def origin(url: str) -> tuple[str, str, int]:

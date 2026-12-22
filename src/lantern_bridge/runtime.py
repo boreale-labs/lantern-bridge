@@ -14,15 +14,15 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable, Iterator, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import partial
 from itertools import islice
 from pathlib import Path
 
 from lantern.server import MemoryLibrary
-from lantern.server.file_index import Entry, SyncResult
+from lantern.server.file_index import Entry, Row, SyncResult
 
-from lantern_bridge import __version__, package_facts, shop_headers
+from lantern_bridge import __version__, associations, package_facts, shop_headers
 from lantern_bridge.account.diary import Diary
 from lantern_bridge.announce import Announcer
 from lantern_bridge.atlas import Atlas
@@ -33,17 +33,17 @@ from lantern_bridge.compress import Compressor
 from lantern_bridge.config import AerofoilSource, Config, FolderSource, OwnfoilSource, RommSource, ShopSource
 from lantern_bridge.hashing import IGNORED_LIMIT, hash_many, scan_packages, workers
 from lantern_bridge.history import History
-from lantern_bridge.identify import identify
+from lantern_bridge.identify import identify, name_parts
 from lantern_bridge.index_check import EVERY, open_sound, problems
 from lantern_bridge.library import Projection
 from lantern_bridge.messages import BridgeMessages
 from lantern_bridge.mqtt import Publisher
 from lantern_bridge.notify import Notifier
-from lantern_bridge.nup import NupError, NupInfo, read_nup
+from lantern_bridge.nup import NupError, NupInfo, is_nup, read_nup
 from lantern_bridge.pulse import Pulse
 from lantern_bridge.push import Push
 from lantern_bridge.releases import Releases
-from lantern_bridge.rows import identify_row
+from lantern_bridge.rows import identify_row, known_facts, own_identity
 from lantern_bridge.shop_images import ShopImages
 from lantern_bridge.sources import shopkey
 from lantern_bridge.sources.aerofoil import AeroFoil
@@ -52,6 +52,7 @@ from lantern_bridge.sources.ownfoil import Ownfoil
 from lantern_bridge.sources.romm import Romm
 from lantern_bridge.sources.sheets import Live, SheetShop
 from lantern_bridge.sources.tinfoil import CertificateBlocked, LeftOut, Outdated, Shop, UpstreamError
+from lantern_bridge.split import classify, is_head, stat_of
 from lantern_bridge.traffic import Traffic
 from lantern_bridge.updates import Updates
 from lantern_bridge.upstream import AeroRequests, AeroSaves, BridgeLibrary, Cheats, Ledger, Logins
@@ -111,6 +112,17 @@ class _Read:
     unnamed: Sequence[Entry] = ()  # the packages nothing identifies yet
 
 
+@dataclass(frozen=True, slots=True)
+class Ignored:
+    """A file the library leaves out because nothing says which game it is: a person may (`Runtime.associate`)."""
+
+    source: str
+    path: str
+    size: int
+    mtime_ns: int
+    why: str  # one of `associations.SETTLED`
+
+
 @dataclass(slots=True)
 class Stats:
     """Counters since the process started, for the administration pages."""
@@ -148,6 +160,10 @@ class Runtime:
         self.state_dir = state_dir
         self.index, self.index_aside = open_sound(state_dir / "index.sqlite3")
         package_facts.STORE = package_facts.Store(state_dir / "packages.sqlite3")
+        self.associations = associations.STORE = associations.Store(state_dir / "associations.json")
+        self._unnamed_files: dict[str, dict[str, Entry]] = {}  # shop -> the files of its last list nothing identifies
+        #: The files with a game chosen by hand that their source no longer lists: (source, path), as of its last read.
+        self.away: set[tuple[str, str]] = set()
         self.index_problems: list[str] = []  # what the daily check found wrong in the file being served
         self._index_checked: float | None = None
         self._nup_cache: dict[tuple[str, str], tuple[tuple[int, int], NupInfo | str]] = {}
@@ -247,7 +263,7 @@ class Runtime:
 
     def _shop(self, source: ShopSource, guard: Guard | None = None) -> Shop:
         shop = self._client(source, guard)
-        shop.known = partial(shop_headers.identity_of, source.id)
+        shop.known = partial(identify_row, None, shop=source.id)
         return shop
 
     def _client(self, source: ShopSource, guard: Guard | None) -> Shop:
@@ -398,12 +414,14 @@ class Runtime:
             return
         result = self.index.sync(source, outcome.entries)
         shop_headers.keep_only(source, [e.path for e in (*outcome.entries, *outcome.unnamed)])
+        self._check_associations(source, {e.path: (e.size, e.mtime_ns) for e in (*outcome.entries, *outcome.unnamed)})
         self._unnamed(source, outcome.unnamed)
         nups = (
             (e.path.rsplit("#", 1)[-1], e.size, shop_headers.nup_of(source, e.path, e.size, e.mtime_ns))
             for e in (*outcome.entries, *outcome.unnamed)
         )
         self.stats.nups[source] = list(islice(((p, size, says) for p, size, says in nups if says), IGNORED_LIMIT))
+        self._unread[source].extend(self._unproven(source, outcome.entries))
         state.failures = 0
         self._shop_delay[source] = REMOTE_EVERY
         self._reach(source, state, None)
@@ -414,6 +432,12 @@ class Runtime:
 
     def _unnamed(self, source: str, unnamed: Sequence[Entry]) -> None:
         """The files of a shop nothing identifies: those to read are queued, all are shown with the reason."""
+        unnamed = [  # a game may have been chosen for one while the list was read
+            e
+            for e in unnamed
+            if self.associations.get(source, e.path) is None
+            or identify_row(None, e.path, e.size, e.mtime_ns, shop=source) is None
+        ]
         reasons = [(e, shop_headers.why(source, e.path, e.size, e.mtime_ns)) for e in unnamed]
         now = time.monotonic()
         self._unread[source] = deque(
@@ -421,14 +445,179 @@ class Runtime:
             for e, reason in reasons
             if reason == shop_headers.UNREAD and self._remote_failed.get((source, e.path), 0) <= now
         )
+        self._unnamed_files[source] = {e.path: e for e in unnamed}
         self.stats.left_out[source] = [
             *self.shops[source].left_out,
             *(
-                LeftOut(e.path.rsplit("#", 1)[-1], e.size, reason, says if isinstance(says, str) else "")
+                LeftOut(
+                    e.path.rsplit("#", 1)[-1],
+                    e.size,
+                    reason,
+                    says if isinstance(says, str) else "",
+                    "" if is_nup(e.path) else e.path,  # a .nup says itself what it is: nobody chooses for it
+                )
                 for e, reason in reasons[:IGNORED_LIMIT]
                 for says in (shop_headers.nup_of(source, e.path, e.size, e.mtime_ns),)
             ),
         ]
+
+    def _unproven(self, source: str, entries: Sequence[Entry]) -> list[Entry]:
+        """The files of a shop known by a person's choice alone, whose header is still to be read: it may say more."""
+        chosen = {one.path for one in self.associations.all(source)}
+        now = time.monotonic()
+        return [
+            e
+            for e in entries
+            if e.path in chosen
+            and own_identity(None, e.path, e.size, e.mtime_ns, shop=source) is None
+            and shop_headers.why(source, e.path, e.size, e.mtime_ns) == shop_headers.UNREAD
+            and self._remote_failed.get((source, e.path), 0) <= now
+        ]
+
+    # The games chosen by hand.
+
+    def ignored_file(self, source: str, path: str) -> Ignored | None:
+        """An ignored file a person may say the game of, or one they already did, as it is now; None for any other."""
+        chosen = self.associations.get(source, path)
+        if name_parts(path) is None or (classify(path) is not None and not is_head(path)):
+            return None
+        if (root := self.roots.get(source)) is not None:
+            # only a path the scan gave is looked at on the disk
+            if chosen is None and path not in {p for p, _ in self.stats.ignored.get(source, ())}:
+                return None
+            try:
+                size, mtime_ns = stat_of(root, path)
+            except OSError:
+                return None  # gone, or a part of it is missing
+            own = own_identity(root, path, size, mtime_ns, shop=source)
+            return Ignored(source, path, size, mtime_ns, "id") if chosen is not None or own is None else None
+        entry = self._unnamed_files.get(source, {}).get(path)
+        if entry is not None:
+            why = shop_headers.why(source, path, entry.size, entry.mtime_ns)
+            return Ignored(source, path, entry.size, entry.mtime_ns, why or "id")
+        if chosen is not None and source in self.shops and (source, path) not in self.away:
+            return Ignored(source, path, chosen.size, chosen.mtime_ns, "id")
+        return None
+
+    def chosen_files(self) -> list[tuple[associations.Association, str]]:
+        """The games chosen by hand, each with where it stands: `against` (the file says another), `away` (its source
+        does not list it now), `waiting` (to be read or hashed) or `served`."""
+        hashed = {(r.source, r.path) for r in self.index.hashed()}
+        found = []
+        for one in self.associations.all():
+            key = (one.source, one.path)
+            known = one.source in self.roots or one.source in self.shops
+            state = "served" if key in hashed else "waiting"
+            if one.against:
+                state = "against"
+            elif not known or key in self.away:
+                state = "away"
+            found.append((one, state))
+        return found
+
+    def says(self, file: Ignored, app_id: str, version: int) -> str:
+        """What the header of a file says against being this version of this application; empty when nothing does."""
+        root = self.roots.get(file.source)
+        one = associations.Association(file.source, file.path, file.size, file.mtime_ns, app_id, version)
+        own = own_identity(root, file.path, file.size, file.mtime_ns, shop=file.source)
+        facts = known_facts(root, file.path, file.size, file.mtime_ns, shop=file.source)
+        return associations.against(one, own, facts)
+
+    def associate(self, file: Ignored, app_id: str, version: int, name: str, actor: str = "") -> None:
+        """Serve this file as the application a person says it is. Raises `OSError` when that cannot be kept."""
+        before = self.associations.get(file.source, file.path)
+        row = self._row(file.source, file.path)
+        same = row is not None and (row.size, row.mtime_ns) == (file.size, file.mtime_ns)
+        one = associations.Association(
+            file.source,
+            file.path,
+            file.size,
+            file.mtime_ns,
+            app_id,
+            version,
+            name[: associations.MAX_NAME],
+            sha256=row.sha256 if row is not None and same else None,
+        )
+        self.associations.put(one)
+        what = "changed to " if before is not None else ""
+        log.info("source %s: a file was associated by hand with %s v%d", file.source, app_id, version)
+        log.debug("source %s: the file associated with %s is %s", file.source, app_id, file.path)
+        self.history.event(
+            "associated", one.identity.title_id, f"{file.source}: {what}{app_id} v{version}", actor=actor
+        )
+        self.stats.ignored[file.source] = [f for f in self.stats.ignored.get(file.source, ()) if f[0] != file.path]
+        self.stats.left_out[file.source] = [f for f in self.stats.left_out.get(file.source, ()) if f.key != file.path]
+        self._unnamed_files.get(file.source, {}).pop(file.path, None)
+        self._read_again(file.source)
+
+    def dissociate(self, source: str, path: str, actor: str = "") -> bool:
+        """Forget which game a person said a file is; False when nobody said it. Raises `OSError` as `associate`."""
+        one = self.associations.remove(source, path)
+        if one is None:
+            return False
+        self.away.discard((source, path))
+        log.info("source %s: the association of a file with %s was removed", source, one.app_id)
+        self.history.event("association_removed", one.identity.title_id, f"{source}: {one.app_id}", actor=actor)
+        self._read_again(source)
+        return True
+
+    def _read_again(self, source: str) -> None:
+        self.browser.forget()
+        if source in self.shops:
+            self.source_changed(source)
+        else:
+            self._scanned_at = None
+            self.wake()
+
+    def _row(self, source: str, path: str) -> Row | None:
+        return next((r for r in self.index.rows(source) if r.path == path), None)
+
+    def _check_associations(self, source: str, seen: dict[str, tuple[int, int]]) -> None:
+        """Hold the choices of a source against its files as they are now, (size, date) by path. One whose file was
+        replaced is dropped; one its file contradicts is told to the journal, once; one whose file is not there is
+        kept, in case it comes back."""
+        chosen = self.associations.all(source)
+        if not chosen:
+            return
+        hashes = {r.path: r for r in self.index.rows(source)}
+        root = self.roots.get(source)
+        for one in chosen:
+            key = (source, one.path)
+            if one.path not in seen:
+                self.away.add(key)
+                continue
+            self.away.discard(key)
+            size, mtime_ns = seen[one.path]
+            row = hashes.get(one.path)
+            sha256 = row.sha256 if row is not None and one.fits(row.size, row.mtime_ns) else None
+            try:
+                if not one.fits(size, mtime_ns) or (one.sha256 and sha256 and one.sha256 != sha256):
+                    if not self.associations.swap(one, None):
+                        continue
+                    log.info("source %s: a file chosen as %s was replaced: the choice is dropped", source, one.app_id)
+                    self.history.event("association_lost", one.identity.title_id, f"{source}: {one.app_id}")
+                    self._read_again(source)
+                    continue
+                own = own_identity(root, one.path, size, mtime_ns, shop=source)
+                said = associations.against(one, own, known_facts(root, one.path, size, mtime_ns, shop=source))
+                if said and said != one.against:
+                    log.warning("source %s: a file chosen as %s says it is %s", source, one.app_id, said)
+                    self.history.event(
+                        "association_conflict", one.identity.title_id, f"{source}: {one.app_id}, the file says {said}"
+                    )
+                if (said, sha256 or one.sha256) != (one.against, one.sha256):
+                    self.associations.swap(one, replace(one, against=said, sha256=sha256 or one.sha256))
+            except OSError as error:
+                log.warning("%s cannot be written: %s", self.associations.path.name, error.strerror or error)
+
+    def _check_folder(self, source: str, root: Path) -> None:
+        seen: dict[str, tuple[int, int]] = {}
+        for one in self.associations.all(source):
+            try:
+                seen[one.path] = stat_of(root, one.path)
+            except OSError:
+                continue
+        self._check_associations(source, seen)
 
     def read_headers(self, source: str) -> int:
         """Read the headers of a shop's files that nothing identifies, one at a time and for `HEADERS_FOR` seconds at
@@ -582,7 +771,7 @@ class Runtime:
             skipped: list[tuple[str, int]] = []
             nups: list[tuple[str, int, int]] = []
             try:
-                result = self.index.sync(source, scan_packages(root, skipped, nups))
+                result = self.index.sync(source, scan_packages(root, skipped, nups, source))
                 self.stats.ignored[source] = skipped
                 self.stats.nups[source] = [
                     (path, size, self._nup(source, root, path, size, ns)) for path, size, ns in nups
@@ -597,6 +786,7 @@ class Runtime:
             except OSError:
                 state.free = None
             self._note(source, result)
+            self._check_folder(source, root)
         waiting = {(row.source, row.path): row for row in self.index.pending(batch)}
         began = time.monotonic()
 

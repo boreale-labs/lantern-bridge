@@ -134,6 +134,11 @@ def identity_of(source: str, path: str, size: int, mtime_ns: int) -> Identity | 
     return _judge(path, facts)[0] if known else None
 
 
+def facts_of(source: str, path: str, size: int, mtime_ns: int) -> Facts | None:
+    """What was read of the header of a file, whether or not it says which game it is."""
+    return _kept(source, path, size, mtime_ns)[1]
+
+
 def why(source: str, path: str, size: int, mtime_ns: int) -> str:
     """Why `identity_of` says nothing of this file."""
     known, facts = _kept(source, path, size, mtime_ns)

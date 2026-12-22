@@ -1,16 +1,45 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Ignored files") }}{% endblock %}
 {% block body %}
+{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
 <p class="crumb"><a href="/admin/library">← {{ _("Library") }}</a></p>
 <h1>{{ _("Ignored files") }}</h1>
-<p class="lede">{{ _("Files the library leaves out, and why. A package with no title id joins it at the next scan once it is renamed as Name [0100ABCD00010000][v0].nsp.") }}</p>
+{% set may_choose = can("/admin/library/ignored/file") and not locked %}
+<p class="lede">{{ _("Files the library leaves out, and why. A package with no title id joins it at the next scan once it is renamed as Name [0100ABCD00010000][v0].nsp.") }}{% if may_choose %} {{ _("Or say here which game it is: the file is left as it is.") }}{% endif %}</p>
+{% if locked %}<p class="error" role="alert">{{ _("The file of the games chosen by hand cannot be used: it is damaged, or a newer bridge wrote it. It is left as it is, and those files are ignored until then.") }}</p>{% endif %}
+{% macro link(source, path) %}/admin/library/ignored/file?{{ {"source": source, "path": path} | urlencode }}{% endmacro %}
+{% if chosen %}
+<h2 id="chosen">{{ _("Chosen by hand") }} <span class="pill">{{ chosen | length }}</span></h2>
+<ul class="filelist">
+  {% for c in chosen %}
+  <li class="filerow">
+    <div class="fmain">
+      <strong>{% if c.listed %}<a href="/admin/library/{{ c.game.title_id }}">{{ c.name }}</a>{% else %}{{ c.name }}{% endif %}</strong>
+      <span class="dim small fname"><code>{{ c.one.path.rsplit("#", 1)[-1] }}</code></span>
+      {% if c.state == "against" %}<span class="error small">{{ _("The file now says it is {id}. The choice is not used: remove it, or choose again.", id=c.one.against) }}</span>{% endif %}
+    </div>
+    <div class="fmeta">
+      <span class="badge">{{ {"base": _("Game"), "update": _("Update"), "dlc": "DLC"}[c.game.type] }}{% if c.game.type == "update" %} v{{ c.one.version }}{% endif %}</span>
+      <code class="small">{{ c.one.app_id }}</code>
+      <span class="dim">{{ c.one.source }}</span>
+      {% if c.state == "served" %}<span class="pill ok">{{ _("hashed") }}</span>{% elif c.state == "waiting" %}<span class="pill wait">{{ _("waiting") }}</span>{% elif c.state == "away" %}<span class="pill">{{ _("file not found") }}</span>{% else %}<span class="pill bad">{{ _("contradicted") }}</span>{% endif %}
+    </div>
+    {% if may_choose %}<div class="factions">
+      {% if c.state != "away" %}<a class="button ghost small" href="{{ link(c.one.source, c.one.path) }}">{{ _("Choose again") }}</a>{% endif %}
+      <form method="post" action="/admin/library/ignored/forget"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="source" value="{{ c.one.source }}"><input type="hidden" name="path" value="{{ c.one.path }}"><button class="ghost small" data-confirm="{{ _('Forget this choice? The file leaves the library, unless it says itself which game it is.') }}">{{ _("Remove") }}</button></form>
+    </div>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+<h2>{{ _("Ignored") }} <span class="pill">{{ files | length }}</span></h2>
+{% endif %}
 <div class="scroll"><table>
-  <thead><tr><th>{{ _("File") }}</th><th>{{ _("Source") }}</th><th>{{ _("Size") }}</th><th>{{ _("Why") }}</th></tr></thead>
+  <thead><tr><th>{{ _("File") }}</th><th>{{ _("Source") }}</th><th>{{ _("Size") }}</th><th>{{ _("Why") }}</th>{% if may_choose %}<th></th>{% endif %}</tr></thead>
   <tbody>
-  {% for source, path, size, why, detail in files %}
-  <tr><td><code>{{ path }}</code></td><td>{{ source }}</td><td>{{ size | size }}</td><td>{% if why == "unread" and path.lower().endswith(".nup") %}{{ _("Its header is about to be read") }}{% else %}{{ {"id": _("No title id in the name"), "unread": _("No title id in the name; its header is about to be read"), "silent": _("Neither its name nor its header says which game it is"), "several": _("Several packages in one file, and no title id in the name"), "odd": _("No title id in the name, and its header is damaged or contradicts itself"), "version": _("An update whose version is not known: add it to the name, as [v65536]"), "gap": _("A part of it is missing"), "parts": _("Cut in parts: only a folder source reads it"), "archive": _("An archive: take the package out of it"), "homebrew": _("A homebrew app, not a game package"), "missing": _("RomM no longer finds it on its disk"), "nup": _("Not a valid NUP file")}[why] }}{% if detail %}: {{ detail }}{% endif %}{% endif %}</td></tr>
+  {% for source, path, size, why, detail, key in files %}
+  <tr><td><code>{{ path }}</code></td><td>{{ source }}</td><td>{{ size | size }}</td><td>{% include "_why.html" %}</td>{% if may_choose %}<td>{% if key %}<a class="button ghost small" href="{{ link(source, key) }}">{{ _("Choose the game") }}</a>{% endif %}</td>{% endif %}</tr>
   {% else %}
-  <tr><td colspan="4">{{ _("Every package is in the library.") }}</td></tr>
+  <tr><td colspan="{{ 5 if may_choose else 4 }}">{{ _("Every package is in the library.") }}</td></tr>
   {% endfor %}
   </tbody>
 </table></div>

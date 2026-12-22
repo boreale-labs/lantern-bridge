@@ -264,7 +264,12 @@ Een spel zonder titel-id in de naam wordt herkend aan de header van het pakket,
 die de bridge met een paar kleine verzoeken leest (RomM noteert elk ervan als
 download). Dat geldt voor elke winkel en vraagt geen sleutel. Een cartridgedump
 (XCI) en een pakket zonder ticket zeggen meestal niet welk spel het is: zet
-`[titel-id]` in de naam.
+`[titel-id]` in de naam. Of kies als beheerder *Het spel kiezen* onder
+*Bibliotheek › Genegeerde bestanden*: zoek het op naam of typ de id, en geef
+aan of het bestand het spel, een update of een DLC is. Het bestand wordt niet
+gewijzigd. De keuze geldt tot u haar verwijdert of het bestand wordt vervangen,
+wordt niet gebruikt als het bestand zelf een ander spel blijkt te noemen, en
+zit in de back-up.
 
 De bridge neemt ook over wat u in RomM voor elk spel koos: naam, tekst, genres,
 uitgever, datum, cover, schermafbeeldingen en leeftijdsclassificaties. Die gaan

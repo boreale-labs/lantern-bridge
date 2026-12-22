@@ -276,7 +276,13 @@ Ein Spiel ohne Titel-ID im Namen wird am Kopf seines Pakets erkannt, den die
 Bridge mit wenigen kleinen Anfragen liest (RomM vermerkt jede als Download).
 Das gilt für jeden Shop und braucht keinen Schlüssel. Ein Modul-Abbild (XCI)
 und ein Paket ohne Ticket sagen meist nicht, welches Spiel sie sind: Ergänzen
-Sie `[Titel-ID]` im Namen.
+Sie `[Titel-ID]` im Namen. Oder wählen Sie als Administrator unter *Bibliothek
+› Ignorierte Dateien* die Schaltfläche *Spiel wählen*: Suchen Sie das Spiel
+nach seinem Namen oder geben Sie seine ID ein, und geben Sie an, ob die Datei
+das Spiel, ein Update oder ein DLC ist. Die Datei wird nicht geändert. Die Wahl
+gilt, bis Sie sie entfernen oder die Datei ersetzt wird, wird nicht verwendet,
+wenn die Datei selbst ein anderes Spiel nennt, und ist in der Sicherung
+enthalten.
 
 Die Bridge übernimmt auch, was Sie in RomM für jedes Spiel gewählt haben: Name,
 Text, Genres, Publisher, Datum, Cover, Screenshots und Altersfreigaben. Diese
