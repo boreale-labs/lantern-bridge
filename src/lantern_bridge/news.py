@@ -61,6 +61,14 @@ NEWS = (
         "Telemetry",
         lambda config: config.telemetry.enabled and config.telemetry.history,
     ),
+    New(
+        "rich_messages",
+        "New: your messages can have a heading, lists, an image and buttons, and ask for an answer. It is on; an app "
+        "that does not know them shows the text. You can turn it off in the settings.",
+        "/admin/messages",
+        "Messages",
+        lambda config: config.messages.enabled and config.messages.rich,
+    ),
 )
 
 

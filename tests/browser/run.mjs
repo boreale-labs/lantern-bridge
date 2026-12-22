@@ -642,6 +642,49 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
   });
 }
 
+for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
+  await test(`${label}: a message is written with its image and its buttons, previewed, and sent`, size, async (page) => {
+    const refused = [];
+    page.on("console", (line) => line.type() === "error" && line.text().includes("blob:") && refused.push(line.text()));
+    await page.goto(`${BASE}/messages`);
+    const words = `Composer ${label}`;
+    await page.fill("[name=title]", words);
+    const text = page.locator("[name=body]");
+    await text.fill("Read this");
+    await text.selectText();
+    await page.getByRole("button", { name: "Bold" }).click();
+    assert.equal(await text.inputValue(), "**Read this**");
+    // a photo larger than what a message holds: the page redraws it
+    const photo = await page.evaluate(() => {
+      const canvas = Object.assign(document.createElement("canvas"), { width: 3000, height: 1500 });
+      const pen = canvas.getContext("2d");
+      for (let x = 0; x < 3000; x += 10) (pen.fillStyle = `hsl(${x % 360} 60% 50%)`), pen.fillRect(x, 0, 10, 1500);
+      return canvas.toDataURL("image/png").split(",")[1];
+    });
+    await page.locator("[data-image]").setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: Buffer.from(photo, "base64") });
+    await page.waitForFunction(() => document.querySelector("[data-image-data]").value.length > 100);
+    await page.locator("[data-more]").click();
+    await page.selectOption("[name=action1]", "answer");
+    assert.ok(await page.locator("[name=action1_answer]").isVisible() && !(await page.locator("[name=action1_link]").isVisible()));
+    await page.fill("[name=action1_answer]", "Done / Later");
+    const preview = page.locator("[data-preview]");
+    await preview.getByText("Later").waitFor();
+    assert.ok((await preview.innerText()).includes(words));
+    assert.equal(await preview.locator("strong", { hasText: "Read this" }).count(), 1);
+    assert.ok(await noSideScroll(page), "the form scrolls sideways");
+    await page.getByRole("button", { name: "Send to everyone" }).click();
+    await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
+    await page.waitForURL(/m=/);
+    const image = page.locator("main img[src*='/messages/image/']").first();
+    await image.scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => document.querySelector("main img[src*='/messages/image/']").naturalWidth > 0);
+    assert.deepEqual(await image.evaluate((node) => [node.naturalWidth, node.naturalHeight]), [1280, 640]);
+    assert.ok((await page.locator("main").innerText()).includes(words));
+    assert.ok(await noSideScroll(page), "the page scrolls sideways once it is sent");
+    assert.deepEqual(refused, []);
+  });
+}
+
 await browser.close();
 server.kill();
 process.exit(failed ? 1 : 0);

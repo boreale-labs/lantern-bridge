@@ -386,6 +386,14 @@ fuente, su primera lectura y su primera vinculación. Después:
   todas las cuentas. Los administradores y el propietario leen estas
   conversaciones; los gestores y los operadores de solo lectura, no. Cada
   cuenta solo ve la suya.
+- **Más que texto.** Un mensaje puede tener un título, palabras en negrita,
+  listas, una imagen y una prioridad, y mostrarse como una línea, un banner o
+  un cartel. Hasta tres botones abren un juego, una actualización, un
+  homebrew, una pantalla de la aplicación o un enlace, o hacen una pregunta:
+  *Mensajes* cuenta entonces las respuestas y dice quién las dio. Una vista
+  previa muestra el resultado antes de enviarlo. Una aplicación que no sabe
+  mostrar todo esto muestra el texto. `rich = false` en `[messages]` lo
+  desactiva.
 - **Quién puede escribir.** Una cuenta nueva con el perfil *Completo* o
   *Infantil*. Una cuenta anterior a los mensajes no tiene ese permiso hasta
   que usted la marque en *Mensajes*, y después sus dispositivos tienen que

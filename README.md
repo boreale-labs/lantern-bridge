@@ -32,7 +32,7 @@ A gateway that presents a library which does not speak [Lantern](https://github.
 - #️⃣ **Hashes** — Lantern asks for the SHA-256 of every file. The recommended way is to mount the games read-only in the bridge, which hashes them on disk and serves them itself; a remote mode, slower and documented as a fallback, hashes what it downloads once.
 - 🔐 **Pairing and tokens** — everything the SDK's toolkit does: pairing with a code or a QR code, device-bound tokens, invitations, a rating cap carried by the token.
 - 👤 **Pages for each account** — a person signs in at `/account`, sees their devices and their activity, and approves a new device for themselves, without the administration. A Lantern app can show them the same on the console.
-- 💬 **Messages** — people write to whoever runs the server from their Lantern app or their page, and the administrators answer, or announce something to everyone.
+- 💬 **Messages** — people write to whoever runs the server from their Lantern app or their page, and the administrators answer, or announce something to everyone: with a title, an image, buttons that open a game or a link, and a question whose answers they count.
 - 🗝️ **App backups** — the consoles' apps keep encrypted backups of their own settings and activity here. The bridge cannot read them; it shows who keeps how many, their size and their date.
 - 📊 **Telemetry, with their agreement** — a console can tell you its system, its games, its homebrew and its play time by week. Its app asks first, and the person sees, stops and erases what was sent. If they choose it, the bridge also keeps the history of what changed.
 - 🖥️ **A small web interface** — status of the sources and of the hashing queue, devices to approve, live logs, configuration.
@@ -346,9 +346,11 @@ The access of each account (a hashed password or the provider's identifier) is i
 
 **Messages.** An account and whoever runs the server write to each other (Lantern spec § 5.9): the person from their Lantern app or `/account/messages`, the administrators from *Messages*. There an administrator reads each conversation, answers, says that there is *Nothing to answer*, or announces something to every account, for a day, a week, a month or as long as it is kept. An account sees its own conversation only; a manager and a read-only operator see none, but the overview's count of those that wait.
 
+- **What an administrator sends can be more than a text.** A title, bold words and lists (marks in the text: `# `, `**…**`, `- `), an image, a priority (*Quiet*: in no count and no alert), how the apps show it (a line, a banner or a poster, these two until a date), and up to three buttons: a game, an update or a homebrew this server offers, a screen of the app, an `https` link, or a question with two to four answers. A preview shows the message as you write it. *Messages* counts the answers and says who gave each; a person can change theirs, from the app or their page, where the buttons for the apps alone are not shown. The text is always sent too, for an app that shows nothing else, and the server names to each app only what it has on. `rich = false` turns all of it off: the form is then a text and its priority.
+- **An image is redrawn by the browser** before it is sent (at most 1280 × 720 and 512 KiB, so what a photo says of its place is gone); without scripts, choose a PNG or a JPEG that already fits. The bridge keeps it as long as a message shows it, and only those who have that message can read it.
 - **The right to write is given, never gained.** New accounts of the presets *Full* and *Child* have it. *Messages* lists the accounts without it, and gives it to those you tick (a line of the journal for each). It works at once on their page; a device already paired keeps the rights it was paired with, and has to pair again. An invitation made before keeps its rights too.
 - A message a person writes is a `message` line of the journal (the account and the device), sent to the notifications, to *Alerts on this device* and to MQTT's `event`; the text never is. Several in a row are told once in ten minutes, until somebody answers. What an administrator sends is a `message_sent` line.
-- They are in `messages.sqlite3`, and what was settled without an answer in `messages-handled.json`, both for the bridge's user only. A message is erased after `days`, and with its account. Neither file is in the backup. The text is not encrypted: nobody should write a password there, and the page says so.
+- They are in `messages.sqlite3`, their images too, and what was settled without an answer in `messages-handled.json`, both for the bridge's user only. A message is erased after `days`, and with its account. Neither file is in the backup. The text is not encrypted: nobody should write a password there, and the page says so.
 
 ```toml
 [messages]
@@ -357,6 +359,7 @@ days = 90          # 1 to 365
 kept = 500         # in each conversation, and as many announcements (1 to 5000)
 per_minute = 10    # what one account may write, all its devices together (1 to 60)
 per_day = 100      # (1 to 1000)
+rich = true        # false: what an administrator sends is a text and its priority, nothing more
 ```
 
 **App backups.** A Lantern app may keep backups of its own data on the server (Lantern spec § 9.5): its settings, what it recorded. The app encrypts them on the console, and the bridge never has the key: it knows which app, which console, when and how large, and nothing more. The person turns it on in their app, and sees and erases what is kept at `/account/app-backups`. *App backups*, in the administration, shows how many each account keeps, their size and the date of the last one.

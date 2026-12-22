@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Messages") }}{% endblock %}
 {% block body %}
+{% import "_message.html" as show with context %}
 <h1>{{ _("Messages") }}</h1>
 <p class="lede">{{ _("What people write to you from their Lantern app or their own page. Each conversation is between one account and the administrators; accounts never see each other's.") }}</p>
 {% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
@@ -29,7 +30,7 @@
 {% if announcements %}
 <h2>{{ _("Announcements") }}</h2>
 <ol class="talk">{% for m in announcements %}
-  <li{% if m.level == 'important' %} class="important"{% endif %}><p class="who">{% if m.author %}<bdi>{{ m.author }}</bdi> · {% endif %}{{ m.created | stamp }}{% if m.level == "important" %} <span class="pill wait">{{ _("important") }}</span>{% endif %}{% if m.expires %} · {{ _("until") }} {{ m.expires | stamp }}{% endif %}</p><p class="body" dir="auto">{{ m.body }}</p></li>{% endfor %}
+  <li{% if m.level == 'important' %} class="important"{% endif %}><p class="who">{% if m.author %}<bdi>{{ m.author }}</bdi> · {% endif %}{{ m.created | stamp }}{% if m.level == "important" %} <span class="pill wait">{{ _("important") }}</span>{% elif m.level == "quiet" %} <span class="pill">{{ _("quiet") }}</span>{% endif %}{% if m.expires %} · {{ _("until") }} {{ m.expires | stamp }}{% endif %}</p>{{ show.content(m, "/admin") }}{{ show.inert(buttons(m)) }}{{ show.answered(answers(m)) }}</li>{% endfor %}
 </ol>
 {% endif %}
 {% endif %}

@@ -32,12 +32,12 @@ from lantern.server.pairing import Limiter, Pending
 from lantern.telemetry import SECTIONS
 from markupsafe import Markup
 
-from lantern_bridge import console_history, tls
+from lantern_bridge import composer, console_history, tls
 from lantern_bridge.account import export
 from lantern_bridge.account.diary import Line
 from lantern_bridge.account.store import SESSION_SECONDS, PeopleStore, PersonSession
 from lantern_bridge.accounts import BridgeAccounts
-from lantern_bridge.admin import _HEADERS, _STATIC, Admin, is_loopback, pair_code, signin
+from lantern_bridge.admin import _HEADERS, _STATIC, Admin, is_loopback, pair_code, picture, signin
 from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
 from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, flag
 from lantern_bridge.app_backups import app_names
@@ -85,6 +85,7 @@ _DONE = {
     "paired": "Approved: the device connects by itself in a few seconds.",
     "refused": "Refused: the device was told.",
     "message_sent": "Message sent.",
+    "message_answered": "Your answer is sent.",
     "message_removed": "The message is removed from your view.",
     "erased": "Your activity was erased.",
     "backup_erased": "The backup was erased.",
@@ -218,7 +219,14 @@ class Space:
         """How many messages the account has not read; None when the pages have nothing to say of messages."""
         if self.runtime.messages is None:
             return None
-        return self.lantern.message_counts(user.name)[1] if self.may_write(user) else 0
+        if not self.may_write(user):
+            return 0
+        read = self.runtime.messages.read_up_to(user.name)
+        quiet = self.lantern.message_parts.quiet  # what an administrator wrote as quiet counts for nothing
+        return sum(
+            m.sender == "server" and m.seq > read and not (quiet and m.level == "quiet")
+            for m in self.lantern.messages_of(user.name)
+        )
 
     def keeps(self, user: User) -> bool:
         """Whether the pages speak of the apps' backups: the server takes them, or this account still has some."""
@@ -744,6 +752,14 @@ def mount(app: FastAPI, space: Space) -> None:
         user, cursor = who[1], request.query_params.get("c", "")
         if space.runtime.messages is None:
             raise HTTPException(404)
+        t = admin.tr(request)
+
+        def own_buttons(message: dict[str, Any]) -> list[dict[str, Any]]:
+            """The buttons these pages have: an answer, a link, the screens that are pages here too. A game or a
+            homebrew opens in the Lantern app alone."""
+            shown = composer.shown_actions(message.get("actions", ()), t, admin.shelf())
+            return [a for a in shown if a["kind"] in ("answer", "link") or a.get("screen") in composer.OWN_SCREENS]
+
         page: dict[str, Any] = {"items": [], "next": None, "unread": 0}
         if space.may_write(user):
             desk = Desk.of(space.lantern, user.name, user.scopes, user.rating_cap)
@@ -758,6 +774,8 @@ def mount(app: FastAPI, space: Space) -> None:
             active="messages",
             open=space.may_write(user),
             page=page,
+            buttons=own_buttons,
+            words=composer,
             body=body,
             size=space.lantern.message_limits.size,
             days=space.config.messages.days,
@@ -785,6 +803,29 @@ def mount(app: FastAPI, space: Space) -> None:
                 request, who, problem.status, admin.tr(request)(refusal(problem)), fields.get("body", "")
             )
         return redirect("/messages?m=message_sent")
+
+    @router.post("/messages/{message_id}/answer")
+    async def answer_message(message_id: str, request: Request) -> Response:
+        who, fields, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        user = who[1]
+        if not space.may_write(user):
+            return messages_page(request, who, 403)
+        desk = Desk.of(space.lantern, user.name, user.scopes, user.rating_cap)
+        if not desk.answer(message_id, fields.get("choice", "")):
+            said = admin.tr(request)("This answer was not taken: the message may have changed or be gone.")
+            return messages_page(request, who, 400, said)
+        return redirect("/messages?m=message_answered")
+
+    @router.get("/messages/image/{sha256}")
+    async def message_image(sha256: str, request: Request) -> Response:
+        who, _, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        user = who[1]
+        desk = Desk.of(space.lantern, user.name, user.scopes, user.rating_cap)
+        return picture(desk.image(sha256) if space.may_write(user) else None)
 
     @router.post("/messages/{message_id}/remove")
     async def remove_message(message_id: str, request: Request) -> Response:

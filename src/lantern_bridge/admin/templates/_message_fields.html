@@ -1,8 +1,86 @@
-  <label>{{ _("Message") }} <textarea name="body" rows="4" maxlength="{{ size }}" dir="auto" required>{{ body }}</textarea></label>
-  <div class="form-grid msg-options">
-    <label>{{ _("Signed (optional)") }} <input name="author" maxlength="64" autocomplete="off"></label>
+{# The form that writes a message. Each part is there only while the server offers it. #}
+{% macro options() %}
+    <label>{{ _("Signed (optional)") }} <input name="author" maxlength="64" autocomplete="off" value="{{ form.author }}"></label>
     <label>{{ _("Shown for") }}
-      <select name="days"><option value="">{{ _("as long as it is kept") }}</option><option value="1">{{ _("1 day") }}</option><option value="7">{{ _("7 days") }}</option><option value="30">{{ _("30 days") }}</option></select>
+      <select name="days">{% for value, name in [("", _("as long as it is kept")), ("1", _("1 day")), ("7", _("7 days")), ("30", _("30 days"))] %}<option value="{{ value }}"{% if form.days == value %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
     </label>
-    <label class="check"><input type="checkbox" name="important"> {{ _("Important") }}</label>
+{% endmacro %}
+{% macro writing() %}
+      <div class="marks" role="group" aria-label="{{ _('Formatting') }}" data-marks hidden>
+        <button type="button" class="ghost" data-mark="bold" aria-label="{{ _('Bold') }}"><strong aria-hidden="true">B</strong></button>
+        <button type="button" class="ghost" data-mark="heading">{{ _("Heading") }}</button>
+        <button type="button" class="ghost" data-mark="list">{{ _("List") }}</button>
+      </div>
+      <label>{{ _("Message") }} <textarea name="body" rows="7" maxlength="{{ size }}" dir="auto" required>{{ form.body }}</textarea></label>
+      <p class="dim small">{{ _("**bold**, # before a heading, - before each item of a list.") }}</p>
+{% endmacro %}
+{% macro additions() %}
+      {% if offered.image %}
+      <input type="hidden" name="image" value="{{ form.image }}">
+      <input type="hidden" name="image_data" data-image-data>
+      <div data-image-field{% if not form.image %} hidden{% endif %}>
+        <label data-image-pick hidden>{{ _("Image (optional)") }} <input type="file" form="" accept="image/png,image/jpeg,image/webp" data-image data-failed="{{ _('This image cannot be used: choose a PNG or a JPEG that is not animated.') }}"></label>
+        <p class="error small" role="alert" data-image-error hidden></p>
+        <div class="picked" data-image-now{% if not form.image %} hidden{% endif %}>{% if form.image %}<img src="/admin/messages/image/{{ form.image }}" alt="">{% endif %}<canvas hidden aria-hidden="true"></canvas>
+          <label class="check"><input type="checkbox" name="no_image"> {{ _("Send it without the image") }}</label></div>
+      </div>
+      {% endif %}
+      {% if offered.actions %}
+      <fieldset class="buttons"><legend>{{ _("Buttons (3 at most)") }}</legend>
+        {% for n in range(1, 4) %}{% set kind = form["action%d" % n] %}
+        <div class="row" data-button>
+          <select name="action{{ n }}" aria-label="{{ _('Button {n}', n=n) }}"><option value="">{{ _("No button") }}</option>{% for k, name in words.ACTION_NAMES.items() if k in offered.actions %}<option value="{{ k }}"{% if kind == k %} selected{% endif %}>{{ _(name) }}</option>{% endfor %}</select>
+          <div class="needs">
+          {% for k in offered.actions %}{% set field = "action%d_%s" % (n, k) %}
+          {% if k == "open_screen" %}<select name="{{ field }}" data-for="{{ k }}" aria-label="{{ _('Screen') }}">{% for s, name in words.SCREEN_NAMES.items() %}<option value="{{ s }}"{% if form[field] == s %} selected{% endif %}>{{ _(name) }}</option>{% endfor %}</select>
+          {% else %}<input name="{{ field }}" data-for="{{ k }}" dir="auto" maxlength="{{ 512 if k == 'link' else 400 }}" autocomplete="off" value="{{ form[field] }}" {% if k == "answer" %}placeholder="{{ _('Done / Later / I need help') }}" aria-label="{{ _('Answers, with a / between them') }}"{% elif k == "link" %}type="url" placeholder="https://" aria-label="{{ _('Address of the link') }}"{% elif k == "open_homebrew" %}list="found-{{ n }}" data-find placeholder="{{ _('Type the name of a homebrew') }}" aria-label="{{ _('Homebrew') }}"{% else %}list="found-{{ n }}" data-find placeholder="{{ _('Type the name of a game') }}" aria-label="{{ _('Game') }}"{% endif %}>{% endif %}{% endfor %}
+          {% if "link" in offered.actions %}<input name="action{{ n }}_label" data-for="link" dir="auto" maxlength="80" autocomplete="off" value="{{ form['action%d_label' % n] }}" placeholder="{{ _('Words of the button (optional)') }}" aria-label="{{ _('Words of the button (optional)') }}">{% endif %}
+          <datalist id="found-{{ n }}"></datalist>
+          </div>
+          <button type="button" class="ghost" data-drop hidden>{{ _("Take off") }}</button>
+        </div>{% endfor %}
+        <button type="button" class="ghost" data-more hidden>+ {{ _("Button") }}</button>
+      </fieldset>
+      {% endif %}
+{% endmacro %}
+{% macro manner() %}
+      <fieldset><legend>{{ _("Priority") }}</legend>
+        {% for value, name in words.LEVEL_NAMES.items() if value in offered.levels %}<label class="check"><input type="radio" name="level" value="{{ value }}"{% if (form.level or "info") == value %} checked{% endif %}> {{ _(name) }}</label>{% endfor %}
+      </fieldset>
+      {% if offered.displays %}
+      <fieldset data-displays><legend>{{ _("Shown at most as") }}</legend>
+        {% for value, name in words.DISPLAY_NAMES.items() if value in offered.displays %}<label class="check"><input type="radio" name="display" value="{{ value }}"{% if (form.display or "brief") == value %} checked{% endif %}> {{ _(name) }}</label>{% endfor %}
+        <p class="dim small">{{ _("Each person sets the most they accept from this server. An app that does not know this shows the text.") }}</p>
+      </fieldset>
+      {% endif %}
+      {{ options() }}
+{% endmacro %}
+{% macro seen() %}
+      <section class="preview" aria-labelledby="preview-title" data-preview hidden><h3 id="preview-title">{{ _("Preview") }}</h3><div class="shown" data-shown></div></section>
+{% endmacro %}
+{% if not offered.rich %}
+  <label>{{ _("Message") }} <textarea name="body" rows="4" maxlength="{{ size }}" dir="auto" required>{{ form.body }}</textarea></label>
+  <div class="form-grid msg-options">
+    {{ options() }}
+    <label class="check"><input type="checkbox" name="important"{% if form.important %} checked{% endif %}> {{ _("Important") }}</label>
   </div>
+{% elif short %}
+  {# an answer in a conversation: the text first, the rest folded away #}
+  <div class="composer short" data-composer>
+    <div class="write">{{ writing() }}</div>
+    <details class="extras"{% if form %} open{% endif %}><summary>{{ _("Image, buttons, priority and end") }}</summary><div>
+      <div class="write">{{ additions() }}</div>
+      <div class="how">{{ manner() }}</div>
+    </div></details>
+    {{ seen() }}
+  </div>
+{% else %}
+  <div class="composer" data-composer>
+    <div class="write">
+      <label>{{ _("Title (optional)") }} <input name="title" maxlength="120" dir="auto" autocomplete="off" value="{{ form.title }}"></label>
+      {{ writing() }}
+      {{ additions() }}
+    </div>
+    <div class="how">{{ manner() }}{{ seen() }}</div>
+  </div>
+{% endif %}

@@ -1,0 +1,11 @@
+{# What a message of the administrators holds: its text or its blocks, its image and its buttons. `base`: where the page
+   finds the images; `answer_to`: where the page's reader answers, for the accounts' own pages. #}
+{% macro runs(all) %}{% for r in all %}{% if r.bold %}<strong>{{ r.text }}</strong>{% else %}{{ r.text }}{% endif %}{% endfor %}{% endmacro %}
+{% macro content(m, base) %}
+{% if m.rich %}<div class="body rich" dir="auto">{% for b in m.rich %}{% if b.kind == "heading" %}<h3>{{ runs(b.runs) }}</h3>{% elif b.kind == "list" %}<ul>{% for i in b["items"] %}<li>{{ runs(i.runs) }}</li>{% endfor %}</ul>{% else %}<p>{{ runs(b.runs) }}</p>{% endif %}{% endfor %}</div>
+{% else %}<p class="body" dir="auto">{{ m.body }}</p>{% endif %}
+{% if m.image %}<img class="msg-image" src="{{ base }}/messages/image/{{ m.image.sha256 }}" alt="" loading="lazy">{% endif %}
+{% endmacro %}
+{% macro inert(buttons) %}{% if buttons %}<p class="msg-buttons">{% for a in buttons %}{% if a.kind == "answer" %}{% for c in a.choices %}<span class="fake">{{ c.label }}</span>{% endfor %}{% else %}<span class="fake">{{ a.text }}{% if a.hint %} <span class="dim small">{{ a.hint }}</span>{% endif %}</span>{% endif %}{% endfor %}</p>{% endif %}{% endmacro %}
+{% macro answered(found) %}{% if found %}<div class="answers"><p class="small muted">{{ _("{n} of {total} answered", n=found.answered, total=found.total) }}</p>
+<ul>{% for r in found.rows %}<li><strong>{{ r.label }}</strong> <span class="count">{{ r.users | length }}</span>{% if r.users %} <span class="small muted">{{ r.users | join(", ") }}</span>{% endif %}</li>{% endfor %}</ul></div>{% endif %}{% endmacro %}

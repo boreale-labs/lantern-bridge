@@ -44,6 +44,7 @@
   </fieldset>
   <fieldset class="group" id="messages"><legend>{{ _("Messages") }}</legend>
   <p><label class="check"><input type="checkbox" name="messages"{% if file.messages.enabled %} checked{% endif %}> {{ _("People write to you from their Lantern app or their own page, and you answer or announce something to everyone") }}</label></p>
+  <p><label class="check"><input type="checkbox" name="messages_rich"{% if file.messages.rich %} checked{% endif %}> {{ _("Your messages may have formatting, an image, buttons, a priority and a way to be shown") }}</label></p>
   <p><label>{{ _("Days a message is kept") }} <input name="message_days" type="number" min="1" max="365" step="1" value="{{ file.messages.days }}" required></label></p>
   </fieldset>
   <fieldset class="group" id="app-backups"><legend>{{ _("App backups") }}</legend>

@@ -138,7 +138,7 @@
   "acc_own_t": "As suas próprias páginas",
   "acc_own_x": "Dê a um jogador uma ligação que serve uma vez: inicia sessão com uma palavra-passe ou com o seu fornecedor, vê os seus dispositivos e os últimos 30 dias de atividade, e aprova ele próprio uma consola nova ao ler o código QR. Nunca vê a administração. Uma aplicação Lantern compatível mostra-lhe o mesmo na consola.",
   "acc_msg_t": "Mensagens nos dois sentidos",
-  "acc_msg_x": "Um jogador escreve-lhe a partir da sua aplicação Lantern ou da sua própria página, e responde a partir da administração ou anuncia algo a todos. As notificações dizem quem escreveu, nunca o quê.",
+  "acc_msg_x": "Um jogador escreve-lhe a partir da sua aplicação Lantern ou da sua própria página, e responde a partir da administração ou anuncia algo a todos. Acrescente um título, uma imagem ou uma pergunta com as suas respostas, e veja quem escolheu o quê. As notificações dizem quem escreveu, nunca o quê.",
   "acc_appbk_t": "Cópias de apps cifradas",
   "acc_appbk_x": "As aplicações das consolas guardam no seu servidor uma cópia das definições e da atividade, cifrada na consola. Vê o tamanho e a data, nunca o conteúdo; o proprietário recupera-a ou apaga-a.",
   "acc_tel_t": "O que as consolas dizem, com acordo",

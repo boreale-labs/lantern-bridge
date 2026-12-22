@@ -398,6 +398,13 @@ source, sa première lecture et son premier jumelage. Ensuite :
   quelque chose à tous les comptes. Les administrateurs et le propriétaire
   lisent ces conversations ; les gestionnaires et les opérateurs en lecture
   seule, non. Chaque compte ne voit que la sienne.
+- **Au-delà du texte.** Un message peut avoir un titre, des mots en gras, des
+  listes, une image et une priorité, et s'afficher en une ligne, en bannière
+  ou en affiche. Jusqu'à trois boutons ouvrent un jeu, une mise à jour, un
+  homebrew, un écran de l'app ou un lien, ou posent une question : *Messages*
+  compte alors les réponses et dit qui les a données. Un aperçu montre le
+  résultat avant l'envoi. Une app qui ne sait pas afficher tout cela montre le
+  texte. `rich = false` dans `[messages]` le désactive.
 - **Qui peut écrire.** Un nouveau compte avec le préréglage *Complet* ou
   *Enfant*. Un compte créé avant les messages n'a pas ce droit tant que vous
   ne l'avez pas coché dans *Messages*, et ses appareils doivent ensuite se

@@ -389,6 +389,13 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   tutti gli account. Gli amministratori e il proprietario leggono queste
   conversazioni; i gestori e gli operatori in sola lettura no. Ogni account
   vede solo la propria.
+- **Oltre al testo.** Un messaggio può avere un titolo, parole in grassetto,
+  elenchi, un'immagine e una priorità, e apparire come una riga, un banner o
+  una locandina. Fino a tre pulsanti aprono un gioco, un aggiornamento, un
+  homebrew, una schermata dell'app o un link, oppure pongono una domanda:
+  *Messaggi* conta allora le risposte e dice chi le ha date. Un'anteprima
+  mostra il risultato prima dell'invio. Un'app che non sa mostrare tutto
+  questo mostra il testo. `rich = false` in `[messages]` lo disattiva.
 - **Chi può scrivere.** Un nuovo account con il profilo *Completo* o
   *Bambino*. Un account creato prima dei messaggi non ha questo permesso
   finché non lo spunta in *Messaggi*, e poi i suoi dispositivi devono essere

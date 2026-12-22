@@ -10,10 +10,13 @@ The games are made up (names and ids), the files are sparse and empty; nothing h
 from __future__ import annotations
 
 import dataclasses
+import math
 import os
+import struct
 import sys
 import tempfile
 import time
+import zlib
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -28,6 +31,7 @@ from lantern.server.app_backups import new_backup_id
 from lantern.server.library import Account
 from lantern.uid import new_uid
 
+from lantern_bridge import composer
 from lantern_bridge.admin import presets
 from lantern_bridge.app import make_app
 from lantern_bridge.config import Config, FolderSource
@@ -128,6 +132,51 @@ def people(app) -> None:  # type: ignore[no-untyped-def]
         )
     lantern.write_message("I put the previous update back: try again tonight.", user="noah", author="Maya")
     lantern.write_message("The server is off on Sunday morning, for a new disk.", everyone=True, level="important")
+    rich_message(app)
+
+
+def snow() -> bytes:
+    """A made-up picture: mountains under the snow, at night."""
+    width, height = 640, 360
+    rows = bytearray()
+    for y in range(height):
+        rows.append(0)
+        for x in range(width):
+            peak = min(abs(x - 200) * 0.9 + 70, abs(x - 470) * 0.75 + 130)
+            ground = 290 + 14 * math.sin(x / 90)
+            if y > ground:
+                rows += bytes((232, 242, 247))
+            elif y > peak:
+                rows += bytes((240, 246, 250) if y < peak + 45 and peak < 150 else (38, 70, 108))
+            else:
+                rows += bytes((24 + y // 6, 38 + y // 4, 78 + y // 3))
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+
+
+def rich_message(app) -> None:  # type: ignore[no-untyped-def]
+    """An announcement with everything a message may hold, and two answers to it."""
+    pages = app.state.admin_pages
+    form = {
+        "title": f"{GAMES[0][0]} has an update",
+        "body": "Before you start it:\n- update **Atmosphère**;\n- then **PlayGuard**.",
+        "days": "7",
+        "level": "info",
+        "display": "poster",
+        "image": pages.lantern.keep_message_image(snow()),
+        "action1": "open_screen",
+        "action1_open_screen": "updates",
+        "action2": "answer",
+        "action2_answer": "Done / Later / I need help",
+    }
+    draft = composer.compose(form, pages.lantern.message_parts, pages.shelf())
+    sent = pages.lantern.write_message(**draft, everyone=True)
+    for user, choice in (("mia", "c3"), ("noah", "c1")):
+        Desk(pages.lantern, Account(scopes=frozenset({"messages"}), name=user)).answer(sent.id, choice)
 
 
 def app_backups(app) -> None:  # type: ignore[no-untyped-def]

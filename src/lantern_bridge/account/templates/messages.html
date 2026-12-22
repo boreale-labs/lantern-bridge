@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Messages") }}{% endblock %}
 {% block body %}
+{% import "shared/_message.html" as show with context %}
 <h1>{{ _("Messages") }}</h1>
 <p class="lede">{{ _("Between you and the people who run this server. Nobody else reads them, but everybody who uses this account does.") }}</p>
 {% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
@@ -19,7 +20,10 @@
   <li class="{{ 'mine' if m.from == 'account' else 'theirs' }}{% if m.level == 'important' %} important{% endif %}">
     <p class="who">{% if m.from == "account" %}{{ _("You") }}{% if m.device %} · <bdi>{{ m.device }}</bdi>{% endif %}{% else %}{% if m.author %}<bdi>{{ m.author }}</bdi>{% else %}{{ _("Administrators") }}{% endif %}{% if m.announcement %} · {{ _("to everyone") }}{% endif %}{% endif %} · {{ m.created | stamp }}{% if m.from == "server" and not m.read %} <span class="pill ok">{{ _("new") }}</span>{% endif %}{% if m.level == "important" %} <span class="pill wait">{{ _("important") }}</span>{% endif %}</p>
     {% if m.subject %}<p class="about small">{{ _("About") }} <bdi>{{ m.subject.name or m.subject.title_id or m.subject.homebrew }}</bdi></p>{% endif %}
-    <p class="body" dir="auto">{{ m.body }}</p>
+    {{ show.content(m, "/account") }}
+    {% if m.from == "server" %}{% for a in buttons(m) %}{% if a.kind == "answer" %}<form method="post" action="/account/messages/{{ m.id }}/answer" class="msg-buttons"><input type="hidden" name="csrf" value="{{ session.csrf }}">{% for c in a.choices %}<button name="choice" value="{{ c.id }}"{% if a.chosen != c.id %} class="ghost"{% endif %} aria-pressed="{{ 'true' if a.chosen == c.id else 'false' }}">{{ c.label }}</button>{% endfor %}{% if a.chosen %}<span class="small muted">{{ _("You can change your answer.") }}</span>{% endif %}</form>
+    {% elif a.kind == "link" %}<p class="msg-buttons"><a class="button ghost" href="{{ a.url }}" rel="noreferrer noopener" target="_blank">{{ a.text }}</a> <span class="small muted">{{ a.hint }}</span></p>
+    {% else %}<p class="msg-buttons"><a class="button ghost" href="{{ words.OWN_SCREENS[a.screen] }}">{{ a.text }}</a></p>{% endif %}{% endfor %}{% endif %}
     <form method="post" action="/account/messages/{{ m.id }}/remove"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="link small" data-confirm="{{ _('Remove this message from your view? The administrators keep it.') }}">{{ _("Remove") }}</button></form>
   </li>{% else %}<li class="none">{{ _("No message yet.") }}</li>{% endfor %}
 </ol>
