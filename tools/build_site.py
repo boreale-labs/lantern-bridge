@@ -81,10 +81,7 @@ def page_footer(language: str, catalog: dict, root: str) -> str:
 
 def diagram(catalog: dict) -> str:
     """Sources, the Bridge, the clients: three boxes joined by arrows, in HTML so that the words are the catalog's."""
-    names = "".join(
-        f"<li>{catalog[key]}</li>"
-        for key in ("bridge_src_folders_t", "bridge_src_tinfoil_t", "bridge_src_ownfoil_t", "bridge_src_aerofoil_t")
-    )
+    names = "".join(f"<li>{catalog[key]}</li>" for key in (f"bridge_src_{source}_t" for source in COMPAT_COLUMNS))
     return (
         f'<figure class="flow-bridge" role="group" aria-label="{html.escape(catalog["diag_alt"], quote=True)}">'
         f'<div class="fb-box"><p class="fb-title">{catalog["diag_sources"]}</p><ul>{names}</ul></div>'
@@ -95,17 +92,17 @@ def diagram(catalog: dict) -> str:
     )
 
 
-# What each kind of source gives the library, by feature (README.md, "A Tinfoil shop / An Ownfoil / An AeroFoil as a
-# source"): 1 where the source does it. The order of the columns is bridge_src_*_t's.
-COMPAT_COLUMNS = ("folders", "tinfoil", "ownfoil", "aerofoil")
+# What each kind of source gives the library, by feature (README.md, "A Tinfoil shop / An Ownfoil / An AeroFoil / A RomM
+# as a source"): 1 where the source does it. The order of the columns is bridge_src_*_t's.
+COMPAT_COLUMNS = ("folders", "tinfoil", "ownfoil", "aerofoil", "romm")
 COMPAT_ROWS = (
-    ("cmp_row_library", (1, 1, 1, 1)),
-    ("cmp_row_place", (1, 0, 0, 0)),
-    ("cmp_row_sheets", (0, 0, 1, 0)),
-    ("cmp_row_live", (0, 0, 1, 0)),
-    ("cmp_row_saves", (0, 0, 0, 1)),
-    ("cmp_row_cheats", (0, 0, 0, 1)),
-    ("cmp_row_requests", (0, 0, 0, 1)),
+    ("cmp_row_library", (1, 1, 1, 1, 1)),
+    ("cmp_row_place", (1, 0, 0, 0, 0)),
+    ("cmp_row_sheets", (0, 0, 1, 0, 0)),
+    ("cmp_row_live", (0, 0, 1, 0, 0)),
+    ("cmp_row_saves", (0, 0, 0, 1, 0)),
+    ("cmp_row_cheats", (0, 0, 0, 1, 0)),
+    ("cmp_row_requests", (0, 0, 0, 1, 0)),
 )
 
 
@@ -306,7 +303,7 @@ def main() -> None:
         (out / "llms.txt").write_text(
             BRIDGE.llms(
                 "Lantern Bridge",
-                "A gateway that presents an Ownfoil or AeroFoil server, a Tinfoil shop or plain folders of games as a Lantern server.",
+                "A gateway that presents an Ownfoil, AeroFoil or RomM server, a Tinfoil shop or plain folders of games as a Lantern server.",
                 {language: catalogs[language]["description_bridge"] for language, _, _, _ in LANGUAGES},
                 [
                     (

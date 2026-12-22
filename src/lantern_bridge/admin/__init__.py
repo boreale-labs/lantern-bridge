@@ -55,6 +55,7 @@ from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, flag, pick, t
 from lantern_bridge.admin.permissions import may
 from lantern_bridge.catalog import FIRST_DOWN, KINDS, SORTS, Catalog, TitleInfo, search
 from lantern_bridge.compress import CONVERSIONS
+from lantern_bridge.config import KINDS as SOURCE_KINDS
 from lantern_bridge.config import (
     About,
     AerofoilSource,
@@ -64,12 +65,12 @@ from lantern_bridge.config import (
     FolderSource,
     HomebrewRepo,
     Login,
-    OwnfoilSource,
+    RommSource,
     ShopSource,
     Source,
-    TinfoilSource,
     changes,
     check,
+    kind_of,
     load,
     parse_about,
     parse_account_pages,
@@ -83,10 +84,13 @@ from lantern_bridge.config import (
 )
 from lantern_bridge.hashing import sha_instructions, workers
 from lantern_bridge.history import MAX_EVENTS
+from lantern_bridge.identify import identify
 from lantern_bridge.logs import LEVELS, LogRing
 from lantern_bridge.messages import Desk, refusal, typed
 from lantern_bridge.runtime import Runtime
 from lantern_bridge.sources.certificates import Guard, Standing
+from lantern_bridge.sources.romm import Romm
+from lantern_bridge.split import is_head
 
 if TYPE_CHECKING:
     from lantern_bridge.account.pages import Space
@@ -270,9 +274,6 @@ async def _ask(request: Request, target: str) -> str | None:
 
     await request.app(scope, receive, send)
     return answer["body"].decode("utf-8", "replace") if answer["status"] == 200 else None
-
-
-_KINDS = {"folder": FolderSource, "tinfoil": TinfoilSource, "ownfoil": OwnfoilSource, "aerofoil": AerofoilSource}
 
 
 def is_local(host: str | None) -> bool:
@@ -637,7 +638,7 @@ class Admin:
         state = self.state()
         sources = []
         for source in self.config.sources:
-            row: dict[str, Any] = {"id": source.id, "kind": type(source).__name__.removesuffix("Source").lower()}
+            row: dict[str, Any] = {"id": source.id, "kind": kind_of(source)}
             if isinstance(source, ShopSource):
                 # the host only: a shop's path may hold the secret it wants, and this file is meant to be shared
                 parts = urlsplit(source.url)
@@ -646,6 +647,10 @@ class Admin:
                 row["certificate"] = held.state if (held := self.standing(source)) else None
                 row["password_env"] = source.password_env
                 row["password_set"] = source.password_env in os.environ if source.password_env else None
+                if isinstance(source, RommSource):
+                    row["token_env"] = source.token_env
+                    row["token_set"] = bool(source.token_env and os.environ.get(source.token_env))
+                    row["version"] = shop.version if (shop := self.runtime.shops.get(source.id)) else None
             if isinstance(source, AerofoilSource):
                 row["logins"] = len(source.logins)
             sources.append(row)
@@ -742,7 +747,7 @@ class Admin:
         by_id = {row["id"]: row for row in state["sources"]}
         for source in config.sources:
             row = by_id.get(source.id, {})
-            kind = type(source).__name__.removesuffix("Source").lower()
+            kind = kind_of(source)
             seen = (
                 "degraded (slow or unstable)"
                 if row.get("degraded")
@@ -760,6 +765,9 @@ class Admin:
             out.append(
                 f"- {source.id}: {kind}, {seen}, {row.get('hashed', 0)} hashed, {row.get('pending', 0)} waiting{where}"
             )
+            shop = self.runtime.shops.get(source.id)
+            if shop is not None and shop.version is not None:
+                out[-1] += f" · {shop.version}{' (older than the bridge is meant for)' if shop.outdated else ''}"
             if row.get("error") and full:
                 out.append(f"    last error: {row['error']}")
         out += ["", "Integrations:"]
@@ -1463,7 +1471,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
         session, _, refused = await authed(request)
         if refused is not None:
             return refused
-        files = [(source, path, size) for source, found in admin.runtime.stats.ignored.items() for path, size in found]
+        stats = admin.runtime.stats
+        files = [
+            (source, path, size, "gap" if is_head(path) and identify(path) is not None else "id")
+            for source, found in stats.ignored.items()
+            for path, size in found
+        ]
+        files += [(source, x.path, x.size, x.why) for source, found in stats.left_out.items() for x in found]
         return admin.page(request, "ignored.html", session, active="library", files=sorted(files))
 
     @router.get("/library/nup")
@@ -1559,7 +1573,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             genres=catalog.genres(),
             consoles=catalog.consoles(),
             icons=icons_of(t.title_id for t in found.titles),
-            ignored=sum(len(v) for v in admin.runtime.stats.ignored.values()),
+            ignored=sum(len(v) for v in admin.runtime.stats.ignored.values())
+            + sum(len(v) for v in admin.runtime.stats.left_out.values()),
             nups=sum(len(v) for v in admin.runtime.stats.nups.values()),
             issues=sum(len(v) for v in flagged.values()),
             flagged=flagged.keys(),
@@ -2404,12 +2419,16 @@ def mount(app: FastAPI, admin: Admin) -> None:
         sources = [
             {
                 "id": x.id,
-                "kind": type(x).__name__.removesuffix("Source").lower(),
+                "kind": kind_of(x),
                 "location": x.location,
                 "writable": getattr(x, "writable", None),
                 "user": getattr(x, "user", None),
                 "password_env": getattr(x, "password_env", None),
                 "password_set": bool(getattr(x, "password_env", None)) and getattr(x, "password_env", "") in os.environ,
+                "token_env": getattr(x, "token_env", None),
+                "token_set": bool(getattr(x, "token_env", None) and os.environ.get(getattr(x, "token_env", ""))),
+                "server": admin.runtime.shops.get(x.id),
+                "left_out": len(admin.runtime.stats.left_out.get(x.id, ())),
                 "hauth_env": getattr(x, "hauth_env", None),
                 "hauth_set": bool(getattr(x, "hauth_env", None)) and getattr(x, "hauth_env", "") in os.environ,
                 "certificate": admin.standing(x),
@@ -2787,11 +2806,16 @@ def mount(app: FastAPI, admin: Admin) -> None:
     def build(f: dict[str, str]) -> Source:
         """The source the add form describes (ConfigError for what it cannot be)."""
         kind, sid, where = f.get("kind", ""), f.get("id", "").strip(), f.get("where", "").strip()
-        cls = _KINDS.get(kind)
+        cls: Any = SOURCE_KINDS.get(kind)
         if cls is None:
             raise ConfigError("this kind of source is not supported")
         if kind == "folder":
             return FolderSource(id=sid, path=Path(where), writable=f.get("writable") == "on")
+        if cls is RommSource:
+            token = f.get("token_env", "").strip() or None
+            if token is not None and not _ENV_NAME.match(token):
+                raise ConfigError("a variable's name is letters, digits and _")
+            return RommSource(id=sid, url=where, token_env=token)
         user, env = f.get("user", "").strip() or None, f.get("password_env", "").strip() or None
         if env is not None and not _ENV_NAME.match(env):
             raise ConfigError("a variable's name is letters, digits and _")
@@ -3011,7 +3035,15 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 return False, f"{t('The shop did not answer')}: {error}"
             finally:
                 shop.close()
-            return True, t("The shop answers; it lists files.") if first else t("The shop answers; it lists no file.")
+            text = t("The shop answers; it lists files.") if first else t("The shop answers; it lists no file.")
+            if isinstance(shop, Romm):
+                text += f" (RomM {shop.version})"
+                if shop.outdated:
+                    text += " " + t(
+                        "This RomM is older than {version}: update it if its games are not read right.",
+                        version=shop.oldest,
+                    )
+            return True, text
 
         return await asyncio.to_thread(probe)
 

@@ -5,7 +5,7 @@ sites (English at the root, each other language in its folder), on GitHub
 Pages (Settings › Pages › Source: GitHub Actions, custom domain
 `bridge.lantern.boreale.dev`).
 
-It says what the bridge will read (folders, Tinfoil shops, Ownfoil, AeroFoil),
+It says what the bridge will read (folders, Tinfoil shops, Ownfoil, AeroFoil, RomM),
 how it works, who may do what (operators and their roles, accounts with presets, a page for each console, signing in through a proxy or a provider), how to run it (the development image, or a checkout), and what makes it distrustful.
 It says plainly that nothing is released yet, and names no draft: the text
 changes with the bridge, not with the specification.

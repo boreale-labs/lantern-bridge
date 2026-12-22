@@ -18,7 +18,7 @@ _CONFIG_HELP = "the configuration file, created with a new uid when absent (defa
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="lantern-bridge",
-        description="Present a Tinfoil, Ownfoil or AeroFoil library, or plain folders, as a Lantern server.",
+        description="Present a Tinfoil, Ownfoil, AeroFoil or RomM library, or plain folders, as a Lantern server.",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {build.label()} (Lantern draft {SPEC_DRAFT})")
     commands = parser.add_subparsers(dest="command")

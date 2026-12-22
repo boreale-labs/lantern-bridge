@@ -9,6 +9,7 @@
       <li class="card"><h3>{{bridge_src_tinfoil_t}}</h3><p>{{bridge_src_tinfoil_x}}</p></li>
       <li class="card"><h3>{{bridge_src_ownfoil_t}}</h3><p>{{bridge_src_ownfoil_x}}</p></li>
       <li class="card"><h3>{{bridge_src_aerofoil_t}}</h3><p>{{bridge_src_aerofoil_x}}</p></li>
+      <li class="card"><h3>{{bridge_src_romm_t}}</h3><p>{{bridge_src_romm_x}}</p></li>
     </ul>
     <h3 class="cmp-title">{{cmp_title}}</h3>
     {{compat}}
@@ -61,7 +62,7 @@
   </section>
 
   <section class="section" id="simulator" hidden
-    data-name-folders="{{bridge_src_folders_t}}" data-name-tinfoil="{{bridge_src_tinfoil_t}}" data-name-ownfoil="{{bridge_src_ownfoil_t}}" data-name-aerofoil="{{bridge_src_aerofoil_t}}"
+    data-name-folders="{{bridge_src_folders_t}}" data-name-tinfoil="{{bridge_src_tinfoil_t}}" data-name-ownfoil="{{bridge_src_ownfoil_t}}" data-name-aerofoil="{{bridge_src_aerofoil_t}}" data-name-romm="{{bridge_src_romm_t}}"
     data-seen="{{sim_seen}}" data-empty="{{sim_empty}}" data-extras="{{sim_extras}}" data-extra-ownfoil="{{sim_x_ownfoil}}" data-extra-aerofoil="{{sim_x_aerofoil}}" data-extra-none="{{sim_x_none}}">
     <h2>{{sim_title}}</h2>
     <p class="section-lede">{{sim_lede}}</p>
@@ -145,6 +146,13 @@ uv run lantern-bridge serve --port 8080</code></pre>
           <div class="gen-more" hidden>
             <label class="gen-field"><span>{{gen_url}}</span><input name="url-aerofoil" type="url" placeholder="http://192.168.1.20:5000" spellcheck="false"></label>
             <label class="gen-field"><span>{{gen_user}}</span><input name="user-aerofoil" type="text" spellcheck="false"></label>
+          </div>
+        </div>
+        <div class="gen-shop" data-shop="romm">
+          <label class="gen-check"><input type="checkbox" name="use-romm"> <span>{{bridge_src_romm_t}}</span></label>
+          <div class="gen-more" hidden>
+            <label class="gen-field gen-wide"><span>{{gen_url}}</span><input name="url-romm" type="url" placeholder="http://192.168.1.20:8080" spellcheck="false"></label>
+            <p class="note gen-wide">{{gen_romm}}</p>
           </div>
         </div>
       </fieldset>

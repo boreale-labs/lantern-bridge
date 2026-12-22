@@ -176,7 +176,7 @@ jobs:
           done
           docker buildx imagetools create --tag "$IMAGE:$TAG" \
             --annotation "index:org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
-            --annotation "index:org.opencontainers.image.description=Presents a Tinfoil, Ownfoil or AeroFoil library, or plain folders, as a Lantern server." \
+            --annotation "index:org.opencontainers.image.description=Presents a Tinfoil, Ownfoil, AeroFoil or RomM library, or plain folders, as a Lantern server." \
             --annotation "index:org.opencontainers.image.licenses=MIT" \
             "${refs[@]}"
           digest=$(docker buildx imagetools inspect "$IMAGE:$TAG" --format '{{json .Manifest}}' | jq -r .digest)

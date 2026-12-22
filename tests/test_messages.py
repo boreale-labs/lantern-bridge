@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import sqlite3
 import time
@@ -388,7 +389,8 @@ def test_the_files_are_private_and_keep_what_they_do_not_know(tmp_path: Path) ->
     store.settle("lea", "x")
     store.close()
     assert json.loads((tmp_path / HANDLED).read_text()) == {"schema": 1, "later": 5, "handled": {"lea": "x"}}
-    assert [(tmp_path / f).stat().st_mode & 0o777 for f in (FILE, HANDLED)] == [0o600, 0o600]
+    if os.name != "nt":  # Windows has no such modes
+        assert [(tmp_path / f).stat().st_mode & 0o777 for f in (FILE, HANDLED)] == [0o600, 0o600]
 
 
 def test_the_backup_does_not_hold_them(tmp_path: Path) -> None:

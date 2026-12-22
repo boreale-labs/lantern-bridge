@@ -368,5 +368,12 @@
  "Your image": "Sua imagem",
  "The image you just chose": "A imagem que você acabou de escolher",
  "No logo": "Sem logotipo",
- "Or your own image": "Ou sua própria imagem"
+ "Or your own image": "Ou sua própria imagem",
+ "A token is never typed here: name the environment variable of the bridge that holds it. Create it in RomM with two rights and no more: roms.read and platforms.read.": "Um token nunca é escrito aqui: indique o nome da variável de ambiente da ponte que o contém. Crie-o no RomM com duas permissões e nenhuma outra: roms.read e platforms.read.",
+ "If this machine can mount RomM's library read-only, add its roms/switch as a folder instead: the bridge then reads the files on the disk.": "Se esta máquina puder montar a biblioteca do RomM somente para leitura, adicione a pasta roms/switch dela: a ponte lê então os arquivos no disco.",
+ "Files the library leaves out, and why. A package with no title id joins it at the next scan once it is renamed as Name [0100ABCD00010000][v0].nsp.": "Arquivos que a biblioteca deixa de fora, e por quê. Um pacote sem id do título entra na biblioteca na próxima varredura depois de renomeado como Nome [0100ABCD00010000][v0].nsp.",
+ "Cut in parts: only a folder source reads it": "Dividido em partes: só uma fonte de pasta o lê",
+ "An archive: take the package out of it": "Um arquivo compactado: extraia o pacote",
+ "A homebrew app, not a game package": "Um app homebrew, não um pacote de jogo",
+ "RomM no longer finds it on its disk": "O RomM não o encontra mais no seu disco"
 }

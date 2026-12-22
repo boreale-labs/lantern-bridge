@@ -223,6 +223,25 @@ with the same key stays accepted. Every choice can be changed on the same page.
 A shop whose certificate is recognised works as before, with nothing to decide.
 These rules are the bridge's own; the Lantern specification does not cover them.
 
+### A RomM server
+
+If the bridge can mount RomM's library read-only, add its `roms/switch` as a
+folder: that is the fastest way, and it works with RomM off. Otherwise add RomM
+itself (5.0 or later):
+
+1. In RomM, make a user for the bridge, without the administrator role, and
+   create an API token for it with two rights and no more: `roms.read` and
+   `platforms.read`.
+2. Put the token in an environment variable of the bridge and give the name of
+   that variable in *Sources* (`token_env`). The token itself is written
+   neither in the configuration nor in a log.
+
+The first read passes the whole Switch library through the bridge once, at
+`remote_rate`, to compute the hashes, and RomM notes each file as a download in
+its own log. When RomM is off, the other sources go on as usual and its games
+can be downloaded again once it is back. Packages cut in parts, archives and
+homebrew are left out: *Ignored files* says why for each.
+
 ## 5. Updates
 
 Nothing is released yet, so an update is a newer development image:

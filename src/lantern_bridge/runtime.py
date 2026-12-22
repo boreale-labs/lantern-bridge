@@ -13,7 +13,7 @@ import sqlite3
 import threading
 import time
 from collections import deque
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -28,7 +28,7 @@ from lantern_bridge.atlas_images import AtlasImages
 from lantern_bridge.backup import Scheduled
 from lantern_bridge.catalog import Browser
 from lantern_bridge.compress import Compressor
-from lantern_bridge.config import AerofoilSource, Config, FolderSource, OwnfoilSource, ShopSource
+from lantern_bridge.config import AerofoilSource, Config, FolderSource, OwnfoilSource, RommSource, ShopSource
 from lantern_bridge.hashing import hash_many, scan_packages, workers
 from lantern_bridge.history import History
 from lantern_bridge.index_check import EVERY, open_sound, problems
@@ -44,7 +44,8 @@ from lantern_bridge.sources import shopkey
 from lantern_bridge.sources.aerofoil import AeroFoil
 from lantern_bridge.sources.certificates import Door, Guard, Standing, standing
 from lantern_bridge.sources.ownfoil import Ownfoil
-from lantern_bridge.sources.tinfoil import CertificateBlocked, Shop, UpstreamError
+from lantern_bridge.sources.romm import Romm
+from lantern_bridge.sources.tinfoil import CertificateBlocked, LeftOut, Shop, UpstreamError
 from lantern_bridge.traffic import Traffic
 from lantern_bridge.updates import Updates
 from lantern_bridge.upstream import AeroRequests, AeroSaves, BridgeLibrary, Cheats, Ledger, Logins
@@ -112,6 +113,8 @@ class Stats:
     timings: dict[tuple[str, str], tuple[float, float]] = field(default_factory=dict)
     #: source -> the packages of a folder its names do not identify, as (path, size) (the last scan)
     ignored: dict[str, list[tuple[str, int]]] = field(default_factory=dict)
+    #: source -> the files a shop holds and the library leaves out, and why, for a kind that tells (the last read)
+    left_out: dict[str, Sequence[LeftOut]] = field(default_factory=dict)
     #: source -> the ``.nup`` files of a folder (served when valid): (path, size, what they say or the reason
     #: they are not valid), from the last scan
     nups: dict[str, list[tuple[str, int, NupInfo | str]]] = field(default_factory=dict)
@@ -159,6 +162,9 @@ class Runtime:
         self._changed: set[str] = set()  # shops that said something changed
         self._watchers: list[threading.Thread] = []
         self._remote_failed: dict[tuple[str, str], float] = {}
+        self._remote_lock = threading.Lock()
+        self._remote_wake = {source: threading.Event() for source in self.shops}  # its list was just read
+        self._remote_active = 0  # shops a file is being read from for its hash, which share `remote_rate`
         self.projection = Projection(library, self.index, self.roots, self.shops, [s.id for s in config.sources])
         self.browser = Browser(self.index, self.projection)
         self.atlas = Atlas(state_dir / "atlas.json") if config.atlas else None
@@ -223,7 +229,7 @@ class Runtime:
         self._stop = threading.Event()
         self._wake = threading.Event()
         self._thread: threading.Thread | None = None
-        self._remote_thread: threading.Thread | None = None
+        self._remote_threads: list[threading.Thread] = []  # one per shop
         self._atlas_thread: threading.Thread | None = None
 
     def _shop(self, source: ShopSource, guard: Guard | None = None) -> Shop:
@@ -250,6 +256,11 @@ class Runtime:
                 except (OSError, ValueError) as error:
                     log.warning("source %s: the index key cannot be read (%s)", source.id, type(error).__name__)
             return AeroFoil(source.url, user=user, password=password, hauth=hauth, index_key=key, door=door)
+        if isinstance(source, RommSource):
+            token = os.environ.get(source.token_env) if source.token_env else None
+            if source.token_env and not token:
+                log.warning("source %s: the variable that holds its token is not set", source.id)
+            return Romm(source.url, token=token or None, door=door)
         if isinstance(source, OwnfoilSource):
             return Ownfoil(source.url, user=user, password=password, door=door)
         return Shop(source.url, user=user, password=password, hauth=hauth, door=door)
@@ -368,12 +379,14 @@ class Runtime:
                 self._degrade(source, state, str(error))
             return
         result = self.index.sync(source, outcome.entries)
+        self.stats.left_out[source] = self.shops[source].left_out
         state.failures = 0
         self._shop_delay[source] = REMOTE_EVERY
         self._reach(source, state, None)
         slow = outcome.seconds > SLOW_READ
         self._degrade(source, state, f"the shop took {outcome.seconds:.0f} s to answer" if slow else None)
         self._note(source, result)
+        self._remote_wake[source].set()
 
     def _scan_shops(self) -> None:
         """Start reading the shops that are due, wait a little for them, and apply the reads that have ended."""
@@ -421,15 +434,19 @@ class Runtime:
         self._changed.add(source)
         self.wake()
 
-    def hash_remote(self) -> bool:
-        """Hash one file of a shop by reading it (at the configured rate); True when it hashed one."""
+    def hash_remote(self, source: str | None = None) -> bool:
+        """Hash one file of a shop (of this one when given) by reading it, at the configured rate; True when it
+        hashed one."""
         now = time.monotonic()
-        for row in self.index.pending(20, tuple(self.shops)):
+        for row in self.index.pending(20, tuple(self.shops) if source is None else (source,)):
             if self._remote_failed.get((row.source, row.path), 0) > now:
                 continue
             began = time.monotonic()
             digest, total = hashlib.sha256(), 0
             limit = self.config.remote_rate * (1 << 20)
+            due = 0.0  # seconds the bytes read so far take at the configured rate
+            with self._remote_lock:
+                self._remote_active += 1
             try:
                 for chunk in self.shops[row.source].stream(row.path):
                     if self._stop.is_set():
@@ -439,7 +456,8 @@ class Runtime:
                     if total > row.size:
                         raise UpstreamError("the file is larger than the shop said")
                     if limit:  # the pace is kept on the whole file, so a slow link is never slowed further
-                        ahead = total / limit - (time.monotonic() - began)
+                        due += len(chunk) * self._remote_active / limit  # the shops being read share the rate
+                        ahead = due - (time.monotonic() - began)
                         if ahead > 0:
                             self._stop.wait(ahead)
                 if total != row.size:
@@ -448,11 +466,15 @@ class Runtime:
                 log.warning("source %s: %s cannot be hashed: %s", row.source, row.path.rsplit("#", 1)[-1], error)
                 self._remote_failed[(row.source, row.path)] = time.monotonic() + REMOTE_RETRY
                 continue
+            finally:
+                with self._remote_lock:
+                    self._remote_active -= 1
             if self.index.set_hash(row, digest.hexdigest()):
-                self.stats.timings[(row.source, row.path)] = (time.monotonic() - began, time.time())
-                self.stats.hashed_files += 1
-                self.stats.hashed_bytes += total
-                self.stats.hashing_seconds += time.monotonic() - began
+                with self._remote_lock:
+                    self.stats.timings[(row.source, row.path)] = (time.monotonic() - began, time.time())
+                    self.stats.hashed_files += 1
+                    self.stats.hashed_bytes += total
+                    self.stats.hashing_seconds += time.monotonic() - began
                 log.info("source %s: hashed %s", row.source, row.path.rsplit("#", 1)[-1])
                 self.pulse.bump()
                 return True
@@ -588,16 +610,22 @@ class Runtime:
                 self._wake.wait(IDLE)
             self._wake.clear()
 
-    def _remote_loop(self) -> None:
-        """Files of the shops are hashed apart from the local ones, one at a time: a big file takes hours."""
+    def _remote_loop(self, source: str) -> None:
+        """Files of a shop are hashed apart from the local ones and from the other shops', one at a time: a big file
+        takes hours, and a slow shop holds back only its own."""
+        busy = False
         while not self._stop.is_set():
+            was = busy
             try:
-                busy = self.hash_remote()
+                busy = self.hash_remote(source)
             except Exception:
                 log.exception("hashing over the network failed; trying again")
                 busy = False
+            if was and not busy:
+                self.wake()  # the last file is hashed: the library shows it now, not at the next regular pass
             if not busy:
-                self._stop.wait(30)
+                self._remote_wake[source].wait(30)
+            self._remote_wake[source].clear()
 
     def rehash(self, files: list[tuple[str, str]]) -> int:
         """Hash these files again, first in line; returns how many were queued."""
@@ -645,9 +673,12 @@ class Runtime:
             self.publisher.start()
         self._thread = threading.Thread(target=self._loop, name="lantern-bridge-index", daemon=True)
         self._thread.start()
-        if self.shops:
-            self._remote_thread = threading.Thread(target=self._remote_loop, name="lantern-bridge-remote", daemon=True)
-            self._remote_thread.start()
+        for source in self.shops:
+            hasher = threading.Thread(
+                target=self._remote_loop, args=(source,), name=f"lantern-bridge-remote-{source}", daemon=True
+            )
+            hasher.start()
+            self._remote_threads.append(hasher)
         if self.releases is not None:
             self._releases_thread = threading.Thread(
                 target=self.releases.run, args=(self._stop,), name="lantern-bridge-homebrew", daemon=True
@@ -694,9 +725,11 @@ class Runtime:
             self.updates.close()
         self._stop.set()
         self._wake.set()
+        for wake in self._remote_wake.values():
+            wake.set()
         for thread in (
             self._thread,
-            self._remote_thread,
+            *self._remote_threads,
             self._atlas_thread,
             self._backup_thread,
             self._updates_thread,

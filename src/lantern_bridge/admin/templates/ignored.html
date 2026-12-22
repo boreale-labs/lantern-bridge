@@ -3,14 +3,14 @@
 {% block body %}
 <p class="crumb"><a href="/admin/library">← {{ _("Library") }}</a></p>
 <h1>{{ _("Ignored files") }}</h1>
-<p class="lede">{{ _("Packages in the folders that the library leaves out: the title id is missing from their name. Rename them as Name [0100ABCD00010000][v0].nsp and they join the library at the next scan.") }}</p>
+<p class="lede">{{ _("Files the library leaves out, and why. A package with no title id joins it at the next scan once it is renamed as Name [0100ABCD00010000][v0].nsp.") }}</p>
 <div class="scroll"><table>
-  <thead><tr><th>{{ _("File") }}</th><th>{{ _("Source") }}</th><th>{{ _("Size") }}</th></tr></thead>
+  <thead><tr><th>{{ _("File") }}</th><th>{{ _("Source") }}</th><th>{{ _("Size") }}</th><th>{{ _("Why") }}</th></tr></thead>
   <tbody>
-  {% for source, path, size in files %}
-  <tr><td><code>{{ path }}</code></td><td>{{ source }}</td><td>{{ size | size }}</td></tr>
+  {% for source, path, size, why in files %}
+  <tr><td><code>{{ path }}</code></td><td>{{ source }}</td><td>{{ size | size }}</td><td>{{ {"id": _("No title id in the name"), "gap": _("A part of it is missing"), "parts": _("Cut in parts: only a folder source reads it"), "archive": _("An archive: take the package out of it"), "homebrew": _("A homebrew app, not a game package"), "missing": _("RomM no longer finds it on its disk")}[why] }}</td></tr>
   {% else %}
-  <tr><td colspan="3">{{ _("Every package of the folders is in the library.") }}</td></tr>
+  <tr><td colspan="4">{{ _("Every package is in the library.") }}</td></tr>
   {% endfor %}
   </tbody>
 </table></div>

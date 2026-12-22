@@ -232,6 +232,27 @@ mesma chave continua aceite. Cada escolha pode ser alterada na mesma página. Um
 loja com um certificado reconhecido funciona como antes, sem nada para decidir.
 Estas regras são próprias da ponte; a especificação Lantern não as aborda.
 
+### Um servidor RomM
+
+Se a ponte puder montar a biblioteca do RomM só para leitura, adicione a pasta
+`roms/switch` dela: é a forma mais rápida e funciona mesmo com o RomM
+desligado. Caso contrário, adicione o próprio RomM (5.0 ou posterior):
+
+1. No RomM, crie um utilizador para a ponte, sem a função de administrador, e
+   um token de API para ele com duas permissões e mais nenhuma: `roms.read` e
+   `platforms.read`.
+2. Coloque o token numa variável de ambiente da ponte e indique o nome dessa
+   variável em *Fontes* (`token_env`). O token em si não é escrito na
+   configuração nem em nenhum registo.
+
+A primeira leitura faz passar uma vez toda a biblioteca Switch pela ponte, à
+velocidade `remote_rate`, para calcular os hashes, e o RomM anota cada ficheiro
+como uma transferência no seu próprio registo. Com o RomM desligado, as outras
+fontes continuam como habitualmente e os jogos dele voltam a poder ser
+transferidos quando regressar. Os pacotes cortados em partes, os arquivos
+comprimidos e o homebrew ficam de fora: *Ficheiros ignorados* diz porquê em
+cada caso.
+
 ## 5. Atualizações
 
 Ainda nenhuma versão foi publicada, por isso uma atualização é uma imagem de

@@ -4,7 +4,7 @@
 
 ### Lantern Bridge — Present your game libraries to Lantern.
 
-**Lantern · Ownfoil · AeroFoil · Tinfoil**
+**Lantern · Ownfoil · AeroFoil · RomM · Tinfoil**
 
 [![ci](https://github.com/boreale-labs/lantern-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/boreale-labs/lantern-bridge/actions/workflows/ci.yml)
 [![Coming soon](https://img.shields.io/badge/status-coming%20soon-blue.svg)](#-releases)
@@ -21,14 +21,14 @@
 
 ---
 
-A gateway that presents a library which does not speak [Lantern](https://github.com/boreale-labs/lantern) yet (an [Ownfoil](https://github.com/a1ex4/ownfoil) or [AeroFoil](https://github.com/luketanti/aerofoil) server, any Tinfoil shop, or plain folders of games) as a Lantern server, so that Lantern clients can browse it, download from it and sync with it. It runs next to your library, changes nothing in it, and is built on the [Lantern SDK](https://github.com/boreale-labs/lantern-sdk)'s Python server toolkit.
+A gateway that presents a library which does not speak [Lantern](https://github.com/boreale-labs/lantern) yet (an [Ownfoil](https://github.com/a1ex4/ownfoil) or an [AeroFoil](https://github.com/luketanti/aerofoil) server, a [RomM](https://github.com/rommapp/romm) library, any Tinfoil shop, or plain folders of games) as a Lantern server, so that Lantern clients can browse it, download from it and sync with it. It runs next to your library, changes nothing in it, and is built on the [Lantern SDK](https://github.com/boreale-labs/lantern-sdk)'s Python server toolkit.
 
 > [!WARNING]
 > **Coming soon.** Nothing is released yet. To try it, use the development image, `ghcr.io/boreale-labs/lantern-bridge:dev`, which follows every change and can break (see [In a container](#-in-a-container)), or a checkout (see [Development](#-development)). It follows the latest draft of the specification until 1.0.
 
 ## ✨ Features
 
-- 🗂️ **Sources** — plain folders, any Tinfoil shop, Ownfoil (its GraphQL API and live changes) and AeroFoil (saves, cheats, requests, content rating), several at once, merged by SHA-256.
+- 🗂️ **Sources** — plain folders, any Tinfoil shop, Ownfoil (its GraphQL API and live changes) AeroFoil (saves, cheats, requests, content rating) and RomM (its Switch games, with a read-only token), several at once, merged by SHA-256.
 - #️⃣ **Hashes** — Lantern asks for the SHA-256 of every file. The recommended way is to mount the games read-only in the bridge, which hashes them on disk and serves them itself; a remote mode, slower and documented as a fallback, hashes what it downloads once.
 - 🔐 **Pairing and tokens** — everything the SDK's toolkit does: pairing with a code or a QR code, device-bound tokens, invitations, a rating cap carried by the token.
 - 👤 **Pages for each account** — a person signs in at `/account`, sees their devices and their activity, and approves a new device for themselves, without the administration. A Lantern app can show them the same on the console.
@@ -79,7 +79,7 @@ user = "me"                 # optional; the password is read from this variable,
 password_env = "SHOP_PASSWORD"
 ```
 
-The bridge reads the shop's JSON index (and the directories it names), then reads each file **once**, in the background and at `remote_rate` megabytes per second (10 by default, `0` for no limit), to compute its SHA-256, and relays the shop's bytes afterwards, ranges included. The first pass therefore moves the whole library through the bridge: **mounting the games read-only in the bridge and using a `folder` source is faster and recommended**. The shop is treated as untrusted: the bridge follows nothing outside its origin, caps what it reads and ignores names that would leave a folder. A file present in a folder and in a shop is one app, served by the folder.
+The bridge reads the shop's JSON index (and the directories it names), then reads each file **once**, in the background and at `remote_rate` megabytes per second (10 by default, `0` for no limit, shared by the shops being hashed at the same time), to compute its SHA-256, and relays the shop's bytes afterwards, ranges included. The first pass therefore moves the whole library through the bridge: **mounting the games read-only in the bridge and using a `folder` source is faster and recommended**. The shop is treated as untrusted: the bridge follows nothing outside its origin, caps what it reads and ignores names that would leave a folder. A file present in a folder and in a shop is one app, served by the folder.
 
 #### A shop with a self-signed certificate
 
@@ -90,7 +90,7 @@ pin_spki = "<64 hexadecimal digits>"      # accept this key, and only this one
 # refuse_spki = "<64 hexadecimal digits>" # or: never accept it, and stop asking
 ```
 
-With an accepted key, the certificate is compared at the end of each TLS handshake, before a byte of the request is written; another key, even under a recognised certificate, blocks the shop and the bridge asks again. A certificate renewed with the same key stays accepted. Without a decision the usual check applies: it is never turned off for all shops. This applies to `tinfoil`, `ownfoil` and `aerofoil` sources; it is a rule of the bridge, outside the Lantern specification (which covers a client and its Lantern server).
+With an accepted key, the certificate is compared at the end of each TLS handshake, before a byte of the request is written; another key, even under a recognised certificate, blocks the shop and the bridge asks again. A certificate renewed with the same key stays accepted. Without a decision the usual check applies: it is never turned off for all shops. This applies to `tinfoil`, `ownfoil`, `aerofoil` and `romm` sources; it is a rule of the bridge, outside the Lantern specification (which covers a client and its Lantern server).
 
 ### 🦊 An Ownfoil as a source
 
@@ -227,6 +227,28 @@ directory = "backups" # optional; relative to the settings' folder, which is the
 
 At the hour, the bridge writes the same archive as above to `lantern-bridge-backup-YYYYMMDD-HHMMSS.zip` (first as a hidden `.partial` file), then **reads it back as a restoration would**: the manifest and its `schema`, the settings, the integrity of the zip and of each database (`PRAGMA integrity_check`). Only a good archive is kept, and only then are the oldest ones beyond `keep` deleted; the schedule only ever deletes files named like its own, so nothing else in the folder is touched. A bridge that was off at the hour makes the missed backup when it starts. A failure leaves the old archives alone, is tried again an hour later, and shows as a `backup_failed` line of the journal (also sent to the notification address), a `backup` warning in the health (`/healthz` goes to `warn`) and an item of the overview's list of what needs a look; a bridge whose last archive is two days old (two weeks for a weekly one) warns too. Each good one is a `backup_done` line. The archives are on this machine like the files they copy: send them elsewhere (a synchronized folder, a NAS) if the disk is what you fear. They hold no secret (see above).
 
+### 🗄️ A RomM as a source
+
+**Mount its library first, if you can.** RomM keeps the games as plain files: give the bridge its library read-only and add `roms/switch` (and `roms/switch-2`) as `folder` sources. The bridge then hashes the files on the disk, reads packages cut in parts, moves nothing over the network and works with RomM off. No token is needed.
+
+Otherwise, when RomM is on another machine:
+
+```toml
+[[sources]]
+id = "romm"
+kind = "romm"
+url = "http://nas.lan:8080/"
+token_env = "ROMM_TOKEN"   # the variable that holds the token, never the token
+```
+
+In RomM (5.0 or later; the *Sources* page says when it is older), make a user for the bridge **without the administrator role**, and a client API token for it with two rights and no more: `roms.read` and `platforms.read`. The token is sent only to a server that answers as a RomM, and is written in no file and no log.
+
+The bridge lists the games of the platforms `switch` and `switch-2`, page by page, and names each file by its path in RomM's library. A file RomM marks as missing from its disk is not served. A file that changes (its date or its size) is hashed again. Like any shop, each file is read **once** at `remote_rate` to compute its SHA-256, so the first pass moves the whole Switch library through the bridge, and RomM writes each of these reads, and each later download, as a download in its own log. The bytes are relayed afterwards, ranges included.
+
+Left out, and listed with the reason under *Library › Ignored files*: a package cut in parts (only a folder reads it), an archive (`.zip`, `.7z`…), a homebrew `.nro`, and a package whose name carries no title id. RomM's saves, favourites, collections, sheets and covers are not read.
+
+If you cannot make a token, RomM's own Tinfoil feed can be added as a `tinfoil` source instead (`url = "http://nas.lan:8080/api/feeds/tinfoil"`, with the user and the password of that account); it gives no date, so a file replaced at the same size is not seen, and one platform per address.
+
 **Announcement.** On by default; *Settings › Integrations* (`announce = false`) turns it off. The bridge answers Lantern's "who is there" datagram on UDP 47115 and advertises itself over multicast DNS as `_lantern._tcp` (spec § 4.1), so Lantern clients list it without an address typed. It says only its name and its uid, and only to addresses of local networks; a client still trusts it only through TLS and pairing. The port it announces is the HTTPS port clients must use, that is your reverse proxy's: `announce_port = 443` by default, set it if the proxy answers elsewhere. In a container, Docker's default network keeps the multicast inside: use the host network (`network_mode: host`, or `--network host`) for the announcement to reach the LAN, or leave it off and type the address.
 
 **Updates.** On by default; *Settings › Updates* (`update_check = false`) turns it off. The bridge reads GitHub's latest release once a day and says on the overview when it is newer (and `update` in the MQTT state). It sends only the request, so GitHub sees the machine's address as for any download, and it downloads and installs nothing.
@@ -238,7 +260,7 @@ At the hour, the bridge writes the same archive as above to `lantern-bridge-back
 **Changing the settings safely.** Each save keeps the file it replaces beside it (`config.toml.previous`, one level, same permissions); *Settings › Undo the last change* brings it back, and pressing it again brings the change back. *Try it first*, under *Add a source*, reads a folder or asks a shop for its listing without saving anything, and a refused form keeps what was typed. *Setup guide* (`/admin/start`) walks an empty bridge through its first source, its first read and its first pairing.
 
 **Journal.** *Journal* lists what happened to the bridge, newest first: it started, a scan found changes (`+added ~changed -removed` for a source), a source stopped answering and came back (the turn, not every pass), a newer release came out, settings were saved or taken back, a device was paired, refused or revoked, a backup was restored (`lantern-bridge restore` writes that line itself), a scheduled backup was made or failed. Each line made from the pages carries the operator who did it (shown after the line, with its own column in the downloads and an `actor` key in the MQTT event); the bridge's own lines, a scan or a source going down, have none. A device paired, refused, changed or revoked names its account and its device. It can be downloaded as CSV or JSON (cells that a spreadsheet would run as a formula are quoted). It is kept in `activity.sqlite3` for 90 days (1000 lines at most), holds no path and no title, and is for managers and above. It is in the backup with the rest of that file. Every save of the settings (and every undo) leaves a line that says who made it (the account and its role), from which address, and what changed: a switch or a number as `public: false -> true`, a text (a name, an address, a path) only by its name, and a source that comes or goes by its id, so that no value that may be private reaches the journal.
-**Slow or unstable shops.** Each shop is read in a thread of its own: a shop that is slow, or never answers, does not hold back the folders, the other shops or the pages (a pass waits five seconds for the shops it starts and takes what they found at the next one). A read that fails makes the source *degraded*; three failures in a row make it *down* (`source_down`, the alerts). A failed shop is read again after 30 seconds, then 1, 2, 4 minutes… up to 30, each wait stretched or shrunk by a fifth at random, and a shop that answers but takes more than 15 seconds is degraded too. The Sources page, `/healthz` (a warning), `/metrics` (`source_degraded`, `source_read_seconds`) and MQTT (`degraded`, `latency` of each source) show it; the journal gets `source_degraded` and `source_recovered`, and no alert is sent for a degraded source.
+**Slow or unstable shops.** Each shop is read in a thread of its own: a shop that is slow, or never answers, does not hold back the folders, the other shops or the pages, nor the hashing of another shop's files (a pass waits five seconds for the shops it starts and takes what they found at the next one). A read that fails makes the source *degraded*; three failures in a row make it *down* (`source_down`, the alerts). A failed shop is read again after 30 seconds, then 1, 2, 4 minutes… up to 30, each wait stretched or shrunk by a fifth at random, and a shop that answers but takes more than 15 seconds is degraded too. The Sources page, `/healthz` (a warning), `/metrics` (`source_degraded`, `source_read_seconds`) and MQTT (`degraded`, `latency` of each source) show it; the journal gets `source_degraded` and `source_recovered`, and no alert is sent for a degraded source.
 
 **Journal.** *Journal* lists what happened to the bridge, newest first: it started, a scan found changes (`+added ~changed -removed` for a source), a source stopped answering and came back, or turned slow or unstable (`source_degraded`) and recovered (`source_recovered`) (the turn, not every pass), a newer release came out, settings were saved or taken back, a device was paired, refused or revoked, a backup was restored (`lantern-bridge restore` writes that line itself). Each line made from the pages carries the operator who did it (shown after the line, with its own column in the downloads and an `actor` key in the MQTT event); the bridge's own lines, a scan or a source going down, have none. A device paired, refused, changed or revoked names its account and its device. It can be downloaded as CSV or JSON (cells that a spreadsheet would run as a formula are quoted). It is kept in `activity.sqlite3` for 90 days (1000 lines at most), holds no path and no title, and is for managers and above. It is in the backup with the rest of that file. Every save of the settings (and every undo) leaves a line that says who made it (the account and its role), from which address, and what changed: a switch or a number as `public: false -> true`, a text (a name, an address, a path) only by its name, and a source that comes or goes by its id, so that no value that may be private reaches the journal.
 

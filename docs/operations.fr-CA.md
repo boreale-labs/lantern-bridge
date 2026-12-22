@@ -248,6 +248,26 @@ page. Une boutique dont le certificat est reconnu fonctionne comme avant, sans
 rien à décider. Ces règles sont propres au pont; la spécification Lantern n'en
 parle pas.
 
+### Un serveur RomM
+
+Si le pont peut monter la bibliothèque de RomM en lecture seule, ajoutez son
+`roms/switch` comme dossier : c'est le plus rapide, et cela marche même RomM
+éteint. Sinon, ajoutez RomM lui-même (5.0 ou plus récent) :
+
+1. Dans RomM, créez un utilisateur pour le pont, sans le rôle d'administrateur,
+   et un jeton d'API pour lui avec deux droits et pas plus : `roms.read` et
+   `platforms.read`.
+2. Placez le jeton dans une variable d'environnement du pont et indiquez le nom
+   de cette variable dans *Sources* (`token_env`). Le jeton lui-même n'est
+   écrit ni dans la configuration ni dans un journal.
+
+La première lecture fait passer une fois toute la bibliothèque Switch par le
+pont, à la vitesse `remote_rate`, pour calculer les empreintes, et RomM note
+chaque fichier comme un téléchargement dans son propre journal. Quand RomM est
+éteint, les autres sources continuent normalement et ses jeux se téléchargent
+de nouveau dès son retour. Les paquets coupés en morceaux, les archives et les
+homebrews sont laissés de côté : *Fichiers ignorés* dit pourquoi pour chacun.
+
 ## 5. Mises à jour
 
 Aucune version n'est encore publiée : une mise à jour consiste donc à récupérer

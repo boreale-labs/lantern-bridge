@@ -8,7 +8,7 @@ change to the toolkit in the SDK's.
 ## Questions and problems
 
 Open an issue, saying the bridge's version, the source concerned (folder,
-Tinfoil, Ownfoil, AeroFoil) and its version, and the specification's draft.
+Tinfoil, Ownfoil, AeroFoil, RomM) and its version, and the specification's draft.
 A security flaw is not an issue: see [SECURITY.md](SECURITY.md).
 
 ## Pull requests
