@@ -138,3 +138,22 @@ jobs:
         with:
           jobs: ${{ toJSON(needs) }}
           allowed-skips: python, workflows, docker, release-check, browser
+
+  # The `dev` image: main, once everything above is green, when what the image
+  # is built from changed. Never from a pull request.
+  dev-image:
+    name: dev image
+    needs: [ changes, all-green ]
+    # `!cancelled()`: a part skipped above would skip this job too
+    if: >-
+      !cancelled() && needs.all-green.result == 'success' && needs.changes.outputs.docker == 'true'
+      && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      && github.ref == 'refs/heads/main' && github.repository == 'boreale-labs/lantern-bridge'
+    permissions:
+      contents: read
+      packages: write
+      id-token: write      # the attestations' Sigstore certificate
+      attestations: write
+    uses: ./.github/workflows/publish-image.yml
+    with:
+      channel: dev

@@ -8,7 +8,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from lantern_bridge import SPEC_DRAFT, __version__
+from lantern_bridge import SPEC_DRAFT, build
 from lantern_bridge.config import ConfigError, load_or_create
 
 _DEFAULT_CONFIG = Path(os.environ.get("LANTERN_BRIDGE_CONFIG", "config.toml"))
@@ -20,7 +20,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="lantern-bridge",
         description="Present a Tinfoil, Ownfoil or AeroFoil library, or plain folders, as a Lantern server.",
     )
-    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__} (Lantern draft {SPEC_DRAFT})")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {build.label()} (Lantern draft {SPEC_DRAFT})")
     commands = parser.add_subparsers(dest="command")
     serve = commands.add_parser("serve", help="run the server")
     serve.add_argument("--host", default="127.0.0.1")

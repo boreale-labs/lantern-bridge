@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import re
 import sqlite3
 import zipfile
@@ -148,12 +149,14 @@ def test_the_archive_and_what_a_restoration_writes_are_private(tmp_path: Path) -
     archive.write_bytes(b"")
     archive.chmod(0o644)  # an older file with looser rights is tightened, not kept
     backup.make(state, config, archive)
-    assert archive.stat().st_mode & 0o777 == 0o600
+    posix = os.name != "nt"  # Windows has no such modes
+    assert not posix or archive.stat().st_mode & 0o777 == 0o600
     target = tmp_path / "new"
     target.mkdir()
     backup.restore(archive, target, target / "config.toml")
     for name in ("config.toml", *backup.DATABASES):
-        assert (target / name).stat().st_mode & 0o777 == 0o600, name
+        mode = (target / name).stat().st_mode & 0o777
+        assert not posix or mode == 0o600, name
 
 
 def test_a_manifest_with_a_field_this_version_does_not_know_is_restored(tmp_path: Path) -> None:

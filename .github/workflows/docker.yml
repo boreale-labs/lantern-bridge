@@ -1,7 +1,7 @@
 # The container image: built for amd64 and arm64, each on a runner of its own
 # architecture, and both are run and checked (the image's HEALTHCHECK turns
 # healthy, it answers the handshake, and does not run as root). Nothing is
-# published from here: the release workflow will do that.
+# published from here: publish-image.yml does that, for main and for a release.
 name: docker
 
 on:

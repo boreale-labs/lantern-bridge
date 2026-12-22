@@ -45,7 +45,7 @@ from lantern.server.pairing import Limiter
 from markupsafe import Markup
 from starlette.background import BackgroundTask
 
-from lantern_bridge import SPEC_DRAFT, __version__, backup, health, releases, selfcheck, tls
+from lantern_bridge import SPEC_DRAFT, __version__, backup, build, health, releases, selfcheck, tls
 from lantern_bridge.admin import attention, nav, netguard, presets, signin
 from lantern_bridge.admin.auth import ROLES, AdminStore, Session
 from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
@@ -505,7 +505,7 @@ class Admin:
             session=session,
             menu=nav.build(session.role if session else None, self.config.developer, tr),
             can=(lambda path, method="GET": may(session.role, method, path)) if session else (lambda *_: False),
-            version=__version__,
+            version=build.label(),
             draft=SPEC_DRAFT,
             name=self.config.name,
             developer=self.config.developer,
@@ -620,6 +620,8 @@ class Admin:
             "schema": 1,
             "generated": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "bridge": __version__,
+            "channel": build.channel(),
+            "revision": build.revision(),
             "lantern_sdk": getattr(lantern, "__version__", None),
             "draft": SPEC_DRAFT,
             "python": platform.python_version(),
@@ -685,7 +687,7 @@ class Admin:
         state = self.state()
         config, runtime = self.config, self.runtime
         out = [
-            f"lantern-bridge {__version__} · Lantern draft {SPEC_DRAFT} · SDK {getattr(lantern, '__version__', '?')}",
+            f"lantern-bridge {build.label()} · Lantern draft {SPEC_DRAFT} · SDK {getattr(lantern, '__version__', '?')}",
             f"Python {platform.python_version()} on {platform.system()} {platform.machine()}"
             f" · up {_duration(time.time() - runtime.stats.started)}",
             "",
