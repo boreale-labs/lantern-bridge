@@ -25,7 +25,7 @@ from pathlib import Path
 
 from lantern._base import DocumentError, JSONObject
 from lantern.homebrew import packages_of
-from lantern.models import Telemetry, TelemetryApp, TelemetryPlay
+from lantern.models import Telemetry, TelemetryApp, TelemetryHomebrew, TelemetryPlay
 from lantern.server.sqlite_telemetry import SqliteTelemetry, TelemetrySchemaError
 from lantern.server.telemetry import StoredTelemetry, TelemetryHistory, TelemetryRecords, TelemetrySettings, compact
 from lantern.telemetry import SECTIONS, week_of, week_start
@@ -129,6 +129,7 @@ class Item:
     version: str | None = None
     newer: str | None = None
     known: bool = False
+    elsewhere: bool = False  # `newer` is out, says Atlas: this server has no version of the game
     addons: int = 0
     minutes: int | None = None
     manual: bool = False  # copied to the card by hand
@@ -183,15 +184,24 @@ def _is_update(app_id: str, title_id: str) -> bool:
         return False
 
 
-class Shelf:
-    """What the library has and how it names things, for the sheets of one page."""
+@dataclass(frozen=True, slots=True)
+class Newest:
+    """The newest version of a game: the library's or, when it has none, the one Atlas knows."""
 
-    def __init__(self, projection: Projection, wanted: Iterable[str]) -> None:
+    code: int
+    name: str  # "v65536" when nothing here gives it a better one
+    atlas: bool = False
+
+
+class Shelf:
+    """What the library has and how it names things, for the sheets of one page. `wanted`: only these titles."""
+
+    def __init__(self, projection: Projection, wanted: Iterable[str] | None = None) -> None:
         self.projection = projection
-        titles = set(wanted)
+        titles = set(wanted) if wanted is not None else None
         self.latest: dict[str, tuple[int, str]] = {}
         for app in projection.library.apps():
-            if app.title_id not in titles:
+            if titles is not None and app.title_id not in titles:
                 continue
             held = [(app.version_code, app.version_name)] if app.type in ("base", "update") else []
             held += [(o.version_code, None) for o in app.includes or () if _is_update(o.app_id, app.title_id)]
@@ -199,6 +209,21 @@ class Shelf:
                 if code >= self.latest.get(app.title_id, (-1, ""))[0]:
                     self.latest[app.title_id] = code, name or f"v{code}"
         self.homebrew = {entry.id: entry for entry in projection.library.homebrew(())}
+
+    def newest(self, title_id: str) -> Newest | None:
+        if (held := self.latest.get(title_id)) is not None:
+            return Newest(*held)
+        atlas = self.projection.atlas
+        known = atlas.latest(title_id) if atlas is not None else None
+        return Newest(known.version, f"v{known.version}", True) if known is not None else None
+
+    def behind(self, entry: TelemetryHomebrew) -> bool | None:
+        """Whether this server has a newer version of a console's homebrew; None when nobody can say. Two versions are
+        compared by their build alone: their texts have no order of their own."""
+        ours = self.homebrew.get(entry.id) if entry.id else None
+        if ours is None or entry.build is None or not packages_of(ours):
+            return None
+        return entry.build < ours.build
 
     def title(self, title_id: str) -> str | None:
         sheet, atlas = self.projection.title(title_id), self.projection.atlas
@@ -224,14 +249,15 @@ def _games(apps: Sequence[TelemetryApp], played: dict[str, int] | None, shelf: S
     for title_id in dict.fromkeys((*here, *(t for t, n in (played or {}).items() if n))):
         found = here.get(title_id, [])
         top = max((a for a in found if a.type in ("base", "update")), key=lambda a: a.version_code, default=None)
-        latest = shelf.latest.get(title_id)
+        latest = shelf.newest(title_id)
         items.append(
             Item(
                 id=title_id,
                 name=shelf.title(title_id),
                 version=(top.version_name or f"v{top.version_code}") if top is not None else None,
-                newer=latest[1] if latest and top is not None and latest[0] > top.version_code else None,
+                newer=latest.name if latest and top is not None and latest.code > top.version_code else None,
                 known=latest is not None and top is not None,
+                elsewhere=latest is not None and latest.atlas,
                 addons=sum(1 for a in found if a.type == "dlc"),
                 minutes=played.get(title_id, 0) if played is not None else None,
             )
@@ -243,14 +269,12 @@ def _homebrew(document: Telemetry, shelf: Shelf) -> list[Item]:
     items = []
     for entry in document.homebrew or ():
         ours = shelf.homebrew.get(entry.id) if entry.id else None
-        # Two versions are compared by their build alone: their texts have no order of their own.
-        older = ours is not None and bool(packages_of(ours)) and entry.build is not None and entry.build < ours.build
         items.append(
             Item(
                 id=entry.id or "",
                 name=entry.name or (ours.name if ours is not None else None),
                 version=entry.version or (str(entry.build) if entry.build is not None else None),
-                newer=ours.version if ours is not None and older else None,
+                newer=ours.version if ours is not None and shelf.behind(entry) else None,
                 known=ours is not None and entry.build is not None,
                 manual=entry.source == "manual",
             )

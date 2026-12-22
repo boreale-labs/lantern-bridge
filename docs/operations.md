@@ -420,20 +420,24 @@ and its first pairing. Then:
   too: which systems, models and apps they have, today and over a period (7,
   30 or 90 days, or two dates), compared with the period before if you ask.
   *Consoles* lists them one by one, sorted by any column, for those who also
-  agreed to be seen; the page only says how many others there are. Filters narrow both
-  pages down: a model, a version of the system or of an app, a game installed
-  or not, how long ago a console was heard. Each figure of today opens the
-  consoles behind it. A filter judges what each console said last, and a
-  console that did not say is never chosen; the page says how many there are.
-  The counts of past days name nobody, so they cannot be filtered: with a
-  filter, the page shows today and no chart. The address of a page holds its
-  period, its filters and its order, so you can keep it. Once a day the
-  bridge notes how many consoles had what, by UTC day, with nobody's name.
-  These counts stay 400 days, even after a person stops or erases their
-  telemetry, and their page says so. In a small group, one can still guess
-  whose console it is. A day the bridge did not count is shown as a gap, never
-  as zero. They are in `statistics.sqlite3`, which the bridge's own backup
-  does hold.
+  agreed to be seen; the page only says how many others there are. *Games and
+  homebrew* tells how many consoles have each game and each homebrew, and how
+  many have an older version than the newest: this server's or, for a game it
+  does not have, the one Atlas knows. It also shows, day by day, how many
+  consoles had something outdated. A homebrew is compared only when this
+  server offers it under the same identifier. Filters narrow these pages down:
+  a model, a version of the system or of an app, a game installed or not, how
+  long ago a console was heard. Each figure of today opens the consoles behind
+  it. A filter judges what each console said last, and a console that did not
+  say is never chosen; the page says how many there are. The counts of past
+  days name nobody, so they cannot be filtered: with a filter, the page shows
+  today and no chart. The address of a page holds its period, its filters and
+  its order, so you can keep it. Once a day the bridge notes how many consoles
+  had what, by UTC day, with nobody's name. These counts stay 400 days, even
+  after a person stops or erases their telemetry, and their page says so. In a
+  small group, one can still guess whose console it is. A day the bridge did
+  not count is shown as a gap, never as zero. They are in
+  `statistics.sqlite3`, which the bridge's own backup does hold.
 - **Play time.** *Statistics › Play time* adds up the time played, by week, by
   game and by console, for the consoles whose user agreed to share it and to be
   counted. A console says neither who played, nor the day, nor the hour, so a

@@ -447,20 +447,25 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   período (7, 30 ou 90 dias, ou duas datas), comparado com o período anterior
   se o pedir. *Consolas* mostra-as uma a uma, ordenadas pela coluna que
   escolher, se a pessoa também aceitou que fossem vistas; das outras, a página
-  só diz quantas são. Os filtros restringem as duas páginas: um modelo, uma
-  versão do sistema ou de uma aplicação, um jogo instalado ou não, há quanto
-  tempo uma consola deu notícias. Cada número de hoje abre as consolas que
-  estão por trás. Um filtro avalia o que cada consola disse por último, e uma
-  consola que não o disse nunca é escolhida; a página diz quantas são. As
-  contagens dos dias passados não nomeiam ninguém, por isso não se podem
-  filtrar: com um filtro, a página mostra o dia de hoje, sem gráfico. O
-  endereço de uma página contém o período, os filtros e a ordem, por isso pode
-  guardá-lo. Uma vez por dia, a ponte anota quantas consolas tinham
-  o quê, por dia UTC e sem nenhum nome. Estas contagens ficam 400 dias, mesmo
-  quando uma pessoa para ou apaga a sua telemetria, e a página dela di-lo. Num
-  grupo pequeno, ainda se pode adivinhar de quem é uma consola. Um dia que a
-  ponte não contou aparece como uma falha, nunca como zero. Estão em
-  `statistics.sqlite3`, que a cópia de segurança da ponte contém.
+  só diz quantas são. *Jogos e homebrew* diz quantas consolas têm cada jogo e
+  cada homebrew, e quantas têm uma versão mais antiga do que a mais recente: a
+  deste servidor ou, para um jogo que ele não tem, a que o Atlas conhece.
+  Mostra também, dia a dia, quantas consolas tinham algo desatualizado. Um
+  homebrew só é comparado se este servidor o oferecer com o mesmo
+  identificador. Os filtros restringem estas páginas: um modelo, uma versão do
+  sistema ou de uma aplicação, um jogo instalado ou não, há quanto tempo uma
+  consola deu notícias. Cada número de hoje abre as consolas que estão por
+  trás. Um filtro avalia o que cada consola disse por último, e uma consola
+  que não o disse nunca é escolhida; a página diz quantas são. As contagens
+  dos dias passados não nomeiam ninguém, por isso não se podem filtrar: com um
+  filtro, a página mostra o dia de hoje, sem gráfico. O endereço de uma página
+  contém o período, os filtros e a ordem, por isso pode guardá-lo. Uma vez por
+  dia, a ponte anota quantas consolas tinham o quê, por dia UTC e sem nenhum
+  nome. Estas contagens ficam 400 dias, mesmo quando uma pessoa para ou apaga
+  a sua telemetria, e a página dela di-lo. Num grupo pequeno, ainda se pode
+  adivinhar de quem é uma consola. Um dia que a ponte não contou aparece como
+  uma falha, nunca como zero. Estão em `statistics.sqlite3`, que a cópia de
+  segurança da ponte contém.
 - **Tempo de jogo.** *Estatísticas › Tempo de jogo* soma o tempo jogado por
   semana, por jogo e por consola, nas consolas cuja pessoa aceitou partilhá-lo
   e que fosse contado. Uma consola não diz quem jogou, nem o dia nem a hora,

@@ -475,21 +475,27 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   Zeitraum (7, 30 oder 90 Tage oder zwei Daten), auf Wunsch verglichen mit dem
   Zeitraum davor. *Konsolen* listet sie einzeln auf, nach jeder Spalte
   sortierbar, sofern auch der Anzeige zugestimmt wurde; von den übrigen nennt
-  die Seite nur die Anzahl. Filter grenzen beide Seiten ein: ein Modell,
-  eine Version des Systems oder einer App, ein installiertes oder fehlendes
-  Spiel, wie lange die letzte Meldung her ist. Jede Zahl von heute öffnet die
-  Konsolen dahinter. Ein Filter beurteilt, was jede Konsole zuletzt gemeldet
-  hat; eine Konsole, die es nicht gemeldet hat, wird nie ausgewählt, und die
-  Seite nennt ihre Anzahl. Die Zahlen vergangener Tage enthalten keine Namen
-  und lassen sich deshalb nicht filtern: Mit einem Filter zeigt die Seite den
-  heutigen Tag, ohne Diagramm. Die Adresse einer Seite enthält Zeitraum,
-  Filter und Sortierung, Sie können sie also aufheben. Einmal am Tag hält die Bridge
-  fest, wie viele Konsolen was hatten, nach UTC-Tagen und ohne Namen. Diese
-  Zahlen bleiben 400 Tage, auch wenn jemand die eigene Telemetrie beendet oder
-  löscht, und die Seite der Person sagt das. In einer kleinen Gruppe lässt
-  sich trotzdem erraten, wem eine Konsole gehört. Ein Tag, den die Bridge
-  nicht gezählt hat, erscheint als Lücke, nie als Null. Die Zahlen liegen in
-  `statistics.sqlite3`, und die Sicherung der Bridge enthält diese Datei.
+  die Seite nur die Anzahl. *Spiele und Homebrew* zeigt, wie viele Konsolen
+  jedes Spiel und jede Homebrew haben und wie viele davon eine ältere Version
+  als die neueste: die dieses Servers oder, bei einem Spiel, das er nicht hat,
+  die, die Atlas kennt. Die Seite zeigt auch Tag für Tag, wie viele Konsolen
+  etwas Veraltetes hatten. Eine Homebrew wird nur verglichen, wenn dieser
+  Server sie unter derselben Kennung anbietet. Filter grenzen diese Seiten
+  ein: ein Modell, eine Version des Systems oder einer App, ein installiertes
+  oder fehlendes Spiel, wie lange die letzte Meldung her ist. Jede Zahl von
+  heute öffnet die Konsolen dahinter. Ein Filter beurteilt, was jede Konsole
+  zuletzt gemeldet hat; eine Konsole, die es nicht gemeldet hat, wird nie
+  ausgewählt, und die Seite nennt ihre Anzahl. Die Zahlen vergangener Tage
+  enthalten keine Namen und lassen sich deshalb nicht filtern: Mit einem
+  Filter zeigt die Seite den heutigen Tag, ohne Diagramm. Die Adresse einer
+  Seite enthält Zeitraum, Filter und Sortierung, Sie können sie also aufheben.
+  Einmal am Tag hält die Bridge fest, wie viele Konsolen was hatten, nach
+  UTC-Tagen und ohne Namen. Diese Zahlen bleiben 400 Tage, auch wenn jemand
+  die eigene Telemetrie beendet oder löscht, und die Seite der Person sagt
+  das. In einer kleinen Gruppe lässt sich trotzdem erraten, wem eine Konsole
+  gehört. Ein Tag, den die Bridge nicht gezählt hat, erscheint als Lücke, nie
+  als Null. Die Zahlen liegen in `statistics.sqlite3`, und die Sicherung der
+  Bridge enthält diese Datei.
 - **Spielzeit.** *Statistik › Spielzeit* zählt die gespielte Zeit nach Woche,
   Spiel und Konsole zusammen, für die Konsolen, bei denen dem Teilen und dem
   Zählen zugestimmt wurde. Eine Konsole nennt weder, wer gespielt hat, noch Tag

@@ -24,11 +24,11 @@ import uvicorn
 from lantern import e2e
 from lantern import signatures as sig
 from lantern.digest import format_digest, sha256_hex
-from lantern.models import AppBackup, AppEncryption
+from lantern.models import AppBackup, AppEncryption, Homebrew
 from lantern.server.accounts import utc
 from lantern.server.activity import StoredActivity, new_activity_id
 from lantern.server.app_backups import new_backup_id
-from lantern.server.library import Account
+from lantern.server.library import Account, make_package
 from lantern.uid import new_uid
 
 from lantern_bridge import composer
@@ -123,6 +123,7 @@ def people(app) -> None:  # type: ignore[no-untyped-def]
     app_backups(app)
     lantern = app.state.admin_pages.lantern
     telemetry(app)
+    brews(app)
     fleet(app)
     for user, device, text in (
         ("mia", "Kids room", "Can I have Tidepool Racers on my console too?"),
@@ -286,8 +287,20 @@ def telemetry(app) -> None:  # type: ignore[no-untyped-def]
                     *app_of(9, 131072, "2.0.0"),
                 ],
                 "homebrew": [
-                    {"name": "Pocket Shelf", "version": "2.7.0", "source": "store"},
-                    {"name": "Tidewatch", "version": "1.4.2", "source": "store"},
+                    {
+                        "id": "org.example.pocket-shelf",
+                        "name": "Pocket Shelf",
+                        "version": "2.7.0",
+                        "build": 27,
+                        "source": "server",
+                    },
+                    {
+                        "id": "org.example.tidewatch",
+                        "name": "Tidewatch",
+                        "version": "1.4.2",
+                        "build": 14,
+                        "source": "server",
+                    },
                     {"name": "Pocket Radio", "version": "0.6.0", "source": "manual"},
                 ],
             },
@@ -345,6 +358,19 @@ def telemetry(app) -> None:  # type: ignore[no-untyped-def]
     records.now = lambda: datetime.now(UTC)
 
 
+def brews(app) -> None:  # type: ignore[no-untyped-def]
+    """The homebrew this server offers, as made up as the rest."""
+    for id_, name, version, build in (
+        ("org.example.pocket-shelf", "Pocket Shelf", "2.7.0", 27),
+        ("org.example.tidewatch", "Tidewatch", "1.4.2", 14),
+    ):
+        file = f"{id_.rsplit('.', 1)[-1]}.nro"
+        package, ref = make_package(b"NRO0" + bytes(64), "nro", platform="switch", homebrew_id=id_, file_name=file)
+        about = {"schema": 1, "id": id_, "platform": "switch", "kind": "app", "name": name, "author": "example"}
+        entry = Homebrew.from_json(about | {"version": version, "build": build, "package": package.to_json()})
+        app.state.runtime.projection.library.add_homebrew(entry, {entry.package.file: ref})
+
+
 def club_play(number: int, sent: datetime) -> dict[str, object]:
     """Twelve weeks of a member of the club, the last one under way when it was sent."""
     weeks = []
@@ -387,6 +413,8 @@ def fleet(app) -> None:  # type: ignore[no-untyped-def]
             ("app", watch, "1.4.2"): total // 2,
             ("module", agent, "1.4.2"): total // 2,
         }
+        for what, late in (("games", total // 2 + (back * 5 % 7) // 3), ("homebrew", total // 4 + back % 2)):
+            counts |= {(what, "late", ""): late, (what, "current", ""): total - late - 1, (what, "unknown", ""): 1}
         app.state.runtime.counts.write(today - timedelta(days=back), {k: n for k, n in counts.items() if n or not k[2]})
     people = ("ines", "otto", "yuki", "lena", "marco", "sofia", "emil", "rosa", "hugo", "nora")
     for number, user in enumerate(people):
@@ -404,12 +432,29 @@ def fleet(app) -> None:  # type: ignore[no-untyped-def]
             if number % 2
             else ("org.example.pocket-shelf", shelf, "2.7.0" if number % 4 else "2.6.1")
         )
-        apps = [
-            {"title_id": t, "app_id": t, "type": "base", "version_code": 0}
-            for t in (f"0100ABCD{n:04X}0000" for n in range(1, 3 + number))
-        ]
+        apps = []
+        for n in range(1, 3 + number):
+            title, latest = f"0100ABCD{n:04X}0000", GAMES[n - 1][3] if n <= len(GAMES) else 0
+            apps.append({"title_id": title, "app_id": title, "type": "base", "version_code": 0})
+            if code := latest if (number * n) % 3 else latest - 65536 if latest else 0:
+                update = {"title_id": title, "app_id": f"{title[:13]}800", "type": "update", "version_code": code}
+                apps.append(update | {"version_name": f"{1 + code // 131072}.{code // 65536 % 2}.0"})
+        brewed = [
+            {
+                "id": "org.example.pocket-shelf",
+                "version": "2.7.0" if number % 4 else "2.6.1",
+                "build": 27 - (not number % 4),
+            },
+            {
+                "id": "org.example.tidewatch",
+                "version": "1.4.2" if number % 3 else "1.3.0",
+                "build": 14 - (not number % 3),
+            },
+            {"name": "Pocket Radio", "version": "0.6.0", "source": "manual"},
+        ][: 1 + number % 3]
         document = {"schema": 1, "consent": new_uid(), "uses": ["view", "statistics"], "refused": [], "apps": apps}
         document["uses"] += ["messages"] if number % 5 else []
+        document["homebrew"] = brewed
         document |= {"app": {"name": name, "version": version}, "system": system}
         if user != "rosa":  # she kept the time played to herself
             document["play"] = club_play(number, datetime.now(UTC) - timedelta(days=41 if user == "hugo" else 0))

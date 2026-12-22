@@ -366,3 +366,9 @@ def test_a_version_this_server_has_beyond_the_console_is_said(tmp_path: Path) ->
     game.includes = [Has(app_id="0100ABCD00010800", version_code=65536)]
     (item,) = _sheet(app, _document(apps=APPS)).games
     assert item.newer is None and item.known
+    # without the game in the library, Atlas says what is out
+    library.apps = list
+    atlas = Has(latest=lambda _: Has(version=196608), title_name=lambda _: None)
+    app.state.runtime.projection.atlas = atlas
+    (item,) = _sheet(app, _document(apps=APPS)).games
+    assert (item.newer, item.elsewhere, item.known) == ("v196608", True, True)
