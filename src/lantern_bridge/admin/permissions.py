@@ -29,6 +29,8 @@ _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
         (r"/admin/accounts/[^/]+/login(/remove)?", "admin", False),
         # An admin's: erasing what every console sent, as turning telemetry off is
         (r"/admin/telemetry/erase", "admin", False),
+        # An admin's, as the messages are: what was seen of them
+        (r"/admin/statistics/messages", "admin", False),
         # A manager's: who may use the bridge, and the consoles that do.
         (
             r"/admin/(accounts|pair|pairings|devices|invitations|events|app-backups|news|telemetry|statistics)(/.*)?",

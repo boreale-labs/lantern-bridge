@@ -386,6 +386,15 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   então as respostas e diz quem as deu. Uma pré-visualização mostra o
   resultado antes do envio. Uma aplicação que não sabe mostrar tudo isto
   mostra o texto. `rich = false` em `[messages]` desativa-o.
+- **Experimentar primeiro.** *Enviar-me primeiro* entrega a mensagem à conta que
+  escolher, e a mais ninguém. Quando alguém responde a uma pergunta, as
+  notificações e os alertas do dispositivo dizem-no, nunca o que foi respondido.
+- **Vista ou não.** *Mensagens enviadas* mostra, para cada anúncio, quem o viu e
+  quem respondeu, e *Estatísticas* faz o resumo. Só quem aceita diz o que viu,
+  na sua aplicação ou com *Dizer que mensagens vi* na sua página: a conta e o
+  minuto, mais nada. Os outros ficam como «desconhecido», nunca como «não
+  visto». *Parar e apagar* apaga o que foi dito. `views = false`, ou desativar
+  as mensagens, apaga todas as visualizações e todos os acordos.
 - **Quem pode escrever.** Uma conta nova com o perfil *Completo* ou *Criança*.
   Uma conta anterior às mensagens não tem esta permissão até a assinalar em
   *Mensagens*, e os seus dispositivos têm depois de ser emparelhados de novo:

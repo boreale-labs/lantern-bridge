@@ -587,6 +587,12 @@ form[role=search]{max-width:46rem}form[role=search] .grow{flex:1 1 14rem}
 .fake{border:1px solid var(--line);border-radius:10px;padding:.3rem .8rem;font-weight:500;overflow-wrap:anywhere}
 .answers{margin-top:.7rem;padding-top:.6rem;border-top:1px solid var(--line)}
 .answers ul{list-style:none;margin:.3rem 0 0;padding:0;display:grid;gap:.25rem;overflow-wrap:anywhere}
+.talk .end{display:block;height:1px;margin-bottom:-1px}
+.sending{display:flex;flex-wrap:wrap;gap:.7rem 1rem;align-items:end;margin-top:1rem}.sending>*{margin:0}
+.sent tr[aria-current] td{background:color-mix(in srgb,var(--ice) 9%,transparent)}
+.nobr{white-space:nowrap}#whole .shares{gap:1.2rem}
+.split{display:block;width:100%;height:1.1rem;margin:1rem 0 .7rem;border-radius:5px}
+.split .newest{fill:var(--band-newest)}.split .older{fill:var(--band-older)}.split .unknown{fill:var(--band-unknown)}
 
 /* -- the statistics: the period, the consoles by firmware over it, the shares ------------------------------------ */
 :root{--band-newest:#7ff5dc;--band-same:#1fb596;--band-older:#2f7f79;--band-unknown:#5b6b8a}
@@ -627,4 +633,4 @@ form[role=search]{max-width:46rem}form[role=search] .grow{flex:1 1 14rem}
 .share progress::-webkit-progress-value{background:var(--band-same);border-radius:0 4px 4px 0}
 .share progress::-moz-progress-bar{background:var(--band-same);border-radius:0 4px 4px 0}
 .badge{white-space:nowrap}
-@media (forced-colors:active){.plot rect,.legend .swatch,.gap{forced-color-adjust:none}}
+@media (forced-colors:active){.plot rect,.split rect,.legend .swatch,.gap{forced-color-adjust:none}}

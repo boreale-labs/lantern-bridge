@@ -87,16 +87,16 @@ def test_a_text_without_a_mark_has_no_blocks(text: str) -> None:
 # -- what is offered, and off --------------------------------------------------------------
 
 
-def test_the_apps_are_told_what_is_on_and_never_of_the_views(tmp_path: Path) -> None:
+def test_the_apps_are_told_what_is_on(tmp_path: Path) -> None:
     limits = _console(_bridge(tmp_path)).get("/.well-known/lantern").json()["limits"]
     assert limits["message_levels"] == ["quiet", "info", "important"]
     assert limits["message_image"] == 512 * 1024 and "poster" in limits["message_displays"]
     assert "answer" in limits["message_actions"] and limits["message_rich"] == 32
-    assert "message_views" not in limits
+    assert limits["message_views"] is True
 
 
 def test_off_the_form_is_a_text_and_nothing_more_is_taken(tmp_path: Path) -> None:
-    app = _bridge(tmp_path, messages=Messages(rich=False))
+    app = _bridge(tmp_path, messages=Messages(rich=False, views=False))
     boss, console = _operator(app), _console(app)
     assert not [
         k
@@ -162,7 +162,7 @@ def test_an_announcement_with_everything_reaches_a_console(tmp_path: Path) -> No
     assert ask["choices"] == [{"id": "c1", "label": "Done"}, {"id": "c2", "label": "Later"}]
     assert link["url"] == "https://example.org/notes" and link["label"] == "The notes"
     assert console.get(got["image"]["url"]).content == _png()
-    page = boss.get("/admin/messages").text
+    page = boss.get("/admin/messages/sent").text
     assert "<h3>Moss Garden grew</h3>" in page and "<strong>save</strong>" in page and "example.org" in page
     shown = boss.get(f"/admin/messages/image/{got['image']['sha256']}")
     assert shown.content == _png() and shown.headers["content-type"] == "image/png"
@@ -288,13 +288,14 @@ def test_a_person_answers_on_their_page_and_the_operator_sees_who(tmp_path: Path
     page = lea.get("/account/messages").text
     assert 'value="c1"' in page and 'rel="noreferrer noopener"' in page and "example.org" in page
     assert "See the updates" not in page  # a screen of the apps alone
-    assert "0 of 2 answered" in boss.get("/admin/messages").text  # zoe, a guest, cannot answer
+    assert "0 of 2 answered" in boss.get("/admin/messages/sent").text  # zoe, a guest, cannot answer
     for choice in ("c2", "c1"):
         done = _post(lea, f"/account/messages/{asked}/answer", "/account/messages", choice=choice)
         assert done.status_code == 303
     assert re.search(r'value="c1" aria-pressed="true"', lea.get("/account/messages").text)
-    seen = boss.get("/admin/messages").text
-    assert "1 of 2 answered" in seen and re.search(r"Done</strong> <span[^>]*>1</span> <span[^>]*>lea<", seen)
+    seen = boss.get("/admin/messages/sent").text
+    assert "1 of 2 answered" in seen and re.search(r"<strong>lea</strong></a></td>.*?>Done</td>", seen)
+    assert re.search(r">Done</span><progress[^>]*></progress><span[^>]*>1<", seen)
     assert _first(_console(app))["actions"][0]["chosen"] == "c1"  # the same for the person's consoles
     assert _post(lea, f"/account/messages/{asked}/answer", "/account/messages", choice="c9").status_code == 400
     zoe = _signed(app, "zoe", "203.0.113.10")
@@ -383,4 +384,4 @@ def test_the_copy_of_an_account_holds_the_whole_message(tmp_path: Path) -> None:
         assert archive.read(message["image"]) == _png()
     assert message["answer"] == "c2" and message["display"] == "brief"
     assert message["rich"][0]["runs"][1]["bold"] and len(message["actions"]) == 3
-    assert _events(app, "message_sent") == []  # an answer is on the page, not in the journal
+    assert _events(app, "message_sent") == []  # an answer is another line of the journal

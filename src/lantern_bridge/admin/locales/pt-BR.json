@@ -561,5 +561,22 @@
  "Consoles left out, for they do not share the time played: {count}.": "Consoles deixados de fora, porque não compartilham o tempo de jogo: {count}.",
  "Consoles left out, without news of this period: {count}.": "Consoles deixados de fora, sem notícias deste período: {count}.",
  "Consoles counted for what is known, a week being covered in part: {count}.": "Consoles contados pelo que se sabe, com uma semana coberta só em parte: {count}.",
- "Consoles: {count}": "Consoles: {count}"
+ "Consoles: {count}": "Consoles: {count}",
+ "Does not share their views": "Não compartilha o que viu",
+ "{count} not known: they do not share their views, or agreed after it was sent": "{count} desconhecidos: não compartilham o que veem ou aceitaram depois do envio",
+ "What you announced to everyone, and what came back.": "O que você anunciou a todos e o que voltou.",
+ "The views come from the people who agree to share them with this server. The others count neither as having seen a message nor as not having seen it.": "As visualizações vêm das pessoas que aceitam compartilhá-las com este servidor. As outras não contam nem como “visto” nem como “não visto”.",
+ "A view is also erased as soon as its person stops sharing them. Seen does not say understood.": "Também se apaga assim que a pessoa deixa de compartilhar. Visto não quer dizer compreendido.",
+ "{name} does not share which messages they saw.": "{name} não compartilha quais mensagens viu.",
+ "Your account": "Sua conta",
+ "Send it to me first": "Enviar para mim primeiro",
+ "Sent to {name} alone: look at it there, then send it to everyone.": "Enviada só para {name}: veja lá e depois envie para todos.",
+ "Choose your account in the list.": "Escolha sua conta na lista.",
+ "Say which messages I saw": "Dizer quais mensagens eu vi",
+ "Off: they are told nothing. If you turn it on, they will know that this account saw a message, and the minute it did, from now on. It holds for this page and all your consoles; to stop erases what was said.": "Desativado: eles não sabem de nada. Se você ativar, a partir de agora saberão que esta conta viu uma mensagem, e em que minuto. Vale para esta página e todos os seus consoles; parar apaga o que foi dito.",
+ "The people who run this server know that this account saw a message, and the minute it did. Nothing else: not the console, nor how long.": "As pessoas que administram este servidor sabem que esta conta viu uma mensagem, e em que minuto. Mais nada: nem o console, nem por quanto tempo.",
+ "From now on, they know which messages you saw.": "A partir de agora, eles sabem quais mensagens você viu.",
+ "New: people can choose to say which of your messages they saw. It is on, and nothing is said before they agree. You can turn it off in the settings.": "Novidade: cada pessoa pode escolher dizer quais das suas mensagens viu. Está ativado e nada é dito antes de ela aceitar. Você pode desativar nas configurações.",
+ "Nothing is said before they agree. Turned off, or with the messages off, every view is erased at once, and they have to agree again.": "Nada é dito antes de aceitarem. Se isto, ou as mensagens, for desativado, todas as visualizações são apagadas na hora e será preciso aceitar de novo.",
+ "A message is erased after {days} days, and counts no more. How a message was really shown is each person's choice: their app does not say it.": "Uma mensagem é apagada após {days} dias e deixa de contar. A forma como foi realmente mostrada é escolha de cada pessoa: o app não informa."
 }

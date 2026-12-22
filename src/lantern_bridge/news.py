@@ -69,6 +69,14 @@ NEWS = (
         "Messages",
         lambda config: config.messages.enabled and config.messages.rich,
     ),
+    New(
+        "message_views",
+        "New: people can choose to say which of your messages they saw. It is on, and nothing is said before they "
+        "agree. You can turn it off in the settings.",
+        "/admin/messages/sent",
+        "Messages sent",
+        lambda config: config.messages.enabled and config.messages.views,
+    ),
 )
 
 

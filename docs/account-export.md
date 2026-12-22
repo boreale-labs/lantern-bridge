@@ -19,12 +19,12 @@ bytes, and a field with nothing to say is absent.
 | Part | What it holds |
 | --- | --- |
 | `generated`, `server` | When the copy was made, and the `name` and `uid` of the server. |
-| `account` | `name`, `state`, `created`, `scopes` (its rights), `rating_cap` (its age limit) and `sign_in`: whether it has a `password`, and the `issuer`, `subject` and `name` of its `single_sign_on`. |
+| `account` | `name`, `state`, `created`, `scopes` (its rights), `rating_cap` (its age limit) and `sign_in`: whether it has a `password`, and the `issuer`, `subject` and `name` of its `single_sign_on`. `views`: whether it says which messages it saw (`true` or `false`). |
 | `devices` | Each paired device: `name`, `created`, `last_used`, `scopes`, `suspended`, `app`, and `traffic`: its last `address` and `agent`, its `first` and `last` request, and its `requests` and bytes `sent`, in all and for each of the last 90 days. |
 | `invitations` | The invitations to pair a device with the account: `created`, `expires`, `scopes`, how many `devices` they are for and how many `used` them. |
 | `activity` | The lines of the *Activity* page. A download has its `files`: for each version, its `part`, `id`, `version_code`, `version`, the bytes `sent` and when it was `last` downloaded. The bytes of a file that holds several versions count on its first one. |
 | `journal` | What the server's journal says of the account: `time`, `kind`, `detail`. |
-| `messages` | The conversation with the people who run the server, and their announcements: `from` (`account` or `server`), `to` (`account` or `everyone`), `body`, `created`, whether it was `read`, and whether it was `removed` from the account's view. Where they were sent, also how it is shown (`display`), its formatted text (`rich`), its `image` (the file of `message-images/` that holds it in the archive), its buttons (`actions`) and the `answer` the account gave. |
+| `messages` | The conversation with the people who run the server, and their announcements: `from` (`account` or `server`), `to` (`account` or `everyone`), `body`, `created`, whether it was `read`, and whether it was `removed` from the account's view. Where they were sent, also how it is shown (`display`), its formatted text (`rich`), its `image` (the file of `message-images/` that holds it in the archive), its buttons (`actions`) and the `answer` the account gave, and when it was `seen`, if the account says so. |
 | `requests` | The games asked for, with their `status` and the `reason` of a refusal. |
 | `saves` | Each backup, with its `size`, `sha256` and the `file` that holds it in the archive (`null` when the server lost it). |
 | `app_backups` | Each app backup, with its `homebrew` (the app), `platform`, `device`, `created`, `size`, `sha256` and the `file` that holds it in the archive (`null` when the server lost it). |

@@ -26,7 +26,7 @@ import sqlite3
 import tempfile
 import threading
 import time
-from collections.abc import AsyncIterator, Iterable, Iterator, Mapping
+from collections.abc import AsyncIterator, Callable, Iterable, Iterator, Mapping
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 from importlib import resources
@@ -42,7 +42,7 @@ from lantern import signatures as sig
 from lantern._base import DocumentError
 from lantern.models import AppBackup
 from lantern.server import AccountError, LanternApp
-from lantern.server.accounts import parse_time, typed_code
+from lantern.server.accounts import User, parse_time, typed_code
 from lantern.server.http import ProblemError, ServerResponse
 from lantern.server.pairing import Limiter
 from lantern.spki import short
@@ -66,6 +66,7 @@ from lantern_bridge import (
     selfcheck,
     telemetry,
     tls,
+    views,
 )
 from lantern_bridge.admin import attention, nav, netguard, presets, signin
 from lantern_bridge.admin.auth import ROLES, AdminStore, Session
@@ -112,7 +113,7 @@ from lantern_bridge.history import MAX_EVENTS
 from lantern_bridge.identify import build as build_identity
 from lantern_bridge.identify import console_of
 from lantern_bridge.logs import LEVELS, LogRing
-from lantern_bridge.messages import Desk, refusal
+from lantern_bridge.messages import BridgeMessages, Desk, refusal
 from lantern_bridge.rows import known_facts
 from lantern_bridge.runtime import Ignored, Runtime
 from lantern_bridge.sources.certificates import Guard, Standing
@@ -129,6 +130,8 @@ _BODY_LIMIT = 8192
 _COMPOSER = re.compile(r"/admin/messages(/with/[^/]+)?")
 _COOKIE = "lb_session"
 _THEME_COOKIE = "lb_theme"
+#: The account this browser last tried a message on: its operator's own, most likely.
+_TRIAL_COOKIE = "lb_trial"
 _OIDC_COOKIE = "lb_oidc"
 #: The code of the device to approve, kept while its operator signs in (never an address, so it leads nowhere else).
 _PAIR_COOKIE = "lb_pair"
@@ -241,6 +244,7 @@ _JOURNAL = (
     "device_changed",
     "message",
     "message_sent",
+    "message_answered",
 )
 
 
@@ -287,6 +291,7 @@ _FOLLOWED = (
     "/admin/tasks",
     "/admin/sources",
     "/admin/messages",
+    "/admin/messages/sent",
 )
 
 
@@ -2901,6 +2906,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                     **config.messages.table(),
                     "enabled": "messages" in f,
                     "rich": "messages_rich" in f,
+                    "views": "messages_views" in f,
                     **({"days": int(f["message_days"])} if f.get("message_days", "").isdecimal() else {}),
                 }
             )
@@ -3703,17 +3709,35 @@ def mount(app: FastAPI, admin: Admin) -> None:
             "answers": lambda m: composer.answers_of(lantern, m["id"], m.get("actions") or ()),
         }
 
+    def users() -> dict[str, User]:
+        accounts = admin.lantern.accounts
+        return {u.name: u for u in accounts.users()} if accounts is not None else {}
+
+    def trial_accounts() -> list[str]:
+        """The accounts a message may be tried on: those that can read it."""
+        return [name for name, u in users().items() if "messages" in u.scopes and u.state == "active"]
+
+    def trial_of(request: Request, session: Session) -> str:
+        """The operator's own account, as far as it can be told: the one tried last here, or the one of their name."""
+        names = trial_accounts()
+        kept = request.cookies.get(_TRIAL_COOKIE, "")
+        return kept if kept in names else next((n for n in names if n.lower() == session.name.lower()), "")
+
     def messages_page(
         request: Request,
         session: Session,
         status: int = 200,
         error: str | None = None,
         form: dict[str, str] | None = None,
+        *,
+        tried: str = "",
     ) -> Response:
-        store = admin.runtime.messages
+        """`tried`: the account the message of `form` was just sent to alone, before it goes to everyone."""
+        store, t = admin.runtime.messages, admin.tr(request)
         done = _DONE.get(request.query_params.get("m", ""))
+        said = t("Sent to {name} alone: look at it there, then send it to everyone.", name=tried) if tried else None
         fragment = bool(request.query_params.get("fragment"))
-        said = [] if store is None or fragment else [m for m in admin.lantern.every_message() if m.user is None]
+        full = store is not None and not fragment
         return admin.page(
             request,
             "_messages.html" if fragment else "messages.html",
@@ -3722,13 +3746,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
             active="messages",
             on=store is not None,
             conversations=store.conversations() if store is not None else [],
-            announcements=[
-                {**dataclasses.asdict(m), "image": {"sha256": m.image} if m.image else None} for m in said[::-1][:20]
-            ],
+            sent=len(views.announcements(admin.lantern.every_message())) if full else 0,
+            trials=trial_accounts() if full else [],
+            trial=tried or trial_of(request, session),
             without=[] if fragment else without("messages", session),
             days=admin.config.messages.days,
             **composing(request, form),
-            message=admin.tr(request)(done) if done else None,
+            message=said or (t(done) if done else None),
             error=error,
         )
 
@@ -3755,14 +3779,31 @@ def mount(app: FastAPI, admin: Admin) -> None:
             account=user,
             page=Desk.operators(admin.lantern).page(name, request.query_params.get("c", "")),
             waiting=any(c.user == name and c.waiting for c in store.conversations()),
+            views=admin.config.messages.views,
+            shares=store.shares_views(name),
+            state=seen_by(store, name),
             **composing(request, form),
             message=admin.tr(request)(done) if done else None,
             error=error,
         )
 
-    def send(session: Session, fields: dict[str, str], user: str | None) -> str | None:
+    def seen_by(store: BridgeMessages, name: str) -> Callable[[dict[str, Any]], views.Reader | None]:
+        """What a conversation says of each message it holds: whether its account saw it, as far as may be said."""
+        since = store.shares_since(name)
+        kept = {m.id: m for m in store.every(name)}
+
+        def of(shown: dict[str, Any]) -> views.Reader | None:
+            message = kept.get(shown["id"])
+            if message is None or message.sender != "server" or not admin.config.messages.views:
+                return None
+            found = next((r for r in store.recipients(message.id) if r.user == name), None)
+            return views.Reader(name, views.state(message, found, since), found.seen) if found is not None else None
+
+        return of
+
+    def send(session: Session, fields: dict[str, str], user: str | None, *, trial: bool = False) -> str | None:
         """Writes to an account, or to everyone; the fixed text of what is wrong, or None once it is sent. The image
-        of `fields` is kept first, so that a form given back still has it."""
+        of `fields` is kept first, so that a form given back still has it. `trial`: before it goes to everyone."""
         try:
             composer.keep_image(admin.lantern, fields)
             admin.lantern.write_message(
@@ -3775,7 +3816,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return str(error)
         except ProblemError as error:
             return refusal(error)
-        admin.runtime.history.event("message_sent", user or "", "" if user else "to everyone", actor=session.name)
+        detail = "a trial" if trial else "" if user else "to everyone"
+        admin.runtime.history.event("message_sent", user or "", detail, actor=session.name)
         return None
 
     @router.get("/messages")
@@ -3792,10 +3834,61 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return refused or redirect("/login", request)
         if admin.runtime.messages is None:
             return messages_page(request, session, 409)
+        if fields.pop("try", ""):
+            return try_message(request, session, fields)
         problem = send(session, fields, None)
         if problem is not None:
             return messages_page(request, session, 400, admin.tr(request)(problem), fields)
         return redirect("/messages?m=message_sent", request)
+
+    def try_message(request: Request, session: Session, fields: dict[str, str]) -> Response:
+        """The message to one account alone, the operator's own: the form comes back as it was, for everyone."""
+        name = fields.get("try_on", "")
+        problem = "Choose your account in the list."
+        if name not in trial_accounts() or (problem := send(session, fields, name, trial=True) or ""):
+            return messages_page(request, session, 400, admin.tr(request)(problem), fields)
+        response = messages_page(request, session, form=fields, tried=name)
+        response.set_cookie(
+            _TRIAL_COOKIE,
+            name,
+            max_age=365 * 86400,
+            path="/admin/messages",
+            samesite="strict",
+            httponly=True,
+            secure=admin.secure(request),
+        )
+        return response
+
+    @router.get("/messages/sent")
+    async def messages_sent(request: Request) -> Response:
+        """What was sent to everyone, and what came back of it; `of`: the one shown whole, the newest otherwise."""
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        store, q = admin.runtime.messages, request.query_params
+        said = views.announcements(admin.lantern.every_message()) if store is not None else []
+        number = int(q["page"]) if re.fullmatch(r"[1-9][0-9]{0,3}", q.get("page", "")) else 1
+        first = (number - 1) * views.PER_PAGE
+        listed, people = said[first : first + views.PER_PAGE], users()
+        chosen = next((m for m in said if m.id == q.get("of")), listed[0] if listed else None)
+        whole = views.follow(store, chosen, people) if store is not None and chosen is not None else None
+        return admin.page(
+            request,
+            "_sent.html" if q.get("fragment") else "sent.html",
+            session,
+            active="messages",
+            on=store is not None,
+            views=admin.config.messages.views,
+            rows=[views.follow(store, m, people) for m in listed] if store is not None else [],
+            whole=whole,
+            shown={**dataclasses.asdict(chosen), "image": {"sha256": chosen.image} if chosen.image else None}
+            if chosen is not None
+            else None,
+            number=number,
+            more=len(said) > first + views.PER_PAGE,
+            days=admin.config.messages.days,
+            **composing(request, None),
+        )
 
     @router.post("/messages/preview")
     async def messages_preview(request: Request) -> Response:
@@ -4098,6 +4191,29 @@ def mount(app: FastAPI, admin: Admin) -> None:
             minutes=minutes,
             weeks=weeks,
             week=timedelta(days=6),
+        )
+
+    @router.get("/statistics/messages")
+    async def statistics_messages(request: Request) -> Response:
+        """The share of the announcements that was seen, by the way they are shown and by priority."""
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        store, on = admin.runtime.messages, admin.config.messages.views
+        today = datetime.now(UTC).date()
+        return admin.page(
+            request,
+            "statistics_messages.html",
+            session,
+            active="statistics",
+            tab="messages",
+            on=store is not None and on,
+            view=fleet.View(today, today),
+            weeks=views.WEEKS,
+            days=admin.config.messages.days,
+            all=views.summary(store, admin.lantern.every_message(), users(), datetime.now(UTC))
+            if store is not None and on
+            else None,
         )
 
     @router.get("/messages/with/{account}")

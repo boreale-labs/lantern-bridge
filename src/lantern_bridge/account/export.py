@@ -44,6 +44,7 @@ JOURNAL = (
     "device_changed",
     "message",
     "message_sent",
+    "message_answered",
     "paired",
     "revoked",
 )
@@ -83,6 +84,7 @@ class Export:
             "scopes": list(user.scopes),
             **_known(rating_cap=user.rating_cap.to_json() if user.rating_cap is not None else None),
             "sign_in": self.people.sign_in(user),
+            "views": self.accounts.messages is not None and self.accounts.messages.shares_views(user.name),
         }
 
     def _device(self, device: Device) -> dict[str, Any]:
@@ -181,6 +183,7 @@ class Export:
         read = store.read_up_to(user.name)
         kept = {m.id: m for m in (*store.every(user.name), *store.view(user.name))}
         answers = store.answers(user.name)
+        shares = store.shares_views(user.name)
         found = []
         for m in sorted(kept.values(), key=lambda m: m.seq):
             about = m.subject
@@ -212,6 +215,9 @@ class Export:
                         ]
                         or None,
                         answer=answers.get(m.id),
+                        seen=next((r.seen for r in store.recipients(m.id) if r.user == user.name), None)
+                        if shares and m.sender == "server"
+                        else None,
                         subject={"kind": about.kind, "platform": about.platform, "id": about.ident} if about else None,
                     ),
                 }

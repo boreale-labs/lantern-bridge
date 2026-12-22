@@ -54,7 +54,7 @@ def test_what_is_turned_off_is_not_news(tmp_path: Path) -> None:
         name="x",
         app_backups=AppBackups(enabled=False),
         telemetry=TelemetryPlan(enabled=False),
-        messages=Messages(rich=False),
+        messages=Messages(rich=False, views=False),
     )
     assert news.waiting(config) == []
     config.app_backups.enabled = True
