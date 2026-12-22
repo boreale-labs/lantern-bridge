@@ -11,7 +11,7 @@
 <div class="scroll"><table>
   <thead><tr><th>{{ _("When") }}</th><th>{{ _("What") }}</th><th>{{ _("Title") }}</th><th>{{ _("Device") }}</th><th>{{ _("Sent") }}</th></tr></thead>
   <tbody>
-  {% for line in lines %}<tr><td>{{ line.last | when }}</td><td>{{ _(kinds[line.kind]) if line.kind in kinds else line.kind }}</td><td>{{ line.name or line.what or "–" }}{% if line.part in parts %} <span class="dim small">{{ _(parts[line.part]) }}</span>{% endif %}</td><td>{{ line.device or "–" }}</td><td>{% if line.sent %}{{ line.sent | size }}{% else %}–{% endif %}</td></tr>
+  {% for line in lines %}<tr><td>{{ line.time | stamp }}</td><td>{{ _(kinds[line.kind]) if line.kind in kinds else line.kind }}</td><td>{{ line.name or line.title_id or line.homebrew or "–" }}{% if line.parts %} <span class="dim small">{% for part in line.parts if part in parts %}{{ _(parts[part]) }}{% if not loop.last %} + {% endif %}{% endfor %}</span>{% endif %}</td><td>{{ line.device or "–" }}</td><td>{% if line.sent %}{{ line.sent | size }}{% else %}–{% endif %}</td></tr>
   {% else %}<tr><td colspan="5">{{ _("Nothing yet.") }}</td></tr>{% endfor %}
   </tbody>
 </table></div>

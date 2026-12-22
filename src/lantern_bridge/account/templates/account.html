@@ -10,7 +10,7 @@
 {% for row in devices %}{% set d = row.device %}
 <article class="card">
   <h3>{{ d.device }}{% if d.suspended %} <span class="pill wait">{{ _("suspended") }}</span>{% elif row.active %} <span class="pill ok">{{ _("active now") }}</span>{% endif %}</h3>
-  <p class="muted">{{ _("Paired") }} {{ d.created | stamp }} · {{ _("Last used") }} {{ d.last_used | stamp }}{% if row.seen %} · {{ _("Sent") }} {{ row.seen.sent | size }}{% endif %}</p>
+  <p class="muted">{{ _("Paired") }} {{ d.created | stamp }} · {{ _("Last used") }} {{ d.last_used | stamp }}{% if row.seen %} · {{ _("Sent") }} {{ row.seen.sent | size }}{% endif %}{% if d.app %} · {{ d.app.name }}{% if d.app.version %} {{ d.app.version }}{% endif %}{% endif %}</p>
   <details><summary>{{ _("Rights") }}</summary>
     <ul>{% for s in d.scopes %}<li>{{ _(words[s]) if s in words else s }}</li>{% endfor %}</ul>
   </details>

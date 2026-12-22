@@ -328,6 +328,12 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   Die Verwaltungsseiten zeigen diese Liste nicht, sie steht aber in
   `diary.sqlite3`, das Sie öffnen können: Sagen Sie es den Personen, die den
   Server benutzen.
+- **Auf der Konsole.** Eine Lantern-App, die das Recht `account` anfragt, zeigt
+  dasselbe Konto, dieselben Geräte und dieselbe Aktivität und kann die
+  Aktivität löschen. *Voll* und *Kind* haben dieses Recht, *Gast* nicht. Ein
+  Gerät, das gekoppelt wurde, bevor seine App danach fragte, muss neu gekoppelt
+  werden. Jedes Gerät kann sich selbst abmelden: Sein Zugang endet dann auch
+  auf dem Server.
 - **Sicherung.** Die Sicherung enthält weder die Passwörter (`people.json`)
   noch die Aktivität. Geben Sie nach einer Wiederherstellung neue Links.
 

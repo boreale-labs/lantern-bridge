@@ -2184,8 +2184,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if refused is not None or session is None:
             return refused or redirect("/login", request)
         known = device_known(device_id)
-        accounts = admin.lantern.accounts
-        if accounts is not None and accounts.revoke(device_id):
+        if admin.lantern.accounts is not None and admin.lantern.revoke_device(device_id):
             log.info("device %s revoked", _log_safe(device_id))
             admin.runtime.history.event(
                 "revoked", known.user if known else "", known.device[:64] if known else "", actor=session.name

@@ -304,6 +304,11 @@ son premier appairage. Ensuite :
   d'administration ne montrent pas cette liste, mais elle est dans
   `diary.sqlite3`, que vous pouvez ouvrir : dites-le aux personnes qui
   utilisent le serveur.
+- **Sur la console.** Une app Lantern qui demande le droit `account` montre le
+  même compte, les mêmes appareils et la même activité, et peut effacer
+  l'activité. *Complet* et *Enfant* ont ce droit, pas *Invité*. Un appareil
+  appairé avant que son app le demande doit s'appairer de nouveau. Tout appareil
+  peut se déconnecter lui-même : son accès prend fin sur le serveur aussi.
 - **Sauvegarde.** La sauvegarde ne contient ni les mots de passe
   (`people.json`) ni l'activité. Après une restauration, donnez de nouveaux
   liens.

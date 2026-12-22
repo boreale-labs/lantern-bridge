@@ -9,7 +9,7 @@
   <label>{{ _("Age limit") }} <input name="age" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" value="{{ values.age }}" placeholder="{{ _('none') }}"></label>
   <label class="check"><input type="checkbox" name="hide_unrated"{% if values.hide_unrated %} checked{% endif %}> {{ _("Hide what has no rating") }}</label>
 </div>
-<p class="dim small">{{ _("Full: library, saves, cheats, requests and sync. Child: the same without cheats, and an age limit (12 when left empty). Guest: the library only. Custom: the scopes ticked below.") }} {{ _("Full and Child may also write to the people who run the server.") }}</p>
+<p class="dim small">{{ _("Full: library, saves, cheats, requests, sync and account. Child: the same without cheats, and an age limit (12 when left empty). Guest: the library only. Custom: the scopes ticked below.") }} {{ _("Full and Child may also write to the people who run the server.") }}</p>
 <details{% if values.preset == "custom" %} open{% endif %}>
   <summary>{{ _("Scopes, for Custom") }}</summary>
   <p>{% for s in choices %}<label class="check"><input type="checkbox" name="scope.{{ s }}"{% if s in values.scopes %} checked{% endif %}> <code>{{ s }}</code></label> {% endfor %}</p>

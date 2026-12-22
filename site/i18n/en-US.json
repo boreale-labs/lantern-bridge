@@ -133,7 +133,7 @@
   "acc_players_t": "Accounts with presets",
   "acc_players_x": "Full, Child (no cheats, with an age limit) or Guest (the library only), or right by right. Freeze an account, or delete it with everything kept for it.",
   "acc_own_t": "Pages of their own",
-  "acc_own_x": "Give a player a link, used once: they sign in with a password or your provider, see their devices and their last 30 days of activity, and approve a new console for themselves by scanning its QR code. They never see the administration.",
+  "acc_own_x": "Give a player a link, used once: they sign in with a password or your provider, see their devices and their last 30 days of activity, and approve a new console for themselves by scanning its QR code. They never see the administration. A Lantern app that supports it shows them the same on the console.",
   "acc_msg_t": "Messages both ways",
   "acc_msg_x": "A player writes to you from their Lantern app or their own page, and you answer from the administration or announce something to everyone. Your notifications say who wrote, never what.",
   "acc_consoles_t": "A page for each console",

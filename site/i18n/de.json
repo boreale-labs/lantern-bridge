@@ -133,7 +133,7 @@
   "acc_players_t": "Konten mit Voreinstellungen",
   "acc_players_x": "Vollständig, Kind (ohne Cheats, mit Altersgrenze) oder Gast (nur die Bibliothek), oder Recht für Recht. Ein Konto sperren, oder es samt allem, was für es gespeichert ist, löschen.",
   "acc_own_t": "Eigene Seiten",
-  "acc_own_x": "Geben Sie einer Person einen Link, der einmal gilt: Sie meldet sich mit einem Passwort oder über Ihren Anbieter an, sieht ihre Geräte und ihre Aktivität der letzten 30 Tage und genehmigt eine neue Konsole selbst, indem sie den QR-Code scannt. Die Verwaltung sieht sie nie.",
+  "acc_own_x": "Geben Sie einer Person einen Link, der einmal gilt: Sie meldet sich mit einem Passwort oder über Ihren Anbieter an, sieht ihre Geräte und ihre Aktivität der letzten 30 Tage und genehmigt eine neue Konsole selbst, indem sie den QR-Code scannt. Die Verwaltung sieht sie nie. Eine Lantern-App, die das unterstützt, zeigt ihr dasselbe auf der Konsole.",
   "acc_msg_t": "Nachrichten in beide Richtungen",
   "acc_msg_x": "Eine Person schreibt Ihnen aus ihrer Lantern-App oder von ihrer eigenen Seite, und Sie antworten in der Verwaltung oder kündigen allen etwas an. Ihre Benachrichtigungen sagen, wer geschrieben hat, nie was.",
   "acc_consoles_t": "Eine Seite für jede Konsole",

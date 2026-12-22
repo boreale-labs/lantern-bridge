@@ -315,6 +315,12 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   tot 90; 0 bewaart niets) en `enabled` (`false` sluit de pagina's). De
   beheerpagina's tonen deze lijst niet, maar hij staat in `diary.sqlite3`, dat
   u kunt openen: vertel het de mensen die de server gebruiken.
+- **Op de console.** Een Lantern-app die om het recht `account` vraagt, toont
+  hetzelfde account, dezelfde apparaten en dezelfde activiteit, en kan de
+  activiteit wissen. *Volledig* en *Kind* hebben dit recht, *Gast* niet. Een
+  apparaat dat is gekoppeld voordat de app erom vroeg, moet opnieuw worden
+  gekoppeld. Elk apparaat kan zichzelf afmelden: de toegang eindigt dan ook op
+  de server.
 - **Back-up.** De back-up bevat noch de wachtwoorden (`people.json`), noch de
   activiteit. Geef na een herstel nieuwe links.
 

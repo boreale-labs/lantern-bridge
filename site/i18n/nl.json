@@ -133,7 +133,7 @@
   "acc_players_t": "Accounts met voorinstellingen",
   "acc_players_x": "Volledig, Kind (zonder cheats, met een leeftijdsgrens) of Gast (alleen de bibliotheek), of recht voor recht. Bevries een account, of verwijder het met alles wat voor het bewaard wordt.",
   "acc_own_t": "Hun eigen pagina's",
-  "acc_own_x": "Geef een speler een link die één keer werkt: die meldt zich aan met een wachtwoord of via uw provider, ziet de eigen apparaten en de activiteit van de laatste 30 dagen, en keurt zelf een nieuwe console goed door de QR-code te scannen. Het beheer blijft verborgen.",
+  "acc_own_x": "Geef een speler een link die één keer werkt: die meldt zich aan met een wachtwoord of via uw provider, ziet de eigen apparaten en de activiteit van de laatste 30 dagen, en keurt zelf een nieuwe console goed door de QR-code te scannen. Het beheer blijft verborgen. Een Lantern-app die dit ondersteunt, toont hetzelfde op de console.",
   "acc_msg_t": "Berichten in beide richtingen",
   "acc_msg_x": "Een speler schrijft u vanuit de eigen Lantern-app of de eigen pagina, en u antwoordt vanuit het beheer of kondigt iets aan iedereen aan. Uw meldingen zeggen wie heeft geschreven, nooit wat.",
   "acc_consoles_t": "Een pagina voor elke console",

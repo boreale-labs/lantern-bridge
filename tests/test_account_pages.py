@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import re
 from importlib import resources
 from pathlib import Path
@@ -72,6 +74,22 @@ def _ask(client: TestClient, scopes: tuple[str, ...] = ("library", "saves"), key
 
 def _post(client: TestClient, path: str, page: str = "/account", **fields: str) -> Any:
     return client.post(path, data={"csrf": _csrf(client.get(page).text), **fields})
+
+
+def _pair(app: Any, user: str, name: str, scopes: tuple[str, ...]) -> str:
+    """A device of this account, paired as an operator approves it; its token."""
+    desk = app.state.admin_pages.lantern.desk
+    entry = desk.start(name, scopes, None)
+    desk.approve(entry, user)
+    return str(entry.token)
+
+
+def _console(app: Any, token: str) -> TestClient:
+    return TestClient(app, client=("203.0.113.50", 1), headers={"authorization": f"Bearer {token}"})
+
+
+def _lines(app: Any, name: str = "lea") -> Any:
+    return app.state.runtime.diary.lines(name, app.state.accounts.user(name).created)
 
 
 # -- getting in -----------------------------------------------------------------
@@ -378,8 +396,8 @@ def test_the_activity_has_what_the_accounts_devices_did_and_nobody_elses(tmp_pat
     app = _bridge(tmp_path)
     app.state.runtime.cycle()
     accounts = app.state.accounts
-    token, _ = accounts.issue("lea", "Switch", presets.PRESETS["full"])
-    accounts.issue("zoe", "Hers", ("library",))
+    token = _pair(app, "lea", "Switch", presets.PRESETS["full"])
+    _pair(app, "zoe", "Hers", ("library",))
     console = TestClient(app, client=("203.0.113.50", 1), headers={"authorization": f"Bearer {token}"})
     file = console.get("/api/lantern/v1/apps?platform=switch").json()["items"][0]["file"]
     for part in ("bytes=0-99", "bytes=100-399"):
@@ -401,9 +419,84 @@ def test_the_activity_has_what_the_accounts_devices_did_and_nobody_elses(tmp_pat
     assert "Nothing yet." in browser.get("/account/activity").text
 
 
-def test_backups_and_requests_are_lines_too(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from lantern.server.title_requests import StoredRequest
+def test_a_console_reads_its_account_and_erases_its_activity(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    app.state.runtime.cycle()
+    lite = _console(app, _pair(app, "lea", "Lite", ("library", "account")))
+    old = _console(app, _pair(app, "lea", "Old", ("library",)))  # paired before its app asked for `account`
+    _pair(app, "zoe", "Hers", ("library",))
+    shake = lite.get("/.well-known/lantern")
+    assert shake.json()["features"]["account"] > 0 and shake.json()["limits"]["activity_days"] == 30
+    me = lite.get("/api/lantern/v1/account").json()
+    assert me["name"] == "lea" and me["totals"]["devices"] == 2 and "account" in me["scopes"]
+    assert "scopes" not in old.get("/api/lantern/v1/account").json()
+    assert old.get("/api/lantern/v1/account/activity").status_code == 403
+    file = lite.get("/api/lantern/v1/apps?platform=switch").json()["items"][0]["file"]
+    for _ in range(2):
+        assert lite.get(file, headers={"range": "bytes=0-99"}).status_code == 206
+    listed = lite.get("/api/lantern/v1/account/activity").json()
+    assert [(i["kind"], i["device"], i.get("title_id")) for i in listed["items"]] == [
+        ("download", "Lite", "0100ABCD00020000"),
+        ("signed_in", "Old", None),
+        ("signed_in", "Lite", None),
+    ]
+    page = _signed(app).get("/account/activity").text
+    assert page.count("<tr><td>") == 3 and "200 B" in page  # the same list, with the bytes
+    assert lite.delete("/api/lantern/v1/account/activity").status_code == 204
+    assert lite.get("/api/lantern/v1/account/activity").json()["total"] == 0
+    assert "Nothing yet." in _signed(app, host="198.51.100.2").get("/account/activity").text
 
+
+def test_a_console_signs_itself_out_and_everybody_concerned_sees_it(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    console = _console(app, _pair(app, "lea", "Lite", ("library",)))
+    assert console.delete("/api/lantern/v1/account/devices/current").status_code == 204
+    assert console.get("/api/lantern/v1/account").status_code == 401 and app.state.accounts.devices("lea") == []
+    assert [i.kind for i in _lines(app)] == ["signed_out", "signed_in"]
+    assert ("revoked", "lea", "lea") in [(e.kind, e.subject, e.actor) for e in app.state.runtime.history.events()]
+
+
+def test_each_way_to_sign_a_device_out_is_one_line(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    for name in ("One", "Two"):
+        _pair(app, "lea", name, ("library",))
+    one, two = sorted(app.state.accounts.devices("lea"), key=lambda d: d.device)
+    assert _post(_signed(app), f"/account/devices/{one.id}/signout").status_code == 303
+    boss = _operator(app)
+    csrf = _csrf(boss.get(f"/admin/devices/{two.id}").text)
+    assert boss.post(f"/admin/devices/{two.id}/revoke", data={"csrf": csrf}).status_code == 303
+    assert [(i.kind, i.device) for i in _lines(app)][:2] == [("signed_out", "Two"), ("signed_out", "One")]
+    assert len(_lines(app)) == 4
+
+
+def test_the_command_line_signs_a_device_out_with_its_line(tmp_path: Path) -> None:
+    from lantern_bridge.__main__ import main
+
+    app = _bridge(tmp_path)
+    path = tmp_path / "state" / "config.toml"
+    path.write_text(app.state.runtime.config.to_toml())
+    _pair(app, "lea", "Lite", ("library",))
+    assert main(["device", "revoke", "--config", str(path), app.state.accounts.devices("lea")[0].id]) == 0
+    assert [i.kind for i in _lines(app)] == ["signed_out", "signed_in"]
+
+
+def test_the_accounts_made_before_get_the_new_right_once(tmp_path: Path) -> None:
+    from lantern.server import SqliteAccounts
+
+    state = tmp_path / "state"
+    state.mkdir()
+    with SqliteAccounts(state / "accounts.sqlite3") as accounts:
+        accounts.create_user("noah", ("library", "saves"))
+        accounts.create_user("guest", ("library",))
+    app = _bridge(tmp_path)
+    assert app.state.accounts.user("noah").scopes == ("library", "saves", "account")
+    assert app.state.accounts.user("guest").scopes == ("library",)
+    app.state.accounts.update_user("noah", scopes=("library", "saves"))  # an operator takes it back
+    again = make_app(app.state.runtime.config, state, run=False)
+    assert again.state.accounts.user("noah").scopes == ("library", "saves")
+
+
+def test_backups_and_requests_are_lines_too(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from lantern_bridge.config import AerofoilSource
     from test_aerofoil import _save
 
@@ -412,25 +505,34 @@ def test_backups_and_requests_are_lines_too(tmp_path: Path, monkeypatch: pytest.
     app = _bridge(tmp_path, sources=[source])
     runtime = app.state.runtime
     monkeypatch.setattr(runtime.saves, "_push", lambda *_: None)
-    runtime.saves.keep("lea", *_save("device"))
+    monkeypatch.setattr(runtime.requests.logins, "of", lambda _: None)
+    console = _console(app, _pair(app, "lea", "Lite", ("library", "saves", "requests")))
     runtime.saves.inner.keep("lea", *_save("bcat"))  # what is brought over from the AeroFoil is not the device's doing
-    runtime.requests.asked(
-        StoredRequest("r1", "lea", "switch", "0100ABCD00020000", "pending", "2026-12-21T10:00:00Z", name="Moss Garden")
+    data = _save("device")[1]
+    digest = base64.b64encode(hashlib.sha256(data).digest()).decode()
+    sent = console.post(
+        "/api/lantern/v1/saves/0100ABCD00020000?platform=switch",
+        content=data,
+        headers={"content-digest": f"sha-256=:{digest}:", "content-type": "application/zip"},
     )
-    lines = app.state.runtime.diary.lines("lea", app.state.accounts.user("lea").created)
-    assert sorted(line.kind for line in lines) == ["request", "save"]
+    assert sent.status_code == 201, sent.text
+    asked = console.post(
+        "/api/lantern/v1/requests", json={"schema": 1, "platform": "switch", "title_id": "0100ABCD00030000"}
+    )
+    assert asked.status_code in (200, 201), asked.text
+    assert [(i.kind, i.device) for i in _lines(app)] == [("request", "Lite"), ("save", "Lite"), ("signed_in", "Lite")]
 
 
 def test_zero_days_keeps_nothing_and_says_so(tmp_path: Path) -> None:
     app = _bridge(tmp_path, account_pages=AccountPages(activity_days=0))
-    app.state.accounts.issue("lea", "Switch", ("library",))
+    _pair(app, "lea", "Switch", ("library",))
     assert "keeps no activity" in _signed(app).get("/account/activity").text
     assert app.state.runtime.diary.lines("lea", app.state.accounts.user("lea").created) == []
 
 
 def test_deleting_an_account_leaves_nothing_of_it(tmp_path: Path) -> None:
     app = _bridge(tmp_path)
-    app.state.accounts.issue("lea", "Switch", ("library",))
+    _pair(app, "lea", "Switch", ("library",))
     browser = _signed(app)
     created = app.state.accounts.user("lea").created
     boss = _operator(app)
@@ -449,7 +551,7 @@ def test_the_command_line_deletes_the_same(tmp_path: Path, capsys: pytest.Captur
     app = _bridge(tmp_path)
     path = tmp_path / "state" / "config.toml"
     path.write_text(app.state.runtime.config.to_toml())
-    app.state.accounts.issue("lea", "Switch", ("library",))
+    _pair(app, "lea", "Switch", ("library",))
     browser = _signed(app)
     assert main(["account", "delete", "--config", str(path), "lea", "--yes"]) == 0
     assert browser.get("/account").headers["location"] == "/account/login"
@@ -481,7 +583,7 @@ def test_the_password_changes_with_the_current_one_and_ends_the_other_sessions(t
 
 def test_the_operator_takes_the_access_away(tmp_path: Path) -> None:
     app = _bridge(tmp_path)
-    app.state.accounts.issue("lea", "Switch", ("library",))
+    _pair(app, "lea", "Switch", ("library",))
     browser, boss = _signed(app), _operator(app)
     csrf = _csrf(boss.get("/admin/accounts/lea").text)
     assert boss.post("/admin/accounts/lea/access", data={"csrf": csrf, "do": "remove"}).status_code == 303
