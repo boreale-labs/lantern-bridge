@@ -587,3 +587,36 @@ form[role=search]{max-width:46rem}form[role=search] .grow{flex:1 1 14rem}
 .fake{border:1px solid var(--line);border-radius:10px;padding:.3rem .8rem;font-weight:500;overflow-wrap:anywhere}
 .answers{margin-top:.7rem;padding-top:.6rem;border-top:1px solid var(--line)}
 .answers ul{list-style:none;margin:.3rem 0 0;padding:0;display:grid;gap:.25rem;overflow-wrap:anywhere}
+
+/* -- the statistics: the period, the consoles by firmware over it, the shares ------------------------------------ */
+:root{--band-newest:#7ff5dc;--band-same:#1fb596;--band-older:#2f7f79;--band-unknown:#5b6b8a}
+:root[data-theme="light"]{--band-newest:#00483a;--band-same:#00876c;--band-older:#5ba795;--band-unknown:#8593aa}
+.viewbar .chips{font-size:.95rem;align-items:center;margin:0 0 .5rem}.viewbar p{margin:0}
+.viewbar details summary{display:inline-flex;align-items:center;padding:.35rem .9rem;border:1px solid var(--line);border-radius:999px;color:var(--mist);font-weight:500;cursor:pointer;list-style:none}
+.viewbar details summary::-webkit-details-marker{display:none}
+.viewbar details summary:hover{color:var(--snow);border-color:var(--mist)}
+.viewbar details[open]{flex-basis:100%;order:1}.viewbar details form{margin:.7rem 0 .3rem;align-items:end}
+.change{font:500 .85rem var(--mono);color:var(--dusk);white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:.3rem 1.2rem;margin:0 0 1rem;padding:0;list-style:none;color:var(--mist);font-size:.9rem}
+.legend .swatch{display:inline-block;width:.8rem;height:.8rem;margin-right:.5rem;border-radius:3px;vertical-align:-.08em}
+.swatch.newest{background:var(--band-newest)}.swatch.same{background:var(--band-same)}.swatch.older{background:var(--band-older)}.swatch.unknown{background:var(--band-unknown)}
+.gap{background:repeating-linear-gradient(-45deg,var(--line) 0 2px,transparent 2px 8px)}
+.plot{display:flex;gap:.6rem;padding-bottom:1.6rem}
+.plot .scale{display:flex;flex-direction:column;justify-content:space-between;margin:-.5em 0;height:calc(13rem + 1em);text-align:right;font:500 .75rem/1 var(--mono);color:var(--dusk)}
+.plot .days{flex:1;min-width:0;display:flex;gap:clamp(2px,.6%,8px);height:13rem;background:linear-gradient(var(--line),var(--line)) 0 0/100% 1px no-repeat,linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat,linear-gradient(var(--line),var(--line)) 0 100%/100% 1px no-repeat}
+.plot .day{position:relative;flex:1;min-width:0;height:100%;display:flex;justify-content:center}
+.plot .day svg,.plot .day .gap{display:block;width:100%;max-width:2.6rem;height:100%}
+.plot rect{stroke:var(--night);stroke-width:2px;vector-effect:non-scaling-stroke}
+.plot .hit{fill:transparent;stroke:none}.plot .day:hover .hit{fill:var(--line);opacity:.5}
+.plot .newest{fill:var(--band-newest)}.plot .same{fill:var(--band-same)}.plot .older{fill:var(--band-older)}.plot .unknown{fill:var(--band-unknown)}
+.plot .tick{position:absolute;top:calc(100% + .45rem);left:50%;transform:translateX(-50%);font:500 .72rem/1 var(--mono);color:var(--dusk);white-space:nowrap}
+.overtime details summary{cursor:pointer;color:var(--mist)}.overtime details[open] summary{margin-bottom:.7rem}
+.shares{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr));gap:0 1rem}
+.share ul{display:grid;grid-template-columns:fit-content(60%) minmax(3rem,1fr) max-content;gap:.7rem .9rem;align-items:center;margin:0;padding:0;list-style:none}
+.share li{display:contents}.share .name{overflow-wrap:anywhere}.share .figure{font-family:var(--mono);text-align:right}
+.share progress{height:.65rem;border-radius:0 4px 4px 0;background:none}
+.share progress::-webkit-progress-bar{background:none!important}
+.share progress::-webkit-progress-value{background:var(--band-same);border-radius:0 4px 4px 0}
+.share progress::-moz-progress-bar{background:var(--band-same);border-radius:0 4px 4px 0}
+.badge{white-space:nowrap}
+@media (forced-colors:active){.plot rect,.legend .swatch,.gap{forced-color-adjust:none}}

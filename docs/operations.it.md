@@ -455,6 +455,19 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   vede in `/account/telemetry` ciò che le sue console hanno inviato e lo
   interrompe lì: una parte, un'app o tutto. Ciò che viene interrotto è
   cancellato qui subito.
+- **Statistiche.** *Statistiche* conta le console per cui la persona ha
+  accettato anche questo: quali sistemi, modelli e app hanno, oggi e in un
+  periodo (7, 30 o 90 giorni, o due date), confrontati con il periodo
+  precedente se lo chiede. *Console* le elenca una per una, ordinate per la
+  colonna che preferisce, se la persona ha accettato anche che siano viste;
+  delle altre la pagina dice solo quante sono. L'indirizzo di una pagina
+  contiene il periodo e l'ordine, quindi può conservarlo. Una volta al giorno
+  il bridge annota quante console avevano cosa, per giorno UTC e senza alcun
+  nome. Questi conteggi restano 400 giorni, anche quando una persona
+  interrompe o cancella la propria telemetria, e la sua pagina lo dice. In un
+  piccolo gruppo si può comunque indovinare di chi è una console. Un giorno
+  che il bridge non ha contato appare come un vuoto, mai come uno zero. Si
+  trovano in `statistics.sqlite3`, che il backup del bridge contiene.
 - **Impostazioni.** `[telemetry]` contiene `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`: il bridge non chiede altro, e una parte tolta
   viene cancellata per tutte le console) e `days` (180 per impostazione

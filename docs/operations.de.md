@@ -470,6 +470,19 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   unter `/account/telemetry`, was ihre Konsolen gesendet haben, und beendet es
   dort: einen Teil, eine App oder alles. Was beendet wird, wird hier sofort
   gelöscht.
+- **Statistik.** *Statistik* zählt die Konsolen, für die auch dem zugestimmt
+  wurde: welche Systeme, Modelle und Apps sie haben, heute und über einen
+  Zeitraum (7, 30 oder 90 Tage oder zwei Daten), auf Wunsch verglichen mit dem
+  Zeitraum davor. *Konsolen* listet sie einzeln auf, nach jeder Spalte
+  sortierbar, sofern auch der Anzeige zugestimmt wurde; von den übrigen nennt
+  die Seite nur die Anzahl. Die Adresse einer Seite enthält Zeitraum und
+  Sortierung, Sie können sie also aufheben. Einmal am Tag hält die Bridge
+  fest, wie viele Konsolen was hatten, nach UTC-Tagen und ohne Namen. Diese
+  Zahlen bleiben 400 Tage, auch wenn jemand die eigene Telemetrie beendet oder
+  löscht, und die Seite der Person sagt das. In einer kleinen Gruppe lässt
+  sich trotzdem erraten, wem eine Konsole gehört. Ein Tag, den die Bridge
+  nicht gezählt hat, erscheint als Lücke, nie als Null. Die Zahlen liegen in
+  `statistics.sqlite3`, und die Sicherung der Bridge enthält diese Datei.
 - **Einstellungen.** `[telemetry]` enthält `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`: nach mehr fragt die Bridge nicht, und ein
   entfernter Teil wird für alle Konsolen gelöscht) und `days` (standardmäßig

@@ -123,6 +123,7 @@ def people(app) -> None:  # type: ignore[no-untyped-def]
     app_backups(app)
     lantern = app.state.admin_pages.lantern
     telemetry(app)
+    fleet(app)
     for user, device, text in (
         ("mia", "Kids room", "Can I have Tidepool Racers on my console too?"),
         ("noah", "Travel Lite", "Kite Valley stops at the second level since its update."),
@@ -322,7 +323,7 @@ def telemetry(app) -> None:  # type: ignore[no-untyped-def]
         document = {
             "schema": 1,
             "consent": new_uid(),
-            "uses": ["view", "history"],
+            "uses": ["view", "statistics", "history"],
             "history_days": 365,
             "refused": refused,
             "app": {"name": name, "version": version},
@@ -342,6 +343,69 @@ def telemetry(app) -> None:  # type: ignore[no-untyped-def]
                 device_id=devices[(user, device)],
             )
     records.now = lambda: datetime.now(UTC)
+
+
+def fleet(app) -> None:  # type: ignore[no-untyped-def]
+    """What the bridge would have counted since eleven weeks, for a shelf that a small club shares."""
+    lantern, today = app.state.admin_pages.lantern, datetime.now(UTC).date()
+    agent, shelf, watch = "Tidewatch agent", "Pocket Shelf", "Tidewatch"
+    for back in range(79, 0, -1):
+        if 40 <= back <= 41:  # the bridge was off
+            continue
+        grown = 79 - back
+        total = 5 + grown // 9
+        newest, older = max(0, (grown - 58) // 4), max(3, 5 - grown // 22)
+        counts = {
+            ("consoles", "", ""): total,
+            ("stale", "", ""): 1 if back % 30 > 20 else 0,
+            ("firmware", "", "23.1.0"): newest,
+            ("firmware", "", "23.0.1"): total - newest - older,
+            ("firmware", "", "22.1.0"): older,
+            ("custom", "Atmosphère", "1.12.0"): total - older - 1,
+            ("custom", "Atmosphère", "1.11.1"): older,
+            ("custom", "", ""): 1,
+            ("model", "Switch OLED", ""): total // 2,
+            ("model", "Switch", ""): total - total // 2 - 1,
+            ("model", "Switch Lite", ""): 1,
+            ("app", shelf, "2.7.0"): total - 2,
+            ("app", watch, "1.4.2"): total // 2,
+            ("module", agent, "1.4.2"): total // 2,
+        }
+        app.state.runtime.counts.write(today - timedelta(days=back), {k: n for k, n in counts.items() if n or not k[2]})
+    people = ("ines", "otto", "yuki", "lena", "marco", "sofia", "emil", "rosa", "hugo", "nora")
+    for number, user in enumerate(people):
+        app.state.accounts.create_user(user, presets.PRESETS["full"])
+        ago = 41 * 86400 if user == "hugo" else (number * 7919) % 90 * 3600
+        lantern.telemetry.now = lambda ago=ago: datetime.now(UTC) - timedelta(seconds=ago)
+        device = ("Living room", "Handheld", "Bedroom")[number % 3]
+        system = {
+            "model": ("switch-oled", "switch", "switch-lite", "switch-oled")[number % 4],
+            "version": ("23.1.0", "23.0.1", "23.1.0", "22.1.0", "23.0.1")[number % 5],
+            "custom": {"name": "atmosphere", "version": "1.11.1" if number % 5 == 3 else "1.12.0"},
+        }
+        homebrew, name, version = (
+            ("org.example.tidewatch", watch, "1.4.2" if number % 3 else "1.3.0")
+            if number % 2
+            else ("org.example.pocket-shelf", shelf, "2.7.0" if number % 4 else "2.6.1")
+        )
+        apps = [
+            {"title_id": t, "app_id": t, "type": "base", "version_code": 0}
+            for t in (f"0100ABCD{n:04X}0000" for n in range(1, 3 + number))
+        ]
+        document = {"schema": 1, "consent": new_uid(), "uses": ["view", "statistics"], "refused": [], "apps": apps}
+        document |= {"app": {"name": name, "version": version}, "system": system}
+        app.state.accounts.issue(user, device, app.state.accounts.user(user).scopes)
+        (held,) = app.state.accounts.devices(user)
+        lantern.telemetry.put(
+            user,
+            f"demo-{user}-0123456789012345"[:22],
+            homebrew,
+            document,
+            platform="switch",
+            device=device,
+            device_id=held.id,
+        )
+    lantern.telemetry.now = lambda: datetime.now(UTC)
 
 
 def activity(app) -> None:  # type: ignore[no-untyped-def]

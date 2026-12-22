@@ -31,6 +31,8 @@ from lantern_bridge.backup import Scheduled
 from lantern_bridge.catalog import Browser
 from lantern_bridge.compress import Compressor
 from lantern_bridge.config import AerofoilSource, Config, FolderSource, OwnfoilSource, RommSource, ShopSource
+from lantern_bridge.fleet import FILE as COUNTS
+from lantern_bridge.fleet import Counts
 from lantern_bridge.hashing import IGNORED_LIMIT, hash_many, scan_packages, workers
 from lantern_bridge.history import History
 from lantern_bridge.identify import identify, name_parts
@@ -207,6 +209,7 @@ class Runtime:
         )
         self.projection.atlas_images = self.atlas_images
         self.history = History(state_dir / "activity.sqlite3")
+        self.counts = Counts(state_dir / COUNTS)  # the consoles, counted day by day
         self.projection.arrived = self.history.arrived
         self._dating = False  # the first pass starts the versions' dates, before it reads any source
         self.diary = Diary(
@@ -1020,6 +1023,7 @@ class Runtime:
         self.push.close()
         self.traffic.close()
         self.history.close()
+        self.counts.close()
         self.diary.close()
         self.index.close()
         if self.ledger is not None:

@@ -33,6 +33,7 @@ from lantern_bridge.announce import Announcer
 from lantern_bridge.app_backups import BridgeAppBackups, limits_of, open_app_backups
 from lantern_bridge.compress import Compressor
 from lantern_bridge.config import Config
+from lantern_bridge.fleet import counter
 from lantern_bridge.history import History
 from lantern_bridge.logs import LogRing, install
 from lantern_bridge.messages import open_messages
@@ -174,6 +175,7 @@ def _build(
         runtime.tidy.append(partial(accounts.messages.tidy, kept.days))
     if lantern.telemetry is not None:
         runtime.tidy.append(sweeper(lantern.telemetry))
+        runtime.tidy.append(counter(lantern.telemetry, runtime.counts))
     if messages is not None:
         runtime.messages = messages
         # the operators learn that somebody wrote, and from which device; the text stays in the conversation

@@ -3,11 +3,12 @@
 """A backup of the settings and of what the bridge worked out, and its restoration.
 
 The archive is a zip with `manifest.json` (`schema` 1: the bridge's version, the time, the id), `config.toml`, and the
-two databases, copied through SQLite's own backup so they are consistent while the bridge runs: `index.sqlite3` (the
+three databases, copied through SQLite's own backup so they are consistent while the bridge runs: `index.sqlite3` (the
 hashes: hours of work on a large library) and `activity.sqlite3` (the days, the devices seen, when each version
-arrived); `associations.json`, the games chosen by hand for the files that do not say theirs; and the server's logo,
-when the pages keep one (`server-icon/…`). Pairings and accounts are not in it: a device pairs again, and a copy of
-tokens is a secret to guard.
+arrived) and `statistics.sqlite3` (how many consoles had what each day, of nobody in particular); `associations.json`,
+the games chosen by hand for the files that do not say theirs; and the server's logo, when the pages keep one
+(`server-icon/…`). Pairings and accounts are not in it: a device pairs again, and a copy of tokens is a secret to
+guard.
 
 A scheduled backup (`[backup]` in the settings, off by default) writes the same archive to a folder, reads it back
 as a restoration would (`verify`: the manifest, the settings, each database's integrity) before keeping it, and
@@ -41,7 +42,7 @@ from lantern_bridge.config import BackupPlan, ConfigError, load
 log = logging.getLogger("lantern_bridge.backup")
 
 SCHEMA = 1
-DATABASES = ("index.sqlite3", "activity.sqlite3")
+DATABASES = ("index.sqlite3", "activity.sqlite3", "statistics.sqlite3")
 #: The files the pages write in the state folder that no scan gives back.
 CHOICES = "associations.json"
 MANIFEST = "manifest.json"

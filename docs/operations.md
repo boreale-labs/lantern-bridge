@@ -416,6 +416,18 @@ and its first pairing. Then:
   page, with the name of the account and of the device. Each person sees at
   `/account/telemetry` what their consoles sent, and stops it there: one part,
   one app or everything. What is stopped is erased here at once.
+- **Statistics.** *Statistics* counts the consoles whose user agreed to that
+  too: which systems, models and apps they have, today and over a period (7,
+  30 or 90 days, or two dates), compared with the period before if you ask.
+  *Consoles* lists them one by one, sorted by any column, for those who also
+  agreed to be seen; the page only says how many others there are. The address
+  of a page holds its period and its order, so you can keep it. Once a day the
+  bridge notes how many consoles had what, by UTC day, with nobody's name.
+  These counts stay 400 days, even after a person stops or erases their
+  telemetry, and their page says so. In a small group, one can still guess
+  whose console it is. A day the bridge did not count is shown as a gap, never
+  as zero. They are in `statistics.sqlite3`, which the bridge's own backup
+  does hold.
 - **Settings.** `[telemetry]` holds `enabled`, `sections` (`system`, `apps`,
   `homebrew`, `play`: the bridge asks for nothing else, and a part you take
   out is erased for every console) and `days` (180 by default, 30 to 366: what

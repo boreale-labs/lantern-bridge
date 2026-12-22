@@ -448,6 +448,19 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   apparaat. Iedereen ziet op `/account/telemetry` wat de eigen consoles hebben
   verzonden, en stopt het daar: een deel, een app of alles. Wat gestopt is,
   wordt hier meteen gewist.
+- **Statistieken.** *Statistieken* telt de consoles waarvoor ook daarmee is
+  ingestemd: welke systemen, modellen en apps ze hebben, vandaag en over een
+  periode (7, 30 of 90 dagen, of twee datums), desgewenst vergeleken met de
+  periode ervoor. *Consoles* toont ze één voor één, gesorteerd op elke kolom,
+  als er ook met tonen is ingestemd; van de andere zegt de pagina alleen
+  hoeveel het er zijn. Het adres van een pagina bevat de periode en de
+  volgorde, dus u kunt het bewaren. Eén keer per dag noteert de bridge hoeveel
+  consoles wat hadden, per UTC-dag en zonder enige naam. Deze tellingen
+  blijven 400 dagen, ook wanneer iemand de eigen telemetrie stopt of wist, en
+  de pagina van die persoon zegt dat. In een kleine groep is toch te raden van
+  wie een console is. Een dag die de bridge niet heeft geteld, verschijnt als
+  een gat, nooit als nul. Ze staan in `statistics.sqlite3`, en de back-up van
+  de bridge bevat dat bestand wel.
 - **Instellingen.** `[telemetry]` bevat `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`: de bridge vraagt niets anders, en een deel dat u
   weghaalt wordt voor alle consoles gewist) en `days` (standaard 180, van 30
