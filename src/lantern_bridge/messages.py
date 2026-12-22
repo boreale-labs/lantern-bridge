@@ -28,7 +28,7 @@ from typing import Any
 
 from lantern.http import Headers
 from lantern.models import RatingCap
-from lantern.server import LanternApp, ServerRequest, SqliteMessages
+from lantern.server import LanternApp, ServerRequest, ServerResponse, SqliteMessages
 from lantern.server.accounts import utc
 from lantern.server.http import ProblemError
 from lantern.server.library import Account
@@ -174,8 +174,13 @@ class BridgeMessages(SqliteMessages):
         with self._lock:
             self._summary = None
 
+    def sweep(self) -> None:
+        """Erases the images no message holds any more, and those of a form that was never sent."""
+        self.sweep_images(utc(datetime.now(UTC) - timedelta(days=1)))
+
     def forget(self, user: str) -> None:
         super().forget(user)
+        self.sweep()
         with self._lock:
             self._told.pop(user, None)
             self._summary = None
@@ -189,6 +194,7 @@ class BridgeMessages(SqliteMessages):
             return
         self._tidied = now
         self.purge(utc(datetime.now(UTC) - timedelta(days=days)), utc())
+        self.sweep()
 
 
 PER_PAGE = 50
@@ -238,6 +244,20 @@ class Desk:
     def read(self, message_id: str) -> None:
         with contextlib.suppress(ProblemError):  # erased meanwhile
             self.lantern.h_messages_read(_document(up_to=message_id), self.account, ())
+
+    def answer(self, message_id: str, choice: str) -> bool:
+        """The account's answer to a message that asks for one, in place of the one before; False when it is not one."""
+        try:
+            self.lantern.h_message_answer(_document(choice=choice), self.account, (message_id,))
+        except ProblemError:
+            return False
+        return True
+
+    def image(self, sha256: str) -> ServerResponse | None:
+        """An image of a message this caller sees."""
+        with contextlib.suppress(ProblemError):
+            return self.lantern.h_message_image(ServerRequest("GET", "/"), self.account, (sha256,))
+        return None
 
     def remove(self, message_id: str) -> None:
         with contextlib.suppress(ProblemError):  # already gone

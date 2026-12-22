@@ -1,0 +1,2 @@
+{% import "_message.html" as show with context %}
+{% if problem %}<p class="dim small">{{ problem }}</p>{% else %}{{ show.content(m, "/admin") }}{{ show.inert(buttons(m)) }}{% endif %}

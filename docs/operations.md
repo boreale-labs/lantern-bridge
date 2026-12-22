@@ -356,6 +356,12 @@ and its first pairing. Then:
   every account. The administrators and the owner read these conversations;
   the managers and the read-only operators do not. Each account sees only its
   own.
+- **Beyond the text.** A message can have a title, bold words, lists, an image
+  and a priority, and be shown as a line, a banner or a poster. Up to three
+  buttons open a game, an update, a homebrew, a screen of the app or a link,
+  or ask a question: *Messages* then counts the answers and says who gave
+  them. A preview shows the result before you send. An app that cannot show
+  all this shows the text. `rich = false` in `[messages]` turns it off.
 - **Who may write.** A new account with the *Full* or *Child* preset. An
   account made before messages existed has no such right until you tick it in
   *Messages*, and its devices then have to pair again: a paired device never

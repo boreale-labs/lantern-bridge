@@ -138,7 +138,7 @@
   "acc_own_t": "Leurs propres pages",
   "acc_own_x": "Donnez à un joueur un lien, qui sert une fois : il se connecte avec un mot de passe ou votre fournisseur, voit ses appareils et ses 30 derniers jours d'activité, et approuve lui-même une nouvelle console en scannant son QR code. Il ne voit jamais l'administration. Une app Lantern compatible lui montre la même chose sur la console.",
   "acc_msg_t": "Des messages dans les deux sens",
-  "acc_msg_x": "Un joueur vous écrit depuis son app Lantern ou sa propre page ; vous répondez depuis l'administration ou annoncez quelque chose à tout le monde. Vos notifications disent qui a écrit, jamais quoi.",
+  "acc_msg_x": "Un joueur vous écrit depuis son app Lantern ou sa propre page ; vous répondez depuis l'administration ou annoncez quelque chose à tout le monde. Ajoutez un titre, une image ou une question avec ses réponses, et voyez qui a choisi quoi. Vos notifications disent qui a écrit, jamais quoi.",
   "acc_appbk_t": "Des sauvegardes d'apps chiffrées",
   "acc_appbk_x": "Les apps des consoles gardent sur votre serveur une sauvegarde de leurs réglages et de leur activité, chiffrée sur la console. Vous voyez sa taille et sa date, jamais son contenu ; son propriétaire la reprend ou l'efface.",
   "acc_tel_t": "Ce que disent les consoles, avec accord",

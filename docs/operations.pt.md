@@ -379,6 +379,13 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   de `/account`, e responde em *Mensagens*. Também pode anunciar algo a todas
   as contas. Os administradores e o proprietário leem estas conversas; os
   gestores e os operadores só de leitura, não. Cada conta só vê a sua.
+- **Mais do que texto.** Uma mensagem pode ter um título, palavras a negrito,
+  listas, uma imagem e uma prioridade, e aparecer como uma linha, uma faixa ou
+  um cartaz. Até três botões abrem um jogo, uma atualização, um homebrew, um
+  ecrã da aplicação ou uma ligação, ou fazem uma pergunta: *Mensagens* conta
+  então as respostas e diz quem as deu. Uma pré-visualização mostra o
+  resultado antes do envio. Uma aplicação que não sabe mostrar tudo isto
+  mostra o texto. `rich = false` em `[messages]` desativa-o.
 - **Quem pode escrever.** Uma conta nova com o perfil *Completo* ou *Criança*.
   Uma conta anterior às mensagens não tem esta permissão até a assinalar em
   *Mensagens*, e os seus dispositivos têm depois de ser emparelhados de novo:

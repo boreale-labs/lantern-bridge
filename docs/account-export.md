@@ -9,6 +9,7 @@ the person who reads it and for a program that would.
   when its client encrypted it).
 - `app-backups/<backup_id>.bin`: each app backup, as its app encrypted it on the
   console. Only that app, with its key, can read it.
+- `message-images/<sha256>.png` or `.jpg`: each image of a message of the server.
 
 `account.json` carries `schema`, an integer, `1` today. A new field or a new
 part keeps it: a reader skips what it does not know. It goes up only when a
@@ -23,7 +24,7 @@ bytes, and a field with nothing to say is absent.
 | `invitations` | The invitations to pair a device with the account: `created`, `expires`, `scopes`, how many `devices` they are for and how many `used` them. |
 | `activity` | The lines of the *Activity* page. A download has its `files`: for each version, its `part`, `id`, `version_code`, `version`, the bytes `sent` and when it was `last` downloaded. The bytes of a file that holds several versions count on its first one. |
 | `journal` | What the server's journal says of the account: `time`, `kind`, `detail`. |
-| `messages` | The conversation with the people who run the server, and their announcements: `from` (`account` or `server`), `to` (`account` or `everyone`), `body`, `created`, whether it was `read`, and whether it was `removed` from the account's view. |
+| `messages` | The conversation with the people who run the server, and their announcements: `from` (`account` or `server`), `to` (`account` or `everyone`), `body`, `created`, whether it was `read`, and whether it was `removed` from the account's view. Where they were sent, also how it is shown (`display`), its formatted text (`rich`), its `image` (the file of `message-images/` that holds it in the archive), its buttons (`actions`) and the `answer` the account gave. |
 | `requests` | The games asked for, with their `status` and the `reason` of a refusal. |
 | `saves` | Each backup, with its `size`, `sha256` and the `file` that holds it in the archive (`null` when the server lost it). |
 | `app_backups` | Each app backup, with its `homebrew` (the app), `platform`, `device`, `created`, `size`, `sha256` and the `file` that holds it in the archive (`null` when the server lost it). |

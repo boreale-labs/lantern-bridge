@@ -43,7 +43,7 @@ from lantern._base import DocumentError
 from lantern.models import AppBackup
 from lantern.server import AccountError, LanternApp
 from lantern.server.accounts import parse_time, typed_code
-from lantern.server.http import ProblemError
+from lantern.server.http import ProblemError, ServerResponse
 from lantern.server.pairing import Limiter
 from lantern.spki import short
 from markupsafe import Markup
@@ -56,6 +56,7 @@ from lantern_bridge import (
     associations,
     backup,
     build,
+    composer,
     console_history,
     fleet,
     health,
@@ -108,7 +109,7 @@ from lantern_bridge.history import MAX_EVENTS
 from lantern_bridge.identify import build as build_identity
 from lantern_bridge.identify import console_of
 from lantern_bridge.logs import LEVELS, LogRing
-from lantern_bridge.messages import Desk, refusal, typed
+from lantern_bridge.messages import Desk, refusal
 from lantern_bridge.rows import known_facts
 from lantern_bridge.runtime import Ignored, Runtime
 from lantern_bridge.sources.certificates import Guard, Standing
@@ -121,6 +122,8 @@ if TYPE_CHECKING:
 log = logging.getLogger("lantern_bridge.admin")
 
 _BODY_LIMIT = 8192
+#: The forms that may bring an image for a message.
+_COMPOSER = re.compile(r"/admin/messages(/with/[^/]+)?")
 _COOKIE = "lb_session"
 _THEME_COOKIE = "lb_theme"
 _OIDC_COOKIE = "lb_oidc"
@@ -282,6 +285,13 @@ _FOLLOWED = (
     "/admin/sources",
     "/admin/messages",
 )
+
+
+def picture(found: ServerResponse | None) -> Response:
+    """An image the SDK gives, as a page's own: with the pages' headers, and never kept by a cache on the way."""
+    if found is None or found.status != 200:
+        return Response("No such image.", 404, headers=_HEADERS)
+    return Response(b"".join(found.iter_body()), media_type=found.headers.get("Content-Type"), headers=_HEADERS)
 
 
 async def _ask(request: Request, target: str) -> str | None:
@@ -570,6 +580,10 @@ class Admin:
 
     def tr(self, request: Request) -> Any:
         return translator(self.lang(request))
+
+    def shelf(self) -> composer.Shelf:
+        """What a message's button may open."""
+        return composer.Shelf(self.lantern, self.runtime.projection, self.runtime.browser.catalog)
 
     def page(
         self, request: Request, template: str, session: Session | None = None, status: int = 200, **ctx: Any
@@ -898,7 +912,11 @@ class Admin:
         return is_local(address)
 
     async def form(self, request: Request) -> dict[str, str]:
-        limit = about.FORM_LIMIT if request.url.path == "/admin/config/about" else _BODY_LIMIT
+        limit, path = _BODY_LIMIT, request.url.path
+        if path == "/admin/config/about":
+            limit = about.FORM_LIMIT
+        elif _COMPOSER.fullmatch(path) is not None:
+            limit = composer.FORM_LIMIT
         body = b""
         async for chunk in request.stream():
             body += chunk
@@ -2879,6 +2897,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 {
                     **config.messages.table(),
                     "enabled": "messages" in f,
+                    "rich": "messages_rich" in f,
                     **({"days": int(f["message_days"])} if f.get("message_days", "").isdecimal() else {}),
                 }
             )
@@ -3667,8 +3686,26 @@ def mount(app: FastAPI, admin: Admin) -> None:
             if scope not in u.scopes and not presets.holds_more_than(u.scopes, session.role)
         ]
 
+    def composing(request: Request, form: dict[str, str] | None) -> dict[str, Any]:
+        """What the form that writes a message needs, and what shows the ones already written. `form`: what was typed,
+        given back with an error."""
+        t, shelf, lantern = admin.tr(request), admin.shelf(), admin.lantern
+        return {
+            "form": form or {},
+            "offered": lantern.message_parts,
+            "size": lantern.message_limits.size,
+            "client_id": secrets.token_urlsafe(18),
+            "words": composer,
+            "buttons": lambda m: composer.shown_actions(m.get("actions") or (), t, shelf),
+            "answers": lambda m: composer.answers_of(lantern, m["id"], m.get("actions") or ()),
+        }
+
     def messages_page(
-        request: Request, session: Session, status: int = 200, error: str | None = None, body: str = ""
+        request: Request,
+        session: Session,
+        status: int = 200,
+        error: str | None = None,
+        form: dict[str, str] | None = None,
     ) -> Response:
         store = admin.runtime.messages
         done = _DONE.get(request.query_params.get("m", ""))
@@ -3682,12 +3719,12 @@ def mount(app: FastAPI, admin: Admin) -> None:
             active="messages",
             on=store is not None,
             conversations=store.conversations() if store is not None else [],
-            announcements=said[::-1][:20],
+            announcements=[
+                {**dataclasses.asdict(m), "image": {"sha256": m.image} if m.image else None} for m in said[::-1][:20]
+            ],
             without=[] if fragment else without("messages", session),
             days=admin.config.messages.days,
-            size=admin.lantern.message_limits.size,
-            client_id=secrets.token_urlsafe(18),
-            body=body,
+            **composing(request, form),
             message=admin.tr(request)(done) if done else None,
             error=error,
         )
@@ -3699,7 +3736,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         *,
         status: int = 200,
         error: str | None = None,
-        body: str = "",
+        form: dict[str, str] | None = None,
     ) -> Response:
         store, accounts = admin.runtime.messages, admin.lantern.accounts
         user = accounts.user(name) if accounts is not None else None
@@ -3715,29 +3752,24 @@ def mount(app: FastAPI, admin: Admin) -> None:
             account=user,
             page=Desk.operators(admin.lantern).page(name, request.query_params.get("c", "")),
             waiting=any(c.user == name and c.waiting for c in store.conversations()),
-            size=admin.lantern.message_limits.size,
-            client_id=secrets.token_urlsafe(18),
-            body=body,
+            **composing(request, form),
             message=admin.tr(request)(done) if done else None,
             error=error,
         )
 
     def send(session: Session, fields: dict[str, str], user: str | None) -> str | None:
-        """Writes to an account, or to everyone; the fixed text of what is wrong, or None once it is sent."""
-        days = fields.get("days", "")
-        if days not in ("", "1", "7", "30"):
-            return "Choose a duration from the list."
-        until = (datetime.now(UTC) + timedelta(days=int(days))).strftime("%Y-%m-%dT%H:%M:%SZ") if days else None
+        """Writes to an account, or to everyone; the fixed text of what is wrong, or None once it is sent. The image
+        of `fields` is kept first, so that a form given back still has it."""
         try:
+            composer.keep_image(admin.lantern, fields)
             admin.lantern.write_message(
-                typed(fields.get("body", "")),
+                **composer.compose(fields, admin.lantern.message_parts, admin.shelf()),
                 user=user,
                 everyone=user is None,
                 client_id=fields.get("client_id") or None,
-                level="important" if fields.get("important") else "info",
-                expires=until,
-                author=fields.get("author", "").strip() or None,
             )
+        except composer.ComposeError as error:
+            return str(error)
         except ProblemError as error:
             return refusal(error)
         admin.runtime.history.event("message_sent", user or "", "" if user else "to everyone", actor=session.name)
@@ -3759,8 +3791,39 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return messages_page(request, session, 409)
         problem = send(session, fields, None)
         if problem is not None:
-            return messages_page(request, session, 400, admin.tr(request)(problem), fields.get("body", ""))
+            return messages_page(request, session, 400, admin.tr(request)(problem), fields)
         return redirect("/messages?m=message_sent", request)
+
+    @router.post("/messages/preview")
+    async def messages_preview(request: Request) -> Response:
+        """The message being written, as an app that knows all of it may show it; nothing is kept."""
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None or admin.runtime.messages is None:
+            return refused or Response(status_code=404, headers=_HEADERS)
+        draft, problem = {}, None
+        try:
+            draft = composer.compose(fields, admin.lantern.message_parts, admin.shelf())
+        except composer.ComposeError as error:
+            problem = admin.tr(request)(str(error))
+        shown = {**draft, "image": None}  # the page draws the image itself: it was not sent yet
+        return admin.page(request, "_preview.html", session, m=shown, problem=problem, **composing(request, None))
+
+    @router.get("/messages/find")
+    async def messages_find(request: Request) -> Response:
+        """The games or the homebrew a button may open, for what is typed so far."""
+        _, _, refused = await authed(request)
+        if refused is not None:
+            return Response(status_code=401, headers=_HEADERS)
+        q = request.query_params
+        rows = admin.shelf().find(q.get("kind", ""), q.get("q", ""), admin.tr(request))
+        return Response(json.dumps(rows), media_type="application/json", headers=_HEADERS)
+
+    @router.get("/messages/image/{sha256}")
+    async def messages_image(sha256: str, request: Request) -> Response:
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        return picture(Desk.operators(admin.lantern).image(sha256) if admin.runtime.messages is not None else None)
 
     def give(session: Session, fields: dict[str, str], scope: str) -> int:
         """Gives `scope` to the accounts ticked, and says to how many."""
@@ -3980,7 +4043,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         problem = send(session, fields, account)
         if problem is not None:
             return conversation_page(
-                request, session, account, status=400, error=admin.tr(request)(problem), body=fields.get("body", "")
+                request, session, account, status=400, error=admin.tr(request)(problem), form=fields
             )
         return redirect(f"/messages/with/{account}?m=message_sent", request)
 

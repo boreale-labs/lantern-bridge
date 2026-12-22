@@ -158,6 +158,21 @@ class Export:
             if _at(e.ts) >= user.created
         ]
 
+    def _image_name(self, sha256: str | None) -> str | None:
+        """Where the archive holds a message's image."""
+        store = self.accounts.messages
+        found = store.image(sha256) if store is not None and sha256 is not None else None
+        return None if found is None else f"message-images/{sha256}.{'png' if found.type == 'image/png' else 'jpg'}"
+
+    def _images(self, user: User) -> Iterator[tuple[str, bytes]]:
+        """The images of the account's messages, each once, by their name in the archive."""
+        if (store := self.accounts.messages) is None:
+            return
+        for sha256 in sorted({m.image for m in (*store.every(user.name), *store.view(user.name)) if m.image}):
+            name, data = self._image_name(sha256), store.image_data(sha256)
+            if name is not None and data is not None:
+                yield name, data
+
     def _messages(self, user: User) -> list[dict[str, Any]]:
         store = self.accounts.messages  # there even when messages are off
         if store is None:
@@ -165,6 +180,7 @@ class Export:
         shown = {m.id for m in store.view(user.name)}
         read = store.read_up_to(user.name)
         kept = {m.id: m for m in (*store.every(user.name), *store.view(user.name))}
+        answers = store.answers(user.name)
         found = []
         for m in sorted(kept.values(), key=lambda m: m.seq):
             about = m.subject
@@ -186,6 +202,16 @@ class Export:
                         reply_to=m.reply_to,
                         level=m.level,
                         expires=m.expires,
+                        display=m.display,
+                        rich=m.rich,
+                        image=self._image_name(m.image),
+                        actions=[
+                            a
+                            for a in m.actions or ()
+                            if "title_id" not in a or not self.hides(user, str(a["title_id"]))
+                        ]
+                        or None,
+                        answer=answers.get(m.id),
                         subject={"kind": about.kind, "platform": about.platform, "id": about.ident} if about else None,
                     ),
                 }
@@ -244,6 +270,9 @@ class Export:
                     while block := source.read(_BLOCK):
                         target.write(block)
                         yield
+            for name, data in self._images(user):
+                archive.writestr(name, data, zipfile.ZIP_STORED)
+                yield
             archive.writestr(DOCUMENT, json.dumps(self.document(user, **lists), ensure_ascii=False, indent=2))
         yield
 

@@ -18,6 +18,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from lantern.server import LanternApp, ServerRequest, ServerResponse
 from lantern.server.fastapi import include
 from lantern.server.library import Account, Library
+from lantern.server.message_parts import MessageParts
 from lantern.server.messages import MessageLimits
 
 from lantern_bridge import health
@@ -145,6 +146,8 @@ def _build(
         requests=runtime.requests,
         messages=messages,
         message_limits=MessageLimits(per_minute=kept.per_minute, per_day=kept.per_day, kept=kept.kept, days=kept.days),
+        # the views of the messages are not offered: no page shows them yet
+        message_parts=MessageParts(views=False) if kept.rich else MessageParts.none(),
         app_backups=backups,
         app_backups_mode="off" if backups is None else "open" if config.app_backups.enabled else "closed",
         app_backup_limits=limits_of(config.app_backups),

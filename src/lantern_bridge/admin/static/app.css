@@ -527,11 +527,11 @@ body.tv table{font-size:clamp(1rem,1.8vw,1.5rem)}
 @media (max-width:40rem){.card.cert dl{grid-template-columns:minmax(0,1fr);gap:.2rem}.card.cert dd{margin:0 0 .5rem;overflow-wrap:anywhere}}
 /* A conversation, newest first: the reader's own side on the right. The text is somebody's, and stays text. */
 .talk{list-style:none;margin:1.2rem 0;padding:0;display:grid;gap:.7rem}
-.talk li{max-width:min(100%,44rem);padding:.7rem 1rem;background:var(--surface);border:1px solid var(--line);border-radius:14px;justify-self:start}
-.talk li.mine{justify-self:end;border-color:color-mix(in srgb,var(--ice) 45%,var(--line))}
-.talk li.important{border-left:4px solid var(--warn)}
-.talk li.none{justify-self:center;border:0;background:none;color:var(--mist)}
-.talk p{margin:0}.talk form{margin:.3rem 0 0}.talk button.link{padding:0;justify-content:flex-start}
+.talk>li{max-width:min(100%,44rem);padding:.7rem 1rem;background:var(--surface);border:1px solid var(--line);border-radius:14px;justify-self:start}
+.talk>li.mine{justify-self:end;border-color:color-mix(in srgb,var(--ice) 45%,var(--line))}
+.talk>li.important{border-left:4px solid var(--warn)}
+.talk>li.none{justify-self:center;border:0;background:none;color:var(--mist)}
+.talk>li>p{margin:0}.talk form{margin:.3rem 0 0}.talk button.link{padding:0;justify-content:flex-start}
 .talk .who{font-size:.82rem;color:var(--mist)}
 .talk .about{margin-top:.25rem}
 .talk .body{margin-top:.35rem;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:isolate}
@@ -553,6 +553,40 @@ form[role=search]{max-width:46rem}form[role=search] .grow{flex:1 1 14rem}
 .associate:has([name=kind][value=base]:checked) :is(.for-update,.for-dlc),.associate:has([name=kind][value=update]:checked) .for-dlc:not(.for-update){display:none}
 .timeline .ev.association_conflict,.timeline .ev.association_lost{border-left-color:var(--warn)}
 .timeline .ev.association_conflict::before,.timeline .ev.association_lost::before{background:var(--warn)}
+/* -- a message with more than a text: the form that writes it, and how it is shown ------------------------------------ */
+.composer{display:grid;gap:1.2rem 2rem;margin:.8rem 0 1.2rem}
+.composer .write,.composer .how{display:grid;gap:1rem;align-content:start;min-width:0}
+@media (min-width:56rem){.composer{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}}
+.composer [hidden]{display:none}
+.composer p{margin:0}
+.composer.short{grid-template-columns:minmax(0,1fr)}
+.composer .extras>summary{cursor:pointer;color:var(--mist);font-weight:500;min-height:32px}
+.composer .extras>div{display:grid;gap:1.2rem 2rem;margin-top:.8rem}
+@media (min-width:56rem){.composer .extras>div{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}}
+.composer fieldset{border:0;margin:0;padding:0;min-width:0;display:grid;gap:.6rem}
+.composer legend{font:600 1rem var(--display);padding:0;margin:0 0 .6rem}
+.composer input[type=radio]{min-height:0;width:1.2rem;height:1.2rem;flex:none;accent-color:var(--aurora)}
+.composer label.check:has(:disabled){color:var(--dusk)}
+.marks{display:flex;flex-wrap:wrap;gap:.5rem}.marks button{min-height:40px;padding:.3rem .9rem}
+.composer .row{display:grid;gap:.5rem;align-items:start}
+.composer .needs{display:grid;gap:.5rem;min-width:0}
+@media (min-width:40rem){.composer .row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}}
+.composer [data-more],.composer [data-drop]{justify-self:start}
+.picked{display:grid;gap:.6rem;margin-top:.6rem}
+.picked img,.picked canvas{max-width:16rem;width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
+.preview h3{font:600 1rem var(--display);margin:0 0 .6rem}
+.preview .shown{padding:.9rem 1rem;border:1px solid var(--line);border-radius:14px;background:var(--night);display:grid;gap:.6rem}
+.msg-image{display:block;max-width:min(100%,26rem);height:auto;border-radius:12px;margin:.5rem 0}
+.shown .msg-image{width:100%;margin:0}
+.body.rich{white-space:normal;display:grid;gap:.5rem}
+.body.rich h3{font:600 1.1rem/1.3 var(--display);margin:0}
+.body.rich p{margin:0;white-space:pre-wrap}
+.body.rich ul{list-style:disc;margin:0;padding-inline-start:1.3rem}
+.msg-buttons{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.5rem 0 0}
+.talk .msg-buttons{margin-top:.6rem}
+.fake{border:1px solid var(--line);border-radius:10px;padding:.3rem .8rem;font-weight:500;overflow-wrap:anywhere}
+.answers{margin-top:.7rem;padding-top:.6rem;border-top:1px solid var(--line)}
+.answers ul{list-style:none;margin:.3rem 0 0;padding:0;display:grid;gap:.25rem;overflow-wrap:anywhere}
 
 /* -- the statistics: the period, the consoles by firmware over it, the shares ------------------------------------ */
 :root{--band-newest:#7ff5dc;--band-same:#1fb596;--band-older:#2f7f79;--band-unknown:#5b6b8a}

@@ -385,6 +385,13 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   aankondigen. De beheerders en de eigenaar lezen deze gesprekken; de managers
   en de alleen-lezen-operators niet. Elk account ziet alleen het eigen
   gesprek.
+- **Meer dan tekst.** Een bericht kan een titel, vette woorden, lijsten, een
+  afbeelding en een prioriteit hebben, en als regel, banner of poster
+  verschijnen. Tot drie knoppen openen een spel, een update, een homebrew, een
+  scherm van de app of een link, of stellen een vraag: *Berichten* telt dan de
+  antwoorden en zegt wie ze gaf. Een voorbeeld toont het resultaat vóór het
+  verzenden. Een app die dit niet kan tonen, toont de tekst. `rich = false` in
+  `[messages]` zet het uit.
 - **Wie mag schrijven.** Een nieuw account met het profiel *Volledig* of
   *Kind*. Een account van vóór de berichten heeft dit recht pas als u het in
   *Berichten* aanvinkt, en de apparaten moeten daarna opnieuw worden

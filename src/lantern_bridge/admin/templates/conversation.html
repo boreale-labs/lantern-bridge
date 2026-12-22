@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ account.name }}{% endblock %}
 {% block body %}
+{% import "_message.html" as show with context %}
 <p class="dim small"><a href="/admin/messages">← {{ _("Messages") }}</a></p>
 <h1>{{ account.name }}{% if waiting %} <span class="pill wait">{{ _("to answer") }}</span>{% endif %}</h1>
 {% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
@@ -10,7 +11,7 @@
 <form method="post" action="/admin/messages/with/{{ account.name }}" class="card">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   <input type="hidden" name="client_id" value="{{ client_id }}">
-  {% include "_message_fields.html" %}
+  {% set short = true %}{% include "_message_fields.html" %}
   <button>{{ _("Send") }}</button>
 </form>
 {% if waiting and page["items"] %}<form method="post" action="/admin/messages/with/{{ account.name }}/settle">
@@ -20,9 +21,9 @@
 </form>{% endif %}
 <ol class="talk">{% for m in page["items"] %}
   <li class="{{ 'mine' if m.from == 'server' else 'theirs' }}{% if m.level == 'important' %} important{% endif %}">
-    <p class="who">{% if m.from == "server" %}{% if m.author %}<bdi>{{ m.author }}</bdi>{% else %}{{ _("Administrators") }}{% endif %}{% else %}<strong>{{ account.name }}</strong>{% if m.device %} · <bdi>{{ m.device }}</bdi>{% endif %}{% endif %} · {{ m.created | stamp }}{% if m.level == "important" %} <span class="pill wait">{{ _("important") }}</span>{% endif %}{% if m.expires %} · {{ _("until") }} {{ m.expires | stamp }}{% endif %}</p>
+    <p class="who">{% if m.from == "server" %}{% if m.author %}<bdi>{{ m.author }}</bdi>{% else %}{{ _("Administrators") }}{% endif %}{% else %}<strong>{{ account.name }}</strong>{% if m.device %} · <bdi>{{ m.device }}</bdi>{% endif %}{% endif %} · {{ m.created | stamp }}{% if m.level == "important" %} <span class="pill wait">{{ _("important") }}</span>{% elif m.level == "quiet" %} <span class="pill">{{ _("quiet") }}</span>{% endif %}{% if m.expires %} · {{ _("until") }} {{ m.expires | stamp }}{% endif %}</p>
     {% if m.subject %}<p class="about small">{{ _("About") }} {% if m.subject.kind == "title" and m.subject.name %}<a href="/admin/library/{{ m.subject.title_id }}">{{ m.subject.name }}</a>{% else %}<bdi>{{ m.subject.name or m.subject.title_id or m.subject.homebrew }}</bdi>{% endif %}</p>{% endif %}
-    <p class="body" dir="auto">{{ m.body }}</p>
+    {{ show.content(m, "/admin") }}{{ show.inert(buttons(m)) }}{{ show.answered(answers(m)) }}
   </li>{% else %}<li class="none">{{ _("No message yet.") }}</li>{% endfor %}
 </ol>
 {% if page.next %}<p><a href="/admin/messages/with/{{ account.name }}?c={{ page.next | urlencode }}">{{ _("Older messages") }} →</a></p>{% endif %}
