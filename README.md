@@ -35,6 +35,7 @@ A gateway that presents a library which does not speak [Lantern](https://github.
 - 💬 **Messages** — people write to whoever runs the server from their Lantern app or their page, and the administrators answer, or announce something to everyone.
 - 🗝️ **App backups** — the consoles' apps keep encrypted backups of their own settings and activity here. The bridge cannot read them; it shows who keeps how many, their size and their date.
 - 📊 **Telemetry, with their agreement** — a console can tell you its system, its games, its homebrew and its play time by week. Its app asks first, and the person sees, stops and erases what was sent.
+- 📈 **Statistics** — how many consoles are on which system, model and app, today and day by day, with a comparison and a list to sort. Only the consoles whose user agreed are counted, and the counts name nobody.
 - 🖥️ **A small web interface** — status of the sources and of the hashing queue, devices to approve, live logs, configuration.
 - 📡 **Found on its own** — on the local network the bridge answers Lantern's discovery datagram (UDP 47115) and announces itself with DNS-SD (`_lantern._tcp`), so a console or a phone lists it without an address typed.
 - 🛡️ **Distrustful of its upstream** — it follows no URL outside the origin it was configured with, and caps what it reads.
@@ -220,7 +221,7 @@ What an administrator types is trusted: a source's address, the webhook and the 
 
 A `.nup` of a RomM or of a Tinfoil shop is the same app, checked the same way: its header is read with range requests, then the file is hashed and relayed like any other of that shop. It is listed on the same page; until its header is read, and when it is refused, *Library › Ignored files* says so with the reason. A NUP split into parts is only read in a folder. Ownfoil and AeroFoil do not list NUP files.
 
-**Backup.** *Settings › Backup* downloads a zip, and `lantern-bridge backup -o file.zip` writes one (the bridge may run): the settings (`config.toml`, no secret in it: passwords are read from the environment) with the logo the pages keep, the index with the hashes already computed and the activity history. Pairings are not in it, so a device pairs again, and neither are the messages, the app backups nor the telemetry. To restore, stop the bridge and run `lantern-bridge restore file.zip` (in a container, with the file in the `./config` volume: `docker run --rm -v ./config:/config lantern-bridge restore file.zip`); it refuses an archive of a newer schema, and keeps what it replaces beside it as `.before-restore`.
+**Backup.** *Settings › Backup* downloads a zip, and `lantern-bridge backup -o file.zip` writes one (the bridge may run): the settings (`config.toml`, no secret in it: passwords are read from the environment) with the logo the pages keep, the index with the hashes already computed, the activity history and the daily counts of *Statistics*. Pairings are not in it, so a device pairs again, and neither are the messages, the app backups nor the telemetry. To restore, stop the bridge and run `lantern-bridge restore file.zip` (in a container, with the file in the `./config` volume: `docker run --rm -v ./config:/config lantern-bridge restore file.zip`); it refuses an archive of a newer schema, and keeps what it replaces beside it as `.before-restore`.
 
 **Scheduled backup.** Off by default, because it writes to the disk: turn it on in *Settings › Scheduled backup*, or in `config.toml`:
 
@@ -378,7 +379,7 @@ account_kept = 200   # and how many (1 to 5000)
 **Telemetry.** A console can say things of itself to the server (Lantern spec § 5.10): its system, the games and the homebrew installed, the time played by week. An app asks its user on the console first, part by part, and sends nothing before they agree. *Telemetry*, in the administration, shows what each console said last, and so does the page of its device: the managers and the administrators see it, a read-only operator does not.
 
 - The person sees at `/account/telemetry` what was sent, word for word, and stops there one part, one app or everything. What is stopped is erased at once, and the app has to ask again. The right is `account`, in the presets *Full* and *Child*.
-- The bridge asks to *see* it, and for nothing else. What an app did not say reads as not known, and what the person kept to themselves as not shared.
+- The bridge asks for two things: to *see* it, and to *count* the console with the others (below). A person may agree to one without the other. What an app did not say reads as not known, and what the person kept to themselves as not shared.
 - Turned off, no console is asked and nothing is taken. What is kept stays hidden from the operators; its owners can erase it, or an administrator erases it all from *Telemetry*.
 - It is in `telemetry.sqlite3`, for the bridge's user only. It is erased `days` days after a console's last sending, with the device, and with the account. It is in the person's *Download a copy*, never in the logs nor in the bridge's backup.
 
@@ -388,6 +389,14 @@ enabled = true                                    # false: the apps are told not
 sections = ["system", "apps", "homebrew", "play"] # what the bridge asks for; one taken out is erased
 days = 180                                        # without news of a console (30 to 366)
 ```
+
+**Statistics.** *Statistics*, in the administration, counts the consoles whose user agreed to be counted, once each however many apps speak for them.
+
+- *Fleet* gives the systems, the modified systems, the models and the apps, now and over 7, 30 or 90 days or between two dates, compared with the period before if you ask. A comparison is only offered when that period was counted whole.
+- *Consoles* lists them one by one, sorted by any column; what a console did not say stays last. It shows those whose user also agreed to be *seen*, and says how many others there are.
+- The address of a page holds its period and its order.
+- Once an hour the bridge counts the day under way again, by UTC day: how many consoles had each value, without an account, a device or a console's identifier. These counts stay 400 days in `statistics.sqlite3`, even after a person stops or erases their telemetry, and their page says so. In a small group, one can still guess whose console it is. A day that was not counted is a gap, never a zero.
+- The managers and the administrators see it, a read-only operator does not. There is no setting of its own: turning telemetry off stops the counting, and what was counted stays readable.
 
 **Message of the day.** *Settings › Server* (`motd`) sets a short text the Lantern apps show in their catalog. Anyone who reaches the server can read it, without pairing.
 

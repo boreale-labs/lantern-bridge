@@ -56,6 +56,7 @@ from lantern_bridge import (
     associations,
     backup,
     build,
+    fleet,
     health,
     releases,
     selfcheck,
@@ -3894,6 +3895,55 @@ def mount(app: FastAPI, admin: Admin) -> None:
             words=telemetry.SECTION_NAMES,
             days=admin.config.telemetry.days,
             writes=admin.runtime.messages is not None,
+        )
+
+    # -- the consoles as a whole ----------------------------------------------------------
+
+    @router.get("/statistics")
+    async def statistics(request: Request) -> Response:
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        records, now = admin.lantern.telemetry, datetime.now(UTC)
+        on = records is not None and admin.config.telemetry.enabled
+        view = fleet.read_view(request.query_params, now.date())
+        live = (
+            (now.date(), fleet.census(fleet.units(records, "statistics", now))) if records is not None and on else None
+        )
+        accounts = admin.lantern.accounts
+        return admin.page(
+            request,
+            "statistics.html",
+            session,
+            active="statistics",
+            tab="fleet",
+            on=on,
+            view=view,
+            all=fleet.overview(view, admin.runtime.counts, live),
+            today=now.date(),
+            oldest=now.date() - timedelta(days=fleet.KEEP_DAYS - 1),
+            periods=fleet.PERIODS,
+            keep=fleet.KEEP_DAYS,
+            paired=len(accounts.devices()) if accounts else 0,
+        )
+
+    @router.get("/statistics/consoles")
+    async def statistics_consoles(request: Request) -> Response:
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        records, now = admin.lantern.telemetry, datetime.now(UTC)
+        on = records is not None and admin.config.telemetry.enabled
+        view = fleet.read_view(request.query_params, now.date())
+        return admin.page(
+            request,
+            "statistics_consoles.html",
+            session,
+            active="statistics",
+            tab="consoles",
+            on=on,
+            view=view,
+            list=fleet.listing(records, view, now) if records is not None and on else None,
         )
 
     @router.get("/messages/with/{account}")

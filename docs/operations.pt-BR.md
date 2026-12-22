@@ -426,6 +426,18 @@ primeira leitura e pelo primeiro pareamento. Depois:
   com o nome da conta e o do dispositivo. Cada pessoa vê em
   `/account/telemetry` o que os seus consoles enviaram, e para por ali: uma
   parte, um app ou tudo. O que é parado é apagado aqui na hora.
+- **Estatísticas.** *Estatísticas* conta os consoles cuja pessoa também
+  aceitou isso: quais sistemas, modelos e apps eles têm, hoje e ao longo de um
+  período (7, 30 ou 90 dias, ou duas datas), comparado com o período anterior
+  se você pedir. *Consoles* os mostra um a um, ordenados pela coluna que você
+  escolher, se a pessoa também aceitou que fossem vistos; dos outros, a página
+  só diz quantos são. O endereço de uma página contém o período e a ordem,
+  então você pode guardá-lo. Uma vez por dia, a ponte anota quantos consoles
+  tinham o quê, por dia UTC e sem nenhum nome. Essas contagens ficam 400 dias,
+  mesmo quando uma pessoa para ou apaga a própria telemetria, e a página dela
+  diz isso. Em um grupo pequeno, ainda dá para adivinhar de quem é um console.
+  Um dia que a ponte não contou aparece como uma lacuna, nunca como zero.
+  Ficam em `statistics.sqlite3`, que o backup da ponte contém.
 - **Configurações.** `[telemetry]` contém `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`: a ponte não pede mais nada, e uma parte retirada
   é apagada para todos os consoles) e `days` (180 por padrão, de 30 a 366: o

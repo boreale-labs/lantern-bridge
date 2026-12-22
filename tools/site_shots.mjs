@@ -11,7 +11,7 @@ const PASSWORD = "correct horse battery staple";
 // [file, path, heading to scroll to (none: the top of the page)]
 const PAGES = [
   ["overview", ""], ["library", "library"], ["sources", "sources"], ["activity", "activity", "The last days"], ["events", "events"], ["config", "config"],
-  ["accounts", "accounts"], ["console", null], ["operators", "operators"],
+  ["accounts", "accounts"], ["console", null], ["operators", "operators"], ["statistics", "statistics?days=90", "Firmware, week by week"],
 ];
 // The same pages on a phone (390 px wide, twice the pixels): the strip of the site shows them narrower than the others.
 const PHONE_PAGES = [["phone-overview", ""], ["phone-library", "library"]];

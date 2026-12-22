@@ -32,6 +32,7 @@ def build(role: str | None, developer: bool, _: Callable[..., str]) -> Menu:
         Entry("overview", _("Overview"), "/admin/"),
         Entry("library", _("Library"), "/admin/library"),
         Entry("activity", _("Activity"), "/admin/activity"),
+        Entry("statistics", _("Statistics"), "/admin/statistics"),
         Entry("events", _("Journal"), "/admin/events"),
     ]
     manage = [

@@ -6,9 +6,9 @@ The SDK does the protocol, the agreement and the file (``telemetry.sqlite3``, ``
 settings, what erases it from the command line, and what the pages show: `Sheet`, one console read from the documents
 of its apps.
 
-The bridge makes one use of telemetry today, ``view``: the people who run it see a console's sheet. A use is announced
-only by the version that makes it. The documents go to no log, and the file is not in the bridge's own backup: a
-restoration would bring back what somebody erased.
+The bridge makes two uses of telemetry: ``view``, the people who run it see a console's sheet, and ``statistics``, it
+counts it with the others (fleet.py). A use is announced only by the version that makes it. The documents go to no
+log, and the file is not in the bridge's own backup: a restoration would bring back what somebody erased.
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ log = logging.getLogger("lantern_bridge.telemetry")
 
 FILE = "telemetry.sqlite3"
 #: What the bridge does with it: a use joins this list with the page that makes it.
-USES = ("view",)
+USES = ("view", "statistics")
 _SWEEP = 3600.0
 _WEEKS = 4  # how many weeks of play a sheet adds up
 #: The words of the pages for what a document holds (translated there).
@@ -231,9 +231,10 @@ def _homebrew(document: Telemetry, shelf: Shelf) -> list[Item]:
 
 
 def sheet(
-    kept: Sequence[tuple[StoredTelemetry, Telemetry]], projection: Projection, wanted: Sequence[str] = SECTIONS
+    kept: Sequence[tuple[StoredTelemetry, Telemetry]], projection: Projection | None, wanted: Sequence[str] = SECTIONS
 ) -> Sheet:
-    """One console from what its apps sent, the last received first. `wanted`: the sections the server asks for."""
+    """One console from what its apps sent, the last received first. `wanted`: the sections the server asks for.
+    Without a `projection`, the games and the homebrew are not read against the library, nor listed."""
     out = Sheet([entry for entry, _ in kept])
     out.apps = {entry.homebrew: (doc.app.name, doc.app.version) for entry, doc in kept}
 
@@ -255,11 +256,12 @@ def sheet(
         out.partial = bool(set(weeks) & set(found.play.partial or ()))
     listed = last("apps")
     apps = listed.apps or [] if listed is not None else []
-    shelf = Shelf(projection, {a.title_id for a in apps})
-    if listed is not None or played is not None:
-        out.games, out.listed = _games(apps, played, shelf), listed is not None
-    if (found := last("homebrew")) is not None:
-        out.homebrew = _homebrew(found, shelf)
+    if projection is not None:
+        shelf = Shelf(projection, {a.title_id for a in apps})
+        if listed is not None or played is not None:
+            out.games, out.listed = _games(apps, played, shelf), listed is not None
+        if (found := last("homebrew")) is not None:
+            out.homebrew = _homebrew(found, shelf)
     missing = [s for s in wanted if last(s) is None]
     said = {s for entry, _ in kept for s in (*entry.refused, *entry.stopped)}
     out.refused = [s for s in missing if s in said]
@@ -274,6 +276,21 @@ def _read(document: JSONObject) -> Telemetry | None:
         return None
 
 
+def gathered(
+    records: TelemetryRecords, use: str, *, user: str | None = None, console: str | None = None
+) -> list[list[tuple[StoredTelemetry, Telemetry]]]:
+    """What the consoles this use is in effect for sent, the last heard first: every one, those of an account, or one.
+    Two apps of one console are together."""
+    kept: dict[tuple[str, str], list[tuple[StoredTelemetry, Telemetry]]] = {}
+    for entry in records.entries(user, use=use):
+        if console not in (None, entry.console):
+            continue
+        document = records.document(*entry.key, use=use)
+        if document is not None and (read := _read(document)) is not None:
+            kept.setdefault((entry.user, entry.console), []).append((entry, read))
+    return list(kept.values())
+
+
 def consoles(
     records: TelemetryRecords,
     projection: Projection,
@@ -282,16 +299,11 @@ def consoles(
     user: str | None = None,
     console: str | None = None,
 ) -> list[Sheet]:
-    """The consoles this use is in effect for, the last heard first: every one, those of an account, or one. Two apps
-    of one console are one sheet."""
-    kept: dict[tuple[str, str], list[tuple[StoredTelemetry, Telemetry]]] = {}
-    for entry in records.entries(user, use=use):
-        if console not in (None, entry.console):
-            continue
-        document = records.document(*entry.key, use=use)
-        if document is not None and (read := _read(document)) is not None:
-            kept.setdefault((entry.user, entry.console), []).append((entry, read))
-    return [sheet(some, projection, records.settings.sections) for some in kept.values()]
+    """The sheets of the consoles `gathered` finds, one for each."""
+    return [
+        sheet(some, projection, records.settings.sections)
+        for some in gathered(records, use, user=user, console=console)
+    ]
 
 
 # -- for the account itself ---------------------------------------------------------

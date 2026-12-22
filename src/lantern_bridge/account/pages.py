@@ -41,6 +41,7 @@ from lantern_bridge.admin import _HEADERS, _STATIC, Admin, is_loopback, pair_cod
 from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
 from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, flag
 from lantern_bridge.app_backups import app_names
+from lantern_bridge.fleet import KEEP_DAYS
 from lantern_bridge.messages import Desk, refusal, typed
 from lantern_bridge.telemetry import SECTION_NAMES, own
 
@@ -682,6 +683,7 @@ def mount(app: FastAPI, space: Space) -> None:
             else [],
             words=SECTION_NAMES,
             on=records is not None and space.config.telemetry.enabled,
+            keep=KEEP_DAYS,
             days=space.config.telemetry.days,
         )
 
