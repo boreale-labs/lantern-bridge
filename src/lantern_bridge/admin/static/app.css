@@ -111,6 +111,7 @@ progress::-moz-progress-bar{background:var(--grad);border-radius:999px}
 .logo input:checked+*{outline:3px solid var(--aurora);outline-offset:3px}
 .logo input:focus-visible+*{outline:3px solid var(--snow);outline-offset:3px}
 .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:1rem;align-items:start}
+.form-grid.even{align-items:end}
 label{display:grid;gap:.3rem;font-size:.85rem;color:var(--mist)}
 .hint{font-size:.78rem;font-weight:400;color:var(--dusk)}
 label.check{display:flex;align-items:center;gap:.6rem;color:var(--snow);font-size:1rem}
@@ -173,7 +174,7 @@ td[colspan]{color:var(--mist);text-align:center;padding:1.6rem 1rem}
   table:not(:has(td[colspan])),table:not(:has(td[colspan])) tbody{display:block}
   table:not(:has(td[colspan])) tr{display:grid;gap:.15rem .75rem;grid-template-columns:max-content 1fr;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:.7rem .9rem;margin-bottom:.75rem}
   table:not(:has(td[colspan])) td{display:contents}
-  table:not(:has(td[colspan])) td:not([data-label]){display:flex;flex-wrap:wrap;gap:.5rem;grid-column:1/-1;margin-top:.4rem}
+  table:not(:has(td[colspan])) td:not([data-label]){display:flex;flex-wrap:wrap;gap:.5rem;grid-column:1/-1;margin-top:.4rem;padding:0;border:0}
   table:not(:has(td[colspan])) td[data-label]::before{content:attr(data-label);grid-column:1;color:var(--dusk);font:500 .72rem var(--mono);text-transform:uppercase;letter-spacing:.06em}
   table:not(:has(td[colspan])) td>*{grid-column:2}
   table:not(:has(td[colspan])) td:not([data-label])>*{grid-column:1/-1}

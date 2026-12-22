@@ -139,6 +139,8 @@
   "acc_own_x": "Dai a un giocatore un link, valido una volta: accede con una password o con il tuo provider, vede i suoi dispositivi e gli ultimi 30 giorni di attività, e approva da sé una nuova console scansionando il suo QR code. Non vede mai l'amministrazione. Un'app Lantern compatibile gli mostra le stesse cose sulla console.",
   "acc_msg_t": "Messaggi nei due sensi",
   "acc_msg_x": "Un giocatore le scrive dalla sua app Lantern o dalla sua pagina, e lei risponde dall'amministrazione o annuncia qualcosa a tutti. Le notifiche dicono chi ha scritto, mai che cosa.",
+  "acc_appbk_t": "Backup delle app cifrati",
+  "acc_appbk_x": "Le app delle console tengono sul suo server un backup delle impostazioni e dell'attività, cifrato sulla console. Lei ne vede le dimensioni e la data, mai il contenuto; il proprietario lo riprende o lo cancella.",
   "acc_consoles_t": "Una pagina per ogni console",
   "acc_consoles_x": "Dalle un nome, toglile dei diritti, dalle un limite di età proprio, sospendila per un po' o revocala. Quando una console si accoppia, confronta l'impronta della sua chiave con quella mostrata dalla console prima di approvare.",
   "acc_signin_t": "Il tuo accesso",

@@ -21,6 +21,10 @@
   {% endif %}
   </tbody>
 </table></div>
+{% if app_backups %}
+<h2 id="app-backups">{{ _("App backups") }}</h2>
+{% set by_device = false %}{% include "_app_backups.html" %}
+{% endif %}
 
 <form method="post" action="/admin/devices/{{ device.id }}/rename" class="card" data-dirty>
   <input type="hidden" name="csrf" value="{{ session.csrf }}">

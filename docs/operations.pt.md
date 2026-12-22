@@ -358,12 +358,12 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   transferida pela última vez; a página di-lo. As páginas de administração não
   mostram esta lista, mas ela está em `diary.sqlite3`, que pode abrir: diga-o a
   quem usa o servidor.
-- **Uma cópia dos seus dados.** *Transferir uma cópia*, na página da pessoa, dá
-  tudo o que a ponte guarda sobre a conta num ficheiro ZIP: dispositivos,
-  atividade, mensagens, pedidos e cópias de jogos guardados. Não contém
-  palavras-passe nem códigos, nem nomeia nenhum operador. Contém o último
-  endereço de rede de cada dispositivo, e todas as pessoas que partilham a conta
-  podem transferi-lo.
+- **Uma cópia dos seus dados.** *Transferir uma cópia*, na página da pessoa,
+  dá tudo o que a ponte guarda sobre a conta num ficheiro ZIP: dispositivos,
+  atividade, mensagens, pedidos, cópias de jogos guardados e cópias de apps.
+  Não contém palavras-passe nem códigos, nem nomeia nenhum operador. Contém o
+  último endereço de rede de cada dispositivo, e todas as pessoas que
+  partilham a conta podem transferi-lo.
 - **Na consola.** Uma aplicação Lantern que pede a permissão `account` mostra a
   mesma conta, os mesmos dispositivos e a mesma atividade, e pode apagar a
   atividade. *Completo* e *Criança* têm esta permissão; *Convidado* não. Um
@@ -394,6 +394,31 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   A cópia de segurança não contém nenhuma (`messages.sqlite3`,
   `messages-handled.json`): depois de um restauro numa máquina nova, as
   conversas perdem-se.
+
+### Cópias de apps
+
+- **O que são.** Uma aplicação da consola (um homebrew que fala Lantern) pode
+  guardar aqui uma cópia dos seus próprios dados: as suas definições e o que
+  registou. Primeiro cifra-a na consola, com uma chave que a ponte nunca tem.
+  *Cópias de apps* mostra-lhe quem guarda quantas, o tamanho e a data da
+  última, nunca o conteúdo. Cada pessoa vê e apaga as suas em
+  `/account/app-backups`.
+- **Quem pode.** Uma conta nova com o perfil *Completo* ou *Criança*. Uma
+  conta anterior não tem esta permissão até a assinalar em *Cópias de apps*, e
+  os seus dispositivos têm depois de ser emparelhados de novo. Na consola, a
+  pessoa ainda tem de ativar a cópia na aplicação.
+- **Limites.** `[app_backups]` contém `size_mib` (8, a maior cópia), `kept`
+  (10 por aplicação e por consola: a mais antiga sai), `device_mib` (128 para
+  uma consola), `account_mib` (256) e `account_kept` (200) para uma conta.
+  Acima disso, uma cópia nova é recusada até se apagar alguma coisa.
+- **Desativar.** Com `enabled = false`, não é aceite nenhuma cópia nova. Os
+  proprietários ainda podem recuperar e apagar as que existem; quando não
+  resta nenhuma, as aplicações deixam de ver a função.
+- **Apagar e cópia de segurança.** Eliminar uma conta apaga as suas cópias de
+  apps. Estão na pasta `app-backups`, ao lado dos outros ficheiros da ponte, e
+  a cópia de segurança da ponte não as contém: copie essa pasta, com a ponte
+  parada, se as quiser depois de um restauro numa máquina nova. Ninguém pode
+  ajudar quem perdeu a chave: só a aplicação a tem.
 
 ## 7. Vigiar
 

@@ -337,10 +337,10 @@ and its first pairing. Then:
   says so. The administration pages do not show this list, but it is in
   `diary.sqlite3`, which you can open: tell the people who use the server.
 - **A copy of their data.** *Download a copy*, on their page, gives everything
-  the bridge keeps about the account in a ZIP file: devices, activity, messages,
-  requests and save backups. It holds no password and no code, and names no
-  operator. It does hold the last network address of each device, and everybody
-  who shares the account can take it.
+  the bridge keeps about the account in a ZIP file: devices, activity,
+  messages, requests, save backups and app backups. It holds no password and
+  no code, and names no operator. It does hold the last network address of
+  each device, and everybody who shares the account can take it.
 - **On the console.** A Lantern app that asks for the right `account` shows the
   same account, devices and activity, and can erase the activity. *Full* and
   *Child* have this right; *Guest* does not. A device paired before its app
@@ -369,6 +369,31 @@ and its first pairing. Then:
 - **Erasing and backup.** Deleting an account erases its messages. The backup
   does not hold any of them (`messages.sqlite3`, `messages-handled.json`):
   after a restore on a new machine, the conversations are gone.
+
+### App backups
+
+- **What they are.** An app on a console (a homebrew that speaks Lantern) may
+  keep a backup of its own data here: its settings, what it recorded. It
+  encrypts it on the console first, under a key the bridge never has. *App
+  backups* shows you who keeps how many, their size and the date of the last
+  one, never what is in them. Each person sees and erases theirs at
+  `/account/app-backups`.
+- **Who may.** A new account with the *Full* or *Child* preset. An account
+  made before has no such right until you tick it in *App backups*, and its
+  devices then have to pair again. On the console, the person still has to
+  turn it on in the app.
+- **Limits.** `[app_backups]` holds `size_mib` (8, the largest backup), `kept`
+  (10 of each app on each console: the oldest goes), `device_mib` (128 for one
+  console), `account_mib` (256) and `account_kept` (200) for one account. Past
+  those, a new backup is refused until some are erased.
+- **Turning them off.** With `enabled = false`, no new backup is taken. Those
+  kept can still be taken back and erased by their owners; once none is left,
+  the apps no longer see the feature.
+- **Erasing and backup.** Deleting an account erases its app backups. They are
+  in the `app-backups` folder, beside the bridge's other files, and the
+  bridge's own backup does not hold them: copy that folder yourself, with the
+  bridge stopped, if you want them after a restore on a new machine. Nobody
+  can help a person who lost the key: only their app has it.
 
 ## 7. Watching it
 

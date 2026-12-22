@@ -33,6 +33,7 @@ A gateway that presents a library which does not speak [Lantern](https://github.
 - 🔐 **Pairing and tokens** — everything the SDK's toolkit does: pairing with a code or a QR code, device-bound tokens, invitations, a rating cap carried by the token.
 - 👤 **Pages for each account** — a person signs in at `/account`, sees their devices and their activity, and approves a new device for themselves, without the administration. A Lantern app can show them the same on the console.
 - 💬 **Messages** — people write to whoever runs the server from their Lantern app or their page, and the administrators answer, or announce something to everyone.
+- 🗝️ **App backups** — the consoles' apps keep encrypted backups of their own settings and activity here. The bridge cannot read them; it shows who keeps how many, their size and their date.
 - 🖥️ **A small web interface** — status of the sources and of the hashing queue, devices to approve, live logs, configuration.
 - 📡 **Found on its own** — on the local network the bridge answers Lantern's discovery datagram (UDP 47115) and announces itself with DNS-SD (`_lantern._tcp`), so a console or a phone lists it without an address typed.
 - 🛡️ **Distrustful of its upstream** — it follows no URL outside the origin it was configured with, and caps what it reads.
@@ -218,7 +219,7 @@ What an administrator types is trusted: a source's address, the webhook and the 
 
 A `.nup` of a RomM or of a Tinfoil shop is the same app, checked the same way: its header is read with range requests, then the file is hashed and relayed like any other of that shop. It is listed on the same page; until its header is read, and when it is refused, *Library › Ignored files* says so with the reason. A NUP split into parts is only read in a folder. Ownfoil and AeroFoil do not list NUP files.
 
-**Backup.** *Settings › Backup* downloads a zip, and `lantern-bridge backup -o file.zip` writes one (the bridge may run): the settings (`config.toml`, no secret in it: passwords are read from the environment) with the logo the pages keep, the index with the hashes already computed and the activity history. Pairings are not in it, so a device pairs again, and neither are the messages. To restore, stop the bridge and run `lantern-bridge restore file.zip` (in a container, with the file in the `./config` volume: `docker run --rm -v ./config:/config lantern-bridge restore file.zip`); it refuses an archive of a newer schema, and keeps what it replaces beside it as `.before-restore`.
+**Backup.** *Settings › Backup* downloads a zip, and `lantern-bridge backup -o file.zip` writes one (the bridge may run): the settings (`config.toml`, no secret in it: passwords are read from the environment) with the logo the pages keep, the index with the hashes already computed and the activity history. Pairings are not in it, so a device pairs again, and neither are the messages nor the app backups. To restore, stop the bridge and run `lantern-bridge restore file.zip` (in a container, with the file in the `./config` volume: `docker run --rm -v ./config:/config lantern-bridge restore file.zip`); it refuses an archive of a newer schema, and keeps what it replaces beside it as `.before-restore`.
 
 **Scheduled backup.** Off by default, because it writes to the disk: turn it on in *Settings › Scheduled backup*, or in `config.toml`:
 
@@ -332,7 +333,7 @@ tls_certificate = "/certs/fullchain.pem"   # the PEM file, or instead the SHA-25
 - With OpenID Connect, register `<public_url>/account/login/oidc/callback` as well at the provider. The person is linked by the provider's own identifier when they use the link, so a name given again to somebody else does not open the account.
 - A Lantern app shows the same on the console: the account, its devices and its activity, which it can erase (Lantern spec § 5.8). It needs the right `account`, in the presets *Full* and *Child*, not in *Guest*; a device paired before its app asked for it pairs again. A device that signs itself out loses its access on the server at once, whatever its rights.
 - The activity holds the devices paired and signed out, the downloads (with their titles), the save backups and the requests, for 30 days. For each download it also keeps the versions and when each was last downloaded, which goes with it. It holds no address. The person can erase it, everybody who shares the account sees the same list, and deleting the account erases it. The administration pages do not show it, but it is a file on your machine (`diary.sqlite3`), and the page tells people so.
-- *Download a copy*, on the account's page, gives its person everything the bridge keeps about the account: a ZIP with `account.json` (a versioned document: devices, activity with the versions, messages, requests, the journal's lines about it) and the save backups. No password, token or code is in it, nor anybody else's data or an operator's name. It holds the last network address of each device; everybody who shares the account can download it. [What each part holds](docs/account-export.md).
+- *Download a copy*, on the account's page, gives its person everything the bridge keeps about the account: a ZIP with `account.json` (a versioned document: devices, activity with the versions, messages, requests, the journal's lines about it), the save backups and the app backups, still encrypted. No password, token or code is in it, nor anybody else's data or an operator's name. It holds the last network address of each device; everybody who shares the account can download it. [What each part holds](docs/account-export.md).
 
 ```toml
 [account_pages]
@@ -355,6 +356,22 @@ days = 90          # 1 to 365
 kept = 500         # in each conversation, and as many announcements (1 to 5000)
 per_minute = 10    # what one account may write, all its devices together (1 to 60)
 per_day = 100      # (1 to 1000)
+```
+
+**App backups.** A Lantern app may keep backups of its own data on the server (Lantern spec § 9.5): its settings, what it recorded. The app encrypts them on the console, and the bridge never has the key: it knows which app, which console, when and how large, and nothing more. The person turns it on in their app, and sees and erases what is kept at `/account/app-backups`. *App backups*, in the administration, shows how many each account keeps, their size and the date of the last one.
+
+- **The right to keep them is given, never gained**, as for the messages: new accounts of the presets *Full* and *Child* have it, *App backups* gives it to the others you tick, and a device already paired has to pair again.
+- The bridge says it takes app backups only while they are on. Turned off, it takes no new one, and those kept can still be taken back and erased by their owners.
+- They are in `app-backups/`, for the bridge's user only. They are erased with their account, are in its *Download a copy*, and are not in the bridge's backup (a restore would bring back what somebody erased).
+
+```toml
+[app_backups]
+enabled = true
+size_mib = 8         # the largest backup (1 to 64)
+kept = 10            # of each app on each console: the oldest goes (1 to 100)
+device_mib = 128     # what one console keeps, all its apps together
+account_mib = 256    # what one account keeps, all its consoles together
+account_kept = 200   # and how many (1 to 5000)
 ```
 
 **Message of the day.** *Settings › Server* (`motd`) sets a short text the Lantern apps show in their catalog. Anyone who reaches the server can read it, without pairing.
@@ -380,12 +397,12 @@ icon = "logo.png"                                     # a relative path is read 
 
 | Preset | Scopes |
 |---|---|
-| Full | library, saves, cheats, requests, sync, account, messages |
+| Full | library, saves, cheats, requests, sync, account, messages, app_backups |
 | Child | the same without cheats, and an age limit (12 when the field is left empty) |
 | Guest | the library only |
 | Custom | the scopes ticked, `cheats.write` and `admin` only for an administrator |
 
-The age limit is a rating cap for the whole account, applied at once to its devices already paired (where a device has a cap of its own, the stricter holds); *Hide what has no rating* hides the unrated. Changing the rights cuts the devices' scopes back with it. *Freeze* keeps the devices paired and answers them as a frozen account until you thaw it. *Delete* removes the account with its devices, invitations, save backups, requests, sync data and messages, and its AeroFoil login. A manager may do all this, but neither give nor change a scope it may not give: an account holding `admin` or `cheats.write` is for an administrator. When a pairing is approved, or an invitation made, for an account that does not exist yet, the form's preset makes it; an account that exists keeps its own rights.
+The age limit is a rating cap for the whole account, applied at once to its devices already paired (where a device has a cap of its own, the stricter holds); *Hide what has no rating* hides the unrated. Changing the rights cuts the devices' scopes back with it. *Freeze* keeps the devices paired and answers them as a frozen account until you thaw it. *Delete* removes the account with its devices, invitations, save backups, app backups, requests, sync data and messages, and its AeroFoil login. A manager may do all this, but neither give nor change a scope it may not give: an account holding `admin` or `cheats.write` is for an administrator. When a pairing is approved, or an invitation made, for an account that does not exist yet, the form's preset makes it; an account that exists keeps its own rights.
 
 **Consoles.** *Devices* lists the consoles paired with the bridge, and each has a page: its account, its scopes, the age limit in force (the stricter of its own and its account's), when it paired and was last used, the short fingerprint of its key, the address and the program it last called from, and how much it asked for and was sent. From there you can give it a name of your own, take rights away (untick a scope, or give it an age limit of its own: it never gains more than it was paired with), suspend it, or revoke it. A suspended console stays paired and is answered as a frozen account until you lift the suspension, which a revocation does not allow (it has to pair again). When a pairing waits for approval, its code and the fingerprint of the console's key are shown to compare with the ones the console displays.
 

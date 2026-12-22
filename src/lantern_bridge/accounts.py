@@ -22,6 +22,7 @@ from lantern.server.activity import StoredActivity, new_activity_id
 
 from lantern_bridge.account.diary import Content, Diary
 from lantern_bridge.account.store import PeopleStore
+from lantern_bridge.app_backups import BridgeAppBackups, open_app_backups
 from lantern_bridge.config import ConfigError, load
 from lantern_bridge.messages import BridgeMessages, open_messages
 from lantern_bridge.runtime import Runtime
@@ -33,10 +34,18 @@ _FILES = "/v1/files/"
 
 
 class BridgeAccounts(SqliteAccounts):
-    def __init__(self, path: Path, people: PeopleStore, diary: Diary | None, messages: BridgeMessages | None) -> None:
+    def __init__(
+        self,
+        path: Path,
+        people: PeopleStore,
+        diary: Diary | None,
+        messages: BridgeMessages | None,
+        app_backups: BridgeAppBackups | None,
+    ) -> None:
         super().__init__(path)
         self.people, self.diary = people, diary
         self.messages = messages  # there even when messages are off: a deleted account's go all the same
+        self.app_backups = app_backups  # likewise
         self._files: dict[str, tuple[str, str, tuple[Content, ...]]] = {}  # file id -> title id, part, versions
         self._read = 0.0
         if diary is not None:
@@ -60,6 +69,8 @@ class BridgeAccounts(SqliteAccounts):
         self.people.remove(name)
         if self.messages is not None:
             self.messages.forget(name)
+        if self.app_backups is not None:
+            self.app_backups.forget(name)
         if self.diary is not None:
             self.diary.forget(name)
 
@@ -128,7 +139,11 @@ def opened(state: Path, config_path: Path) -> Iterator[BridgeAccounts]:
         days = 0
     diary = Diary(state / "diary.sqlite3", days) if days else None
     accounts = BridgeAccounts(
-        state / "accounts.sqlite3", PeopleStore(state / "people.json"), diary, open_messages(state)
+        state / "accounts.sqlite3",
+        PeopleStore(state / "people.json"),
+        diary,
+        open_messages(state),
+        open_app_backups(state),
     )
     try:
         yield accounts

@@ -15,6 +15,7 @@
     <ul>{% for s in d.scopes %}<li>{{ _(words[s]) if s in words else s }}</li>{% endfor %}</ul>
   </details>
   {% if unread is not none and "messages" in account.scopes and "messages" not in d.scopes %}<p class="dim small">{{ _("This device does not show your messages: sign it out, then pair it again, to add them.") }}</p>{% endif %}
+  {% if app_backups and "app_backups" in account.scopes and "app_backups" not in d.scopes %}<p class="dim small">{{ _("The apps of this device cannot keep backups here yet: sign it out, then pair it again, to let them.") }}</p>{% endif %}
   <details><summary>{{ _("Rename") }}</summary>
     <form method="post" action="/account/devices/{{ d.id }}/rename" class="row">
       <input type="hidden" name="csrf" value="{{ session.csrf }}">
@@ -39,7 +40,7 @@
 </div>
 <h2>{{ _("My data") }}</h2>
 <div class="card">
-  <p>{{ _("Everything this server keeps about this account, in one file: devices, activity, messages, requests and save backups. No password or access code is in it.") }}</p>
+  <p>{{ _("Everything this server keeps about this account, in one file: devices, activity, messages, requests, save backups and app backups. No password or access code is in it.") }}</p>
   <p class="note">{{ _("It also holds the network address each device last used. Everybody who uses this account can download it.") }}</p>
   <p><a class="button" href="/account/export">{{ _("Download a copy") }}</a></p>
 </div>

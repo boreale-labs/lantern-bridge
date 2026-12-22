@@ -381,10 +381,10 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   Sie es den Personen, die den Server benutzen.
 - **Eine Kopie der eigenen Daten.** *Kopie herunterladen* auf der Seite des
   Kontos liefert alles, was die Bridge zum Konto speichert, als ZIP-Datei:
-  Geräte, Aktivität, Nachrichten, Anfragen und Spielstand-Sicherungen. Sie
-  enthält weder Passwörter noch Codes und nennt keinen Operator. Sie enthält
-  aber die letzte Netzwerkadresse jedes Geräts, und alle, die das Konto teilen,
-  können sie herunterladen.
+  Geräte, Aktivität, Nachrichten, Anfragen, Spielstand-Sicherungen und
+  App-Sicherungen. Sie enthält weder Passwörter noch Codes und nennt keinen
+  Operator. Sie enthält aber die letzte Netzwerkadresse jedes Geräts, und
+  alle, die das Konto teilen, können sie herunterladen.
 - **Auf der Konsole.** Eine Lantern-App, die das Recht `account` anfragt, zeigt
   dasselbe Konto, dieselben Geräte und dieselbe Aktivität und kann die
   Aktivität löschen. *Voll* und *Kind* haben dieses Recht, *Gast* nicht. Ein
@@ -416,6 +416,33 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   gelöscht. Die Sicherung enthält keine davon (`messages.sqlite3`,
   `messages-handled.json`): Nach einer Wiederherstellung auf einem neuen
   Rechner sind die Unterhaltungen weg.
+
+### App-Sicherungen
+
+- **Was das ist.** Eine App auf der Konsole (ein Homebrew, das Lantern
+  spricht) kann hier eine Sicherung ihrer eigenen Daten ablegen: ihre
+  Einstellungen und was sie aufgezeichnet hat. Sie verschlüsselt sie vorher
+  auf der Konsole, mit einem Schlüssel, den die Bridge nie hat.
+  *App-Sicherungen* zeigt Ihnen, wer wie viele ablegt, ihre Größe und das
+  Datum der letzten, nie den Inhalt. Jede Person sieht und löscht ihre eigenen
+  unter `/account/app-backups`.
+- **Wer das darf.** Ein neues Konto mit der Vorgabe *Voll* oder *Kind*. Ein
+  älteres Konto hat dieses Recht erst, wenn Sie es unter *App-Sicherungen*
+  ankreuzen, und seine Geräte müssen danach erneut gekoppelt werden. Auf der
+  Konsole muss die Person die Sicherung außerdem in der App einschalten.
+- **Grenzen.** `[app_backups]` enthält `size_mib` (8, die größte Sicherung),
+  `kept` (10 je App und Konsole: die älteste fällt weg), `device_mib` (128 für
+  eine Konsole), `account_mib` (256) und `account_kept` (200) für ein Konto.
+  Darüber hinaus wird eine neue Sicherung abgelehnt, bis etwas gelöscht ist.
+- **Ausschalten.** Mit `enabled = false` wird keine neue Sicherung angenommen.
+  Die vorhandenen können ihre Besitzer weiterhin zurückholen und löschen; ist
+  keine mehr da, sehen die Apps die Funktion nicht mehr.
+- **Löschen und Sicherung.** Wird ein Konto gelöscht, werden seine
+  App-Sicherungen gelöscht. Sie liegen im Ordner `app-backups` neben den
+  anderen Dateien der Bridge, und die Sicherung der Bridge enthält sie nicht:
+  Kopieren Sie diesen Ordner selbst, bei gestoppter Bridge, wenn Sie sie nach
+  einer Wiederherstellung auf einem neuen Rechner brauchen. Wer den Schlüssel
+  verloren hat, dem kann niemand helfen: Nur die App hat ihn.
 
 ## 7. Überwachen
 
