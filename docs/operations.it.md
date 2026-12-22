@@ -261,6 +261,12 @@ continuano come sempre e i suoi giochi tornano scaricabili quando riprende. I
 pacchetti divisi in parti, gli archivi e gli homebrew vengono lasciati fuori:
 *File ignorati* dice perché per ciascuno.
 
+Un gioco senza id del titolo nel nome viene riconosciuto dall'intestazione del
+suo pacchetto, che il bridge legge con poche piccole richieste (RomM annota
+ognuna come un download). Vale per qualsiasi negozio e non serve alcuna chiave.
+Una copia di cartuccia (XCI) e un pacchetto senza ticket di solito non dicono
+di che gioco si tratta: aggiungi `[id del titolo]` al loro nome.
+
 Il bridge prende anche ciò che hai scelto in RomM per ogni gioco: nome, testo,
 generi, editore, data, copertina, schermate e classificazione per età. Questi
 dati vengono prima di quelli di Atlas; quando più sorgenti descrivono un gioco,
@@ -271,7 +277,8 @@ token non arriva mai a una console o a un telefono.
 
 Se la cartella di RomM è già una sorgente, aggiungi anche RomM e seleziona
 *Prendere solo le schede e le copertine* (`files = false`): i file si leggono
-allora sul disco e a RomM si chiedono solo le schede.
+allora sul disco e a RomM si chiedono solo le schede. Un pulsante in *Sorgenti*
+permette di passare dall'uno all'altro in seguito.
 
 ## 5. Aggiornamenti
 

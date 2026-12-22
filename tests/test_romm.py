@@ -83,11 +83,11 @@ def test_what_is_left_out_is_said_with_the_reason() -> None:
     assert {e.path for e in shop.scan()} == set(LIBRARY) - {MOSS}
     assert shop.left_out == [
         LeftOut(MOSS, 2000, "missing"),
-        LeftOut("roms/switch/Paper Comet.nsp", 7, "id"),
         LeftOut("roms/switch/Tide/Tide [0100ABCD00050000][v0].nsp", 14, "parts"),
         LeftOut("roms/switch/Tool [0100ABCD00040000].zip", 1, "archive"),
         LeftOut("roms/switch/Tool.nro", 1, "homebrew"),
     ]
+    assert [e.path for e in shop.unnamed] == ["roms/switch/Paper Comet.nsp"]  # its header may still say
 
 
 def test_a_library_with_no_switch_platform_is_empty_not_an_error() -> None:
@@ -366,6 +366,27 @@ def test_an_old_romm_is_read_with_a_warning(tmp_path: Path, caplog: pytest.LogCa
     fake.version = "<b>5.5</b>"
     list(runtime.shops["romm"].scan())
     assert runtime.shops["romm"].version == "?"
+
+
+@pytest.mark.parametrize(("version", "advised"), [("5.2.0", "5.3"), ("5.3.0", None), ("4.9.0", None), ("dev", None)])
+def test_a_later_version_is_advised_when_replaced_files_go_unseen(version: str, advised: str | None) -> None:
+    fake = FakeRomm(LIBRARY)
+    fake.version = version
+    shop = _romm(fake)
+    assert len(list(shop.scan())) == 4 and shop.advised == advised  # read all the same
+
+
+def test_the_page_advises_a_later_romm(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ROMM_TOKEN", TOKEN)
+    fake = FakeRomm(LIBRARY)
+    fake.version = "5.2.0"
+    with fake.served() as url:
+        client, _ = _pages(tmp_path, url)
+        client.app.state.runtime.cycle()  # type: ignore[attr-defined]
+        page = client.get("/admin/sources").text
+        assert "RomM 5.3 or later advised" in page and "older than" not in page
+        form = {"csrf": _csrf(page), "kind": "romm", "id": "two", "where": url, "token_env": "ROMM_TOKEN"}
+        assert "Before 5.3, RomM" in client.post("/admin/config/sources/probe", data=form).text
 
 
 # The settings and the pages.

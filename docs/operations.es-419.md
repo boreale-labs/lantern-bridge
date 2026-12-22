@@ -257,6 +257,12 @@ demás fuentes siguen como siempre y sus juegos vuelven a poder descargarse
 cuando regresa. Los paquetes cortados en partes, los archivos comprimidos y el
 homebrew se dejan fuera: *Archivos ignorados* dice por qué en cada caso.
 
+Un juego sin id de título en el nombre se reconoce por el encabezado de su
+paquete, que el puente lee con unas pocas solicitudes pequeñas (RomM anota cada
+una como una descarga). Sirve para cualquier tienda y no necesita ninguna
+clave. Un volcado de cartucho (XCI) y un paquete sin ticket no suelen decir qué
+juego son: agrega `[id de título]` a su nombre.
+
 El puente toma también lo que elegiste en RomM para cada juego: nombre, texto,
 géneros, editor, fecha, portada, capturas y clasificación por edades. Estos
 datos van antes que los de Atlas; cuando varias fuentes describen un juego, cada
@@ -267,7 +273,8 @@ y el token no llega nunca a una consola ni a un teléfono.
 
 Si la carpeta de RomM ya es una fuente, agrega también RomM y marca *Tomar solo
 las fichas y las portadas* (`files = false`): los archivos se leen entonces en
-el disco y a RomM solo se le piden las fichas.
+el disco y a RomM solo se le piden las fichas. Un botón en *Fuentes* permite
+cambiar de una opción a otra más tarde.
 
 ## 5. Actualizaciones
 

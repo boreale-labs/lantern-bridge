@@ -259,6 +259,12 @@ gewoon door en zijn de games ervan weer te downloaden zodra het terug is. In
 delen geknipte pakketten, archieven en homebrew worden overgeslagen:
 *Genegeerde bestanden* zegt per bestand waarom.
 
+Een spel zonder titel-id in de naam wordt herkend aan de header van het pakket,
+die de bridge met een paar kleine verzoeken leest (RomM noteert elk ervan als
+download). Dat geldt voor elke winkel en vraagt geen sleutel. Een cartridgedump
+(XCI) en een pakket zonder ticket zeggen meestal niet welk spel het is: zet
+`[titel-id]` in de naam.
+
 De bridge neemt ook over wat u in RomM voor elk spel koos: naam, tekst, genres,
 uitgever, datum, cover, schermafbeeldingen en leeftijdsclassificaties. Die gaan
 voor op wat Atlas zegt; beschrijven meerdere bronnen een spel, dan komt elk veld
@@ -270,7 +276,8 @@ telefoon.
 
 Is de map van RomM al een bron, voeg dan ook RomM toe en vink *Alleen de bladen
 en de covers overnemen* aan (`files = false`): de bestanden worden dan op de
-schijf gelezen en RomM wordt alleen om de bladen gevraagd.
+schijf gelezen en RomM wordt alleen om de bladen gevraagd. Met een knop bij
+*Bronnen* wisselt u later van het een naar het ander.
 
 ## 5. Updates
 

@@ -250,6 +250,13 @@ chaque fichier comme un téléchargement dans son propre journal. Quand RomM est
 de nouveau dès son retour. Les paquets coupés en morceaux, les archives et les
 homebrews sont laissés de côté : *Fichiers ignorés* dit pourquoi pour chacun.
 
+Un jeu dont le nom ne porte pas d'identifiant de titre est reconnu par
+l'en-tête de son paquet, que le pont lit en quelques petites requêtes (RomM
+note chacune comme un téléchargement). Cela vaut pour toutes les boutiques et
+ne demande aucune clé. Une copie de cartouche (XCI) et un paquet sans ticket ne
+disent en général pas de quel jeu il s'agit : ajoutez `[identifiant de titre]`
+à leur nom.
+
 Le pont reprend aussi ce que vous avez choisi dans RomM pour chaque jeu : nom,
 texte, genres, éditeur, date, jaquette, captures et âges conseillés. Ces fiches
 passent avant ce que dit Atlas ; quand plusieurs sources décrivent un jeu,
@@ -260,7 +267,8 @@ jeton ne va jamais sur une console ni un téléphone.
 
 Si le dossier de RomM est déjà une source, ajoutez aussi RomM et cochez *Ne
 prendre que les fiches et les jaquettes* (`files = false`) : les fichiers se
-lisent alors sur le disque, et seules les fiches sont demandées à RomM.
+lisent alors sur le disque, et seules les fiches sont demandées à RomM. Un
+bouton de *Sources* permet de passer de l'un à l'autre plus tard.
 
 ## 5. Mises à jour
 

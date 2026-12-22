@@ -267,7 +267,7 @@ def build(index: SqliteIndex, projection: Projection) -> Catalog:
     titles: dict[str, TitleInfo] = {}
     bases: dict[str, str] = {}
     for row in index.rows():
-        identity = identify_row(projection.roots.get(row.source), row.path, row.size, row.mtime_ns)
+        identity = identify_row(projection.roots.get(row.source), row.path, row.size, row.mtime_ns, shop=row.source)
         if identity is None:  # the scan keeps only what the names identify; a leftover row is ignored
             continue
         title = titles.setdefault(identity.title_id, TitleInfo(identity.title_id, identity.name))

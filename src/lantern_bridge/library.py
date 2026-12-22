@@ -154,7 +154,7 @@ class Projection:
         """Add what became listable, remove what is gone or served better elsewhere; returns (added, removed)."""
         groups: dict[str, list[tuple[Row, Identity, FileRef]]] = {}
         for row in self.index.hashed():
-            identity = identify_row(self.roots.get(row.source), row.path, row.size, row.mtime_ns)
+            identity = identify_row(self.roots.get(row.source), row.path, row.size, row.mtime_ns, shop=row.source)
             ref = self._file(row, row.sha256) if row.sha256 is not None else None
             if row.sha256 is not None and identity is not None and ref is not None:
                 groups.setdefault(row.sha256, []).append((row, identity, ref))
@@ -332,7 +332,8 @@ class Projection:
         mine = {
             identity.title_id
             for row in self.index.hashed()
-            if (identity := identify_row(self.roots.get(row.source), row.path, row.size, row.mtime_ns)) is not None
+            if (identity := identify_row(self.roots.get(row.source), row.path, row.size, row.mtime_ns, shop=row.source))
+            is not None
         }
         return [
             (source, picture) for _, source, title_id, picture in sorted(due, key=lambda d: d[0]) if title_id in mine

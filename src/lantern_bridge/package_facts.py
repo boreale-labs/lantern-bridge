@@ -34,7 +34,7 @@ log = logging.getLogger("lantern_bridge.package_facts")
 SCHEMA = 1
 #: A package states at most this many `*.cnmt.xml` (a game with its add-ons); more are not read.
 MAX_XML = 16
-_TYPES = {"application": "base", "patch": "update", "addoncontent": "dlc"}
+TYPES = {"application": "base", "patch": "update", "addoncontent": "dlc"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,6 +53,8 @@ class Facts:
     #: The first system version a ticket's key generation implies (e.g. "15.0.0"), the highest of the tickets.
     min_system: str | None = None
     problems: tuple[str, ...] = ()
+    #: A file of a shop only: why its header does not say what it is (`shop_headers`). Added to `schema` 1.
+    doubt: str = ""
 
     def dump(self) -> str:
         return json.dumps(asdict(self), separators=(",", ":"))
@@ -69,6 +71,7 @@ class Facts:
                 nacp=_nacp_of(raw.get("nacp")),
                 min_system=raw.get("min_system"),
                 problems=tuple(str(p) for p in raw.get("problems", ())),
+                doubt=str(raw.get("doubt", "")),
             )
         except (ValueError, KeyError, TypeError, AttributeError):
             return None
@@ -94,8 +97,12 @@ def _nacp_of(raw: object) -> dict[str, Any]:
 
 def read(path: Path) -> Facts:
     """Read the package at `path` (the first part of a cut one). Raises `PackageError` or `OSError`."""
-    source = pkg.open_path(path)
-    package = pkg.inspect(source)
+    return read_source(pkg.open_path(path))[1]
+
+
+def read_source(source: pkg.ReadAt, *, unpacked: bool = True) -> tuple[pkg.Package, Facts]:
+    """Read a package wherever it is (`unpacked`: see `package.inspect`). Raises `PackageError`."""
+    package = pkg.inspect(source, unpacked=unpacked)
     xml: list[dict[str, str]] = []
     for entry in package.of_kind("cnmt.xml")[:MAX_XML]:
         try:
@@ -117,7 +124,7 @@ def read(path: Path) -> Facts:
         if floor is not None and floor < len(pkg.SYSTEM_VERSION_OF_GENERATION)
         else None
     )
-    return Facts(
+    return package, Facts(
         tickets=tuple(dict.fromkeys(t.title_id for t in package.tickets)),
         xml=tuple(xml),
         installed_size=package.installed_size,
@@ -164,7 +171,7 @@ def _pick(named_id: str, facts: Facts) -> tuple[str, int | None, str | None] | N
         chosen = xml.get(named_id) if named_id in xml else (next(iter(xml.values())) if len(xml) == 1 else None)
         if chosen is not None:
             version = int(chosen["version"]) if "version" in chosen else None
-            return chosen["id"], version, _TYPES.get(chosen.get("type", "").lower())
+            return chosen["id"], version, TYPES.get(chosen.get("type", "").lower())
         return None
     if named_id in facts.tickets:
         return named_id, None, None
@@ -266,6 +273,17 @@ class Store:
                     self._db.commit()
                 except sqlite3.Error:
                     pass
+
+    def names(self, prefix: str) -> list[str]:
+        """The files kept whose name starts with `prefix`."""
+        with self._lock:
+            held = {file for file in self._memory if file.startswith(prefix)}
+            if self._db is not None and not self.readonly:
+                rows = self._db.execute(
+                    "SELECT file FROM facts WHERE substr(file, 1, ?) = ?", (len(prefix), prefix)
+                ).fetchall()
+                held.update(row[0] for row in rows)
+            return sorted(held)
 
     def count(self) -> int:
         with self._lock:

@@ -270,6 +270,12 @@ anderen Quellen normal weiter, und seine Spiele lassen sich wieder laden,
 sobald es zurück ist. In Teile zerlegte Pakete, Archive und Homebrew werden
 ausgelassen: *Ignorierte Dateien* nennt jeweils den Grund.
 
+Ein Spiel ohne Titel-ID im Namen wird am Kopf seines Pakets erkannt, den die
+Bridge mit wenigen kleinen Anfragen liest (RomM vermerkt jede als Download).
+Das gilt für jeden Shop und braucht keinen Schlüssel. Ein Modul-Abbild (XCI)
+und ein Paket ohne Ticket sagen meist nicht, welches Spiel sie sind: Ergänzen
+Sie `[Titel-ID]` im Namen.
+
 Die Bridge übernimmt auch, was Sie in RomM für jedes Spiel gewählt haben: Name,
 Text, Genres, Publisher, Datum, Cover, Screenshots und Altersfreigaben. Diese
 Angaben gehen denen von Atlas vor; beschreiben mehrere Quellen ein Spiel, kommt
@@ -279,10 +285,11 @@ Altersfreigabe zählt nur, wenn RomM die Stelle nennt, die sie vergeben hat. Die
 Bilder laufen über die Bridge, und das Token gelangt nie auf eine Konsole oder
 ein Telefon.
 
-Ist der Ordner von RomM bereits eine Quelle, fügen Sie zusätzlich RomM hinzu und
-wählen Sie *Nur die Datenblätter und die Cover übernehmen* (`files = false`):
-Die Dateien werden dann von der Festplatte gelesen, und RomM wird nur nach den
-Datenblättern gefragt.
+Ist der Ordner von RomM bereits eine Quelle, fügen Sie zusätzlich RomM hinzu
+und wählen Sie *Nur die Datenblätter und die Cover übernehmen* (`files =
+false`): Die Dateien werden dann von der Festplatte gelesen, und RomM wird nur
+nach den Datenblättern gefragt. Eine Schaltfläche unter *Quellen* wechselt
+später zwischen beidem.
 
 ## 5. Updates
 

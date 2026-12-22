@@ -226,9 +226,10 @@ class Package:
 class _Reader:
     """Reads a package through one guarded door: a read that would touch a protected zone is refused."""
 
-    def __init__(self, source: ReadAt) -> None:
+    def __init__(self, source: ReadAt, *, unpacked: bool = True) -> None:
         self.source = source
         self.size = source.size
+        self.unpacked = unpacked
         self._protected: list[tuple[int, int]] = []
 
     def protect(self, start: int, end: int) -> None:
@@ -325,9 +326,12 @@ def _outside(package: Package, entries: list[Entry], limit: int, base: int = 0) 
             package.problems.append(f"{entry.name} goes past the end of the file (the package is cut short)")
 
 
-def inspect(source: ReadAt) -> Package:
-    """What can be read of the package without a key. Raises `PackageError` when it cannot be followed."""
-    reader = _Reader(source)
+def inspect(source: ReadAt, *, unpacked: bool = True) -> Package:
+    """What can be read of the package without a key. Raises `PackageError` when it cannot be followed.
+
+    With `unpacked` off, no NCZ is opened for its size once decompressed (a read for each of its sections, dear over a
+    network): the installed size of a package that holds one is then left at 0."""
+    reader = _Reader(source, unpacked=unpacked)
     size = source.size
     if size < _PFS0.size:
         raise PackageError("the file is too short to be a package")
@@ -423,6 +427,9 @@ def _installed(reader: _Reader, package: Package) -> None:
     """What the package takes once installed: its NCA, and the NCZ as they are once decompressed. A cartridge only
     installs its `secure` partition (the update and the logo are not part of the game)."""
     total, exact = 0, True
+    if not reader.unpacked and package.of_kind("ncz"):
+        package.installed_exact = False
+        return
     for entry in package.entries:
         if package.partitions and entry.partition != "secure":
             continue

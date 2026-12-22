@@ -242,6 +242,12 @@ its own log. When RomM is off, the other sources go on as usual and its games
 can be downloaded again once it is back. Packages cut in parts, archives and
 homebrew are left out: *Ignored files* says why for each.
 
+A game whose name carries no title id is known by the header of its package,
+which the bridge reads in a few small requests (RomM notes each as a download).
+It works for any shop, and needs no key. A cartridge dump (XCI) and a package
+without a ticket usually do not say which game they are: add `[title id]` to
+their name.
+
 The bridge also takes what you chose in RomM for each game: its name, text,
 genres, publisher, date, cover, screenshots and age ratings. They come before
 what Atlas says; when several sources describe a game, each field comes from the
@@ -252,7 +258,8 @@ never goes to a console or a phone.
 
 If RomM's folder is already a source, add RomM too and tick *Take only the
 sheets and the covers* (`files = false`): the files are then read on the disk,
-and RomM is asked for the sheets only.
+and RomM is asked for the sheets only. A button in *Sources* switches from one
+to the other later.
 
 ## 5. Updates
 
