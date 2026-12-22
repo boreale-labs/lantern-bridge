@@ -8,6 +8,7 @@
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% if account.state != "active" %}<p class="note" role="status">{{ _("This account is frozen: it reads your message once you thaw it.") }}</p>
 {% elif "messages" not in account.scopes %}<p class="note" role="status">{{ _("This account cannot read or write messages yet.") }} <a href="/admin/messages#rights">{{ _("Give the right") }}</a></p>{% endif %}
+{% if views and not shares %}<p class="dim small">{{ _("{name} does not share which messages they saw.", name=account.name) }}</p>{% endif %}
 <form method="post" action="/admin/messages/with/{{ account.name }}" class="card">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   <input type="hidden" name="client_id" value="{{ client_id }}">
@@ -21,9 +22,9 @@
 </form>{% endif %}
 <ol class="talk">{% for m in page["items"] %}
   <li class="{{ 'mine' if m.from == 'server' else 'theirs' }}{% if m.level == 'important' %} important{% endif %}">
-    <p class="who">{% if m.from == "server" %}{% if m.author %}<bdi>{{ m.author }}</bdi>{% else %}{{ _("Administrators") }}{% endif %}{% else %}<strong>{{ account.name }}</strong>{% if m.device %} · <bdi>{{ m.device }}</bdi>{% endif %}{% endif %} · {{ m.created | stamp }}{% if m.level == "important" %} <span class="pill wait">{{ _("important") }}</span>{% elif m.level == "quiet" %} <span class="pill">{{ _("quiet") }}</span>{% endif %}{% if m.expires %} · {{ _("until") }} {{ m.expires | stamp }}{% endif %}</p>
+    <p class="who">{% if m.from == "server" %}{% if m.author %}<bdi>{{ m.author }}</bdi>{% else %}{{ _("Administrators") }}{% endif %}{% else %}<strong>{{ account.name }}</strong>{% if m.device %} · <bdi>{{ m.device }}</bdi>{% endif %}{% endif %} · {{ m.created | stamp }}{% if m.level == "important" %} <span class="pill wait">{{ _("important") }}</span>{% elif m.level == "quiet" %} <span class="pill">{{ _("quiet") }}</span>{% endif %}{% if m.expires %} · {{ _("until") }} {{ m.expires | stamp }}{% endif %}{% set r = state(m) %}{% if r and r.state == "seen" %} · {{ _("Seen") }} {{ r.seen | stamp }}{% elif r and r.state == "not_yet" %} · {{ _("Not seen yet") }}{% endif %}</p>
     {% if m.subject %}<p class="about small">{{ _("About") }} {% if m.subject.kind == "title" and m.subject.name %}<a href="/admin/library/{{ m.subject.title_id }}">{{ m.subject.name }}</a>{% else %}<bdi>{{ m.subject.name or m.subject.title_id or m.subject.homebrew }}</bdi>{% endif %}</p>{% endif %}
-    {% if m.targeted %}<p class="about small">{{ _("Chosen by what it shares") }}{% if m.targets %}: <bdi>{{ m.targets | map(attribute="device") | join(", ") }}</bdi>{% endif %}</p>{% endif %}
+    {% if m.targeted and m.id not in hidden %}<p class="about small">{{ _("Chosen by what it shares") }}{% if m.targets %}: <bdi>{{ m.targets | map(attribute="device") | join(", ") }}</bdi>{% endif %}</p>{% endif %}
     {{ show.content(m, "/admin") }}{{ show.inert(buttons(m)) }}{{ show.answered(answers(m)) }}
   </li>{% else %}<li class="none">{{ _("No message yet.") }}</li>{% endfor %}
 </ol>

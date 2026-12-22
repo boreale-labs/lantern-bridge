@@ -394,6 +394,15 @@ fuente, su primera lectura y su primera vinculación. Después:
   previa muestra el resultado antes de enviarlo. Una aplicación que no sabe
   mostrar todo esto muestra el texto. `rich = false` en `[messages]` lo
   desactiva.
+- **Probar antes.** *Enviármelo primero* entrega el mensaje a la cuenta que
+  usted elija, y a nadie más. Cuando alguien responde a una pregunta, las
+  notificaciones y los avisos del dispositivo lo dicen, nunca qué respondió.
+- **Visto o no.** *Mensajes enviados* muestra quién vio cada anuncio y quién
+  respondió, y *Estadísticas* lo resume. Solo quienes aceptan dicen lo que
+  vieron, en su aplicación o con *Decir qué mensajes he visto* en su página: la
+  cuenta y el minuto, nada más. Los demás constan como «desconocido», nunca como
+  «no visto». *Detener y borrar* borra lo que se dijo. `views = false`, o
+  desactivar los mensajes, borra todas las vistas y todos los acuerdos.
 - **Quién puede escribir.** Una cuenta nueva con el perfil *Completo* o
   *Infantil*. Una cuenta anterior a los mensajes no tiene ese permiso hasta
   que usted la marque en *Mensajes*, y después sus dispositivos tienen que
@@ -497,9 +506,10 @@ fuente, su primera lectura y su primera vinculación. Después:
   uso, y la página dice cuántas deja fuera y por qué. Una consola solo se
   nombra si su persona aceptó también que se vea. Cada cuenta recibe el
   mensaje una sola vez; este dice que se eligió por lo que comparte una
-  consola y lleva a `/account/telemetry`, donde la persona lo detiene. Los
-  filtros no se guardan con el mensaje. `messages = false` en `[telemetry]` lo
-  desactiva: las apps dejan de pedirlo.
+  consola y lleva a `/account/telemetry`, donde la persona lo detiene.
+  *Mensajes enviados* lo muestra junto a los anuncios. Los filtros no se
+  guardan con el mensaje. `messages = false` en `[telemetry]` lo desactiva:
+  las apps dejan de pedirlo.
 - **Configuración.** `[telemetry]` contiene `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`: el puente no pide nada más, y una parte que se
   quita se borra para todas las consolas) y `days` (180 de forma

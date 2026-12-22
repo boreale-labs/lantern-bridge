@@ -392,6 +392,17 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   antwoorden en zegt wie ze gaf. Een voorbeeld toont het resultaat vóór het
   verzenden. Een app die dit niet kan tonen, toont de tekst. `rich = false` in
   `[messages]` zet het uit.
+- **Eerst proberen.** *Eerst naar mij verzenden* geeft het bericht aan het
+  account dat u kiest, en aan niemand anders. Als iemand een vraag beantwoordt,
+  zeggen de meldingen en de waarschuwingen op het apparaat dat, nooit wat het
+  antwoord was.
+- **Gezien of niet.** *Verzonden berichten* toont per aankondiging wie die zag
+  en wie antwoordde, en *Statistieken* vat het samen. Alleen wie akkoord gaat,
+  zegt wat die zag, in de app of met *Zeggen welke berichten ik heb gezien* op
+  de eigen pagina: het account en de minuut, verder niets. De anderen zijn
+  “onbekend”, nooit “niet gezien”. *Stoppen en wissen* wist wat er is gezegd.
+  `views = false`, of de berichten uitzetten, wist alle weergaven en alle
+  akkoorden.
 - **Wie mag schrijven.** Een nieuw account met het profiel *Volledig* of
   *Kind*. Een account van vóór de berichten heeft dit recht pas als u het in
   *Berichten* aanvinkt, en de apparaten moeten daarna opnieuw worden
@@ -495,9 +506,9 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   wordt alleen genoemd als de persoon er ook mee instemde dat die gezien
   wordt. Elk account ontvangt het bericht één keer; het zegt dat het gekozen
   is op basis van wat een console deelt, en leidt naar `/account/telemetry`,
-  waar de persoon het stopt. De filters worden niet bij het bericht bewaard.
-  `messages = false` in `[telemetry]` zet het uit: de apps vragen er dan niet
-  meer om.
+  waar de persoon het stopt. *Verzonden berichten* toont het bij de
+  aankondigingen. De filters worden niet bij het bericht bewaard. `messages =
+  false` in `[telemetry]` zet het uit: de apps vragen er dan niet meer om.
 - **Instellingen.** `[telemetry]` bevat `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`: de bridge vraagt niets anders, en een deel dat u
   weghaalt wordt voor alle consoles gewist) en `days` (standaard 180, van 30

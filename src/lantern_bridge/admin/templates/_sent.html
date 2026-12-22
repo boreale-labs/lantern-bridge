@@ -1,0 +1,40 @@
+{# What was sent to everyone or to consoles chosen, and one of them whole: `rows` and `whole` (views.Sent), `shown` its content, `views` whether views are taken. #}
+{% import "_message.html" as show with context %}
+{% macro said(r) %}{% if r.state == "seen" %}{{ r.seen | stamp }}{% elif r.state == "not_yet" %}<span class="dim">{{ _("Not seen yet") }}</span>{% elif r.state == "later" %}<span class="dim">{{ _("Not known: agreed after it was sent") }}</span>{% else %}<span class="dim">{{ _("Does not share their views") }}</span>{% endif %}{% endmacro %}
+{% if not rows %}<p class="empty card">{{ _("Nothing was sent to everyone or to consoles you chose yet.") }}</p>
+{% else %}
+<div class="scroll"><table class="sent">
+  <thead><tr><th>{{ _("Message") }}</th><th>{{ _("Accounts") }}</th>{% if views %}<th>{{ _("Seen") }}</th>{% endif %}<th>{{ _("Answers") }}</th></tr></thead>
+  <tbody>
+  {% for s in rows %}{% set m = s.message %}<tr{% if whole and m.id == whole.message.id %} aria-current="true"{% endif %}><td><a href="/admin/messages/sent?of={{ m.id | urlencode }}{% if number > 1 %}&amp;page={{ number }}{% endif %}#whole"><strong dir="auto">{{ s.title | truncate(70) }}</strong></a><br><span class="dim small">{{ m.created | stamp }}{% if m.user %} · {{ _("to consoles chosen") }}{% endif %}{% if m.level == "important" %} · {{ _("important") }}{% elif m.level == "quiet" %} · {{ _("quiet") }}{% endif %}{% if m.display %} · {{ _(words.DISPLAY_NAMES[m.display]) }}{% endif %}</span></td><td>{{ s.readers | length }}</td>
+    {%- if views %}<td>{% if s.sharing %}{{ _("{n} of {total}", n=s.seen, total=s.sharing) }}<progress class="mini" max="{{ s.sharing }}" value="{{ s.seen }}" aria-hidden="true"></progress>{% else %}<span class="dim">–</span>{% endif %}</td>{% endif %}<td>{% if s.asks is not none %}{{ s.answered }}{% else %}<span class="dim">–</span>{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% if number > 1 or more %}<p>{% if number > 1 %}<a href="/admin/messages/sent?page={{ number - 1 }}">← {{ _("Newer messages") }}</a> {% endif %}{% if more %}<a href="/admin/messages/sent?page={{ number + 1 }}">{{ _("Older messages") }} →</a>{% endif %}</p>{% endif %}
+{% endif %}
+{% if whole %}{% set m = shown %}
+<section class="card" id="whole" aria-label="{{ whole.title }}">
+  <p class="muted small">{% if m.author %}<bdi>{{ m.author }}</bdi> · {% endif %}{{ m.created | stamp }}{% if m.expires %} · {{ _("until") }} {{ m.expires | stamp }}{% endif %}</p>
+  {{ show.content(m, "/admin") }}{{ show.inert(buttons(m)) }}
+  {% set silent = whole.count("later", "unshared") %}
+  {% if views and whole.readers %}
+  <svg class="split" viewBox="0 0 {{ whole.readers | length }} 1" preserveAspectRatio="none" aria-hidden="true"><rect class="newest" width="{{ whole.seen }}" height="1"/><rect class="older" x="{{ whole.seen }}" width="{{ whole.sharing - whole.seen }}" height="1"/><rect class="unknown" x="{{ whole.sharing }}" width="{{ silent }}" height="1"/></svg>
+  <ul class="legend"><li><span class="swatch newest" aria-hidden="true"></span>{{ _("{count} saw it", count=whole.seen) }}</li><li><span class="swatch older" aria-hidden="true"></span>{{ _("{count} not yet", count=whole.sharing - whole.seen) }}</li><li><span class="swatch unknown" aria-hidden="true"></span>{{ _("{count} not known: they do not share their views, or agreed after it was sent", count=silent) }}</li></ul>
+  {% endif %}
+  <div class="shares">
+  {% if whole.asks is not none %}<div class="share"><h2>{{ _("Answers") }}</h2>
+    <p class="small muted">{{ _("{n} of {total} answered", n=whole.answered, total=whole.readers | length) }}</p>
+    <ul>{% for label, n in whole.asks %}<li><span class="name" dir="auto">{{ label }}</span><progress max="{{ whole.answered or 1 }}" value="{{ n }}" aria-hidden="true"></progress><span class="figure">{{ n }}</span></li>{% endfor %}</ul>
+  </div>{% endif %}
+  {% if whole.readers and (views or whole.asks is not none) %}<div class="scroll"><table>
+    <thead><tr><th>{{ _("Account") }}</th>{% if views %}<th>{{ _("Seen") }}</th>{% endif %}{% if whole.asks is not none %}<th>{{ _("Answer") }}</th>{% endif %}</tr></thead>
+    <tbody>{% for r in whole.readers | selectattr("named") %}<tr><td><a href="/admin/messages/with/{{ r.user }}"><strong>{{ r.user }}</strong></a></td>{% if views %}<td>{{ said(r) }}</td>{% endif %}{% if whole.asks is not none %}<td dir="auto">{{ r.answer or "–" }}</td>{% endif %}</tr>
+    {% endfor %}</tbody>
+  </table></div>{% endif %}
+  </div>
+  {% set hidden = whole.readers | rejectattr("named") | list | length %}
+  {% if hidden %}<p class="muted small">{{ _("Chosen but not named: {count}. Their user did not agree to be seen one by one.", count=hidden) }}</p>{% endif %}
+  <p class="dim small">{{ _("Erased with the message, after {days} days.", days=days) }} {% if views %}{{ _("A view is also erased as soon as its person stops sharing them. Seen does not say understood.") }}{% endif %}</p>
+</section>
+{% endif %}

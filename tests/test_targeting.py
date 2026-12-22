@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from html import unescape
 from pathlib import Path
@@ -341,3 +342,35 @@ def test_the_messages_of_one_sending_are_found_together() -> None:
     later = [message("lea", "A", 300), message("tom", "A", 301)]
     all_ = [*first, other, plain, *later]
     assert sendings(all_, {m.id for m in all_} - {plain.id}) == [later, [other], first]
+    news = replace(message("", "A", 1), user=None)
+    assert sendings([first[0], news, first[1]], {m.id for m in first}) == [[news], first]
+
+
+def test_a_sending_is_one_line_of_the_messages_sent(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    people, boss = _people(app, lea="22.1.0", tom="22.1.0", mia="23.0.1"), _operator(app)
+    assert people["lea"].patch(f"{API}/account", json={"schema": 1, "views": True}).json()["views"] is True
+    app.state.admin_pages.lantern.write_message("A word to mia alone", user="mia")
+    assert "Messages sent</a>" in (page := _drawn(boss))
+    assert _post(boss, WHERE, WHERE, **_form(page)).status_code == 303
+    seen = _got(people["lea"])[0]["id"]
+    assert people["lea"].post(f"{API}/messages/read", json={"schema": 1, "seen": [seen]}).status_code == 204
+    assert "Messages sent (1)" in boss.get("/admin/messages").text
+    (of,) = re.findall(r"/admin/messages/sent\?of=([^#&]+)#whole", (sent := boss.get("/admin/messages/sent").text))
+    assert "to consoles chosen" in sent and "1 of 1" in sent and "A word to mia" not in sent
+    for name in ("lea", "tom"):
+        assert f"<strong>{name}</strong>" in sent
+    assert "<strong>mia</strong>" not in sent
+    assert boss.get("/admin/messages/sent", params={"of": of}).status_code == 200
+
+
+def test_who_did_not_agree_to_be_seen_is_counted_and_never_named(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    people, boss = _people(app, lea="22.1.0", tom="22.1.0"), _operator(app)
+    assert _send(people["tom"], uses=["messages"], system=_firmware("22.1.0")).status_code < 300
+    assert _post(boss, WHERE, WHERE, **_form(_drawn(boss))).status_code == 303
+    sent = boss.get("/admin/messages/sent").text
+    assert "<strong>lea</strong>" in sent and "<strong>tom</strong>" not in sent
+    assert "Chosen but not named: 1." in sent
+    assert "Chosen by what it shares" in boss.get("/admin/messages/with/lea").text
+    assert "Chosen by what it shares" not in boss.get("/admin/messages/with/tom").text

@@ -380,6 +380,17 @@ son premier appairage. Ensuite :
   compte alors les réponses et dit qui les a données. Un aperçu montre le
   résultat avant l'envoi. Une app qui ne sait pas afficher tout cela montre le
   texte. `rich = false` dans `[messages]` le désactive.
+- **Essayer d'abord.** *Me l'envoyer d'abord* donne le message au compte que
+  vous choisissez, et à personne d'autre. Quand quelqu'un répond à une question,
+  les notifications et les alertes de l'appareil le disent, jamais ce qui a été
+  répondu.
+- **Vu ou non.** *Messages envoyés* montre pour chaque annonce qui l'a vue et
+  qui a répondu, et *Statistiques* en fait le bilan. Seules les personnes qui
+  acceptent disent ce qu'elles ont vu, dans leur app ou avec *Dire quels
+  messages j'ai vus* sur leur page : le compte et la minute, rien d'autre. Les
+  autres sont « inconnus », jamais « pas vu ». *Arrêter et effacer* efface ce
+  qui a été dit. `views = false`, ou la désactivation des messages, efface
+  toutes les vues et tous les accords.
 - **Qui peut écrire.** Un nouveau compte avec le préréglage *Complet* ou
   *Enfant*. Un compte créé avant les messages n'a pas ce droit tant que vous
   ne l'avez pas coché dans *Messages*, et ses appareils doivent ensuite
@@ -490,8 +501,9 @@ son premier appairage. Ensuite :
   console n'est nommée que si sa personne a aussi accepté qu'elle soit vue.
   Chaque compte reçoit le message une seule fois ; il dit qu'il a été choisi
   d'après ce qu'une console partage, et mène à `/account/telemetry`, où la
-  personne l'arrête. Les filtres ne sont pas gardés avec le message. `messages
-  = false` dans `[telemetry]` le désactive : les apps ne le demandent plus.
+  personne l'arrête. *Messages envoyés* le montre avec les annonces. Les
+  filtres ne sont pas gardés avec le message. `messages = false` dans
+  `[telemetry]` le désactive : les apps ne le demandent plus.
 - **Réglages.** `[telemetry]` contient `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play` : le pont ne demande rien d'autre, et une partie
   retirée est effacée pour toutes les consoles) et `days` (180 par défaut, de

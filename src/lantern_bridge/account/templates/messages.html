@@ -16,8 +16,16 @@
   <p class="dim small">{{ _("Never write a password or a pairing code here: nobody needs to ask you for one.") }}</p>
   <button>{{ _("Send") }}</button>
 </form>
-<ol class="talk">{% for m in page["items"] %}
-  <li class="{{ 'mine' if m.from == 'account' else 'theirs' }}{% if m.level == 'important' %} important{% endif %}">
+{% if views %}<form method="post" action="/account/messages/views" class="card" id="views">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <h2>{{ _("Say which messages I saw") }}</h2>
+  {% if shares %}<p class="muted">{{ _("The people who run this server know that this account saw a message, and the minute it did. Nothing else: not the console, nor how long.") }}</p>
+  <button class="ghost" name="share" value="" data-confirm="{{ _('Stop, and erase here what was said?') }}">{{ _("Stop and erase") }}</button>
+  {% else %}<p class="muted">{{ _("Off: they are told nothing. If you turn it on, they will know that this account saw a message, and the minute it did, from now on. It holds for this page and all your consoles; to stop erases what was said.") }}</p>
+  <button class="ghost" name="share" value="1">{{ _("Turn on") }}</button>{% endif %}
+</form>{% endif %}
+<ol class="talk"{% if shares %} data-views="{{ session.csrf }}"{% endif %}>{% for m in page["items"] %}
+  <li{% if m.id in telling %} data-seen="{{ m.id }}"{% endif %} class="{{ 'mine' if m.from == 'account' else 'theirs' }}{% if m.level == 'important' %} important{% endif %}">
     <p class="who">{% if m.from == "account" %}{{ _("You") }}{% if m.device %} · <bdi>{{ m.device }}</bdi>{% endif %}{% else %}{% if m.author %}<bdi>{{ m.author }}</bdi>{% else %}{{ _("Administrators") }}{% endif %}{% if m.announcement %} · {{ _("to everyone") }}{% endif %}{% endif %} · {{ m.created | stamp }}{% if m.from == "server" and not m.read %} <span class="pill ok">{{ _("new") }}</span>{% endif %}{% if m.level == "important" %} <span class="pill wait">{{ _("important") }}</span>{% endif %}</p>
     {% if m.subject %}<p class="about small">{{ _("About") }} <bdi>{{ m.subject.name or m.subject.title_id or m.subject.homebrew }}</bdi></p>{% endif %}
     {{ show.content(m, "/account") }}

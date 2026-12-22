@@ -386,6 +386,15 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   então as respostas e diz quem as deu. Uma pré-visualização mostra o
   resultado antes do envio. Uma aplicação que não sabe mostrar tudo isto
   mostra o texto. `rich = false` em `[messages]` desativa-o.
+- **Experimentar primeiro.** *Enviar-me primeiro* entrega a mensagem à conta que
+  escolher, e a mais ninguém. Quando alguém responde a uma pergunta, as
+  notificações e os alertas do dispositivo dizem-no, nunca o que foi respondido.
+- **Vista ou não.** *Mensagens enviadas* mostra, para cada anúncio, quem o viu e
+  quem respondeu, e *Estatísticas* faz o resumo. Só quem aceita diz o que viu,
+  na sua aplicação ou com *Dizer que mensagens vi* na sua página: a conta e o
+  minuto, mais nada. Os outros ficam como «desconhecido», nunca como «não
+  visto». *Parar e apagar* apaga o que foi dito. `views = false`, ou desativar
+  as mensagens, apaga todas as visualizações e todos os acordos.
 - **Quem pode escrever.** Uma conta nova com o perfil *Completo* ou *Criança*.
   Uma conta anterior às mensagens não tem esta permissão até a assinalar em
   *Mensagens*, e os seus dispositivos têm depois de ser emparelhados de novo:
@@ -487,9 +496,9 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   quantas deixa de fora e porquê. Uma consola só é nomeada se a pessoa também
   aceitou que fosse vista. Cada conta recebe a mensagem uma só vez; esta diz
   que foi escolhida pelo que uma consola partilha e leva a
-  `/account/telemetry`, onde a pessoa o para. Os filtros não são guardados com
-  a mensagem. `messages = false` em `[telemetry]` desliga-o: as aplicações
-  deixam de o pedir.
+  `/account/telemetry`, onde a pessoa o para. *Mensagens enviadas* mostra-a
+  com os anúncios. Os filtros não são guardados com a mensagem. `messages =
+  false` em `[telemetry]` desliga-o: as aplicações deixam de o pedir.
 - **Definições.** `[telemetry]` contém `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`: a ponte não pede mais nada, e uma parte retirada
   é apagada para todas as consolas) e `days` (180 por predefinição, de 30 a

@@ -362,6 +362,15 @@ and its first pairing. Then:
   or ask a question: *Messages* then counts the answers and says who gave
   them. A preview shows the result before you send. An app that cannot show
   all this shows the text. `rich = false` in `[messages]` turns it off.
+- **Try it first.** *Send it to me first* gives the message to the account you
+  choose, and to nobody else. When somebody answers a question, the
+  notifications and *Alerts on this device* say so, never what was answered.
+- **Seen, or not.** *Messages sent* shows each announcement with who saw it and
+  who answered, and *Statistics* sums them up. Only people who agree say what
+  they saw, in their app or with *Say which messages I saw* on their page: the
+  account and the minute, nothing else. The others are “not known”, never “not
+  seen”. *Stop and erase* erases what was said. `views = false`, or turning the
+  messages off, erases every view and every agreement.
 - **Who may write.** A new account with the *Full* or *Child* preset. An
   account made before messages existed has no such right until you tick it in
   *Messages*, and its devices then have to pair again: a paired device never
@@ -458,9 +467,9 @@ and its first pairing. Then:
   how many it leaves out and why. A console is named only if its user also
   agreed to be seen. Each account receives the message once; it says that it
   was chosen by what a console shares, and leads to `/account/telemetry`,
-  where the person stops it. The filters are not kept with the message.
-  `messages = false` in `[telemetry]` turns it off: the apps no longer ask for
-  it.
+  where the person stops it. *Messages sent* lists it with the announcements.
+  The filters are not kept with the message. `messages = false` in
+  `[telemetry]` turns it off: the apps no longer ask for it.
 - **Settings.** `[telemetry]` holds `enabled`, `sections` (`system`, `apps`,
   `homebrew`, `play`: the bridge asks for nothing else, and a part you take
   out is erased for every console) and `days` (180 by default, 30 to 366: what

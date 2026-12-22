@@ -409,6 +409,16 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   Vorschau zeigt das Ergebnis vor dem Senden. Eine App, die das nicht
   darstellen kann, zeigt den Text. `rich = false` in `[messages]` schaltet es
   aus.
+- **Zuerst ausprobieren.** *Zuerst an mich senden* gibt die Nachricht nur dem
+  Konto, das Sie auswählen. Beantwortet jemand eine Frage, melden es die
+  Benachrichtigungen und die Hinweise auf dem Gerät, nie die Antwort selbst.
+- **Gesehen oder nicht.** *Gesendete Nachrichten* zeigt zu jeder Ankündigung,
+  wer sie gesehen und wer geantwortet hat; *Statistik* fasst es zusammen. Nur
+  wer zustimmt, teilt mit, was er gesehen hat, in der App oder mit *Mitteilen,
+  welche Nachrichten ich gesehen habe* auf der eigenen Seite: das Konto und die
+  Minute, sonst nichts. Die anderen gelten als „unbekannt“, nie als „nicht
+  gesehen“. *Beenden und löschen* löscht das Mitgeteilte. `views = false` oder
+  das Ausschalten der Nachrichten löscht alle Angaben und alle Zustimmungen.
 - **Wer schreiben darf.** Ein neues Konto mit der Vorgabe *Voll* oder *Kind*.
   Ein Konto aus der Zeit vor den Nachrichten hat dieses Recht erst, wenn Sie
   es unter *Nachrichten* ankreuzen, und seine Geräte müssen danach erneut
@@ -519,7 +529,8 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   warum. Eine Konsole wird nur genannt, wenn ihre Person auch zugestimmt hat,
   gesehen zu werden. Jedes Konto erhält die Nachricht einmal; sie sagt, dass
   sie nach den Angaben einer Konsole ausgewählt wurde, und führt zu
-  `/account/telemetry`, wo die Person es beendet. Die Filter werden nicht mit
+  `/account/telemetry`, wo die Person es beendet. *Gesendete Nachrichten*
+  führt sie zusammen mit den Ankündigungen auf. Die Filter werden nicht mit
   der Nachricht gespeichert. `messages = false` in `[telemetry]` schaltet es
   aus: Die Apps fragen dann nicht mehr danach.
 - **Einstellungen.** `[telemetry]` enthält `enabled`, `sections` (`system`,

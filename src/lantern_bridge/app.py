@@ -7,6 +7,7 @@ its accounts, kept in the state directory.
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 from collections.abc import Sequence
 from functools import partial
@@ -146,8 +147,7 @@ def _build(
         requests=runtime.requests,
         messages=messages,
         message_limits=MessageLimits(per_minute=kept.per_minute, per_day=kept.per_day, kept=kept.kept, days=kept.days),
-        # the views of the messages are not offered: no page shows them yet
-        message_parts=MessageParts(views=False) if kept.rich else MessageParts.none(),
+        message_parts=dataclasses.replace(MessageParts() if kept.rich else MessageParts.none(), views=kept.views),
         app_backups=backups,
         app_backups_mode="off" if backups is None else "open" if config.app_backups.enabled else "closed",
         app_backup_limits=limits_of(config.app_backups),
@@ -176,6 +176,8 @@ def _build(
     runtime.traffic.identify = identify
     accounts.listen(runtime)
     if accounts.messages is not None:
+        if not kept.enabled:  # nobody can take their agreement back any more: it ends here, with what it gave
+            accounts.messages.stop_views()
         runtime.tidy.append(partial(accounts.messages.tidy, kept.days))
     if lantern.telemetry is not None:
         runtime.tidy.append(sweeper(lantern.telemetry))
@@ -184,6 +186,9 @@ def _build(
         runtime.messages = messages
         # the operators learn that somebody wrote, and from which device; the text stays in the conversation
         messages.wrote = lambda user, device: runtime.history.event("message", user, device[:64])
+        messages.answered = lambda user, everyone: runtime.history.event(
+            "message_answered", user, "announcement" if everyone else ""
+        )
     app.add_middleware(TrafficMiddleware, traffic=runtime.traffic)
     app.add_middleware(netguard.ForwardedScheme, trusted=netguard.parse_networks(config.trusted_proxies))
     app.state.admin = store

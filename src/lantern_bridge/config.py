@@ -269,6 +269,8 @@ class Messages:
     # What the administrators may add to a text: formatting, an image, buttons, a priority, how it is shown.
     # The apps are told of it only while it is on.
     rich: bool = True
+    # Whether the people who agree may say which messages they saw. Off, what was said is erased with the agreements.
+    views: bool = True
     days: int = 90  # a message is erased after
     kept: int = 500  # in each conversation, and as many announcements
     per_minute: int = 10  # what one account may write, all its devices together
@@ -278,7 +280,7 @@ class Messages:
 
     def table(self) -> dict[str, Any]:
         limits = {key: getattr(self, key) for key in MESSAGE_LIMITS}
-        return {**self.extra, "enabled": self.enabled, "rich": self.rich, **limits}
+        return {**self.extra, "enabled": self.enabled, "rich": self.rich, "views": self.views, **limits}
 
 
 #: The most each limit may be; the least is 1.
@@ -396,14 +398,17 @@ def parse_messages(raw: object) -> Messages:
     rich = raw.get("rich", True)
     if not isinstance(rich, bool):
         raise ConfigError("`messages.rich` must be true or false")
+    views = raw.get("views", True)
+    if not isinstance(views, bool):
+        raise ConfigError("`messages.views` must be true or false")
     limits: dict[str, int] = {}
     for key, most in MESSAGE_LIMITS.items():
         value = raw.get(key, getattr(Messages(), key))
         if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= most:
             raise ConfigError(f"`messages.{key}` must be a number from 1 to {most}")
         limits[key] = value
-    extra = {k: v for k, v in raw.items() if k not in ("enabled", "rich", *MESSAGE_LIMITS)}
-    return Messages(enabled, rich, **limits, extra=extra)
+    extra = {k: v for k, v in raw.items() if k not in ("enabled", "rich", "views", *MESSAGE_LIMITS)}
+    return Messages(enabled, rich, views, **limits, extra=extra)
 
 
 def parse_app_backups(raw: object) -> AppBackups:

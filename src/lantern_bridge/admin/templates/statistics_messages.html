@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Statistics") }}{% endblock %}
+{% macro card(title, rows) %}<section class="card share">
+  <h2>{{ title }}</h2>
+  <ul>
+    {% for r in rows %}<li><span class="name">{{ _(r.name) }} <span class="dim small nobr">{{ _("messages: {count}", count=r.messages) }}</span></span><progress max="{{ r.sharing or 1 }}" value="{{ r.seen }}" aria-hidden="true"></progress><span class="figure">{% if r.sharing %}{{ r.percent }}&nbsp;% <span class="change">{{ _("{n} of {total}", n=r.seen, total=r.sharing) }}</span>{% else %}–{% endif %}</span></li>
+    {% endfor %}
+  </ul>
+</section>{% endmacro %}
+{% block body %}
+{% include "_statistics.html" %}
+{% if all %}
+{% if not all.messages %}<p class="empty card">{{ _("Nothing was announced over the last {weeks} weeks.", weeks=weeks) }} <a href="/admin/messages">{{ _("Messages") }}</a></p>
+{% else %}
+<p class="muted">{{ _("The announcements of the last {weeks} weeks that are still kept: {count}. Each share is that of the people who say whether they saw them.", weeks=weeks, count=all.messages) }} <a href="/admin/messages/sent">{{ _("Messages sent") }}</a></p>
+<div class="shares">{{ card(_("Seen, by the way they are shown"), all.displays) }}{{ card(_("Seen, by priority"), all.levels) }}</div>
+<p class="dim small">{{ _("A message is erased after {days} days, and counts no more. How a message was really shown is each person's choice: their app does not say it.", days=days) }}</p>
+{% endif %}{% endif %}
+{% endblock %}

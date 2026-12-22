@@ -396,6 +396,16 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   *Messaggi* conta allora le risposte e dice chi le ha date. Un'anteprima
   mostra il risultato prima dell'invio. Un'app che non sa mostrare tutto
   questo mostra il testo. `rich = false` in `[messages]` lo disattiva.
+- **Provare prima.** *Invialo prima a me* consegna il messaggio all'account che
+  sceglie, e a nessun altro. Quando qualcuno risponde a una domanda, le
+  notifiche e gli avvisi del dispositivo lo dicono, mai che cosa ha risposto.
+- **Visto o no.** *Messaggi inviati* mostra per ogni annuncio chi l'ha visto e
+  chi ha risposto, e *Statistiche* ne fa il riepilogo. Solo chi accetta dice che
+  cosa ha visto, nella sua app o con *Dire quali messaggi ho visto* sulla sua
+  pagina: l'account e il minuto, nient'altro. Gli altri risultano «sconosciuti»,
+  mai «non visto». *Interrompi e cancella* cancella quanto è stato detto. `views
+  = false`, o la disattivazione dei messaggi, cancella tutte le visualizzazioni
+  e tutti i consensi.
 - **Chi può scrivere.** Un nuovo account con il profilo *Completo* o
   *Bambino*. Un account creato prima dei messaggi non ha questo permesso
   finché non lo spunta in *Messaggi*, e poi i suoi dispositivi devono essere
@@ -502,8 +512,9 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   la persona ha accettato anche che sia vista. Ogni account riceve il
   messaggio una sola volta; dice che è stato scelto in base a ciò che una
   console condivide e porta a `/account/telemetry`, dove la persona lo
-  interrompe. I filtri non sono conservati con il messaggio. `messages =
-  false` in `[telemetry]` lo disattiva: le app non lo chiedono più.
+  interrompe. *Messaggi inviati* lo elenca insieme agli annunci. I filtri non
+  sono conservati con il messaggio. `messages = false` in `[telemetry]` lo
+  disattiva: le app non lo chiedono più.
 - **Impostazioni.** `[telemetry]` contiene `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`: il bridge non chiede altro, e una parte tolta
   viene cancellata per tutte le console) e `days` (180 per impostazione

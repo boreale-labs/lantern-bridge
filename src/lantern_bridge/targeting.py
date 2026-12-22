@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
 from lantern.server.accounts import parse_time
-from lantern.server.messages import StoredMessage
+from lantern.server.messages import StoredMessage, Target
 from lantern.server.telemetry import StoredTelemetry, TelemetryRecords
 
 from lantern_bridge.conditions import Rule, dumps
@@ -123,9 +123,13 @@ def until(days: str, drawn: str, now: datetime) -> str | None:
 
 
 def sendings(messages: Iterable[StoredMessage], targeted: Collection[str]) -> list[list[StoredMessage]]:
-    """The messages chosen by telemetry (`targeted`: their ids) that were sent together, the last sending first."""
+    """What the administrators sent to many, the last sending first: each announcement alone, and together the messages
+    of one choice by telemetry (`targeted`: their ids), one for each account. An answer to one account is not listed."""
     out: list[list[StoredMessage]] = []
     for message in messages:  # as they were written
+        if message.user is None:
+            out.append([message])
+            continue
         if message.id not in targeted:
             continue
         for group in reversed(out):
@@ -137,10 +141,25 @@ def sendings(messages: Iterable[StoredMessage], targeted: Collection[str]) -> li
     return out[::-1]
 
 
+def unnamed(
+    records: TelemetryRecords | None, messages: Iterable[StoredMessage], targets: Mapping[str, Sequence[Target]]
+) -> set[str]:
+    """The messages chosen by telemetry (`targets`: theirs, by id) that no page may tie to their account: its user did
+    not agree to be seen, or stopped since. That it was chosen would say what its console has."""
+    seen = {(e.user, e.console, e.homebrew) for e in records.entries(use="view")} if records is not None else set()
+    return {
+        m.id
+        for m in messages
+        if (held := targets.get(m.id)) is not None
+        and not (held and all((m.user, t.console, t.homebrew) in seen for t in held))
+    }
+
+
 def _together(group: Sequence[StoredMessage], message: StoredMessage) -> bool:
     last, at = parse_time(group[-1].created), parse_time(message.created)
     return (
-        last is not None
+        group[0].user is not None
+        and last is not None
         and at is not None
         and at - last <= _ROW
         and all(m.user != message.user for m in group)
