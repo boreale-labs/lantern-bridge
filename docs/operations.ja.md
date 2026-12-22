@@ -8,8 +8,7 @@
 `/config`）の `config.toml` にあります。以下の例はすべて堅牢化した既定の構成です。
 緩めるのは、意図がある場合に限ってください。
 
-まだ何もリリースされていません。ブリッジはチェックアウトしたソースから実行し
-（README を参照）、イメージは CI でビルドされますが、公開はされていません。
+まだ何もリリースされていません。ブリッジは、開発用イメージ `ghcr.io/boreale-labs/lantern-bridge:dev`（変更のたびに更新され、動かなくなることがあります）か、チェックアウトしたソースから実行します（README を参照）。
 
 *正式な内容は英語版ページ [operations.md](operations.md) を参照してください。*
 
@@ -30,7 +29,7 @@
   # compose.yaml
   services:
     bridge:
-      image: lantern-bridge
+      image: ghcr.io/boreale-labs/lantern-bridge:dev
       ports: [ "127.0.0.1:8080:8080" ]   # reached through the proxy below
       volumes:
         - ./config:/config
@@ -202,13 +201,13 @@ UDP データグラムに応答します。Docker の既定のブリッジネッ
 
 ## 5. 更新
 
-まだ何もリリースされていないため、更新は新しいソースをチェックアウトすることを
-意味します。
+まだ何もリリースされていないため、更新は新しい開発用イメージを取得することを意味します。
 
 1. バックアップします（セクション 2）。
-2. サブモジュールを含めて新しいソースを取得します：`git pull && git submodule update --init --recursive`。
-3. イメージを再ビルドします：`docker build -t lantern-bridge .`（ビルドには `sdk/` サブモジュールが必要です）。
-4. 再起動します：`docker compose up -d`。
+2. ダウンロードします：`docker compose pull`。
+3. 再起動します：`docker compose up -d`。
+
+`dev` は変更のたびに更新されます。更新の時期を自分で決めたい場合や、動かなくなって元に戻したい場合は、特定のコミットのイメージ `ghcr.io/boreale-labs/lantern-bridge:sha-<commit>`（先頭の 7 文字）を指定します。このイメージは 30 日間保管されます。チェックアウトから実行している場合は、代わりに `git pull && git submodule update --init --recursive` を実行して再起動します。
 
 ページで保存した設定は、再起動せずに適用されます。再起動が必要なのは、サーバーが
 待ち受けるアドレスとポート（`--host`、`--port`）だけです。更新の前には、復元できる

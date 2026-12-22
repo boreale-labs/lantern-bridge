@@ -8,8 +8,9 @@ how to run the bridge without surprises. Settings are in `config.toml`, in
 the configuration folder (`/config` in the container). Every example below
 is a hardened default: loosen one only on purpose.
 
-Nothing is released yet. The bridge runs from a checkout (see the README),
-and the image is built by the CI, not published.
+Nothing is released yet. The bridge runs from the development image,
+`ghcr.io/boreale-labs/lantern-bridge:dev`, which follows every change and can
+break, or from a checkout (see the README).
 
 ## 1. Hardened install
 
@@ -27,7 +28,7 @@ and the image is built by the CI, not published.
   # compose.yaml
   services:
     bridge:
-      image: lantern-bridge
+      image: ghcr.io/boreale-labs/lantern-bridge:dev
       ports: [ "127.0.0.1:8080:8080" ]   # reached through the proxy below
       volumes:
         - ./config:/config
@@ -197,12 +198,17 @@ games is not a fault; its room is shown, not judged.
 
 ## 5. Updates
 
-Nothing is released yet, so an update is a new checkout:
+Nothing is released yet, so an update is a newer development image:
 
 1. Back up (section 2).
-2. Pull the new checkout, with its submodule: `git pull && git submodule update --init --recursive`.
-3. Rebuild the image: `docker build -t lantern-bridge .` (the build needs the `sdk/` submodule).
-4. Restart: `docker compose up -d`.
+2. Download it: `docker compose pull`.
+3. Restart: `docker compose up -d`.
+
+`dev` moves with every change. To choose when to update, or to go back when one
+breaks, name the image of one commit,
+`ghcr.io/boreale-labs/lantern-bridge:sha-<commit>` (the first seven characters);
+it is kept for 30 days. From a checkout, run
+`git pull && git submodule update --init --recursive` instead, then restart.
 
 Settings saved on the pages apply without a restart. Only the address and port
 the server listens on (`--host`, `--port`) need one. Before an update, keep a

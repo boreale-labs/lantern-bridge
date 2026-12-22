@@ -8,8 +8,9 @@ sem surpresas. As configurações ficam em `config.toml`, na pasta de configura�
 (`/config` no contêiner). Todos os exemplos abaixo são padrões reforçados: só
 afrouxe algum de propósito.
 
-Nada foi lançado ainda. A ponte roda a partir de um clone do repositório (veja o
-README), e a imagem é construída pela CI, sem ser publicada.
+Nenhuma versão foi lançada ainda. A ponte roda com a imagem de desenvolvimento,
+`ghcr.io/boreale-labs/lantern-bridge:dev`, que acompanha cada mudança e pode
+quebrar, ou a partir de um clone do repositório (veja o README).
 
 *A referência é a versão em inglês, [operations.md](operations.md).*
 
@@ -30,7 +31,7 @@ README), e a imagem é construída pela CI, sem ser publicada.
   # compose.yaml
   services:
     bridge:
-      image: lantern-bridge
+      image: ghcr.io/boreale-labs/lantern-bridge:dev
       ports: [ "127.0.0.1:8080:8080" ]   # reached through the proxy below
       volumes:
         - ./config:/config
@@ -202,12 +203,18 @@ pasta cheia de jogos não é um defeito; o espaço dela é mostrado, não julgad
 
 ## 5. Atualizações
 
-Nada foi lançado ainda, então uma atualização é um novo clone:
+Nenhuma versão foi lançada ainda, então uma atualização é uma imagem de
+desenvolvimento mais nova:
 
 1. Faça backup (seção 2).
-2. Baixe o novo código, com o submódulo: `git pull && git submodule update --init --recursive`.
-3. Reconstrua a imagem: `docker build -t lantern-bridge .` (a construção precisa do submódulo `sdk/`).
-4. Reinicie: `docker compose up -d`.
+2. Baixe-a: `docker compose pull`.
+3. Reinicie: `docker compose up -d`.
+
+`dev` avança a cada mudança. Para escolher quando atualizar, ou para voltar
+atrás se uma imagem quebrar, indique a imagem de um commit,
+`ghcr.io/boreale-labs/lantern-bridge:sha-<commit>` (os sete primeiros
+caracteres); ela é mantida por 30 dias. A partir de um clone, execute
+`git pull && git submodule update --init --recursive` em vez disso e reinicie.
 
 As configurações salvas nas páginas valem sem reiniciar. Só o endereço e a porta
 em que o servidor escuta (`--host`, `--port`) exigem isso. Antes de uma

@@ -24,7 +24,7 @@
 A gateway that presents a library which does not speak [Lantern](https://github.com/boreale-labs/lantern) yet (an [Ownfoil](https://github.com/a1ex4/ownfoil) or [AeroFoil](https://github.com/luketanti/aerofoil) server, any Tinfoil shop, or plain folders of games) as a Lantern server, so that Lantern clients can browse it, download from it and sync with it. It runs next to your library, changes nothing in it, and is built on the [Lantern SDK](https://github.com/boreale-labs/lantern-sdk)'s Python server toolkit.
 
 > [!WARNING]
-> **Coming soon.** Nothing is released yet: the bridge runs from a checkout (see [Development](#-development)) and the image is not published. It follows the latest draft of the specification until 1.0.
+> **Coming soon.** Nothing is released yet. To try it, use the development image, `ghcr.io/boreale-labs/lantern-bridge:dev`, which follows every change and can break (see [In a container](#-in-a-container)), or a checkout (see [Development](#-development)). It follows the latest draft of the specification until 1.0.
 
 ## ✨ Features
 
@@ -311,14 +311,24 @@ The age limit is a rating cap for the whole account, applied at once to its devi
 
 ### 🐳 In a container
 
-Build the image from a checkout (it needs the `sdk/` submodule) and mount the folders read-only: the hashes are then computed in place, which is the recommended way. The configuration and the state (index, pairings) live in `/config`.
+Mount the folders read-only: the hashes are then computed in place, which is the recommended way. The configuration and the state (index, pairings) live in `/config`.
 
 ```sh
-docker build -t lantern-bridge .
-docker run -p 8080:8080 -v ./config:/config -v /srv/games:/games:ro lantern-bridge
+mkdir -p config && sudo chown 10001:10001 config && chmod 0700 config
+docker run -p 8080:8080 -v ./config:/config -v /srv/games:/games:ro ghcr.io/boreale-labs/lantern-bridge:dev
 ```
 
-To pair a device: `docker exec <container> lantern-bridge invite`. The image runs as an unprivileged user (uid and gid 10001), so `./config` must be writable by it. For now it is built by the CI, not published.
+To pair a device: `docker exec <container> lantern-bridge invite`. The image runs as an unprivileged user (uid and gid 10001), so `./config` must be writable by it.
+
+The images are for `linux/amd64` and `linux/arm64`:
+
+| Tag | What it is |
+|---|---|
+| `dev` | the last change merged: to try what is new, and it can break |
+| `sha-<commit>` | one commit of `dev` (the first seven characters), kept for 30 days: to choose when to update, or to go back |
+| `stable`, `latest`, `X.Y.Z`, `X.Y` | the releases, from the first one on: none exists yet |
+
+To build it yourself, from a checkout with its `sdk/` submodule: `docker build -t lantern-bridge .`
 
 The bridge writes nowhere but `/config`, so the container can be locked down; the CI runs the image this way on every change:
 
@@ -326,7 +336,7 @@ The bridge writes nowhere but `/config`, so the container can be locked down; th
 # compose.yaml
 services:
   bridge:
-    image: lantern-bridge
+    image: ghcr.io/boreale-labs/lantern-bridge:dev
     ports: [ "8080:8080" ]
     volumes:
       - ./config:/config

@@ -8,8 +8,9 @@ sans surprise. Les réglages sont dans `config.toml`, dans le dossier de
 configuration (`/config` dans le conteneur). Chaque exemple est un réglage durci :
 ne l'assouplissez que volontairement.
 
-Rien n'est encore publié. Le pont tourne depuis un clone (voir le README), et
-l'image est construite par la CI, sans publication.
+Aucune version n'est encore publiée. Le pont tourne avec l'image de
+développement, `ghcr.io/boreale-labs/lantern-bridge:dev`, qui suit chaque
+changement et peut casser, ou depuis un clone (voir le README).
 
 *Version anglaise : [operations.md](operations.md) (la référence). Les autres
 langues suivront.*
@@ -31,7 +32,7 @@ langues suivront.*
   # compose.yaml
   services:
     bridge:
-      image: lantern-bridge
+      image: ghcr.io/boreale-labs/lantern-bridge:dev
       ports: [ "127.0.0.1:8080:8080" ]   # joint à travers le proxy ci-dessous
       volumes:
         - ./config:/config
@@ -200,14 +201,18 @@ jeux n'est pas une panne ; son espace est affiché, non jugé.
 
 ## 5. Mises à jour
 
-Rien n'est encore publié : une mise à jour est un nouveau clone.
+Aucune version n'est encore publiée : une mise à jour est une image de
+développement plus récente.
 
 1. Sauvegardez (section 2).
-2. Récupérez le nouveau clone avec son sous-module :
-   `git pull && git submodule update --init --recursive`.
-3. Reconstruisez l'image : `docker build -t lantern-bridge .` (la construction a
-   besoin du sous-module `sdk/`).
-4. Relancez : `docker compose up -d`.
+2. Téléchargez-la : `docker compose pull`.
+3. Relancez : `docker compose up -d`.
+
+`dev` avance à chaque changement. Pour choisir quand mettre à jour, ou revenir
+en arrière si une image casse, indiquez l'image d'un commit,
+`ghcr.io/boreale-labs/lantern-bridge:sha-<commit>` (les sept premiers
+caractères) ; elle est gardée 30 jours. Depuis un clone, lancez plutôt
+`git pull && git submodule update --init --recursive`, puis relancez le pont.
 
 Les réglages enregistrés depuis les pages s'appliquent sans redémarrage. Seuls
 l'adresse et le port d'écoute (`--host`, `--port`) en demandent un. Avant une mise à

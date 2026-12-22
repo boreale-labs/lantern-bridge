@@ -8,8 +8,9 @@ página diz como manter a ponte a funcionar sem surpresas. As definições estã
 `config.toml`, na pasta de configuração (`/config` no contentor). Todos os
 exemplos abaixo são predefinições reforçadas: só as alivie de propósito.
 
-Ainda nada foi publicado. A ponte corre a partir de um clone do repositório (ver
-o README), e a imagem é construída pela CI, sem ser publicada.
+Ainda nenhuma versão foi publicada. A ponte corre com a imagem de
+desenvolvimento, `ghcr.io/boreale-labs/lantern-bridge:dev`, que segue cada
+alteração e pode falhar, ou a partir de um clone do repositório (ver o README).
 
 *A referência é a versão inglesa, [operations.md](operations.md).*
 
@@ -31,7 +32,7 @@ o README), e a imagem é construída pela CI, sem ser publicada.
   # compose.yaml
   services:
     bridge:
-      image: lantern-bridge
+      image: ghcr.io/boreale-labs/lantern-bridge:dev
       ports: [ "127.0.0.1:8080:8080" ]   # reached through the proxy below
       volumes:
         - ./config:/config
@@ -207,12 +208,18 @@ avaliado.
 
 ## 5. Atualizações
 
-Ainda nada foi publicado, por isso uma atualização é um novo clone:
+Ainda nenhuma versão foi publicada, por isso uma atualização é uma imagem de
+desenvolvimento mais recente:
 
 1. Faça uma cópia de segurança (secção 2).
-2. Obtenha o novo código, com o seu submódulo: `git pull && git submodule update --init --recursive`.
-3. Reconstrua a imagem: `docker build -t lantern-bridge .` (a construção precisa do submódulo `sdk/`).
-4. Reinicie: `docker compose up -d`.
+2. Transfira-a: `docker compose pull`.
+3. Reinicie: `docker compose up -d`.
+
+`dev` avança com cada alteração. Para escolher quando atualizar, ou para voltar
+atrás se uma imagem falhar, indique a imagem de um commit,
+`ghcr.io/boreale-labs/lantern-bridge:sha-<commit>` (os sete primeiros
+caracteres); é guardada durante 30 dias. A partir de um clone, execute antes
+`git pull && git submodule update --init --recursive` e reinicie.
 
 As definições guardadas nas páginas aplicam-se sem reiniciar. Só o endereço e a
 porta em que o servidor escuta (`--host`, `--port`) o exigem. Antes de uma
