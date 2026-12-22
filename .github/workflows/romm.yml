@@ -1,0 +1,115 @@
+# The RomM source against a real RomM (tests/test_real_romm.py), each night:
+# RomM's own image on a library of made-up files, in the oldest version the
+# bridge supports and in the newest release. RomM releases often, and the
+# tests of a pull request only know a fake one.
+# Not part of `all green`: a new RomM must not block a pull request. A night
+# that fails opens one issue, or updates it, and a night that passes closes it
+# (.github/scripts/nightly_issue.sh). A pull request that changes this check
+# runs it, and touches no issue. No secret is used: the accounts are made for
+# the run, in containers that go with it.
+name: romm
+
+on:
+  schedule:
+    - cron: "53 3 * * *"
+  pull_request:
+    paths: [ "tests/test_real_romm.py", ".github/workflows/romm.yml" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: romm-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUTF8: "1"
+  UV_LOCKED: "1"
+  UV_VERSION: 0.13.6
+
+jobs:
+  romm:
+    name: RomM, ${{ matrix.version }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The `slim` images are RomM without its in-browser emulators, at half the size.
+          # The oldest supported version, by digest: it moves with OLDEST in sources/romm.py
+          - version: oldest supported
+            image: ghcr.io/rommapp/romm:5.0.0-slim@sha256:d457e469d51d2d92ed338d25f4c4e2c9f548c573795bb08aa595ab36a7a482c4
+          # The newest release, whatever it is tonight: that is the point
+          - version: newest
+            image: ghcr.io/rommapp/romm:latest-slim
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # sdk/: the Lantern SDK, the dependency (not its own submodules)
+          submodules: true
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: "3.15"
+      - name: Install
+        run: uv sync
+      # A registry that hiccups is not a RomM that changed
+      - name: Pull
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          for wait in 15 45 0; do
+            if docker pull --quiet "$IMAGE"; then break; fi
+            if [ "$wait" = 0 ]; then exit 1; fi
+            sleep "$wait"
+          done
+          docker image inspect --format '{{ index .RepoDigests 0 }}' "$IMAGE" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: pytest -m romm
+        env:
+          ROMM_IMAGE: ${{ matrix.image }}
+        run: |
+          set -o pipefail
+          uv run pytest -m romm -v | tee "$RUNNER_TEMP/romm.txt"
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo '```'
+            grep -E '^(FAILED|ERROR|XFAIL|E  )|(passed|failed|error).* in ' "$RUNNER_TEMP/romm.txt" 2>/dev/null || echo 'no result'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  issue:
+    name: the issue
+    needs: romm
+    # main only: what a branch tries is not the bridge people run
+    if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read # the script
+      actions: read # which of the versions failed
+      issues: write # the issue
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Open, update or close it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.romm.result }}
+        run: |
+          {
+            echo "The RomM source of the bridge does not pass its tests against a real RomM."
+            echo
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" \
+              --jq '.jobs[] | select(.name | startswith("RomM")) | "- [\(.name)](\(.html_url)): \(.conclusion)"'
+            echo
+            echo "Last failure: $(date -u +'%Y-%m-%d %H:%M') UTC, on ${GITHUB_SHA:0:7}. This text is rewritten at each failed night, and the first night that passes closes the issue."
+            echo
+            echo "To run it on a computer with Docker, see *A real RomM* in CONTRIBUTING.md."
+          } > "$RUNNER_TEMP/body.md"
+          .github/scripts/nightly_issue.sh "$RESULT" "The nightly check against RomM fails" "$RUNNER_TEMP/body.md"
