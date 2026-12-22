@@ -30,7 +30,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 import httpx
 from Crypto.Cipher import AES
@@ -56,6 +56,7 @@ KINDS = {
     "source_down": ("Source down", "high"),
     "source_up": ("Source back", "normal"),
     "message": ("New message", "normal"),
+    "message_answered": ("New answer", "normal"),
     "update": ("Newer version out", "low"),
     "index_corrupt": ("Index damaged", "high"),
     "converted": ("File converted", "low"),
@@ -65,12 +66,13 @@ TAGS = {
     "source_down": "lb-sources",
     "source_up": "lb-sources",
     "message": "lb-messages",
+    "message_answered": "lb-answers",
     "update": "lb-update",
     "converted": "lb-tasks",
     "index_corrupt": "lb-index",
 }
 #: Where an alert leads, when not to the journal.
-URLS = {"message": "/admin/messages"}
+URLS = {"message": "/admin/messages", "message_answered": "/admin/messages/sent"}
 VAPID_SUBJECT = "https://github.com/boreale-labs/lantern-bridge"  # RFC 8292: a contact the push service can look at
 TTL = 3600  # seconds a push service keeps a message for a device that is off
 
@@ -321,7 +323,10 @@ class Push:
     def text(self, event: Event, lang: str) -> dict[str, str]:
         what = self.translate(lang, KINDS[event.kind][0])
         body = f"{what}: {event.subject}" if event.subject else what
-        return {"title": self.name, "body": body, "tag": TAGS[event.kind], "url": URLS.get(event.kind, "/admin/events")}
+        url = URLS.get(event.kind, "/admin/events")
+        if event.kind == "message_answered" and not event.detail:  # not an announcement: it is in the conversation
+            url = f"/admin/messages/with/{quote(event.subject, safe='')}"
+        return {"title": self.name, "body": body, "tag": TAGS[event.kind], "url": url}
 
     def on_event(self, event: Event) -> None:
         """A line of the journal: told to every subscription, without holding the one that wrote it."""

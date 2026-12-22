@@ -396,6 +396,15 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   previa muestra el resultado antes de enviarlo. Una aplicación que no sabe
   mostrar todo esto muestra el texto. `rich = false` en `[messages]` lo
   desactiva.
+- **Probar antes.** *Enviármelo primero* entrega el mensaje a la cuenta que
+  usted elija, y a nadie más. Cuando alguien responde a una pregunta, las
+  notificaciones y los avisos del dispositivo lo dicen, nunca qué respondió.
+- **Visto o no.** *Mensajes enviados* muestra quién vio cada anuncio y quién
+  respondió, y *Estadísticas* lo resume. Solo quienes aceptan dicen lo que
+  vieron, en su aplicación o con *Decir qué mensajes he visto* en su página: la
+  cuenta y el minuto, nada más. Los demás constan como «desconocido», nunca como
+  «no visto». *Detener y borrar* borra lo que se dijo. `views = false`, o
+  desactivar los mensajes, borra todas las vistas y todos los acuerdos.
 - **Quién puede escribir.** Una cuenta nueva con el perfil *Completo* o
   *Infantil*. Una cuenta anterior a los mensajes no tiene ese permiso hasta
   que usted la marque en *Mensajes*, y después sus dispositivos tienen que

@@ -236,6 +236,39 @@
     refresh();
   }
 
+  // An account that agreed says which messages it saw: those whose first and last lines were both on the screen.
+  const told = document.querySelector("[data-views]");
+  if (told && "IntersectionObserver" in window) {
+    let ready = [], timer = 0;
+    const tell = () => {
+      const body = new URLSearchParams({ csrf: told.dataset.views, ids: ready.join(",") });
+      ready = [];
+      fetch("/account/messages/seen", { method: "POST", credentials: "same-origin", keepalive: true, body }).catch(() => {});
+    };
+    const left = new Map();
+    const eye = new IntersectionObserver((entries) => {
+      for (const { isIntersecting, target } of entries) {
+        if (!isIntersecting) continue;
+        eye.unobserve(target);
+        const item = target.closest("[data-seen]"), rest = left.get(item) - 1;
+        left.set(item, rest);
+        if (rest) continue;
+        ready.push(item.dataset.seen);
+        clearTimeout(timer);
+        timer = setTimeout(tell, 400);
+      }
+    });
+    for (const item of told.querySelectorAll("[data-seen]")) {
+      const text = item.querySelector(".body"), ends = [document.createElement("i"), document.createElement("i")];
+      for (const end of ends) { end.className = "end"; end.setAttribute("aria-hidden", "true"); }
+      text.before(ends[0]);
+      text.after(ends[1]);
+      left.set(item, 2);
+      for (const end of ends) eye.observe(end);
+    }
+    addEventListener("pagehide", () => { if (ready.length) { clearTimeout(timer); tell(); } });
+  }
+
   // A first-access link carries its code after the "#", which no browser sends: the page puts it in the form, and takes
   // it off the address, so that it stays neither in the history nor on the screen.
   const linked = document.querySelector("input[data-from-hash]");

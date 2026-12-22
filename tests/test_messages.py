@@ -155,7 +155,8 @@ def test_an_announcement_reaches_the_accounts_of_today(tmp_path: Path) -> None:
     assert first["body"] == "Maintenance tonight" and first["level"] == "important" and first["expires"]
     app.state.accounts.create_user("tom", presets.PRESETS["full"])
     assert _bodies(_console(app, "tom")) == []
-    assert "Maintenance tonight" in boss.get("/admin/messages").text
+    assert "Maintenance tonight" in boss.get("/admin/messages/sent").text
+    assert "Messages sent (1)</a>" in boss.get("/admin/messages").text
 
 
 @pytest.mark.parametrize("fields", [{"body": "  "}, {"body": "x" * 5000}, {"body": "ok", "days": "400"}])

@@ -396,6 +396,16 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   *Messaggi* conta allora le risposte e dice chi le ha date. Un'anteprima
   mostra il risultato prima dell'invio. Un'app che non sa mostrare tutto
   questo mostra il testo. `rich = false` in `[messages]` lo disattiva.
+- **Provare prima.** *Invialo prima a me* consegna il messaggio all'account che
+  sceglie, e a nessun altro. Quando qualcuno risponde a una domanda, le
+  notifiche e gli avvisi del dispositivo lo dicono, mai che cosa ha risposto.
+- **Visto o no.** *Messaggi inviati* mostra per ogni annuncio chi l'ha visto e
+  chi ha risposto, e *Statistiche* ne fa il riepilogo. Solo chi accetta dice che
+  cosa ha visto, nella sua app o con *Dire quali messaggi ho visto* sulla sua
+  pagina: l'account e il minuto, nient'altro. Gli altri risultano «sconosciuti»,
+  mai «non visto». *Interrompi e cancella* cancella quanto è stato detto. `views
+  = false`, o la disattivazione dei messaggi, cancella tutte le visualizzazioni
+  e tutti i consensi.
 - **Chi può scrivere.** Un nuovo account con il profilo *Completo* o
   *Bambino*. Un account creato prima dei messaggi non ha questo permesso
   finché non lo spunta in *Messaggi*, e poi i suoi dispositivi devono essere
