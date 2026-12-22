@@ -459,20 +459,25 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   (7, 30 o 90 días, o dos fechas), comparado con el período anterior si lo
   pide. *Consolas* las muestra una por una, ordenadas por la columna que
   elija, si la persona también aceptó que se vean; de las demás, la página
-  solo dice cuántas hay. Los filtros acotan las dos páginas: un modelo, una
-  versión del sistema o de una app, un juego instalado o no, cuánto hace que
-  una consola dio noticias. Cada cifra de hoy abre las consolas que hay
-  detrás. Un filtro juzga lo último que dijo cada consola, y una consola que
-  no lo dijo nunca se elige; la página dice cuántas hay. Los recuentos de los
-  días pasados no nombran a nadie, así que no se pueden filtrar: con un
-  filtro, la página muestra el día de hoy, sin gráfico. La dirección de una
-  página contiene su período, sus filtros y su orden, así que puede guardarla. Una vez al día, el puente anota cuántas
-  consolas tenían qué, por día UTC y sin ningún nombre. Estos recuentos se
-  quedan 400 días, incluso cuando una persona detiene o borra su telemetría, y
-  su página lo dice. En un grupo pequeño, aún se puede adivinar de quién es
-  una consola. Un día que el puente no contó aparece como un hueco, nunca como
-  un cero. Están en `statistics.sqlite3`, que la copia de seguridad del puente
-  sí contiene.
+  solo dice cuántas hay. *Juegos y homebrew* dice cuántas consolas tienen cada
+  juego y cada homebrew, y cuántas tienen una versión anterior a la más nueva:
+  la de este servidor o, para un juego que no tiene, la que conoce Atlas.
+  También muestra, día a día, cuántas consolas tenían algo desactualizado. Un
+  homebrew solo se compara si este servidor lo ofrece con el mismo
+  identificador. Los filtros acotan estas páginas: un modelo, una versión del
+  sistema o de una app, un juego instalado o no, cuánto hace que una consola
+  dio noticias. Cada cifra de hoy abre las consolas que hay detrás. Un filtro
+  juzga lo último que dijo cada consola, y una consola que no lo dijo nunca se
+  elige; la página dice cuántas hay. Los recuentos de los días pasados no
+  nombran a nadie, así que no se pueden filtrar: con un filtro, la página
+  muestra el día de hoy, sin gráfico. La dirección de una página contiene su
+  período, sus filtros y su orden, así que puede guardarla. Una vez al día, el
+  puente anota cuántas consolas tenían qué, por día UTC y sin ningún nombre.
+  Estos recuentos se quedan 400 días, incluso cuando una persona detiene o
+  borra su telemetría, y su página lo dice. En un grupo pequeño, aún se puede
+  adivinar de quién es una consola. Un día que el puente no contó aparece como
+  un hueco, nunca como un cero. Están en `statistics.sqlite3`, que la copia de
+  seguridad del puente sí contiene.
 - **Ajustes.** `[telemetry]` contiene `enabled`, `sections` (`system`, `apps`,
   `homebrew`, `play`: el puente no pide nada más, y una parte que se quita se
   borra para todas las consolas) y `days` (180 por defecto, de 30 a 366: lo

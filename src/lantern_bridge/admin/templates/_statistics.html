@@ -2,7 +2,7 @@
 <h1>{{ _("Statistics") }}</h1>
 <p class="lede">{{ _("The consoles whose user agreed, in an app, to be counted on this server.") }}</p>
 <nav class="chips" aria-label="{{ _('Statistics') }}">
-  {% for key, path, label in (("fleet", "", _("Fleet")), ("consoles", "/consoles", _("Consoles"))) %}<a href="/admin/statistics{{ path }}{{ view.query() }}"{% if tab == key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+  {% for key, path, label in (("fleet", "", _("Fleet")), ("games", "/games", _("Games and homebrew")), ("consoles", "/consoles", _("Consoles"))) %}<a href="/admin/statistics{{ path }}{{ view.query(sort="received", down=True) }}"{% if tab == key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
 </nav>
 {% if view.odd %}<p class="note" role="status">{{ _("This address asks for something that cannot be read: here is the usual view.") }}</p>{% endif %}
 {% if not on %}<p class="note" role="status">{{ _("Telemetry is off: no console is counted any more.") }} {% if can("/admin/config") %}<a href="/admin/config#telemetry">{{ _("Settings") }}</a>{% endif %}</p>{% endif %}

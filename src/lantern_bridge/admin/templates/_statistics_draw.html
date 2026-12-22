@@ -1,0 +1,24 @@
+{# What the pages of statistics draw the same way. `all` is a fleet.Overview or a fleet.Trend; `says` names a band. #}
+{% macro change(row) %}{% if row.change is not none %} <span class="change" title="{{ _('{count} before', count=row.before) }}">{% if row.change > 0 %}+{{ row.change }}{% elif row.change < 0 %}−{{ -row.change }}{% else %}={% endif %}</span>{% endif %}{% endmacro %}
+{% macro tile(row, text, to) %}{% if to %}<a class="tile" href="/admin/statistics/consoles{{ to }}">{% else %}<div class="tile">{% endif %}<span class="n">{{ row.count }}</span><span class="what">{{ text }}{{ change(row) }}</span>{% if to %}</a>{% else %}</div>{% endif %}{% endmacro %}
+{% macro chart(title, all, says) %}<section class="card overtime">
+  <h2>{{ title }}</h2>
+  <ul class="legend">{% for b in all.bands | reverse %}<li><span class="swatch {{ b.kind }}" aria-hidden="true"></span>{{ says(b) }}</li>{% endfor %}{% if all.gaps %}<li><span class="swatch gap" aria-hidden="true"></span>{{ _("not counted") }}</li>{% endif %}</ul>
+  <div class="plot" aria-hidden="true">
+    <div class="scale"><span>{{ all.top }}</span><span>{{ all.top // 2 }}</span><span>0</span></div>
+    <div class="days">
+      {% set every = [1, (all.bars | length / 7) | round(0, "ceil") | int] | max %}
+      {% for bar in all.bars %}<div class="day">{% if bar.parts is none %}<div class="gap" title="{{ bar.last }} · {{ _('not counted') }}"></div>{% else %}{% set at = namespace(y=all.top) %}<svg viewBox="0 0 10 {{ all.top }}" preserveAspectRatio="none"><title>{{ bar.day }}{% for b in all.bands | reverse %}
+{{ says(b) }}: {{ bar.parts[all.bands.index(b)] }}{% endfor %}</title><rect class="hit" width="10" height="{{ all.top }}"/>{% for b in all.bands if b.kind == "unknown" %}{% set n = bar.parts[all.bands.index(b)] %}{% if n %}{% set at.y = at.y - n %}<rect class="unknown" width="10" y="{{ at.y }}" height="{{ n }}"/>{% endif %}{% endfor %}{% for b in all.bands if b.kind != "unknown" %}{% set n = bar.parts[all.bands.index(b)] %}{% if n %}{% set at.y = at.y - n %}<rect class="{{ b.kind }}" width="10" y="{{ at.y }}" height="{{ n }}"/>{% endif %}{% endfor %}</svg>{% endif %}{% if (loop.revindex0 % every) == 0 %}<span class="tick">{{ bar.last.strftime("%m-%d") }}</span>{% endif %}</div>
+      {% endfor %}
+    </div>
+  </div>
+  {% if all.weekly %}<p class="dim small">{{ _("Each bar is the last day counted of its week.") }}</p>{% endif %}
+  <details><summary>{{ _("The figures") }}</summary>
+    <div class="scroll"><table>
+      <thead><tr><th scope="col">{{ _("Day") }}</th>{% for b in all.bands | reverse %}<th scope="col">{{ says(b) }}</th>{% endfor %}<th scope="col">{{ _("Total") }}</th></tr></thead>
+      <tbody>{% for bar in all.bars | reverse %}<tr><td>{{ bar.day or bar.last }}</td>{% for b in all.bands | reverse %}<td>{{ bar.parts[all.bands.index(b)] if bar.parts is not none else "–" }}</td>{% endfor %}<td>{{ bar.total if bar.parts is not none else _("not counted") }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+  </details>
+</section>{% endmacro %}

@@ -589,8 +589,8 @@ form[role=search]{max-width:46rem}form[role=search] .grow{flex:1 1 14rem}
 .answers ul{list-style:none;margin:.3rem 0 0;padding:0;display:grid;gap:.25rem;overflow-wrap:anywhere}
 
 /* -- the statistics: the period, the consoles by firmware over it, the shares ------------------------------------ */
-:root{--band-newest:#7ff5dc;--band-same:#1fb596;--band-older:#2f7f79;--band-unknown:#5b6b8a}
-:root[data-theme="light"]{--band-newest:#00483a;--band-same:#00876c;--band-older:#5ba795;--band-unknown:#8593aa}
+:root{--band-newest:#7ff5dc;--band-same:#1fb596;--band-older:#2f7f79;--band-unknown:#5b6b8a;--band-late:#ffd166}
+:root[data-theme="light"]{--band-newest:#00483a;--band-same:#00876c;--band-older:#5ba795;--band-unknown:#8593aa;--band-late:#a86a00}
 .viewbar .chips{font-size:.95rem;align-items:center;margin:0 0 .5rem}.viewbar p{margin:0}
 .viewbar details summary{display:inline-flex;align-items:center;padding:.35rem .9rem;border:1px solid var(--line);border-radius:999px;color:var(--mist);font-weight:500;cursor:pointer;list-style:none}
 .viewbar details summary::-webkit-details-marker{display:none}
@@ -605,7 +605,7 @@ form[role=search]{max-width:46rem}form[role=search] .grow{flex:1 1 14rem}
 .change{font:500 .85rem var(--mono);color:var(--dusk);white-space:nowrap}
 .legend{display:flex;flex-wrap:wrap;gap:.3rem 1.2rem;margin:0 0 1rem;padding:0;list-style:none;color:var(--mist);font-size:.9rem}
 .legend .swatch{display:inline-block;width:.8rem;height:.8rem;margin-right:.5rem;border-radius:3px;vertical-align:-.08em}
-.swatch.newest{background:var(--band-newest)}.swatch.same{background:var(--band-same)}.swatch.older{background:var(--band-older)}.swatch.unknown{background:var(--band-unknown)}
+.swatch.newest{background:var(--band-newest)}.swatch.same{background:var(--band-same)}.swatch.older{background:var(--band-older)}.swatch.unknown{background:var(--band-unknown)}.swatch.late{background:var(--band-late)}.swatch.current{background:var(--band-same)}
 .gap{background:repeating-linear-gradient(-45deg,var(--line) 0 2px,transparent 2px 8px)}
 .plot{display:flex;gap:.6rem;padding-bottom:1.6rem}
 .plot .scale{display:flex;flex-direction:column;justify-content:space-between;margin:-.5em 0;height:calc(13rem + 1em);text-align:right;font:500 .75rem/1 var(--mono);color:var(--dusk)}
@@ -614,7 +614,7 @@ form[role=search]{max-width:46rem}form[role=search] .grow{flex:1 1 14rem}
 .plot .day svg,.plot .day .gap{display:block;width:100%;max-width:2.6rem;height:100%}
 .plot rect{stroke:var(--night);stroke-width:2px;vector-effect:non-scaling-stroke}
 .plot .hit{fill:transparent;stroke:none}.plot .day:hover .hit{fill:var(--line);opacity:.5}
-.plot .newest{fill:var(--band-newest)}.plot .same{fill:var(--band-same)}.plot .older{fill:var(--band-older)}.plot .unknown{fill:var(--band-unknown)}
+.plot .newest{fill:var(--band-newest)}.plot .same{fill:var(--band-same)}.plot .older{fill:var(--band-older)}.plot .unknown{fill:var(--band-unknown)}.plot .late{fill:var(--band-late)}.plot .current{fill:var(--band-same)}
 .plot .tick{position:absolute;top:calc(100% + .45rem);left:50%;transform:translateX(-50%);font:500 .72rem/1 var(--mono);color:var(--dusk);white-space:nowrap}
 .overtime details summary{cursor:pointer;color:var(--mist)}.overtime details[open] summary{margin-bottom:.7rem}
 .shares{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr));gap:0 1rem}
@@ -624,5 +624,7 @@ form[role=search]{max-width:46rem}form[role=search] .grow{flex:1 1 14rem}
 .share progress::-webkit-progress-bar{background:none!important}
 .share progress::-webkit-progress-value{background:var(--band-same);border-radius:0 4px 4px 0}
 .share progress::-moz-progress-bar{background:var(--band-same);border-radius:0 4px 4px 0}
+td.late,td.late a{color:var(--warn);font-weight:600}.things td:first-child{overflow-wrap:anywhere;min-width:9rem}.things .held{width:26%;min-width:6rem}.things progress{height:.55rem;display:block}
+@media (max-width:40rem){.things .held{display:none}}
 .badge{white-space:nowrap}
 @media (forced-colors:active){.plot rect,.legend .swatch,.gap{forced-color-adjust:none}}

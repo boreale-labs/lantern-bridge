@@ -13,7 +13,7 @@
 <div class="scroll"><table>
   <thead><tr><th>{{ _("Game") }}</th><th>{{ _("Version") }}</th><th>{{ _("Update") }}</th>{% if sheet.minutes is not none %}<th>{{ _("Played") }}</th>{% endif %}</tr></thead>
   <tbody>
-  {% for g in sheet.games %}<tr><td><strong>{{ g.name or g.id }}</strong>{% if g.addons %} <span class="dim small">+ {{ g.addons }} {{ _("DLC") }}</span>{% endif %}</td><td>{{ g.version or "–" }}</td><td>{% if g.newer %}<span class="badge wait">{{ _("{version} is here", version=g.newer) }}</span>{% elif g.known %}<span class="dim">{{ _("up to date") }}</span>{% else %}–{% endif %}</td>{% if sheet.minutes is not none %}<td>{{ (g.minutes * 60) | playtime }}</td>{% endif %}</tr>
+  {% for g in sheet.games %}<tr><td><strong>{{ g.name or g.id }}</strong>{% if g.addons %} <span class="dim small">+ {{ g.addons }} {{ _("DLC") }}</span>{% endif %}</td><td>{{ g.version or "–" }}</td><td>{% if g.newer %}<span class="badge wait">{{ _("{version} is out", version=g.newer) if g.elsewhere else _("{version} is here", version=g.newer) }}</span>{% elif g.known %}<span class="dim">{{ _("up to date") }}</span>{% else %}–{% endif %}</td>{% if sheet.minutes is not none %}<td>{{ (g.minutes * 60) | playtime }}</td>{% endif %}</tr>
   {% endfor %}
   </tbody>
 </table></div>

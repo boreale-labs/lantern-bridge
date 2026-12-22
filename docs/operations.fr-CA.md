@@ -471,21 +471,27 @@ source, sa première lecture et son premier jumelage. Ensuite :
   et sur une période (7, 30 ou 90 jours, ou deux dates), comparés à la période
   précédente si vous le demandez. *Consoles* les liste une par une, triées par
   la colonne de votre choix, pour celles dont la personne a aussi accepté
-  qu'on les voie ; la page dit seulement combien il y en a d'autres. Des
-  filtres resserrent les deux pages : un modèle, une version du système ou
-  d'une app, un jeu installé ou non, depuis quand une console a donné de ses
-  nouvelles. Chaque chiffre du jour ouvre les consoles qui sont derrière. Un
-  filtre juge ce que chaque console a dit en dernier, et une console qui ne
-  l'a pas dit n'est jamais choisie ; la page dit combien il y en a. Les
-  comptes des jours passés ne nomment personne, donc ils ne se filtrent pas :
-  avec un filtre, la page montre aujourd'hui, sans graphique. L'adresse d'une
-  page contient sa période, ses filtres et son tri : vous pouvez la garder. Une fois
-  par jour, le pont note combien de consoles avaient quoi, par jour UTC, sans
-  aucun nom. Ces comptes restent 400 jours, même quand une personne arrête ou
-  efface sa télémétrie, et sa page le dit. Dans un petit groupe, on peut quand
-  même deviner à qui est une console. Un jour que le pont n'a pas compté
-  apparaît comme un trou, jamais comme un zéro. Ils sont dans
-  `statistics.sqlite3`, que la sauvegarde du pont contient.
+  qu'on les voie ; la page dit seulement combien il y en a d'autres. *Jeux et
+  homebrews* dit combien de consoles ont chaque jeu et chaque homebrew, et
+  combien ont une version plus ancienne que la dernière : celle de ce serveur
+  ou, pour un jeu qu'il n'a pas, celle que connaît Atlas. La page montre
+  aussi, jour par jour, combien de consoles avaient quelque chose en retard.
+  Un homebrew n'est comparé que si ce serveur le propose sous le même
+  identifiant. Des filtres resserrent ces pages : un modèle, une version du
+  système ou d'une app, un jeu installé ou non, depuis quand une console a
+  donné de ses nouvelles. Chaque chiffre du jour ouvre les consoles qui sont
+  derrière. Un filtre juge ce que chaque console a dit en dernier, et une
+  console qui ne l'a pas dit n'est jamais choisie ; la page dit combien il y
+  en a. Les comptes des jours passés ne nomment personne, donc ils ne se
+  filtrent pas : avec un filtre, la page montre aujourd'hui, sans graphique.
+  L'adresse d'une page contient sa période, ses filtres et son tri : vous
+  pouvez la garder. Une fois par jour, le pont note combien de consoles
+  avaient quoi, par jour UTC, sans aucun nom. Ces comptes restent 400 jours,
+  même quand une personne arrête ou efface sa télémétrie, et sa page le dit.
+  Dans un petit groupe, on peut quand même deviner à qui est une console. Un
+  jour que le pont n'a pas compté apparaît comme un trou, jamais comme un
+  zéro. Ils sont dans `statistics.sqlite3`, que la sauvegarde du pont
+  contient.
 - **Réglages.** `[telemetry]` contient `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play` : le pont ne demande rien d'autre, et une partie
   retirée est effacée pour toutes les consoles) et `days` (180 par défaut, de

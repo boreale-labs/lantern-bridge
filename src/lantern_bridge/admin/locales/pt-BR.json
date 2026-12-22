@@ -547,5 +547,16 @@
  "No console answers these filters.": "Nenhum console responde a estes filtros.",
  "consoles, of the {total} counted": "consoles, dos {total} contados",
  "The days are counted without a name, so they cannot be filtered: these figures are those of today.": "Os dias são contados sem nenhum nome, então não podem ser filtrados: estes números são os de hoje.",
- "See every console over time": "Ver todos os consoles ao longo do tempo"
+ "See every console over time": "Ver todos os consoles ao longo do tempo",
+ "Outdated: the games and homebrew that have a newer version than the console's.": "Desatualizados: os jogos e homebrew que têm uma versão mais recente do que a do console.",
+ "consoles have an outdated game": "consoles têm um jogo desatualizado",
+ "consoles have an outdated homebrew": "consoles têm um homebrew desatualizado",
+ "{said} of {total} consoles say which games they have.": "{said} de {total} consoles dizem quais jogos têm.",
+ "{said} of {total} consoles say which homebrew they have.": "{said} de {total} consoles dizem qual homebrew têm.",
+ "The lists are what each console said last, whatever the period. The newest version is this server's or, for a game it does not have, the one Atlas knows. –: no newest version is known, so nothing is said to be outdated.": "As listas são o que cado console disse por último, seja qual for o período. A versão mais recente é a deste servidor ou, para um jogo que ele não tem, a que o Atlas conhece. –: não se conhece nenhuma versão mais recente, então nada é dado como desatualizado.",
+ "Consoles with an outdated game, week by week": "Consoles com um jogo desatualizado, semana a semana",
+ "Consoles with an outdated game, day by day": "Consoles com um jogo desatualizado, dia a dia",
+ "Consoles with an outdated homebrew, week by week": "Consoles com um homebrew desatualizado, semana a semana",
+ "Consoles with an outdated homebrew, day by day": "Consoles com um homebrew desatualizado, dia a dia",
+ "Once a day, the bridge keeps how many consoles had something outdated, never what nor whose they are: these counts stay {days} days, even when a person erases their telemetry.": "Uma vez por dia, o bridge guarda quantas consoles tinham algo desatualizado, nunca o quê nem de quem são: estas contagens ficam {days} dias, mesmo quando uma pessoa apaga a sua telemetria."
 }

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Statistics") }}{% endblock %}
-{% macro th(key, label, down_first=False) %}{% set here = view.sort == key %}<th scope="col"{% if here %} aria-sort="{{ 'descending' if view.down else 'ascending' }}"{% endif %}><a class="sortlink" href="/admin/statistics/consoles{{ view.query(sort=key, down=(not view.down) if here else down_first) }}">{{ label }}{% if here %} <span aria-hidden="true">{{ '↓' if view.down else '↑' }}</span>{% endif %}</a></th>{% endmacro %}
+{% macro th(key, label, down_first=False) %}{% set here = list.sort == key %}<th scope="col"{% if here %} aria-sort="{{ 'descending' if list.down else 'ascending' }}"{% endif %}><a class="sortlink" href="/admin/statistics/consoles{{ view.query(sort=key, down=(not list.down) if here else down_first) }}">{{ label }}{% if here %} <span aria-hidden="true">{{ '↓' if list.down else '↑' }}</span>{% endif %}</a></th>{% endmacro %}
 {% block body %}
 {% include "_statistics.html" %}
 {% if list %}<section class="card viewbar" aria-label="{{ _('Filters') }}">
@@ -9,14 +9,14 @@
 {% if list and list.total %}
 <p class="muted">{{ _("Each console as it said last, whatever the period.") }}{% if list.unlisted %} {{ _("{count} more are counted but not shown: their user did not agree to be seen one by one.", count=list.unlisted) }}{% endif %}</p>
 <div class="scroll"><table>
-  <thead><tr>{{ th("console", _("Console")) }}{{ th("model", _("Model")) }}{{ th("firmware", _("Firmware")) }}{{ th("custom", _("Modified system")) }}{% for id, name in list.apps %}{{ th("app:" ~ id, name) }}{% endfor %}{{ th("games", _("Games"), True) }}{{ th("received", _("Received"), True) }}</tr></thead>
+  <thead><tr>{{ th("console", _("Console")) }}{{ th("model", _("Model")) }}{{ th("firmware", _("Firmware")) }}{{ th("custom", _("Modified system")) }}{% for id, name in list.apps %}{{ th("app:" ~ id, name) }}{% endfor %}{{ th("games", _("Games"), True) }}{{ th("late", _("Outdated"), True) }}{{ th("received", _("Received"), True) }}</tr></thead>
   <tbody>
-  {% for u in list.units %}{% set s = u.sheet %}<tr><td><a href="/admin/telemetry/{{ s.user }}/{{ s.console }}"><strong>{{ s.user }}</strong> · {{ s.device }}</a></td><td>{{ s.model or "–" }}</td><td>{{ s.version or "–" }}</td><td>{{ (s.custom ~ " " ~ (s.custom_version or "")) if s.custom else "–" }}</td>{% for id, name in list.apps %}<td>{{ s.apps[id][1] if id in s.apps else "–" }}</td>{% endfor %}<td>{{ u.games if u.games is not none else "–" }}</td><td>{{ s.received | stamp }}{% if u.stale %} <span class="badge wait">{{ _("no news for 30 days") }}</span>{% endif %}</td></tr>
+  {% for u in list.units %}{% set s = u.sheet %}<tr><td><a href="/admin/telemetry/{{ s.user }}/{{ s.console }}"><strong>{{ s.user }}</strong> · {{ s.device }}</a></td><td>{{ s.model or "–" }}</td><td>{{ s.version or "–" }}</td><td>{{ (s.custom ~ " " ~ (s.custom_version or "")) if s.custom else "–" }}</td>{% for id, name in list.apps %}<td>{{ s.apps[id][1] if id in s.apps else "–" }}</td>{% endfor %}<td>{{ u.games if u.games is not none else "–" }}</td><td{% if u.late %} class="late"{% endif %}>{{ u.late if u.late is not none else "–" }}</td><td>{{ s.received | stamp }}{% if u.stale %} <span class="badge wait">{{ _("no news for 30 days") }}</span>{% endif %}</td></tr>
   {% endfor %}
   </tbody>
 </table></div>
 {% if list.pages > 1 %}<nav class="chips" aria-label="{{ _('Pages') }}">{% if list.page > 1 %}<a href="/admin/statistics/consoles{{ view.query(page=list.page - 1) }}">{{ _("Previous") }}</a>{% endif %}<span class="dim">{{ list.page }} / {{ list.pages }}</span>{% if list.page < list.pages %}<a href="/admin/statistics/consoles{{ view.query(page=list.page + 1) }}">{{ _("Next") }}</a>{% endif %}</nav>{% endif %}
-<p class="dim small">{{ _("–: this console did not say. It stays at the end, whichever way the list is sorted.") }}</p>
+<p class="dim small">{{ _("–: this console did not say. It stays at the end, whichever way the list is sorted.") }} {{ _("Outdated: the games and homebrew that have a newer version than the console's.") }}</p>
 {% elif list and list.unlisted %}<p class="empty card">{{ _("{count} more are counted but not shown: their user did not agree to be seen one by one.", count=list.unlisted) }}</p>
 {% elif view.rule and list and counted %}<p class="empty card">{{ _("No console answers these filters.") }}</p>
 {% elif on %}<p class="empty card">{{ _("No console is counted yet. An app that can asks its user once, on the console: nothing is sent before they agree.") }}</p>{% endif %}

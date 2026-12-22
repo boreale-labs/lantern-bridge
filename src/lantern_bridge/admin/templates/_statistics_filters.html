@@ -1,6 +1,7 @@
 {# The filters of a page of statistics: `view`, `choices` and `error`, `where` (its path), `kept`, `counted` and `unknown` (how many consoles). #}
 {% set signs = {"eq": "=", "ne": "≠", "ge": "≥", "gt": ">", "le": "≤", "lt": "<"} %}
-{% macro says(c) %}{% if c.field == "model" %}{{ _("Model") }}{% elif c.field == "firmware" %}{{ _("Firmware") }}{% elif c.field == "received" %}{{ _("Received") }}{% else %}{{ choices.names[c.field] }}{% endif %}{% set op = c.operator.value %}
+{% macro says(c) %}{% if c.field in ("late-games", "late-homebrew") and c.operator.value == "gt" and c.value == 0 %}{{ _("A game is outdated") if c.field == "late-games" else _("A homebrew is outdated") }}{% elif c.field.startswith(("game-late:", "homebrew-late:")) %}{{ choices.names[c.field] }}: {{ _("outdated") if c.operator.value == "present" else _("not outdated") }}{% else %}{{ asks(c) }}{% endif %}{% endmacro %}
+{% macro asks(c) %}{% if c.field == "model" %}{{ _("Model") }}{% elif c.field == "firmware" %}{{ _("Firmware") }}{% elif c.field == "received" %}{{ _("Received") }}{% elif c.field == "late-games" %}{{ _("Outdated games") }}{% elif c.field == "late-homebrew" %}{{ _("Outdated homebrew") }}{% else %}{{ choices.names[c.field] }}{% endif %}{% set op = c.operator.value %}
 {%- if op in signs %} {{ signs[op] }} {{ c.value }}
 {%- elif op == "between" %} {{ c.value[0] }} – {{ c.value[1] }}
 {%- elif op == "contains" %}: {{ _("contains {word}", word=c.value) }}
@@ -28,12 +29,17 @@
         <label>{{ _("Version") }} <input name="value" maxlength="64" placeholder="23.0.1" autocomplete="off" spellcheck="false"></label>
         <button class="small">{{ _("Add") }}</button>
       </form>
-      {% if choices.games %}<form method="get" action="{{ where }}" class="row">{{ kept_view() }}
-        <label class="first">{{ _("Game") }} <select name="field">{% for f in choices.games %}<option value="{{ f }}">{{ choices.names[f] }}</option>{% endfor %}</select></label>
-        <label>{{ _("Compared") }} <select name="op"><option value="present">{{ _("present") }}</option><option value="absent">{{ _("absent") }}</option>{% for op, sign in signs.items() %}<option value="{{ op }}">{{ sign }}</option>{% endfor %}</select></label>
+      {% for label, fields in ((_("Game"), choices.games), (_("Homebrew"), choices.homebrew)) if fields %}<form method="get" action="{{ where }}" class="row">{{ kept_view() }}
+        <label class="first">{{ label }} <select name="field">{% for f in fields %}<option value="{{ f }}">{{ choices.names[f] }}</option>{% endfor %}</select></label>
+        <label>{{ _("Compared") }} <select name="op"><option value="present">{{ _("present") }}</option><option value="absent">{{ _("absent") }}</option><option value="late">{{ _("outdated") }}</option>{% for op, sign in signs.items() %}<option value="{{ op }}">{{ sign }}</option>{% endfor %}</select></label>
         <label>{{ _("Version") }} <input name="value" maxlength="64" placeholder="1.1.0" autocomplete="off" spellcheck="false"></label>
         <button class="small">{{ _("Add") }}</button>
-      </form>{% endif %}
+      </form>
+      {% endfor %}
+      <form method="get" action="{{ where }}" class="row">{{ kept_view() }}<input type="hidden" name="op" value="late">
+        <label class="first">{{ _("Outdated") }} <select name="field"><option value="late-games">{{ _("A game is outdated") }}</option><option value="late-homebrew">{{ _("A homebrew is outdated") }}</option></select></label>
+        <button class="small">{{ _("Add") }}</button>
+      </form>
       <form method="get" action="{{ where }}" class="row">{{ kept_view() }}<input type="hidden" name="field" value="received">
         <label class="first">{{ _("Received") }} <select name="op"><option value="within">{{ _("in the last days") }}</option><option value="older">{{ _("before that") }}</option></select></label>
         <label>{{ _("Days") }} <input type="number" name="value" min="1" max="400" value="30" required></label>
@@ -43,4 +49,4 @@
   </details>{% endif %}
   {% if view.rule and on %}<span class="muted">{{ _("{count} of {total} consoles", count=kept, total=counted) }}</span>{% endif %}
 </div>
-{% if view.rule %}<p class="muted small">{% if view.rule.conditions | length > 1 %}{{ _("Every filter has to be true.") if view.rule.match.value == "all" else _("One true filter is enough.") }} {% endif %}{% if tab == "fleet" %}{{ _("The filters judge what each console said last, whatever the period.") }}{% endif %}{% if unknown %} {{ _("{count} did not say what is asked: they are left out.", count=unknown) }}{% endif %} <a href="{{ where }}{{ view.query(rule=none) }}">{{ _("Remove the filters") }}</a></p>{% endif %}
+{% if view.rule %}<p class="muted small">{% if view.rule.conditions | length > 1 %}{{ _("Every filter has to be true.") if view.rule.match.value == "all" else _("One true filter is enough.") }} {% endif %}{% if tab != "consoles" %}{{ _("The filters judge what each console said last, whatever the period.") }}{% endif %}{% if unknown %} {{ _("{count} did not say what is asked: they are left out.", count=unknown) }}{% endif %} <a href="{{ where }}{{ view.query(rule=none) }}">{{ _("Remove the filters") }}</a></p>{% endif %}

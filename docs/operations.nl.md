@@ -453,7 +453,12 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   periode (7, 30 of 90 dagen, of twee datums), desgewenst vergeleken met de
   periode ervoor. *Consoles* toont ze één voor één, gesorteerd op elke kolom,
   als er ook met tonen is ingestemd; van de andere zegt de pagina alleen
-  hoeveel het er zijn. Filters maken beide pagina's smaller: een model, een
+  hoeveel het er zijn. *Games en homebrew* toont hoeveel consoles elke game en
+  elke homebrew hebben, en hoeveel een oudere versie hebben dan de nieuwste:
+  die van deze server of, voor een game die hij niet heeft, die welke Atlas
+  kent. De pagina toont ook dag voor dag hoeveel consoles iets verouderds
+  hadden. Een homebrew wordt alleen vergeleken als deze server die onder
+  dezelfde id aanbiedt. Filters maken deze pagina's smaller: een model, een
   versie van het systeem of van een app, een spel dat wel of niet is
   geïnstalleerd, hoe lang geleden een console iets liet horen. Elk cijfer van
   vandaag opent de consoles erachter. Een filter beoordeelt wat elke console
@@ -461,13 +466,13 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   pagina zegt hoeveel dat er zijn. De tellingen van voorbije dagen noemen
   niemand en zijn dus niet te filteren: met een filter toont de pagina
   vandaag, zonder grafiek. Het adres van een pagina bevat de periode, de
-  filters en de volgorde, dus u kunt het bewaren. Eén keer per dag noteert de bridge hoeveel
-  consoles wat hadden, per UTC-dag en zonder enige naam. Deze tellingen
-  blijven 400 dagen, ook wanneer iemand de eigen telemetrie stopt of wist, en
-  de pagina van die persoon zegt dat. In een kleine groep is toch te raden van
-  wie een console is. Een dag die de bridge niet heeft geteld, verschijnt als
-  een gat, nooit als nul. Ze staan in `statistics.sqlite3`, en de back-up van
-  de bridge bevat dat bestand wel.
+  filters en de volgorde, dus u kunt het bewaren. Eén keer per dag noteert de
+  bridge hoeveel consoles wat hadden, per UTC-dag en zonder enige naam. Deze
+  tellingen blijven 400 dagen, ook wanneer iemand de eigen telemetrie stopt of
+  wist, en de pagina van die persoon zegt dat. In een kleine groep is toch te
+  raden van wie een console is. Een dag die de bridge niet heeft geteld,
+  verschijnt als een gat, nooit als nul. Ze staan in `statistics.sqlite3`, en
+  de back-up van de bridge bevat dat bestand wel.
 - **Instellingen.** `[telemetry]` bevat `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`: de bridge vraagt niets anders, en een deel dat u
   weghaalt wordt voor alle consoles gewist) en `days` (standaard 180, van 30
