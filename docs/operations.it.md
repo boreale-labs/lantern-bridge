@@ -460,8 +460,15 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   periodo (7, 30 o 90 giorni, o due date), confrontati con il periodo
   precedente se lo chiede. *Console* le elenca una per una, ordinate per la
   colonna che preferisce, se la persona ha accettato anche che siano viste;
-  delle altre la pagina dice solo quante sono. L'indirizzo di una pagina
-  contiene il periodo e l'ordine, quindi può conservarlo. Una volta al giorno
+  delle altre la pagina dice solo quante sono. I filtri restringono le
+  due pagine: un modello, una versione del sistema o di un'app, un gioco
+  installato o no, da quanto tempo una console ha dato notizie. Ogni cifra di
+  oggi apre le console che ci sono dietro. Un filtro giudica ciò che ogni
+  console ha detto per ultimo, e una console che non l'ha detto non viene mai
+  scelta; la pagina dice quante sono. I conteggi dei giorni passati non
+  nominano nessuno, quindi non si possono filtrare: con un filtro la pagina
+  mostra oggi, senza grafico. L'indirizzo di una pagina contiene il periodo, i
+  filtri e l'ordine, quindi può conservarlo. Una volta al giorno
   il bridge annota quante console avevano cosa, per giorno UTC e senza alcun
   nome. Questi conteggi restano 400 giorni, anche quando una persona
   interrompe o cancella la propria telemetria, e la sua pagina lo dice. In un

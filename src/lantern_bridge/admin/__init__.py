@@ -73,6 +73,7 @@ from lantern_bridge.admin.permissions import may
 from lantern_bridge.app_backups import app_names
 from lantern_bridge.catalog import FIRST_DOWN, KINDS, SORTS, Catalog, TitleInfo, search
 from lantern_bridge.compress import CONVERSIONS
+from lantern_bridge.conditions import RuleError
 from lantern_bridge.config import (
     APP_BACKUP_LIMITS,
     TELEMETRY_SECTIONS,
@@ -3978,17 +3979,35 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     # -- the consoles as a whole ----------------------------------------------------------
 
+    def statistics_view(request: Request, path: str, now: datetime) -> tuple[fleet.View, str] | Response:
+        """The view of the address, and why the filter just typed cannot be added; one that can is, by its address."""
+        asked = request.query_params
+        view = fleet.read_view(asked, now.date())
+        if "field" not in asked:
+            return view, ""
+        try:
+            rule = fleet.with_condition(view.rule, fleet.typed(asked))
+        except RuleError as error:
+            return view, "full" if error.code in ("too_many", "too_long", "too_deep") else "unread"
+        return redirect(path + view.query(rule=rule), request)
+
     @router.get("/statistics")
     async def statistics(request: Request) -> Response:
         session, _, refused = await authed(request)
         if refused is not None or session is None:
             return refused or redirect("/login", request)
-        records, now = admin.lantern.telemetry, datetime.now(UTC)
-        on = records is not None and admin.config.telemetry.enabled
-        view = fleet.read_view(request.query_params, now.date())
-        live = (
-            (now.date(), fleet.census(fleet.units(records, "statistics", now))) if records is not None and on else None
-        )
+        now = datetime.now(UTC)
+        read = statistics_view(request, "/statistics", now)
+        if isinstance(read, Response):
+            return read
+        view, error = read
+        records = admin.lantern.telemetry if admin.config.telemetry.enabled else None
+        units = fleet.units(records, "statistics", now) if records is not None else []
+        if view.rule is not None:
+            figures = fleet.filtered(view, units, now)
+        else:
+            live = (now.date(), fleet.census(units)) if records is not None else None
+            figures = fleet.overview(view, admin.runtime.counts, live)
         accounts = admin.lantern.accounts
         return admin.page(
             request,
@@ -3996,9 +4015,14 @@ def mount(app: FastAPI, admin: Admin) -> None:
             session,
             active="statistics",
             tab="fleet",
-            on=on,
+            where="/admin/statistics",
+            on=records is not None,
             view=view,
-            all=fleet.overview(view, admin.runtime.counts, live),
+            error=error,
+            choices=fleet.choices(view.rule, units, telemetry.Shelf(admin.runtime.projection, ()).title),
+            all=figures,
+            # The filters judge today: the figure of another day would lead to other consoles
+            lead=fleet.leads(view, units) if records is not None and figures.day == now.date() else (lambda _: ""),
             today=now.date(),
             oldest=now.date() - timedelta(days=fleet.KEEP_DAYS - 1),
             periods=fleet.PERIODS,
@@ -4011,18 +4035,26 @@ def mount(app: FastAPI, admin: Admin) -> None:
         session, _, refused = await authed(request)
         if refused is not None or session is None:
             return refused or redirect("/login", request)
-        records, now = admin.lantern.telemetry, datetime.now(UTC)
-        on = records is not None and admin.config.telemetry.enabled
-        view = fleet.read_view(request.query_params, now.date())
+        now = datetime.now(UTC)
+        read = statistics_view(request, "/statistics/consoles", now)
+        if isinstance(read, Response):
+            return read
+        view, error = read
+        records = admin.lantern.telemetry if admin.config.telemetry.enabled else None
+        units = fleet.units(records, "statistics", now) if records is not None else []
         return admin.page(
             request,
             "statistics_consoles.html",
             session,
             active="statistics",
             tab="consoles",
-            on=on,
+            where="/admin/statistics/consoles",
+            on=records is not None,
             view=view,
-            list=fleet.listing(records, view, now) if records is not None and on else None,
+            error=error,
+            choices=fleet.choices(view.rule, units, telemetry.Shelf(admin.runtime.projection, ()).title),
+            counted=len(units),
+            list=fleet.listing(records, view, now) if records is not None else None,
         )
 
     @router.get("/messages/with/{account}")

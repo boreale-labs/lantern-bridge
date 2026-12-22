@@ -4,19 +4,23 @@
 
 from __future__ import annotations
 
+import re
 import sqlite3
 import stat
 from collections.abc import Mapping
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
 from lantern_bridge.admin import presets
 from lantern_bridge.admin.permissions import may
+from lantern_bridge.conditions import RuleError, dumps, loads
 from lantern_bridge.config import TelemetryPlan
 from lantern_bridge.fleet import (
+    FIELDS,
     FILE,
     KEEP_DAYS,
     PAGE,
@@ -26,17 +30,23 @@ from lantern_bridge.fleet import (
     _parts,
     _scale,
     census,
+    choose,
     counter,
+    filtered,
+    leads,
     listing,
     overview,
     read_view,
+    typed,
     units,
+    with_condition,
 )
 from test_account_pages import _bridge, _operator, _signed
-from test_telemetry import APPS, GUARD, SHELF, SYSTEM, _again, _full, _send
+from test_telemetry import APPS, GUARD, KART, QUEST, SHELF, SYSTEM, _again, _full, _send
 
 TODAY = date(2026, 12, 22)
 BOTH = ["view", "statistics"]
+GUARDIAN = {"name": "ExampleGuard", "version": "1.4.0"}
 
 
 def _day(back: int) -> date:
@@ -81,7 +91,7 @@ def test_a_console_counts_once_however_many_apps_speak_for_it(tmp_path: Path) ->
     app = _bridge(tmp_path)
     console = _full(app)
     _send(console, SHELF, uses=BOTH, system=SYSTEM, apps=APPS)
-    _send(console, GUARD, uses=BOTH, system=SYSTEM, app={"name": "ExampleGuard", "version": "1.4.0"})
+    _send(console, GUARD, uses=BOTH, system=SYSTEM, app=GUARDIAN)
     said = _census(app)
     assert said[("consoles", "", "")] == 1 and said[("firmware", "", "23.0.1")] == 1
     assert said[("app", "ExampleShelf", "2.7.0")] == said[("app", "ExampleGuard", "1.4.0")] == 1
@@ -273,7 +283,190 @@ def test_the_list_is_sorted_by_version_with_what_is_not_known_last(tmp_path: Pat
     assert listing(records, read_view({"page": "9"}, TODAY), now).page == 1 and PAGE == 50
 
 
+# -- the filters -------------------------------------------------------------------------
+
+
+def _fleet(app: Any) -> None:
+    """Three consoles: lea says everything, tom a system of his own and no games, mia nothing."""
+    _people(app, "tom", "mia")
+    _send(_full(app), uses=BOTH, system=SYSTEM, apps=APPS)
+    _send(_full(app, "tom"), GUARD, uses=BOTH, system={"model": "switch", "version": "9.2.0"}, app=GUARDIAN)
+    _send(_full(app, "mia"), uses=BOTH)
+
+
+@pytest.mark.parametrize(
+    ("field", "op", "value", "kept", "unknown"),
+    [
+        ("model", "eq", "switch oled", ["lea"], 1),
+        ("model", "ne", "Switch OLED", ["tom"], 1),
+        ("firmware", "lt", "10.0.0", ["tom"], 1),
+        ("firmware", "ge", "9.2", ["lea", "tom"], 1),
+        ("custom-version:Atmosphère", "ge", "1.9", ["lea"], 2),  # no word of a modified system is not "none"
+        (f"app-version:{SHELF}", "eq", "2.7.0", ["lea", "mia"], 1),  # tom's Shelf may be there, and not have spoken
+        (f"app-version:{GUARD}", "present", "", ["tom"], 2),
+        ("module-version:Example agent", "eq", "0.4.0", ["lea"], 2),
+        (f"game-version:{QUEST}", "present", "", ["lea"], 2),
+        (f"game-version:{QUEST}", "ge", "1.1.0", ["lea"], 2),
+        (f"game-version:{KART}", "absent", "", ["lea"], 2),  # the others did not list their games
+        (f"game-version:{KART}", "ne", "1.0", [], 2),
+        ("received", "within", "1", ["lea", "mia", "tom"], 0),
+        ("received", "older", "30", [], 0),
+    ],
+)
+def test_a_filter_keeps_only_a_yes(
+    tmp_path: Path, field: str, op: str, value: str, kept: list[str], unknown: int
+) -> None:
+    app = _bridge(tmp_path)
+    _fleet(app)
+    rule = with_condition(None, typed({"field": field, "op": op, "value": value}))
+    now = datetime.now(UTC)
+    chosen, silent = choose(rule, units(_records(app), "statistics", now), now)
+    assert (sorted(u.sheet.user for u in chosen), silent) == (kept, unknown)
+
+
+@pytest.mark.parametrize(
+    "asked",
+    [
+        {"field": "password", "op": "eq", "value": "x"},
+        {"field": "user", "op": "eq", "value": "lea"},
+        {"field": "game:nothing", "op": "present"},
+        {"field": "app:a\ud800", "op": "present"},
+        {"field": "firmware", "op": "ge", "value": "the last"},
+        {"field": "firmware", "op": "contains", "value": "2"},
+        {"field": "received", "op": "within", "value": "4000"},
+        {"field": "model", "op": "eq", "value": " "},
+        {"field": ""},
+    ],
+)
+def test_a_filter_that_cannot_be_read_is_refused(asked: dict[str, str]) -> None:
+    with pytest.raises(RuleError):
+        with_condition(None, typed(asked))
+
+
+def test_the_filters_are_in_the_address_and_leave_it_one_by_one() -> None:
+    first = with_condition(None, {"field": "model", "operator": "eq", "value": "Switch"})
+    both = with_condition(first, {"field": "firmware", "operator": "lt", "value": "23.0.1"})
+    assert with_condition(both, {"field": "firmware", "operator": "lt", "value": "23.0.1"}) == both, "not twice"
+    view = read_view({"days": "7", "sort": "firmware", "filter": dumps(both)}, TODAY)
+    assert view.rule == both and view.days == 7
+
+    def back(query: str) -> View:
+        return read_view({k: v[0] for k, v in parse_qs(urlsplit(query).query).items()}, TODAY)
+
+    assert back(view.query()) == view
+    assert back(view.without(1)).rule == first and back(view.query(rule=None)).rule is None
+    assert back(back(view.without(1)).without(0)).rule is None
+    for text in ("", "{", '{"schema":2,"match":"all","conditions":[]}', dumps(both).replace("model", "name")):
+        odd = read_view({"days": "7", "filter": text}, TODAY)
+        assert odd.odd and odd.rule is None and odd.query() == ""
+
+
+def test_a_filter_is_added_to_a_choice_between_others_without_changing_it() -> None:
+    either = loads(
+        '{"schema":1,"match":"any","conditions":[{"field":"model","operator":"eq","value":"Switch"},'
+        '{"field":"firmware","operator":"lt","value":"10.0"}]}',
+        FIELDS,
+    )
+    rule = with_condition(either, {"field": "received", "operator": "within", "value": "7d"})
+    assert rule.match.value == "all" and len(rule.conditions) == 2 and read_view({"filter": dumps(rule)}, TODAY).open
+    full = loads(
+        '{"schema":1,"match":"all","conditions":['
+        + ",".join(f'{{"field":"firmware","operator":"ne","value":"{n}.0"}}' for n in range(20))
+        + "]}",
+        FIELDS,
+    )
+    assert not read_view({"filter": dumps(full)}, TODAY).open
+
+
+def test_a_figure_leads_to_the_consoles_behind_it(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    _fleet(app)
+    now, records = datetime.now(UTC), _records(app)
+    fleet = units(records, "statistics", now)
+    for asked in ({}, {"filter": '{"schema":1,"match":"all","conditions":[{"field":"model","operator":"present"}]}'}):
+        view = read_view(asked, now.date())
+        found = filtered(view, fleet, now)
+        lead = leads(view, fleet)
+        for row in (*found.firmware, *found.customs, *found.models, *found.apps):
+            query = parse_qs(urlsplit(lead(row)).query)
+            if not (row.name or row.version):
+                assert query == {}, "what is not known cannot be chosen"
+                continue
+            assert query, row
+            there = listing(records, read_view({k: v[0] for k, v in query.items()}, now.date()), now)
+            assert there.total == row.count, row
+
+
+def test_with_a_filter_the_newest_is_still_that_of_every_console(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    _fleet(app)
+    now = datetime.now(UTC)
+    view = View(TODAY, TODAY, rule=with_condition(None, {"field": "model", "operator": "eq", "value": "Switch"}))
+    found = filtered(view, units(_records(app), "statistics", now), now)
+    assert found.consoles and (found.consoles.count, found.total, found.unknown) == (1, 3, 1)
+    assert found.newest and (found.newest.version, found.newest.count) == ("23.0.1", 0)
+    assert [(r.version, r.newest) for r in found.firmware] == [("9.2.0", False)] and found.bars == []
+
+
+def test_two_apps_of_the_same_name_lead_nowhere(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    for sender in (SHELF, GUARD):
+        _send(_full(app), sender, uses=BOTH)
+    now = datetime.now(UTC)
+    fleet = units(_records(app), "statistics", now)
+    found = filtered(View(TODAY, TODAY), fleet, now)
+    assert [(r.name, leads(View(TODAY, TODAY), fleet)(r)) for r in found.apps if r.name] == [("ExampleShelf", "")]
+
+
+def test_a_filter_tells_nothing_of_a_console_that_is_only_counted(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    _people(app, "tom")
+    _send(_full(app), uses=BOTH, system=_system("23.0.1"))
+    # tom agreed to be seen by one app, and to have what the other says counted
+    tom = _full(app, "tom")
+    _send(tom, SHELF, uses=["view"])
+    _send(tom, GUARD, uses=["statistics"], system=_system("23.0.1"))
+    boss = _operator(app)
+    boss.follow_redirects = True
+    page = boss.get("/admin/statistics/consoles?field=firmware&op=eq&value=23.0.1").text
+    assert "<strong>lea<" in page and "<strong>tom<" not in page
+
+
 # -- the pages ---------------------------------------------------------------------------
+
+
+def test_the_pages_with_filters(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    _fleet(app)
+    boss = _operator(app)
+    boss.follow_redirects = True
+    for path in ("/admin/statistics", "/admin/statistics/consoles"):
+        answer = boss.get(f"{path}?days=7&field=firmware&op=lt&value=10.0", follow_redirects=False)
+        assert answer.status_code == 303 and answer.headers["location"].startswith(f"{path}?days=7&filter=")
+        page = boss.get(answer.headers["location"]).text
+        assert "Firmware &lt; 10.0" in page and "1 of 3 consoles" in page and "1 did not say what is asked" in page
+        page = boss.get(f"{path}?field=firmware&op=lt&value=%3Cb%3E").text
+        assert "This filter cannot be read" in page and "<b>" not in page
+        page = boss.get(f"{path}?field=firmware&op=gt&value=99").text
+        assert "No console answers these filters." in page and "0 of 3 consoles" in page
+        page = boss.get(f"{path}?field=model&op=contains&value=%3Cb%3E").text
+        assert "&lt;b&gt;" in page and "<b>" not in page
+        assert "here is the usual view" in boss.get(f"{path}?filter=%7B").text
+    page = boss.get("/admin/statistics?field=firmware&op=lt&value=10.0").text
+    assert "they cannot be filtered" in page and 'class="plot"' not in page
+    assert not re.search(r"\b(lea|tom)\b", page), "the page of the whole names nobody"
+
+
+def test_a_figure_of_another_day_leads_nowhere(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    _send(_full(app), uses=BOTH, system=SYSTEM)
+    day = datetime.now(UTC).date() - timedelta(days=3)
+    app.state.runtime.counts.write(day, _said(1, v23_0_1=1))
+    boss = _operator(app)
+    boss.follow_redirects = True
+    assert "consoles?filter=" in boss.get("/admin/statistics").text
+    page = boss.get(f"/admin/statistics?from={day}&to={day}").text
+    assert "23.0.1" in page and "consoles?from" in page and "filter=" not in page
 
 
 def test_the_pages(tmp_path: Path) -> None:

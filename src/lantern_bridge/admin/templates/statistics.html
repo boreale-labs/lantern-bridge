@@ -2,23 +2,25 @@
 {% block title %}{{ _("Statistics") }}{% endblock %}
 {% macro change(row) %}{% if row.change is not none %} <span class="change" title="{{ _('{count} before', count=row.before) }}">{% if row.change > 0 %}+{{ row.change }}{% elif row.change < 0 %}−{{ -row.change }}{% else %}={% endif %}</span>{% endif %}{% endmacro %}
 {% macro says(band) %}{% if band.kind == "unknown" %}{{ _("not known") }}{% elif band.kind == "newest" %}{{ _("{version} (the newest here)", version=band.high) }}{% elif band.kind == "older" %}{{ _("{version} and before", version=band.high) }}{% elif band.low == band.high %}{{ band.low }}{% else %}{{ _("{low} to {high}", low=band.low, high=band.high) }}{% endif %}{% endmacro %}
+{% macro named(row, text) %}{% set to = lead(row) %}{% if to %}<a href="/admin/statistics/consoles{{ to }}">{{ text }}</a>{% else %}{{ text }}{% endif %}{% endmacro %}
+{% macro tile(row, text) %}{% set to = lead(row) %}{% if to %}<a class="tile" href="/admin/statistics/consoles{{ to }}">{% else %}<div class="tile">{% endif %}<span class="n">{{ row.count }}</span><span class="what">{{ text }}{{ change(row) }}</span>{% if to %}</a>{% else %}</div>{% endif %}{% endmacro %}
 {% macro card(title, rows, most) %}<section class="card share">
   <h2>{{ title }}</h2>
   {% if rows %}<ul>
-    {% for r in rows %}<li><span class="name">{% if r.others %}{{ _("{count} others", count=r.others) }}{% elif r.name or r.version %}{{ (r.name ~ " " ~ r.version) | trim }}{% else %}<span class="dim">{{ _("not known") }}</span>{% endif %}{% if r.newest %} <span class="pill ok">{{ _("newest") }}</span>{% endif %}</span><progress max="{{ most or 1 }}" value="{{ r.count }}" aria-hidden="true"></progress><span class="figure">{{ r.count }}{{ change(r) }}</span></li>
+    {% for r in rows %}<li><span class="name">{% if r.others %}{{ _("{count} others", count=r.others) }}{% elif r.name or r.version %}{{ named(r, (r.name ~ " " ~ r.version) | trim) }}{% else %}<span class="dim">{{ _("not known") }}</span>{% endif %}{% if r.newest %} <span class="pill ok">{{ _("newest") }}</span>{% endif %}</span><progress max="{{ most or 1 }}" value="{{ r.count }}" aria-hidden="true"></progress><span class="figure">{{ r.count }}{{ change(r) }}</span></li>
     {% endfor %}
   </ul>{% else %}<p class="dim">{{ _("Not known, no app says it.") }}</p>{% endif %}
 </section>{% endmacro %}
 {% block body %}
 {% include "_statistics.html" %}
-<section class="card viewbar" aria-label="{{ _('Period') }}">
-  <div class="chips"><span class="dim small">{{ _("Period") }}</span>
+<section class="card viewbar" aria-label="{{ _('Period and filters') }}">
+  {% if not view.rule %}<div class="chips"><span class="dim small">{{ _("Period") }}</span>
     {% for n in periods %}<a href="/admin/statistics{{ view.query(days=n) }}"{% if view.days == n %} aria-current="true"{% endif %}>{{ _("{count} days", count=n) }}</a>{% endfor %}
     <details{% if not view.days %} open{% endif %}><summary>{{ _("Between two dates") }}</summary>
       <form method="get" action="/admin/statistics" class="row">
         <label>{{ _("First day") }} <input type="date" name="from" min="{{ oldest }}" max="{{ today }}" value="{{ view.first }}" required></label>
         <label>{{ _("Last day") }} <input type="date" name="to" min="{{ oldest }}" max="{{ today }}" value="{{ view.last }}" required></label>
-        {% if view.compare %}<input type="hidden" name="compare" value="1">{% endif %}
+        {% for name, value in view.asked(page=1).items() if name not in ("days", "from", "to") %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
         <button class="small">{{ _("Show") }}</button>
       </form>
     </details>
@@ -27,19 +29,27 @@
   <p class="muted small">{{ _("From {first} to {last}, both included, by UTC day.", first=view.first, last=view.last) }}
     {% if all.since and all.since > view.first %}{{ _("The counts begin on {day}.", day=all.since) }}{% endif %}
     {% if all.since and not all.comparable %}{{ _("There is nothing to compare with: the period before is not counted whole.") }}{% endif %}
-    {% if all.earlier %}{{ _("Compared with {day}.", day=all.earlier) }}{% endif %}</p>
+    {% if all.earlier %}{{ _("Compared with {day}.", day=all.earlier) }}{% endif %}</p>{% endif %}
+  {% set kept, counted, unknown = all.consoles.count if all.consoles else 0, all.total, all.unknown %}{% include "_statistics_filters.html" %}
 </section>
-{% if not all.day %}<p class="empty card">{{ _("Nothing was counted over this period.") }}</p>
+{% if view.rule and not on %}
+{% elif view.rule and not all.consoles.count %}<p class="empty card">{{ _("No console answers these filters.") }}</p>
+{% elif not all.day %}<p class="empty card">{{ _("Nothing was counted over this period.") }}</p>
 {% elif not all.consoles.count and not all.bars | selectattr("total") | list %}<p class="empty card">{{ _("No console is counted yet. An app that can asks its user once, on the console: nothing is sent before they agree.") }}</p>
 {% else %}
 <h2>{{ _("On {day}", day=all.day) }}</h2>
 <div class="cards">
-  <div class="tile"><span class="n">{{ all.consoles.count }}</span><span class="what">{{ _("consoles counted") }}{{ change(all.consoles) }}{% if all.day == today %}<br><span class="dim small">{{ _("{count} devices are paired", count=paired) }}</span>{% endif %}</span></div>
-  {% if all.newest %}<div class="tile"><span class="n">{{ all.newest.count }}</span><span class="what">{{ _("on firmware {version}, the newest seen here", version=all.newest.version) }}{{ change(all.newest) }}</span></div>{% endif %}
-  {% if all.custom %}<div class="tile"><span class="n">{{ all.custom.count }}</span><span class="what">{{ _("on {name} {version}, the newest seen here", name=all.custom.name, version=all.custom.version) }}{{ change(all.custom) }}</span></div>{% endif %}
-  <div class="tile"><span class="n">{{ all.stale.count }}</span><span class="what">{{ _("without news for 30 days, counted all the same") }}{{ change(all.stale) }}</span></div>
+  {% if view.rule %}<a class="tile" href="/admin/statistics/consoles{{ view.query() }}"><span class="n">{{ all.consoles.count }}</span><span class="what">{{ _("consoles, of the {total} counted", total=all.total) }}</span></a>
+  {% else %}<div class="tile"><span class="n">{{ all.consoles.count }}</span><span class="what">{{ _("consoles counted") }}{{ change(all.consoles) }}{% if all.day == today %}<br><span class="dim small">{{ _("{count} devices are paired", count=paired) }}</span>{% endif %}</span></div>{% endif %}
+  {% if all.newest %}{{ tile(all.newest, _("on firmware {version}, the newest seen here", version=all.newest.version)) }}{% endif %}
+  {% if all.custom %}{{ tile(all.custom, _("on {name} {version}, the newest seen here", name=all.custom.name, version=all.custom.version)) }}{% endif %}
+  {{ tile(all.stale, _("without news for 30 days, counted all the same")) }}
 </div>
-<section class="card overtime">
+{% if view.rule %}<section class="card overtime">
+  <h2>{{ _("Over time") }}</h2>
+  <p>{{ _("The days are counted without a name, so they cannot be filtered: these figures are those of today.") }} <a href="/admin/statistics{{ view.query(rule=none) }}">{{ _("See every console over time") }}</a></p>
+</section>
+{% else %}<section class="card overtime">
   <h2>{{ _("Firmware, week by week") if all.weekly else _("Firmware, day by day") }}</h2>
   <ul class="legend">{% for b in all.bands | reverse %}<li><span class="swatch {{ b.kind }}" aria-hidden="true"></span>{{ says(b) }}</li>{% endfor %}{% if all.gaps %}<li><span class="swatch gap" aria-hidden="true"></span>{{ _("not counted") }}</li>{% endif %}</ul>
   <div class="plot" aria-hidden="true">
@@ -59,7 +69,7 @@
       {% endfor %}</tbody>
     </table></div>
   </details>
-</section>
+</section>{% endif %}
 <div class="shares">
   {{ card(_("Firmware"), all.firmware, all.consoles.count) }}
   {{ card(_("Modified system"), all.customs, all.consoles.count) }}

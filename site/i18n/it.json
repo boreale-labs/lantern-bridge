@@ -144,7 +144,7 @@
   "acc_tel_t": "Ciò che dicono le console, con il consenso",
   "acc_tel_x": "Una console può dire al suo server il sistema, i giochi, gli homebrew e il tempo di gioco. L'app chiede prima, e la persona vede, interrompe e cancella ciò che è stato inviato. Se lo sceglie, il suo server conserva anche la cronologia delle modifiche.",
   "acc_stat_t": "Statistiche senza nomi",
-  "acc_stat_x": "Veda quali sistemi, modelli e app hanno le sue console, giorno per giorno, e confronti due periodi. Si contano solo le console per cui la persona ha accettato, e restano solo numeri.",
+  "acc_stat_x": "Veda quali sistemi, modelli e app hanno le sue console, giorno per giorno, confronti due periodi e trovi con i filtri le console dietro ogni cifra. Si contano solo le console per cui la persona ha accettato, e restano solo numeri.",
   "acc_consoles_t": "Una pagina per ogni console",
   "acc_consoles_x": "Dalle un nome, toglile dei diritti, dalle un limite di età proprio, sospendila per un po' o revocala. Quando una console si accoppia, confronta l'impronta della sua chiave con quella mostrata dalla console prima di approvare.",
   "acc_signin_t": "Il tuo accesso",
