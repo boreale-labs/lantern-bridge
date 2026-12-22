@@ -448,19 +448,25 @@ primeira leitura e pelo primeiro pareamento. Depois:
   período (7, 30 ou 90 dias, ou duas datas), comparado com o período anterior
   se você pedir. *Consoles* os mostra um a um, ordenados pela coluna que você
   escolher, se a pessoa também aceitou que fossem vistos; dos outros, a página
-  só diz quantos são. Os filtros restringem as duas páginas: um modelo, uma
-  versão do sistema ou de um app, um jogo instalado ou não, há quanto tempo um
-  console deu notícias. Cada número de hoje abre os consoles que estão por
-  trás. Um filtro avalia o que cada console disse por último, e um console que
-  não disse nunca é escolhido; a página diz quantos são. As contagens dos dias
+  só diz quantos são. *Jogos e homebrew* diz quantos consoles têm cada jogo e
+  cada homebrew, e quantos têm uma versão mais antiga do que a mais recente: a
+  deste servidor ou, para um jogo que ele não tem, a que o Atlas conhece.
+  Também mostra, dia a dia, quantos consoles tinham algo desatualizado. Um
+  homebrew só é comparado se este servidor o oferecer com o mesmo
+  identificador. Os filtros restringem essas páginas: um modelo, uma versão do
+  sistema ou de um app, um jogo instalado ou não, há quanto tempo um console
+  deu notícias. Cada número de hoje abre os consoles que estão por trás. Um
+  filtro avalia o que cada console disse por último, e um console que não
+  disse nunca é escolhido; a página diz quantos são. As contagens dos dias
   passados não nomeiam ninguém, então não podem ser filtradas: com um filtro,
   a página mostra o dia de hoje, sem gráfico. O endereço de uma página contém
-  o período, os filtros e a ordem, então você pode guardá-lo. Uma vez por dia, a ponte anota quantos consoles
-  tinham o quê, por dia UTC e sem nenhum nome. Essas contagens ficam 400 dias,
-  mesmo quando uma pessoa para ou apaga a própria telemetria, e a página dela
-  diz isso. Em um grupo pequeno, ainda dá para adivinhar de quem é um console.
-  Um dia que a ponte não contou aparece como uma lacuna, nunca como zero.
-  Ficam em `statistics.sqlite3`, que o backup da ponte contém.
+  o período, os filtros e a ordem, então você pode guardá-lo. Uma vez por dia,
+  a ponte anota quantos consoles tinham o quê, por dia UTC e sem nenhum nome.
+  Essas contagens ficam 400 dias, mesmo quando uma pessoa para ou apaga a
+  própria telemetria, e a página dela diz isso. Em um grupo pequeno, ainda dá
+  para adivinhar de quem é um console. Um dia que a ponte não contou aparece
+  como uma lacuna, nunca como zero. Ficam em `statistics.sqlite3`, que o
+  backup da ponte contém.
 - **Tempo de jogo.** *Estatísticas › Tempo de jogo* soma o tempo jogado por
   semana, por jogo e por console, nos consoles cuja pessoa aceitou
   compartilhá-lo e que fosse contado. Um console não diz quem jogou, nem o dia

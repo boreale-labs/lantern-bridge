@@ -1,0 +1,17 @@
+{# The period of a page of statistics: `view`, `where` (its path) and `all`, which says what was counted since when. With a filter there is none to choose. #}
+{% if not view.rule %}<div class="chips"><span class="dim small">{{ _("Period") }}</span>
+  {% for n in periods %}<a href="{{ where }}{{ view.query(days=n) }}"{% if view.days == n %} aria-current="true"{% endif %}>{{ _("{count} days", count=n) }}</a>{% endfor %}
+  <details{% if not view.days %} open{% endif %}><summary>{{ _("Between two dates") }}</summary>
+    <form method="get" action="{{ where }}" class="row">
+      <label>{{ _("First day") }} <input type="date" name="from" min="{{ oldest }}" max="{{ today }}" value="{{ view.first }}" required></label>
+      <label>{{ _("Last day") }} <input type="date" name="to" min="{{ oldest }}" max="{{ today }}" value="{{ view.last }}" required></label>
+      {% for name, value in view.asked(page=1).items() if name not in ("days", "from", "to") %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+      <button class="small">{{ _("Show") }}</button>
+    </form>
+  </details>
+  {% if all.comparable %}<a href="{{ where }}{{ view.query(compare=not view.compare) }}"{% if view.compare %} aria-current="true"{% endif %}>{{ _("Compare with the period before") }}</a>{% endif %}
+</div>
+<p class="muted small">{{ _("From {first} to {last}, both included, by UTC day.", first=view.first, last=view.last) }}
+  {% if all.since and all.since > view.first %}{{ _("The counts begin on {day}.", day=all.since) }}{% endif %}
+  {% if all.since and not all.comparable %}{{ _("There is nothing to compare with: the period before is not counted whole.") }}{% endif %}
+  {% if all.earlier %}{{ _("Compared with {day}.", day=all.earlier) }}{% endif %}</p>{% endif %}
