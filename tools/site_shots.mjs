@@ -12,6 +12,7 @@ const PASSWORD = "correct horse battery staple";
 const PAGES = [
   ["overview", ""], ["library", "library"], ["sources", "sources"], ["activity", "activity", "The last days"], ["events", "events"], ["config", "config"],
   ["accounts", "accounts"], ["console", null], ["operators", "operators"], ["statistics", "statistics?days=90", "Firmware, week by week"],
+  ["play", "statistics/play?compare=1", "Play time by week"],
 ];
 // The same pages on a phone (390 px wide, twice the pixels): the strip of the site shows them narrower than the others.
 const PHONE_PAGES = [["phone-overview", ""], ["phone-library", "library"]];

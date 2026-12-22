@@ -345,6 +345,22 @@ def telemetry(app) -> None:  # type: ignore[no-untyped-def]
     records.now = lambda: datetime.now(UTC)
 
 
+def club_play(number: int, sent: datetime) -> dict[str, object]:
+    """Twelve weeks of a member of the club, the last one under way when it was sent."""
+    weeks = []
+    for back in range(11, -1, -1):
+        year, week, _ = (sent - timedelta(weeks=back)).isocalendar()
+        weeks.append(f"{year}-W{week:02d}")
+    titles = []
+    for game in range(1, 11):
+        if (game + number) % 3 == 0:
+            continue
+        minutes = {w: (game * 37 + number * 53 + at * 71) % (420 - 30 * game) for at, w in enumerate(weeks)}
+        minutes[weeks[-1]] //= 4
+        titles.append({"title_id": f"0100ABCD{game:04X}0000", "weeks": {w: n for w, n in minutes.items() if n}})
+    return {"first_week": weeks[0], "last_week": weeks[-1], "partial": [weeks[-1]], "titles": titles}
+
+
 def fleet(app) -> None:  # type: ignore[no-untyped-def]
     """What the bridge would have counted since eleven weeks, for a shelf that a small club shares."""
     lantern, today = app.state.admin_pages.lantern, datetime.now(UTC).date()
@@ -394,6 +410,8 @@ def fleet(app) -> None:  # type: ignore[no-untyped-def]
         ]
         document = {"schema": 1, "consent": new_uid(), "uses": ["view", "statistics"], "refused": [], "apps": apps}
         document |= {"app": {"name": name, "version": version}, "system": system}
+        if user != "rosa":  # she kept the time played to herself
+            document["play"] = club_play(number, datetime.now(UTC) - timedelta(days=41 if user == "hugo" else 0))
         app.state.accounts.issue(user, device, app.state.accounts.user(user).scopes)
         (held,) = app.state.accounts.devices(user)
         lantern.telemetry.put(

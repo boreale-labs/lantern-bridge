@@ -46,6 +46,7 @@ from lantern.server.accounts import parse_time, typed_code
 from lantern.server.http import ProblemError, ServerResponse
 from lantern.server.pairing import Limiter
 from lantern.spki import short
+from lantern.telemetry import week_of
 from markupsafe import Markup
 from starlette.background import BackgroundTask
 
@@ -60,6 +61,7 @@ from lantern_bridge import (
     console_history,
     fleet,
     health,
+    play_time,
     releases,
     selfcheck,
     telemetry,
@@ -4030,6 +4032,39 @@ def mount(app: FastAPI, admin: Admin) -> None:
             paired=len(accounts.devices()) if accounts else 0,
         )
 
+    @router.get("/statistics/play")
+    async def statistics_play(request: Request) -> Response:
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        now = datetime.now(UTC)
+        read = statistics_view(request, "/statistics/play", now)
+        if isinstance(read, Response):
+            return read
+        view, error = read
+        records = admin.lantern.telemetry if admin.config.telemetry.enabled else None
+        counted = fleet.units(records, "statistics", now) if records is not None else []
+        seen = fleet.units(records, "view", now) if records is not None else []
+        shelf = telemetry.Shelf(admin.runtime.projection, ())
+        return admin.page(
+            request,
+            "statistics_play.html",
+            session,
+            active="statistics",
+            tab="play",
+            where="/admin/statistics/play",
+            on=records is not None,
+            view=view,
+            error=error,
+            choices=fleet.choices(view.rule, counted, shelf.title),
+            all=play_time.played(view, counted, seen, now),
+            title=shelf.title,
+            periods=fleet.WEEKS,
+            shown=play_time.TOP,
+            mondays=fleet.play_weeks(now.date()),
+            week_of=week_of,
+        )
+
     @router.get("/statistics/consoles")
     async def statistics_consoles(request: Request) -> Response:
         session, _, refused = await authed(request)
@@ -4042,6 +4077,11 @@ def mount(app: FastAPI, admin: Admin) -> None:
         view, error = read
         records = admin.lantern.telemetry if admin.config.telemetry.enabled else None
         units = fleet.units(records, "statistics", now) if records is not None else []
+        weeks = play_time.span(view, now.date())
+
+        def minutes(unit: fleet.Unit) -> int | None:
+            return play_time.minutes(unit, weeks)
+
         return admin.page(
             request,
             "statistics_consoles.html",
@@ -4054,7 +4094,10 @@ def mount(app: FastAPI, admin: Admin) -> None:
             error=error,
             choices=fleet.choices(view.rule, units, telemetry.Shelf(admin.runtime.projection, ()).title),
             counted=len(units),
-            list=fleet.listing(records, view, now) if records is not None else None,
+            list=fleet.listing(records, view, now, minutes) if records is not None else None,
+            minutes=minutes,
+            weeks=weeks,
+            week=timedelta(days=6),
         )
 
     @router.get("/messages/with/{account}")

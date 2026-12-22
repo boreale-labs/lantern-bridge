@@ -547,5 +547,19 @@
  "No console answers these filters.": "Nenhum console responde a estes filtros.",
  "consoles, of the {total} counted": "consoles, dos {total} contados",
  "The days are counted without a name, so they cannot be filtered: these figures are those of today.": "Os dias são contados sem nenhum nome, então não podem ser filtrados: estes números são os de hoje.",
- "See every console over time": "Ver todos os consoles ao longo do tempo"
+ "See every console over time": "Ver todos os consoles ao longo do tempo",
+ "The time played by game and by week, on the consoles whose user agreed to share it and to be counted. Never who played, which day or at what hour.": "O tempo jogado por jogo e por semana, nos consoles cuja pessoa aceitou compartilhá-lo e que fosse contado. Nunca quem jogou, em que dia ou a que horas.",
+ "From {first} to {last}, by whole weeks: a console says neither the day nor the hour.": "De {first} a {last}, por semanas inteiras: um console não diz nem o dia nem a hora.",
+ "Compared over the consoles that cover both periods whole: {count}.": "Comparado nos consoles que cobrem os dois períodos por inteiro: {count}.",
+ "There is nothing to compare with: no console covers this period and the one before whole.": "Não há nada com que comparar: nenhum console cobre por inteiro este período e o anterior.",
+ "No console says what was played over this period.": "Nenhum console diz o que foi jogado neste período.",
+ "per console and per week": "por console e por semana",
+ "Each week by its Monday. A week that fewer consoles cover, or cover in part, is lower for that reason alone.": "Cada semana é indicada pela sua segunda-feira. Uma semana que menos consoles cobrem, ou cobrem em parte, é mais baixa só por isso.",
+ "By console": "Por console",
+ "Nothing was played.": "Nada foi jogado.",
+ "See every console": "Ver todos os consoles",
+ "Consoles left out, for they do not share the time played: {count}.": "Consoles deixados de fora, porque não compartilham o tempo de jogo: {count}.",
+ "Consoles left out, without news of this period: {count}.": "Consoles deixados de fora, sem notícias deste período: {count}.",
+ "Consoles counted for what is known, a week being covered in part: {count}.": "Consoles contados pelo que se sabe, com uma semana coberta só em parte: {count}.",
+ "Consoles: {count}": "Consoles: {count}"
 }

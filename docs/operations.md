@@ -434,6 +434,19 @@ and its first pairing. Then:
   whose console it is. A day the bridge did not count is shown as a gap, never
   as zero. They are in `statistics.sqlite3`, which the bridge's own backup
   does hold.
+- **Play time.** *Statistics › Play time* adds up the time played, by week, by
+  game and by console, for the consoles whose user agreed to share it and to be
+  counted. A console says neither who played, nor the day, nor the hour, so a
+  period is made of whole weeks, Monday to Sunday: the last week or the last 4
+  that are over, the 12 a console sends (with the one under way), or the weeks
+  between two you pick. A week a console does not cover is not known: it is
+  left out and shown as a gap when no console covers it, never as zero. The
+  page says how many consoles are left out, and why. A comparison with the
+  period before is between the same consoles, those that cover both whole. The
+  filters are those of the other pages, and only consoles whose user agreed to
+  be seen are named. *Consoles* has the time played over the same weeks as a
+  column. Nothing more is kept: when a person stops sharing it, it is gone from
+  here at once.
 - **Settings.** `[telemetry]` holds `enabled`, `sections` (`system`, `apps`,
   `homebrew`, `play`: the bridge asks for nothing else, and a part you take
   out is erased for every console) and `days` (180 by default, 30 to 366: what

@@ -461,6 +461,20 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   grupo pequeno, ainda se pode adivinhar de quem é uma consola. Um dia que a
   ponte não contou aparece como uma falha, nunca como zero. Estão em
   `statistics.sqlite3`, que a cópia de segurança da ponte contém.
+- **Tempo de jogo.** *Estatísticas › Tempo de jogo* soma o tempo jogado por
+  semana, por jogo e por consola, nas consolas cuja pessoa aceitou partilhá-lo
+  e que fosse contado. Uma consola não diz quem jogou, nem o dia nem a hora,
+  por isso um período é feito de semanas inteiras, de segunda-feira a domingo:
+  a última ou as 4 últimas terminadas, as 12 que uma consola envia (com a que
+  está em curso) ou as semanas entre duas que escolher. Uma semana que uma
+  consola não cobre não é conhecida: fica de fora e aparece como uma falha se
+  nenhuma consola a cobrir, nunca como zero. A página diz quantas consolas
+  ficam de fora e porquê. A comparação com o período anterior faz-se entre as
+  mesmas consolas, as que cobrem os dois por inteiro. Os filtros são os das
+  outras páginas, e só são nomeadas as consolas cuja pessoa aceitou que fossem
+  vistas. *Consolas* tem uma coluna com o tempo jogado nessas mesmas semanas.
+  Nada mais é guardado: quando uma pessoa deixa de o partilhar, desaparece
+  daqui de imediato.
 - **Definições.** `[telemetry]` contém `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`: a ponte não pede mais nada, e uma parte retirada
   é apagada para todas as consolas) e `days` (180 por predefinição, de 30 a
