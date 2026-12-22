@@ -13,13 +13,13 @@
   const FILES = [
     { id: 'a_Fr0sT1', tid: '0100ABCD00010000', app: '0100ABCD00010000', type: 'base', code: 0, version: '1.0.0', name: 'Frostline Tales', size: 5368709120, format: 'xci', sha: '156e32f78e91b392bef501d0a30959ba4ccd498d9dacdbf29a5848fe80e1ff6b', in: ['folders', 'tinfoil', 'ownfoil'] },
     { id: 'a_Fr0sT2', tid: '0100ABCD00010000', app: '0100ABCD00010800', type: 'update', code: 196608, version: '1.3.0', name: 'Frostline Tales', size: 734003200, format: 'nsz', sha: '03f2b8d16a6ea16b515cd594c51748bcf94cb3036234bfe06316a9afc459df31', in: ['tinfoil', 'ownfoil'] },
-    { id: 'a_M0ss01', tid: '0100ABCD00020000', app: '0100ABCD00020000', type: 'base', code: 0, version: '1.0.0', name: 'Moss & Ember', size: 2147483648, format: 'nsp', sha: '2b54b5982173b18ee94fa6179ed975d9cce4ca75758521e004f24718f097cad2', in: ['folders', 'aerofoil'] },
+    { id: 'a_M0ss01', tid: '0100ABCD00020000', app: '0100ABCD00020000', type: 'base', code: 0, version: '1.0.0', name: 'Moss & Ember', size: 2147483648, format: 'nsp', sha: '2b54b5982173b18ee94fa6179ed975d9cce4ca75758521e004f24718f097cad2', in: ['folders', 'aerofoil', 'romm'] },
     { id: 'a_M0ss02', tid: '0100ABCD00020000', app: '0100ABCD00020800', type: 'update', code: 65536, version: '1.1.0', name: 'Moss & Ember', size: 268435456, format: 'nsp', sha: '12137ccaf7d0d63299732c4636ecc0692170c61938b7a1514161beed7803613b', in: ['aerofoil'] },
-    { id: 'a_C1nd01', tid: '0100ABCD00030000', app: '0100ABCD00030000', type: 'base', code: 0, version: '1.2.0', name: 'Cinder Harbor', size: 3221225472, format: 'xci', sha: '0a3eecb79bd1f2354e1ca0eca3bc6474725f98ebf06b777c96fea25367d43358', in: ['tinfoil'] },
+    { id: 'a_C1nd01', tid: '0100ABCD00030000', app: '0100ABCD00030000', type: 'base', code: 0, version: '1.2.0', name: 'Cinder Harbor', size: 3221225472, format: 'xci', sha: '0a3eecb79bd1f2354e1ca0eca3bc6474725f98ebf06b777c96fea25367d43358', in: ['tinfoil', 'romm'] },
     { id: 'a_Pp3r01', tid: '0100ABCD00040000', app: '0100ABCD00040000', type: 'base', code: 0, version: '1.0.1', name: 'Paper Comet', size: 1610612736, format: 'nsp', sha: 'ddb1a0f5fd72ac7f975f9dc616daa7fad19ec8b9367ca556e6562feaf2805dd0', in: ['ownfoil', 'aerofoil'] },
     { id: 'a_T1d3p1', tid: '0100ABCD00050000', app: '0100ABCD00050000', type: 'base', code: 0, version: '1.0.0', name: 'Tidepool Racers', size: 4294967296, format: 'xci', sha: 'ee9ce192bdfea2403e806d5719b299483afe182fdafe52a01b240c11017f9e25', in: ['folders'] },
   ];
-  const SOURCES = ['folders', 'tinfoil', 'ownfoil', 'aerofoil'];
+  const SOURCES = ['folders', 'tinfoil', 'ownfoil', 'aerofoil', 'romm'];
   const EXTRAS = { ownfoil: T.extraOwnfoil, aerofoil: T.extraAerofoil };
 
   const chosen = new Set(['folders', 'tinfoil']);

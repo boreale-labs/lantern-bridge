@@ -239,6 +239,26 @@ geaccepteerd. Elke keuze kun je op dezelfde pagina wijzigen. Een shop met een
 erkend certificaat werkt zoals voorheen, zonder dat je iets hoeft te beslissen.
 Deze regels zijn van de bridge zelf; de Lantern-specificatie behandelt ze niet.
 
+### Een RomM-server
+
+Als de bridge de bibliotheek van RomM alleen-lezen kan aankoppelen, voeg dan de
+map `roms/switch` daarvan toe: dat is het snelst en werkt ook als RomM uit
+staat. Voeg anders RomM zelf toe (5.0 of nieuwer):
+
+1. Maak in RomM een gebruiker voor de bridge aan, zonder de beheerdersrol, en
+   een API-token voor die gebruiker met twee rechten en niet meer: `roms.read`
+   en `platforms.read`.
+2. Zet het token in een omgevingsvariabele van de bridge en geef de naam van
+   die variabele op onder *Bronnen* (`token_env`). Het token zelf komt niet in
+   de configuratie en niet in een logboek.
+
+Bij de eerste lezing gaat de hele Switch-bibliotheek één keer door de bridge,
+met `remote_rate`, om de hashes te berekenen, en RomM noteert elk bestand als
+download in zijn eigen logboek. Staat RomM uit, dan werken de andere bronnen
+gewoon door en zijn de games ervan weer te downloaden zodra het terug is. In
+delen geknipte pakketten, archieven en homebrew worden overgeslagen:
+*Genegeerde bestanden* zegt per bestand waarom.
+
 ## 5. Updates
 
 Er is nog niets uitgebracht, dus een update is een nieuwere ontwikkelimage:

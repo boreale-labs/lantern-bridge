@@ -31,7 +31,7 @@ import paho.mqtt.client as paho
 from paho.mqtt.enums import CallbackAPIVersion
 
 from lantern_bridge import __version__, health
-from lantern_bridge.config import AerofoilSource, FolderSource, Mqtt, OwnfoilSource
+from lantern_bridge.config import Mqtt, kind_of
 from lantern_bridge.history import Event
 
 if TYPE_CHECKING:
@@ -47,10 +47,6 @@ ClientFactory = Callable[[str], Any]
 
 def _client(client_id: str) -> Any:
     return paho.Client(CallbackAPIVersion.VERSION2, client_id=client_id)
-
-
-def _kind(source: object) -> str:
-    return {FolderSource: "folder", OwnfoilSource: "ownfoil", AerofoilSource: "aerofoil"}.get(type(source), "tinfoil")
 
 
 def state(runtime: Runtime, now: float | None = None) -> dict[str, Any]:
@@ -79,7 +75,7 @@ def state(runtime: Runtime, now: float | None = None) -> dict[str, Any]:
         "sources": [
             {
                 "id": s.id,
-                "kind": _kind(s),
+                "kind": kind_of(s),
                 "up": bool(stats.sources.get(s.id) and stats.sources[s.id].reachable),
                 "degraded": bool(stats.sources.get(s.id) and stats.sources[s.id].degraded),
                 "latency": stats.sources[s.id].latency if s.id in stats.sources else None,

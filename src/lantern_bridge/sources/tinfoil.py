@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import unquote, urljoin, urlsplit
@@ -62,6 +62,16 @@ class Listed:
     url: str
     name: str
     size: int
+
+
+@dataclass(frozen=True, slots=True)
+class LeftOut:
+    """A file the shop holds and the library leaves out: its path, its size and why (`id`, `parts`, `archive`,
+    `homebrew` or `missing`)."""
+
+    path: str
+    size: int
+    why: str
 
 
 def origin(url: str) -> tuple[str, str, int]:
@@ -167,6 +177,12 @@ def index_path(listed: Listed) -> str:
 class Shop:
     """One Tinfoil shop. `client` is injectable for tests; redirects are followed here, not by httpx."""
 
+    #: What the last read said of the server, for a kind that tells: its version, whether it is older than the bridge
+    #: is meant for, and the files the library leaves out.
+    version: str | None = None
+    outdated: bool = False
+    left_out: Sequence[LeftOut] = ()
+
     def __init__(
         self,
         url: str,
@@ -196,6 +212,14 @@ class Shop:
         parts = urlsplit(self.url)
         return f"{parts.scheme}://{parts.netloc.rsplit('@', 1)[-1]}/{path.rsplit('#', 1)[0]}"
 
+    def refused(self, status: int) -> UpstreamError:
+        """The error for an answer that is not the one asked for."""
+        return UpstreamError(f"the shop answered {status}")
+
+    def check(self, path: str, reply: httpx.Response) -> None:
+        """Looks at the answer for a file before its first byte is passed on (UpstreamError when it is not the
+        file); a shop whose addresses are the files' own has nothing to look at."""
+
     def close(self) -> None:
         if self._owns:
             self._client.close()
@@ -219,7 +243,7 @@ class Shop:
                         url = urljoin(url, reply.headers.get("location", ""))
                         continue
                     if reply.status_code != 200:
-                        raise UpstreamError(f"the shop answered {reply.status_code}")
+                        raise self.refused(reply.status_code)
                     received = bytearray()
                     for chunk in reply.iter_bytes():
                         received += chunk
@@ -250,7 +274,8 @@ class Shop:
                         continue
                     wanted = 206 if headers else 200
                     if reply.status_code != wanted and not (wanted == 206 and reply.status_code == 200 and first == 0):
-                        raise UpstreamError(f"the shop answered {reply.status_code}")
+                        raise self.refused(reply.status_code)
+                    self.check(path, reply)
                     left = length
                     for piece in reply.iter_bytes(1 << 20):
                         chunk = piece if left is None else piece[:left]

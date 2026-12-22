@@ -8,7 +8,7 @@
   if (!root) return;
   const form = root.querySelector('form');
   const [composeBox, configBox] = root.querySelectorAll('.gen-out code');
-  const SHOPS = ['tinfoil', 'ownfoil', 'aerofoil'];
+  const SHOPS = ['tinfoil', 'ownfoil', 'aerofoil', 'romm'];
 
   const value = (name) => form.elements[name].value.trim();
   const quote = (text) => JSON.stringify(text);
@@ -23,7 +23,9 @@
     const shops = SHOPS.filter((s) => form.elements['use-' + s].checked && value('url-' + s));
     for (const shop of SHOPS) root.querySelector('[data-shop="' + shop + '"] .gen-more').hidden = !form.elements['use-' + shop].checked;
 
-    const secrets = shops.filter((s) => value('user-' + s)).map((s) => s.toUpperCase() + '_PASSWORD');
+    // RomM takes a token, always; the others a user and a password, if they ask for one.
+    const secret = (s) => (s === 'romm' ? 'ROMM_TOKEN' : value('user-' + s) ? s.toUpperCase() + '_PASSWORD' : null);
+    const secrets = shops.map(secret).filter(Boolean);
     const compose = [
       'services:',
       '  lantern-bridge:',
@@ -42,7 +44,8 @@
     if (games) config.push('', '[[sources]]', 'id = "games"', 'kind = "folder"', 'path = "/games"');
     for (const shop of shops) {
       config.push('', '[[sources]]', 'id = ' + quote(shop), 'kind = ' + quote(shop), 'url = ' + quote(value('url-' + shop)));
-      if (value('user-' + shop)) config.push('user = ' + quote(value('user-' + shop)), 'password_env = ' + quote(shop.toUpperCase() + '_PASSWORD'));
+      if (shop === 'romm') config.push('token_env = ' + quote(secret(shop)));
+      else if (secret(shop)) config.push('user = ' + quote(value('user-' + shop)), 'password_env = ' + quote(secret(shop)));
     }
     configBox.textContent = config.join('\n') + '\n';
   }

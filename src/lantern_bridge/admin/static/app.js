@@ -433,21 +433,17 @@
   const here = document.querySelector("nav a[aria-current]");
   if (here && here.scrollIntoView) here.scrollIntoView({ block: "nearest", inline: "center" });
 
-  // -- "Add a source": a folder has no shop user or password --------------------------------------------
+  // -- "Add a source": each kind has its own fields ------------------------------------------------------
   const kind = document.querySelector("select[data-kind]");
   if (kind) {
     const where = kind.form.elements.where;
     const adjust = () => {
-      const shop = kind.value !== "folder";
-      for (const el of kind.form.querySelectorAll("[data-shop-only]")) {
-        el.hidden = !shop;
-        for (const input of el.querySelectorAll("input")) input.disabled = !shop;
+      for (const el of kind.form.querySelectorAll("[data-only]")) {
+        const off = !el.dataset.only.split(" ").includes(kind.value);
+        el.hidden = off;
+        for (const input of el.querySelectorAll("input")) input.disabled = off;
       }
-      for (const el of kind.form.querySelectorAll("[data-folder-only]")) {
-        el.hidden = shop;
-        for (const input of el.querySelectorAll("input")) input.disabled = shop;
-      }
-      where.placeholder = shop ? where.dataset.phShop : where.dataset.phFolder;
+      where.placeholder = { folder: where.dataset.phFolder, romm: where.dataset.phRomm }[kind.value] || where.dataset.phShop;
     };
     kind.addEventListener("change", adjust);
     adjust();

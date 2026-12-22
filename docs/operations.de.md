@@ -249,6 +249,27 @@ anerkanntem Zertifikat funktioniert wie bisher, ohne dass Sie etwas entscheiden
 müssen. Diese Regeln gehören zur Bridge; die Lantern-Spezifikation behandelt sie
 nicht.
 
+### Ein RomM-Server
+
+Wenn die Bridge die Bibliothek von RomM schreibgeschützt einbinden kann, fügen
+Sie ihr `roms/switch` als Ordner hinzu: Das ist am schnellsten und funktioniert
+auch bei ausgeschaltetem RomM. Andernfalls fügen Sie RomM selbst hinzu (ab
+5.0):
+
+1. Legen Sie in RomM einen Benutzer für die Bridge an, ohne Administratorrolle,
+   und erstellen Sie für ihn ein API-Token mit genau zwei Rechten: `roms.read`
+   und `platforms.read`.
+2. Legen Sie das Token in einer Umgebungsvariablen der Bridge ab und geben Sie
+   den Namen dieser Variablen unter *Quellen* an (`token_env`). Das Token
+   selbst steht weder in der Konfiguration noch in einem Protokoll.
+
+Beim ersten Lesen läuft die gesamte Switch-Bibliothek einmal durch die Bridge,
+mit `remote_rate`, um die Prüfsummen zu berechnen, und RomM vermerkt jede Datei
+in seinem eigenen Protokoll als Download. Ist RomM ausgeschaltet, arbeiten die
+anderen Quellen normal weiter, und seine Spiele lassen sich wieder laden,
+sobald es zurück ist. In Teile zerlegte Pakete, Archive und Homebrew werden
+ausgelassen: *Ignorierte Dateien* nennt jeweils den Grund.
+
 ## 5. Updates
 
 Noch ist nichts veröffentlicht, ein Update ist also ein neueres

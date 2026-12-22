@@ -117,7 +117,31 @@ class AerofoilSource(ShopSource):
     index_key_file: str | None = None
 
 
-Source = FolderSource | TinfoilSource | OwnfoilSource | AerofoilSource
+@dataclass(frozen=True, slots=True)
+class RommSource(ShopSource):
+    """A RomM: its REST API lists the Switch files.
+
+    It is read with a client API token (rights ``roms.read`` and ``platforms.read``), never a user and a password;
+    ``token_env`` names the environment variable that holds it.
+    """
+
+    token_env: str | None = None
+
+
+Source = FolderSource | TinfoilSource | OwnfoilSource | AerofoilSource | RommSource
+#: The kinds of source, by the name they have in the file.
+KINDS: dict[str, type[Source]] = {
+    "folder": FolderSource,
+    "tinfoil": TinfoilSource,
+    "ownfoil": OwnfoilSource,
+    "aerofoil": AerofoilSource,
+    "romm": RommSource,
+}
+
+
+def kind_of(source: Source) -> str:
+    """The name of a source's kind, as the file has it."""
+    return next(name for name, kind in KINDS.items() if type(source) is kind)
 
 
 @dataclass(slots=True)
@@ -498,8 +522,9 @@ def _source_table(source: Source) -> dict[str, Any]:
         if source.writable:
             folder["writable"] = True
         return folder
-    kind = {OwnfoilSource: "ownfoil", AerofoilSource: "aerofoil"}.get(type(source), "tinfoil")
-    table: dict[str, Any] = {"id": source.id, "kind": kind, "url": source.url}
+    table: dict[str, Any] = {"id": source.id, "kind": kind_of(source), "url": source.url}
+    if isinstance(source, RommSource) and source.token_env is not None:
+        table["token_env"] = source.token_env
     if source.user is not None:
         table["user"] = source.user
     if source.password_env is not None:
@@ -734,14 +759,14 @@ def _logins(sid: str, raw: dict[str, Any]) -> tuple[Login, ...]:
     return tuple(out)
 
 
-def _parse_url(sid: str, url: object) -> str:
+def _parse_url(sid: str, url: object, instead: str = "`user` and `password_env`") -> str:
     if not isinstance(url, str) or not url:
         raise ConfigError(f"source {sid!r}: `url` is required")
     parsed = urlsplit(url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise ConfigError(f"source {sid!r}: `url` must be an http or https address")
     if parsed.username or parsed.password:
-        raise ConfigError(f"source {sid!r}: no credentials in the `url`: use `user` and `password_env`")
+        raise ConfigError(f"source {sid!r}: no credentials in the `url`: use {instead}")
     return url
 
 
@@ -881,6 +906,18 @@ def _parse(data: dict[str, Any]) -> Config:
                 raise ConfigError(f"source {sid!r}: `writable` must be true or false")
             sources.append(FolderSource(id=sid, path=Path(path), writable=writable))
             own = {"id", "kind", "path", "writable"}
+        elif kind == "romm":
+            if raw.get("user") is not None or raw.get("password_env") is not None:
+                raise ConfigError(
+                    f"source {sid!r}: a RomM is read with a token (`token_env`), not with `user` and `password_env`"
+                )
+            token = raw.get("token_env")
+            if token is not None and (not isinstance(token, str) or not token):
+                raise ConfigError(f"source {sid!r}: `token_env` must be a non-empty string")
+            pin, refuse = _certificate_keys(sid, raw)
+            url = _parse_url(sid, raw.get("url"), "`token_env`")
+            sources.append(RommSource(id=sid, url=url, pin_spki=pin, refuse_spki=refuse, token_env=token))
+            own = {"id", "kind", "url", "token_env", "pin_spki", "refuse_spki"}
         elif kind in ("tinfoil", "ownfoil", "aerofoil"):
             user, env = raw.get("user"), raw.get("password_env")
             for key, value in (("user", user), ("password_env", env)):

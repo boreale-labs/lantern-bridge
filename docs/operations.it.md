@@ -242,6 +242,25 @@ cambiare nella stessa pagina. Un negozio con un certificato riconosciuto
 funziona come prima, senza nulla da decidere. Queste regole sono proprie del
 bridge; la specifica Lantern non ne tratta.
 
+### Un server RomM
+
+Se il bridge può montare la libreria di RomM in sola lettura, aggiungi la sua
+`roms/switch` come cartella: è il modo più veloce e funziona anche con RomM
+spento. Altrimenti aggiungi RomM stesso (5.0 o successivo):
+
+1. In RomM, crea un utente per il bridge, senza il ruolo di amministratore, e
+   un token API per lui con due soli permessi: `roms.read` e `platforms.read`.
+2. Metti il token in una variabile d'ambiente del bridge e indica il nome di
+   quella variabile in *Sorgenti* (`token_env`). Il token stesso non viene
+   scritto né nella configurazione né in un log.
+
+La prima lettura fa passare una volta tutta la libreria Switch attraverso il
+bridge, alla velocità `remote_rate`, per calcolare gli hash, e RomM annota ogni
+file come un download nel proprio log. Con RomM spento, le altre sorgenti
+continuano come sempre e i suoi giochi tornano scaricabili quando riprende. I
+pacchetti divisi in parti, gli archivi e gli homebrew vengono lasciati fuori:
+*File ignorati* dice perché per ciascuno.
+
 ## 5. Aggiornamenti
 
 Non è ancora stata pubblicata alcuna versione, quindi un aggiornamento è

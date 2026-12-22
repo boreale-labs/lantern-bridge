@@ -119,7 +119,7 @@ def guide(
     steps: list[dict[str, Any]] = [
         {
             "title": "Add a source",
-            "text": "A folder of games on this machine, or a Tinfoil, Ownfoil or AeroFoil shop.",
+            "text": "A folder of games on this machine, or a Tinfoil, Ownfoil, AeroFoil or RomM server.",
             "detail": ", ".join(saved),
             "done": has_source,
         },

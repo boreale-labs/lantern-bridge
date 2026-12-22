@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "lantern-bridge"
-description = "A gateway that presents a Tinfoil, Ownfoil or AeroFoil library, or plain folders, as a Lantern server."
+description = "A gateway that presents a Tinfoil, Ownfoil, AeroFoil or RomM library, or plain folders, as a Lantern server."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSES/MIT.txt"]

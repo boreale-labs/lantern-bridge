@@ -239,6 +239,26 @@ página. Una tienda con un certificado reconocido funciona como antes, sin nada
 que decidir. Estas reglas son propias del puente; la especificación de Lantern
 no las trata.
 
+### Un servidor RomM
+
+Si el puente puede montar la biblioteca de RomM en solo lectura, añada su
+`roms/switch` como carpeta: es lo más rápido y funciona incluso con RomM
+apagado. Si no, añada el propio RomM (5.0 o posterior):
+
+1. En RomM, cree un usuario para el puente, sin el rol de administrador, y un
+   token de API para él con dos permisos y ninguno más: `roms.read` y
+   `platforms.read`.
+2. Ponga el token en una variable de entorno del puente e indique el nombre de
+   esa variable en *Fuentes* (`token_env`). El token en sí no se escribe ni en
+   la configuración ni en ningún registro.
+
+La primera lectura hace pasar una vez toda la biblioteca de Switch por el
+puente, a la velocidad `remote_rate`, para calcular los hashes, y RomM anota
+cada archivo como una descarga en su propio registro. Con RomM apagado, las
+demás fuentes siguen como siempre y sus juegos vuelven a poder descargarse
+cuando regresa. Los paquetes cortados en partes, los archivos comprimidos y el
+homebrew se dejan fuera: *Archivos ignorados* dice por qué en cada caso.
+
 ## 5. Actualizaciones
 
 Todavía no se ha publicado ninguna versión, así que actualizar consiste en
