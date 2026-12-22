@@ -254,7 +254,7 @@ nicht.
 Wenn die Bridge die Bibliothek von RomM schreibgeschützt einbinden kann, fügen
 Sie ihr `roms/switch` als Ordner hinzu: Das ist am schnellsten und funktioniert
 auch bei ausgeschaltetem RomM. Andernfalls fügen Sie RomM selbst hinzu (ab
-5.0):
+5.3):
 
 1. Legen Sie in RomM einen Benutzer für die Bridge an, ohne Administratorrolle,
    und erstellen Sie für ihn ein API-Token mit genau zwei Rechten: `roms.read`

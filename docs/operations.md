@@ -227,7 +227,7 @@ These rules are the bridge's own; the Lantern specification does not cover them.
 
 If the bridge can mount RomM's library read-only, add its `roms/switch` as a
 folder: that is the fastest way, and it works with RomM off. Otherwise add RomM
-itself (5.0 or later):
+itself (5.3 or later):
 
 1. In RomM, make a user for the bridge, without the administrator role, and
    create an API token for it with two rights and no more: `roms.read` and

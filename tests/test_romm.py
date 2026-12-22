@@ -109,7 +109,7 @@ def test_dates_and_versions_are_read_with_care() -> None:
     assert modified("2026-01-01T01:00:00+01:00") == modified("2026-01-01T00:00:00")
     for odd in (None, 12, "soon", "1960-01-01T00:00:00Z", "9" * 90):
         assert modified(odd) == 0
-    assert too_old("4.9.0") and too_old("v4.10") and not too_old("5.0.0") and not too_old("5.6.0-alpha.1")
+    assert too_old("4.9.0") and too_old("v5.2") and not too_old("5.3.0") and not too_old("5.6.0-alpha.1")
     assert not too_old("development") and not too_old(None)
 
 
@@ -352,31 +352,37 @@ def test_a_romm_that_is_off_or_slow_holds_back_no_other_source(tmp_path: Path) -
     assert runtime._remote_active == 0
 
 
-def test_an_old_romm_is_read_with_a_warning(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+def test_an_old_romm_is_refused_and_the_others_go_on(tmp_path: Path) -> None:
     fake = FakeRomm(LIBRARY)
-    fake.version = "4.9.2"
-    runtime = _runtime(tmp_path, fake)
-    with caplog.at_level(logging.WARNING, "lantern_bridge.romm"):
-        runtime.cycle()
-        runtime._shop_scanned.clear()
-        runtime.cycle()
-    assert runtime.stats.sources["romm"].reachable is True and len(runtime.index.rows()) == 4
-    assert sum("older than 5.0.0" in r.message for r in caplog.records) == 1  # said once, not at each read
-    assert runtime.shops["romm"].outdated is True
-    fake.version = "<b>5.5</b>"
-    list(runtime.shops["romm"].scan())
-    assert runtime.shops["romm"].version == "?"
+    fake.version = "5.2.0"
+    games = tmp_path / "games"
+    games.mkdir()
+    (games / "Tide [0100ABCD00050000][v0].nsp").write_bytes(b"tide")
+    runtime = _runtime(tmp_path, fake, FolderSource("games", games))
+    runtime.cycle()
+    state = runtime.stats.sources["romm"]
+    assert state.reachable is False and state.degraded is False  # at once: no hiccup to wait out
+    assert "RomM 5.2.0" in (state.error or "") and "5.3.0 or later" in (state.error or "")
+    assert runtime.shops["romm"].outdated is True and [r.source for r in runtime.index.rows()] == ["games"]
+    assert {r.url.path for r in fake.requests} == {"/api/heartbeat"}
+    assert all("authorization" not in r.headers for r in fake.requests)  # the token is not shown to it
+    assert runtime.stats.sources["games"].reachable is True
+    fake.version = "5.3.0"  # updated: read again by itself
+    runtime.read_now("romm")
+    runtime.cycle()
+    assert runtime.stats.sources["romm"].error is None and len(runtime.index.rows()) == 5
 
 
-@pytest.mark.parametrize(("version", "advised"), [("5.2.0", "5.3"), ("5.3.0", None), ("4.9.0", None), ("dev", None)])
-def test_a_later_version_is_advised_when_replaced_files_go_unseen(version: str, advised: str | None) -> None:
+@pytest.mark.parametrize("version", ["5.3.0", "5.6.0-alpha.1", "dev", "<b>5.5</b>"])
+def test_a_recent_romm_or_one_that_gives_no_number_is_read(version: str) -> None:
     fake = FakeRomm(LIBRARY)
     fake.version = version
     shop = _romm(fake)
-    assert len(list(shop.scan())) == 4 and shop.advised == advised  # read all the same
+    assert len(list(shop.scan())) == 4 and shop.outdated is False
+    assert shop.version == ("?" if "<" in version else version)
 
 
-def test_the_page_advises_a_later_romm(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_pages_say_which_romm_is_needed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ROMM_TOKEN", TOKEN)
     fake = FakeRomm(LIBRARY)
     fake.version = "5.2.0"
@@ -384,9 +390,10 @@ def test_the_page_advises_a_later_romm(tmp_path: Path, monkeypatch: pytest.Monke
         client, _ = _pages(tmp_path, url)
         client.app.state.runtime.cycle()  # type: ignore[attr-defined]
         page = client.get("/admin/sources").text
-        assert "RomM 5.3 or later advised" in page and "older than" not in page
+        said = "This RomM is version 5.2.0, and the bridge needs 5.3.0 or later"
+        assert said in page and "older than 5.3.0" in page
         form = {"csrf": _csrf(page), "kind": "romm", "id": "two", "where": url, "token_env": "ROMM_TOKEN"}
-        assert "Before 5.3, RomM" in client.post("/admin/config/sources/probe", data=form).text
+        assert said in client.post("/admin/config/sources/probe", data=form).text
 
 
 # The settings and the pages.
@@ -438,19 +445,18 @@ def test_the_pages_add_try_and_show_a_romm_and_never_its_token(
     monkeypatch.setenv("ROMM_TOKEN", TOKEN)
     caplog.set_level(logging.DEBUG)
     fake = FakeRomm({**LIBRARY, "roms/switch/Paper Comet.nsp": b"p"})
-    fake.version = "4.9.0"
     with fake.served() as url:
         client, path = _pages(tmp_path, url)
         client.app.state.runtime.cycle()  # type: ignore[attr-defined]
         pages = [client.get("/admin/sources").text]
-        assert "RomM 4.9.0" in pages[0] and "older than 5.0.0" in pages[0] and "ROMM_TOKEN" in pages[0]
+        assert "RomM 5.5.2" in pages[0] and "older than" not in pages[0] and "ROMM_TOKEN" in pages[0]
         assert "1 files ignored" in " ".join(pages[0].split())
         pages.append(client.get("/admin/library/ignored").text)
         assert "Paper Comet.nsp" in pages[1] and "No title id in the name" in pages[1]
         csrf = _csrf(pages[0])
         form = {"csrf": csrf, "kind": "romm", "id": "two", "where": url, "token_env": "ROMM_TOKEN"}
         pages.append(client.post("/admin/config/sources/probe", data=form).text)
-        assert "it lists files. (RomM 4.9.0) This RomM is older than 5.0.0" in pages[2]
+        assert "it lists files. (RomM 5.5.2)" in pages[2]
         bad = client.post("/admin/config/sources/probe", data={**form, "token_env": "rmm_x!"})
         assert bad.status_code == 400
         assert client.post("/admin/config/sources", data=form).status_code == 303

@@ -40,8 +40,6 @@ IMAGE = os.environ.get("ROMM_IMAGE", "")
 #: MariaDB 11, from Google's mirror: Docker Hub limits the pulls of a shared address. Raised by hand.
 DATABASE = "mirror.gcr.io/library/mariadb@sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8"
 WORKFLOW = Path(__file__).resolve().parent.parent / ".github" / "workflows" / "romm.yml"
-#: The oldest RomM whose planned scan sees that a file it knows was replaced (5.3.1 does, 5.2.0 does not).
-SEES_REPLACED = (5, 3, 0)
 
 FROST = "roms/switch/Frost Garden/Frost Garden [0100ABCD00010000][v0].nsp"
 UPDATE = "roms/switch/Frost Garden/Frost Garden [0100ABCD00010800][v65536].nsp"
@@ -244,15 +242,12 @@ def test_the_bridge_hashes_and_relays_every_file(server: Server, tmp_path: Path)
 def test_a_scan_shows_what_left_the_disk_and_what_was_replaced(server: Server) -> None:
     shop = server.shop()
     before = {e.path: e.mtime_ns for e in shop.scan()}
-    version = tuple(int(n) for n in (shop.version or "").partition("-")[0].split("."))
     (server.library / CINDER).unlink()
     server.put(FROST, b"tsorf" * 400, days_ago=5)  # the same size: only its date tells
     server.put(UPDATE, b"longer" * 500, days_ago=5)
 
     gone = LeftOut(CINDER, len(LIBRARY[CINDER]), "missing")
     _until(lambda: CINDER not in {e.path for e in shop.scan()} and gone in shop.left_out, SCANNED, "a file gone")
-    if version < SEES_REPLACED:
-        pytest.xfail(f"a planned scan of RomM {shop.version} does not look at a file it knows again")
 
     def seen() -> bool:
         now = {e.path: e for e in shop.scan()}

@@ -769,7 +769,7 @@ class Admin:
             )
             shop = self.runtime.shops.get(source.id)
             if shop is not None and shop.version is not None:
-                out[-1] += f" · {shop.version}{' (older than the bridge is meant for)' if shop.outdated else ''}"
+                out[-1] += f" · {shop.version}{' (older than the bridge reads)' if shop.outdated else ''}"
             if row.get("error") and full:
                 out.append(f"    last error: {row['error']}")
         out += ["", "Integrations:"]
@@ -3037,7 +3037,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         shop = admin.runtime.open_shop(source, guard)
 
         def probe() -> tuple[bool, str]:
-            from lantern_bridge.sources.tinfoil import CertificateBlocked, UpstreamError
+            from lantern_bridge.sources.tinfoil import CertificateBlocked, Outdated, UpstreamError
 
             try:
                 first = next(iter(shop.listing()), None)
@@ -3048,6 +3048,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 told = t("The shop's certificate is not recognised. Add the source: this page then lets you decide.")
                 seen = guard.seen(source.server)
                 return False, f"{told} {short(seen.spki)}" if seen is not None else told
+            except Outdated:
+                return False, t(
+                    "This RomM is version {found}, and the bridge needs {version} or later: update RomM. "
+                    "Until then, nothing is read from it.",
+                    found=shop.version,
+                    version=Romm.oldest,
+                )
             except UpstreamError as error:
                 return False, f"{t('The shop did not answer')}: {error}"
             finally:
@@ -3058,17 +3065,6 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 text = t("The shop answers; it lists files.") if first else t("The shop answers; it lists no file.")
             if isinstance(shop, Romm):
                 text += f" (RomM {shop.version})"
-                if shop.outdated:
-                    text += " " + t(
-                        "This RomM is older than {version}: update it if its games are not read right.",
-                        version=shop.oldest,
-                    )
-                if shop.advised:
-                    text += " " + t(
-                        "Before {version}, RomM's planned scan does not see a file replaced under the same name: "
-                        "update RomM, or run a complete scan there after each replacement.",
-                        version=shop.advised,
-                    )
             return True, text
 
         return await asyncio.to_thread(probe)

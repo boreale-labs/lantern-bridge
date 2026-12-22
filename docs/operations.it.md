@@ -246,7 +246,7 @@ bridge; la specifica Lantern non ne tratta.
 
 Se il bridge può montare la libreria di RomM in sola lettura, aggiungi la sua
 `roms/switch` come cartella: è il modo più veloce e funziona anche con RomM
-spento. Altrimenti aggiungi RomM stesso (5.0 o successivo):
+spento. Altrimenti aggiungi RomM stesso (5.3 o successivo):
 
 1. In RomM, crea un utente per il bridge, senza il ruolo di amministratore, e
    un token API per lui con due soli permessi: `roms.read` e `platforms.read`.

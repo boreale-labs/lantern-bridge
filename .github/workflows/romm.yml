@@ -40,7 +40,7 @@ jobs:
           # The `slim` images are RomM without its in-browser emulators, at half the size.
           # The oldest supported version, by digest: it moves with OLDEST in sources/romm.py
           - version: oldest supported
-            image: ghcr.io/rommapp/romm:5.0.0-slim@sha256:d457e469d51d2d92ed338d25f4c4e2c9f548c573795bb08aa595ab36a7a482c4
+            image: ghcr.io/rommapp/romm:5.3.0-slim@sha256:35b2da1fbf8578221ed6fd6d388191b841513269007e50a49bf24c1da9efbd07
           # The newest release, whatever it is tonight: that is the point
           - version: newest
             image: ghcr.io/rommapp/romm:latest-slim

@@ -221,7 +221,7 @@ openssl x509 -in cert.pem -noout -pubkey | openssl pkey -pubin -outform der | op
 ブリッジが RomM のライブラリを読み取り専用でマウントできる場合は、
 その `roms/switch` をフォルダーとして追加してください。これが最も速く、
 RomM が停止していても動作します。できない場合は、
-RomM 自体（5.0 以降）を追加します。
+RomM 自体（5.3 以降）を追加します。
 
 1. RomM でブリッジ用のユーザーを管理者ロールなしで作成し、
    そのユーザーの API トークンを `roms.read` と `platforms.read` の 2 つの権限だけで作成します。

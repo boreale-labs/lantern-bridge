@@ -187,7 +187,7 @@ openssl x509 -in cert.pem -noout -pubkey | openssl pkey -pubin -outform der | op
 
 如果橋接器能以唯讀方式掛載 RomM 的媒體庫，
 請將其中的 `roms/switch` 新增為資料夾：這樣最快，
-而且 RomM 關閉時也能使用。否則請新增 RomM 本身（5.0 或更新版本）：
+而且 RomM 關閉時也能使用。否則請新增 RomM 本身（5.3 或更新版本）：
 
 1. 在 RomM 中為橋接器建立一個不具管理員角色的使用者，
    並為其建立只有兩項權限的 API 權杖：

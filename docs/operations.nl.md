@@ -243,7 +243,7 @@ Deze regels zijn van de bridge zelf; de Lantern-specificatie behandelt ze niet.
 
 Als de bridge de bibliotheek van RomM alleen-lezen kan aankoppelen, voeg dan de
 map `roms/switch` daarvan toe: dat is het snelst en werkt ook als RomM uit
-staat. Voeg anders RomM zelf toe (5.0 of nieuwer):
+staat. Voeg anders RomM zelf toe (5.3 of nieuwer):
 
 1. Maak in RomM een gebruiker voor de bridge aan, zonder de beheerdersrol, en
    een API-token voor die gebruiker met twee rechten en niet meer: `roms.read`

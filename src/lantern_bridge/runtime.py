@@ -49,7 +49,7 @@ from lantern_bridge.sources.certificates import Door, Guard, Standing, standing
 from lantern_bridge.sources.ownfoil import Ownfoil
 from lantern_bridge.sources.romm import Romm
 from lantern_bridge.sources.sheets import Live, SheetShop
-from lantern_bridge.sources.tinfoil import CertificateBlocked, LeftOut, Shop, UpstreamError
+from lantern_bridge.sources.tinfoil import CertificateBlocked, LeftOut, Outdated, Shop, UpstreamError
 from lantern_bridge.traffic import Traffic
 from lantern_bridge.updates import Updates
 from lantern_bridge.upstream import AeroRequests, AeroSaves, BridgeLibrary, Cheats, Ledger, Logins
@@ -386,8 +386,8 @@ class Runtime:
                 self._shop_delay[source],
                 error,
             )
-            # A certificate to decide on is no hiccup: the shop is blocked until someone does, so it is down at once.
-            if state.failures >= DOWN_AFTER or isinstance(error, CertificateBlocked):
+            # A certificate to decide on, or a server to update, is no hiccup: the shop is down at once.
+            if state.failures >= DOWN_AFTER or isinstance(error, CertificateBlocked | Outdated):
                 state.degraded = False  # down says more than degraded: the journal gets the one event
                 self._reach(source, state, error)
             else:

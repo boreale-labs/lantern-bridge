@@ -46,6 +46,10 @@ class CertificateBlocked(UpstreamError):
     """The shop's certificate was not accepted: nothing was sent to it, and someone has to decide."""
 
 
+class Outdated(UpstreamError):
+    """The server runs a version older than the bridge reads: nothing is taken from it until it is updated."""
+
+
 def unreachable(error: BaseException, what: str) -> UpstreamError:
     """The error for a call httpx could not make: `what` and its kind, or why the certificate was not accepted."""
     cause: BaseException | None = error
@@ -179,11 +183,9 @@ class Shop:
     """One Tinfoil shop. `client` is injectable for tests; redirects are followed here, not by httpx."""
 
     #: What the last read said of the server, for a kind that tells: its version, whether it is older than the bridge
-    #: is meant for, and the files the library leaves out.
+    #: reads, and the files the library leaves out.
     version: str | None = None
     outdated: bool = False
-    #: The version to have for a flaw of the one it runs to be gone, when there is such a flaw.
-    advised: str | None = None
     left_out: Sequence[LeftOut] = ()
     #: The packages of the last scan that nothing identifies yet: their name does not, and `known` neither.
     unnamed: Sequence[Entry] = ()

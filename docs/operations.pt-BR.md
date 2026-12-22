@@ -232,7 +232,7 @@ trata delas.
 
 Se a ponte puder montar a biblioteca do RomM somente para leitura, adicione a
 pasta `roms/switch` dela: é o jeito mais rápido e funciona mesmo com o RomM
-desligado. Caso contrário, adicione o próprio RomM (5.0 ou mais recente):
+desligado. Caso contrário, adicione o próprio RomM (5.3 ou mais recente):
 
 1. No RomM, crie um usuário para a ponte, sem a função de administrador, e um
    token de API para ele com duas permissões e nenhuma outra: `roms.read` e
