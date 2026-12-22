@@ -23,6 +23,7 @@ from lantern_bridge.conditions import (
     Doubt,
     Judgement,
     Kind,
+    Log,
     Operator,
     Reason,
     RuleError,
@@ -42,13 +43,20 @@ FIELDS = {
     "played": Kind.NUMBER,
     "received": Kind.DATE,
     "model": Kind.TEXT,
+    "got": Kind.EVENT,
 }
 YES, NO, DUNNO = Answer.YES, Answer.NO, Answer.UNKNOWN
 NOON = "2026-12-22T12:00:00Z"
 NOW = datetime(2026, 12, 22, 12, tzinfo=UTC)
 #: A value that each kind can read, for the tests that go through all the operators
-SAMPLE: dict[Kind, Any] = {Kind.VERSION: "23.0.1", Kind.NUMBER: 60, Kind.DATE: NOON, Kind.TEXT: "Lite"}
-FIELD_OF = {Kind.VERSION: "system", Kind.NUMBER: "played", Kind.DATE: "received", Kind.TEXT: "model"}
+SAMPLE: dict[Kind, Any] = {
+    Kind.VERSION: "23.0.1",
+    Kind.NUMBER: 60,
+    Kind.DATE: NOON,
+    Kind.TEXT: "Lite",
+    Kind.EVENT: "7d",
+}
+FIELD_OF = {Kind.VERSION: "system", Kind.NUMBER: "played", Kind.DATE: "received", Kind.TEXT: "model", Kind.EVENT: "got"}
 EVERY = [(kind, operator) for kind, operators in OPERATORS.items() for operator in sorted(operators)]
 
 
@@ -416,7 +424,7 @@ def test_absent_answers_absent_only(kind: Kind, operator: Operator) -> None:
     assert found == Judgement(YES if operator is Operator.ABSENT else NO)
 
 
-@pytest.mark.parametrize("kind", list(Kind))
+@pytest.mark.parametrize("kind", [kind for kind in Kind if kind is not Kind.EVENT])
 def test_a_value_is_present(kind: Kind) -> None:
     assert _ask(FIELD_OF[kind], "present", None, SAMPLE[kind]) is YES
     assert _ask(FIELD_OF[kind], "absent", None, SAMPLE[kind]) is NO
@@ -655,3 +663,57 @@ def test_the_other_kinds_are_sorted_too() -> None:
     assert arrange(["b", "", "C", "a"], Kind.TEXT, lambda n: n) == ["a", "b", "C", ""]
     late, early = "2026-12-22T11:30:00-02:00", "2026-12-22T12:30:00+02:00"
     assert arrange([late, "2026-12-22", early], Kind.DATE, lambda n: n) == [early, late, "2026-12-22"]
+
+
+# -- what happened, and when --
+
+
+def _at(hours: float) -> datetime:
+    return NOW - timedelta(hours=hours)
+
+
+def _got(log: Log, value: Any) -> tuple[Answer, Answer]:
+    """Whether it is done, and whether it is not done."""
+    return _ask("got", "done", value, log), _ask("got", "not_done", value, log)
+
+
+@pytest.mark.parametrize(
+    ("value", "done"),
+    [
+        ("2h", NO),
+        ("3h", YES),  # the start is included
+        ("7d", YES),
+        ("2026-12-22T09:00:00Z", YES),
+        ("2026-12-22T10:00:00+01:00", YES),
+        ("2026-12-22T09:00:01Z", NO),
+        (["2026-12-22T08:00:00Z", "2026-12-22T09:00:00Z"], NO),  # the end is not
+        (["2026-12-22T08:00:00Z", "2026-12-22T09:00:01Z"], YES),
+    ],
+)
+def test_a_window_says_when_something_has_to_have_happened(value: Any, done: Answer) -> None:
+    log = Log(at=(_at(3),), since=_at(24 * 30))
+    assert _got(log, value) == (done, NO if done is YES else YES)
+
+
+def test_not_done_is_only_said_of_a_window_that_is_known_whole() -> None:
+    assert _got(Log(since=_at(48)), "48h") == (NO, YES)
+    assert _got(Log(since=_at(47)), "48h") == (DUNNO, DUNNO)
+    assert _got(Log(since=None), "1h") == (DUNNO, DUNNO)
+    assert _got(Log(at=(_at(5),), since=None), "48h") == (YES, NO), "what did happen is known all the same"
+    found = _judge(_all(_row("got", "not_done", "48h")), got=Log(since=_at(1)))
+    assert found.doubts == (Doubt("got", Reason.NOT_COVERED),) and not found
+
+
+def test_a_time_known_within_a_range_does_not_answer_a_window_inside_it() -> None:
+    log = Log(maybe=((_at(6), _at(2)),), since=_at(500))
+    assert _got(log, ["2026-12-22T07:00:00Z", "2026-12-22T08:00:00Z"]) == (DUNNO, DUNNO)
+    assert _got(log, "1h") == (NO, YES)
+    assert _got(Log(at=(_at(2),), maybe=log.maybe, since=_at(500)), "3h") == (YES, NO)
+
+
+@pytest.mark.parametrize(
+    "value", [None, "", "7", "0d", "401d", 7, [], [NOON], [NOON, NOON], ["7d", NOON], "2026-12-22"]
+)
+def test_a_window_that_cannot_be_read_is_refused(value: Any) -> None:
+    with pytest.raises(RuleError):
+        parse(_all(_row("got", "done", value)), FIELDS)
