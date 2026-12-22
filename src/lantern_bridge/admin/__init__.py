@@ -1475,16 +1475,16 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return refused
         stats = admin.runtime.stats
         files = [
-            (source, path, size, "gap" if is_head(path) and identify(path) is not None else "id")
+            (source, path, size, "gap" if is_head(path) and identify(path) is not None else "id", "")
             for source, found in stats.ignored.items()
             for path, size in found
         ]
-        files += [(source, x.path, x.size, x.why) for source, found in stats.left_out.items() for x in found]
+        files += [(source, x.path, x.size, x.why, x.detail) for source, found in stats.left_out.items() for x in found]
         return admin.page(request, "ignored.html", session, active="library", files=sorted(files))
 
     @router.get("/library/nup")
     async def nup_files(request: Request) -> Response:
-        """The ``.nup`` files of the folders: recognised, described and served when valid."""
+        """The ``.nup`` files of the sources: recognised, described and served when valid."""
         session, _, refused = await authed(request)
         if refused is not None:
             return refused

@@ -251,7 +251,8 @@ como uma transferência no seu próprio registo. Com o RomM desligado, as outras
 fontes continuam como habitualmente e os jogos dele voltam a poder ser
 transferidos quando regressar. Os pacotes cortados em partes, os arquivos
 comprimidos e o homebrew ficam de fora: *Ficheiros ignorados* diz porquê em
-cada caso.
+cada caso. Um `.nup` é servido como a partir de uma pasta, assim que a ponte
+lê o seu cabeçalho.
 
 Um jogo sem id do título no nome é reconhecido pelo cabeçalho do seu pacote,
 que a ponte lê com alguns pedidos pequenos (o RomM anota cada um como uma

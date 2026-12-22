@@ -266,7 +266,8 @@ pont, à la vitesse `remote_rate`, pour calculer les empreintes, et RomM note
 chaque fichier comme un téléchargement dans son propre journal. Quand RomM est
 éteint, les autres sources continuent normalement et ses jeux se téléchargent
 de nouveau dès son retour. Les paquets coupés en morceaux, les archives et les
-homebrews sont laissés de côté : *Fichiers ignorés* dit pourquoi pour chacun.
+homebrews sont laissés de côté : *Fichiers ignorés* dit pourquoi pour chacun. Un
+`.nup` est servi comme depuis un dossier, dès que le pont a lu son en-tête.
 
 Un jeu dont le nom ne porte pas d'identifiant de titre est reconnu par
 l'en-tête de son paquet, que le pont lit en quelques petites requêtes (RomM

@@ -55,6 +55,9 @@ class Facts:
     problems: tuple[str, ...] = ()
     #: A file of a shop only: why its header does not say what it is (`shop_headers`). Added to `schema` 1.
     doubt: str = ""
+    #: A ``.nup`` of a shop only: what it says of itself (`nup.NupInfo.record`), or `problem`, why it is not a valid
+    #: one. Added to `schema` 1.
+    nup: dict[str, Any] = field(default_factory=dict)
 
     def dump(self) -> str:
         return json.dumps(asdict(self), separators=(",", ":"))
@@ -72,6 +75,7 @@ class Facts:
                 min_system=raw.get("min_system"),
                 problems=tuple(str(p) for p in raw.get("problems", ())),
                 doubt=str(raw.get("doubt", "")),
+                nup=dict(raw.get("nup") or {}),
             )
         except (ValueError, KeyError, TypeError, AttributeError):
             return None

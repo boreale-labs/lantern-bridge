@@ -7,6 +7,9 @@ shop, the same few places are read with range requests: the table of files, then
 console key is used, so what has neither stays unknown: a cartridge dump (XCI, XCZ) as it was made, and a NSP whose
 ticket was removed. As on a disk, the content of a NCA and the key block of a ticket are never asked for.
 
+A ``.nup`` says everything of itself, so it is read as in a folder (`lantern_bridge.nup`), its name never counting:
+its table of contents and the description of its game, a few MiB at most for a big game.
+
 A wrong name on a game is worse than a missing one, and nobody sees the file here, so more is asked of it than of a
 folder's: one content only (one ``.cnmt.nca``), every proof saying the same id, an id a Switch game can have, and the
 version of an update. `why` says what was missing.
@@ -20,9 +23,10 @@ from __future__ import annotations
 import logging
 from collections.abc import Collection
 from dataclasses import replace
+from pathlib import PurePosixPath
 
+from lantern_bridge import nup, package_facts
 from lantern_bridge import package as pkg
-from lantern_bridge import package_facts
 from lantern_bridge.identify import Identity, build, console_of, identify, name_parts
 from lantern_bridge.package_facts import Facts, reconcile
 from lantern_bridge.sources.tinfoil import Shop
@@ -36,15 +40,16 @@ MAX_BYTES = 512 << 10
 HEAD = 16
 
 #: Why a file is not known: `unread` (not read yet), `silent` (nothing in it says), `several` (more than one content),
-#: `odd` (damaged, or it contradicts itself), `version` (an update that does not say its version).
-UNREAD, SILENT, SEVERAL, ODD, VERSION = "unread", "silent", "several", "odd", "version"
+#: `odd` (damaged, or it contradicts itself), `version` (an update that does not say its version), `nup` (a ``.nup``
+#: that is not a complete, valid one: `nup_of` says what is wrong).
+UNREAD, SILENT, SEVERAL, ODD, VERSION, NUP = "unread", "silent", "several", "odd", "version", "nup"
 
 
 class ShopFile:
-    """A file of a shop as `package.inspect` reads it, within `MAX_READS` and `MAX_BYTES`."""
+    """A file of a shop as `package.inspect` reads it, within `MAX_READS` and `max_bytes`."""
 
-    def __init__(self, shop: Shop, path: str, size: int) -> None:
-        self.shop, self.path, self.size = shop, path, size
+    def __init__(self, shop: Shop, path: str, size: int, max_bytes: int = MAX_BYTES) -> None:
+        self.shop, self.path, self.size, self.max_bytes = shop, path, size, max_bytes
         self.reads = self.bytes = 0
         self._head = b""  # the first bytes, looked at twice: what the file is, then the size of its table
 
@@ -58,7 +63,7 @@ class ShopFile:
         return self._ask(offset, length)
 
     def _ask(self, offset: int, length: int) -> bytes:
-        if self.reads >= MAX_READS or self.bytes + length > MAX_BYTES:
+        if self.reads >= MAX_READS or self.bytes + length > self.max_bytes:
             raise pkg.PackageError("the header takes more reads than the bridge makes over the network")
         self.reads += 1
         self.bytes += length
@@ -96,8 +101,19 @@ def _kept(source: str, path: str, size: int, mtime_ns: int) -> tuple[bool, Facts
     return store.get(_key(source, path), size, mtime_ns) if store is not None else (False, None)
 
 
+def _nup(facts: Facts | None) -> nup.NupInfo | str:
+    """What the kept facts of a ``.nup`` say, or why it is not a valid one."""
+    record = facts.nup if facts is not None else {}
+    return nup.NupInfo.from_record(record) or str(record.get("problem", "cannot be read"))
+
+
 def _judge(path: str, facts: Facts | None) -> tuple[Identity | None, str]:
     """The identity these facts give the file, or why they give none."""
+    if nup.is_nup(path):
+        info = _nup(facts)
+        if isinstance(info, str):
+            return None, NUP
+        return nup.identity_of(info, PurePosixPath(path.rsplit("#", 1)[-1]).stem), ""
     if facts is None or facts.doubt:
         return None, facts.doubt if facts is not None else ODD
     found = reconcile(path, facts)
@@ -124,13 +140,30 @@ def why(source: str, path: str, size: int, mtime_ns: int) -> str:
     return _judge(path, facts)[1] if known else UNREAD
 
 
+def nup_of(source: str, path: str, size: int, mtime_ns: int) -> nup.NupInfo | str | None:
+    """What a ``.nup`` of a shop says, or why it is not a valid one; None while it is not read, and for another file."""
+    if not nup.is_nup(path):
+        return None
+    known, facts = _kept(source, path, size, mtime_ns)
+    return _nup(facts) if known else None
+
+
+def _read_facts(file: ShopFile) -> Facts:
+    if nup.is_nup(file.path):
+        try:
+            return Facts(nup=nup.read_source(file).record())
+        except nup.NupError as error:
+            return Facts(nup={"problem": str(error)})
+    package, facts = package_facts.read_source(file, unpacked=False)
+    return replace(facts, doubt=_doubt(package, facts))
+
+
 def read(source: str, shop: Shop, path: str, size: int, mtime_ns: int) -> Identity | None:
     """Read the header of a file and keep what it says. Raises `UpstreamError` when the shop does not give it."""
-    file = ShopFile(shop, path, size)
+    file = ShopFile(shop, path, size, nup.MAX_READ if nup.is_nup(path) else MAX_BYTES)
     facts: Facts | None = None
     try:
-        package, facts = package_facts.read_source(file, unpacked=False)
-        facts = replace(facts, doubt=_doubt(package, facts))
+        facts = _read_facts(file)
     except pkg.PackageError as error:
         log.debug("source %s: %s cannot be followed: %s", source, path, error)
     if package_facts.STORE is not None:

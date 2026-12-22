@@ -93,7 +93,7 @@ def _inspect(args: argparse.Namespace) -> int:
                 return 1
             if args.title:
                 from lantern_bridge.config import FolderSource
-                from lantern_bridge.nup import identify_row
+                from lantern_bridge.rows import identify_row
 
                 package_facts.STORE = package_facts.Store(state / "packages.sqlite3")
 

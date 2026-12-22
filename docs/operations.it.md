@@ -259,7 +259,8 @@ bridge, alla velocità `remote_rate`, per calcolare gli hash, e RomM annota ogni
 file come un download nel proprio log. Con RomM spento, le altre sorgenti
 continuano come sempre e i suoi giochi tornano scaricabili quando riprende. I
 pacchetti divisi in parti, gli archivi e gli homebrew vengono lasciati fuori:
-*File ignorati* dice perché per ciascuno.
+*File ignorati* dice perché per ciascuno. Un `.nup` viene servito come da una
+cartella, appena il bridge ne ha letto l'intestazione.
 
 Un gioco senza id del titolo nel nome viene riconosciuto dall'intestazione del
 suo pacchetto, che il bridge legge con poche piccole richieste (RomM annota

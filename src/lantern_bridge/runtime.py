@@ -16,6 +16,7 @@ from collections import deque
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from functools import partial
+from itertools import islice
 from pathlib import Path
 
 from lantern.server import MemoryLibrary
@@ -38,10 +39,11 @@ from lantern_bridge.library import Projection
 from lantern_bridge.messages import BridgeMessages
 from lantern_bridge.mqtt import Publisher
 from lantern_bridge.notify import Notifier
-from lantern_bridge.nup import NupError, NupInfo, identify_row, read_nup
+from lantern_bridge.nup import NupError, NupInfo, read_nup
 from lantern_bridge.pulse import Pulse
 from lantern_bridge.push import Push
 from lantern_bridge.releases import Releases
+from lantern_bridge.rows import identify_row
 from lantern_bridge.shop_images import ShopImages
 from lantern_bridge.sources import shopkey
 from lantern_bridge.sources.aerofoil import AeroFoil
@@ -124,8 +126,8 @@ class Stats:
     ignored: dict[str, list[tuple[str, int]]] = field(default_factory=dict)
     #: source -> the files a shop holds and the library leaves out, and why, for a kind that tells (the last read)
     left_out: dict[str, Sequence[LeftOut]] = field(default_factory=dict)
-    #: source -> the ``.nup`` files of a folder (served when valid): (path, size, what they say or the reason
-    #: they are not valid), from the last scan
+    #: source -> its ``.nup`` files (served when valid): (path, size, what they say or the reason they are not
+    #: valid), from the last scan; those of a shop once their header is read
     nups: dict[str, list[tuple[str, int, NupInfo | str]]] = field(default_factory=dict)
     #: The last changes the scans found, newest first: (unix time, source, "added|changed|removed", path)
     changes: deque[tuple[float, str, str, str]] = field(default_factory=lambda: deque(maxlen=100))
@@ -397,6 +399,11 @@ class Runtime:
         result = self.index.sync(source, outcome.entries)
         shop_headers.keep_only(source, [e.path for e in (*outcome.entries, *outcome.unnamed)])
         self._unnamed(source, outcome.unnamed)
+        nups = (
+            (e.path.rsplit("#", 1)[-1], e.size, shop_headers.nup_of(source, e.path, e.size, e.mtime_ns))
+            for e in (*outcome.entries, *outcome.unnamed)
+        )
+        self.stats.nups[source] = list(islice(((p, size, says) for p, size, says in nups if says), IGNORED_LIMIT))
         state.failures = 0
         self._shop_delay[source] = REMOTE_EVERY
         self._reach(source, state, None)
@@ -416,7 +423,11 @@ class Runtime:
         )
         self.stats.left_out[source] = [
             *self.shops[source].left_out,
-            *(LeftOut(e.path.rsplit("#", 1)[-1], e.size, reason) for e, reason in reasons[:IGNORED_LIMIT]),
+            *(
+                LeftOut(e.path.rsplit("#", 1)[-1], e.size, reason, says if isinstance(says, str) else "")
+                for e, reason in reasons[:IGNORED_LIMIT]
+                for says in (shop_headers.nup_of(source, e.path, e.size, e.mtime_ns),)
+            ),
         ]
 
     def read_headers(self, source: str) -> int:

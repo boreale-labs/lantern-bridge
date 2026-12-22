@@ -14,8 +14,9 @@ from pathlib import Path
 from lantern.server.file_index import Entry, IndexStore, scan
 
 from lantern_bridge.compress import WORK
-from lantern_bridge.nup import identify_row, is_first_part
+from lantern_bridge.nup import is_first_part
 from lantern_bridge.nup import stat_of as nup_stat_of
+from lantern_bridge.rows import identify_row
 from lantern_bridge.split import classify, parts_of, sha256_of, stat_of, total
 
 #: What looks like a Switch package but that the name does not identify is reported, a few at most

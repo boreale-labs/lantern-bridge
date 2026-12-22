@@ -240,7 +240,8 @@ The first read passes the whole Switch library through the bridge once, at
 `remote_rate`, to compute the hashes, and RomM notes each file as a download in
 its own log. When RomM is off, the other sources go on as usual and its games
 can be downloaded again once it is back. Packages cut in parts, archives and
-homebrew are left out: *Ignored files* says why for each.
+homebrew are left out: *Ignored files* says why for each. A `.nup` is served as
+it is from a folder, once the bridge has read its header.
 
 A game whose name carries no title id is known by the header of its package,
 which the bridge reads in a few small requests (RomM notes each as a download).

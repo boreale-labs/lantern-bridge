@@ -128,7 +128,7 @@
   "faq_5_q": "¿Quién puede leer mi biblioteca?",
   "faq_5_a": "Solo los dispositivos que has emparejado: un dispositivo nuevo introduce un código creado con el comando invite, y hasta entonces solo está abierto el saludo inicial. Dejar que cualquiera la lea es un ajuste, no recomendado fuera de una red de confianza.",
   "faq_6_q": "¿Sirve archivos NUP?",
-  "faq_6_a": "Sí. Un NUP completo y válido se ofrece como una app de formato nup que necesita un launcher en la tarjeta SD de la consola: el cliente lo deja en la carpeta Games y no se instala nada. El puente lee el id, la versión y el nombre del juego del propio archivo, no de su nombre. Un NUP dividido en partes (.nup.001, .nup.002…) se sirve como un solo archivo cuando están todas sus partes.",
+  "faq_6_a": "Sí. Un NUP completo y válido se ofrece como una app de formato nup que necesita un launcher en la tarjeta SD de la consola: el cliente lo deja en la carpeta Games y no se instala nada. El puente lee el id, la versión y el nombre del juego del propio archivo, no de su nombre. Un NUP dividido en partes (.nup.001, .nup.002…) se sirve como un solo archivo cuando están todas sus partes. Puede venir de una carpeta, de un RomM o de una tienda Tinfoil; dividido en partes, solo de una carpeta.",
   "accounts_title": "Quién puede hacer qué",
   "accounts_lede": "Varias personas pueden gestionar el puente, y cada jugador tiene una cuenta con solo los derechos que usted elija. Todo está en las páginas de administración, y desde un terminal en una máquina sin navegador. Los nombres de abajo son inventados.",
   "acc_ops_t": "Operadores y roles",

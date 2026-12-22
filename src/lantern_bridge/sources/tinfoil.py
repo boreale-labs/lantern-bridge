@@ -20,6 +20,7 @@ import httpx
 from lantern.server.file_index import Entry
 
 from lantern_bridge.identify import Identity, identify, name_parts
+from lantern_bridge.nup import is_nup
 from lantern_bridge.sources.certificates import Door, Untrusted
 from lantern_bridge.split import logical
 
@@ -72,11 +73,12 @@ class Listed:
 @dataclass(frozen=True, slots=True)
 class LeftOut:
     """A file the shop holds and the library leaves out: its path, its size and why (`parts`, `archive`,
-    `homebrew` or `missing`, or one of the reasons of `shop_headers`)."""
+    `homebrew` or `missing`, or one of the reasons of `shop_headers`), with what is wrong when more is known."""
 
     path: str
     size: int
     why: str
+    detail: str = ""
 
 
 def origin(url: str) -> tuple[str, str, int]:
@@ -342,6 +344,6 @@ class Shop:
             identity = self.known(path, listed.size, 0)
             if identity is not None:
                 yield Entry(path, listed.size, 0, identity.priority)
-            elif name_parts(listed.name) is not None and logical(listed.name) == listed.name:
+            elif is_nup(listed.name) or (name_parts(listed.name) is not None and logical(listed.name) == listed.name):
                 unnamed.append(Entry(path, listed.size, 0))
         self.unnamed = unnamed

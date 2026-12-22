@@ -33,6 +33,7 @@ from lantern_bridge.runtime import Runtime
 from lantern_bridge.sources import romm
 from lantern_bridge.sources.romm import Romm
 from lantern_bridge.sources.tinfoil import LeftOut, UpstreamError
+from test_nup import make_nup
 
 real = pytest.mark.romm
 
@@ -46,7 +47,14 @@ UPDATE = "roms/switch/Frost Garden/Frost Garden [0100ABCD00010800][v65536].nsp"
 MOSS = "roms/switch/Moss Walk #1 & 100% [0100ABCD00020000][v0].xci"
 CINDER = "roms/switch-2/Cinder Harbor [0400ABCD00070000][v0].nsp"
 LIBRARY = {FROST: b"frost" * 400, UPDATE: b"update" * 300, MOSS: b"moss" * 500, CINDER: b"cinder" * 200}
+#: What only its header names: it joins the library once that is read.
+DUMP = "roms/switch-2/Amber Lake/dump.nup"
+NUP = make_nup([(0x0400ABCD00080000, 0, 0), (0x0400ABCD00080800, 1, 65536)], name="Amber Lake")
 OTHERS = {
+    DUMP: NUP,
+    "roms/switch/Broken.nup": b"b" * 200,
+    "roms/switch/Reef/Reef.nup.001": b"r" * 9,
+    "roms/switch/Reef/Reef.nup.002": b"r" * 3,
     "roms/switch/Paper Comet.nsp": b"p" * 7,
     "roms/switch/Tide/Tide [0100ABCD00050000][v0].nsp.00": b"t" * 10,
     "roms/switch/Tide/Tide [0100ABCD00050000][v0].nsp.01": b"t" * 4,
@@ -55,6 +63,7 @@ OTHERS = {
     "roms/snes/Old Game [0100ABCD00090000].nsp": b"x",
 }
 LEFT_OUT = [
+    LeftOut("roms/switch/Reef/Reef.nup", 12, "parts"),
     LeftOut("roms/switch/Tide/Tide [0100ABCD00050000][v0].nsp", 14, "parts"),
     LeftOut("roms/switch/Tool [0100ABCD00040000].zip", 1, "archive"),
     LeftOut("roms/switch/Tool.nro", 1, "homebrew"),
@@ -184,7 +193,8 @@ def test_the_files_are_listed_and_the_others_left_out(server: Server) -> None:
     found = {e.path: e.size for e in shop.scan()}
     assert found == {path: len(data) for path, data in LIBRARY.items()}
     assert shop.left_out == LEFT_OUT
-    assert [e.path for e in shop.unnamed] == ["roms/switch/Paper Comet.nsp"]  # its header may still say
+    # their header may still say
+    assert {e.path for e in shop.unnamed} == {"roms/switch/Paper Comet.nsp", "roms/switch/Broken.nup", DUMP}
     assert shop.version not in (None, "?") and shop.outdated is False
     assert all(e.mtime_ns > 0 for e in shop.scan())
 
@@ -223,15 +233,25 @@ def test_the_number_of_a_file_decides_and_the_answer_names_it(server: Server) ->
 def test_the_bridge_hashes_and_relays_every_file(server: Server, tmp_path: Path) -> None:
     config = Config(uid=new_uid(), sources=[RommSource("romm", server.url, token_env="ROMM_TOKEN")], atlas=False)
     runtime = Runtime(config, tmp_path / "state", MemoryLibrary())
+    known = runtime.shops["romm"].known
     runtime.shops["romm"] = shop = server.shop()
+    shop.known = known
     try:
+        runtime.cycle()
+        assert runtime.read_headers("romm") == 1
+        runtime.rescan()
         runtime.cycle()
         while runtime.hash_remote("romm"):
             pass
         assert {row.sha256 for row in runtime.index.hashed()} == {
-            hashlib.sha256(data).hexdigest() for data in LIBRARY.values()
+            hashlib.sha256(data).hexdigest() for data in (*LIBRARY.values(), NUP)
         }
-        for path, data in LIBRARY.items():
+        runtime.cycle()
+        [app] = [a for a in runtime.projection.library.apps() if a.format == "nup"]
+        assert (app.name, app.requires, app.size) == ("Amber Lake", ["sd-launcher"], len(NUP))
+        why = {x.path: (x.why, x.detail) for x in runtime.stats.left_out["romm"]}
+        assert why["roms/switch/Broken.nup"] == ("nup", "not a NUP (version 1) file") and DUMP not in why
+        for path, data in {**LIBRARY, DUMP: NUP}.items():
             assert b"".join(shop.stream(path)) == data
             assert b"".join(shop.stream(path, 7, 100)) == data[7:107]
     finally:
