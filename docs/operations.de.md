@@ -324,10 +324,11 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
 - **Anbieter.** Mit OpenID Connect registrieren Sie auch
   `<public_url>/account/login/oidc/callback` als Weiterleitungsadresse.
 - **Aktivität.** `[account_pages]` enthält `activity_days` (standardmäßig 30,
-  von 0 bis 90; 0 behält nichts) und `enabled` (`false` schließt die Seiten).
-  Die Verwaltungsseiten zeigen diese Liste nicht, sie steht aber in
-  `diary.sqlite3`, das Sie öffnen können: Sagen Sie es den Personen, die den
-  Server benutzen.
+  von 0 bis 90; 0 behält nichts) und `enabled` (`false` schließt die Seiten). Zu
+  jedem Download enthält die Liste auch die Versionen und wann jede zuletzt
+  heruntergeladen wurde; die Seite sagt es. Die Verwaltungsseiten zeigen diese
+  Liste nicht, sie steht aber in `diary.sqlite3`, das Sie öffnen können: Sagen
+  Sie es den Personen, die den Server benutzen.
 - **Auf der Konsole.** Eine Lantern-App, die das Recht `account` anfragt, zeigt
   dasselbe Konto, dieselben Geräte und dieselbe Aktivität und kann die
   Aktivität löschen. *Voll* und *Kind* haben dieses Recht, *Gast* nicht. Ein

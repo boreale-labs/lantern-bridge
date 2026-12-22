@@ -822,6 +822,7 @@
  "What": "내용",
  "What it may do with your account": "내 계정으로 할 수 있는 일",
  "What your devices did over the last {days} days. The server keeps this list, with the titles you downloaded, for you to read; it erases what is older.": "지난 {days}일 동안 내 기기가 한 일입니다. 서버는 내가 읽을 수 있도록 다운로드한 타이틀을 포함해 이 목록을 보관하며, 더 오래된 것은 지웁니다.",
+ "For each download, it also keeps the versions and when each was last downloaded.": "다운로드마다 버전과 각 버전을 마지막으로 다운로드한 시각도 보관합니다.",
  "With a link you give, the person signs in at /account: they see their devices and activity, and approve a new device for themselves within the rights above. They could pair a device again under another name, so put a limit on the account rather than on one device.": "건네준 링크로 그 사람이 /account에 로그인합니다. 자신의 기기와 활동을 보고, 위 권한 안에서 새 기기를 직접 승인합니다. 다른 이름으로 기기를 다시 페어링할 수도 있으니, 제한은 기기 하나가 아니라 계정에 두세요.",
  "Write cheats": "치트 쓰기",
  "You are not on an https address, so the bridge cannot write the whole link: the person opens /account/first at the server's https address and types this code.": "https 주소로 접속하지 않아 브리지가 전체 링크를 만들 수 없습니다. 그 사람이 서버의 https 주소에서 /account/first를 열고 이 코드를 입력합니다.",

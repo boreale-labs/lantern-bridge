@@ -3,7 +3,8 @@
 """The bridge's accounts: the SDK's store, which also keeps what belongs to an account's own pages in step.
 
 Whoever deletes an account (the pages, the administration API, the command line) goes through here, so that nothing of
-it stays. The SDK notes the accounts' activity (``account/diary.py``); the bytes each device was sent come from here.
+it stays. The SDK notes the accounts' activity (``account/diary.py``); the bytes each device was sent, and of which
+versions, come from here.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from lantern.server import SqliteAccounts
 from lantern.server.accounts import Device, ordered_scopes, utc
 from lantern.server.activity import StoredActivity, new_activity_id
 
-from lantern_bridge.account.diary import Diary
+from lantern_bridge.account.diary import Content, Diary
 from lantern_bridge.account.store import PeopleStore
 from lantern_bridge.config import ConfigError, load
 from lantern_bridge.messages import BridgeMessages, open_messages
@@ -36,7 +37,7 @@ class BridgeAccounts(SqliteAccounts):
         super().__init__(path)
         self.people, self.diary = people, diary
         self.messages = messages  # there even when messages are off: a deleted account's go all the same
-        self._files: dict[str, tuple[str, str]] = {}  # file id -> title id, part
+        self._files: dict[str, tuple[str, str, tuple[Content, ...]]] = {}  # file id -> title id, part, versions
         self._read = 0.0
         if diary is not None:
             diary.born = self._born
@@ -102,18 +103,28 @@ class BridgeAccounts(SqliteAccounts):
             log.warning("a download could not be noted: %s", type(error).__name__)
             return
         if known is not None and device is not None:
-            self.diary.sent(device.user, device.id, *known, transfer.sent)
+            what, part, held = known
+            self.diary.sent(device.user, device.id, what, part, transfer.sent, held=held)
 
-    def _file(self, runtime: Runtime, file_id: str) -> tuple[str, str] | None:
-        """What is behind a file's address: a title's or a homebrew's id, and the part of it. The addresses are read
-        again when one is new (at most every second)."""
+    def _file(self, runtime: Runtime, file_id: str) -> tuple[str, str, tuple[Content, ...]] | None:
+        """What is behind a file's address: a title's or a homebrew's id, the part of it, and the versions the file
+        holds (more than one when an update is merged into the game). The addresses are read again when one is new (at
+        most every second)."""
         if file_id not in self._files and time.monotonic() - self._read > 1:
             self._read = time.monotonic()
             library = runtime.projection.library
-            found = {app.file.rpartition("/")[2]: (app.title_id, app.type) for app in library.apps()}
+            found = {}
+            for app in library.apps():
+                merged = [Content(other.app_id, other.version_code) for other in app.includes or ()]
+                held = (Content(app.app_id, app.version_code, app.version_name), *merged)
+                found[app.file.rpartition("/")[2]] = (app.title_id, app.type, held)
             for entry in library.homebrew(()):
                 for package in packages_of(entry):
-                    found[package.file.rpartition("/")[2]] = (entry.id, "homebrew")
+                    found[package.file.rpartition("/")[2]] = (
+                        entry.id,
+                        "homebrew",
+                        (Content(entry.id, entry.build, entry.version),),
+                    )
             self._files = found
         return self._files.get(file_id)
 

@@ -21,7 +21,7 @@ from lantern.server.activity import ACTIVITY_LIMIT, ActivityStore, StoredActivit
 from lantern.server.contracts import ACTIVITY_CONTRACT
 
 from lantern_bridge.account import store as people_store
-from lantern_bridge.account.diary import Diary
+from lantern_bridge.account.diary import Content, Diary
 from lantern_bridge.account.store import PeopleSchemaError, PeopleStore
 
 LEA = User("lea", ("library",), created="2026-12-01T10:00:00Z")
@@ -139,6 +139,17 @@ def test_an_account_does_not_open_sessions_without_end(tmp_path: Path) -> None:
 # -- the diary -----------------------------------------------------------------
 
 
+SCHEMA_2 = """
+CREATE TABLE activity (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL, account TEXT NOT NULL,
+    born TEXT NOT NULL, kind TEXT NOT NULL, time TEXT NOT NULL, device TEXT NOT NULL, device_id TEXT NOT NULL,
+    platform TEXT, title_id TEXT, homebrew TEXT, name TEXT);
+CREATE INDEX activity_account ON activity (account, seq);
+CREATE INDEX activity_time ON activity (time);
+CREATE TABLE sent (seq INTEGER NOT NULL REFERENCES activity (seq) ON DELETE CASCADE, part TEXT NOT NULL,
+    sent INTEGER NOT NULL, PRIMARY KEY (seq, part)) WITHOUT ROWID;
+"""
+
+
 def _deed(user: str = "lea", kind: str = "signed_in", *, ago: float = 0, **more: Any) -> StoredActivity:
     at = utc(datetime.now(UTC) - timedelta(seconds=ago))
     return StoredActivity(new_activity_id(), user, kind, at, more.pop("device", "Switch"), "d_1", **more)
@@ -168,6 +179,85 @@ def test_the_bytes_and_the_parts_of_a_title_count_on_its_download(tmp_path: Path
     again = Diary(tmp_path / "diary.sqlite3", 30)
     assert again.lines("lea", "") == [line]
     again.close()
+
+
+def _kept(path: Path) -> list[tuple[Any, ...]]:
+    with contextlib.closing(sqlite3.connect(path)) as db:
+        return db.execute(
+            "SELECT part, content, code, version, sent, last FROM sent ORDER BY seq, content, code"
+        ).fetchall()
+
+
+def test_a_download_keeps_its_versions_and_when_each_was_last_sent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "diary.sqlite3"
+    diary = Diary(path, 30)
+    diary.add(_deed(kind="download", platform="switch", title_id="01"), "")
+    start = time.time()
+    old, new = Content("01800", 65536, "1.1.0"), Content("01800", 131072, "1.2.0")
+    for after, what in ((0, old), (60, old), (120, new), (180, new)):
+        monkeypatch.setattr(time, "time", lambda at=start + after: at)
+        diary.sent("lea", "d_1", "01", "update", 5, held=(what,))
+        if after != 120:
+            diary.flush()
+    monkeypatch.undo()
+
+    def at(after: float) -> str:
+        return utc(datetime.fromtimestamp(start + after, UTC))
+
+    assert _kept(path) == [
+        ("update", "01800", 65536, "1.1.0", 10, at(60)),
+        ("update", "01800", 131072, "1.2.0", 10, at(180)),
+    ]
+    [line] = diary.lines("lea", "")
+    assert (line.parts, line.sent) == (("update",), 20)  # the page says no more than before
+    diary.close()
+
+
+def test_a_file_that_holds_several_versions_counts_its_bytes_once(tmp_path: Path) -> None:
+    path = tmp_path / "diary.sqlite3"
+    diary = Diary(path, 30)
+    diary.add(_deed(kind="download", platform="switch", title_id="01"), "")
+    diary.sent("lea", "d_1", "01", "base", 9, held=(Content("01", 0, "1.0"), Content("01800", 65536)))
+    [line] = diary.lines("lea", "")
+    assert (line.parts, line.sent) == (("base",), 9)
+    assert [row[:5] for row in _kept(path)] == [("base", "01", 0, "1.0", 9), ("base", "01800", 65536, None, 0)]
+    diary.forget("lea")
+    assert _kept(path) == []
+    diary.close()
+
+
+def test_the_lines_of_schema_2_keep_everything_without_a_version(tmp_path: Path) -> None:
+    path = tmp_path / "diary.sqlite3"
+    at = utc(datetime.now(UTC) - timedelta(hours=1))
+    with contextlib.closing(sqlite3.connect(path)) as db:
+        db.executescript(SCHEMA_2)
+        db.execute(
+            "INSERT INTO activity VALUES "
+            "(7, 'a_1', 'lea', 'b', 'download', ?, 'Switch', 'd_1', 'switch', '01', NULL, 'Moss')",
+            (at,),
+        )
+        db.executemany("INSERT INTO sent VALUES (7, ?, ?)", [("base", 50), ("update", 7)])
+        db.execute("PRAGMA user_version = 2")
+        db.commit()
+    for _ in range(2):  # taken up, then only opened
+        diary = Diary(path, 30)
+        [line] = diary.lines("lea", "b")
+        assert (line.time, line.name, line.parts, line.sent) == (at, "Moss", ("base", "update"), 57)
+        diary.close()
+    assert _kept(path) == [("base", "", -1, None, 50, None), ("update", "", -1, None, 7, None)]
+    diary = Diary(path, 30)
+    diary.born = lambda _: "b"
+    diary.sent("lea", "d_1", "01", "base", 3, held=(Content("01", 0),))  # the same download goes on, with this version
+    [line] = diary.lines("lea", "b")
+    assert (line.parts, line.sent) == (("base", "update"), 60)
+    diary.forget("lea")
+    diary.close()
+    assert _kept(path) == []
+    with contextlib.closing(sqlite3.connect(path)) as db:
+        assert db.execute("PRAGMA user_version").fetchone() == (3,)
+        assert [n for (n,) in db.execute("SELECT name FROM sqlite_master WHERE name LIKE 'sent%'")] == ["sent"]
 
 
 def test_what_is_too_old_goes_and_zero_days_erases_everything(tmp_path: Path) -> None:
@@ -252,7 +342,7 @@ def test_the_lines_of_schema_1_are_taken_up_once(tmp_path: Path) -> None:
         ]
         diary.close()
     with contextlib.closing(sqlite3.connect(path)) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (2,)
+        assert db.execute("PRAGMA user_version").fetchone() == (3,)
         assert db.execute("SELECT 1 FROM sqlite_master WHERE name LIKE 'lines%'").fetchone() is None
 
 

@@ -288,10 +288,11 @@ and its first pairing. Then:
   approve their device yourself, or give an invitation code.
 - **Provider.** With OpenID Connect, also register
   `<public_url>/account/login/oidc/callback` as a redirect address.
-- **Activity.** `[account_pages]` holds `activity_days` (30 by default, 0 to
-  90; 0 keeps nothing) and `enabled` (`false` closes the pages). The
-  administration pages do not show this list, but it is in `diary.sqlite3`,
-  which you can open: tell the people who use the server.
+- **Activity.** `[account_pages]` holds `activity_days` (30 by default, 0 to 90;
+  0 keeps nothing) and `enabled` (`false` closes the pages). For each download,
+  the list also holds the versions and when each was last downloaded; the page
+  says so. The administration pages do not show this list, but it is in
+  `diary.sqlite3`, which you can open: tell the people who use the server.
 - **On the console.** A Lantern app that asks for the right `account` shows the
   same account, devices and activity, and can erase the activity. *Full* and
   *Child* have this right; *Guest* does not. A device paired before its app
