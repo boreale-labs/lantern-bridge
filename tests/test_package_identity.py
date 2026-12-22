@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import struct
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from lantern_bridge import package as pkg
 from lantern_bridge import package_facts as facts
+from lantern_bridge.identify import build
+from lantern_bridge.library import _min_system
 from lantern_bridge.nup import identify_row
 from test_package import NCA, TITLE, Memory, pfs0, rights, ticket
 
@@ -305,9 +308,44 @@ def test_a_package_that_says_no_system_version_has_none(tmp_path: Path) -> None:
 
 
 def test_the_system_version_is_not_served_as_a_token(tmp_path: Path) -> None:
-    """`requires` stays what the spec lists (Annex A): the system version waits for its token (D4)."""
+    """`requires` stays what the spec lists (Annex A): the system version is `min_system`, never a token (L-6.1-6)."""
     path = write(
         tmp_path, "Game [0100ABCD00010000][v0].nsp", [("a.cnmt.xml", XML_SYSTEM % SYSTEM_18_1_0), ("x.nca", NCA)]
     )
     found = identity(path)
     assert found is not None and found.requires == ()
+
+
+def test_a_floor_of_the_first_system_asks_for_nothing(tmp_path: Path) -> None:
+    path = write(tmp_path, "Game [0100ABCD00010000][v0].nsp", [("t.tik", ticket(rights(0))), ("x.nca", NCA)])
+    found = identity(path)
+    assert found is not None and found.system is None
+
+
+def test_the_clients_are_given_the_system_a_game_asks_for(tmp_path: Path) -> None:
+    from test_admin import _admin, _client
+
+    client = _admin(_client(tmp_path, sources=True))
+    games = tmp_path / "games"
+    other = bytes.fromhex("0100BBBB00000000") + b"\x00" * 7 + b"\x0f"
+    write(games, "Stated [0100ABCD00010000][v0].nsp", [("a.cnmt.xml", XML_SYSTEM % SYSTEM_18_1_0), ("x.nca", NCA)])
+    write(games, "Floor [0100BBBB00000000][v0].nsp", [("t.tik", ticket(other)), ("x.nca", NCA)])
+    write(games, "Silent [0100CCCC00000000][v0].nsp", [("x.nca", NCA)])
+    runtime = client.app.state.runtime  # type: ignore[attr-defined]
+    runtime.cycle(batch=30)
+    served = {app.app_id: app.to_json().get("min_system") for app in runtime.projection.library.apps()}
+    floor = pkg.SYSTEM_VERSION_OF_GENERATION[15]
+    assert served == {
+        "0100ABCD00010000": {"version": "18.1.0", "exact": True},
+        "0100BBBB00000000": {"version": floor, "exact": False},
+        "0100CCCC00000000": None,
+    }
+    assert ">System 18.1.0 or later<" in client.get("/admin/library/0100ABCD00010000").text
+    assert f">≈ System {floor} or later<" in client.get("/admin/library/0100BBBB00000000").text
+    assert "or later<" not in client.get("/admin/library/0100CCCC00000000").text
+
+
+@pytest.mark.parametrize("system", ["", "18", "v18.1", "18.1.0.0.0", "18.1\n", 18, "18.x"])
+def test_a_malformed_system_version_never_hides_the_game(system: object) -> None:
+    found = replace(build("0100ABCD00010000", 0, "Game", "nsp"), system=system, system_exact=True)  # type: ignore[arg-type]
+    assert _min_system(found) is None

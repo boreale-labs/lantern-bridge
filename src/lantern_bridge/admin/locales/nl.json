@@ -836,5 +836,8 @@
  "active now": "nu actief",
  "link not used yet": "link nog niet gebruikt",
  "no access": "geen toegang",
- "password set": "wachtwoord ingesteld"
+ "password set": "wachtwoord ingesteld",
+ "System {version} or later": "Systeem {version} of nieuwer",
+ "Stated by the package: a console on an older system is warned before the download, and may refuse it.": "Vermeld door het pakket: een console met een ouder systeem krijgt vóór de download een waarschuwing en kan hem weigeren.",
+ "Worked out from the game's ticket: a console on an older system is only warned before the download.": "Afgeleid van het ticket van het spel: een console met een ouder systeem krijgt vóór de download alleen een waarschuwing."
 }

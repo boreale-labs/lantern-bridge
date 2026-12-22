@@ -836,5 +836,8 @@
  "active now": "активно сейчас",
  "link not used yet": "ссылка ещё не использована",
  "no access": "нет доступа",
- "password set": "пароль задан"
+ "password set": "пароль задан",
+ "System {version} or later": "Система {version} или новее",
+ "Stated by the package: a console on an older system is warned before the download, and may refuse it.": "Указано в пакете: консоль с более старой системой получит предупреждение перед загрузкой и может от неё отказаться.",
+ "Worked out from the game's ticket: a console on an older system is only warned before the download.": "Определено по билету игры: консоль с более старой системой получит только предупреждение перед загрузкой."
 }

@@ -836,5 +836,8 @@
  "active now": "지금 사용 중",
  "link not used yet": "링크 아직 사용 안 함",
  "no access": "접근 권한 없음",
- "password set": "비밀번호 설정됨"
+ "password set": "비밀번호 설정됨",
+ "System {version} or later": "시스템 {version} 이상",
+ "Stated by the package: a console on an older system is warned before the download, and may refuse it.": "패키지에 명시된 값입니다. 시스템이 더 오래된 콘솔은 다운로드 전에 경고를 받고 다운로드를 거부할 수 있습니다.",
+ "Worked out from the game's ticket: a console on an older system is only warned before the download.": "게임의 티켓에서 추정한 값입니다. 시스템이 더 오래된 콘솔은 다운로드 전에 경고만 받습니다."
 }

@@ -836,5 +836,8 @@
  "active now": "正在使用",
  "link not used yet": "連結尚未使用",
  "no access": "無存取權",
- "password set": "已設定密碼"
+ "password set": "已設定密碼",
+ "System {version} or later": "系統 {version} 或更新版本",
+ "Stated by the package: a console on an older system is warned before the download, and may refuse it.": "由套件註明：系統較舊的遊戲主機會在下載前收到警告，並可能拒絕下載。",
+ "Worked out from the game's ticket: a console on an older system is only warned before the download.": "根據遊戲的票證推算：系統較舊的遊戲主機只會在下載前收到警告。"
 }

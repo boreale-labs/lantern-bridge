@@ -836,5 +836,8 @@
  "active now": "使用中",
  "link not used yet": "リンクは未使用",
  "no access": "アクセスなし",
- "password set": "パスワード設定済み"
+ "password set": "パスワード設定済み",
+ "System {version} or later": "システム {version} 以降",
+ "Stated by the package: a console on an older system is warned before the download, and may refuse it.": "パッケージに記載された値です。これより古いシステムのコンソールにはダウンロード前に警告が表示され、拒否されることもあります。",
+ "Worked out from the game's ticket: a console on an older system is only warned before the download.": "ゲームのチケットから推定した値です。これより古いシステムのコンソールにはダウンロード前に警告だけが表示されます。"
 }

@@ -312,5 +312,7 @@
  "Your other sessions were ended.": "As suas outras sessões foram encerradas.",
  "Your single sign-on is tied to no account here. Ask the person who runs the server for a link.": "O seu login único não está associado a nenhuma conta aqui. Peça um link à pessoa que administra o servidor.",
  "link not used yet": "link ainda não usado",
- "password set": "senha definida"
+ "password set": "senha definida",
+ "Stated by the package: a console on an older system is warned before the download, and may refuse it.": "Informado pelo pacote: um console com um sistema mais antigo é avisado antes do download e pode recusá-lo.",
+ "Worked out from the game's ticket: a console on an older system is only warned before the download.": "Deduzido do ticket do jogo: um console com um sistema mais antigo é apenas avisado antes do download."
 }

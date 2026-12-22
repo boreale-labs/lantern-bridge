@@ -836,5 +836,8 @@
  "active now": "gerade aktiv",
  "link not used yet": "Link noch nicht benutzt",
  "no access": "kein Zugang",
- "password set": "Passwort gesetzt"
+ "password set": "Passwort gesetzt",
+ "System {version} or later": "System {version} oder neuer",
+ "Stated by the package: a console on an older system is warned before the download, and may refuse it.": "Vom Paket angegeben: Eine Konsole mit älterem System wird vor dem Download gewarnt und kann ihn ablehnen.",
+ "Worked out from the game's ticket: a console on an older system is only warned before the download.": "Aus dem Ticket des Spiels abgeleitet: Eine Konsole mit älterem System wird vor dem Download nur gewarnt."
 }

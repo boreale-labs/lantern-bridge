@@ -17,6 +17,7 @@ library/boreale-site. Served at https://bridge.lantern.boreale.dev/
 import html
 import json
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -24,6 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "library" / "boreale-site"))
 import boreale_site as boreale  # noqa: E402  (library/boreale-site)
+import md_page  # noqa: E402  (tools/md_page.py)
 from boreale_site import CODES, LANGUAGES, OG_LOCALES, fill, folder  # noqa: E402
 
 SITE = ROOT / "site"
@@ -126,8 +128,11 @@ def compat(catalog: dict) -> str:
     )
 
 
-def page_html(template: str, language: str, catalog: dict, lost: bool = False) -> str:
+def page_html(template: str, language: str, catalog: dict, lost: bool = False, operations: str | None = None) -> str:
+    # operations: the guide's Markdown (docs/operations*.md) for its page under operations/.
     root = "../" * (0 if language == ENGLISH else 1)
+    if operations is not None:
+        root = "../" * (1 if language == ENGLISH else 2)
     if lost:
         root = boreale.urlparse(SITE_URL).path  # 404.html is served at any depth
     values = dict(catalog)
@@ -138,9 +143,11 @@ def page_html(template: str, language: str, catalog: dict, lost: bool = False) -
             "home": folder(language),
             "site": SITE_URL,
             "page": "bridge",
-            "url": SITE_URL + folder(language),
-            "title": catalog["title_bridge"],
-            "description": html.escape(catalog["description_bridge"], quote=True),
+            "url": SITE_URL + folder(language) + ("operations/" if operations is not None else ""),
+            "title": catalog["ops_title"] if operations is not None else catalog["title_bridge"],
+            "description": html.escape(
+                catalog["ops_description"] if operations is not None else catalog["description_bridge"], quote=True
+            ),
             "og_locale": OG_LOCALES[language],
             "social": f"social/{language}.jpg",
             "first_visit": "",
@@ -192,6 +199,19 @@ def page_html(template: str, language: str, catalog: dict, lost: bool = False) -
         values["lost"] = ""
         body = (SITE / "home.html").read_text(encoding="utf-8")
     values["body"] = fill(body, values)
+    if operations is not None:
+        values["structured"] = ""
+        values["faq"] = ""
+        values["compat"] = ""
+        values["indexing"] = BRIDGE.indexing(language, "operations/")
+        values["hero"] = (
+            f'<div class="wrap hero small"><span class="eyebrow">{html.escape(catalog["bridge_eyebrow"])}</span>\n'
+            f'    <h1>{html.escape(catalog["ops_title"])}</h1>\n    <p class="lede">{html.escape(catalog["ops_description"])}</p></div>'
+        )
+        values["page"] = "bridge operations"
+        # The guide's H1 is the page's title, already in the hero.
+        without_title = re.sub(r"\A\s*# [^\n]*\n", "", operations, count=1)
+        values["body"] = f'<div class="prose">{md_page.to_html(without_title)}</div>'
     return BRIDGE.links_out(fill(template, values))
 
 
@@ -266,6 +286,15 @@ def main() -> None:
             page_html(template, language, catalogs[language], lost=True), encoding="utf-8"
         )
         urls.append(SITE_URL + folder(language))
+        guide = (ROOT / "docs" / ("operations.md" if language == ENGLISH else f"operations.{language}.md")).read_text(
+            encoding="utf-8"
+        )
+        ops = target.parent / "operations"
+        ops.mkdir(parents=True, exist_ok=True)
+        (ops / "index.html").write_text(
+            page_html(template, language, catalogs[language], operations=guide), encoding="utf-8"
+        )
+        urls.append(SITE_URL + folder(language) + "operations/")
     (out / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         + "".join(f"  <url><loc>{html.escape(u)}</loc></url>\n" for u in urls)
