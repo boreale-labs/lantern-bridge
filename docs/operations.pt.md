@@ -310,6 +310,12 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   de 0 a 90; 0 não guarda nada) e `enabled` (`false` fecha as páginas). As
   páginas de administração não mostram esta lista, mas ela está em
   `diary.sqlite3`, que pode abrir: diga-o a quem usa o servidor.
+- **Na consola.** Uma aplicação Lantern que pede a permissão `account` mostra a
+  mesma conta, os mesmos dispositivos e a mesma atividade, e pode apagar a
+  atividade. *Completo* e *Criança* têm esta permissão; *Convidado* não. Um
+  dispositivo emparelhado antes de a aplicação a pedir tem de ser emparelhado de
+  novo. Qualquer dispositivo pode terminar a própria sessão: o acesso acaba
+  também no servidor.
 - **Cópia de segurança.** A cópia não contém nem as palavras-passe
   (`people.json`) nem a atividade. Depois de um restauro, dê novas ligações.
 

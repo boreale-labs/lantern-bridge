@@ -292,6 +292,11 @@ and its first pairing. Then:
   90; 0 keeps nothing) and `enabled` (`false` closes the pages). The
   administration pages do not show this list, but it is in `diary.sqlite3`,
   which you can open: tell the people who use the server.
+- **On the console.** A Lantern app that asks for the right `account` shows the
+  same account, devices and activity, and can erase the activity. *Full* and
+  *Child* have this right; *Guest* does not. A device paired before its app
+  asked for it has to pair again. Any device can sign itself out: its access
+  ends on the server too.
 - **Backup.** The backup holds neither the passwords (`people.json`) nor the
   activity. After a restore, give new links.
 

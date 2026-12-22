@@ -676,7 +676,7 @@
  "Freeze": "Заморозить",
  "Freeze this account? Its devices can do nothing until you thaw it.": "Заморозить эту учётную запись? Её устройства ничего не смогут, пока вы её не разморозите.",
  "Full": "Полный",
- "Full: library, saves, cheats, requests and sync. Child: the same without cheats, and an age limit (12 when left empty). Guest: the library only. Custom: the scopes ticked below.": "Полный: библиотека, сохранения, читы, запросы и синхронизация. Ребёнок: то же без читов и с возрастным ограничением (12, если поле пусто). Гость: только библиотека. Свой набор: права, отмеченные ниже.",
+ "Full: library, saves, cheats, requests, sync and account. Child: the same without cheats, and an age limit (12 when left empty). Guest: the library only. Custom: the scopes ticked below.": "Полный: библиотека, сохранения, читы, запросы, синхронизация и учётная запись. Ребёнок: то же без читов и с возрастным ограничением (12, если поле пусто). Гость: только библиотека. Свой набор: права, отмеченные ниже.",
  "Guest": "Гость",
  "Hide what has no rating": "Скрывать то, у чего нет рейтинга",
  "If new, its rights": "Если новая, её права",
@@ -900,5 +900,6 @@
  "The logo is not a PNG or a JPEG.": "Логотип не является файлом PNG или JPEG.",
  "The logo is animated: give a still image.": "Логотип анимирован: нужно неподвижное изображение.",
  "The logo is a square of 64 to 512 pixels a side.": "Логотип должен быть квадратом со стороной от 64 до 512 пикселей.",
- "The logo file cannot be read.": "Не удалось прочитать файл логотипа."
+ "The logo file cannot be read.": "Не удалось прочитать файл логотипа.",
+ "See this account, its devices and its activity": "Просматривать эту учётную запись, её устройства и активность"
 }

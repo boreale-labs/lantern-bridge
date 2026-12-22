@@ -18,14 +18,14 @@ from lantern_bridge.admin.auth import rank
 
 #: Preset name to scopes. ``custom`` is the scopes ticked one by one.
 PRESETS: dict[str, tuple[str, ...]] = {
-    "full": ("library", "saves", "cheats", "requests", "sync.read", "sync.write"),
-    "child": ("library", "saves", "requests", "sync.read", "sync.write"),
+    "full": ("library", "saves", "cheats", "requests", "sync.read", "sync.write", "account"),
+    "child": ("library", "saves", "requests", "sync.read", "sync.write", "account"),
     "guest": ("library",),
 }
 #: The age a child's account is capped at when the form leaves it empty.
 CHILD_AGE = 12
 #: Scopes a manager may give; an administrator may give these and the ones below.
-BASIC_SCOPES = ("library", "saves", "cheats", "requests", "sync.read", "sync.write")
+BASIC_SCOPES = ("library", "saves", "cheats", "requests", "sync.read", "sync.write", "account")
 #: Scopes that reach further than playing: writing cheats through to a shop, and the administration API.
 ADVANCED_SCOPES = ("cheats.write", "admin")
 

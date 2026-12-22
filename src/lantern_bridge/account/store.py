@@ -124,6 +124,20 @@ class PeopleStore:
             return None
         return next((e for e in entries if e["name"] == user.name and e.get("created") == user.created), None)
 
+    def first_time(self, what: str) -> bool:
+        """Whether `what`, done once in the life of the bridge, is still to do; it is written down as done."""
+        with self._lock:
+            try:
+                data = self._read()
+            except PeopleSchemaError:
+                return False
+            found = data.get("granted")
+            done = [str(x) for x in found] if isinstance(found, list) else []
+            if what in done:
+                return False
+            self._write({**data, "granted": [*done, what]}, self._entries(data))
+            return True
+
     # -- what an operator does -------------------------------------------------
 
     @property

@@ -59,6 +59,7 @@ RIGHTS = {
     "requests": "Ask for games",
     "sync.read": "Read what is synced between devices",
     "sync.write": "Sync between devices",
+    "account": "See this account, its devices and its activity",
     "admin": "Administer the server from an app",
 }
 KINDS = {
@@ -204,9 +205,9 @@ class Space:
         title = self.runtime.projection.title
 
         def shown(line: Line) -> bool:
-            if not line.what or line.part == "homebrew":
+            if line.title_id is None:
                 return True
-            sheet = title(line.what)
+            sheet = title(line.title_id)
             return not ratings.hidden(sheet.ratings if sheet is not None else None, user.rating_cap)
 
         return [line for line in diary.lines(user.name, user.created) if shown(line)]
@@ -553,7 +554,7 @@ def mount(app: FastAPI, space: Space) -> None:
                     "This device was suspended by the person who runs the server: only they can remove it."
                 ),
             )
-        accounts.revoke(found.id)
+        space.lantern.revoke_device(found.id)
         space.runtime.history.event("revoked", who[1].name, found.device[:64], actor=who[1].name)
         return redirect("?m=signed_out")
 

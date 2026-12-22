@@ -676,7 +676,7 @@
  "Freeze": "Geler",
  "Freeze this account? Its devices can do nothing until you thaw it.": "Geler ce compte ? Ses appareils ne pourront rien faire jusqu'au dégel.",
  "Full": "Complet",
- "Full: library, saves, cheats, requests and sync. Child: the same without cheats, and an age limit (12 when left empty). Guest: the library only. Custom: the scopes ticked below.": "Complet : bibliothèque, sauvegardes, cheats, demandes et synchronisation. Enfant : pareil sans les cheats, avec une limite d'âge (12 si elle est laissée vide). Invité : la bibliothèque seulement. Personnalisé : les droits cochés ci-dessous.",
+ "Full: library, saves, cheats, requests, sync and account. Child: the same without cheats, and an age limit (12 when left empty). Guest: the library only. Custom: the scopes ticked below.": "Complet : bibliothèque, sauvegardes, cheats, demandes, synchronisation et compte. Enfant : pareil sans les cheats, avec une limite d'âge (12 si elle est laissée vide). Invité : la bibliothèque seulement. Personnalisé : les droits cochés ci-dessous.",
  "Guest": "Invité",
  "Hide what has no rating": "Masquer ce qui n'a pas de classification",
  "If new, its rights": "Si nouveau, ses droits",
@@ -900,5 +900,6 @@
  "The logo is not a PNG or a JPEG.": "Le logo n'est ni un PNG ni un JPEG.",
  "The logo is animated: give a still image.": "Le logo est animé : donnez une image fixe.",
  "The logo is a square of 64 to 512 pixels a side.": "Le logo est un carré de 64 à 512 pixels de côté.",
- "The logo file cannot be read.": "Le fichier du logo ne peut pas être lu."
+ "The logo file cannot be read.": "Le fichier du logo ne peut pas être lu.",
+ "See this account, its devices and its activity": "Voir ce compte, ses appareils et son activité"
 }
