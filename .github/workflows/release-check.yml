@@ -18,10 +18,11 @@ env:
   UV_VERSION: 0.13.6
 
 jobs:
-  # main may follow a commit of the SDK; a release needs one of its releases.
-  # Only on release-please's pull request, which stays red until sdk/ is on a tag
-  sdk-tag:
-    name: the SDK is a release
+  # main may follow a commit of the SDK or of the site's library; a release
+  # needs one of their releases. Only on release-please's pull request, which
+  # stays red until every submodule is on a tag (release-gate.yml says it too)
+  pins:
+    name: the submodules are releases
     if: startsWith(github.head_ref, 'release-please--')
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -29,15 +30,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: sdk/ is on a vX.Y.Z tag
-        run: |
-          set -euo pipefail
-          commit=$(git rev-parse HEAD:sdk)
-          url=$(git config --file .gitmodules submodule.sdk.url)
-          # An annotated tag is listed twice: the tag, then its commit (^{})
-          tag=$(git ls-remote --tags "$url" 'v*' | awk -v c="$commit" '$1 == c { sub("refs/tags/", "", $2); sub(/\^\{\}$/, "", $2); tag = $2 } END { print tag }')
-          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::sdk/ is on $commit, which is no release of the SDK: move it to a vX.Y.Z tag first"; exit 1; }
-          echo "sdk/ is $tag" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Every submodule is on a vX.Y.Z tag
+        run: .github/scripts/check_pins.sh
 
   reproducible:
     name: reproducible (python)

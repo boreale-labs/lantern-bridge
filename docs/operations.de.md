@@ -121,6 +121,7 @@ obige Abriegelung beruht.
 Sichern Sie die Einstellungen, den Index (mit den bereits berechneten Hashes) und
 den Aktivitätsverlauf. Kopplungen sind nicht in der Sicherung enthalten, Geräte
 werden nach einer Wiederherstellung also neu gekoppelt.
+Das Logo, das über die Seiten gewählt wurde, wird mit den Einstellungen gesichert.
 
 - **Über die Seiten:** *Einstellungen › Backup* lädt ein Zip herunter (Rolle
   Eigentümer).

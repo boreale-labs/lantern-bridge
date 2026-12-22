@@ -18,6 +18,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import tomli_w
+from lantern.server import ServerAbout
 from lantern.uid import check_uid, new_uid
 
 SCHEMA = 1
@@ -233,6 +234,47 @@ class AccountPages:
 ACTIVITY_DAYS = 90  # at most
 
 
+@dataclass(slots=True)
+class About:
+    """What the server says of itself to anyone who reaches it, before any pairing (see about.py). Nothing unless the
+    operator writes it."""
+
+    provider: str | None = None
+    text: str | None = None
+    website: str | None = None
+    # Where people manage their account: the bridge's own `/account`, or another page.
+    account_url: str | None = None
+    # The file of the logo; a relative path is read from the settings' folder.
+    icon: str | None = None
+    # Everything this version does not know, kept to be written back.
+    extra: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def table(self) -> dict[str, Any]:
+        return {**self.extra, **{k: v for k in ABOUT_KEYS if (v := getattr(self, k)) is not None}}
+
+
+ABOUT_KEYS = ("provider", "text", "website", "account_url", "icon")
+
+
+def parse_about(raw: object) -> About:
+    """The `[about]` table. An empty value is none; the limits are the specification's (SPEC.md § 4.2)."""
+    if raw is None:
+        return About()
+    if not isinstance(raw, dict):
+        raise ConfigError("`about` must be a table")
+    found: dict[str, str | None] = {}
+    for key in ABOUT_KEYS:
+        value = raw.get(key)
+        if value is not None and (not isinstance(value, str) or "\0" in value):
+            raise ConfigError(f"`about.{key}` must be a text")
+        found[key] = (value.replace("\r\n", "\n").strip() or None) if value is not None else None
+    try:
+        ServerAbout(**{k: v for k, v in found.items() if k != "icon"})  # type: ignore[arg-type]
+    except ValueError as error:
+        raise ConfigError(str(error)) from error
+    return About(**found, extra={k: v for k, v in raw.items() if k not in ABOUT_KEYS})
+
+
 def parse_account_pages(raw: object) -> AccountPages:
     if raw is None:
         return AccountPages()
@@ -316,6 +358,8 @@ class Config:
     tls_spki: str | None = None
     # A message for people, which the Lantern apps show in their catalog (the handshake's `motd`). None: no message.
     motd: str | None = None
+    # What the server says of itself (its provider, a text, a logo, addresses): nothing by default.
+    about: About = field(default_factory=About)
     mqtt: Mqtt | None = None
     # The scheduled backup: off by default.
     backup: BackupPlan = field(default_factory=BackupPlan)
@@ -378,6 +422,8 @@ class Config:
         for key in ("tls_certificate", "tls_spki", "motd"):
             if getattr(self, key) is not None:
                 data[key] = getattr(self, key)
+        if about := self.about.table():
+            data["about"] = about
         if self.mqtt is not None:
             data["mqtt"] = self.mqtt.table()
         if self.backup != BackupPlan():
@@ -695,6 +741,7 @@ def _parse(data: dict[str, Any]) -> Config:
         "tls_certificate",
         "tls_spki",
         "motd",
+        "about",
         "mqtt",
         "backup",
         "account_pages",
@@ -763,6 +810,7 @@ def _parse(data: dict[str, Any]) -> Config:
     trusted_proxies = parse_list(data.get("trusted_proxies"), "trusted_proxies", networks=True)
     tls_certificate, tls_spki = parse_tls(data.get("tls_certificate"), data.get("tls_spki"))
     motd = parse_motd(data.get("motd"))
+    about = parse_about(data.get("about"))
     mqtt = parse_mqtt(data.get("mqtt"))
     backup = parse_backup(data.get("backup"))
     account_pages = parse_account_pages(data.get("account_pages"))
@@ -870,6 +918,7 @@ def _parse(data: dict[str, Any]) -> Config:
         tls_certificate=tls_certificate,
         tls_spki=tls_spki,
         motd=motd,
+        about=about,
         webhook=webhook,
         notify=notify,
         sources=sources,

@@ -15,7 +15,8 @@ A security flaw is not an issue: see [SECURITY.md](SECURITY.md).
 
 - Titles and commits in [Conventional Commits](https://www.conventionalcommits.org/),
   with the source or area as scope: `feat(folder): …`, `fix(web): …`,
-  `ci(python): …`.
+  `ci(python): …`. The scope is required: `pr-title.yml` checks the title,
+  which becomes the changelog's entry.
 - The checks pass before pushing (the README lists them). The CI
   (`.github/workflows/ci.yml`) runs them and sums them up in one check,
   `all green`: the one branch protection requires. A pull request runs the

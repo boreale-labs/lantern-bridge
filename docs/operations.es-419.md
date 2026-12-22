@@ -118,6 +118,7 @@ elimina el aislamiento de red del que dependen las restricciones anteriores.
 Respalda la configuración, el índice (con los hashes ya calculados) y el
 historial de actividad. Las vinculaciones no se incluyen en el respaldo, así que
 los dispositivos se vuelven a vincular después de una restauración.
+El logotipo elegido desde las páginas se respalda con la configuración.
 
 - **Desde las páginas:** *Ajustes › Copia de seguridad* descarga un zip (rol de
   propietario).

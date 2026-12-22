@@ -120,6 +120,7 @@ sopra.
 Esegui il backup delle impostazioni, dell'indice (con gli hash già calcolati) e
 della cronologia delle attività. Gli abbinamenti non sono nel backup, quindi
 dopo un ripristino i dispositivi vanno abbinati di nuovo.
+Il logo scelto dalle pagine viene salvato con le impostazioni.
 
 - **Dalle pagine:** *Impostazioni › Backup* scarica uno zip (ruolo
   proprietario).
