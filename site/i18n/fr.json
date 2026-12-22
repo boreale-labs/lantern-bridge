@@ -139,7 +139,7 @@
   "acc_signin_t": "Votre propre connexion",
   "acc_signin_x": "Laissez entrer les gens par un proxy d'authentification (Authelia, Authentik…) ou un fournisseur OpenID Connect : leurs groupes donnent leur rôle. Chaque changement est une ligne du journal qui dit qui l'a fait.",
   "acc_about_t": "Un nom et un logo",
-  "acc_about_x": "Dites qui propose la bibliothèque, ajoutez un court texte, un logo, un site web et la page où chacun gère son compte. Les applications Lantern peuvent les afficher avant tout appairage. Rien n'est publié tant que vous ne l'avez pas écrit.",
+  "acc_about_x": "Dites qui propose la bibliothèque, ajoutez un court texte, un logo, un site web et la page où chacun gère son compte. Les applications Lantern peuvent les afficher avant tout appairage. Choisissez un des logos fournis ou envoyez le vôtre ; le reste est prérempli, et rien n'est publié sans votre accord.",
   "shots_accounts": "Comptes : préréglages, limites d'âge, gel, et le nombre de consoles de chacun.",
   "shots_console": "Une console : son compte, ses droits, sa limite d'âge et l'empreinte de sa clé.",
   "shots_operators": "Opérateurs : qui se connecte aux pages, et avec quel rôle.",

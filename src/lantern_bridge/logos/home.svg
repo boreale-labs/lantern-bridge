@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- A house with a lit window. Its PNG, which the bridge serves, is this drawing at 256 pixels a side. -->
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F2784B"/><stop offset="1" stop-color="#C43D6B"/></linearGradient></defs>
+  <rect width="256" height="256" fill="url(#g)"/>
+  <path d="M128 62 58 122h16v62a10 10 0 0 0 10 10h88a10 10 0 0 0 10-10v-62h16z" fill="#F6F9FF"/><rect x="104" y="124" width="48" height="44" rx="6" fill="#FFC145"/><path d="M128 124v44M104 146h48" stroke="#F6F9FF" stroke-width="7"/>
+</svg>

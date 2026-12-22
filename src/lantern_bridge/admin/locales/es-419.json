@@ -52,5 +52,7 @@
  "You are signed in. Next time, sign in the same way.": "Inició sesión. La próxima vez, hágalo de la misma manera.",
  "Your account is frozen: it cannot add a device.": "Su cuenta está congelada: no puede agregar un dispositivo.",
  "Your account on this server: your devices, what they did, and a new one to add.": "Su cuenta en este servidor: sus dispositivos, lo que hicieron y uno nuevo que agregar.",
- "Page where people manage their account": "Página donde cada persona administra su cuenta"
+ "Page where people manage their account": "Página donde cada persona administra su cuenta",
+ "Controller": "Control",
+ "Nothing is published yet. The bridge filled this in for you: change what you like, then publish.": "Todavía no se publicó nada. El puente completó esto por usted: cambie lo que quiera y publíquelo."
 }

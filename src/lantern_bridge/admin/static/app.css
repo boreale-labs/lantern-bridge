@@ -102,7 +102,14 @@ progress::-moz-progress-bar{background:var(--grad);border-radius:999px}
 
 .row{display:flex;flex-wrap:wrap;gap:.75rem;align-items:end}
 .stack{display:grid;gap:1rem;max-width:28rem}
-.logo-pick{display:flex;flex-wrap:wrap;gap:1rem;align-items:flex-start;margin:0 0 1rem}.logo-pick>div{flex:1 1 16rem}.logo-pick img,.logo-pick canvas:not([hidden]){width:96px;height:96px;border-radius:18px;border:1px solid var(--line);flex:none}.logo-pick .hint{display:block;line-height:1.4}.logo-pick [hidden]{display:none}
+.logos{border:0;padding:0;margin:0 0 1rem;min-width:0}.logos legend{padding:0;margin:0 0 .5rem}
+.logo-grid{display:grid;grid-template-columns:repeat(auto-fill,64px);gap:.75rem;margin:0 0 1rem}
+.logo{position:relative;display:block;width:64px;height:64px;border-radius:16px;cursor:pointer}.logo[hidden]{display:none}
+.logo input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.logo img,.logo canvas,.logo .blank{display:grid;place-items:center;width:64px;height:64px;border-radius:16px;border:1px solid var(--line);font-size:.75rem;line-height:1.2;text-align:center;color:var(--mist);overflow:hidden}
+.logo:hover :is(img,canvas,.blank){border-color:var(--mist)}
+.logo input:checked+*{outline:3px solid var(--aurora);outline-offset:3px}
+.logo input:focus-visible+*{outline:3px solid var(--snow);outline-offset:3px}
 .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:1rem;align-items:start}
 label{display:grid;gap:.3rem;font-size:.85rem;color:var(--mist)}
 .hint{font-size:.78rem;font-weight:400;color:var(--dusk)}

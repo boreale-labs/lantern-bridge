@@ -237,7 +237,7 @@ ACTIVITY_DAYS = 90  # at most
 @dataclass(slots=True)
 class About:
     """What the server says of itself to anyone who reaches it, before any pairing (see about.py). Nothing unless the
-    operator writes it."""
+    operator saves it."""
 
     provider: str | None = None
     text: str | None = None

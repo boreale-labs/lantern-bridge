@@ -55,6 +55,7 @@ from lantern_bridge.admin.permissions import may
 from lantern_bridge.catalog import FIRST_DOWN, KINDS, SORTS, Catalog, TitleInfo, search
 from lantern_bridge.compress import CONVERSIONS
 from lantern_bridge.config import (
+    About,
     AerofoilSource,
     BackupPlan,
     Config,
@@ -891,6 +892,15 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return Response(status_code=404)
         return Response(
             (static / name).read_bytes(), media_type=kind, headers={**_HEADERS, "Cache-Control": "max-age=3600"}
+        )
+
+    @router.get("/static/logos/{name}.svg")
+    async def drawing(name: str) -> Response:
+        """A logo the bridge comes with, as the presentation's form shows it."""
+        if name not in about.LOGOS:
+            return Response(status_code=404)
+        return Response(
+            about.logo(name, "svg"), media_type="image/svg+xml", headers={**_HEADERS, "Cache-Control": "max-age=3600"}
         )
 
     @router.get("/sw.js")
@@ -2358,7 +2368,11 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 imported="",
                 logo=None,
                 logo_error=None,
-                account_page="",
+                logos=about.LOGOS,
+                chosen="",
+                present=About(),
+                unpublished=False,
+                own_logo=False,
             )
         shown = admin.lantern.about.icon_name() if admin.lantern.about is not None else None
         logo_error = None
@@ -2367,6 +2381,16 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 about.read_icon(admin.config_path, file.about.icon)
             except ConfigError as problem:
                 logo_error = t(str(problem))
+        unpublished = file.about == About()
+        present = file.about
+        if unpublished:
+            page = f"https://{request.headers.get('host', '')}/account" if admin.secure(request) else ""
+            present = about.suggested(file.name, page if file.account_pages.enabled else "", t)
+        chosen = next(iter(about.LOGOS)) if unpublished else about.picked(file.about.icon)
+        if chosen is None:
+            chosen = "keep" if file.about.icon is not None else "none"
+        if draft and (draft.get("icon") in about.LOGOS or draft.get("icon") == "none"):
+            chosen = draft["icon"]
         sources = [
             {
                 "id": x.id,
@@ -2405,7 +2429,11 @@ def mount(app: FastAPI, admin: Admin) -> None:
             imported=imported,
             logo=f"{admin.lantern.base}/v1/server/icon/{shown}" if shown else None,
             logo_error=logo_error,
-            account_page=f"https://{request.headers.get('host', '')}/account" if admin.secure(request) else "",
+            logos=about.LOGOS,
+            chosen=chosen,
+            present=present,
+            unpublished=unpublished,
+            own_logo=file.about.icon is not None and about.picked(file.about.icon) is None,
         )
 
     async def change(request: Request, edit: Any, done: str) -> Response:
@@ -2596,16 +2624,21 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     @router.post("/config/about")
     async def config_about(request: Request) -> Response:
-        """What the server says of itself. The logo comes as base64 in `icon_data`, `icon_remove` takes it off."""
+        """What the server says of itself. `icon` is `keep`, `none`, one of the bridge's logos, or `new`: the
+        image that comes as base64 in `icon_data`."""
 
         def edit(config: Config, f: dict[str, str]) -> str | None:
-            icon = None if "icon_remove" in f else config.about.icon
+            choice, data = f.get("icon", "keep"), None
+            if choice == "new":
+                data = about.decode_icon(f.get("icon_data", ""))
+            elif choice not in ("keep", "none"):
+                data = about.logo(choice)
             fresh = parse_about(
                 {**config.about.extra, **{k: f.get(k, "") for k in ("provider", "text", "website", "account_url")}}
             )
-            if f.get("icon_data"):  # the last: a text that is refused leaves no file behind
-                icon = about.keep_icon(admin.config_path, about.decode_icon(f["icon_data"]))
-            fresh.icon = icon
+            fresh.icon = config.about.icon if choice == "keep" else None
+            if data is not None:  # the last: a text that is refused leaves no file behind
+                fresh.icon = about.keep_icon(admin.config_path, data)
             config.about = fresh
             return None
 

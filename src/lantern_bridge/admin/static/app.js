@@ -31,16 +31,18 @@
       return canvas;
     };
     // the card's own button and the bar that saves every card: neither sends a logo that is not ready
-    const hold = (on) => { for (const b of document.querySelectorAll("[data-saveall] button")) b.disabled = on; form.querySelector(".savebar button").disabled = on; };
+    const hold = (on) => { for (const b of [...document.querySelectorAll("[data-saveall] button"), ...form.querySelectorAll("button")]) b.disabled = on; };
+    const tile = pick("tile");
+    const before = form.querySelector("[name=icon]:checked");
     let turn = 0;
     pick("field").hidden = false;
     logo.addEventListener("change", async () => {
       const mine = (turn += 1);
-      const [now, fresh, data, problem] = [pick("now"), pick("new"), pick("data"), pick("error")];
+      const [fresh, data, problem] = [pick("new"), pick("data"), pick("error")];
       data.value = "";
-      fresh.hidden = true;
       problem.hidden = true;
-      if (now) now.hidden = false;
+      tile.hidden = true;
+      if (tile.querySelector("input").checked && before) before.checked = true;
       if (!logo.files[0]) { hold(false); return; }
       hold(true);
       try {
@@ -56,10 +58,8 @@
         const pen = fresh.getContext("2d");
         pen.clearRect(0, 0, fresh.width, fresh.height);
         pen.drawImage(square(image, fresh.width), 0, 0);
-        fresh.hidden = false;
-        if (now) now.hidden = true;
-        const remove = form.querySelector("[name=icon_remove]");
-        if (remove) remove.checked = false;
+        tile.hidden = false;
+        tile.querySelector("input").checked = true;
       } catch {
         if (mine !== turn) return;
         problem.textContent = logo.dataset.failed;

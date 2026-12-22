@@ -12,6 +12,7 @@ import struct
 import zlib
 from pathlib import Path
 from typing import Any
+from xml.etree import ElementTree
 
 import pytest
 from fastapi.testclient import TestClient
@@ -60,6 +61,46 @@ def test_nothing_is_said_until_the_operator_writes_it(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path))
     assert "about" not in client.get(HANDSHAKE).json()
     assert parse_text("schema = 1\n[about]\nprovider = '  '\n").about == About()
+
+
+def test_the_form_comes_filled_in_and_nothing_is_published_before_it_is_saved(tmp_path: Path) -> None:
+    client = _admin(_client(tmp_path))
+    page = client.get("/admin/config").text
+    assert 'name="provider" value="Test shelf"' in page and about.WELCOME in page
+    assert re.search(r'value="lantern" aria-label="Lantern" checked', page)
+    assert "data-publish" in page and "about" not in client.get(HANDSHAKE).json()
+    _post(client, icon="lantern", provider="Test shelf")
+    page = client.get("/admin/config").text
+    assert "data-publish" not in page and about.WELCOME not in page  # what was left empty stays so
+    assert client.get(HANDSHAKE).json()["about"]["provider"] == "Test shelf"
+
+
+def test_what_is_suggested_is_what_the_handshake_may_say() -> None:
+    page = "https://shelf.example.org/account"
+    assert about.suggested("Shelf", page, str) == About("Shelf", about.WELCOME, None, page)
+    assert about.suggested("two\nlines", "https://user@shelf.example.org/account", str) == About(text=about.WELCOME)
+    assert about.suggested("", "", str) == About(text=about.WELCOME)
+
+
+@pytest.mark.parametrize("name", about.LOGOS)
+def test_each_logo_the_bridge_comes_with_is_one_a_client_accepts(name: str) -> None:
+    assert about.check_icon(about.logo(name)) == "image/png"
+    assert ElementTree.fromstring(about.logo(name, "svg")).tag.endswith("}svg")
+
+
+def test_a_logo_of_the_bridge_is_picked_shown_as_chosen_and_kept(tmp_path: Path) -> None:
+    client = _admin(_client(tmp_path))
+    assert _post(client, icon="cat").status_code == 303
+    said = client.get(HANDSHAKE).json()["about"]
+    assert client.get(said["icon"]["url"]).content == about.logo("cat")
+    page = client.get("/admin/config").text
+    assert re.search(r'value="cat" aria-label="Cat" checked', page) and 'value="keep"' not in page
+    _post(client, icon="cat", provider="Camille")
+    assert len(_kept(tmp_path)) == 1
+    refused = _post(client, icon="../bridge", provider="Camille")
+    assert refused.status_code == 400 and about.NOT_LISTED in refused.text
+    assert client.get("/admin/static/logos/cat.svg").headers["content-type"] == "image/svg+xml"
+    assert client.get("/admin/static/logos/dog.svg").status_code == 404
 
 
 def test_the_table_is_checked_kept_and_written_back(tmp_path: Path) -> None:
@@ -119,6 +160,7 @@ def test_the_form_sets_what_the_handshake_says_and_serves_the_logo(tmp_path: Pat
         text="The family's shelf.\r\nWelcome.",
         website="https://shelf.example.org",
         account_url="https://shelf.example.org/account",
+        icon="new",
         icon_data=_b64(PNG),
     )
     assert saved.status_code == 303, saved.text
@@ -135,42 +177,42 @@ def test_the_form_sets_what_the_handshake_says_and_serves_the_logo(tmp_path: Pat
 
 def test_the_logo_stays_when_a_text_changes_and_goes_when_asked(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path))
-    _post(client, icon_data=_b64(PNG))
+    _post(client, icon="new", icon_data=_b64(PNG))
     _post(client, provider="Camille")
     assert client.get(HANDSHAKE).json()["about"]["icon"]["size"] == len(PNG)
-    _post(client, provider="Camille", icon_remove="on")
+    _post(client, provider="Camille", icon="none")
     assert client.get(HANDSHAKE).json()["about"] == {"provider": "Camille"}
 
 
 def test_only_the_logos_the_settings_can_still_name_are_kept(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path))
-    _post(client, icon_data=_b64(PNG))
-    _post(client, icon_data=_b64(OTHER))
+    _post(client, icon="new", icon_data=_b64(PNG))
+    _post(client, icon="new", icon_data=_b64(OTHER))
     assert len(_kept(tmp_path)) == 2  # the one before can be brought back
     csrf = re.search(r'name="csrf" value="([^"]+)"', client.get("/admin/config").text)
     assert csrf
     client.post("/admin/config/undo", data={"csrf": csrf.group(1)})
     assert client.get(HANDSHAKE).json()["about"]["icon"]["size"] == len(PNG)
-    _post(client, icon_remove="on")
+    _post(client, icon="none")
     _post(client, provider="Camille")
     assert _kept(tmp_path) == []
 
 
 def test_a_refused_form_changes_nothing_and_says_why(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path))
-    refused = _post(client, provider="Camille", icon_data=_b64(b"<svg/>"))
+    refused = _post(client, provider="Camille", icon="new", icon_data=_b64(b"<svg/>"))
     assert refused.status_code == 400 and about.NOT_AN_IMAGE in refused.text
     assert 'value="Camille"' in refused.text  # what was typed stays
-    refused = _post(client, website="http://shelf.example.org", icon_data=_b64(PNG))
+    refused = _post(client, website="http://shelf.example.org", icon="new", icon_data=_b64(PNG))
     assert refused.status_code == 400
-    assert _post(client, icon_data="not base64!").status_code == 400
+    assert _post(client, icon="new", icon_data="not base64!").status_code == 400
     assert "about" not in client.get(HANDSHAKE).json() and _kept(tmp_path) == []
 
 
 def test_a_logo_at_the_limit_passes_through_the_form(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path))
     largest = PNG + b"\xff" * (ICON_LIMIT - len(PNG))  # its base64 is all "/", escaped as "%2F"
-    assert _post(client, icon_data=_b64(largest)).status_code == 303
+    assert _post(client, icon="new", icon_data=_b64(largest)).status_code == 303
     assert client.get(HANDSHAKE).json()["about"]["icon"]["size"] == ICON_LIMIT
 
 

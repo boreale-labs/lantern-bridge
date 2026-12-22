@@ -324,10 +324,7 @@
  "The shop's certificate is not accepted: nothing was sent to it.": "O certificado da loja não é aceito: nada lhe foi enviado.",
  "What the Lantern apps show of this server, before anyone pairs. Anyone who reaches the server can read it, so write only what you want to publish. Everything is optional.": "O que os aplicativos Lantern mostram deste servidor, antes de qualquer pareamento. Qualquer pessoa que acesse o servidor pode lê-lo: escreva apenas o que quer publicar. Tudo é opcional.",
  "Logo": "Logotipo",
- "Logo shown now": "Logotipo mostrado agora",
- "Logo chosen": "Logotipo escolhido",
  "A square image is best. This page makes it 512 pixels wide at most before sending it, and leaves out its date and place.": "O melhor é uma imagem quadrada. Esta página a reduz a no máximo 512 pixels de largura antes de enviá-la, sem a data nem o local.",
- "Remove the logo": "Remover o logotipo",
  "The person or the group behind this server. A nickname is enough.": "A pessoa ou o grupo por trás deste servidor. Basta um apelido.",
  "An address that starts with https://.": "Um endereço que começa com https://.",
  "Page where people manage their account": "Página onde cada pessoa gerencia sua conta",
@@ -335,5 +332,14 @@
  "The logo is not a PNG or a JPEG.": "O logotipo não é um PNG nem um JPEG.",
  "The logo is animated: give a still image.": "O logotipo é animado: use uma imagem estática.",
  "The logo is a square of 64 to 512 pixels a side.": "O logotipo é um quadrado de 64 a 512 pixels de lado.",
- "The logo file cannot be read.": "Não é possível ler o arquivo do logotipo."
+ "The logo file cannot be read.": "Não é possível ler o arquivo do logotipo.",
+ "Controller": "Controle",
+ "Rocket": "Foguete",
+ "That logo is not in the list.": "Esse logotipo não está na lista.",
+ "Games and homebrew for your console. Sign in to see what is shared with you.": "Jogos e homebrew para o seu console. Entre para ver o que é compartilhado com você.",
+ "Nothing is published yet. The bridge filled this in for you: change what you like, then publish.": "Nada foi publicado ainda. A ponte preencheu isto para você: altere o que quiser e depois publique.",
+ "Your image": "Sua imagem",
+ "The image you just chose": "A imagem que você acabou de escolher",
+ "No logo": "Sem logotipo",
+ "Or your own image": "Ou sua própria imagem"
 }

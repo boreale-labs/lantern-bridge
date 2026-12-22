@@ -139,7 +139,7 @@
   "acc_signin_t": "O seu próprio início de sessão",
   "acc_signin_x": "Deixe entrar as pessoas através de um proxy de autenticação (Authelia, Authentik…) ou de um fornecedor OpenID Connect: os seus grupos dão a sua função. Cada alteração é uma linha do registo que diz quem a fez.",
   "acc_about_t": "Um nome e um logótipo",
-  "acc_about_x": "Diga quem disponibiliza a biblioteca e adicione um texto curto, um logótipo, um site e a página onde cada pessoa gere a sua conta. As aplicações Lantern podem mostrá-los antes de qualquer emparelhamento. Nada é publicado enquanto não o escrever.",
+  "acc_about_x": "Diga quem disponibiliza a biblioteca e adicione um texto curto, um logótipo, um site e a página onde cada pessoa gere a sua conta. As aplicações Lantern podem mostrá-los antes de qualquer emparelhamento. Escolha um dos logótipos incluídos ou envie o seu; o resto já vem preenchido, e nada é publicado sem a sua confirmação.",
   "shots_accounts": "Contas: predefinições, limites de idade, congelamento e quantas consolas tem cada uma.",
   "shots_console": "Uma consola: a sua conta, os direitos, o limite de idade e a impressão digital da sua chave.",
   "shots_operators": "Operadores: quem inicia sessão nas páginas, e com que função.",
