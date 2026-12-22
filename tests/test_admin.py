@@ -225,3 +225,8 @@ def test_the_static_files_are_served_and_no_other(tmp_path: Path) -> None:
     assert client.get("/admin/static/app.css").headers["content-type"].startswith("text/css")
     assert client.get("/admin/static/../admin.json").status_code in (404, 307, 308)
     assert client.get("/admin/static/secret.txt").status_code == 404
+    for level in ("bad", "wait", "info"):  # the tab's icon with its dot, from here: the pages' policy takes no data:
+        marked = client.get(f"/admin/static/bridge-{level}.svg")
+        assert marked.headers["content-type"].startswith("image/svg+xml") and marked.text.count("<circle") == 2
+    assert client.get("/admin/static/bridge-other.svg").status_code == 404
+    assert "img-src 'self';" in client.get("/admin/login").headers["content-security-policy"]

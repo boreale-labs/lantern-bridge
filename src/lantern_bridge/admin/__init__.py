@@ -154,6 +154,8 @@ _HEADERS = {
 }
 _USER_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.")
 _ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+#: The dot on the tab's icon, by how much it matters.
+_DOTS = {"bad": "#ff5a4f", "wait": "#ffc23d", "info": "#33bbff"}
 _STATIC = {
     "app.css": "text/css",
     "app.js": "text/javascript",
@@ -974,6 +976,17 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if token is not False:
             admin.cookie(response, request, token if isinstance(token, str) else None)
         return response
+
+    @router.get("/static/bridge-{level}.svg")
+    async def marked_icon(level: str) -> Response:
+        """The tab's icon with a dot: red when something is broken, amber when it is worth a look, blue when it goes
+        on."""
+        colour = _DOTS.get(level)
+        if colour is None:
+            return Response(status_code=404)
+        dot = f'<circle cx="192" cy="64" r="56" fill="#0b1424"/><circle cx="192" cy="64" r="40" fill="{colour}"/></svg>'
+        svg = (static / "bridge.svg").read_text(encoding="utf-8").replace("</svg>", dot)
+        return Response(svg, media_type="image/svg+xml", headers={**_HEADERS, "Cache-Control": "max-age=3600"})
 
     @router.get("/static/{name}")
     async def asset(name: str) -> Response:
