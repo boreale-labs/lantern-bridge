@@ -8,6 +8,8 @@ import base64
 import json
 import os
 import re
+import struct
+import zlib
 from pathlib import Path
 from typing import Any
 
@@ -22,10 +24,21 @@ from lantern_bridge.config import About, Config, ConfigError, load, parse_text, 
 from test_admin import _admin, _client
 
 VECTORS = Path(__file__).parent.parent / "sdk/spec/vectors/server-icon.json"
-CASES = json.loads(VECTORS.read_text("utf-8"))["cases"]
-GOOD = [base64.b64decode(c["data"]) for c in CASES if c["problem"] is None]
-PNG = next(d for d in GOOD if d.startswith(b"\x89PNG"))
-OTHER = next(d for d in GOOD if d.startswith(b"\x89PNG") and d != PNG)
+
+
+def _png(shade: int) -> bytes:
+    """A square of 64 pixels a side, of one grey."""
+    chunks = (
+        (b"IHDR", struct.pack(">IIBBBBB", 64, 64, 8, 0, 0, 0, 0)),
+        (b"IDAT", zlib.compress((b"\0" + bytes([shade]) * 64) * 64)),
+        (b"IEND", b""),
+    )
+    return b"\x89PNG\r\n\x1a\n" + b"".join(
+        struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data)) for kind, data in chunks
+    )
+
+
+PNG, OTHER = _png(40), _png(200)
 HANDSHAKE = "/.well-known/lantern"
 
 
@@ -68,13 +81,18 @@ def test_the_table_is_checked_kept_and_written_back(tmp_path: Path) -> None:
             parse_text(f"schema = 1\n{bad}\n")
 
 
-@pytest.mark.parametrize("case", [c for c in CASES if c["problem"] in (None, "animated")], ids=lambda c: c["name"])
-def test_a_logo_a_client_would_show_is_taken_and_an_animated_one_is_not(case: dict[str, str]) -> None:
-    try:
-        said = about.check_icon(base64.b64decode(case["data"]))
-    except ConfigError as error:
-        said = str(error)
-    assert said == about.ANIMATED if case["problem"] else said in ("image/png", "image/jpeg")
+@pytest.mark.conformance
+def test_a_logo_a_client_would_show_is_taken_and_an_animated_one_is_not() -> None:
+    """The specification's vectors, which only the conformance job has (the SDK's own submodules)."""
+    cases = [c for c in json.loads(VECTORS.read_text("utf-8"))["cases"] if c["problem"] in (None, "animated")]
+    assert {c["problem"] for c in cases} == {None, "animated"}
+    for case in cases:
+        data = base64.b64decode(case["data"])
+        if case["problem"]:
+            with pytest.raises(ConfigError, match=re.escape(about.ANIMATED)):
+                about.check_icon(data)
+        else:
+            assert about.check_icon(data) == case["icon"]["type"], case["name"]
 
 
 def test_what_is_wrong_with_a_logo_is_said(tmp_path: Path) -> None:
