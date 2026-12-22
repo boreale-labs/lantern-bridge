@@ -111,7 +111,7 @@ def people(app) -> None:  # type: ignore[no-untyped-def]
         ("noah", "Travel Lite", "Kite Valley stops at the second level since its update."),
     ):
         Desk(lantern, Account(scopes=frozenset({"messages"}), name=user, device_name=device)).write(
-            text, f"demo-{user}-0000"
+            text, f"demo-message-{user}"
         )
     lantern.write_message("I put the previous update back: try again tonight.", user="noah", author="Maya")
     lantern.write_message("The server is off on Sunday morning, for a new disk.", everyone=True, level="important")

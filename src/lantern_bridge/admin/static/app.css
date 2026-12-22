@@ -521,8 +521,9 @@ body.tv table{font-size:clamp(1rem,1.8vw,1.5rem)}
 .talk li.mine{justify-self:end;border-color:color-mix(in srgb,var(--ice) 45%,var(--line))}
 .talk li.important{border-left:4px solid var(--warn)}
 .talk li.none{justify-self:center;border:0;background:none;color:var(--mist)}
-.talk p{margin:0}.talk form{margin:.3rem 0 0}
+.talk p{margin:0}.talk form{margin:.3rem 0 0}.talk button.link{padding:0;justify-content:flex-start}
 .talk .who{font-size:.82rem;color:var(--mist)}
 .talk .about{margin-top:.25rem}
 .talk .body{margin-top:.35rem;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:isolate}
+.msg-options{margin:.8rem 0 1rem}.msg-options label.check{align-self:center}
 .excerpt{max-width:24rem;overflow-wrap:anywhere;unicode-bidi:isolate}

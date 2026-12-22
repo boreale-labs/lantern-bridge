@@ -29,7 +29,7 @@
 {% if announcements %}
 <h2>{{ _("Announcements") }}</h2>
 <ol class="talk">{% for m in announcements %}
-  <li class="mine{% if m.level == 'important' %} important{% endif %}"><p class="who">{% if m.author %}<bdi>{{ m.author }}</bdi> · {% endif %}{{ m.created | stamp }}{% if m.level == "important" %} <span class="pill wait">{{ _("important") }}</span>{% endif %}{% if m.expires %} · {{ _("until") }} {{ m.expires | stamp }}{% endif %}</p><p class="body" dir="auto">{{ m.body }}</p></li>{% endfor %}
+  <li{% if m.level == 'important' %} class="important"{% endif %}><p class="who">{% if m.author %}<bdi>{{ m.author }}</bdi> · {% endif %}{{ m.created | stamp }}{% if m.level == "important" %} <span class="pill wait">{{ _("important") }}</span>{% endif %}{% if m.expires %} · {{ _("until") }} {{ m.expires | stamp }}{% endif %}</p><p class="body" dir="auto">{{ m.body }}</p></li>{% endfor %}
 </ol>
 {% endif %}
 {% endif %}
