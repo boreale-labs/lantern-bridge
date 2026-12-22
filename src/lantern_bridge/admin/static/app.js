@@ -1087,6 +1087,20 @@
       toggle.textContent = shown ? say("show") : say("hide");
     });
   }
+  // The form of downloads: only the fields its "when" uses
+  for (const select of document.querySelectorAll("select[data-when]")) {
+    const update = () => {
+      for (const label of select.form.querySelectorAll("[data-when-is]")) {
+        label.hidden = label.dataset.whenIs !== select.value;
+        for (const input of label.querySelectorAll("input")) {
+          input.disabled = label.hidden;
+          input.required = !label.hidden;
+        }
+      }
+    };
+    select.addEventListener("change", update);
+    update();
+  }
   document.addEventListener("submit", (e) => {
     const form = e.target;
     if (form.method !== "post") return;

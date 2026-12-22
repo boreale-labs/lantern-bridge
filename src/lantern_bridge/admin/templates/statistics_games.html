@@ -7,9 +7,9 @@
 {% macro things(id, title, column, list, told, back, on) %}<h2 id="{{ id }}">{{ title }}</h2>
 {% if list.rows %}<p class="muted">{{ told }}</p>
 <div class="scroll"><table class="things">
-  <thead><tr>{{ th("title", column) }}{{ th("newest", _("Newest version")) }}<th class="held" aria-hidden="true"></th>{{ th("held", _("Consoles"), True) }}{{ th("late", _("Outdated"), True) }}</tr></thead>
+  <thead><tr>{{ th("title", column) }}{{ th("newest", _("Newest version")) }}<th class="held" aria-hidden="true"></th>{{ th("held", _("Consoles"), True) }}{{ th("late", _("Outdated"), True) }}{% if shelves.sharing %}{{ th("taken", _("Downloaded"), True) }}{% endif %}</tr></thead>
   <tbody>
-  {% for t in list.rows %}<tr><td><strong>{{ t.name }}</strong></td><td>{{ t.newest or "–" }}{% if t.atlas %} <span class="dim small">Atlas</span>{% endif %}</td><td class="held" aria-hidden="true"><progress max="{{ list.said }}" value="{{ t.held }}"></progress></td><td>{{ number(t.held, path(t, False)) }}</td><td{% if t.late %} class="late"{% endif %}>{% if t.late is none %}–{% else %}{{ number(t.late, path(t, True)) }}{% endif %}</td></tr>
+  {% for t in list.rows %}<tr><td><strong>{{ t.name }}</strong></td><td>{{ t.newest or "–" }}{% if t.atlas %} <span class="dim small">Atlas</span>{% endif %}</td><td class="held" aria-hidden="true"><progress max="{{ list.said }}" value="{{ t.held }}"></progress></td><td>{{ number(t.held, path(t, "held")) }}</td><td{% if t.late %} class="late"{% endif %}>{% if t.late is none %}–{% else %}{{ number(t.late, path(t, "late")) }}{% endif %}</td>{% if shelves.sharing %}<td>{% if t.taken is none %}–{% else %}{{ number(t.taken, path(t, "taken")) }}{% endif %}</td>{% endif %}</tr>
   {% endfor %}
   </tbody>
 </table></div>
@@ -18,7 +18,7 @@
 {% block body %}
 {% include "_statistics.html" %}
 <section class="card viewbar" aria-label="{{ _('Period and filters') }}">
-  {% include "_statistics_period.html" %}
+  {% set spans = shelves.sharing %}{% include "_statistics_period.html" %}
   {% include "_statistics_filters.html" %}
 </section>
 {% if view.rule and on and not kept %}<p class="empty card">{{ _("No console answers these filters.") }}</p>
@@ -36,6 +36,7 @@
 {{ things("games", _("Installed games"), _("Game"), shelves.games, _("{said} of {total} consoles say which games they have.", said=shelves.games.said, total=kept), view.query(page=shelves.games.page - 1, more=view.more), view.query(page=shelves.games.page + 1, more=view.more)) }}
 {{ things("homebrew", _("Homebrew"), _("Homebrew"), shelves.homebrew, _("{said} of {total} consoles say which homebrew they have.", said=shelves.homebrew.said, total=kept), view.query(more=shelves.homebrew.page - 1, page=view.page), view.query(more=shelves.homebrew.page + 1, page=view.page)) }}
 <p class="dim small">{{ _("The lists are what each console said last, whatever the period. The newest version is this server's or, for a game it does not have, the one Atlas knows. –: no newest version is known, so nothing is said to be outdated.") }}</p>
+{% if shelves.sharing %}<p class="dim small">{{ _("Downloaded: how many consoles took it here over the period, among the {count} whose user agreed to have that read.", count=shelves.sharing) }} {% if known and view.window[0].isoformat() < known %}{{ _("Before {when}, this server does not know it all: –, rather than none.", when=(known[:16] | replace("T", " ")) ~ " UTC") }}{% endif %}</p>{% endif %}
 {% endif %}
 {% if view.rule %}<section class="card overtime">
   <h2>{{ _("Over time") }}</h2>

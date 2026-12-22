@@ -91,6 +91,7 @@ _DONE = {
     "erased": "Your activity was erased.",
     "backup_erased": "The backup was erased.",
     "backups_erased": "Your apps' backups were erased.",
+    "downloads_stopped": "Stopped: this server no longer reads what this console downloaded.",
     "telemetry_stopped": "Stopped, and what this server had of it was erased.",
     "password_changed": "Password changed.",
     "ended": "Your other sessions were ended.",
@@ -700,6 +701,7 @@ def mount(app: FastAPI, space: Space) -> None:
             keeps=plan.enabled and plan.history,
             endless=any(h.days is None for h in histories.values()),
             words=SECTION_NAMES,
+            downloads=any("downloads" in entry.uses for entry, _ in shared),
             on=records is not None and plan.enabled,
             keep=KEEP_DAYS,
             days=plan.days,
@@ -707,15 +709,15 @@ def mount(app: FastAPI, space: Space) -> None:
 
     @router.post("/telemetry/stop")
     async def telemetry_stop(request: Request) -> Response:
-        """Stops one section of a console and an app, its history, all of it, or everything: what was kept of it is
-        erased, and the console learns of it at its next sending."""
+        """Stops one section of a console and an app, its downloads being read, its history, all of it, or everything:
+        what was kept of it alone is erased, and the console learns of it at its next sending."""
         who, fields, refused = await authed(request)
         if refused is not None or who is None:
             return refused or redirect("/login")
         records, name = space.lantern.telemetry, who[1].name
         console, homebrew, section = (fields.get(k, "") for k in ("console", "homebrew", "section"))
         if records is not None:
-            if section in (*SECTIONS, "history"):
+            if section in (*SECTIONS, "downloads", "history"):
                 records.stop_choice(name, console, homebrew, section)
             elif console:
                 records.stop(name, console, homebrew)
@@ -723,7 +725,7 @@ def mount(app: FastAPI, space: Space) -> None:
                 records.stop(name)
             else:
                 raise HTTPException(400)
-        return redirect("/telemetry?m=telemetry_stopped")
+        return redirect("/telemetry?m=" + ("downloads_stopped" if section == "downloads" else "telemetry_stopped"))
 
     # -- a copy of everything --------------------------------------------------------------------
 

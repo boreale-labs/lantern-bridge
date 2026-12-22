@@ -601,6 +601,7 @@ form[role=search]{max-width:46rem}form[role=search] .grow{flex:1 1 14rem}
 .viewbar p+.filters{margin-top:.8rem}.viewbar .filters:last-child{margin-bottom:0}
 .viewbar .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,30rem),1fr));gap:0 1.6rem}
 .viewbar .choices form{flex-wrap:nowrap}.viewbar .choices label{flex:1 1 6rem}.viewbar .choices .first{flex:2 1 10rem}.viewbar .choices button{min-height:44px;flex:none}
+.viewbar .choices .wide{grid-column:1/-1;flex-wrap:wrap}
 @media (max-width:40rem){.viewbar .choices form{flex-wrap:wrap;padding-top:.7rem;border-top:1px solid var(--line)}}
 .change{font:500 .85rem var(--mono);color:var(--dusk);white-space:nowrap}
 .legend{display:flex;flex-wrap:wrap;gap:.3rem 1.2rem;margin:0 0 1rem;padding:0;list-style:none;color:var(--mist);font-size:.9rem}
