@@ -345,6 +345,12 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   transferida pela última vez; a página di-lo. As páginas de administração não
   mostram esta lista, mas ela está em `diary.sqlite3`, que pode abrir: diga-o a
   quem usa o servidor.
+- **Uma cópia dos seus dados.** *Transferir uma cópia*, na página da pessoa, dá
+  tudo o que a ponte guarda sobre a conta num ficheiro ZIP: dispositivos,
+  atividade, mensagens, pedidos e cópias de jogos guardados. Não contém
+  palavras-passe nem códigos, nem nomeia nenhum operador. Contém o último
+  endereço de rede de cada dispositivo, e todas as pessoas que partilham a conta
+  podem transferi-lo.
 - **Na consola.** Uma aplicação Lantern que pede a permissão `account` mostra a
   mesma conta, os mesmos dispositivos e a mesma atividade, e pode apagar a
   atividade. *Completo* e *Criança* têm esta permissão; *Convidado* não. Um

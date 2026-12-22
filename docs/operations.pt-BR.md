@@ -336,6 +336,11 @@ primeira leitura e pelo primeiro pareamento. Depois:
   última vez; a página informa isso. As páginas de administração não mostram
   esta lista, mas ela está em `diary.sqlite3`, que você pode abrir: avise quem
   usa o servidor.
+- **Uma cópia dos seus dados.** *Baixar uma cópia*, na página da pessoa, dá tudo
+  o que a ponte guarda sobre a conta em um arquivo ZIP: dispositivos, atividade,
+  mensagens, solicitações e backups de saves. Não contém senhas nem códigos, nem
+  nomeia nenhum operador. Contém o último endereço de rede de cada dispositivo, e
+  todas as pessoas que compartilham a conta podem baixá-lo.
 - **No console.** Um app Lantern que pede a permissão `account` mostra a mesma
   conta, os mesmos dispositivos e a mesma atividade, e pode apagar a atividade.
   *Completo* e *Criança* têm essa permissão; *Convidado* não. Um dispositivo

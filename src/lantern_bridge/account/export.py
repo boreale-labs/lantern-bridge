@@ -1,0 +1,270 @@
+# SPDX-FileCopyrightText: 2026 JigSawFr
+# SPDX-License-Identifier: MIT
+"""The copy of what the bridge keeps about an account, which its person downloads from their own page: a ZIP archive
+of ``account.json`` and of the save backups, as they were sent.
+
+``account.json`` carries ``schema``: a field added keeps it, one that changes its meaning raises it. Whatever new the
+bridge keeps about an account goes in here too. ``docs/account-export.md`` says what each part holds.
+
+What is left out, on purpose:
+
+- every secret: the password's hash, the tokens and their hashes, the codes of invitations and links, the sessions;
+- who else had a hand in it: an administrator's name, the note they put on an invitation;
+- the titles the account's age limit hides now, as on the account's page.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import zipfile
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from lantern.server.accounts import Device, User, utc
+from lantern.server.app import LanternApp
+from lantern.server.files import FileRef
+
+from lantern_bridge.account.store import PeopleStore
+from lantern_bridge.accounts import BridgeAccounts
+from lantern_bridge.runtime import Runtime
+
+SCHEMA = 1
+DOCUMENT = "account.json"
+#: The lines of the journal whose subject is an account (another kind's may be a source, or an operator).
+JOURNAL = (
+    "account_added",
+    "account_changed",
+    "device_changed",
+    "message",
+    "message_sent",
+    "paired",
+    "revoked",
+)
+_BLOCK = 1 << 20
+
+
+def file_name(user: User) -> str:
+    """The name of the archive: the account's, with nothing a header or a disk would not take."""
+    name = re.sub(r"[^A-Za-z0-9_-]+", "-", user.name).strip("-") or "me"
+    return f"lantern-account-{name}-{utc()[:10]}.zip"
+
+
+def _at(seconds: float) -> str:
+    return datetime.fromtimestamp(seconds, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _known(**fields: Any) -> dict[str, Any]:
+    """The fields that have a value."""
+    return {k: v for k, v in fields.items() if v is not None}
+
+
+@dataclass(frozen=True, slots=True)
+class Export:
+    lantern: LanternApp
+    runtime: Runtime
+    accounts: BridgeAccounts
+    people: PeopleStore
+    hides: Callable[[User, str], bool]  # whether the account's age limit hides this title
+
+    # -- each part of the document ---------------------------------------------------
+
+    def _account(self, user: User) -> dict[str, Any]:
+        return {
+            "name": user.name,
+            "state": user.state,
+            "created": user.created,
+            "scopes": list(user.scopes),
+            **_known(rating_cap=user.rating_cap.to_json() if user.rating_cap is not None else None),
+            "sign_in": self.people.sign_in(user),
+        }
+
+    def _device(self, device: Device) -> dict[str, Any]:
+        seen, days = self.runtime.history.machine(f"device:{device.id}")
+        traffic = None
+        if seen is not None:
+            traffic = {
+                "address": seen.address,
+                "agent": seen.agent,
+                "first": _at(seen.first),
+                "last": _at(seen.last),
+                "requests": seen.requests,
+                "sent": seen.sent,
+                "days": [{"day": d.day, "requests": d.requests, "sent": d.sent, "errors": d.errors} for d in days],
+            }
+        return {
+            "id": device.id,
+            "name": device.device,
+            "created": device.created,
+            "scopes": list(device.scopes),
+            "suspended": device.suspended,
+            "bound": device.bound,
+            **_known(
+                last_used=device.last_used,
+                expires=device.expires,
+                invitation=device.invitation,
+                rating_cap=device.rating_cap.to_json() if device.rating_cap is not None else None,
+                app=device.app.to_json() if device.app is not None else None,
+                traffic=traffic,
+            ),
+        }
+
+    def _invitations(self, user: User) -> list[dict[str, Any]]:
+        return [
+            {
+                "id": i.id,
+                "created": i.created,
+                "expires": i.expires,
+                "scopes": list(i.scopes),
+                "devices": i.devices,
+                "used": i.used,
+                **_known(rating_cap=i.rating_cap.to_json() if i.rating_cap is not None else None),
+            }
+            for i in self.accounts.invitations()
+            if i.user == user.name
+        ]
+
+    def _activity(self, user: User) -> list[dict[str, Any]]:
+        return [
+            {
+                "id": item.id,
+                "kind": item.kind,
+                "time": item.time,
+                **_known(
+                    device=item.device or None,
+                    device_id=item.device_id or None,
+                    platform=item.platform,
+                    title_id=item.title_id,
+                    homebrew=item.homebrew,
+                    name=item.name,
+                ),
+                **({"files": [_known(**w) for w in went]} if went else {}),
+            }
+            for item, went in self.runtime.diary.whole(user.name, user.created)
+            if item.title_id is None or not self.hides(user, item.title_id)
+        ]
+
+    def _journal(self, user: User) -> list[dict[str, Any]]:
+        """The lines about the account since it was made: one of the same name may have been there before."""
+        return [
+            {"time": _at(e.ts), "kind": e.kind, "detail": e.detail}
+            for e in self.runtime.history.about(user.name, JOURNAL)
+            if _at(e.ts) >= user.created
+        ]
+
+    def _messages(self, user: User) -> list[dict[str, Any]]:
+        store = self.accounts.messages  # there even when messages are off
+        if store is None:
+            return []
+        shown = {m.id for m in store.view(user.name)}
+        read = store.read_up_to(user.name)
+        kept = {m.id: m for m in (*store.every(user.name), *store.view(user.name))}
+        found = []
+        for m in sorted(kept.values(), key=lambda m: m.seq):
+            about = m.subject
+            if about is not None and about.kind == "title" and self.hides(user, about.ident):
+                about = None
+            found.append(
+                {
+                    "id": m.id,
+                    "from": m.sender,
+                    "to": "everyone" if m.user is None else "account",
+                    "created": m.created,
+                    "body": m.body,
+                    "read": m.seq <= read,
+                    "removed": m.id not in shown,
+                    **_known(
+                        author=m.author,
+                        device=m.device,
+                        language=m.language,
+                        reply_to=m.reply_to,
+                        level=m.level,
+                        expires=m.expires,
+                        subject={"kind": about.kind, "platform": about.platform, "id": about.ident} if about else None,
+                    ),
+                }
+            )
+        return found
+
+    # -- the archive -------------------------------------------------------------------
+
+    def _backups(self, user: User) -> Iterator[tuple[dict[str, Any], FileRef | None]]:
+        store = self.runtime.saves
+        if store is None:
+            return
+        with self.lantern._saves_lock:  # the SDK calls the store under it
+            saves = store.saves(user.name)
+        for save in saves:
+            yield dict(save.to_json()), store.archive(user.name, save.save_id)
+
+    def write(self, user: User, out: _Pipe) -> Iterator[None]:
+        """Writes the archive to `out`; it pauses after each block, for `out` to be emptied."""
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
+            saves = []
+            for doc, ref in self._backups(user):
+                name = f"saves/{doc['save_id']}{'.zip' if doc.get('encryption') is None else '.bin'}"
+                try:
+                    source = Path(ref.path).open("rb") if ref is not None else None  # noqa: SIM115  (closed below)
+                except OSError:  # removed since the list was read
+                    source = None
+                saves.append({**doc, "file": name if source is not None else None})
+                if source is None:
+                    continue
+                entry = zipfile.ZipInfo(name, datetime.now(UTC).timetuple()[:6])  # stored: a backup is a ZIP already
+                with source, archive.open(entry, "w", force_zip64=True) as target:
+                    while block := source.read(_BLOCK):
+                        target.write(block)
+                        yield
+            archive.writestr(DOCUMENT, json.dumps(self.document(user, saves), ensure_ascii=False, indent=2))
+        yield
+
+    def document(self, user: User, saves: list[dict[str, Any]]) -> dict[str, Any]:
+        self.runtime.traffic.flush(force=True)
+        requests = self.runtime.requests
+        return {
+            "schema": SCHEMA,
+            "generated": utc(),
+            "server": {"name": self.runtime.config.name, "uid": self.runtime.config.uid},
+            "account": self._account(user),
+            "devices": [self._device(d) for d in self.accounts.devices(user.name)],
+            "invitations": self._invitations(user),
+            "activity": self._activity(user),
+            "journal": self._journal(user),
+            "messages": self._messages(user),
+            "requests": [r.to_json() for r in requests.requests(user.name)] if requests is not None else [],
+            "saves": saves,
+        }
+
+    def stream(self, user: User) -> Iterator[bytes]:
+        """The archive, block by block: a backup may be large, and nothing of it is held or written again."""
+        pipe = _Pipe()
+        for _ in self.write(user, pipe):
+            if data := pipe.taken():
+                yield data
+        if data := pipe.taken():
+            yield data
+
+
+class _Pipe:
+    """Where the ZIP is written: it keeps only what was not sent yet. It cannot seek, so zipfile does not try."""
+
+    def __init__(self) -> None:
+        self._data = bytearray()
+
+    def write(self, data: bytes, /) -> int:
+        self._data += data
+        return len(data)
+
+    def flush(self) -> None:
+        pass
+
+    def close(self) -> None:
+        pass
+
+    def taken(self) -> bytes:
+        data = bytes(self._data)
+        self._data.clear()
+        return data

@@ -163,6 +163,20 @@ class PeopleStore:
             link=until if until > time.time() else None,
         )
 
+    def sign_in(self, user: User) -> dict[str, Any]:
+        """How the account signs in to its pages, for the copy its person takes: never the hash nor a code."""
+        try:
+            entry = self._of(self._entries(self._read()), user) or {}
+        except PeopleSchemaError:
+            entry = {}
+        sso = entry.get("sso")
+        return {
+            "password": bool(entry.get("hash")),
+            "single_sign_on": {k: str(sso.get(k, "")) for k in ("issuer", "subject", "name")}
+            if isinstance(sso, dict)
+            else None,
+        }
+
     def make_link(self, user: User) -> str:
         """The code of a new first-access link for an account (the one it had serves no more). A password or a tie
         it has stays until the link is used."""

@@ -189,6 +189,19 @@ class History:
             ).fetchall()
         return [Seen(*r) for r in rows]
 
+    def machine(self, key: str) -> tuple[Seen | None, list[Day]]:
+        """What is kept of one machine: itself, and its days, oldest first."""
+        if self._db is None:
+            return None, []
+        with self._lock:
+            row = self._db.execute(
+                "SELECT key, label, address, agent, first, last, requests, sent FROM machines WHERE key = ?", (key,)
+            ).fetchone()
+            days = self._db.execute(
+                "SELECT day, requests, sent, errors FROM days WHERE key = ? ORDER BY day", (key,)
+            ).fetchall()
+        return Seen(*row) if row is not None else None, [Day(*d) for d in days]
+
     def event(
         self, kind: str, subject: str = "", detail: str = "", now: float | None = None, *, actor: str = ""
     ) -> None:
@@ -227,6 +240,11 @@ class History:
                     "SELECT ts, kind, subject, detail, actor FROM events ORDER BY ts DESC, rowid DESC LIMIT ?", (limit,)
                 ).fetchall()
         return [Event(*r) for r in rows]
+
+    def about(self, subject: str, kinds: Iterable[str]) -> list[Event]:
+        """The events of these kinds about one subject, newest first."""
+        wanted = set(kinds)
+        return [e for e in self.events(MAX_EVENTS) if e.subject == subject[:64] and e.kind in wanted]
 
     def start_arrivals(self, there: Callable[[], Iterable[tuple[str, int]]]) -> None:
         """Before the first scan: the versions `there` already when the dates begin have none (NULL), once."""

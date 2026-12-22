@@ -324,6 +324,11 @@ and its first pairing. Then:
   the list also holds the versions and when each was last downloaded; the page
   says so. The administration pages do not show this list, but it is in
   `diary.sqlite3`, which you can open: tell the people who use the server.
+- **A copy of their data.** *Download a copy*, on their page, gives everything
+  the bridge keeps about the account in a ZIP file: devices, activity, messages,
+  requests and save backups. It holds no password and no code, and names no
+  operator. It does hold the last network address of each device, and everybody
+  who shares the account can take it.
 - **On the console.** A Lantern app that asks for the right `account` shows the
   same account, devices and activity, and can erase the activity. *Full* and
   *Child* have this right; *Guest* does not. A device paired before its app

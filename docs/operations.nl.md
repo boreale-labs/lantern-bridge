@@ -350,6 +350,12 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   is gedownload; de pagina zegt dat. De beheerpagina's tonen deze lijst niet,
   maar hij staat in `diary.sqlite3`, dat u kunt openen: vertel het de mensen die
   de server gebruiken.
+- **Een kopie van de eigen gegevens.** *Een kopie downloaden*, op hun pagina,
+  geeft alles wat de bridge over het account bewaart in een ZIP-bestand:
+  apparaten, activiteit, berichten, verzoeken en back-ups van savegames. Er staat
+  geen wachtwoord of code in, en geen naam van een operator. Het laatste
+  netwerkadres van elk apparaat staat er wel in, en iedereen die het account
+  deelt, kan het downloaden.
 - **Op de console.** Een Lantern-app die om het recht `account` vraagt, toont
   hetzelfde account, dezelfde apparaten en dezelfde activiteit, en kan de
   activiteit wissen. *Volledig* en *Kind* hebben dit recht, *Gast* niet. Een

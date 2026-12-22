@@ -378,5 +378,9 @@
  "RomM no longer finds it on its disk": "O RomM não o encontra mais no seu disco",
  "Age ratings": "Classificação indicativa",
  "The shop answers; only its sheets and covers are taken.": "A loja responde; só as fichas e as capas dela são usadas.",
- "For a RomM whose folder is already a source: the files are read on the disk, and what you chose in RomM (name, text, cover, age) is shown with them.": "Para um RomM cuja pasta já é uma fonte: os arquivos são lidos no disco e mostrados com o que você escolheu no RomM (nome, texto, capa, idade)."
+ "For a RomM whose folder is already a source: the files are read on the disk, and what you chose in RomM (name, text, cover, age) is shown with them.": "Para um RomM cuja pasta já é uma fonte: os arquivos são lidos no disco e mostrados com o que você escolheu no RomM (nome, texto, capa, idade).",
+ "My data": "Meus dados",
+ "Everything this server keeps about this account, in one file: devices, activity, messages, requests and save backups. No password or access code is in it.": "Tudo o que este servidor guarda sobre esta conta, em um só arquivo: dispositivos, atividade, mensagens, solicitações e backups de saves. Não contém nenhuma senha nem código de acesso.",
+ "It also holds the network address each device last used. Everybody who uses this account can download it.": "Contém também o último endereço de rede de cada dispositivo. Todas as pessoas que usam esta conta podem baixá-lo.",
+ "Download a copy": "Baixar uma cópia"
 }

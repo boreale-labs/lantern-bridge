@@ -997,5 +997,9 @@
  "The shop answers; only its sheets and covers are taken.": "ショップが応答しました。シートとカバーだけを取得します。",
  "Take only the sheets and the covers": "シートとカバーだけを取得する",
  "For a RomM whose folder is already a source: the files are read on the disk, and what you chose in RomM (name, text, cover, age) is shown with them.": "RomM のフォルダーがすでにソースになっている場合に使います。ファイルはディスクから読み取り、RomM で選んだ内容(名前、説明、カバー、年齢)を一緒に表示します。",
- "sheets only": "シートのみ"
+ "sheets only": "シートのみ",
+ "My data": "自分のデータ",
+ "Everything this server keeps about this account, in one file: devices, activity, messages, requests and save backups. No password or access code is in it.": "このサーバーがこのアカウントについて保存しているすべてを 1 つのファイルにまとめます。デバイス、アクティビティ、メッセージ、リクエスト、セーブのバックアップが入ります。パスワードやアクセスコードは含まれません。",
+ "It also holds the network address each device last used. Everybody who uses this account can download it.": "各デバイスが最後に使ったネットワークアドレスも含まれます。このアカウントを使う全員がダウンロードできます。",
+ "Download a copy": "コピーをダウンロード"
 }

@@ -997,5 +997,9 @@
  "The shop answers; only its sheets and covers are taken.": "商店有回應；僅取得其資料卡和封面。",
  "Take only the sheets and the covers": "僅取得資料卡和封面",
  "For a RomM whose folder is already a source: the files are read on the disk, and what you chose in RomM (name, text, cover, age) is shown with them.": "適用於資料夾已是來源的 RomM：檔案從磁碟讀取，並顯示您在 RomM 中選擇的內容（名稱、簡介、封面、年齡）。",
- "sheets only": "僅資料卡"
+ "sheets only": "僅資料卡",
+ "My data": "我的資料",
+ "Everything this server keeps about this account, in one file: devices, activity, messages, requests and save backups. No password or access code is in it.": "此伺服器保存的有關此帳號的全部內容，都在一個檔案中：裝置、活動、訊息、請求和存檔備份。其中不含任何密碼或存取代碼。",
+ "It also holds the network address each device last used. Everybody who uses this account can download it.": "其中還包含每台裝置最近使用的網路位址。使用此帳號的所有人都可以下載。",
+ "Download a copy": "下載副本"
 }

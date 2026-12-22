@@ -349,6 +349,12 @@ fuente, su primera lectura y su primera vinculación. Después:
   se descargó cada una por última vez; la página lo dice. Las páginas de
   administración no muestran esta lista, pero está en `diary.sqlite3`, que usted
   puede abrir: dígaselo a quienes usan el servidor.
+- **Una copia de sus datos.** *Descargar una copia*, en su página, da todo lo
+  que el puente guarda sobre la cuenta en un archivo ZIP: dispositivos,
+  actividad, mensajes, solicitudes y copias de partidas. No contiene contraseñas
+  ni códigos, ni nombra a ningún operador. Sí contiene la última dirección de red
+  de cada dispositivo, y todas las personas que comparten la cuenta pueden
+  descargarlo.
 - **En la consola.** Una app Lantern que pide el permiso `account` muestra la
   misma cuenta, los mismos dispositivos y la misma actividad, y puede borrar la
   actividad. *Completo* e *Infantil* tienen este permiso; *Invitado* no. Un

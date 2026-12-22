@@ -997,5 +997,9 @@
  "The shop answers; only its sheets and covers are taken.": "De shop antwoordt; alleen zijn bladen en covers worden overgenomen.",
  "Take only the sheets and the covers": "Alleen de bladen en de covers overnemen",
  "For a RomM whose folder is already a source: the files are read on the disk, and what you chose in RomM (name, text, cover, age) is shown with them.": "Voor een RomM waarvan de map al een bron is: de bestanden worden op de schijf gelezen, en wat u in RomM koos (naam, tekst, cover, leeftijd) wordt erbij getoond.",
- "sheets only": "alleen bladen"
+ "sheets only": "alleen bladen",
+ "My data": "Mijn gegevens",
+ "Everything this server keeps about this account, in one file: devices, activity, messages, requests and save backups. No password or access code is in it.": "Alles wat deze server over dit account bewaart, in één bestand: apparaten, activiteit, berichten, verzoeken en back-ups van savegames. Er staat geen wachtwoord of toegangscode in.",
+ "It also holds the network address each device last used. Everybody who uses this account can download it.": "Het bevat ook het laatst gebruikte netwerkadres van elk apparaat. Iedereen die dit account gebruikt, kan het downloaden.",
+ "Download a copy": "Een kopie downloaden"
 }
