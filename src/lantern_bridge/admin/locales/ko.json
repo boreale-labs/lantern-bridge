@@ -997,5 +997,9 @@
  "The shop answers; only its sheets and covers are taken.": "상점이 응답했습니다. 정보 카드와 표지만 가져옵니다.",
  "Take only the sheets and the covers": "정보 카드와 표지만 가져오기",
  "For a RomM whose folder is already a source: the files are read on the disk, and what you chose in RomM (name, text, cover, age) is shown with them.": "RomM의 폴더가 이미 소스인 경우에 사용합니다. 파일은 디스크에서 읽고, RomM에서 고른 내용(이름, 설명, 표지, 연령)을 함께 표시합니다.",
- "sheets only": "정보 카드만"
+ "sheets only": "정보 카드만",
+ "My data": "내 데이터",
+ "Everything this server keeps about this account, in one file: devices, activity, messages, requests and save backups. No password or access code is in it.": "이 서버가 이 계정에 대해 보관하는 모든 것을 파일 하나로 받습니다. 기기, 활동, 메시지, 요청, 세이브 백업이 들어 있습니다. 비밀번호나 접근 코드는 들어 있지 않습니다.",
+ "It also holds the network address each device last used. Everybody who uses this account can download it.": "각 기기가 마지막으로 사용한 네트워크 주소도 들어 있습니다. 이 계정을 쓰는 모든 사람이 다운로드할 수 있습니다.",
+ "Download a copy": "사본 다운로드"
 }

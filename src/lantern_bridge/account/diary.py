@@ -25,6 +25,7 @@ from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from lantern.server.accounts import utc
 from lantern.server.activity import StoredActivity, new_activity_id
@@ -243,6 +244,29 @@ class Diary:
             Line(kind, at, device, title_id, homebrew, name, tuple(parts.split(",")) if parts else (), sent)
             for kind, at, device, title_id, homebrew, name, parts, sent in rows
         ]
+
+    def whole(self, user: str, born: str) -> list[tuple[StoredActivity, list[dict[str, Any]]]]:
+        """Everything kept for the account made at `born`, newest first, for the copy its person takes: each line, and
+        for a download what went of each version (`part`, `id`, `version_code`, `version`, `sent`, `last`; None: not
+        known)."""
+        with self._lock:
+            if not self.on or self._db is None:
+                return []
+            self.flush()
+            rows = self._db.execute(
+                f"SELECT seq, {_COLUMNS} FROM activity WHERE account = ? AND born = ? AND time > ? ORDER BY seq DESC",  # noqa: S608
+                (user, born, _at(time.time() - self.days * DAY)),
+            ).fetchall()
+            went: dict[int, list[dict[str, Any]]] = {}
+            for seq, part, content, code, version, sent, last in self._db.execute(
+                "SELECT seq, part, content, code, version, sent, last FROM sent "
+                "WHERE seq IN (SELECT seq FROM activity WHERE account = ? AND born = ?) "
+                "ORDER BY seq, part, content, code",
+                (user, born),
+            ):
+                known = {"id": content or None, "version_code": code if code >= 0 else None, "version": version}
+                went.setdefault(seq, []).append({"part": part, **known, "sent": sent, "last": last})
+        return [(StoredActivity(*row[1:]), went.get(row[0], [])) for row in rows]
 
     def keep(self, accounts: Iterable[tuple[str, str]]) -> None:
         """Erases what is kept for accounts that are no longer there."""

@@ -22,7 +22,7 @@ from importlib import resources
 from typing import Any
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, RedirectResponse, Response, StreamingResponse
 from jinja2 import Environment, PackageLoader, select_autoescape
 from lantern import ratings
 from lantern.server.accounts import Device, User
@@ -31,6 +31,7 @@ from lantern.server.pairing import Limiter, Pending
 from markupsafe import Markup
 
 from lantern_bridge import tls
+from lantern_bridge.account import export
 from lantern_bridge.account.diary import Line
 from lantern_bridge.account.store import SESSION_SECONDS, PeopleStore, PersonSession
 from lantern_bridge.accounts import BridgeAccounts
@@ -125,6 +126,7 @@ class Space:
         self.names = Limiter(30, 900.0)  # passwords, per account
         self.codes = Limiter(10, 600.0)  # pairing codes that name no device, per address (spec § 5.2)
         self.starts = Limiter(20, 300.0)  # single sign-ons begun, per address
+        self.copies = Limiter(6, 3600.0)  # copies of an account's data, per account: each reads all its backups
         self.hashing = asyncio.Semaphore(2)  # each hash takes 64 MiB: a crowd waits instead of filling the memory
         self.env = Environment(
             loader=PackageLoader("lantern_bridge.account", "templates"), autoescape=select_autoescape(["html"])
@@ -217,16 +219,13 @@ class Space:
 
     def activity(self, user: User) -> list[Line]:
         """The account's lines, without the titles its age limit hides now (spec § 5.6)."""
-        diary = self.runtime.diary
-        title = self.runtime.projection.title
+        lines = self.runtime.diary.lines(user.name, user.created)
+        return [line for line in lines if line.title_id is None or not self.hides(user, line.title_id)]
 
-        def shown(line: Line) -> bool:
-            if line.title_id is None:
-                return True
-            sheet = title(line.title_id)
-            return not ratings.hidden(sheet.ratings if sheet is not None else None, user.rating_cap)
-
-        return [line for line in diary.lines(user.name, user.created) if shown(line)]
+    def hides(self, user: User, title_id: str) -> bool:
+        """Whether the account's age limit hides this title now."""
+        sheet = self.runtime.projection.title(title_id)
+        return ratings.hidden(sheet.ratings if sheet is not None else None, user.rating_cap)
 
     def grantable(self, entry: Pending, user: User) -> tuple[str, ...]:
         return tuple(s for s in entry.scopes if s in user.scopes and s != OPERATORS_ONLY)
@@ -604,6 +603,23 @@ def mount(app: FastAPI, space: Space) -> None:
             return refused or redirect("/login")
         space.runtime.diary.forget(who[1].name)
         return redirect("/activity?m=erased")
+
+    # -- a copy of everything --------------------------------------------------------------------
+
+    @router.get("/export")
+    async def copy(request: Request) -> Response:
+        who, _, refused = await authed(request)
+        if who is None:
+            return refused or redirect("/login")
+        if wait := space.copies.hit(who[1].name):
+            return account_page(request, who, 429, too_many(request, wait))
+        name = export.file_name(who[1])
+        made = export.Export(space.lantern, space.runtime, accounts, people, space.hides)
+        return StreamingResponse(
+            made.stream(who[1]),
+            media_type="application/zip",
+            headers={**_HEADERS, "Content-Disposition": f'attachment; filename="{name}"'},
+        )
 
     # -- the messages --------------------------------------------------------------------------
 

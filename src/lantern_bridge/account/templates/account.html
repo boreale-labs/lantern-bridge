@@ -37,4 +37,10 @@
   {% if age is not none %}<p>{{ _("Age limit") }}: {{ age }}</p>{% endif %}
   <p class="muted small">{{ _("Account opened") }} {{ account.created | stamp }}. {{ _("The person who runs the server sets these rights; no device goes beyond them.") }}</p>
 </div>
+<h2>{{ _("My data") }}</h2>
+<div class="card">
+  <p>{{ _("Everything this server keeps about this account, in one file: devices, activity, messages, requests and save backups. No password or access code is in it.") }}</p>
+  <p class="note">{{ _("It also holds the network address each device last used. Everybody who uses this account can download it.") }}</p>
+  <p><a class="button" href="/account/export">{{ _("Download a copy") }}</a></p>
+</div>
 {% endblock %}

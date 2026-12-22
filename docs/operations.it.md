@@ -354,6 +354,11 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   ciascuna è stata scaricata l'ultima volta; la pagina lo dice. Le pagine di
   amministrazione non mostrano questo elenco, ma è in `diary.sqlite3`, che puoi
   aprire: dillo a chi usa il server.
+- **Una copia dei propri dati.** *Scarica una copia*, nella loro pagina, dà
+  tutto ciò che il bridge conserva sull'account in un file ZIP: dispositivi,
+  attività, messaggi, richieste e backup dei salvataggi. Non contiene password né
+  codici e non nomina alcun operatore. Contiene però l'ultimo indirizzo di rete
+  di ogni dispositivo, e chiunque condivida l'account può scaricarlo.
 - **Sulla console.** Un'app Lantern che chiede il permesso `account` mostra lo
   stesso account, gli stessi dispositivi e la stessa attività, e può cancellare
   l'attività. *Completo* e *Bambino* hanno questo permesso, *Ospite* no. Un

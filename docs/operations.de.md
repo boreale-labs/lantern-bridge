@@ -364,6 +364,12 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   heruntergeladen wurde; die Seite sagt es. Die Verwaltungsseiten zeigen diese
   Liste nicht, sie steht aber in `diary.sqlite3`, das Sie öffnen können: Sagen
   Sie es den Personen, die den Server benutzen.
+- **Eine Kopie der eigenen Daten.** *Kopie herunterladen* auf der Seite des
+  Kontos liefert alles, was die Bridge zum Konto speichert, als ZIP-Datei:
+  Geräte, Aktivität, Nachrichten, Anfragen und Spielstand-Sicherungen. Sie
+  enthält weder Passwörter noch Codes und nennt keinen Operator. Sie enthält
+  aber die letzte Netzwerkadresse jedes Geräts, und alle, die das Konto teilen,
+  können sie herunterladen.
 - **Auf der Konsole.** Eine Lantern-App, die das Recht `account` anfragt, zeigt
   dasselbe Konto, dieselben Geräte und dieselbe Aktivität und kann die
   Aktivität löschen. *Voll* und *Kind* haben dieses Recht, *Gast* nicht. Ein

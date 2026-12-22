@@ -997,5 +997,9 @@
  "The shop answers; only its sheets and covers are taken.": "Le shop répond ; seules ses fiches et ses jaquettes sont reprises.",
  "Take only the sheets and the covers": "Ne prendre que les fiches et les jaquettes",
  "For a RomM whose folder is already a source: the files are read on the disk, and what you chose in RomM (name, text, cover, age) is shown with them.": "Pour un RomM dont le dossier est déjà une source : les fichiers se lisent sur le disque, et ce que vous avez choisi dans RomM (nom, texte, jaquette, âge) s'affiche avec eux.",
- "sheets only": "fiches seules"
+ "sheets only": "fiches seules",
+ "My data": "Mes données",
+ "Everything this server keeps about this account, in one file: devices, activity, messages, requests and save backups. No password or access code is in it.": "Tout ce que ce serveur garde sur ce compte, dans un seul fichier : appareils, activité, messages, demandes et sauvegardes de parties. Aucun mot de passe ni code d'accès n'y figure.",
+ "It also holds the network address each device last used. Everybody who uses this account can download it.": "Il contient aussi la dernière adresse réseau de chaque appareil. Toutes les personnes qui utilisent ce compte peuvent le télécharger.",
+ "Download a copy": "Télécharger une copie"
 }

@@ -337,6 +337,12 @@ son premier appairage. Ensuite :
   téléchargement de chacune ; la page le dit. Les pages d'administration ne
   montrent pas cette liste, mais elle est dans `diary.sqlite3`, que vous pouvez
   ouvrir : dites-le aux personnes qui utilisent le serveur.
+- **Une copie de leurs données.** *Télécharger une copie*, sur leur page, donne
+  tout ce que le pont garde sur le compte dans un fichier ZIP : appareils,
+  activité, messages, demandes et sauvegardes de parties. Il ne contient ni mot
+  de passe ni code, et ne nomme aucun opérateur. Il contient la dernière adresse
+  réseau de chaque appareil, et toutes les personnes qui partagent le compte
+  peuvent le prendre.
 - **Sur la console.** Une app Lantern qui demande le droit `account` montre le
   même compte, les mêmes appareils et la même activité, et peut effacer
   l'activité. *Complet* et *Enfant* ont ce droit, pas *Invité*. Un appareil
