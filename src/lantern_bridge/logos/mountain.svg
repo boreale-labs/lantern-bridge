@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- Mountains under the sun. Its PNG, which the bridge serves, is this drawing at 256 pixels a side. -->
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5CC3F2"/><stop offset="1" stop-color="#2B7CC4"/></linearGradient></defs>
+  <rect width="256" height="256" fill="url(#g)"/>
+  <circle cx="174" cy="84" r="20" fill="#FFE08A"/><path d="M46 186 108 88l62 98z" fill="#F6F9FF"/><path d="M118 186l42-62 50 62z" fill="#BFE0F7"/><path d="M108 88 88 120l12 8 10-10 12 10 7-7z" fill="#5AA7DC"/>
+</svg>
