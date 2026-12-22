@@ -293,6 +293,7 @@ class Export:
             "devices": [self._device(d) for d in self.accounts.devices(user.name)],
             "invitations": self._invitations(user),
             "activity": self._activity(user),
+            **_known(activity_since=self.runtime.diary.whole_since(user.name)),
             "journal": self._journal(user),
             "messages": self._messages(user),
             "requests": [r.to_json() for r in requests.requests(user.name)] if requests is not None else [],

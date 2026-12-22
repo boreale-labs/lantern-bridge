@@ -364,7 +364,8 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   páginas). De cada descarga, la lista contiene también las versiones y cuándo
   se descargó cada una por última vez; la página lo dice. Las páginas de
   administración no muestran esta lista, pero está en `diary.sqlite3`, que usted
-  puede abrir: dígaselo a quienes usan el servidor.
+  puede abrir: dígaselo a quienes usan el servidor. Con su acuerdo,
+  *Estadísticas* lee las descargas que contiene (véase *Telemetría*).
 - **Una copia de sus datos.** *Descargar una copia*, en su página, da todo lo
   que el puente guarda sobre la cuenta en un archivo ZIP: dispositivos,
   actividad, mensajes, solicitudes, copias de partidas, copias de apps y
@@ -501,6 +502,22 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   vean. *Consolas* tiene una columna con el tiempo jugado en esas mismas
   semanas. No se guarda nada más: cuando una persona deja de compartirlo,
   desaparece de aquí enseguida.
+- **Desde una versión.** En cada página de *Estadísticas*, un período también
+  puede empezar cuando una versión llegó a este servidor: elija entre los
+  últimos 50 juegos, actualizaciones o homebrew. La fecha es el momento en que
+  el puente la vio llegar. Para lo que ya estaba, es la fecha del archivo; para
+  un homebrew, el día en que se publicó. La página dice cuál. El tiempo de juego
+  empieza entonces en la primera semana completa que sigue.
+- **Descargas.** Una app puede pedir a la persona un acuerdo más: que se lea lo
+  que su consola descargó aquí. *Juegos y homebrew* tiene entonces una columna
+  *Descargado*, cuántas consolas tomaron cada título durante el período, y un
+  filtro elige las consolas que lo descargaron, o no, en los últimos días, desde
+  que llegó la versión más reciente o entre dos momentos (UTC). No se guarda
+  nada más para ello: es la lista de la página *Actividad* de la persona. Una
+  consola sin ese acuerdo nunca se elige, se pregunte como se pregunte. Antes de
+  que el puente llevara esa lista, o después de que una persona la borre, no lo
+  sabe: la página lo dice, nunca «ninguna». Con `activity_days` en 0 o las
+  páginas de las cuentas cerradas, no se pide ni se lee nada de esto.
 - **Escribir a las consolas que elija.** *Mensajes › Escribir a las consolas
   que elija* parte de los mismos filtros y escribe después a las cuentas de
   las consolas encontradas: las que tienen un sistema antiguo, las que no

@@ -283,6 +283,36 @@ class History:
         except sqlite3.Error as error:
             log.warning("the versions could not be dated: %s", error)
 
+    def arrival(self, app_id: str, code: int) -> float | None:
+        """Since when this version can be had here; None when it never could, or was there before the dates."""
+        if self._db is None:
+            return None
+        with self._lock:
+            if not self._dated():
+                return None
+            row = self._db.execute(
+                "SELECT time FROM arrivals WHERE app_id = ? AND version_code = ?", (app_id, code)
+            ).fetchone()
+        return row[0] if row is not None else None
+
+    def latest_arrivals(self, count: int) -> list[tuple[str, int, float]]:
+        """The last versions to come here that have a date, the newest first: application id, version code, time."""
+        if self._db is None:
+            return []
+        with self._lock:
+            if not self._dated():
+                return []
+            return self._db.execute(
+                "SELECT app_id, version_code, time FROM arrivals WHERE time IS NOT NULL "
+                "ORDER BY time DESC, app_id, version_code LIMIT ?",
+                (count,),
+            ).fetchall()
+
+    def _dated(self) -> bool:
+        """Whether the dates have begun: the table is made with the first scan."""
+        found = self._db.execute("SELECT 1 FROM sqlite_master WHERE name = 'arrivals'") if self._db else None
+        return found is not None and found.fetchone() is not None
+
     def forget(self, key: str) -> None:
         if self._db is not None:
             with self._lock, self._db:

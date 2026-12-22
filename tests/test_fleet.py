@@ -523,11 +523,11 @@ def test_the_figures_of_the_games_lead_to_the_consoles_behind_them(tmp_path: Pat
         assert asked, "leads somewhere"
         return listing(records, read_view(asked, now.date()), now, shelf).total
 
-    found, lead = shelves(view, fleet, shelf), paths(view)
+    found, lead = shelves(view, fleet, shelf), paths(view, now.date())
     for thing in (*found.games.rows, *found.homebrew.rows):
-        assert there(lead(thing, False)) == thing.held, thing
+        assert there(lead(thing, "held")) == thing.held, thing
         if thing.late:
-            assert there(lead(thing, True)) == thing.late, thing
+            assert there(lead(thing, "late")) == thing.late, thing
     out = behind(view, app.state.runtime.counts, (now.date(), census(fleet)))
     assert out.games and out.homebrew
     for trend in (out.games, out.homebrew):

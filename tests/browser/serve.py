@@ -11,6 +11,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import uvicorn
+from lantern.server.accounts import utc
+from lantern.server.activity import StoredActivity, new_activity_id
 from lantern.telemetry import week_of
 from lantern.uid import new_uid
 
@@ -53,7 +55,7 @@ def build(root: Path):  # type: ignore[no-untyped-def]
 
 
 def play_time(app) -> None:  # type: ignore[no-untyped-def]
-    """A console that shares its time played, for the charts of the statistics."""
+    """A console that shares its time played and what it downloaded, for the pages of the statistics."""
     today = datetime.now(UTC).date()
     weeks = [week_of(today - timedelta(weeks=back)) for back in range(11, -1, -1)]
     device, scopes = "The console of the big living room", app.state.accounts.user("noah").scopes
@@ -67,7 +69,7 @@ def play_time(app) -> None:  # type: ignore[no-untyped-def]
         {
             "schema": 1,
             "consent": new_uid(),
-            "uses": ["view", "statistics", "messages"],
+            "uses": ["view", "statistics", "messages", "downloads"],
             "refused": [],
             "app": {"name": "Shelf", "version": "1.0.0"},
             "play": {"first_week": weeks[0], "last_week": weeks[-1], "partial": [weeks[-1]], "titles": titles},
@@ -76,6 +78,10 @@ def play_time(app) -> None:  # type: ignore[no-untyped-def]
         device=device,
         device_id=held.id,
     )
+    taken = StoredActivity(
+        new_activity_id(), "noah", "download", utc(datetime.now(UTC)), device, held.id, "switch", TITLES["Kite Race"]
+    )
+    app.state.runtime.diary.add(taken, held.created)
 
 
 if __name__ == "__main__":

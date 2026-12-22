@@ -206,6 +206,14 @@ class Projection:
         self._refresh_titles()
         return added, removed
 
+    def dates(self) -> dict[tuple[str, int], float]:
+        """The date of the file of each version listed (application id, version code): the oldest, if it has several."""
+        out: dict[tuple[str, int], float] = {}
+        for row, identity in list(self._shown.values()):
+            for version in identity.versions if row.mtime_ns > 0 else ():
+                out[version] = min(out.get(version, float("inf")), row.mtime_ns / 1e9)
+        return out
+
     def _sheets_of(self, title_id: str) -> list[tuple[str, Sheet]]:
         """The sheets the sources give for a game, in the order of the configuration, each with its source."""
         found = [(source, sheets[title_id]) for source, sheets in list(self.sheets.items()) if title_id in sheets]

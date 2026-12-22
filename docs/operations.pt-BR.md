@@ -348,7 +348,8 @@ primeira leitura e pelo primeiro pareamento. Depois:
   download, a lista contém também as versões e quando cada uma foi baixada pela
   última vez; a página informa isso. As páginas de administração não mostram
   esta lista, mas ela está em `diary.sqlite3`, que você pode abrir: avise quem
-  usa o servidor.
+  usa o servidor. Com o acordo da pessoa, *Estatísticas* lê os downloads que ela
+  contém (veja *Telemetria*).
 - **Uma cópia dos seus dados.** *Baixar uma cópia*, na página da pessoa, dá
   tudo o que a ponte guarda sobre a conta em um arquivo ZIP: dispositivos,
   atividade, mensagens, solicitações, backups de saves, backups de apps e
@@ -481,6 +482,22 @@ primeira leitura e pelo primeiro pareamento. Depois:
   vistos. *Consoles* tem uma coluna com o tempo jogado nessas mesmas semanas.
   Nada mais é guardado: quando uma pessoa deixa de compartilhá-lo, ele some
   daqui na hora.
+- **Desde uma versão.** Em cada página de *Estatísticas*, um período também pode
+  começar quando uma versão chegou a este servidor: escolha entre os últimos 50
+  jogos, atualizações ou homebrew. A data é o momento em que a ponte a viu
+  chegar. Para o que já estava aqui, é a data do arquivo; para um homebrew, o
+  dia em que foi publicado. A página diz qual. O tempo de jogo começa então na
+  primeira semana inteira seguinte.
+- **Downloads.** Um app pode pedir à pessoa mais um acordo: que seja lido o que
+  o seu console baixou aqui. *Jogos e homebrew* tem então uma coluna *Baixado*,
+  quantos consoles pegaram cada título durante o período, e um filtro escolhe os
+  consoles que o baixaram, ou não, nos últimos dias, desde que chegou a versão
+  mais recente ou entre dois momentos (UTC). Nada mais é guardado para isso: é a
+  lista da página *Atividade* da pessoa. Um console sem esse acordo nunca é
+  escolhido, seja qual for a pergunta. Antes de a ponte manter essa lista, ou
+  depois que uma pessoa a apaga, não se sabe: a página informa isso, nunca
+  "nenhum". Com `activity_days` em 0 ou as páginas das contas fechadas, nada
+  disso é pedido nem lido.
 - **Escrever aos consoles que escolher.** *Mensagens › Escrever aos consoles
   que escolher* parte dos mesmos filtros e depois escreve às contas dos
   consoles encontrados: os que têm um sistema antigo, os que não têm um jogo.

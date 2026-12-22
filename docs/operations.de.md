@@ -378,7 +378,8 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   jedem Download enthält die Liste auch die Versionen und wann jede zuletzt
   heruntergeladen wurde; die Seite sagt es. Die Verwaltungsseiten zeigen diese
   Liste nicht, sie steht aber in `diary.sqlite3`, das Sie öffnen können: Sagen
-  Sie es den Personen, die den Server benutzen.
+  Sie es den Personen, die den Server benutzen. Mit ihrer Zustimmung liest
+  *Statistik* die Downloads darin (siehe *Telemetrie*).
 - **Eine Kopie der eigenen Daten.** *Kopie herunterladen* auf der Seite des
   Kontos liefert alles, was die Bridge zum Konto speichert, als ZIP-Datei:
   Geräte, Aktivität, Nachrichten, Anfragen, Spielstand-Sicherungen,
@@ -521,6 +522,23 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   *Konsolen* zeigt die Spielzeit derselben Wochen als Spalte. Mehr wird nicht
   aufbewahrt: Wer das Teilen beendet, dessen Spielzeit verschwindet hier
   sofort.
+- **Seit einer Version.** Auf jeder Seite von *Statistik* kann ein Zeitraum auch
+  beginnen, als eine Version auf diesem Server eintraf: Wählen Sie eines der
+  letzten 50 Spiele, Updates oder Homebrews. Das Datum ist der Moment, in dem
+  die Bridge es eintreffen sah. Bei dem, was schon vorher da war, ist es das
+  Datum der Datei, bei einem Homebrew der Tag der Veröffentlichung. Die Seite
+  sagt, welches. Die Spielzeit beginnt dann mit der ersten ganzen Woche danach.
+- **Downloads.** Eine App kann um eine weitere Zustimmung bitten: dass gelesen
+  wird, was die Konsole hier heruntergeladen hat. *Spiele und Homebrew* hat dann
+  eine Spalte *Heruntergeladen*, wie viele Konsolen jeden Titel im Zeitraum
+  geholt haben, und ein Filter wählt die Konsolen, die ihn heruntergeladen haben
+  oder nicht: in den letzten Tagen, seit dem Eintreffen der neuesten Version
+  oder zwischen zwei Zeitpunkten (UTC). Dafür wird nichts weiter aufbewahrt: Es
+  ist die Liste der Seite *Aktivität* der Person. Eine Konsole ohne diese
+  Zustimmung wird nie ausgewählt, egal wie Sie fragen. Bevor die Bridge diese
+  Liste führte oder nachdem eine Person sie gelöscht hat, weiß sie es nicht: Die
+  Seite sagt das, nie „keine“. Mit `activity_days` auf 0 oder geschlossenen
+  Kontoseiten wird nichts davon gefragt oder gelesen.
 - **An ausgewählte Konsolen schreiben.** *Nachrichten › An ausgewählte
   Konsolen schreiben* geht von denselben Filtern aus und schreibt dann an die
   Konten der gefundenen Konsolen: solche mit altem System, solche ohne ein

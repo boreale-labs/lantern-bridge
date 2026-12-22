@@ -19,6 +19,10 @@ consoles were behind in something, never in what.
 
 **The filters** are a rule of conditions.py, judged on what each console said last. The counts of the days name nobody,
 so they cannot be filtered: with a filter, the page shows the consoles of today and no chart.
+
+**What was downloaded here** is read from the accounts' activity (downloads.py) for the consoles whose user agreed to
+that as well, the use ``downloads``: a filter ("did not download 1.3.0 since it came"), and a column of the games.
+Nothing of it is counted day by day.
 """
 
 from __future__ import annotations
@@ -33,6 +37,7 @@ from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
+from datetime import time as clock
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -44,6 +49,7 @@ from lantern.server.accounts import parse_time
 from lantern.server.telemetry import TelemetryRecords
 from lantern.telemetry import week_of, week_start
 
+from lantern_bridge.arrivals import Arrival, Arrivals
 from lantern_bridge.conditions import (
     ABSENT,
     UNKNOWN,
@@ -57,12 +63,14 @@ from lantern_bridge.conditions import (
     RuleError,
     arrange,
     dumps,
+    happened,
     judge,
     loads,
     parse,
     to_document,
     version_key,
 )
+from lantern_bridge.downloads import Downloads, Taken, titles
 from lantern_bridge.telemetry import SILENT_DAYS, Sheet, Shelf, gathered, sheet
 
 log = logging.getLogger("lantern_bridge.fleet")
@@ -126,6 +134,8 @@ class Unit:
     versions: Mapping[tuple[str, int], str] = field(default_factory=dict)  # a game's id and version code -> its name
     play: TelemetryPlay | None = None  # None when no app says it
 
+    taken: Taken | None = None  # what it downloaded here; None when its user did not agree to have it read
+
     @property
     def games(self) -> int | None:
         return len(self.titles) if self.titles is not None else None
@@ -160,8 +170,15 @@ def _homebrew(entries: Iterable[TelemetryHomebrew], shelf: Shelf | None) -> dict
     return out
 
 
-def units(records: TelemetryRecords, use: str, now: datetime, shelf: Shelf | None = None) -> list[Unit]:
-    """The consoles this use is in effect for, the last heard first. Without a `shelf`, nothing is said to be behind."""
+def units(
+    records: TelemetryRecords,
+    use: str,
+    now: datetime,
+    shelf: Shelf | None = None,
+    downloads: Downloads | None = None,
+) -> list[Unit]:
+    """The consoles this use is in effect for, the last heard first. Without a `shelf`, nothing is said to be behind;
+    without `downloads`, nor of what was downloaded."""
     out = []
     for kept in gathered(records, use):
         apps = next((doc.apps for _, doc in kept if doc.apps is not None), None)
@@ -179,6 +196,7 @@ def units(records: TelemetryRecords, use: str, now: datetime, shelf: Shelf | Non
                     if a.version_name and a.type != "dlc"
                 },
                 next((doc.play for _, doc in kept if doc.play is not None), None),
+                downloads.of([entry for entry, _ in kept]) if downloads is not None else None,
             )
         )
     return out
@@ -301,6 +319,8 @@ _PLAIN = {
     "late-homebrew": Kind.NUMBER,
 }
 _THING = re.compile(r"((?:custom|app|module)(?=-version|:)|game|homebrew)(-version|-late)?:(.{1,260})", re.DOTALL)
+#: A download, of any version or of the one of this code: `got-game:<title id>`, `got-game@65536:<title id>`.
+_GOT = re.compile(r"got-(game|homebrew)(?:@([0-9]{1,10}))?:(.{1,260})", re.DOTALL)
 _TITLE = re.compile(r"[0-9A-F]{16}")
 
 
@@ -308,11 +328,15 @@ class _Fields(Mapping[str, Kind]):
     """What a filter can ask: the plain fields, and for a modified system or something that runs in the background (by
     its name), an app, a game or a homebrew (by its id), whether it is there (`app:<id>`) and its version
     (`app-version:<id>`). Two fields, because a version nobody can read must not hide that the thing is there. A game
-    or a homebrew can be behind as well (`game-late:<id>` is present)."""
+    or a homebrew can be behind as well (`game-late:<id>` is present), and was downloaded here or not (`_GOT`)."""
 
     def __getitem__(self, name: str) -> Kind:
         if name in _PLAIN:
             return _PLAIN[name]
+        if (got := _GOT.fullmatch(name)) is not None:
+            if not got[3].isprintable() or (got[1] == "game" and not _TITLE.fullmatch(got[3])):
+                raise KeyError(name)
+            return Kind.EVENT
         found = _THING.fullmatch(name)
         if found is None or not found[3].isprintable() or (found[1] == "game" and not _TITLE.fullmatch(found[3])):
             raise KeyError(name)
@@ -340,6 +364,8 @@ def _value(unit: Unit, name: str) -> object:
             "late-games": _late(unit.titles),
             "late-homebrew": _late(unit.homebrew),
         }[name]
+    if (got := _GOT.fullmatch(name)) is not None:
+        return unit.taken.log(got[3], int(got[2]) if got[2] else None) if unit.taken is not None else UNKNOWN
     found = _THING.fullmatch(name)
     if found is None:
         return UNKNOWN
@@ -401,8 +427,40 @@ def with_condition(rule: Rule | None, row: Mapping[str, object], *, either: bool
     return parse({"schema": 1, "match": "all", "conditions": rows}, FIELDS)
 
 
-def typed(asked: Mapping[str, str]) -> dict[str, object]:
-    """The condition of the page's form: `field`, `op` and `value`. It is `parse` that checks it."""
+def _downloaded(
+    asked: Mapping[str, str], newest: Callable[[str], tuple[int, datetime | None] | None]
+) -> dict[str, object]:
+    """The condition of the form of downloads: `version` (any, or the newest here) and `when` (in the last `value`
+    hours or days, since the newest version came, or from `start` to `end`, in UTC). A time that is not known is
+    refused as ``window``."""
+    name, when = asked.get("field", ""), asked.get("when", "")
+    one = newest(name) if asked.get("version") == "newest" or when == "arrived" else None
+    if asked.get("version") == "newest":
+        if one is None:
+            raise RuleError("window")
+        name = name.replace(":", f"@{one[0]}:", 1)
+    value: object = asked.get("value", "").strip() + ("h" if asked.get("unit") == "h" else "d")
+    if when == "arrived":
+        if one is None or one[1] is None:
+            raise RuleError("window")
+        value = one[1].isoformat()
+    elif when == "between":
+        value = [f"{asked.get(end, '').strip()}Z" for end in ("start", "end")]
+    row = {"field": name, "operator": asked.get("op", ""), "value": value}
+    try:
+        parse({"schema": 1, "match": "all", "conditions": [row]}, FIELDS)
+    except RuleError as error:
+        raise RuleError("window") from error
+    return row
+
+
+def typed(
+    asked: Mapping[str, str], newest: Callable[[str], tuple[int, datetime | None] | None] = lambda _: None
+) -> dict[str, object]:
+    """The condition of the page's form: `field`, `op` and `value`. It is `parse` that checks it. `newest`: the code of
+    the newest version here of what a field of downloads names, and since when. May raise `RuleError`."""
+    if _GOT.fullmatch(asked.get("field", "")):
+        return _downloaded(asked, newest)
     name, operator, value = asked.get("field", ""), asked.get("op", ""), asked.get("value", "").strip()
     if operator in (Operator.PRESENT, Operator.ABSENT):
         return {"field": name.replace("-version:", ":", 1), "operator": operator}
@@ -423,6 +481,7 @@ class Choices:
     versions: list[str]  # fields
     games: list[str]  # fields
     homebrew: list[str]  # fields
+    downloads: list[str]  # fields; empty when no console shares its downloads
     names: Mapping[str, str]
 
 
@@ -438,7 +497,39 @@ def _homebrew_names(fleet: Iterable[Unit], shelf: Shelf) -> dict[str, str]:
     return said | {key: shelf.homebrew[key].name for key in said if key in shelf.homebrew}
 
 
-def choices(rule: Rule | None, fleet: Sequence[Unit], shelf: Shelf) -> Choices:
+def _called(what: str, id_: str, code: int | None, shelf: Shelf, arrivals: Arrivals | None) -> str:
+    """A game or a homebrew and, when a condition asks for one, its version."""
+    ours = shelf.homebrew.get(id_) if what == "homebrew" else None
+    name = (ours.name if ours is not None else shelf.title(id_) if what == "game" else None) or id_
+    if code is None:
+        return name
+    if ours is not None and ours.build == code:
+        return f"{name} {ours.version}"
+    known = arrivals.of_title(id_, code) if arrivals is not None and what == "game" else None
+    return f"{name} {known.version if known is not None else f'v{code}'}"
+
+
+def newest_here(shelf: Shelf, arrivals: Arrivals) -> Callable[[str], tuple[int, datetime | None] | None]:
+    """For the form of downloads: the newest version this server has of what a field names, and since when."""
+
+    def newest(name: str) -> tuple[int, datetime | None] | None:
+        got = _GOT.fullmatch(name)
+        if got is None:
+            return None
+        if got[1] == "homebrew":
+            ours = shelf.homebrew.get(got[3])
+            came = arrivals.of_homebrew(got[3])
+            return (ours.build, came.at if came is not None else None) if ours is not None else None
+        top = shelf.newest(got[3])
+        if top is None or top.atlas:
+            return None
+        came = arrivals.of_title(got[3], top.code)
+        return top.code, came.at if came is not None else None
+
+    return newest
+
+
+def choices(rule: Rule | None, fleet: Sequence[Unit], shelf: Shelf, arrivals: Arrivals | None = None) -> Choices:
     title = shelf.title
     apps = {id_: name for unit in fleet for id_, (name, _) in unit.sheet.apps.items()}
     names = {f"app-version:{id_}": name for id_, name in apps.items()}
@@ -451,7 +542,17 @@ def choices(rule: Rule | None, fleet: Sequence[Unit], shelf: Shelf) -> Choices:
     games = {f"game-version:{id_}": title(id_) or id_ for id_ in held}
     homebrew = {f"homebrew-version:{key}": name for key, name in _homebrew_names(fleet, shelf).items()}
     names |= games | homebrew
+    got: dict[str, str] = {}
+    if any(unit.taken is not None for unit in fleet):
+        here = titles(unit.taken for unit in fleet)
+        got = {f"got-game:{id_}": title(id_) or id_ for id_ in held | {t for t in here if _TITLE.fullmatch(t)}}
+        ours = {key for key in shelf.homebrew if f"homebrew-version:{key}" in homebrew or key in here}
+        got |= {f"got-homebrew:{key}": shelf.homebrew[key].name for key in ours}
+        names |= got
     for condition in _asked(rule) if rule is not None else ():
+        if (asks := _GOT.fullmatch(condition.field)) is not None:
+            names[condition.field] = _called(asks[1], asks[3], int(asks[2]) if asks[2] else None, shelf, arrivals)
+            continue
         found = _THING.fullmatch(condition.field)
         if found is not None:
             what, _, id_ = found.groups()
@@ -463,6 +564,7 @@ def choices(rule: Rule | None, fleet: Sequence[Unit], shelf: Shelf) -> Choices:
         # Those nobody can name, last
         sorted((f for f in games if f in FIELDS), key=lambda f: (f.endswith(games[f]), games[f].casefold(), f)),
         sorted((f for f in homebrew if f in FIELDS), key=lambda f: (homebrew[f].casefold(), f)),
+        sorted((f for f in got if f in FIELDS), key=lambda f: (f.endswith(got[f]), got[f].casefold(), f)),
         names,
     )
 
@@ -474,7 +576,8 @@ def choices(rule: Rule | None, fleet: Sequence[Unit], shelf: Shelf) -> Choices:
 class View:
     """The same for every page of statistics, so that a page is found again, or shared, by its address. It holds no
     name. `days` is a period that follows today; without it, `first` and `last` are the dates somebody chose. `weeks`,
-    `week_from` and `week_to` (their Mondays) are the same for the time played (play_time.py)."""
+    `week_from` and `week_to` (their Mondays) are the same for the time played (play_time.py). `since` stands for both:
+    from the day a version came here, or the first whole week after it, until now."""
 
     first: date
     last: date
@@ -488,10 +591,13 @@ class View:
     weeks: int | None = _USUAL_WEEKS
     week_from: date | None = None
     week_to: date | None = None
+    since: Arrival | None = None
     odd: bool = False  # the address asked for something that cannot be read: this is the usual view instead
 
     def asked(self, **changes: object) -> dict[str, object]:
         """What an address says for this view with `changes`: what is usual is left out."""
+        if self.since is not None and changes.keys() & {"days", "weeks"}:  # another period, for every page
+            changes = {"since": None, "days": _USUAL, "weeks": _USUAL_WEEKS, **changes}
         v = replace(self, **{"page": 1, "more": 1, **changes})  # type: ignore[arg-type]
         asked: dict[str, object] = {"days": v.days} if v.days else {"from": v.first, "to": v.last}
         if v.days == _USUAL:
@@ -500,6 +606,8 @@ class View:
             asked |= {"week_from": week_of(v.week_from), "week_to": week_of(v.week_to)}
         elif v.weeks not in (None, _USUAL_WEEKS):
             asked["weeks"] = v.weeks
+        if v.since is not None:
+            asked = {"since": v.since.key}
         if v.rule is not None:
             asked["filter"] = dumps(v.rule)
         if v.compare:
@@ -537,6 +645,14 @@ class View:
         return True
 
     @property
+    def window(self) -> tuple[datetime, datetime]:
+        """The period to the second, for what has an hour: from the first, included, to the second, excluded."""
+        start = datetime.combine(self.first, clock(), UTC)
+        if self.since is not None:
+            start = max(start, self.since.at)
+        return start, datetime.combine(self.last, clock(), UTC) + timedelta(days=1)
+
+    @property
     def before(self) -> tuple[date, date]:
         """The period of the same length just before this one."""
         length = self.last - self.first
@@ -550,18 +666,37 @@ def _date(text: str | None) -> date | None:
         return None
 
 
+#: What an address says of a period.
+_PERIOD = ("days", "from", "to", "weeks", "week_from", "week_to", "since")
+
+
 def play_weeks(today: date) -> list[date]:
     """The Mondays of the weeks a console can speak of: the one under way and those before it."""
     monday = today - timedelta(days=today.weekday())
     return [monday - timedelta(weeks=n) for n in range(WEEKS[-1] - 1, -1, -1)]
 
 
-def read_view(asked: Mapping[str, str], today: date) -> View:
-    """The view of an address. What cannot be read gives the usual view, and says so: never a wrong figure."""
+def read_view(asked: Mapping[str, str], today: date, find: Callable[[str], Arrival | None] = lambda _: None) -> View:
+    """The view of an address. What cannot be read gives the usual view, and says so: never a wrong figure. `find`: the
+    version an address names (arrivals.py)."""
     usual = View(today - timedelta(days=_USUAL - 1), today)
     oldest = today - timedelta(days=KEEP_DAYS - 1)
     odd = replace(usual, odd=True)
-    if "from" in asked or "to" in asked:
+    if "since" in asked:
+        since = find(asked["since"])
+        if since is None or since.at.date() > today:
+            return odd
+        asked = {key: value for key, value in asked.items() if key not in _PERIOD}
+        weeks_known = play_weeks(today)
+        came = since.at.date()
+        monday = came + timedelta(days=7 - came.weekday())  # the week it came in is not whole
+        usual = replace(
+            usual, first=max(came, oldest), days=None, weeks=None, week_from=max(monday, weeks_known[0]), since=since
+        )
+        usual = replace(usual, week_to=weeks_known[-1])
+    if usual.since is not None:
+        view = usual
+    elif "from" in asked or "to" in asked:
         first, last = _date(asked.get("from")), _date(asked.get("to"))
         if first is None or last is None or first > last or first > today or last < oldest:
             return odd
@@ -570,7 +705,9 @@ def read_view(asked: Mapping[str, str], today: date) -> View:
         view = replace(usual, first=today - timedelta(days=int(days) - 1), days=int(days))
     else:
         return odd
-    if "week_from" in asked or "week_to" in asked:
+    if usual.since is not None:
+        pass
+    elif "week_from" in asked or "week_to" in asked:
         begin, end = week_start(asked.get("week_from")), week_start(asked.get("week_to"))
         now, oldest_week = play_weeks(today)[-1], play_weeks(today)[0]
         if begin is None or end is None or begin > end or begin > now or end < oldest_week:
@@ -936,6 +1073,7 @@ class Thing:
     atlas: bool  # the newest is the one Atlas knows: this server has none
     held: int
     late: int | None  # None: nobody can say
+    taken: int | None = None  # how many downloaded it over the period; None: nobody can say
 
 
 #: The columns of the two lists of games and homebrew, which are sorted together.
@@ -944,6 +1082,7 @@ THINGS: dict[str, tuple[Kind, Callable[[Thing], object]]] = {
     "newest": (Kind.VERSION, lambda t: t.newest),
     "held": (Kind.NUMBER, lambda t: t.held),
     "late": (Kind.NUMBER, lambda t: t.late),
+    "taken": (Kind.NUMBER, lambda t: t.taken),
 }
 
 
@@ -964,6 +1103,7 @@ class Shelves:
     homebrew: Things
     sort: str
     down: bool
+    sharing: int = 0  # how many consoles share what they download
 
 
 def shelves(view: View, chosen: Sequence[Unit], shelf: Shelf) -> Shelves:
@@ -994,6 +1134,14 @@ def shelves(view: View, chosen: Sequence[Unit], shelf: Shelf) -> Shelves:
     played = [u.titles for u in chosen if u.titles is not None]
     for unit in chosen:
         named.update(unit.versions)
+    start, end = view.window
+    sharing = [u.taken for u in chosen if u.taken is not None]
+
+    def downloaded(key: str) -> int | None:
+        """How many downloaded it; none is only said when it is known of each of them."""
+        found = [happened(one.log(key), start, end) for one in sharing]
+        return sum(1 for did in found if did) or (0 if found and None not in found else None)
+
     games = []
     for id_, verdicts in tally(played).items():
         newest = shelf.newest(id_)
@@ -1002,22 +1150,33 @@ def shelves(view: View, chosen: Sequence[Unit], shelf: Shelf) -> Shelves:
             plain = newest.name == f"v{newest.code}"
             shown = named.get((id_, newest.code), newest.name) if plain else newest.name
         atlas = newest is not None and newest.atlas
-        games.append(Thing(f"game:{id_}", shelf.title(id_) or id_, shown, atlas, len(verdicts), behind(verdicts)))
+        games.append(
+            Thing(
+                f"game:{id_}", shelf.title(id_) or id_, shown, atlas, len(verdicts), behind(verdicts), downloaded(id_)
+            )
+        )
     brewed = [u.homebrew for u in chosen if u.homebrew is not None]
     names = _homebrew_names(chosen, shelf)
     homebrew = []
     for key, verdicts in tally(brewed).items():
         ours = shelf.homebrew.get(key)
         version = ours.version if ours is not None and packages_of(ours) else None
-        homebrew.append(Thing(f"homebrew:{key}", names[key], version, False, len(verdicts), behind(verdicts)))
-    return Shelves(cut(games, len(played), view.page), cut(homebrew, len(brewed), view.more), sort, down)
+        late, took = behind(verdicts), downloaded(key)
+        homebrew.append(Thing(f"homebrew:{key}", names[key], version, False, len(verdicts), late, took))
+    return Shelves(cut(games, len(played), view.page), cut(homebrew, len(brewed), view.more), sort, down, len(sharing))
 
 
-def paths(view: View) -> Callable[[Thing, bool], str]:
-    """What gives a game or a homebrew the address of the consoles that have it, or of those that are behind."""
+def paths(view: View, today: date) -> Callable[[Thing, str], str]:
+    """What gives a game or a homebrew the address of the consoles that have it (`held`), of those that are behind
+    (`late`), or of those that downloaded it over the period (`taken`)."""
+    start, end = (at.isoformat() for at in view.window)
 
-    def lead(thing: Thing, late: bool) -> str:
-        name = thing.field.replace(":", "-late:", 1) if late else thing.field
+    def lead(thing: Thing, what: str) -> str:
+        if what == "taken":
+            name = f"got-{thing.field}"
+            row = {"field": name, "operator": "done", "value": start if view.last == today else [start, end]}
+            return narrowed(view, row) if name in FIELDS else ""
+        name = thing.field.replace(":", "-late:", 1) if what == "late" else thing.field
         return narrowed(view, {"field": name, "operator": "present"}) if name in FIELDS else ""
 
     return lead
@@ -1054,14 +1213,16 @@ def listing(
     view: View,
     now: datetime,
     shelf: Shelf | None = None,
+    *,
     played: Callable[[Unit], int | None] = lambda _: None,
+    downloads: Downloads | None = None,
 ) -> Listing:
     """The consoles behind the figures, one by one: those that are counted and whose user also agreed to be seen.
     A filter names a console only for what it shows: it is judged on what may be seen, not on what is only counted.
     `played`: the minutes of a console over the weeks of the view."""
-    counted = units(records, "statistics", now, shelf)
+    counted = units(records, "statistics", now, shelf, downloads)
     keys = {u.key for u in counted}
-    seen = [u for u in units(records, "view", now, shelf) if u.key in keys]
+    seen = [u for u in units(records, "view", now, shelf, downloads) if u.key in keys]
     found, unknown = choose(view.rule, seen, now)
     shown_keys = {u.key for u in seen}
     rest, silent = choose(view.rule, [u for u in counted if u.key not in shown_keys], now)

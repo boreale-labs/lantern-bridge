@@ -144,7 +144,7 @@
   "acc_tel_t": "Ce que disent les consoles, avec accord",
   "acc_tel_x": "Une console peut dire à votre serveur son système, ses jeux, ses homebrews et son temps de jeu. L'app demande d'abord, et la personne voit, arrête et efface ce qui a été envoyé. Si elle le choisit, votre serveur garde aussi l'historique des changements.",
   "acc_stat_t": "Des statistiques sans aucun nom",
-  "acc_stat_x": "Voyez quels systèmes, modèles, apps et jeux ont vos consoles et lesquels sont en retard, jour par jour, comparez deux périodes, et retrouvez avec des filtres les consoles derrière chaque chiffre. Le temps de jeu y est aussi, semaine par semaine, pour qui le partage. Seules les consoles dont la personne a accepté sont comptées, et il ne reste que des nombres.",
+  "acc_stat_x": "Voyez quels systèmes, modèles, apps et jeux ont vos consoles et lesquels sont en retard, jour par jour, comparez deux périodes, et retrouvez avec des filtres les consoles derrière chaque chiffre. Le temps de jeu y est aussi, semaine par semaine, pour qui le partage. Avec un accord de plus, voyez combien ont téléchargé une mise à jour depuis son arrivée. Seules les consoles dont la personne a accepté sont comptées, et il ne reste que des nombres.",
   "acc_consoles_t": "Une page par console",
   "acc_consoles_x": "Donnez-lui un nom, retirez-lui des droits, fixez-lui une limite d'âge propre, suspendez-la un moment ou révoquez-la. Quand une console s'appaire, comparez l'empreinte de sa clé avec celle que la console affiche avant d'approuver.",
   "acc_signin_t": "Votre propre connexion",

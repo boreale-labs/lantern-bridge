@@ -24,6 +24,7 @@ from lantern.server.messages import StoredMessage, Target
 from lantern.server.telemetry import StoredTelemetry, TelemetryRecords
 
 from lantern_bridge.conditions import Rule, dumps
+from lantern_bridge.downloads import Downloads
 from lantern_bridge.fleet import PAGE, Unit, View, choose, read_view, units
 from lantern_bridge.telemetry import Shelf
 
@@ -93,11 +94,18 @@ class Pick:
 
 
 def pick(
-    records: TelemetryRecords, readers: Collection[str], aim: Aim, now: datetime, shelf: Shelf | None = None
+    records: TelemetryRecords,
+    readers: Collection[str],
+    aim: Aim,
+    now: datetime,
+    *,
+    shelf: Shelf | None = None,
+    downloads: Downloads | None = None,
 ) -> Pick:
     """The consoles the filters choose now. `readers`: the accounts that can read a message. Without a filter nobody is
-    chosen: what goes to everyone is an announcement. `shelf`: what is outdated is judged by."""
-    fleet = units(records, USE, now, shelf)
+    chosen: what goes to everyone is an announcement. `shelf`: what is outdated is judged by. `downloads`: what each
+    downloaded, for those whose user agreed to that as well."""
+    fleet = units(records, USE, now, shelf, downloads)
     keys = {u.key for u in fleet}
     unasked = len({(e.user, e.console) for e in records.entries(use="view")} - keys)
     if aim.rule is None:

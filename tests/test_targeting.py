@@ -11,10 +11,12 @@ from datetime import UTC, date, datetime, timedelta
 from html import unescape
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from fastapi.testclient import TestClient
 from lantern.server.accounts import utc
+from lantern.server.activity import StoredActivity, new_activity_id
 from lantern.server.messages import StoredMessage
 
 from lantern_bridge.admin import presets
@@ -114,6 +116,33 @@ def test_only_an_administrator_chooses() -> None:
 
 
 # -- who is chosen --------------------------------------------------------------------------
+
+
+def test_the_downloads_choose_only_those_who_agreed_to_have_them_read(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    people = _people(app, lea="22.1.0", tom="22.1.0", mia="22.1.0")
+    game = "0100ABCD00020000"
+    for name in ("lea", "tom"):  # mia did not agree
+        _send(people[name], uses=[*ALL, "downloads"], system=_firmware("22.1.0"))
+    diary = app.state.admin_pages.runtime.diary
+    now = utc(datetime.now(UTC))
+    for name in ("lea", "mia"):
+        device = next(d.id for d in app.state.accounts.devices() if d.user == name)
+        assert diary.add(
+            StoredActivity(new_activity_id(), name, "download", now, "Switch", device, "switch", game), now
+        )
+    boss = _operator(app)
+    asked = {"field": f"got-game:{game}", "op": "done", "version": "any", "when": "last", "value": "7"}
+    moved = boss.get(WHERE, params=asked, follow_redirects=False)
+    assert moved.status_code == 303, "the form of the statistics is read here too"
+    chosen = {"filter": parse_qs(urlsplit(moved.headers["location"]).query)["filter"][0]}
+    answer = boss.get(WHERE, params=chosen)
+    assert "Consoles chosen: 1 · accounts: 1" in answer.text and "<strong>lea</strong>" in answer.text
+    # tom did not, but the list began today: of a week ago nobody can say
+    assert "2 did not say what is asked" in answer.text and "mia" not in answer.text
+    sent = boss.post(WHERE, data=_form(_drawn(boss, chosen)))
+    assert sent.status_code == 303 and "sent=1" in sent.headers["location"]
+    assert [len(_got(people[name])) for name in ("lea", "tom", "mia")] == [1, 0, 0]
 
 
 def test_only_a_console_that_agreed_and_said_it_is_chosen(tmp_path: Path) -> None:

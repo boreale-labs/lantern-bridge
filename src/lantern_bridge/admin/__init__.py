@@ -75,6 +75,7 @@ from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
 from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, flag, pick, translator
 from lantern_bridge.admin.permissions import may
 from lantern_bridge.app_backups import app_names
+from lantern_bridge.arrivals import Arrival, Arrivals
 from lantern_bridge.catalog import FIRST_DOWN, KINDS, SORTS, Catalog, TitleInfo, search
 from lantern_bridge.compress import CONVERSIONS
 from lantern_bridge.conditions import RuleError, dumps
@@ -109,6 +110,7 @@ from lantern_bridge.config import (
     save,
 )
 from lantern_bridge.config import KINDS as SOURCE_KINDS
+from lantern_bridge.downloads import Downloads
 from lantern_bridge.hashing import sha_instructions, workers
 from lantern_bridge.history import MAX_EVENTS
 from lantern_bridge.identify import build as build_identity
@@ -3784,7 +3786,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if records is None or not chooses():
             return admin.page(request, "messages_consoles.html", session, status=status, active="messages", on=False)
         shelf = telemetry.Shelf(admin.runtime.projection)
-        found = targeting.pick(records, readers(), aim, now, shelf)
+        found = targeting.pick(records, readers(), aim, now, shelf=shelf, downloads=shared_downloads())
+        arrivals = Arrivals(admin.runtime.history, admin.runtime.projection)
         q = request.query_params
         sent, asked = (q.get(k, "") for k in ("sent", "of"))
         said = None
@@ -3808,7 +3811,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             where="/admin/messages/consoles",
             joins=True,
             found=found,
-            choices=fleet.choices(aim.rule, found.fleet, shelf),
+            choices=fleet.choices(aim.rule, found.fleet, shelf, arrivals),
             counted=len(found.fleet),
             ages=targeting.AGES,
             writing=writing and bool(found.chosen),
@@ -3974,7 +3977,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
         aim, problem = targeting.read_aim(asked, datetime.now(UTC).date()), ""
         if "field" in asked:
             try:
-                rule = fleet.with_condition(aim.rule, fleet.typed(asked), either=asked.get("join") == "or")
+                shelf = telemetry.Shelf(admin.runtime.projection)
+                newest = fleet.newest_here(shelf, Arrivals(admin.runtime.history, admin.runtime.projection))
+                rule = fleet.with_condition(aim.rule, fleet.typed(asked, newest), either=asked.get("join") == "or")
                 return redirect("/messages/consoles" + aim.query(rule=rule), request)
             except RuleError as error:
                 problem = refused_filter(error)
@@ -3998,7 +4003,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         try:
             composer.keep_image(admin.lantern, fields)
             draft = composer.compose(fields, admin.lantern.message_parts, admin.shelf())
-            found = targeting.pick(records, readers(), aim, now, telemetry.Shelf(admin.runtime.projection))
+            shelf = telemetry.Shelf(admin.runtime.projection)
+            found = targeting.pick(records, readers(), aim, now, shelf=shelf, downloads=shared_downloads())
             if aim.odd or not found.chosen or fields.get("mark") != found.mark:
                 return again(409, "The consoles are not the same any more: look at the list again, then send.")
             draft["expires"] = targeting.until(fields.get("days", ""), fields.get("drawn", ""), now)
@@ -4199,23 +4205,36 @@ def mount(app: FastAPI, admin: Admin) -> None:
     # -- the consoles as a whole ----------------------------------------------------------
 
     def refused_filter(error: RuleError) -> str:
-        return "full" if error.code in ("too_many", "too_long", "too_deep") else "unread"
+        full = error.code in ("too_many", "too_long", "too_deep")
+        return "full" if full else "window" if error.code == "window" else "unread"
 
     def write_to(view: fleet.View, today: date) -> str:
         """Where the filters of a page of statistics choose whom to write to."""
         return targeting.address(view.rule, today) if view.rule is not None and chooses() else ""
 
-    def statistics_view(request: Request, path: str, now: datetime) -> tuple[fleet.View, str] | Response:
+    def statistics_view(request: Request, path: str, now: datetime) -> tuple[fleet.View, str, Arrivals] | Response:
         """The view of the address, and why the filter just typed cannot be added; one that can is, by its address."""
         asked = request.query_params
-        view = fleet.read_view(asked, now.date())
+        arrivals = Arrivals(admin.runtime.history, admin.runtime.projection)
+        view = fleet.read_view(asked, now.date(), arrivals.find)
         if "field" not in asked:
-            return view, ""
+            return view, "", arrivals
         try:
-            rule = fleet.with_condition(view.rule, fleet.typed(asked))
+            shelf = telemetry.Shelf(admin.runtime.projection)
+            rule = fleet.with_condition(view.rule, fleet.typed(asked, fleet.newest_here(shelf, arrivals)))
         except RuleError as error:
-            return view, refused_filter(error)
+            return view, refused_filter(error), arrivals
         return redirect(path + view.query(rule=rule), request)
+
+    def shared_downloads() -> Downloads | None:
+        """What the consoles downloaded, for those whose user agreed to it; None while no list of it is kept."""
+        accounts, diary = admin.lantern.accounts, admin.runtime.diary
+        return Downloads(diary, accounts) if accounts is not None and diary.on else None
+
+    def versions(arrivals: Arrivals, units: list[fleet.Unit], now: datetime) -> list[Arrival]:
+        """The versions "since a version" offers: the last to come, and those of the games these consoles have."""
+        held = {id_ for unit in units for id_ in unit.titles or ()}
+        return arrivals.latest(held, now=now, days=fleet.KEEP_DAYS - 1)
 
     @router.get("/statistics")
     async def statistics(request: Request) -> Response:
@@ -4226,10 +4245,10 @@ def mount(app: FastAPI, admin: Admin) -> None:
         read = statistics_view(request, "/statistics", now)
         if isinstance(read, Response):
             return read
-        view, error = read
+        view, error, arrivals = read
         records = admin.lantern.telemetry if admin.config.telemetry.enabled else None
         shelf = telemetry.Shelf(admin.runtime.projection)
-        units = fleet.units(records, "statistics", now, shelf) if records is not None else []
+        units = fleet.units(records, "statistics", now, shelf, shared_downloads()) if records is not None else []
         if view.rule is not None:
             figures = fleet.filtered(view, units, now)
         else:
@@ -4246,13 +4265,14 @@ def mount(app: FastAPI, admin: Admin) -> None:
             on=records is not None,
             view=view,
             error=error,
-            choices=fleet.choices(view.rule, units, shelf),
+            choices=fleet.choices(view.rule, units, shelf, arrivals),
             all=figures,
             # The filters judge today: the figure of another day would lead to other consoles
             lead=fleet.leads(view, units) if records is not None and figures.day == now.date() else (lambda _: ""),
             today=now.date(),
             oldest=now.date() - timedelta(days=fleet.KEEP_DAYS - 1),
             periods=fleet.PERIODS,
+            versions=versions(arrivals, units, now),
             keep=fleet.KEEP_DAYS,
             write_to=write_to(view, now.date()),
             paired=len(accounts.devices()) if accounts else 0,
@@ -4267,10 +4287,10 @@ def mount(app: FastAPI, admin: Admin) -> None:
         read = statistics_view(request, "/statistics/games", now)
         if isinstance(read, Response):
             return read
-        view, error = read
+        view, error, arrivals = read
         records = admin.lantern.telemetry if admin.config.telemetry.enabled else None
         shelf = telemetry.Shelf(admin.runtime.projection)
-        units = fleet.units(records, "statistics", now, shelf) if records is not None else []
+        units = fleet.units(records, "statistics", now, shelf, shared_downloads()) if records is not None else []
         chosen, unknown = fleet.choose(view.rule, units, now)
         if view.rule is not None:
             figures = fleet.behind_now(view, chosen, now)
@@ -4287,7 +4307,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             on=records is not None,
             view=view,
             error=error,
-            choices=fleet.choices(view.rule, units, shelf),
+            choices=fleet.choices(view.rule, units, shelf, arrivals),
             write_to=write_to(view, now.date()),
             kept=len(chosen),
             counted=len(units),
@@ -4295,10 +4315,12 @@ def mount(app: FastAPI, admin: Admin) -> None:
             all=figures,
             shelves=fleet.shelves(view, chosen, shelf),
             lead=fleet.leads(view, units) if records is not None and figures.day == now.date() else (lambda _: ""),
-            path=fleet.paths(view),
+            path=fleet.paths(view, now.date()),
+            known=admin.runtime.diary.whole_since(),
             today=now.date(),
             oldest=now.date() - timedelta(days=fleet.KEEP_DAYS - 1),
             periods=fleet.PERIODS,
+            versions=versions(arrivals, units, now),
             keep=fleet.KEEP_DAYS,
         )
 
@@ -4311,11 +4333,11 @@ def mount(app: FastAPI, admin: Admin) -> None:
         read = statistics_view(request, "/statistics/play", now)
         if isinstance(read, Response):
             return read
-        view, error = read
+        view, error, arrivals = read
         records = admin.lantern.telemetry if admin.config.telemetry.enabled else None
         shelf = telemetry.Shelf(admin.runtime.projection)
-        counted = fleet.units(records, "statistics", now, shelf) if records is not None else []
-        seen = fleet.units(records, "view", now, shelf) if records is not None else []
+        counted = fleet.units(records, "statistics", now, shelf, shared_downloads()) if records is not None else []
+        seen = fleet.units(records, "view", now, shelf, shared_downloads()) if records is not None else []
         return admin.page(
             request,
             "statistics_play.html",
@@ -4326,11 +4348,12 @@ def mount(app: FastAPI, admin: Admin) -> None:
             on=records is not None,
             view=view,
             error=error,
-            choices=fleet.choices(view.rule, counted, shelf),
+            choices=fleet.choices(view.rule, counted, shelf, arrivals),
             write_to=write_to(view, now.date()),
             all=play_time.played(view, counted, seen, now),
             title=shelf.title,
             periods=fleet.WEEKS,
+            versions=versions(arrivals, counted, now),
             shown=play_time.TOP,
             mondays=fleet.play_weeks(now.date()),
             week_of=week_of,
@@ -4345,10 +4368,10 @@ def mount(app: FastAPI, admin: Admin) -> None:
         read = statistics_view(request, "/statistics/consoles", now)
         if isinstance(read, Response):
             return read
-        view, error = read
+        view, error, arrivals = read
         records = admin.lantern.telemetry if admin.config.telemetry.enabled else None
         shelf = telemetry.Shelf(admin.runtime.projection)
-        units = fleet.units(records, "statistics", now, shelf) if records is not None else []
+        units = fleet.units(records, "statistics", now, shelf, shared_downloads()) if records is not None else []
         weeks = play_time.span(view, now.date())
 
         def minutes(unit: fleet.Unit) -> int | None:
@@ -4364,10 +4387,12 @@ def mount(app: FastAPI, admin: Admin) -> None:
             on=records is not None,
             view=view,
             error=error,
-            choices=fleet.choices(view.rule, units, shelf),
+            choices=fleet.choices(view.rule, units, shelf, arrivals),
             counted=len(units),
             write_to=write_to(view, now.date()),
-            list=fleet.listing(records, view, now, shelf, minutes) if records is not None else None,
+            list=fleet.listing(records, view, now, shelf, played=minutes, downloads=shared_downloads())
+            if records is not None
+            else None,
             minutes=minutes,
             weeks=weeks,
             week=timedelta(days=6),
