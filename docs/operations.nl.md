@@ -312,9 +312,11 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
 - **Provider.** Registreer met OpenID Connect ook
   `<public_url>/account/login/oidc/callback` als omleidingsadres.
 - **Activiteit.** `[account_pages]` bevat `activity_days` (standaard 30, van 0
-  tot 90; 0 bewaart niets) en `enabled` (`false` sluit de pagina's). De
-  beheerpagina's tonen deze lijst niet, maar hij staat in `diary.sqlite3`, dat
-  u kunt openen: vertel het de mensen die de server gebruiken.
+  tot 90; 0 bewaart niets) en `enabled` (`false` sluit de pagina's). Van elke
+  download bevat de lijst ook de versies en wanneer elke versie voor het laatst
+  is gedownload; de pagina zegt dat. De beheerpagina's tonen deze lijst niet,
+  maar hij staat in `diary.sqlite3`, dat u kunt openen: vertel het de mensen die
+  de server gebruiken.
 - **Op de console.** Een Lantern-app die om het recht `account` vraagt, toont
   hetzelfde account, dezelfde apparaten en dezelfde activiteit, en kan de
   activiteit wissen. *Volledig* en *Kind* hebben dit recht, *Gast* niet. Een

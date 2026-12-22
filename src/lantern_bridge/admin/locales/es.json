@@ -822,6 +822,7 @@
  "What": "Qué",
  "What it may do with your account": "Lo que podrá hacer con su cuenta",
  "What your devices did over the last {days} days. The server keeps this list, with the titles you downloaded, for you to read; it erases what is older.": "Lo que hicieron sus dispositivos en los últimos {days} días. El servidor conserva esta lista, con los títulos que descargó, para que usted la lea; borra lo más antiguo.",
+ "For each download, it also keeps the versions and when each was last downloaded.": "De cada descarga conserva también las versiones y cuándo se descargó cada una por última vez.",
  "With a link you give, the person signs in at /account: they see their devices and activity, and approve a new device for themselves within the rights above. They could pair a device again under another name, so put a limit on the account rather than on one device.": "Con un enlace que usted da, la persona inicia sesión en /account: ve sus dispositivos y su actividad, y aprueba ella misma un dispositivo nuevo dentro de los derechos de arriba. Podría volver a vincular un dispositivo con otro nombre, así que ponga los límites en la cuenta y no en un solo dispositivo.",
  "Write cheats": "Escribir cheats",
  "You are not on an https address, so the bridge cannot write the whole link: the person opens /account/first at the server's https address and types this code.": "No está en una dirección https, así que el puente no puede escribir el enlace completo: la persona abre /account/first en la dirección https del servidor y escribe este código.",

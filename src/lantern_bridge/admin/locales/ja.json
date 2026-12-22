@@ -822,6 +822,7 @@
  "What": "内容",
  "What it may do with your account": "あなたのアカウントでできること",
  "What your devices did over the last {days} days. The server keeps this list, with the titles you downloaded, for you to read; it erases what is older.": "過去 {days} 日間にあなたのデバイスが行ったことです。サーバーはこのリストを、ダウンロードしたタイトルも含めて、あなたが読めるように保存し、それより古いものは消去します。",
+ "For each download, it also keeps the versions and when each was last downloaded.": "ダウンロードごとに、バージョンと、それぞれを最後にダウンロードした日時も保存します。",
  "With a link you give, the person signs in at /account: they see their devices and activity, and approve a new device for themselves within the rights above. They could pair a device again under another name, so put a limit on the account rather than on one device.": "渡したリンクで、本人が /account にサインインします。自分のデバイスとアクティビティを確認し、上の権限の範囲内で新しいデバイスを自分で承認できます。別の名前でデバイスをペアリングし直すこともできるため、制限は個々のデバイスではなくアカウントに設定してください。",
  "Write cheats": "チートを書き込む",
  "You are not on an https address, so the bridge cannot write the whole link: the person opens /account/first at the server's https address and types this code.": "https アドレスで開いていないため、ブリッジはリンク全体を作成できません。本人がサーバーの https アドレスで /account/first を開き、このコードを入力します。",

@@ -325,10 +325,11 @@ source, sa première lecture et son premier jumelage. Ensuite :
 - **Fournisseur.** Avec OpenID Connect, déclarez aussi
   `<public_url>/account/login/oidc/callback` comme adresse de retour.
 - **Activité.** `[account_pages]` contient `activity_days` (30 par défaut, de 0
-  à 90 ; 0 ne garde rien) et `enabled` (`false` ferme les pages). Les pages
-  d'administration ne montrent pas cette liste, mais elle est dans
-  `diary.sqlite3`, que vous pouvez ouvrir : dites-le aux personnes qui
-  utilisent le serveur.
+  à 90 ; 0 ne garde rien) et `enabled` (`false` ferme les pages). Pour chaque
+  téléchargement, la liste contient aussi les versions et la date du dernier
+  téléchargement de chacune ; la page le dit. Les pages d'administration ne
+  montrent pas cette liste, mais elle est dans `diary.sqlite3`, que vous pouvez
+  ouvrir : dites-le aux personnes qui utilisent le serveur.
 - **Sur la console.** Une app Lantern qui demande le droit `account` montre le
   même compte, les mêmes appareils et la même activité, et peut effacer
   l'activité. *Complet* et *Enfant* ont ce droit, pas *Invité*. Un appareil

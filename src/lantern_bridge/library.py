@@ -12,7 +12,7 @@ from __future__ import annotations
 import logging
 import re
 import time
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 
 from lantern._generated.models import App, AppIncludes, Image, MinSystem, Players, Title
@@ -85,6 +85,7 @@ class Projection:
         self._refused: dict[str, Row] = {}  # what the library refused, so that it is said once
         self._titles: dict[str, Title] = {}
         self.provenance: dict[str, dict[str, str]] = {}  # title id -> field -> where the value comes from
+        self.arrived: Callable[[list[tuple[str, int]]], None] = lambda _: None  # told of the versions just listed
         self.atlas: Atlas | None = None  # what Atlas says of a game, when the setting is on
         self.sheets: dict[str, dict[str, Sheet]] = {}  # source -> title id -> what the source says of the game
         self._pictures: dict[tuple[str, str], Image] = {}  # (source, address) -> the image as the library serves it
@@ -159,6 +160,7 @@ class Projection:
                 del self._shown[app_id]
                 removed += 1
         added = 0
+        listed: list[tuple[str, int]] = []
         for app_id, (row, identity, ref) in wanted.items():
             if app_id in self._shown or self._refused.get(app_id) == row:
                 continue
@@ -188,7 +190,10 @@ class Projection:
                 continue
             self._refused.pop(app_id, None)
             self._shown[app_id] = (row, identity)
+            listed.extend(identity.versions)
             added += 1
+        if listed:
+            self.arrived(listed)
         self._refresh_titles()
         return added, removed
 

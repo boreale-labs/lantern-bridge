@@ -822,6 +822,7 @@
  "What": "Wat",
  "What it may do with your account": "Wat het met uw account mag doen",
  "What your devices did over the last {days} days. The server keeps this list, with the titles you downloaded, for you to read; it erases what is older.": "Wat uw apparaten de laatste {days} dagen deden. De server bewaart deze lijst, met de titels die u downloadde, zodat u haar kunt lezen; wat ouder is, wordt gewist.",
+ "For each download, it also keeps the versions and when each was last downloaded.": "Van elke download bewaart hij ook de versies en wanneer elke versie voor het laatst is gedownload.",
  "With a link you give, the person signs in at /account: they see their devices and activity, and approve a new device for themselves within the rights above. They could pair a device again under another name, so put a limit on the account rather than on one device.": "Met een link die u geeft, meldt de persoon zich aan op /account: die ziet zijn apparaten en activiteit en keurt zelf een nieuw apparaat goed binnen de rechten hierboven. Een apparaat kan onder een andere naam opnieuw worden gekoppeld; stel een beperking dus in op het account en niet op één apparaat.",
  "Write cheats": "Cheats schrijven",
  "You are not on an https address, so the bridge cannot write the whole link: the person opens /account/first at the server's https address and types this code.": "U bent niet op een https-adres, dus de bridge kan niet de hele link schrijven: de persoon opent /account/first op het https-adres van de server en typt deze code.",

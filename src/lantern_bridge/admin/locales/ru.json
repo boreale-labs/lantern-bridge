@@ -822,6 +822,7 @@
  "What": "Что",
  "What it may do with your account": "Что оно сможет делать с вашей учётной записью",
  "What your devices did over the last {days} days. The server keeps this list, with the titles you downloaded, for you to read; it erases what is older.": "Что делали ваши устройства за последние дни ({days}). Сервер хранит этот список вместе со скачанными вами играми, чтобы вы могли его прочитать; более старое он стирает.",
+ "For each download, it also keeps the versions and when each was last downloaded.": "Для каждой загрузки он также хранит версии и время последнего скачивания каждой из них.",
  "With a link you give, the person signs in at /account: they see their devices and activity, and approve a new device for themselves within the rights above. They could pair a device again under another name, so put a limit on the account rather than on one device.": "По вашей ссылке человек входит на /account: он видит свои устройства и действия и сам подтверждает новое устройство в пределах прав выше. Он мог бы сопрячь устройство заново под другим именем, поэтому ставьте ограничение на учётную запись, а не на одно устройство.",
  "Write cheats": "Записывать читы",
  "You are not on an https address, so the bridge cannot write the whole link: the person opens /account/first at the server's https address and types this code.": "Вы не на https-адресе, поэтому шлюз не может написать ссылку целиком: человек открывает /account/first по https-адресу сервера и вводит этот код.",

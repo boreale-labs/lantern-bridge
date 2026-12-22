@@ -5,7 +5,8 @@ sent a save backup, asked for a game.
 
 It is the SDK's ``ActivityStore`` (Lantern spec § 5.8): the SDK writes each line as it happens, and gives them to the
 account's apps. The bridge adds what the protocol does not carry, for the account's own page: which parts of a title
-went (the game, its update, a DLC) and how many bytes.
+went (the game, its update, a DLC) and how many bytes; and, for each version that went, when it last did. The page does
+not list the versions but says that they are kept. All of it hangs on the download's line and goes with it.
 
 It is kept for a number of days (`[account_pages] activity_days`, 30 by default; 0 keeps nothing and erases what was
 there), its person can erase it, and it goes with the account. No address is in it. The administration pages never
@@ -20,7 +21,7 @@ import os
 import sqlite3
 import threading
 import time
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -30,7 +31,7 @@ from lantern.server.activity import StoredActivity, new_activity_id
 
 log = logging.getLogger("lantern_bridge.account")
 
-SCHEMA = 2
+SCHEMA = 3
 MAX_LINES = 2000  # for one account
 FLUSH = 15.0  # seconds between two writes of the bytes going out
 DAY = 86400
@@ -41,10 +42,21 @@ _TABLES = (
         platform TEXT, title_id TEXT, homebrew TEXT, name TEXT)""",
     "CREATE INDEX activity_account ON activity (account, seq)",
     "CREATE INDEX activity_time ON activity (time)",
+    # `content` and `code` as in `Content`; `last`: when the latest request that read it ended (NULL: schema 2).
     """CREATE TABLE sent (seq INTEGER NOT NULL REFERENCES activity (seq) ON DELETE CASCADE, part TEXT NOT NULL,
-        sent INTEGER NOT NULL, PRIMARY KEY (seq, part)) WITHOUT ROWID""",
+        content TEXT NOT NULL, code INTEGER NOT NULL, version TEXT, sent INTEGER NOT NULL, last TEXT,
+        PRIMARY KEY (seq, part, content, code)) WITHOUT ROWID""",
 )
 _COLUMNS = "id, account, kind, time, device, device_id, platform, title_id, homebrew, name"
+
+
+@dataclass(frozen=True, slots=True)
+class Content:
+    """A version of something a file holds."""
+
+    id: str = ""  # the application id (a game, its update, a DLC) or the homebrew's id; empty: not known
+    code: int = -1  # its version code, or the homebrew's build; -1: not known
+    version: str | None = None  # as it is shown, when the file says it
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,7 +84,8 @@ class Diary:
         #: does not find the lines of the one before.
         self.born: Callable[[str], str | None] = lambda _: ""
         self._lock = threading.RLock()
-        self._going: dict[tuple[str, str, str, str], int] = {}  # account, device id, title, part -> bytes
+        #: account, device id, title, part, version -> bytes, when the last ones went
+        self._going: dict[tuple[str, str, str, str, Content], tuple[int, str]] = {}
         self._flushed = time.monotonic()
         self._db: sqlite3.Connection | None = None
         db: sqlite3.Connection | None = None
@@ -93,15 +106,18 @@ class Diary:
 
     @staticmethod
     def _ready(db: sqlite3.Connection) -> bool:
-        """Makes the tables, or takes up those of schema 1; False for a file of a newer version, left alone."""
+        """Makes the tables, or takes up those of an older schema; False for a file of a newer version, left alone."""
         if db.execute("PRAGMA user_version").fetchone()[0] > SCHEMA:
             return False
         db.execute("PRAGMA foreign_keys = ON")
         with _writing(db):
             found = db.execute("PRAGMA user_version").fetchone()[0]  # again: another process may have been faster
             if found < SCHEMA:
-                for statement in _TABLES:
-                    db.execute(statement)
+                if found == 2:
+                    _add_versions(db)
+                else:
+                    for statement in _TABLES:
+                        db.execute(statement)
                 if found == 1:
                     _take_up(db)
                 db.execute(f"PRAGMA user_version = {SCHEMA}")
@@ -174,13 +190,18 @@ class Diary:
 
     # -- what the bridge adds ---------------------------------------------------------
 
-    def sent(self, user: str, device_id: str, what: str, part: str, size: int) -> None:
-        """Bytes of a title (or a homebrew) that went to a device: they count on its latest download of it."""
+    def sent(
+        self, user: str, device_id: str, what: str, part: str, size: int, *, held: Sequence[Content] = (Content(),)
+    ) -> None:
+        """Bytes of a title (or a homebrew) that just went to a device: they count on its latest download of it.
+        `held`: the versions in the file, its own first; the bytes are counted on that one."""
+        now = _at(time.time())
         with self._lock:
             if not self.on:
                 return
-            key = (user, device_id, what, part)
-            self._going[key] = self._going.get(key, 0) + size
+            for n, content in enumerate(held):
+                key = (user, device_id, what, part, content)
+                self._going[key] = (self._going.get(key, (0, ""))[0] + (0 if n else size), now)
             if time.monotonic() - self._flushed >= FLUSH:
                 self.flush()
 
@@ -192,13 +213,15 @@ class Diary:
                 return
             try:
                 with _writing(self._db) as db:
-                    for (user, device_id, what, part), size in going.items():
+                    for (user, device_id, what, part, content), (size, last) in going.items():
                         db.execute(
-                            "INSERT INTO sent (seq, part, sent) SELECT seq, ?, ? FROM activity WHERE account = ? "
+                            "INSERT INTO sent (seq, part, content, code, version, sent, last) "
+                            "SELECT seq, ?, ?, ?, ?, ?, ? FROM activity WHERE account = ? "
                             "AND kind = 'download' AND device_id = ? AND COALESCE(title_id, homebrew) = ? "
                             "ORDER BY seq DESC LIMIT 1 "
-                            "ON CONFLICT (seq, part) DO UPDATE SET sent = sent + excluded.sent",
-                            (part, size, user, device_id, what),
+                            "ON CONFLICT (seq, part, content, code) DO UPDATE "
+                            "SET sent = sent + excluded.sent, version = excluded.version, last = excluded.last",
+                            (part, content.id, content.code, content.version, size, last, user, device_id, what),
                         )
             except sqlite3.Error as error:
                 log.warning("an account's activity could not be written: %s", error)
@@ -211,7 +234,7 @@ class Diary:
             self.flush()
             rows = self._db.execute(
                 "SELECT kind, time, device, title_id, homebrew, name, "
-                "(SELECT GROUP_CONCAT(part) FROM sent WHERE sent.seq = activity.seq), "
+                "(SELECT GROUP_CONCAT(DISTINCT part) FROM sent WHERE sent.seq = activity.seq), "
                 "(SELECT COALESCE(SUM(sent), 0) FROM sent WHERE sent.seq = activity.seq) "
                 "FROM activity WHERE account = ? AND born = ? AND time > ? ORDER BY seq DESC",
                 (user, born, _at(time.time() - self.days * DAY)),
@@ -261,6 +284,15 @@ def _insert(db: sqlite3.Connection, item: StoredActivity, born: str) -> int:
     return int(done.lastrowid or 0)
 
 
+def _add_versions(db: sqlite3.Connection) -> None:
+    """Gives the bytes of a file of schema 2 their place for a version, which is not known for them. It happens once and
+    goes before the first release, with the schema-1 takeovers (plans/lantern/suivi.md)."""
+    db.execute("ALTER TABLE sent RENAME TO sent_before")
+    db.execute(_TABLES[-1])
+    db.execute("INSERT INTO sent (seq, part, content, code, sent) SELECT seq, part, '', -1, sent FROM sent_before")
+    db.execute("DROP TABLE sent_before")
+
+
 def _take_up(db: sqlite3.Connection) -> None:
     """Moves the lines of a file of schema 1 (one per part of a title) into these tables, then drops them. It happens
     once and goes before the first release, with the other schema-1 takeovers (plans/lantern/suivi.md)."""
@@ -290,8 +322,8 @@ def _take_up(db: sqlite3.Connection) -> None:
                 downloads[key] = (last, seq)
         if kind == "download":
             db.execute(
-                "INSERT INTO sent (seq, part, sent) VALUES (?, ?, ?) "
-                "ON CONFLICT (seq, part) DO UPDATE SET sent = sent + excluded.sent",
+                "INSERT INTO sent (seq, part, content, code, sent) VALUES (?, ?, '', -1, ?) "
+                "ON CONFLICT (seq, part, content, code) DO UPDATE SET sent = sent + excluded.sent",
                 (seq, part, sent),
             )
     db.execute("DROP TABLE lines")
