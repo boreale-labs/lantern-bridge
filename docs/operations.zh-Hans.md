@@ -5,7 +5,7 @@
 本页说明如何让网桥平稳运行、不出意外。设置位于配置文件夹（容器内为 `/config`）中的
 `config.toml`。下面的每个示例都是加固后的默认配置：只有在确有需要时才放宽。
 
-目前尚未发布任何版本。网桥从代码检出目录运行（见 README），镜像由 CI 构建，但不发布。
+目前尚未发布任何版本。网桥可用开发镜像 `ghcr.io/boreale-labs/lantern-bridge:dev` 运行（它随每次更改更新，可能出现故障），也可从代码检出目录运行（见 README）。
 
 *以英文版 [operations.md](operations.md) 为准。*
 
@@ -23,7 +23,7 @@
   # compose.yaml
   services:
     bridge:
-      image: lantern-bridge
+      image: ghcr.io/boreale-labs/lantern-bridge:dev
       ports: [ "127.0.0.1:8080:8080" ]   # reached through the proxy below
       volumes:
         - ./config:/config
@@ -184,12 +184,13 @@ openssl x509 -in cert.pem -noout -pubkey | openssl pkey -pubin -outform der | op
 
 ## 5. 更新
 
-目前尚未发布任何版本，因此更新就是获取新的代码：
+目前尚未发布任何版本，因此更新就是获取更新的开发镜像：
 
 1. 备份（第 2 节）。
-2. 拉取新代码及其子模块：`git pull && git submodule update --init --recursive`。
-3. 重新构建镜像：`docker build -t lantern-bridge .`（构建需要 `sdk/` 子模块）。
-4. 重启：`docker compose up -d`。
+2. 下载：`docker compose pull`。
+3. 重启：`docker compose up -d`。
+
+`dev` 会随每次更改移动。若要自行决定何时更新，或在出现故障时回退，请指定某个提交的镜像 `ghcr.io/boreale-labs/lantern-bridge:sha-<commit>`（前七个字符）；它会保留 30 天。如果从检出目录运行，请改为执行 `git pull && git submodule update --init --recursive`，然后重启。
 
 在页面上保存的设置无需重启即可生效。只有服务器监听的地址和端口（`--host`、`--port`）
 需要重启。更新之前，保留一份可以恢复的备份：恢复操作会拒绝 schema 版本更新的归档，

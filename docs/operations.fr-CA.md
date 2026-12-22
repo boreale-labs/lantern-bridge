@@ -12,8 +12,9 @@ un que délibérément.
 
 *La version anglaise, [operations.md](operations.md), fait foi.*
 
-Rien n'est encore publié. Le pont s'exécute à partir d'un clone du dépôt (voir le
-README), et l'image est construite par la CI, sans être publiée.
+Aucune version n'est encore publiée. Le pont s'exécute avec l'image de
+développement, `ghcr.io/boreale-labs/lantern-bridge:dev`, qui suit chaque
+changement et peut briser, ou à partir d'un clone du dépôt (voir le README).
 
 ## 1. Installation renforcée
 
@@ -32,7 +33,7 @@ README), et l'image est construite par la CI, sans être publiée.
   # compose.yaml
   services:
     bridge:
-      image: lantern-bridge
+      image: ghcr.io/boreale-labs/lantern-bridge:dev
       ports: [ "127.0.0.1:8080:8080" ]   # reached through the proxy below
       volumes:
         - ./config:/config
@@ -248,13 +249,18 @@ parle pas.
 
 ## 5. Mises à jour
 
-Rien n'est encore publié : une mise à jour consiste donc à récupérer le nouveau
-code.
+Aucune version n'est encore publiée : une mise à jour consiste donc à récupérer
+une image de développement plus récente.
 
 1. Faites une sauvegarde (section 2).
-2. Récupérez le nouveau code, avec son sous-module : `git pull && git submodule update --init --recursive`.
-3. Reconstruisez l'image : `docker build -t lantern-bridge .` (la construction nécessite le sous-module `sdk/`).
-4. Redémarrez : `docker compose up -d`.
+2. Téléchargez-la : `docker compose pull`.
+3. Redémarrez : `docker compose up -d`.
+
+`dev` avance à chaque changement. Pour choisir quand mettre à jour, ou revenir
+en arrière si une image ne fonctionne plus, indiquez l'image d'un commit,
+`ghcr.io/boreale-labs/lantern-bridge:sha-<commit>` (les sept premiers
+caractères); elle est conservée 30 jours. À partir d'un clone, exécutez plutôt
+`git pull && git submodule update --init --recursive`, puis redémarrez.
 
 Les réglages enregistrés dans les pages s'appliquent sans redémarrage. Seuls
 l'adresse et le port d'écoute du serveur (`--host`, `--port`) en exigent un. Avant

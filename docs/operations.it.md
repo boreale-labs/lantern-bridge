@@ -9,8 +9,9 @@ impostazioni sono in `config.toml`, nella cartella di configurazione (`/config`
 nel container). Ogni esempio qui sotto è un valore predefinito rafforzato:
 allentalo solo di proposito.
 
-Non è ancora stato pubblicato nulla. Il bridge si esegue da un checkout (vedi il
-README) e l'immagine è costruita dalla CI, non pubblicata.
+Non è ancora stata pubblicata alcuna versione. Il bridge si esegue con
+l'immagine di sviluppo, `ghcr.io/boreale-labs/lantern-bridge:dev`, che segue
+ogni modifica e può non funzionare, o da un checkout (vedi il README).
 
 *La versione di riferimento è quella inglese: [operations.md](operations.md).*
 
@@ -30,7 +31,7 @@ README) e l'immagine è costruita dalla CI, non pubblicata.
   # compose.yaml
   services:
     bridge:
-      image: lantern-bridge
+      image: ghcr.io/boreale-labs/lantern-bridge:dev
       ports: [ "127.0.0.1:8080:8080" ]   # reached through the proxy below
       volumes:
         - ./config:/config
@@ -242,13 +243,18 @@ bridge; la specifica Lantern non ne tratta.
 
 ## 5. Aggiornamenti
 
-Non è ancora stato pubblicato nulla, quindi un aggiornamento è un nuovo
-checkout:
+Non è ancora stata pubblicata alcuna versione, quindi un aggiornamento è
+un'immagine di sviluppo più recente:
 
 1. Esegui il backup (sezione 2).
-2. Scarica il nuovo checkout, con il suo sottomodulo: `git pull && git submodule update --init --recursive`.
-3. Ricostruisci l'immagine: `docker build -t lantern-bridge .` (la build richiede il sottomodulo `sdk/`).
-4. Riavvia: `docker compose up -d`.
+2. Scaricala: `docker compose pull`.
+3. Riavvia: `docker compose up -d`.
+
+`dev` avanza a ogni modifica. Per scegliere quando aggiornare, o tornare
+indietro se un'immagine non funziona, indica l'immagine di un commit,
+`ghcr.io/boreale-labs/lantern-bridge:sha-<commit>` (i primi sette caratteri);
+viene conservata per 30 giorni. Da un checkout, esegui invece
+`git pull && git submodule update --init --recursive` e riavvia.
 
 Le impostazioni salvate dalle pagine si applicano senza riavvio. Solo
 l'indirizzo e la porta su cui il server è in ascolto (`--host`, `--port`) ne

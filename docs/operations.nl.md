@@ -8,8 +8,9 @@ beschrijft hoe je de bridge zonder verrassingen draait. De instellingen staan in
 `config.toml`, in de configuratiemap (`/config` in de container). Elk voorbeeld
 hieronder is een geharde standaard: versoepel er alleen bewust een.
 
-Er is nog niets uitgebracht. De bridge draait vanuit een checkout (zie de
-README), en de image wordt door de CI gebouwd, niet gepubliceerd.
+Er is nog niets uitgebracht. De bridge draait met de ontwikkelimage,
+`ghcr.io/boreale-labs/lantern-bridge:dev`, die elke wijziging volgt en stuk kan
+gaan, of vanuit een checkout (zie de README).
 
 *De Engelse versie is de referentie: [operations.md](operations.md).*
 
@@ -31,7 +32,7 @@ README), en de image wordt door de CI gebouwd, niet gepubliceerd.
   # compose.yaml
   services:
     bridge:
-      image: lantern-bridge
+      image: ghcr.io/boreale-labs/lantern-bridge:dev
       ports: [ "127.0.0.1:8080:8080" ]   # reached through the proxy below
       volumes:
         - ./config:/config
@@ -239,12 +240,17 @@ Deze regels zijn van de bridge zelf; de Lantern-specificatie behandelt ze niet.
 
 ## 5. Updates
 
-Er is nog niets uitgebracht, dus een update is een nieuwe checkout:
+Er is nog niets uitgebracht, dus een update is een nieuwere ontwikkelimage:
 
 1. Maak een back-up (sectie 2).
-2. Haal de nieuwe checkout op, met de submodule: `git pull && git submodule update --init --recursive`.
-3. Bouw de image opnieuw: `docker build -t lantern-bridge .` (de build heeft de submodule `sdk/` nodig).
-4. Herstart: `docker compose up -d`.
+2. Download die: `docker compose pull`.
+3. Herstart: `docker compose up -d`.
+
+`dev` schuift met elke wijziging op. Wil je zelf kiezen wanneer je bijwerkt, of
+teruggaan als er een stuk is, geef dan de image van één commit op,
+`ghcr.io/boreale-labs/lantern-bridge:sha-<commit>` (de eerste zeven tekens); die
+blijft 30 dagen bewaard. Voer vanuit een checkout in plaats daarvan
+`git pull && git submodule update --init --recursive` uit en herstart.
 
 Instellingen die op de pagina's zijn opgeslagen, gelden zonder herstart. Alleen
 het adres en de poort waarop de server luistert (`--host`, `--port`) vereisen er

@@ -9,8 +9,9 @@ Einstellungen stehen in `config.toml` im Konfigurationsordner (`/config` im
 Container). Jedes Beispiel unten ist eine gehärtete Voreinstellung: Lockern Sie
 sie nur bewusst.
 
-Noch ist nichts veröffentlicht. Die Bridge läuft aus einem Checkout (siehe
-README), und das Image wird von der CI gebaut, nicht veröffentlicht.
+Noch ist nichts veröffentlicht. Die Bridge läuft aus dem Entwicklungs-Image
+`ghcr.io/boreale-labs/lantern-bridge:dev`, das jeder Änderung folgt und
+fehlerhaft sein kann, oder aus einem Checkout (siehe README).
 
 *Maßgeblich ist die englische Fassung: [operations.md](operations.md).*
 
@@ -31,7 +32,7 @@ README), und das Image wird von der CI gebaut, nicht veröffentlicht.
   # compose.yaml
   services:
     bridge:
-      image: lantern-bridge
+      image: ghcr.io/boreale-labs/lantern-bridge:dev
       ports: [ "127.0.0.1:8080:8080" ]   # reached through the proxy below
       volumes:
         - ./config:/config
@@ -249,12 +250,18 @@ nicht.
 
 ## 5. Updates
 
-Noch ist nichts veröffentlicht, ein Update ist also ein neuer Checkout:
+Noch ist nichts veröffentlicht, ein Update ist also ein neueres
+Entwicklungs-Image:
 
 1. Sichern (Abschnitt 2).
-2. Den neuen Checkout samt Submodul holen: `git pull && git submodule update --init --recursive`.
-3. Das Image neu bauen: `docker build -t lantern-bridge .` (der Build benötigt das Submodul `sdk/`).
-4. Neu starten: `docker compose up -d`.
+2. Herunterladen: `docker compose pull`.
+3. Neu starten: `docker compose up -d`.
+
+`dev` wandert mit jeder Änderung weiter. Um den Zeitpunkt eines Updates selbst
+zu wählen oder bei einem Fehler zurückzugehen, geben Sie das Image eines Commits
+an, `ghcr.io/boreale-labs/lantern-bridge:sha-<commit>` (die ersten sieben
+Zeichen); es wird 30 Tage aufbewahrt. Bei einem Checkout führen Sie stattdessen
+`git pull && git submodule update --init --recursive` aus und starten neu.
 
 Auf den Seiten gespeicherte Einstellungen gelten ohne Neustart. Nur Adresse und
 Port, auf denen der Server lauscht (`--host`, `--port`), erfordern einen.

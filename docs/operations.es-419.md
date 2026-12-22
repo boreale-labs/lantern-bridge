@@ -11,9 +11,9 @@ reforzados por defecto: relaja alguno solo a propósito.
 
 *La versión en inglés, [operations.md](operations.md), es la de referencia.*
 
-Todavía no se ha publicado ninguna versión. El puente se ejecuta desde un clon
-del repositorio (consulta el README), y la imagen la construye la CI, sin
-publicarla.
+Todavía no se ha publicado ninguna versión. El puente se ejecuta con la imagen
+de desarrollo, `ghcr.io/boreale-labs/lantern-bridge:dev`, que sigue cada cambio
+y puede fallar, o desde un clon del repositorio (consulta el README).
 
 ## 1. Instalación reforzada
 
@@ -32,7 +32,7 @@ publicarla.
   # compose.yaml
   services:
     bridge:
-      image: lantern-bridge
+      image: ghcr.io/boreale-labs/lantern-bridge:dev
       ports: [ "127.0.0.1:8080:8080" ]   # reached through the proxy below
       volumes:
         - ./config:/config
@@ -239,12 +239,17 @@ no las trata.
 ## 5. Actualizaciones
 
 Todavía no se ha publicado ninguna versión, así que actualizar significa traer
-el código nuevo:
+una imagen de desarrollo más reciente:
 
 1. Haz un respaldo (sección 2).
-2. Descarga el código nuevo, con su submódulo: `git pull && git submodule update --init --recursive`.
-3. Reconstruye la imagen: `docker build -t lantern-bridge .` (la compilación necesita el submódulo `sdk/`).
-4. Reinicia: `docker compose up -d`.
+2. Descárgala: `docker compose pull`.
+3. Reinicia: `docker compose up -d`.
+
+`dev` avanza con cada cambio. Para elegir cuándo actualizar, o para volver atrás
+si una imagen falla, indica la imagen de un commit,
+`ghcr.io/boreale-labs/lantern-bridge:sha-<commit>` (los primeros siete
+caracteres); se conserva 30 días. Desde un clon, ejecuta en su lugar
+`git pull && git submodule update --init --recursive` y reinicia.
 
 La configuración guardada desde las páginas se aplica sin reiniciar. Solo la
 dirección y el puerto en los que escucha el servidor (`--host`, `--port`) lo

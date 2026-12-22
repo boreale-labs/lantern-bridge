@@ -27,7 +27,7 @@
     const compose = [
       'services:',
       '  lantern-bridge:',
-      '    image: lantern-bridge',
+      '    image: ghcr.io/boreale-labs/lantern-bridge:dev',
       '    restart: unless-stopped',
       '    ports:',
       '      - "' + port() + ':8080"',

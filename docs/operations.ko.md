@@ -7,8 +7,8 @@ README에서 설명하며, 이 페이지에서는 예상치 못한 일 없이 �
 설명합니다. 설정은 설정 폴더(컨테이너에서는 `/config`)의 `config.toml`에 있습니다.
 아래의 모든 예시는 보안을 강화한 기본 구성이므로, 의도한 경우에만 완화하세요.
 
-아직 릴리스된 것은 없습니다. 브리지는 체크아웃한 소스에서 실행하며(README 참조),
-이미지는 CI에서 빌드되지만 게시되지는 않습니다.
+아직 릴리스된 것은 없습니다. 브리지는 개발용 이미지 `ghcr.io/boreale-labs/lantern-bridge:dev`(변경될 때마다
+갱신되며 작동하지 않을 수도 있음)로 실행하거나 체크아웃한 소스에서 실행합니다(README 참조).
 
 *기준 문서는 영어 페이지 [operations.md](operations.md)입니다.*
 
@@ -27,7 +27,7 @@ README에서 설명하며, 이 페이지에서는 예상치 못한 일 없이 �
   # compose.yaml
   services:
     bridge:
-      image: lantern-bridge
+      image: ghcr.io/boreale-labs/lantern-bridge:dev
       ports: [ "127.0.0.1:8080:8080" ]   # reached through the proxy below
       volumes:
         - ./config:/config
@@ -207,12 +207,16 @@ openssl x509 -in cert.pem -noout -pubkey | openssl pkey -pubin -outform der | op
 
 ## 5. 업데이트
 
-아직 릴리스된 것이 없으므로 업데이트는 새 소스를 체크아웃하는 것입니다.
+아직 릴리스된 것이 없으므로 업데이트는 더 새로운 개발용 이미지를 받는 것입니다.
 
 1. 백업합니다(2절).
-2. 서브모듈과 함께 새 소스를 가져옵니다: `git pull && git submodule update --init --recursive`.
-3. 이미지를 다시 빌드합니다: `docker build -t lantern-bridge .`(빌드에는 `sdk/` 서브모듈이 필요합니다).
-4. 다시 시작합니다: `docker compose up -d`.
+2. 내려받습니다: `docker compose pull`.
+3. 다시 시작합니다: `docker compose up -d`.
+
+`dev`는 변경될 때마다 갱신됩니다. 업데이트 시점을 직접 정하거나 문제가 생겨 되돌리려면 특정 커밋의 이미지
+`ghcr.io/boreale-labs/lantern-bridge:sha-<commit>`(앞 7자)를 지정하세요. 이 이미지는 30일 동안
+보관됩니다. 체크아웃에서 실행한다면 대신 `git pull && git submodule update --init --recursive` 명령을
+실행한 뒤 다시 시작하세요.
 
 페이지에서 저장한 설정은 다시 시작하지 않아도 적용됩니다. 서버가 수신 대기하는 주소와
 포트(`--host`, `--port`)를 바꿀 때만 다시 시작해야 합니다. 업데이트하기 전에 복원할

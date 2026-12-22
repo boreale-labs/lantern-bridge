@@ -5,8 +5,7 @@
 說明如何讓橋接器穩定運作、不出意外。設定位於組態資料夾（容器內為 `/config`）中的
 `config.toml`。以下每個範例都是強化後的預設值：只有在確實需要時才放寬。
 
-目前尚未發行任何版本。橋接器從原始碼簽出目錄執行（見 README），映像檔由 CI 建置，
-但不發佈。
+目前尚未發行任何版本。橋接器可用開發映像檔 `ghcr.io/boreale-labs/lantern-bridge:dev` 執行（它隨每次變更更新，可能發生故障），也可從原始碼簽出目錄執行（見 README）。
 
 *以英文版 [operations.md](operations.md) 為準。*
 
@@ -24,7 +23,7 @@
   # compose.yaml
   services:
     bridge:
-      image: lantern-bridge
+      image: ghcr.io/boreale-labs/lantern-bridge:dev
       ports: [ "127.0.0.1:8080:8080" ]   # reached through the proxy below
       volumes:
         - ./config:/config
@@ -185,12 +184,13 @@ openssl x509 -in cert.pem -noout -pubkey | openssl pkey -pubin -outform der | op
 
 ## 5. 更新
 
-目前尚未發行任何版本，因此更新就是取得新的原始碼：
+目前尚未發行任何版本，因此更新就是取得較新的開發映像檔：
 
 1. 備份（第 2 節）。
-2. 拉取新的原始碼與其子模組：`git pull && git submodule update --init --recursive`。
-3. 重新建置映像檔：`docker build -t lantern-bridge .`（建置需要 `sdk/` 子模組）。
-4. 重新啟動：`docker compose up -d`。
+2. 下載：`docker compose pull`。
+3. 重新啟動：`docker compose up -d`。
+
+`dev` 會隨每次變更移動。若要自行決定何時更新，或在發生故障時退回，請指定某個提交的映像檔 `ghcr.io/boreale-labs/lantern-bridge:sha-<commit>`（前七個字元）；它會保留 30 天。如果從簽出目錄執行，請改為執行 `git pull && git submodule update --init --recursive`，然後重新啟動。
 
 在頁面上儲存的設定不需重新啟動即可生效。只有伺服器監聽的位址與連接埠（`--host`、
 `--port`）需要重新啟動。更新前，保留一份可以還原的備份：還原作業會拒絕 schema 較新的
