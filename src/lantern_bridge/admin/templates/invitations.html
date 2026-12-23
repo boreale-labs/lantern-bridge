@@ -1,33 +1,25 @@
 {% extends "base.html" %}
+{% import "_list.html" as lists with context %}
 {% block title %}{{ _("Invitations") }}{% endblock %}
+{% block action %}<a class="button" href="/admin/invitations/new">{{ icon("plus", 18) }}{{ _("Invite someone") }}</a>{% endblock %}
 {% block body %}
 <p class="lede">{{ _("An invitation is a code that pairs a device without anyone approving it. Give it to someone you trust, for a short time.") }}</p>
-{% if created %}<p class="good" role="status">{{ _("Invitation created for") }} <strong>{{ created.user }}</strong>: <code class="code">{{ created.code }}</code> <button type="button" class="ghost small" data-copy-text="{{ created.code }}">{{ _("Copy") }}</button></p>{% endif %}
-<form method="post" action="/admin/invitations" class="card">
-  <input type="hidden" name="csrf" value="{{ session.csrf }}">
-  <h2>{{ _("New invitation") }}</h2>
-  <div class="form-grid">
-    <label>{{ _("Account") }} <input name="user" list="users" value="family" maxlength="64" required></label>
-    <label>{{ _("If new, its rights") }} <select name="preset">{% for key in ["full", "child", "guest"] %}<option value="{{ key }}">{{ preset_labels[key] }}</option>{% endfor %}</select></label>
-    <label>{{ _("Valid for") }} <select name="days"><option value="1">{{ _n("{count} day", "{count} days", 1) }}</option><option value="7" selected>{{ _n("{count} day", "{count} days", 7) }}</option><option value="30">{{ _n("{count} day", "{count} days", 30) }}</option></select></label>
-    <label>{{ _("Devices that may use it") }} <input name="devices" type="number" min="1" max="20" value="1" required></label>
-    <label>{{ _("Note") }} <input name="note" maxlength="200"></label>
-    <button>{{ _("Create") }}</button>
-  </div>
-  <datalist id="users">{% for u in users %}<option value="{{ u }}">{% endfor %}</datalist>
-</form>
-<h2>{{ _("Open invitations") }}</h2>
+{{ lists.bar(list, _("A name, a code or a note")) }}
+<div id="results">
+{% if list.rows %}
 <div class="scroll"><table class="list">
-  <thead><tr><th scope="col">{{ _("Code") }}</th><th scope="col">{{ _("Account") }}</th><th scope="col">{{ _("Used") }}</th><th scope="col">{{ _("Expires") }}</th><th scope="col">{{ _("Note") }}</th><td></td></tr></thead>
+  <thead><tr>{{ lists.th(list, "name") }}<th scope="col">{{ _("Code") }}</th><th scope="col">{{ _("Used") }}</th>{{ lists.th(list, "expires") }}<th scope="col">{{ _("Note") }}</th><td></td></tr></thead>
   <tbody>
-  {% for i in invitations %}
+  {% for i in list.rows %}
   <tr>
-    <td class="lead"><code>{{ i.code }}</code> <button type="button" class="link" data-copy-text="{{ i.code }}">{{ _("Copy") }}</button></td><td>{{ i.user }}</td><td data-label="{{ _('Used') }}"><span class="nobr">{{ _("{n} of {total}", n=i.used, total=i.devices) }}</span></td><td data-label="{{ _('Expires') }}">{{ i.expires | stamp }}</td><td class="{{ '' if i.note else 'none' }}">{{ i.note or "–" }}</td>
-    <td class="deed"><form method="post" action="/admin/invitations/{{ i.id }}/revoke"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="danger small" data-confirm="{{ _('Revoke this invitation?') }}">{{ _("Revoke") }}</button></form></td>
+    <td class="lead"><span class="who-row"><span class="avatar" aria-hidden="true">{{ i.user[:1] | upper }}</span><a href="/admin/accounts/{{ i.user }}">{{ i.user }}</a></span></td><td class="wide"><a href="/admin/invitations/{{ i.id }}"><code>{{ i.code }}</code></a></td><td data-label="{{ _('Used') }}"><span class="nobr">{{ _("{n} of {total}", n=i.used, total=i.devices) }}</span></td><td data-label="{{ _('Expires') }}">{{ i.expires | stamp }}</td><td class="{{ '' if i.note else 'none' }}">{{ i.note or "–" }}</td>
+    <td class="deed"><form method="post" action="/admin/invitations/{{ i.id }}/revoke"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="danger small" aria-label="{{ _('Revoke') }}: {{ i.user }}" data-confirm="{{ _('Revoke the invitation of {name}? Its code stops working at once.', name=i.user) }}">{{ _("Revoke") }}</button></form></td>
   </tr>
-  {% else %}
-  <tr><td colspan="6">{{ _("No open invitation.") }} {{ _("Create one above and give its code to the person, who types it in Lantern when adding this server.") }}</td></tr>
   {% endfor %}
   </tbody>
 </table></div>
+{{ lists.pager(list) }}
+{% elif list.narrowed %}{{ lists.nothing(list) }}
+{% else %}<div class="empty card"><p>{{ _("No open invitation.") }} {{ _("Used, revoked and expired ones leave this list.") }}</p></div>{% endif %}
+</div>
 {% endblock %}

@@ -339,14 +339,31 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   geheimen. Exporteer het vanaf de pagina's (`/admin/events/export`) als je het
   moet bewaren.
 
+### Iemand uitnodigen
+
+- **Eén formulier.** *Accounts › Iemand uitnodigen* vraagt een naam en wat de
+  persoon mag, en maakt het account en de uitnodiging samen aan. Heeft iemand
+  al een account, gebruik dan *Een console toevoegen* op de pagina ervan: de
+  console krijgt de rechten van dat account.
+- **Wat u geeft.** De pagina toont daarna het adres van de server, een code en
+  een QR-code die beide op een telefoon opent. Een uitnodiging geldt voor één
+  console en zeven dagen, tenzij u dat bij *Opties* wijzigt. Wie de code heeft,
+  kan hem gebruiken: geef hem alleen aan die persoon; *Deze uitnodiging
+  intrekken* stopt hem meteen.
+- **Het adres is dat waarop u de pagina's hebt geopend.** Open ze op het adres
+  dat de consoles gebruiken, niet op `localhost`: de pagina zegt het als ze
+  geen adres kan geven.
+- **Ze volgt de console.** Laat de pagina open: ze zegt wanneer de console
+  gekoppeld is.
+
 ### De eigen pagina's van de accounts
 
-- **Een account openen voor de persoon.** Op de pagina van het account geeft
-  *Link maken* een link die één keer werkt, binnen zeven dagen. De persoon
-  kiest daar een wachtwoord, of meldt zich aan via uw OpenID Connect-provider.
-  Op `/account` ziet die persoon de eigen apparaten en activiteit, en keurt
-  zelf een nieuw apparaat goed, binnen de rechten van het account. `/admin/`
-  blijft altijd gesloten.
+- **Een account openen voor de persoon.** Op het tabblad *Toegang* van de
+  accountpagina geeft *Link maken* een link die één keer werkt, binnen zeven
+  dagen. De persoon kiest daar een wachtwoord, of meldt zich aan via uw OpenID
+  Connect-provider. Op `/account` ziet die persoon de eigen apparaten en
+  activiteit, en keurt zelf een nieuw apparaat goed, binnen de rechten van het
+  account. `/admin/` blijft altijd gesloten.
 - **Een certificaat gebruiken dat browsers accepteren.** Deze pagina's
   antwoorden overal waar de bibliotheek antwoordt, met of zonder
   `admin_lan_only`, en weigeren `http://` vanaf een andere machine. Geef de
