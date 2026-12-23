@@ -339,9 +339,12 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   provider ai ruoli in `[sign_in.roles]` e imposta `local = false` quando ogni
   persona accede dall'esterno, così non viene proposto alcun modulo con
   password.
-- **La cronologia** registra le modifiche (chi, che cosa, quando) senza percorsi
-  né segreti. Esportala dalle pagine (`/admin/events/export`) quando devi
-  conservarla.
+- **La cronologia** registra le modifiche (chi, che cosa, quando) senza
+  percorsi né segreti. Esportala dalle pagine (`/admin/activity/export`)
+  quando devi conservarla. È nella pagina *Attività*, sotto ciò che è in
+  corso, e sei filtri lo ordinano: file, console, account, messaggi, accessi,
+  bridge. La scheda *Traffico* mostra le velocità, le macchine e gli ultimi
+  giorni.
 
 ### Invitare qualcuno
 

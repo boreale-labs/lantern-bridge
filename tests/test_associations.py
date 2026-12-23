@@ -365,7 +365,7 @@ def test_the_pages_from_the_ignored_file_to_the_game_and_back(tmp_path: Path) ->
     assert client.post("/admin/library/ignored/forget", data=_form(again)).status_code == 404
     event = bridge.history.events()[0]
     assert event.kind == "association_removed" and event.actor
-    assert "Choice of a game removed" in client.get("/admin/events").text
+    assert "Choice of a game removed" in client.get("/admin/activity").text
 
 
 def test_a_file_that_changed_under_the_page_is_asked_again(tmp_path: Path) -> None:

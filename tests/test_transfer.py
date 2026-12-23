@@ -33,7 +33,7 @@ def test_an_import_shows_the_changes_first_and_applies_on_the_second_step(tmp_pa
     second = client.post("/admin/config/import", data={"csrf": csrf, "toml": text, "confirm": "1"})
     assert second.status_code == 303
     assert load(tmp_path / "state" / "config.toml").public
-    journal = client.get("/admin/events?kind=settings").text
+    journal = client.get("/admin/activity?kind=bridge").text
     assert "imported" in journal and "public: false -&gt; true" in journal
 
 

@@ -227,7 +227,7 @@ def test_a_line_of_the_journal_reaches_each_device_in_its_language_and_nothing_e
         assert request.headers["content-encoding"] == "aes128gcm" and request.headers["urgency"] == "high"
         assert request.headers["authorization"].startswith("vapid t=") and int(request.headers["ttl"]) > 0
         message = json.loads(decrypt(request.content, key, auth))
-        assert message == {"title": "Test shelf", "body": body, "tag": "lb-sources", "url": "/admin/events"}
+        assert message == {"title": "Test shelf", "body": body, "tag": "lb-sources", "url": "/admin/activity"}
         assert "path that must not travel" not in json.dumps(message)  # the detail of a line stays home
     assert "fcm/send/en" not in caplog.text and "wpush/v2/fr" not in caplog.text  # an address is a capability
 

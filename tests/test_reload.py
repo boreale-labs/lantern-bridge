@@ -57,9 +57,12 @@ def test_a_hand_edit_of_the_file_is_applied_when_the_server_looks(tmp_path: Path
     client, path = _app(tmp_path)
     shell = client.app
     _rename(path, "Edited by hand")
+    line = (1.0, "games", "added", "Moss Garden.nsp")
+    shell.state.runtime.stats.changes.append(line)  # type: ignore[attr-defined]
     assert shell.state.runtime.config.name == "First name"  # type: ignore[attr-defined]
     assert asyncio.run(shell.reload()) is None  # type: ignore[attr-defined]
     assert shell.state.runtime.config.name == "Edited by hand"  # type: ignore[attr-defined]
+    assert list(shell.state.runtime.stats.changes) == [line]  # type: ignore[attr-defined]
     assert asyncio.run(shell.reload()) is None  # type: ignore[attr-defined]  # nothing changed: nothing swapped
 
 

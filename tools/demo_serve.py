@@ -670,7 +670,7 @@ def activity(app) -> None:  # type: ignore[no-untyped-def]
         (2 * day, "update", "", "0.5.1", ""),
         (26 * hour, "scan", "games", "+2 ~1 -0", ""),
         (9 * hour, "account_changed", "mia", "Rating limit", "theo"),
-        (2 * hour, "scan", "games", "+0 ~0 -0", ""),
+        (2 * hour, "scan", "games", "+1 ~0 -0", ""),
     ):
         history.event(kind, subject, detail, now=now - ago, actor=actor)
 

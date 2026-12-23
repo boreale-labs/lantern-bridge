@@ -324,8 +324,10 @@ primeira leitura e pelo primeiro pareamento. Depois:
   funções em `[sign_in.roles]` e defina `local = false` quando todas as pessoas
   fizerem login por fora, para que nenhum formulário de senha seja oferecido.
 - **O diário** registra as alterações (quem, o quê, quando) sem caminhos nem
-  segredos. Exporte-o pelas páginas (`/admin/events/export`) quando precisar
-  guardá-lo.
+  segredos. Exporte-o pelas páginas (`/admin/activity/export`) quando precisar
+  guardá-lo. Ele fica na página *Activity*, abaixo do que está em andamento, e
+  seis filtros o organizam: arquivos, consoles, contas, mensagens, entradas e
+  ponte. A aba *Traffic* mostra as velocidades, as máquinas e os últimos dias.
 
 ### Convidar alguém
 

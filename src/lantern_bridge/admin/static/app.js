@@ -379,7 +379,7 @@
         const d = at && new Date(at.getAttribute("datetime"));
         if (!d || Number.isNaN(+d) || midnight(d).toDateString() === last) continue;
         last = midnight(d).toDateString();
-        const head = document.createElement("li"), title = document.createElement("h2");
+        const head = document.createElement("li"), title = document.createElement("h3");
         head.className = "day";
         title.textContent = day(d);
         head.append(title);
@@ -459,6 +459,7 @@
         if (before !== after) changes.push([el.matches(".tile .n") ? "count" : "flash", el, before]);
       });
     }
+    for (const open of live.querySelectorAll("details[open][id]")) { const same = next.querySelector(`#${CSS.escape(open.id)}`); if (same) same.open = true; }
     live.replaceChildren(...next.childNodes);
     sparks(live);
     for (const [kind, el, before] of changes) {
@@ -864,6 +865,7 @@
     const set = (on) => {
       body.classList.toggle("tv", on);
       if (exit) exit.hidden = !on;
+      if (on && exit) exit.focus(); else tvOn.focus({ preventScroll: true });
       if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
     };
     tvOn.addEventListener("click", () => {

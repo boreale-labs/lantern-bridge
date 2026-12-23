@@ -1,0 +1,21 @@
+{# The figures of the traffic and the last day: the Traffic page, and the screen across the room. #}
+<section class="cards rates" data-sample="{{ rates.bytes | round | int }},{{ (rates.requests * 10) | round | int }}" data-seed="{% for s in seconds if s[1] or s[2] %}{{ s[0] }}:{{ s[2] }}:{{ s[1] * 10 }};{% endfor %}">
+  <div class="tile"><span class="n">{{ transfers | length }}</span><span class="what">{{ _("transfers in progress") }}</span></div>
+  <div class="tile"><span class="n">{{ rates.bytes | size }}/s</span><span class="what">{{ _("sent now") }}</span><svg class="spark" data-spark="0" viewBox="0 0 120 28" preserveAspectRatio="none" aria-hidden="true"><path class="fill"/><path class="line"/></svg></div>
+  <div class="tile"><span class="n">{{ rates.requests | number(1) }}</span><span class="what">{{ _("requests a second") }}</span><svg class="spark" data-spark="1" viewBox="0 0 120 28" preserveAspectRatio="none" aria-hidden="true"><path class="fill"/><path class="line"/></svg></div>
+  <div class="tile"><span class="n">{{ totals.sent | size }}</span><span class="what">{{ _("sent since the start") }} · {{ _n("{count} request", "{count} requests", totals.requests) }}{% if totals.errors %} · {{ _n("{count} error", "{count} errors", totals.errors) }}{% endif %}{% if totals.simple %} · <span title="{{ _('Health checks, browsers and scanners: not counted above.') }}">{{ _n("{count} simple request, apart", "{count} simple requests, apart", totals.simple) }}</span>{% endif %}</span></div>
+</section>
+
+{% set peak = (day | map(attribute=2) | max) if day else 0 %}
+<h2>{{ _("The last 24 hours") }}</h2>
+{% if peak %}
+<div class="card daychart">
+  <svg viewBox="0 0 {{ day | length }} 40" preserveAspectRatio="none" role="img" aria-label="{{ _('The last 24 hours') }}">
+    {% for start, requests, sent in day %}<rect x="{{ loop.index0 }}" width=".8" {% if sent and peak %}{% set h = [0.8, sent / peak * 38] | max %}y="{{ 40 - h }}" height="{{ h }}"{% else %}y="39.4" height=".6" class="none"{% endif %}><title data-at="{{ start | iso }}">{{ start | hour | striptags }} · {{ sent | size }} · {{ _n("{count} request", "{count} requests", requests) }}</title></rect>{% endfor %}
+  </svg>
+  <span class="peak dim small" aria-hidden="true">↑ {{ peak | size }}</span>
+  <p class="dim small axis"><span>{% if day %}{{ day[0][0] | day }} {{ day[0][0] | hour }}{% endif %}</span><span>{% if day %}{{ day[-1][0] | hour }}{% endif %}</span></p>
+</div>
+{% else %}
+<p class="quiet"><span class="idle" aria-hidden="true"></span>{{ _("Nothing was sent in the last 24 hours.") }}</p>
+{% endif %}

@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 from jinja2 import Environment, pass_context
 from jinja2.runtime import Context
 from lantern.server.accounts import parse_time
-from markupsafe import Markup
+from markupsafe import Markup, escape
 
 from lantern_bridge.admin.presets import PRESETS
 
@@ -188,6 +188,83 @@ EVENTS = {
     "message_answered": "New answer",
     "sending_ended": "A message to chosen consoles no longer goes on",
 }
+#: The journal's filters: every kind above is in one of them, and in one only.
+FAMILIES = (
+    (
+        "files",
+        "Files",
+        (
+            "scan",
+            "source_down",
+            "source_up",
+            "source_degraded",
+            "source_recovered",
+            "index_rebuilt",
+            "index_corrupt",
+            "deleted",
+            "converted",
+            "associated",
+            "association_removed",
+            "association_lost",
+            "association_conflict",
+        ),
+    ),
+    ("consoles", "Consoles", ("paired", "pairing_refused", "revoked", "device_changed")),
+    ("accounts", "Accounts", ("account_added", "account_changed", "account_deleted")),
+    (
+        "messages",
+        "Messages",
+        (
+            "message",
+            "message_scheduled",
+            "message_stopped",
+            "message_missed",
+            "message_sent",
+            "message_answered",
+            "sending_ended",
+        ),
+    ),
+    (
+        "sign-ins",
+        "Sign-ins",
+        (
+            "signin_blocked",
+            "signin_denied",
+            "session_ended",
+            "operator_added",
+            "operator_changed",
+            "operator_removed",
+            "password_changed",
+        ),
+    ),
+    ("bridge", "Bridge", ("started", "update", "settings", "restored", "backup_done", "backup_failed")),
+)
+#: The kinds whose subject is the id of a title, and those whose subject is an account.
+OF_A_TITLE = frozenset(
+    ("deleted", "converted", "associated", "association_removed", "association_lost", "association_conflict")
+)
+OF_AN_ACCOUNT = frozenset(FAMILIES[1][2] + FAMILIES[2][2] + FAMILIES[3][2])
+#: The details the bridge writes itself, and how they are read. Anything else is a name or a value, given as it is.
+_SAID = {
+    "active": "active",
+    "frozen": "frozen",
+    "suspended": "suspended",
+    "announcement": "to an announcement",
+    "a trial": "a trial",
+    "to everyone": "to everyone",
+    "cut half-way": "stopped before everyone had it",
+    "too many wrong passwords": "too many wrong passwords",
+    "too many wrong passwords (accounts' pages)": "too many wrong passwords (accounts' pages)",
+    "own pages: no access": "can no longer open their own pages",
+    "own pages: first-access link": "link given to open their own pages",
+    "the folder cannot be read": "the folder cannot be read",
+    "stopped": "stopped",
+    "its day came": "its day came",
+    "it can no longer be sent": "it can no longer be sent",
+    "turned off in the settings": "turned off in the settings",
+    "to consoles chosen by telemetry": "to the consoles you chose",
+    "to consoles that came to be chosen": "to consoles that came later",
+}
 #: What each right lets one do, in a word or two; the pages of the people say it at length (account/pages.py).
 RIGHTS = {
     "library": "Library",
@@ -205,24 +282,55 @@ RIGHTS = {
 
 
 _FILES = re.compile(r"\+(\d+) ~(\d+) -(\d+)")
+_COUNTED = (
+    (re.compile(r"(\d+) session(?:\(s\))?"), "{count} session", "{count} sessions"),
+    (re.compile(r"(\d+) files?"), "{count} file", "{count} files"),
+    (re.compile(r"app backups erased: (\d+)"), "{count} app backup erased", "{count} app backups erased"),
+)
+_REACHED = re.compile(r"(.+), accounts: (\d+)(?:, then to those that come later, until (\d{4}-\d\d-\d\d))?")
+_PLANNED = re.compile(r"(?:(.+), )?for (\d{4}-\d\d-\d\d) (\d\d:\d\d) UTC")
+
+
+def files_found(detail: str) -> int:
+    """How many files a scan found, from the detail of its event."""
+    found = _FILES.fullmatch(detail)
+    return sum(map(int, found.groups())) if found else 0
 
 
 def happened(kind: str, detail: str, tr: Callable[..., str], tn: Callable[..., str]) -> str:
-    """The detail of an event. A scan keeps what it found as `+16 ~0 -2`, and a right given by its scope: both are
-    written in words."""
+    """The detail of an event in the words of the reader. The journal keeps it short and in English: what a scan found
+    as `+16 ~0 -2`, a right by its scope, a state by its name. A name or a value is given as it is."""
+    if kind == "scan" and (found := _FILES.fullmatch(detail)):
+        added, changed, removed = map(int, found.groups())
+        told = [
+            tn("{count} file added", "{count} files added", added) if added else "",
+            tn("{count} file changed", "{count} files changed", changed) if changed else "",
+            tn("{count} file removed", "{count} files removed", removed) if removed else "",
+        ]
+        return ", ".join(t for t in told if t)
+    if kind == "device_changed":  # `Living room: suspended`: the name comes first, and is somebody's
+        name, mark, state = detail.rpartition(": ")
+        return f"{name}: {tr(state)}" if mark and state in ("active", "suspended") else detail
+    if kind in ("paired", "pairing_refused", "revoked", "message"):  # the name of a device
+        return detail
+    if kind == "message_missed":  # why, in a sentence that the page of the message gives too
+        return tr(detail)
+    if (planned := _PLANNED.fullmatch(detail)) and (planned[1] is None or planned[1] in _SAID):
+        leaves = moment(f"{planned[2]}T{planned[3]}:00Z")
+        return Markup("{} · {}").format(tr(_SAID[planned[1]]), leaves) if planned[1] else leaves
     given = detail.removeprefix("right added: ")
     if given != detail:
         return tr(RIGHTS.get(given, given))
-    found = _FILES.fullmatch(detail) if kind == "scan" else None
-    if found is None:
-        return detail
-    added, changed, removed = map(int, found.groups())
-    told = [
-        tn("{count} file added", "{count} files added", added) if added else "",
-        tn("{count} file changed", "{count} files changed", changed) if changed else "",
-        tn("{count} file removed", "{count} files removed", removed) if removed else "",
-    ]
-    return ", ".join(t for t in told if t)
+    for pattern, one, other in _COUNTED:
+        if match := pattern.fullmatch(detail):
+            return tn(one, other, int(match[1]))
+    if (reached := _REACHED.fullmatch(detail)) and reached[1] in _SAID:
+        accounts = tn("{count} account", "{count} accounts", int(reached[2]))
+        told_to = Markup("{} · {}").format(tr(_SAID[reached[1]]), accounts)
+        if reached[3]:
+            told_to += Markup(" · ") + escape(tr("goes on until {day}")).format(day=date(reached[3]))
+        return told_to
+    return tr(_SAID[detail]) if detail in _SAID else detail
 
 
 def rights(scopes: Iterable[str], tr: Callable[..., str]) -> str:

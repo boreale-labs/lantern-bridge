@@ -246,7 +246,10 @@ openssl x509 -in cert.pem -noout -pubkey | openssl pkey -pubin -outform der | op
   `[sign_in.roles]` 中將提供者的群組對應到角色，當所有人都從外部登入後，設定
   `local = false`，如此便不再提供密碼表單。
 - **事件紀錄**記下變更（誰、做了什麼、何時），不含路徑或機密。需要保存時，從頁面匯出
-  （`/admin/events/export`）。
+  （`/admin/activity/export`）。
+  它位於*活動*頁面中正在進行的內容下方，
+  並有六個篩選條件：檔案、遊戲機、帳號、訊息、登入、橋接器。
+  *流量*分頁顯示速率、裝置和最近幾天的記錄。
 
 ### 邀請他人
 
