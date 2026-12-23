@@ -242,6 +242,7 @@ class Runtime:
         self.messages: BridgeMessages | None = None
         self.postman: Postman | None = None  # sends what the administrators wrote once its time comes
         self.tidy: list[Callable[[], None]] = []
+        self.listed = False  # whether the library was filled once: until then, it says nothing of what is here
         self.stats = Stats(sources={source.id: SourceState() for source in config.sources})
         # The first AeroFoil of the configuration keeps the saves, cheats and requests.
         self.ledger: Ledger | None = None
@@ -819,6 +820,7 @@ class Runtime:
         self._read_known(batch * 5)
         taken = self.projection.fetch_pictures() + self.projection.fetch_atlas_images()
         self.projection.refresh()
+        self.listed = True
         self.pulse.bump()
         return done + taken
 

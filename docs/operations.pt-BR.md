@@ -531,6 +531,24 @@ primeira leitura e pelo primeiro pareamento. Depois:
   depois que uma pessoa a apaga, não se sabe: a página informa isso, nunca
   "nenhum". Com `activity_days` em 0 ou as páginas das contas fechadas, nada
   disso é pedido nem lido.
+- **Classificações.** Os apps podem mostrar a todas as contas três listas de
+  jogos deste servidor: os mais jogados das últimas 4 semanas, os que estão em
+  alta e os mais instalados. É mais um acordo, que o app pede no console: só é
+  contado quem o deu, uma vez cada um. Uma lista dá uma ordem, nunca um nome,
+  um número de contas nem um tempo. Um jogo precisa de 10 contas para entrar,
+  e uma lista de pelo menos 3 jogos. *Configurações › Classificações* aceita
+  1, 3, 5, 10 ou qualquer número até 1000. **Com 1 ou 2, qualquer um pode
+  adivinhar quem joga o quê**: só para pessoas que se conhecem. Os apps dizem
+  o número a cada pessoa antes que ela aceite. Se você o diminuir, todos são
+  perguntados de novo e ninguém conta até responder; se o aumentar, ninguém é
+  perguntado e as listas são recalculadas na hora. Caso contrário, são
+  calculadas uma vez por semana, para que não se possa seguir ninguém de um
+  dia para o outro; quem para sai delas na contagem seguinte. *Estatísticas ›
+  Classificações* mostra as listas como os apps as recebem, e um administrador
+  pode remover um jogo ali. Vem ativado por padrão, mas nada é contado antes
+  que as pessoas aceitem. Em `[telemetry]`: `rankings`, `rankings_accounts`,
+  `rankings_kinds` (`most-played`, `rising`, `most-installed`) e
+  `rankings_without` (os jogos removidos).
 - **Escrever aos consoles que escolher.** *Mensagens › Escrever aos consoles
   que escolher* parte dos mesmos filtros e depois escreve às contas dos
   consoles encontrados: os que têm um sistema antigo, os que não têm um jogo.
