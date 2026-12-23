@@ -3,17 +3,17 @@
   {% if sheet.version %}<div class="tile"><span class="n small">{{ sheet.version }}</span><span class="what">{{ _("Firmware") }}</span></div>{% endif %}
   {% if sheet.custom %}<div class="tile"><span class="n small">{{ sheet.custom_version or "–" }}</span><span class="what">{{ sheet.custom }}</span></div>{% endif %}
   {% if sheet.installed is not none %}<div class="tile"><span class="n small">{{ sheet.installed }}</span><span class="what">{{ _("games installed") }}</span></div>{% endif %}
-  {% if sheet.minutes is not none %}<div class="tile"><span class="n small">{{ (sheet.minutes * 60) | playtime }}</span><span class="what">{{ _("played in {count} weeks", count=sheet.weeks) }}</span></div>{% endif %}
+  {% if sheet.minutes is not none %}<div class="tile"><span class="n small">{{ (sheet.minutes * 60) | playtime }}</span><span class="what">{{ _n("played in {count} week", "played in {count} weeks", sheet.weeks) }}</span></div>{% endif %}
 </div>
-{% if sheet.model %}<p class="muted">{{ _("Model") }}: {{ sheet.model }}</p>{% endif %}
-{% if sheet.modules %}<p class="muted">{{ _("In the background") }}: {% for name, version in sheet.modules %}{{ name }}{% if version %} {{ version }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+{% if sheet.model %}<p class="muted"><span class="dim">{{ _("Model") }}</span> {{ sheet.model }}</p>{% endif %}
+{% if sheet.modules %}<p class="muted"><span class="dim">{{ _("In the background") }}</span> {% for name, version in sheet.modules %}{{ name }}{% if version %} {{ version }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
 {% if sheet.games is not none %}
 <h3>{{ _("Games") }}</h3>
 {% if sheet.games %}
-<div class="scroll"><table>
-  <thead><tr><th>{{ _("Game") }}</th><th>{{ _("Version") }}</th><th>{{ _("Update") }}</th>{% if sheet.minutes is not none %}<th>{{ _("Played") }}</th>{% endif %}</tr></thead>
+<div class="scroll"><table class="list">
+  <thead><tr><th scope="col">{{ _("Game") }}</th><th scope="col">{{ _("Version") }}</th><th scope="col">{{ _("Update") }}</th>{% if sheet.minutes is not none %}<th scope="col" class="num">{{ _("Played") }}</th>{% endif %}</tr></thead>
   <tbody>
-  {% for g in sheet.games %}<tr><td><strong>{{ g.name or g.id }}</strong>{% if g.addons %} <span class="dim small">+ {{ g.addons }} {{ _("DLC") }}</span>{% endif %}</td><td>{{ g.version or "–" }}</td><td>{% if g.newer %}<span class="badge wait">{{ _("{version} is out", version=g.newer) if g.elsewhere else _("{version} is here", version=g.newer) }}</span>{% elif g.known %}<span class="dim">{{ _("up to date") }}</span>{% else %}–{% endif %}</td>{% if sheet.minutes is not none %}<td>{{ (g.minutes * 60) | playtime }}</td>{% endif %}</tr>
+  {% for g in sheet.games %}<tr><td class="lead">{{ g.name or g.id }}{% if g.addons %} <span class="dim small">+ {{ g.addons | number }} {{ _("DLC") }}</span>{% endif %}</td><td class="{{ '' if g.version else 'none' }}">{{ g.version | version or "–" }}</td><td class="{{ '' if g.newer or g.known else 'none' }}">{% if g.newer %}<span class="badge wait">{{ _("{version} is out", version=g.newer | version) if g.elsewhere else _("{version} is here", version=g.newer | version) }}</span>{% elif g.known %}<span class="dim">{{ _("up to date") }}</span>{% else %}–{% endif %}</td>{% if sheet.minutes is not none %}<td class="num" data-label="{{ _('Played') }}">{{ (g.minutes * 60) | playtime }}</td>{% endif %}</tr>
   {% endfor %}
   </tbody>
 </table></div>
@@ -23,10 +23,10 @@
 {% if sheet.homebrew is not none %}
 <h3>{{ _("Homebrew") }}</h3>
 {% if sheet.homebrew %}
-<div class="scroll"><table>
-  <thead><tr><th>{{ _("Homebrew") }}</th><th>{{ _("Version") }}</th><th>{{ _("Update") }}</th></tr></thead>
+<div class="scroll"><table class="list">
+  <thead><tr><th scope="col">{{ _("Homebrew") }}</th><th scope="col">{{ _("Version") }}</th><th scope="col">{{ _("Update") }}</th></tr></thead>
   <tbody>
-  {% for h in sheet.homebrew %}<tr><td><strong>{{ h.name or h.id }}</strong>{% if h.manual %} <span class="dim small">{{ _("copied by hand") }}</span>{% endif %}</td><td>{{ h.version or "–" }}</td><td>{% if h.newer %}<span class="badge wait">{{ _("{version} is here", version=h.newer) }}</span>{% elif h.known %}<span class="dim">{{ _("up to date") }}</span>{% else %}–{% endif %}</td></tr>
+  {% for h in sheet.homebrew %}<tr><td class="lead">{{ h.name or h.id }}{% if h.manual %} <span class="dim small">{{ _("copied by hand") }}</span>{% endif %}</td><td class="{{ '' if h.version else 'none' }}">{{ h.version or "–" }}</td><td class="{{ '' if h.newer or h.known else 'none' }}">{% if h.newer %}<span class="badge wait">{{ _("{version} is here", version=h.newer) }}</span>{% elif h.known %}<span class="dim">{{ _("up to date") }}</span>{% else %}–{% endif %}</td></tr>
   {% endfor %}
   </tbody>
 </table></div>

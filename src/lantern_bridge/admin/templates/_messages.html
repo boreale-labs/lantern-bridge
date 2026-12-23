@@ -1,9 +1,13 @@
-{% if conversations %}
-<div class="scroll"><table>
-  <thead><tr><th>{{ _("Account") }}</th><th>{{ _("Last message") }}</th><th>{{ _("When") }}</th><th>{{ _("Messages") }}</th></tr></thead>
+{% import "_list.html" as lists with context %}
+{{ lists.kinds(list, _("Conversations")) }}
+{% if list.rows %}
+<div class="scroll"><table class="list">
+  <thead><tr>{{ lists.th(list, "name") }}<th scope="col">{{ _("Last message") }}</th>{{ lists.th(list, "last") }}{{ lists.th(list, "count", "num") }}</tr></thead>
   <tbody>
-  {% for c in conversations %}<tr><td><a href="/admin/messages/with/{{ c.user }}"><strong>{{ c.user }}</strong></a>{% if c.waiting %} <span class="pill wait">{{ _("to answer") }}</span>{% endif %}</td><td class="excerpt" dir="auto">{{ c.last.body | truncate(90) }}</td><td>{{ c.last.created | stamp }}</td><td>{{ c.count }}</td></tr>
+  {% for c in list.rows %}<tr><td class="lead"><a href="/admin/messages/with/{{ c.user }}">{{ c.user }}</a>{% if c.waiting %} <span class="pill wait">{{ _("to answer") }}</span>{% endif %}</td><td class="excerpt wide" dir="auto">{{ c.last.body | truncate(90) }}</td><td>{{ c.last.created | stamp }}</td><td class="num" data-label="{{ _('Messages') }}">{{ c.count | number }}</td></tr>
   {% endfor %}
   </tbody>
 </table></div>
+{{ lists.pager(list) }}
+{% elif list.narrowed %}{{ lists.nothing(list) }}
 {% else %}<p class="empty card">{{ _("Nobody has written yet.") }}</p>{% endif %}

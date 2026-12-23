@@ -62,5 +62,7 @@
  "Add a filter to choose. Consoles that can be chosen: {count}.": "Agregue un filtro para elegir. Consolas que se pueden elegir: {count}.",
  "Stopped: nobody chooses you by what this console shares any more.": "Detenido: ya nadie lo elige por lo que comparte esta consola.",
  "Add a button": "Agregar un botón",
- "Add an image, buttons or an end": "Agregar una imagen, botones o un fin"
+ "Add an image, buttons or an end": "Agregar una imagen, botones o un fin",
+ "{count} file added": "{count} archivo agregado",
+ "{count} files added": "{count} archivos agregados"
 }

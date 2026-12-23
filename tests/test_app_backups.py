@@ -136,7 +136,7 @@ def test_a_console_keeps_a_backup_that_nobody_here_can_read(tmp_path: Path, capl
     device = app.state.accounts.devices("lea")[0].id
     for path in ("/admin/app-backups", "/admin/accounts/lea", f"/admin/devices/{device}"):
         page = boss.get(path).text
-        assert f"{len(sealed)} B" in page, path
+        assert f"{len(sealed)}\u00a0B" in page, path
         assert ident not in page and KEY_ID not in page, path
     assert GUARD in boss.get(f"/admin/devices/{device}").text
 

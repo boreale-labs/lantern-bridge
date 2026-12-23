@@ -3,13 +3,20 @@
 """The pages' languages: Boréale's fifteen. English is the text itself (the keys); every other language has a
 catalog in ``locales/<code>.json`` that maps an English text to its translation. A text a catalog does not have
 falls back to the language it is a variant of (Canadian French to French, Latin American Spanish to Spanish,
-Brazilian Portuguese to Portuguese), then to English."""
+Brazilian Portuguese to Portuguese), then to English.
+
+A text with a count has two English forms, both keys of the catalogs (`counter`). Russian has a third, for 2 to 4, under
+the key of the plural followed by ``|few``; Japanese, Korean and Chinese have one, written under both."""
 
 from __future__ import annotations
 
 import json
 from collections.abc import Callable
 from importlib import resources
+
+from markupsafe import Markup
+
+from lantern_bridge.admin.words import number
 
 COOKIE = "lb_lang"
 
@@ -126,8 +133,48 @@ def translator(lang: str) -> Callable[..., str]:
     if base is not None:
         chain.append(CATALOGS[base])
 
-    def tr(text: str, **fields: object) -> str:
+    def tr(text: str, /, **fields: object) -> str:
         shown = next((c[text] for c in chain if text in c), text)
         return shown.format(**fields) if fields else shown
 
     return tr
+
+
+def plural(lang: str, count: float) -> str:
+    """The form a count takes: ``one``, ``few`` (Russian alone) or ``other``."""
+    if lang == "ru":
+        tens, last = count % 100, count % 10
+        if last == 1 and tens != 11:
+            return "one"
+        return "few" if last in (2, 3, 4) and tens not in (12, 13, 14) else "other"
+    if lang in ("fr", "fr-CA", "pt-BR"):
+        return "one" if 0 <= count < 2 else "other"
+    return "one" if count == 1 else "other"
+
+
+FEW = "|few"
+
+
+def marked(lang: str) -> Callable[..., Markup]:
+    """`tr` for a text that holds marked up fields, such as the `<time>` of a moment: what is not marked is escaped."""
+    tr = translator(lang)
+
+    def shown(text: str, /, **fields: object) -> Markup:
+        return Markup(tr(text)).format(**fields)  # noqa: S704 (a text of the catalogs, never of a person)
+
+    return shown
+
+
+def counter(lang: str) -> Callable[..., str]:
+    """`tr` for a text with a count: ``counter("en")("{count} game", "{count} games", 3)``. The count is written with the
+    marks of the language."""
+    tr = translator(lang)
+
+    def tn(one: str, other: str, count: int, /, **fields: object) -> str:
+        form = plural(lang, count)
+        shown = tr(other + FEW) if form == "few" else ""
+        if not shown or shown == other + FEW:  # most texts put the count where it changes nothing
+            shown = tr(one if form == "one" else other)
+        return shown.format(count=number(count, lang), **fields)
+
+    return tn

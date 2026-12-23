@@ -33,8 +33,8 @@
 {% if title.known %}
 <section class="card versions">
   <h2>{{ _("Newest version known") }}</h2>
-  <p>v{{ title.known.version }}{% if title.known.day %} · {{ title.known.day }}{% endif %}{% if title.update_exists %} <span class="badge wait">{{ _("update out") }}</span>{% endif %}</p>
-  <p class="dim small">{{ _("The library holds up to v{version}; titledb lists {count} versions, through Atlas", version=title.latest, count=title.known.count) }}</p>
+  <p>{{ version_of(title.known.version) or _("first version") }}{% if title.known.day %} · {{ title.known.day | date }}{% endif %}{% if title.update_exists %} <span class="badge wait">{{ _("update out") }}</span>{% endif %}</p>
+  <p class="dim small">{{ _n("The library holds up to {version}; titledb lists {count} version, through Atlas", "The library holds up to {version}; titledb lists {count} versions, through Atlas", title.known.count, version=version_of(title.latest, title.latest_name) or "v0") }}</p>
 </section>
 {% endif %}
 {% if edition_of %}<p class="dim small">{{ _("Edition of the game Atlas knows as") }} <code>{{ edition_of }}</code></p>{% endif %}
@@ -50,7 +50,7 @@
     {% if atlas.modes %}<dt>{{ _("Modes") }}</dt><dd>{{ atlas.modes | join(", ") }}</dd>{% endif %}
     {% if atlas.themes %}<dt>{{ _("Themes") }}</dt><dd>{{ atlas.themes | join(", ") }}</dd>{% endif %}
     {% if atlas.perspectives %}<dt>{{ _("Perspectives") }}</dt><dd>{{ atlas.perspectives | join(", ") }}</dd>{% endif %}
-    {% if atlas.igdb_rating is not none %}<dt>{{ _("IGDB rating") }}</dt><dd>{{ atlas.igdb_rating }} / 100 ({{ atlas.igdb_votes }} {{ _("votes") }})</dd>{% endif %}
+    {% if atlas.igdb_rating is not none %}<dt>{{ _("IGDB rating") }}</dt><dd>{{ atlas.igdb_rating }} / 100 ({{ _n("{count} vote", "{count} votes", atlas.igdb_votes) }})</dd>{% endif %}
     {% if atlas.qid %}<dt>{{ _("Wikidata item") }}</dt><dd>{{ atlas.qid }}</dd>{% endif %}
     {% if atlas.rating is not none %}<dt>{{ _("Steam reviews") }}</dt><dd>{{ atlas.rating }} % {{ _("positive") }}</dd>{% endif %}
   </dl>
@@ -59,8 +59,8 @@
 {% endif %}
 
 <section class="cards facts">
-  <div class="tile"><span class="n">{{ title.count("base") }}</span><span class="what">{{ _("games") }}</span></div>
-  <div class="tile"><span class="n">{{ title.count("update") }}</span><span class="what">{{ _("updates") }}</span></div>
+  <div class="tile"><span class="n">{{ title.count("base") }}</span><span class="what">{{ _n("game", "games", title.count("base")) }}</span></div>
+  <div class="tile"><span class="n">{{ title.count("update") }}</span><span class="what">{{ _n("update", "updates", title.count("update")) }}</span></div>
   <div class="tile"><span class="n">{{ title.count("dlc") }}</span><span class="what">DLC</span></div>
   <div class="tile"><span class="n small">{{ title.size | size }}</span><span class="what">{{ title.sources | join(", ") }}</span></div>
 </section>
@@ -68,7 +68,7 @@
 <form method="post" action="/admin/library/{{ title.title_id }}/rehash" class="row actions"{% if title.pending %} data-watch-pending{% endif %}>
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   <button class="ghost" data-confirm="{{ _('The title leaves the library until its files are hashed.') }}">{{ _("Hash all again") }}</button>
-  {% if title.pending %}<span class="pill wait">{{ title.pending }} {{ _("waiting") }}</span>{% endif %}
+  {% if title.pending %}<span class="pill wait">{{ _n("{count} file waiting", "{count} files waiting", title.pending) }}</span>{% endif %}
 </form>
 
 {% if issues %}
@@ -93,7 +93,7 @@
     {% for f in rows %}
     <li class="filerow">
       <div class="fmain">
-        <strong>{% if kind == "dlc" %}<code>{{ f.app_id }}</code>{% else %}v{{ f.version }}{% endif %}{% if kind == "update" and loop.first %} <span class="badge">{{ _("latest") }}</span>{% endif %}</strong>
+        <strong>{% if kind == "dlc" %}<code>{{ f.app_id }}</code>{% else %}{{ version_of(f.version, f.version_name) or _("first version") }}{% if f.version_name or f.version %} <span class="dim small code">v{{ f.version }}</span>{% endif %}{% endif %}{% if kind == "update" and loop.first %} <span class="badge">{{ _("latest") }}</span>{% endif %}</strong>
         <span class="dim small fname"><code>{{ f.name }}</code></span>
       </div>
       <div class="fmeta">
@@ -131,7 +131,7 @@
     {% for c in cheats %}
     <li class="filerow">
       <div class="fmain"><strong>{{ _("Build") }} <code>{{ c.build_id or "–" }}</code></strong>{% if c.note %}<span class="dim small">{{ c.note }}</span>{% endif %}</div>
-      <div class="fmeta"><span>{{ c.size | size }}</span><span class="dim">{{ c.source or "–" }}</span><span class="dim">{{ c.updated or "–" }}</span></div>
+      <div class="fmeta"><span>{{ c.size | size }}</span><span class="dim">{{ c.source or "–" }}</span><span class="dim">{{ (c.updated | string)[:10] | date if c.updated else "–" }}</span></div>
     </li>
     {% endfor %}
   </ul>
@@ -142,15 +142,15 @@
 
 <details class="fold" id="files">
 <summary>{{ _("Files") }} <span class="pill">{{ title.files | length }}</span></summary>
-<div class="scroll"><table>
-  <thead><tr><th>{{ _("File") }}</th><th>{{ _("Source") }}</th><th>{{ _("Size") }}</th><th>SHA-256</th><th>{{ _("Hashed in") }}</th><th>{{ _("Served") }}</th><td></td></tr></thead>
+<div class="scroll"><table class="list">
+  <thead><tr><th scope="col">{{ _("File") }}</th><th>{{ _("Source") }}</th><th>{{ _("Size") }}</th><th>SHA-256</th><th>{{ _("Hashed in") }}</th><th>{{ _("Served") }}</th><td></td></tr></thead>
   <tbody>
   {% for f in title.files %}
   <tr>
-    <td><code>{{ f.name }}</code></td><td>{{ f.source }}</td><td>{{ f.size | size }}</td>
-    <td>{% if f.sha256 %}<code title="{{ f.sha256 }}">{{ f.sha256[:16] }}…</code> <button type="button" class="link" data-copy-text="{{ f.sha256 }}">{{ _("Copy") }}</button>{% else %}<span class="dim">{{ _("waiting") }}</span>{% endif %}</td>
-    <td>{% set t = timings.get((f.source, f.path)) %}{% if t %}{{ "%.1f"|format(t[0]) }} s{% if t[0] > 0 %} · {{ (f.size / t[0]) | size }}/s{% endif %}{% else %}–{% endif %}</td>
-    <td>{% if f.served %}<span class="pill ok">{{ _("yes") }}</span>{% elif f.sha256 %}<span class="pill">{{ _("a copy serves it") }}</span>{% else %}–{% endif %}</td>
+    <td class="lead file"><code>{{ f.name }}</code></td><td>{{ f.source }}</td><td class="num">{{ f.size | size }}</td>
+    <td class="wide">{% if f.sha256 %}<code title="{{ f.sha256 }}">{{ f.sha256[:16] }}…</code> <button type="button" class="link" data-copy-text="{{ f.sha256 }}">{{ _("Copy") }}</button>{% else %}<span class="dim">{{ _("waiting") }}</span>{% endif %}</td>
+    {% set t = timings.get((f.source, f.path)) %}<td class="{{ '' if t else 'none' }}" data-label="{{ _('Hashed in') }}">{% if t %}{{ t[0] | duration }}{% if t[0] > 0 %} · {{ (f.size / t[0]) | size }}/s{% endif %}{% else %}–{% endif %}</td>
+    <td class="{{ '' if f.sha256 else 'none' }}" data-label="{{ _('Served') }}">{% if f.served %}<span class="pill ok">{{ _("yes") }}</span>{% elif f.sha256 %}<span class="pill">{{ _("a copy serves it") }}</span>{% else %}–{% endif %}</td>
     <td><form method="post" action="/admin/library/{{ title.title_id }}/rehash"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="source" value="{{ f.source }}"><input type="hidden" name="path" value="{{ f.path }}"><button class="ghost small" data-confirm="{{ _('Hash this file again?') }}">{{ _("Hash again") }}</button></form></td>
   </tr>
   {% endfor %}

@@ -29,7 +29,7 @@
       <h2 id="came-title">{{ _("New in the library") }}</h2>
       <div class="picks">
         <ul>
-          {% for pick in came %}<li>{{ cover(pick) }}<span class="what">{{ called(pick) }}<span class="more">{{ {"game": _("Game"), "update": _("Update"), "homebrew": _("Homebrew")}[pick.kind] }}{% if pick.version %} {{ pick.version }}{% endif %}</span></span><time class="value ago" datetime="{{ pick.at.isoformat() }}" title="{{ pick.at.timestamp() | day }}">{{ pick.at.timestamp() | day }}</time></li>
+          {% for pick in came %}<li>{{ cover(pick) }}<span class="what">{{ called(pick) }}<span class="more">{{ {"game": _("Game"), "update": _("Update"), "homebrew": _("Homebrew")}[pick.kind] }}{% if pick.version %} {{ pick.version | version }}{% endif %}</span></span><span class="value">{{ pick.at.timestamp() | when }}</span></li>
           {% endfor %}
         </ul>
         <p class="foot"><a href="/admin/library">{{ _("Open the library") }}</a></p>

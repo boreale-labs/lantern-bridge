@@ -1,12 +1,13 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Library") }}{% endblock %}
+{% import "_list.html" as lists with context %}
 {% macro link(page) %}/admin/library?{% for k, v in f.items() if v %}{{ k }}={{ v | urlencode }}&amp;{% endfor %}page={{ page }}{% endmacro %}
-{% macro th(key, label, down_first) %}<th scope="col"{% if order.sort == key %} aria-sort="{{ 'descending' if order.down else 'ascending' }}"{% endif %}><a class="sortlink" href="/admin/library?{% for k, v in f.items() if v and k not in ('sort', 'dir', 'page') %}{{ k }}={{ v | urlencode }}&amp;{% endfor %}sort={{ key }}&amp;dir={% if order.sort == key %}{{ 'asc' if order.down else 'desc' }}{% else %}{{ 'desc' if down_first else 'asc' }}{% endif %}">{{ label }}{% if order.sort == key %} <span aria-hidden="true">{{ '↓' if order.down else '↑' }}</span>{% endif %}</a></th>{% endmacro %}
+{% macro th(key, label, down_first, class="") %}<th scope="col"{% if class %} class="{{ class }}"{% endif %}{% if order.sort == key %} aria-sort="{{ 'descending' if order.down else 'ascending' }}"{% endif %}><a class="sortlink" href="/admin/library?{% for k, v in f.items() if v and k not in ('sort', 'dir', 'page') %}{{ k }}={{ v | urlencode }}&amp;{% endfor %}sort={{ key }}&amp;dir={% if order.sort == key %}{{ 'asc' if order.down else 'desc' }}{% else %}{{ 'desc' if down_first else 'asc' }}{% endif %}">{{ label }}{% if order.sort == key %} <span class="arrow" aria-hidden="true">{{ '↓' if order.down else '↑' }}</span>{% endif %}</a></th>{% endmacro %}
 {% block body %}
-<p class="lede">{{ _("Everything the bridge knows, from every source: games, their updates and their DLC.") }}{% if ignored %} <a href="/admin/library/ignored">{{ ignored }} {{ _("files ignored") }}</a>{% endif %}{% if by_hand %} <a href="/admin/library/ignored#chosen">{{ by_hand }} {{ _("chosen by hand") }}</a>{% endif %}{% if nups %} <a href="/admin/library/nup">{{ nups }} {{ _("NUP files") }}</a>{% endif %}{% if issues %} <a href="/admin/library/checks">{{ issues }} {{ _("things to check") }}</a>{% endif %} <a href="/admin/library/export">{{ _("Export") }} JSON</a> · <a href="/admin/library/export?format=csv">CSV</a></p>
+<p class="lede">{{ _("Everything the bridge knows, from every source: games, their updates and their DLC.") }}{% if ignored %} <a href="/admin/library/ignored">{{ _n("{count} file ignored", "{count} files ignored", ignored) }}</a>{% endif %}{% if by_hand %} <a href="/admin/library/ignored#chosen">{{ _n("{count} file chosen by hand", "{count} files chosen by hand", by_hand) }}</a>{% endif %}{% if nups %} <a href="/admin/library/nup">{{ _n("{count} NUP file", "{count} NUP files", nups) }}</a>{% endif %}{% if issues %} <a href="/admin/library/checks">{{ _n("{count} thing to check", "{count} things to check", issues) }}</a>{% endif %} <a href="/admin/library/export">{{ _("Export") }} JSON</a> · <a href="/admin/library/export?format=csv">CSV</a></p>
 
-<form class="toolbar" method="get" action="/admin/library" role="search" data-autosubmit>
-  <label class="grow">{{ _("Search") }} <span class="searchbox"><input type="search" name="q" id="q" value="{{ f.q }}" placeholder="{{ _('A name or a title id') }}" maxlength="100"><kbd class="key" aria-hidden="true">/</kbd></span></label>
+<form class="toolbar filters-bar" method="get" action="/admin/library" role="search" data-autosubmit>
+  <label class="grow find-label">{{ _("Search") }} <span class="searchbox"><input type="search" name="q" id="q" value="{{ f.q }}" placeholder="{{ _('A name or a title id') }}" maxlength="100"><kbd class="key" aria-hidden="true">/</kbd></span></label>
   <label>{{ _("Source") }} <select name="source"><option value="">{{ _("All sources") }}</option>{% for s in sources %}<option value="{{ s }}"{% if f.source == s %} selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
   {% if consoles.switch1 and consoles.switch2 or f.console %}<label>{{ _("Console") }} <select name="console"><option value="">{{ _("All consoles") }}</option><option value="switch1"{% if f.console == "switch1" %} selected{% endif %}>Switch 1 ({{ consoles.switch1 }})</option><option value="switch2"{% if f.console == "switch2" %} selected{% endif %}>Switch 2 ({{ consoles.switch2 }})</option></select></label>{% endif %}
   {% if genres %}<label>{{ _("Genre") }} <select name="genre"><option value="">{{ _("All genres") }}</option>{% for g in genres %}<option value="{{ g }}"{% if f.genre == g %} selected{% endif %}>{{ g }}</option>{% endfor %}</select></label>{% endif %}
@@ -25,12 +26,12 @@
 
 <nav class="chips" aria-label="{{ _('Kind') }}">
   {% for key, label in [("", _("All")), ("base", _("Games")), ("update", _("Updates")), ("dlc", _("DLC"))] + ([("cheats", _("Cheats"))] if counts.cheats else []) %}
-  <a href="/admin/library?type={{ key }}{% if f.q %}&amp;q={{ f.q | urlencode }}{% endif %}{% if f.source %}&amp;source={{ f.source | urlencode }}{% endif %}{% if f.state %}&amp;state={{ f.state }}{% endif %}{% if f.genre %}&amp;genre={{ f.genre | urlencode }}{% endif %}{% if f.console %}&amp;console={{ f.console }}{% endif %}{% if f.sort %}&amp;sort={{ f.sort }}{% endif %}{% if f.view %}&amp;view={{ f.view }}{% endif %}"{% if f.type == key %} aria-current="true"{% endif %}>{{ label }} <b>{{ counts[key or "all"] }}</b></a>
+  <a href="/admin/library?type={{ key }}{% if f.q %}&amp;q={{ f.q | urlencode }}{% endif %}{% if f.source %}&amp;source={{ f.source | urlencode }}{% endif %}{% if f.state %}&amp;state={{ f.state }}{% endif %}{% if f.genre %}&amp;genre={{ f.genre | urlencode }}{% endif %}{% if f.console %}&amp;console={{ f.console }}{% endif %}{% if f.sort %}&amp;sort={{ f.sort }}{% endif %}{% if f.view %}&amp;view={{ f.view }}{% endif %}"{% if f.type == key %} aria-current="true"{% endif %}>{{ label }} <b>{{ counts[key or "all"] | number }}</b></a>
   {% endfor %}
 </nav>
 
 {% if found.titles %}
-<div class="countbar"><p class="dim count">{{ found.total }} {{ _("titles") }}{% if found.pages > 1 %} · {{ _("page") }} {{ found.page }} / {{ found.pages }}{% endif %}</p>
+<div class="countbar"><p class="dim count">{{ _n("{count} title", "{count} titles", found.total) }}{% if found.pages > 1 %} · {{ _("page") }} {{ found.page }} / {{ found.pages }}{% endif %}</p>
   <a class="dim small" href="/admin/library/export?format=csv{% for k, v in f.items() if v and k in ('q', 'type', 'source', 'state', 'genre', 'console') %}&amp;{{ k }}={{ v | urlencode }}{% endfor %}">{{ _("Export this list (CSV)") }}</a>
   <span class="views" role="group" aria-label="{{ _('View') }}">
     {% set rest %}{% for k, v in f.items() if v and k != "view" %}{{ k }}={{ v | urlencode }}&amp;{% endfor %}{% endset %}
@@ -45,16 +46,16 @@
   <a class="button ghost small" href="/admin/library/export?format=csv" data-export>{{ _("Export the selection (CSV)") }}</a>
   <button type="button" class="link" data-clear>{{ _("Clear the selection") }}</button>
 </form>
-<div class="scroll"><table class="dense">
-  <thead><tr><th scope="col" class="pick"><input type="checkbox" name="pickall" data-pick-all aria-label="{{ _('Select all on this page') }}"></th>{{ th("name", _("Name"), false) }}<th scope="col">{{ _("Kind") }}</th>{{ th("version", _("Version"), true) }}{{ th("size", _("Size"), true) }}<th scope="col">{{ _("Source") }}</th><td></td></tr></thead>
+<div class="scroll"><table class="list dense">
+  <thead><tr><th scope="col" class="tick"><input type="checkbox" name="pickall" data-pick-all aria-label="{{ _('Select all on this page') }}"></th>{{ th("name", _("Name"), false) }}<th scope="col">{{ _("Kind") }}</th>{{ th("version", _("Version"), true) }}{{ th("size", _("Size"), true, "num") }}<th scope="col">{{ _("Source") }}</th><td></td></tr></thead>
   <tbody>
   {% for t in found.titles %}
-  <tr><td class="pick"><input type="checkbox" name="pick" data-pick value="{{ t.title_id }}" aria-label="{{ _('Select {name}', name=t.name) }}"></td>
-    <td><a href="/admin/library/{{ t.title_id }}"><strong>{{ t.name }}</strong></a> <code>{{ t.title_id }}</code>{% if t.console %} <span class="badge">{{ "Switch 2" if t.console == "switch2" else "Switch 1" }}</span>{% endif %}</td>
-    <td>{% if t.count("base") %}<span class="badge">{{ _("game") }}</span> {% endif %}{% if t.count("update") %}<span class="badge">{{ t.count("update") }} {{ _("updates") }}</span> {% endif %}{% if t.count("dlc") %}<span class="badge">{{ t.count("dlc") }} DLC</span> {% endif %}{% if cheats.get(t.title_id) %}<span class="badge">{{ cheats[t.title_id] }} {{ _("cheats") }}</span>{% endif %}</td>
-    <td>{% if t.latest %}v{{ t.latest }}{% else %}–{% endif %}{% if t.update_exists %} <span class="badge" title="{{ _('Newest version known') }}: v{{ t.known.version }}">{{ _("update out") }}</span>{% endif %}</td>
-    <td>{{ t.size | size }}</td><td class="dim">{{ t.sources | join(", ") }}</td>
-    <td>{% if t.title_id in flagged %}<span class="badge wait">{{ _("to check") }}</span>{% endif %}{% if t.pending %} <span class="badge wait">{{ t.pending }} {{ _("waiting") }}</span>{% endif %}</td></tr>
+  <tr><td class="tick"><input type="checkbox" name="pick" data-pick value="{{ t.title_id }}" aria-label="{{ _('Select {name}', name=t.name) }}"></td>
+    <td class="lead"><a href="/admin/library/{{ t.title_id }}">{{ t.name }}</a> <code class="id">{{ t.title_id }}</code>{% if t.console %} <span class="badge">{{ "Switch 2" if t.console == "switch2" else "Switch 1" }}</span>{% endif %}</td>
+    <td>{% if t.count("base") %}<span class="badge">{{ _("game") }}</span> {% endif %}{% if t.count("update") %}<span class="badge">{{ _n("{count} update", "{count} updates", t.count("update")) }}</span> {% endif %}{% if t.count("dlc") %}<span class="badge">{{ t.count("dlc") }} DLC</span> {% endif %}{% if cheats.get(t.title_id) %}<span class="badge">{{ _n("{count} cheat", "{count} cheats", cheats[t.title_id]) }}</span>{% endif %}</td>
+    <td class="{{ '' if t.latest or t.latest_name else 'none' }}">{{ version_of(t.latest, t.latest_name) or "–" }}{% if t.update_exists %} <span class="badge" title="{{ _('Newest version known') }}: {{ version_of(t.known.version) or _('first version') }}">{{ _("update out") }}</span>{% endif %}</td>
+    <td class="num">{{ t.size | size }}</td><td class="dim">{{ t.sources | join(", ") }}</td>
+    <td class="{{ '' if t.title_id in flagged or t.pending else 'none' }}">{% if t.title_id in flagged %}<span class="badge wait">{{ _("to check") }}</span>{% endif %}{% if t.pending %} <span class="badge wait">{{ _n("{count} file waiting", "{count} files waiting", t.pending) }}</span>{% endif %}</td></tr>
   {% endfor %}
   </tbody>
 </table></div>
@@ -67,28 +68,22 @@
     <span class="meta">
       <strong>{{ t.name }}</strong>
       <span class="badges">
-        {% if t.count("base") %}<span class="badge">{{ _("game") }}{% if t.latest %} v{{ t.latest }}{% endif %}</span>{% endif %}
-        {% if t.update_exists %}<span class="badge" title="{{ _('Newest version known') }}: v{{ t.known.version }}">{{ _("update out") }}</span>{% endif %}
-        {% if t.count("update") %}<span class="badge">{{ t.count("update") }} {{ _("updates") }}</span>{% endif %}
+        {% if t.count("base") %}<span class="badge">{{ _("game") }}{% set v = version_of(t.latest, t.latest_name) %}{% if v and (t.latest_name or not t.count("update")) %} {{ v }}{% endif %}</span>{% endif %}
+        {% if t.update_exists %}<span class="badge" title="{{ _('Newest version known') }}: {{ version_of(t.known.version) or _('first version') }}">{{ _("update out") }}</span>{% endif %}
+        {% if t.count("update") %}<span class="badge">{{ _n("{count} update", "{count} updates", t.count("update")) }}</span>{% endif %}
         {% if t.count("dlc") %}<span class="badge">{{ t.count("dlc") }} DLC</span>{% endif %}
-        {% if cheats.get(t.title_id) %}<span class="badge">{{ cheats[t.title_id] }} {{ _("cheats") }}</span>{% endif %}
+        {% if cheats.get(t.title_id) %}<span class="badge">{{ _n("{count} cheat", "{count} cheats", cheats[t.title_id]) }}</span>{% endif %}
         {% if t.console %}<span class="badge">{{ "Switch 2" if t.console == "switch2" else "Switch 1" }}</span>{% endif %}
         {% for g in t.genres[:2] %}<span class="badge genre">{{ g }}</span>{% endfor %}
         {% if t.title_id in flagged %}<span class="badge wait">{{ _("to check") }}</span>{% endif %}
-        {% if t.pending %}<span class="badge wait">{{ t.pending }} {{ _("waiting") }}</span>{% endif %}
+        {% if t.pending %}<span class="badge wait">{{ _n("{count} file waiting", "{count} files waiting", t.pending) }}</span>{% endif %}
       </span>
       <span class="dim small">{{ t.size | size }} · {{ t.sources | join(", ") }}</span>
     </span></a></li>
   {% endfor %}
 </ul>
 {% endif %}
-{% if found.pages > 1 %}
-<nav class="pager" aria-label="{{ _('Pages') }}">
-  {% if found.page > 1 %}<a class="button ghost" href="{{ link(found.page - 1) }}">← {{ _("Previous") }}</a>{% endif %}
-  <span class="dim">{{ found.page }} / {{ found.pages }}</span>
-  {% if found.page < found.pages %}<a class="button ghost" href="{{ link(found.page + 1) }}">{{ _("Next") }} →</a>{% endif %}
-</nav>
-{% endif %}
+<div class="listfoot end">{{ lists.steps(found.page, found.pages, link(found.page - 1), link(found.page + 1)) }}</div>
 {% else %}
 <div class="empty card"><p>{% if counts["all"] %}{{ _("No title matches these filters.") }} <a class="button small" href="/admin/library">{{ _("Clear the filters") }}</a>{% else %}{{ _("Nothing here yet: add a source, then let the bridge scan and hash it.") }} <a class="button small" href="/admin/sources">{{ _("Sources") }}</a>{% endif %}</p></div>
 {% endif %}

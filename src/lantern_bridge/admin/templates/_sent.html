@@ -1,25 +1,27 @@
 {# What was sent to everyone or to consoles chosen, and one of them whole: `rows` and `whole` (views.Sent), `shown` its content, `views` whether views are taken, `reminders` the buttons that write again (targeting.Reminder). #}
 {% import "_message.html" as show with context %}
+{% import "_list.html" as lists with context %}
 {% import "_filter_words.html" as filters with context %}
 {% macro said(r) %}{% if r.state == "seen" %}{{ r.seen | stamp }}{% elif r.state == "not_yet" %}<span class="dim">{{ _("Not seen yet") }}</span>{% elif r.state == "later" %}<span class="dim">{{ _("Not known: agreed after it was sent") }}</span>{% else %}<span class="dim">{{ _("Does not share their views") }}</span>{% endif %}{% endmacro %}
 {% if going %}<section class="card" id="going" aria-label="{{ _('Still going on') }}"><h2>{{ _("Still going on") }}</h2>
   <p class="muted small">{{ _("Each account whose console comes to match these filters receives the message once, until its last day.") }}</p>
   {% for s in going %}<div class="going"><div>
     <p><strong dir="auto">{{ s.title | truncate(70) }}</strong><br><span class="dim small">{{ _("Accounts it reached so far: {count}", count=s.written) }} · {{ _("until") }} {{ s.until | stamp }}{% if s.by %} · {{ _("started by {name}", name=s.by) }}{% endif %}</span></p>
-    {% if s.rule %}<p class="small">{{ filters.rule(s.rule) }}{% if s.age %} <span class="dim">{{ _("Heard within") }} {{ _("{count} days", count=s.age) }}</span>{% endif %}</p>{% endif %}</div>
+    {% if s.rule %}<p class="small">{{ filters.rule(s.rule) }}{% if s.age %} <span class="dim">{{ _("Heard within") }} {{ _n("{count} day", "{count} days", s.age) }}</span>{% endif %}</p>{% endif %}</div>
     <form method="post" action="/admin/messages/sent/stop"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="id" value="{{ s.id }}"><button class="ghost small" data-confirm="{{ _('Stop this message? Nobody else will receive it. What was sent stays.') }}">{{ _("Stop") }}</button></form></div>
   {% endfor %}</section>{% endif %}
-{% if not rows %}<p class="empty card">{{ _("Nothing was sent to everyone or to consoles you chose yet.") }}</p>
+{% if not rows and list.narrowed %}{{ lists.nothing(list) }}
+{% elif not rows %}<p class="empty card">{{ _("Nothing was sent to everyone or to consoles you chose yet.") }}</p>
 {% else %}
-<div class="scroll"><table class="sent">
-  <thead><tr><th>{{ _("Message") }}</th><th>{{ _("Accounts") }}</th>{% if views %}<th>{{ _("Seen") }}</th>{% endif %}<th>{{ _("Answers") }}</th>{% if reminds %}<th>{{ _("Since then") }}</th>{% endif %}</tr></thead>
+<div class="scroll"><table class="list sent">
+  <thead><tr><th scope="col">{{ _("Message") }}</th><th scope="col" class="num">{{ _("Accounts") }}</th>{% if views %}<th>{{ _("Seen") }}</th>{% endif %}<th scope="col" class="num">{{ _("Answers") }}</th>{% if reminds %}<th>{{ _("Since then") }}</th>{% endif %}</tr></thead>
   <tbody>
-  {% for s in rows %}{% set m = s.message %}<tr{% if whole and m.id == whole.message.id %} aria-current="true"{% endif %}><td><a href="/admin/messages/sent?of={{ m.id | urlencode }}{% if number > 1 %}&amp;page={{ number }}{% endif %}#whole"><strong dir="auto">{{ s.title | truncate(70) }}</strong></a><br><span class="dim small">{{ m.created | stamp }}{% if m.user %} · {{ _("to consoles chosen") }}{% endif %}{% if m.level == "important" %} · {{ _("important") }}{% elif m.level == "quiet" %} · {{ _("quiet") }}{% endif %}{% if m.display %} · {{ _(words.DISPLAY_NAMES[m.display]) }}{% endif %}</span></td><td>{{ s.readers | length }}</td>
-    {%- if views %}<td>{% if s.sharing %}{{ _("{n} of {total}", n=s.seen, total=s.sharing) }}<progress class="mini" max="{{ s.sharing }}" value="{{ s.seen }}" aria-hidden="true"></progress>{% else %}<span class="dim">–</span>{% endif %}</td>{% endif %}<td>{% if s.asks is not none %}{{ s.answered }}{% else %}<span class="dim">–</span>{% endif %}</td>{% if reminds %}{% set e = became.get(m.id) %}<td>{% if e and e.known %}{{ _("{n} of {total} no longer match", n=e.changed, total=e.known) }}{% else %}<span class="dim">–</span>{% endif %}</td>{% endif %}</tr>
+  {% for s in rows %}{% set m = s.message %}<tr{% if whole and m.id == whole.message.id %} aria-current="true"{% endif %}><td class="lead"><a href="{{ list.query(of=m.id, page=list.page) }}#whole" dir="auto">{{ s.title | truncate(70) }}</a><br><span class="dim small">{{ m.created | stamp }}{% if m.user %} · {{ _("to consoles chosen") }}{% endif %}{% if m.level == "important" %} · {{ _("important") }}{% elif m.level == "quiet" %} · {{ _("quiet") }}{% endif %}{% if m.display %} · {{ _(words.DISPLAY_NAMES[m.display]) }}{% endif %}</span></td><td class="num" data-label="{{ _('Accounts') }}">{{ s.readers | length | number }}</td>
+    {%- if views %}<td class="{{ '' if s.sharing else 'none' }}" data-label="{{ _('Seen') }}">{% if s.sharing %}<span class="nobr">{{ _("{n} of {total}", n=s.seen | number, total=s.sharing | number) }}</span><progress class="mini" max="{{ s.sharing }}" value="{{ s.seen }}" aria-hidden="true"></progress>{% else %}<span class="dim">–</span>{% endif %}</td>{% endif %}<td class="num{{ '' if s.asks is not none else ' none' }}" data-label="{{ _('Answers') }}">{% if s.asks is not none %}{{ s.answered | number }}{% else %}<span class="dim">–</span>{% endif %}</td>{% if reminds %}{% set e = became.get(m.id) %}<td class="{{ '' if e and e.known else 'none' }}" data-label="{{ _('Since then') }}">{% if e and e.known %}{{ _("{n} of {total} no longer match", n=e.changed, total=e.known) }}{% else %}<span class="dim">–</span>{% endif %}</td>{% endif %}</tr>
   {% endfor %}
   </tbody>
 </table></div>
-{% if number > 1 or more %}<p>{% if number > 1 %}<a href="/admin/messages/sent?page={{ number - 1 }}">← {{ _("Newer messages") }}</a> {% endif %}{% if more %}<a href="/admin/messages/sent?page={{ number + 1 }}">{{ _("Older messages") }} →</a>{% endif %}</p>{% endif %}
+{{ lists.pager(list) }}
 {% endif %}
 {% if whole %}{% set m = shown %}
 <section class="card" id="whole" aria-label="{{ whole.title }}">
@@ -49,9 +51,9 @@
     <p class="small muted">{{ _("{n} of {total} answered", n=whole.answered, total=whole.readers | length) }}</p>
     <ul>{% for label, n in whole.asks %}<li><span class="name" dir="auto">{{ label }}</span><progress max="{{ whole.answered or 1 }}" value="{{ n }}" aria-hidden="true"></progress><span class="figure">{{ n }}</span></li>{% endfor %}</ul>
   </div>{% endif %}
-  {% if whole.readers and (views or whole.asks is not none) %}<div class="scroll"><table>
-    <thead><tr><th>{{ _("Account") }}</th>{% if views %}<th>{{ _("Seen") }}</th>{% endif %}{% if whole.asks is not none %}<th>{{ _("Answer") }}</th>{% endif %}</tr></thead>
-    <tbody>{% for r in whole.readers | selectattr("named") %}<tr><td><a href="/admin/messages/with/{{ r.user }}"><strong>{{ r.user }}</strong></a></td>{% if views %}<td>{{ said(r) }}</td>{% endif %}{% if whole.asks is not none %}<td dir="auto">{{ r.answer or "–" }}</td>{% endif %}</tr>
+  {% if whole.readers and (views or whole.asks is not none) %}<div class="scroll"><table class="list">
+    <thead><tr><th scope="col">{{ _("Account") }}</th>{% if views %}<th scope="col">{{ _("Seen") }}</th>{% endif %}{% if whole.asks is not none %}<th scope="col">{{ _("Answer") }}</th>{% endif %}</tr></thead>
+    <tbody>{% for r in whole.readers | selectattr("named") %}<tr><td class="lead"><a href="/admin/messages/with/{{ r.user }}">{{ r.user }}</a></td>{% if views %}<td>{{ said(r) }}</td>{% endif %}{% if whole.asks is not none %}<td dir="auto" class="{{ '' if r.answer else 'none' }}" data-label="{{ _('Answer') }}">{{ r.answer or "–" }}</td>{% endif %}</tr>
     {% endfor %}</tbody>
   </table></div>{% endif %}
   </div>

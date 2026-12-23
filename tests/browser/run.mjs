@@ -55,9 +55,13 @@ const since = ["statistics", "statistics/play", "statistics/games"].map((path) =
 
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
   await test(`${label}: every page fits the width`, size, async (page) => {
-    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", "diagnostic", "messages", "messages/new", "messages/with/noah", "messages/consoles", "messages/sent", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", ...since]) {
+    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", "diagnostic", "messages", "messages/new", "messages/with/noah", "messages/consoles", "messages/sent", "accounts", "devices", "events", "invitations", "sources", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", ...since]) {
       await page.goto(`${BASE}/${path}`);
       assert.ok(await noSideScroll(page), `${path || "overview"} scrolls sideways`);
+      const wide = await page.evaluate(() => [...document.querySelectorAll(".scroll:has(>table.list)")].filter((el) => el.scrollWidth > el.clientWidth + 1).length);
+      assert.equal(wide, 0, `a list of ${path || "overview"} scrolls sideways`);
+      const tall = await page.evaluate(() => Math.max(0, ...[...document.querySelectorAll("table.list tbody tr")].map((el) => el.offsetHeight)));
+      assert.ok(tall < 400, `a row of ${path || "overview"} is ${tall} px high`);
     }
   });
 
@@ -453,6 +457,7 @@ await test("the live block shows a server event at once, not at the next tick", 
 });
 
 await test("a changed figure of a live block lights up once, and the menu says the pages are live", { width: 1200, height: 800 }, async (page) => {
+  await page.request.get(`${BASE.replace("/admin", "")}/api/lantern/v1/apps`); // a machine is known already: its row changes, none is added
   await page.goto(`${BASE}/activity`);
   await page.waitForSelector(".side [data-livestate]:not([hidden]):not(.down)", { timeout: 4000 });
   assert.equal((await page.locator(".side [data-livestate]").innerText()).trim(), "live");
@@ -644,6 +649,72 @@ await test("nothing moves for who asked for less motion", { width: 1200, height:
   await page.goto(`${BASE}/`);
   const moving = await page.evaluate(() => [...document.querySelectorAll("main *, .livestate")].filter((el) => getComputedStyle(el).animationName !== "none").length);
   assert.equal(moving, 0);
+});
+
+for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
+  await test(`${label}: a list is searched in place, the typing goes on and the address follows`, size, async (page) => {
+    await page.goto(`${BASE}/accounts`);
+    await page.evaluate(() => { window.same = true; });
+    assert.equal(await page.locator("#results tbody tr").count(), 25);
+    await page.getByRole("status").filter({ hasText: "1 to 25 of 32" }).first().waitFor();
+    await page.keyboard.press("/");
+    await page.keyboard.type("travel", { delay: 90 }); // a console of guest07: the account is found by it
+    await page.waitForURL(`${BASE}/accounts?q=travel`);
+    assert.equal(await page.locator("#results tbody tr").count(), 1);
+    await page.keyboard.type("x");
+    await page.waitForURL(`${BASE}/accounts?q=travelx`);
+    assert.equal(await page.evaluate(() => document.activeElement.id), "q", "the search lost the focus");
+    assert.ok(await page.evaluate(() => window.same), "the page was loaded again");
+    assert.match(await page.locator("p.unseen[role=status]").textContent(), /^Nothing matches “travelx”/);
+    await page.context().setOffline(true);
+    await page.keyboard.type("y");
+    await page.locator(".toast.bad", { hasText: "the list has not changed" }).waitFor();
+    assert.equal(await page.inputValue("#q"), "travelxy", "the server away took what was typed");
+    await page.context().setOffline(false);
+    await page.getByRole("link", { name: "Show everything" }).click();
+    await page.waitForURL(`${BASE}/accounts`);
+    if (label === "phone") {
+      await page.getByLabel("Sort").selectOption({ label: "Last seen" });
+      await page.waitForURL(`${BASE}/accounts?sort=-last`);
+    } else await page.locator("th").getByRole("link", { name: "Last seen" }).click();
+    await page.waitForURL(/sort=-last/);
+    await page.getByRole("link", { name: "Next" }).click();
+    await page.waitForURL(/page=2/);
+    assert.equal(await page.locator("#results tbody tr").count(), 7);
+  });
+}
+
+await test("phone: a row of a list is a few lines, and opens wherever it is touched", { width: 390, height: 800 }, async (page) => {
+  await page.goto(`${BASE}/accounts`);
+  const row = page.locator("#results tbody tr").first(), box = await row.boundingBox();
+  assert.ok(box.height >= 44 && box.height < 100, `a row is ${box.height} px high`);
+  await page.mouse.click(box.x + box.width - 12, box.y + box.height - 8);
+  await page.waitForURL(/\/accounts\/guest00$/);
+});
+
+await test("moments are the reader's, and the server's say their zone without script", { width: 1280, height: 800 }, async (page) => {
+  const state = await page.context().storageState();
+  const read = async (options) => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, storageState: state, ...options });
+    const own = await context.newPage();
+    await own.clock.install({ time: new Date(Date.now() + 40 * 86400000) }); // long ago for the reader: a date and a time
+    await own.goto(`${BASE}/events`);
+    const said = await own.locator(".timeline .ev time").first().textContent();
+    const at = await own.locator(".timeline .ev time").first().getAttribute("datetime");
+    const day = await own.locator(".timeline .day h2").first().textContent();
+    await own.goto(`${BASE}/devices`);
+    const paired = await own.locator("td time").first().textContent();
+    await context.close();
+    return { said, at, day, paired };
+  };
+  for (const zone of ["Asia/Tokyo", "America/Los_Angeles"]) {
+    const { said, at, day, paired } = await read({ timezoneId: zone });
+    const text = (options) => new Intl.DateTimeFormat("en", { timeZone: zone, ...options }).format(new Date(at));
+    assert.equal(said, text({ hour: "numeric", minute: "2-digit", second: "2-digit" }), zone);
+    assert.ok(day.includes(text({ month: "long", day: "numeric" })), `${zone}: ${day}`);
+    assert.ok(paired.includes(text({ month: "short", day: "numeric" })), `${zone}: ${paired}`);
+  }
+  assert.match((await read({ javaScriptEnabled: false })).paired, /^\d{4}-\d\d-\d\d \d\d:\d\d UTC/);
 });
 
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {

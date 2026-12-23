@@ -8,7 +8,7 @@
 <div class="scroll"><table class="things">
   <thead><tr>{{ th("title", column) }}{{ th("newest", _("Newest version")) }}<th class="held" aria-hidden="true"></th>{{ th("held", _("Consoles"), True) }}{{ th("late", _("Outdated"), True) }}{% if shelves.sharing %}{{ th("taken", _("Downloaded"), True) }}{% endif %}</tr></thead>
   <tbody>
-  {% for t in list.rows %}<tr><td><strong>{{ t.name }}</strong></td><td>{{ t.newest or "–" }}{% if t.atlas %} <span class="dim small">Atlas</span>{% endif %}</td><td class="held" aria-hidden="true"><progress max="{{ list.said }}" value="{{ t.held }}"></progress></td><td>{{ number(t.held, path(t, "held")) }}</td><td{% if t.late %} class="late"{% endif %}>{% if t.late is none %}–{% else %}{{ number(t.late, path(t, "late")) }}{% endif %}</td>{% if shelves.sharing %}<td>{% if t.taken is none %}–{% else %}{{ number(t.taken, path(t, "taken")) }}{% endif %}</td>{% endif %}</tr>
+  {% for t in list.rows %}<tr><td><strong>{{ t.name }}</strong></td><td>{{ t.newest | version or "–" }}{% if t.atlas %} <span class="dim small">Atlas</span>{% endif %}</td><td class="held" aria-hidden="true"><progress max="{{ list.said }}" value="{{ t.held }}"></progress></td><td>{{ number(t.held, path(t, "held")) }}</td><td{% if t.late %} class="late"{% endif %}>{% if t.late is none %}–{% else %}{{ number(t.late, path(t, "late")) }}{% endif %}</td>{% if shelves.sharing %}<td>{% if t.taken is none %}–{% else %}{{ number(t.taken, path(t, "taken")) }}{% endif %}</td>{% endif %}</tr>
   {% endfor %}
   </tbody>
 </table></div>
@@ -23,7 +23,7 @@
 {% if view.rule and on and not kept %}<p class="empty card">{{ _("No console answers these filters.") }}</p>
 {% elif on and not kept and not (all.games and all.games.bars | selectattr("total") | list) %}<p class="empty card">{{ _("No console is counted yet. An app that can asks its user once, on the console: nothing is sent before they agree.") }}</p>
 {% else %}
-{% if all.games %}<h2>{{ _("On {day}", day=all.day) }}</h2>
+{% if all.games %}<h2>{{ _h("On {day}", day=all.day | string | date) }}</h2>
 <div class="cards">
   {{ show.tile(all.games.late, _("consoles have an outdated game"), lead(all.games.late)) }}
   {{ show.tile(all.games.current, _("have no outdated game"), lead(all.games.current)) }}

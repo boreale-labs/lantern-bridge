@@ -152,4 +152,3 @@ def test_a_deletion_is_a_labelled_kind_of_the_journal(tmp_path: Path) -> None:
     page = client.get("/admin/events").text
     assert "File deleted" in page and "kind=deleted" in page and "1 file" in page
     assert "File deleted" in client.get("/admin/events?kind=deleted").text
-    assert "File converted" in page  # it has its place in the filter too

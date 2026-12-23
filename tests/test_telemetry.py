@@ -159,7 +159,15 @@ def test_two_apps_of_a_console_are_one_sheet(tmp_path: Path, caplog: pytest.LogC
     listed = boss.get("/admin/telemetry").text
     assert listed.count(f"/admin/telemetry/lea/{CONSOLE}") == 1 and "Switch OLED" in listed and "23.0.1" in listed
     page = boss.get(f"/admin/telemetry/lea/{CONSOLE}").text
-    for said in ("1.12.0", "Atmosphère", "Example agent 0.4.0", "1.1.0", "7 h 45 min", "7 h 15 min", "30 min"):
+    for said in (
+        "1.12.0",
+        "Atmosphère",
+        "Example agent 0.4.0",
+        "1.1.0",
+        "7\u00a0h 45\u00a0min",
+        "7\u00a0h 15\u00a0min",
+        "30\u00a0min",
+    ):
         assert said in page, said
     assert "Pocket Radio &lt;b&gt;" in page and "copied by hand" in page and "counted so far" in page
     assert "Zk3vQ0s1T9bXhR7mWc2LpA" not in page
@@ -181,7 +189,7 @@ def test_a_person_sees_what_was_sent_and_stops_it_piece_by_piece(tmp_path: Path)
     _send(tom, system=SYSTEM)
     browser, where = _signed(app), "/account/telemetry"
     page = browser.get(where).text
-    assert "7 h 15 min" in page and "Switch OLED" in page and "Tom" not in page and "/admin/" not in page
+    assert "7\u00a0h 15\u00a0min" in page and "Switch OLED" in page and "Tom" not in page and "/admin/" not in page
 
     done = _post(browser, f"{where}/stop", where, console=CONSOLE, homebrew=SHELF, section="play")
     assert done.headers["location"] == f"{where}?m=telemetry_stopped"
