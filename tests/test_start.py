@@ -63,7 +63,7 @@ def test_what_cannot_be_read_is_not_saved_and_is_said_in_the_step(tmp_path: Path
     client = _admin(_client(tmp_path))
     missing = _add(client, "/nope")
     assert missing.status_code == 400 and _open(missing.text) == "Choose where your games are"
-    assert "cannot find /nope" in missing.text and 'value="/nope"' in missing.text
+    assert f"cannot find {Path('/nope')}" in missing.text and 'value="/nope"' in missing.text
     silent = _add(client, "http://127.0.0.1:9/", kind="tinfoil")
     assert silent.status_code == 400 and "could not read http://127.0.0.1:9/" in silent.text
     assert "ConnectError" not in silent.text
@@ -94,7 +94,11 @@ def test_the_form_of_the_sources_leads_to_the_sources(tmp_path: Path) -> None:
     assert 'name="back" value="start"' not in page.text
     fields = {"csrf": _csrf(page.text), "kind": "folder", "id": "games", "back": "elsewhere"}
     wrong = client.post("/admin/config/sources", data={**fields, "where": "/nope"})
-    assert wrong.status_code == 400 and "cannot find /nope" in wrong.text and "Setup guide</h1>" not in wrong.text
+    assert (
+        wrong.status_code == 400
+        and f"cannot find {Path('/nope')}" in wrong.text
+        and "Setup guide</h1>" not in wrong.text
+    )
     added = client.post("/admin/config/sources", data={**fields, "where": str(tmp_path / "games")})
     assert added.headers["location"].startswith("/admin/sources")  # only the guide is a way back
 
