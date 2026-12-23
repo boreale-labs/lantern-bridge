@@ -1,2 +1,52 @@
+{# What a console shows of the message being written, in the four ways it can, then what is worth knowing before it goes.
+   Drawn by static/console.css, whose measures docs/message-preview.md describes. Asked again as one types (editor.js);
+   the image is drawn there by the script, in each `data-picture`: it was not sent yet. #}
 {% import "_message.html" as show with context %}
-{% if problem %}<p class="dim small">{{ problem }}</p>{% else %}{{ show.content(m, "/admin") }}{{ show.inert(buttons(m)) }}{% endif %}
+{% from "_icons.html" import icon %}
+{% macro picture() %}{% if pictured %}<span class="pic" data-picture>{% if look.draft.image %}<img src="/admin/messages/image/{{ look.draft.image }}" alt="">{% endif %}</span>{% endif %}{% endmacro %}
+{% macro lines(blocks) %}{% for b in blocks %}{% if b.kind == "list" %}<ul>{% for i in b["items"] %}<li>{{ show.runs(i.runs) }}</li>{% endfor %}</ul>{% else %}<p{% if b.kind == "heading" %} class="head"{% endif %}>{{ show.runs(b.runs) }}</p>{% endif %}{% endfor %}{% endmacro %}
+{% macro words_of(headed) %}{% if look.empty %}<p class="ghosted">{{ _("Your message appears here.") }}</p>{% elif look.draft.rich %}{{ lines(look.draft.rich[1:] if headed else look.draft.rich) }}{% else %}<p>{{ look.draft.body }}</p>{% endif %}{% endmacro %}
+{% macro keys(all) %}<span class="keys">{% for key, text in all %}<span><b>{{ key }}</b>{{ text }}</span>{% endfor %}</span>{% endmacro %}
+{% macro pads() %}{% set found = buttons(look.draft) %}{% if found %}<div class="pads">{% for a in found if a.kind != "answer" %}<span class="pad">{{ a.text }}</span>{% endfor %}{% for a in found if a.kind == "answer" %}<span class="asked">{% for c in a.choices %}<span class="pad">{{ c.label }}</span>{% endfor %}</span>{% endfor %}</div>{% endif %}{% endmacro %}
+{% set first = look.title or _("Your message appears here.") %}
+{% set shown = form.display or "brief" %}
+{% set screens = offered.displays or ("list",) %}
+<div class="screens" data-size="{{ look.size }}">
+  {% for view in ("poster", "banner", "brief", "list") if view in screens or view == "list" %}
+  <div class="console {{ view }}" data-view="{{ view }}"{% if view != (shown if shown in screens else "list") %} hidden{% endif %}><div class="screen">
+    {% if view == "poster" %}
+    {{ picture() }}
+    <div class="text{% if not pictured %} wide{% endif %}" dir="auto">
+      <p class="from"><i>{{ name[:1] | upper }}</i>{{ name }}{% if look.draft.author %} · {{ look.draft.author }}{% endif %}</p>
+      {% if look.headed %}<p class="title">{{ show.runs(look.draft.rich[0].runs) }}</p>{% endif %}
+      <div class="words">{{ words_of(look.headed) }}</div>
+      {{ pads() }}
+    </div>
+    <div class="foot"><span class="time">21:42</span>{{ keys((("Y", _("Reduce this server")), ("B", _("Close")), ("A", _("OK")))) }}</div>
+    {% elif view == "list" %}
+    <div class="head-bar"><span class="mark">{{ name[:1] | upper }}</span>{{ name }}<span class="time">21:42</span></div>
+    <div class="bubble{% if look.draft.level == 'important' %} important{% endif %}" dir="auto">
+      <p class="from">{{ _("To everyone") if form.to != "one" else _("Administrators") }}{% if look.draft.author %} · {{ look.draft.author }}{% endif %} · 21:42{% if look.draft.level == "important" %} <b>{{ _("important") }}</b>{% endif %}</p>
+      <div class="words">{{ words_of(false) }}</div>
+      {{ picture() }}
+      {{ pads() }}
+    </div>
+    <div class="foot">{{ keys((("B", _("Back")), ("A", _("OK")))) }}</div>
+    {% else %}
+    <div class="head-bar"><span class="mark pulka"></span>Pulka<span class="time">21:42</span></div>
+    {% if view == "banner" %}
+    <div class="card-in" dir="auto">{{ picture() }}<div class="said"><p class="title">{{ first }}</p><p class="line">{{ name }}{% if look.rest %} · {{ look.rest }}{% endif %}</p></div><span class="pad on">{{ _("See") }}</span><span class="pad">{{ _("Close") }}</span></div>
+    {% else %}
+    <div class="notice" dir="auto"><b>{{ name }}</b><span>{{ first }}</span></div>
+    {% endif %}
+    <p class="next">{{ _("Continue") }}</p><div class="covers"><i></i><i></i><i></i><i></i></div>
+    <div class="foot">{{ keys((("B", _("Back")), ("A", _("OK")))) }}</div>
+    {% endif %}
+  </div></div>
+  {% endfor %}
+</div>
+<ul class="checks" data-checks>
+  {% for c in look.checks %}<li class="is-{{ c.level }}"{% if c.field %} data-field="{{ c.field }}"{% endif %}>{{ icon({"todo": "todo", "warn": "warn", "ok": "check"}[c.level], 20) }}<span><b>{{ _(c.text, name=c.name) if c.name else _(c.text) }}</b>{% if c.more %} {{ _(c.more) }}{% endif %}</span></li>{% endfor %}
+  {% if barred %}<li class="is-warn">{{ icon("warn", 20) }}<span><b>{{ _("Cannot read messages yet: {names}", names=barred | join(", ")) }}</b> <a href="/admin/messages#rights">{{ _("Give the right") }}</a></span></li>{% endif %}
+  {% if frozen %}<li class="is-warn">{{ icon("warn", 20) }}<span><b>{{ _("Frozen: {names}", names=frozen | join(", ")) }}</b> {{ _("They read it once you thaw them.") }}</span></li>{% endif %}
+</ul>

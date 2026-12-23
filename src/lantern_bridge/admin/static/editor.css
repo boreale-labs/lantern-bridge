@@ -1,0 +1,138 @@
+/* The form that writes a message (templates/message_new.html, _editor.html, conversation.html). The script adds what
+   needs it: what only makes sense without is in [data-plain], what only makes sense with is `hidden` at first. */
+.app:has(.compose) main{max-width:96rem}
+.hush{position:absolute;width:1px;height:1px;margin:-1px;padding:0;min-height:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.compose{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem 1.25rem;align-items:start}
+.compose [hidden],.reply [hidden]{display:none!important}
+.compose .card{margin:0;overflow:visible}
+.compose h2{margin:0 0 .8rem}
+.compose h3{font:600 .95rem var(--body);letter-spacing:0;margin:0 0 .5rem}
+.writing,.seeing{display:grid;gap:1rem;min-width:0}
+.part{margin-top:1.4rem}
+.under{margin:.5rem 0 0;font-size:.875rem;line-height:1.5;color:var(--mist)}
+.fault{display:flex;gap:.45rem;align-items:start;margin:.5rem 0 0;font-size:.9rem;color:var(--danger)}.fault .i{margin-top:.15rem}
+.compose [aria-invalid="true"],.editor:has([aria-invalid="true"]){border-color:var(--danger)}
+.compose label{font-size:.9rem}
+.compose details.more>summary{display:inline-flex;align-items:center;min-height:32px;cursor:pointer;color:var(--mist)}
+
+/* one choice among a few: a row of buttons that wraps, and says which one is taken by more than its colour */
+.seg{display:inline-flex;flex-wrap:wrap;gap:.25rem;max-width:100%;padding:.25rem;border:1px solid var(--line);border-radius:14px}
+.seg label{position:relative;display:flex}
+.seg input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;cursor:pointer}
+.seg :is(span,button){display:flex;align-items:center;justify-content:center;min-height:38px;padding:.3rem .95rem;border:1px solid transparent;border-radius:10px;background:none;color:var(--mist);font:500 .95rem/1.25 var(--body);text-align:center}
+.seg label:hover span,.seg button:hover{color:var(--snow);box-shadow:none}
+.seg :is(input:checked+span,[aria-pressed="true"]){background:var(--snow);border-color:var(--snow);color:var(--abyss);font-weight:600}
+.seg input:focus-visible+span{outline:2px solid var(--aurora);outline-offset:2px}
+.seg input:disabled{cursor:not-allowed}.seg input:disabled+span{color:var(--dusk);opacity:.7}
+.seg.small{padding:.15rem;border-radius:12px}.seg.small button{min-height:32px;padding:.1rem .7rem;font-size:.875rem}
+
+.aim{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1.1rem}.aim a{display:inline-flex;align-items:center;min-height:32px}
+.for-one{margin-top:.8rem;max-width:24rem}
+.compose:has([name=to][value=one]:checked) .for-everyone,.compose:not(:has([name=to][value=one]:checked)) .for-one{display:none}
+
+/* the text, written as it will look */
+.editor{border:1px solid var(--line);border-radius:14px;background:rgb(11 20 36 / .8);overflow:clip}
+:root[data-theme="light"] .editor{background:#fff}
+.editor:focus-within{border-color:var(--aurora)}
+.format{display:flex;flex-wrap:wrap;gap:.15rem;padding:.3rem;border-bottom:1px solid var(--line)}
+.format button,.tool{gap:.45rem;min-width:44px;min-height:44px;padding:0 .7rem;border:1px solid transparent;border-radius:10px;background:none;color:var(--mist);font-weight:500}
+.format button .i,.tool .i{margin:0}
+.format button:hover:not([aria-disabled="true"]),.tool:hover{color:var(--snow);background:var(--hover);box-shadow:none}
+.format button[aria-pressed="true"]{color:var(--aurora);background:var(--tint);border-color:var(--aurora)}
+.format button[aria-disabled="true"]{color:var(--dusk);opacity:.55;cursor:default}
+.format button:focus-visible{outline-offset:-2px}
+.format strong{font:700 1.05rem/1 var(--display)}
+.format .push{flex:1}
+.tool{flex:none;width:44px;padding:0;border-color:var(--line)}
+.editor :is(input.title,textarea){display:block;border:0;border-radius:0;background:none;padding:.9rem 1rem;outline:0}
+.editor input.title{padding-bottom:.2rem;font:600 1.35rem/1.3 var(--display)}
+.editor textarea{resize:vertical;min-height:7rem}
+.editor .under{padding:0 1rem .7rem;margin:0}
+.box{min-height:11rem;max-height:min(60vh,34rem);overflow-y:auto;padding:.8rem 1rem 1.1rem;outline:0;font-size:1.05rem;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text}
+.reply .box{min-height:6.5rem}
+.box>:first-child{margin-top:0}
+.box :is(p,div){margin:0 0 .7rem}
+.box h3{font:600 1.2rem/1.35 var(--display);letter-spacing:-.01em;margin:1.1rem 0 .4rem}
+.box ul{list-style:disc;margin:0 0 .7rem;padding-inline-start:1.5rem}.box li{margin:.15rem 0}.box li::marker{color:var(--aurora)}
+.box :is(span,font){font:inherit!important;color:inherit!important;background:none!important}
+.box.empty::before{content:attr(data-placeholder);float:inline-start;height:0;color:var(--dusk);pointer-events:none}
+.tally{display:flex;justify-content:flex-end;min-height:1.4rem}.tally .under{margin:.3rem 0 0;font-variant-numeric:tabular-nums}
+.tally .near{color:var(--warn)}.tally .over{color:var(--danger);font-weight:600}
+
+.drop{width:100%;justify-content:flex-start;gap:.9rem;padding:.9rem 1.1rem;border:1.5px dashed var(--line);background:none;color:var(--snow);text-align:start}
+.drop .i{margin:0;color:var(--aurora)}.drop small{display:block;font-weight:400;font-size:.875rem;color:var(--mist)}
+.drop:hover,.over-it .drop{border-color:var(--aurora);box-shadow:none;background:var(--tint)}
+.picked{display:grid;gap:.6rem}
+.picked :is(img,canvas){display:block;max-width:20rem;max-height:14rem;width:auto;height:auto;border:1px solid var(--line);border-radius:12px}
+@media (max-width:26rem){.picked :is(img,canvas){max-width:100%}}
+.acts{display:flex;flex-wrap:wrap;gap:.5rem}
+
+.btn{display:grid;gap:.7rem;padding:.8rem;margin-bottom:.7rem;border:1px solid var(--line);border-radius:14px}
+.does{display:flex;align-items:center;gap:.4rem;margin-bottom:-.2rem}.does span{flex:1;font-weight:500}
+/* what a kind of button asks for, and nothing else, even without the script */
+.btn:not(:has(>select>[value="open_screen"]:checked))>[data-for="open_screen"],
+.btn:not(:has(>select>[value="answer"]:checked))>[data-for="answer"],
+.btn:not(:has(>select>[value="open_title"]:checked))>[data-for="open_title"],
+.btn:not(:has(>select>[value="get_title"]:checked))>[data-for="get_title"],
+.btn:not(:has(>select>[value="open_homebrew"]:checked))>[data-for="open_homebrew"],
+.btn:not(:has(>select>[value="link"]:checked))>[data-for="link"]{display:none}
+.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin:0;padding:0;border:0;min-width:0}
+.choices legend{padding:0;margin:0 0 .3rem;font-size:.9rem;color:var(--mist)}
+.finder{position:relative;display:block}
+.found{position:absolute;inset:calc(100% + .3rem) 0 auto;z-index:4;max-height:17rem;overflow-y:auto;margin:0;padding:.3rem;list-style:none;border:1px solid var(--line);border-radius:12px;background:var(--night);box-shadow:0 18px 40px -16px rgb(0 0 0 / .6);color:var(--snow);font-size:1rem}
+.found li{display:flex;align-items:center;min-height:44px;padding:.3rem .7rem;border-radius:8px;cursor:pointer;overflow-wrap:anywhere}
+.found li:hover{background:var(--hover)}.found [aria-selected="true"]{background:var(--tint);color:var(--aurora)}
+.found .none{color:var(--mist);cursor:default}
+
+.ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}
+.way{position:relative;display:flex;align-items:center;gap:.7rem;padding:.75rem;border:1px solid var(--line);border-radius:14px;color:var(--snow);cursor:pointer}
+.way input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;cursor:pointer}
+.way>span{min-width:0;overflow-wrap:break-word;hyphens:auto;hyphenate-limit-chars:14 5 5}
+.way svg{flex:none;width:52px;height:30px;color:var(--dusk)}
+.way .edge{fill:none;stroke:currentColor;stroke-width:1.5}.way .soft{fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;opacity:.55}.way .full{fill:currentColor}
+.way b{display:block;font:600 .95rem/1.3 var(--body)}.way small{display:block;font-size:.85rem;line-height:1.35;color:var(--mist)}
+.way:hover{border-color:var(--mist)}
+.way:has(:checked){border-color:var(--aurora);box-shadow:inset 0 0 0 1px var(--aurora);background:var(--tint)}.way:has(:checked) svg{color:var(--aurora)}
+.way:has(:focus-visible){outline:2px solid var(--aurora);outline-offset:3px}
+.way:has(:disabled){cursor:not-allowed;color:var(--dusk);border-style:dashed}.way:has(:disabled) small{color:var(--dusk)}.way input:disabled{cursor:not-allowed}
+.compose:has([name=level][value=quiet]:checked) :is(.is-info,.is-important).under,.compose:has([name=level][value=info]:checked) :is(.is-quiet,.is-important).under,.compose:has([name=level][value=important]:checked) :is(.is-info,.is-quiet).under{display:none}
+.compose:not(:has([name=display]:is([value=banner],[value=poster]):checked)) .for-ended{display:none}
+.sign{max-width:24rem}
+
+.over{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-bottom:.7rem}.over h2{flex:1;margin:0}
+.seen-as{margin:0 0 .8rem}
+.seen-as button{min-height:36px;padding:.2rem .85rem;border:1px solid var(--line);border-radius:999px;background:none;color:var(--mist);font-size:.9rem;font-weight:500}
+.seen-as button:hover{border-color:var(--mist);color:var(--snow);box-shadow:none}
+.seen-as [aria-pressed="true"]{background:var(--snow);color:var(--abyss);border-color:var(--snow);font-weight:600}
+.checks{display:grid;gap:.6rem;margin:.9rem 0 0;padding:0;list-style:none;font-size:.95rem;line-height:1.45}
+.checks li{display:flex;gap:.6rem;align-items:start}.checks .i{margin-top:.1rem}.checks span{min-width:0;overflow-wrap:anywhere;color:var(--mist)}.checks b{color:var(--snow);font-weight:600}
+.checks a{display:inline-block;padding:.15rem 0}
+.is-ok .i{color:var(--aurora)}.is-warn .i{color:var(--warn)}.is-todo .i{color:var(--ice)}
+dialog.larger{width:min(96vw,80rem,calc((100dvh - 15rem)*16/9 + 2.6rem));min-width:min(96vw,34rem);max-width:none;max-height:96dvh;overflow-y:auto;padding:0;border:0;border-radius:var(--radius);background:var(--night);color:var(--snow)}
+dialog.larger::backdrop{background:rgb(4 8 16 / .75)}
+dialog.larger .card{margin:0;background:none}
+.try{display:flex;flex-wrap:wrap;gap:.7rem;align-items:end}.try label{flex:1 1 11rem}
+
+.sendbar{position:sticky;bottom:var(--below);z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:.6rem .9rem;padding:.8rem 1.1rem;border:1px solid var(--line);border-radius:var(--radius);background:var(--night)}
+.sendbar .kept{margin:0 auto 0 0;font-size:.9rem;color:var(--mist)}.sendbar .link{font-size:.9rem}
+.reply .ends{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.6rem;margin-top:.8rem}.reply .ends .ghost{margin-inline-end:auto}
+
+@media (min-width:75rem){
+  .compose{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+  .seeing{position:sticky;top:calc(var(--above) + 1rem)}
+  .sendbar{grid-column:1/-1}.sendbar [data-see]{display:none}
+}
+@media (max-width:40rem){
+  .ways{grid-template-columns:minmax(0,1fr)}
+  .compose .card{padding:1rem}
+  .seen-as{gap:.35rem}.seen-as button{padding-inline:.7rem}
+  .format span:not(.push){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .sendbar{margin-inline:-1rem;padding:.6rem 1rem;border-width:1px 0 0;border-radius:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:.4rem .6rem}
+  .sendbar .kept{grid-column:1/-1;grid-row:1;align-self:center}.sendbar .link{grid-column:2;grid-row:1;justify-self:end}.sendbar :is([data-see],[data-send]){grid-row:2;padding-inline:.9rem}.sendbar .kept:empty{display:none}
+  .reply .ends button{flex:1 1 100%}
+}
+@media (forced-colors:active){
+  .seg input:checked+span,.seg [aria-pressed="true"],.seen-as [aria-pressed="true"],.format [aria-pressed="true"],.way:has(:checked),.found [aria-selected="true"]{outline:3px solid Highlight;outline-offset:-3px}
+  .editor,.way,.btn,.sendbar,.seg{border-color:CanvasText}
+}
+@media (prefers-contrast:more){.editor,.way,.btn,.seg,.drop{border-color:var(--mist)}}

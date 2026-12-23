@@ -318,20 +318,28 @@ def test_a_message_is_tried_on_ones_own_account_before_it_goes_to_everyone(tmp_p
     app = _bridge(tmp_path)
     (lea, tom) = _people(app, "lea", "tom")
     boss = _operator(app)
-    page = boss.get("/admin/messages").text
+    page = boss.get("/admin/messages/new").text
     assert "Send it to me first" in page and "<option>zoe" not in page and not re.search(r"<option selected>", page)
-    form = {"title": "Kart", "body": "On **Friday**?", "action1": "answer", "action1_answer": "Yes / No"}
+    form = {
+        "title": "Kart",
+        "body": "On **Friday**?",
+        "action1": "answer",
+        "action1_answer1": "Yes",
+        "action1_answer2": "No",
+    }
     for name in ("", "zoe", "nobody"):
-        refused = _post(boss, "/admin/messages", "/admin/messages", **form, **{"try": "1"}, try_on=name)
+        refused = _post(boss, "/admin/messages/new", "/admin/messages/new", **form, **{"try": "1"}, try_on=name)
         assert refused.status_code == 400 and "Choose your account" in refused.text
-    wrong = _post(boss, "/admin/messages", "/admin/messages", body="x", display="poster", **{"try": "1"}, try_on="lea")
+    wrong = _post(
+        boss, "/admin/messages/new", "/admin/messages/new", body="x", display="poster", **{"try": "1"}, try_on="lea"
+    )
     assert wrong.status_code == 400 and "needs an end" in wrong.text
-    tried = _post(boss, "/admin/messages", "/admin/messages", **form, **{"try": "1"}, try_on="lea")
+    tried = _post(boss, "/admin/messages/new", "/admin/messages/new", **form, **{"try": "1"}, try_on="lea")
     assert tried.status_code == 200 and "Sent to lea alone" in tried.text
-    assert 'value="Yes / No"' in tried.text and "On **Friday**?" in tried.text  # as it was, for everyone
+    assert 'value="Yes"' in tried.text and "On **Friday**?" in tried.text  # as it was, for everyone
     assert lea.get(f"{API}/messages").json()["items"][0]["actions"][0]["kind"] == "answer"
     assert tom.get(f"{API}/messages").json()["items"] == []
     assert _events(app, "message_sent") == [("lea", "a trial", "boss")]
-    assert re.search(r"<option selected>lea", boss.get("/admin/messages").text)  # this browser remembers it
-    assert _post(boss, "/admin/messages", "/admin/messages", **form).status_code == 303
+    assert re.search(r"<option selected>lea", boss.get("/admin/messages/new").text)  # this browser remembers it
+    assert _post(boss, "/admin/messages/new", "/admin/messages/new", **form).status_code == 303
     assert len(tom.get(f"{API}/messages").json()["items"]) == 1

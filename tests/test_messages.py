@@ -148,7 +148,9 @@ def test_a_conversation_is_settled_without_an_answer_until_the_person_writes_aga
 def test_an_announcement_reaches_the_accounts_of_today(tmp_path: Path) -> None:
     app = _bridge(tmp_path)
     boss, lea = _operator(app), _console(app)
-    done = _post(boss, "/admin/messages", "/admin/messages", body="Maintenance tonight", days="1", important="on")
+    done = _post(
+        boss, "/admin/messages/new", "/admin/messages/new", body="Maintenance tonight", days="1", level="important"
+    )
     assert done.status_code == 303
     assert _events(app, "message_sent") == [("", "to everyone", "boss")]
     first = lea.get(f"{API}/messages").json()["items"][0]
@@ -163,8 +165,8 @@ def test_an_announcement_reaches_the_accounts_of_today(tmp_path: Path) -> None:
 def test_what_an_operator_writes_is_checked_and_given_back(tmp_path: Path, fields: dict[str, str]) -> None:
     app = _bridge(tmp_path)
     boss = _operator(app)
-    for path in ("/admin/messages", "/admin/messages/with/lea"):
-        refused = _post(boss, path, "/admin/messages", **fields)
+    for path in ("/admin/messages/new", "/admin/messages/with/lea"):
+        refused = _post(boss, path, path, **fields)
         assert refused.status_code == 400 and 'role="alert"' in refused.text
         assert fields["body"] in refused.text
     assert app.state.runtime.messages.every() == []
@@ -288,7 +290,7 @@ def test_off_the_feature_is_absent_and_what_was_written_stays(tmp_path: Path) ->
     assert console.get("/.well-known/lantern").json()["features"]["messages"] == 0
     assert console.get(f"{API}/messages").status_code == 404
     assert "Messages are off." in boss.get("/admin/messages").text
-    assert _post(boss, "/admin/messages", "/admin/config", body="Hello").status_code == 409
+    assert _post(boss, "/admin/messages/new", "/admin/config", body="Hello").status_code == 409
     assert boss.get("/admin/messages/with/lea").status_code == 404
     assert lea.get("/account/messages").status_code == 404 and "/account/messages" not in lea.get("/account").text
     assert [m.body for m in app.state.accounts.messages.every()] == ["Kept"]

@@ -114,7 +114,19 @@ def test_it_reaches_those_that_come_later_and_nobody_twice(tmp_path: Path) -> No
     assert _events(app, "message_sent")[0][:2] == ("", "to consoles that came to be chosen, accounts: 1")
     page = boss.get(SENT).text
     assert "Accounts it reached so far: 2" in _words(page) and page.count("#whole") == 1
-    assert "Still going on: 1" in boss.get("/admin/messages").text
+    listed = boss.get("/admin/messages").text
+    assert "Still going on: 1" in listed
+    assert "Nobody has written yet." in listed  # what goes to many is no conversation
+
+
+def test_it_is_tried_on_ones_own_account_before_the_consoles(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    people = _people(app, lea="22.1.0", tom="23.0.1")
+    boss = _operator(app)
+    tried = boss.post(WHERE, data=_form(_drawn(boss, ASKED), body="Hello", **{"try": "1"}, try_on="tom"))
+    assert tried.status_code == 200 and "Sent to tom alone" in tried.text and 'name="mark"' in tried.text
+    assert [len(_got(p)) for p in people.values()] == [0, 1]
+    assert "targeted" not in _got(people["tom"])[0]
 
 
 def test_it_stays_once_when_the_first_message_is_erased(tmp_path: Path) -> None:

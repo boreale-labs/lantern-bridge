@@ -179,7 +179,9 @@ def rich_message(app) -> None:  # type: ignore[no-untyped-def]
         "action1": "open_screen",
         "action1_open_screen": "updates",
         "action2": "answer",
-        "action2_answer": "Done / Later / I need help",
+        "action2_answer1": "Done",
+        "action2_answer2": "Later",
+        "action2_answer3": "I need help",
     }
     draft = composer.compose(form, pages.lantern.message_parts, pages.shelf())
     sent = pages.lantern.write_message(**draft, everyone=True)

@@ -373,12 +373,16 @@ primeira leitura e pelo primeiro pareamento. Depois:
   os gestores e os operadores somente leitura, não. Cada conta vê apenas a
   sua.
 - **Mais do que texto.** Uma mensagem pode ter um título, palavras em negrito,
-  listas, uma imagem e uma prioridade, e aparecer como uma linha, uma faixa ou
-  um cartaz. Até três botões abrem um jogo, uma atualização, um homebrew, uma
-  tela do aplicativo ou um link, ou fazem uma pergunta: *Mensagens* então
-  conta as respostas e diz quem as deu. Uma prévia mostra o resultado antes do
-  envio. Um aplicativo que não sabe mostrar tudo isso mostra o texto. `rich =
-  false` em `[messages]` desativa isso.
+  listas, uma imagem e uma prioridade, e aparecer na lista, como notificação,
+  como banner ou em tela cheia. Até três botões abrem um jogo, uma atualização,
+  um homebrew, uma tela do aplicativo ou um link, ou fazem uma pergunta:
+  *Mensagens* então conta as respostas e diz quem as deu. Uma prévia mostra o
+  resultado antes do envio. Um aplicativo que não sabe mostrar tudo isso mostra
+  o texto. `rich = false` em `[messages]` desativa isso.
+- **O editor.** *Nova mensagem* mostra o texto como ele vai ficar (dá para colar
+  de outro lugar, e desfazer), com a tela do console ao lado, escura ou clara, e
+  o que falta antes do envio. Uma mensagem ainda não enviada fica neste
+  navegador até você a enviar, apagar ou sair.
 - **Testar primeiro.** *Enviar para mim primeiro* entrega a mensagem à conta que
   você escolher, e a mais ninguém. Quando alguém responde a uma pergunta, as
   notificações e os alertas do dispositivo avisam, nunca dizendo o que foi

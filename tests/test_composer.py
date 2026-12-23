@@ -14,13 +14,15 @@ import zipfile
 import zlib
 from io import BytesIO
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from fastapi.testclient import TestClient
 from lantern.messages import plain_rich
 from lantern.models import RatingCap
+from lantern.server.message_parts import MessageParts
 
+from lantern_bridge import composer
 from lantern_bridge.admin import presets
 from lantern_bridge.composer import blocks
 from lantern_bridge.config import ConfigError, Messages, parse_messages, parse_text
@@ -51,7 +53,7 @@ def _stocked(tmp_path: Path, **settings: Any) -> Any:
 
 
 def _announce(boss: TestClient, **fields: str) -> Any:
-    return _post(boss, "/admin/messages", "/admin/messages", **fields)
+    return _post(boss, "/admin/messages/new", "/admin/messages/new", **fields)
 
 
 def _first(console: TestClient) -> dict[str, Any]:
@@ -103,10 +105,15 @@ def test_off_the_form_is_a_text_and_nothing_more_is_taken(tmp_path: Path) -> Non
         for k in console.get("/.well-known/lantern").json()["limits"]
         if k.startswith("message_") and k not in ("message_size", "message_days")
     ]
-    page = boss.get("/admin/messages").text
-    assert 'name="important"' in page and "data-composer" not in page and 'name="action1"' not in page
+    page = boss.get("/admin/messages/new").text
+    assert (
+        'value="important"' in page
+        and "data-rich" not in page
+        and 'name="display"' not in page
+        and 'name="action1"' not in page
+    )
     fields = {"title": "T", "display": "poster", "action1": "open_screen", "action1_open_screen": "updates"}
-    assert _announce(boss, body="**Plain**", important="on", image="0" * 64, **fields).status_code == 303
+    assert _announce(boss, body="**Plain**", level="important", image="0" * 64, **fields).status_code == 303
     got = _first(console)
     assert got["body"] == "**Plain**" and got["level"] == "important"
     assert not {"rich", "display", "image", "actions"} & set(got)
@@ -147,7 +154,8 @@ def test_an_announcement_with_everything_reaches_a_console(tmp_path: Path) -> No
         action1="get_title",
         action1_get_title="Moss Garden, update [0100abcd00020800]",
         action2="answer",
-        action2_answer="Done / Later",
+        action2_answer1="Done",
+        action2_answer3="Later",
         action3="link",
         action3_link="https://example.org/notes",
         action3_label="The notes",
@@ -189,10 +197,13 @@ def test_a_plain_answer_stays_a_plain_text(tmp_path: Path) -> None:
         ({"level": "urgent"}, "a priority"),
         ({"action1": "run"}, "a button from the list"),
         ({"action1": "open_screen", "action1_open_screen": "shell"}, "a screen"),
-        ({"action1": "answer", "action1_answer": "Only one"}, "2 to 4"),
-        ({"action1": "answer", "action1_answer": "A / A"}, "2 to 4"),
-        ({"action1": "answer", "action1_answer": f"A / {'b' * 81}"}, "too long"),
-        ({"action1": "answer", "action1_answer": "A/B", "action2": "answer", "action2_answer": "C/D"}, "one answer"),
+        ({"action1": "answer", "action1_answer1": "Only one"}, "at least two different"),
+        ({"action1": "answer", "action1_answer1": "A", "action1_answer2": "A"}, "at least two different"),
+        ({"action1": "answer", "action1_answer1": "A", "action1_answer2": "b" * 81}, "too long"),
+        (
+            {f"action{n}": "answer" for n in (1, 2)} | {f"action{n}_answer{k}": f"{k}" for n in (1, 2) for k in (1, 2)},
+            "one question",
+        ),
         ({"action1": "link", "action1_link": "http://example.org"}, "https://"),
         ({"action1": "link", "action1_link": "https://me:word@example.org"}, "https://"),
         ({"action1": "open_title", "action1_open_title": "0100000000001000"}, "a game this server offers"),
@@ -218,10 +229,10 @@ def test_a_form_that_is_not_right_is_given_back_with_why(tmp_path: Path, fields:
 def test_a_form_given_back_keeps_its_image_and_its_buttons(tmp_path: Path) -> None:
     app = _bridge(tmp_path)
     boss, console = _operator(app), _console(app)
-    asked = {"action2": "answer", "action2_answer": "Yes / No"}
+    asked = {"action2": "answer", "action2_answer1": "Yes", "action2_answer2": "No"}
     refused = _announce(boss, body="Look", display="poster", image_data=base64.b64encode(_png()).decode(), **asked)
     sha256 = re.search(r'name="image" value="([0-9a-f]{64})"', refused.text)
-    assert sha256 and 'value="Yes / No"' in refused.text
+    assert sha256 and 'value="Yes"' in refused.text and 'value="No"' in refused.text
     assert re.search(r'value="poster" checked', refused.text)
     assert _announce(boss, body="Look", display="poster", days="1", image=sha256[1], **asked).status_code == 303
     assert _first(console)["image"]["sha256"] == sha256[1]
@@ -232,8 +243,8 @@ def test_a_form_given_back_keeps_its_image_and_its_buttons(tmp_path: Path) -> No
 def test_only_the_forms_of_messages_take_a_large_body(tmp_path: Path) -> None:
     app = _bridge(tmp_path)
     boss = _operator(app)
-    for path in ("/admin/messages/rights", "/admin/messages/preview"):
-        assert _post(boss, path, "/admin/messages", image_data="A" * 9000).status_code == 403
+    assert _post(boss, "/admin/messages/rights", "/admin/messages/new", image_data="A" * 9000).status_code == 403
+    assert _post(boss, "/admin/messages/preview", "/admin/messages/new", body="é" * 9000).status_code == 200
 
 
 def test_the_preview_reads_the_marks_and_keeps_nothing(tmp_path: Path) -> None:
@@ -242,13 +253,13 @@ def test_the_preview_reads_the_marks_and_keeps_nothing(tmp_path: Path) -> None:
     shown = _post(
         boss,
         "/admin/messages/preview",
-        "/admin/messages",
+        "/admin/messages/new",
         body="**<b>x</b>**",
         action1="open_screen",
         action1_open_screen="updates",
     ).text
     assert "<strong>&lt;b&gt;x&lt;/b&gt;</strong>" in shown and "See the updates" in shown and "<html" not in shown
-    said = _post(boss, "/admin/messages/preview", "/admin/messages", body="x", action1="link").text
+    said = _post(boss, "/admin/messages/preview", "/admin/messages/new", body="x", action1="link").text
     assert "https://" in said
     assert app.state.runtime.messages.every() == []
 
@@ -385,3 +396,51 @@ def test_the_copy_of_an_account_holds_the_whole_message(tmp_path: Path) -> None:
     assert message["answer"] == "c2" and message["display"] == "brief"
     assert message["rich"][0]["runs"][1]["bold"] and len(message["actions"]) == 3
     assert _events(app, "message_sent") == []  # an answer is another line of the journal
+
+
+# -- the visual editor --------------------------------------------------------------------------
+
+
+def test_a_sign_typed_for_what_it_is_stays_a_sign() -> None:
+    typed = {"escaped": "1", "body": "\\# five \\*\\*stars\\*\\*\n\n- a \\\\ b\n- **c \\* d**"}
+    found = composer.read_blocks(composer.typed_text(typed))
+    assert found[0] == {"kind": "paragraph", "runs": [{"text": "# five **stars**"}]}
+    assert [i["runs"] for i in found[1]["items"]] == [[{"text": "a \\ b"}], [{"text": "c * d", "bold": True}]]
+    assert composer.typed_text({"body": "a \\* b"}) == "a \\* b"  # typed without the editor, a backslash is one
+    plain = composer.compose({**typed, "body": "2 \\* 3"}, MessageParts(), cast("composer.Shelf", None))
+    assert plain["body"] == "2 * 3" and "rich" not in plain
+
+
+def test_all_that_is_missing_is_said_at_once_and_the_rest_is_still_shown(tmp_path: Path) -> None:
+    boss = _operator(_stocked(tmp_path))
+
+    def look(**fields: str) -> str:
+        return str(_post(boss, "/admin/messages/preview", "/admin/messages/new", **fields).text)
+
+    shown = look(body="Kart **night**", display="banner", action1="link", action2="answer", to="one")
+    assert re.findall(r'class="is-todo" data-field="(\w+)"', shown) == ["user", "days", "action1", "action2"]
+    assert "<strong>night</strong>" in shown and "Ready to send" not in shown
+    assert re.search(r'data-view="banner">', shown) and re.search(r'data-view="list" hidden>', shown)
+    fine = look(body="Hello", display="poster", days="1", action1="get_title", action1_get_title=f"[{GAME}]")
+    assert "Ready to send" in fine and "each person&#39;s agreement" in fine and "Get Moss Garden" in fine
+    assert "is-todo" not in fine and "People have to scroll" in look(body="long " * 120, display="poster", days="1")
+    assert 'data-field="body"' in look(body="é" * 3000) and 'data-size="6000"' in look(body="é" * 3000)
+    assert "Write a title or a text first." in look()
+
+
+def test_the_editor_opens_for_a_person_and_goes_on_with_an_answer(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    boss, console = _operator(app), _console(app)
+    page = boss.get("/admin/messages/new?to=lea").text
+    assert "Send to lea" in page and 'data-draft="with:lea"' in page and "data-given" not in page
+    assert 'data-draft="new"' in boss.get("/admin/messages/new?to=nobody").text
+    begun = {"to": "one", "user": "lea", "body": "**Hi**"}
+    opened = _post(boss, "/admin/messages/new", "/admin/messages/with/lea", open="1", **begun)
+    assert opened.status_code == 200 and "<p><strong>Hi</strong></p></template>" in opened.text
+    assert app.state.runtime.messages.every() == []
+    nobody = _post(boss, "/admin/messages/new", "/admin/messages/new", **{**begun, "user": "nobody"})
+    assert nobody.status_code == 400 and "Choose who receives it." in nobody.text
+    sent = _post(boss, "/admin/messages/new", "/admin/messages/new", **begun)
+    assert sent.headers["location"].endswith("/admin/messages/with/lea?m=message_sent")
+    assert _first(console)["body"] == "Hi"
+    assert boss.post("/admin/messages", data={"body": "x"}).status_code == 405

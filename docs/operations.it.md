@@ -391,12 +391,16 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   conversazioni; i gestori e gli operatori in sola lettura no. Ogni account
   vede solo la propria.
 - **Oltre al testo.** Un messaggio può avere un titolo, parole in grassetto,
-  elenchi, un'immagine e una priorità, e apparire come una riga, un banner o
-  una locandina. Fino a tre pulsanti aprono un gioco, un aggiornamento, un
-  homebrew, una schermata dell'app o un link, oppure pongono una domanda:
-  *Messaggi* conta allora le risposte e dice chi le ha date. Un'anteprima
-  mostra il risultato prima dell'invio. Un'app che non sa mostrare tutto
-  questo mostra il testo. `rich = false` in `[messages]` lo disattiva.
+  elenchi, un'immagine e una priorità, e apparire nell'elenco, come notifica,
+  come banner o a schermo intero. Fino a tre pulsanti aprono un gioco, un
+  aggiornamento, un homebrew, una schermata dell'app o un link, oppure pongono
+  una domanda: *Messaggi* conta allora le risposte e dice chi le ha date.
+  Un'anteprima mostra il risultato prima dell'invio. Un'app che non sa mostrare
+  tutto questo mostra il testo. `rich = false` in `[messages]` lo disattiva.
+- **L'editor.** *Nuovo messaggio* mostra il testo come apparirà (si può
+  incollare da altrove, e annullare), con accanto lo schermo della console,
+  scuro o chiaro, e ciò che manca prima dell'invio. Un messaggio non ancora
+  inviato resta in questo browser finché non lo invia, lo cancella o esce.
 - **Provare prima.** *Invialo prima a me* consegna il messaggio all'account che
   sceglie, e a nessun altro. Quando qualcuno risponde a una domanda, le
   notifiche e gli avvisi del dispositivo lo dicono, mai che cosa ha risposto.
