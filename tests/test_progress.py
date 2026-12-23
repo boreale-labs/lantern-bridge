@@ -100,9 +100,9 @@ def test_a_running_conversion_shows_how_far_it_is_and_how_long_is_left(
     time.sleep(0.6)  # long enough for a first estimate of the time left
     assert job.eta(time.time()) is not None and job.speed(time.time()) > 0
     tasks = client.get("/admin/tasks?fragment=1").text
-    assert "<progress" in tasks and "50 %" in tasks and "left" in tasks and "Compressing" in tasks
+    assert "<progress" in tasks and "50%" in tasks and "left" in tasks and "Compressing" in tasks
     assert "Conversions" in client.get("/admin/activity").text
-    assert "50 %" in client.get("/admin/activity?fragment=now").text
+    assert "50%" in client.get("/admin/activity?fragment=now").text
     finished = _wait(runtime.compressor)
     assert finished.progress == 1.0
     page = client.get("/admin/tasks").text

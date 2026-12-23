@@ -28,7 +28,7 @@
   <form method="post" action="/admin/accounts/{{ account.name }}/access" class="row">
     <input type="hidden" name="csrf" value="{{ session.csrf }}">
     <button name="do" value="link" class="ghost">{{ _("Make a link") }}</button>
-    {% if access.any or access.link %}<button name="do" value="remove" class="danger" data-confirm="{{ _('Take the access to its own pages away? Its devices stay paired.') }}">{{ _("Remove the access") }}</button>{% endif %}
+    {% if access.any or access.link %}<button name="do" value="remove" class="danger" data-confirm="{{ _('Close their own pages? They can no longer sign in to them. Their devices stay paired.') }}">{{ _("Close their pages") }}</button>{% endif %}
   </form>
   <p class="dim small">{{ _("A new link also serves when the password is forgotten.") }}</p>
 </section>
@@ -46,7 +46,7 @@
     <input type="hidden" name="csrf" value="{{ session.csrf }}">
     <div class="form-grid">
       <label>{{ _("AeroFoil user") }} <input name="user" maxlength="128" autocomplete="off" required></label>
-      <label>{{ _("Variable holding its password") }} <input name="password_env" maxlength="128" placeholder="AEROFOIL_{{ account.name | upper }}" autocomplete="off" required pattern="[A-Za-z_][A-Za-z0-9_]*"></label>
+      <label>{{ _("Environment variable with the password") }} <input name="password_env" maxlength="128" placeholder="AEROFOIL_{{ account.name | upper }}" autocomplete="off" required pattern="[A-Za-z_][A-Za-z0-9_]*"></label>
     </div>
     <button class="ghost">{{ _("Tie") }}</button>
   </form>

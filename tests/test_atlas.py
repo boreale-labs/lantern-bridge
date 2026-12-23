@@ -225,7 +225,7 @@ def test_atlas_fills_the_sheet_of_a_title_the_sources_say_nothing_of(tmp_path: P
     assert sheet.atlas == "Q123456" and sheet.release == "2017-10-27"
     assert sheet.players is not None and (sheet.players.min, sheet.players.max, sheet.players.online) == (1, None, True)
     page = client.get(f"/admin/library/{QUEST}")
-    assert "From Atlas" in page.text and "Aurora" in page.text and "90 %" in page.text and "single-player" in page.text
+    assert "From Atlas" in page.text and "Aurora" in page.text and "90%" in page.text and "single-player" in page.text
     assert (
         "2017-10-27" in page.text and "Third person" in page.text and "89 / 100" in page.text and "Q123456" in page.text
     )

@@ -8,7 +8,7 @@
   <tbody>
   <tr><th scope="row">{{ _("Account") }}</th><td>{% if account %}<a href="/admin/accounts/{{ account.name }}">{{ account.name }}</a>{% else %}{{ device.user }}{% endif %}{% if account and account.state != "active" %} <span class="pill wait">{{ _("frozen") }}</span>{% endif %}</td></tr>
   <tr><th scope="row">{{ _("Rights") }}</th><td>{{ rights(device.scopes) }}</td></tr>
-  <tr><th scope="row">{{ _("Age limit") }}</th><td>{% if in_force is not none %}{{ in_force }}{% else %}<span class="dim">{{ _("none") }}</span>{% endif %}</td></tr>
+  <tr><th scope="row">{{ _("Age limit") }}</th><td>{% if in_force is not none %}{{ in_force }}{% else %}<span class="dim">{{ _("no limit") }}</span>{% endif %}</td></tr>
   <tr><th scope="row">{{ _("Paired") }}</th><td>{{ device.created | stamp }}</td></tr>
   <tr><th scope="row">{{ _("Last used") }}</th><td>{{ used | when }}</td></tr>
   <tr><th scope="row">{{ _("Its own key") }}</th><td>{% if device.key %}<code>{{ fingerprint(device.key) }}</code>{% elif device.bound %}{{ _("yes") }}{% else %}{{ _("no") }}{% endif %}</td></tr>

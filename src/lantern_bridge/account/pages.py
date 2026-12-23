@@ -39,7 +39,7 @@ from lantern_bridge.account import export
 from lantern_bridge.account.diary import Line
 from lantern_bridge.account.store import SESSION_SECONDS, PeopleStore, PersonSession
 from lantern_bridge.accounts import BridgeAccounts
-from lantern_bridge.admin import _HEADERS, _STATIC, Admin, is_loopback, pair_code, picture, signin
+from lantern_bridge.admin import _HEADERS, _STATIC, OLD_FORM, Admin, is_loopback, pair_code, picture, signin
 from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
 from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, counter, flag, marked
 from lantern_bridge.app_backups import app_names
@@ -58,7 +58,6 @@ _OIDC_COOKIE = "lb_account_oidc"
 _PAIR_COOKIE = "lb_account_pair"
 _HOME = ("localhost", "127.0.0.1", "::1")
 _PAGE = 100  # lines of activity on one page
-_OLD_FORM = "The form is out of date: go back and try again."
 _LOCKED = "The accounts' pages are off: people.json comes from a newer version of lantern-bridge or cannot be read."
 #: An account may hold it, but it is given by an operator: a password of these pages must not lead to it.
 OPERATORS_ONLY = "admin"
@@ -310,8 +309,8 @@ def mount(app: FastAPI, space: Space) -> None:
     def redirect(path: str) -> RedirectResponse:
         return RedirectResponse("/account" + path, status_code=303, headers=_HEADERS)
 
-    def old_form() -> Response:
-        return Response(_OLD_FORM, 403, headers=_HEADERS)
+    def old_form(request: Request) -> Response:
+        return admin.refusal(request, 403, OLD_FORM)
 
     def unsafe(request: Request) -> Response | None:
         """The page that says why nothing is asked here, over plain HTTP; None where it is safe."""
@@ -333,7 +332,7 @@ def mount(app: FastAPI, space: Space) -> None:
         if request.method == "POST":
             fields = await admin.form(request)
             if not secrets.compare_digest(fields.get("csrf", "").encode(), who[0].csrf.encode()):
-                return None, {}, old_form()
+                return None, {}, old_form(request)
         return who, fields, None
 
     # -- what every page needs -------------------------------------------------------
@@ -349,7 +348,7 @@ def mount(app: FastAPI, space: Space) -> None:
 
     async def preference(request: Request, field: str, cookie: str, allowed: tuple[str, ...]) -> Response:
         if not admin.own_form(request):
-            return old_form()
+            return old_form(request)
         fields = await admin.form(request)
         target = fields.get("next", "")
         back = target if target.startswith("/account/") and "//" not in target and "\\" not in target else "/account"
@@ -422,7 +421,7 @@ def mount(app: FastAPI, space: Space) -> None:
         if (refused := unsafe(request)) is not None:
             return refused
         if not admin.own_form(request):
-            return old_form()
+            return old_form(request)
         fields = await admin.form(request)
         name, password = fields.get("name", "").strip()[:128], fields.get("password", "")
         key = space.key(request)
@@ -544,7 +543,7 @@ def mount(app: FastAPI, space: Space) -> None:
         if (refused := unsafe(request)) is not None:
             return refused
         if not admin.own_form(request):
-            return old_form()
+            return old_form(request)
         fields, t = await admin.form(request), admin.tr(request)
         code, password = fields.get("code", "")[:128], fields.get("password", "")
         if wait := space.attempts.hit(space.key(request)):

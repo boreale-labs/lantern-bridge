@@ -1,8 +1,8 @@
 # The preview of a message
 
-*New message* shows, beside the text, what a console will show of it. No app draws these messages yet: the preview
-follows the measures below, and the shared kit of the console apps,
-[boreale-kit](https://github.com/boreale-labs/boreale-kit), takes the same ones. It was compared with the kit's own screens. When an app draws them otherwise, change both.
+*New message* shows, beside the text, what a console will show of it. PlayGuard and Pulka draw
+these messages with their shared kit, [boreale-kit](https://github.com/boreale-labs/boreale-kit), whose measures are the
+ones below: the preview was compared with the kit's own screens. When the kit draws them otherwise, change both.
 
 Every length is a number of pixels on the console's own screen, 1280 × 720. They are the custom properties at the top of
 [`console.css`](../src/lantern_bridge/admin/static/console.css), under the names given here; the rest of the file only

@@ -1,14 +1,33 @@
-<div class="scroll"><table class="list">
-  <thead><tr><th scope="col">{{ _("Source") }}</th><th scope="col">{{ _("State") }}</th><th scope="col">{{ _("Last read") }}</th><th scope="col">{{ _("Hashed") }}</th><th scope="col">{{ _("Pending") }}</th><td></td></tr></thead>
-  <tbody>
-  {% for s in state.sources %}
-  <tr>
-    <td class="lead">{{ s.id }}</td>
-    <td class="wide">{% if s.reachable is none %}<span class="pill wait">{{ _("waiting") }}</span>{% elif s.degraded %}<span class="pill wait">{{ _("degraded") }}</span>{% if s.error %}<br><span class="error">{{ s.error }}</span>{% endif %}{% elif s.reachable %}<span class="pill ok">{{ _("reachable") }}</span>{% else %}<span class="pill bad">{{ _("unreachable") }}</span><br><span class="error">{{ s.error }}</span>{% endif %}{% if s.latency is not none %}<br><span class="dim small">{{ _("response") }} {{ s.latency | number(1) }} s</span>{% endif %}{% if s.free is not none %}<br><span class="dim small">{{ s.free | size }} {{ _("free") }}</span>{% endif %}</td>
-    <td data-label="{{ _('Last read') }}">{{ s.scanned | when }}</td><td data-label="{{ _('Hashed') }}">{{ s.hashed | number }}{% if s.pending %}<progress class="mini working" max="{{ s.hashed + s.pending }}" value="{{ s.hashed }}" aria-label="{{ _('Hashed') }}"></progress>{% endif %}</td><td class="{{ '' if s.pending else 'none' }}" data-label="{{ _('Pending') }}">{{ s.pending | number }}</td>
-    <td class="deed"><form method="post" action="/admin/scan"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="source" value="{{ s.id }}"><button class="ghost small" name="action" value="rehash" data-confirm="{{ _('Hash every file of this source again?') }}">{{ _("Rehash") }}</button></form></td>
-  </tr>
+{# The sources, in the order they are asked: what each is, how it stands, what one can do with it. #}
+{% macro variable(name, there) %}<code>{{ name }}</code>{% if not there %} <span class="pill bad">{{ _("not set") }}</span>{% endif %}{% endmacro %}
+{% set kinds = {"folder": _("Folder"), "tinfoil": "Tinfoil", "ownfoil": "Ownfoil", "aerofoil": "AeroFoil", "romm": "RomM"} %}
+<ol class="sources">
+  {% for s in sources %}{% set now = state.sources | selectattr("id", "equalto", s.id) | first %}
+  <li class="card source">
+    <h2><span class="dim" aria-hidden="true">{{ loop.index }}</span> {{ s.id }}{% if not now %} <span class="pill wait">{{ _("waiting") }}</span>{% elif now.reachable is none %} <span class="pill wait">{{ _("waiting") }}</span>{% elif now.degraded %} <span class="pill wait">{{ _("degraded") }}</span>{% elif now.reachable %} <span class="pill ok">{{ _("reachable") }}</span>{% else %} <span class="pill bad">{{ _("unreachable") }}</span>{% endif %}</h2>
+    <p class="where"><span class="badge">{{ kinds.get(s.kind, s.kind) }}</span> <code>{{ s.location }}</code>{% if s.server and s.server.version %} <span class="dim small">RomM {{ s.server.version }}</span>{% endif %}{% if s.sheets_only %} <span class="badge">{{ _("sheets only") }}</span>{% endif %}{% if s.writable %} <span class="badge wait" title="{{ _('The pages may delete and compress files in this folder.') }}">{{ _("can change files") }}</span>{% endif %}</p>
+    {% if s.server and s.server.outdated %}<p class="error">{{ _("This RomM is version {found}, and the bridge needs {version} or later: update RomM. Until then, nothing is read from it.", found=s.server.version, version=s.server.oldest) }}</p>{% endif %}
+    {% if now and now.error and (now.degraded or now.reachable is false) %}{% set known = reason(now.error) %}<p class="error">{% if known %}{{ known }} <span class="dim small">({{ now.error }})</span>{% else %}{{ now.error }}{% endif %}</p>{% endif %}
+    <dl class="standing">
+      {% if now %}<div><dt>{{ _("Last read") }}</dt><dd>{{ now.scanned | when }}</dd></div>
+      <div><dt>{{ _("Hashed") }}</dt><dd>{{ now.hashed | number }}</dd></div>
+      {% if now.pending %}<div><dt>{{ _("Pending") }}</dt><dd>{{ now.pending | number }}<progress class="mini working" max="{{ now.hashed + now.pending }}" value="{{ now.hashed }}" aria-label="{{ _('Hashed') }}"></progress></dd></div>{% endif %}
+      {% if now.free is not none %}<div><dt>{{ _("Free space") }}</dt><dd>{{ now.free | size }}</dd></div>{% endif %}
+      {% if now.latency is not none %}<div><dt>{{ _("Response time") }}</dt><dd>{{ now.latency | number(1) }} s</dd></div>{% endif %}{% endif %}
+      {% if s.left_out %}<div><dt>{{ _("Ignored files") }}</dt><dd><a href="/admin/library/ignored">{{ s.left_out | number }}</a></dd></div>{% endif %}
+      {% if s.user %}<div><dt>{{ _("Login") }}</dt><dd><code>{{ s.user }}</code></dd></div><div><dt>{{ _("Password read from") }}</dt><dd>{{ variable(s.password_env, s.password_set) }}</dd></div>{% endif %}
+      {% if s.token_env %}<div><dt>{{ _("Token read from") }}</dt><dd>{{ variable(s.token_env, s.token_set) }}</dd></div>{% endif %}
+      {% if s.hauth_env %}<div><dt>{{ _("Hauth read from") }}</dt><dd>{{ variable(s.hauth_env, s.hauth_set) }}</dd></div>{% endif %}
+    </dl>
+    <div class="deeds">
+      <form method="post" action="/admin/config/sources/{{ s.id }}/test"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="back" value="sources"><button class="ghost small">{{ _("Test") }}</button></form>
+      {% if now and can("/admin/scan", "POST") %}<form method="post" action="/admin/scan"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="source" value="{{ s.id }}"><button class="ghost small" name="action" value="rehash" data-confirm="{{ _('Hash every file of this source again?') }}">{{ _("Hash again") }}</button></form>{% endif %}
+      {% if s.writable is not none %}<form method="post" action="/admin/config/sources/{{ s.id }}/writable"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="back" value="sources"><input type="hidden" name="allow" value="{{ '0' if s.writable else '1' }}"><button class="ghost small"{% if not s.writable %} data-confirm="{{ _('Let the pages delete and compress files in this folder? The volume must be mounted for writing.') }}"{% endif %}>{{ _("Stop changing files") if s.writable else _("Allow changing files") }}</button></form>{% endif %}
+      {% if s.kind == "romm" %}<form method="post" action="/admin/config/sources/{{ s.id }}/files"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="back" value="sources"><input type="hidden" name="take" value="{{ '1' if s.sheets_only else '0' }}"><button class="ghost small"{% if not s.sheets_only %} data-confirm="{{ _('Take only the sheets and the covers? The games of this source leave the library, unless another source has them.') }}"{% endif %}>{{ _("Take the games too") if s.sheets_only else _("Take only the sheets and the covers") }}</button></form>{% endif %}
+      {% if sources | length > 1 %}<form method="post" action="/admin/config/sources/{{ s.id }}/up"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="back" value="sources"><button class="ghost small" aria-label="{{ _('Move up') }}: {{ s.id }}" title="{{ _('Move up') }}"{% if loop.first %} disabled{% endif %}>↑</button></form>
+      <form method="post" action="/admin/config/sources/{{ s.id }}/down"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="back" value="sources"><button class="ghost small" aria-label="{{ _('Move down') }}: {{ s.id }}" title="{{ _('Move down') }}"{% if loop.last %} disabled{% endif %}>↓</button></form>{% endif %}
+      <form method="post" action="/admin/config/sources/{{ s.id }}/remove" class="last"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="back" value="sources"><button class="danger small" data-confirm="{{ _('Remove this source from the settings?') }}">{{ _("Remove") }}</button></form>
+    </div>
+  </li>
   {% endfor %}
-  </tbody>
-</table></div>
-
+</ol>

@@ -268,7 +268,7 @@ def test_the_statistics_share_only_what_is_known(tmp_path: Path) -> None:
     assert [(s.name[:6], s.seen) for s in found.levels] == [("Normal", 0), ("Import", 1)]
     assert views.summary(store, every, users, datetime(2999, 1, 1, tzinfo=UTC)).messages == 0
     page = boss.get("/admin/statistics/messages").text
-    assert "50&nbsp;%" in page and "lea" not in _text(page).split("Messages sent")[-1]
+    assert "50%" in page and "lea" not in _text(page).split("Messages sent")[-1]
     assert "/admin/statistics/messages" in boss.get("/admin/statistics").text
 
 

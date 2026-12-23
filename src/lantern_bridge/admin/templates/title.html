@@ -52,7 +52,7 @@
     {% if atlas.perspectives %}<dt>{{ _("Perspectives") }}</dt><dd>{{ atlas.perspectives | join(", ") }}</dd>{% endif %}
     {% if atlas.igdb_rating is not none %}<dt>{{ _("IGDB rating") }}</dt><dd>{{ atlas.igdb_rating }} / 100 ({{ _n("{count} vote", "{count} votes", atlas.igdb_votes) }})</dd>{% endif %}
     {% if atlas.qid %}<dt>{{ _("Wikidata item") }}</dt><dd>{{ atlas.qid }}</dd>{% endif %}
-    {% if atlas.rating is not none %}<dt>{{ _("Steam reviews") }}</dt><dd>{{ atlas.rating }} % {{ _("positive") }}</dd>{% endif %}
+    {% if atlas.rating is not none %}<dt>{{ _("Steam reviews") }}</dt><dd>{{ atlas.rating | percent }} {{ _("positive") }}</dd>{% endif %}
   </dl>
   <p class="dim small">{{ _("Open data by Atlas (CC0), from Wikidata, IGDB and Steam.") }} <a href="https://atlas.boreale.dev" rel="noreferrer">atlas.boreale.dev</a></p>
 </section>

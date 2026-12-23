@@ -162,6 +162,26 @@ _LOCKED = (
     "The administration pages are off: admin.json comes from a newer version of lantern-bridge or cannot be read. "
     "Update lantern-bridge, or restore the file."
 )
+_ELSEWHERE = "The administration pages answer on the local network only."
+_OTHER_NAME = "The administration pages do not answer to this name."
+OLD_FORM = "The form is out of date: go back and try again."
+#: What a page says when it cannot be shown: by the reason given, else by the HTTP status, else the last one.
+_REFUSALS: dict[str | int, tuple[str, str]] = {
+    OLD_FORM: (
+        "This form is out of date",
+        "Nothing was changed. Go back, load the page again and try once more.",
+    ),
+    _ELSEWHERE: ("Not from here", "The administration pages answer on the local network only."),
+    _OTHER_NAME: (
+        "Not at this address",
+        "The administration pages do not answer to this name. Use the server's usual address, or add this name to "
+        "admin_hosts in the settings file.",
+    ),
+    404: ("This page does not exist", "The address may be wrong, or what it showed is gone."),
+    405: ("This page does not open this way", "It only answers a button of another page. Start again from the home."),
+    503: ("These pages are off for now", "The person who runs the server finds why in its logs."),
+    500: ("Something went wrong", "The bridge could not make this page. Its logs say why."),
+}
 _HEADERS = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
     "img-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; "
@@ -622,6 +642,7 @@ class Admin:
             _=tr,
             _n=counter(lang),
             _h=marked(lang),
+            reason=lambda error: words.why(error, tr),
             happened=lambda event: words.happened(event.kind, event.detail, tr, counter(lang)),
             leaving=self.leaving(session, tr),
             **ctx,
@@ -639,7 +660,7 @@ class Admin:
         guard would refuse to a stranger; its one style block is allowed by its hash."""
         lang = self.lang(request)
         html = self.env.get_template("home.html").render(
-            lang=lang,
+            lang=HTML_LANG[lang],
             name=self.config.name,
             status=status,
             admin=self.reachable(request),
@@ -649,8 +670,35 @@ class Admin:
         )
         return self.alone(html)
 
+    def refusal(self, request: Request, status: int, detail: str = "") -> Response:
+        """Why a page is not shown, as a page: in the frame of who is signed in, or alone. A script, or anything that
+        does not ask for a page, gets the plain words."""
+        if "text/html" not in request.headers.get("accept", ""):
+            return Response(detail or str(status), status, headers=_HEADERS, media_type="text/plain")
+        t = self.tr(request)
+        title, text = _REFUSALS.get(detail) or _REFUSALS.get(status) or _REFUSALS[500]
+        said = {"title": t(title), "text": t(text)}
+        if status == 500:  # what failed may be what draws the frame: the page alone asks for nothing
+            pass
+        elif request.url.path.startswith("/account"):
+            who = self.space.signed(request) if self.space is not None and self.space.offered(request) else None
+            if self.space is not None and who is not None:
+                return self.space.page(request, "shared/refused.html", who, status, said=said, onward="/account")
+        elif self.welcome(request) and (session := self.session(request)) is not None:
+            return self.page(request, "refused.html", session, status, active="", said=said, onward="/admin/")
+        lang = self.lang(request)
+        html = self.env.get_template("refusal.html").render(
+            lang=HTML_LANG[lang],
+            theme=request.cookies.get(_THEME_COOKIE) if request.cookies.get(_THEME_COOKIE) in ("light", "dark") else "",
+            name=self.config.name,
+            said=said,
+            onward="/",
+            _=t,
+        )
+        return self.alone(html, status)
+
     @staticmethod
-    def alone(html: str) -> HTMLResponse:
+    def alone(html: str, status: int = 200) -> HTMLResponse:
         """A page that asks for no other file: its one style block is allowed by its hash."""
         style = re.search(r"<style>(.*?)</style>", html, re.S)
         digest = base64.b64encode(hashlib.sha256((style.group(1) if style else "").encode()).digest()).decode()
@@ -659,7 +707,7 @@ class Admin:
             "Content-Security-Policy": f"default-src 'none'; style-src 'sha256-{digest}'; base-uri 'none'; "
             "form-action 'none'; frame-ancestors 'none'",
         }
-        return HTMLResponse(html, headers=headers)
+        return HTMLResponse(html, status_code=status, headers=headers)
 
     def pair(self, request: Request) -> Response:
         """`/pair`, where a device's QR code leads: the code and the server's key, to compare with the device before
@@ -668,11 +716,7 @@ class Admin:
         redirect (spec § 2.4), which also lets the strict session cookie go with the next click. It approves nothing,
         and never says whether a code is a good one."""
         invitation = pair_code(request.query_params.get("invitation"))
-        here = (
-            self.store.locked is None
-            and self.allowed(request)
-            and netguard.host_ok(request.headers.get("host"), self.config.admin_hosts)
-        )
+        here = self.welcome(request)
         code = pair_code(request.query_params.get("code"))
         lang = self.lang(request)
         html = self.env.get_template("pair_public.html").render(
@@ -916,6 +960,14 @@ class Admin:
             request.headers.get("x-forwarded-host") if trusted else None,
         )
 
+    def welcome(self, request: Request) -> bool:
+        """Whether the administration answers this request at all, before anybody signs in."""
+        return (
+            self.store.locked is None
+            and self.allowed(request)
+            and netguard.host_ok(request.headers.get("host"), self.config.admin_hosts)
+        )
+
     def allowed(self, request: Request) -> bool:
         return not self.config.admin_lan_only or self.reachable(request)
 
@@ -966,9 +1018,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if admin.store.locked is not None:  # admin.json of a newer version, or unreadable: nothing is read or written
             raise HTTPException(503, _LOCKED)
         if not admin.allowed(request):
-            raise HTTPException(403, "The administration pages answer on the local network only.")
+            raise HTTPException(403, _ELSEWHERE)
         if not netguard.host_ok(request.headers.get("host"), admin.config.admin_hosts):
-            raise HTTPException(400, "The administration pages do not answer to this name.")
+            raise HTTPException(400, _OTHER_NAME)
 
     router = APIRouter(prefix="/admin", dependencies=[Depends(local_only)])
     static = resources.files("lantern_bridge.admin") / "static"
@@ -1020,7 +1072,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
     @router.post("/lang")
     async def language(request: Request) -> Response:
         if not admin.own_form(request):
-            return Response("The form is out of date: go back and try again.", 403, headers=_HEADERS)
+            return admin.refusal(request, 403, OLD_FORM)
         fields = await admin.form(request)
         target = fields.get("next", "")
         back = target if target.startswith("/admin") and "//" not in target and "\\" not in target else "/admin/"
@@ -1042,7 +1094,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         """Automatic follows the browser's own preference (the page script reads it); light and dark are a choice of
         this browser, kept in a cookie. Without the script the pages are dark."""
         if not admin.own_form(request):
-            return Response("The form is out of date: go back and try again.", 403, headers=_HEADERS)
+            return admin.refusal(request, 403, OLD_FORM)
         fields = await admin.form(request)
         target = fields.get("next", "")
         back = target if target.startswith("/admin") and "//" not in target and "\\" not in target else "/admin/"
@@ -1084,7 +1136,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
     @router.post("/setup")
     async def setup_post(request: Request) -> Response:
         if not admin.own_form(request):
-            return Response("The form is out of date: go back and try again.", 403, headers=_HEADERS)
+            return admin.refusal(request, 403, OLD_FORM)
         fields = await admin.form(request)
         key = admin.client(request)
         if wait := admin.attempts.wait(key):
@@ -1229,7 +1281,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
     @router.post("/login")
     async def login_post(request: Request) -> Response:
         if not admin.own_form(request):
-            return Response("The form is out of date: go back and try again.", 403, headers=_HEADERS)
+            return admin.refusal(request, 403, OLD_FORM)
         if admin.sign_in is not None and not admin.sign_in.local:
             return Response("Signing in with a password is turned off.", 403, headers=_HEADERS)
         fields = await admin.form(request)
@@ -1268,7 +1320,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if request.method == "POST":
             fields = await admin.form(request)
             if not secrets.compare_digest(fields.get("csrf", "").encode(), session.csrf.encode()):
-                return None, {}, Response("The form is out of date: go back and try again.", 403, headers=_HEADERS)
+                return None, {}, admin.refusal(request, 403, OLD_FORM)
         return session, fields, None
 
     @router.get("/sessions")

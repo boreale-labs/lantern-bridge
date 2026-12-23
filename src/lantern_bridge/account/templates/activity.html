@@ -1,24 +1,22 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Activity") }}{% endblock %}
 {% block body %}
-<h1>{{ _("Activity") }}</h1>
-{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
 {% if not on %}
 <p class="empty card">{{ _("This server keeps no activity.") }}</p>
 {% else %}
 <p class="lede">{{ _("What your devices did over the last {days} days. The server keeps this list, with the titles you downloaded, for you to read; it erases what is older.", days=days) }} {{ _("For each download, it also keeps the versions and when each was last downloaded.") }}</p>
-<p class="note">{{ _("Everybody who uses this account sees the same list. For a list of your own, ask for an account of your own.") }} {{ _("The administration pages do not show it. If you agreed to it in an app, with the telemetry of a console, they count what that console downloaded and can choose it by that. The person who runs the server can open its files.") }}{% if ranks %} {{ _("If you agreed to the rankings as well, your downloads also count in the list of the most downloaded games, which every account of this server sees: an order, never a name nor a number.") }}{% endif %}</p>
+<details class="more"><summary>{{ _("Who can read this list") }}</summary><p class="note plain">{{ _("Everybody who uses this account sees the same list. For a list of your own, ask for an account of your own.") }} {{ _("The administration pages do not show it. If you agreed to it in an app, with the telemetry of a console, they count what that console downloaded and can choose it by that. The person who runs the server can open its files.") }}{% if ranks %} {{ _("If you agreed to the rankings as well, your downloads also count in the list of the most downloaded games, which every account of this server sees: an order, never a name nor a number.") }}{% endif %}</p></details>
 <div class="scroll"><table class="list">
   <thead><tr><th scope="col">{{ _("Title") }}</th><th scope="col">{{ _("What") }}</th><th scope="col">{{ _("Device") }}</th><th scope="col" class="num">{{ _("Sent") }}</th><th scope="col">{{ _("When") }}</th></tr></thead>
   <tbody>
-  {% for line in lines %}<tr><td class="lead">{{ line.name or line.title_id or line.homebrew or "–" }}{% if line.parts %} <span class="dim small">{% for part in line.parts if part in parts %}{{ _(parts[part]) }}{% if not loop.last %} + {% endif %}{% endfor %}</span>{% endif %}</td><td>{{ _(kinds[line.kind]) if line.kind in kinds else line.kind }}</td><td class="{{ '' if line.device else 'none' }}">{{ line.device or "–" }}</td><td class="num{{ '' if line.sent else ' none' }}">{% if line.sent %}{{ line.sent | size }}{% else %}–{% endif %}</td><td>{{ line.time | stamp }}</td></tr>
+  {% for line in lines %}{% set named = line.name or line.title_id or line.homebrew %}<tr><td class="lead">{{ named or (_(kinds[line.kind]) if line.kind in kinds else line.kind) }}{% if line.parts %} <span class="dim small">{% for part in line.parts if part in parts %}{{ _(parts[part]) }}{% if not loop.last %} + {% endif %}{% endfor %}</span>{% endif %}</td><td class="{{ "" if named else "none" }}">{% if named %}{{ _(kinds[line.kind]) if line.kind in kinds else line.kind }}{% else %}–{% endif %}</td><td class="{{ '' if line.device else 'none' }}">{{ line.device or "–" }}</td><td class="num{{ '' if line.sent else ' none' }}">{% if line.sent %}{{ line.sent | size }}{% else %}–{% endif %}</td><td>{{ line.time | stamp }}</td></tr>
   {% else %}<tr><td colspan="5">{{ _("Nothing yet.") }}</td></tr>{% endfor %}
   </tbody>
 </table></div>
-{% if last > 1 %}<p class="row">{% if number > 1 %}<a href="/account/activity?p={{ number - 1 }}">← {{ _("Previous") }}</a>{% endif %} <span class="dim">{{ number }} / {{ last }}</span> {% if number < last %}<a href="/account/activity?p={{ number + 1 }}">{{ _("Next") }} →</a>{% endif %}</p>{% endif %}
-<form method="post" action="/account/activity/erase">
+{% if last > 1 %}<div class="listfoot end"><nav class="steps-nav" aria-label="{{ _('Pages') }}">{% if number > 1 %}<a class="button ghost small" href="/account/activity?p={{ number - 1 }}">{{ _("Previous") }}</a>{% endif %}<span class="dim">{{ number }} / {{ last }}</span>{% if number < last %}<a class="button ghost small" href="/account/activity?p={{ number + 1 }}">{{ _("Next") }}</a>{% endif %}</nav></div>{% endif %}
+{% if lines %}<form method="post" action="/account/activity/erase">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   <button class="danger" data-confirm="{{ _('Erase the whole list? It cannot be undone.') }}">{{ _("Erase my activity") }}</button>
-</form>
+</form>{% endif %}
 {% endif %}
 {% endblock %}

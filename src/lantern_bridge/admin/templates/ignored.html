@@ -7,7 +7,7 @@
 {% if locked %}<p class="error" role="alert">{{ _("The file of the games chosen by hand cannot be used: it is damaged, or a newer bridge wrote it. It is left as it is, and those files are ignored until then.") }}</p>{% endif %}
 {% macro link(source, path) %}/admin/library/ignored/file?{{ {"source": source, "path": path} | urlencode }}{% endmacro %}
 {% if chosen %}
-<h2 id="chosen">{{ _("Chosen by hand") }} <span class="pill">{{ chosen | length }}</span></h2>
+<h2 id="chosen">{{ _("Chosen by hand") }} <span class="badge">{{ chosen | length }}</span></h2>
 <ul class="filelist">
   {% for c in chosen %}
   <li class="filerow">
@@ -29,13 +29,13 @@
   </li>
   {% endfor %}
 </ul>
-<h2>{{ _("Ignored") }} <span class="pill">{{ files | length }}</span></h2>
+<h2>{{ _("Ignored") }} <span class="badge">{{ files | length }}</span></h2>
 {% endif %}
-<div class="scroll"><table>
-  <thead><tr><th>{{ _("File") }}</th><th>{{ _("Source") }}</th><th>{{ _("Size") }}</th><th>{{ _("Why") }}</th>{% if may_choose %}<td></td>{% endif %}</tr></thead>
+<div class="scroll"><table class="list">
+  <thead><tr><th scope="col">{{ _("File") }}</th><th scope="col">{{ _("Source") }}</th><th scope="col" class="num">{{ _("Size") }}</th><th scope="col">{{ _("Why") }}</th>{% if may_choose %}<td></td>{% endif %}</tr></thead>
   <tbody>
   {% for source, path, size, why, detail, key in files %}
-  <tr><td><code>{{ path }}</code></td><td>{{ source }}</td><td>{{ size | size }}</td><td>{% include "_why.html" %}</td>{% if may_choose %}<td>{% if key %}<a class="button ghost small" href="{{ link(source, key) }}">{{ _("Choose the game") }}</a>{% endif %}</td>{% endif %}</tr>
+  <tr><td class="lead file"><code>{{ path }}</code></td><td>{{ source }}</td><td class="num">{{ size | size }}</td><td class="wide">{% include "_why.html" %}</td>{% if may_choose %}<td class="deed">{% if key %}<a class="button ghost small" href="{{ link(source, key) }}">{{ _("Choose the game") }}</a>{% endif %}</td>{% endif %}</tr>
   {% else %}
   <tr><td colspan="{{ 5 if may_choose else 4 }}">{{ _("Every package is in the library.") }}</td></tr>
   {% endfor %}

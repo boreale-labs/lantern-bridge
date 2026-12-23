@@ -11,18 +11,13 @@
 <link rel="icon" type="image/svg+xml" href="/account/static/bridge.svg">
 <link rel="stylesheet" href="/account/static/app.css">
 </head>
-<body data-cancel="{{ _('Cancel') }}" data-confirm-label="{{ _('Confirm') }}" data-copy="{{ _('Copy') }}" data-copied="{{ _('Copied') }}" data-show="{{ _('Show') }}" data-hide="{{ _('Hide') }}" data-working="{{ _('Working…') }}">
+<body{% if session %} class="signed"{% endif %} data-cancel="{{ _('Cancel') }}" data-confirm-label="{{ _('Confirm') }}" data-copy="{{ _('Copy') }}" data-copied="{{ _('Copied') }}" data-show="{{ _('Show') }}" data-hide="{{ _('Hide') }}" data-working="{{ _('Working…') }}">
 <a class="skip" href="#content">{{ _("Skip to content") }}</a>
 <header class="top"><div class="bar">
   <a class="brand" href="/account"><img src="/account/static/bridge.svg" alt="" width="34" height="34"><span>{{ name }}<small>{{ account.name if account else "Lantern" }}</small></span></a>
-  {% if session %}
-  <nav aria-label="{{ _('Pages') }}">
-    {% for key, href, label in [("account", "/account", _("My account")), ("activity", "/account/activity", _("Activity")), ("messages", "/account/messages", _("Messages")), ("requests", "/account/requests", _("Game requests")), ("app-backups", "/account/app-backups", _("App backups")), ("telemetry", "/account/telemetry", _("Telemetry")), ("pair", "/account/pair", _("Pair a device")), ("security", "/account/security", _("Security"))] if (key != "messages" or unread is not none) and (key != "requests" or wishes) and (key != "app-backups" or app_backups) and (key != "telemetry" or telemetry) %}<a href="{{ href }}"{% if active == key %} aria-current="page"{% endif %}>{{ label }}{% if key == "messages" and unread %}<span class="dot info">{{ unread }}</span>{% endif %}</a>{% endfor %}
-  </nav>
-  {% endif %}
   <div class="tools">
     <details class="langmenu" data-menu>
-      <summary aria-label="{{ _('Language') }}" title="{{ _('Language') }}">{% for code, _name, flag in languages if code == lang %}<span class="flag" aria-hidden="true">{{ flag }}</span>{% endfor %}<span class="lc">{{ lang.split("-")[0] | upper }}</span></summary>
+      <summary title="{{ _('Language') }}"><span class="unseen">{{ _("Language") }} </span>{% for code, _name, flag in languages if code == lang %}<span class="flag" aria-hidden="true">{{ flag }}</span>{% endfor %}<span class="lc">{{ lang.split("-")[0] | upper }}</span></summary>
       <form method="post" action="/account/lang" class="langs" aria-label="{{ _('Language') }}">
         <input type="hidden" name="next" value="{{ here }}">
         {% for code, label, flag in languages %}<button name="lang" value="{{ code }}" lang="{{ code }}"{% if code == lang %} aria-current="true"{% endif %}><span class="flag" aria-hidden="true">{{ flag }}</span>{{ label }}</button>{% endfor %}
@@ -37,7 +32,14 @@
     {% if session %}<form method="post" action="/account/logout"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="out" aria-label="{{ _('Sign out') }}"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/></svg><span class="txt">{{ _("Sign out") }}</span></button></form>{% endif %}
   </div>
 </div></header>
+{% if session %}
+<div class="pages-nav"><nav class="tabs" aria-label="{{ _('Pages') }}">{% for key, href, label in [("account", "/account", _("My account")), ("activity", "/account/activity", _("Activity")), ("messages", "/account/messages", _("Messages")), ("requests", "/account/requests", _("Game requests")), ("app-backups", "/account/app-backups", _("App backups")), ("telemetry", "/account/telemetry", _("Telemetry")), ("pair", "/account/pair", _("Pair a device")), ("security", "/account/security", _("Security"))] if (key != "messages" or unread is not none) and (key != "requests" or wishes) and (key != "app-backups" or app_backups) and (key != "telemetry" or telemetry) %}<a href="{{ href }}"{% if active == key %} aria-current="page"{% endif %}>{{ label }}{% if key == "messages" and unread %}<span class="dot info">{{ unread }}</span>{% endif %}</a>{% endfor %}</nav></div>
+{% endif %}
+{# As in the administration: `heading` when the title is not enough, `action` for the one thing people come here to do. #}
 <main id="content" tabindex="-1">
+{% block head %}<div class="pagehead"><h1>{% block heading %}{{ self.title() }}{% endblock %}</h1><div class="do">{% block action %}{% endblock %}</div></div>{% endblock %}
+{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
+{% block notices %}{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}{% endblock %}
 {% block body %}{% endblock %}
 </main>
 <div id="toasts" role="region" aria-live="polite" aria-label="{{ _('Notifications') }}"></div>

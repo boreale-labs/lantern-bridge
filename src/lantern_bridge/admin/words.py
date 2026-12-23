@@ -140,6 +140,30 @@ def day(stamp: float) -> Markup:
     return _time("day", stamp, time.strftime("%Y-%m-%d", time.localtime(stamp)))
 
 
+def percent(share: float, lang: str = "en") -> str:
+    """A share of a hundred: 67% in English, with a space before the mark where the language wants one."""
+    return f"{number(share, lang)}{_HARD if lang.partition('-')[0] in ('fr', 'de', 'es', 'ru') else ''}%"
+
+
+def tick(text: str) -> Markup:
+    """A day under a chart (`2026-12-21`): the day and the month, as short as they can be."""
+    return Markup('<time class="tickday" datetime="{}">{}</time>').format(text, text[5:])
+
+
+#: What the sources say of themselves in the log's English, and the words the pages have for it.
+_WHY = (
+    (re.compile(r"the shop answered 40[13]|the AeroFoil refused the login"), "It refuses the login: check it."),
+    (re.compile(r"the shop answered \d+"), "It answers with an error."),
+    (re.compile(r"the shop cannot be (?:reached|read).*", re.DOTALL), "It does not answer."),
+    (re.compile(r"the (?:GraphQL answer|index|encrypted index) is not .*"), "What it sends is not a list of games."),
+)
+
+
+def why(error: str, tr: Callable[..., str]) -> str:
+    """Why a source is not read, in the language of the page; empty when only its own words can say it."""
+    return next((tr(text) for pattern, text in _WHY if pattern.fullmatch(error)), "")
+
+
 def date(text: str) -> Markup:
     """A day of the calendar (`2026-12-21`), the same one wherever the reader is."""
     return Markup('<time class="date" datetime="{}">{}</time>').format(text, text)
@@ -428,6 +452,8 @@ def install(env: Environment) -> None:
         hour=hour,
         day=day,
         date=date,
+        tick=tick,
+        percent=spoken(percent),
         iso=iso,
         version=spoken_version,
     )

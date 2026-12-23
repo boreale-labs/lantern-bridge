@@ -1,8 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Game requests") }}{% endblock %}
 {% block body %}
-<h1>{{ _("Game requests") }}</h1>
-{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
 <p class="lede">{{ _("The games you asked the person who runs this server for, and their answers. You ask for one from your Lantern app.") }}</p>
 {% if not on %}<p class="note" role="status">{{ _("This server takes no game request.") }}</p>
 {% elif rows %}

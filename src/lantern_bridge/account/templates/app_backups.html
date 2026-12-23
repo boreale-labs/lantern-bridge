@@ -1,10 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{{ _("App backups") }}{% endblock %}
 {% block body %}
-<h1>{{ _("App backups") }}</h1>
-{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
 <p class="lede">{{ _("What the apps of your consoles keep here, such as their settings and your play history, to bring it back after a lost card or on another console.") }}</p>
-<p class="note">{{ _("Each backup is encrypted on the console: this server cannot read it, and neither can the person who runs it. Only your recovery phrase opens it on another console. Without the phrase, and without a console that still has the key, nobody can.") }}</p>
+<p class="note plain">{{ _("Each backup is encrypted on the console: this server cannot read it, and neither can the person who runs it. Only your recovery phrase opens it on another console. Without the phrase, and without a console that still has the key, nobody can.") }}</p>
 {% if not on %}<p class="note" role="status">{{ _("This server takes no new app backup. You can still take back or erase those below.") if entries else _("This server takes no app backup.") }}</p>
 {% elif "app_backups" not in account.scopes %}<p class="note" role="status">{{ _("Your account may not send app backups. Ask the person who runs the server for this right.") }}</p>{% endif %}
 {% if entries %}

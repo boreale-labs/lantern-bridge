@@ -1,6 +1,6 @@
 // The admin pages in a real browser, at a desktop and a phone width: what the HTML tests cannot see.
 // Usage: node tests/browser/run.mjs   (needs `playwright`; starts tests/browser/serve.py itself)
-// ONLY="menu|tabs" runs the tests whose name matches; PORT lets two runs share a machine.
+// ONLY="menu|tabs" runs the tests whose name matches; PORT lets two runs share a machine (each takes the ten that follow).
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -26,6 +26,19 @@ const args = ["--host-resolver-rules=MAP bridge.lan 127.0.0.1"];
 const browser = await chromium.launch(
   process.env.CHROME ? { executablePath: process.env.CHROME, args: [...args, "--no-sandbox"] } : { args },
 );
+// `?m=` names what was saved, and the page takes it out of the address at once: the address it came with is kept here
+const bare = browser.newContext.bind(browser);
+browser.newContext = async (options) => {
+  const context = await bare(options);
+  await context.addInitScript(() => { window.cameWith = location.href; });
+  return context;
+};
+const landed = (page, address) =>
+  page.waitForFunction((words) => {
+    if (document.readyState !== "complete" || !new RegExp(words).test(window.cameWith)) return false;
+    window.cameWith = ""; // the next wait is for another page
+    return true;
+  }, address.source);
 let failed = 0;
 const only = new RegExp(process.env.ONLY || "");
 const test = async (name, size, body) => {
@@ -200,8 +213,32 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
 }
 
 await test("phone: a table row becomes a labelled card", { width: 390, height: 800 }, async (page) => {
-  await page.goto(`${BASE}/sources`);
+  await page.goto(`${BASE}/accounts`);
   assert.ok((await page.locator("td[data-label]").count()) > 0, "cells carry their column's name");
+});
+
+await test("what was saved is said once, and the address keeps nothing of it", { width: 1280, height: 800 }, async (page) => {
+  await page.goto(`${BASE}/accounts?m=saved&q=lea`);
+  await page.locator(".toast").first().waitFor();
+  assert.equal(new URL(page.url()).search, "?q=lea");
+  await page.reload();
+  assert.equal(await page.locator(".toast").count(), 0, "said again by the page loaded again");
+});
+
+await test("phone: every button of the lists is wide enough for a finger", { width: 390, height: 800 }, async (page) => {
+  for (const path of ["statistics/rankings", "library", "sources", "requests", "operators", "messages/outbox"]) {
+    await page.goto(`${BASE}/${path}`);
+    const small = await page.evaluate(() => [...document.querySelectorAll("main button:not(.peek)")].filter((el) => el.checkVisibility()).map((el) => [el.textContent.trim() || el.ariaLabel, Math.round(el.getBoundingClientRect().height)]).filter(([, height]) => height < 44));
+    assert.deepEqual(small, [], `${path}: buttons under 44 px`);
+  }
+});
+
+await test("a page that cannot be shown says so in the frame of the others", { width: 390, height: 800 }, async (page) => {
+  await page.goto(`${BASE}/nowhere`);
+  await page.getByRole("heading", { level: 1 }).waitFor();
+  assert.ok(await noSideScroll(page));
+  await page.locator("main").getByRole("link").last().click();
+  await page.waitForURL(`${BASE}/`);
 });
 
 const focused = (page, selector) => page.locator(selector).evaluate((el) => el === document.activeElement);
@@ -405,14 +442,14 @@ await test("settings: a refusal is beside its field, a saved change can be taken
     if (await page.locator("dialog[open]").count()) await page.getByRole("button", { name: "Leave" }).click();
     await page.fill("#f-motd", words);
     await save(page).click();
-    await page.waitForURL(/general\?m=saved/);
+    await landed(page, /general\?m=saved/);
   }
   await page.locator(".undo button").click();
-  await page.waitForURL(/general\?m=undone/);
+  await landed(page, /general\?m=undone/);
   assert.equal(await page.inputValue("#f-motd"), "One");
   await page.fill("#f-motd", "");
   await save(page).click();
-  await page.waitForURL(/general\?m=saved/);
+  await landed(page, /general\?m=saved/);
 });
 
 await test("settings: what erases or opens something is asked first, by its name", { width: 390, height: 800 }, async (page) => {
@@ -437,7 +474,7 @@ await test("settings: the presentation comes filled in and is published in one p
   assert.equal(await said(), undefined);
   const publish = page.getByRole("button", { name: "Publish this presentation" });
   await publish.click();
-  await page.waitForURL(/about\?m=/);
+  await landed(page, /about\?m=/);
   assert.equal(await publish.count(), 0);
   assert.ok((await said()).icon && (await said()).text);
   await page.locator("input[name=icon][value=none]").check();
@@ -469,7 +506,7 @@ await test("settings: a wide picture becomes a square logo, shown, saved and ser
   assert.equal(await page.locator("[data-logo-error]").isVisible(), false);
   await page.fill("input[name=provider]", "Camille");
   await save(page).click();
-  await page.waitForURL(/about\?m=/);
+  await landed(page, /about\?m=/);
   const shown = page.locator("[data-logo-now]");
   const [width, height] = await shown.evaluate(async (img) => { await img.decode(); return [img.naturalWidth, img.naturalHeight]; });
   assert.ok(width === height && width >= 64 && width <= 512, `a square within the limits (${width}x${height})`);
@@ -660,7 +697,7 @@ await test("the journal follows the server: a new line slides in by itself", { w
   await other.goto(`${BASE}/config/notifications`);
   await other.fill("input[name=webhook]", `https://example.org/hook-${Date.now()}`);
   await save(other).click();
-  await other.waitForURL(/notifications\?m=/);
+  await landed(other, /notifications\?m=/);
   await page.waitForFunction((n) => document.querySelectorAll(".timeline .ev").length > n, before, { timeout: 8000 });
   assert.ok((await page.locator(".timeline .ev").first().innerText()).includes("Settings saved"));
   // a line opened to read its files stays open when another one comes
@@ -671,7 +708,7 @@ await test("the journal follows the server: a new line slides in by itself", { w
   await other.goto(`${BASE}/config/notifications`);
   await other.fill("input[name=webhook]", `https://example.org/again-${Date.now()}`);
   await save(other).click();
-  await other.waitForURL(/notifications\?m=/);
+  await landed(other, /notifications\?m=/);
   await page.waitForFunction((n) => document.querySelectorAll(".timeline .ev").length > n, lines, { timeout: 8000 });
   assert.ok(await page.locator(".timeline details[open] li").first().isVisible(), "the files are still read");
   await other.close();
@@ -780,6 +817,13 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     assert.equal(await page.evaluate(() => document.activeElement.id), "q", "the search lost the focus");
     assert.ok(await page.evaluate(() => window.same), "the page was loaded again");
     assert.match(await page.locator("p.unseen[role=status]").textContent(), /^Nothing matches “travelx”/);
+    await page.goBack(); // one step back is the list before the search, however much was typed
+    await page.waitForURL(`${BASE}/accounts`);
+    await page.locator("#results tbody tr").nth(24).waitFor();
+    assert.equal(await page.inputValue("#q"), "", "the box keeps a search the list no longer has");
+    await page.goForward();
+    await page.locator("p[role=status], #results").filter({ hasText: "Nothing matches “travelx”" }).first().waitFor();
+    await page.locator("#q").press("End");
     await page.context().setOffline(true);
     await page.keyboard.type("y");
     await page.locator(".toast.bad", { hasText: "the list has not changed" }).waitFor();
@@ -931,7 +975,7 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       await own.fill("input[name=password]", word);
       await own.fill("input[name=again]", word);
       await own.getByRole("button", { name: "Save" }).click();
-      await own.waitForURL(/\/account\?m=welcome$/);
+      await landed(own, /\/account\?m=welcome$/);
       await own.getByRole("button", { name: "Sign out" }).click();
       await own.waitForURL(/\/account\/login\?out=1$/);
       const asked = await (await fetch(`${origin}/api/lantern/v1/pairing`, {
@@ -948,7 +992,7 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       assert.ok(text.includes(asked.code) && text.includes("3F9A 1C07 B2E4 55D0"), text);
       await own.getByLabel("Back up and restore saves").uncheck();
       await own.getByRole("button", { name: "Approve" }).click();
-      await own.waitForURL(/\/account\?m=paired$/);
+      await landed(own, /\/account\?m=paired$/);
       await new Promise((resolve) => setTimeout(resolve, asked.interval * 1000));
       const token = await (await fetch(new URL(asked.poll, origin))).json();
       assert.deepEqual(token.scopes, ["library"]);
@@ -960,7 +1004,7 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       await own.goto(`${origin}/account/messages`);
       await own.getByLabel("Message").fill(long);
       await own.getByRole("button", { name: "Send" }).click();
-      await own.waitForURL(/\/account\/messages\?m=message_sent$/);
+      await landed(own, /\/account\/messages\?m=message_sent$/);
       assert.ok(await noSideScroll(own), "a long word does not scroll the messages sideways");
       await page.goto(`${BASE}/messages`);
       assert.ok(await noSideScroll(page), "nor the list of the conversations");
@@ -969,7 +1013,7 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       assert.ok(await noSideScroll(page), "nor the conversation");
       await page.getByLabel("Message").fill("Update it first.");
       await page.getByRole("button", { name: "Send" }).click();
-      await page.waitForURL(/m=message_sent$/);
+      await landed(page, /m=message_sent$/);
       await own.goto(`${origin}/account`);
       assert.match(await own.locator("nav a[href='/account/messages']").innerText(), /1/, "the menu says one is new");
       await own.goto(`${origin}/account/messages`);
@@ -977,12 +1021,12 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       await page.reload();
       assert.ok((await page.locator("main").innerText()).includes("does not share which messages they saw"));
       await own.locator("#views").getByRole("button", { name: "Turn on" }).click();
-      await own.waitForURL(/m=views_on$/);
+      await landed(own, /m=views_on$/);
       await page.waitForTimeout(1100); // the agreement and the next message are not of the same second
       const tall = Array.from({ length: 70 }, (_, n) => `Line ${n}`).join("\n");
       await page.getByLabel("Message").fill(tall);
       await page.getByRole("button", { name: "Send" }).click();
-      await page.waitForURL(/m=message_sent$/);
+      await landed(page, /m=message_sent$/);
       const said = [];
       own.on("request", (request) => request.url().endsWith("/messages/seen") && said.push(request.postData()));
       await own.goto(`${origin}/account/messages`);
@@ -996,8 +1040,8 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       assert.match(await page.locator(".talk > li").first().innerText(), /· Seen/);
       await own.goto(`${origin}/account`);
       await own.locator("article").filter({ hasText: `${name}'s console` }).getByRole("button", { name: "Sign this device out" }).click();
-      await own.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
-      await own.waitForURL(/\/account\?m=signed_out$/);
+      await own.locator("dialog[open]").getByRole("button", { name: "Sign this device out" }).click();
+      await landed(own, /\/account\?m=signed_out$/);
       assert.ok(!(await own.locator("main").innerText()).includes(`${name}'s console`));
       assert.deepEqual(errors, [], "no script error, nothing the policy refused");
     } finally {
@@ -1143,8 +1187,8 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     await page.waitForURL(/new\?draft=/);
     assert.equal(await marked(page), `Begun ${label}`);
     await page.locator("[data-forget]").click();
-    await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
-    await page.waitForURL(/outbox\?m=draft_erased/);
+    await page.locator("dialog[open]").getByRole("button", { name: "Erase the draft" }).click();
+    await landed(page, /outbox\?m=draft_erased/);
     assert.deepEqual(refused, []);
   });
 }
@@ -1192,12 +1236,12 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     assert.match(await page.locator("[data-said]").innerText(), /^It leaves /);
     assert.ok(await noSideScroll(page), "the form scrolls sideways");
     await main.click();
-    await page.waitForURL(/outbox\?m=scheduled/);
+    await landed(page, /outbox\?m=scheduled/);
     await page.getByRole("link", { name: words }).click();
     await page.waitForURL(/outbox\/[\w-]+$/);
     assert.ok(await noSideScroll(page), "the message that waits scrolls sideways");
     await page.getByRole("button", { name: "Stop it and change it" }).click();
-    await page.waitForURL(/draft=.*m=stopped/);
+    await landed(page, /draft=.*m=stopped/);
     assert.ok(await page.isChecked("[name=leaves][value=later]"));
     await page.check("[name=leaves][value=now]");
     await page.addInitScript(() => { const real = Date.now; Date.now = () => real() + 3600e3; }); // a clock an hour ahead
@@ -1205,10 +1249,10 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     await page.waitForURL(/messages\/sent$/);
     assert.match(await page.locator("[data-left]").innerText(), /^[123]$/, "the seconds left are the bridge's own");
     await page.getByRole("button", { name: "Cancel the sending" }).click();
-    await page.waitForURL(/draft=.*m=stopped/);
+    await landed(page, /draft=.*m=stopped/);
     assert.equal(await page.inputValue("[name=title]"), words);
     await page.locator("[data-forget]").click();
-    await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
+    await page.locator("dialog[open]").getByRole("button", { name: "Erase the draft" }).click();
     await page.waitForURL(/draft_erased/);
   });
 
@@ -1227,7 +1271,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
       await write(page, "The last word.");
       await main.click(); // the preview of the last letter is asked a moment later
       await page.waitForURL(there, { timeout: 8000 });
-      if (when === "now") { await page.getByRole("button", { name: "Cancel the sending" }).click(); await page.waitForURL(/m=stopped/); assert.match(await marked(page), /The last word\./, "nothing typed is missing"); }
+      if (when === "now") { await page.getByRole("button", { name: "Cancel the sending" }).click(); await landed(page, /m=stopped/); assert.match(await marked(page), /The last word\./, "nothing typed is missing"); }
     });
   }
 
@@ -1240,7 +1284,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     await page.locator("[data-main]").click();
     await page.waitForURL(/messages\/sent$/, { timeout: 8000 });
     await page.getByRole("button", { name: "Cancel the sending" }).click();
-    await page.waitForURL(/m=stopped/);
+    await landed(page, /m=stopped/);
     assert.ok(await page.inputValue("[name=image]"), "the image goes with it");
 
     await page.goto(`${BASE}/messages/new`);
@@ -1261,7 +1305,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     await page.mouse.up();
     await page.waitForURL(/messages\/sent$/, { timeout: 8000 });
     await page.getByRole("button", { name: "Cancel the sending" }).click();
-    await page.waitForURL(/m=stopped/);
+    await landed(page, /m=stopped/);
   });
 
   await test(`${label}: what was typed while a save was on its way goes along when one leaves`, size, async (page) => {
@@ -1284,7 +1328,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     await page.goto(`${BASE}/messages/outbox`);
     await page.getByRole("link", { name: `Gone ${label}` }).click();
     await page.locator("[data-forget]").click();
-    await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
+    await page.locator("dialog[open]").getByRole("button", { name: "Erase the draft" }).click();
     await page.waitForURL(/draft_erased/);
   });
 
@@ -1296,7 +1340,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     await page.getByRole("link", { name: "Old one" }).click();
     assert.equal(await marked(page), "**Kept**");
     await page.locator("[data-forget]").click();
-    await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
+    await page.locator("dialog[open]").getByRole("button", { name: "Erase the draft" }).click();
     await page.waitForURL(/draft_erased/);
   });
 }
@@ -1369,7 +1413,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     await page.locator("[name=follow]").selectOption("7");
     assert.ok(await noSideScroll(page), "the form scrolls sideways");
     await page.getByRole("button", { name: "Send, and go on" }).click();
-    await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
+    await page.locator("dialog[open]").getByRole("button", { name: "Send, and go on" }).click();
     await page.waitForURL(/messages\/sent$/);
     await left(page);
     await page.reload();
@@ -1382,8 +1426,8 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
       const html = JSON.stringify(`${document.getElementById("live").innerHTML}<p></p>`);
       for (const stream of window.streams) stream.onmessage({ data: html });
     });
-    await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
-    await page.waitForURL(/m=sending_stopped/);
+    await page.locator("dialog[open]").getByRole("button", { name: "Stop" }).click();
+    await landed(page, /m=sending_stopped/);
     assert.equal(await page.locator("#going").count(), 0, "it is still said to go on");
     await page.getByRole("link", { name: words }).click();
     await page.waitForURL(/of=/);
@@ -1406,7 +1450,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     await page.keyboard.press("Enter");
     await page.waitForURL(/\/pairings$/);
     await page.locator("button[value=refuse]").first().click();
-    await page.waitForURL(/pairings\?m=/);
+    await landed(page, /pairings\?m=/);
     await page.goto(`${BASE}/`);
     assert.equal(await page.locator(".todo li", { hasText: device }).count(), 0, "it still waits");
   });
@@ -1557,7 +1601,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
       assert.ok(await noSideScroll(page), "the first step scrolls sideways");
       await where.fill(games);
       await page.getByRole("button", { name: "Add", exact: true }).click();
-      await page.waitForURL(/m=added/);
+      await landed(page, /m=added/);
       await page.getByRole("heading", { name: "Connect a console" }).and(page.locator("[aria-current] h2")).waitFor({ timeout: 15000 });
       await page.locator("svg.qr").waitFor();
       assert.ok(await noSideScroll(page), "the last step scrolls sideways");

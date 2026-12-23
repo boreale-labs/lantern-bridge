@@ -391,7 +391,7 @@ def test_the_pages_say_which_romm_is_needed(tmp_path: Path, monkeypatch: pytest.
         client.app.state.runtime.cycle()  # type: ignore[attr-defined]
         page = client.get("/admin/sources").text
         said = "This RomM is version 5.2.0, and the bridge needs 5.3.0 or later"
-        assert said in page and "older than 5.3.0" in page
+        assert said in page and "Until then, nothing is read from it." in page
         form = {"csrf": _csrf(page), "kind": "romm", "id": "two", "where": url, "token_env": "ROMM_TOKEN"}
         assert said in client.post("/admin/config/sources/probe", data=form).text
 
@@ -450,7 +450,7 @@ def test_the_pages_add_try_and_show_a_romm_and_never_its_token(
         client.app.state.runtime.cycle()  # type: ignore[attr-defined]
         pages = [client.get("/admin/sources").text]
         assert "RomM 5.5.2" in pages[0] and "older than" not in pages[0] and "ROMM_TOKEN" in pages[0]
-        assert "1 files ignored" in " ".join(pages[0].split())
+        assert 'Ignored files</dt><dd><a href="/admin/library/ignored">1</a>' in pages[0]
         pages.append(client.get("/admin/library/ignored").text)
         assert "Paper Comet.nsp" in pages[1] and "No title id in the name" in pages[1]
         csrf = _csrf(pages[0])

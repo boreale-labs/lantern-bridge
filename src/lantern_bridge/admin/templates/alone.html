@@ -1,0 +1,39 @@
+{# A page for somebody who is not signed in, whole in one file: the local-network guard would refuse a stranger any
+   other one. `Admin.alone` sends it, and allows its one style block by its hash. #}
+<!doctype html>
+<html lang="{{ lang }}"{% if theme %} data-theme="{{ theme }}"{% endif %}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="same-origin">
+<meta name="robots" content="noindex, nofollow">
+<title>{% block title %}{{ name }}{% endblock %}</title>
+<style>
+:root{color-scheme:dark light;--bg:#0b1020;--fg:#e8eefc;--mute:#9aa7c7;--card:#121a33;--line:#243056;--ok:#00ffcc;--warn:#ffcc33;--bad:#ff6677;--link:#33bbff}
+@media (prefers-color-scheme:light){:root:not([data-theme=dark]){--bg:#f5f7fc;--fg:#10182e;--mute:#4a5878;--card:#fff;--line:#d3dbee;--ok:#00725a;--warn:#8a5a00;--bad:#b4233a;--link:#0a5bb5}}
+:root[data-theme=light]{color-scheme:light;--bg:#f5f7fc;--fg:#10182e;--mute:#4a5878;--card:#fff;--line:#d3dbee;--ok:#00725a;--warn:#8a5a00;--bad:#b4233a;--link:#0a5bb5}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--bg);color:var(--fg);font:1rem/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{width:100%;max-width:30rem;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:32px 24px;text-align:center;overflow-wrap:anywhere}
+svg{width:72px;height:72px}
+h1{margin:16px 0 4px;font-size:1.5rem;line-height:1.25}
+p{margin:8px 0;color:var(--mute)}
+code{font:600 1.35rem ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;color:var(--fg);overflow-wrap:anywhere;user-select:all}
+code.key{font-size:1rem;letter-spacing:.02em}
+.pill{display:inline-block;margin:16px 0 8px;padding:4px 14px;border:1px solid currentColor;border-radius:999px;font-size:.9rem;font-weight:600}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.fail{color:var(--bad)}
+a{color:var(--link)}
+.go{display:inline-flex;align-items:center;min-height:44px;margin-top:12px;padding:8px 20px;border-radius:10px;background:var(--link);color:var(--bg);font-weight:600;text-decoration:none}
+.go+.go{margin-inline-start:4px}
+.other{display:inline-block;padding:10px 0}
+:focus-visible{outline:2px solid var(--link);outline-offset:3px}
+</style>
+</head>
+<body>
+<main>
+<svg viewBox="0 0 256 256" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#00FFCC"/><stop offset=".65" stop-color="#33BBFF"/><stop offset="1" stop-color="#8A5CFF"/></linearGradient></defs><rect x="50" y="48" width="156" height="160" rx="22" fill="#0E1A33" stroke="url(#g)" stroke-width="16"/><path d="M78 168 Q128 96 178 168" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round"/><path d="M74 172 H182" stroke="#fff" stroke-width="12" stroke-linecap="round"/></svg>
+{% block body %}{% endblock %}
+</main>
+</body>
+</html>

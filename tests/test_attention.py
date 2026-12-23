@@ -143,7 +143,7 @@ def test_the_overview_blocks_come_alone_to_follow_the_server(tmp_path: Path) -> 
     state = client.get("/admin/?fragment=state").text
     assert "no answer from games" in state and "<html" not in state and 'class="state"' in state
     sources = client.get("/admin/sources?fragment=state").text
-    assert "gone" in sources and "<html" not in sources and "<table" in sources
+    assert "gone" in sources and "<html" not in sources and 'class="sources"' in sources
     assert "<html" in client.get("/admin/?fragment=nothing").text  # an unknown block is the whole page
 
 
