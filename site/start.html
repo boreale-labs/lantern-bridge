@@ -34,6 +34,22 @@ docker compose logs | grep "setup code"</code></pre>
         <h2>{{start_open_t}}</h2>
         <p>{{start_open_x}}</p>
       </li>
+      <li id="https">
+        <h2>{{start_https_t}}</h2>
+        <p>{{start_https_x}}</p>
+        <form class="address" autocomplete="off"><label class="field"><span>{{start_https_ip}}</span><input name="address" type="text" value="192.168.1.10" maxlength="253" spellcheck="false" autocapitalize="off"></label></form>
+        <h3>{{start_https_make}}</h3>
+        <pre tabindex="0"><code class="language-sh">{{https_make}}</code></pre>
+        <h3>Caddyfile</h3>
+        <pre tabindex="0"><code>{{https_caddy}}</code></pre>
+        <h3>{{start_https_compose}}</h3>
+        <pre tabindex="0"><code class="language-yaml">{{https_compose}}</code></pre>
+        <h3>{{start_https_config}}</h3>
+        <pre tabindex="0"><code class="language-toml">{{https_config}}</code></pre>
+        <h3>{{start_https_run}}</h3>
+        <pre tabindex="0"><code class="language-sh">{{https_run}}</code></pre>
+        <p>{{start_https_open}}</p>
+      </li>
       <li>
         <h2>{{start_pair_t}}</h2>
         <p>{{start_pair_x}}</p>

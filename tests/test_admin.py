@@ -38,12 +38,10 @@ def _csrf(html: str) -> str:
 
 
 def _admin(client: TestClient) -> TestClient:
-    """Create the administrator and sign in."""
+    """Create the administrator, who is then signed in."""
     code = client.app.state.admin.setup_code()  # type: ignore[attr-defined]
     made = client.post("/admin/setup", data={"code": code, "name": "boss", "password": PASSWORD})
-    assert made.status_code == 303
-    signed = client.post("/admin/login", data={"name": "boss", "password": PASSWORD})
-    assert signed.status_code == 303
+    assert made.status_code == 303 and made.headers["location"] == "/admin/start"
     return client
 
 
@@ -67,6 +65,20 @@ def test_the_setup_needs_its_code_and_a_long_password(tmp_path: Path) -> None:
     code = client.app.state.admin.setup_code()  # type: ignore[attr-defined]
     assert client.post("/admin/setup", data={"code": code, "name": "a", "password": "short"}).status_code == 400
     assert not (tmp_path / "state" / "admin.json").exists()
+
+
+def test_the_setup_says_what_is_wrong_by_its_field_and_keeps_the_rest(tmp_path: Path) -> None:
+    client = _client(tmp_path)
+    code = client.app.state.admin.setup_code()  # type: ignore[attr-defined]
+    wrong = client.post("/admin/setup", data={"code": "0000-0000", "name": "Sam", "password": PASSWORD}).text
+    assert 'aria-describedby="h-code e-code"' in wrong and 'value="Sam"' in wrong and PASSWORD not in wrong
+    short = client.post("/admin/setup", data={"code": code, "name": "Sam", "password": "short"}).text
+    assert 'id="e-password"' in short and f'value="{code}"' in short and "e-code" not in short
+    for _ in range(8):  # only a wrong code is a guess
+        assert client.post("/admin/setup", data={"code": code, "name": "Sam", "password": "short"}).status_code == 400
+    typed = f" {code.lower().replace('-', ' ')} "  # as it is copied by hand
+    assert client.post("/admin/setup", data={"code": typed, "name": "Sam", "password": PASSWORD}).status_code == 303
+    assert client.get("/admin/").status_code == 200  # signed in: the password is not asked again
 
 
 def test_the_setup_code_is_in_the_log_and_good_once(tmp_path: Path) -> None:
@@ -95,9 +107,11 @@ def test_signing_in_is_needed_and_throttled(tmp_path: Path) -> None:
     store = client.app.state.admin  # type: ignore[attr-defined]
     code = store.setup_code()
     client.post("/admin/setup", data={"code": code, "name": "boss", "password": PASSWORD})
+    client.cookies.clear()
     assert client.get("/admin/").headers["location"] == "/admin/login"
     for _ in range(5):
-        assert client.post("/admin/login", data={"name": "boss", "password": "wrong"}).status_code == 401
+        wrong = client.post("/admin/login", data={"name": "boss", "password": "wrong"})
+        assert wrong.status_code == 401 and 'name="name" value="boss"' in wrong.text  # only the password is typed again
     assert client.post("/admin/login", data={"name": "boss", "password": PASSWORD}).status_code == 429
 
 

@@ -175,16 +175,17 @@ class AdminStore:
             return f"Pick a password of at least {MIN_LENGTH} characters."
         return None
 
-    def create(self, code: str, name: str, password: str) -> str | None:
-        """Make the owner; the error to show, or None when it is done."""
-        name = name.strip()
+    def create(self, code: str, name: str, password: str) -> tuple[str, str] | None:
+        """Make the owner; the field that is wrong ("" for none of them) and what to say, or None when it is done. The
+        code counts as it was typed: neither the case, the spaces nor the dash matter."""
+        name, code = name.strip(), "".join(c for c in code.upper() if c.isascii() and c.isalnum())
         with self._lock:
             if self.configured:
-                return "An administrator exists already."
-            if self._setup_code is None or not secrets.compare_digest(code.strip().upper(), self._setup_code):
-                return "That is not the setup code."
+                return "", "An administrator exists already."
+            if self._setup_code is None or not secrets.compare_digest(code, self._setup_code.replace("-", "")):
+                return "code", "That is not the setup code."
             if problem := self._problem(name, password):
-                return problem
+                return "name" if self._problem(name, "." * MIN_LENGTH) else "password", problem
             data = self._read()
             data["operators"] = [*self._entries(data), _entry(name, "owner", password)]
             self._write(data)

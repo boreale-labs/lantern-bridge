@@ -243,6 +243,7 @@
   // What shows up while the page is open is said where the eyes are: a toast, once, when a count grows.
   const announce = (badges, was) => {
     for (const key of ["overview", "pairings", "messages", "sources", "tasks"]) {
+      if (document.querySelector(`[data-tells="${key}"]`)) continue; // the page shows it itself, in the middle
       const now = badges[key], text = say(`t${key[0].toUpperCase()}${key.slice(1)}`);
       if (now && now.level !== "info" && text && (!was[key] || now.n > was[key].n || was[key].level === "info")) toast(text, now.level === "bad" ? "bad" : "wait", `/admin/${key === "overview" ? "" : key === "tasks" ? "tasks" : key}`);
     }
@@ -471,15 +472,38 @@
     }
   };
   // Every block under `root` that follows the server; what is returned lets go of them, before they leave the page.
-  const listen = (root) => [...root.querySelectorAll("[data-live]")].filter((live) => live.dataset.live.startsWith("/")).map((live) =>
-    follow(live.dataset.live, (html) => {
+  // A block is not changed under a click or a keyboard: what came meanwhile is shown when they leave. A heading the reader was
+  // taken to, or a button that only copies, holds nothing back.
+  const passive = (el) => el.matches("h2, [data-copy-text]");
+  const put = (live, html) => {
+    if (document.querySelector("dialog[open]")) return; // nor while a question about one of its buttons is open
+    const asked = live.querySelectorAll(".pairing").length;
+    swap(live, html);
+    live.dataset.html = html;
+    labelTables(live);
+    const now = live.querySelector("[data-said]"), says = live.parentElement.querySelector("[data-says]");
+    if (says && now && says.textContent !== now.textContent.trim()) says.textContent = now.textContent.trim();
+    const asks = live.querySelectorAll(".pairing");
+    if (asks.length > asked) asks[asks.length - 1].scrollIntoView({ block: "nearest" });
+  };
+  const listen = (root) => [...root.querySelectorAll("[data-live]")].filter((live) => live.dataset.live.startsWith("/")).map((live) => {
+    let later = null;
+    live.addEventListener("focusout", () => setTimeout(() => { // a click has its answer first
+      if (later === null || live.contains(document.activeElement)) return;
+      const html = later;
+      later = null;
+      put(live, html);
+    }, 300));
+    return follow(live.dataset.live, (html) => {
       if (document.hidden || html === live.dataset.html) return;
-      if (live.contains(document.activeElement) && document.activeElement !== document.body) return; // not under a click or a keyboard
-      if (document.querySelector("dialog[open]")) return; // nor while a question about one of its buttons is open
-      swap(live, html);
-      live.dataset.html = html;
-      labelTables(live);
-    }));
+      const at = live.contains(document.activeElement) ? document.activeElement : null;
+      if (at && !passive(at)) { later = html; return; }
+      later = null;
+      put(live, html);
+      const next = at && live.querySelector("[data-copy-text], [aria-current] h2[tabindex]");
+      if (next) next.focus({ preventScroll: true });
+    });
+  });
   const followed = new Map([...document.querySelectorAll("#results")].map((el) => [el, listen(el)]));
   for (const live of document.querySelectorAll("[data-live]")) {
     if (!live.closest("#results") && live.dataset.live.startsWith("/")) listen({ querySelectorAll: () => [live] });
@@ -1066,7 +1090,10 @@
       copy.dataset.done = "1";
       copy.replaceChildren(say("copied"));
       setTimeout(() => { copy.replaceChildren(...label); copy.style.minWidth = ""; delete copy.dataset.done; }, 1500);
-    }).catch(() => {});
+    }).catch(() => { // the browser said no: the text is selected, for the keyboard to copy it
+      const text = copy.previousElementSibling;
+      if (text && text.matches("code")) getSelection().selectAllChildren(text);
+    });
   });
 
   // -- a password can be looked at, a form is sent once ---------------------------------------------------

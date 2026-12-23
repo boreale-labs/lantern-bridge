@@ -57,3 +57,20 @@
   form.addEventListener('change', render);
   render();
 })();
+
+// The step that gives the bridge an HTTPS address: the address typed there goes in each of its blocks. It stays in the page.
+(function () {
+  const step = document.getElementById('https');
+  const field = step && step.querySelector('.address input');
+  if (!field) return;
+  const EXAMPLE = field.defaultValue;
+  const blocks = [...step.querySelectorAll('pre code')].map((code) => [code, code.textContent]);
+  const render = () => {
+    const to = field.value.trim().replace(/^https?:\/\//i, '').replace(/[/:].*$/, '').replace(/[^A-Za-z0-9.-]/g, '') || EXAMPLE;
+    const kind = /^[\d.]+$/.test(to) ? 'IP:' : 'DNS:';
+    for (const [code, text] of blocks) code.textContent = text.replaceAll('IP:' + EXAMPLE, kind + to).replaceAll(EXAMPLE, to);
+  };
+  field.form.addEventListener('submit', (event) => event.preventDefault());
+  field.addEventListener('input', render);
+  render();
+})();

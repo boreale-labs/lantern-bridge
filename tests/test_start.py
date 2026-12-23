@@ -1,97 +1,167 @@
-"""The setup guide: four steps that tick themselves."""
+"""The setup guide: three steps, one open at a time, that follow the bridge."""
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import Any
 
+import pytest
+
+from lantern_bridge import folders
 from lantern_bridge.admin import attention
 from lantern_bridge.admin.i18n import FR
-from lantern_bridge.runtime import Runtime
-from test_admin import _admin, _client, _csrf
+from lantern_bridge.folders import Found
+from test_admin import PASSWORD, _admin, _client, _csrf
 
 
-def _state(runtime: Runtime) -> dict[str, int]:
-    counts = runtime.index.counts()
-    apps, titles = runtime.projection.served()
-    return {
-        "hashed": counts["hashed"],
-        "pending": counts["pending"],
-        "total": counts["hashed"] + counts["pending"],
-        "apps": apps,
-        "titles": titles,
-    }
-
-
-def test_an_empty_bridge_starts_with_the_form_and_leads_back_to_the_guide(tmp_path: Path) -> None:
-    client = _admin(_client(tmp_path))
-    overview = client.get("/admin/").text
-    assert 'href="/admin/start"' in overview and "Start the setup" in overview
-    page = client.get("/admin/start")
-    assert page.status_code == 200 and "Setup guide" in page.text and 'name="back" value="start"' in page.text
-    assert 'aria-current="step"' in page.text and "Add a source" in page.text
-    (tmp_path / "games" / "a.nsp").write_bytes(b"x")
-    added = client.post(
-        "/admin/config/sources",
-        data={
-            "csrf": _csrf(page.text),
-            "back": "start",
-            "kind": "folder",
-            "id": "games",
-            "where": str(tmp_path / "games"),
-        },
+def _add(client: Any, where: str, kind: str = "folder", **more: str) -> Any:
+    csrf = _csrf(client.get("/admin/start").text)
+    return client.post(
+        "/admin/config/sources", data={"csrf": csrf, "back": "start", "kind": kind, "where": where, **more}
     )
+
+
+def _open(text: str) -> str:
+    """The step to do."""
+    found = re.findall(r'<li aria-current="step"[^>]*>.*?<h2[^>]*>([^<]+)', text, re.DOTALL)
+    assert len(found) <= 1
+    return found[0] if found else ""
+
+
+@pytest.fixture(autouse=True)
+def _nothing_around(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(folders, "look", lambda *_: [])
+
+
+def test_a_folder_the_bridge_sees_is_one_gesture_away(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    games = tmp_path / "games"
+    client = _admin(_client(tmp_path))
+    assert "Start the setup" in client.get("/admin/").text
+    monkeypatch.setattr(folders, "look", lambda *_: [Found(str(games), 2), Found("/mnt/locked", readable=False)])
+    page = client.get("/admin/start").text
+    assert _open(page) == "Choose where your games are"
+    assert "2 game files" in page and "Use this folder" in page and "not allowed to open /mnt/locked" in page
+    assert '<details class="more">' in page  # the form is there, closed
+    added = _add(client, str(games))
     assert added.status_code == 303 and added.headers["location"].startswith("/admin/start")
-    after = client.get("/admin/start").text
-    assert 'name="back"' not in after  # the form is gone once a source is saved
-    assert re.search(r'class="done"[^>]*>\s*<span class="pill ok">done', after)
-    assert "was not applied" not in after  # the source runs at once: no restart
     assert [x.id for x in client.app.state.runtime.config.sources] == ["games"]  # type: ignore[attr-defined]
+    assert _open(client.get("/admin/start").text) == "Let the bridge read them"
+
+
+def test_a_container_is_told_to_mount_its_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    client = _client(tmp_path)
+    assert "docker compose logs" not in client.get("/admin/setup").text
+    monkeypatch.setattr(folders, "in_container", lambda: True)
+    assert "docker compose logs" in client.get("/admin/setup").text
+    page = _admin(client).get("/admin/start").text
+    assert "volumes" in page and '<details class="more"' not in page  # nothing to offer: the form is open
+    assert "the path it has inside" in _add(client, "/nope").text
+
+
+def test_what_cannot_be_read_is_not_saved_and_is_said_in_the_step(tmp_path: Path) -> None:
+    client = _admin(_client(tmp_path))
+    missing = _add(client, "/nope")
+    assert missing.status_code == 400 and _open(missing.text) == "Choose where your games are"
+    assert "cannot find /nope" in missing.text and 'value="/nope"' in missing.text
+    silent = _add(client, "http://127.0.0.1:9/", kind="tinfoil")
+    assert silent.status_code == 400 and "could not read http://127.0.0.1:9/" in silent.text
+    assert "ConnectError" not in silent.text
+    tried = client.post(
+        "/admin/config/sources/probe",
+        data={"csrf": _csrf(silent.text), "back": "start", "kind": "folder", "where": str(tmp_path / "games")},
+    ).text
+    assert _open(tried) == "Choose where your games are" and "The folder is there and can be read." in tried
+    assert client.app.state.runtime.config.sources == []  # type: ignore[attr-defined]
+
+
+def test_a_source_without_games_can_be_told_again(tmp_path: Path) -> None:
+    client = _admin(_client(tmp_path))
+    _add(client, str(tmp_path / "games"))
+    client.app.state.runtime.cycle(batch=100)  # type: ignore[attr-defined]
+    page = client.get("/admin/start").text
+    assert "There is no game file in this source." in page and 'href="/admin/start?change=1"' in page
+    again = client.get("/admin/start?change=1").text
+    assert _open(again) == "Choose where your games are" and 'name="replace" value="games"' in again
+    (tmp_path / "other").mkdir()
+    assert _add(client, str(tmp_path / "other"), replace="games").status_code == 303
+    assert [x.id for x in client.app.state.runtime.config.sources] == ["other"]  # type: ignore[attr-defined]
 
 
 def test_the_form_of_the_sources_leads_to_the_sources(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path))
     page = client.get("/admin/sources")
     assert 'name="back" value="start"' not in page.text
-    added = client.post(
-        "/admin/config/sources",
-        data={
-            "csrf": _csrf(page.text),
-            "kind": "folder",
-            "id": "games",
-            "where": str(tmp_path / "games"),
-            "back": "elsewhere",
-        },
-    )
+    fields = {"csrf": _csrf(page.text), "kind": "folder", "id": "games", "back": "elsewhere"}
+    wrong = client.post("/admin/config/sources", data={**fields, "where": "/nope"})
+    assert wrong.status_code == 400 and "cannot find /nope" in wrong.text and "Setup guide</h1>" not in wrong.text
+    added = client.post("/admin/config/sources", data={**fields, "where": str(tmp_path / "games")})
     assert added.headers["location"].startswith("/admin/sources")  # only the guide is a way back
 
 
-def test_the_steps_follow_the_bridge_and_the_block_comes_alone(tmp_path: Path) -> None:
-    client = _admin(_client(tmp_path, sources=True))
-    runtime = client.app.state.runtime  # type: ignore[attr-defined]
+def _source(**seen: Any) -> dict[str, Any]:
+    return {"reachable": True, "scanned": 1.0, "error": None, **seen}
+
+
+@pytest.mark.parametrize(
+    ("state", "more", "step", "reading"),
+    [
+        ({"sources": []}, {"saved": False}, 1, "empty"),
+        ({"sources": [_source(reachable=None, scanned=None)]}, {}, 2, "waiting"),
+        ({"sources": [_source(reachable=None, scanned=None, error="no answer")]}, {}, 2, "down"),  # at the first try
+        ({"sources": [_source(reachable=False, error="no answer")]}, {}, 2, "down"),
+        ({"sources": [_source()], "pending": 3, "total": 3}, {}, 2, "reading"),
+        ({"sources": [_source()]}, {}, 2, "empty"),
+        ({"sources": [_source()]}, {"ignored": 2}, 2, "unknown"),
+        ({"sources": [_source()], "titles": 1, "pending": 900, "total": 901}, {}, 3, "ok"),  # the first game is enough
+        ({"sources": [_source()], "titles": 1}, {"held": True}, 2, "held"),
+        ({"sources": [_source()], "titles": 1}, {"paired": 1}, 0, "ok"),
+        ({"sources": [_source()], "titles": 1}, {"public": True}, 0, "ok"),
+    ],
+)
+def test_the_steps_follow_the_bridge(state: dict[str, Any], more: dict[str, Any], step: int, reading: str) -> None:
+    told = {"paired": 0, "saved": True, "held": False, "public": False, "ignored": 0, **more}
+    found = attention.guide({"titles": 0, "pending": 0, "total": 0, **state}, **told)
+    assert (found.step, found.reading) == (step, reading)
+    assert bool(found.trouble) == (reading == "down")
+
+
+def _ready(tmp_path: Path, **server: Any) -> Any:
+    client = _client(tmp_path, sources=True, **server)
     (tmp_path / "games" / "Frost Garden [0100ABCD00010000][v0].nsp").write_bytes(b"x" * 4096)
-    steps = attention.guide(runtime, _state(runtime), paired=0, uid="u", saved=["games"], restart=False)
-    assert [s["done"] for s in steps] == [True, False, False, False] and steps[1]["current"]
-    runtime.cycle(batch=100)
-    steps = attention.guide(runtime, _state(runtime), paired=1, uid="u", saved=["games"], restart=False)
-    assert [s["done"] for s in steps][:2] == [True, True] and steps[3]["done"]
-    fragment = client.get("/admin/start?fragment=1").text
-    assert "<html" not in fragment and "Pair a device" in fragment
-    assert 'data-live="/admin/start?fragment=1"' in client.get("/admin/start").text
+    client.app.state.runtime.cycle(batch=100)  # type: ignore[attr-defined]
+    return _admin(client)
 
 
-def test_a_public_bridge_needs_no_pairing_and_a_private_one_is_told(tmp_path: Path) -> None:
-    client = _admin(_client(tmp_path, sources=True))
-    runtime = client.app.state.runtime  # type: ignore[attr-defined]
-    runtime.cycle(batch=100)
-    assert "No device is paired yet" in client.get("/admin/").text
-    runtime.config.public = True
-    assert attention.guide(runtime, _state(runtime), paired=0, uid="u", saved=["games"], restart=False)[3]["done"]
-    assert "No device is paired yet" not in client.get("/admin/").text
+def test_a_console_needs_https_and_the_guide_says_it(tmp_path: Path) -> None:
+    client = _ready(tmp_path)
+    page = client.get("/admin/start").text
+    assert _open(page) == "Connect a console" and "Consoles need an https:// address." in page
+    assert 'start/#https" rel="noreferrer"' in page and '<svg class="qr"' not in page
+    client.base_url = "https://bridge.lan"
+    assert client.get("/admin/start").headers["location"] == "/admin/login?to=start"  # another address: a sign-in
+    signed = client.post("/admin/login?to=start", data={"name": "boss", "password": PASSWORD})
+    assert signed.headers["location"] == "/admin/start"
+    page = client.get("/admin/start").text
+    assert 'data-copy-text="https://bridge.lan"' in page and '<svg class="qr"' in page
+
+
+def test_the_request_of_a_console_is_approved_in_the_guide(tmp_path: Path) -> None:
+    client = _ready(tmp_path)
+    ask = {"schema": 1, "device": "Kitchen Switch", "scopes": ["library"]}
+    client.post("/api/lantern/v1/pairing", json=ask)
+    block = client.get("/admin/start?fragment=1").text
+    assert "<html" not in block and "Kitchen Switch" in block
+    where = re.search(r'action="(/admin/pairings/pr_[^"]+)"', block)
+    assert where
+    fields = {"csrf": _csrf(block), "back": "start", "decision": "approve", "user": "sam", "preset": "full"}
+    done = client.post(where.group(1), data=fields)
+    assert done.headers["location"].startswith("/admin/start")
+    client.post("/api/lantern/v1/pairing", json=ask)
+    page = client.get("/admin/start").text
+    assert _open(page) == "" and "All set." in page and "Another console asks to connect." in page
 
 
 def test_every_text_of_the_guide_has_its_french() -> None:
-    source = Path(attention.__file__).read_text(encoding="utf-8")
-    texts = re.findall(r'"(?:title|text|link)": "([^"]+)"', source)
-    texts += re.findall(r'else "([^"]+)",\n\s+"detail"', source)
-    assert len(texts) >= 8 and all(t in FR for t in texts), [t for t in texts if t not in FR]
+    texts = [text for text, _ in attention.READING.values() if text]
+    assert len(texts) >= 6 and all(t in FR for t in texts), [t for t in texts if t not in FR]

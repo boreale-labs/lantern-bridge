@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 
     from lantern_bridge.runtime import Runtime
 
-BAD, WAIT, INFO = "bad", "wait", "info"
+BAD, WAIT, INFO, OK = "bad", "wait", "info", "ok"
 _ORDER = {BAD: 0, WAIT: 1, INFO: 2}
 
 
@@ -208,50 +208,45 @@ def collect(runtime: Runtime, pairings: Sequence[Pending], restart: bool, paired
     return sorted(items, key=lambda item: _ORDER[item.level])
 
 
-def guide(
-    runtime: Runtime, state: dict[str, Any], paired: int, uid: str, *, saved: list[str], restart: bool
-) -> list[dict[str, Any]]:
-    """The four steps from an empty bridge to a console that reads the library, each ticked by what the bridge sees."""
-    has_source = bool(saved)  # the settings file: a source just added is there, applied or not
-    read = state["total"] > 0
-    served = state["titles"] > 0
-    open_access = runtime.config.public
-    steps: list[dict[str, Any]] = [
-        {
-            "title": "Add a source",
-            "text": "A folder of games on this machine, or a Tinfoil, Ownfoil, AeroFoil or RomM server.",
-            "detail": ", ".join(saved),
-            "done": has_source,
-        },
-        {
-            "title": "Let the bridge read the files",
-            "text": "The source you added was not applied: see the note on the settings page."
-            if restart
-            else "It reads them in place and never changes them.",
-            "detail": f"{state['hashed']} / {state['total']}" if read else "",
-            "done": has_source and not restart and read and state["pending"] == 0,
-            "scan": has_source and not restart,
-        },
-        {
-            "title": "Check the library",
-            "text": "The titles the bridge found, with the problems it noticed.",
-            "detail": f"{state['apps']} / {state['titles']}" if served else "",
-            "done": served,
-            "href": "/admin/library" if served else "",
-            "link": "Open the library",
-        },
-        {
-            "title": "Pair a device",
-            "text": "Open Lantern on the console, add this server, then accept its request here."
-            if not open_access
-            else "The access is public: the console only needs the address of this server.",
-            "detail": uid,
-            "done": paired > 0 or open_access,
-            "href": "/admin/pairings",
-            "link": "Pairings",
-        },
-    ]
-    first = next((n for n, step in enumerate(steps) if not step["done"]), None)
-    if first is not None:
-        steps[first]["current"] = True
-    return steps
+#: What the guide says of the first reading: a sentence (English, translated by the page) and the icon beside it.
+READING: dict[str, tuple[str, str]] = {
+    "held": ("The bridge could not start reading: the source is saved, but not in use.", BAD),
+    "down": ("The bridge cannot read this source.", BAD),
+    "waiting": ("The bridge is opening the source…", INFO),
+    "reading": ("The bridge is reading your files. Your games appear as they are read.", INFO),
+    "empty": ("There is no game file in this source.", WAIT),
+    "unknown": ("The bridge found files, but could not tell which games they are.", WAIT),
+    "ok": ("", OK),
+}
+
+
+@dataclass(frozen=True, slots=True)
+class Guide:
+    """Where a new bridge stands, from nothing to a console that reads its games."""
+
+    step: int  # 1 choose the games, 2 read them, 3 connect a console, 0 when all is done
+    reading: str  # a key of `READING`
+    trouble: str = ""  # the words of an error, shown as they are
+
+
+def guide(state: Mapping[str, Any], paired: int, *, saved: bool, held: bool, public: bool, ignored: int) -> Guide:
+    """`saved`: the settings file has a source; `held`: it is not in use. The first game is enough to go on: a large
+    library is read for hours, and a console can be connected in the meantime."""
+    sources = state["sources"]
+    # a source that failed before it was ever read is down here, whatever patience a shop is given elsewhere
+    down = [s for s in sources if s["reachable"] is False or (s["error"] and s["scanned"] is None)]
+    if held:
+        reading = "held"
+    elif state["titles"]:
+        reading = "ok"
+    elif state["pending"]:
+        reading = "reading"
+    elif down:
+        reading = "down"
+    elif any(s["reachable"] is None or s["scanned"] is None for s in sources):
+        reading = "waiting"
+    else:
+        reading = "unknown" if ignored or state["total"] else "empty"
+    trouble = next((str(s["error"]) for s in down if s["error"]), "") if reading == "down" else ""
+    step = 1 if not saved else 2 if reading != "ok" else 3 if not paired and not public else 0
+    return Guide(step, reading, trouble)

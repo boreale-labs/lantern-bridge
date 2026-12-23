@@ -17,6 +17,7 @@ h1{margin:16px 0 4px;font-size:1.5rem}
 p{margin:8px 0;color:var(--mute)}
 .pill{display:inline-block;margin:16px 0 8px;padding:4px 14px;border:1px solid currentColor;border-radius:999px;font-size:.9rem;font-weight:600}
 .ok{color:var(--ok)}.warn{color:var(--warn)}.fail{color:var(--bad)}
+code{font:600 1.05rem ui-monospace,Menlo,Consolas,monospace;color:var(--fg);overflow-wrap:anywhere;user-select:all}
 a{color:var(--link)}
 .go{display:inline-block;margin-top:16px;padding:10px 20px;border-radius:10px;background:var(--link);color:var(--bg);font-weight:600;text-decoration:none}
 </style>
@@ -28,7 +29,8 @@ a{color:var(--link)}
 <p>{{ _("This is a Lantern server.") }}</p>
 <p><span class="pill {{ status }}" role="status">{% if status == "ok" %}{{ _("Running") }}{% elif status == "warn" %}{{ _("Running, with a warning") }}{% else %}{{ _("Not working right now") }}{% endif %}</span></p>
 <p>{{ _("Add its address in a Lantern-compatible app on your console to browse and download the library.") }}</p>
-{% if account %}<a class="go" href="/account">{{ _("My account") }}</a> {% endif %}{% if admin %}<a class="go" href="/admin/">{{ _("Open the administration") }}</a>{% endif %}
+{% if address.startswith("https://") %}<p><code>{{ address }}</code></p>
+{% endif %}{% if account %}<a class="go" href="/account">{{ _("My account") }}</a> {% endif %}{% if admin %}<a class="go" href="/admin/">{{ _("Open the administration") }}</a>{% endif %}
 </main>
 </body>
 </html>

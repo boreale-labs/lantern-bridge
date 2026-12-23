@@ -80,6 +80,10 @@
 .journey h2 { font-size: clamp(1.45rem, 2.4vw, 1.9rem); line-height: 1.2; letter-spacing: -0.03em; }
 .journey > li > p { font-size: 1.0625rem; overflow-wrap: anywhere; }
 .journey > li > :is(pre, .code-wrap, .gen) { margin-top: 12px; }
+.journey > li > h3 { margin: 22px 0 10px; font: 600 1rem/1.4 var(--display); letter-spacing: 0; }
+.journey > li > h3 + :is(pre, .code-wrap) { margin-top: 0; }
+.journey > li > :is(pre, .code-wrap) + p { margin-top: 18px; }
+.address { max-width: 24rem; margin-top: 18px; }
 .inner main > .section:first-child { padding-top: clamp(32px, 4vw, 56px); }
 
 .gen { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 32px clamp(28px, 4vw, 56px); align-items: start; }

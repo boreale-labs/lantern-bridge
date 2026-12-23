@@ -7,8 +7,9 @@
   <p class="note">{{ _("Approve only a device you have in front of you, whose screen shows this very code and this server's key.") }}</p>
   <p>{{ _("Asks for") }}: {{ rights(p.scopes) }}</p>
   <p class="muted small">{{ _("asked") }} {{ p.created | stamp }} · {{ _("expires") }} {{ p.expires | stamp }}{% if p.key %} · {{ _("The device's own key") }} <code>{{ fingerprint(p.key) }}</code>{% endif %}</p>
+  {% if not users %}<p class="small">{{ _("The account says whose console it is. “family” is created now: change it to give each person their own.") }}</p>{% endif %}
   <form method="post" action="/admin/pairings/{{ p.id }}" class="row">
-    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
     <label>{{ _("Account") }} <input name="user" list="users" value="{{ users[0] if users else 'family' }}" maxlength="64" required></label>
     <label>{{ _("If new, its rights") }} <select name="preset">{% for key in ["full", "child", "guest"] %}<option value="{{ key }}">{{ preset_labels[key] }}</option>{% endfor %}</select></label>
     <button name="decision" value="approve">{{ _("Approve") }}</button>
