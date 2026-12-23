@@ -2,115 +2,98 @@
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset=".github/readme/banner-light.webp">
-  <img src=".github/readme/banner-dark.webp" alt="Lantern Bridge: keep your server, add your consoles" width="100%">
+  <img src=".github/readme/banner-dark.webp" alt="Lantern Bridge: your game libraries, served over Lantern" width="760">
 </picture>
-
-### Lantern Bridge — Present your game libraries to Lantern.
-
-It reads the games in your folders, Ownfoil, AeroFoil or RomM,<br>and shows them to your consoles as one library.
-
-[![Coming soon](https://img.shields.io/badge/status-coming%20soon-blue.svg)](#try-it-today)
-[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSES/MIT.txt)
-
-[**Try&nbsp;it&nbsp;in&nbsp;your&nbsp;browser**](https://bridge.lantern.boreale.dev/?utm_source=github&utm_medium=readme) ·
-[**Try&nbsp;it&nbsp;at&nbsp;home**](#try-it-today) ·
-[**Documentation**](#documentation) ·
-[**What&nbsp;is&nbsp;Lantern?**](https://lantern.boreale.dev/?utm_source=github&utm_medium=readme)
 
 </div>
 
+# Lantern Bridge
+
+A self-hosted gateway that presents existing game libraries as one [Lantern](https://lantern.boreale.dev/?utm_source=github&utm_medium=readme) server: plain folders, Ownfoil, AeroFoil, RomM or any Tinfoil shop. Python, built on the [Lantern SDK](https://github.com/boreale-labs/lantern-sdk), with an administration in the browser.
+
+[![Coming soon](https://img.shields.io/badge/status-coming%20soon-blue.svg)](#requirements)
+[![ci](https://github.com/boreale-labs/lantern-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/boreale-labs/lantern-bridge/actions/workflows/ci.yml)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSES/MIT.txt)
+
+[Getting started](https://bridge.lantern.boreale.dev/start/?utm_source=github&utm_medium=readme) · [Sources](docs/sources.md) · [Administration](docs/administration.md) · [Running it in production](docs/operations.md)
+
 > [!WARNING]
-> **Coming soon.** Nothing is released yet. A development image follows every change, for the curious, and it can break.
+> **Coming soon.** Nothing is released yet. The development image, `ghcr.io/boreale-labs/lantern-bridge:dev`, follows `main` and can break.
 
-## It reads, it never touches
+## Requirements
 
-<picture>
-  <source media="(prefers-color-scheme: light)" srcset="site/assets/shots/library-light.webp">
-  <img src="site/assets/shots/library-dark.webp" alt="The library page of the administration: six made-up games with their covers, their versions and their sizes" width="100%">
-</picture>
+- Docker on `linux/amd64` or `linux/arm64`, or Python 3.12 and [uv](https://docs.astral.sh/uv/) from a checkout.
+- A client that speaks Lantern, such as [Pulka](https://github.com/boreale-labs/Pulka) (coming soon too).
 
-Your games stay where they are: nothing is moved, renamed or changed. The bridge runs beside your server, makes one library of all your places, and gives each file the checksum that proves it whole. The one server it writes to is AeroFoil: the saves, cheats and requests that an app sends. Apps that speak [Lantern](https://github.com/boreale-labs/lantern), such as [Pulka](https://github.com/boreale-labs/Pulka) (coming soon too), browse it and download from it.
-
-| Your games are in | What the bridge brings |
-|---|---|
-| plain folders | read in place, the fastest way |
-| [Ownfoil](https://github.com/a1ex4/ownfoil) | the games, with their descriptions and pictures |
-| [AeroFoil](https://github.com/luketanti/aerofoil) | the games, with their saves, cheats and requests |
-| [RomM](https://github.com/rommapp/romm) | the Switch games, with their sheets and covers |
-| any Tinfoil shop | the games of its index |
-
-## Everyone gets their own shelf
-
-<table>
-<tr>
-<td width="50%">
-
-<picture>
-  <source media="(prefers-color-scheme: light)" srcset="site/assets/shots/player-light.webp">
-  <img src="site/assets/shots/player-dark.webp" alt="The account of a child in the administration: the rights, and an age limit of 10" width="100%">
-</picture>
-
-</td>
-<td width="50%">
-
-<picture>
-  <source media="(prefers-color-scheme: light)" srcset="site/assets/shots/invitation-light.webp">
-  <img src="site/assets/shots/invitation-dark.webp" alt="An invitation in the administration: the server's address and the code to type on the console" width="100%">
-</picture>
-
-</td>
-</tr>
-</table>
-
-One account per person: full, child or guest. Set an age limit, and the games rated above it leave their shelf. To invite someone, give a name and what they may do: their console pairs with a code, and you take its access back at any time.
-
-## A word to the whole house
-
-<picture>
-  <source media="(prefers-color-scheme: light)" srcset="site/assets/shots/messages-light.webp">
-  <img src="site/assets/shots/messages-dark.webp" alt="A message about a race night, with its picture, three possible answers and the number of people who saw it" width="100%">
-</picture>
-
-Announce a game night, ask who is coming, and read the answers on the same page. And when you want more:
-
-- **Requests.** Your players ask for a game. You answer, and they see it.
-- **Statistics, if they agree.** Only the consoles whose player said yes are counted.
-- **Alerts** in your browser, ntfy, a webhook or Home Assistant, when a source stops answering.
-- **Your own sign-in**: Authelia, Authentik or any OpenID Connect provider.
-- **Backups** on a schedule, read back before they are kept, and encrypted ones that the consoles' apps keep here.
-
-By default, only your local network reaches its pages, and a new device reads nothing before it is paired.
-
-## Try it today
-
-A PC or an ARM board with Docker:
+## Run it
 
 ```sh
 mkdir -p config && sudo chown 10001:10001 config && chmod 0700 config
 docker run --name lantern-bridge -p 8080:8080 -v ./config:/config -v /srv/games:/games:ro ghcr.io/boreale-labs/lantern-bridge:dev
 ```
 
-Replace `/srv/games` with your folder of games. Then open `http://<host>:8080/admin/`: the log gives a one-time setup code, and a guide takes it from there. [Getting started](https://bridge.lantern.boreale.dev/start/?utm_source=github&utm_medium=readme) has the whole way, and [In a container](docs/container.md) the tags and a locked-down compose file.
+`/srv/games` is the folder of games, mounted read-only. Open `http://<host>:8080/admin/` and enter the one-time setup code printed in the log. Consoles only accept `https://`: [how to add it](https://bridge.lantern.boreale.dev/start/?utm_source=github&utm_medium=readme#https). [Image tags and a locked-down compose file](docs/container.md)
 
-## Documentation
+## Sources
 
-- [The places where your games are](docs/sources.md): each kind of source, and how a file is recognised.
-- [The administration pages](docs/administration.md): what each does, and its settings.
-- [In a container](docs/container.md): the images, a compose file, pairing a device.
+Several at once, merged by SHA-256. Every file is hashed before it is served.
 
-The [Lantern Bridge site](https://bridge.lantern.boreale.dev/?utm_source=github&utm_medium=readme) (15 languages) walks through the sources, pairing and the administration pages. To run the bridge in production (hardened install, backups and restores, the index, sources that stop answering, updates, access to the pages), read [docs/operations.md](docs/operations.md) (English; [français](docs/operations.fr.md), [Deutsch](docs/operations.de.md), [Español](docs/operations.es.md), [Español (Latinoamérica)](docs/operations.es-419.md), [Italiano](docs/operations.it.md), [Nederlands](docs/operations.nl.md), [Português](docs/operations.pt.md), [Português (Brasil)](docs/operations.pt-BR.md), [Русский](docs/operations.ru.md), [日本語](docs/operations.ja.md), [한국어](docs/operations.ko.md), [简体中文](docs/operations.zh-Hans.md), [繁體中文](docs/operations.zh-Hant.md), [Français (Canada)](docs/operations.fr-CA.md)). The protocol is on [lantern.boreale.dev](https://lantern.boreale.dev/?utm_source=github&utm_medium=readme).
+| Source | What is read |
+|---|---|
+| `folder` | packages on the disk, hashed in place (recommended) |
+| `ownfoil` | [Ownfoil](https://github.com/a1ex4/ownfoil)'s files, sheets and images, through its GraphQL API |
+| `aerofoil` | [AeroFoil](https://github.com/luketanti/aerofoil)'s files, saves, cheats and requests |
+| `romm` | [RomM](https://github.com/rommapp/romm) 5.3 or later: Switch games, sheets and covers |
+| `tinfoil` | any shop with a Tinfoil index |
 
-## Contributing
+The files of a source are not modified, unless a folder is opened to changes (`writable = true`) to convert packages. AeroFoil also receives the saves, cheats and requests that clients send. [Configuration of each source](docs/sources.md)
 
-[![ci](https://github.com/boreale-labs/lantern-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/boreale-labs/lantern-bridge/actions/workflows/ci.yml)
+## Features
 
-[CONTRIBUTING.md](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md)
+- **Accounts and devices**: pairing by code, QR code or invitation; rights and an age limit per account; each token bound to the device's key.
+- **Administration** at `/admin/`: library, sources, activity, logs, settings, four operator roles, OpenID Connect or proxy sign-in. By default it answers the local network only.
+- **People's pages** at `/account`: their devices, activity and messages.
+- **Messages** to and from the people who use the server, with buttons and answers.
+- **Statistics and rankings**, only from the consoles whose user agreed.
+- **Integrations**: MQTT, webhook, ntfy, web push, metadata from [Atlas](https://github.com/boreale-labs/Atlas).
+- **Backups** of the settings on a schedule, and storage for the encrypted backups of client apps.
+- **Discovery** on the LAN: Lantern's datagram (UDP 47115) and DNS-SD.
 
-Issues and pull requests go on this repository. A change to the protocol itself is proposed in [the specification's repository](https://github.com/boreale-labs/lantern). A security flaw is reported privately, as [SECURITY.md](SECURITY.md) says.
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="site/assets/shots/library-light.webp">
+  <img src="site/assets/shots/library-dark.webp" alt="The library page of the administration, with six made-up games" width="100%">
+</picture>
 
-<details>
-<summary><b>Development</b></summary>
-<br>
+<table>
+<tr>
+<td width="33%">
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="site/assets/shots/player-light.webp">
+  <img src="site/assets/shots/player-dark.webp" alt="The rights of a child account, with an age limit of 10" width="100%">
+</picture>
+
+</td>
+<td width="33%">
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="site/assets/shots/invitation-light.webp">
+  <img src="site/assets/shots/invitation-dark.webp" alt="An invitation: the address of the server and the code to type" width="100%">
+</picture>
+
+</td>
+<td width="33%">
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="site/assets/shots/messages-light.webp">
+  <img src="site/assets/shots/messages-dark.webp" alt="A message with an image and three answers" width="100%">
+</picture>
+
+</td>
+</tr>
+</table>
+
+## Development
 
 ```sh
 git clone --recurse-submodules https://github.com/boreale-labs/lantern-bridge   # sdk/ is the Lantern SDK
@@ -124,7 +107,21 @@ uv run lantern-bridge serve --port 8080   # then: curl http://127.0.0.1:8080/.we
 
 Python 3.12 or later. The Lantern SDK is the `sdk/` submodule, fixed on a commit (`git submodule update --init` after a pull). [CONTRIBUTING.md](CONTRIBUTING.md) says how to propose a change; a security flaw is reported privately, as [SECURITY.md](SECURITY.md) says.
 
-</details>
+The conformance suite of the specification runs in CI against the bridge, over fake upstreams.
+
+## Documentation
+
+- [Sources](docs/sources.md): each kind of source, and how a file is identified.
+- [Administration pages](docs/administration.md): what each does, and its settings in `config.toml`.
+- [In a container](docs/container.md): images, compose file, pairing from the command line.
+
+The [Lantern Bridge site](https://bridge.lantern.boreale.dev/?utm_source=github&utm_medium=readme) (15 languages) walks through the sources, pairing and the administration pages. To run the bridge in production (hardened install, backups and restores, the index, sources that stop answering, updates, access to the pages), read [docs/operations.md](docs/operations.md) (English; [français](docs/operations.fr.md), [Deutsch](docs/operations.de.md), [Español](docs/operations.es.md), [Español (Latinoamérica)](docs/operations.es-419.md), [Italiano](docs/operations.it.md), [Nederlands](docs/operations.nl.md), [Português](docs/operations.pt.md), [Português (Brasil)](docs/operations.pt-BR.md), [Русский](docs/operations.ru.md), [日本語](docs/operations.ja.md), [한국어](docs/operations.ko.md), [简体中文](docs/operations.zh-Hans.md), [繁體中文](docs/operations.zh-Hant.md), [Français (Canada)](docs/operations.fr-CA.md)). The protocol is on [lantern.boreale.dev](https://lantern.boreale.dev/?utm_source=github&utm_medium=readme).
+
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md)
+
+Issues and pull requests go on this repository. A change to the protocol itself is proposed in [the specification's repository](https://github.com/boreale-labs/lantern). A security flaw is reported privately, as [SECURITY.md](SECURITY.md) says.
 
 ## How it's made
 
