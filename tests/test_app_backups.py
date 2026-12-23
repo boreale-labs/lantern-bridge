@@ -373,7 +373,9 @@ def test_only_an_administrator_erases_an_administrators(tmp_path: Path) -> None:
 def test_what_a_gone_account_left_is_shown_kept_and_erased_by_hand(tmp_path: Path) -> None:
     """After a restoration the accounts are gone, and the folder may have been copied by hand: nothing erases it
     alone."""
-    _send(_full(_bridge(tmp_path)), _seal())
+    app = _bridge(tmp_path)
+    _send(_full(app), _seal())
+    app.state.accounts.close()
     for file in (tmp_path / "state").glob("accounts.sqlite3*"):
         file.unlink()
     app = make_app(Config(uid=new_uid(), name="Again", atlas=False, update_check=False), tmp_path / "state", run=False)

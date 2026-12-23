@@ -1,6 +1,6 @@
 // The configuration writer of the Bridge's page: a few fields in, a docker-compose.yml and a config.toml out, to copy.
 // It runs in the page and sends nothing; no password is asked for, the files name the environment variable the
-// bridge reads each one from. Without script the section stays hidden.
+// bridge reads each one from. Without script, the two files of the first values show (tools/build_site.py).
 'use strict';
 
 (function () {
@@ -11,6 +11,8 @@
   const SHOPS = ['tinfoil', 'ownfoil', 'aerofoil', 'romm'];
 
   const value = (name) => form.elements[name].value.trim();
+  // A shop just ticked shows with the example's address, so that the files say where the real one goes.
+  const address = (shop) => value('url-' + shop) || form.elements['url-' + shop].placeholder;
   const quote = (text) => JSON.stringify(text);
 
   function port() {
@@ -20,8 +22,8 @@
 
   function render() {
     const games = value('games');
-    const shops = SHOPS.filter((s) => form.elements['use-' + s].checked && value('url-' + s));
-    for (const shop of SHOPS) root.querySelector('[data-shop="' + shop + '"] .gen-more').hidden = !form.elements['use-' + shop].checked;
+    const shops = SHOPS.filter((s) => form.elements['use-' + s].checked);
+    for (const shop of SHOPS) root.querySelector('[data-shop="' + shop + '"] .more').hidden = !form.elements['use-' + shop].checked;
 
     // RomM takes a token, always; the others a user and a password, if they ask for one.
     const secret = (s) => (s === 'romm' ? 'ROMM_TOKEN' : value('user-' + s) ? s.toUpperCase() + '_PASSWORD' : null);
@@ -43,7 +45,7 @@
     const config = ['schema = 1', 'name = ' + quote(value('name') || 'Lantern Bridge')];
     if (games) config.push('', '[[sources]]', 'id = "games"', 'kind = "folder"', 'path = "/games"');
     for (const shop of shops) {
-      config.push('', '[[sources]]', 'id = ' + quote(shop), 'kind = ' + quote(shop), 'url = ' + quote(value('url-' + shop)));
+      config.push('', '[[sources]]', 'id = ' + quote(shop), 'kind = ' + quote(shop), 'url = ' + quote(address(shop)));
       if (shop === 'romm') config.push('token_env = ' + quote(secret(shop)));
       else if (secret(shop)) config.push('user = ' + quote(value('user-' + shop)), 'password_env = ' + quote(secret(shop)));
     }
@@ -54,5 +56,4 @@
   form.addEventListener('input', () => { if (window.countEvent) window.countEvent('config'); render(); });
   form.addEventListener('change', render);
   render();
-  root.hidden = false;
 })();

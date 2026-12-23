@@ -821,7 +821,7 @@ table.facts th{width:14rem}
   .countbar{flex-wrap:wrap}
 }
 @media (forced-colors:active){table.list tr{border-color:CanvasText}:is(.chips,.views) a[aria-current]{outline:2px solid Highlight;outline-offset:-2px}}
-@media (min-width:40.01rem){.form-grid:not(.even)>label.check{margin-top:2rem}}label+.form-grid{margin-top:1rem}
+.form-grid:not(.even)>label.check{align-self:end;min-height:44px}label+.form-grid{margin-top:1rem}
 @media (max-width:74.99rem){table.list td time,table.full .line,table.list .sortlink{white-space:normal}}
 :is(.form-grid,details)+button{margin-top:.9rem}
 input:placeholder-shown{text-overflow:ellipsis}

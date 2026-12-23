@@ -131,12 +131,14 @@ def test_off_every_view_and_every_agreement_is_erased(tmp_path: Path, off: Messa
     _agree(lea)
     sent = _write(app)
     _saw(lea, sent.id)
+    app.state.accounts.close()
     app = _bridge_again(tmp_path, off)
     limits = _console(app).get("/.well-known/lantern").json()["limits"]
     assert "message_views" not in limits
     assert _agree(_console(app)).status_code in (403, 404, 405)
     kept = app.state.accounts.messages
     assert not kept.shares_views("lea") and kept.shares_since("lea") is None
+    app.state.accounts.close()
     app = _bridge_again(tmp_path, Messages())
     found = app.state.runtime.messages.recipients(sent.id)[0]
     assert (found.views, found.seen) == (False, None)
