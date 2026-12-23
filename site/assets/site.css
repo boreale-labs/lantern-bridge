@@ -3,6 +3,8 @@
 
 .section { scroll-margin-top: calc(var(--top) * -1); }
 
+/* From one shore to the other: the share image shows all of it (boreale-site's tools/share_images.py). */
+.crossing { --share-zoom: 1; }
 /* The bridge of the scene (tools/site_scene.py): white steel at night; at dawn it stands against the sun, dark. */
 @media (prefers-color-scheme: light) {
   .span { stroke: var(--build-2); }

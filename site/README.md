@@ -26,7 +26,11 @@ text changes with the bridge.
 | `tools/check_site.py` | `python3 tools/check_site.py build`: the checks every Boréale site passes (links, catalogs, Content-Security-Policy, UTM, weight, no e-mail address). |
 
 A text added goes in all fifteen catalogs, rewritten in the language rather than translated word for word. The site's
-marks and social preview are the brand kit's (`boreale/branding/bridge/`).
+marks are the brand kit's (`boreale/branding/bridge/`).
+
+`site/assets/social/` holds the picture of a shared link in each language. `tools/share_images.py` of `library/boreale-site` draws them from the built home pages: the scene, and the page's title.
+Draw them again when one of those changes (Playwright for Python, and the package `fonts-noto-cjk`):
+`python3 tools/build_site.py build && python3 library/boreale-site/tools/share_images.py build site/assets/social`.
 
 ## The screenshots
 
