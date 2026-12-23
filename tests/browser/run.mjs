@@ -17,8 +17,10 @@ await new Promise((resolve, reject) => {
 });
 
 // CHROME: a browser already on the machine (the CI runner's Chrome); without it Playwright's own Chromium
+// `bridge.lan` is this machine too: a name of a local network, which a browser does not trust as it does 127.0.0.1
+const args = ["--host-resolver-rules=MAP bridge.lan 127.0.0.1"];
 const browser = await chromium.launch(
-  process.env.CHROME ? { executablePath: process.env.CHROME, args: ["--no-sandbox"] } : {},
+  process.env.CHROME ? { executablePath: process.env.CHROME, args: [...args, "--no-sandbox"] } : { args },
 );
 let failed = 0;
 const only = new RegExp(process.env.ONLY || "");
@@ -1130,6 +1132,15 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     assert.equal(await page.locator(".todo li", { hasText: device }).count(), 0, "it still waits");
   });
 }
+
+await test("the forms work over http, at a name of the local network", { width: 1280, height: 800 }, async (page) => {
+  const lan = `http://bridge.lan:${PORT}/admin`;
+  await page.goto(`${lan}/login`);
+  await page.fill("input[name=name]", "boss");
+  await page.fill("input[name=password]", PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL(`${lan}/`);
+});
 
 await browser.close();
 server.kill();
