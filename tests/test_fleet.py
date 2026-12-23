@@ -50,7 +50,6 @@ from test_account_pages import _bridge, _operator, _signed
 from test_telemetry import APPS, CONSOLE, GUARD, KART, QUEST, SHELF, SYSTEM, _again, _full, _send
 
 TODAY = date(2026, 12, 22)
-THIS_DAY = datetime.now(UTC).date()
 BOTH = ["view", "statistics"]
 GUARDIAN = {"name": "ExampleGuard", "version": "1.4.0"}
 
@@ -685,7 +684,8 @@ def test_a_silence_is_not_known_and_neither_is_what_is_kept_back(tmp_path: Path)
     past = {ago: _figures(_drawn(app, **_only(ago)))[0] for ago in (61, 60, 59)}
     assert past == {61: (1,), 60: (1,), 59: (1,)}, "alone in its day, not known is its only band"
     later = datetime.now(UTC) + timedelta(days=40)
-    end = _figures(_drawn(app, later, **{"from": str(THIS_DAY - timedelta(days=9)), "to": str(THIS_DAY)}))
+    today = datetime.now(UTC).date()  # not that of the module: the suite may run past midnight
+    end = _figures(_drawn(app, later, **{"from": str(today - timedelta(days=9)), "to": str(today)}))
     assert end[0] == end[4] == (0, 1) and end[5] == (1, 0), "silent now: not known since its last news"
 
 
