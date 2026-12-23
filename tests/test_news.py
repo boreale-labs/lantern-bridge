@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -29,7 +30,7 @@ def test_a_new_bridge_has_nothing_new_to_say(tmp_path: Path) -> None:
     assert TEXT not in _operator(app).get("/admin/").text
     written = tmp_path / "state" / FILE
     assert json.loads(written.read_text()) == {"schema": 1, "settled": [n.id for n in NEWS]}
-    assert written.stat().st_mode & 0o777 == 0o600
+    assert os.name == "nt" or written.stat().st_mode & 0o777 == 0o600  # Windows has no such modes
 
 
 def test_an_updated_bridge_says_it_until_somebody_settles_it(tmp_path: Path) -> None:

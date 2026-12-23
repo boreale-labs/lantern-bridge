@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import sqlite3
 import stat
@@ -139,7 +140,7 @@ def test_a_day_is_replaced_and_one_not_counted_is_absent(tmp_path: Path, counts:
     days = counts.read(_day(6), TODAY)
     assert set(days) == {_day(3), _day(1)} and days[_day(1)] == _said(3, v23_0_1=3)
     assert counts.since() == _day(3)
-    assert stat.S_IMODE((tmp_path / FILE).stat().st_mode) == 0o600
+    assert os.name == "nt" or stat.S_IMODE((tmp_path / FILE).stat().st_mode) == 0o600  # Windows has no such modes
 
 
 def test_a_day_goes_after_its_time(counts: Counts) -> None:
