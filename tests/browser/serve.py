@@ -99,5 +99,14 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as directory:
         application = build(Path(directory))
         application.state.runtime.postman.start()
+        built = application._build
+
+        def build_again(config, shell):  # type: ignore[no-untyped-def]
+            """The settings saved from the pages make another server, which sends what waits as this one did."""
+            new = built(config, shell)
+            new.state.runtime.postman.start()
+            return new
+
+        application._build = build_again
         print("ready", flush=True)
         uvicorn.run(application, host="127.0.0.1", port=int(sys.argv[1]), log_level="warning")

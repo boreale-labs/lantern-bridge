@@ -1080,6 +1080,58 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     await page.waitForURL(/draft_erased/);
   });
 
+  // the answers take their time, and come while the person presses the button
+  const slow = (page) => page.route(/messages\/(preview|draft)$/, async (route) => { await new Promise((r) => setTimeout(r, 400)); await route.continue().catch(() => {}); });
+
+  for (const [when, button, there] of [["now", "Send to", /messages\/sent$/], ["later", "Schedule", /outbox\?m=scheduled/]]) {
+    await test(`${label}: a message that leaves ${when} goes at the first press, whatever the preview is doing`, size, async (page) => {
+      await page.goto(`${BASE}/messages/new`);
+      await page.check(`[name=leaves][value=${when}]`);
+      await page.fill("[name=title]", "Pressed at once");
+      await page.waitForTimeout(1200);
+      await slow(page);
+      const main = page.locator("[data-main]");
+      assert.match(await main.innerText(), new RegExp(button));
+      await write(page, "The last word.");
+      await main.click(); // the preview of the last letter is asked a moment later
+      await page.waitForURL(there, { timeout: 8000 });
+      if (when === "now") { await page.getByRole("button", { name: "Cancel the sending" }).click(); await page.waitForURL(/m=stopped/); assert.match(await marked(page), /The last word\./, "nothing typed is missing"); }
+    });
+  }
+
+  await test(`${label}: a press is not lost when the image is still being read, nor when the page moves under it`, size, async (page) => {
+    await page.goto(`${BASE}/messages/new`);
+    await page.evaluate(() => { const real = window.createImageBitmap; window.createImageBitmap = async (...all) => { await new Promise((r) => setTimeout(r, 2000)); return real(...all); }; });
+    await page.fill("[name=title]", "With its image");
+    const png = await page.evaluate(() => { const c = document.createElement("canvas"); c.width = 320; c.height = 180; c.getContext("2d").fillRect(0, 0, 320, 180); return c.toDataURL("image/png").split(",")[1]; });
+    await page.locator("input[type=file]").first().setInputFiles({ name: "race.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+    await page.locator("[data-main]").click();
+    await page.waitForURL(/messages\/sent$/, { timeout: 8000 });
+    await page.getByRole("button", { name: "Cancel the sending" }).click();
+    await page.waitForURL(/m=stopped/);
+    assert.ok(await page.inputValue("[name=image]"), "the image goes with it");
+
+    await page.goto(`${BASE}/messages/new`);
+    const seen = () => page.evaluate(() => document.querySelector("[data-seen]").innerText);
+    let answer;
+    const down = new Promise((go) => { answer = go; });
+    await page.route(/messages\/preview$/, async (route) => { await down; await route.continue().catch(() => {}); });
+    const asked = page.waitForRequest(/messages\/preview$/);
+    await page.fill("[name=title]", "Held down");
+    await asked;
+    await page.locator("[data-main]").hover();
+    await page.mouse.down();
+    const came = page.waitForResponse(/messages\/preview$/);
+    answer();
+    await came;
+    await page.waitForTimeout(300);
+    assert.doesNotMatch(await seen(), /Held down/, "the page waits for the button to be let go");
+    await page.mouse.up();
+    await page.waitForURL(/messages\/sent$/, { timeout: 8000 });
+    await page.getByRole("button", { name: "Cancel the sending" }).click();
+    await page.waitForURL(/m=stopped/);
+  });
+
   await test(`${label}: what was typed while a save was on its way goes along when one leaves`, size, async (page) => {
     await page.goto(`${BASE}/messages/new`);
     await page.evaluate(() => { // the bridge has the first save, the page never hears of it

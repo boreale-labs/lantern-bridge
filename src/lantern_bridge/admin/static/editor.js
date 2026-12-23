@@ -4,6 +4,17 @@
 (() => {
   const mac = /Mac|iP(hone|ad|od)/.test(navigator.platform);
   const wait = (ms, then) => { let timer = 0; return () => { clearTimeout(timer); timer = setTimeout(then, ms); }; };
+  // An answer that moves the page waits until the button of the mouse or the finger is up: a button that slips away
+  // between the press and the release is not clicked.
+  let pressed = null;
+  addEventListener("pointerdown", () => {
+    pressed ||= new Promise((up) => {
+      const heard = new AbortController();
+      const over = () => { heard.abort(); clearTimeout(most); setTimeout(() => { pressed = null; up(); }); }; // after the click
+      const most = setTimeout(over, 3000); // let go outside the window, it is not always said
+      for (const end of ["pointerup", "pointercancel"]) addEventListener(end, over, { capture: true, signal: heard.signal });
+    });
+  }, true);
   const el = (name, props = {}, ...inside) => { const made = Object.assign(document.createElement(name), props); made.append(...inside); return made; };
 
   // -- the text: what is in the box, or on the clipboard, read as the blocks a message may hold ---------------------
@@ -421,6 +432,7 @@
         if (!told) { dirty = true; say(out ? form.dataset.signedOut : form.dataset.notKept); again = setTimeout(save, 8000); return; }
         revision.value = told.revision;
         if (image && data.value === image) { form.elements.image.value = told.image; data.value = ""; } // the bridge has it now
+        await pressed;
         say(told.revision ? form.dataset.kept : "");
         address(told.revision ? ident.value : "");
       };
@@ -480,7 +492,7 @@
 
   // the image, drawn again (which drops what the file says of its place and date) as a PNG or a JPEG within the bounds
   const field = one("image-field");
-  let picture = null, busy = false, takeImage = null;
+  let picture = null, busy = null, takeImage = null;
   if (field) {
     const file = one("image"), now = one("image-now"), data = one("image-data"), canvas = now.querySelector("canvas");
     const wrong = field.querySelector("[data-fault=image]"), pick = one("pick"), off = one("image-off"), again = one("pick-again");
@@ -502,10 +514,9 @@
       pick.hidden = on;
       for (const old of now.querySelectorAll("img")) old.remove();
     };
-    takeImage = async (blob) => {
+    const prepare = async (blob) => {
       const mine = (turn += 1);
       wrong.hidden = true;
-      busy = true;
       try {
         const image = await createImageBitmap(blob);
         const most = 512 * 1024, scale = Math.min(1, 1280 / image.width, 720 / image.height);
@@ -530,9 +541,10 @@
         wrong.querySelector("span").textContent = file.dataset.failed;
         wrong.hidden = false;
       } finally {
-        if (mine === turn) { busy = false; file.value = ""; changed(); }
+        if (mine === turn) { busy = null; file.value = ""; changed(); }
       }
     };
+    takeImage = (blob) => (busy = prepare(blob));
     const kept = now.querySelector("img"); // the bridge has it already
     if (kept) {
       const ready = () => { if (!kept.naturalWidth || data.value) return; show(kept, kept.naturalWidth, kept.naturalHeight); settle(true); changed(); };
@@ -541,7 +553,7 @@
     pick.addEventListener("click", () => file.click());
     again.addEventListener("click", () => file.click());
     file.addEventListener("change", () => { if (file.files[0]) takeImage(file.files[0]).then(() => { if (!again.closest("[hidden]")) again.focus(); }); });
-    off.addEventListener("click", () => { turn += 1; busy = false; data.value = form.elements.image.value = ""; settle(false); pick.focus(); changed(); });
+    off.addEventListener("click", () => { turn += 1; busy = null; data.value = form.elements.image.value = ""; settle(false); pick.focus(); changed(); });
     // an image may be dropped anywhere on the form
     for (const name of ["dragover", "dragleave", "drop"]) form.addEventListener(name, (e) => {
       if (![...(e.dataTransfer ? e.dataTransfer.types : [])].includes("Files")) return;
@@ -733,7 +745,7 @@
 
   // -- what the console shows, asked of the bridge, so that the message is read in one place alone --------------------
   const seen = one("seen"), looks = all("look"), counter = one("count");
-  let view = checked("display") || "list", faults = [], told = "", abort = null;
+  let view = checked("display") || "list", faults = [], told = "", abort = null, newest = null;
   let tried = all("fault").some((p) => !p.hidden);
   const draw = () => {
     for (const screen of all("view", seen)) screen.hidden = screen.dataset.view !== view;
@@ -757,7 +769,7 @@
       }
     }
   };
-  const look = async () => {
+  const ask = async () => {
     if (abort) abort.abort();
     const mine = (abort = new AbortController());
     const fields = new URLSearchParams(new FormData(form));
@@ -765,7 +777,8 @@
     if (picture) fields.set("pictured", "1");
     const answer = await fetch("/admin/messages/preview", { method: "POST", credentials: "same-origin", body: fields, signal: mine.signal }).catch(() => null);
     const page = answer && answer.ok && !answer.redirected ? await answer.text().catch(() => "") : "";
-    if (mine.signal.aborted) return null;
+    await pressed;
+    if (mine.signal.aborted) return newest; // what was typed since is asked already: its answer is the one that counts
     if (!page) return false;
     const fresh = el("template");
     fresh.innerHTML = page;
@@ -785,6 +798,7 @@
     blame();
     return true;
   };
+  const look = () => (newest = ask());
   // what is kept has an address: a reload, or the way back, finds it
   for (const plain of all("plain")) if (plain.name === "keep") plain.hidden = true;
   const start = one("starts"), carried = all("carry").map((a) => [a, a.getAttribute("href")]);
@@ -843,16 +857,18 @@
 
   // -- before it goes: what is missing is said beside its field, then only is one asked ---------------------------------
   const last = () => text ? text.box : form.elements.body;
+  let asking = false;
   form.addEventListener("click", async (e) => {
     const button = e.target.closest("[data-send],[data-try]");
     if (!button || checkedOnce) return;
     e.preventDefault();
     e.stopPropagation(); // app.js asks once this is right
-    if (busy) return;
+    if (asking) return; // a second press while the first one is looked at
+    asking = true;
     tried = true;
     const trying = button.matches("[data-try]");
-    const ok = await look();
-    if (ok === null) return;
+    while (busy) await busy; // the image is still being read
+    const ok = await look().finally(() => { asking = false; });
     if (ok === false) return state.textContent = form.dataset.offline;
     const stops = trying ? faults.filter((f) => f.field !== "user") : faults;
     if (trying && !form.elements.try_on.value) { const p = form.querySelector("[data-fault=try_on]"); p.querySelector("span").textContent = form.elements.try_on.dataset.missing; p.hidden = false; form.elements.try_on.setAttribute("aria-invalid", "true"); form.elements.try_on.focus(); return; }
