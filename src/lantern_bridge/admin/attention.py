@@ -11,13 +11,15 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-from lantern.server.accounts import parse_time
+from lantern.server.accounts import parse_time, utc
 
 from lantern_bridge import health
 from lantern_bridge.admin.outgoing import headline
 from lantern_bridge.config import ShopSource
+from lantern_bridge.game_requests import OPEN, gather
 
 if TYPE_CHECKING:
     from lantern.server.pairing import Pending
@@ -30,6 +32,9 @@ _ORDER = {BAD: 0, WAIT: 1, INFO: 2}
 
 #: How many people, or consoles, have a line of their own; one more line says how many others wait.
 EACH = 3
+#: How long a game somebody asked for stays on the home page.
+RECENT = timedelta(days=14)
+HREF = "/admin/requests"
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,6 +161,35 @@ def _people(runtime: Runtime, pairings: Sequence[Pending]) -> list[Item]:
         left = {"count": len(talks) - EACH}
         text = "Other conversations that wait for an answer: {count}"
         items.append(Item(INFO, text, left, href="/admin/messages", link="Messages", icon="messages", private=True))
+    return items + _wishes(runtime)
+
+
+def _wishes(runtime: Runtime) -> list[Item]:
+    """The games asked for lately, a line for each, the oldest first. The older ones wait on their own page."""
+    since = utc(datetime.now(UTC) - RECENT)
+    store = runtime.asks
+    waiting = gather(r for r in store.requests() if r.status == OPEN) if store is not None else []
+    wished = sorted((a for a in waiting if a.last >= since), key=lambda a: a.last)
+    items = [
+        Item(
+            INFO,
+            "{name} would like {game}" if len(one.people) == 1 else "Several people would like {game}",
+            {"name": one.people[0], "game": runtime.game_name(one.title_id) or one.name or one.title_id},
+            detail=", ".join(one.people) if len(one.people) > 1 else "",
+            at=_since(one.last),
+            href=HREF,
+            link="See the request",
+            icon="requests",
+            private=True,
+        )
+        for one in wished[:EACH]
+    ]
+    if len(wished) > EACH:
+        left = {"count": len(wished) - EACH}
+        text = "Other games people would like: {count}"
+        items.append(
+            Item(INFO, text, left, href="/admin/requests", link="Game requests", icon="requests", private=True)
+        )
     return items
 
 

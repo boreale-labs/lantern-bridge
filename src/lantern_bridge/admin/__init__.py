@@ -78,7 +78,7 @@ from lantern_bridge import (
     tls,
     views,
 )
-from lantern_bridge.admin import attention, home, nav, netguard, outgoing, presets, settings, signin, words
+from lantern_bridge.admin import attention, home, nav, netguard, outgoing, presets, settings, signin, wishes, words
 from lantern_bridge.admin.auth import ROLES, AdminStore, Session
 from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
 from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, counter, flag, marked, pick, translator
@@ -112,6 +112,7 @@ from lantern_bridge.config import (
 )
 from lantern_bridge.delivery import Delivery
 from lantern_bridge.downloads import Downloads
+from lantern_bridge.game_requests import DECLINED, DONE, OPEN, REASON_BYTES, gather
 from lantern_bridge.hashing import sha_instructions, workers
 from lantern_bridge.history import MAX_EVENTS, Event
 from lantern_bridge.identify import build as build_identity
@@ -214,6 +215,9 @@ _DONE = {
     "homebrew_added": "The repository is added: its latest release is read in a moment.",
     "homebrew_removed": "The repository is removed.",
     "homebrew_checking": "Reading GitHub again.",
+    "request_added": "Marked as added: whoever asked can see it.",
+    "request_declined": "Declined: whoever asked can see your answer.",
+    "request_gone": "This request was already answered or withdrawn.",
     "message_sent": "Message sent.",
     "goes_on": "It goes on: see below whom it reached so far.",
     "sending_stopped": "Stopped: nobody else receives it.",
@@ -291,6 +295,7 @@ _FOLLOWED = (
     "/admin/api/badges",
     "/admin/tasks",
     "/admin/sources",
+    "/admin/requests",
     "/admin/messages",
     "/admin/messages/sent",
     "/admin/messages/outbox",
@@ -595,6 +600,7 @@ class Admin:
             languages=[(code, NAMES[code], flag(code)) for code in LANGUAGES],
             here=request.url.path if request.url.path.startswith("/admin") else "/admin/",
             rights=lambda scopes: words.rights(scopes, tr),
+            asks_on=self.runtime.asks is not None,
             right_names=words.RIGHTS,
             version_of=lambda code, name=None: words.version(code, name, tr),
             _=tr,
@@ -745,6 +751,8 @@ class Admin:
         failed = sum(1 for j in jobs if j.state == "failed" and time.time() - j.finished < 3600)
         busy = sum(1 for j in jobs if j.state in ("queued", "running"))
         put("tasks", failed or busy, "bad" if failed else "info")
+        asks = runtime.asks
+        put("requests", len(gather(r for r in asks.requests() if r.status == OPEN)) if asks is not None else 0, "info")
         put("messages", runtime.messages.waiting() if runtime.messages is not None else 0, "wait")
         put("messages-outbox", len(runtime.messages.outbox.missed()) if runtime.messages is not None else 0, "wait")
         # Only the pages the role may open carry a dot
@@ -1597,7 +1605,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "one": one,
                 "state": state,
                 "game": one.identity,
-                "name": game_name(one.identity.title_id) or one.name or one.identity.title_id,
+                "name": admin.runtime.game_name(one.identity.title_id) or one.name or one.identity.title_id,
                 "listed": one.identity.title_id in admin.runtime.browser.catalog().titles,
             }
             for one, state in admin.runtime.chosen_files()
@@ -1613,14 +1621,6 @@ def mount(app: FastAPI, admin: Admin) -> None:
             locked=admin.runtime.associations.locked is not None,
             message=admin.tr(request)(done) if done else None,
         )
-
-    def game_name(title_id: str) -> str | None:
-        """The name the bridge has for a game: its sheet's, else Atlas's."""
-        sheet, atlas = admin.runtime.projection.title(title_id), admin.runtime.atlas
-        if sheet is not None and sheet.name:
-            return sheet.name
-        known = atlas.get(title_id) if atlas is not None else None
-        return known.name if known is not None else (atlas.title_name(title_id) if atlas is not None else None)
 
     def game_names() -> Iterator[tuple[str, str]]:
         """Every game the bridge has a name for: its library's, the sheets of its sources, then Atlas's."""
@@ -1650,7 +1650,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         }
         first = sorted(stated | ({before.identity.title_id} if before is not None else set()))
         games = [
-            *(associations.Candidate(i, game_name(i) or i) for i in first if console_of(i) is not None),
+            *(associations.Candidate(i, admin.runtime.game_name(i) or i) for i in first if console_of(i) is not None),
             *(c for c in found if c.title_id not in first),
         ]
         library = runtime.browser.catalog().titles
@@ -1730,7 +1730,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 fields,
                 t("The header of this file says it is {id}: it cannot be served as {chosen}.", id=said, chosen=app_id),
             )
-        name = game_name(build_identity(app_id, 0, "", "nsp").title_id) or ""
+        name = admin.runtime.game_name(build_identity(app_id, 0, "", "nsp").title_id) or ""
         try:
             runtime.associate(file, app_id, version, name, session.name)
         except OSError as error:
@@ -4710,6 +4710,104 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if not give(session, fields, "messages"):
             return messages_page(request, session, 400, admin.tr(request)("Tick at least one account."))
         return redirect("/messages?m=message_rights", request)
+
+    # -- the games people ask for ----------------------------------------------------
+
+    def requests_page(
+        request: Request,
+        session: Session,
+        *,
+        status: int = 200,
+        error: str | None = None,
+        typed: tuple[str, str] = ("", ""),
+        name: str = "",
+    ) -> Response:
+        """The requests of everybody, or on their own page those of the account `name`. `typed`: the word of a refusal
+        that was not sent, given back with the first request it was for."""
+        t, people, store = admin.tr(request), users(), admin.runtime.asks
+        if name and (name not in people or store is None):
+            return Response("No such account.", 404, headers=_HEADERS)
+        found = wishes.rows(admin.runtime, store.requests(name or None) if store is not None else [], people)
+        fragment = bool(request.query_params.get("fragment")) and request.method == "GET"
+        done = _DONE.get(request.query_params.get("m", ""))
+        template, more = "_requests.html" if fragment else "requests.html", {"active": "requests"}
+        if name:
+            template, more = "account_requests.html", {"active": "accounts", "tab": "requests", **about_account(name)}
+        return admin.page(
+            request,
+            template,
+            session,
+            status=status,
+            on=store is not None,
+            list=None if name else wishes.listing(found, request.query_params, t),
+            waiting=[r for r in found if r.ask.status == OPEN] if name else [],
+            answered=[r for r in found if r.ask.status != OPEN] if name else [],
+            person=name,
+            longest=wishes.WORD,
+            writes=admin.runtime.messages is not None and may(session.role, "GET", "/admin/messages/new"),
+            typed=typed,
+            message=t(done) if done else None,
+            error=error,
+            **more,
+        )
+
+    def about_account(name: str) -> dict[str, Any]:
+        """What the head of the pages of one account says of it."""
+        accounts = admin.lantern.accounts
+        devices = accounts.devices(name) if accounts is not None else []
+        return {
+            "account": users()[name],
+            "held": account_values(users()[name]),
+            "messages": admin.runtime.messages is not None,
+            "last": max((at for d in devices if (at := last_used(d)) is not None), default=None),
+        }
+
+    @router.get("/requests")
+    async def requests_get(request: Request) -> Response:
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        return requests_page(request, session)
+
+    @router.get("/accounts/{account}/requests")
+    async def account_requests(account: str, request: Request) -> Response:
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        return requests_page(request, session, name=account)
+
+    @router.post("/requests")
+    async def requests_answer(request: Request) -> Response:
+        """Says that a game was added, or no, to everybody a line of the page names: the requests of `ids`. From the
+        page of an account (`user`), to that person alone."""
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        store, user = admin.runtime.asks, fields.get("user", "")
+        verdict, word = fields.get("answer", ""), " ".join(fields.get("reason", "").split())
+        if store is None or verdict not in (DONE, DECLINED) or (user and user not in users()):
+            return Response("No such request.", 404, headers=_HEADERS)
+        ids = [i for i in fields.get("ids", "").split(",") if i]
+        if len(word.encode()) > REASON_BYTES:
+            text = admin.tr(request)("Write {count} characters at most.", count=wishes.WORD)
+            return requests_page(
+                request, session, status=400, error=text, typed=(ids[0] if ids else "", word), name=user
+            )
+        mine = {r.id for r in store.requests(user or None)}
+        told: list[str] = []
+        for ident in ids:
+            if ident in mine:
+                with contextlib.suppress(ProblemError):  # answered meanwhile, by somebody else or by the game's arrival
+                    one = admin.lantern.answer_request(ident, verdict, word or None if verdict == DECLINED else None)
+                    told += [one.user] if one is not None else []
+        for person in dict.fromkeys(told):
+            detail = "the game was added" if verdict == DONE else "declined"
+            admin.runtime.history.event("request_answered", person, detail, actor=session.name)
+        said = "request_gone" if not told else "request_added" if verdict == DONE else "request_declined"
+        if user:
+            return redirect(f"/accounts/{user}/requests?m={said}", request)
+        kept = {k: v for k in ("q", "sort") if (v := fields.get(k, ""))}
+        return redirect("/requests?" + urlencode({**kept, "m": said}), request)
 
     # -- the backups of the consoles' apps ------------------------------------------
 

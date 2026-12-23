@@ -1,0 +1,11 @@
+{% import "_list.html" as lists with context %}
+{% import "_request.html" as asks with context %}
+{{ lists.kinds(list, _("Game requests")) }}
+{% if list.rows %}
+<ul class="picks asks">{% for r in list.rows %}{{ asks.line(r) }}{% endfor %}</ul>
+{{ lists.pager(list) }}
+{% elif list.q %}<div class="empty card" role="status"><p>{{ _("Nothing matches “{text}”.", text=list.q) }}</p><p><a class="button ghost small" href="{{ list.href(q='') }}">{{ _("Clear the search") }}</a></p></div>
+{% elif list.kind == "done" %}<p class="empty card">{{ _("No game was added for a request yet.") }}</p>
+{% elif list.kind == "declined" %}<p class="empty card">{{ _("No request was declined.") }}</p>
+{% elif list.every %}<p class="empty card">{{ _("Every request has its answer.") }}</p>
+{% else %}<p class="empty card">{{ _("Nobody has asked for a game yet. People do it from their Lantern app, for a game this library does not have.") }}</p>{% endif %}

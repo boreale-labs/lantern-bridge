@@ -1,14 +1,13 @@
 # SPDX-FileCopyrightText: 2026 JigSawFr
 # SPDX-License-Identifier: MIT
-"""What an AeroFoil keeps for the accounts: saves, cheats and requests.
+"""What an AeroFoil keeps for the accounts: saves and cheats (their requests: game_requests.py).
 
-Lantern's server keeps its own copy (a folder of backups, a library of cheat sets, a table of requests) and
+Lantern's server keeps its own copy (a folder of backups, a library of cheat sets) and
 mirrors it to the AeroFoil, so that CyberFoil and the AeroFoil's own pages see the same things:
 
 - saves go both ways: a backup made through Lantern is uploaded, one that only the AeroFoil has is imported;
 - cheats are read from the AeroFoil, and a set written through Lantern is written there too (the login must
-  be an administrator's);
-- a request is made on the AeroFoil too, and its answer (closed, denied) comes back as ``done`` or ``declined``.
+  be an administrator's).
 
 Which AeroFoil user an account acts as comes from the source's ``logins``; an account with none acts as the
 service account, if the source has one. Nothing is mirrored for an account that has neither.
@@ -32,7 +31,6 @@ from lantern.server import MemoryLibrary
 from lantern.server.files import FileRef
 from lantern.server.http import ProblemError
 from lantern.server.saves import ZIP_STARTS, FileSaveStore, UploadSession, new_save_id
-from lantern.server.title_requests import StoredRequest
 
 from lantern_bridge.config import AerofoilSource
 from lantern_bridge.sources.aerofoil import AeroFoil, UpstreamSave
@@ -50,8 +48,6 @@ MIRRORED = ("account", "device")
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS pair (user TEXT, save_id TEXT, title TEXT, kind TEXT, up_id TEXT,
                                  PRIMARY KEY (user, save_id));
-CREATE TABLE IF NOT EXISTS ask (id TEXT PRIMARY KEY, user TEXT, platform TEXT, title_id TEXT, name TEXT,
-                                status TEXT, created TEXT, updated TEXT, reason TEXT, asked INTEGER);
 """
 
 
@@ -60,7 +56,7 @@ def _iso(seconds: int) -> str:
 
 
 class Ledger:
-    """Which local backup is which backup of the AeroFoil, and the requests (SQLite, one writer)."""
+    """Which local backup is which backup of the AeroFoil (SQLite, one writer)."""
 
     def __init__(self, path: Path) -> None:
         self._db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
@@ -233,94 +229,6 @@ class AeroSaves:
 
 def _bytes(ref: FileRef) -> bytes:
     return ref.data if ref.data is not None else Path(ref.path).read_bytes()
-
-
-class AeroRequests:
-    """Requests for games, kept in the ledger and made on the AeroFoil too. It is a RequestStore."""
-
-    def __init__(self, logins: Logins, ledger: Ledger) -> None:
-        self.logins, self.ledger = logins, ledger
-
-    @staticmethod
-    def _row(r: tuple[object, ...]) -> StoredRequest:
-        s = [x if isinstance(x, str) else None for x in r]
-        return StoredRequest(
-            id=str(r[0]),
-            user=str(r[1]),
-            platform=str(r[2]),
-            title_id=str(r[3]),
-            name=s[4],
-            status=str(r[5]),
-            created=str(r[6]),
-            updated=s[7],
-            reason=s[8],
-        )
-
-    _COLUMNS = "id, user, platform, title_id, name, status, created, updated, reason"
-
-    def requests(self, user: str | None = None) -> list[StoredRequest]:
-        sql = f"SELECT {self._COLUMNS} FROM ask"  # noqa: S608 (a constant list of columns)
-        args: tuple[str, ...] = ()
-        if user is not None:
-            sql, args = sql + " WHERE user=?", (user,)
-        return [self._row(r) for r in self.ledger.run(sql + " ORDER BY created", *args)]
-
-    def add(self, request: StoredRequest) -> None:
-        asked = 0
-        shop = self.logins.of(request.user)
-        if shop is not None:
-            try:
-                shop.ask(request.title_id.upper(), request.name)
-                asked = 1
-            except UpstreamError as error:
-                log.warning("the request for %s is kept here only: %s", request.title_id, error)
-        self.ledger.run(
-            f"INSERT OR REPLACE INTO ask ({self._COLUMNS}, asked) VALUES (?,?,?,?,?,?,?,?,?,?)",  # noqa: S608
-            request.id,
-            request.user,
-            request.platform,
-            request.title_id,
-            request.name,
-            request.status,
-            request.created,
-            request.updated,
-            request.reason,
-            asked,
-        )
-
-    def set_status(
-        self, request_id: str, status: str, *, reason: str | None = None, updated: str | None = None
-    ) -> StoredRequest | None:
-        self.ledger.run("UPDATE ask SET status=?, reason=?, updated=? WHERE id=?", status, reason, updated, request_id)
-        rows = self.ledger.run(f"SELECT {self._COLUMNS} FROM ask WHERE id=?", request_id)  # noqa: S608
-        return self._row(rows[0]) if rows else None
-
-    def remove(self, user: str, request_id: str) -> StoredRequest | None:
-        rows = self.ledger.run(f"SELECT {self._COLUMNS} FROM ask WHERE id=? AND user=?", request_id, user)  # noqa: S608
-        if not rows:
-            return None
-        self.ledger.run("DELETE FROM ask WHERE id=?", request_id)
-        return self._row(rows[0])
-
-    def forget(self, user: str) -> None:
-        self.ledger.run("DELETE FROM ask WHERE user=?", user)
-
-    def pull(self, answer: Callable[[str, str, str | None], object]) -> None:
-        """Hands `answer(id, "done"|"declined", reason)` the open requests the AeroFoil has decided
-        (``closed``: the title came; ``denied``)."""
-        for user in sorted({r.user for r in self.requests() if r.status == "open"}):
-            shop = self.logins.of(user)
-            if shop is None:
-                continue
-            try:
-                decided = {u.title_id: u.status for u in shop.requests()}
-            except UpstreamError as error:
-                log.warning("the requests of %s cannot be read from the AeroFoil: %s", user, error)
-                continue
-            for r in self.requests(user):
-                verdict = {"closed": "done", "denied": "declined"}.get(decided.get(r.title_id.upper(), ""))
-                if r.status == "open" and verdict is not None:
-                    answer(r.id, verdict, "Declined on the AeroFoil." if verdict == "declined" else None)
 
 
 class BridgeLibrary(MemoryLibrary):

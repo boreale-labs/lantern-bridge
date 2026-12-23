@@ -60,12 +60,12 @@ const left = async (page) => {
   await page.locator("#toasts").getByText("Message sent.").waitFor();
 };
 
-const topics = ["general", "about", "speed", "atlas", "notifications", "integrations", "access", "messages", "app-backups", "telemetry", "rankings", "backup", "transfer"].map((key) => `config/${key}`);
+const topics = ["general", "about", "speed", "atlas", "notifications", "integrations", "access", "messages", "requests", "app-backups", "telemetry", "rankings", "backup", "transfer"].map((key) => `config/${key}`);
 const since = ["statistics", "statistics/play", "statistics/games"].map((path) => `${path}?since=0100AAAA00000000%3A0`);
 
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
   await test(`${label}: every page fits the width`, size, async (page) => {
-    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", ...topics, "operators", "sessions", "diagnostic", "messages", "messages/new", "messages/with/noah", "messages/consoles", "messages/sent", "messages/outbox", "accounts", "accounts/noah", "accounts/noah/access", "devices", "activity/traffic", "activity?kind=bridge", "invitations", "invitations/new", "invitations/new?user=noah", "sources", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since]) {
+    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", ...topics, "operators", "sessions", "diagnostic", "messages", "messages/new", "messages/with/noah", "messages/consoles", "messages/sent", "messages/outbox", "requests", "requests?kind=declined", "accounts", "accounts/noah", "accounts/noah/requests", "accounts/noah/access", "devices", "activity/traffic", "activity?kind=bridge", "invitations", "invitations/new", "invitations/new?user=noah", "sources", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since]) {
       await page.goto(`${BASE}/${path}`);
       assert.ok(await noSideScroll(page), `${path || "overview"} scrolls sideways`);
       const wide = await page.evaluate(() => [...document.querySelectorAll(".scroll:has(>table.list)")].filter((el) => el.scrollWidth > el.clientWidth + 1).length);
@@ -313,7 +313,7 @@ await test("desktop: the search shortcut", { width: 1280, height: 800 }, async (
 
 await test("light theme: the text of every page has an AA contrast", { width: 1200, height: 900 }, async (page) => {
   await page.context().addCookies([{ name: "lb_theme", value: "light", url: `${BASE}/` }]);
-  for (const path of ["", "library", "library?view=list", "library/0100AAAA00000000", "activity", "activity/traffic", "devices", "pairings", "config", ...topics, "operators", "sessions", "sources", "logs", "diagnostic", "statistics", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since, "statistics?field=firmware&op=ge&value=23.0.1", "statistics?field=firmware&op=ge&value=no", "statistics/messages", "messages", "messages/sent", "messages/consoles", "messages/consoles?field=firmware&op=ge&value=20.0.0"]) {
+  for (const path of ["", "library", "library?view=list", "library/0100AAAA00000000", "activity", "activity/traffic", "devices", "pairings", "config", ...topics, "operators", "sessions", "sources", "logs", "diagnostic", "statistics", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since, "statistics?field=firmware&op=ge&value=23.0.1", "statistics?field=firmware&op=ge&value=no", "statistics/messages", "requests", "messages", "messages/sent", "messages/consoles", "messages/consoles?field=firmware&op=ge&value=20.0.0"]) {
     await page.goto(`${BASE}/${path}`);
     const bad = await page.evaluate(() => {
       const lum = (c) => { const a = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]; };
@@ -350,7 +350,7 @@ const save = (page) => page.locator("form[data-dirty] .savebar button");
 
 await test("settings: a box finds a setting on any page, and leads to it", { width: 1280, height: 800 }, async (page) => {
   await page.goto(`${BASE}/config`);
-  assert.equal(await page.locator(".topics li").count(), 15, "a page a topic, the operators and the sessions");
+  assert.equal(await page.locator(".topics li").count(), 16, "a page a topic, the operators and the sessions");
   await page.fill("#q", "webhook");
   await page.waitForFunction(() => document.querySelectorAll("#results .topics li").length === 1);
   await page.locator("#results a").click();

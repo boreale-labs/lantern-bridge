@@ -33,6 +33,7 @@ from lantern_bridge.compress import Compressor
 from lantern_bridge.config import AerofoilSource, Config, FolderSource, OwnfoilSource, RommSource, ShopSource
 from lantern_bridge.fleet import FILE as COUNTS
 from lantern_bridge.fleet import Counts
+from lantern_bridge.game_requests import GameRequests, open_requests
 from lantern_bridge.hashing import IGNORED_LIMIT, hash_many, scan_packages, workers
 from lantern_bridge.history import History
 from lantern_bridge.identify import identify, name_parts
@@ -59,7 +60,7 @@ from lantern_bridge.sources.tinfoil import CertificateBlocked, LeftOut, Outdated
 from lantern_bridge.split import classify, is_head, stat_of
 from lantern_bridge.traffic import Traffic
 from lantern_bridge.updates import Updates
-from lantern_bridge.upstream import AeroRequests, AeroSaves, BridgeLibrary, Cheats, Ledger, Logins
+from lantern_bridge.upstream import AeroSaves, BridgeLibrary, Cheats, Ledger, Logins
 from lantern_bridge.webhook import Webhook
 
 log = logging.getLogger("lantern_bridge.runtime")
@@ -244,14 +245,14 @@ class Runtime:
         self.tidy: list[Callable[[], None]] = []
         self.listed = False  # whether the library was filled once: until then, it says nothing of what is here
         self.stats = Stats(sources={source.id: SourceState() for source in config.sources})
-        # The first AeroFoil of the configuration keeps the saves, cheats and requests.
+        # The first AeroFoil of the configuration keeps the saves and cheats, and is told of the requests.
         self.ledger: Ledger | None = None
         self.saves: AeroSaves | None = None
-        self.requests: AeroRequests | None = None
         self.cheats: Cheats | None = None
         self.aero: AerofoilSource | None = next((s for s in config.sources if isinstance(s, AerofoilSource)), None)
         #: Set by the application: decides an open request (``LanternApp.answer_request``).
         self.answer_request: Callable[[str, str, str | None], object] | None = None
+        logins: Logins | None = None
         if self.aero is not None:
             shop = self.shops[self.aero.id]
             if not isinstance(shop, AeroFoil):  # the shop of an AerofoilSource always is
@@ -259,15 +260,29 @@ class Runtime:
             logins = Logins(self.aero, shop)
             self.ledger = Ledger(state_dir / "upstream.sqlite3")
             self.saves = AeroSaves(state_dir / "saves", logins, self.ledger)
-            self.requests = AeroRequests(logins, self.ledger)
             if isinstance(library, BridgeLibrary):
                 self.cheats = Cheats(library, self.aero.id)
                 library.shop = shop if self.aero.user is not None else None
+        #: There even when requests are off: a deleted account's go all the same (`asks`: None when they are).
+        self.requests = open_requests(state_dir, self.game_name, logins, self.ledger)
         self._stop = threading.Event()
         self._wake = threading.Event()
         self._thread: threading.Thread | None = None
         self._remote_threads: list[threading.Thread] = []  # one per shop
         self._atlas_thread: threading.Thread | None = None
+
+    @property
+    def asks(self) -> GameRequests | None:
+        """The requests for games, when they are on."""
+        return self.requests if self.config.requests.enabled else None
+
+    def game_name(self, title_id: str) -> str | None:
+        """The name the bridge has for a game: its sheet's, else Atlas's."""
+        sheet, atlas = self.projection.title(title_id), self.atlas
+        if sheet is not None and sheet.name:
+            return sheet.name
+        known = atlas.get(title_id) if atlas is not None else None
+        return known.name if known is not None else (atlas.title_name(title_id) if atlas is not None else None)
 
     def _shop(self, source: ShopSource, guard: Guard | None = None) -> Shop:
         shop = self._client(source, guard)
@@ -692,8 +707,8 @@ class Runtime:
         try:
             if self.cheats is not None:
                 self.cheats.refresh(shop)
-            if self.requests is not None and self.answer_request is not None:
-                self.requests.pull(self.answer_request)
+            if self.asks is not None and self.answer_request is not None:
+                self.asks.pull(self.answer_request)
         except UpstreamError as error:
             log.warning("source %s: the cheats cannot be read: %s", shop.url, error)
 
@@ -1037,5 +1052,7 @@ class Runtime:
         self.counts.close()
         self.diary.close()
         self.index.close()
+        if self.requests is not None:
+            self.requests.close()
         if self.ledger is not None:
             self.ledger.close()

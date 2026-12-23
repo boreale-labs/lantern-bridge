@@ -14,6 +14,7 @@ from pathlib import Path
 import uvicorn
 from lantern.server.accounts import utc
 from lantern.server.activity import StoredActivity, new_activity_id
+from lantern.server.title_requests import StoredRequest
 from lantern.telemetry import week_of
 from lantern.uid import new_uid
 
@@ -66,6 +67,13 @@ def build(root: Path):  # type: ignore[no-untyped-def]
     app.state.runtime.traffic.sent(sent, 4096)  # the last day has something to draw
     app.state.runtime.traffic.end(sent, "")
     play_time(app)
+    asks = app.state.runtime.asks  # one game two people ask for, one asked for alone, one declined
+    for number, (user, name) in enumerate(
+        (("noah", "Lighthouse Letters"), ("mia", "Lighthouse Letters"), ("noah", "Gale Riders"), ("mia", "Moss Maze"))
+    ):
+        title = f"0100DDDD{len(name):04X}0000"
+        asks.add(StoredRequest(f"ask{number}", user, "switch", title, "open", utc(), name=name))
+    app.state.admin_pages.lantern.answer_request("ask3", "declined", "It is not sold any more.")
     return app
 
 

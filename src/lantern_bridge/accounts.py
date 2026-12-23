@@ -26,6 +26,7 @@ from lantern_bridge.account.diary import Content, Diary
 from lantern_bridge.account.store import PeopleStore
 from lantern_bridge.app_backups import BridgeAppBackups, open_app_backups
 from lantern_bridge.config import ConfigError, load
+from lantern_bridge.game_requests import GameRequests
 from lantern_bridge.messages import BridgeMessages, open_messages
 from lantern_bridge.runtime import Runtime
 from lantern_bridge.telemetry import open_telemetry
@@ -46,12 +47,14 @@ class BridgeAccounts(SqliteAccounts):
         app_backups: BridgeAppBackups | None,
         *,
         telemetry: SqliteTelemetry | None,
+        requests: GameRequests | None = None,
     ) -> None:
         super().__init__(path)
         self.people, self.diary = people, diary
         self.messages = messages  # there even when messages are off: a deleted account's go all the same
         self.app_backups = app_backups  # likewise
         self.telemetry = telemetry  # likewise
+        self.requests = requests  # likewise
         self._files: dict[str, tuple[str, str, tuple[Content, ...]]] = {}  # file id -> title id, part, versions
         self._read = 0.0
         if diary is not None:
@@ -81,6 +84,8 @@ class BridgeAccounts(SqliteAccounts):
             self.messages.forget(name)
         if self.app_backups is not None:
             self.app_backups.forget(name)
+        if self.requests is not None:
+            self.requests.forget(name)
         if self.telemetry is not None:
             try:
                 self.telemetry.forget(name)

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Game requests") }}{% endblock %}
+{% block body %}
+<h1>{{ _("Game requests") }}</h1>
+{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
+<p class="lede">{{ _("The games you asked the person who runs this server for, and their answers. You ask for one from your Lantern app.") }}</p>
+{% if not on %}<p class="note" role="status">{{ _("This server takes no game request.") }}</p>
+{% elif rows %}
+<div class="scroll"><table class="list">
+  <thead><tr><th scope="col">{{ _("Game") }}</th><th scope="col">{{ _("Answer") }}</th><th scope="col">{{ _("When") }}</th><td></td></tr></thead>
+  <tbody>
+  {% for r in rows %}<tr><td class="lead" dir="auto">{{ r.name }}</td><td class="wide">{% if r.status == "open" %}<span class="pill wait">{{ _("waiting for an answer") }}</span>{% elif r.status == "done" %}<span class="pill ok">{{ _("Game added") }}</span>{% else %}<span class="pill">{{ _("Declined") }}</span>{% if r.reason %} <span class="under" dir="auto">{{ _(r.reason) if r.reason == "Declined on the AeroFoil." else r.reason }}</span>{% endif %}{% endif %}</td><td>{{ r.at | stamp }}</td><td class="deed"><form method="post" action="/account/requests/withdraw"><input type="hidden" name="csrf" value="{{ session.csrf }}">{% if r.status == "open" %}<button class="ghost small" name="id" value="{{ r.id }}" aria-label="{{ _('Withdraw the request for {game}', game=r.name) }}" data-confirm="{{ _('Withdraw your request for {game}? You can ask again later.', game=r.name) }}">{{ _("Withdraw") }}</button>{% else %}<button class="ghost small" name="id" value="{{ r.id }}" aria-label="{{ _('Remove {game} from this page', game=r.name) }}">{{ _("Remove") }}</button>{% endif %}</form></td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% elif "requests" in account.scopes %}<p class="empty card">{{ _("You have not asked for a game yet.") }}</p>
+{% else %}<p class="note" role="status">{{ _("Your account may not ask for games. Ask the person who runs the server for this right.") }}</p>{% endif %}
+{% endblock %}

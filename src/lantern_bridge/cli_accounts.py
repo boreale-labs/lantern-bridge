@@ -187,6 +187,7 @@ def _delete(args: argparse.Namespace, state: Path) -> None:
             open_messages(state),
             open_app_backups(state),
             telemetry=open_telemetry(state),
+            requests=runtime.requests,
         ) as accounts:
             lantern = LanternApp(
                 library,
@@ -196,7 +197,6 @@ def _delete(args: argparse.Namespace, state: Path) -> None:
                 public=config.public,
                 saves=runtime.saves,
                 encrypted_saves=False,
-                requests=runtime.requests,
             )
             lantern.delete_account(args.name)
     finally:

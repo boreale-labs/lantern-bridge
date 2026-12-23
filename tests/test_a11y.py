@@ -114,7 +114,7 @@ def test_the_menu_depends_on_the_role_and_marks_where_you_are(tmp_path: Path) ->
     assert [e.key for e in observer.entries] == ["home", "library", "activity"] == [e.key for e in observer.bar]
     assert [g.label for g in observer.groups] == ["", "Content", "Monitoring"]  # an empty group is not drawn
     owner = nav.build("owner", True, tr)
-    assert len(owner.entries) == 11 and [e.key for e in owner.bar] == ["home", "library", "messages", "consoles"]
+    assert len(owner.entries) == 12 and [e.key for e in owner.bar] == ["home", "library", "messages", "consoles"]
     health, off = owner.at("developer"), nav.build("owner", False, tr)
     assert health is not None and health.key == "health" and off.at("developer") is None
     assert "sources tasks" in owner.rest and "devices" not in owner.rest.split()  # the Menu button counts the rest

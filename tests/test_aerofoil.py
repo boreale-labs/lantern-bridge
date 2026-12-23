@@ -21,9 +21,10 @@ from lantern.uid import new_uid
 
 from lantern_bridge.app import make_app
 from lantern_bridge.config import AerofoilSource, Config, Login, load, save
+from lantern_bridge.game_requests import GameRequests
 from lantern_bridge.sources.aerofoil import AeroFoil
 from lantern_bridge.sources.tinfoil import UpstreamError
-from lantern_bridge.upstream import AeroRequests, AeroSaves, BridgeLibrary, Cheats, Ledger, Logins
+from lantern_bridge.upstream import AeroSaves, BridgeLibrary, Cheats, Ledger, Logins
 
 BASE = "http://aerofoil.test:8465/"
 GAME = "0100ABCD00010000"
@@ -152,7 +153,7 @@ class Fake:
 
 def _stores(
     tmp_path: Path, fake: Fake, *, logins: tuple[Login, ...] = ()
-) -> tuple[AeroSaves, AeroRequests, Cheats, BridgeLibrary, Ledger]:
+) -> tuple[AeroSaves, GameRequests, Cheats, BridgeLibrary, Ledger]:
     source = AerofoilSource("af", BASE, user="svc", password_env="AF_SVC", logins=logins)
     shop = AeroFoil(BASE, user="svc", password="x", client=fake.client())
     ledger = Ledger(tmp_path / "ledger.sqlite3")
@@ -160,7 +161,7 @@ def _stores(
     library = BridgeLibrary(base="/api/lantern")
     return (
         AeroSaves(tmp_path / "saves", who, ledger, every=0.0),
-        AeroRequests(who, ledger),
+        GameRequests(tmp_path / "requests.sqlite3", lambda _: None, who, ledger),
         Cheats(library, "af"),
         library,
         ledger,

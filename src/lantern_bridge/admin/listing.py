@@ -45,6 +45,7 @@ class Listing[T]:
     default: str  # the order of an address that says nothing, as `sort` writes it
     columns: Mapping[str, Column[T]]
     anchor: str
+    usual: str  # the kind of an address that says none; empty: every one of them
     kept: Mapping[str, str]  # what else the address says, which a link of the list must not lose
 
     @property
@@ -61,7 +62,7 @@ class Listing[T]:
 
     @property
     def narrowed(self) -> bool:
-        return bool(self.q or self.kind)
+        return bool(self.q or self.kind != self.usual)
 
     @property
     def order(self) -> str:
@@ -75,6 +76,8 @@ class Listing[T]:
         here |= change
         if here["sort"] == self.default:
             here["sort"] = ""
+        if here["kind"] == self.usual:
+            here["kind"] = ""
         if here["page"] == 1:
             here["page"] = ""
         said = {k: v for k, v in {**self.kept, **here}.items() if v}
@@ -108,10 +111,12 @@ def arrange[T](
     anchor: str = "",
     kept: Mapping[str, str] | None = None,
     steady: bool = False,
+    usual: str = "",
 ) -> Listing[T]:
     """The rows an address asks for. `default`: the order when it says none, as ``sort`` writes it; empty, for a list
     without columns, leaves the rows as they come. `text`: what the search looks in, for every word. An order, a
-    kind or a page that does not exist is as none. `steady`: every kind keeps its place, also with nothing in it."""
+    kind or a page that does not exist is as none. `steady`: every kind keeps its place, also with nothing in it.
+    `usual`: the kind shown when the address says none, for a list that never shows them all together."""
     q = " ".join(asked.get("q", "")[:100].split()) if text is not None else ""
     words = q.casefold().split()
     found = [r for r in rows if all(w in text(r).casefold() for w in words)] if text is not None and words else [*rows]
@@ -119,7 +124,8 @@ def arrange[T](
     kind = asked.get("kind", "")
     test = next((keep for key, _, keep in kinds if key == kind), None)
     if test is None:
-        kind = ""
+        kind = usual
+        test = next((keep for key, _, keep in kinds if key == kind), None)
     offered = counted if steady else [c for c in counted if c[2] or c[0] == kind]
     kept_rows = [r for r in found if test(r)] if test is not None else found
 
@@ -152,5 +158,6 @@ def arrange[T](
         default=default,
         columns=columns,
         anchor=anchor,
+        usual=usual,
         kept=kept or {},
     )

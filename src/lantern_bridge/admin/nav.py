@@ -141,6 +141,7 @@ def build(role: str | None, developer: bool, _: Callable[..., str]) -> Menu:
                     ("telemetry", _("Telemetry"), "telemetry"),
                     ("app-backups", _("App backups"), "app-backups"),
                 ),
+                entry("requests", _("Game requests"), "requests", ("requests", _("Game requests"), "requests")),
                 entry(
                     "messages",
                     _("Messages"),

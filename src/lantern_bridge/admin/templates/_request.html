@@ -1,0 +1,39 @@
+{# One game people ask for (wishes.py), as a line: {% raw %}{% import "_request.html" as asks with context %}{% endraw %}. A line that waits has
+   what answers it: the two answers are final, so each is asked again, a refusal with room for a word. #}
+{% from "_icons.html" import icon %}
+{% macro person_link(name) %}{% if person %}{{ name }}{% else %}<a href="/admin/accounts/{{ name }}/requests">{{ name }}</a>{% endif %}{% endmacro %}
+{% macro line(r) %}{% set names = r.ask.people | join(", ") %}
+<li>
+  <span class="cover tone-{{ r.tone }}" aria-hidden="true"><span>{{ r.initials }}</span>{% if r.icon %}<img src="/admin/library/{{ r.ask.title_id }}/image/icon" alt="" loading="lazy">{% endif %}</span>
+  <div class="what">
+    {% if r.listed %}<a href="/admin/library/{{ r.ask.title_id }}" dir="auto">{{ r.name }}</a>{% else %}<span dir="auto">{{ r.name }}</span>{% endif %}
+    <span class="more">{% if not person %}<span class="names">{% for name in r.shown %}{{ person_link(name) }}{{ ", " if not loop.last }}{% endfor %}{% if r.others %}, {{ _n("{count} other", "{count} others", r.others) }}{% endif %}</span>{% endif %}{% if person and r.ask.status != "open" %}<span>{{ _("Game added") if r.ask.status == "done" else _("Declined") }}</span>{% endif %}<span>{{ r.ask.last | stamp }}</span></span>
+    {% if r.ask.reason %}<span class="more" dir="auto">{{ _("Your answer: {text}", text=_(r.ask.reason) if r.ask.reason == "Declined on the AeroFoil." else r.ask.reason) }}</span>{% endif %}
+    {% if r.ask.status == "open" %}
+    {% if r.listed %}<span class="hint">{{ _("Already in the library.") }}</span>{% endif %}
+    {% if r.due %}<span class="hint">{{ (_("Comes out on {day}, according to Atlas.") | escape).format(day=r.due | date) }}</span>{% endif %}
+    {% if r.barred %}<span class="hint">{{ _("Above the age limit of {names}: it will stay hidden from them.", names=r.barred | join(", ")) }}</span>{% endif %}
+    {% endif %}
+  </div>
+  {% if r.ask.status == "open" %}<div class="act">
+    {% set box = "no-" ~ r.key %}{% set talk = "to-" ~ r.key %}
+    <button type="button" class="ghost" popovertarget="{{ box }}" aria-label="{{ _('Decline {game}', game=r.name) }}">{{ _("Decline") }}</button>
+    {% if writes %}{% if r.ask.people | length == 1 %}<a class="button ghost" href="/admin/messages/new?to={{ r.ask.people[0] | urlencode }}" aria-label="{{ _('Write to {name}', name=r.ask.people[0]) }}">{{ _("Write") }}</a>
+    {% else %}<button type="button" class="ghost" popovertarget="{{ talk }}" aria-label="{{ _('Write about {game}', game=r.name) }}">{{ _("Write") }}</button>{% endif %}{% endif %}
+    <form method="post" action="/admin/requests">{{ hidden(r) }}<button class="ghost" name="answer" value="done" aria-label="{{ _('Mark {game} as added', game=r.name) }}" data-confirm="{% if r.listed %}{{ _('Tell {names} that {game} is in the library? This answer is final.', names=names, game=r.name) }}{% else %}{{ _('The bridge does not see {game} in its library. Tell {names} it was added all the same? This answer is final.', names=names, game=r.name) }}{% endif %}">{{ _("Mark as added") }}</button></form>
+    <div class="askbox" id="{{ box }}" role="dialog" aria-labelledby="{{ box }}-t" popover>
+      <form method="post" action="/admin/requests">{{ hidden(r) }}
+        <h2 id="{{ box }}-t" dir="auto">{{ _("Decline {game}", game=r.name) }}</h2>
+        <p class="muted">{{ _("For {names}. This answer is final.", names=names) }}</p>
+        <label for="{{ box }}-w">{{ _("A word to explain (optional)") }}</label>
+        <textarea id="{{ box }}-w" name="reason" rows="3" maxlength="{{ longest }}" autofocus>{{ typed[1] if typed[0] == r.key }}</textarea>
+        <div class="row"><button type="button" class="ghost" popovertarget="{{ box }}" popovertargetaction="hide">{{ _("Cancel") }}</button><button name="answer" value="declined">{{ _("Decline") }}</button></div>
+      </form>
+    </div>
+    {% if writes and r.ask.people | length > 1 %}<div class="askbox" id="{{ talk }}" role="dialog" aria-labelledby="{{ talk }}-t" popover>
+      <h2 id="{{ talk }}-t">{{ _("Write to whom?") }}</h2>
+      <ul class="whom">{% for name in r.ask.people %}<li><a href="/admin/messages/new?to={{ name | urlencode }}">{{ name }}</a></li>{% endfor %}</ul>
+    </div>{% endif %}
+  </div>{% endif %}
+</li>{% endmacro %}
+{% macro hidden(r) %}<input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="ids" value="{{ r.ask.ids | join(',') }}">{% if person %}<input type="hidden" name="user" value="{{ person }}">{% else %}{% if list.q %}<input type="hidden" name="q" value="{{ list.q }}">{% endif %}{% if list.order != list.default %}<input type="hidden" name="sort" value="{{ list.order }}">{% endif %}{% endif %}{% endmacro %}

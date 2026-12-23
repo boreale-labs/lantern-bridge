@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import ipaddress
 import logging
 import secrets
@@ -27,7 +28,8 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response, Streamin
 from jinja2 import ChoiceLoader, Environment, PackageLoader, PrefixLoader, select_autoescape
 from lantern import ratings
 from lantern.server.accounts import Device, User
-from lantern.server.http import ProblemError
+from lantern.server.http import ProblemError, ServerRequest
+from lantern.server.library import Account
 from lantern.server.pairing import Limiter, Pending
 from lantern.telemetry import SECTIONS
 from markupsafe import Markup
@@ -42,6 +44,7 @@ from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
 from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, counter, flag, marked
 from lantern_bridge.app_backups import app_names
 from lantern_bridge.fleet import KEEP_DAYS
+from lantern_bridge.game_requests import OPEN
 from lantern_bridge.messages import PER_PAGE, Desk, refusal, typed
 from lantern_bridge.rankings import DOWNLOADED
 from lantern_bridge.telemetry import SECTION_NAMES, own
@@ -78,7 +81,7 @@ KINDS = {
     "signed_out": "Signed out",
     "download": "Download",
     "save": "Save backup",
-    "request": "Request",
+    "request": "Game request",
 }
 PARTS = {"base": "Game", "update": "Update", "dlc": "DLC", "homebrew": "Homebrew"}
 _DONE = {
@@ -94,6 +97,8 @@ _DONE = {
     "erased": "Your activity was erased.",
     "backup_erased": "The backup was erased.",
     "backups_erased": "Your apps' backups were erased.",
+    "request_withdrawn": "The request is withdrawn.",
+    "request_removed": "The request is removed from your page.",
     "telemetry_unchosen": "Stopped: nobody chooses you by what this console shares any more.",
     "downloads_stopped": "Stopped: this server no longer reads what this console downloaded.",
     "rankings_stopped": "Stopped: your games leave the rankings at the next count, within a week.",
@@ -209,6 +214,7 @@ class Space:
             here=path if request.method == "GET" and path.startswith("/account/") else "/account",
             unread=self.unread(who[1]) if who else 0,
             app_backups=self.keeps(who[1]) if who else False,
+            wishes=self.asks(who[1]) if who else False,
             telemetry=self.shares(who[1]) if who else False,
             message=t(_DONE[request.query_params["m"]]) if request.query_params.get("m") in _DONE else None,
             _=t,
@@ -241,6 +247,11 @@ class Space:
         """Whether the pages speak of the apps' backups: the server takes them, or this account still has some."""
         store = self.accounts.app_backups
         return store is not None and (self.config.app_backups.enabled or bool(store.backups(user.name)))
+
+    def asks(self, user: User) -> bool:
+        """Whether the pages speak of the games asked for: this account may ask, or did."""
+        store = self.runtime.asks
+        return store is not None and ("requests" in user.scopes or bool(store.requests(user.name)))
 
     def shares(self, user: User) -> bool:
         """Whether the pages speak of telemetry: the server takes it, or still has some of this account."""
@@ -683,6 +694,46 @@ def mount(app: FastAPI, space: Space) -> None:
         if store is not None:
             store.drop(who[1].name, {one} if one else {e.backup_id for e in store.of(who[1].name)})
         return redirect("/app-backups?m=" + ("backup_erased" if one else "backups_erased"))
+
+    # -- the games asked for ---------------------------------------------------------------------
+
+    @router.get("/requests")
+    async def requests_page(request: Request) -> Response:
+        who, _, refused = await authed(request)
+        if who is None:
+            return refused or redirect("/login")
+        store = space.runtime.asks
+        mine = store.requests(who[1].name) if store is not None else []
+        rows = [
+            {
+                "id": r.id,
+                "name": space.runtime.game_name(r.title_id) or r.name or r.title_id,
+                "status": r.status,
+                "reason": r.reason,
+                "at": r.created if r.status == OPEN else r.updated or r.created,
+                "asked": r.created,
+            }
+            for r in mine
+        ]
+        rows.sort(key=lambda r: (r["status"] == OPEN, r["at"]), reverse=True)  # what waits first, then the newest
+        return space.page(request, "requests.html", who, active="requests", rows=rows, on=store is not None)
+
+    @router.post("/requests/withdraw")
+    async def withdraw(request: Request) -> Response:
+        """Takes back one of the account's own requests, or an answered one off its page: through the SDK, which tells
+        the consoles."""
+        who, fields, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        store, ident = space.runtime.asks, fields.get("id", "")
+        mine = store.requests(who[1].name) if store is not None else []
+        one = next((r for r in mine if r.id == ident), None)
+        if one is not None:
+            caller = Account(scopes=frozenset(who[1].scopes), name=who[1].name)
+            with contextlib.suppress(ProblemError):  # withdrawn meanwhile, from a console
+                space.lantern.h_request_delete(ServerRequest("DELETE", "/", {}), caller, (ident,))
+        done = "request_removed" if one is not None and one.status != OPEN else "request_withdrawn"
+        return redirect(f"/requests?m={done}")
 
     # -- what the consoles say of themselves -------------------------------------------------------
 

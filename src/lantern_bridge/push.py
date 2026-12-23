@@ -56,6 +56,7 @@ KINDS = {
     "source_down": ("Source down", "high"),
     "source_up": ("Source back", "normal"),
     "message": ("New message", "normal"),
+    "requested": ("New game request", "normal"),
     "message_answered": ("New answer", "normal"),
     "message_missed": ("Message that did not leave", "normal"),
     "update": ("Newer version out", "low"),
@@ -67,6 +68,7 @@ TAGS = {
     "source_down": "lb-sources",
     "source_up": "lb-sources",
     "message": "lb-messages",
+    "requested": "lb-requests",
     "message_answered": "lb-answers",
     "message_missed": "lb-outbox",
     "update": "lb-update",
@@ -76,6 +78,7 @@ TAGS = {
 #: Where an alert leads, when not to the journal.
 URLS = {
     "message": "/admin/messages",
+    "requested": "/admin/requests",
     "message_answered": "/admin/messages/sent",
     "message_missed": "/admin/messages/outbox",
 }
