@@ -148,7 +148,7 @@ def test_the_health_asks_for_a_look_when_the_backup_fails_or_is_late(tmp_path: P
 
 def test_the_page_saves_the_schedule_and_the_runtime_runs_it(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path))
-    page = client.get("/admin/config")
+    page = client.get("/admin/config/backup")
     assert "Scheduled backup" in page.text
     sent = client.post(
         "/admin/config/backup/schedule",
@@ -160,7 +160,7 @@ def test_the_page_saves_the_schedule_and_the_runtime_runs_it(tmp_path: Path) -> 
     bad = client.post(
         "/admin/config/backup/schedule",
         data={
-            "csrf": _csrf(client.get("/admin/config").text),
+            "csrf": _csrf(client.get("/admin/config/backup").text),
             "enabled": "on",
             "every": "weekly",
             "hour": "30",

@@ -1,0 +1,10 @@
+{% extends "settings_base.html" %}
+{% import "_settings.html" as ui with context %}
+{% block pane %}
+{{ ui.open() }}
+  {{ ui.number("hash_threads", file.hash_threads) }}
+  {{ ui.number("remote_rate", "%g" | format(file.remote_rate), step=0.5) }}
+  {{ ui.number("compress_threads", file.compress_threads) }}
+  {{ ui.number("low_disk_mb", file.low_disk_mb) }}
+{{ ui.close() }}
+{% endblock %}

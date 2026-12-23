@@ -99,7 +99,7 @@ def _games(state: Mapping[str, Any], size: Callable[[float], str], duration: Cal
 
 
 def _backup(runtime: Runtime, checks: Mapping[str, str]) -> Line:
-    name, href, schedule = "Backup", "/admin/config#backup-schedule", runtime.backups
+    name, href, schedule = "Backup", "/admin/config/backup", runtime.backups
     if schedule is None:
         return Line(name, OFF, "not scheduled", href=href)
     if schedule.error:
@@ -142,7 +142,7 @@ def lines(
     out += [_disk(runtime, checks, size), _backup(runtime, checks)]
     public = runtime.config.public
     text = "public, without pairing" if public else "paired consoles only"
-    out.append(Line("Access", INFO if public else OK, text, href="/admin/config"))
+    out.append(Line("Access", INFO if public else OK, text, href="/admin/config/access"))
     out.append(_version(runtime, version))
     return out
 

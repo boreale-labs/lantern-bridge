@@ -790,7 +790,7 @@ def test_the_pages(tmp_path: Path) -> None:
     page = boss.get("/admin/statistics").text
     assert "23.0.1" in page and "Shelf &lt;b&gt;" in page and "<b>" not in page
     assert 'href="/admin/statistics/consoles"' in page and "nothing to compare with" in page
-    assert "lea" not in page, "the page of the whole names nobody"
+    assert not re.search(r"\blea\b", page), "the page of the whole names nobody"
     page = boss.get("/admin/statistics/consoles?sort=firmware&dir=asc").text
     assert 'aria-sort="ascending"' in page and "Bedroom &lt;b&gt;" in page and "<b>" not in page
     assert "here is the usual view" in boss.get("/admin/statistics?days=nine").text

@@ -65,7 +65,7 @@ def test_the_settings_keep_the_threads_and_refuse_nonsense() -> None:
 
 def test_the_settings_page_saves_the_threads_and_the_diagnostic_says_them(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path, sources=True))
-    csrf = _csrf(client.get("/admin/config").text)
+    csrf = _csrf(client.get("/admin/config/speed").text)
     form = {
         "csrf": csrf,
         "name": "T",
@@ -74,11 +74,11 @@ def test_the_settings_page_saves_the_threads_and_the_diagnostic_says_them(tmp_pa
         "hash_threads": "2",
         "compress_threads": "3",
     }
-    assert client.post("/admin/config/settings", data=form).status_code == 303
+    assert client.post("/admin/config/speed", data=form).status_code == 303
     text = client.get("/admin/diagnostic").text
     assert "2 file(s) hashed at once" in text and "conversions on 3" in text
     assert "SHA-256 on" in text and sha_instructions() in text
-    bad = client.post("/admin/config/settings", data={**form, "hash_threads": "many"})
+    bad = client.post("/admin/config/speed", data={**form, "hash_threads": "many"})
     assert bad.status_code == 400
 
 

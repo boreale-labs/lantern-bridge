@@ -103,7 +103,7 @@ def test_off_nothing_is_read_and_nothing_is_said(tmp_path: Path) -> None:
     )
     runtime = client.app.state.runtime  # type: ignore[attr-defined]
     assert runtime.updates is None and "newer version" not in client.get("/admin/").text
-    assert "update" not in state(runtime) and 'name="update_check"' in client.get("/admin/config").text
+    assert "update" not in state(runtime) and 'name="update_check"' in client.get("/admin/config/general").text
 
 
 def test_on_the_overview_and_the_state_say_a_newer_version_is_out(tmp_path: Path) -> None:
@@ -122,12 +122,12 @@ def test_on_the_overview_and_the_state_say_a_newer_version_is_out(tmp_path: Path
 def test_the_settings_page_has_the_switch(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path, sources=True))
     path = tmp_path / "state" / "config.toml"
-    page = client.get("/admin/config")
+    page = client.get("/admin/config/general")
     assert 'name="update_check"' in page.text
     csrf = re.search(r'name="csrf" value="([^"]+)"', page.text).group(1)  # type: ignore[union-attr]
     form = {"csrf": csrf, "name": "Shelf", "remote_rate": "10", "admin_lan_only": "on"}
     assert 'name="update_check" checked' in page.text.replace("\n", " ") or " checked>" in page.text
-    assert client.post("/admin/config/settings", data=form).status_code == 303  # the box left unticked
+    assert client.post("/admin/config/general", data=form).status_code == 303  # the box left unticked
     assert load(path).update_check is False
-    assert client.post("/admin/config/settings", data={**form, "update_check": "on"}).status_code == 303
+    assert client.post("/admin/config/general", data={**form, "update_check": "on"}).status_code == 303
     assert load(path).update_check is True

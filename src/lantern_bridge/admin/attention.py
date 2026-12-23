@@ -53,7 +53,7 @@ def _since(stamp: str) -> float | None:
 
 
 def _backup(runtime: Runtime, level: str, detail: str) -> Item:
-    schedule, href = runtime.backups, "/admin/config#backup-schedule"
+    schedule, href = runtime.backups, "/admin/config/backup"
     if schedule is not None and schedule.error:
         return Item(level, "The scheduled backup failed", detail=schedule.error, href=href, link="Settings")
     last = schedule.last() if schedule is not None else None
@@ -99,7 +99,7 @@ def _checks(runtime: Runtime) -> list[Item]:
             items.append(Item(level, text, {"name": name}, at=seen.scanned if seen else None, scan=name))
         elif kind == "disk":
             text = "The disk of the bridge is nearly full"
-            items.append(Item(level, text, href="/admin/config", link="Settings"))  # the state below says how full
+            items.append(Item(level, text, href="/admin/config/speed", link="Settings"))  # the state says how full
         elif kind == "index":
             text = "The index of hashes is broken" if check.status == health.FAIL else "The index of hashes was rebuilt"
             items.append(Item(level, text, detail=detail, href="/admin/logs", link="Logs"))
@@ -109,7 +109,7 @@ def _checks(runtime: Runtime) -> list[Item]:
             text = "Atlas data is missing or old"
             at = runtime.atlas.fetched if runtime.atlas is not None else None
             why = detail if at is None else ""
-            items.append(Item(level, text, detail=why, at=at, href="/admin/config", link="Settings"))
+            items.append(Item(level, text, detail=why, at=at, href="/admin/config/atlas", link="Settings"))
         else:  # a check the page does not know yet is still shown
             items.append(Item(level, "A check needs a look", detail=f"{check.name}: {detail}".strip(": ")))
     return items
