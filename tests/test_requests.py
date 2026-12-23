@@ -268,7 +268,7 @@ def test_the_page_of_an_account_answers_that_person_alone(tmp_path: Path) -> Non
     store.add(_ask("r1", "lea"))
     store.add(_ask("r2", "zoe"))
     page = client.get("/admin/accounts/lea/requests").text
-    assert 'value="r1"' in page and "r2" not in page
+    assert 'value="r1"' in page and 'value="r2"' not in page
     done = _answer(client, "r1,r2", user="lea")
     assert done.headers["location"] == "/admin/accounts/lea/requests?m=request_added#content"
     assert {r.user: r.status for r in store.requests()} == {"lea": "done", "zoe": "open"}
@@ -336,7 +336,8 @@ def test_a_person_sees_the_answer_and_takes_a_request_back(tmp_path: Path) -> No
     store.add(_ask("r3", "zoe", name="Orchard Knights"))
     app.state.admin_pages.lantern.answer_request("r2", "declined", "Not this year")
     page = browser.get("/account/requests").text
-    assert page.index("Orchard Knights") < page.index("Lost Letters") and "Not this year" in page and "r3" not in page
+    assert page.index("Orchard Knights") < page.index("Lost Letters") and "Not this year" in page
+    assert 'value="r3"' not in page
     assert _post(browser, "/account/requests/withdraw", id="r3").status_code == 303  # somebody else's: nothing happens
     assert (
         _post(browser, "/account/requests/withdraw", id="r1")

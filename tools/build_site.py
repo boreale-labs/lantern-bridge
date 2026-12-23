@@ -99,19 +99,21 @@ def page_footer(language: str, catalog: dict, root: str) -> str:
 # ---- The home page.
 
 SOURCES = ("folders", "ownfoil", "aerofoil", "romm", "tinfoil")
+# The home page's switches: a Tinfoil shop is read as well, and left to its questions and to start/.
+SHELVES = ("folders", "ownfoil", "aerofoil", "romm")
 # The made-up games of the home page's shelf (their covers: site/assets/covers/; the administration's screenshots show
 # the same ones), and the sources each is in. What is on at first: FIRST.
 SHELF = (
     ("Cinder Harbor", "ownfoil romm"),
-    ("Ember Quarry", "tinfoil"),
+    ("Ember Quarry", "romm"),
     ("Frostline Tales", "folders ownfoil"),
     ("Kite Valley", "folders romm"),
     ("Lumen Drift", "ownfoil"),
     ("Moss & Ember", "folders aerofoil"),
-    ("Orchard Knights", "aerofoil tinfoil"),
+    ("Orchard Knights", "aerofoil romm"),
     ("Paper Comet", "aerofoil"),
     ("Saltmarsh Detective", "romm"),
-    ("Tidepool Racers", "folders tinfoil"),
+    ("Tidepool Racers", "folders aerofoil"),
 )
 FIRST = ("folders", "ownfoil")
 
@@ -121,7 +123,7 @@ def sources(catalog: dict) -> str:
     items = "".join(
         f'<li><button type="button" role="switch" aria-checked="{"true" if key in FIRST else "false"}" data-source="{key}" disabled>'
         f"<span><strong>{catalog[f'bridge_src_{key}_t']}</strong> <small>{catalog[f'src_{key}_x']}</small></span></button></li>"
-        for key in SOURCES
+        for key in SHELVES
     )
     return f'<ul class="switches">{items}</ul>'
 
@@ -146,6 +148,37 @@ def shelf(catalog: dict, root: str) -> str:
         f'<p class="shelf-note"><span><span class="twice" aria-hidden="true">&times;2</span> {catalog["try_twice"]}</span>'
         f"<span>{catalog['try_note']}</span></p></div>"
     )
+
+
+# Where a game goes from a server at home to the console: each step's words (path_*) and its project's key in
+# boreale-site's sites.json, whose mark, name and address it takes (none for the visitor's own library).
+PATH = (("library", None), ("bridge", "bridge"), ("lantern", "lantern"), ("pulka", "pulka"))
+SITES = {site["key"]: site for _, group in BRIDGE.groups for site in group}
+LIBRARY_ICON = (
+    '<svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" '
+    'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="7" rx="2"/>'
+    '<rect x="3.5" y="13" width="17" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/></svg>'
+)
+
+
+def path_of_a_game(language: str, catalog: dict, root: str) -> str:
+    """The four steps from the visitor's library to the console, in order."""
+
+    def step(what: str, key: str | None) -> str:
+        if key is None:
+            mark, name = f'<span class="own">{LIBRARY_ICON}</span>', catalog["path_library"]
+        else:
+            site = SITES[key]
+            mark = f'<img src="{root}assets/marks/{key}.svg" alt="" width="56" height="56">'
+            name = site["name"]
+            if key != BRIDGE.key:
+                name = f'<a href="{site["url"]}{folder(language)}">{name}</a>'
+            # Without a release, the menu's own words for it.
+            if key != BRIDGE.key and site["status"] == "soon" and key not in VERSIONS:
+                name += f' <span class="state">{catalog["sites_soon"]}</span>'
+        return f"<li>{mark}<h3>{name}</h3><p>{catalog[f'path_{what}_text']}</p></li>"
+
+    return f'<ol class="path swipe">{"".join(step(*one) for one in PATH)}</ol>'
 
 
 def webp_size(file: Path) -> tuple[int, int]:
@@ -173,8 +206,8 @@ def shot(name: str, alt: str, language: str, root: str) -> str:
     )
 
 
-MORE = ("alerts", "pages", "backups", "signin", "homebrew", "self")
-HOME_QUESTIONS = ("q_apps", "q_change", "q_net", "q_find")
+MORE = ("requests", "stats", "alerts", "self", "signin")
+HOME_QUESTIONS = ("q_server", "q_open", "q_change", "q_apps", "q_net")
 START_QUESTIONS = ("faq_2", "faq_3", "faq_5", "faq_10", "faq_9", "faq_6", "faq_8")
 
 
@@ -183,7 +216,8 @@ def questions(catalog: dict, keys: tuple[str, ...]) -> str:
     return (
         '<div class="questions">'
         + "".join(
-            f"<details><summary>{html.escape(catalog[f'{key}_q'])}</summary><p>{html.escape(catalog[f'{key}_a'])}</p></details>"
+            f"<details><summary>{html.escape(catalog[f'{key}_q'])}</summary>"
+            f"<p>{html.escape(catalog[f'{key}_a'])}</p></details>"
             for key in keys
         )
         + "</div>"
@@ -191,25 +225,28 @@ def questions(catalog: dict, keys: tuple[str, ...]) -> str:
 
 
 def home_values(language: str, catalog: dict, root: str) -> dict:
+    # Its two sentences, each on lines of its own (Chinese makes one of them).
+    title = " ".join(f"<span>{part}</span>" for part in re.findall("[^.。\uff0c]+[.。\uff0c]", catalog["home_title"]))
     return {
         "theme": landscape.theme(root),
         "sky": landscape.sky(),
         "hero": (
-            f'<section class="hero">\n    <h1>{catalog["home_title"]}</h1>\n    <p class="lede">{catalog["home_lede"]}</p>\n'
+            f'<section class="hero">\n    <h1>{title}</h1>\n    <p class="lede">{catalog["home_lede"]}</p>\n'
             f'    <div class="actions"><a class="button primary" href="#try">{catalog["home_try"]}</a>'
-            f'<a class="button" href="start/">{catalog["nav_start"]}</a><small>{catalog["home_status"]}</small></div>\n  </section>'
+            f'<a class="button" href="{REPO}">{catalog["home_follow"]}</a><small>{catalog["home_status"]}</small></div>\n  </section>'
         ),
         "scene": landscape.scene(
             site_scene.WIDE, catalog["scene_label"], ground=site_scene.GROUND, phone=site_scene.PHONE, css="crossing"
         ),
-        "facts": landscape.facts([(catalog[f"fact_{k}_t"], catalog[f"fact_{k}_x"]) for k in ("files", "home", "who")]),
+        "facts": landscape.facts([(catalog[f"fact_{k}_t"], catalog[f"fact_{k}_x"]) for k in ("needs", "price", "net")]),
         "sources": sources(catalog),
         "shelf": shelf(catalog, root),
+        "path": path_of_a_game(language, catalog, root),
         **{
             f"shot_{name}": shot(name, catalog[f"{key}_alt"], language, root)
-            for name, key in (("library", "lib"), ("player", "ply"), ("statistics", "sta"), ("messages", "msg"))
+            for name, key in (("library", "lib"), ("player", "ply"), ("invitation", "inv"), ("messages", "msg"))
         },
-        "more": landscape.facts([(catalog[f"more_{k}_t"], catalog[f"more_{k}_x"]) for k in MORE]),
+        "more": landscape.rows([(catalog[f"more_{k}_t"], catalog[f"more_{k}_x"]) for k in MORE], phone="fold"),
         "questions": questions(catalog, HOME_QUESTIONS),
         "scripts": script(root, "count") + script(root, "shelf"),
         "structured": structured_data(language, catalog),

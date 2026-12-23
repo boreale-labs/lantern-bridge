@@ -25,14 +25,15 @@ const COVERS = "site/assets/covers";
 const OUT = "site/assets/shots";
 
 // `path`: the page. For each cut, the window's width, the element the picture starts at (none: the top of the page) and
-// the one it ends with, whole; its height is theirs, so it changes with the language, and the site reads it in the file.
+// the one it ends with, whole; `link`: the picture is of the page this link of `path` leads to; its height is theirs, so it changes with the language, and the site reads it in the file.
 const SHOTS = {
-  library: { path: "library", wide: [1280, null, ".shelf li:nth-child(6)"], phone: [390, ".shelf", ".shelf li:nth-child(3)"] },
-  player: { path: "accounts/mia/access", wide: [700, "main .card", "main .card"], phone: [390, "main .card", "main .card .aged .check"] },
-  statistics: { path: "statistics?days=90", wide: [700, ".overtime", ".overtime"], phone: [390, ".overtime", ".overtime .plot"] },
+  library: { path: "library", wide: [1280, null, ".shelf li:nth-child(6)"], phone: [390, ".shelf", ".shelf li:nth-child(2)"] },
+  player: { path: "accounts/mia/access", wide: [700, "main .card", "main .card"], phone: [390, "main .card .pick:nth-child(2)", "main .card .aged label"] },
+  invitation: { path: "invitations", link: "a[href^='/admin/invitations/i_']", wide: [700, ".give", ".give .qr"], phone: [390, ".give li", ".give code.code", 6] },
   messages: { path: "messages/sent", wide: [700, "#whole", "#whole .legend"], phone: [390, "#whole", "#whole .msg-buttons"] },
 };
-const GAP = 12;  // around them, less than what is between two cards
+const ADDRESS = "games.example.org";  // the server's, where a page says it
+const GAP = 12;  // around them, less than what is between two cards; a fourth value is the one below, where something follows closer
 
 const wanted = (flag, all) => {
   const chosen = process.argv.flatMap((arg, at) => (arg === flag ? [process.argv[at + 1]] : []));
@@ -81,6 +82,11 @@ async function take(language, port) {
     for (const cut of ["wide", "phone"]) {
       const context = await browser.newContext({ deviceScaleFactor: cut === "phone" ? 2 : 1.5, reducedMotion: "reduce" });
       await context.addCookies([{ name: "lb_lang", value: language === "en-US" ? "en" : language, url: admin }]);
+      // An invitation says the server's address, which is the one its page is asked at: a proxy's, in HTTPS.
+      await context.route(/\/admin\/invitations\/i_[^/?]+$/, async (route) => {
+        const headers = { ...route.request().headers(), host: ADDRESS, "x-forwarded-proto": "https" };
+        await route.fulfill({ response: await route.fetch({ headers }) });
+      });
       const page = await context.newPage();
       await page.goto(`${admin}/login`);
       await page.fill("input[name=name]", "maya");
@@ -89,18 +95,19 @@ async function take(language, port) {
       await page.waitForURL(`${admin}/`);
       for (const name of names) {
         const shot = SHOTS[name];
-        const [width, from, to] = shot[cut];
+        const [width, from, to, below = GAP] = shot[cut];
         await page.setViewportSize({ width, height: 900 });
         for (const theme of ["light", "dark"]) {
           await page.emulateMedia({ colorScheme: theme });
           await page.goto(`${admin}/${shot.path}`);
+          if (shot.link) await page.goto(new URL(await page.locator(shot.link).first().getAttribute("href"), admin).href);
           await page.evaluate(() => document.fonts.ready);
           await page.waitForTimeout(400);
           // What stays on the screen while the page scrolls (the phone's bars) would be drawn across an element's picture.
           if (from) await page.evaluate(() => document.querySelectorAll(".phonebar, .tabbar").forEach((bar) => bar.remove()));
           const edge = (selector, side) => page.locator(selector).first().evaluate((e, s) => e.getBoundingClientRect()[s] + window.scrollY, side);
           const top = from ? Math.floor(await edge(from, "top")) - GAP : 0;
-          const height = Math.ceil(await edge(to, "bottom")) + GAP - top;
+          const height = Math.ceil(await edge(to, "bottom")) + below - top;
           const png = join(work, `${language}-${name}-${cut}-${theme}.png`);
           await page.screenshot({ path: png, fullPage: true, clip: { x: 0, y: top, width, height } });
           webp(png, join(folder, `${name}${cut === "phone" ? "-phone" : ""}-${theme}.webp`));

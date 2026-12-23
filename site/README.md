@@ -5,7 +5,7 @@ its folder), on GitHub Pages (Settings › Pages › Source: GitHub Actions, cus
 
 | Page | What it is for |
 | --- | --- |
-| Home (`/`) | What the bridge is in ten seconds, then the reader's own case: they turn on the places where their games are and see the library it makes. The administration's pages, what else it does, four questions. |
+| Home (`/`) | What it changes for someone who has a server already, then their own case: they turn on the places where their games are and see the library it makes. The way of a game from their shelf to the console; what the bridge does, a promise and its screenshot each; what else it does, five questions. Under nine phone screens in every language: what is added there takes the place of something. |
 | Getting started (`/start/`) | The two files, written in the page from what the reader has, then the three steps to a paired console. Below, for who hesitates: without Docker, which file names are recognised, what each source gives, trust. |
 | Operating guide (`/operations/`) | `docs/operations.md` and its translations, with their chapters beside them. |
 
@@ -34,7 +34,7 @@ Draw them again when one of those changes (Playwright for Python, and the packag
 
 ## The screenshots
 
-A change to the administration's library, account, statistics or sent messages takes them again, in every language and
+A change to the administration's library, account, invitation or sent messages takes them again, in every language and
 both themes, whole and cut for a phone:
 
 ```bash
