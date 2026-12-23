@@ -12,10 +12,12 @@ import logging
 from collections.abc import Collection, Sequence
 from datetime import date
 from functools import partial
+from importlib import resources
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import JSONResponse, PlainTextResponse, Response
 from lantern.models import App
 from lantern.server import LanternApp, ServerRequest, ServerResponse
@@ -24,6 +26,7 @@ from lantern.server.library import Account, Library
 from lantern.server.message_parts import MessageParts
 from lantern.server.messages import MessageLimits
 from lantern.server.rankings import Download, Rankings
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from lantern_bridge import health, rankings
 from lantern_bridge.about import server_about
@@ -271,12 +274,33 @@ def _build(
     pages.space = own_pages.Space(pages, people, accounts)
     own_pages.mount(app, pages.space)
 
+    async def refused(request: Request, error: Exception) -> Response:
+        """A page that cannot be shown says so as a page; the protocol's own routes keep their plain answers."""
+        there = request.url.path.startswith(("/admin", "/account")) and "text/html" in request.headers.get("accept", "")
+        if isinstance(error, StarletteHTTPException):
+            if not there:
+                return await http_exception_handler(request, error)
+            answer = pages.refusal(request, error.status_code, str(error.detail))
+            answer.headers.update(error.headers or {})
+            return answer
+        return pages.refusal(request, 500) if there else PlainTextResponse("Internal Server Error", 500)
+
+    app.add_exception_handler(StarletteHTTPException, refused)
+    app.add_exception_handler(Exception, refused)
+
     @app.get("/", include_in_schema=False)
     async def home(request: Request) -> Response:
         """A page for a browser; any other client (a console's app included) keeps the plain 404 it always had."""
         if "text/html" not in request.headers.get("accept", ""):
             raise HTTPException(404)
         return pages.home(request, health.overall(health.run(runtime)))
+
+    icon = (resources.files("lantern_bridge.admin") / "static" / "bridge.svg").read_bytes()
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    async def favicon() -> Response:
+        """What a browser asks for by itself, most of all for the two public pages, which name no file."""
+        return Response(icon, media_type="image/svg+xml", headers={"Cache-Control": "max-age=86400"})
 
     @app.get("/pair", include_in_schema=False)
     async def pair(request: Request) -> Response:

@@ -1,0 +1,7 @@
+{% extends "alone.html" %}
+{% block title %}{{ said.title }} · {{ name }}{% endblock %}
+{% block body %}
+<h1>{{ said.title }}</h1>
+<p>{{ said.text }}</p>
+<p><a class="go" href="{{ onward }}">{{ _("Home") }}</a></p>
+{% endblock %}

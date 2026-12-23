@@ -1,9 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Security") }}{% endblock %}
 {% block body %}
-<h1>{{ _("Security") }}</h1>
-{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% if access.sso is not none %}<div class="card"><h2>{{ _("Single sign-on") }}</h2><p>{{ _("This account is tied to {name}.", name=access.sso) }}</p></div>{% endif %}
 {% if access.password %}
 <form method="post" action="/account/security/password" class="card">

@@ -4,25 +4,25 @@
 {% block body %}
 <p class="lede">{{ _("The releases of GitHub repositories, served to devices as homebrew: the bridge reads the latest release of each, keeps its .nro or .zip, and serves it again by itself when a newer one comes out. Only public repositories are read.") }}</p>
 {% if rows %}
-<div class="scroll"><table>
-  <thead><tr><th>{{ _("Repository") }}</th><th>{{ _("Served") }}</th><th>{{ _("Asset") }}</th><th>{{ _("Read") }}</th><td></td></tr></thead>
+<div class="scroll"><table class="list">
+  <thead><tr><th scope="col">{{ _("Repository") }}</th><th scope="col">{{ _("Served") }}</th><th scope="col">{{ _("Asset") }}</th><th scope="col">{{ _("Read") }}</th><td></td></tr></thead>
   <tbody>
   {% for r in rows %}
   <tr>
-    <td><a href="https://github.com/{{ r.repo }}" rel="noreferrer">{{ r.repo }}</a>{% if r.kind %} <span class="pill">{{ r.kind }}</span>{% endif %}{% if r.prerelease %} <span class="pill">{{ _("pre-releases") }}</span>{% endif %}</td>
-    <td>{% if r.served %}<span class="pill ok">{{ r.tag }}</span>{% for c in r.consoles %} <span class="pill">{{ {"switch1": "Switch 1", "switch2": "Switch 2"}.get(c, c) }}</span>{% endfor %}{% else %}<span class="dim">{{ _("not yet") }}</span>{% endif %}{% if r.error %}<br><span class="error small">{{ r.error }}</span>{% endif %}</td>
-    <td>{% if r.asset %}<code>{{ r.asset }}</code>{% if r.size %} <span class="dim small">{{ r.size | filesizeformat }}</span>{% endif %}{% else %}<span class="dim">–</span>{% endif %}</td>
-    <td>{% if r.checked %}{{ r.checked | when }}{% else %}<span class="dim">–</span>{% endif %}</td>
-    <td class="row">
+    <td class="lead"><a href="https://github.com/{{ r.repo }}" rel="noreferrer">{{ r.repo }}</a>{% if r.kind %} <span class="badge">{{ r.kind }}</span>{% endif %}{% if r.prerelease %} <span class="badge">{{ _("pre-releases") }}</span>{% endif %}</td>
+    <td class="wide">{% if r.served %}<span class="pill ok">{{ r.tag }}</span>{% for c in r.consoles %} <span class="badge">{{ {"switch1": "Switch 1", "switch2": "Switch 2"}.get(c, c) }}</span>{% endfor %}{% else %}<span class="dim">{{ _("not yet") }}</span>{% endif %}{% if r.error %}<span class="under error"> {{ r.error }}</span>{% endif %}</td>
+    <td class="{{ "wide" if r.asset else "none" }}">{% if r.asset %}<code>{{ r.asset }}</code>{% if r.size %} <span class="dim small">{{ r.size | size }}</span>{% endif %}{% else %}<span class="dim">–</span>{% endif %}</td>
+    <td class="{{ "" if r.checked else "none" }}" data-label="{{ _("Read") }}">{% if r.checked %}{{ r.checked | when }}{% else %}<span class="dim">–</span>{% endif %}</td>
+    <td class="deed"><div class="deeds">
       <form method="post" action="/admin/homebrew/check"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="repo" value="{{ r.repo }}"><button class="ghost small">{{ _("Read now") }}</button></form>
       <form method="post" action="/admin/homebrew/remove"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="back" value="homebrew"><input type="hidden" name="repo" value="{{ r.repo }}"><button class="ghost small" data-confirm="{{ _('Stop serving this repository?') }}">{{ _("Remove") }}</button></form>
-    </td>
+    </div></td>
   </tr>
   {% endfor %}
   </tbody>
 </table></div>
 {% else %}
-<p class="empty">{{ _("No repository yet: add the address of one below, such as https://github.com/owner/name.") }}</p>
+<p class="empty card">{{ _("No repository yet: add the address of one below, such as https://github.com/owner/name.") }}</p>
 {% endif %}
 <form method="post" action="/admin/homebrew/add" class="card" id="add">
   <input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="back" value="homebrew">
@@ -35,5 +35,5 @@
   <p><label class="check"><input type="checkbox" name="prerelease"> {{ _("Serve a pre-release too, when it is the latest") }}</label></p>
   <button>{{ _("Add") }}</button>
 </form>
-<p class="muted small">{{ _("GitHub allows 60 reads an hour without a token and 5 000 with one; a repository is read every six hours, and an unchanged release costs one light read. A project can describe itself with a lantern.json file among the assets of its release (id, name, kind, summary, description, author, license, tags, genres, language). A zip may only write under /switch/ in a folder named like the id, under /atmosphere/ or under /switch/.overlays/.") }}{% if token_set %} {{ _("A GitHub token is set.") }}{% endif %}</p>
+<p class="muted small">{{ _("GitHub allows 60 reads an hour without a token and 5,000 with one; a repository is read every six hours, and an unchanged release costs one light read. A project can describe itself with a lantern.json file among the assets of its release (id, name, kind, summary, description, author, license, tags, genres, language). A zip may only write under /switch/ in a folder named like the id, under /atmosphere/ or under /switch/.overlays/.") }}{% if token_set %} {{ _("A GitHub token is set.") }}{% endif %}</p>
 {% endblock %}

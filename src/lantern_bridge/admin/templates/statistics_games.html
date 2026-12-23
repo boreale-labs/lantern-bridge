@@ -1,18 +1,18 @@
 {% extends "statistics_base.html" %}
 {% import "_statistics_draw.html" as show with context %}
 {% macro says(band) %}{% if band.kind == "late" %}{{ _("outdated") }}{% elif band.kind == "current" %}{{ _("nothing outdated") }}{% else %}{{ _("not known") }}{% endif %}{% endmacro %}
-{% macro th(key, label, down_first=False) %}{% set here = shelves.sort == key %}<th scope="col"{% if here %} aria-sort="{{ 'descending' if shelves.down else 'ascending' }}"{% endif %}><a class="sortlink" href="{{ where }}{{ view.query(sort=key, down=(not shelves.down) if here else down_first) }}">{{ label }}{% if here %} <span aria-hidden="true">{{ '↓' if shelves.down else '↑' }}</span>{% endif %}</a></th>{% endmacro %}
+{% macro th(key, label, down_first=False, class="") %}{% set here = shelves.sort == key %}<th scope="col"{% if class %} class="{{ class }}"{% endif %}{% if here %} aria-sort="{{ 'descending' if shelves.down else 'ascending' }}"{% endif %}><a class="sortlink" href="{{ where }}{{ view.query(sort=key, down=(not shelves.down) if here else down_first) }}">{{ label }}{% if here %} <span aria-hidden="true">{{ '↓' if shelves.down else '↑' }}</span>{% endif %}</a></th>{% endmacro %}
 {% macro number(count, to) %}{% if to and count %}<a href="/admin/statistics/consoles{{ to }}">{{ count }}</a>{% else %}{{ count }}{% endif %}{% endmacro %}
 {% macro things(id, title, column, list, told, back, on) %}<h2 id="{{ id }}">{{ title }}</h2>
 {% if list.rows %}<p class="muted">{{ told }}</p>
-<div class="scroll"><table class="things">
-  <thead><tr>{{ th("title", column) }}{{ th("newest", _("Newest version")) }}<th class="held" aria-hidden="true"></th>{{ th("held", _("Consoles"), True) }}{{ th("late", _("Outdated"), True) }}{% if shelves.sharing %}{{ th("taken", _("Downloaded"), True) }}{% endif %}</tr></thead>
+<div class="scroll"><table class="list things">
+  <thead><tr>{{ th("title", column) }}{{ th("newest", _("Newest version")) }}<th class="held" aria-hidden="true"></th>{{ th("held", _("Consoles"), True, "num") }}{{ th("late", _("Outdated"), True, "num") }}{% if shelves.sharing %}{{ th("taken", _("Downloaded"), True, "num") }}{% endif %}</tr></thead>
   <tbody>
-  {% for t in list.rows %}<tr><td><strong>{{ t.name }}</strong></td><td>{{ t.newest | version or "–" }}{% if t.atlas %} <span class="dim small">Atlas</span>{% endif %}</td><td class="held" aria-hidden="true"><progress max="{{ list.said }}" value="{{ t.held }}"></progress></td><td>{{ number(t.held, path(t, "held")) }}</td><td{% if t.late %} class="late"{% endif %}>{% if t.late is none %}–{% else %}{{ number(t.late, path(t, "late")) }}{% endif %}</td>{% if shelves.sharing %}<td>{% if t.taken is none %}–{% else %}{{ number(t.taken, path(t, "taken")) }}{% endif %}</td>{% endif %}</tr>
+  {% for t in list.rows %}<tr><td class="lead">{{ t.name }}</td><td class="{{ "" if t.newest else "none" }}" data-label="{{ _("Newest version") }}">{{ t.newest | version or "–" }}{% if t.atlas %} <span class="dim small">Atlas</span>{% endif %}</td><td class="held" aria-hidden="true"><progress max="{{ list.said }}" value="{{ t.held }}"></progress></td><td class="num" data-label="{{ _("Consoles") }}">{{ number(t.held, path(t, "held")) }}</td><td class="num{% if t.late %} late{% elif t.late is none %} none{% endif %}" data-label="{{ _("Outdated") }}">{% if t.late is none %}–{% else %}{{ number(t.late, path(t, "late")) }}{% endif %}</td>{% if shelves.sharing %}<td class="num{% if t.taken is none %} none{% endif %}" data-label="{{ _("Downloaded") }}">{% if t.taken is none %}–{% else %}{{ number(t.taken, path(t, "taken")) }}{% endif %}</td>{% endif %}</tr>
   {% endfor %}
   </tbody>
 </table></div>
-{% if list.pages > 1 %}<nav class="chips" aria-label="{{ title }}: {{ _('Pages') }}">{% if list.page > 1 %}<a href="{{ where }}{{ back }}#{{ id }}">{{ _("Previous") }}</a>{% endif %}<span class="dim">{{ list.page }} / {{ list.pages }}</span>{% if list.page < list.pages %}<a href="{{ where }}{{ on }}#{{ id }}">{{ _("Next") }}</a>{% endif %}</nav>{% endif %}
+{% if list.pages > 1 %}<div class="listfoot end"><nav class="steps-nav" aria-label="{{ title }}: {{ _('Pages') }}">{% if list.page > 1 %}<a class="button ghost small" href="{{ where }}{{ back }}#{{ id }}">{{ _("Previous") }}</a>{% endif %}<span class="dim">{{ list.page }} / {{ list.pages }}</span>{% if list.page < list.pages %}<a class="button ghost small" href="{{ where }}{{ on }}#{{ id }}">{{ _("Next") }}</a>{% endif %}</nav></div>{% endif %}
 {% else %}<p class="empty card">{{ _("None.") if list.said else _("Not known, no app says it.") }}</p>{% endif %}{% endmacro %}
 {% block body %}
 {% include "_statistics.html" %}

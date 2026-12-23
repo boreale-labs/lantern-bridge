@@ -14,7 +14,7 @@
   <div class="ticks by-hand" role="group" aria-label="{{ _('Rights, for Custom') }}">{% for s in choices %}<label class="check"><input type="checkbox" name="scope.{{ s }}"{% if s in values.scopes %} checked{% endif %}> {{ _(right_names[s]) if s in right_names else s }}</label> {% endfor %}</div>
   {% if faults and faults.preset %}<p class="error small" id="fault-preset" role="alert">{{ icon("todo", 18) }}<span>{{ _(faults.preset) }}</span></p>{% endif %}
   <div class="aged">
-    <label>{{ _("Age limit") }} <input name="age" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" value="{{ values.age }}" placeholder="{{ 12 if values.preset == 'child' else _('none') }}" data-none="{{ _('none') }}" autocomplete="off"{% if faults and faults.age %} aria-invalid="true" aria-describedby="fault-age" autofocus{% endif %}></label>
+    <label>{{ _("Age limit") }} <input name="age" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" value="{{ values.age }}" placeholder="{{ 12 if values.preset == 'child' else _('no limit') }}" data-none="{{ _('no limit') }}" autocomplete="off"{% if faults and faults.age %} aria-invalid="true" aria-describedby="fault-age" autofocus{% endif %}></label>
     <label class="check"><input type="checkbox" name="hide_unrated"{% if values.hide_unrated %} checked{% endif %}> {{ _("Hide what has no rating") }}</label>
   </div>
   {% if faults and faults.age %}<p class="error small" id="fault-age" role="alert">{{ icon("todo", 18) }}<span>{{ _(faults.age) }}</span></p>{% endif %}

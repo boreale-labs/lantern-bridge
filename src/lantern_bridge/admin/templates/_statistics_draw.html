@@ -10,7 +10,7 @@
     <div class="days">
       {% set every = [1, (all.bars | length / 7) | round(0, "ceil") | int] | max %}
       {% for bar in all.bars %}<div class="day">{% if bar.parts is none %}<div class="gap" title="{{ bar.last }} · {{ gap }}"></div>{% else %}{% set at = namespace(y=all.top) %}<svg viewBox="0 0 10 {{ all.top }}" preserveAspectRatio="none"><title>{{ bar.day }}{% for b in all.bands | reverse %}
-{{ says(b) }}: {{ bar.parts[all.bands.index(b)] }}{% endfor %}</title><rect class="hit" width="10" height="{{ all.top }}"/>{% for b in all.bands if b.kind == "unknown" %}{% set n = bar.parts[all.bands.index(b)] %}{% if n %}{% set at.y = at.y - n %}<rect class="unknown" width="10" y="{{ at.y }}" height="{{ n }}"/>{% endif %}{% endfor %}{% for b in all.bands if b.kind != "unknown" %}{% set n = bar.parts[all.bands.index(b)] %}{% if n %}{% set at.y = at.y - n %}<rect class="{{ b.kind }}" width="10" y="{{ at.y }}" height="{{ n }}"/>{% endif %}{% endfor %}</svg>{% endif %}{% if (loop.revindex0 % every) == 0 %}<span class="tick">{{ bar.last.strftime("%m-%d") }}</span>{% endif %}</div>
+{{ says(b) }}: {{ bar.parts[all.bands.index(b)] }}{% endfor %}</title><rect class="hit" width="10" height="{{ all.top }}"/>{% for b in all.bands if b.kind == "unknown" %}{% set n = bar.parts[all.bands.index(b)] %}{% if n %}{% set at.y = at.y - n %}<rect class="unknown" width="10" y="{{ at.y }}" height="{{ n }}"/>{% endif %}{% endfor %}{% for b in all.bands if b.kind != "unknown" %}{% set n = bar.parts[all.bands.index(b)] %}{% if n %}{% set at.y = at.y - n %}<rect class="{{ b.kind }}" width="10" y="{{ at.y }}" height="{{ n }}"/>{% endif %}{% endfor %}</svg>{% endif %}{% if (loop.revindex0 % every) == 0 %}<span class="tick">{{ bar.last | string | tick }}</span>{% endif %}</div>
       {% endfor %}
     </div>
   </div>
@@ -19,7 +19,7 @@
   <details><summary>{{ _("The figures") }}</summary>
     <div class="scroll"><table>
       <thead><tr><th scope="col">{{ _("Day") }}</th>{% for b in all.bands | reverse %}<th scope="col">{{ says(b) }}</th>{% endfor %}<th scope="col">{{ _("Total") }}</th></tr></thead>
-      <tbody>{% for bar in all.bars | reverse %}<tr><td>{{ bar.day or bar.last }}</td>{% for b in all.bands | reverse %}<td>{{ bar.parts[all.bands.index(b)] if bar.parts is not none else "–" }}</td>{% endfor %}<td>{{ bar.total if bar.parts is not none else gap }}</td></tr>
+      <tbody>{% for bar in all.bars | reverse %}<tr><td>{{ (bar.day or bar.last) | string | date }}</td>{% for b in all.bands | reverse %}<td>{{ bar.parts[all.bands.index(b)] if bar.parts is not none else "–" }}</td>{% endfor %}<td>{{ bar.total if bar.parts is not none else gap }}</td></tr>
       {% endfor %}</tbody>
     </table></div>
   </details>

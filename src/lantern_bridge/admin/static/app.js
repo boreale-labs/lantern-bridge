@@ -353,6 +353,7 @@
     const near = write({ day: "numeric", month: "short", hour: digits, minute: "2-digit" });
     const far = write({ day: "numeric", month: "short", year: "numeric", hour: digits, minute: "2-digit" });
     const date = write({ day: "numeric", month: "short", year: "numeric" });
+    const brief = write({ day: "numeric", month: "short" });
     const long = write({ weekday: "long", day: "numeric", month: "long" });
     const longer = write({ weekday: "long", day: "numeric", month: "long", year: "numeric" });
     const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -391,9 +392,9 @@
       for (const list of root.querySelectorAll(".timeline")) cut(list);
       for (const el of root.querySelectorAll("time[datetime]")) {
         const said = el.getAttribute("datetime");
-        if (el.className === "date") { // a day of the calendar, the same one everywhere
+        if (el.className === "date" || el.className === "tickday") { // a day of the calendar, the same one everywhere
           const [y, m, d] = said.split("-").map(Number);
-          if (d) el.textContent = date(new Date(y, m - 1, d));
+          if (d) el.textContent = (el.className === "date" ? date : brief)(new Date(y, m - 1, d));
           continue;
         }
         const d = new Date(said);
@@ -514,7 +515,7 @@
   document.documentElement.classList.add("js");
 
   // -- a row of tabs scrolls sideways on a narrow screen: the current page is brought into view -------------
-  for (const here of document.querySelectorAll(".tabs a[aria-current], .top nav a[aria-current]")) {
+  for (const here of document.querySelectorAll(".tabs a[aria-current]")) {
     const row = here.parentElement;
     row.scrollLeft = here.offsetLeft - row.offsetLeft - (row.clientWidth - here.offsetWidth) / 2;
   }
@@ -560,6 +561,7 @@
   // -- filters apply as they change (the search waits for a pause in the typing) ------------------------------------
   // A form that names its results (`data-results`) changes them in place, and the address with them, so the typing goes
   // on; another one loads the page again and gives the search its focus back.
+  let listed = location.search;
   const wait = (yes) => { for (const list of document.querySelectorAll(".shelf, main .scroll")) if (yes) list.setAttribute("aria-busy", "true"); else list.removeAttribute("aria-busy"); };
   const inPlace = (form, results) => {
     const said = document.createElement("p");
@@ -583,7 +585,9 @@
         labelTables(next);
         results.replaceChildren(...next.childNodes);
         followed.set(results, listen(results));
-        history.replaceState(null, "", url);
+        // the first search leaves the page as it was one step back; the next ones change that same step
+        if (history.state && history.state.search) history.replaceState({ search: true }, "", url); else history.pushState({ search: true }, "", url);
+        listed = location.search;
         const count = results.querySelector("[role=status]");
         said.textContent = count ? count.textContent.trim() : "";
       }).catch((error) => {
@@ -594,6 +598,8 @@
       });
     });
   };
+  // back from a search: the list as it was, with its box and its figures; a step to a part of the page (`#main`) is not one
+  addEventListener("popstate", () => { if (location.search !== listed) location.reload(); });
   for (const form of document.querySelectorAll("form[data-autosubmit]")) {
     let timer = 0;
     const box = form.querySelector("input[type=search]");
@@ -1003,6 +1009,8 @@
     source.onerror = () => { if (live) { live.textContent = live.dataset.offline; live.className = "pill wait"; } };
     source.onopen = () => { if (live) { live.textContent = live.dataset.live; live.className = "pill ok"; } };
     if (grep) grep.addEventListener("input", refilter);
+    const level = document.getElementById("level");
+    if (level) level.addEventListener("change", () => level.form.requestSubmit());
     if (pause) pause.addEventListener("click", () => {
       paused = !paused;
       pause.textContent = paused ? pause.dataset.resume : pause.dataset.pause;
@@ -1042,7 +1050,9 @@
     if (!trigger || trigger.dataset.confirmed || !dialog.showModal) return;
     if (trigger.form && trigger.type === "submit" && !trigger.formNoValidate && !trigger.form.reportValidity()) return e.preventDefault(); // what is missing comes before the question
     e.preventDefault();
-    ask(trigger.dataset.confirm).then((yes) => {
+    // the button of the box says what it does, as the one that was pressed: never "Yes", nor "Confirm"
+    const deed = trigger.dataset.yes || (trigger.querySelector(".now") || trigger).innerText.trim();
+    ask(trigger.dataset.confirm, deed || say("confirmLabel")).then((yes) => {
       trigger.focus({ preventScroll: true });
       if (!yes) return;
       trigger.dataset.confirmed = "1";
@@ -1052,6 +1062,9 @@
 
   // -- what was saved is said once, then goes -----------------------------------------------------------
   const toasts = document.getElementById("toasts");
+  // `?m=` names what was saved: out of the address, so that a page loaded again or kept as a bookmark does not repeat it
+  const kept = new URL(location.href);
+  if (kept.searchParams.has("m")) { kept.searchParams.delete("m"); history.replaceState(history.state, "", kept); listed = location.search; }
   toast = (text, level = "good", href = "") => {
     if (!toasts || document.hidden) return;
     const note = document.createElement(href ? "a" : "p");
