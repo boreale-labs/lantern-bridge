@@ -34,6 +34,7 @@ from lantern_bridge.announce import Announcer
 from lantern_bridge.app_backups import BridgeAppBackups, limits_of, open_app_backups
 from lantern_bridge.compress import Compressor
 from lantern_bridge.config import Config
+from lantern_bridge.downloads import Downloads
 from lantern_bridge.fleet import counter
 from lantern_bridge.history import History
 from lantern_bridge.logs import LogRing, install
@@ -41,7 +42,10 @@ from lantern_bridge.messages import open_messages
 from lantern_bridge.metrics import render
 from lantern_bridge.reload import Reloadable
 from lantern_bridge.runtime import Runtime
+from lantern_bridge.sendings import Follower, stop_all
 from lantern_bridge.sources.certificates import Guard
+from lantern_bridge.targeting import USE as CHOSEN
+from lantern_bridge.targeting import follow_up
 from lantern_bridge.telemetry import Shelf, open_telemetry, settings_of, sweeper
 from lantern_bridge.traffic import TrafficMiddleware
 from lantern_bridge.upstream import BridgeLibrary
@@ -182,6 +186,26 @@ def _build(
     if lantern.telemetry is not None:
         runtime.tidy.append(sweeper(lantern.telemetry))
         runtime.tidy.append(counter(lantern.telemetry, runtime.counts, lambda: Shelf(runtime.projection)))
+    if (kept_messages := accounts.messages) is not None:
+        records, sendings = lantern.telemetry, kept_messages.sendings
+        if messages is None or records is None or CHOSEN not in records.settings.uses:
+            stop_all(sendings, partial(runtime.history.event, "sending_ended", ""))
+        else:
+            runtime.tidy.append(
+                Follower(
+                    sendings,
+                    lambda one, now: follow_up(
+                        lantern,
+                        sendings,
+                        one,
+                        now,
+                        shelf=Shelf(runtime.projection),
+                        downloads=Downloads(runtime.diary, accounts) if runtime.diary.on else None,
+                    ),
+                    news=lambda: max((e.seq for e in records.entries(use=CHOSEN)), default=0),
+                    tell=lambda kind, detail: runtime.history.event(kind, "", detail),
+                )
+            )
     if messages is not None:
         runtime.messages = messages
         # the operators learn that somebody wrote, and from which device; the text stays in the conversation

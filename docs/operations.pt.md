@@ -417,8 +417,8 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   escrever.
 - **Apagar e cópia de segurança.** Eliminar uma conta apaga as suas mensagens.
   A cópia de segurança não contém nenhuma (`messages.sqlite3`,
-  `messages-handled.json`): depois de um restauro numa máquina nova, as
-  conversas perdem-se.
+  `messages-handled.json`, `sendings.sqlite3`): depois de um restauro numa
+  máquina nova, as conversas perdem-se.
 
 ### Cópias de apps
 
@@ -527,9 +527,26 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   quantas deixa de fora e porquê. Uma consola só é nomeada se a pessoa também
   aceitou que fosse vista. Cada conta recebe a mensagem uma só vez; esta diz
   que foi escolhida pelo que uma consola partilha e leva a
-  `/account/telemetry`, onde a pessoa o para. *Mensagens enviadas* mostra-a
-  com os anúncios. Os filtros não são guardados com a mensagem. `messages =
-  false` em `[telemetry]` desliga-o: as aplicações deixam de o pedir.
+  `/account/telemetry`, onde a pessoa o para. *Mensagens enviadas* mostra-a com
+  os anúncios. `messages = false` em `[telemetry]` desliga-o: as aplicações
+  deixam de o pedir.
+- **Também as que vierem mais tarde.** Em vez de ser enviada uma só vez, uma
+  mensagem destas pode continuar durante 7, 30, 60 ou 90 dias: a ponte volta a
+  ver os filtros sempre que uma consola dá notícias, e escreve às contas que
+  passam a responder-lhes. A página diz antes quantas a recebem de imediato e
+  quantas outras a poderão receber mais tarde. Uma conta recebe-a uma vez no
+  máximo, façam o que fizerem as suas consolas. *Mensagens enviadas* mostra o
+  que ainda continua e quantas contas alcançou, e para-o a qualquer momento; o
+  que foi enviado fica. No máximo 20 continuam ao mesmo tempo, e um filtro
+  sobre uma mensagem só escolhe uma vez. Desligar as mensagens ou a telemetria
+  para-as todas.
+- **O que mudou desde então.** Os filtros são guardados com a mensagem, sem
+  nenhum nome, até ela ser apagada (`sendings.sqlite3`, fora da cópia de
+  segurança). *Mensagens enviadas* diz então quantas destas consolas já não
+  lhes respondem, quantas ainda respondem e de quantas não se sabe: sem
+  notícias desde a mensagem, ou que já não partilham. É o que mudou depois da
+  mensagem, não a prova de que ela seja a causa. Funciona quer as pessoas
+  partilhem o que viram, quer não.
 - **Definições.** `[telemetry]` contém `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`: a ponte não pede mais nada, e uma parte retirada
   é apagada para todas as consolas) e `days` (180 por predefinição, de 30 a

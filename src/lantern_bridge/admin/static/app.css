@@ -590,6 +590,8 @@ form[role=search]{max-width:46rem}form[role=search] .grow{flex:1 1 14rem}
 .talk .end{display:block;height:1px;margin-bottom:-1px}
 .sending{display:flex;flex-wrap:wrap;gap:.7rem 1rem;align-items:end;margin-top:1rem}.sending>*{margin:0}
 .sent tr[aria-current] td{background:color-mix(in srgb,var(--ice) 9%,transparent)}
+.going{display:flex;gap:.75rem 1.25rem;align-items:start;justify-content:space-between;border-top:1px solid var(--line);padding:.8rem 0}.going p{margin:.2rem 0;overflow-wrap:anywhere}.going>form{flex:none;margin:0}
+#became{margin:1.4rem 0}
 .nobr{white-space:nowrap}#whole .shares{gap:1.2rem}
 .split{display:block;width:100%;height:1.1rem;margin:1rem 0 .7rem;border-radius:5px}
 .split .newest{fill:var(--band-newest)}.split .older{fill:var(--band-older)}.split .unknown{fill:var(--band-unknown)}

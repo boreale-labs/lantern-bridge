@@ -443,8 +443,8 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   (100) für das, was ein Konto schreiben darf.
 - **Löschen und Sicherung.** Wird ein Konto gelöscht, werden seine Nachrichten
   gelöscht. Die Sicherung enthält keine davon (`messages.sqlite3`,
-  `messages-handled.json`): Nach einer Wiederherstellung auf einem neuen
-  Rechner sind die Unterhaltungen weg.
+  `messages-handled.json`, `sendings.sqlite3`): Nach einer Wiederherstellung
+  auf einem neuen Rechner sind die Unterhaltungen weg.
 
 ### App-Sicherungen
 
@@ -555,18 +555,34 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   Liste führte oder nachdem eine Person sie gelöscht hat, weiß sie es nicht: Die
   Seite sagt das, nie „keine“. Mit `activity_days` auf 0 oder geschlossenen
   Kontoseiten wird nichts davon gefragt oder gelesen.
-- **An ausgewählte Konsolen schreiben.** *Nachrichten › An ausgewählte
-  Konsolen schreiben* geht von denselben Filtern aus und schreibt dann an die
-  Konten der gefundenen Konsolen: solche mit altem System, solche ohne ein
-  bestimmtes Spiel. Berücksichtigt werden nur Konsolen, für die auch dieser
-  Verwendung zugestimmt wurde, und die Seite sagt, wie viele sie auslässt und
-  warum. Eine Konsole wird nur genannt, wenn ihre Person auch zugestimmt hat,
-  gesehen zu werden. Jedes Konto erhält die Nachricht einmal; sie sagt, dass
-  sie nach den Angaben einer Konsole ausgewählt wurde, und führt zu
-  `/account/telemetry`, wo die Person es beendet. *Gesendete Nachrichten*
-  führt sie zusammen mit den Ankündigungen auf. Die Filter werden nicht mit
-  der Nachricht gespeichert. `messages = false` in `[telemetry]` schaltet es
-  aus: Die Apps fragen dann nicht mehr danach.
+- **An ausgewählte Konsolen schreiben.** *Nachrichten › An ausgewählte Konsolen
+  schreiben* geht von denselben Filtern aus und schreibt dann an die Konten der
+  gefundenen Konsolen: solche mit altem System, solche ohne ein bestimmtes
+  Spiel. Berücksichtigt werden nur Konsolen, für die auch dieser Verwendung
+  zugestimmt wurde, und die Seite sagt, wie viele sie auslässt und warum. Eine
+  Konsole wird nur genannt, wenn ihre Person auch zugestimmt hat, gesehen zu
+  werden. Jedes Konto erhält die Nachricht einmal; sie sagt, dass sie nach den
+  Angaben einer Konsole ausgewählt wurde, und führt zu `/account/telemetry`, wo
+  die Person es beendet. *Gesendete Nachrichten* führt sie zusammen mit den
+  Ankündigungen auf. `messages = false` in `[telemetry]` schaltet es aus: Die
+  Apps fragen dann nicht mehr danach.
+- **Auch die, die später dazukommen.** Statt einmal gesendet zu werden, kann
+  eine solche Nachricht 7, 30, 60 oder 90 Tage weiterlaufen: Die Bridge prüft
+  die Filter jedes Mal neu, wenn eine Konsole etwas meldet, und schreibt an die
+  Konten, die ihnen nun entsprechen. Die Seite sagt vorher, wie viele sie
+  sofort erhalten und wie viele andere später dazukommen könnten. Ein Konto
+  erhält sie höchstens einmal, was auch immer seine Konsolen tun. *Gesendete
+  Nachrichten* zeigt, was noch läuft und wie viele Konten erreicht wurden, und
+  beendet es jederzeit; was gesendet wurde, bleibt. Höchstens 20 laufen
+  gleichzeitig, und ein Filter zu einer Nachricht wählt nur einmal aus. Werden
+  die Nachrichten oder die Telemetrie ausgeschaltet, enden alle.
+- **Was sich seitdem geändert hat.** Die Filter werden mit der Nachricht
+  aufbewahrt, ohne Namen, bis sie gelöscht wird (`sendings.sqlite3`, nicht in
+  der Sicherung). *Gesendete Nachrichten* sagt dann, wie viele dieser Konsolen
+  ihnen nicht mehr entsprechen, wie viele noch, und wie viele nicht bekannt
+  sind: seit der Nachricht still oder nicht mehr geteilt. Das ist, was sich
+  nach der Nachricht geändert hat, kein Beweis, dass sie der Grund ist. Es
+  funktioniert, ob die Personen ihre Ansichten teilen oder nicht.
 - **Einstellungen.** `[telemetry]` enthält `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`: nach mehr fragt die Bridge nicht, und ein
   entfernter Teil wird für alle Konsolen gelöscht) und `days` (standardmäßig

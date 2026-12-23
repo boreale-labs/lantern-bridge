@@ -425,8 +425,9 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   per gesprek), `per_minute` (10) en `per_day` (100) voor wat één account mag
   schrijven.
 - **Wissen en back-up.** Een account verwijderen wist de berichten ervan. De
-  back-up bevat er geen (`messages.sqlite3`, `messages-handled.json`): na een
-  herstel op een nieuwe machine zijn de gesprekken weg.
+  back-up bevat er geen (`messages.sqlite3`, `messages-handled.json`,
+  `sendings.sqlite3`): na een herstel op een nieuwe machine zijn de gesprekken
+  weg.
 
 ### App-back-ups
 
@@ -535,13 +536,30 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   die u kiest* gaat uit van dezelfde filters en schrijft dan aan de accounts
   van de gevonden consoles: die met een oud systeem, die zonder een bepaald
   spel. Alleen consoles waarvoor ook met dit gebruik is ingestemd, worden
-  bekeken, en de pagina zegt hoeveel ze er weglaat en waarom. Een console
-  wordt alleen genoemd als de persoon er ook mee instemde dat die gezien
-  wordt. Elk account ontvangt het bericht één keer; het zegt dat het gekozen
-  is op basis van wat een console deelt, en leidt naar `/account/telemetry`,
-  waar de persoon het stopt. *Verzonden berichten* toont het bij de
-  aankondigingen. De filters worden niet bij het bericht bewaard. `messages =
-  false` in `[telemetry]` zet het uit: de apps vragen er dan niet meer om.
+  bekeken, en de pagina zegt hoeveel ze er weglaat en waarom. Een console wordt
+  alleen genoemd als de persoon er ook mee instemde dat die gezien wordt. Elk
+  account ontvangt het bericht één keer; het zegt dat het gekozen is op basis
+  van wat een console deelt, en leidt naar `/account/telemetry`, waar de
+  persoon het stopt. *Verzonden berichten* toont het bij de aankondigingen.
+  `messages = false` in `[telemetry]` zet het uit: de apps vragen er dan niet
+  meer om.
+- **Ook wie er later bij komt.** In plaats van één keer te worden verstuurd,
+  kan zo'n bericht 7, 30, 60 of 90 dagen doorgaan: de bridge bekijkt de filters
+  opnieuw telkens als een console iets laat horen, en schrijft aan de accounts
+  die er dan aan voldoen. De pagina zegt vooraf hoeveel accounts het meteen
+  ontvangen en hoeveel andere later zouden kunnen volgen. Een account ontvangt
+  het hoogstens één keer, wat zijn consoles ook doen. *Verzonden berichten*
+  toont wat nog doorgaat en hoeveel accounts zijn bereikt, en stopt het op elk
+  moment; wat verzonden is, blijft. Er gaan er hoogstens 20 tegelijk door, en
+  een filter over een bericht kiest maar één keer. De berichten of de
+  telemetrie uitzetten stopt ze allemaal.
+- **Wat er sindsdien is veranderd.** De filters worden bij het bericht bewaard,
+  zonder naam, tot het wordt gewist (`sendings.sqlite3`, niet in de back-up).
+  *Verzonden berichten* zegt dan hoeveel van deze consoles er niet meer aan
+  voldoen, hoeveel nog wel, en hoeveel niet bekend zijn: stil sinds het
+  bericht, of niet meer gedeeld. Dat is wat er na het bericht is veranderd,
+  geen bewijs dat het bericht de oorzaak is. Het werkt of mensen nu delen wat
+  ze zagen of niet.
 - **Instellingen.** `[telemetry]` bevat `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`: de bridge vraagt niets anders, en een deel dat u
   weghaalt wordt voor alle consoles gewist) en `days` (standaard 180, van 30

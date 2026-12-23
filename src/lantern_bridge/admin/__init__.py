@@ -60,6 +60,7 @@ from lantern_bridge import (
     build,
     composer,
     console_history,
+    effects,
     fleet,
     health,
     play_time,
@@ -121,6 +122,7 @@ from lantern_bridge.logs import LEVELS, LogRing
 from lantern_bridge.messages import BridgeMessages, Desk, refusal
 from lantern_bridge.rows import known_facts
 from lantern_bridge.runtime import Ignored, Runtime
+from lantern_bridge.sendings import MOST, SPANS, Sending
 from lantern_bridge.sources.certificates import Guard, Standing
 from lantern_bridge.sources.romm import Romm
 from lantern_bridge.split import classify, is_head, parts_of
@@ -202,6 +204,8 @@ _DONE = {
     "homebrew_removed": "The repository is removed.",
     "homebrew_checking": "Reading GitHub again.",
     "message_sent": "Message sent.",
+    "goes_on": "It goes on: see below whom it reached so far.",
+    "sending_stopped": "Stopped: nobody else receives it.",
     "message_settled": "Settled: this conversation no longer waits for an answer.",
     "app_backup_rights": "Right given. The devices already paired have to pair again to get it.",
     "app_backups_erased": "The app backups of this account were erased.",
@@ -252,6 +256,7 @@ _JOURNAL = (
     "message",
     "message_sent",
     "message_answered",
+    "sending_ended",
 )
 
 
@@ -3767,9 +3772,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             active="messages",
             on=store is not None,
             conversations=store.conversations() if store is not None else [],
-            sent=len(targeting.sendings(admin.lantern.every_message(), store.targets()))
-            if store is not None and full
-            else 0,
+            sent=len(said_by(store)[0]) if store is not None and full else 0,
+            going=len(store.sendings.going_on()) if store is not None and full else 0,
             trials=trial_accounts() if full else [],
             trial=tried or trial_of(request, session),
             without=[] if fragment else without("messages", session),
@@ -3779,6 +3783,12 @@ def mount(app: FastAPI, admin: Admin) -> None:
             message=said or (t(done) if done else None),
             error=error,
         )
+
+    def said_by(store: BridgeMessages) -> tuple[list[list[StoredMessage]], dict[str, str]]:
+        """What was sent to many, and the sending each message is of, where one is kept (sendings.py)."""
+        every = admin.lantern.every_message()
+        of = store.sendings.of(every)
+        return targeting.sendings(every, store.targets(), of), of
 
     def chooses() -> bool:
         """Whether a message may go to consoles chosen by what they share."""
@@ -3816,6 +3826,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         context = composing(request, form)
         if form and form.get("client_id"):  # a sending cut half-way goes on, and nobody gets it twice
             context["client_id"] = form["client_id"]
+        store, others = admin.runtime.messages, {u.sheet.user for u in found.fleet} & readers()
+        may = targeting.may_go_on(aim.rule) and store is not None and store.sendings.usable
         return admin.page(
             request,
             "messages_consoles.html",
@@ -3833,7 +3845,12 @@ def mount(app: FastAPI, admin: Admin) -> None:
             echoes=held,
             recent=[(g[0].id, views.first_words(g[0]), g[0].created) for g in said[: views.PER_PAGE]],
             seeing=admin.config.messages.views,
-            writing=writing and bool(found.chosen),
+            writing=writing and (bool(found.chosen) or may),
+            may_go_on=may,
+            spans=[(days, (now + timedelta(days=days)).date().isoformat()) for days in SPANS],
+            others=len(others - set(found.users)),
+            full=store is not None and len(store.sendings.going_on()) >= MOST,
+            most=MOST,
             rule=dumps(aim.rule) if aim.rule is not None else "",
             drawn=utc(now),
             problem=problem,
@@ -3847,14 +3864,11 @@ def mount(app: FastAPI, admin: Admin) -> None:
         store = admin.runtime.messages
         if store is None:
             return [], {}
-        targets = store.targets()
-        said = targeting.sendings(admin.lantern.every_message(), targets)
-        return said, reminders.echoes(store, said, targets, reminders.about(aim.rule))
+        said = said_by(store)[0]
+        return said, reminders.echoes(store, said, store.targets(), reminders.about(aim.rule))
 
     def readers() -> set[str]:
-        accounts = admin.lantern.accounts
-        users = accounts.users() if accounts is not None else []
-        return {u.name for u in users if "messages" in u.scopes and u.state == "active"}
+        return targeting.readers(admin.lantern.accounts)
 
     def conversation_page(
         request: Request,
@@ -3968,13 +3982,17 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if refused is not None or session is None:
             return refused or redirect("/login", request)
         store, q = admin.runtime.messages, request.query_params
-        said = targeting.sendings(admin.lantern.every_message(), store.targets()) if store is not None else []
+        said, of = said_by(store) if store is not None else ([], {})
         number = int(q["page"]) if re.fullmatch(r"[1-9][0-9]{0,3}", q.get("page", "")) else 1
         first = (number - 1) * views.PER_PAGE
         listed, people = said[first : first + views.PER_PAGE], users()
         group = next((g for g in said if any(m.id == q.get("of") for m in g)), listed[0] if listed else None)
         chosen = group[0] if group else None
-        hidden = targeting.unnamed(admin.lantern.telemetry, group or (), store.targets()) if store else set()
+        kept = {one.id: one for one in store.sendings.every()} if store is not None and chooses() else {}
+        ours = {g[0].id: kept[of[g[0].id]] for g in [*listed, group or []] if g and of.get(g[0].id) in kept}
+        mine = ours.get(chosen.id) if chosen is not None else None
+        needs = effects.shares(mine.rule if mine is not None else None)
+        hidden = targeting.unnamed(admin.lantern.telemetry, group or (), store.targets(), needs) if store else set()
         whole = (
             views.follow(store, group[0], people, *group[1:], unnamed=hidden) if store is not None and group else None
         )
@@ -3982,11 +4000,30 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if store is not None and group and records is not None and chooses():
             back = reminders.echo(store, group, store.targets())
             reminded = targeting.remind(records, readers(), back, datetime.now(UTC), views=admin.config.messages.views)
+        became: dict[str, effects.Effect | None] = {}
+        names: dict[str, str] = {}
+        going = [one for one in kept.values() if one.goes_on]
+        if store is not None and records is not None and (going or ours):
+            now, shelf = datetime.now(UTC), telemetry.Shelf(admin.runtime.projection)
+            consoles = fleet.units(records, targeting.USE, now, shelf, shared_downloads())
+            by_key, targets = {u.key: u for u in consoles}, store.targets()
+            for g in [*listed, group or []]:
+                if g and (one := ours.get(g[0].id)) is not None:
+                    became[g[0].id] = effects.effect(one.rule, g, targets, by_key, now)
+            arrivals = Arrivals(admin.runtime.history, admin.runtime.projection)
+            for one in (*going, *([mine] if mine is not None else [])):
+                names |= fleet.choices(one.rule, consoles, shelf, arrivals).names
+        done = _DONE.get(q.get("m", ""))
         return admin.page(
             request,
             "_sent.html" if q.get("fragment") else "sent.html",
             session,
             active="messages",
+            message=admin.tr(request)(done) if done else None,
+            going=going[::-1],
+            became=became,
+            mine=mine,
+            choices={"names": names},
             on=store is not None,
             views=admin.config.messages.views,
             rows=[views.follow(store, g[0], people, *g[1:]) for g in listed] if store is not None else [],
@@ -4027,9 +4064,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
         session, fields, refused = await authed(request)
         if refused is not None or session is None:
             return refused or redirect("/login", request)
-        now, t, records = datetime.now(UTC), admin.tr(request), admin.lantern.telemetry
-        aim = targeting.read_aim(fields, now.date())
-        if records is None or not chooses():
+        now, t, records, store = datetime.now(UTC), admin.tr(request), admin.lantern.telemetry, admin.runtime.messages
+        aim, go_on = targeting.read_aim(fields, now.date()), bool(fields.pop("go_on", ""))
+        if records is None or store is None or not chooses():
             return consoles_page(request, session, aim, status=409)
 
         def again(status: int, error: str) -> Response:
@@ -4042,20 +4079,74 @@ def mount(app: FastAPI, admin: Admin) -> None:
             found = targeting.pick(
                 records, readers(), aim, now, shelf=shelf, downloads=shared_downloads(), echoes=echoes(aim)[1]
             )
-            if aim.odd or not found.chosen or fields.get("mark") != found.mark:
+            if aim.odd or aim.rule is None or fields.get("mark") != found.mark or not (found.chosen or go_on):
                 return again(409, "The consoles are not the same any more: look at the list again, then send.")
-            draft["expires"] = targeting.until(fields.get("days", ""), fields.get("drawn", ""), now)
-            sent = admin.lantern.write_to_consoles(
-                draft.pop("body"), found.entries, client_id=fields.get("client_id") or None, **draft
-            )
+            until = None
+            if go_on:
+                if fields.get("follow", "") not in map(str, SPANS):
+                    raise composer.ComposeError("Choose a duration from the list.")
+                if not targeting.may_go_on(aim.rule) or not store.sendings.usable:
+                    return again(409, "This message cannot go on to those that come later.")
+                until = utc(now + timedelta(days=int(fields["follow"])))
+            draft.pop("expires", None)
+            ident, days = fields.get("client_id") or secrets.token_urlsafe(18), fields.get("days", "")
+            one = Sending(ident, utc(now), aim.rule, aim.age, until, None, session.name, days, draft)
+            sent = send_to_chosen(store, fields, one, found, now)
         except composer.ComposeError as error:
             return again(400, str(error))
         except ProblemError as error:
             return again(400, refusal(error))
-        admin.runtime.history.event(
-            "message_sent", "", f"to consoles chosen by telemetry, accounts: {len(sent)}", actor=session.name
-        )
+        detail = f"to consoles chosen by telemetry, accounts: {len(sent)}"
+        if until is not None:
+            detail += f", then to those that come later, until {until[:10]}"
+        admin.runtime.history.event("message_sent", "", detail, actor=session.name)
+        if until is not None:
+            return redirect("/messages/sent?m=goes_on", request)
         return redirect(f"/messages/consoles?sent={len(sent)}&of={len(found.users)}", request)
+
+    def send_to_chosen(
+        store: BridgeMessages,
+        fields: dict[str, str],
+        one: Sending,
+        found: targeting.Pick,
+        now: datetime,
+    ) -> list[StoredMessage]:
+        """Writes to the consoles found, and keeps what the sending needs later (sendings.py). ProblemError and
+        ComposeError as the form is told."""
+        sendings, ident, draft = store.sendings, one.id, dict(one.draft)
+        goes_on, image = one.until is not None, draft.get("image")
+        with sendings.lock:
+            before = next((s for s in sendings.every() if s.id == ident), None)
+            if goes_on:
+                targeting.check(admin.lantern, ident, draft["body"])
+                if before is not None and dict(before.draft) != draft:
+                    raise ProblemError(409, "conflict", "This form was another sending's.")
+                if before is None and len(sendings.going_on()) >= MOST:
+                    raise composer.ComposeError("Too many messages go on already: stop one first.")
+            if before is None and (goes_on or effects.measurable(one.rule)):
+                sendings.keep(one, store.image_data(image) if image and goes_on else None)
+            draft["expires"] = targeting.until(fields.get("days", ""), fields.get("drawn", ""), now)
+            try:
+                sent = admin.lantern.write_to_consoles(draft.pop("body"), found.entries, client_id=ident, **draft)
+            except ProblemError:
+                if before is None and not store.sendings.marks(ident):
+                    sendings.drop(ident)
+                raise
+            sendings.wrote(ident, [m.client_id for m in sent])
+        return sent
+
+    @router.post("/messages/sent/stop")
+    async def messages_stop(request: Request) -> Response:
+        """A message that goes on stops: nobody else receives it."""
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        store, ident = admin.runtime.messages, fields.get("id", "")
+        one = next((s for s in store.sendings.going_on() if s.id == ident), None) if store is not None else None
+        if store is not None and one is not None and store.sendings.end(ident):
+            detail = f"stopped, accounts: {len(store.sendings.marks(ident))}"
+            admin.runtime.history.event("sending_ended", "", detail, actor=session.name)
+        return redirect("/messages/sent?m=sending_stopped", request)
 
     @router.post("/messages/preview")
     async def messages_preview(request: Request) -> Response:

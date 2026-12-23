@@ -438,9 +438,9 @@ source, sa première lecture et son premier jumelage. Ensuite :
   conversation), `per_minute` (10) et `per_day` (100) pour ce qu'un compte
   peut écrire.
 - **Effacement et sauvegarde.** Supprimer un compte efface ses messages. La
-  sauvegarde n'en contient aucun (`messages.sqlite3`,
-  `messages-handled.json`) : après une restauration sur une nouvelle machine,
-  les conversations sont perdues.
+  sauvegarde n'en contient aucun (`messages.sqlite3`, `messages-handled.json`,
+  `sendings.sqlite3`) : après une restauration sur une nouvelle machine, les
+  conversations sont perdues.
 
 ### Sauvegardes d'apps
 
@@ -559,9 +559,25 @@ source, sa première lecture et son premier jumelage. Ensuite :
   console n'est nommée que si sa personne a aussi accepté qu'elle soit vue.
   Chaque compte reçoit le message une seule fois ; il dit qu'il a été choisi
   d'après ce qu'une console partage, et mène à `/account/telemetry`, où la
-  personne l'arrête. *Messages envoyés* le montre avec les annonces. Les
-  filtres ne sont pas gardés avec le message. `messages = false` dans
-  `[telemetry]` le désactive : les apps ne le demandent plus.
+  personne l'arrête. *Messages envoyés* le montre avec les annonces. `messages
+  = false` dans `[telemetry]` le désactive : les apps ne le demandent plus.
+- **Aussi celles qui viendront plus tard.** Au lieu d'être envoyé une seule
+  fois, un tel message peut continuer pendant 7, 30, 60 ou 90 jours : le pont
+  relit les filtres chaque fois qu'une console donne des nouvelles, et écrit
+  aux comptes qui viennent à y répondre. La page dit d'abord combien le
+  reçoivent aussitôt, et combien d'autres pourraient le recevoir plus tard. Un
+  compte le reçoit une fois au plus, quoi que fassent ses consoles. *Messages
+  envoyés* montre ce qui continue encore et combien de comptes ont été
+  atteints, et l'arrête à tout moment ; ce qui est envoyé reste. Vingt au plus
+  continuent en même temps, et un filtre sur un message ne choisit qu'une fois.
+  Désactiver les messages ou la télémétrie les arrête tous.
+- **Ce qui a changé depuis.** Les filtres sont gardés avec le message, sans
+  aucun nom, jusqu'à ce qu'il soit effacé (`sendings.sqlite3`, absent de la
+  sauvegarde). *Messages envoyés* dit alors combien de ces consoles n'y
+  répondent plus, combien y répondent toujours, et combien sont inconnues :
+  silencieuses depuis le message, ou qui ne partagent plus. C'est ce qui a
+  changé après le message, pas la preuve que le message en est la cause. Cela
+  marche que les personnes partagent leurs vues ou non.
 - **Réglages.** `[telemetry]` contient `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play` : le pont ne demande rien d'autre, et une partie
   retirée est effacée pour toutes les consoles) et `days` (180 par défaut, de

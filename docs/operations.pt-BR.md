@@ -410,8 +410,9 @@ primeira leitura e pelo primeiro pareamento. Depois:
   conversa), `per_minute` (10) e `per_day` (100) para o que uma conta pode
   escrever.
 - **Exclusão e backup.** Excluir uma conta apaga as mensagens dela. O backup
-  não contém nenhuma (`messages.sqlite3`, `messages-handled.json`): depois de
-  uma restauração em uma máquina nova, as conversas se perdem.
+  não contém nenhuma (`messages.sqlite3`, `messages-handled.json`,
+  `sendings.sqlite3`): depois de uma restauração em uma máquina nova, as
+  conversas se perdem.
 
 ### Backups de apps
 
@@ -517,13 +518,30 @@ primeira leitura e pelo primeiro pareamento. Depois:
 - **Escrever aos consoles que escolher.** *Mensagens › Escrever aos consoles
   que escolher* parte dos mesmos filtros e depois escreve às contas dos
   consoles encontrados: os que têm um sistema antigo, os que não têm um jogo.
-  Só são vistos os consoles cuja pessoa também aceitou esse uso, e a página
-  diz quantos deixa de fora e por quê. Um console só é nomeado se a pessoa
-  também aceitou que ele fosse visto. Cada conta recebe a mensagem uma única
-  vez; ela diz que foi escolhida pelo que um console compartilha e leva a
+  Só são vistos os consoles cuja pessoa também aceitou esse uso, e a página diz
+  quantos deixa de fora e por quê. Um console só é nomeado se a pessoa também
+  aceitou que ele fosse visto. Cada conta recebe a mensagem uma única vez; ela
+  diz que foi escolhida pelo que um console compartilha e leva a
   `/account/telemetry`, onde a pessoa interrompe isso. *Mensagens enviadas* a
-  mostra junto com os anúncios. Os filtros não são guardados com a mensagem.
-  `messages = false` em `[telemetry]` desativa isso: os apps deixam de pedir.
+  mostra junto com os anúncios. `messages = false` em `[telemetry]` desativa
+  isso: os apps deixam de pedir.
+- **Também os que vierem mais tarde.** Em vez de ser enviada uma só vez, uma
+  mensagem assim pode continuar por 7, 30, 60 ou 90 dias: a ponte olha de novo
+  os filtros sempre que um console dá notícias, e escreve às contas que passam
+  a responder a eles. A página diz antes quantas a recebem na hora e quantas
+  outras poderiam recebê-la mais tarde. Uma conta a recebe no máximo uma vez,
+  não importa o que façam seus consoles. *Mensagens enviadas* mostra o que
+  ainda continua e quantas contas alcançou, e o para a qualquer momento; o que
+  foi enviado fica. No máximo 20 continuam ao mesmo tempo, e um filtro sobre
+  uma mensagem só escolhe uma vez. Desativar as mensagens ou a telemetria para
+  todas elas.
+- **O que mudou desde então.** Os filtros são guardados com a mensagem, sem
+  nenhum nome, até ela ser apagada (`sendings.sqlite3`, fora do backup).
+  *Mensagens enviadas* diz então quantos desses consoles não respondem mais a
+  eles, quantos ainda respondem e de quantos não se sabe: sem notícias desde a
+  mensagem, ou que não compartilham mais. É o que mudou depois da mensagem, não
+  a prova de que ela seja a causa. Funciona quer as pessoas compartilhem o que
+  viram, quer não.
 - **Configurações.** `[telemetry]` contém `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`: a ponte não pede mais nada, e uma parte retirada
   é apagada para todos os consoles) e `days` (180 por padrão, de 30 a 366: o

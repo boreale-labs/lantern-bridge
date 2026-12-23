@@ -33,13 +33,14 @@ from lantern.server.app_backups import new_backup_id
 from lantern.server.library import Account, make_package
 from lantern.uid import new_uid
 
-from lantern_bridge import composer
+from lantern_bridge import composer, targeting
 from lantern_bridge.account.diary import Content
 from lantern_bridge.admin import presets
 from lantern_bridge.app import make_app
 from lantern_bridge.config import Config, FolderSource
 from lantern_bridge.history import Delta
 from lantern_bridge.messages import Desk
+from lantern_bridge.sendings import Sending, mark_of
 
 PASSWORD = "correct horse battery staple"
 MB = 1024 * 1024
@@ -137,6 +138,7 @@ def people(app) -> None:  # type: ignore[no-untyped-def]
             text, f"demo-message-{user}"
         )
     lantern.write_message("I put the previous update back: try again tonight.", user="noah", author="Maya")
+    chosen_message(app)
     message_views(app)
     rich_message(app)
 
@@ -185,6 +187,25 @@ def rich_message(app) -> None:  # type: ignore[no-untyped-def]
         desk = Desk(pages.lantern, Account(scopes=frozenset({"messages"}), name=user))
         desk.saw([sent.id])
         desk.answer(sent.id, choice)
+
+
+def chosen_message(app) -> None:  # type: ignore[no-untyped-def]
+    """A message to the consoles whose system was old nine days ago, which goes on; some have updated since."""
+    lantern, now = app.state.admin_pages.lantern, datetime.now(UTC)
+    sent, body = now - timedelta(days=9), "The system 23.1.0 is out: Tidepool Racers needs it to play together."
+    asked = '{"schema":1,"match":"all","conditions":[{"field":"firmware","operator":"lt","value":"23.1.0"}]}'
+    fields = {"filter": asked}
+    aim = targeting.read_aim(fields, now.date())
+    records, everyone = lantern.telemetry.entries(), targeting.readers(app.state.accounts)
+    chosen = [r for r in records if "messages" in r.uses and r.user in everyone]
+    until = utc(now + timedelta(days=21))
+    one = Sending("demo-chosen-0123456789", utc(sent), aim.rule, aim.age, until, None, "maya", "30", {"body": body})
+    sendings = app.state.runtime.messages.sendings
+    sendings.keep(one)
+    app_messages.utc = lambda: utc(sent)
+    lantern.write_to_consoles(body, chosen, client_id=one.id)
+    app_messages.utc = utc
+    sendings.wrote(one.id, {mark_of(one.id, r.user) for r in chosen})
 
 
 def message_views(app) -> None:  # type: ignore[no-untyped-def]

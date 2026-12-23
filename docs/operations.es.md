@@ -427,8 +427,8 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   escribir una cuenta.
 - **Borrado y copia de seguridad.** Al eliminar una cuenta se borran sus
   mensajes. La copia de seguridad no contiene ninguno (`messages.sqlite3`,
-  `messages-handled.json`): tras una restauración en una máquina nueva, las
-  conversaciones se pierden.
+  `messages-handled.json`, `sendings.sqlite3`): tras una restauración en una
+  máquina nueva, las conversaciones se pierden.
 
 ### Copias de apps
 
@@ -534,16 +534,32 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   sabe: la página lo dice, nunca «ninguna». Con `activity_days` en 0 o las
   páginas de las cuentas cerradas, no se pide ni se lee nada de esto.
 - **Escribir a las consolas que elija.** *Mensajes › Escribir a las consolas
-  que elija* parte de los mismos filtros y escribe después a las cuentas de
-  las consolas encontradas: las que tienen un sistema antiguo, las que no
-  tienen un juego. Solo se miran las consolas cuya persona también aceptó ese
-  uso, y la página dice cuántas deja fuera y por qué. Una consola solo se
-  nombra si su persona aceptó también que se vea. Cada cuenta recibe el
-  mensaje una sola vez; este dice que se eligió por lo que comparte una
-  consola y lleva a `/account/telemetry`, donde la persona lo detiene.
-  *Mensajes enviados* lo muestra junto a los anuncios. Los filtros no se
-  guardan con el mensaje. `messages = false` en `[telemetry]` lo desactiva:
-  las apps dejan de pedirlo.
+  que elija* parte de los mismos filtros y escribe después a las cuentas de las
+  consolas encontradas: las que tienen un sistema antiguo, las que no tienen un
+  juego. Solo se miran las consolas cuya persona también aceptó ese uso, y la
+  página dice cuántas deja fuera y por qué. Una consola solo se nombra si su
+  persona aceptó también que se vea. Cada cuenta recibe el mensaje una sola
+  vez; este dice que se eligió por lo que comparte una consola y lleva a
+  `/account/telemetry`, donde la persona lo detiene. *Mensajes enviados* lo
+  muestra junto a los anuncios. `messages = false` en `[telemetry]` lo
+  desactiva: las apps dejan de pedirlo.
+- **También las que lleguen más adelante.** En lugar de enviarse una sola vez,
+  un mensaje así puede continuar durante 7, 30, 60 o 90 días: el puente vuelve
+  a mirar los filtros cada vez que una consola da noticias y escribe a las
+  cuentas que llegan a responder a ellos. La página dice antes cuántas lo
+  reciben de inmediato y cuántas otras podrían recibirlo después. Una cuenta lo
+  recibe una vez como máximo, hagan lo que hagan sus consolas. *Mensajes
+  enviados* muestra lo que aún continúa y a cuántas cuentas ha llegado, y lo
+  detiene en cualquier momento; lo enviado se queda. Como máximo continúan 20 a
+  la vez, y un filtro sobre un mensaje solo elige una vez. Desactivar los
+  mensajes o la telemetría los detiene todos.
+- **Qué ha cambiado desde entonces.** Los filtros se guardan con el mensaje,
+  sin ningún nombre, hasta que se borra (`sendings.sqlite3`, fuera de la copia
+  de seguridad). *Mensajes enviados* dice entonces cuántas de esas consolas ya
+  no responden a ellos, cuántas siguen respondiendo y de cuántas no se sabe:
+  sin noticias desde el mensaje, o que ya no comparten. Es lo que cambió
+  después del mensaje, no la prueba de que el mensaje sea la causa. Funciona
+  tanto si las personas comparten lo que han visto como si no.
 - **Ajustes.** `[telemetry]` contiene `enabled`, `sections` (`system`, `apps`,
   `homebrew`, `play`: el puente no pide nada más, y una parte que se quita se
   borra para todas las consolas) y `days` (180 por defecto, de 30 a 366: lo

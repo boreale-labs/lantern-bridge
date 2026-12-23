@@ -7,8 +7,9 @@ those of the statistics (fleet.py, conditions.py): a console that did not say wh
 is named on the page only when its user also agreed to be seen (``view``); the others are a number.
 
 The message goes to an account, once, and says for which of its consoles: the SDK writes it, and leaves out whoever
-stopped in between. Nothing here is kept: neither the filters nor the list outlive the page, so that nothing says later
-what a console was once chosen by.
+stopped in between. The list never outlives the page. The filters are kept with the message, to say later how many of
+these consoles no longer answer them, and to go on writing to those that come later when somebody asked for it
+(sendings.py): never with the name of anybody.
 
 Whether a message sent before was seen or answered chooses too (reminders.py), alone or with those filters.
 """
@@ -22,7 +23,9 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import ClassVar
 
-from lantern.server.accounts import parse_time
+from lantern.server import LanternApp
+from lantern.server.accounts import Accounts, parse_time
+from lantern.server.http import ProblemError
 from lantern.server.messages import StoredMessage, Target
 from lantern.server.telemetry import StoredTelemetry, TelemetryRecords
 
@@ -31,6 +34,7 @@ from lantern_bridge.conditions import Kind, Rule, dumps, parse
 from lantern_bridge.downloads import Downloads
 from lantern_bridge.fleet import FIELDS, PAGE, Unit, View, choose, read_view, units, value_of
 from lantern_bridge.reminders import ALL_FIELDS, Echo
+from lantern_bridge.sendings import Sending, Sendings, mark_of
 from lantern_bridge.telemetry import Shelf
 
 USE = "messages"
@@ -99,6 +103,18 @@ class Pick:
     def rows(self, page: int) -> list[Unit]:
         page = min(page, self.pages())
         return self.named[(page - 1) * PAGE : page * PAGE]
+
+
+def readers(accounts: Accounts | None) -> set[str]:
+    """The accounts that can read a message."""
+    users = accounts.users() if accounts is not None else []
+    return {u.name for u in users if "messages" in u.scopes and u.state == "active"}
+
+
+def may_go_on(rule: Rule | None) -> bool:
+    """Whether these filters may choose consoles by themselves later: never by what became of a message, so that nobody
+    is written to again and again for not having seen one."""
+    return rule is not None and not reminders.about(rule)
 
 
 def _nameable(unit: Unit) -> bool:
@@ -180,6 +196,66 @@ def remind(
     return out
 
 
+def check(lantern: LanternApp, sending: str, body: str) -> None:
+    """Whether a text may be sent, before anybody is there to receive it. ProblemError as when it is."""
+    lantern._draft({"client_id": sending, "body": body}, sender="server", by="", user=None)
+
+
+def follow_up(
+    lantern: LanternApp,
+    sendings: Sendings,
+    one: Sending,
+    now: datetime,
+    *,
+    shelf: Shelf | None = None,
+    downloads: Downloads | None = None,
+) -> int:
+    """Writes a sending that goes on to the accounts whose consoles answer its filters now and that it did not write to
+    yet; how many that is. An account that holds the same text already, from another sending or an announcement, is left
+    alone. Raises ValueError when it can no longer be sent."""
+    records, store = lantern.telemetry, lantern.messages
+    if records is None or store is None or USE not in records.settings.uses:
+        raise ValueError("the messages to chosen consoles are off")
+    if one.rule is None or not may_go_on(one.rule):
+        raise ValueError("its filters cannot be read")
+    aim = dataclasses.replace(read_aim({}, now.date()), rule=one.rule, age=one.age)
+    found = pick(records, readers(lantern.accounts), aim, now, shelf=shelf, downloads=downloads)
+    done, written = sendings.marks(one.id), 0
+    for user in found.users:
+        mark = mark_of(one.id, user)
+        if mark in done:
+            continue
+        with sendings.lock:  # somebody who stops it waits for this message at most
+            if not sendings.live(one.id):
+                break
+            if store.find("server", "", mark) is None:  # else it was written, and a cut kept it from being noted
+                if any(_same_text(m, one) for m in (*store.every(user), *store.view(user))):
+                    continue
+                draft = dict(one.draft) | {"expires": until(one.shown, "", now)}
+                try:
+                    if (image := sendings.image(one.id)) is not None:  # erased meanwhile, when no message showed it
+                        lantern.keep_message_image(image)
+                    entries = [e for e in found.entries if e.user == user]
+                    if not lantern.write_to_consoles(draft.pop("body"), entries, client_id=one.id, **draft):
+                        continue
+                except ProblemError as error:
+                    if error.status != 409:  # it is there already: written at the same time, as the settings changed
+                        raise ValueError(f"the server refuses its message ({error.status})") from error
+                written += 1
+            sendings.wrote(one.id, [mark])
+    return written
+
+
+def _same_text(message: StoredMessage, one: Sending) -> bool:
+    said = one.draft
+    return message.sender == "server" and (message.body, message.rich, message.image, message.actions) == (
+        said.get("body"),
+        said.get("rich"),
+        said.get("image"),
+        said.get("actions"),
+    )
+
+
 def until(days: str, drawn: str, now: datetime) -> str | None:
     """When a message shown for `days` ends, counted from when its form was drawn (within the hour): the same form sent
     again is then the same message, and finishes what a cut left unsent."""
@@ -191,9 +267,13 @@ def until(days: str, drawn: str, now: datetime) -> str | None:
     return (start.astimezone(UTC) + timedelta(days=int(days))).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def sendings(messages: Iterable[StoredMessage], targeted: Collection[str]) -> list[list[StoredMessage]]:
+def sendings(
+    messages: Iterable[StoredMessage], targeted: Collection[str], of: Mapping[str, str] | None = None
+) -> list[list[StoredMessage]]:
     """What the administrators sent to many, the last sending first: each announcement alone, and together the messages
-    of one choice by telemetry (`targeted`: their ids), one for each account. An answer to one account is not listed."""
+    of one choice by telemetry (`targeted`: their ids), one for each account. An answer to one account is not listed.
+    `of`: the sending of each message, where it is known (Sendings.of): one that goes on writes days apart."""
+    known = of or {}
     out: list[list[StoredMessage]] = []
     for message in messages:  # as they were written
         if message.user is None:
@@ -202,7 +282,8 @@ def sendings(messages: Iterable[StoredMessage], targeted: Collection[str]) -> li
         if message.id not in targeted:
             continue
         for group in reversed(out):
-            if _together(group, message):
+            ours = known.get(group[0].id), known.get(message.id)
+            if ours[0] == ours[1] if any(ours) else _together(group, message):
                 group.append(message)
                 break
         else:
@@ -211,11 +292,16 @@ def sendings(messages: Iterable[StoredMessage], targeted: Collection[str]) -> li
 
 
 def unnamed(
-    records: TelemetryRecords | None, messages: Iterable[StoredMessage], targets: Mapping[str, Sequence[Target]]
+    records: TelemetryRecords | None,
+    messages: Iterable[StoredMessage],
+    targets: Mapping[str, Sequence[Target]],
+    needs: Collection[str] = ("view",),
 ) -> set[str]:
     """The messages chosen by telemetry (`targets`: theirs, by id) that no page may tie to their account: its user did
-    not agree to be seen, or stopped since. That it was chosen would say what its console has."""
-    seen = {(e.user, e.console, e.homebrew) for e in records.entries(use="view")} if records is not None else set()
+    not agree to be seen, or stopped since. That it was chosen would say what its console has. `needs`:
+    every use they must agree to (effects.shares)."""
+    agreed = [e for e in records.entries(use="view") if set(needs) <= set(e.uses)] if records is not None else []
+    seen = {(e.user, e.console, e.homebrew) for e in agreed}
     return {
         m.id
         for m in messages
