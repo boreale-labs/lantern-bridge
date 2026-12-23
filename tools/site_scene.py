@@ -22,11 +22,14 @@ def bridge(left: int, right: int, rise: int, bays: int, thick: float) -> str:
     over = thick * 4
     road = f'<rect class="s-steel road" x="{left - over:.0f}" y="{DECK}" width="{right - left + 2 * over:.0f}" height="{thick * 0.95:.1f}" rx="{thick * 0.45:.1f}"/>'
     piers = "".join(f'<path class="s-build" d="M{x - 13} {DECK + 6}h26l5 26h-36z"/>' for x in (left, right))
-    lights = "".join(glow(round(x, 1), DECK - 9, 34) for x in posts)
+    # Lit one after the other as a load of games goes over, from the library to the houses (site.css).
+    lights = "".join(f'<g class="lamp lamp-{k}">{glow(round(x, 1), DECK - 9, 34)}</g>' for k, x in enumerate(posts, 1))
     lamps = "".join(
         f'<rect class="s-window" x="{x - 4:.1f}" y="{DECK - 16}" width="8" height="13" rx="2.500"/>' for x in posts
     )
-    return piers + lights + hangers + arch + road + lamps
+    # The load that goes over, a light on the roadway.
+    load = f'<g class="load">{glow(left, DECK - 5, 30)}<rect class="s-window" x="{left - 9}" y="{DECK - 9}" width="18" height="9" rx="3"/></g>'
+    return piers + lights + hangers + arch + load + road + lamps
 
 
 def library(x: int, width: int, height: int, floors: int) -> str:
