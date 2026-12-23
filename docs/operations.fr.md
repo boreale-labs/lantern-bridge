@@ -141,8 +141,8 @@ Le logo choisi depuis les pages est sauvegardé avec les réglages.
   les plus anciennes au-delà de `keep` sont supprimées ; rien d'autre du dossier
   n'est touché. Un pont éteint à l'heure fait la sauvegarde manquée au démarrage.
   Un échec est repris une heure plus tard et apparaît dans le journal
-  (`backup_failed`), comme avertissement `backup` de `/healthz`, et dans la vue
-  d'ensemble. En conteneur, les archives sont dans `./config/backups` sur l'hôte :
+  (`backup_failed`), comme avertissement `backup` de `/healthz`, et dans *Accueil*.
+  En conteneur, les archives sont dans `./config/backups` sur l'hôte :
   copiez-les hors de la machine (par exemple par une tâche cron qui les déplace
   vers `/srv/backups`).
 - **Restaurer :** arrêtez le pont, puis restaurez l'archive dans le volume de
@@ -169,8 +169,8 @@ avec le `quick_check` de SQLite et les règles que ses lignes doivent respecter.
   et reconstruit à partir des sources. Rien n'est perdu, mais le prochain scan
   recalcule les empreintes. Gardez le fichier `.corrupt-*` quelques jours, puis
   supprimez-le.
-- Un **dommage constaté pendant la marche** fait échouer la santé (`/healthz` et la
-  vue d'ensemble le disent). Arrêtez le pont, sauvegardez le dossier de
+- Un **dommage constaté pendant la marche** fait échouer la santé (`/healthz` et
+  *Accueil* le disent). Arrêtez le pont, sauvegardez le dossier de
   configuration, puis redémarrez-le : le contrôle de démarrage met le fichier abîmé
   de côté.
 - Après une restauration ou une reconstruction, `lantern-bridge status` montre
@@ -184,7 +184,7 @@ répondre à sa liste (lue environ toutes les cinq minutes), un AeroFoil doit ac
 sa connexion. Une source muette apparaît à quatre endroits, sans qu'il faille
 surveiller les pages :
 
-- la vue d'ensemble et les points du menu (rouges si cassé, ambres si à regarder) ;
+- *Accueil* et les points du menu (rouges si cassé, ambres si à regarder) ;
 - le contrôle de santé (`/healthz`, et `lantern-bridge status`) ;
 - les notifications, si une adresse est réglée (`notify`) : un court texte quand une
   source ne répond plus, et un autre quand elle revient ;
@@ -298,7 +298,7 @@ archive d'un schéma plus récent, donc un retour en arrière passe par une arch
 par l'ancienne version.
 
 Le pont interroge GitHub une fois par jour pour une version plus récente et le dit sur
-la vue d'ensemble (`update_check = false` coupe ce contrôle). Il ne télécharge rien.
+*Accueil* (`update_check = false` coupe ce contrôle). Il ne télécharge rien.
 
 ## 6. Accès aux pages d'administration
 
@@ -307,12 +307,12 @@ Le premier démarrage écrit un **code de configuration** à usage unique dans l
 `/admin/start` guide un pont vide à travers sa première source, sa première lecture et
 son premier appairage. Ensuite :
 
-- **Rôles.** Lecture seule voit la vue d'ensemble, la bibliothèque et l'activité ;
+- **Rôles.** Lecture seule voit *Accueil*, la bibliothèque et l'activité ;
   gestionnaire ajoute le journal, les appareils et les comptes ; administrateur ajoute
   les sources, les réglages, les journaux et la page développeur ; propriétaire ajoute
   les opérateurs, la sauvegarde et l'export ou l'import des réglages. Donnez à chacun
   le rôle le plus bas qui lui suffit, et retirez les opérateurs que vous n'utilisez plus.
-- **Sessions.** *Gérer › Sessions* liste qui est connecté et d'où. Terminez une session
+- **Sessions.** *Réglages › Sessions* liste qui est connecté et d'où. Terminez une session
   que vous ne reconnaissez pas ; une session se termine seule après 30 minutes
   d'inactivité (8 heures au plus).
 - **Limites de connexion.** Cinq mots de passe faux en cinq minutes depuis une adresse,
@@ -429,7 +429,7 @@ son premier appairage. Ensuite :
   compte créé avant n'a pas ce droit tant que vous ne l'avez pas coché dans
   *Sauvegardes d'apps*, et ses appareils doivent ensuite s'appairer de
   nouveau. Sur la console, la personne doit encore activer la sauvegarde dans
-  l'app. Après la mise à jour qui les apporte, la vue d'ensemble le dit
+  l'app. Après la mise à jour qui les apporte, *Accueil* le dit
   jusqu'à ce que vous appuyiez sur *Compris*.
 - **Limites.** `[app_backups]` contient `size_mib` (8, la plus grosse
   sauvegarde), `kept` (10 par app et par console : la plus ancienne s'en va),

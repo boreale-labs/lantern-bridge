@@ -1,18 +1,16 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Sources") }}{% endblock %}
+{% block action %}<a class="button" href="#add">{{ icon("plus", 18) }}{{ _("Add a source") }}</a>{% endblock %}
 {% block body %}
-<h1>{{ _("Sources") }}</h1>
 <p class="lede">{{ _("Where the bridge reads its games from: folders on this machine, or Tinfoil, Ownfoil, AeroFoil and RomM servers.") }}</p>
 {% if restart %}<p class="note" role="status">{{ _("The settings file changed but was not applied: the bridge keeps running with the settings it has.") }}{% if reload_error %} <code>{{ reload_error }}</code>{% endif %}</p>{% endif %}
-{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% if can_undo %}<form method="post" action="/admin/config/undo" class="row"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="back" value="sources"><button class="ghost small" data-confirm="{{ _('Bring back the settings from before the last change?') }}">{{ _("Undo the last change") }}</button></form>{% endif %}
 {% if tested %}<p class="{{ 'good' if tested.ok else 'note' }}" role="status"><strong>{{ tested.id }}</strong>: {{ tested.text }}</p>{% endif %}
 
 <div data-live="/admin/sources?fragment=certificates">{% include "_certificates.html" %}</div>
 <p class="muted">{{ _("When two sources have the same file, the first one in this list serves it (a folder before a shop).") }}</p>
 <div class="scroll"><table>
-  <thead><tr><th>#</th><th>{{ _("Source") }}</th><th>{{ _("Kind") }}</th><th>{{ _("Location") }}</th><th>{{ _("Login") }}</th><th></th></tr></thead>
+  <thead><tr><th>#</th><th>{{ _("Source") }}</th><th>{{ _("Kind") }}</th><th>{{ _("Location") }}</th><th>{{ _("Login") }}</th><td></td></tr></thead>
   <tbody>
   {% for s in sources %}
   <tr>

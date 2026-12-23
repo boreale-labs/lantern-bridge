@@ -149,7 +149,7 @@ El logotipo elegido desde las páginas se copia con los ajustes.
   se toca nada más de la carpeta. Un puente que estaba apagado a esa hora hace
   la copia pendiente al arrancar. Un fallo se reintenta una hora después y
   aparece como una línea `backup_failed` en el historial, un aviso `backup` en
-  `/healthz` y un elemento en la vista general. En un contenedor, los archivos
+  `/healthz` y un elemento en *Inicio*. En un contenedor, los archivos
   están en `./config/backups` en el anfitrión: cópielos fuera de la máquina (por
   ejemplo, con una tarea cron que los mueva a `/srv/backups`).
 - **Restaurar:** detenga el puente y restaure el archivo en el volumen de
@@ -179,7 +179,7 @@ filas.
   análisis vuelve a calcular los hashes. Conserve el archivo `.corrupt-*` unos
   días por si lo necesita y luego elimínelo.
 - **Un daño detectado con el puente en marcha** hace fallar la comprobación de
-  estado (`/healthz` y la vista general lo indican). Detenga el puente, haga una
+  estado (`/healthz` y *Inicio* lo indican). Detenga el puente, haga una
   copia de la carpeta de configuración y vuelva a arrancarlo: la comprobación de
   arranque aparta el archivo dañado.
 - Después de cualquier restauración o reconstrucción, `lantern-bridge status`
@@ -193,7 +193,7 @@ debe responder con su listado (que se lee cada cinco minutos, aproximadamente) y
 un AeroFoil debe aceptar su inicio de sesión. Una fuente que se queda muda se ve
 en cuatro sitios, así que no hace falta vigilar las páginas:
 
-- la vista general y los puntos del menú (rojo si está rota, ámbar si conviene
+- *Inicio* y los puntos del menú (rojo si está rota, ámbar si conviene
   mirarla);
 - la comprobación de estado (`/healthz` y `lantern-bridge status`);
 - las notificaciones, si indica una dirección en *Ajustes* (`notify`): un texto
@@ -307,7 +307,7 @@ restauración rechaza un archivo de un esquema más reciente, así que volver a 
 versión anterior implica restaurar un archivo creado por esa versión.
 
 El puente consulta GitHub una vez al día por si hay una versión más reciente y lo
-indica en la vista general (`update_check = false` lo desactiva). No descarga
+indica en *Inicio* (`update_check = false` lo desactiva). No descarga
 nada.
 
 ## 6. Acceso a las páginas de administración
@@ -317,13 +317,13 @@ solo uso (busque `setup code`). Introdúzcalo junto con el nombre y una
 contraseña robusta para el propietario. `/admin/start` guía un puente vacío por
 su primera fuente, su primera lectura y su primera vinculación. Después:
 
-- **Roles.** Solo lectura ve la vista general, la biblioteca y la actividad;
+- **Roles.** Solo lectura ve *Inicio*, la biblioteca y la actividad;
   gestor añade el historial, los dispositivos y las cuentas; administrador añade
   las fuentes, los ajustes, los registros y la página de desarrollador;
   propietario añade los operadores, la copia de seguridad y la exportación e
   importación de ajustes. Dé a cada persona el rol más bajo que necesite y quite
   los operadores que ya no utilice.
-- **Sesiones.** *Gestionar › Sesiones* muestra quién ha iniciado sesión y desde
+- **Sesiones.** *Ajustes › Sesiones* muestra quién ha iniciado sesión y desde
   dónde. Finalice las sesiones que no reconozca; una sesión termina sola tras 30
   minutos de inactividad (8 horas como máximo).
 - **Límites de inicio de sesión.** Cinco contraseñas erróneas en cinco minutos
@@ -442,7 +442,7 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   cuenta anterior no tiene ese permiso hasta que usted la marque en *Copias de
   apps*, y después sus dispositivos tienen que vincularse de nuevo. En la
   consola, la persona todavía debe activar la copia en la app. Tras la
-  actualización que las trae, la vista general lo indica hasta que pulse
+  actualización que las trae, *Inicio* lo indica hasta que pulse
   *Entendido*.
 - **Límites.** `[app_backups]` contiene `size_mib` (8, la copia más grande),
   `kept` (10 por app y por consola: se va la más antigua), `device_mib` (128

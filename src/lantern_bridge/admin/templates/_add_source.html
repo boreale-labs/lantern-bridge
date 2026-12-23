@@ -1,4 +1,4 @@
-{% set prefill = prefill | default({}) %}<form method="post" action="/admin/config/sources" class="card">
+{% set prefill = prefill | default({}) %}<form method="post" action="/admin/config/sources" class="card" id="add">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   {% if back or prefill.back %}<input type="hidden" name="back" value="{{ back or prefill.back }}">{% endif %}
   <h2>{{ _("Add a source") }}</h2>

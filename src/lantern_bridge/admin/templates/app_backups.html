@@ -1,15 +1,12 @@
 {% extends "base.html" %}
 {% block title %}{{ _("App backups") }}{% endblock %}
 {% block body %}
-<h1>{{ _("App backups") }}</h1>
 <p class="lede">{{ _("What the consoles' apps keep here of their own data, such as settings and play history. It is encrypted on the console: you see whose it is, when it came and how large it is, never what it holds.") }}</p>
-{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% if not usable %}<p class="error" role="alert">{{ _("The app backups cannot be read, or come from a newer version of the bridge: none is taken or given. The log says more.") }}</p>
 {% elif not on %}<p class="note" role="status">{{ _("The bridge takes no new app backup. Those it has can still be taken back and erased by their owners.") if held else _("App backups are off.") }} {% if can("/admin/config") %}<a href="/admin/config#app-backups">{{ _("Settings") }}</a>{% endif %}</p>{% endif %}
 {% if held %}{% set gone = held | rejectattr("user", "in", known) | list %}
 <div class="scroll"><table>
-  <thead><tr><th>{{ _("Account") }}</th><th>{{ _("Backups") }}</th><th>{{ _("Size") }}</th><th>{{ _("Last received") }}</th>{% if gone %}<th></th>{% endif %}</tr></thead>
+  <thead><tr><th>{{ _("Account") }}</th><th>{{ _("Backups") }}</th><th>{{ _("Size") }}</th><th>{{ _("Last received") }}</th>{% if gone %}<td></td>{% endif %}</tr></thead>
   <tbody>
   {% for line in held %}<tr><td>{% if line.user in known %}<a href="/admin/accounts/{{ line.user }}#app-backups"><strong>{{ line.user }}</strong></a>{% else %}<strong>{{ line.user }}</strong> <span class="dim small">{{ _("no such account any more") }}</span>{% endif %}</td><td>{{ line.count }}</td><td>{{ line.size | size }}</td><td>{{ line.last | stamp }}</td>{% if gone %}<td>{% if line.user not in known %}<form method="post" action="/admin/app-backups/erase"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost small" name="user" value="{{ line.user }}" data-confirm="{{ _('Erase the app backups left by {name}? It cannot be undone.', name=line.user) }}">{{ _("Erase") }}</button></form>{% endif %}</td>{% endif %}</tr>
   {% endfor %}

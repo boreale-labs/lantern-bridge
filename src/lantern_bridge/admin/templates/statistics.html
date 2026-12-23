@@ -1,6 +1,5 @@
-{% extends "base.html" %}
+{% extends "statistics_base.html" %}
 {% import "_statistics_draw.html" as show with context %}
-{% block title %}{{ _("Statistics") }}{% endblock %}
 {% macro says(band) %}{% if band.kind == "unknown" %}{{ _("not known") }}{% elif band.kind == "newest" %}{{ _("{version} (the newest here)", version=band.high) }}{% elif band.kind == "older" %}{{ _("{version} and before", version=band.high) }}{% elif band.low == band.high %}{{ band.low }}{% else %}{{ _("{low} to {high}", low=band.low, high=band.high) }}{% endif %}{% endmacro %}
 {% macro named(row, text) %}{% set to = lead(row) %}{% if to %}<a href="/admin/statistics/consoles{{ to }}">{{ text }}</a>{% else %}{{ text }}{% endif %}{% endmacro %}
 {% macro card(title, rows, most) %}<section class="card share">

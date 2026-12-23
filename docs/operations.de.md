@@ -153,8 +153,8 @@ Das Logo, das über die Seiten gewählt wurde, wird mit den Einstellungen gesich
   anderes im Ordner wird angerührt. War die Bridge zur festgelegten Stunde
   ausgeschaltet, holt sie die verpasste Sicherung beim Start nach. Ein
   Fehlschlag wird eine Stunde später wiederholt und erscheint als Journalzeile
-  `backup_failed`, als Warnung `backup` in `/healthz` und als Eintrag in der
-  Übersicht. Bei einem Container liegen die Archive auf dem Host in
+  `backup_failed`, als Warnung `backup` in `/healthz` und als Eintrag auf
+ *Start*. Bei einem Container liegen die Archive auf dem Host in
   `./config/backups`: Kopieren Sie sie von der Maschine weg (zum Beispiel mit
   einem Cronjob, der sie nach `/srv/backups` verschiebt).
 - **Wiederherstellen:** Stoppen Sie die Bridge und spielen Sie dann das Archiv in
@@ -184,7 +184,7 @@ müssen.
   der nächste Scan hasht erneut. Bewahren Sie die Datei `.corrupt-*` für alle
   Fälle einige Tage auf und löschen Sie sie dann.
 - **Im laufenden Betrieb festgestellte Schäden** lassen die Zustandsprüfung
-  fehlschlagen (`/healthz` und die Übersicht melden das). Stoppen Sie die Bridge,
+  fehlschlagen (`/healthz` und *Start* melden das). Stoppen Sie die Bridge,
   sichern Sie den Konfigurationsordner und starten Sie sie neu: Die Prüfung beim
   Start legt die beschädigte Datei beiseite.
 - Nach jeder Wiederherstellung oder jedem Neuaufbau zeigt `lantern-bridge status`
@@ -198,7 +198,7 @@ Shop muss seine Liste ausliefern (etwa alle fünf Minuten gelesen), und ein
 AeroFoil muss die Anmeldung annehmen. Eine verstummte Quelle zeigt sich an vier
 Stellen, Sie müssen also die Seiten nicht beobachten:
 
-- die Übersicht und die Punkte im Menü (rot bei einem Defekt, gelb, wenn sich
+- *Start* und die Punkte im Menü (rot bei einem Defekt, gelb, wenn sich
   ein Blick lohnt);
 - die Zustandsprüfung (`/healthz` und `lantern-bridge status`);
 - die Benachrichtigungen, wenn Sie in den *Einstellungen* eine Adresse festgelegt
@@ -322,7 +322,7 @@ Downgrade bedeutet also, ein Archiv wiederherzustellen, das mit der älteren
 Version erstellt wurde.
 
 Die Bridge fragt GitHub einmal täglich nach einer neueren Version und meldet das
-in der Übersicht (`update_check = false` schaltet dies ab). Sie lädt nichts
+auf *Start* (`update_check = false` schaltet dies ab). Sie lädt nichts
 herunter.
 
 ## 6. Zugriff auf die Verwaltungsseiten
@@ -332,13 +332,13 @@ Beim ersten Start wird ein einmaliger **Einrichtungscode** ins Log geschrieben
 starken Passwort für den Eigentümer ein. `/admin/start` führt eine leere Bridge
 durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
 
-- **Rollen.** Schreibgeschützt sieht die Übersicht, die Bibliothek und die
+- **Rollen.** Schreibgeschützt sieht *Start*, die Bibliothek und die
   Aktivität; Manager kommen das Journal, die Geräte und die Konten hinzu;
   Administrator die Quellen, die Einstellungen, die Logs und die
   Entwicklerseite; Eigentümer die Operatoren, die Sicherung sowie Export und
   Import der Einstellungen. Geben Sie jeder Person die niedrigste Rolle, die sie
   braucht, und entfernen Sie Operatoren, die Sie nicht mehr benötigen.
-- **Sitzungen.** *Verwalten › Sitzungen* listet auf, wer von wo angemeldet ist.
+- **Sitzungen.** *Einstellungen › Sitzungen* listet auf, wer von wo angemeldet ist.
   Beenden Sie eine Sitzung, die Sie nicht erkennen; eine Sitzung endet von selbst
   nach 30 Minuten Inaktivität (höchstens 8 Stunden).
 - **Anmeldebeschränkungen.** Fünf falsche Passwörter in fünf Minuten von einer
@@ -459,7 +459,7 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   älteres Konto hat dieses Recht erst, wenn Sie es unter *App-Sicherungen*
   ankreuzen, und seine Geräte müssen danach erneut gekoppelt werden. Auf der
   Konsole muss die Person die Sicherung außerdem in der App einschalten. Nach
-  dem Update, das sie bringt, weist die Übersicht darauf hin, bis Sie auf
+  dem Update, das sie bringt, weist *Start* darauf hin, bis Sie auf
   *Verstanden* drücken.
 - **Grenzen.** `[app_backups]` enthält `size_mib` (8, die größte Sicherung),
   `kept` (10 je App und Konsole: die älteste fällt weg), `device_mib` (128 für

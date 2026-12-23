@@ -56,10 +56,10 @@ def test_a_page_is_english_then_french_when_asked(tmp_path: Path) -> None:
     assert switched.status_code == 303 and switched.headers["location"] == "/admin/devices"
     page = client.get("/admin/devices")
     assert 'lang="fr"' in page.text and "Appairés" not in page.text and "Aucun appareil" in page.text
-    assert "Vue d&#39;ensemble" in client.get("/admin/").text
+    assert "Santé et journaux" in client.get("/admin/").text
     # The browser's wish counts when there is no choice yet.
     fresh = _admin(_client(tmp_path / "other"))
-    assert "Vue d&#39;ensemble" in fresh.get("/admin/", headers={"accept-language": "fr-FR,fr;q=0.9"}).text
+    assert "Santé et journaux" in fresh.get("/admin/", headers={"accept-language": "fr-FR,fr;q=0.9"}).text
 
 
 def test_the_language_switch_goes_nowhere_else(tmp_path: Path) -> None:

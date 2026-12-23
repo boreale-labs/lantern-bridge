@@ -1,8 +1,7 @@
 {% extends "base.html" %}
+{% set parent = ("/admin/developer", _("Developer")) %}
 {% block title %}{{ _("What a console would meet") }}{% endblock %}
 {% block body %}
-<p class="crumb"><a href="/admin/developer">← {{ _("Developer") }}</a></p>
-<h1>{{ _("What a console would meet") }}</h1>
 <p class="lede"><code>{{ title_id }}</code> · <a href="/admin/library/{{ title_id }}">{{ _("Library") }}</a></p>
 <ul class="assoc">
   {% for step in steps %}

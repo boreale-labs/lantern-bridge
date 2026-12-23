@@ -1,10 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Devices") }}{% endblock %}
 {% block body %}
-<h1>{{ _("Devices") }}</h1>
 <p class="lede">{{ _("The devices paired with this bridge, and the account each one acts for.") }}</p>
 <div class="scroll"><table>
-  <thead><tr><th>{{ _("Device") }}</th><th>{{ _("Account") }}</th><th>{{ _("Scopes") }}</th><th>{{ _("Paired") }}</th><th>{{ _("Last used") }}</th><th>{{ _("Bound") }}</th><th></th></tr></thead>
+  <thead><tr><th>{{ _("Device") }}</th><th>{{ _("Account") }}</th><th>{{ _("Scopes") }}</th><th>{{ _("Paired") }}</th><th>{{ _("Last used") }}</th><th>{{ _("Bound") }}</th><td></td></tr></thead>
   <tbody>
   {% for d in devices %}
   <tr>

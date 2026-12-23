@@ -29,6 +29,7 @@ import time
 from collections.abc import AsyncIterator, Callable, Iterable, Iterator, Mapping
 from copy import deepcopy
 from datetime import UTC, date, datetime, timedelta
+from functools import partial
 from importlib import resources
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -619,7 +620,7 @@ class Admin:
             name=self.config.name,
             developer=self.config.developer,
             reload_error=getattr(self.reloader, "error", None),
-            badges=self.badges(session.role) if session else {},
+            mark=partial(nav.total, self.badges(session.role) if session else {}),
             server_key=tls.server_key(self.config),
             fingerprint=lambda key: sig.short_fingerprint(key) if key else "",
             preset_labels={
@@ -760,7 +761,7 @@ class Admin:
 
     def badges(self, role: str | None = "admin") -> dict[str, dict[str, Any]]:
         """What the menu marks with a dot: where something needs a look, or is going on. Each entry is a count and a
-        level (bad: broken, wait: worth a look, info: going on). The Manage button sums what its pages hold."""
+        level (bad: broken, wait: worth a look, info: going on). An entry of the menu sums its pages (`nav.total`)."""
         runtime = self.runtime
         found: dict[str, dict[str, Any]] = {}
 
@@ -786,14 +787,7 @@ class Admin:
         put("tasks", failed or busy, "bad" if failed else "info")
         put("messages", runtime.messages.waiting() if runtime.messages is not None else 0, "wait")
         # Only the pages the role may open carry a dot
-        found = {k: v for k, v in found.items() if may(role, "GET", "/admin/" if k == "overview" else f"/admin/{k}")}
-        held = [found[k] for k in ("pairings", "messages", "sources", "homebrew", "tasks") if k in found]
-        put(
-            "manage",
-            sum(b["n"] for b in held),
-            next((lv for lv in ("bad", "wait", "info") if any(b["level"] == lv for b in held)), "info"),
-        )
-        return found
+        return {k: v for k, v in found.items() if may(role, "GET", "/admin/" if k == "overview" else f"/admin/{k}")}
 
     def report(self, full: bool = False) -> str:
         """The bridge's state as text to paste in a support request. Without `full` it holds no password, no
@@ -3772,7 +3766,6 @@ def mount(app: FastAPI, admin: Admin) -> None:
             active="messages",
             on=store is not None,
             conversations=store.conversations() if store is not None else [],
-            sent=len(said_by(store)[0]) if store is not None and full else 0,
             going=len(store.sendings.going_on()) if store is not None and full else 0,
             trials=trial_accounts() if full else [],
             trial=tried or trial_of(request, session),
@@ -4018,7 +4011,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             request,
             "_sent.html" if q.get("fragment") else "sent.html",
             session,
-            active="messages",
+            active="messages-sent",
             message=admin.tr(request)(done) if done else None,
             going=going[::-1],
             became=became,

@@ -1,10 +1,5 @@
-{# The head of every page of statistics: `tab`, `view` (fleet.View) and `on`. #}
-<h1>{{ _("Statistics") }}</h1>
+{# What every page of statistics says first: `tab`, `view` (fleet.View) and `on`. #}
 <p class="lede">{% if tab == "play" %}{{ _("The time played by game and by week, on the consoles whose user agreed to share it and to be counted. Never who played, which day or at what hour.") }}{% elif tab == "messages" %}{{ _("Whether your announcements are seen, as said by the people who agreed to.") }}{% else %}{{ _("The consoles whose user agreed, in an app, to be counted on this server.") }}{% endif %}</p>
-<nav class="chips" aria-label="{{ _('Statistics') }}">
-  {% for key, path, label in (("fleet", "", _("Fleet")), ("games", "/games", _("Games and homebrew")), ("play", "/play", _("Play time")), ("consoles", "/consoles", _("Consoles"))) %}<a href="/admin/statistics{{ path }}{{ view.query(sort="received", down=True) }}"{% if tab == key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
-  {% if can("/admin/statistics/messages") %}<a href="/admin/statistics/messages"{% if tab == "messages" %} aria-current="page"{% endif %}>{{ _("Messages") }}</a>{% endif %}
-</nav>
 {% if view.odd %}<p class="note" role="status">{{ _("This address asks for something that cannot be read: here is the usual view.") }}</p>{% endif %}
 {% if not on and tab == "messages" %}<p class="note" role="status">{{ _("The views are off: nobody is asked whether they saw a message.") }} <a href="/admin/config#messages">{{ _("Settings") }}</a></p>
 {% elif not on %}<p class="note" role="status">{{ _("Telemetry is off: no console is counted any more.") }} {% if can("/admin/config") %}<a href="/admin/config#telemetry">{{ _("Settings") }}</a>{% endif %}</p>{% endif %}

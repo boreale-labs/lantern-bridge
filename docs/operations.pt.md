@@ -146,7 +146,7 @@ O logótipo escolhido nas páginas é copiado com as definições.
   mais na pasta é alterado. Uma ponte que estivesse desligada à hora marcada faz
   a cópia em falta quando arranca. Uma falha é repetida uma hora depois e aparece
   como uma linha `backup_failed` no diário, um aviso `backup` em `/healthz` e um
-  item na vista geral. Num contentor, os arquivos ficam em `./config/backups` no
+  item em *Início*. Num contentor, os arquivos ficam em `./config/backups` no
   anfitrião: copie-os para fora da máquina (por exemplo, com uma tarefa cron que
   os mova para `/srv/backups`).
 - **Restaurar:** pare a ponte e restaure o arquivo para o volume de
@@ -175,7 +175,7 @@ cumprir.
   perde, mas a análise seguinte volta a calcular os hashes. Guarde o ficheiro
   `.corrupt-*` durante uns dias, caso precise dele, e depois elimine-o.
 - **Danos detetados com a ponte em execução** fazem falhar a verificação de
-  estado (`/healthz` e a vista geral indicam-no). Pare a ponte, faça uma cópia da
+  estado (`/healthz` e *Início* indicam-no). Pare a ponte, faça uma cópia da
   pasta de configuração e volte a arrancá-la: a verificação de arranque põe de
   lado o ficheiro danificado.
 - Depois de qualquer restauro ou reconstrução, `lantern-bridge status` mostra o
@@ -189,7 +189,7 @@ responder com a sua listagem (lida aproximadamente de cinco em cinco minutos) e
 um AeroFoil tem de aceitar o início de sessão. Uma fonte que se cale aparece em
 quatro sítios, para não ter de vigiar as páginas:
 
-- a vista geral e os pontos do menu (vermelho quando há avaria, âmbar quando
+- *Início* e os pontos do menu (vermelho quando há avaria, âmbar quando
   convém ver);
 - a verificação de estado (`/healthz` e `lantern-bridge status`);
 - as notificações, se tiver definido um endereço em *Definições* (`notify`): um
@@ -300,7 +300,7 @@ recusa um arquivo com um esquema mais recente, por isso regressar a uma versão
 anterior implica restaurar um arquivo feito pela versão mais antiga.
 
 A ponte consulta o GitHub uma vez por dia à procura de uma versão mais recente e
-indica-o na vista geral (`update_check = false` desativa isto). Não transfere
+indica-o em *Início* (`update_check = false` desativa isto). Não transfere
 nada.
 
 ## 6. Acesso às páginas de administração
@@ -310,13 +310,13 @@ utilização única (procure `setup code`). Introduza-o com o nome e uma
 palavra-passe forte para o proprietário. `/admin/start` guia uma ponte vazia pela
 primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
 
-- **Funções.** Só de leitura vê a vista geral, a biblioteca e a atividade; gestor
+- **Funções.** Só de leitura vê *Início*, a biblioteca e a atividade; gestor
   acrescenta o diário, os dispositivos e as contas; administrador acrescenta as
   fontes, as definições, os registos e a página de programador; proprietário
   acrescenta os operadores, a cópia de segurança e a exportação e importação das
   definições. Dê a cada pessoa a função mais baixa de que precisa e remova os
   operadores que já não usa.
-- **Sessões.** *Gerir › Sessões* lista quem tem sessão iniciada e a partir de
+- **Sessões.** *Definições › Sessões* lista quem tem sessão iniciada e a partir de
   onde. Termine uma sessão que não reconheça; uma sessão termina por si ao fim de
   30 minutos de inatividade (8 horas no máximo).
 - **Limites de início de sessão.** Cinco palavras-passe erradas em cinco minutos
@@ -432,7 +432,7 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   conta anterior não tem esta permissão até a assinalar em *Cópias de apps*, e
   os seus dispositivos têm depois de ser emparelhados de novo. Na consola, a
   pessoa ainda tem de ativar a cópia na aplicação. Depois da atualização que
-  as traz, a vista geral di-lo até carregar em *Percebi*.
+  as traz, *Início* di-lo até carregar em *Percebi*.
 - **Limites.** `[app_backups]` contém `size_mib` (8, a maior cópia), `kept`
   (10 por aplicação e por consola: a mais antiga sai), `device_mib` (128 para
   uma consola), `account_mib` (256) e `account_kept` (200) para uma conta.

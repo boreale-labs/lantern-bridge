@@ -142,7 +142,7 @@ O logotipo escolhido pelas páginas vai junto com as configurações.
   pasta é tocado. Uma ponte que estava desligada na hora marcada faz o backup
   perdido quando inicia. Uma falha é tentada de novo uma hora depois e aparece
   como uma linha `backup_failed` no diário, um aviso `backup` em `/healthz` e um
-  item na visão geral. Em um contêiner, os arquivos ficam em `./config/backups`
+  item em *Início*. Em um contêiner, os arquivos ficam em `./config/backups`
   no host: copie-os para fora da máquina (por exemplo, com uma tarefa cron que os
   mova para `/srv/backups`).
 - **Restaurar:** pare a ponte e restaure o arquivo no volume de configuração:
@@ -171,7 +171,7 @@ seguir.
   perde, mas a próxima varredura recalcula os hashes. Guarde o arquivo
   `.corrupt-*` por alguns dias, caso precise dele, e depois exclua-o.
 - **Danos encontrados com a ponte rodando** fazem a verificação de integridade
-  falhar (`/healthz` e a visão geral avisam). Pare a ponte, faça backup da pasta
+  falhar (`/healthz` e *Início* avisam). Pare a ponte, faça backup da pasta
   de configuração e reinicie-a: a verificação de inicialização separa o arquivo
   danificado.
 - Depois de qualquer restauração ou reconstrução, `lantern-bridge status` mostra
@@ -185,7 +185,7 @@ precisa responder com sua listagem (lida aproximadamente a cada cinco minutos) e
 um AeroFoil precisa aceitar o login. Uma fonte que fica muda aparece em quatro
 lugares, para que você não precise ficar de olho nas páginas:
 
-- a visão geral e os pontos do menu (vermelho quando quebrou, âmbar quando vale
+- *Início* e os pontos do menu (vermelho quando quebrou, âmbar quando vale
   olhar);
 - a verificação de integridade (`/healthz` e `lantern-bridge status`);
 - as notificações, se você definir um endereço em *Configurações* (`notify`): um
@@ -295,7 +295,7 @@ recusa um arquivo de esquema mais novo, então voltar de versão significa
 restaurar um arquivo feito pela versão anterior.
 
 A ponte consulta o GitHub uma vez por dia em busca de uma versão mais nova e
-avisa na visão geral (`update_check = false` desliga isso). Ela não baixa nada.
+avisa em *Início* (`update_check = false` desliga isso). Ela não baixa nada.
 
 ## 6. Acesso às páginas de administração
 
@@ -304,13 +304,13 @@ A primeira inicialização grava no log um **código de configuração** de uso 
 proprietário. `/admin/start` guia uma ponte vazia pela primeira fonte, pela
 primeira leitura e pelo primeiro pareamento. Depois:
 
-- **Funções.** Somente leitura vê a visão geral, a biblioteca e a atividade;
+- **Funções.** Somente leitura vê *Início*, a biblioteca e a atividade;
   gestor adiciona o diário, os dispositivos e as contas; administrador adiciona
   as fontes, as configurações, os logs e a página do desenvolvedor; proprietário
   adiciona os operadores, o backup e a exportação e importação das
   configurações. Dê a cada pessoa a função mais baixa de que ela precisa e
   remova os operadores que você não usa mais.
-- **Sessões.** *Gerir › Sessões* lista quem está conectado e de onde. Encerre uma
+- **Sessões.** *Configurações › Sessões* lista quem está conectado e de onde. Encerre uma
   sessão que você não reconheça; uma sessão termina sozinha após 30 minutos de
   inatividade (8 horas no máximo).
 - **Limites de login.** Cinco senhas erradas em cinco minutos a partir de um
@@ -426,7 +426,7 @@ primeira leitura e pelo primeiro pareamento. Depois:
   conta anterior não tem essa permissão até você marcá-la em *Backups de
   apps*, e depois os dispositivos dela precisam ser pareados de novo. No
   console, a pessoa ainda precisa ativar o backup no app. Depois da
-  atualização que os traz, a visão geral avisa até você clicar em *Entendi*.
+  atualização que os traz, *Início* avisa até você clicar em *Entendi*.
 - **Limites.** `[app_backups]` contém `size_mib` (8, o maior backup), `kept`
   (10 por app e por console: o mais antigo sai), `device_mib` (128 para um
   console), `account_mib` (256) e `account_kept` (200) para uma conta. Acima

@@ -96,6 +96,8 @@ async function take(language, port) {
           await page.goto(`${admin}/${shot.path}`);
           await page.evaluate(() => document.fonts.ready);
           await page.waitForTimeout(400);
+          // What stays on the screen while the page scrolls (the phone's bars) would be drawn across an element's picture.
+          if (from) await page.evaluate(() => document.querySelectorAll(".phonebar, .tabbar").forEach((bar) => bar.remove()));
           const edge = (selector, side) => page.locator(selector).first().evaluate((e, s) => e.getBoundingClientRect()[s] + window.scrollY, side);
           const top = from ? Math.floor(await edge(from, "top")) - GAP : 0;
           const height = Math.ceil(await edge(to, "bottom")) + GAP - top;

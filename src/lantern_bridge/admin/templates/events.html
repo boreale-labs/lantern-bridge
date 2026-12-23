@@ -2,7 +2,6 @@
 {% block title %}{{ _("Journal") }}{% endblock %}
 {% block body %}
 {% from "_labels.html" import labels with context %}
-<h1>{{ _("Journal") }}</h1>
 <p class="lede">{{ _("What happened to the bridge, newest first: scans that found changes, a source gone and back, devices paired or revoked, settings saved. Kept for 90 days, with no path and no title.") }}</p>
 <nav class="chips" aria-label="{{ _('Kind') }}">
   <a href="/admin/events"{% if not kind %} aria-current="true"{% endif %}>{{ _("All") }}</a>

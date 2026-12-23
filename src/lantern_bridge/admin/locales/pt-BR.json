@@ -23,7 +23,6 @@
  "Nothing yet: the journal fills as the bridge scans, pairs and changes.": "Ainda nada: o diário preenche-se à medida que a ponte analisa, pareia e altera.",
  "Shown in the library list of the Lantern apps.": "Apresentado na lista de bibliotecas das apps Lantern.",
  "Slows down the reading of files on network shares so they are not saturated. 0 reads at full speed.": "Abranda a leitura de arquivos em compartilhamentos de rede para não as saturar. 0 lê à velocidade máxima.",
- "Where the index lives: the overview warns when less than this is left.": "Onde vive o índice: a visão geral avisa quando restar menos do que isto.",
  "The name of an environment variable that holds the password, never the password itself.": "O nome de uma variável de ambiente que contém a senha, nunca a senha em si.",
  "Backup restored": "Backup restaurada",
  "Download as CSV": "Baixar como CSV",
@@ -82,7 +81,7 @@
  "The tiles above start again with the bridge; the days and the machines are kept for 90 days.": "Os blocos acima recomeçam com a ponte; os dias e as máquinas são salvos durante 90 dias.",
  "What a console would meet": "O que uma console encontraria",
  "Asks the library for a title as the protocol would: the sheet, each app, and the start and end of each file. Nothing is downloaded and no device is paired.": "Pede à biblioteca um título como o faria o protocolo: a folha, cada app, e o início e o fim de cada arquivo. Nada é baixado e nenhum dispositivo é pareado.",
- "No change since the bridge started. A new pass can be asked for on the overview.": "Nenhuma alteração desde que a ponte iniciou. Pode solicitar uma nova passagem na visão geral.",
+ "No change since the bridge started. A new pass can be asked for on Home.": "Nenhuma alteração desde que a ponte iniciou. Pode solicitar uma nova passagem no Início.",
  "Health": "Integridade",
  "Duplicates and add-ons whose game is missing. Nothing is changed here: the files stay where they are.": "Duplicados e extras cujo jogo está em falta. Nada é alterado aqui: os arquivos ficam onde estão.",
  "The same file twice": "O mesmo arquivo duas vezes",
@@ -117,7 +116,6 @@
  "No account yet: approve a pairing or send an invitation.": "Ainda sem contas: aprove um pareamento ou envie um convite.",
  "No device is paired yet.": "Nenhum dispositivo pareado ainda.",
  "Nothing is waiting. Open Lantern on a device and pick this server to pair it.": "Nada aguardando. Abra o Lantern num dispositivo e escolha este servidor para o parear.",
- "Overview": "Visão geral",
  "Paired": "Pareado",
  "Pairings": "Pareamentos",
  "Password (10 characters at least)": "Senha (mínimo de 10 caracteres)",
@@ -672,5 +670,6 @@
  "Drawn from the consoles that have a history: {count} of the {total} chosen.": "Desenhado a partir dos consoles que têm um histórico: {count} dos {total} escolhidos.",
  "A console is in the chart from the day its history began: a lower bar on the left is not a fall. After more than 30 days without news, it is not known from its last news on.": "Um console entra no gráfico no dia em que o seu histórico começa: uma barra mais baixa à esquerda não é uma queda. Após mais de 30 dias sem notícias, o seu estado não é conhecido desde a última notícia.",
  "None of these consoles has a history over this period, so there is nothing to draw. A person chooses to have one kept, in the app.": "Nenhum destes consoles tem um histórico neste período, então não há nada para desenhar. É a pessoa que escolhe, no app, que ele seja guardado.",
- "Beyond the {count} weeks a console sends, only those that have a history are known.": "Além das {count} semanas que um console envia, só são conhecidos os que têm um histórico."
+ "Beyond the {count} weeks a console sends, only those that have a history are known.": "Além das {count} semanas que um console envia, só são conhecidos os que têm um histórico.",
+ "Health and logs": "Estado e logs"
 }

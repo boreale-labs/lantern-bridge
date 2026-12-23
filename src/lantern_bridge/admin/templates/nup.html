@@ -1,8 +1,7 @@
 {% extends "base.html" %}
+{% set parent = ("/admin/library", _("Library")) %}
 {% block title %}{{ _("NUP files") }}{% endblock %}
 {% block body %}
-<p class="crumb"><a href="/admin/library">← {{ _("Library") }}</a></p>
-<h1>{{ _("NUP files") }}</h1>
 <p class="lede">{{ _("Decrypted dumps for a launcher on the console's SD card. A complete, valid one is served as an app of format nup (the client places it, nothing is installed); a NUP split into parts (.nup.001, .nup.002…) is served as one file once all its parts are there. The console is guessed from the title id (01… Switch 1, 04… Switch 2).") }} {{ _("In a shop such as RomM, a NUP split into parts is left out.") }}</p>
 <div class="scroll"><table>
   <thead><tr><th>{{ _("File") }}</th><th>{{ _("Source") }}</th><th>{{ _("Console") }}</th><th>{{ _("Title") }}</th><th>{{ _("Title id") }}</th><th>{{ _("Version") }}</th><th>{{ _("Contents") }}</th><th>{{ _("Size") }}</th></tr></thead>

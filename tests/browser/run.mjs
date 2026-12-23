@@ -1,5 +1,6 @@
 // The admin pages in a real browser, at a desktop and a phone width: what the HTML tests cannot see.
 // Usage: node tests/browser/run.mjs   (needs `playwright`; starts tests/browser/serve.py itself)
+// ONLY="menu|tabs" runs the tests whose name matches; PORT lets two runs share a machine.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
@@ -20,7 +21,9 @@ const browser = await chromium.launch(
   process.env.CHROME ? { executablePath: process.env.CHROME, args: ["--no-sandbox"] } : {},
 );
 let failed = 0;
+const only = new RegExp(process.env.ONLY || "");
 const test = async (name, size, body) => {
+  if (!only.test(name)) return;
   const context = await browser.newContext({ viewport: size });
   const page = await context.newPage();
   const errors = [];
@@ -62,7 +65,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     await form.getByRole("spinbutton").fill("12");
     await form.getByRole("button", { name: "Add" }).click();
     await page.waitForURL(/\/statistics\?days=7&filter=/);
-    await page.getByRole("link", { name: "Consoles", exact: true }).click();
+    await page.locator(".tabs").getByRole("link", { name: "Consoles", exact: true }).click();
     await page.waitForURL(/\/statistics\/consoles\?days=7&filter=/);
     assert.ok(await noSideScroll(page), "the filters scroll sideways");
     await page.getByRole("link", { name: "Remove this filter: Received: in the last 12 days" }).click();
@@ -165,24 +168,107 @@ await test("phone: a table row becomes a labelled card", { width: 390, height: 8
   assert.ok((await page.locator("td[data-label]").count()) > 0, "cells carry their column's name");
 });
 
-await test("desktop: the settings pages sit under Manage, open with a click, close with Escape", { width: 1280, height: 800 }, async (page) => {
-  const button = page.locator(".more-btn");
-  const list = page.locator("#more-list");
-  assert.ok(await button.isVisible() && !(await list.isVisible()), "closed to start with");
-  await button.click();
-  assert.equal(await button.getAttribute("aria-expanded"), "true");
-  assert.ok(await list.getByRole("link", { name: "Settings" }).isVisible());
-  await page.keyboard.press("Escape");
-  assert.ok(!(await list.isVisible()), "Escape closes it");
-  assert.ok(await button.evaluate((el) => el === document.activeElement), "and gives the focus back");
-  await button.click();
-  await page.mouse.click(5, 400);
-  assert.ok(!(await list.isVisible()), "a click elsewhere closes it");
+const focused = (page, selector) => page.locator(selector).evaluate((el) => el === document.activeElement);
+
+await test("desktop: the menu stays at the side, the tabs lead to the other pages of an entry", { width: 1280, height: 800 }, async (page) => {
+  const menu = page.locator("#menu");
+  assert.ok(await menu.isVisible() && !(await page.locator(".tabbar").isVisible()) && !(await page.locator(".phonebar").isVisible()));
+  await menu.getByRole("link", { name: "Settings" }).click();
+  await page.waitForURL(/\/config$/);
+  await page.locator(".tabs").getByRole("link", { name: "Sessions" }).click();
+  await page.waitForURL(/\/sessions$/);
+  assert.equal(await page.locator("h1").innerText(), "Settings", "the title is the entry's");
+  assert.equal(await page.locator(".tabs [aria-current=page]").innerText(), "Sessions");
+  assert.equal(await menu.locator("[aria-current]").count(), 1);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const top = (await menu.boundingBox()).y;
+  assert.ok(Math.abs(top) < 1, `the menu does not leave with the page (${top})`);
 });
 
-await test("phone: the settings pages are in the scrolling row, no Manage button", { width: 390, height: 800 }, async (page) => {
-  assert.ok(!(await page.locator(".more-btn").isVisible()));
-  assert.ok(await page.locator("#more-list").getByRole("link", { name: "Logs" }).isVisible());
+await test("desktop: the operator's box closes with Escape or a click elsewhere, and gives the focus back", { width: 1280, height: 800 }, async (page) => {
+  const [button, box] = [page.locator(".side .operator"), page.locator("#me")];
+  await button.focus();
+  await page.keyboard.press("Enter");
+  assert.ok(await box.getByRole("link", { name: "My account" }).isVisible());
+  const at = await box.boundingBox();
+  assert.ok(at.x >= 0 && at.y >= 0 && at.y + at.height <= 800, "the box is inside the screen");
+  await page.keyboard.press("Escape");
+  assert.ok(!(await box.isVisible()) && (await focused(page, ".side .operator")), "Escape closes it and gives the focus back");
+  await button.click();
+  await page.mouse.click(900, 20);
+  assert.ok(!(await box.isVisible()), "a click elsewhere closes it");
+  await button.click();
+  await box.getByRole("button", { name: "Sign out" }).click();
+  await page.waitForURL(/\/login/);
+});
+
+await test("phone: a bar at the bottom, whose Menu opens every page and gives the focus back", { width: 390, height: 800 }, async (page) => {
+  const [bar, menu, button] = [page.locator(".tabbar"), page.locator("#menu"), page.locator(".tabbar button")];
+  assert.deepEqual((await bar.locator("a > span:not(.dot), button > span:not(.dot)").allInnerTexts()), ["Home", "Library", "Messages", "Consoles", "Menu"]);
+  assert.ok(!(await menu.isVisible()));
+  await button.click();
+  assert.ok(await menu.getByRole("link", { name: "Health and logs" }).isVisible());
+  assert.ok(await noSideScroll(page));
+  await page.keyboard.press("Escape");
+  assert.ok(!(await menu.isVisible()) && (await focused(page, ".tabbar button")), "Escape closes it and gives the focus back");
+  await button.click();
+  await menu.getByRole("link", { name: "Accounts" }).click();
+  await page.waitForURL(/\/accounts$/);
+  assert.ok(await page.locator(".tabbar button[data-here]").count(), "the bar says the page is behind Menu");
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const [end, top] = [await page.locator("footer").boundingBox(), await bar.boundingBox()];
+  assert.ok(end.y + end.height <= top.y + 1, "the bar covers nothing at the end of the page");
+});
+
+await test("phone: what the frame of the pages lets one touch is 44 px at least", { width: 390, height: 800 }, async (page) => {
+  await page.goto(`${BASE}/accounts`);
+  const small = () => page.evaluate(() => [...document.querySelectorAll(".phonebar button, .tabbar > *, .tabs a, .pagehead .do > *, .side a, .side button, .mebox a, .mebox button, .mebox summary")]
+    .filter((el) => el.checkVisibility()).map((el) => [el.className || el.textContent.trim(), el.getBoundingClientRect()])
+    .filter(([, r]) => r.width < 43.5 || r.height < 43.5).map(([name, r]) => `${name} ${r.width}x${r.height}`));
+  assert.deepEqual(await small(), []);
+  await page.locator(".tabbar button").click();
+  assert.deepEqual(await small(), []);
+  await page.keyboard.press("Escape");
+  await page.locator(".phonebar [popovertarget=me]").click();
+  await page.locator(".langmenu summary").click();
+  assert.deepEqual(await small(), []);
+});
+
+for (const [label, size] of [["desktop", { width: 1280, height: 500 }], ["phone", { width: 390, height: 600 }]]) {
+  await test(`${label}: the keyboard skips the menu, and the focus never hides behind a bar`, size, async (page) => {
+    await page.goto(`${BASE}/config`);
+    await page.keyboard.press("Tab");
+    assert.ok(await focused(page, ".skip"), "the first stop is the way past the menu");
+    await page.keyboard.press("Enter");
+    assert.ok(await focused(page, "main"));
+    for (let n = 0; n < 60; n++) {
+      await page.keyboard.press("Tab");
+      const seen = await page.evaluate(() => {
+        const el = document.activeElement;
+        if (!el || !el.closest("main")) return null;
+        const r = el.getBoundingClientRect();
+        const bars = [...document.querySelectorAll(".phonebar, .tabbar")].filter((b) => b.checkVisibility()).map((b) => b.getBoundingClientRect());
+        const [top, bottom] = [Math.max(0, ...bars.filter((b) => b.top <= 0).map((b) => b.bottom)), Math.min(innerHeight, ...bars.filter((b) => b.top > 0).map((b) => b.top))];
+        return r.bottom > top + 4 && r.top < bottom - 4 ? "" : `${el.tagName} ${el.name || el.textContent.trim().slice(0, 30)}: ${r.top}-${r.bottom} (${top}-${bottom})`;
+      });
+      if (seen === null) break;
+      assert.equal(seen, "", "hidden behind a bar");
+    }
+  });
+}
+
+await test("the menu, the tabs and the operator's box work without script", { width: 390, height: 800 }, async (page) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 800 }, javaScriptEnabled: false, reducedMotion: "reduce", storageState: await page.context().storageState() });
+  const bare = await context.newPage();
+  await bare.goto(`${BASE}/`);
+  await bare.locator(".tabbar button").click();
+  await bare.locator("#menu").getByRole("link", { name: "Settings" }).click();
+  await bare.waitForURL(/\/config$/);
+  await bare.locator(".phonebar [popovertarget=me]").click();
+  await bare.locator("#me").getByRole("button", { name: "Light" }).click();
+  await bare.waitForURL(/\/config$/);
+  assert.equal(await bare.locator("html").getAttribute("data-theme"), "light");
+  await context.close();
 });
 
 await test("desktop: the search shortcut", { width: 1280, height: 800 }, async (page) => {
@@ -306,11 +392,9 @@ for (const [scheme, expected] of [["light", "light"], ["dark", "dark"]]) {
     const other = scheme === "light" ? "dark" : "light";
     await page.emulateMedia({ colorScheme: other });
     await page.waitForFunction((t) => document.documentElement.dataset.theme === t, other); // and when it changes
-    // one button: automatic, then light, then dark, then automatic again
-    for (let step = other === "light" ? 1 : 2; step > 0; step--) {
-      await page.locator(".cycle").click();
-      await page.waitForLoadState();
-    }
+    await page.locator(".side .operator").click();
+    await page.locator("#me").getByRole("button", { name: other === "light" ? "Light" : "Dark" }).click();
+    await page.waitForLoadState();
     await page.emulateMedia({ colorScheme: scheme });
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), other, "a choice wins over the browser");
   });
@@ -319,13 +403,15 @@ for (const [scheme, expected] of [["light", "light"], ["dark", "dark"]]) {
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
   await test(`${label}: the language menu lists fifteen languages with their flags and switches the page`, size, async (page) => {
     await page.goto(`${BASE}/config`);
+    await page.locator("[popovertarget=me]:visible").click();
     await page.locator(".langmenu summary").click();
     assert.equal(await page.locator(".langs button").count(), 15);
     const box = await page.locator(".langs").boundingBox();
     assert.ok(box.x >= 0 && box.x + box.width <= size.width, "the menu stays inside the screen");
     assert.ok(await noSideScroll(page), "the open menu does not scroll the page sideways");
     await page.keyboard.press("Escape");
-    assert.equal(await page.locator(".langs").isVisible(), false, "Escape closes the menu");
+    assert.equal(await page.locator(".langs").isVisible(), false, "Escape closes the list");
+    assert.ok(await page.locator("#me").isVisible(), "and only the list");
     await page.locator(".langmenu summary").click();
     await page.getByRole("button", { name: "Deutsch" }).click();
     await page.waitForURL(/config/);
@@ -337,6 +423,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
 
 await test("the flags are drawn by the bundled font", { width: 1280, height: 800 }, async (page) => {
   await page.goto(`${BASE}/`);
+  await page.locator(".side .operator").click();
   await page.locator(".langmenu summary").click();
   const family = await page.locator(".langs .flag").first().evaluate((el) => getComputedStyle(el).fontFamily);
   assert.ok(family.startsWith('"Twemoji Flags"'), family);
@@ -355,19 +442,19 @@ await test("the live block shows a server event at once, not at the next tick", 
   assert.ok(Date.now() - began < 1800, "the block changed well before the idle wait of five seconds");
 });
 
-await test("a changed figure of a live block lights up once, and the header says the pages are live", { width: 1200, height: 800 }, async (page) => {
+await test("a changed figure of a live block lights up once, and the menu says the pages are live", { width: 1200, height: 800 }, async (page) => {
   await page.goto(`${BASE}/activity`);
-  await page.waitForSelector("[data-livestate]:not([hidden]):not(.down)", { timeout: 4000 });
-  assert.equal((await page.locator("[data-livestate]").innerText()).trim(), "live");
+  await page.waitForSelector(".side [data-livestate]:not([hidden]):not(.down)", { timeout: 4000 });
+  assert.equal((await page.locator(".side [data-livestate]").innerText()).trim(), "live");
   await page.waitForFunction(() => document.querySelector("[data-live]").dataset.html !== undefined, null, { timeout: 4000 });
   await page.waitForTimeout(1500);
   await page.request.get(`${BASE.replace("/admin", "")}/api/lantern/v1/apps`); // the counters of the tiles change
   await page.waitForSelector("[data-live] .flash, [data-live] .pop", { timeout: 4000 });
   await page.context().setOffline(true);
-  await page.waitForSelector("[data-livestate].down", { timeout: 4000 });
-  assert.equal((await page.locator("[data-livestate]").getAttribute("aria-label")), "reconnecting…");
+  await page.waitForSelector(".side [data-livestate].down", { timeout: 4000 });
+  assert.equal((await page.locator(".side [data-livestate]").getAttribute("aria-label")), "reconnecting…");
   await page.context().setOffline(false);
-  await page.waitForSelector("[data-livestate]:not(.down)", { timeout: 8000 });
+  await page.waitForSelector(".side [data-livestate]:not(.down)", { timeout: 8000 });
 });
 
 await test("the rates are drawn under their tiles, and the tab says when something needs a look", { width: 1200, height: 800 }, async (page) => {
@@ -379,10 +466,10 @@ await test("the rates are drawn under their tiles, and the tab says when somethi
   await page.waitForSelector("[data-badge]", { state: "attached" });
   await page.waitForTimeout(800);
   const badges = await page.evaluate(() => fetch("/admin/api/badges").then((r) => r.json()));
-  const look = Object.entries(badges).filter(([k, b]) => k !== "manage" && b.level !== "info").reduce((n, [, b]) => n + b.n, 0);
+  const look = Object.entries(badges).filter(([, b]) => b.level !== "info").reduce((n, [, b]) => n + b.n, 0);
   const title = await page.title();
   assert.equal(/^\(\d+\) /.test(title) ? Number(title.match(/^\((\d+)\)/)[1]) : 0, look, `the title counts what needs a look (${title})`);
-  const levels = Object.entries(badges).filter(([k]) => k !== "manage").map(([, b]) => b.level);
+  const levels = Object.entries(badges).map(([, b]) => b.level);
   const level = ["bad", "wait", "info"].find((l) => levels.includes(l));
   const icon = await page.locator("link[rel=icon]").getAttribute("href");
   assert.ok(icon.endsWith(level ? `/admin/static/bridge-${level}.svg` : "/admin/static/bridge.svg"), `the icon has its dot (${icon})`);
@@ -395,7 +482,7 @@ await test("Ctrl+K opens the command box: filter, go to a page, search the libra
   await page.locator("dialog.palette[open] input").waitFor();
   assert.ok((await page.locator("dialog.palette li").count()) >= 4, "the pages are listed");
   await page.fill("dialog.palette input", "activ");
-  assert.equal((await page.locator("dialog.palette li").first().innerText()).trim(), "Activity");
+  assert.match(await page.locator("dialog.palette li").first().innerText(), /^Activity\b/);
   await page.keyboard.press("Enter");
   await page.waitForURL(/\/admin\/activity/);
   await page.keyboard.press("Control+k");
@@ -434,7 +521,7 @@ await test("the command box finds titles by name, and the live blocks look old w
   await page.locator("dialog.palette li:has-text('Night Harbor')").click();
   await page.waitForURL(/library\/0100BBBB00000000/);
   await page.goto(`${BASE}/activity`);
-  await page.waitForSelector("[data-livestate]:not([hidden]):not(.down)", { timeout: 4000 });
+  await page.waitForSelector(".side [data-livestate]:not([hidden]):not(.down)", { timeout: 4000 });
   await page.context().setOffline(true);
   await page.waitForSelector("body[data-down]", { timeout: 4000 });
   assert.ok(Number(await page.locator("[data-live]").first().evaluate((el) => getComputedStyle(el).opacity)) < 1);
@@ -484,10 +571,10 @@ await test("the journal follows the server: a new line slides in by itself", { w
 
 await test("the activity page as a screen across the room: only the big figures, and a way out", { width: 1280, height: 720 }, async (page) => {
   await page.goto(`${BASE}/activity`);
-  assert.ok(await page.locator("body:not(.tv) .top").isVisible());
+  assert.ok(await page.locator("body:not(.tv) .side").isVisible());
   await page.locator("[data-tv]").click();
   await page.waitForSelector("body.tv");
-  assert.ok(!(await page.locator(".top").isVisible()) && !(await page.locator("footer").isVisible()), "the header and the footer are gone");
+  assert.ok(!(await page.locator(".side").isVisible()) && !(await page.locator("footer").isVisible()), "the menu and the footer are gone");
   assert.ok(await page.locator(".tile").first().isVisible() && await page.locator(".daychart").isVisible());
   assert.ok(!(await page.locator(".notv").first().isVisible()), "the long tables are left out");
   const size = await page.locator(".tile .n").first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
@@ -496,7 +583,7 @@ await test("the activity page as a screen across the room: only the big figures,
   assert.ok(await page.locator("[data-tv-exit]").isVisible());
   await page.locator("[data-tv-exit]").click();
   await page.waitForSelector("body:not(.tv)");
-  assert.ok(await page.locator(".top").isVisible());
+  assert.ok(await page.locator(".side").isVisible());
   await page.goto(`${BASE}/activity?tv=1`); // a screen that opens the address by itself
   await page.waitForSelector("body.tv");
   await page.keyboard.press("Escape");
@@ -577,12 +664,20 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
   });
 }
 
-await test("the header's buttons are the same size: the language code, the switch, Sign out", { width: 1280, height: 800 }, async (page) => {
-  await page.goto(`${BASE}/`);
-  const size = (selector) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).fontSize);
-  assert.equal(await size(".langmenu summary"), await size(".out"), "the language code is as big as Sign out");
-  const heights = await page.evaluate(() => [".langmenu summary", ".cycle", ".out"].map((s) => document.querySelector(s).getBoundingClientRect().height));
-  assert.ok(Math.max(...heights) - Math.min(...heights) < 4, `the header's buttons are as tall as each other (${heights})`);
+await test("signed out, the header's buttons are the same size", { width: 1280, height: 800 }, async (page) => {
+  await page.context().clearCookies();
+  await page.goto(`${BASE}/login`);
+  const heights = await page.evaluate(() => [".langmenu summary", ".cycle"].map((s) => document.querySelector(s).getBoundingClientRect().height));
+  assert.ok(Math.abs(heights[0] - heights[1]) < 4, `the header's buttons are as tall as each other (${heights})`);
+});
+
+await test("the command box reaches the tabs, and says where they are", { width: 1200, height: 800 }, async (page) => {
+  await page.locator(".side [data-palette-open]").click();
+  await page.fill("dialog.palette input", "sessions");
+  const row = page.locator("dialog.palette li", { hasText: "Sessions" }).first();
+  assert.ok((await row.innerText()).includes("Settings"), "the entry that holds it");
+  await row.click();
+  await page.waitForURL(/\/sessions$/);
 });
 
 await test("Convert…: the expected size follows the level and the mode", { width: 1280, height: 800 }, async (page) => {
@@ -605,13 +700,12 @@ await test("a conversion that fails lights a dot in the menu, readable in both t
   await page.locator("details.convert summary").first().click();
   await page.locator("details.convert form button").last().click();
   await page.waitForURL(/tasks/);
-  await page.waitForSelector("[data-badge=manage]:not([hidden])", { timeout: 6000 });
-  await page.waitForSelector("[data-badge=manage].bad", { timeout: 6000 }); // queued, then failed: info turns red
-  assert.equal((await page.locator("[data-badge=tasks]").first().innerText()).trim(), "1");
-  await page.locator(".more-btn").click();
+  await page.waitForSelector(".side [data-badge=\"sources tasks\"]:not([hidden])", { timeout: 6000 });
+  await page.waitForSelector(".side [data-badge=\"sources tasks\"].bad", { timeout: 6000 }); // queued, then failed: info turns red
+  assert.equal((await page.locator(".tabs [data-badge=tasks]").first().innerText()).trim(), "1");
   for (const theme of ["dark", "light"]) {
     await page.evaluate((t) => { document.documentElement.dataset.mode = t; document.documentElement.dataset.theme = t; }, theme);
-    const ratio = await page.locator("[data-badge=tasks]").first().evaluate((el) => {
+    const ratio = await page.locator(".tabs [data-badge=tasks]").first().evaluate((el) => {
       const parse = (c) => c.match(/[\d.]+/g).slice(0, 3).map(Number);
       const lum = ([r, g, b]) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
       const cs = getComputedStyle(el);
@@ -749,7 +843,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     await page.getByRole("button", { name: "Send to everyone" }).click();
     await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
     await page.waitForURL(/m=/);
-    await page.getByRole("link", { name: /^Messages sent/ }).click();
+    await page.locator(".tabs").getByRole("link", { name: /^Messages sent/ }).click();
     await page.waitForURL(/\/messages\/sent$/);
     // The list of this page is live: a refresh may put another image in place of the one found, so it is looked for anew
     const drawn = await page.waitForFunction(() => {

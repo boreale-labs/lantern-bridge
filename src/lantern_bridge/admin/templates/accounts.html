@@ -1,10 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Accounts") }}{% endblock %}
+{% block action %}<a class="button" href="#add">{{ icon("plus", 18) }}{{ _("Add an account") }}</a>{% endblock %}
 {% block body %}
-<h1>{{ _("Accounts") }}</h1>
 <p class="lede">{{ _("The accounts of this bridge. Saves and requests of an account are kept for it, and copied to an AeroFoil user when it has one.") }}</p>
-{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% if restart %}<p class="note" role="status">{{ _("The settings file changed but was not applied: the bridge keeps running with the settings it has.") }}{% if reload_error %} <code>{{ reload_error }}</code>{% endif %}</p>{% endif %}
 {% if aero %}<p class="muted">{{ _("AeroFoil source") }}: <strong>{{ aero.id }}</strong> · {{ _("service account") }}: {% if aero.user %}<code>{{ aero.user }}</code>{% else %}<span class="dim">{{ _("none") }}</span>{% endif %}</p>{% endif %}
 <div class="scroll"><table>
@@ -35,7 +33,7 @@
   </tbody>
 </table></div>
 <p class="dim">{{ _("Passwords are never stored here: only the name of the environment variable that holds one.") }}</p>
-<form method="post" action="/admin/accounts" class="card">
+<form method="post" action="/admin/accounts" class="card" id="add">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   <h2>{{ _("Add an account") }}</h2>
   <div class="form-grid">
