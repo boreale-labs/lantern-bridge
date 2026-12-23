@@ -156,12 +156,13 @@ def test_the_overview_shows_the_hashing_progress(tmp_path: Path) -> None:
     state = client.get("/admin/api/state").json()
     assert (state["hashed"], state["pending"], state["pending_bytes"]) == (0, 1, 4096)
     assert state["sources"][0]["reachable"] is True
+    page = client.get("/admin/").text
+    assert "files verified: 0 of 1" in page and '<progress class="working" max="1" value="0"' in page
     client.app.state.runtime.cycle()  # type: ignore[attr-defined]
     state = client.get("/admin/api/state").json()
     assert (state["hashed"], state["pending"], state["apps"], state["titles"]) == (1, 0, 1, 1)
     page = client.get("/admin/")
-    assert "Frost Garden" not in page.text  # names are not shown here
-    assert "games" in page.text
+    assert "1, all verified" in page.text and "<progress" not in page.text
 
 
 def test_a_pairing_is_approved_from_the_page(tmp_path: Path) -> None:

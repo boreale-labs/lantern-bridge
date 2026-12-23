@@ -224,15 +224,52 @@ a.tile:hover{border-color:rgb(0 255 204 / .5);box-shadow:0 0 0 3px rgb(0 255 204
 
 .shots{display:flex;gap:.6rem;overflow-x:auto;margin:1rem 0;padding-bottom:.4rem}.shots img{height:9rem;border-radius:10px;border:1px solid var(--line);flex:none}
 
-.todo{margin:1rem 0 1.5rem}
-.todo h2{margin:0 0 .6rem}
-.todo .count{font-size:.75rem;vertical-align:middle;padding:.1rem .5rem;border-radius:999px;background:var(--surface);border:1px solid var(--line)}
-.todo ul{list-style:none;margin:0;padding:0;display:grid;gap:.5rem}
-.todo li{display:flex;flex-wrap:wrap;gap:.4rem 1rem;align-items:center;padding:.6rem .9rem;background:var(--surface);border:1px solid var(--line);border-left-width:4px;border-radius:12px}
-.todo li.bad{border-left-color:var(--bad,#ff6b6b)}
-.todo li.wait{border-left-color:var(--warn)}
-.todo li .what{flex:1 1 16rem}
-.todo form{margin:0}
+/* -- home: one sentence, what waits with its button, then the state of the bridge beside what moves in the library --
+   .todo, .state and .picks are lists in one frame, a line between two rows; an icon has its row's colour and a word. */
+.sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.whole{display:flex;gap:.55rem;align-items:flex-start}.whole .i{margin-top:.18rem}
+:is(.whole,.todo li,.state li)>.i{color:var(--aurora)}
+:is(.whole,.todo li,.state li).wait>.i{color:var(--warn)}:is(.whole,.todo li,.state li).bad>.i{color:var(--danger)}
+.state li:is(.info,.off)>.i{color:var(--dusk)}
+.todo{margin:0 0 2.2rem}
+:is(.todo,.home) h2{margin:0 0 .7rem}
+.todo .count{margin-left:.3rem;font:600 .8rem/1 var(--body);vertical-align:.1em;padding:.2rem .5rem;border-radius:999px;border:1px solid var(--line);color:var(--mist);letter-spacing:0}
+.todo ul,.state,.picks{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+.todo li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.3rem 1rem;align-items:center;padding:.85rem 1.1rem}
+:is(.todo,.picks) li+li,.state li+li{border-top:1px solid var(--line)}
+.todo p{margin:0;overflow-wrap:anywhere}.todo .what>p:first-child{font-weight:600}
+.home .more,.todo .more{color:var(--mist);font-size:.9rem;font-weight:400}
+.todo .more>span+span::before{content:"·";margin:0 .4rem;color:var(--dusk)}
+.todo .id{white-space:nowrap}.todo li.new .what>p:first-child{font-weight:400}
+.todo .act{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:flex-end}.todo .act:not(:has(*)){display:none}.todo form,.do form{margin:0}
+.home{display:grid;gap:2rem 1.75rem}
+.home .content{display:grid;gap:2rem;align-content:start;min-width:0}
+.state li{position:relative;display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:.2rem .8rem;align-items:center;min-height:48px;padding:.55rem 1.1rem}
+.state .name{font-weight:500}.state .name a{color:inherit;text-decoration:none}
+.state .name a::after{content:"";position:absolute;inset:0;border-radius:inherit}
+.state li:has(a):hover{background:var(--hover)}.state li:hover .name a{text-decoration:underline}
+.state .name a:focus-visible{outline:none}.state li:has(a:focus-visible){outline:2px solid var(--aurora);outline-offset:-2px;border-radius:var(--radius)}
+.home .value{color:var(--mist);font-size:.95rem;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.state progress,.state .more{grid-column:2/-1}.state progress{height:.45rem}
+.state .more{text-align:right}
+.picks :is(ol,ul){list-style:none;margin:0;padding:0}
+.picks li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.9rem;align-items:center;padding:.6rem 1.1rem}
+.picks .cover{width:2.6rem;border-radius:8px}.picks .cover span{font-size:.85rem}
+.picks .what{display:grid;min-width:0}.picks .what>:first-child{color:var(--snow);font-weight:600;text-decoration:none;overflow-wrap:anywhere}
+.picks a:hover{text-decoration:underline!important}
+.picks progress{width:clamp(4.5rem,16vw,9rem);height:.45rem}
+.picks progress::-webkit-progress-value{background:var(--band-same)}.picks progress::-moz-progress-bar{background:var(--band-same)}
+.home time,.todo time{white-space:nowrap}.picks .more{overflow-wrap:anywhere}
+.picks .none{margin:0;padding:1.1rem;color:var(--mist)}
+.picks .foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.2rem 1rem;margin:0;padding:.7rem 1.1rem;border-top:1px solid var(--line);color:var(--mist);font-size:.9rem}
+.picks .foot a{margin-inline-start:auto}
+@media (min-width:72rem){
+  .home:has(.content){grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:start}
+}
+@media (max-width:40rem){
+  .todo li{align-items:start;padding:.85rem .9rem}.todo .act{grid-column:2/-1;justify-content:flex-start;margin-top:.35rem}
+  .state li,.picks li{padding-inline:.9rem}.picks .foot{padding-inline:.9rem}
+}
 
 .steps{list-style:none;margin:1rem 0;padding:0;display:grid;gap:.6rem;counter-reset:step}
 .steps li{display:flex;gap:1rem;align-items:flex-start;padding:.8rem 1rem;background:var(--surface);border:1px solid var(--line);border-radius:12px}
@@ -266,7 +303,7 @@ a.tile:hover{border-color:rgb(0 255 204 / .5);box-shadow:0 0 0 3px rgb(0 255 204
 :root[data-theme="light"] #log .error,:root[data-theme="light"] #log .critical{background:rgb(179 38 30 / .07)}
 @media (prefers-contrast:more){:root{--dusk:var(--mist);--line:#5a729b;--snow:#fff}}
 @media (forced-colors:active){
-  .tile,.card,.todo li,.steps li,.assoc li,input,select,textarea,button,.button,.pill,.badge{border:1px solid CanvasText}
+  .tile,.card,.todo ul,.state,.picks,.steps li,.assoc li,input,select,textarea,button,.button,.pill,.badge{border:1px solid CanvasText}
   .pill::before{background:CanvasText}
   a{color:LinkText}
   :focus-visible{outline:2px solid Highlight}
@@ -281,8 +318,7 @@ a.tile:hover{border-color:rgb(0 255 204 / .5);box-shadow:0 0 0 3px rgb(0 255 204
 .timeline .ev.source_up,.timeline .ev.source_recovered,.timeline .ev.paired{border-left-color:var(--aurora)}
 .timeline .ev.update{border-left-color:var(--ice)}
 
-/* -- overview: figures on one row on a phone, the server's identity folded away ------------------------------- */
-@media (max-width:40rem){.cards.stats{grid-template-columns:repeat(3,1fr);gap:.5rem}.stats .tile{padding:.7rem .8rem}.stats .tile .n{font-size:1.6rem}.stats .tile .what{font-size:.78rem;line-height:1.25;display:block}}
+/* -- a part of a page folded away ---------------------------------------------------------------------------- */
 details.fold{margin:2.2rem 0 .8rem}
 details.fold>summary{font:600 1.15rem/1.2 var(--display);letter-spacing:-.02em;cursor:pointer;margin-bottom:.8rem;list-style:none}
 details.fold>summary::-webkit-details-marker{display:none}
@@ -390,7 +426,7 @@ button[aria-busy="true"]:not(.link)::after{content:"";display:inline-block;width
   progress.working::-moz-progress-bar{animation:lb-stripes .9s linear infinite}
   .flash{animation:lb-flash 1.6s ease-out}
   .pop{animation:lb-pop .45s ease-out}span.pop:not(.n){display:inline-block}.tile .n.pop{display:block;transform-origin:left center}
-  tr.enter{animation:lb-rise .4s ease-out backwards,lb-flash 1.8s ease-out}
+  :is(tr,.todo li).enter{animation:lb-rise .4s ease-out backwards,lb-flash 1.8s ease-out}
   button[aria-busy="true"]:not(.link)::after{animation:lb-spin .7s linear infinite}
   .toast{animation:lb-rise .35s cubic-bezier(.2,.7,.2,1) backwards}
   dialog.ask[open]{animation:lb-rise .2s ease-out}
@@ -720,7 +756,7 @@ td.late,td.late a{color:var(--warn);font-weight:600}.things td:first-child{overf
 :root:has(.savebar.all:not([hidden]),.bulkbar:not([hidden]),.sendbar){scroll-padding-bottom:calc(var(--below) + 5.5rem)}
 
 /* -- one list everywhere (_list.html): a table on a wide screen; on a phone, rows of a line or two in a single box ----
-   The cells: `lead` (what one opens), `side` (what waits on the right of it), `wide` (a line of its own), `num`, `none`
+   The cells: `lead` (what one opens), `deed` (what waits on the right of it), `wide` (a line of its own), `num`, `none`
    (nothing to say: gone from a phone), and `data-label` on those that say nothing without the name of their column. */
 .unseen{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .pill,.badge{max-width:100%;width:fit-content}
@@ -738,7 +774,7 @@ table.list .lead a{color:var(--snow);text-decoration-color:var(--dusk)}
 table.list td a:not(.button),.countbar>a{display:inline-block;min-height:24px}
 table.list .lead a:hover{color:var(--ice)}
 table.list .lead.file code{overflow-wrap:anywhere}
-table.list .side{text-align:right;white-space:nowrap}table.list .side form{margin:0}
+table.list .deed{text-align:right;white-space:nowrap}table.list .deed form{margin:0}
 table.list td.none{color:var(--dusk)}
 table.list .under{color:var(--mist);font-size:.88rem;font-weight:400}table.list .line{white-space:nowrap}
 @media (min-width:40.01rem){table.list :is(.under,.line){display:block}}
@@ -779,8 +815,8 @@ table.facts th{width:14rem}
   table.list td[data-label]::before{content:attr(data-label) " ";color:var(--dusk)}
   table.list td.wide{flex:1 1 100%}
   table.list td.lead{order:-2;flex:1 1 100%;min-width:0;color:var(--snow);font-size:1rem}
-  table.list td.side{order:-1;flex:1 1 7rem;text-align:right}
-  table.list tr:has(>.side) td.lead{flex-basis:calc(100% - 8.5rem)}
+  table.list td.deed{order:-1;flex:1 1 7rem;text-align:right}
+  table.list tr:has(>.deed) td.lead{flex-basis:calc(100% - 8.5rem)}
   table.list td.tick{order:-3;width:auto}
   table.list tr:has(>.tick) td.lead{flex-basis:calc(100% - 3rem)}
   table.list .lead code.id{display:none}

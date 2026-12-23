@@ -23,7 +23,7 @@
   {% for i in invitations %}
   <tr>
     <td class="lead"><code>{{ i.code }}</code> <button type="button" class="link" data-copy-text="{{ i.code }}">{{ _("Copy") }}</button></td><td>{{ i.user }}</td><td data-label="{{ _('Used') }}"><span class="nobr">{{ _("{n} of {total}", n=i.used, total=i.devices) }}</span></td><td data-label="{{ _('Expires') }}">{{ i.expires | stamp }}</td><td class="{{ '' if i.note else 'none' }}">{{ i.note or "–" }}</td>
-    <td class="side"><form method="post" action="/admin/invitations/{{ i.id }}/revoke"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="danger small" data-confirm="{{ _('Revoke this invitation?') }}">{{ _("Revoke") }}</button></form></td>
+    <td class="deed"><form method="post" action="/admin/invitations/{{ i.id }}/revoke"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="danger small" data-confirm="{{ _('Revoke this invitation?') }}">{{ _("Revoke") }}</button></form></td>
   </tr>
   {% else %}
   <tr><td colspan="6">{{ _("No open invitation.") }} {{ _("Create one above and give its code to the person, who types it in Lantern when adding this server.") }}</td></tr>

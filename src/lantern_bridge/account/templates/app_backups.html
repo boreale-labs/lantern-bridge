@@ -12,7 +12,7 @@
 <div class="scroll"><table class="list">
   <thead><tr><th scope="col">{{ _("App") }}</th><th scope="col">{{ _("Device") }}</th><th scope="col">{{ _("When") }}</th><th scope="col" class="num">{{ _("Size") }}</th><td></td></tr></thead>
   <tbody>
-  {% for e in entries %}<tr><td class="lead">{{ names.get(e.homebrew, e.homebrew) }}</td><td>{{ e.device or "–" }}{% if e.device_id not in paired %} <span class="dim small">{{ _("no longer paired") }}</span>{% endif %}</td><td>{{ e.created | stamp }}</td><td class="num">{{ e.size | size }}</td><td class="side"><form method="post" action="/account/app-backups/erase"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost small" name="id" value="{{ e.backup_id }}" aria-label="{{ _('Erase the backup of {when}', when=e.created) }}" data-confirm="{{ _('Erase this backup? It cannot be undone.') }}">{{ _("Erase") }}</button></form></td></tr>
+  {% for e in entries %}<tr><td class="lead">{{ names.get(e.homebrew, e.homebrew) }}</td><td>{{ e.device or "–" }}{% if e.device_id not in paired %} <span class="dim small">{{ _("no longer paired") }}</span>{% endif %}</td><td>{{ e.created | stamp }}</td><td class="num">{{ e.size | size }}</td><td class="deed"><form method="post" action="/account/app-backups/erase"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost small" name="id" value="{{ e.backup_id }}" aria-label="{{ _('Erase the backup of {when}', when=e.created) }}" data-confirm="{{ _('Erase this backup? It cannot be undone.') }}">{{ _("Erase") }}</button></form></td></tr>
   {% endfor %}
   </tbody>
 </table></div>
