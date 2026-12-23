@@ -402,14 +402,19 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   Konten etwas ankündigen. Die Administratoren und der Eigentümer lesen diese
   Unterhaltungen, die Manager und die schreibgeschützten Operatoren nicht.
   Jedes Konto sieht nur seine eigene.
-- **Mehr als Text.** Eine Nachricht kann einen Titel, fette Wörter, Listen,
-  ein Bild und eine Priorität haben und als Zeile, Banner oder Plakat
-  erscheinen. Bis zu drei Schaltflächen öffnen ein Spiel, ein Update, ein
-  Homebrew, einen Bildschirm der App oder einen Link oder stellen eine Frage:
-  *Nachrichten* zählt dann die Antworten und sagt, von wem sie sind. Eine
-  Vorschau zeigt das Ergebnis vor dem Senden. Eine App, die das nicht
-  darstellen kann, zeigt den Text. `rich = false` in `[messages]` schaltet es
-  aus.
+- **Mehr als Text.** Eine Nachricht kann einen Titel, fette Wörter, Listen, ein
+  Bild und eine Priorität haben und in der Liste, als Benachrichtigung, als
+  Banner oder als Vollbild erscheinen. Bis zu drei Schaltflächen öffnen ein
+  Spiel, ein Update, ein Homebrew, einen Bildschirm der App oder einen Link oder
+  stellen eine Frage: *Nachrichten* zählt dann die Antworten und sagt, von wem
+  sie sind. Eine Vorschau zeigt das Ergebnis vor dem Senden. Eine App, die das
+  nicht darstellen kann, zeigt den Text. `rich = false` in `[messages]` schaltet
+  es aus.
+- **Der Editor.** *Neue Nachricht* zeigt den Text so, wie er aussehen wird (er
+  lässt sich einfügen und rückgängig machen), daneben den Bildschirm der
+  Konsole, dunkel oder hell, und was vor dem Senden noch fehlt. Eine noch nicht
+  gesendete Nachricht bleibt in diesem Browser, bis Sie sie senden, löschen oder
+  sich abmelden.
 - **Zuerst ausprobieren.** *Zuerst an mich senden* gibt die Nachricht nur dem
   Konto, das Sie auswählen. Beantwortet jemand eine Frage, melden es die
   Benachrichtigungen und die Hinweise auf dem Gerät, nie die Antwort selbst.

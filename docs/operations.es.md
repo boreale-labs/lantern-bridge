@@ -390,13 +390,17 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   conversaciones; los gestores y los operadores de solo lectura, no. Cada
   cuenta solo ve la suya.
 - **Más que texto.** Un mensaje puede tener un título, palabras en negrita,
-  listas, una imagen y una prioridad, y mostrarse como una línea, un banner o
-  un cartel. Hasta tres botones abren un juego, una actualización, un
-  homebrew, una pantalla de la aplicación o un enlace, o hacen una pregunta:
-  *Mensajes* cuenta entonces las respuestas y dice quién las dio. Una vista
-  previa muestra el resultado antes de enviarlo. Una aplicación que no sabe
-  mostrar todo esto muestra el texto. `rich = false` en `[messages]` lo
-  desactiva.
+  listas, una imagen y una prioridad, y mostrarse en la lista, como
+  notificación, como banner o a pantalla completa. Hasta tres botones abren un
+  juego, una actualización, un homebrew, una pantalla de la aplicación o un
+  enlace, o hacen una pregunta: *Mensajes* cuenta entonces las respuestas y dice
+  quién las dio. Una vista previa muestra el resultado antes de enviarlo. Una
+  aplicación que no sabe mostrar todo esto muestra el texto. `rich = false` en
+  `[messages]` lo desactiva.
+- **El editor.** *Mensaje nuevo* muestra el texto tal como quedará (se puede
+  pegar de otro sitio, y deshacer), con la pantalla de la consola al lado,
+  oscura o clara, y lo que falta antes de enviarlo. Un mensaje aún no enviado se
+  queda en este navegador hasta que usted lo envíe, lo borre o cierre la sesión.
 - **Probar antes.** *Enviármelo primero* entrega el mensaje a la cuenta que
   usted elija, y a nadie más. Cuando alguien responde a una pregunta, las
   notificaciones y los avisos del dispositivo lo dicen, nunca qué respondió.

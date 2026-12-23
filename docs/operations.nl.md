@@ -387,12 +387,16 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   en de alleen-lezen-operators niet. Elk account ziet alleen het eigen
   gesprek.
 - **Meer dan tekst.** Een bericht kan een titel, vette woorden, lijsten, een
-  afbeelding en een prioriteit hebben, en als regel, banner of poster
-  verschijnen. Tot drie knoppen openen een spel, een update, een homebrew, een
-  scherm van de app of een link, of stellen een vraag: *Berichten* telt dan de
-  antwoorden en zegt wie ze gaf. Een voorbeeld toont het resultaat vóór het
-  verzenden. Een app die dit niet kan tonen, toont de tekst. `rich = false` in
-  `[messages]` zet het uit.
+  afbeelding en een prioriteit hebben, en in de lijst, als melding, als banner
+  of op het volledige scherm verschijnen. Tot drie knoppen openen een spel, een
+  update, een homebrew, een scherm van de app of een link, of stellen een vraag:
+  *Berichten* telt dan de antwoorden en zegt wie ze gaf. Een voorbeeld toont het
+  resultaat vóór het verzenden. Een app die dit niet kan tonen, toont de tekst.
+  `rich = false` in `[messages]` zet het uit.
+- **De editor.** *Nieuw bericht* toont de tekst zoals die eruit zal zien
+  (plakken en ongedaan maken kan), met het scherm van de console ernaast, donker
+  of licht, en wat er nog ontbreekt voor het verzenden. Een bericht dat nog niet
+  is verzonden, blijft in deze browser tot u het verzendt, wist of u afmeldt.
 - **Eerst proberen.** *Eerst naar mij verzenden* geeft het bericht aan het
   account dat u kiest, en aan niemand anders. Als iemand een vraag beantwoordt,
   zeggen de meldingen en de waarschuwingen op het apparaat dat, nooit wat het

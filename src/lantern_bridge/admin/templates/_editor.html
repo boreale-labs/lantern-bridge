@@ -1,0 +1,26 @@
+{# The text of a message. With the script (static/editor.js) it is written as it will look: the box takes the place of the
+   text area, which holds the marks the bridge reads. Without it, the text area and its three marks. `start`: the blocks
+   already written; `titled`: with the line of the title above. #}
+{% import "_message.html" as show with context %}
+{% macro fault(field) %}<p class="fault" id="fault-{{ field }}" data-fault="{{ field }}"{% if not faults[field] %} hidden{% endif %}>{{ icon("todo", 18) }}<span>{{ faults[field] }}</span></p>{% endmacro %}
+{% macro editor(start, titled, rows) %}
+<div class="editor"{% if offered.rich %} data-rich data-placeholder="{{ _('Write your message') }}"{% endif %}>
+  {% if offered.rich %}
+  <div class="format" role="toolbar" aria-label="{{ _('Formatting') }}" aria-controls="message-text" data-tools hidden>
+    <button type="button" data-do="bold" aria-pressed="false" aria-label="{{ _('Bold') }}" title="{{ _('Bold') }} (Ctrl+B)"><strong aria-hidden="true">B</strong></button>
+    <button type="button" data-do="heading" aria-pressed="false"><strong aria-hidden="true">H</strong><span>{{ _("Heading") }}</span></button>
+    <button type="button" data-do="list" aria-pressed="false">{{ icon("bullets", 20) }}<span>{{ _("List") }}</span></button>
+    <span class="push" aria-hidden="true"></span>
+    <button type="button" data-do="undo" aria-label="{{ _('Undo') }}" title="{{ _('Undo') }} (Ctrl+Z)">{{ icon("undo", 20) }}</button>
+    <button type="button" data-do="redo" aria-label="{{ _('Redo') }}" title="{{ _('Redo') }} (Ctrl+Y)">{{ icon("redo", 20) }}</button>
+  </div>
+  {% if titled %}<input class="title" name="title" maxlength="120" dir="auto" autocomplete="off" aria-label="{{ _('Title (optional)') }}" placeholder="{{ _('Title (optional)') }}" value="{{ form.title }}">{% endif %}
+  {% endif %}
+  <label class="hush" for="message-text" id="body-label">{{ _("Message") }}</label>
+  <textarea id="message-text" name="body" rows="{{ rows }}" maxlength="{{ size }}" dir="auto" placeholder="{{ _('Write your message') }}"{% if faults and faults.body %} aria-invalid="true" aria-describedby="fault-body"{% endif %}{% if not (titled and offered.rich) %} required{% endif %}>{{ form.body }}</textarea>
+  {% if offered.rich %}
+  <template data-start>{{ show.written(start) }}</template>
+  <p class="under" data-plain>{{ _("**bold**, # before a heading, - before each item of a list.") }}</p>
+  {% endif %}
+</div>
+{% endmacro %}
