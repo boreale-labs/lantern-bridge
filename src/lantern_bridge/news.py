@@ -73,9 +73,9 @@ NEWS = (
     ),
     New(
         "rankings",
-        "New: the apps can show everybody which games are the most played, rising and most installed here, counted "
-        "from the people who agree. It is on, and a game needs 10 accounts to be in a list. If you want fewer, choose "
-        "now: lowering the number later asks everybody again.",
+        "New: the apps can show everybody which games are the most played, rising, most installed and most "
+        "downloaded here, counted from the people who agree. It is on, and a game needs 10 accounts to be in a list. "
+        "If you want fewer, choose now: lowering the number later asks everybody again.",
         "/admin/statistics/rankings",
         "Rankings",
         lambda config: config.telemetry.enabled and config.telemetry.rankings,

@@ -75,7 +75,8 @@
   <fieldset class="group" id="rankings"><legend>{{ _("Rankings") }}</legend>
   <p><label class="check"><input type="checkbox" name="telemetry_rankings"{% if file.telemetry.rankings %} checked{% endif %}> {{ _("The apps may show every account which games are popular on this server, counted from the people who agreed to it") }}</label></p>
   <p class="dim small">{{ _("The lists give an order, never a name nor a number. They need the telemetry, and are counted once a week. Turned off, they go at once.") }} <a href="/admin/statistics/rankings">{{ _("See the rankings") }}</a></p>
-  <p>{% for kind, name in (("most-played", _("Most played")), ("rising", _("Rising")), ("most-installed", _("Most installed"))) %}<label class="check"><input type="checkbox" name="telemetry_ranking_{{ kind }}"{% if kind in file.telemetry.rankings_kinds %} checked{% endif %}> {{ name }}</label> {% endfor %}</p>
+  <p>{% for kind, name in (("most-played", _("Most played")), ("rising", _("Rising")), ("most-installed", _("Most installed")), ("most-downloaded", _("Most downloaded"))) %}<label class="check"><input type="checkbox" name="telemetry_ranking_{{ kind }}"{% if kind in file.telemetry.rankings_kinds %} checked{% endif %}> {{ name }}</label> {% endfor %}</p>
+  <p class="dim small">{{ _("The most downloaded games are counted from the accounts' activity, which has to be kept for at least {days} days, and only for the people who also agreed to have their downloads read.", days=activity_days) }}</p>
   {% set number = file.telemetry.rankings_accounts %}{% set free = number not in (1, 3, 5, 10) %}
   <div role="radiogroup" aria-labelledby="rankings-number" aria-describedby="rankings-lower">
   <p id="rankings-number"><strong>{{ _("How many accounts a game needs to be in a list") }}</strong></p>

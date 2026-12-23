@@ -105,8 +105,14 @@ class _Server(LanternApp):
         return super()._ranked() if self.runtime.listed else (rankings.standing(self.telemetry), {})
 
     def _downloads(self, first: date, users: Collection[str]) -> list[Download] | None:
-        """No list is made of the downloads yet, so the activity is not read for one."""
-        return None
+        """What the most downloaded games are counted from; None, and nothing is read, when that list is not given or
+        when the activity does not hold the whole period."""
+        records = self.telemetry
+        if records is None or rankings.DOWNLOADED not in records.settings.rankings:
+            return None
+        if not rankings.covers(self.runtime.diary.whole_since(), first):
+            return None
+        return super()._downloads(first, users)
 
     def h_account_sign_out(self, request: ServerRequest, account: Account, args: Sequence[str]) -> ServerResponse:
         answer = super().h_account_sign_out(request, account, args)
@@ -168,7 +174,9 @@ def _build(
         app_backups_mode="off" if backups is None else "open" if config.app_backups.enabled else "closed",
         app_backup_limits=limits_of(config.app_backups),
         telemetry=telemetry,
-        telemetry_settings=settings_of(config.telemetry, messages=messages is not None, activity=runtime.diary.on)
+        telemetry_settings=settings_of(
+            config.telemetry, messages=messages is not None, activity_days=runtime.diary.kept_days
+        )
         if telemetry is not None
         else None,
         ranking_titles=rankings.titles(LANGUAGES, translator),

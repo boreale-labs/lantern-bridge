@@ -158,7 +158,10 @@ def people(app) -> None:  # type: ignore[no-untyped-def]
     fleet(app)
     downloads(app)
     lantern.telemetry.store.keep_rankings(None)  # those of the first look at the library, before anybody agreed
-    lantern.rankings()
+    today = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    now, lantern.telemetry.now = lantern.telemetry.now, lambda: today - timedelta(days=today.weekday())
+    lantern.rankings()  # as on Monday, when the activity holds the four weeks
+    lantern.telemetry.now = now
     for user, device, text in (
         ("mia", TEXTS["kids_room"], "Can I have Tidepool Racers on my console too?"),
         ("noah", "Travel Lite", "Kite Valley stops at the second level since its update."),

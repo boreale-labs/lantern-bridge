@@ -36,7 +36,7 @@ A gateway that presents a library which does not speak [Lantern](https://github.
 - 🗝️ **App backups** — the consoles' apps keep encrypted backups of their own settings and activity here. The bridge cannot read them; it shows who keeps how many, their size and their date.
 - 📊 **Telemetry, with their agreement** — a console can tell you its system, its games, its homebrew and its play time by week. Its app asks first, and the person sees, stops and erases what was sent. If they choose it, the bridge also keeps the history of what changed.
 - 📈 **Statistics** — how many consoles are on which system, model and app, which games and homebrew they have and how many are outdated, today and day by day, with a comparison, filters and a list to sort, the time played week by week, and what was downloaded here since a version came. Only the consoles whose user agreed are counted, and the counts name nobody.
-- 🏆 **Rankings, with their agreement** — the most played, rising and most installed games of the server, which the apps show to every account: an order alone, with no name and no number. You choose how many accounts a game needs, from 1.
+- 🏆 **Rankings, with their agreement** — the most played, rising, most installed and most downloaded games of the server, which the apps show to every account: an order alone, with no name and no number. You choose how many accounts a game needs, from 1.
 - 🖥️ **A small web interface** — status of the sources and of the hashing queue, devices to approve, live logs, configuration.
 - 📡 **Found on its own** — on the local network the bridge answers Lantern's discovery datagram (UDP 47115) and announces itself with DNS-SD (`_lantern._tcp`), so a console or a phone lists it without an address typed.
 - 🛡️ **Distrustful of its upstream** — it follows no URL outside the origin it was configured with, and caps what it reads.
@@ -406,7 +406,7 @@ history = true                                    # false: no history is offered
 history_days = 365                                # how long one is kept (90 to 730), 0 for no end
 rankings = true                                   # false: no list of the popular games, and those kept are erased
 rankings_accounts = 10                            # how many accounts a game needs to be in one (1 to 1000)
-rankings_kinds = ["most-played", "rising", "most-installed"]
+rankings_kinds = ["most-played", "rising", "most-installed", "most-downloaded"]
 rankings_without = []                             # title ids no list shows
 ```
 
@@ -426,11 +426,12 @@ rankings_without = []                             # title ids no list shows
 - *Write to these consoles*, on each page, takes its filters to a message (administrators only).
 - The managers and the administrators see the consoles, a read-only operator does not. There is no setting of its own: turning telemetry off stops the counting, and what was counted stays readable.
 
-**Rankings.** The apps can show every account which games are popular on this server: the most played over the last 4 weeks, those on the rise and the most installed. It is one more agreement (the `rankings` use of the telemetry), and only the people who gave it are counted, once each.
+**Rankings.** The apps can show every account which games are popular on this server: the most played over the last 4 weeks, those on the rise, the most installed and the most downloaded over the same weeks. It is one more agreement (the `rankings` use of the telemetry), and only the people who gave it are counted, once each.
 
 - A list gives an order: no app is told a name, a number of accounts or a time. A game needs 10 accounts to be in one, and a list needs at least 3 games. An account never gets a game its age limit hides.
 - *Settings › Rankings* changes the number: 1 (a household), 3 (friends), 5 (a group), 10 (a public server) or any other up to 1000. The lower it is, the easier it gets to guess who plays what, and with 1 or 2 anyone can; the page says so beside each choice.
 - The apps tell the number to each person before they agree. Lowering it asks everybody again, and who has not answered is not counted. Raising it asks nobody, and the lists are counted again at once.
+- The most downloaded games come from the accounts' activity, for the people who also agreed to the `downloads` use alone: the game, an update or a DLC counts, and nothing more is kept. The list needs 4 whole weeks, so `activity_days` has to be 29 or more. It is counted on a Monday; after an installation or a change it may come later than the others, and the page says when.
 - They are counted once a week, so that nobody can follow a person from one day to the next. Who stops, in the app or at `/account/telemetry`, leaves them at the next count.
 - *Statistics › Rankings* shows the managers and the administrators the lists as the apps get them, and an administrator removes a game from them there or puts it back.
 - It is on by default like the rest of the telemetry, and nothing is counted before people agree. `rankings = false` in `[telemetry]` erases the lists at once.

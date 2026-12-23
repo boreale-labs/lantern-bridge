@@ -555,25 +555,31 @@ source, sa première lecture et son premier jumelage. Ensuite :
   bridge ne tienne cette liste, ou après son effacement, il ne sait pas : la
   page le dit, jamais « aucun ». Avec `activity_days` à 0 ou les pages des
   comptes fermées, rien de cela n'est demandé ni lu.
-- **Classements.** Les apps peuvent montrer à tous les comptes trois listes de
-  jeux de ce serveur : les plus joués des 4 dernières semaines, ceux en hausse
-  et les plus installés. C'est un accord de plus, que l'app demande sur la
-  console : seules les personnes qui l'ont donné sont comptées, une fois
-  chacune. Une liste donne un ordre, jamais un nom, un nombre de comptes ni un
-  temps. Il faut 10 comptes pour qu'un jeu y entre, et au moins 3 jeux pour
-  faire une liste. *Réglages › Classements* accepte 1, 3, 5, 10 ou tout nombre
-  jusqu'à 1000. **Avec 1 ou 2, chacun peut deviner qui joue à quoi** : à
-  garder pour des personnes qui se connaissent. Les apps disent ce nombre à
-  chacun avant son accord. Si vous le baissez, l'accord est redemandé à tous,
-  et personne n'est compté avant d'avoir répondu ; si vous le montez, rien
-  n'est redemandé et les listes sont recalculées aussitôt. Sinon elles le sont
-  une fois par semaine, pour qu'on ne puisse suivre personne d'un jour à
-  l'autre ; qui arrête les quitte au calcul suivant. *Statistiques ›
-  Classements* montre les listes telles que les apps les reçoivent, et un
-  administrateur peut y retirer un jeu. C'est activé par défaut, mais rien
-  n'est compté avant l'accord des personnes. Dans `[telemetry]` : `rankings`,
+- **Classements.** Les apps peuvent montrer à tous les comptes quatre listes de
+  jeux de ce serveur : les plus joués des 4 dernières semaines, ceux en hausse,
+  les plus installés, et les plus téléchargés des 4 mêmes semaines. C'est un
+  accord de plus, que l'app demande sur la console : seules les personnes qui
+  l'ont donné sont comptées, une fois chacune. Une liste donne un ordre, jamais
+  un nom, un nombre de comptes ni un temps. Il faut 10 comptes pour qu'un jeu y
+  entre, et au moins 3 jeux pour faire une liste. *Réglages › Classements*
+  accepte 1, 3, 5, 10 ou tout nombre jusqu'à 1000. **Avec 1 ou 2, chacun peut
+  deviner qui joue à quoi** : à garder pour des personnes qui se connaissent.
+  Les apps disent ce nombre à chacun avant son accord. Si vous le baissez,
+  l'accord est redemandé à tous, et personne n'est compté avant d'avoir
+  répondu ; si vous le montez, rien n'est redemandé et les listes sont
+  recalculées aussitôt. Sinon elles le sont une fois par semaine, pour qu'on ne
+  puisse suivre personne d'un jour à l'autre ; qui arrête les quitte au calcul
+  suivant. *Statistiques › Classements* montre les listes telles que les apps
+  les reçoivent, et un administrateur peut y retirer un jeu. C'est activé par
+  défaut, mais rien n'est compté avant l'accord des personnes. Les jeux les plus
+  téléchargés sont lus dans l'*Activité* des comptes, seulement pour les
+  personnes qui ont aussi accepté que leurs téléchargements soient lus ; le jeu,
+  une mise à jour ou un DLC compte. Cette liste a besoin de 4 semaines
+  entières : gardez `activity_days` à 29 ou plus (30 par défaut). Elle est
+  calculée un lundi : après une installation ou un changement, elle peut donc
+  arriver après les autres ; la page dit quand. Dans `[telemetry]` : `rankings`,
   `rankings_accounts`, `rankings_kinds` (`most-played`, `rising`,
-  `most-installed`) et `rankings_without` (les jeux retirés).
+  `most-installed`, `most-downloaded`) et `rankings_without` (les jeux retirés).
 - **Écrire aux consoles de votre choix.** *Messages › Écrire aux consoles de
   votre choix* part des mêmes filtres, puis écrit aux comptes des consoles
   trouvées : celles dont le système est ancien, celles qui n'ont pas un jeu.

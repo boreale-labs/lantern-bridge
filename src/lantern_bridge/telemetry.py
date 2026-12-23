@@ -8,11 +8,11 @@ of its apps.
 
 The bridge makes these uses of telemetry: ``view``, the people who run it see a console's sheet, ``statistics``, it
 counts it with the others (fleet.py), and ``messages``, they choose by it whom to write to (targeting.py).
-``downloads`` adds to the last two what the console downloaded here, read from the account's activity (downloads.py),
-as long as the bridge keeps one. ``rankings`` counts its games in the lists every account sees (rankings.py). A use is
-announced only by the version that makes it. ``history``, a choice of its own,
-keeps what changed too (see console_history.py). The documents go to no log, and the file is not in the bridge's own
-backup: a restoration would bring back what somebody erased.
+``rankings`` counts its games in the lists every account sees (rankings.py). ``downloads`` adds to the last three what
+the console downloaded here, read from the account's activity (downloads.py), as long as the bridge keeps one. A use is
+announced only by the version that makes it. ``history``, a choice of its own, keeps what changed too (see
+console_history.py). The documents go to no log, and the file is not in the bridge's own backup: a restoration would
+bring back what somebody erased.
 """
 
 from __future__ import annotations
@@ -56,15 +56,15 @@ MODELS = {
 CUSTOM = {"atmosphere": "Atmosphère"}
 
 
-def settings_of(plan: TelemetryPlan, *, messages: bool, activity: bool) -> TelemetrySettings:
+def settings_of(plan: TelemetryPlan, *, messages: bool, activity_days: int) -> TelemetrySettings:
     """What the SDK holds to, and tells the apps. Off, no use is offered: what is kept can still be erased. `messages`:
-    whether this server has messages, without which nobody is chosen to be written to. `activity`: whether it keeps what
-    the devices download."""
-    kinds = given(plan)
+    whether this server has messages, without which nobody is chosen to be written to. `activity_days`: for how
+    many days it keeps what the devices download, 0 for not at all."""
+    kinds = given(plan, activity_days)
     more = {
         "messages": messages and plan.messages,
         "rankings": bool(kinds),
-        "downloads": activity,
+        "downloads": activity_days > 0,
         "history": plan.history,
     }
     uses = (*USES, *(use for use, on in more.items() if on)) if plan.enabled else ()

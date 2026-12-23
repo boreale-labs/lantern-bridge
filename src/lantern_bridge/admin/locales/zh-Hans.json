@@ -1749,7 +1749,7 @@
  "Few accounts are enough for a game to be in a list: others may guess that it is you.": "只需很少的账户，游戏就能上榜：其他人可能会猜到是您。",
  "Once you stop, your games leave the lists at the next count, within a week.": "停止后，您的游戏会在下次统计时（一周之内）从榜单中移除。",
  "Rankings": "排行榜",
- "The games people play and install the most on this server, as the apps show them to every account. Only the people who agreed to it are counted.": "此服务器上玩得最多和安装最多的游戏，与应用向每个账户显示的内容一致。只统计已同意的用户。",
+ "The games people play, install and download the most on this server, as the apps show them to every account. Only the people who agreed to it are counted.": "此服务器上玩得最多、安装最多和下载最多的游戏，与应用向每个账户显示的内容一致。只统计已同意的用户。",
  "The apps may show every account which games are popular on this server, counted from the people who agreed to it": "应用可以向每个账户显示此服务器上受欢迎的游戏，数据来自已同意的用户",
  "The lists give an order, never a name nor a number. They need the telemetry, and are counted once a week. Turned off, they go at once.": "榜单只显示顺序，不显示任何姓名或数字。榜单需要遥测数据，每周统计一次。关闭后会立即消失。",
  "See the rankings": "查看排行榜",
@@ -1796,5 +1796,12 @@
  "Stopped: your games leave the rankings at the next count, within a week.": "已停止：您的游戏会在下次统计时（一周之内）从排行榜中移除。",
  "Choose a number of accounts from 1 to 1000.": "请选择 1 到 1000 之间的账户数。",
  "Choose at least one ranking, or turn them off.": "请至少选择一个排行榜，或将其关闭。",
- "New: the apps can show everybody which games are the most played, rising and most installed here, counted from the people who agree. It is on, and a game needs 10 accounts to be in a list. If you want fewer, choose now: lowering the number later asks everybody again.": "新功能：应用可以向所有人显示这里玩得最多、上升中和安装最多的游戏，数据来自同意的用户。此功能已开启，游戏需要 10 个账户才能上榜。如果想要更低的数字，请现在选择：以后再调低会重新询问所有人。"
+ "New: the apps can show everybody which games are the most played, rising, most installed and most downloaded here, counted from the people who agree. It is on, and a game needs 10 accounts to be in a list. If you want fewer, choose now: lowering the number later asks everybody again.": "新功能：应用可以向所有人显示这里玩得最多、上升中、安装最多和下载最多的游戏，数据来自同意的用户。此功能已开启，游戏需要 10 个账户才能上榜。如果想要更低的数字，请现在选择：以后再调低会重新询问所有人。",
+ "Most downloaded": "下载最多",
+ "By how many accounts downloaded the game, an update or a DLC of it here. Only those that also agreed to have their downloads read count.": "按在这里下载过该游戏、其更新或 DLC 的账户数排序。只统计同时同意读取其下载记录的账户。",
+ "Not counted yet: this list needs 4 whole weeks of the accounts' activity. The next count that can have them is on {day}.": "尚未统计：此榜单需要完整 4 周的账户活动记录。下一次可能满足条件的统计日期是 {day}。",
+ "The most downloaded games have no list: the accounts' activity has to be kept for at least {days} days.": "没有下载最多的游戏榜单：账户活动记录必须至少保留 {days} 天。",
+ "The most downloaded games are counted from the accounts' activity, which has to be kept for at least {days} days, and only for the people who also agreed to have their downloads read.": "下载最多的游戏根据账户活动记录统计：记录必须至少保留 {days} 天，并且只统计同时同意读取其下载记录的用户。",
+ "If you also agreed to have your downloads read, they count in the list of the most downloaded games.": "如果您也同意读取您的下载记录，它们会计入“下载最多”榜单。",
+ "If you agreed to the rankings as well, your downloads also count in the list of the most downloaded games, which every account of this server sees: an order, never a name nor a number.": "如果您也同意了排行榜，您的下载还会计入“下载最多”榜单，此服务器的每个账户都能看到它：只显示顺序，不显示任何姓名或数字。"
 }

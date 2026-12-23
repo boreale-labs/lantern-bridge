@@ -43,6 +43,7 @@ from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, counter, flag
 from lantern_bridge.app_backups import app_names
 from lantern_bridge.fleet import KEEP_DAYS
 from lantern_bridge.messages import PER_PAGE, Desk, refusal, typed
+from lantern_bridge.rankings import DOWNLOADED
 from lantern_bridge.telemetry import SECTION_NAMES, own
 
 log = logging.getLogger("lantern_bridge.account")
@@ -620,7 +621,7 @@ def mount(app: FastAPI, space: Space) -> None:
         who, _, refused = await authed(request)
         if who is None:
             return refused or redirect("/login")
-        lines = space.activity(who[1])
+        lines, records = space.activity(who[1]), space.lantern.telemetry
         typed = request.query_params.get("p", "1")
         last = max(1, (len(lines) + _PAGE - 1) // _PAGE)
         number = min(last, max(1, int(typed))) if typed.isascii() and typed.isdigit() and len(typed) < 6 else 1
@@ -634,6 +635,9 @@ def mount(app: FastAPI, space: Space) -> None:
             last=last,
             on=space.runtime.diary.on,
             days=space.config.account_pages.activity_days,
+            ranks=records is not None
+            and "rankings" in records.settings.uses
+            and DOWNLOADED in records.settings.rankings,
             kinds=KINDS,
             parts=PARTS,
         )
@@ -707,6 +711,7 @@ def mount(app: FastAPI, space: Space) -> None:
             keeps=plan.enabled and plan.history,
             chooses=records is not None and "messages" in records.settings.uses,
             ranks=plan.rankings_accounts if records is not None and "rankings" in records.settings.uses else None,
+            ranks_downloads=records is not None and DOWNLOADED in records.settings.rankings,
             endless=any(h.days is None for h in histories.values()),
             words=SECTION_NAMES,
             downloads=any("downloads" in entry.uses for entry, _ in shared),

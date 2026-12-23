@@ -536,25 +536,31 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   wiste, weet hij het niet: de pagina zegt dat, nooit "geen". Met
   `activity_days` op 0 of gesloten accountpagina's wordt hier niets van gevraagd
   of gelezen.
-- **Ranglijsten.** De apps kunnen elk account drie lijsten met games van deze
-  server tonen: de meest gespeelde van de laatste 4 weken, de stijgende en de
-  meest geïnstalleerde. Daarvoor is nog een toestemming nodig, die de app op
-  de console vraagt: alleen wie die gaf, telt mee, elk één keer. Een lijst
-  geeft een volgorde, nooit een naam, een aantal accounts of een tijd. Een
-  game heeft 10 accounts nodig om erin te komen, en een lijst minstens 3
-  games. *Instellingen › Ranglijsten* neemt 1, 3, 5, 10 of elk getal tot 1000.
-  **Bij 1 of 2 kan iedereen raden wie wat speelt**: alleen voor mensen die
-  elkaar kennen. De apps noemen iedereen het aantal vóór de toestemming.
-  Verlaagt u het, dan wordt iedereen het opnieuw gevraagd en telt niemand mee
-  tot het antwoord; verhoogt u het, dan wordt niets gevraagd en worden de
-  lijsten meteen opnieuw geteld. Anders gebeurt dat één keer per week, zodat
-  niemand een persoon van dag tot dag kan volgen; wie stopt, verdwijnt bij de
-  volgende telling. *Statistieken › Ranglijsten* toont de lijsten zoals de
+- **Ranglijsten.** De apps kunnen elk account vier lijsten met games van deze
+  server tonen: de meest gespeelde van de laatste 4 weken, de stijgende, de
+  meest geïnstalleerde en de meest gedownloade van diezelfde 4 weken. Daarvoor
+  is nog een toestemming nodig, die de app op de console vraagt: alleen wie die
+  gaf, telt mee, elk één keer. Een lijst geeft een volgorde, nooit een naam, een
+  aantal accounts of een tijd. Een game heeft 10 accounts nodig om erin te
+  komen, en een lijst minstens 3 games. *Instellingen › Ranglijsten* neemt 1, 3,
+  5, 10 of elk getal tot 1000. **Bij 1 of 2 kan iedereen raden wie wat speelt**:
+  alleen voor mensen die elkaar kennen. De apps noemen iedereen het aantal vóór
+  de toestemming. Verlaagt u het, dan wordt iedereen het opnieuw gevraagd en
+  telt niemand mee tot het antwoord; verhoogt u het, dan wordt niets gevraagd en
+  worden de lijsten meteen opnieuw geteld. Anders gebeurt dat één keer per week,
+  zodat niemand een persoon van dag tot dag kan volgen; wie stopt, verdwijnt bij
+  de volgende telling. *Statistieken › Ranglijsten* toont de lijsten zoals de
   apps ze krijgen, en een beheerder kan daar een game verwijderen. Het staat
-  standaard aan, maar er wordt niets geteld voordat mensen instemmen. In
-  `[telemetry]`: `rankings`, `rankings_accounts`, `rankings_kinds`
-  (`most-played`, `rising`, `most-installed`) en `rankings_without` (de
-  verwijderde games).
+  standaard aan, maar er wordt niets geteld voordat mensen instemmen. De meest
+  gedownloade games worden gelezen uit de *Activiteit* van de accounts, alleen
+  voor mensen die er ook mee hebben ingestemd dat hun downloads worden gelezen;
+  de game, een update of een DLC telt mee. Deze lijst heeft 4 hele weken nodig:
+  houd `activity_days` op 29 of meer (standaard 30). Ze wordt op een maandag
+  geteld en kan dus na een nieuwe installatie of een wijziging later komen dan
+  de andere; de pagina zegt wanneer. In `[telemetry]`: `rankings`,
+  `rankings_accounts`, `rankings_kinds` (`most-played`, `rising`,
+  `most-installed`, `most-downloaded`) en `rankings_without` (de verwijderde
+  games).
 - **Schrijven aan consoles die u kiest.** *Berichten › Schrijven aan consoles
   die u kiest* gaat uit van dezelfde filters en schrijft dan aan de accounts
   van de gevonden consoles: die met een oud systeem, die zonder een bepaald

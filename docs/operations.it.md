@@ -541,24 +541,30 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   Prima che il bridge tenesse quell'elenco, o dopo che una persona l'ha
   cancellato, non lo sa: la pagina lo dice, mai «nessuna». Con `activity_days` a
   0 o le pagine degli account chiuse, nulla di tutto ciò viene chiesto né letto.
-- **Classifiche.** Le app possono mostrare a ogni account tre liste di giochi
-  di questo server: i più giocati delle ultime 4 settimane, quelli in crescita
-  e i più installati. È un consenso in più, che l'app chiede sulla console: è
-  contato solo chi l'ha dato, una volta ciascuno. Una lista dà un ordine, mai
-  un nome, un numero di account né un tempo. A un gioco servono 10 account per
-  entrarci, e a una lista almeno 3 giochi. *Impostazioni › Classifiche*
-  accetta 1, 3, 5, 10 o qualsiasi numero fino a 1000. **Con 1 o 2, chiunque
-  può indovinare chi gioca a cosa**: solo per persone che si conoscono. Le app
-  dicono il numero a ogni persona prima che accetti. Se lo abbassa, viene
-  richiesto di nuovo a tutti e nessuno conta finché non ha risposto; se lo
-  alza, non si chiede nulla e le liste sono ricalcolate subito. Altrimenti lo
-  sono una volta alla settimana, perché nessuno possa seguire una persona da
-  un giorno all'altro; chi interrompe ne esce al conteggio seguente.
-  *Statistiche › Classifiche* mostra le liste come le ricevono le app, e un
-  amministratore può rimuovervi un gioco. È attivo da subito, ma nulla è
-  contato prima che le persone accettino. In `[telemetry]`: `rankings`,
+- **Classifiche.** Le app possono mostrare a ogni account quattro liste di
+  giochi di questo server: i più giocati delle ultime 4 settimane, quelli in
+  crescita, i più installati e i più scaricati delle stesse 4 settimane. È un
+  consenso in più, che l'app chiede sulla console: è contato solo chi l'ha dato,
+  una volta ciascuno. Una lista dà un ordine, mai un nome, un numero di account
+  né un tempo. A un gioco servono 10 account per entrarci, e a una lista almeno
+  3 giochi. *Impostazioni › Classifiche* accetta 1, 3, 5, 10 o qualsiasi numero
+  fino a 1000. **Con 1 o 2, chiunque può indovinare chi gioca a cosa**: solo per
+  persone che si conoscono. Le app dicono il numero a ogni persona prima che
+  accetti. Se lo abbassa, viene richiesto di nuovo a tutti e nessuno conta
+  finché non ha risposto; se lo alza, non si chiede nulla e le liste sono
+  ricalcolate subito. Altrimenti lo sono una volta alla settimana, perché
+  nessuno possa seguire una persona da un giorno all'altro; chi interrompe ne
+  esce al conteggio seguente. *Statistiche › Classifiche* mostra le liste come
+  le ricevono le app, e un amministratore può rimuovervi un gioco. È attivo da
+  subito, ma nulla è contato prima che le persone accettino. I giochi più
+  scaricati sono letti dall'*Attività* degli account, solo per le persone che
+  hanno accettato anche la lettura dei loro download; contano il gioco, un
+  aggiornamento o un DLC. Questa lista ha bisogno di 4 settimane intere: lasci
+  `activity_days` a 29 o più (30 per impostazione predefinita). È calcolata di
+  lunedì, quindi dopo una nuova installazione o una modifica può arrivare più
+  tardi delle altre; la pagina dice quando. In `[telemetry]`: `rankings`,
   `rankings_accounts`, `rankings_kinds` (`most-played`, `rising`,
-  `most-installed`) e `rankings_without` (i giochi rimossi).
+  `most-installed`, `most-downloaded`) e `rankings_without` (i giochi rimossi).
 - **Scrivere alle console che sceglie.** *Messaggi › Scrivi alle console che
   sceglie* parte dagli stessi filtri, poi scrive agli account delle console
   trovate: quelle con un sistema vecchio, quelle senza un gioco. Si guardano
