@@ -113,10 +113,10 @@ def test_on_the_overview_and_the_state_say_a_newer_version_is_out(tmp_path: Path
     assert "update" not in state(runtime)  # not checked yet
     runtime.updates.check()
     page = client.get("/admin/").text
-    assert "A newer version is out" in page and f'href="{PAGE}v0.2.0"' in page and 'rel="noreferrer"' in page
+    assert "v0.2.0 is out" in page and f'href="{PAGE}v0.2.0"' in page and 'rel="noreferrer"' in page
     assert state(runtime)["update"] == {"available": True, "latest": "v0.2.0"}
     runtime.updates.current = "0.2.0"
-    assert "A newer version is out" not in client.get("/admin/").text
+    assert "is out" not in client.get("/admin/").text
 
 
 def test_the_settings_page_has_the_switch(tmp_path: Path) -> None:
