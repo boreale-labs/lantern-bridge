@@ -315,6 +315,18 @@ APP_BACKUP_LIMITS = {
 }
 
 
+@dataclass
+class GameRequestsPlan:
+    """The games people may ask for (see game_requests.py)."""
+
+    enabled: bool = True  # false: nobody can ask, and no page shows them; those kept wait, and go with their account
+    # Everything this version does not know, kept to be written back.
+    extra: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def table(self) -> dict[str, Any]:
+        return {**self.extra, "enabled": self.enabled}
+
+
 #: What a console may say of itself (Lantern spec § 5.10); the bridge asks for all of it unless told otherwise.
 TELEMETRY_SECTIONS = ("system", "apps", "homebrew", "play")
 #: How long a console's history may be kept, in days; 0 keeps it without an end.
@@ -440,6 +452,17 @@ def parse_app_backups(raw: object) -> AppBackups:
         raise ConfigError("`app_backups`: one backup fits in what a console keeps, and a console in its account")
     extra = {k: v for k, v in raw.items() if k != "enabled" and k not in APP_BACKUP_LIMITS}
     return AppBackups(enabled, **limits, extra=extra)
+
+
+def parse_requests(raw: object) -> GameRequestsPlan:
+    if raw is None:
+        return GameRequestsPlan()
+    if not isinstance(raw, dict):
+        raise ConfigError("`requests` must be a table")
+    enabled = raw.get("enabled", True)
+    if not isinstance(enabled, bool):
+        raise ConfigError("`requests.enabled` must be true or false")
+    return GameRequestsPlan(enabled, extra={k: v for k, v in raw.items() if k != "enabled"})
 
 
 def parse_telemetry(raw: object) -> TelemetryPlan:
@@ -586,6 +609,8 @@ class Config:
     account_pages: AccountPages = field(default_factory=AccountPages)
     messages: Messages = field(default_factory=Messages)
     app_backups: AppBackups = field(default_factory=AppBackups)
+    # What people may ask for.
+    requests: GameRequestsPlan = field(default_factory=GameRequestsPlan)
     telemetry: TelemetryPlan = field(default_factory=TelemetryPlan)
     # Sign-in through a trusted proxy or an OpenID Connect provider; None: the operators' passwords only.
     sign_in: SignIn | None = None
@@ -653,6 +678,7 @@ class Config:
         data["account_pages"] = self.account_pages.table()
         data["messages"] = self.messages.table()
         data["app_backups"] = self.app_backups.table()
+        data["requests"] = self.requests.table()
         data["telemetry"] = self.telemetry.table()
         if self.sign_in is not None:
             data["sign_in"] = deepcopy(self.sign_in.table)
@@ -976,6 +1002,7 @@ def _parse(data: dict[str, Any]) -> Config:
         "account_pages",
         "messages",
         "app_backups",
+        "requests",
         "telemetry",
         "sign_in",
         "webhook",
@@ -1048,6 +1075,7 @@ def _parse(data: dict[str, Any]) -> Config:
     account_pages = parse_account_pages(data.get("account_pages"))
     messages = parse_messages(data.get("messages"))
     app_backups = parse_app_backups(data.get("app_backups"))
+    requests = parse_requests(data.get("requests"))
     telemetry = parse_telemetry(data.get("telemetry"))
     sign_in = parse_sign_in(data.get("sign_in"), trusted_proxies)
     webhook = parse_webhook(data.get("webhook"))
@@ -1155,6 +1183,7 @@ def _parse(data: dict[str, Any]) -> Config:
         account_pages=account_pages,
         messages=messages,
         app_backups=app_backups,
+        requests=requests,
         telemetry=telemetry,
         sign_in=sign_in,
         update_check=update_check,

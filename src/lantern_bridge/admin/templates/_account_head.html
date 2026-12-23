@@ -1,6 +1,6 @@
 {# What the pages of one person share: `strip` (their tabs) and `heading`. `tab` says which one this is. #}
 {% macro heading() %}{{ account.name }}{% if account.state != "active" %} <span class="pill wait">{{ _("frozen") }}</span>{% endif %}{% endmacro %}
 {% macro strip() %}{% import "_parts.html" as parts with context %}{% set there = "/admin/accounts/" ~ account.name %}{% set talk = "/admin/messages/with/" ~ account.name %}
-{% set tabs = [(_("Consoles"), there, tab == "consoles", "")] + ([(_("Messages"), talk, tab == "messages", "")] if messages and can(talk) else []) + [(_("Access"), there ~ "/access", tab == "access", "")] %}
+{% set tabs = [(_("Consoles"), there, tab == "consoles", "")] + ([(_("Messages"), talk, tab == "messages", "")] if messages and can(talk) else []) + ([(_("Game requests"), there ~ "/requests", tab == "requests", "")] if asks_on else []) + [(_("Access"), there ~ "/access", tab == "access", "")] %}
 {{ parts.tabs(tabs, account.name) }}{% endmacro %}
 {% macro summary() %}<p class="lede">{% include "_account_words.html" %} · {% if last %}{{ _("last seen") }} {{ last | when }}{% else %}{{ _("not seen yet") }}{% endif %}</p>{% endmacro %}

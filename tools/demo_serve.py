@@ -35,6 +35,7 @@ from lantern.server.accounts import utc
 from lantern.server.activity import StoredActivity, new_activity_id
 from lantern.server.app_backups import new_backup_id
 from lantern.server.library import Account, make_package
+from lantern.server.title_requests import StoredRequest
 from lantern.uid import new_uid
 
 from lantern_bridge import composer, targeting
@@ -173,6 +174,28 @@ def people(app) -> None:  # type: ignore[no-untyped-def]
     chosen_message(app)
     message_views(app)
     rich_message(app)
+    wished(app)
+
+
+def wished(app) -> None:  # type: ignore[no-untyped-def]
+    """The games people ask for: made up, as the library's are. Two of them were answered."""
+    runtime, lantern, now = app.state.runtime, app.state.admin_pages.lantern, datetime.now(UTC)
+    runtime.asks.asked = None  # the journal of the demo has its own lines
+    for number, (name, days, *users) in enumerate(
+        (
+            ("Lighthouse Letters", 0.9, "noah", "mia"),
+            ("Marble Couriers", 3, "noah"),
+            ("Saltmarsh Detective 2", 5, "mia"),
+            ("Gale Riders", 20, "noah"),
+            ("Kite Valley", 30, "mia"),
+        )
+    ):
+        title = f"0100ABCD{240 + number:04X}0000" if name != "Kite Valley" else "0100ABCD00090000"
+        for user in users:
+            at = utc(now - timedelta(days=days, minutes=7 * users.index(user)))
+            runtime.requests.add(StoredRequest(f"demo{number}{user}", user, "switch", title, "open", at, name=name))
+    lantern.answer_request("demo3noah", "declined", "It is not sold any more.")
+    lantern.answer_request("demo4mia", "done")
 
 
 def snow() -> bytes:

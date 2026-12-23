@@ -473,9 +473,10 @@
     }
   };
   // Every block under `root` that follows the server; what is returned lets go of them, before they leave the page.
-  // A block is not changed under a click or a keyboard: what came meanwhile is shown when they leave. A heading the reader was
-  // taken to, or a button that only copies, holds nothing back.
-  const passive = (el) => el.matches("h2, [data-copy-text]");
+  // A block is not changed under a click or a keyboard: what came meanwhile is shown when they leave. A heading or a line
+  // the reader was taken to, or a button that only copies, holds nothing back; a box open in it does, wherever the keyboard is.
+  const passive = (el) => el.matches("h2, li[id], [data-copy-text]");
+  const boxed = (live) => live.querySelector(".askbox:popover-open") !== null;
   const put = (live, html) => {
     if (document.querySelector("dialog[open]")) return; // nor while a question about one of its buttons is open
     const asked = live.querySelectorAll(".pairing").length;
@@ -490,7 +491,7 @@
   const listen = (root) => [...root.querySelectorAll("[data-live]")].filter((live) => live.dataset.live.startsWith("/")).map((live) => {
     let later = null;
     live.addEventListener("focusout", () => setTimeout(() => { // a click has its answer first
-      if (later === null || live.contains(document.activeElement)) return;
+      if (later === null || live.contains(document.activeElement) || boxed(live)) return;
       const html = later;
       later = null;
       put(live, html);
@@ -498,10 +499,10 @@
     return follow(live.dataset.live, (html) => {
       if (document.hidden || html === live.dataset.html) return;
       const at = live.contains(document.activeElement) ? document.activeElement : null;
-      if (at && !passive(at)) { later = html; return; }
+      if ((at && !passive(at)) || boxed(live)) { later = html; return; }
       later = null;
       put(live, html);
-      const next = at && live.querySelector("[data-copy-text], [aria-current] h2[tabindex]");
+      const next = at && (at.matches("li") ? document.getElementById(at.id) : live.querySelector("[data-copy-text], [aria-current] h2[tabindex]"));
       if (next) next.focus({ preventScroll: true });
     });
   });
@@ -529,6 +530,16 @@
   if (menu && menu.hidePopover) {
     window.matchMedia("(min-width: 60rem)").addEventListener("change", (e) => { if (e.matches && menu.matches(":popover-open")) menu.hidePopover(); });
   }
+
+  // -- a box that answers a game request is a popover, which works without this: the keyboard stays in it ------
+  document.addEventListener("keydown", (e) => {
+    const box = e.key === "Tab" && document.querySelector(".askbox:popover-open");
+    if (!box) return;
+    const stops = [...box.querySelectorAll("a[href], button, textarea")], here = stops.indexOf(document.activeElement);
+    if (here > (e.shiftKey ? 0 : -1) && here < stops.length - (e.shiftKey ? 0 : 1)) return;
+    e.preventDefault();
+    stops[e.shiftKey ? stops.length - 1 : 0].focus();
+  });
 
   // -- "Add a source": each kind has its own fields ------------------------------------------------------
   const kind = document.querySelector("select[data-kind]");

@@ -35,6 +35,7 @@ from lantern_bridge.config import (
     parse_messages,
     parse_motd,
     parse_mqtt,
+    parse_requests,
     parse_telemetry,
     parse_webhook,
 )
@@ -368,6 +369,20 @@ GROUPS: tuple[tuple[str, tuple[Topic, ...]], ...] = (
                 ),
             ),
             Topic(
+                "requests",
+                "Game requests",
+                "requests",
+                "The games people may ask you for",
+                (
+                    Field(
+                        "requests",
+                        "Game requests",
+                        "requests.enabled",
+                        "People ask for a game from their Lantern app, and see your answer there.",
+                    ),
+                ),
+            ),
+            Topic(
                 "app-backups",
                 "App backups",
                 "archive",
@@ -656,6 +671,10 @@ def _messages(config: Config, f: Mapping[str, str]) -> None:
     )
 
 
+def _requests(config: Config, f: Mapping[str, str]) -> None:
+    config.requests = parse_requests({**config.requests.table(), "enabled": "requests" in f})
+
+
 def _app_backups(config: Config, f: Mapping[str, str]) -> None:
     limits = {k: number(f, f"app_backup_{k}", getattr(config.app_backups, k)) for k in APP_BACKUP_LIMITS}
     if limits["size_mib"] > limits["device_mib"]:
@@ -745,6 +764,7 @@ EDITS: dict[str, Callable[[Config, Mapping[str, str]], None]] = {
     "integrations": _integrations,
     "access": _access,
     "messages": _messages,
+    "requests": _requests,
     "app-backups": _app_backups,
     "telemetry": _telemetry,
     "rankings": _rankings,
@@ -778,6 +798,7 @@ def states(
         "operators": (n("{count} operator", "{count} operators", operators), ""),
         "sessions": (n("{count} open", "{count} open", sessions), ""),
         "messages": switch(config.messages.enabled),
+        "requests": switch(config.requests.enabled),
         "app-backups": switch(config.app_backups.enabled),
         "telemetry": switch(config.telemetry.enabled),
         "rankings": switch(config.telemetry.enabled and bool(rankings.given(config.telemetry, days))),

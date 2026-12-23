@@ -24,6 +24,7 @@ KINDS = {
     "source_down": ("Source down", "high", "warning"),
     "source_up": ("Source back", "default", "white_check_mark"),
     "message": ("New message", "default", "speech_balloon"),
+    "requested": ("New game request", "default", "video_game"),
     "message_answered": ("New answer", "default", "speech_balloon"),
     "message_missed": ("Message that did not leave", "default", "warning"),
     "update": ("Newer version out", "low", "package"),

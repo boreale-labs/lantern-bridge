@@ -35,7 +35,7 @@ _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
         (r"/admin/statistics/rankings/.+", "admin", False),
         # A manager's: who may use the bridge, and the consoles that do.
         (
-            r"/admin/(accounts|pair|pairings|devices|invitations|app-backups|news|telemetry|statistics)(/.*)?",
+            r"/admin/(accounts|pair|pairings|devices|invitations|app-backups|news|telemetry|statistics|requests)(/.*)?",
             "manager",
             False,
         ),

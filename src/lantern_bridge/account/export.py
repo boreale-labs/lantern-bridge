@@ -46,6 +46,8 @@ JOURNAL = (
     "message_sent",
     "message_answered",
     "paired",
+    "requested",
+    "request_answered",
     "revoked",
 )
 _BLOCK = 1 << 20

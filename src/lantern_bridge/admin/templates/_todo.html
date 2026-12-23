@@ -12,12 +12,12 @@
     <li class="{{ t.level }}{% if t.news %} new{% endif %}">
       {{ icon(t.level if t.level != "info" else t.icon or "info", 22) }}
       <div class="what">
-        <p dir="auto">{% if t.level in words %}<span class="sr">{{ words[t.level] }}: </span>{% endif %}{{ _(t.text, **t.fields) }}</p>
+        <p dir="auto" id="todo-{{ loop.index }}">{% if t.level in words %}<span class="sr">{{ words[t.level] }}: </span>{% endif %}{{ _(t.text, **t.fields) }}</p>
         {% if t.note or t.detail or t.at %}<p class="more" dir="auto">{% if t.note %}<span>{{ (_(t.note) | escape).format(code=code) }}</span>{% endif %}{% if t.detail %}<span class="said">{{ t.detail | truncate(160) }}</span>{% endif %}{% if t.at %}<span>{{ t.at | when }}</span>{% endif %}</p>{% endif %}
       </div>
       <div class="act">
         {% if t.scan and can("/admin/scan", "POST") %}<form method="post" action="/admin/scan"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="source" value="{{ t.scan }}"><button class="{{ main }}" name="action" value="scan">{{ _("Read again") }}</button></form>{% endif %}
-        {% if t.href and can(t.href) %}<a class="button {{ main }}" href="{{ t.href }}">{{ _(t.link) }}</a>{% endif %}
+        {% if t.href and can(t.href) %}<a class="button {{ main }}" href="{{ t.href }}" aria-describedby="todo-{{ loop.index }}">{{ _(t.link) }}</a>{% endif %}
         {% if t.news and can("/admin/news", "POST") %}<form method="post" action="/admin/news"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost" name="id" value="{{ t.news }}">{{ _("Got it") }}</button></form>{% endif %}
       </div>
     </li>

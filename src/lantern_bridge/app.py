@@ -150,6 +150,7 @@ def _build(
         open_messages(state_dir),
         backups,
         telemetry=telemetry,
+        requests=runtime.requests,
     )
     kept = config.messages
     messages = accounts.messages if kept.enabled else None
@@ -168,7 +169,7 @@ def _build(
         public=config.public,
         saves=runtime.saves,
         encrypted_saves=False,  # the AeroFoil keeps plain zip archives
-        requests=runtime.requests,
+        requests=runtime.asks,
         messages=messages,
         message_limits=MessageLimits(per_minute=kept.per_minute, per_day=kept.per_day, kept=kept.kept, days=kept.days),
         message_parts=dataclasses.replace(MessageParts() if kept.rich else MessageParts.none(), views=kept.views),
@@ -191,6 +192,9 @@ def _build(
     if messages is None and accounts.messages is not None:
         accounts.messages.untarget()  # nobody is chosen any more while they are off, and the SDK does not see them
     runtime.answer_request = lantern.answer_request
+    if runtime.asks is not None:  # who asks is told to the operators; for which game stays on the page of the requests
+        runtime.asks.changed = runtime.pulse.bump
+        runtime.asks.asked = lambda user: runtime.history.event("requested", user)
     if config.announce:
         runtime.announcer = Announcer(lantern, config.announce_port)
     runtime.push.translate = lambda lang, text: translator(lang)(text)  # a push speaks the language of its device
