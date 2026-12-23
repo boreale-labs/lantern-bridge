@@ -3,7 +3,11 @@
 // ONLY="menu|tabs" runs the tests whose name matches; PORT lets two runs share a machine.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer, request } from "node:http";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || "playwright");
 const PORT = process.env.PORT || "8765";
@@ -1468,6 +1472,86 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     await page.goto(`${lan}/admin/accounts/${name}`);
     await page.getByRole("link", { name: "Access", exact: true }).click();
     assert.equal(await page.getByRole("radio", { name: "Child" }).isChecked(), true);
+  });
+}
+
+// A bridge of its own, brand new: from the setup code to a console that is connected. It is read through a proxy that names
+// it as one that ends the TLS would: the guide shows the address of a console.
+for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 844 }]]) {
+  await test(`${label}: a new bridge, from the setup code to a connected console`, size, async (own) => {
+    const home = mkdtempSync(join(tmpdir(), "lantern-start-")), games = join(home, "games"), port = Number(PORT) + 1;
+    const proxy = createServer((asked, reply) => {
+      const headers = { ...asked.headers, host: "bridge.lan", "x-forwarded-proto": "https" };
+      const on = request({ port, host: "127.0.0.1", method: asked.method, path: asked.url, headers }, (got) => { reply.writeHead(got.statusCode, got.headers); got.pipe(reply); });
+      on.on("error", () => reply.destroy());
+      reply.on("close", () => on.destroy());
+      asked.pipe(on);
+    }).listen(port + 1, "127.0.0.1");
+    mkdirSync(games);
+    writeFileSync(join(games, "Frost Garden [0100ABCD00010000][v0].nsp"), "x".repeat(4096));
+    writeFileSync(join(home, "config.toml"), 'schema = 1\ntrusted_proxies = ["127.0.0.0/8"]\nannounce = false\natlas = false\nupdate_check = false\n');
+    const fresh = spawn(process.env.PYTHON || "python", ["-m", "lantern_bridge", "serve", "--port", String(port), "--config", join(home, "config.toml")], { stdio: ["ignore", "pipe", "pipe"] });
+    const context = await browser.newContext({ viewport: size });
+    try {
+      let said = "";
+      const code = await new Promise((resolve, reject) => {
+        const read = (chunk) => { said += chunk; const found = /setup code (\S+)/.exec(said); if (found && /running on/.test(said)) resolve(found[1]); };
+        fresh.stdout.on("data", read);
+        fresh.stderr.on("data", read);
+        fresh.on("exit", () => reject(new Error(`the new bridge stopped: ${said}`)));
+      });
+      const page = await context.newPage(), base = `http://127.0.0.1:${port + 1}`;
+      const step = () => page.locator("li[aria-current=step] h2").innerText();
+      await page.goto(`${base}/admin/`);
+      await page.getByLabel("Setup code").fill("WRONG");
+      await page.getByLabel("Your name").fill("Sam");
+      await page.getByLabel("Password").fill(PASSWORD);
+      await page.getByRole("button", { name: "Create and continue" }).click();
+      await page.getByText("That is not the setup code.").waitFor();
+      assert.equal(await page.getByLabel("Your name").inputValue(), "Sam");
+      assert.equal(await page.evaluate(() => document.activeElement.name), "code", "the focus is not on the wrong field");
+      await page.getByLabel("Setup code").fill(code.toLowerCase());
+      await page.getByLabel("Password").fill(PASSWORD);
+      await page.keyboard.press("Enter");
+      await page.waitForURL(/\/admin\/start$/); // signed in: no second password
+      const more = page.locator("details.more:not([open]) summary"); // closed when this machine shows folders of its own
+      if (await more.count()) await more.click();
+      const where = page.getByLabel("Folder, or address of the shop");
+      await where.fill(join(home, "gmaes"));
+      await page.getByRole("button", { name: "Add", exact: true }).click();
+      await page.getByText("Check the spelling.").waitFor();
+      assert.equal(await step(), "Choose where your games are");
+      assert.ok(await noSideScroll(page), "the first step scrolls sideways");
+      await where.fill(games);
+      await page.getByRole("button", { name: "Add", exact: true }).click();
+      await page.waitForURL(/m=added/);
+      await page.getByRole("heading", { name: "Connect a console" }).and(page.locator("[aria-current] h2")).waitFor({ timeout: 15000 });
+      await page.locator("svg.qr").waitFor();
+      assert.ok(await noSideScroll(page), "the last step scrolls sideways");
+      await page.getByRole("button", { name: "Copy" }).click(); // the focus stays on it: the request shows all the same
+      const asked = await page.request.post(`${base}/api/lantern/v1/pairing`, { data: { schema: 1, device: "Attic console", scopes: ["library"] } });
+      assert.ok(asked.ok(), `the pairing was refused: ${asked.status()}`);
+      await page.locator("article.pairing").waitFor({ timeout: 8000 });
+      assert.ok((await page.locator("[data-says]").textContent()).includes("Compare the code"), "a screen reader is told nothing");
+      assert.equal(await page.locator(".toast", { hasText: "waiting to pair" }).count(), 0, "a toast says it again");
+      // what is being typed is not taken away by another request, which shows once the field is left
+      await page.locator("article.pairing [name=user]").fill("sam");
+      await page.request.post(`${base}/api/lantern/v1/pairing`, { data: { schema: 1, device: "Second console", scopes: ["library"] } });
+      await page.waitForTimeout(2500);
+      assert.equal(await page.locator("article.pairing [name=user]").first().inputValue(), "sam");
+      assert.equal(await page.locator("article.pairing").count(), 1);
+      await page.locator("article.pairing button[value=approve]").first().click();
+      await page.getByText("All set.", { exact: true }).waitFor();
+      assert.ok(await page.getByRole("link", { name: "Another console asks to connect." }).isVisible());
+    } finally {
+      await context.close();
+      proxy.close();
+      proxy.closeAllConnections();
+      fresh.removeAllListeners("exit");
+      fresh.kill();
+      await new Promise((resolve) => { fresh.exitCode !== null ? resolve() : fresh.once("exit", resolve); setTimeout(resolve, 5000).unref(); });
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 }
 

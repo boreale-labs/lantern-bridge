@@ -65,6 +65,7 @@ from lantern_bridge import (
     console_history,
     effects,
     fleet,
+    folders,
     health,
     outbox,
     play_time,
@@ -161,6 +162,8 @@ _HEADERS = {
 }
 _USER_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.")
 _HOST = re.compile(r"[A-Za-z0-9._:\[\]-]{1,255}")
+#: The bridge's own site: where the guide sends for what it cannot do itself.
+_SITE = "https://bridge.lantern.boreale.dev/"
 #: The dot on the tab's icon, by how much it matters.
 _DOTS = {"bad": "#ff5a4f", "wait": "#ffc23d", "info": "#33bbff"}
 _STATIC = {
@@ -414,6 +417,7 @@ class Admin:
             20, 300.0
         )  # single sign-on attempts begun, per address: they take a place in a short table
         self.accounts = Limiter(30, 900.0)  # and per name, wide enough that a stranger cannot lock the real one out
+        self.folders = folders.Finder(runtime.state_dir)  # those the setup guide offers
         self.streams: dict[str, int] = {}  # open /admin/live streams, per session
         self.env = Environment(
             loader=PackageLoader("lantern_bridge.admin", "templates"), autoescape=select_autoescape(["html"])
@@ -623,6 +627,7 @@ class Admin:
             admin=self.reachable(request),
             _=translator(lang),
             account=self.space is not None and self.space.offered(request),
+            address=self.address(request),
         )
         return self.alone(html)
 
@@ -1036,11 +1041,25 @@ def mount(app: FastAPI, admin: Admin) -> None:
             response.delete_cookie(_THEME_COOKIE, path="/admin")
         return response
 
+    def setup_page(
+        request: Request, typed: Mapping[str, str] | None = None, status: int = 200, wrong: str = "", error: str = ""
+    ) -> Response:
+        """`wrong`: the field the `error` is about; none for an error about the whole form."""
+        return admin.page(
+            request,
+            "setup.html",
+            status=status,
+            typed=typed or {},
+            wrong=wrong,
+            error=admin.tr(request)(error) if error else None,
+            container=folders.in_container(),
+        )
+
     @router.get("/setup")
     async def setup_form(request: Request) -> Response:
         if admin.store.setup_code() is None:
             return redirect("/login", request)
-        return admin.page(request, "setup.html", error=None)
+        return setup_page(request)
 
     @router.post("/setup")
     async def setup_post(request: Request) -> Response:
@@ -1049,20 +1068,27 @@ def mount(app: FastAPI, admin: Admin) -> None:
         fields = await admin.form(request)
         key = admin.client(request)
         if wait := admin.attempts.wait(key):
-            return admin.page(
-                request,
-                "setup.html",
-                status=429,
-                error=admin.tr(request)("Too many tries: wait {wait} s.", wait=f"{wait:.0f}"),
-            )
-        error = admin.store.create(fields.get("code", ""), fields.get("name", ""), fields.get("password", ""))
-        if error is not None:
-            admin.attempts.record(key)
-            return admin.page(request, "setup.html", status=400, error=error)
-        log.info("administrator %s created", fields["name"].strip())
-        return redirect("/login", request)
+            text = admin.tr(request)("Too many tries: wait {wait} s.", wait=f"{wait:.0f}")
+            return setup_page(request, fields, 429, error=text)
+        found = admin.store.create(fields.get("code", ""), fields.get("name", ""), fields.get("password", ""))
+        if found is not None:
+            wrong, error = found
+            if wrong == "code":  # the only field worth guessing
+                admin.attempts.record(key)
+            return setup_page(request, fields, 400, wrong, error)
+        name = fields["name"].strip()
+        log.info("administrator %s created", name)
+        if admin.sign_in is not None and not admin.sign_in.local:  # a password opens nothing here
+            return redirect("/login", request)
+        token, _ = admin.store.login(name, "owner", address=key, agent=request.headers.get("user-agent", ""))
+        ahead = after_sign_in(request)
+        response = redirect("/start" if ahead == "/" else ahead, request, token)
+        response.delete_cookie(_PAIR_COOKIE, path="/admin")
+        return response
 
-    def login_page(request: Request, status: int = 200, error: str | None = None, note: str | None = None) -> Response:
+    def login_page(
+        request: Request, status: int = 200, error: str | None = None, note: str | None = None, name: str = ""
+    ) -> Response:
         config = admin.sign_in
         return admin.page(
             request,
@@ -1070,6 +1096,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             status=status,
             error=error,
             note=note,
+            typed=name[:64],
             pairing=bool(pair_code(request.cookies.get(_PAIR_COOKIE))),
             local=config is None or config.local,
             oidc=admin.oidc is not None,
@@ -1077,9 +1104,10 @@ def mount(app: FastAPI, admin: Admin) -> None:
         )
 
     def after_sign_in(request: Request) -> str:
-        """The page a sign-in leads to: the device whose QR code brought the operator here, else the overview."""
+        """The page a sign-in leads to: the device whose QR code brought the operator here, the setup guide when they
+        asked for it (over the address it told them to open), else the overview."""
         code = pair_code(request.cookies.get(_PAIR_COOKIE))
-        return f"/pair?code={code}" if code else "/"
+        return f"/pair?code={code}" if code else "/start" if request.query_params.get("to") == "start" else "/"
 
     def signed_in(request: Request, token: str) -> Response:
         """A page that leads to the overview, not a redirect: a session cookie is strict, and a redirect that follows
@@ -1188,7 +1216,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         key = admin.client(request)
         who = "name:" + fields.get("name", "").strip().lower()
         if wait := max(admin.attempts.wait(key), admin.accounts.wait(who)):
-            return login_page(request, 429, admin.tr(request)("Too many tries: wait {wait} s.", wait=f"{wait:.0f}"))
+            text = admin.tr(request)("Too many tries: wait {wait} s.", wait=f"{wait:.0f}")
+            return login_page(request, 429, text, name=fields.get("name", ""))
         role = admin.store.identify(fields.get("name", ""), fields.get("password", ""))
         if role is None:
             admin.attempts.record(key)
@@ -1197,7 +1226,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             if max(admin.attempts.wait(key), admin.accounts.wait(who)):  # this very failure shut the door
                 log.warning("sign-ins are blocked for a while (from %s)", key)
                 admin.runtime.history.event("signin_blocked", detail="too many wrong passwords")
-            return login_page(request, 401, admin.tr(request)("Wrong name or password."))
+            text = admin.tr(request)("Wrong name or password.")
+            return login_page(request, 401, text, name=fields.get("name", ""))
         token, _ = admin.store.login(
             fields["name"].strip(), role, address=key, agent=request.headers.get("user-agent", "")
         )
@@ -1487,7 +1517,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         else:
             log.info("a new pass was requested from the pages")
         admin.runtime.wake()
-        return redirect("/?m=" + ("queued" if fields.get("action") == "rehash" else "scan"), request)
+        there = "/start" if fields.get("back") == "start" else "/"
+        return redirect(f"{there}?m=" + ("queued" if fields.get("action") == "rehash" else "scan"), request)
 
     def cheats_of(catalog: Catalog) -> dict[str, int]:
         """How many cheat sets each title of the library has (the sets of titles it does not list are left out)."""
@@ -2398,15 +2429,16 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if refused is not None or session is None:
             return refused or redirect("/login", request)
         t = admin.tr(request)
+        there = "/start" if fields.get("back") == "start" else "/pairings"
         desk, accounts = admin.lantern.desk, admin.lantern.accounts
         entry = desk.by_id(pairing_id) if desk is not None else None  # only one that waits: not expired, not answered
         if desk is None or accounts is None or entry is None:
-            return redirect("/pairings?m=gone", request)
+            return redirect(f"{there}?m=gone", request)
         if fields.get("decision") == "refuse":
             desk.refuse(entry)
             log.info("pairing of %s refused", entry.device)
             admin.runtime.history.event("pairing_refused", detail=entry.device[:64], actor=session.name)
-            return redirect("/pairings?m=refused", request)
+            return redirect(f"{there}?m=refused", request)
         if fields.get("decision") != "approve":
             return pairings_page(request, session, 400)
         name = fields.get("user", "").strip()
@@ -2425,7 +2457,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         granted = desk.approve(entry, user.name)
         log.info("pairing of %s approved for %s: %s", entry.device, user.name, ", ".join(granted) or "no scope")
         admin.runtime.history.event("paired", user.name, entry.device[:64], actor=session.name)
-        return redirect("/pairings?m=paired", request)
+        return redirect(f"{there}?m=paired", request)
 
     def last_used(device: Device) -> datetime | None:
         """The last time a device came, from what its token says and from what the bridge saw since it started."""
@@ -2922,6 +2954,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         error: str | None = None,
         draft: dict[str, str] | None = None,
     ) -> Response:
+        if draft and draft.get("back") == "start":  # the form of the setup guide: what is wrong is said there
+            return start_view(request, session, status, tested=tested, error=error, draft=draft)
         t = admin.tr(request)
         blocks = {"certificates": "_certificates.html", "state": "_sources.html"}
         file, broken = written()
@@ -2964,13 +2998,17 @@ def mount(app: FastAPI, admin: Admin) -> None:
         )
 
     async def change(
-        request: Request, edit: Any, done: str, topic: str | None = None, *, back: str = "sources"
+        request: Request, edit: Any, done: str, topic: str | None = None, *, back: str = "sources", check: Any = None
     ) -> Response:
         """Applies `edit(config, fields)` to the settings file and answers with the page the form is on (or with what
-        is wrong, there too): a `topic` of the settings, or one of the pages a form names in `back`."""
+        is wrong, there too): a `topic` of the settings, or one of the pages a form names in `back`. `check`: what to
+        say, in the reader's language, of a source that cannot be read; nothing is then written."""
         session, fields, refused = await authed(request)
         if refused is not None or session is None:
             return refused or redirect("/login", request)
+        if check is not None and (wrong := await check(fields, admin.tr(request))) is not None:
+            typed = {k: v for k, v in fields.items() if k != "csrf"}
+            return await asyncio.to_thread(sources_view, request, session, 400, error=wrong, draft=typed)
         try:
             config = admin.file()
             if (text := edit(config, fields)) is not None:
@@ -3054,36 +3092,70 @@ def mount(app: FastAPI, admin: Admin) -> None:
         current.read_now(source.id)
         return redirect(f"/sources?m=certificate_{action}", request)
 
+    def start_view(
+        request: Request,
+        session: Session | None,
+        status: int = 200,
+        *,
+        tested: dict[str, Any] | None = None,
+        error: str | None = None,
+        draft: dict[str, str] | None = None,
+    ) -> Response:
+        """The setup guide: one step open at a time, the others in a line. It follows the bridge by itself."""
+        t, runtime = admin.tr(request), admin.runtime
+        done = _DONE.get(request.query_params.get("m", ""))
+        desk, accounts = admin.lantern.desk, admin.lantern.accounts
+        file, broken = written()
+        state = admin.state()
+        stats = runtime.stats
+        found = attention.guide(
+            state,
+            paired=len(accounts.devices()) if accounts is not None else 0,
+            saved=bool(file.sources),
+            held=admin.restart_needed(),
+            public=admin.config.public,
+            ignored=sum(map(len, stats.ignored.values())) + sum(map(len, stats.left_out.values())),
+        )
+        # A source that gives nothing can be told again: the first step opens on it, and the answer takes its place.
+        if found.step == 2 and file.sources and (draft or request.query_params.get("change")):
+            found = dataclasses.replace(found, step=1)
+            draft = draft or told_again(file.sources[-1])
+        fragment = bool(request.query_params.get("fragment"))
+        address = admin.address(request)
+        return admin.page(
+            request,
+            "_start.html" if fragment else "start.html",
+            session,
+            status=500 if broken else status,
+            active="overview",
+            guide=found,
+            said=attention.READING[found.reading],
+            state=state,
+            saved=[x.id for x in file.sources],
+            offered=admin.folders() if found.step == 1 else [],
+            container=folders.in_container(),
+            uid=os.getuid() if hasattr(os, "getuid") else None,
+            waiting=desk.waiting() if desk is not None and found.step in (0, 3) else [],
+            users=[u.name for u in accounts.users()] if accounts is not None else [],
+            address=address,
+            secure=admin.secure(request),
+            code=qr.draw(f"{address}/") if address.startswith("https://") else None,
+            help=f"{_SITE}{'' if admin.lang(request) == 'en' else admin.lang(request).lower() + '/'}start/#https",
+            message=t(done) if done else None,
+            error=broken,
+            wrong=error,
+            tested=tested,
+            prefill=draft or {},
+            moved=bool(done or tested or error or draft),  # the page answers a gesture: the reader is taken to the step
+        )
+
     @router.get("/start")
     async def start(request: Request) -> Response:
         session, _, refused = await authed(request)
         if refused is not None:
-            return refused
-        t = admin.tr(request)
-        done = _DONE.get(request.query_params.get("m", ""))
-        accounts = admin.lantern.accounts
-        try:
-            file = admin.file()
-        except ConfigError:
-            file = admin.config
-        steps = attention.guide(
-            admin.runtime,
-            admin.state(),
-            paired=len(accounts.devices()) if accounts is not None else 0,
-            uid=admin.config.uid,
-            saved=[x.id for x in file.sources],
-            restart=admin.restart_needed(),
-        )
-        return admin.page(
-            request,
-            "_start.html" if request.query_params.get("fragment") else "start.html",
-            session,
-            active="overview",
-            steps=steps,
-            finished=all(step["done"] for step in steps),
-            sources=file.sources,
-            message=t(done) if done else None,
-        )
+            unsigned = refused.status_code == 303 and admin.store.configured  # a role too low gets its own page
+            return redirect("/login?to=start", request) if unsigned else refused
+        return await asyncio.to_thread(start_view, request, session)
 
     @router.get("/config")
     async def config_page(request: Request) -> Response:
@@ -3278,13 +3350,66 @@ def mount(app: FastAPI, admin: Admin) -> None:
         built: Source = cls(id=sid, url=where, user=user, password_env=env, hauth_env=hauth)
         return built
 
+    def told_again(source: Source) -> dict[str, str]:
+        """The fields of the add form for a source that is there, to tell it again; `replace` names it."""
+        return {
+            "kind": kind_of(source),
+            "where": str(getattr(source, "path", None) or getattr(source, "url", "")),
+            "user": getattr(source, "user", None) or "",
+            "password_env": getattr(source, "password_env", None) or "",
+            "hauth_env": getattr(source, "hauth_env", None) or "",
+            "token_env": getattr(source, "token_env", None) or "",
+            "replace": source.id,
+        }
+
     @router.post("/config/sources")
     async def config_add(request: Request) -> Response:
         def edit(config: Config, f: dict[str, str]) -> str | None:
+            if f.get("back") == "start" and f.get("replace"):  # told again: the source that gave nothing leaves
+                config.sources[:] = [x for x in config.sources if x.id != f["replace"]]
+            if not f.get("id", "").strip():
+                f = {**f, "id": folders.name_for(f.get("where", ""), (x.id for x in config.sources))}
             config.sources.append(build(f))
             return None
 
-        return await change(request, edit, "added")
+        return await change(request, edit, "added", check=unreadable)
+
+    async def unreadable(f: dict[str, str], t: Any) -> str | None:
+        """What to say of a source the form describes and the bridge cannot read, before it is saved. A folder is
+        always looked at. A shop is asked for its files by the guide only (elsewhere, one may add a shop that is off),
+        and its certificate or its version is settled once it is a source."""
+        try:
+            source = build({**f, "id": f.get("id", "").strip() or "new"})
+        except ConfigError:
+            return None  # `change` says what is wrong with it
+        if isinstance(source, FolderSource):
+            if not source.path.is_dir():
+                told = t("The bridge cannot find {folder}. Check the spelling.", folder=source.path)
+                return f"{told} {t('In a container, give the path it has inside.')}" if folders.in_container() else told
+            ok, _ = await probe_source(source, t)
+            return None if ok else t("The bridge is not allowed to open {folder}.", folder=source.path)
+        if f.get("back") != "start":
+            return None
+
+        def ask() -> str | None:
+            from lantern_bridge.sources.tinfoil import CertificateBlocked, Outdated, UpstreamError
+
+            shop = admin.runtime.open_shop(source, Guard())
+            try:
+                next(iter(shop.listing()), None)
+            except (CertificateBlocked, Outdated):
+                return None
+            except UpstreamError as error:
+                told = t(
+                    "The bridge could not read {address}. Check the address, and that the server is on.",
+                    address=source.location,
+                )
+                return told if "cannot be reached" in str(error) else f"{told} ({error})"
+            finally:
+                shop.close()
+            return None
+
+        return await asyncio.to_thread(ask)
 
     @router.post("/config/sources/probe")
     async def config_probe(request: Request) -> Response:

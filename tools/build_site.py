@@ -249,6 +249,41 @@ kind = "folder"
 path = "/games"
 """
 
+# An HTTPS address, for the consoles: a certificate of one's own and Caddy in front of the bridge. The certificate is made
+# once, for ten years, because a console remembers its key: `tls internal`, which makes a new key every few hours, would
+# have each of them ask again. ADDRESS is what the page's field replaces (site/assets/config.js).
+ADDRESS = "192.168.1.10"
+HTTPS_MAKE = f"""mkdir certs
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 \\
+  -nodes -days 3650 -keyout certs/key.pem -out certs/cert.pem \\
+  -subj "/CN={ADDRESS}" -addext "subjectAltName=IP:{ADDRESS}"
+sudo cp certs/cert.pem config/
+"""
+HTTPS_CADDY = f"""{{
+	default_sni {ADDRESS}
+}}
+
+https://{ADDRESS} {{
+	tls /certs/cert.pem /certs/key.pem
+	reverse_proxy lantern-bridge:8080
+}}
+"""
+HTTPS_COMPOSE = """  https:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./certs:/certs:ro
+"""
+HTTPS_CONFIG = """trusted_proxies = ["172.16.0.0/12"]
+tls_certificate = "/config/cert.pem"
+"""
+HTTPS_RUN = """docker compose up -d
+docker compose restart
+"""
+
 
 def compat(catalog: dict) -> str:
     """The sources against what they give, as a table: a tick and, for a screen reader, the word."""
@@ -301,6 +336,11 @@ def start_values(catalog: dict, root: str) -> dict:
         "shops": shops(catalog),
         "compose": html.escape(COMPOSE, quote=False),
         "config": html.escape(CONFIG, quote=False),
+        "https_make": html.escape(HTTPS_MAKE, quote=False),
+        "https_caddy": HTTPS_CADDY,
+        "https_compose": HTTPS_COMPOSE,
+        "https_config": HTTPS_CONFIG,
+        "https_run": HTTPS_RUN,
         "compat": compat(catalog),
         "questions": questions(catalog, START_QUESTIONS),
         "scripts": script(root, "count")

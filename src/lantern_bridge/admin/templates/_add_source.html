@@ -1,22 +1,23 @@
-{% set prefill = prefill | default({}) %}<form method="post" action="/admin/config/sources" class="card" id="add">
+{% set prefill = prefill | default({}) %}<form method="post" action="/admin/config/sources" class="{{ 'bare' if guided else 'card' }}" id="add">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   {% if back or prefill.back %}<input type="hidden" name="back" value="{{ back or prefill.back }}">{% endif %}
-  <h2>{{ _("Add a source") }}</h2>
+  {% if guided and prefill.replace %}<input type="hidden" name="replace" value="{{ prefill.replace }}">{% endif %}
+  {% if not guided %}<h2>{{ _("Add a source") }}</h2>{% endif %}
   <div class="form-grid">
     <label>{{ _("Kind") }} <select name="kind" data-kind>
-      <option value="folder"{% if prefill.kind == "folder" %} selected{% endif %}>{{ _("folder: a folder of games on this machine") }}</option>
-      <option value="tinfoil"{% if prefill.kind == "tinfoil" %} selected{% endif %}>{{ _("tinfoil: any Tinfoil shop") }}</option>
+      <option value="folder"{% if prefill.kind == "folder" %} selected{% endif %}>{{ _("A folder on this machine") }}</option>
+      <option value="tinfoil"{% if prefill.kind == "tinfoil" %} selected{% endif %}>{{ _("A Tinfoil shop") }}</option>
       <option value="ownfoil"{% if prefill.kind == "ownfoil" %} selected{% endif %}>Ownfoil</option>
       <option value="aerofoil"{% if prefill.kind == "aerofoil" %} selected{% endif %}>AeroFoil</option>
       <option value="romm"{% if prefill.kind == "romm" %} selected{% endif %}>RomM</option></select></label>
-    <label>{{ _("Name (letters, digits, - and _)") }} <input name="id" value="{{ prefill.id }}" maxlength="32" required pattern="[A-Za-z0-9_-]+"></label>
     <label>{{ _("Folder, or address of the shop") }} <input name="where" value="{{ prefill.where }}" maxlength="500" required placeholder="/games" data-ph-folder="/games" data-ph-shop="http://shop:8465/" data-ph-romm="http://romm:8080/"></label>
+    <label>{{ _("Name (optional: letters, digits, - and _)") }} <input name="id" value="{{ prefill.id }}" maxlength="32" pattern="[A-Za-z0-9_-]+"></label>
     <label data-only="tinfoil ownfoil aerofoil">{{ _("Shop user (optional)") }} <input name="user" value="{{ prefill.user }}" maxlength="128"></label>
     <label data-only="tinfoil ownfoil aerofoil">{{ _("Variable holding its password") }} <input name="password_env" value="{{ prefill.password_env }}" maxlength="128" pattern="[A-Za-z_][A-Za-z0-9_]*"></label>
     <label data-only="tinfoil ownfoil aerofoil">{{ _("Variable holding its host check (optional)") }} <input name="hauth_env" value="{{ prefill.hauth_env }}" maxlength="128" pattern="[A-Za-z_][A-Za-z0-9_]*"></label>
     <label data-only="romm">{{ _("Variable holding its token") }} <input name="token_env" value="{{ prefill.token_env }}" maxlength="128" pattern="[A-Za-z_][A-Za-z0-9_]*" placeholder="ROMM_TOKEN"></label>
   </div>
-  <p data-only="folder"><label class="check"><input type="checkbox" name="writable"{% if prefill.writable %} checked{% endif %}> {{ _("Allow this bridge to delete and compress files in this folder") }}</label><br><span class="dim small">{{ _("Off by default: the bridge then never writes in the folder, and a read-only volume is fine. On, the volume must be mounted for writing.") }}</span></p>
+  {% if not guided %}<p data-only="folder"><label class="check"><input type="checkbox" name="writable"{% if prefill.writable %} checked{% endif %}> {{ _("Allow this bridge to delete and compress files in this folder") }}</label><br><span class="dim small">{{ _("Off by default: the bridge then never writes in the folder, and a read-only volume is fine. On, the volume must be mounted for writing.") }}</span></p>{% endif %}
   <p class="dim" data-only="tinfoil ownfoil aerofoil">{{ _("A password is never typed here: name the environment variable of the bridge that holds it.") }}<br>{{ _("Only for a shop served over HTTPS that checks its host (the Hauth of Tinfoil): the variable holds that value.") }}</p>
   <p class="dim" data-only="romm">{{ _("A token is never typed here: name the environment variable of the bridge that holds it. Create it in RomM with two rights and no more: roms.read and platforms.read.") }}<br>{{ _("If this machine can mount RomM's library read-only, add its roms/switch as a folder instead: the bridge then reads the files on the disk.") }}</p>
   <p data-only="romm"><label class="check"><input type="checkbox" name="sheets_only"{% if prefill.sheets_only %} checked{% endif %}> {{ _("Take only the sheets and the covers") }}</label><br><span class="dim small">{{ _("For a RomM whose folder is already a source: the files are read on the disk, and what you chose in RomM (name, text, cover, age) is shown with them.") }}</span></p>
