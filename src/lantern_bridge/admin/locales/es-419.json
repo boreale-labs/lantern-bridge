@@ -5,7 +5,7 @@
  "Nothing here yet: add a source, then let the bridge scan and hash it.": "Todavía no hay nada: agrega una fuente y deje que el puente la analice y calcule sus hashes.",
  "Add a source": "Agregar una fuente",
  "Add": "Agregar",
- "Source added.": "Fuente agregida.",
+ "Source added.": "Fuente agregada.",
  "The settings as one file, to keep or to give to another bridge. It holds no password (a source only names the variable that does) and the bridge keeps its own identity when a file is imported.": "La configuración en un solo archivo, para guardarlo o pasárselo a otro bridge. No incluye ninguna contraseña (una fuente solo indica el nombre de la variable que la contiene) y el bridge conserva su propia identidad cuando se importa un archivo.",
  "Export the settings": "Exportar la configuración",
  "This file would change:": "Este archivo cambiaría lo siguiente:",
