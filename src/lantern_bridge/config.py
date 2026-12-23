@@ -320,7 +320,7 @@ TELEMETRY_SECTIONS = ("system", "apps", "homebrew", "play")
 #: How long a console's history may be kept, in days; 0 keeps it without an end.
 HISTORY_DAYS = (90, 730)
 #: The rankings of games (rankings.py), and how many accounts a game may be asked to have before it is in one.
-RANKINGS = ("most-played", "rising", "most-installed")
+RANKINGS = ("most-played", "rising", "most-installed", "most-downloaded")
 RANKING_ACCOUNTS = (1, 1000)
 
 

@@ -2849,7 +2849,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "histories_kept": (len(kept), sum(kept)),
             }
         elif key == "rankings":
-            extra = {"levels": settings.LEVELS, "ranked": ranked_accounts()}
+            extra = {"levels": settings.LEVELS, "ranked": ranked_accounts(), "activity_days": rankings.ACTIVITY_DAYS}
         elif key == "atlas":
             extra = {"atlas_info": admin.runtime.atlas, "images_info": admin.runtime.atlas_images}
         elif key == "integrations":
@@ -5082,8 +5082,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         today = datetime.now(UTC).date()
         shelf = telemetry.Shelf(admin.runtime.projection)
         found = (
-            rankings.board(records, admin.lantern.rankings(), today)
-            if records is not None and on and rankings.given(plan)
+            rankings.board(records, admin.lantern.rankings(), today, admin.runtime.diary.whole_since())
+            if records is not None and on and rankings.USE in records.settings.uses
             else None
         )
         catalog = admin.runtime.browser.catalog()
@@ -5099,6 +5099,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
             view=fleet.View(today, today),
             plan=plan,
             board=found,
+            unkept=rankings.DOWNLOADED in plan.rankings_kinds
+            and admin.runtime.diary.kept_days < rankings.ACTIVITY_DAYS,
+            activity_days=rankings.ACTIVITY_DAYS,
             titles=catalog.titles,
             icons=icons_of(ranked),
             title=shelf.title,

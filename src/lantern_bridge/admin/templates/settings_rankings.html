@@ -10,8 +10,8 @@
     {% set name = "telemetry_rankings_kinds" %}
     <fieldset data-some class="setting ticks-of" id="f-{{ name }}"{% if wrong and wrong[0] == name %} aria-describedby="e-{{ name }}"{% endif %}>
       <legend>{{ _(fields[name].label) }}</legend>
-      <div class="ticks">{% for kind, label in (("most-played", _("Most played")), ("rising", _("Rising")), ("most-installed", _("Most installed"))) %}<label class="check"><input type="checkbox" name="telemetry_ranking_{{ kind }}"{% if ((("telemetry_ranking_" ~ kind) in typed) if typed is not none else (kind in plan.rankings_kinds)) %} checked{% endif %}{% if locked %} disabled{% endif %}> {{ label }}</label>{% endfor %}</div>
-      {{ ui.about(name) }}
+      <div class="ticks">{% for kind, label in (("most-played", _("Most played")), ("rising", _("Rising")), ("most-installed", _("Most installed")), ("most-downloaded", _("Most downloaded"))) %}<label class="check"><input type="checkbox" name="telemetry_ranking_{{ kind }}"{% if ((("telemetry_ranking_" ~ kind) in typed) if typed is not none else (kind in plan.rankings_kinds)) %} checked{% endif %}{% if locked %} disabled{% endif %}> {{ label }}</label>{% endfor %}</div>
+      {{ ui.about(name, _("The most downloaded games are counted from the accounts' activity, which has to be kept for at least {days} days, and only for the people who also agreed to have their downloads read. They are counted on a Monday: after a change of these settings, their list may be missing until the next one.", days=activity_days)) }}
     </fieldset>
     {# One of the numbers offered, each with what it lets others guess, or one's own #}
     {% set name = "telemetry_rankings_accounts" %}{% set bad = wrong and wrong[0] == name %}

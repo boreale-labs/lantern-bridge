@@ -13,7 +13,8 @@ there), its person can erase it, and it goes with the account. No address is in 
 
 The administration pages do not show it. They read what a console downloaded (`downloads`) when its user agreed to it
 with the telemetry, the use ``downloads`` (spec § 5.10, L-5.10-41), to count it and to choose consoles by it: see
-fleet.py. For anybody else they read nothing. Whoever runs the machine can open the file (``diary.sqlite3``).
+fleet.py. With the use ``rankings`` too, it counts in the most downloaded games: see rankings.py. For anybody else they
+read nothing. Whoever runs the machine can open the file (``diary.sqlite3``).
 
 So that "did not download" is never said of a time nothing is known of, the file holds from when on it is whole: for
 everybody (`whole`, an empty account), and for an account since it was last erased or cut to `MAX_LINES`.
@@ -161,6 +162,11 @@ class Diary:
     @property
     def on(self) -> bool:
         return self._db is not None and self.days > 0
+
+    @property
+    def kept_days(self) -> int:
+        """For how many days a line is kept; 0 when none is."""
+        return self.days if self.on else 0
 
     # -- the SDK's ActivityStore. A line is not worth an error to the device: what cannot be written is only logged.
 

@@ -555,24 +555,31 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   manter essa lista, ou depois de uma pessoa a apagar, não se sabe: a página
   di-lo, nunca «nenhuma». Com `activity_days` a 0 ou as páginas das contas
   fechadas, nada disto é pedido nem lido.
-- **Classificações.** As apps podem mostrar a todas as contas três listas de
+- **Classificações.** As apps podem mostrar a todas as contas quatro listas de
   jogos deste servidor: os mais jogados das últimas 4 semanas, os que estão em
-  alta e os mais instalados. É mais um acordo, que a app pede na consola: só é
-  contado quem o deu, uma vez cada um. Uma lista dá uma ordem, nunca um nome,
-  um número de contas nem um tempo. Um jogo precisa de 10 contas para entrar,
-  e uma lista de pelo menos 3 jogos. *Definições › Classificações* aceita 1,
-  3, 5, 10 ou qualquer número até 1000. **Com 1 ou 2, qualquer um pode
-  adivinhar quem joga a quê**: só para pessoas que se conhecem. As apps dizem
-  o número a cada pessoa antes de ela aceitar. Se o baixar, volta a
-  perguntar-se a todos e ninguém conta até responder; se o aumentar, não se
-  pergunta a ninguém e as listas são recalculadas de imediato. Caso contrário,
-  são calculadas uma vez por semana, para que não se possa seguir ninguém de
-  um dia para o outro; quem para sai delas na contagem seguinte. *Estatísticas
-  › Classificações* mostra as listas tal como as apps as recebem, e um
-  administrador pode remover aí um jogo. Está ativado por predefinição, mas
-  nada é contado antes de as pessoas aceitarem. Em `[telemetry]`: `rankings`,
+  alta, os mais instalados e os mais transferidos dessas mesmas 4 semanas. É
+  mais um acordo, que a app pede na consola: só é contado quem o deu, uma vez
+  cada um. Uma lista dá uma ordem, nunca um nome, um número de contas nem um
+  tempo. Um jogo precisa de 10 contas para entrar, e uma lista de pelo menos 3
+  jogos. *Definições › Classificações* aceita 1, 3, 5, 10 ou qualquer número até
+  1000. **Com 1 ou 2, qualquer um pode adivinhar quem joga a quê**: só para
+  pessoas que se conhecem. As apps dizem o número a cada pessoa antes de ela
+  aceitar. Se o baixar, volta a perguntar-se a todos e ninguém conta até
+  responder; se o aumentar, não se pergunta a ninguém e as listas são
+  recalculadas de imediato. Caso contrário, são calculadas uma vez por semana,
+  para que não se possa seguir ninguém de um dia para o outro; quem para sai
+  delas na contagem seguinte. *Estatísticas › Classificações* mostra as listas
+  tal como as apps as recebem, e um administrador pode remover aí um jogo. Está
+  ativado por predefinição, mas nada é contado antes de as pessoas aceitarem. Os
+  jogos mais transferidos são lidos da *Atividade* das contas, só para as
+  pessoas que também aceitaram que as suas transferências sejam lidas; conta o
+  jogo, uma atualização ou um DLC. Esta lista precisa de 4 semanas inteiras:
+  mantenha `activity_days` em 29 ou mais (30 por predefinição). É calculada a
+  uma segunda-feira, por isso, após uma nova instalação ou uma alteração, pode
+  chegar depois das outras; a página diz quando. Em `[telemetry]`: `rankings`,
   `rankings_accounts`, `rankings_kinds` (`most-played`, `rising`,
-  `most-installed`) e `rankings_without` (os jogos removidos).
+  `most-installed`, `most-downloaded`) e `rankings_without` (os jogos
+  removidos).
 - **Escrever às consolas que escolher.** *Mensagens › Escrever às consolas que
   escolher* parte dos mesmos filtros e escreve depois às contas das consolas
   encontradas: as que têm um sistema antigo, as que não têm um jogo. Só são

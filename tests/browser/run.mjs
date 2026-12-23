@@ -1454,6 +1454,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     await page.waitForURL(/\/statistics\/rankings$/);
     const ranked = page.locator("div.ranked ol").first().locator("li");
     assert.equal(await ranked.count(), 3);
+    assert.equal(await page.locator("div.ranked section").filter({ hasText: "Most downloaded" }).locator("li").count(), 3);
     await page.getByRole("button", { name: "Remove Kite Race from the rankings" }).first().click();
     await page.getByText("Removed: no list shows this game any more.").waitFor();
     assert.equal(await page.locator("div.ranked li").filter({ hasText: "Kite Race" }).count(), 0);
