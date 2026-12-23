@@ -557,6 +557,26 @@ def test_deleting_an_account_leaves_nothing_of_it(tmp_path: Path) -> None:
     assert browser.post("/account/login", data={"name": "lea", "password": WORD}).status_code == 401
 
 
+def test_an_account_made_again_is_told_nothing_of_the_one_deleted(tmp_path: Path) -> None:
+    """Its events are erased with it: an id the console of the old one kept brings none of them back (spec § 5.7)."""
+    app, scopes = _bridge(tmp_path), presets.PRESETS["full"]
+    lantern, boss = app.state.admin_pages.lantern, _operator(app)
+    old = _console(app, _pair(app, "lea", "Living room", scopes))
+    since = old.get("/api/lantern/v1/changes").json()["since"]
+
+    def told(console: TestClient) -> list[str]:
+        answer = console.get("/api/lantern/v1/changes", params={"since": since, "wait": "0"})
+        assert answer.status_code == 200
+        return [e["event"] for e in answer.json()["events"]]
+
+    lantern.emit("save", {"schema": 1, "save_id": "s_1", "device": "Living room"}, user="lea")
+    lantern.write_message("The shelf moves on Sunday", everyone=True)
+    assert told(old) == ["save", "message"]
+    assert _post(boss, "/admin/accounts/lea/delete", "/admin/accounts/lea").status_code == 303
+    app.state.accounts.create_user("lea", scopes)
+    assert told(_console(app, _pair(app, "lea", "Bedroom", scopes))) == []
+
+
 def test_the_command_line_deletes_the_same(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     from lantern_bridge.__main__ import main
 
