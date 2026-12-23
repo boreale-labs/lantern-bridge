@@ -3813,7 +3813,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 error=t("This account holds a scope that only an administrator may change."),
             )
         try:
-            admin.lantern.delete_account(account)
+            # Off the loop: it waits for the requests under way before it erases what the account has.
+            await asyncio.to_thread(admin.lantern.delete_account, account)
         except AccountError as error:
             return account_view(request, session, account, status=409, error=error.detail)
         await drop_login(session, account)
