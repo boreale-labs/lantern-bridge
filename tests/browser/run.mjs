@@ -751,10 +751,13 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     await page.waitForURL(/m=/);
     await page.getByRole("link", { name: /^Messages sent/ }).click();
     await page.waitForURL(/\/messages\/sent$/);
-    const image = page.locator("main img[src*='/messages/image/']").first();
-    await image.scrollIntoViewIfNeeded();
-    await page.waitForFunction(() => document.querySelector("main img[src*='/messages/image/']").naturalWidth > 0);
-    assert.deepEqual(await image.evaluate((node) => [node.naturalWidth, node.naturalHeight]), [1280, 640]);
+    // The list of this page is live: a refresh may put another image in place of the one found, so it is looked for anew
+    const drawn = await page.waitForFunction(() => {
+      const image = document.querySelector("main img[src*='/messages/image/']");
+      image?.scrollIntoView();
+      return image?.naturalWidth ? [image.naturalWidth, image.naturalHeight] : null;
+    });
+    assert.deepEqual(await drawn.jsonValue(), [1280, 640]);
     assert.ok((await page.locator("main").innerText()).includes(words));
     assert.ok(await noSideScroll(page), "the page scrolls sideways once it is sent");
     assert.deepEqual(refused, []);
