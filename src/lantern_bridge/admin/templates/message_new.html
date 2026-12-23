@@ -151,12 +151,15 @@
   <aside class="seeing" aria-labelledby="preview-title">
     <section class="card preview" id="preview" data-preview>
       <div class="over"><h2 id="preview-title">{{ _("Preview") }}</h2>
-        <div class="seg small" role="group" aria-label="{{ _('Theme of the console') }}" data-look="mode" hidden><button type="button" value="dark" aria-pressed="true">{{ _("Dark") }}</button><button type="button" value="light" aria-pressed="false">{{ _("Light") }}</button></div>
         <button type="button" class="tool" data-larger hidden aria-label="{{ _('Enlarge the preview') }}" title="{{ _('Enlarge the preview') }}">{{ icon("enlarge", 20) }}</button>
         <button type="button" class="tool" data-smaller hidden aria-label="{{ _('Close') }}" title="{{ _('Close') }}">{{ icon("close", 20) }}</button>
       </div>
       <div class="chips seen-as" role="group" aria-label="{{ _('What the console shows') }}" data-look="view" hidden>{% for value in ("poster", "banner", "brief", "list") if value in offered.displays %}<button type="button" value="{{ value }}" aria-pressed="{{ 'true' if value == display else 'false' }}">{{ _(words.DISPLAY_CARDS[value][0]) }}</button>{% endfor %}</div>
-      <div data-seen data-mode="dark">{% include "_preview.html" %}</div>
+      <div class="tuned">
+        <div class="seg small" role="group" aria-label="{{ _('App') }}" data-look="app" hidden><button type="button" value="pulka" aria-pressed="true">Pulka</button><button type="button" value="playguard" aria-pressed="false">PlayGuard</button></div>
+        <div class="seg small" role="group" aria-label="{{ _('Theme of the console') }}" data-look="mode" hidden><button type="button" value="dark" aria-pressed="true">{{ _("Dark") }}</button><button type="button" value="light" aria-pressed="false">{{ _("Light") }}</button></div>
+      </div>
+      <div data-seen data-app="pulka" data-mode="dark">{% include "_preview.html" %}</div>
       <p class="under">{{ _("Drawn as the apps will show it. Those that do not know these messages yet show the text alone.") }}</p>
       <div class="hush" role="status" data-say></div>
     </section>

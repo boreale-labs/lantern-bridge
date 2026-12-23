@@ -21,6 +21,11 @@ places things. The page draws the same screen at the width it has, so nothing mo
 | `ask-height`, `ask-text` | 56, 23 | An answer to a question: height, text |
 | `ring` | 4 | Ring around what is chosen, 2 away from it |
 
+## The two apps
+
+The screen is the same in Pulka and PlayGuard but for the app's name, and for one kind of button: PlayGuard downloads
+nothing, so it leaves out *Get* and the buttons after it take its place.
+
 ## Full screen (`poster`)
 
 It opens once, when the app starts. The bar at the bottom offers *Reduce this server* (Y), *Close* (B) and *OK* (A).

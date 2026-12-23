@@ -658,7 +658,7 @@
   let tried = all("fault").some((p) => !p.hidden);
   const draw = () => {
     for (const screen of all("view", seen)) screen.hidden = screen.dataset.view !== view;
-    for (const bar of looks) for (const b of bar.children) b.setAttribute("aria-pressed", String(b.value === (bar.dataset.look === "view" ? view : seen.dataset.mode)));
+    for (const bar of looks) for (const b of bar.children) b.setAttribute("aria-pressed", String(b.value === (bar.dataset.look === "view" ? view : seen.dataset[bar.dataset.look])));
     if (picture) for (const slot of all("picture", seen)) {
       const copy = el("canvas", { width: picture.width, height: picture.height });
       copy.getContext("2d").drawImage(picture, 0, 0);
@@ -752,7 +752,7 @@
   if ("given" in form.dataset) save();
   for (const bar of looks) {
     bar.hidden = false;
-    bar.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; if (bar.dataset.look === "view") view = b.value; else seen.dataset.mode = b.value; draw(); });
+    bar.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; if (bar.dataset.look === "view") view = b.value; else seen.dataset[bar.dataset.look] = b.value; draw(); });
   }
   seen.dataset.mode = document.documentElement.dataset.theme === "light" ? "light" : "dark";
   draw();

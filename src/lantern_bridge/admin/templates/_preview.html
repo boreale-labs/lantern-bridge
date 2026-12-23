@@ -7,7 +7,7 @@
 {% macro lines(blocks) %}{% for b in blocks %}{% if b.kind == "list" %}<ul>{% for i in b["items"] %}<li>{{ show.runs(i.runs) }}</li>{% endfor %}</ul>{% else %}<p{% if b.kind == "heading" %} class="head"{% endif %}>{{ show.runs(b.runs) }}</p>{% endif %}{% endfor %}{% endmacro %}
 {% macro words_of(headed) %}{% if look.empty %}<p class="ghosted">{{ _("Your message appears here.") }}</p>{% elif look.draft.rich %}{{ lines(look.draft.rich[1:] if headed else look.draft.rich) }}{% else %}<p>{{ look.draft.body }}</p>{% endif %}{% endmacro %}
 {% macro keys(all) %}<span class="keys">{% for key, text in all %}<span><b>{{ key }}</b>{{ text }}</span>{% endfor %}</span>{% endmacro %}
-{% macro pads() %}{% set found = buttons(look.draft) %}{% if found %}<div class="pads">{% for a in found if a.kind != "answer" %}<span class="pad">{{ a.text }}</span>{% endfor %}{% for a in found if a.kind == "answer" %}<span class="asked">{% for c in a.choices %}<span class="pad">{{ c.label }}</span>{% endfor %}</span>{% endfor %}</div>{% endif %}{% endmacro %}
+{% macro pads() %}{% set found = buttons(look.draft) %}{% if found %}<div class="pads">{% for a in found if a.kind != "answer" %}<span class="pad{% if a.kind == "get_title" %} gets{% endif %}">{{ a.text }}</span>{% endfor %}{% for a in found if a.kind == "answer" %}<span class="asked">{% for c in a.choices %}<span class="pad">{{ c.label }}</span>{% endfor %}</span>{% endfor %}</div>{% endif %}{% endmacro %}
 {% set first = look.title or _("Your message appears here.") %}
 {% set shown = form.display or "brief" %}
 {% set screens = offered.displays or ("list",) %}
@@ -33,7 +33,7 @@
     </div>
     <div class="foot">{{ keys((("B", _("Back")), ("A", _("OK")))) }}</div>
     {% else %}
-    <div class="head-bar"><span class="mark pulka"></span>Pulka<span class="time">21:42</span></div>
+    <div class="head-bar"><span class="mark its-app"></span><span class="in-pulka">Pulka</span><span class="in-playguard">PlayGuard</span><span class="time">21:42</span></div>
     {% if view == "banner" %}
     <div class="card-in" dir="auto">{{ picture() }}<div class="said"><p class="title">{{ first }}</p><p class="line">{{ name }}{% if look.rest %} · {{ look.rest }}{% endif %}</p></div><span class="pad on">{{ _("See") }}</span><span class="pad">{{ _("Close") }}</span></div>
     {% else %}

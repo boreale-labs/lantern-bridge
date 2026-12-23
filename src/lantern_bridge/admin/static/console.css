@@ -44,7 +44,10 @@
 .screen .pads,.screen .asked{display:flex;flex-wrap:wrap;gap:calc(var(--pad-gap)*var(--u))}
 .screen .pad{display:inline-flex;align-items:center;justify-content:center;min-height:calc(var(--pad-height)*var(--u));max-width:100%;padding:0 calc(var(--pad-side)*var(--u));border:1px solid var(--edge);border-radius:calc(var(--pad-radius)*var(--u));background:var(--card);font-weight:600;font-size:calc(var(--pad-text)*var(--u));line-height:1.2}
 .screen .asked .pad{min-height:calc(var(--ask-height)*var(--u));font-size:calc(var(--ask-text)*var(--u))}
-.screen .pads>.pad:first-child,.screen .pads>.asked:first-child>.pad:first-child,.screen .pad.on{outline:calc(var(--ring)*var(--u)) solid var(--teal);outline-offset:calc(2*var(--u))}
+.screen .pads>.pad:first-child,.screen .pads>.asked:first-child>.pad:first-child,[data-app="playguard"] .pads>.pad:nth-child(1 of :not(.gets)),[data-app="playguard"] .pads>.asked:nth-child(1 of :not(.gets))>.pad:first-child,.screen .pad.on{outline:calc(var(--ring)*var(--u)) solid var(--teal);outline-offset:calc(2*var(--u))}
+
+/* the other app: another name, and no button that downloads */
+[data-app="playguard"] :is(.in-pulka,.gets),:not([data-app="playguard"])>.screens .in-playguard{display:none}
 
 .poster>.screen>.pic{position:absolute;inset:0 auto calc(var(--foot-height)*var(--u)) 0;width:calc(var(--poster-image)*var(--u))}
 .poster .text{position:absolute;inset:0 0 calc(var(--foot-height)*var(--u)) calc(var(--poster-image)*var(--u));display:flex;flex-direction:column;justify-content:safe center;gap:calc(var(--poster-gap)*var(--u));overflow:hidden;padding:calc(34*var(--u)) calc(var(--poster-side)*var(--u)) calc(34*var(--u)) calc(var(--poster-start)*var(--u))}
@@ -53,7 +56,7 @@
 .poster .text>:not(.words){flex:none}
 
 .console:is(.banner,.brief) .screen{font-size:calc(var(--card-line)*var(--u))}
-.screen .pulka{background:linear-gradient(135deg,var(--teal),var(--fg2))}
+.screen .its-app{background:linear-gradient(135deg,var(--teal),var(--fg2))}
 .screen .card-in{display:flex;align-items:center;gap:calc(18*var(--u));margin:calc(var(--card-top)*var(--u)) calc(var(--page-side)*var(--u)) 0;padding:calc(var(--card-pad)*var(--u));border:1px solid var(--teal);border-radius:calc(var(--card-radius)*var(--u));background:var(--card)}
 .screen .card-in .pic{flex:none;width:calc(var(--card-image)*var(--u));height:calc(var(--card-image)*var(--u));border-radius:calc(12*var(--u))}
 .screen .said{flex:1;min-width:0}

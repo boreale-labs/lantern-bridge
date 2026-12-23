@@ -847,6 +847,9 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     assert.equal(await page.locator("[name=days]:checked").inputValue(), "7", "a banner has an end from the start");
     const preview = page.locator("[data-preview]");
     await preview.locator(".banner canvas").waitFor();
+    assert.match(await preview.locator(".banner .head-bar").innerText(), /^Pulka/);
+    await preview.getByRole("button", { name: "PlayGuard" }).click();
+    assert.match(await preview.locator(".banner .head-bar").innerText(), /^PlayGuard/, "the other app shows its own name");
     await preview.getByRole("button", { name: "List" }).click();
     await preview.locator(".list").getByText("Later").waitFor();
     assert.ok((await preview.innerText()).includes(words));
