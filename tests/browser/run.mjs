@@ -17,8 +17,10 @@ await new Promise((resolve, reject) => {
 });
 
 // CHROME: a browser already on the machine (the CI runner's Chrome); without it Playwright's own Chromium
+// `bridge.lan` is this machine too: a name of a local network, which a browser does not trust as it does 127.0.0.1
+const args = ["--host-resolver-rules=MAP bridge.lan 127.0.0.1"];
 const browser = await chromium.launch(
-  process.env.CHROME ? { executablePath: process.env.CHROME, args: ["--no-sandbox"] } : {},
+  process.env.CHROME ? { executablePath: process.env.CHROME, args: [...args, "--no-sandbox"] } : { args },
 );
 let failed = 0;
 const only = new RegExp(process.env.ONLY || "");
@@ -1095,6 +1097,10 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
 for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
   await test(`${label}: a message goes on to the consoles that come later, until it is stopped`, size, async (page) => {
     const words = `Update night ${label}`;
+    await page.addInitScript(() => {
+      window.streams = [];
+      window.EventSource = class extends EventSource { constructor(...of) { super(...of); window.streams.push(this); } };
+    });
     await page.goto(`${BASE}/messages/consoles?filter=${encodeURIComponent(JSON.stringify({ schema: 1, match: "all", conditions: [{ field: "firmware", operator: "lt", value: "24.0.0" }] }))}`);
     await page.getByRole("link", { name: "Continue" }).click();
     await page.waitForURL(/step=write/);
@@ -1109,6 +1115,10 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     assert.ok((await card.innerText()).includes("Accounts it reached so far: 1"));
     assert.ok(await noSideScroll(page), "the card scrolls sideways");
     await card.getByRole("button", { name: "Stop" }).click();
+    await page.evaluate(() => { // the list changes while the question is open: its button must still be there to answer
+      const html = JSON.stringify(`${document.getElementById("live").innerHTML}<p></p>`);
+      for (const stream of window.streams) stream.onmessage({ data: html });
+    });
     await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
     await page.waitForURL(/m=sending_stopped/);
     assert.equal(await page.locator("#going").count(), 0, "it is still said to go on");
@@ -1138,6 +1148,15 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     assert.equal(await page.locator(".todo li", { hasText: device }).count(), 0, "it still waits");
   });
 }
+
+await test("the forms work over http, at a name of the local network", { width: 1280, height: 800 }, async (page) => {
+  const lan = `http://bridge.lan:${PORT}/admin`;
+  await page.goto(`${lan}/login`);
+  await page.fill("input[name=name]", "boss");
+  await page.fill("input[name=password]", PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL(`${lan}/`);
+});
 
 // last: a change of settings swaps the server, and this one does not read its library again (run=False)
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {

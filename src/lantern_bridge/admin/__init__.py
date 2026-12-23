@@ -3,7 +3,7 @@
 """The administration pages, under ``/admin/``: server-rendered HTML and a little script.
 
 Nothing is loaded from elsewhere (scripts and styles are served from here, a
-policy forbids the rest), no cookie but the session, no referrer sent.
+policy forbids the rest), no cookie but the session, no referrer for other sites.
 """
 
 from __future__ import annotations
@@ -157,7 +157,9 @@ _HEADERS = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
     "img-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; "
     "frame-ancestors 'none'",
-    "Referrer-Policy": "no-referrer",
+    # Nothing for other sites. Not "no-referrer": a browser then sends "Origin: null" with our own forms, and over
+    # http it has no "Sec-Fetch-Site" either, so the sign-in form of a local network would be refused.
+    "Referrer-Policy": "same-origin",
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Cache-Control": "no-store",

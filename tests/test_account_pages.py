@@ -667,8 +667,8 @@ def test_the_pages_have_the_strict_headers_and_only_their_own_files(tmp_path: Pa
         reply = client.get(path)
         assert reply.status_code == 200, path
         assert "default-src 'none'" in reply.headers["content-security-policy"]
-        assert reply.headers["cache-control"] == "no-store" and reply.headers["referrer-policy"] == "no-referrer"
-        assert '<meta name="referrer" content="no-referrer">' in reply.text and "/admin/" not in reply.text, path
+        assert reply.headers["cache-control"] == "no-store" and reply.headers["referrer-policy"] == "same-origin"
+        assert '<meta name="referrer" content="same-origin">' in reply.text and "/admin/" not in reply.text, path
         for used in re.findall(r'(?:src|href)="(/account/static/[^"]+)"', reply.text):
             assert out.get(used).status_code == 200, used
         assert not re.search(r"<(?:script|style)>| style=| on\w+=", reply.text), path
