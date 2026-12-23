@@ -29,7 +29,7 @@
       {{ game(id) }}
       {{ act("remove", id, _("Remove"), _("Remove {name} from the rankings", name=named(id))) }}</li>
       {% endfor %}
-    </ol>{% elif one.waits %}<p class="dim">{{ _h("Not counted yet: this list needs 4 whole weeks of the accounts' activity. The next count that can have them is on {day}.", day=one.waits | string | date) }}</p>
+    </ol>{% elif one.waits %}<p class="dim">{{ _h("Not counted this week. This list is counted on a Monday, over 4 whole weeks of the accounts' activity: it can come on {day}.", day=one.waits | string | date) }}</p>
     {% else %}<p class="dim">{{ _("Not shown yet: a list needs at least 3 games with enough accounts.") }}</p>{% endif %}
   </section>
   {% endfor %}

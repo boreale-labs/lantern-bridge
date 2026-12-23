@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -211,7 +212,7 @@ def test_the_most_downloaded_games_are_those_of_the_most_accounts(tmp_path: Path
     assert section["kind"] == "most-downloaded"
     assert set(section) <= {"id", "title", "kind", "period", "calculated", "apps"}, "neither who nor how many"
     page = _operator(app).get(PAGE).text
-    assert ">Cedar</a>" in page[page.index("Most downloaded</h2>") :] and "Not counted yet" not in page
+    assert ">Cedar</a>" in page[page.index("Most downloaded</h2>") :] and "Not counted this week" not in page
 
 
 def test_the_downloads_need_both_agreements(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -265,11 +266,43 @@ def test_the_downloads_wait_for_a_monday_when_the_activity_holds_four_whole_week
     _whole(app, 40)
     assert again() == {}, "on a Wednesday, 30 days no longer hold the first day"
     page = _operator(app).get(PAGE).text
-    assert "Not counted yet" in page[page.index("Most downloaded</h2>") :]
+    assert "Not counted this week" in page[page.index("Most downloaded</h2>") :]
     now["at"] = _monday() + timedelta(hours=1)
     assert set(again()) == {"Most downloaded"}
     _whole(app, 10)
     assert again() == {}, "nobody knows what was downloaded before the activity was kept"
+
+
+def test_a_higher_number_later_in_the_week_keeps_the_downloads_only_if_the_activity_does(tmp_path: Path) -> None:
+    for days, there in ((30, False), (60, True)):
+        (tmp_path / str(days)).mkdir()
+        app = _shelf(tmp_path / str(days), TelemetryPlan(rankings_accounts=1), "tom", days=days)
+        records, now = app.state.admin_pages.lantern.telemetry, {"at": _monday() + timedelta(hours=1)}
+        consoles = [_agree(app, user, 1, BOTH) for user in ("lea", "tom")]
+        for user in ("lea", "tom"):
+            _took(app, user, *GAMES)
+        _whole(app, 80)  # the real clock, later in the week, may have erased the first day
+        records.now = lambda now=now: now["at"]
+        assert set(_lists(consoles[0])) == {"Most downloaded"}
+        now["at"] += timedelta(days=3)
+        records.settings = replace(records.settings, rankings_accounts=2)
+        assert set(_lists(consoles[0])) == ({"Most downloaded"} if there else set()), days
+
+
+def test_a_list_chosen_after_the_count_of_the_week_waits_for_the_next(tmp_path: Path) -> None:
+    app = _shelf(tmp_path, TelemetryPlan(rankings_accounts=1, rankings_kinds=("most-installed",)), days=60)
+    _whole(app, 60)
+    lea = _agree(app, "lea", 1, BOTH, apps=_apps(*GAMES))
+    _took(app, "lea", *GAMES)
+    assert set(_lists(lea)) == {"Most installed"}
+    boss = _operator(app)
+    chosen = {"telemetry_ranking_rising": "", "telemetry_ranking_most-downloaded": "on"}
+    assert _settings(boss, telemetry_rankings_accounts="1", account_pages="on", **chosen).status_code == 303
+    app.state.runtime.cycle(batch=50)
+    assert _lists(lea) == {}, "one count a week at most (L-5.10-54)"
+    assert "Not counted this week" in boss.get(PAGE).text
+    app.state.admin_pages.lantern.telemetry.store.keep_rankings(None)  # as when the next week begins
+    assert set(_lists(lea)) == {"Most downloaded"}
 
 
 @pytest.mark.parametrize(

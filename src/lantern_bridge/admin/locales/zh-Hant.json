@@ -1799,9 +1799,9 @@
  "New: the apps can show everybody which games are the most played, rising, most installed and most downloaded here, counted from the people who agree. It is on, and a game needs 10 accounts to be in a list. If you want fewer, choose now: lowering the number later asks everybody again.": "新功能：應用程式可以向所有人顯示這裡玩得最多、上升中、安裝最多和下載最多的遊戲，資料來自同意的使用者。此功能已開啟，遊戲需要 10 個帳號才能上榜。如果想要更低的數字，請現在選擇：以後再調低會重新詢問所有人。",
  "Most downloaded": "下載最多",
  "By how many accounts downloaded the game, an update or a DLC of it here. Only those that also agreed to have their downloads read count.": "依在這裡下載過該遊戲、其更新或 DLC 的帳號數排序。只統計同時同意讀取其下載記錄的帳號。",
- "Not counted yet: this list needs 4 whole weeks of the accounts' activity. The next count that can have them is on {day}.": "尚未統計：此榜單需要完整 4 週的帳號活動記錄。下一次可能符合條件的統計日期是 {day}。",
+ "Not counted this week. This list is counted on a Monday, over 4 whole weeks of the accounts' activity: it can come on {day}.": "本週未統計。此榜單在星期一根據完整 4 週的帳號活動記錄統計：最早可於 {day} 顯示。",
  "The most downloaded games have no list: the accounts' activity has to be kept for at least {days} days.": "沒有下載最多的遊戲榜單：帳號活動記錄必須至少保留 {days} 天。",
- "The most downloaded games are counted from the accounts' activity, which has to be kept for at least {days} days, and only for the people who also agreed to have their downloads read.": "下載最多的遊戲依帳號活動記錄統計：記錄必須至少保留 {days} 天，並且只統計同時同意讀取其下載記錄的使用者。",
+ "The most downloaded games are counted from the accounts' activity, which has to be kept for at least {days} days, and only for the people who also agreed to have their downloads read. They are counted on a Monday: after a change of these settings, their list may be missing until the next one.": "下載最多的遊戲依帳號活動記錄統計：記錄必須至少保留 {days} 天，並且只統計同時同意讀取其下載記錄的使用者。統計在星期一進行：變更這些設定後，該榜單可能要到下個星期一才會出現。",
  "If you also agreed to have your downloads read, they count in the list of the most downloaded games.": "如果您也同意讀取您的下載記錄，它們會計入「下載最多」榜單。",
  "If you agreed to the rankings as well, your downloads also count in the list of the most downloaded games, which every account of this server sees: an order, never a name nor a number.": "如果您也同意了排行榜，您的下載還會計入「下載最多」榜單，此伺服器的每個帳號都能看到它：只顯示順序，不顯示任何姓名或數字。"
 }
