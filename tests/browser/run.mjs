@@ -17,8 +17,10 @@ await new Promise((resolve, reject) => {
 });
 
 // CHROME: a browser already on the machine (the CI runner's Chrome); without it Playwright's own Chromium
+// `bridge.lan` is this machine too: a name of a local network, which a browser does not trust as it does 127.0.0.1
+const args = ["--host-resolver-rules=MAP bridge.lan 127.0.0.1"];
 const browser = await chromium.launch(
-  process.env.CHROME ? { executablePath: process.env.CHROME, args: ["--no-sandbox"] } : {},
+  process.env.CHROME ? { executablePath: process.env.CHROME, args: [...args, "--no-sandbox"] } : { args },
 );
 let failed = 0;
 const only = new RegExp(process.env.ONLY || "");
@@ -58,11 +60,12 @@ const left = async (page) => {
   await page.locator("#toasts").getByText("Message sent.").waitFor();
 };
 
+const topics = ["general", "about", "speed", "atlas", "notifications", "integrations", "access", "messages", "app-backups", "telemetry", "rankings", "backup", "transfer"].map((key) => `config/${key}`);
 const since = ["statistics", "statistics/play", "statistics/games"].map((path) => `${path}?since=0100AAAA00000000%3A0`);
 
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
   await test(`${label}: every page fits the width`, size, async (page) => {
-    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", "diagnostic", "messages", "messages/new", "messages/with/noah", "messages/consoles", "messages/sent", "messages/outbox", "accounts", "devices", "events", "invitations", "sources", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since]) {
+    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", ...topics, "operators", "sessions", "diagnostic", "messages", "messages/new", "messages/with/noah", "messages/consoles", "messages/sent", "messages/outbox", "accounts", "devices", "events", "invitations", "sources", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since]) {
       await page.goto(`${BASE}/${path}`);
       assert.ok(await noSideScroll(page), `${path || "overview"} scrolls sideways`);
       const wide = await page.evaluate(() => [...document.querySelectorAll(".scroll:has(>table.list)")].filter((el) => el.scrollWidth > el.clientWidth + 1).length);
@@ -124,9 +127,9 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
   });
 
   await test(`${label}: typing another number of accounts picks it`, size, async (page) => {
-    await page.goto(`${BASE}/config#rankings`);
-    assert.ok(await page.locator("#rankings input[type=radio][value='1']").isChecked());
-    await page.locator("#rankings input[type=number]").fill("7");
+    await page.goto(`${BASE}/config/rankings`);
+    assert.ok(await page.locator(".levels input[type=radio][value='1']").isChecked());
+    await page.locator(".levels input[type=number]").fill("7");
     assert.ok(await page.locator("#rankings-other").isChecked(), "the number typed is not the one chosen");
     assert.ok(await noSideScroll(page), "the setting scrolls sideways");
   });
@@ -204,10 +207,12 @@ await test("desktop: the menu stays at the side, the tabs lead to the other page
   assert.ok(await menu.isVisible() && !(await page.locator(".tabbar").isVisible()) && !(await page.locator(".phonebar").isVisible()));
   await menu.getByRole("link", { name: "Settings" }).click();
   await page.waitForURL(/\/config$/);
-  await page.locator(".tabs").getByRole("link", { name: "Sessions" }).click();
-  await page.waitForURL(/\/sessions$/);
-  assert.equal(await page.locator("h1").innerText(), "Settings", "the title is the entry's");
-  assert.equal(await page.locator(".tabs [aria-current=page]").innerText(), "Sessions");
+  await menu.getByRole("link", { name: "Statistics" }).click();
+  await page.waitForURL(/\/statistics$/);
+  await page.locator(".tabs").getByRole("link", { name: "Play time" }).click();
+  await page.waitForURL(/\/statistics\/play$/);
+  assert.equal(await page.locator("h1").innerText(), "Statistics", "the title is the entry's");
+  assert.equal(await page.locator(".tabs [aria-current=page]").innerText(), "Play time");
   assert.equal(await menu.locator("[aria-current]").count(), 1);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const top = (await menu.boundingBox()).y;
@@ -265,7 +270,7 @@ await test("phone: what the frame of the pages lets one touch is 44 px at least"
 
 for (const [label, size] of [["desktop", { width: 1280, height: 500 }], ["phone", { width: 390, height: 600 }]]) {
   await test(`${label}: the keyboard skips the menu, and the focus never hides behind a bar`, size, async (page) => {
-    await page.goto(`${BASE}/config`);
+    await page.goto(`${BASE}/config/telemetry`);
     await page.keyboard.press("Tab");
     assert.ok(await focused(page, ".skip"), "the first stop is the way past the menu");
     await page.keyboard.press("Enter");
@@ -308,7 +313,7 @@ await test("desktop: the search shortcut", { width: 1280, height: 800 }, async (
 
 await test("light theme: the text of every page has an AA contrast", { width: 1200, height: 900 }, async (page) => {
   await page.context().addCookies([{ name: "lb_theme", value: "light", url: `${BASE}/` }]);
-  for (const path of ["", "library", "library?view=list", "library/0100AAAA00000000", "activity", "events", "devices", "pairings", "config", "sources", "logs", "diagnostic", "statistics", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since, "statistics?field=firmware&op=ge&value=23.0.1", "statistics?field=firmware&op=ge&value=no", "statistics/messages", "messages", "messages/sent", "messages/consoles", "messages/consoles?field=firmware&op=ge&value=20.0.0"]) {
+  for (const path of ["", "library", "library?view=list", "library/0100AAAA00000000", "activity", "events", "devices", "pairings", "config", ...topics, "operators", "sessions", "sources", "logs", "diagnostic", "statistics", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since, "statistics?field=firmware&op=ge&value=23.0.1", "statistics?field=firmware&op=ge&value=no", "statistics/messages", "messages", "messages/sent", "messages/consoles", "messages/consoles?field=firmware&op=ge&value=20.0.0"]) {
     await page.goto(`${BASE}/${path}`);
     const bad = await page.evaluate(() => {
       const lum = (c) => { const a = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]; };
@@ -341,45 +346,104 @@ await test("light theme: the text of every page has an AA contrast", { width: 12
   }
 });
 
-await test("settings: one bar saves every edited card, and a box finds a setting", { width: 1280, height: 800 }, async (page) => {
+const save = (page) => page.locator("form[data-dirty] .savebar button");
+
+await test("settings: a box finds a setting on any page, and leads to it", { width: 1280, height: 800 }, async (page) => {
   await page.goto(`${BASE}/config`);
-  assert.equal(await page.locator("[data-saveall]").isVisible(), false, "no bar before an edit");
-  await page.fill("#settings-search", "webhook");
-  assert.equal(await page.locator("input[name=webhook]").isVisible(), true);
-  assert.equal(await page.locator("input[name=password_env]").isVisible(), false, "the other settings step aside");
-  await page.fill("#settings-search", "zzzz");
-  assert.equal(await page.locator("#settings-none").isVisible(), true);
-  await page.fill("#settings-search", "");
-  assert.equal(await page.locator("input[name=password_env]").isVisible(), true);
-  await page.fill("input[name=webhook]", "https://example.org/hook");
-  assert.equal(await page.locator("[data-saveall]").isVisible(), true, "the bar shows after an edit");
-  await page.locator("[data-saveall] button").click();
-  await page.waitForURL(/config\?m=/);
-  assert.equal(await page.inputValue("input[name=webhook]"), "https://example.org/hook");
-  assert.equal(await page.locator("[data-saveall]").isVisible(), false);
-  const before = page.url();
-  await page.fill("input[name=webhook]", "not an address");
-  await page.locator("[data-saveall] button").click();
-  await page.locator("form[data-dirty] .error").first().waitFor();
-  assert.equal(page.url(), before, "a refused value stays on the page");
+  assert.equal(await page.locator(".topics li").count(), 15, "a page a topic, the operators and the sessions");
+  await page.fill("#q", "webhook");
+  await page.waitForFunction(() => document.querySelectorAll("#results .topics li").length === 1);
+  await page.locator("#results a").click();
+  await page.waitForURL(/config\/notifications#f-webhook$/);
+  assert.equal(await page.locator("h1").innerText(), "Notifications");
+  await page.goto(`${BASE}/config`);
+  await page.fill("#q", "zzzz");
+  await page.locator("#results").getByText("No setting matches.").waitFor();
+  await page.goto(`${BASE}/config/atlas`);
+  await page.locator("#f-atlas").uncheck();
+  assert.equal(await page.locator("#f-atlas_images").isVisible(), false, "what only counts with Atlas on steps aside");
+});
+
+for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
+  await test(`${label}: settings: a change that is not saved is not lost without a word`, size, async (page) => {
+    await page.goto(`${BASE}/config/general`);
+    const note = page.locator("[data-dirty-note]");
+    assert.equal(await note.isVisible(), false);
+    await page.fill("#f-motd", "Hello");
+    assert.ok(await note.isVisible() && await page.locator("[data-discard]").isVisible());
+    await page.fill("#f-motd", "");
+    assert.equal(await note.isVisible(), false, "typed back as it was: nothing to save");
+    await page.fill("#f-motd", "Hello");
+    await page.locator(".crumb a").click();
+    await page.getByRole("button", { name: "Stay" }).click();
+    assert.ok(page.url().endsWith("/config/general") && (await page.inputValue("#f-motd")) === "Hello");
+    const asked = new Promise((resolve) => page.once("dialog", (dialog) => { resolve(dialog.type()); void dialog.dismiss(); }));
+    await page.evaluate(() => { setTimeout(() => location.reload(), 0); });
+    assert.equal(await asked, "beforeunload", "the browser asks when the page itself goes away");
+    await page.locator(".crumb a").click();
+    await page.getByRole("button", { name: "Leave" }).click();
+    await page.waitForURL(/\/config$/);
+    await page.goto(`${BASE}/config/general`);
+    assert.equal(await page.inputValue("#f-motd"), "", "nothing was saved");
+  });
+}
+
+await test("settings: a refusal is beside its field, a saved change can be taken back there", { width: 1280, height: 800 }, async (page) => {
+  await page.goto(`${BASE}/config/integrations`);
+  await page.fill("#f-host", "192.0.2.10");
+  await page.fill("#f-user", "bridge");
+  await save(page).click();
+  await page.locator("#e-password_env").waitFor();
+  assert.ok(await focused(page, "#f-password_env"), "the focus is where the mistake is");
+  assert.equal(await page.inputValue("#f-user"), "bridge");
+  for (const words of ["One", "Two"]) {
+    await page.goto(`${BASE}/config/general`).catch(() => {});
+    if (await page.locator("dialog[open]").count()) await page.getByRole("button", { name: "Leave" }).click();
+    await page.fill("#f-motd", words);
+    await save(page).click();
+    await page.waitForURL(/general\?m=saved/);
+  }
+  await page.locator(".undo button").click();
+  await page.waitForURL(/general\?m=undone/);
+  assert.equal(await page.inputValue("#f-motd"), "One");
+  await page.fill("#f-motd", "");
+  await save(page).click();
+  await page.waitForURL(/general\?m=saved/);
+});
+
+await test("settings: what erases or opens something is asked first, by its name", { width: 390, height: 800 }, async (page) => {
+  await page.goto(`${BASE}/config/access`);
+  await page.locator("#f-public").check();
+  await save(page).click();
+  assert.ok((await page.locator("dialog[open]").innerText()).includes("read the whole library, without pairing"));
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.goto("about:blank").catch(() => {});
+  await page.goto(`${BASE}/config/telemetry`);
+  await page.locator("[name=telemetry_play]").uncheck();
+  await save(page).click();
+  const said = await page.locator("dialog[open]").innerText();
+  assert.ok(said.includes("Erased at once, for every console") && said.includes("Save anyway"), said);
+  await page.getByRole("button", { name: "Cancel" }).click();
+  assert.ok(page.url().endsWith("/config/telemetry"));
 });
 
 await test("settings: the presentation comes filled in and is published in one press", { width: 390, height: 844 }, async (page) => {
   const said = () => page.evaluate(async () => (await (await fetch("/.well-known/lantern")).json()).about);
-  await page.goto(`${BASE}/config#about`);
+  await page.goto(`${BASE}/config/about`);
   assert.equal(await said(), undefined);
-  await page.locator("[data-publish]").click();
-  await page.waitForURL(/config\?m=/);
-  assert.equal(await page.locator("[data-publish]").count(), 0);
+  const publish = page.getByRole("button", { name: "Publish this presentation" });
+  await publish.click();
+  await page.waitForURL(/about\?m=/);
+  assert.equal(await publish.count(), 0);
   assert.ok((await said()).icon && (await said()).text);
   await page.locator("input[name=icon][value=none]").check();
   for (const field of ["input[name=provider]", "textarea[name=text]"]) await page.fill(field, "");
-  await page.locator("[data-saveall] button").click();
-  await page.locator("[data-publish]").waitFor(); // nothing published: suggested again
+  await save(page).click();
+  await publish.waitFor(); // nothing published: suggested again
 });
 
 await test("settings: a wide picture becomes a square logo, shown, saved and served", { width: 1280, height: 800 }, async (page) => {
-  await page.goto(`${BASE}/config#about`);
+  await page.goto(`${BASE}/config/about`);
   const wide = await page.evaluate(() => {
     const canvas = document.createElement("canvas");
     [canvas.width, canvas.height] = [1400, 700];
@@ -389,7 +453,6 @@ await test("settings: a wide picture becomes a square logo, shown, saved and ser
     pen.putImageData(pixels, 0, 0);
     return canvas.toDataURL("image/png").split(",")[1];
   });
-  const save = page.locator("[data-saveall] button");
   await page.waitForFunction(() => [...document.querySelectorAll(".logo img")].every((img) => (img.scrollIntoView(), img.complete)));
   assert.ok(await page.evaluate(() => [...document.querySelectorAll(".logo img")].every((img) => img.naturalWidth > 0)), "every logo is drawn");
   await page.setInputFiles("input[data-logo]", { name: "notes.png", mimeType: "image/png", buffer: Buffer.from("not an image") });
@@ -401,13 +464,13 @@ await test("settings: a wide picture becomes a square logo, shown, saved and ser
   assert.equal(await page.locator("input[name=icon]:checked").inputValue(), "new");
   assert.equal(await page.locator("[data-logo-error]").isVisible(), false);
   await page.fill("input[name=provider]", "Camille");
-  await save.click();
-  await page.waitForURL(/config\?m=/);
+  await save(page).click();
+  await page.waitForURL(/about\?m=/);
   const shown = page.locator("[data-logo-now]");
   const [width, height] = await shown.evaluate(async (img) => { await img.decode(); return [img.naturalWidth, img.naturalHeight]; });
   assert.ok(width === height && width >= 64 && width <= 512, `a square within the limits (${width}x${height})`);
   await page.locator("input[name=icon][value=cat]").check();
-  await save.click();
+  await save(page).click();
   await page.waitForFunction(() => !document.querySelector("[data-logo-now]"));
   assert.equal(await page.locator("input[name=icon]:checked").inputValue(), "cat");
   assert.equal(await page.inputValue("input[name=provider]"), "Camille");
@@ -590,10 +653,10 @@ await test("the journal follows the server: a new line slides in by itself", { w
   await page.waitForFunction(() => document.querySelector("[data-live]").dataset.html !== undefined, null, { timeout: 4000 });
   const before = await page.locator(".timeline .ev").count();
   const other = await page.context().newPage();
-  await other.goto(`${BASE}/config`);
+  await other.goto(`${BASE}/config/notifications`);
   await other.fill("input[name=webhook]", `https://example.org/hook-${Date.now()}`);
-  await other.locator("[data-saveall] button").click();
-  await other.waitForURL(/config\?m=/);
+  await save(other).click();
+  await other.waitForURL(/notifications\?m=/);
   await page.waitForFunction((n) => document.querySelectorAll(".timeline .ev").length > n, before, { timeout: 8000 });
   assert.ok((await page.locator(".timeline .ev").first().innerText()).includes("Settings saved"));
   await other.close();
@@ -624,7 +687,7 @@ await test("push: the service worker shows a message of the bridge as an alert, 
   // The headless browser never grants notifications, so the worker's call to show one is replaced by a spy: the push
   // event is a real one (delivered through the browser's own protocol), what the worker decides to show is read back.
   const context = page.context();
-  await page.goto(`${BASE}/config`);
+  await page.goto(`${BASE}/config/notifications`);
   await page.evaluate(() => navigator.serviceWorker.ready);
   assert.ok((await page.locator("[data-push-note]").textContent()).includes("push service"), "a browser that can push is told how it goes");
   assert.ok(!(await page.locator("#alerts").innerText()).includes("third party"), "the card no longer says that nothing leaves");
@@ -1234,6 +1297,10 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
 for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
   await test(`${label}: a message goes on to the consoles that come later, until it is stopped`, size, async (page) => {
     const words = `Update night ${label}`;
+    await page.addInitScript(() => {
+      window.streams = [];
+      window.EventSource = class extends EventSource { constructor(...of) { super(...of); window.streams.push(this); } };
+    });
     await page.goto(`${BASE}/messages/consoles?filter=${encodeURIComponent(JSON.stringify({ schema: 1, match: "all", conditions: [{ field: "firmware", operator: "lt", value: "24.0.0" }] }))}`);
     await page.getByRole("link", { name: "Continue" }).click();
     await page.waitForURL(/step=write/);
@@ -1250,6 +1317,10 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     assert.ok((await card.innerText()).includes("Accounts it reached so far: 1"));
     assert.ok(await noSideScroll(page), "the card scrolls sideways");
     await card.getByRole("button", { name: "Stop" }).click();
+    await page.evaluate(() => { // the list changes while the question is open: its button must still be there to answer
+      const html = JSON.stringify(`${document.getElementById("live").innerHTML}<p></p>`);
+      for (const stream of window.streams) stream.onmessage({ data: html });
+    });
     await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
     await page.waitForURL(/m=sending_stopped/);
     assert.equal(await page.locator("#going").count(), 0, "it is still said to go on");
@@ -1279,6 +1350,15 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     assert.equal(await page.locator(".todo li", { hasText: device }).count(), 0, "it still waits");
   });
 }
+
+await test("the forms work over http, at a name of the local network", { width: 1280, height: 800 }, async (page) => {
+  const lan = `http://bridge.lan:${PORT}/admin`;
+  await page.goto(`${lan}/login`);
+  await page.fill("input[name=name]", "boss");
+  await page.fill("input[name=password]", PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL(`${lan}/`);
+});
 
 // last: a change of settings swaps the server, and this one does not read its library again (run=False)
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {

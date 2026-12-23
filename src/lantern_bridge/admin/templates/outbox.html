@@ -5,7 +5,7 @@
 {% block action %}{% if on %}<a class="button" href="/admin/messages/new">{{ icon("plus", 18) }}{{ _("New message") }}</a>{% endif %}{% endblock %}
 {% block body %}
 <p class="lede">{{ _("What you are writing, and the messages that leave later. Your drafts are yours alone; the other administrators see what waits, and can stop it.") }}</p>
-{% if not on %}<p class="empty card">{{ _("Messages are off.") }} <a href="/admin/config#messages">{{ _("Settings") }}</a></p>
+{% if not on %}<p class="empty card">{{ _("Messages are off.") }} <a href="/admin/config/messages">{{ _("Settings") }}</a></p>
 {% else %}
 {% if not usable %}<p class="error" role="alert">{{ _("The drafts cannot be used: the log of the bridge says why.") }}</p>{% endif %}
 {{ lists.bar(list, _("A word or a name")) }}

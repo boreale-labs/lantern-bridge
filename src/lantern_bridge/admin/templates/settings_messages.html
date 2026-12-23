@@ -1,0 +1,13 @@
+{% extends "settings_base.html" %}
+{% import "_settings.html" as ui with context %}
+{% block pane %}
+{{ ui.open() }}
+  {{ ui.toggle("messages", file.messages.enabled, loses=_(erases.VIEWS) if file.messages.views else "") }}
+  <div class="depends">
+    {{ ui.toggle("messages_rich", file.messages.rich) }}
+    {{ ui.toggle("messages_views", file.messages.views, loses=_(erases.VIEWS)) }}
+    <p class="dim small now">{{ _("Nothing is said before they agree. Turned off, or with the messages off, every view is erased at once, and they have to agree again.") }}</p>
+    {{ ui.number("message_days", file.messages.days, loses=_(erases.OLD_MESSAGES)) }}
+  </div>
+{{ ui.close() }}
+{% endblock %}

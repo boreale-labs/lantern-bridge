@@ -8,7 +8,7 @@
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}{% endblock %}
 {% block body %}
 {% include "_statistics.html" %}
-{% set settings %}{% if can("/admin/config") %}<a href="/admin/config#rankings">{{ _("Settings") }}</a>{% endif %}{% endset %}
+{% set settings %}{% if can("/admin/config") %}<a href="/admin/config/rankings">{{ _("Settings") }}</a>{% endif %}{% endset %}
 {% if on and not plan.rankings %}<p class="note" role="status">{{ _("The rankings are off: nobody is asked, and no app shows one.") }} {{ settings }}</p>
 {% elif on and not board %}<p class="note" role="status">{{ _("No list can be made: the bridge does not ask the consoles for the games or the play time it needs.") }} {{ settings }}</p>
 {% elif board %}

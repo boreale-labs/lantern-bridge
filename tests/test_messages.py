@@ -307,9 +307,9 @@ def test_the_settings_page_turns_them_off_and_sets_their_life(tmp_path: Path) ->
     from test_admin_pages import _settings, _token
 
     client, path = _settings(tmp_path)
-    page = client.get("/admin/config").text
-    assert 'id="messages"' in page
-    client.post("/admin/config/settings", data={"csrf": _token(client), "name": "Shelf", "message_days": "30"})
+    page = client.get("/admin/config/messages").text
+    assert 'name="messages" checked' in page
+    client.post("/admin/config/messages", data={"csrf": _token(client), "name": "Shelf", "message_days": "30"})
     text = path.read_text(encoding="utf-8")
     found = parse_text(text).messages
     assert not found.enabled and found.days == 30

@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: MIT
 """The menu: what each role sees, in one place, so the templates only draw it.
 
-Groups hold entries, an entry holds one page or several, shown as tabs under its title. A page says which one it is
+Groups hold entries, an entry holds one page or several, shown as tabs under its title (the settings, which have too
+many for tabs, list theirs on their first page: settings.py). A page says which one it is
 with ``active`` (the key of its tab), and ``base.html`` draws the title, the tabs and the marks from that. To add a
 page: a `Tab` here, its rule in ``permissions.py``, its key for `active`; nothing else has to know.
 """
@@ -13,6 +14,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from lantern_bridge.admin import settings
 from lantern_bridge.admin.permissions import may
 
 #: What the bar at the bottom of a phone offers beside the menu: the first four of these the role may open.
@@ -169,9 +171,11 @@ def build(role: str | None, developer: bool, _: Callable[..., str]) -> Menu:
                     "settings",
                     _("Settings"),
                     "settings",
-                    ("config", _("General"), "config"),
-                    ("operators", _("Operators"), "operators"),
-                    ("sessions", _("Sessions"), "sessions"),
+                    ("config", _("Settings"), "config"),
+                    *(
+                        (f"config-{x.key}", _(x.label), x.href.removeprefix("/admin/"))
+                        for x in settings.TOPICS.values()
+                    ),
                 ),
                 entry(
                     "health",

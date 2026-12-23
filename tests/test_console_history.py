@@ -114,17 +114,15 @@ def test_the_apps_are_told_what_is_offered(tmp_path: Path, plan: TelemetryPlan, 
 def test_the_page_writes_the_duration(tmp_path: Path) -> None:
     boss = _operator(_bridge(tmp_path))
     form = {"name": "Test shelf", "telemetry": "on", "telemetry_system": "on", "telemetry_days": "90"}
-    page = boss.get("/admin/config").text
+    page = boss.get("/admin/config/telemetry").text
     assert 'name="telemetry_history" checked' in page and '<option value="365" selected>' in page
-    _post(boss, "/admin/config/settings", "/admin/config", **form)  # a page from before the setting leaves it
     path = tmp_path / "state" / "config.toml"
-    assert (load(path).telemetry.history, load(path).telemetry.history_days) == (True, 365)
     form |= {"telemetry_history": "on", "telemetry_history_days": "0"}
-    _post(boss, "/admin/config/settings", "/admin/config", **form)
+    _post(boss, "/admin/config/telemetry", "/admin/config/telemetry", **form)
     assert (load(path).telemetry.history, load(path).telemetry.history_days) == (True, 0)
-    assert '<option value="0" selected>' in boss.get("/admin/config").text
+    assert '<option value="0" selected>' in boss.get("/admin/config/telemetry").text
     del form["telemetry_history"]
-    _post(boss, "/admin/config/settings", "/admin/config", **form)
+    _post(boss, "/admin/config/telemetry", "/admin/config/telemetry", **form)
     assert load(path).telemetry.history is False
 
 

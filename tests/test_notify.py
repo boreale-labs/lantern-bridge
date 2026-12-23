@@ -77,13 +77,13 @@ def test_the_settings_page_sets_it_and_the_runtime_listens(tmp_path: Path) -> No
     import re
 
     client = _admin(_client(tmp_path, sources=True))
-    page = client.get("/admin/config")
+    page = client.get("/admin/config/notifications")
     assert 'name="notify"' in page.text
     csrf = re.search(r'name="csrf" value="([^"]+)"', page.text).group(1)  # type: ignore[union-attr]
     form = {"csrf": csrf, "name": "Shelf", "remote_rate": "10", "admin_lan_only": "on", "low_disk_mb": "500"}
-    assert client.post("/admin/config/settings", data={**form, "notify": URL}).status_code == 303
+    assert client.post("/admin/config/notifications", data={**form, "notify": URL}).status_code == 303
     assert load(tmp_path / "state" / "config.toml").notify == URL
-    assert client.post("/admin/config/settings", data={**form, "notify": "ftp://nope"}).status_code == 400
+    assert client.post("/admin/config/notifications", data={**form, "notify": "ftp://nope"}).status_code == 400
     runtime = client.app.state.runtime  # type: ignore[attr-defined]
     assert runtime.notifier is not None and runtime.config.notify == URL  # applied at once, with no restart
 

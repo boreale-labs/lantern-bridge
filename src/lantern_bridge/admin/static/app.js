@@ -4,6 +4,7 @@
 (() => {
   const say = (name) => document.body.dataset[name] || "";
   let toast = () => {};
+  let ask = () => Promise.resolve(true);
   const get = () => fetch("/admin/api/state", { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : Promise.reject(r.status)));
 
   // Import: a chosen file fills the text box beside it (the file never leaves the browser until it is sent).
@@ -30,8 +31,8 @@
       pen.drawImage(image, (side - w) / 2, (side - h) / 2, w, h);
       return canvas;
     };
-    // the card's own button and the bar that saves every card: neither sends a logo that is not ready
-    const hold = (on) => { for (const b of [...document.querySelectorAll("[data-saveall] button"), ...form.querySelectorAll("button")]) b.disabled = on; };
+    const hold = (on) => { for (const b of form.querySelectorAll("button")) b.disabled = on; };  // no logo that is not ready
+    const changed = () => logo.dispatchEvent(new Event("input", { bubbles: true }));
     const tile = pick("tile");
     const before = form.querySelector("[name=icon]:checked");
     let turn = 0;
@@ -43,7 +44,7 @@
       problem.hidden = true;
       tile.hidden = true;
       if (tile.querySelector("input").checked && before) before.checked = true;
-      if (!logo.files[0]) { hold(false); return; }
+      if (!logo.files[0]) { hold(false); changed(); return; }
       hold(true);
       try {
         const image = await createImageBitmap(logo.files[0]);
@@ -66,6 +67,7 @@
         problem.hidden = false;
       }
       hold(false);
+      changed();
     });
   }
 
@@ -473,6 +475,7 @@
     follow(live.dataset.live, (html) => {
       if (document.hidden || html === live.dataset.html) return;
       if (live.contains(document.activeElement) && document.activeElement !== document.body) return; // not under a click or a keyboard
+      if (document.querySelector("dialog[open]")) return; // nor while a question about one of its buttons is open
       swap(live, html);
       live.dataset.html = html;
       labelTables(live);
@@ -607,72 +610,80 @@
     langs.addEventListener("keydown", (e) => { if (e.key === "Escape" && langs.open) { e.preventDefault(); langs.open = false; langs.querySelector("summary").focus(); } });
   }
 
-  // -- a settings card that was edited says so; one bar saves every edited card, and a box finds a setting -----
+  // -- a form that was edited says so, and nothing it holds is lost without a word: neither by going elsewhere, nor by
+  // saving a change that erases something (`data-loses`: what turning it off, or a smaller number, erases) ---------------
   const cards = [...document.querySelectorAll("form[data-dirty]")];
-  const bar = document.querySelector("[data-saveall]");
-  const edited = () => cards.filter((f) => f.classList.contains("dirty") && !f.hasAttribute("data-solo"));
-  const refresh = () => {
-    if (!bar) return;
-    const n = edited().length;
-    const came = bar.hidden && n > 0;
-    bar.hidden = n === 0;
-    if (came && document.activeElement.closest("main form")) document.activeElement.scrollIntoView({ block: "nearest" }); // not under the bar
-    const count = bar.querySelector("[data-count]");
-    if (count) count.textContent = String(n);
-  };
+  const holds = (form) => new URLSearchParams([...new FormData(form)].filter(([, value]) => typeof value === "string")).toString();
+  const edited = new Set();
+  let leaving = false, again = 0;
+  const go = () => { leaving = true; setTimeout(() => { leaving = false; }, 1000); }; // a download leaves the page where it is
   for (const form of cards) {
-    const note = form.querySelector("[data-dirty-note]");
-    const mark = () => { form.classList.add("dirty"); if (note) note.hidden = false; refresh(); };
-    form.addEventListener("input", mark);
-    form.addEventListener("change", mark);
+    const saved = holds(form);
+    const [note, discard] = [form.querySelector("[data-dirty-note]"), form.querySelector("[data-discard]")];
+    const look = () => {
+      const now = form.hasAttribute("data-unsaved") || holds(form) !== saved; // `data-unsaved`: what was refused, given back
+      const came = now && !edited.has(form);
+      if (now) edited.add(form); else edited.delete(form);
+      form.classList.toggle("dirty", now);
+      if (note) note.hidden = !now;
+      if (discard) discard.hidden = !now;
+      if (came && form.contains(document.activeElement)) document.activeElement.scrollIntoView({ block: "nearest" }); // not under the bar
+    };
+    form.addEventListener("input", look);
+    form.addEventListener("change", look);
+    if (discard) discard.addEventListener("click", go);
+    look();
   }
-  // Typing a number of one's own chooses it
+  // Typing a number of one's own chooses it (on the page: heard before the form looks at what it holds)
   for (const field of document.querySelectorAll("[data-picks]")) {
     field.addEventListener("input", () => { document.getElementById(field.dataset.picks).checked = true; });
   }
-  if (bar) {
-    document.body.classList.add("saveall");
-    const button = bar.querySelector("button");
-    button.addEventListener("click", async () => {
-      button.disabled = true;
-      let last = location.href;
-      for (const form of edited()) {
-        for (const old of form.querySelectorAll(":scope > .error[data-saveall-error]")) old.remove();
-        const reply = await fetch(form.action, { method: "POST", body: new URLSearchParams(new FormData(form)) });
-        if (reply.ok && /[?&]m=/.test(reply.url)) { last = reply.url; continue; }
-        const problem = new DOMParser().parseFromString(await reply.text(), "text/html").querySelector(".error");
-        const line = document.createElement("p");
-        line.className = "error";
-        line.setAttribute("role", "alert");
-        line.setAttribute("data-saveall-error", "");
-        line.textContent = problem ? problem.textContent : bar.dataset.failed;
-        form.prepend(line);
-        line.scrollIntoView({ block: "center" });
-        button.disabled = false;
-        return;
+  addEventListener("beforeunload", (e) => { if (edited.size && !leaving) e.preventDefault(); });
+  const erases = (form) => {
+    if ([...form.querySelectorAll("fieldset[data-some]")].some((set) => set.offsetParent && !set.querySelector(":checked"))) return []; // it will be refused
+    const span = (one, value) => (one.options && Number(value) === 0 ? Infinity : Number(value)); // of the choices, 0 has no end
+    const texts = new Map(); // what is said -> of which (`data-name`)
+    for (const one of form.querySelectorAll("[data-loses], [data-opens]")) {
+      const { loses, opens, name } = one.dataset;
+      let text = "";
+      if (one.type === "checkbox") text = one.defaultChecked === one.checked ? "" : one.checked ? opens : loses;
+      else if (one.type === "text") text = one.defaultValue && !one.value.trim() ? loses : "";
+      else {
+        const was = one.options ? [...one.options].find((o) => o.defaultSelected) : { value: one.defaultValue };
+        if (was && span(one, one.value) < span(one, was.value)) text = loses;
       }
-      location.href = last;
+      if (text) texts.set(text, [...(texts.get(text) || []), ...(name ? [name] : [])]);
+    }
+    return [...texts].map(([text, names]) => (names.length ? `${text} ${names.join(", ")}.` : text));
+  };
+  if (cards.length) {
+    document.addEventListener("click", (e) => {
+      const link = e.target.closest && e.target.closest("a[href]");
+      if (!link || leaving || !edited.size || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      if (link.target || link.hasAttribute("download") || link.getAttribute("href").startsWith("#")) return;
+      e.preventDefault();
+      ask(say("unsaved"), say("leave"), say("stay")).then((yes) => { if (yes) { go(); location.assign(link.href); } else link.focus({ preventScroll: true }); });
     });
-  }
-  const find = document.getElementById("settings-search");
-  if (find) {
-    find.closest("[data-search-box]").hidden = false;
-    const none = document.getElementById("settings-none");
-    find.addEventListener("input", () => {
-      const q = find.value.trim().toLowerCase();
-      let shown = 0;
-      for (const label of document.querySelectorAll("form[data-dirty] label")) {
-        const names = [...label.querySelectorAll("input, select, textarea")].map((i) => `${i.name} ${i.placeholder || ""}`);
-        const hit = !q || `${label.textContent} ${names.join(" ")}`.toLowerCase().includes(q);
-        label.hidden = !hit;
-        if (hit) shown += 1;
-      }
-      for (const group of document.querySelectorAll("form[data-dirty] fieldset, form.card")) {
-        const rows = group.querySelectorAll("label");
-        group.hidden = q !== "" && rows.length > 0 && [...rows].every((r) => r.hidden);
-      }
-      if (none) none.hidden = shown > 0 || !q;
-    });
+    document.addEventListener("submit", (e) => {
+      const form = e.target;
+      if (form.method !== "post") return;
+      if (form.dataset.sure) { delete form.dataset.sure; go(); return; }
+      const lost = edited.has(form) ? erases(form) : [];
+      const others = [...edited].some((one) => one !== form);
+      if (!lost.length && !others) { go(); return; }
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const by = e.submitter;
+      (others ? ask(say("unsaved"), say("leave"), say("stay")) : ask(lost.join(" "), say("saveAnyway"))).then((yes) => {
+        if (!yes) { if (by) { delete by.dataset.confirmed; by.focus({ preventScroll: true }); } return; }
+        form.dataset.sure = "1";
+        form.requestSubmit(by);
+      });
+    }, true);
+    // A number that a switch hides cannot be put right there: it goes back to what is saved, so that the form can be sent
+    document.addEventListener("invalid", (e) => {
+      if (e.target.closest(".depends") && !e.target.offsetParent) { e.preventDefault(); e.target.value = e.target.defaultValue; clearTimeout(again); again = setTimeout(() => e.target.form.requestSubmit(), 0); }
+    }, true);
   }
 
   // -- a title with files waiting to be hashed refreshes itself until they are done ---------------------
@@ -979,11 +990,11 @@
   dialog.className = "ask";
   dialog.innerHTML = '<form method="dialog"><p></p><div class="row"><button value="no" class="ghost"></button><button value="yes" class="danger"></button></div></form>';
   document.body.append(dialog);
-  const ask = (message) => new Promise((resolve) => {
+  ask = (message, sure = say("confirmLabel"), not = say("cancel")) => new Promise((resolve) => {
     dialog.querySelector("p").textContent = message;
     const [no, yes] = dialog.querySelectorAll("button");
-    no.textContent = say("cancel");
-    yes.textContent = say("confirmLabel");
+    no.textContent = not;
+    yes.textContent = sure;
     dialog.addEventListener("close", () => resolve(dialog.returnValue === "yes"), { once: true });
     dialog.returnValue = "no";
     dialog.showModal();
@@ -1065,7 +1076,9 @@
       for (const button of form.querySelectorAll("button:not([type=button])")) {
         button.disabled = true;
         button.setAttribute("aria-busy", "true");
+        const text = button.textContent;
         if (!button.classList.contains("link")) button.textContent = say("working");
+        if (button.hasAttribute("data-again")) setTimeout(() => { button.disabled = false; button.removeAttribute("aria-busy"); button.textContent = text; }, 3000); // a download
       }
     }, 0);
   });

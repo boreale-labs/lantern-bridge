@@ -120,14 +120,11 @@ def test_the_menu_depends_on_the_role_and_marks_where_you_are(tmp_path: Path) ->
     assert "sources tasks" in owner.rest and "devices" not in owner.rest.split()  # the Menu button counts the rest
     client = _admin(_client(tmp_path, sources=True))
     page = client.get("/admin/config").text
-    menu, tabs = (
-        page.split('<nav class="side"', 1)[1].split("</nav>", 1)[0],
-        page.split('<nav class="tabs"', 1)[1],
-    )
+    menu = page.split('<nav class="side"', 1)[1].split("</nav>", 1)[0]
     assert menu.count("aria-current") == 1 and '<a href="/admin/config" aria-current="page">' in menu
-    assert '<a href="/admin/config" aria-current="page">General<' in tabs
-    page = client.get("/admin/sessions").text  # a tab: the entry holds the page, it is not the page
-    assert '<a href="/admin/config" aria-current="true">' in page and "<h1>Settings</h1>" in page
+    assert '<nav class="tabs"' not in page  # too many pages for tabs: they are its content
+    page = client.get("/admin/sessions").text  # one of its pages: the entry holds it, it is not that page
+    assert '<a href="/admin/config" aria-current="true">' in page and "<h1>Sessions</h1>" in page
 
 
 def test_every_page_of_the_menu_opens_and_says_which_one_it_is(tmp_path: Path) -> None:
@@ -138,7 +135,8 @@ def test_every_page_of_the_menu_opens_and_says_which_one_it_is(tmp_path: Path) -
         for tab in entry.tabs:
             page = client.get(tab.href)
             assert page.status_code == 200 and page.text.count("<h1") == 1, tab.href
-            assert f"<h1>{entry.label}</h1>" in page.text, tab.href
+            name = tab.label if entry.key == "settings" else entry.label
+            assert f"<h1>{name}</h1>" in page.text, tab.href
             assert page.text.count(f'href="{tab.href}" aria-current="page"') >= 1, tab.href
 
 

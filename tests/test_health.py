@@ -89,11 +89,11 @@ def test_the_overview_shows_the_room_and_the_settings_page_sets_the_limit(tmp_pa
     client = _admin(_client(tmp_path, sources=True))
     client.app.state.runtime.cycle(batch=1)  # type: ignore[attr-defined]
     assert " free" in client.get("/admin/").text
-    page = client.get("/admin/config")
+    page = client.get("/admin/config/speed")
     assert 'name="low_disk_mb"' in page.text
     csrf = re.search(r'name="csrf" value="([^"]+)"', page.text).group(1)  # type: ignore[union-attr]
     form = {"csrf": csrf, "name": "Shelf", "remote_rate": "10", "admin_lan_only": "on"}
-    assert client.post("/admin/config/settings", data={**form, "low_disk_mb": "900"}).status_code == 303
+    assert client.post("/admin/config/speed", data={**form, "low_disk_mb": "900"}).status_code == 303
     assert load(tmp_path / "state" / "config.toml").low_disk_mb == 900
     for bad in ("many", "5"):
-        assert client.post("/admin/config/settings", data={**form, "low_disk_mb": bad}).status_code == 400
+        assert client.post("/admin/config/speed", data={**form, "low_disk_mb": bad}).status_code == 400

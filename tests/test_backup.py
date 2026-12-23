@@ -129,7 +129,7 @@ def test_the_settings_page_gives_the_archive(tmp_path: Path) -> None:
     runtime = client.app.state.runtime  # type: ignore[attr-defined]
     config = tmp_path / "state" / "config.toml"
     save(config, runtime.config)
-    page = client.get("/admin/config")
+    page = client.get("/admin/config/backup")
     assert "Download a backup" in page.text
     csrf = re.search(r'name="csrf" value="([^"]+)"', page.text).group(1)  # type: ignore[union-attr]
     assert client.post("/admin/config/backup", data={}).status_code == 403

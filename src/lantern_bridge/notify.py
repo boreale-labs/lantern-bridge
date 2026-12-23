@@ -54,10 +54,17 @@ class Notifier:
         if event.kind not in KINDS:
             return
         title, priority, tag = KINDS[event.kind]
+        self._send(self.text(event), title, priority, tag)
+
+    def test(self) -> None:
+        """A text an operator asked for, to see that the address takes them; `error` says why it did not."""
+        self._send(f"{self.name}: the notifications work", "Test", "default", "bell")
+
+    def _send(self, text: str, title: str, priority: str, tag: str) -> None:
         try:
             reply = self._client.post(
                 self.url,
-                content=self.text(event).encode(),
+                content=text.encode(),
                 headers={
                     "Title": title,
                     "Priority": priority,

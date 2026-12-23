@@ -265,6 +265,35 @@ def spoken_version(context: Context, text: str | None) -> str:
     return version(int(held[1]), None, tr) or str(tr("first version"))
 
 
+#: The first that its User-Agent names: most of them also name Chrome and Safari, whose pages they stand for.
+_BROWSERS = (
+    ("Edg", "Edge"),
+    ("OPR/", "Opera"),
+    ("SamsungBrowser/", "Samsung Internet"),
+    ("Firefox/", "Firefox"),
+    ("FxiOS/", "Firefox"),
+    ("CriOS/", "Chrome"),
+    ("Chrome/", "Chrome"),
+    ("Safari/", "Safari"),
+)
+_SYSTEMS = (
+    ("iPhone", "iPhone"),
+    ("iPad", "iPad"),
+    ("Android", "Android"),
+    ("Windows", "Windows"),
+    ("CrOS", "ChromeOS"),
+    ("Mac OS X", "macOS"),
+    ("Linux", "Linux"),
+)
+
+
+def browser(agent: str | None) -> str:
+    """The browser and the system a User-Agent names ("Firefox, Windows"); its start for one that names neither."""
+    said = agent or ""
+    named = [next((name for mark, name in known if mark in said), "") for known in (_BROWSERS, _SYSTEMS)]
+    return ", ".join(name for name in named if name) or said[:60]
+
+
 def install(env: Environment) -> None:
     """The filters of the pages. Those that write a figure read the language of the page (`lang`)."""
 
@@ -281,6 +310,7 @@ def install(env: Environment) -> None:
         duration=spoken(duration),
         playtime=spoken(playtime),
         when=when,
+        browser=browser,
         stamp=moment,
         clock=clock,
         hour=hour,
