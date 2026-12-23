@@ -305,7 +305,7 @@ def test_a_person_answers_on_their_page_and_the_operator_sees_who(tmp_path: Path
         assert done.status_code == 303
     assert re.search(r'value="c1" aria-pressed="true"', lea.get("/account/messages").text)
     seen = boss.get("/admin/messages/sent").text
-    assert "1 of 2 answered" in seen and re.search(r"<strong>lea</strong></a></td>.*?>Done</td>", seen)
+    assert "1 of 2 answered" in seen and re.search(r"/messages/with/lea[^>]*>lea</a></td>.*?>Done</td>", seen)
     assert re.search(r">Done</span><progress[^>]*></progress><span[^>]*>1<", seen)
     assert _first(_console(app))["actions"][0]["chosen"] == "c1"  # the same for the person's consoles
     assert _post(lea, f"/account/messages/{asked}/answer", "/account/messages", choice="c9").status_code == 400

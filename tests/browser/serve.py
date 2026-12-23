@@ -51,6 +51,10 @@ def build(root: Path):  # type: ignore[no-untyped-def]
     app.state.runtime.cycle(batch=50)
     for name in ("noah", "mia"):  # one for each width of the accounts' own pages
         app.state.accounts.create_user(name, presets.PRESETS["full"])
+    for n in range(30):  # enough of them for a second page
+        app.state.accounts.create_user(f"guest{n:02d}", presets.PRESETS["guest"])
+    app.state.accounts.issue("guest07", "Travel console", presets.PRESETS["guest"])
+    app.state.runtime.history.event("settings", detail="saved")
     play_time(app)
     return app
 

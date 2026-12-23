@@ -172,7 +172,7 @@ def test_a_package_the_name_does_not_identify_is_listed_as_ignored(tmp_path: Pat
     (games / "mystery game.nsp").write_bytes(b"1234")
     (games / "notes.txt").write_bytes(b"not a package")
     client.app.state.runtime.cycle(batch=5)  # type: ignore[attr-defined]
-    assert "1 files ignored" in client.get("/admin/library").text
+    assert "1 file ignored" in client.get("/admin/library").text
     page = client.get("/admin/library/ignored")
     assert page.status_code == 200 and "mystery game.nsp" in page.text and "notes.txt" not in page.text
     (games / "mystery game.nsp").rename(games / "Mystery [0100BBBB00000000][v0].nsp")

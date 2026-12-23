@@ -408,8 +408,8 @@ def test_the_activity_has_what_the_accounts_devices_did_and_nobody_elses(tmp_pat
     console.get("/api/lantern/v1/titles?platform=switch")
     browser = _signed(app)
     page = browser.get("/account/activity").text
-    rows = re.findall(r"<tr><td>.*?</tr>", page)
-    assert len(rows) == 2 and "Moss Garden" in rows[0] and "400 B" in rows[0] and "Signed in" in rows[1]
+    rows = re.findall(r'<tr><td class="lead">.*?</tr>', page)
+    assert len(rows) == 2 and "Moss Garden" in rows[0] and "400\u00a0B" in rows[0] and "Signed in" in rows[1]
     assert "Hers" not in page and "203.0.113.50" not in page
     assert "Moss Garden" not in _signed(app, "zoe", "198.51.100.1").get("/account/activity").text
     boss = _operator(app)
@@ -469,7 +469,7 @@ def test_a_console_reads_its_account_and_erases_its_activity(tmp_path: Path) -> 
         ("signed_in", "Lite", None),
     ]
     page = _signed(app).get("/account/activity").text
-    assert page.count("<tr><td>") == 3 and "200 B" in page  # the same list, with the bytes
+    assert page.count('<tr><td class="lead">') == 3 and "200\u00a0B" in page  # the same list, with the bytes
     assert lite.delete("/api/lantern/v1/account/activity").status_code == 204
     assert lite.get("/api/lantern/v1/account/activity").json()["total"] == 0
     assert "Nothing yet." in _signed(app, host="198.51.100.2").get("/account/activity").text

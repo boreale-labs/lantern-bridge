@@ -119,7 +119,7 @@ def test_only_a_console_whose_user_agreed_to_be_counted_is(tmp_path: Path) -> No
     shown = listing(_records(app), View(TODAY, TODAY), datetime.now(UTC))
     assert [u.sheet.user for u in shown.units] == ["mia"] and (shown.total, shown.unlisted) == (1, 1)
     page = _operator(app).get("/admin/statistics/consoles").text
-    assert "<strong>mia<" in page and "<strong>tom<" not in page and "1 more are counted but not shown" in page
+    assert ">mia ·" in page and ">tom ·" not in page and "1 more is counted but not shown" in page
 
 
 def test_what_a_console_does_not_say_is_counted_as_not_known(tmp_path: Path) -> None:
@@ -435,7 +435,7 @@ def test_a_filter_tells_nothing_of_a_console_that_is_only_counted(tmp_path: Path
     boss = _operator(app)
     boss.follow_redirects = True
     page = boss.get("/admin/statistics/consoles?field=firmware&op=eq&value=23.0.1").text
-    assert "<strong>lea<" in page and "<strong>tom<" not in page
+    assert ">lea ·" in page and ">tom ·" not in page
 
 
 # -- the games, the homebrew and what is behind ----------------------------------------------

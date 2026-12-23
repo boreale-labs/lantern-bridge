@@ -4,18 +4,18 @@
 {% block heading %}{{ device.device }}{% if device.suspended %} <span class="pill wait">{{ _("suspended") }}</span>{% endif %}{% endblock %}
 {% block body %}
 <p class="lede">{{ _("A console paired with this bridge. What it may do is what its account allows, less what you take away here.") }}</p>
-<div class="scroll"><table>
+<div class="scroll"><table class="facts">
   <tbody>
   <tr><th scope="row">{{ _("Account") }}</th><td>{% if account %}<a href="/admin/accounts/{{ account.name }}">{{ account.name }}</a>{% else %}{{ device.user }}{% endif %}{% if account and account.state != "active" %} <span class="pill wait">{{ _("frozen") }}</span>{% endif %}</td></tr>
-  <tr><th scope="row">{{ _("Scopes") }}</th><td>{{ device.scopes | join(", ") }}</td></tr>
+  <tr><th scope="row">{{ _("Rights") }}</th><td>{{ rights(device.scopes) }}</td></tr>
   <tr><th scope="row">{{ _("Age limit") }}</th><td>{% if in_force is not none %}{{ in_force }}{% else %}<span class="dim">{{ _("none") }}</span>{% endif %}</td></tr>
-  <tr><th scope="row">{{ _("Paired") }}</th><td>{{ device.created }}</td></tr>
-  <tr><th scope="row">{{ _("Last used") }}</th><td>{{ device.last_used or "–" }}</td></tr>
-  <tr><th scope="row">{{ _("Bound") }}</th><td>{{ _("yes") if device.bound else _("no") }}{% if device.key %} · {{ _("Key") }} <code>{{ fingerprint(device.key) }}</code>{% endif %}</td></tr>
-  {% if device.expires %}<tr><th scope="row">{{ _("Expires") }}</th><td>{{ device.expires }}</td></tr>{% endif %}
+  <tr><th scope="row">{{ _("Paired") }}</th><td>{{ device.created | stamp }}</td></tr>
+  <tr><th scope="row">{{ _("Last used") }}</th><td>{{ used | when }}</td></tr>
+  <tr><th scope="row">{{ _("Its own key") }}</th><td>{% if device.key %}<code>{{ fingerprint(device.key) }}</code>{% elif device.bound %}{{ _("yes") }}{% else %}{{ _("no") }}{% endif %}</td></tr>
+  {% if device.expires %}<tr><th scope="row">{{ _("Expires") }}</th><td>{{ device.expires | stamp }}</td></tr>{% endif %}
   {% if seen %}
   <tr><th scope="row">{{ _("Last seen from") }}</th><td><code>{{ seen.address }}</code>{% if seen.agent %} <span class="dim small" title="{{ seen.agent }}">{{ seen.agent[:60] }}</span>{% endif %}</td></tr>
-  <tr><th scope="row">{{ _("Requests") }}</th><td>{{ seen.requests }} · {{ seen.sent | size }}</td></tr>
+  <tr><th scope="row">{{ _("Requests") }}</th><td>{{ seen.requests | number }} · {{ seen.sent | size }}</td></tr>
   {% endif %}
   </tbody>
 </table></div>
@@ -35,8 +35,8 @@
 <form method="post" action="/admin/devices/{{ device.id }}/rights" class="card" data-dirty>
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   <h2>{{ _("Take rights away") }}</h2>
-  <p class="muted">{{ _("Untick a scope to take it from this device, or give it an age limit of its own. To give it more, pair it again.") }}</p>
-  <p>{% for s in device.scopes %}<label class="check"><input type="checkbox" name="scope.{{ s }}"{% if s in values.scopes %} checked{% endif %}> <code>{{ s }}</code></label> {% endfor %}</p>
+  <p class="muted">{{ _("Untick a right to take it from this console, or give it an age limit of its own. To give it more, pair it again.") }}</p>
+  <p class="ticks">{% for s in device.scopes %}<label class="check"><input type="checkbox" name="scope.{{ s }}"{% if s in values.scopes %} checked{% endif %}> {{ _(right_names[s]) if s in right_names else s }}</label> {% endfor %}</p>
   <div class="form-grid">
     <label>{{ _("Age limit") }} <input name="age" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" value="{{ values.age }}" placeholder="{{ _('none') }}"></label>
     <label class="check"><input type="checkbox" name="hide_unrated"{% if values.hide_unrated %} checked{% endif %}> {{ _("Hide what has no rating") }}</label>

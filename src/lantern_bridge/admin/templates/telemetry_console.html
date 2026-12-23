@@ -6,14 +6,14 @@
 {% include "_telemetry.html" %}
 {% if history %}
 <h2 id="history">{{ _("History") }}</h2>
-<p class="muted">{{ _("Its user chose to have the history of this console kept, since {day}. They can stop it at any time, which erases it.", day=history.since) }}</p>
+<p class="muted">{{ _h("Its user chose to have the history of this console kept, since {day}. They can stop it at any time, which erases it.", day=history.since | string | date) }}</p>
 {% include "_history.html" %}
 {% endif %}
 <h2>{{ _("Sent by") }}</h2>
-<div class="scroll"><table>
-  <thead><tr><th>{{ _("App") }}</th><th>{{ _("Device") }}</th><th>{{ _("What") }}</th><th>{{ _("Received") }}</th></tr></thead>
+<div class="scroll"><table class="list">
+  <thead><tr><th scope="col">{{ _("App") }}</th><th scope="col">{{ _("Device") }}</th><th scope="col">{{ _("What") }}</th><th scope="col">{{ _("Received") }}</th></tr></thead>
   <tbody>
-  {% for e in sheet.entries %}<tr><td>{{ sheet.apps[e.homebrew][0] }} {{ sheet.apps[e.homebrew][1] }}</td><td><a href="/admin/devices/{{ e.device_id }}">{{ e.device }}</a></td><td>{% for s in e.sections %}{{ _(words[s]) }}{% if not loop.last %}, {% endif %}{% else %}–{% endfor %}</td><td>{{ e.received | stamp }}</td></tr>
+  {% for e in sheet.entries %}<tr><td class="lead">{{ sheet.apps[e.homebrew][0] }} {{ sheet.apps[e.homebrew][1] }}</td><td><a href="/admin/devices/{{ e.device_id }}">{{ e.device }}</a></td><td class="wide">{% for s in e.sections %}{{ _(words[s]) }}{% if not loop.last %}, {% endif %}{% else %}–{% endfor %}</td><td>{{ e.received | stamp }}</td></tr>
   {% endfor %}
   </tbody>
 </table></div>

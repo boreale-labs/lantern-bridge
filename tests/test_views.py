@@ -80,7 +80,7 @@ def test_only_who_agreed_before_it_was_sent_is_said_not_to_have_seen_it(tmp_path
         "1 of 2" in page and "1 saw it" in _text(page) and "1 not yet" in _text(page) and "2 not known" in _text(page)
     )
     for name, said in (("ada", "agreed after"), ("max", "Does not share"), ("tom", "Not seen yet"), ("lea", "20")):
-        assert re.search(rf"<strong>{name}</strong></a></td><td>[^/]*{said}", page), name
+        assert re.search(rf"/messages/with/{name}[^>]*>{name}</a></td><td>[^/]*{said}", page), name
     assert _saw(ada, sent.id).status_code == 204
     assert _states(app, sent)["ada"] == "seen"  # its first time on her screen came after
 
@@ -237,11 +237,11 @@ def test_the_list_has_pages_and_opens_one_message(tmp_path: Path, monkeypatch: p
     assert "Nothing was sent to everyone or to consoles you chose yet" in boss.get("/admin/messages/sent").text
     sent = [_write(app, f"Text {n}\nmore of {n}") for n in range(3)]
     page = boss.get("/admin/messages/sent").text
-    assert "Text 2" in page and "more of 2" in page and "Text 0" not in page and "Older messages" in page
+    assert "Text 2" in page and "more of 2" in page and "Text 0" not in page and 'rel="next"' in page
     page = boss.get("/admin/messages/sent", params={"of": sent[1].id, "fragment": "1"}).text
     assert "more of 1" in page and "more of 2" not in page and "<html" not in page
     page = boss.get("/admin/messages/sent?page=2").text
-    assert "more of 0" in page and "Newer messages" in page and "Older messages" not in page
+    assert "more of 0" in page and 'rel="prev"' in page and 'rel="next"' not in page
     for odd in ("page=0", "page=x", "page=99", "of=none"):
         assert boss.get(f"/admin/messages/sent?{odd}").status_code == 200
 

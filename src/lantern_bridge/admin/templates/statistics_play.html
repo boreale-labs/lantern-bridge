@@ -7,7 +7,7 @@
 {% if length %}{% set first, last = all.weeks[0].monday, all.last_day %}{% endif %}
 <section class="card viewbar" aria-label="{{ _('Period and filters') }}">
   <div class="chips"><span class="dim small">{{ _("Period") }}</span>
-    {% for n in periods %}<a href="{{ where }}{{ view.query(weeks=n) }}"{% if view.weeks == n %} aria-current="true"{% endif %}>{{ _("1 week") if n == 1 else _("{count} weeks", count=n) }}</a>{% endfor %}
+    {% for n in periods %}<a href="{{ where }}{{ view.query(weeks=n) }}"{% if view.weeks == n %} aria-current="true"{% endif %}>{{ _n("{count} week", "{count} weeks", n) }}</a>{% endfor %}
     <details{% if not view.weeks and not view.since %} open{% endif %}><summary>{{ _("Between two weeks") }}</summary>
       <form method="get" action="{{ where }}" class="row">
         {% for name, label, at in (("week_from", _("First week"), view.week_from or all.weeks[0].monday), ("week_to", _("Last week"), view.week_to or all.weeks[-1].monday)) %}<label>{{ label }} <select name="{{ name }}">{% for day in mondays | reverse %}<option value="{{ week_of(day) }}"{% if day == at %} selected{% endif %}>{{ _("Week of") }} {{ day }}</option>{% endfor %}</select></label>
@@ -18,8 +18,8 @@
     {% include "_statistics_since.html" %}
     {% if all.comparable %}<a href="{{ where }}{{ view.query(compare=not view.compare) }}"{% if view.compare %} aria-current="true"{% endif %}>{{ _("Compare with the period before") }}</a>{% endif %}
   </div>
-  <p class="muted small">{% include "_statistics_came.html" %} {% if length %}{{ _("From {first} to {last}, by whole weeks: a console says neither the day nor the hour.", first=first, last=last) }}{% endif %}
-    {% if view.since and view.since.at.date() < mondays[0] %}{{ _("Nothing is known before the week of {day}.", day=mondays[0]) }}{% endif %}
+  <p class="muted small">{% include "_statistics_came.html" %} {% if length %}{{ _h("From {first} to {last}, by whole weeks: a console says neither the day nor the hour.", first=first | string | date, last=last | string | date) }}{% endif %}
+    {% if view.since and view.since.at.date() < mondays[0] %}{{ _h("Nothing is known before the week of {day}.", day=mondays[0] | string | date) }}{% endif %}
     {% if length and first < sent %}{{ _("Beyond the {count} weeks a console sends, only those that have a history are known.", count=sent_weeks) }}{% endif %}
     {% if length and all.weeks[-1].now %}{{ _("The last week is not over.") }}{% endif %}
     {% if all.compared %}{{ _("Compared over the consoles that cover both periods whole: {count}.", count=all.comparable) }}{% elif all.counted and not all.comparable %}{{ _("There is nothing to compare with: no console covers this period and the one before whole.") }}{% endif %}</p>
@@ -27,7 +27,7 @@
 </section>
 {% if not on %}
 {% elif not all.total %}<p class="empty card">{{ _("No console is counted yet. An app that can asks its user once, on the console: nothing is sent before they agree.") }}</p>
-{% elif not length %}<p class="empty card">{{ _("No whole week has begun since this version came: the first one starts on {day}.", day=view.week_from) }}</p>
+{% elif not length %}<p class="empty card">{{ _h("No whole week has begun since this version came: the first one starts on {day}.", day=view.week_from | string | date) }}</p>
 {% elif not all.kept %}<p class="empty card">{{ _("No console answers these filters.") }}</p>
 {% else %}
 {% if all.silent or all.away or all.partial %}<p class="muted small">
@@ -37,7 +37,7 @@
 {% if not all.counted %}<p class="empty card">{{ _("No console says what was played over this period.") }}</p>
 {% else %}
 <div class="cards">
-  <div class="tile"><span class="n">{{ time(all.minutes) }}</span><span class="what">{{ _("played over 1 week") if length == 1 else _("played over {count} weeks", count=length) }}<br><span class="dim small">{{ _("Consoles: {count}", count=all.counted) }}</span></span></div>
+  <div class="tile"><span class="n">{{ time(all.minutes) }}</span><span class="what">{{ _n("played over {count} week", "played over {count} weeks", length) }}<br><span class="dim small">{{ _("Consoles: {count}", count=all.counted) }}</span></span></div>
   {% if all.compared %}<div class="tile"><span class="n">{% if all.change is none %}–{% else %}{% set size = all.change | abs %}{{ "+" if all.change > 0 else "−" if all.change < 0 else "" }}{{ _("{count}%", count=size) }}{% endif %}</span><span class="what">{{ _("against the period before ({time})", time=time(all.before)) }}</span></div>{% endif %}
   {% if all.mean is not none %}<div class="tile"><span class="n">{{ time(all.mean) }}</span><span class="what">{{ _("per console and per week") }}</span></div>{% endif %}
 </div>
@@ -80,7 +80,7 @@
       {% endfor %}
     </ul>
     {% if all.consoles | length > shown %}<p class="dim small">{{ _("The first {count} of {total}.", count=shown, total=all.consoles | length) }} <a href="/admin/statistics/consoles{{ view.query(sort='played', down=true) }}">{{ _("See every console") }}</a></p>{% endif %}{% endif %}
-    {% if all.unlisted %}<p class="dim small">{{ _("{count} more are counted but not shown: their user did not agree to be seen one by one.", count=all.unlisted) }}</p>{% endif %}
+    {% if all.unlisted %}<p class="dim small">{{ _n("{count} more is counted but not shown: its user did not agree to be seen one by one.", "{count} more are counted but not shown: their user did not agree to be seen one by one.", all.unlisted) }}</p>{% endif %}
   </section>
 </div>
 {% endif %}{% endif %}

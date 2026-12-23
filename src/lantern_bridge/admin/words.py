@@ -1,0 +1,288 @@
+# SPDX-FileCopyrightText: 2026 JigSawFr
+# SPDX-License-Identifier: MIT
+"""Figures, sizes, moments and rights as the pages write them, in the language of the reader.
+
+What depends on where the reader is (the time zone) is only marked here: `moment`, `clock` and `day` give a ``<time>``
+that app.js rewrites in the zone of the browser. Without the script the server's own time is read, with its zone.
+"""
+
+from __future__ import annotations
+
+import re
+import time
+from collections.abc import Callable, Iterable
+from datetime import UTC, datetime
+
+from jinja2 import Environment, pass_context
+from jinja2.runtime import Context
+from lantern.server.accounts import parse_time
+from markupsafe import Markup
+
+from lantern_bridge.admin.presets import PRESETS
+
+#: What stands for a figure or a moment nobody knows.
+NONE = "–"  # noqa: RUF001
+_NARROW, _HARD = "\u202f", "\u00a0"
+#: The mark of the decimals and the one between the thousands; English's for the languages that are not here.
+_MARKS = {
+    "fr": (",", _NARROW),
+    "fr-CA": (",", _HARD),
+    "de": (",", "."),
+    "es": (",", "."),
+    "it": (",", "."),
+    "nl": (",", "."),
+    "pt": (",", _HARD),
+    "pt-BR": (",", "."),
+    "ru": (",", _HARD),
+}
+_BYTES = ("B", "KiB", "MiB", "GiB", "TiB")
+_UNITS = dict.fromkeys(("fr", "fr-CA"), ("o", "Kio", "Mio", "Gio", "Tio")) | {"ru": ("Б", "КиБ", "МиБ", "ГиБ", "ТиБ")}
+#: Seconds, minutes, hours and days, shortened.
+_SPANS = {
+    "fr": ("s", "min", "h", "j"),
+    "fr-CA": ("s", "min", "h", "j"),
+    "de": ("s", "min", "h", "T."),
+    "it": ("s", "min", "h", "g"),
+    "ru": ("с", "мин", "ч", "д"),  # noqa: RUF001
+    "ja": ("秒", "分", "時間", "日"),
+    "ko": ("초", "분", "시간", "일"),
+    "zh-Hans": ("秒", "分钟", "小时", "天"),
+    "zh-Hant": ("秒", "分鐘", "小時", "天"),
+}
+_SHORT = ("s", "min", "h", "d")
+
+
+def number(count: float, lang: str = "en", decimals: int = 0) -> str:
+    """A figure with the marks of the language: 12,480 or 1.5 in English."""
+    point, thousands = _MARKS.get(lang, (".", ","))
+    text = f"{count:,.{decimals}f}"
+    return text.replace(",", "\0").replace(".", point).replace("\0", thousands)
+
+
+def size(count: float, lang: str = "en") -> str:
+    """A size to be read, not counted: 560 MiB, 1.7 GiB."""
+    units = _UNITS.get(lang, _BYTES)
+    at = 0
+    while round(count, 1) >= 1024 and at < len(units) - 1:
+        count, at = count / 1024, at + 1
+    whole = at == 0 or count >= 100 or round(count, 1) == round(count)
+    return f"{number(count, lang, 0 if whole else 1)}{_HARD}{units[at]}"
+
+
+def duration(seconds: float, lang: str = "en") -> str:
+    """How long something takes, or took."""
+    s, m, h, d = _SPANS.get(lang, _SHORT)
+    left = int(seconds)
+    if left < 90:
+        return f"{left}{_HARD}{s}"
+    if left < 5400:
+        return f"{left // 60}{_HARD}{m}"
+    if left < 172800:
+        minutes = left % 3600 // 60
+        return f"{left // 3600}{_HARD}{h}" + (f" {minutes}{_HARD}{m}" if minutes else "")
+    return f"{number(left // 86400, lang)}{_HARD}{d}"
+
+
+def playtime(seconds: float, lang: str = "en") -> str:
+    """Time played: in hours however long it is, the minutes left out once they no longer matter."""
+    _, m, h, _ = _SPANS.get(lang, _SHORT)
+    hours, minutes = divmod(int(seconds) // 60, 60)
+    if hours >= 10:
+        return f"{number(hours, lang)}{_HARD}{h}"
+    parts = ([f"{hours}{_HARD}{h}"] if hours else []) + ([f"{minutes}{_HARD}{m}"] if minutes or not hours else [])
+    return " ".join(parts)
+
+
+def zone(stamp: float) -> str:
+    """The server's zone at that moment, as UTC+1: a name such as CET says less, and is not the same everywhere."""
+    minutes = (time.localtime(stamp).tm_gmtoff or 0) // 60
+    if not minutes:
+        return "UTC"
+    hours, rest = divmod(abs(minutes), 60)
+    return f"UTC{'+' if minutes > 0 else '-'}{hours}" + (f":{rest:02d}" if rest else "")
+
+
+def iso(stamp: float) -> str:
+    return datetime.fromtimestamp(stamp, UTC).isoformat(timespec="seconds")
+
+
+def _time(kind: str, stamp: float, shown: str) -> Markup:
+    return Markup('<time class="{}" datetime="{}">{}</time>').format(kind, iso(stamp), shown)
+
+
+def when(stamp: float | datetime | None) -> Markup | str:
+    """A moment. The script says how long ago it was for a day, then the date and the time in the reader's zone, and
+    keeps the whole of it in the tooltip; without it, the server's time and its zone are read."""
+    if not stamp:
+        return NONE
+    if isinstance(stamp, datetime):
+        stamp = stamp.timestamp()
+    return _time("ago", stamp, time.strftime("%Y-%m-%d %H:%M", time.localtime(stamp)) + f" {zone(stamp)}")
+
+
+def moment(text: str | None) -> Markup | str:
+    """A moment of a store (`2026-12-21T18:00:00Z`), shown as `when` does."""
+    found = parse_time(text)
+    return when(found.timestamp()) if found is not None else NONE
+
+
+def clock(stamp: float) -> Markup:
+    """The time of a day that is already said, to the second."""
+    return _time("clock", stamp, time.strftime("%H:%M:%S", time.localtime(stamp)))
+
+
+def hour(stamp: float) -> Markup:
+    return _time("hour", stamp, time.strftime("%H:%M", time.localtime(stamp)))
+
+
+def day(stamp: float) -> Markup:
+    """The day a moment is in."""
+    return _time("day", stamp, time.strftime("%Y-%m-%d", time.localtime(stamp)))
+
+
+def date(text: str) -> Markup:
+    """A day of the calendar (`2026-12-21`), the same one wherever the reader is."""
+    return Markup('<time class="date" datetime="{}">{}</time>').format(text, text)
+
+
+#: What the journal says of each kind of event.
+EVENTS = {
+    "started": "Bridge started",
+    "scan": "Files changed",
+    "source_down": "Source down",
+    "source_up": "Source back",
+    "source_degraded": "Source degraded",
+    "source_recovered": "Source recovered",
+    "update": "Newer version out",
+    "settings": "Settings saved",
+    "paired": "Device paired",
+    "pairing_refused": "Pairing refused",
+    "revoked": "Device revoked",
+    "restored": "Backup restored",
+    "backup_done": "Backup made",
+    "backup_failed": "Backup failed",
+    "index_rebuilt": "Index rebuilt",
+    "index_corrupt": "Index damaged",
+    "deleted": "File deleted",
+    "converted": "File converted",
+    "associated": "Game chosen by hand",
+    "association_removed": "Choice of a game removed",
+    "association_lost": "Choice dropped: the file was replaced",
+    "association_conflict": "A file contradicts the choice",
+    "signin_blocked": "Sign-ins blocked",
+    "signin_denied": "Sign-in refused",
+    "session_ended": "Session ended",
+    "operator_added": "Operator added",
+    "operator_changed": "Operator changed",
+    "operator_removed": "Operator removed",
+    "password_changed": "Password changed",
+    "account_added": "Account added",
+    "account_changed": "Account changed",
+    "account_deleted": "Account deleted",
+    "device_changed": "Device changed",
+    "message": "New message",
+    "message_sent": "Message sent",
+    "message_answered": "New answer",
+    "sending_ended": "A message to chosen consoles no longer goes on",
+}
+#: What each right lets one do, in a word or two; the pages of the people say it at length (account/pages.py).
+RIGHTS = {
+    "library": "Library",
+    "saves": "Saves",
+    "cheats": "Cheats",
+    "requests": "Game requests",
+    "sync.read": "Sync, reading",
+    "sync.write": "Sync, writing",
+    "account": "Their account and activity",
+    "messages": "Messages",
+    "app_backups": "App backups",
+    "cheats.write": "Writing cheats",
+    "admin": "Administration from an app",
+}
+
+
+_FILES = re.compile(r"\+(\d+) ~(\d+) -(\d+)")
+
+
+def happened(kind: str, detail: str, tr: Callable[..., str], tn: Callable[..., str]) -> str:
+    """The detail of an event. A scan keeps what it found as `+16 ~0 -2`, and a right given by its scope: both are
+    written in words."""
+    given = detail.removeprefix("right added: ")
+    if given != detail:
+        return tr(RIGHTS.get(given, given))
+    found = _FILES.fullmatch(detail) if kind == "scan" else None
+    if found is None:
+        return detail
+    added, changed, removed = map(int, found.groups())
+    told = [
+        tn("{count} file added", "{count} files added", added) if added else "",
+        tn("{count} file changed", "{count} files changed", changed) if changed else "",
+        tn("{count} file removed", "{count} files removed", removed) if removed else "",
+    ]
+    return ", ".join(t for t in told if t)
+
+
+def rights(scopes: Iterable[str], tr: Callable[..., str]) -> str:
+    """What these scopes allow, in as few words as it takes: the library alone, everything, or everything but two
+    things (a console paired before a right existed), and otherwise the list."""
+
+    def named(found: Iterable[str]) -> str:
+        return ", ".join(tr(RIGHTS[s]) if s in RIGHTS else s for s in found)
+
+    held, full = list(scopes), PRESETS["full"]
+    missing, more = [s for s in full if s not in held], [s for s in held if s not in full]
+    if not held:
+        return tr("None")
+    if len(missing) > 3 or len(missing) >= len(full) - 1:
+        return named(held)
+    text = tr("Everything but: {rights}", rights=named(missing)) if missing else tr("Everything a player needs")
+    return f"{text} + {named(more)}" if more else text
+
+
+def version(code: int, name: str | None, tr: Callable[..., str]) -> str:
+    """A version as a person reads it: the one the game writes, else how many updates came before it (the code goes up
+    by 65536 with each), else the code. Empty for the game as it came out, whose package did not say."""
+    if name:
+        return name
+    if not code:
+        return ""
+    return tr("update {number}", number=code // 65536) if code % 65536 == 0 else f"v{code}"
+
+
+_CODE = re.compile(r"v(\d+)")
+
+
+@pass_context
+def spoken_version(context: Context, text: str | None) -> str:
+    """The version of a game as a console or the library gives it, where a bare code (`v196608`) is said in words."""
+    held = _CODE.fullmatch(text or "")
+    if held is None:
+        return text or ""
+    tr = context["_"]
+    return version(int(held[1]), None, tr) or str(tr("first version"))
+
+
+def install(env: Environment) -> None:
+    """The filters of the pages. Those that write a figure read the language of the page (`lang`)."""
+
+    def spoken(write: Callable[..., str]) -> Callable[..., str]:
+        @pass_context
+        def shown(context: Context, value: float, *more: int) -> str:
+            return write(value, context.get("lang", "en"), *more)
+
+        return shown
+
+    env.filters.update(
+        number=spoken(number),
+        size=spoken(size),
+        duration=spoken(duration),
+        playtime=spoken(playtime),
+        when=when,
+        stamp=moment,
+        clock=clock,
+        hour=hour,
+        day=day,
+        date=date,
+        iso=iso,
+        version=spoken_version,
+    )

@@ -39,7 +39,7 @@ from lantern_bridge.account.store import SESSION_SECONDS, PeopleStore, PersonSes
 from lantern_bridge.accounts import BridgeAccounts
 from lantern_bridge.admin import _HEADERS, _STATIC, Admin, is_loopback, pair_code, picture, signin
 from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
-from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, flag
+from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, counter, flag, marked
 from lantern_bridge.app_backups import app_names
 from lantern_bridge.fleet import KEEP_DAYS
 from lantern_bridge.messages import PER_PAGE, Desk, refusal, typed
@@ -211,6 +211,8 @@ class Space:
             telemetry=self.shares(who[1]) if who else False,
             message=t(_DONE[request.query_params["m"]]) if request.query_params.get("m") in _DONE else None,
             _=t,
+            _n=counter(lang),
+            _h=marked(lang),
             **ctx,
         )
         return HTMLResponse(html, status_code=status, headers=_HEADERS)

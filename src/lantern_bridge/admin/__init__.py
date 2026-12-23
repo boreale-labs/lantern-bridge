@@ -43,7 +43,7 @@ from lantern import signatures as sig
 from lantern._base import DocumentError
 from lantern.models import AppBackup
 from lantern.server import AccountError, LanternApp
-from lantern.server.accounts import User, parse_time, typed_code, utc
+from lantern.server.accounts import Device, User, parse_time, typed_code, utc
 from lantern.server.http import ProblemError, ServerResponse
 from lantern.server.messages import StoredMessage
 from lantern.server.pairing import Limiter
@@ -74,16 +74,17 @@ from lantern_bridge import (
     tls,
     views,
 )
-from lantern_bridge.admin import attention, home, nav, netguard, presets, signin
+from lantern_bridge.admin import attention, home, nav, netguard, presets, signin, words
 from lantern_bridge.admin.auth import ROLES, AdminStore, Session
 from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
-from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, flag, pick, translator
+from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, counter, flag, marked, pick, translator
+from lantern_bridge.admin.listing import Column, Listing, arrange
 from lantern_bridge.admin.permissions import may
 from lantern_bridge.app_backups import app_names
 from lantern_bridge.arrivals import Arrival, Arrivals
 from lantern_bridge.catalog import FIRST_DOWN, KINDS, SORTS, Catalog, TitleInfo, search
 from lantern_bridge.compress import CONVERSIONS
-from lantern_bridge.conditions import RuleError, dumps
+from lantern_bridge.conditions import RuleError, dumps, version_key
 from lantern_bridge.config import (
     APP_BACKUP_LIMITS,
     RANKING_ACCOUNTS,
@@ -119,17 +120,18 @@ from lantern_bridge.config import (
 from lantern_bridge.config import KINDS as SOURCE_KINDS
 from lantern_bridge.downloads import Downloads
 from lantern_bridge.hashing import sha_instructions, workers
-from lantern_bridge.history import MAX_EVENTS
+from lantern_bridge.history import MAX_EVENTS, Event
 from lantern_bridge.identify import build as build_identity
 from lantern_bridge.identify import console_of
 from lantern_bridge.logs import LEVELS, LogRing
-from lantern_bridge.messages import BridgeMessages, Desk, refusal
+from lantern_bridge.messages import BridgeMessages, Conversation, Desk, refusal
 from lantern_bridge.rows import known_facts
 from lantern_bridge.runtime import Ignored, Runtime
 from lantern_bridge.sendings import MOST, SPANS, Sending
 from lantern_bridge.sources.certificates import Guard, Standing
 from lantern_bridge.sources.romm import Romm
 from lantern_bridge.split import classify, is_head, parts_of
+from lantern_bridge.traffic import Client
 
 if TYPE_CHECKING:
     from lantern_bridge.account.pages import Space
@@ -227,7 +229,13 @@ _DONE = {
     "certificate_refuse": "Refused: the bridge sends nothing to this shop.",
     "certificate_forget": "Forgotten: the usual check applies again.",
 }
+
+
 #: The kinds of the journal, in the order of its filter.
+def _of_kind(kind: str, event: Event) -> bool:
+    return event.kind == kind
+
+
 _JOURNAL = (
     "started",
     "scan",
@@ -373,54 +381,10 @@ def is_loopback(host: str | None) -> bool:
         return False
 
 
-def _when(stamp: float | None) -> Markup | str:
-    """A moment as its exact local time; the page script turns a recent one into "3 min ago" (the exact time stays
-    in the tooltip). Without the script the exact time is what is read."""
-    if not stamp:
-        return "-"
-    exact = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(stamp))
-    return Markup('<time class="ago" datetime="{}" title="{}">{}</time>').format(
-        datetime.fromtimestamp(stamp, UTC).isoformat(timespec="seconds"), exact, exact
-    )
-
-
-def _stamp(text: str | None) -> Markup | str:
-    """A moment of the accounts' store (`2026-12-21T18:00:00Z`), shown as `_when` does."""
-    moment = parse_time(text)
-    return _when(moment.timestamp()) if moment is not None else "-"
-
-
-def _size(count: float) -> str:
-    for unit in ("B", "KiB", "MiB", "GiB", "TiB"):
-        if count < 1024 or unit == "TiB":
-            return f"{count:.0f} {unit}" if unit == "B" else f"{count:.1f} {unit}"
-        count /= 1024
-    return ""
-
-
-def _estimate_text(size: int, expected: int) -> str:
+def _estimate_text(size: int, expected: int, lang: str) -> str:
     """A result's expected size and how it compares with the source ("170.2 MiB, -30 %")."""
     change = round((expected / size - 1) * 100) if size else 0
-    return f"{_size(expected)}, {'-' if change < 0 else '+'}{abs(change)} %"
-
-
-def _duration(seconds: float) -> str:
-    seconds = int(seconds)
-    if seconds < 90:
-        return f"{seconds} s"
-    if seconds < 5400:
-        return f"{seconds // 60} min"
-    if seconds < 172800:
-        return f"{seconds // 3600} h {seconds % 3600 // 60} min"
-    return f"{seconds // 86400} d"
-
-
-def _playtime(seconds: float) -> str:
-    """Time played: in hours however long it is, the minutes left out once they no longer matter."""
-    hours, minutes = divmod(int(seconds) // 60, 60)
-    if hours >= 10:
-        return f"{hours} h"
-    return f"{hours} h {minutes} min" if hours and minutes else f"{hours} h" if hours else f"{minutes} min"
+    return f"{words.size(expected, lang)}, {'-' if change < 0 else '+'}{abs(change)} %"
 
 
 #: The fields of a title's sheet, as the "where it comes from" card names them.
@@ -478,14 +442,7 @@ class Admin:
         self.env = Environment(
             loader=PackageLoader("lantern_bridge.admin", "templates"), autoescape=select_autoescape(["html"])
         )
-        self.env.filters["size"] = _size
-        self.env.filters["day"] = lambda t: time.strftime("%Y-%m-%d", time.localtime(t))
-        self.env.filters["clock"] = lambda t: time.strftime("%H:%M:%S", time.localtime(t))
-        self.env.filters["iso"] = lambda t: datetime.fromtimestamp(t, UTC).isoformat(timespec="seconds")
-        self.env.filters["when"] = _when
-        self.env.filters["stamp"] = _stamp
-        self.env.filters["duration"] = _duration
-        self.env.filters["playtime"] = _playtime
+        words.install(self.env)
 
     # -- state ---------------------------------------------------------------
 
@@ -528,9 +485,11 @@ class Admin:
             "waiting": len(self.lantern.desk.waiting()) if self.lantern.desk is not None else 0,
         }
 
-    def lines(self, state: dict[str, Any]) -> list[home.Line]:
+    def lines(self, state: dict[str, Any], lang: str) -> list[home.Line]:
         """The state of the bridge, as the home page says it."""
-        return home.lines(self.runtime, state, build.label(), _size, _duration)
+        return home.lines(
+            self.runtime, state, build.label(), lambda n: words.size(n, lang), lambda s: words.duration(s, lang)
+        )
 
     def standing(self, source: Source) -> Standing | None:
         """Where a source stands with its certificate: None for a folder, and for a shop the usual check accepts."""
@@ -659,7 +618,13 @@ class Admin:
             else lang.upper(),
             languages=[(code, NAMES[code], flag(code)) for code in LANGUAGES],
             here=request.url.path if request.url.path.startswith("/admin") else "/admin/",
+            rights=lambda scopes: words.rights(scopes, tr),
+            right_names=words.RIGHTS,
+            version_of=lambda code, name=None: words.version(code, name, tr),
             _=tr,
+            _n=counter(lang),
+            _h=marked(lang),
+            happened=lambda event: words.happened(event.kind, event.detail, tr, counter(lang)),
             **ctx,
         )
         return HTMLResponse(html, status_code=status, headers=_HEADERS)
@@ -811,7 +776,7 @@ class Admin:
         out = [
             f"lantern-bridge {build.label()} · Lantern draft {SPEC_DRAFT} · SDK {getattr(lantern, '__version__', '?')}",
             f"Python {platform.python_version()} on {platform.system()} {platform.machine()}"
-            f" · up {_duration(time.time() - runtime.stats.started)}",
+            f" · up {words.duration(time.time() - runtime.stats.started)}",
             "",
             "Access: "
             + ("public (no pairing)" if config.public else "devices pair first")
@@ -1456,7 +1421,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 if (not i.private or may(role, "GET", i.href)) and (not i.news or may(role, "POST", "/admin/news"))
             ]
         if part != "_todo.html":
-            shown["lines"] = admin.lines(state)
+            shown["lines"] = admin.lines(state, admin.lang(request))
         if part is None:
             records = admin.lantern.telemetry if admin.config.telemetry.enabled else None
             taken: list[home.Pick] = []
@@ -1491,10 +1456,10 @@ def mount(app: FastAPI, admin: Admin) -> None:
         _, _, refused = await authed(request)
         if refused is not None:
             return Response(status_code=401, headers=_HEADERS)
-        data = admin.state()
-        data["rate_text"] = _size(data["rate"]) + "/s" if data["rate"] else "-"
-        data["eta_text"] = _duration(data["eta"]) if data["eta"] else "-"
-        data["pending_size_text"] = _size(data["pending_bytes"])
+        data, lang = admin.state(), admin.lang(request)
+        data["rate_text"] = words.size(data["rate"], lang) + "/s" if data["rate"] else words.NONE
+        data["eta_text"] = words.duration(data["eta"], lang) if data["eta"] else words.NONE
+        data["pending_size_text"] = words.size(data["pending_bytes"], lang)
         return Response(json.dumps(data), media_type="application/json", headers=_HEADERS)
 
     @router.post("/scan")
@@ -1904,7 +1869,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             headers=_HEADERS,
         )
 
-    def convert_hints(title: TitleInfo) -> dict[str, dict[str, Any]]:
+    def convert_hints(title: TitleInfo, lang: str) -> dict[str, dict[str, Any]]:
         """For each file that can be converted, what the result should weigh for each level and mode (or for the
         one way back), so the page can show it while the choice is made."""
         compressor = admin.runtime.compressor
@@ -1924,7 +1889,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             for level, block in choices:
                 expected, measured = compressor.estimate(f.format, f.size, level, block)
                 key = f"{level}:{'block' if block else 'solid'}" if action == "compress" else "-"
-                table[key] = {"text": _estimate_text(f.size, expected), "measured": measured}
+                table[key] = {"text": _estimate_text(f.size, expected, lang), "measured": measured}
             default = table["18:solid" if action == "compress" else "-"]
             found[f"{f.source}/{f.path}"] = {"table": table, "default": default}
         return found
@@ -1951,7 +1916,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             timings=admin.runtime.stats.timings,
             open_folders={x.id for x in admin.config.sources if isinstance(x, FolderSource) and x.writable},
             conversions=CONVERSIONS,
-            hints=convert_hints(title),
+            hints=convert_hints(title, admin.lang(request)),
             compress_status=admin.runtime.compressor.status() if admin.runtime.compressor is not None else "no_tool",
             atlas=admin.runtime.atlas.get(title.title_id) if admin.runtime.atlas is not None else None,
             edition_of=admin.runtime.atlas.edition_of(title.title_id) if admin.runtime.atlas is not None else None,
@@ -2092,11 +2057,25 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return Response("No such running task.", 404, headers=_HEADERS)
         return RedirectResponse("/admin/tasks", status_code=303, headers=_HEADERS)
 
-    def activity_data() -> dict[str, Any]:
+    def activity_data(request: Request) -> dict[str, Any]:
         traffic = admin.runtime.traffic
         transfers, clients, _ = traffic.snapshot()
-        now = time.monotonic()
+        now, t = time.monotonic(), admin.tr(request)
         days = admin.runtime.history.days(14)
+        machines: Listing[Client] = arrange(
+            clients,
+            request.query_params,
+            "/admin/activity",
+            {
+                "name": Column(t("Machine"), lambda c: c.name),
+                "last": Column(t("Last seen"), lambda c: c.last, down=True),
+                "requests": Column(t("Requests"), lambda c: c.requests, down=True),
+                "sent": Column(t("Sent"), lambda c: c.sent, down=True),
+            },
+            default="-last",
+            per_page=10,
+            anchor="machines",
+        )
         return {
             "changes": list(admin.runtime.stats.changes)[:30],
             "days": days,
@@ -2107,7 +2086,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 for j in (admin.runtime.compressor.jobs() if admin.runtime.compressor else [])
                 if j.state in ("queued", "running")
             ],
-            "clients": clients,
+            "machines": machines,
             "rates": traffic.rates(),
             "day": traffic.day(),
             "seconds": traffic.seconds(),
@@ -2122,17 +2101,25 @@ def mount(app: FastAPI, admin: Admin) -> None:
         session, _, refused = await authed(request)
         if refused is not None:
             return refused
-        kind = request.query_params.get("kind", "")
-        kind = kind if kind in _JOURNAL else ""
+        t, history = admin.tr(request), admin.runtime.history
+        names = {kind: t(label) for kind, label in words.EVENTS.items()}
+        listed: Listing[Event] = arrange(
+            history.events(MAX_EVENTS),
+            request.query_params,
+            "/admin/events",
+            {},
+            text=lambda e: " ".join((names.get(e.kind, e.kind), e.subject, e.detail, e.actor)),
+            kinds=[(kind, names[kind], partial(_of_kind, kind)) for kind in _JOURNAL],
+            per_page=50,
+        )
         return admin.page(
             request,
             "_events.html" if request.query_params.get("fragment") else "events.html",
             session,
             active="events",
-            events=admin.runtime.history.events(200, kind),
-            kinds=_JOURNAL,
-            kind=kind,
-            usable=admin.runtime.history.usable,
+            list=listed,
+            labels=names,
+            usable=history.usable,
         )
 
     @router.get("/events/export")
@@ -2174,7 +2161,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if refused is not None:
             return refused
         template = "_activity.html" if request.query_params.get("fragment") else "activity.html"
-        return admin.page(request, template, session, active="activity", **activity_data())
+        return admin.page(request, template, session, active="activity", **activity_data(request))
 
     def developer_only() -> None:
         if not admin.config.developer:
@@ -2383,19 +2370,41 @@ def mount(app: FastAPI, admin: Admin) -> None:
         admin.runtime.history.event("paired", user.name, entry.device[:64], actor=session.name)
         return redirect("/pairings?m=paired", request)
 
+    def last_used(device: Device) -> datetime | None:
+        """The last time a device came, from what its token says and from what the bridge saw since it started."""
+        seen = admin.runtime.traffic.clients.get(f"device:{device.id}")
+        moments = [parse_time(device.last_used), datetime.fromtimestamp(seen.last, UTC) if seen is not None else None]
+        return max((m for m in moments if m is not None), default=None)
+
+    def used_since(device: Device, days: int) -> bool:
+        at = last_used(device)
+        return at is not None and at > datetime.now(UTC) - timedelta(days=days)
+
     @router.get("/devices")
     async def devices(request: Request) -> Response:
         session, _, refused = await authed(request)
         if refused is not None:
             return refused
-        accounts = admin.lantern.accounts
-        return admin.page(
-            request,
-            "devices.html",
-            session,
-            active="devices",
-            devices=accounts.devices() if accounts else [],
+        accounts, t = admin.lantern.accounts, admin.tr(request)
+        listed: Listing[Device] = arrange(
+            accounts.devices() if accounts else [],
+            request.query_params,
+            "/admin/devices",
+            {
+                "name": Column(t("Console"), lambda d: d.device),
+                "account": Column(t("Account"), lambda d: (d.user.casefold(), d.device.casefold())),
+                "paired": Column(t("Paired"), lambda d: parse_time(d.created), down=True),
+                "used": Column(t("Last used"), last_used, down=True),
+            },
+            default="account",
+            text=lambda d: f"{d.device} {d.user}",
+            kinds=[
+                ("used", t("Used this week"), lambda d: used_since(d, 7)),
+                ("quiet", t("Not used for 30 days"), lambda d: not used_since(d, 30)),
+                ("suspended", t("Suspended"), lambda d: d.suspended),
+            ],
         )
+        return admin.page(request, "devices.html", session, active="devices", list=listed, used=last_used)
 
     def kept_for(user: str, device_id: str | None = None) -> list[AppBackup]:
         """What the apps of an account, or of one device, keep: which app, when and how large, all there is to know."""
@@ -2437,6 +2446,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             active="devices",
             device=found,
             account=owner,
+            used=last_used(found),
             seen=admin.runtime.traffic.clients.get(f"device:{device_id}"),
             app_backups=kept_for(found.user, device_id),
             app_names=app_names(admin.runtime.projection.library),
@@ -3461,9 +3471,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
         # An AeroFoil login holds the name of a secret: only the roles that may tie one see it
         aero = admin.aerofoil(file) if session and may(session.role, "POST", "/admin/accounts/x/login") else None
         logins = {x.account: x for x in aero.logins} if aero else {}
-        rows = []
-        for user in accounts.users() if accounts is not None else []:
-            login = logins.get(user.name)
+        rows: list[dict[str, Any]] = []
+        every = accounts.users() if accounts is not None else []
+        theirs: dict[str, list[Device]] = {}
+        for device in accounts.devices() if accounts is not None else []:
+            theirs.setdefault(device.user, []).append(device)
+        for user in every:
+            login, held = logins.get(user.name), theirs.get(user.name, [])
             rows.append(
                 {
                     "name": user.name,
@@ -3472,7 +3486,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
                     "preset": presets.preset_of(user.scopes),
                     "age": user.rating_cap.age if user.rating_cap is not None else None,
                     "hide_unrated": user.rating_cap is not None and user.rating_cap.unrated == "hide",
-                    "devices": len(accounts.devices(user.name)) if accounts is not None else 0,
+                    "devices": [d.device for d in held],
+                    "last": max((at for d in held if (at := last_used(d)) is not None), default=None),
                     "login": {
                         "user": login.user,
                         "password_env": login.password_env,
@@ -3482,6 +3497,25 @@ def mount(app: FastAPI, admin: Admin) -> None:
                     else None,
                 }
             )
+        listed: Listing[dict[str, Any]] = arrange(
+            rows,
+            request.query_params,
+            "/admin/accounts",
+            {
+                "name": Column(t("Account"), lambda a: a["name"]),
+                "devices": Column(t("Consoles"), lambda a: len(a["devices"]), down=True),
+                "last": Column(t("Last seen"), lambda a: a["last"], down=True),
+            },
+            default="name",
+            text=lambda a: " ".join((a["name"], *a["devices"])),
+            kinds=[
+                *(
+                    (key, t(name), lambda a, key=key: a["preset"] == key)
+                    for key, name in (("full", "Full"), ("child", "Child"), ("guest", "Guest"), ("custom", "Custom"))
+                ),
+                ("frozen", t("Frozen"), lambda a: a["state"] != "active"),
+            ],
+        )
         done = _DONE.get(request.query_params.get("m", ""))
         return admin.page(
             request,
@@ -3489,7 +3523,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             session,
             status=status,
             active="accounts",
-            rows=rows,
+            list=listed,
             values={"preset": "full", "scopes": presets.PRESETS["full"], "age": "", "hide_unrated": False},
             choices=presets.grantable(session.role if session else None),
             aero={"id": aero.id, "user": aero.user} if aero else None,
@@ -3537,6 +3571,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             active="accounts",
             account=user,
             devices=accounts.devices(name),
+            last_used=last_used,
             invitations=[i for i in accounts.invitations() if i.user == name],
             values=values or account_values(user),
             access=admin.space.people.access(user) if admin.space is not None else None,
@@ -3816,6 +3851,26 @@ def mount(app: FastAPI, admin: Admin) -> None:
         kept = request.cookies.get(_TRIAL_COOKIE, "")
         return kept if kept in names else next((n for n in names if n.lower() == session.name.lower()), "")
 
+    def talks(request: Request, conversations: list[Conversation]) -> Listing[Conversation]:
+        t = admin.tr(request)
+        return arrange(
+            conversations,
+            request.query_params if request.method == "GET" else {},
+            "/admin/messages",
+            {
+                "waiting": Column(t("To answer first"), lambda c: (not c.waiting, -c.last.seq)),
+                "name": Column(t("Account"), lambda c: c.user),
+                "last": Column(t("When"), lambda c: c.last.seq, down=True),
+                "count": Column(t("Messages"), lambda c: c.count, down=True),
+            },
+            default="waiting",
+            text=lambda c: f"{c.user} {c.last.body}",
+            kinds=[
+                ("waiting", t("To answer"), lambda c: c.waiting),
+                ("settled", t("Settled"), lambda c: not c.waiting),
+            ],
+        )
+
     def messages_page(
         request: Request,
         session: Session,
@@ -3833,7 +3888,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             status=status,
             active="messages",
             on=store is not None,
-            conversations=store.conversations() if store is not None else [],
+            list=talks(request, store.conversations() if store is not None else []),
             going=len(store.sendings.going_on()) if store is not None and full else 0,
             without=[] if fragment else without("messages", session),
             days=admin.config.messages.days,
@@ -4125,13 +4180,14 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return refused or redirect("/login", request)
         store, q = admin.runtime.messages, request.query_params
         said, of = said_by(store) if store is not None else ([], {})
-        number = int(q["page"]) if re.fullmatch(r"[1-9][0-9]{0,3}", q.get("page", "")) else 1
-        first = (number - 1) * views.PER_PAGE
-        listed, people = said[first : first + views.PER_PAGE], users()
-        group = next((g for g in said if any(m.id == q.get("of") for m in g)), listed[0] if listed else None)
+        listed: Listing[list[StoredMessage]] = arrange(
+            said, q, "/admin/messages/sent", {}, text=lambda g: g[0].body, per_page=views.PER_PAGE
+        )
+        shown_rows, people = listed.rows, users()
+        group = next((g for g in said if any(m.id == q.get("of") for m in g)), shown_rows[0] if shown_rows else None)
         chosen = group[0] if group else None
         kept = {one.id: one for one in store.sendings.every()} if store is not None and chooses() else {}
-        ours = {g[0].id: kept[of[g[0].id]] for g in [*listed, group or []] if g and of.get(g[0].id) in kept}
+        ours = {g[0].id: kept[of[g[0].id]] for g in [*shown_rows, group or []] if g and of.get(g[0].id) in kept}
         mine = ours.get(chosen.id) if chosen is not None else None
         needs = effects.shares(mine.rule if mine is not None else None)
         hidden = targeting.unnamed(admin.lantern.telemetry, group or (), store.targets(), needs) if store else set()
@@ -4149,7 +4205,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             now, shelf = datetime.now(UTC), telemetry.Shelf(admin.runtime.projection)
             consoles = fleet.units(records, targeting.USE, now, shelf, shared_downloads())
             by_key, targets = {u.key: u for u in consoles}, store.targets()
-            for g in [*listed, group or []]:
+            for g in [*shown_rows, group or []]:
                 if g and (one := ours.get(g[0].id)) is not None:
                     became[g[0].id] = effects.effect(one.rule, g, targets, by_key, now)
             arrivals = Arrivals(admin.runtime.history, admin.runtime.projection)
@@ -4168,15 +4224,14 @@ def mount(app: FastAPI, admin: Admin) -> None:
             choices={"names": names},
             on=store is not None,
             views=admin.config.messages.views,
-            rows=[views.follow(store, g[0], people, *g[1:]) for g in listed] if store is not None else [],
+            rows=[views.follow(store, g[0], people, *g[1:]) for g in shown_rows] if store is not None else [],
             whole=whole,
             reminders=reminded,
             reminds=chooses(),
             shown={**dataclasses.asdict(chosen), "image": {"sha256": chosen.image} if chosen.image else None}
             if chosen is not None
             else None,
-            number=number,
-            more=len(said) > first + views.PER_PAGE,
+            list=listed,
             days=admin.config.messages.days,
             **composing(request, None),
         )
@@ -4348,7 +4403,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if session is None:
             return redirect("/login", request)
         store = admin.space.accounts.app_backups if admin.space is not None else None
-        held = store.held() if store is not None else []
+        held, t = store.held() if store is not None else [], admin.tr(request)
         done = _DONE.get(request.query_params.get("m", ""))
         return admin.page(
             request,
@@ -4359,7 +4414,19 @@ def mount(app: FastAPI, admin: Admin) -> None:
             usable=store is not None,
             on=admin.config.app_backups.enabled,
             limits=admin.config.app_backups,
-            held=held,
+            list=arrange(
+                held,
+                request.query_params if request.method == "GET" else {},
+                "/admin/app-backups",
+                {
+                    "name": Column(t("Account"), lambda line: line.user),
+                    "last": Column(t("Last received"), lambda line: line.last, down=True),
+                    "count": Column(t("Backups"), lambda line: line.count, down=True),
+                    "size": Column(t("Size"), lambda line: line.size, down=True),
+                },
+                default="-size",
+                text=lambda line: line.user,
+            ),
             total=sum(line.size for line in held),
             known={u.name for u in accounts.users()} if (accounts := admin.lantern.accounts) is not None else set(),
             without=without("app_backups", session),
@@ -4419,7 +4486,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         session, _, refused = await authed(request)
         if refused is not None or session is None:
             return refused or redirect("/login", request)
-        records, plan = admin.lantern.telemetry, admin.config.telemetry
+        records, plan, t = admin.lantern.telemetry, admin.config.telemetry, admin.tr(request)
         done = _DONE.get(request.query_params.get("m", ""))
         return admin.page(
             request,
@@ -4431,7 +4498,20 @@ def mount(app: FastAPI, admin: Admin) -> None:
             plan=plan,
             months=console_history.MONTHS.get(plan.history_days),
             words=telemetry.SECTION_NAMES,
-            sheets=told(),
+            list=arrange(
+                told(),
+                request.query_params,
+                "/admin/telemetry",
+                {
+                    "name": Column(t("Console"), lambda s: (s.user.casefold(), (s.device or "").casefold())),
+                    "model": Column(t("Model"), lambda s: s.model),
+                    "firmware": Column(t("Firmware"), lambda s: version_key(s.version)),
+                    "games": Column(t("Games"), lambda s: s.installed, down=True),
+                    "received": Column(t("Received"), lambda s: parse_time(s.received), down=True),
+                },
+                default="name",
+                text=lambda s: " ".join(v for v in (s.user, s.device, s.model, s.version, s.custom) if v),
+            ),
             kept=len(records.entries()) if records is not None and not plan.enabled else 0,
             message=admin.tr(request)(done) if done else None,
         )

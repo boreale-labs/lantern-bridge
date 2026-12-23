@@ -434,10 +434,10 @@ def test_a_download_is_seen_without_waiting_for_the_console(tmp_path: Path) -> N
     now = utc()
     assert diary.add(StoredActivity(new_activity_id(), "lea", "download", now, "Switch", device, "switch", GAME), now)
     page = boss.get(SENT).text
-    assert "1 of 2 no longer match" in _words(page) and "<strong>lea</strong>" in page
+    assert "1 of 2 no longer match" in _words(page) and '/messages/with/lea">lea</a>' in page
     # Beside filters about downloads, only who still has theirs read is named
     assert _send(_full(app, "lea"), uses=ALL, system=_firmware("22.1.0")).status_code < 300
-    assert "<strong>lea</strong>" not in boss.get(SENT).text
+    assert '/messages/with/lea">lea</a>' not in boss.get(SENT).text
 
 
 @pytest.mark.parametrize(
@@ -470,7 +470,7 @@ def test_a_message_that_goes_on_is_one_line(tmp_path: Path) -> None:
         db.execute("UPDATE messages SET created = '2026-12-01T00:00:00Z' WHERE user = 'lea'")
     page = boss.get(SENT).text
     assert page.count("#whole") == 1
-    assert "<strong>lea</strong>" in page and "<strong>tom</strong>" in page
+    assert '/messages/with/lea">lea</a>' in page and '/messages/with/tom">tom</a>' in page
 
 
 def test_the_person_is_told_what_is_kept(tmp_path: Path) -> None:

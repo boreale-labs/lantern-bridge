@@ -37,7 +37,7 @@ def test_an_unknown_title_offers_a_search_for_its_id(tmp_path: Path) -> None:
 
 def test_the_new_texts_have_their_french() -> None:
     for text in (
-        "Open Lantern on the console and pick this server, then accept its request in",
+        "Open Lantern on the console and pick this server, then accept its request here.",
         "Create one above and give its code to the person, who types it in Lantern when adding this server.",
         "Clear the filters",
         "It may have been renamed or removed from its folder.",

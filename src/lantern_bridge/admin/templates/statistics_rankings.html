@@ -14,7 +14,7 @@
 {% elif board %}
 <section class="card" aria-label="{{ _('How they are counted') }}">
   <p>{{ _("A game needs 1 account to be in a list: anyone can guess who plays what.") if plan.rankings_accounts == 1 else _("A game needs {count} accounts to be in a list.", count=plan.rankings_accounts) }}{% if plan.rankings_accounts == 2 %} {{ _("With 1 or 2, others can guess who plays.") }}{% endif %} {{ _("Accounts that agree to be counted now: {count}.", count=board.agreed) }} {{ settings }}</p>
-  <p class="muted small">{% if board.calculated %}{{ _("Counted on {day}, over the weeks from {first} to {last}.", day=board.calculated, first=board.first, last=board.last) }} {% endif %}{{ _("Next count on {day}: what people start or stop sharing shows from then.", day=board.next) }}{% if board.calculated and board.accounts > plan.rankings_accounts %} {{ _("These lists were still counted with {count} accounts.", count=board.accounts) }}{% endif %}</p>
+  <p class="muted small">{% if board.calculated %}{{ _h("Counted on {day}, over the weeks from {first} to {last}.", day=board.calculated | string | date, first=board.first | string | date, last=board.last | string | date) }} {% endif %}{{ _h("Next count on {day}: what people start or stop sharing shows from then.", day=board.next | string | date) }}{% if board.calculated and board.accounts > plan.rankings_accounts %} {{ _("These lists were still counted with {count} accounts.", count=board.accounts) }}{% endif %}</p>
 </section>
 {% if not board.calculated %}<p class="empty card" role="status">{{ _("The library is being read. The lists come right after: open this page again in a moment.") }}</p>
 {% else %}

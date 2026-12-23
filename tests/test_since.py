@@ -192,7 +192,7 @@ def test_the_games_say_how_many_downloaded_them_and_lead_there(app: Any) -> None
         assert (moss.held, moss.taken, found.sharing) == (4, count, 3)
         asked = html.unescape(paths(view, TODAY)(moss, "taken"))
         page = _operator(app).get("/admin/statistics/consoles" + asked) if days == 7 else None
-        assert page is None or ("<strong>lea<" in page.text and "<strong>tom<" not in page.text)
+        assert page is None or (">lea ·" in page.text and ">tom ·" not in page.text)
     ago = read_view({"from": str(TODAY - timedelta(days=12)), "to": str(TODAY - timedelta(days=9))}, TODAY)
     assert shelves(ago, fleet, shelf).games.rows[0].taken == 0
     older = read_view({"from": str(TODAY - timedelta(days=80)), "to": str(TODAY - timedelta(days=70))}, TODAY)
@@ -221,7 +221,7 @@ def test_the_filter_of_the_form_is_shown_in_words(app: Any) -> None:
     done = boss.get("/admin/statistics/consoles", params=_form(version="newest", when="arrived"))
     assert done.status_code == 303
     page = boss.get(done.headers["location"]).text
-    assert "Moss Garden v0: not downloaded since" in page and "<strong>mia<" in page and "<strong>ugo<" not in page
+    assert "Moss Garden v0: not downloaded since" in page and ">mia ·" in page and ">ugo ·" not in page
     page = boss.get("/admin/statistics/games", params=_form(op="done"), follow_redirects=True).text
     assert "Moss Garden: downloaded in the last 7 days" in page and "1 of 4 consoles" in page
     refused = boss.get("/admin/statistics", params=_form(value="0"))

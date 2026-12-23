@@ -357,7 +357,7 @@ def test_the_pages_from_the_ignored_file_to_the_game_and_back(tmp_path: Path) ->
     listed = client.get(saved.headers["location"]).text
     assert "Associated: the file joins" in listed and "v65536" in listed and "Choose the game" not in listed
     assert "chosen by hand" in client.get(f"/admin/library/{OTHER}").text
-    assert "1 chosen by hand" in client.get("/admin/library").text
+    assert "1 file chosen by hand" in client.get("/admin/library").text
     again = client.get(ASK).text
     assert 'value="update" checked' in again and 'value="65536"' in again and f'value="{OTHER}" checked' in again
     gone = client.post("/admin/library/ignored/forget", data=_form(again))

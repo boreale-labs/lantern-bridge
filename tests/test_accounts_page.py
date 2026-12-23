@@ -37,7 +37,7 @@ def test_an_account_is_made_with_a_preset(tmp_path: Path) -> None:
     assert _accounts(client).user("sam").rating_cap == RatingCap(age=presets.CHILD_AGE)  # a child's takes the usual
     assert sorted(_events(client, "account_added")) == ["guest1", "lea", "sam"]  # the journal is newest first
     page = client.get("/admin/accounts").text
-    assert "sam" in page and "Child" in page and "Guest" in page and ">12<" in page
+    assert "sam" in page and "Child" in page and "Guest" in page and "up to age 12" in page
 
 
 def test_an_account_is_made_scope_by_scope_with_an_age_limit(tmp_path: Path) -> None:

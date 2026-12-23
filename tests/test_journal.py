@@ -119,17 +119,17 @@ def test_the_page_lists_events_and_the_settings_leave_a_line(tmp_path: Path) -> 
     client.post("/admin/config/settings", data={**form, "name": "Two"})
     client.post("/admin/config/undo", data={"csrf": csrf})
     page = client.get("/admin/events").text
-    assert page.count("Settings saved") >= 4  # the chip, and a line for each save and for the undo
+    assert page.count("Settings saved") == 3  # a line for each save and for the undo
     assert "saved" in page and "undone" in page
     only = client.get("/admin/events?kind=scan").text
-    assert "Nothing of this kind yet." in only
-    assert "Nothing of this kind yet." not in client.get("/admin/events?kind=bogus").text  # an unknown kind: all
+    assert "Nothing of this kind." in only
+    assert "Nothing of this kind." not in client.get("/admin/events?kind=bogus").text  # an unknown kind: all
 
 
 def test_the_list_of_the_journal_follows_the_server_as_a_fragment(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path, sources=True))
     page = client.get("/admin/events?kind=settings").text
-    assert 'data-live="/admin/events?fragment=1&amp;kind=settings"' in page
+    assert 'data-live="/admin/events?kind=settings&amp;fragment=1"' in page
     fragment = client.get("/admin/events?fragment=1")
     assert fragment.status_code == 200 and "<html" not in fragment.text and "Nothing yet" in fragment.text
     _runtime(client).history.event("settings", detail="saved")
@@ -157,6 +157,6 @@ def test_the_journal_texts_have_their_french() -> None:
         "Device paired",
         "Pairing refused",
         "Device revoked",
-        "Nothing of this kind yet.",
+        "Nothing of this kind.",
     ):
         assert text in FR

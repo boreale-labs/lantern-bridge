@@ -173,8 +173,10 @@
   })();
   // One server-sent stream per followed address: the server sends the body when it changes. Without
   // EventSource (or when the stream cannot open) the same address is asked again every two seconds.
+  // What it returns stops it.
   const follow = (url, apply) => {
-    let timer = 0;
+    let timer = 0, source = null;
+    const stop = () => { clearInterval(timer); if (source) source.close(); status(url, true); };
     const poll = () => {
       if (timer) return;
       timer = setInterval(() => {
@@ -185,11 +187,12 @@
           .catch(() => status(url, false));
       }, 2000);
     };
-    if (!window.EventSource) return poll();
-    const source = new EventSource(`/admin/live?u=${encodeURIComponent(url)}`);
+    if (!window.EventSource) { poll(); return stop; }
+    source = new EventSource(`/admin/live?u=${encodeURIComponent(url)}`);
     source.onopen = () => status(url, true);
     source.onmessage = (e) => { status(url, true); try { apply(JSON.parse(e.data)); } catch (_) { /* a broken line is skipped */ } };
     source.onerror = () => { status(url, false); if (source.readyState === EventSource.CLOSED) { source.close(); poll(); } };
+    return stop;
   };
 
   // -- Convert…: the result's expected size follows the level and the mode ---------------------------------------
@@ -321,9 +324,10 @@
     follow("/admin/api/badges", (text) => { try { const found = typeof text === "string" ? JSON.parse(text) : text; dots(found); notify(found); } catch (_) { /* skipped */ } });
   }
 
-  // -- tables: on a narrow screen each row becomes a card, so every cell carries its column's name -------
+  // -- tables: on a narrow screen each row becomes a card, so every cell carries its column's name; a `list` says by
+  // itself which of its cells need theirs --------------------------------------------------------------------------
   const labelTables = (root) => {
-    for (const table of root.querySelectorAll("table")) {
+    for (const table of root.querySelectorAll("table:not(.list)")) {
       const heads = [...table.querySelectorAll("thead tr:first-child > *")].map((th) => th.textContent.trim());
       for (const row of table.querySelectorAll("tbody tr")) {
         [...row.children].forEach((td, i) => { if (heads[i] && td.colSpan === 1) td.dataset.label = heads[i]; });
@@ -332,19 +336,77 @@
   };
   labelTables(document);
 
-  // -- moments read as "3 min ago" for a day, then as the exact time (which stays in the tooltip) -----------
-  const rtf = typeof Intl.RelativeTimeFormat === "function" ? new Intl.RelativeTimeFormat(document.documentElement.lang || "en", { numeric: "auto", style: "short" }) : null;
-  const ago = (root) => {
-    if (!rtf) return;
-    for (const el of root.querySelectorAll("time.ago[datetime]")) {
-      const seconds = (Date.parse(el.getAttribute("datetime")) - Date.now()) / 1000;
-      if (!Number.isFinite(seconds) || seconds > 5 || seconds < -86400) continue;
-      const [value, unit] = seconds > -60 ? [Math.round(seconds), "second"] : seconds > -3600 ? [Math.round(seconds / 60), "minute"] : [Math.round(seconds / 3600), "hour"];
-      el.textContent = rtf.format(value, unit);
-    }
-  };
-  ago(document);
-  setInterval(() => { if (!document.hidden) ago(document); }, 30000);
+  // -- moments, in the reader's zone: "3 min ago" for a day, then "yesterday, 14:03", then the date and the time; the
+  // whole of it, with the zone, stays in the tooltip. A time of the day, a day and a date are only written again ------
+  const moments = (() => {
+    const lang = document.documentElement.lang || "en";
+    const write = (options) => { const f = new Intl.DateTimeFormat(lang, options); return (d) => f.format(d); };
+    const relative = new Intl.RelativeTimeFormat(lang, { numeric: "auto", style: "short" });
+    const whole = write({ dateStyle: "full", timeStyle: "long" });
+    // Twelve hours are read "5:02 PM", twenty-four "05:02", one under the other in a list.
+    const digits = new Intl.DateTimeFormat(lang, { hour: "numeric" }).resolvedOptions().hour12 ? "numeric" : "2-digit";
+    const hour = write({ hour: digits, minute: "2-digit" });
+    const clock = write({ hour: digits, minute: "2-digit", second: "2-digit" });
+    const near = write({ day: "numeric", month: "short", hour: digits, minute: "2-digit" });
+    const far = write({ day: "numeric", month: "short", year: "numeric", hour: digits, minute: "2-digit" });
+    const date = write({ day: "numeric", month: "short", year: "numeric" });
+    const long = write({ weekday: "long", day: "numeric", month: "long" });
+    const longer = write({ weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const days = (d) => Math.round((midnight(d) - midnight(new Date())) / 86400000);
+    const thisYear = (d) => d.getFullYear() === new Date().getFullYear();
+    const ago = (d) => {
+      const seconds = (d - Date.now()) / 1000, far_ = Math.abs(seconds);
+      if (far_ < 60) return relative.format(Math.trunc(seconds), "second");
+      if (far_ < 3600) return relative.format(Math.trunc(seconds / 60), "minute");
+      if (far_ < 86400) return relative.format(Math.trunc(seconds / 3600), "hour");
+      if (Math.abs(days(d)) === 1) return `${relative.format(days(d), "day")}, ${hour(d)}`;
+      return thisYear(d) ? near(d) : far(d);
+    };
+    const day = (d) => {
+      const text = Math.abs(days(d)) < 2 ? relative.format(days(d), "day") : thisYear(d) ? long(d) : longer(d);
+      return text.charAt(0).toLocaleUpperCase(lang) + text.slice(1);
+    };
+    // A journal is cut in days: the days of the reader, which are not the server's.
+    const cut = (list) => {
+      for (const head of list.querySelectorAll(":scope > .day")) head.remove();
+      let last = "";
+      for (const row of [...list.children]) {
+        const at = row.querySelector("time[datetime]");
+        const d = at && new Date(at.getAttribute("datetime"));
+        if (!d || Number.isNaN(+d) || midnight(d).toDateString() === last) continue;
+        last = midnight(d).toDateString();
+        const head = document.createElement("li"), title = document.createElement("h2");
+        head.className = "day";
+        title.textContent = day(d);
+        head.append(title);
+        row.before(head);
+      }
+    };
+    return (root) => {
+      for (const list of root.querySelectorAll(".timeline")) cut(list);
+      for (const el of root.querySelectorAll("time[datetime]")) {
+        const said = el.getAttribute("datetime");
+        if (el.className === "date") { // a day of the calendar, the same one everywhere
+          const [y, m, d] = said.split("-").map(Number);
+          if (d) el.textContent = date(new Date(y, m - 1, d));
+          continue;
+        }
+        const d = new Date(said);
+        if (Number.isNaN(+d)) continue;
+        const text = { ago, clock, hour, day }[el.className];
+        if (!text) continue;
+        const now = text(d);
+        if (el.textContent !== now) el.textContent = now;
+        if (!el.title && el.className !== "day") el.title = whole(d);
+      }
+      for (const el of root.querySelectorAll("title[data-at]")) { // a bar of a chart: the hour it stands for comes first
+        el.textContent = hour(new Date(el.dataset.at)) + el.textContent.slice(el.textContent.indexOf(" · "));
+      }
+    };
+  })();
+  moments(document);
+  setInterval(() => { if (!document.hidden) moments(document); }, 30000);
 
   // -- blocks that follow the server: their HTML arrives when it changes ------------------------------------
   // The new HTML takes the block's place; what changed in it is shown: a cell or a figure lights up once, a
@@ -380,7 +442,7 @@
   const swap = (live, html) => {
     const next = document.createElement("div");
     next.innerHTML = html;
-    ago(next);
+    moments(next);
     const was = [...live.querySelectorAll(PICK)], now = [...next.querySelectorAll(PICK)];
     const ROWS = "tbody tr, .timeline .ev, .todo li";
     const rows = new Set([...live.querySelectorAll(ROWS)].map((tr) => tr.textContent.trim()));
@@ -405,15 +467,18 @@
       for (const tr of live.querySelectorAll(ROWS)) if (!rows.has(tr.textContent.trim())) flash(tr, "enter");
     }
   };
-  for (const live of document.querySelectorAll("[data-live]")) {
-    if (!live.dataset.live.startsWith("/")) continue;
+  // Every block under `root` that follows the server; what is returned lets go of them, before they leave the page.
+  const listen = (root) => [...root.querySelectorAll("[data-live]")].filter((live) => live.dataset.live.startsWith("/")).map((live) =>
     follow(live.dataset.live, (html) => {
       if (document.hidden || html === live.dataset.html) return;
       if (live.contains(document.activeElement) && document.activeElement !== document.body) return; // not under a click or a keyboard
       swap(live, html);
       live.dataset.html = html;
       labelTables(live);
-    });
+    }));
+  const followed = new Map([...document.querySelectorAll("#results")].map((el) => [el, listen(el)]));
+  for (const live of document.querySelectorAll("[data-live]")) {
+    if (!live.closest("#results") && live.dataset.live.startsWith("/")) listen({ querySelectorAll: () => [live] });
   }
 
   document.documentElement.classList.add("js");
@@ -452,16 +517,65 @@
     adjust();
   }
 
-  // -- the library's filters apply as they change (the search waits for a pause in the typing) ------------
+  // -- filters apply as they change (the search waits for a pause in the typing) ------------------------------------
+  // A form that names its results (`data-results`) changes them in place, and the address with them, so the typing goes
+  // on; another one loads the page again and gives the search its focus back.
+  const wait = (yes) => { for (const list of document.querySelectorAll(".shelf, main .scroll")) if (yes) list.setAttribute("aria-busy", "true"); else list.removeAttribute("aria-busy"); };
+  const inPlace = (form, results) => {
+    const said = document.createElement("p");
+    let asked = null;
+    said.className = "unseen";
+    said.setAttribute("role", "status");
+    results.after(said);
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const fields = [...new FormData(form)].filter(([name, value]) => value && !(name === "sort" && value === form.elements.sort.dataset.default));
+      const query = new URLSearchParams(fields).toString();
+      const url = new URL(form.action).pathname + (query ? `?${query}` : "");
+      if (asked) asked.abort();
+      asked = new AbortController();
+      wait(true);
+      fetch(url, { credentials: "same-origin", signal: asked.signal }).then((r) => (r.ok && !r.redirected ? r.text() : Promise.reject(r.status))).then((html) => {
+        const next = new DOMParser().parseFromString(html, "text/html").getElementById(results.id);
+        if (!next) throw new Error("no list");
+        for (const stop of followed.get(results) || []) stop();
+        moments(next);
+        labelTables(next);
+        results.replaceChildren(...next.childNodes);
+        followed.set(results, listen(results));
+        history.replaceState(null, "", url);
+        const count = results.querySelector("[role=status]");
+        said.textContent = count ? count.textContent.trim() : "";
+      }).catch((error) => {
+        if (error.name === "AbortError") return;
+        if (error !== 503 && !(error instanceof TypeError)) { location.assign(url); return; } // signed out, or another page
+        wait(false); // the server is away: the list stays, and so does what was typed
+        toast(form.dataset.lost, "bad");
+      });
+    });
+  };
   for (const form of document.querySelectorAll("form[data-autosubmit]")) {
     let timer = 0;
-    // the list under the filters is greyed and shimmers until the next page comes
-    form.addEventListener("submit", () => { for (const list of document.querySelectorAll(".shelf, main .scroll")) list.setAttribute("aria-busy", "true"); });
-    form.addEventListener("change", () => form.requestSubmit());
+    const box = form.querySelector("input[type=search]");
+    const results = form.dataset.results && document.getElementById(form.dataset.results);
+    if (results) inPlace(form, results);
+    else {
+      // the list under the filters is greyed and shimmers until the next page comes
+      form.addEventListener("submit", () => {
+        wait(true);
+        try { if (document.activeElement === box) sessionStorage.setItem("lb-typing", location.pathname); } catch (_) { /* skipped */ }
+      });
+      try {
+        if (box && sessionStorage.getItem("lb-typing") === location.pathname) { box.focus({ preventScroll: true }); box.setSelectionRange(box.value.length, box.value.length); }
+        sessionStorage.removeItem("lb-typing");
+      } catch (_) { /* skipped */ }
+    }
+    const send = () => { clearTimeout(timer); form.requestSubmit(); };
+    form.addEventListener("change", (e) => { if (e.target !== box) send(); });
     form.addEventListener("input", (e) => {
-      if (e.target.type !== "search") return;
+      if (e.target !== box) return;
       clearTimeout(timer);
-      timer = setTimeout(() => form.requestSubmit(), 350);
+      timer = setTimeout(send, 350);
     });
   }
 
@@ -753,7 +867,7 @@
   // -- keys: j and k walk the shelf (or the list), Space looks at the title, ? lists them ---------------------------
   {
     const typing = (el) => !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
-    const rows = () => [...document.querySelectorAll(".shelf > li a.game, table.dense tbody tr td:nth-child(2) a")];
+    const rows = () => [...document.querySelectorAll(".shelf > li a.game, table.list tbody .lead a:first-of-type")];
     let help = null;
     const showHelp = () => {
       if (typeof HTMLDialogElement !== "function") return;
@@ -790,7 +904,8 @@
         list[to].focus();
         list[to].scrollIntoView({ block: "nearest" });
       } else if (e.key === " " && here >= 0 && peekAt) {
-        const button = list[here].closest("li").querySelector("[data-peek]");
+        const row = list[here].closest("li");
+        const button = row && row.querySelector("[data-peek]");
         if (button) { e.preventDefault(); peekAt([...document.querySelectorAll("[data-peek]")].indexOf(button)); }
       }
     });
