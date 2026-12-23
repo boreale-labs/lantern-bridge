@@ -79,7 +79,7 @@
         good += 1;
         item.append(el('strong', null, who.name));
         const meta = el('span', 'idf-meta');
-        meta.append(el('code', null, label[who.type]), el('span', null, T.fTitle + ' ' + who.title_id), el('span', null, T.fApp + ' ' + who.app_id), el('span', null, T.fVer + ' ' + who.version_code));
+        meta.append(el('span', 'idf-kind', label[who.type]), el('span', null, T.fTitle + ' ' + who.title_id), el('span', null, T.fApp + ' ' + who.app_id), el('span', null, T.fVer + ' ' + who.version_code));
         item.append(meta);
       }
       out.append(item);
