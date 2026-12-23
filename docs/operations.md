@@ -139,7 +139,7 @@ The logo the pages keep goes with the settings.
   beyond `keep` deleted; nothing else in the folder is touched. A bridge that
   was off at the hour makes the missed backup when it starts. A failure is
   retried an hour later and shows as a `backup_failed` journal line, a
-  `backup` warning in `/healthz`, and an item in the overview. In a container,
+  `backup` warning in `/healthz`, and an item in *Home*. In a container,
   the archives sit in `./config/backups` on the host: copy them off the machine
   (for example with a cron job that moves them to `/srv/backups`).
 - **Restore:** stop the bridge, then restore the archive into the configuration
@@ -167,7 +167,7 @@ hash again. The bridge checks it on start and then once a day with SQLite's
   again. Keep the `.corrupt-*` file for a few days in case you need it, then
   delete it.
 - **Damage found while the bridge runs** makes the health check fail
-  (`/healthz` and the overview say so). Stop the bridge, back up the
+  (`/healthz` and *Home* say so). Stop the bridge, back up the
   configuration folder, then restart it: the start check sets the damaged
   file aside.
 - After any restore or rebuild, `lantern-bridge status` shows the hashing
@@ -181,7 +181,7 @@ its listing (read about every five minutes), and an AeroFoil must accept its
 login. A source that goes quiet shows up in four places, so you do not have
 to watch the pages:
 
-- the overview and the menu dots (red when broken, amber when worth a look);
+- *Home* and the menu dots (red when broken, amber when worth a look);
 - the health check (`/healthz`, and `lantern-bridge status`);
 - the notifications, if you set an address in *Settings* (`notify`): a short
   text when a source stops answering and another when it is back;
@@ -285,8 +285,8 @@ the server listens on (`--host`, `--port`) need one. Before an update, keep a
 backup you can restore: a restore refuses an archive of a newer schema, so a
 downgrade means restoring an archive made by the older version.
 
-The bridge checks GitHub once a day for a newer release and says so on the
-overview (`update_check = false` turns it off). It downloads nothing.
+The bridge checks GitHub once a day for a newer release and says so on
+*Home* (`update_check = false` turns it off). It downloads nothing.
 
 ## 6. Access to the administration pages
 
@@ -295,12 +295,12 @@ The first start writes a one-time **setup code** to the log (look for
 `/admin/start` walks an empty bridge through its first source, its first read
 and its first pairing. Then:
 
-- **Roles.** Read-only sees the overview, the library and the activity;
+- **Roles.** Read-only sees *Home*, the library and the activity;
   manager adds the journal, the devices and the accounts; administrator adds
   the sources, the settings, the logs and the developer page; owner adds the
   operators, the backup and the export and import of settings. Give each
   person the lowest role they need, and remove operators you no longer use.
-- **Sessions.** *Manage › Sessions* lists who is signed in, from where. End a
+- **Sessions.** *Settings › Sessions* lists who is signed in, from where. End a
   session you do not recognise; a session ends by itself after 30 idle
   minutes (8 hours at most).
 - **Sign-in limits.** Five wrong passwords in five minutes from one address,
@@ -406,7 +406,7 @@ and its first pairing. Then:
 - **Who may.** A new account with the *Full* or *Child* preset. An account
   made before has no such right until you tick it in *App backups*, and its
   devices then have to pair again. On the console, the person still has to
-  turn it on in the app. After the update that brings them, the overview says
+  turn it on in the app. After the update that brings them, *Home* says
   so until you press *Got it*.
 - **Limits.** `[app_backups]` holds `size_mib` (8, the largest backup), `kept`
   (10 of each app on each console: the oldest goes), `device_mib` (128 for one

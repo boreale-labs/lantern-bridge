@@ -54,7 +54,7 @@
 
 <h2>{{ _("The last days") }}</h2>
 <div class="scroll"><table>
-  <thead><tr><th>{{ _("Day") }}</th><th>{{ _("Sent") }}</th><th></th><th>{{ _("Requests") }}</th><th>{{ _("Errors") }}</th></tr></thead>
+  <thead><tr><th>{{ _("Day") }}</th><th>{{ _("Sent") }}</th><td></td><th>{{ _("Requests") }}</th><th>{{ _("Errors") }}</th></tr></thead>
   <tbody>
   {% for d in days | reverse %}
   <tr><td>{{ d.day }}</td><td>{{ d.sent | size }}</td><td class="daybar"><progress max="{{ days_max or 1 }}" value="{{ d.sent }}"></progress></td><td>{{ d.requests }}</td><td>{{ d.errors or "–" }}</td></tr>
@@ -69,7 +69,7 @@
   {% for when, source, kind, path in changes %}
   <tr><td>{{ when | when }}</td><td>{{ source }}</td><td><span class="pill {{ 'ok' if kind == 'added' else 'wait' if kind == 'changed' else 'bad' }}">{{ {"added": _("added"), "changed": _("changed"), "removed": _("removed")}[kind] }}</span></td><td><code>{{ path[-64:] }}</code></td></tr>
   {% else %}
-  <tr><td colspan="4">{{ _("No change since the bridge started. A new pass can be asked for on the overview.") }}</td></tr>
+  <tr><td colspan="4">{{ _("No change since the bridge started. A new pass can be asked for on Home.") }}</td></tr>
   {% endfor %}
   </tbody>
 </table></div>

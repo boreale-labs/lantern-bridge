@@ -1,9 +1,7 @@
 {% extends "base.html" %}
+{% set parent = ("/admin/library", _("Library")) %}
 {% block title %}{{ _("Ignored files") }}{% endblock %}
 {% block body %}
-{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
-<p class="crumb"><a href="/admin/library">← {{ _("Library") }}</a></p>
-<h1>{{ _("Ignored files") }}</h1>
 {% set may_choose = can("/admin/library/ignored/file") and not locked %}
 <p class="lede">{{ _("Files the library leaves out, and why. A package with no title id joins it at the next scan once it is renamed as Name [0100ABCD00010000][v0].nsp.") }}{% if may_choose %} {{ _("Or say here which game it is: the file is left as it is.") }}{% endif %}</p>
 {% if locked %}<p class="error" role="alert">{{ _("The file of the games chosen by hand cannot be used: it is damaged, or a newer bridge wrote it. It is left as it is, and those files are ignored until then.") }}</p>{% endif %}
@@ -34,7 +32,7 @@
 <h2>{{ _("Ignored") }} <span class="pill">{{ files | length }}</span></h2>
 {% endif %}
 <div class="scroll"><table>
-  <thead><tr><th>{{ _("File") }}</th><th>{{ _("Source") }}</th><th>{{ _("Size") }}</th><th>{{ _("Why") }}</th>{% if may_choose %}<th></th>{% endif %}</tr></thead>
+  <thead><tr><th>{{ _("File") }}</th><th>{{ _("Source") }}</th><th>{{ _("Size") }}</th><th>{{ _("Why") }}</th>{% if may_choose %}<td></td>{% endif %}</tr></thead>
   <tbody>
   {% for source, path, size, why, detail, key in files %}
   <tr><td><code>{{ path }}</code></td><td>{{ source }}</td><td>{{ size | size }}</td><td>{% include "_why.html" %}</td>{% if may_choose %}<td>{% if key %}<a class="button ghost small" href="{{ link(source, key) }}">{{ _("Choose the game") }}</a>{% endif %}</td>{% endif %}</tr>

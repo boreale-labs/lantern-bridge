@@ -1,8 +1,6 @@
 {% extends "base.html" %}
-{% block title %}{{ _("Overview") }}{% endblock %}
+{% block title %}{{ _("Home") }}{% endblock %}
 {% block body %}
-<h1>{{ _("Overview") }}</h1>
-{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
 <p class="lede">{{ _("What the bridge serves, and how far its hashing has come.") }}</p>
 <div data-live="/admin/?fragment=todo">{% include "_todo.html" %}</div>
 <section class="cards stats">
@@ -28,7 +26,7 @@
 <form method="post" action="/admin/scan" class="row">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   <button name="action" value="scan">{{ _("Scan now") }}</button>
-  <a class="button" href="/admin/diagnostic.json" download>{{ _("Export a diagnostic") }}</a>
+  <a class="button ghost" href="/admin/diagnostic.json" download>{{ _("Export a diagnostic") }}</a>
 </form>
 </div>
 

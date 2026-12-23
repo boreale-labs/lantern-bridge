@@ -150,7 +150,7 @@ Il logo scelto dalle pagine viene salvato con le impostazioni.
   più vecchi oltre `keep`; nient'altro nella cartella viene toccato. Un bridge
   che era spento all'ora stabilita esegue il backup mancato quando si avvia. Un
   errore viene ritentato un'ora dopo e compare come riga `backup_failed` nella
-  cronologia, come avviso `backup` in `/healthz` e come voce nella panoramica. In
+  cronologia, come avviso `backup` in `/healthz` e come voce in *Home*. In
   un container, gli archivi si trovano in `./config/backups` sull'host: copiali
   fuori dalla macchina (per esempio con un job cron che li sposta in
   `/srv/backups`).
@@ -180,7 +180,7 @@ con il `quick_check` di SQLite e le regole che le sue righe devono rispettare.
   nulla, ma la scansione successiva ricalcola gli hash. Conserva il file
   `.corrupt-*` per qualche giorno in caso di bisogno, poi eliminalo.
 - Un **danno rilevato mentre il bridge è in funzione** fa fallire il controllo
-  di integrità (lo segnalano `/healthz` e la panoramica). Ferma il bridge, esegui
+  di integrità (lo segnalano `/healthz` e *Home*). Ferma il bridge, esegui
   il backup della cartella di configurazione, poi riavvialo: il controllo
   all'avvio mette da parte il file danneggiato.
 - Dopo un ripristino o una ricostruzione, `lantern-bridge status` mostra
@@ -194,7 +194,7 @@ shop deve rispondere con il suo elenco (letto circa ogni cinque minuti) e un
 AeroFoil deve accettare il suo accesso. Una sorgente che tace compare in quattro
 punti, quindi non devi tenere d'occhio le pagine:
 
-- la panoramica e i pallini del menu (rossi se c'è un guasto, ambra se merita
+- *Home* e i pallini del menu (rossi se c'è un guasto, ambra se merita
   un'occhiata);
 - il controllo di integrità (`/healthz` e `lantern-bridge status`);
 - le notifiche, se hai impostato un indirizzo nelle *Impostazioni* (`notify`):
@@ -309,7 +309,7 @@ quindi tornare a una versione precedente significa ripristinare un archivio
 creato da quella versione.
 
 Il bridge controlla su GitHub una volta al giorno se esiste una versione più
-recente e lo segnala nella panoramica (`update_check = false` disattiva il
+recente e lo segnala in *Home* (`update_check = false` disattiva il
 controllo). Non scarica nulla.
 
 ## 6. Accesso alle pagine di amministrazione
@@ -319,13 +319,13 @@ Il primo avvio scrive nel log un **codice di configurazione** monouso (cerca
 proprietario. `/admin/start` accompagna un bridge vuoto attraverso la sua prima
 sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
 
-- **Ruoli.** Sola lettura vede la panoramica, la libreria e le attività; gestore
+- **Ruoli.** Sola lettura vede *Home*, la libreria e le attività; gestore
   aggiunge la cronologia, i dispositivi e gli account; amministratore aggiunge
   le sorgenti, le impostazioni, i log e la pagina sviluppatore; proprietario
   aggiunge gli operatori, il backup e l'esportazione e importazione delle
   impostazioni. Assegna a ciascuna persona il ruolo più basso che le serve e
   rimuovi gli operatori che non usi più.
-- **Sessioni.** *Gestisci › Sessioni* elenca chi ha effettuato l'accesso e da
+- **Sessioni.** *Impostazioni › Sessioni* elenca chi ha effettuato l'accesso e da
   dove. Termina una sessione che non riconosci; una sessione termina da sola
   dopo 30 minuti di inattività (8 ore al massimo).
 - **Limiti di accesso.** Cinque password errate in cinque minuti da un
@@ -444,7 +444,7 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   account creato prima non ha questo permesso finché non lo spunta in *Backup
   delle app*, e poi i suoi dispositivi devono essere abbinati di nuovo. Sulla
   console, la persona deve ancora attivare il backup nell'app. Dopo
-  l'aggiornamento che li porta, la panoramica lo dice finché non preme *Ho
+  l'aggiornamento che li porta, *Home* lo dice finché non preme *Ho
   capito*.
 - **Limiti.** `[app_backups]` contiene `size_mib` (8, il backup più grande),
   `kept` (10 per app e per console: il più vecchio se ne va), `device_mib`

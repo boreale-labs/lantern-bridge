@@ -1,11 +1,8 @@
 {% extends "base.html" %}
+{% set parent = ("/admin/messages", _("Messages")) %}
 {% block title %}{{ _("Write to consoles you choose") }}{% endblock %}
 {% block body %}
-<p class="dim small"><a href="/admin/messages">← {{ _("Messages") }}</a> · <a href="/admin/messages/sent">{{ _("Messages sent") }}</a></p>
-<h1>{{ _("Write to consoles you choose") }}</h1>
 <p class="lede">{{ _("Choose them by what they share, then write to their accounts. Only the consoles whose user agreed to be chosen this way are looked at; what you announce to everyone reaches the others too.") }}</p>
-{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% if not on %}<p class="empty card">{{ _("This needs the messages, the telemetry and the choice of the consoles, all on.") }} <a href="/admin/config#telemetry">{{ _("Settings") }}</a></p>
 {% else %}
 {% if view.odd %}<p class="note" role="status">{{ _("This address asks for something that cannot be read: nobody is chosen.") }}</p>{% endif %}

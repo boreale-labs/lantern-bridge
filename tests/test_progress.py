@@ -135,10 +135,11 @@ def test_the_menu_marks_where_something_needs_a_look_or_is_going_on(
     runtime = client.app.state.runtime  # type: ignore[attr-defined]
     assert _badges(client) == {}  # a quiet bridge shows no dot
     page = client.get("/admin/").text
-    assert page.count("data-badge=") >= 6 and re.search(r'data-badge="tasks" hidden', page)  # in place, hidden
+    assert page.count("data-badge=") >= 6 and re.search(r'data-badge="sources tasks" hidden', page)  # in place, hidden
     client.post("/api/lantern/v1/pairing", json={"schema": 1, "device": "Den", "scopes": ["library"]})
     assert _badges(client)["pairings"] == {"n": 1, "level": "wait"}  # a device waits for you
-    assert _badges(client)["manage"] == {"n": 1, "level": "wait"}  # the Manage button sums its pages
+    # the menu sums the pages of an entry
+    assert '<span class="dot wait" data-badge="accounts pairings invitations">1</span>' in client.get("/admin/").text
     monkeypatch.setenv("FAKE_NSZ", "slow")
     _convert(client, UPDATE)
     for _ in range(50):
@@ -156,16 +157,15 @@ def test_the_menu_marks_where_something_needs_a_look_or_is_going_on(
     assert _badges(client)["tasks"] == {"n": 1, "level": "bad"}  # a failure is shown in red for an hour
     runtime.stats.sources["games"].reachable = False
     assert _badges(client)["sources"] == {"n": 1, "level": "bad"} and _badges(client)["overview"]["level"] == "bad"
-    assert _badges(client)["manage"]["level"] == "bad"
     html = client.get("/admin/").text
-    assert re.search(r'<span class="dot bad" data-badge="sources">1</span>', html)
+    assert re.search(r'<span class="dot bad" data-badge="sources tasks">2</span>', html)
 
 
 def test_the_menu_dots_are_live_and_the_read_only_account_sees_only_its_own(tmp_path: Path) -> None:
     boss, eye = _with_observer(tmp_path)
     boss.post("/api/lantern/v1/pairing", json={"schema": 1, "device": "Den", "scopes": ["library"]})
     boss.app.state.runtime.stats.sources["games"].reachable = False  # type: ignore[attr-defined]
-    assert set(_badges(boss)) >= {"pairings", "sources", "manage"}
+    assert set(_badges(boss)) >= {"pairings", "sources"}
     assert set(_badges(eye)) <= {"overview", "activity", "library"}  # no word of the pages it cannot open
     assert _client(tmp_path / "x").get("/admin/api/badges").status_code == 401
 

@@ -136,21 +136,29 @@ def test_every_role_is_refused_what_is_above_it_and_only_that(tmp_path: Path) ->
 def test_each_role_sees_its_own_menu(tmp_path: Path) -> None:
     team = _team(tmp_path)
 
-    def menu(role: str) -> str:
+    def menu(role: str) -> set[str]:
         html = team[role].get("/admin/").text
-        return str(
-            html.split("<nav", 1)[1].split("</nav>", 1)[0] + html.split('class="more"', 1)[-1].split("</div>", 1)[0]
-        )
+        shown = set(re.findall(r'href="/admin/([a-z-]*)"', html.split("<nav", 1)[1].split("</nav>", 1)[0]))
+        found = re.search(r"data-pages='([^']+)'", html)  # what the search box offers: the tabs too
+        assert found
+        pages = {page["href"].removeprefix("/admin/") for page in json.loads(found[1])}
+        assert shown <= pages
+        return pages
 
-    assert 'href="/admin/pairings"' not in menu("observer") and 'href="/admin/events"' not in menu("observer")
+    assert menu("observer") == {"", "library", "activity"}
     managers = menu("manager")
-    for shown in ("pairings", "devices", "accounts", "invitations", "events"):
-        assert f'href="/admin/{shown}"' in managers, shown
-    for hidden in ("config", "sources", "operators", "logs", "diagnostic", "sessions"):
-        assert f'href="/admin/{hidden}"' not in managers, hidden
-    admins = menu("admin")
-    assert 'href="/admin/config"' in admins and 'href="/admin/operators"' not in admins
-    assert 'href="/admin/operators"' in menu("owner")
+    assert managers >= {"pairings", "devices", "accounts", "invitations", "events"}
+    assert not managers & {"config", "sources", "operators", "logs", "diagnostic", "sessions"}
+    assert "config" in menu("admin") and "operators" not in menu("admin")
+    assert "operators" in menu("owner")
+
+
+def test_the_tabs_of_an_entry_are_those_the_role_may_open(tmp_path: Path) -> None:
+    team = _team(tmp_path)
+    tabs = team["admin"].get("/admin/config").text.split('<nav class="tabs"', 1)[1].split("</nav>", 1)[0]
+    assert "/admin/sessions" in tabs and "/admin/operators" not in tabs
+    assert "/admin/operators" in team["owner"].get("/admin/config").text
+    assert '<nav class="tabs"' not in team["observer"].get("/admin/activity").text  # a single page has no tabs
 
 
 def test_an_admin_does_not_see_the_backup_nor_the_transfer_of_the_settings(tmp_path: Path) -> None:

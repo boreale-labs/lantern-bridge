@@ -331,21 +331,23 @@
       if (card) card.classList.toggle("working", working);
     }
   };
-  // -- the live state in the header: every stream says whether it is up; one down reads "reconnecting…" -------
+  // -- the live state under the bridge's name: every stream says whether it is up; one down reads "reconnecting…" -------
   const status = (() => {
-    const el = document.querySelector("[data-livestate]");
+    const places = document.querySelectorAll("[data-livestate]");
     const down = new Set();
     let seen = false;
     const show = () => {
-      if (!el || !seen) return;
-      const up = down.size === 0, text = up ? el.dataset.on : el.dataset.off;
-      el.hidden = false;
+      if (!places.length || !seen) return;
+      const up = down.size === 0;
       document.body.toggleAttribute("data-down", !up);
-      el.classList.toggle("down", !up);
-      el.title = text;
-      el.setAttribute("aria-label", text);
-      const txt = el.querySelector(".txt");
-      if (txt) txt.textContent = text;
+      for (const el of places) {
+        const text = up ? el.dataset.on : el.dataset.off;
+        el.hidden = false;
+        el.classList.toggle("down", !up);
+        el.title = text;
+        el.setAttribute("aria-label", text);
+        el.querySelector(".txt").textContent = text;
+      }
     };
     window.addEventListener("offline", () => { down.add("network"); show(); });
     window.addEventListener("online", () => { down.delete("network"); show(); });
@@ -394,9 +396,12 @@
   // -- the dots of the menu: where something needs a look, or is going on --------------------------------------
   const dots = (badges) => {
     for (const el of document.querySelectorAll("[data-badge]")) {
-      const found = badges[el.dataset.badge];
-      el.hidden = !found;
-      if (found) { el.textContent = String(found.n); el.className = `dot ${found.level}`; }
+      const held = el.dataset.badge.split(" ").map((key) => badges[key]).filter(Boolean); // an entry sums its pages
+      el.hidden = !held.length;
+      if (!held.length) continue;
+      const n = held.reduce((sum, b) => sum + b.n, 0);
+      el.textContent = n > 99 ? "99+" : String(n);
+      el.className = `dot ${["bad", "wait", "info"].find((level) => held.some((b) => b.level === level))}`;
     }
     tab(badges);
   };
@@ -407,7 +412,7 @@
   const plain = icon ? icon.href : "";
   let drawn = "";
   const tab = (badges) => {
-    const list = Object.entries(badges).filter(([key]) => key !== "manage");
+    const list = Object.entries(badges);
     const look = list.filter(([, b]) => b.level !== "info").reduce((n, [, b]) => n + b.n, 0);
     document.title = look ? `(${look}) ${baseTitle}` : baseTitle;
     const level = list.some(([, b]) => b.level === "bad") ? "bad" : list.some(([, b]) => b.level === "wait") ? "wait" : list.length ? "info" : "";
@@ -510,7 +515,7 @@
   // -- tables: on a narrow screen each row becomes a card, so every cell carries its column's name -------
   const labelTables = (root) => {
     for (const table of root.querySelectorAll("table")) {
-      const heads = [...table.querySelectorAll("thead th")].map((th) => th.textContent.trim());
+      const heads = [...table.querySelectorAll("thead tr:first-child > *")].map((th) => th.textContent.trim());
       for (const row of table.querySelectorAll("tbody tr")) {
         [...row.children].forEach((td, i) => { if (heads[i] && td.colSpan === 1) td.dataset.label = heads[i]; });
       }
@@ -602,24 +607,25 @@
     });
   }
 
-  // -- the settings pages sit under "Manage" on a wide screen; without script (or on a narrow one) they are a flat row -----
   document.documentElement.classList.add("js");
-  const more = document.querySelector(".more-btn");
-  if (more) {
-    more.hidden = false;
-    const shut = (focus) => {
-      more.setAttribute("aria-expanded", "false");
-      if (focus) more.focus();
-    };
-    more.addEventListener("click", () => more.setAttribute("aria-expanded", String(more.getAttribute("aria-expanded") !== "true")));
-    document.addEventListener("click", (e) => { if (!e.target.closest(".more")) shut(false); });
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && more.getAttribute("aria-expanded") === "true") shut(true); });
-    document.querySelector(".more").addEventListener("focusout", (e) => { if (!e.currentTarget.contains(e.relatedTarget)) shut(false); });
+
+  // -- a row of tabs scrolls sideways on a narrow screen: the current page is brought into view -------------
+  for (const here of document.querySelectorAll(".tabs a[aria-current], .top nav a[aria-current]")) {
+    const row = here.parentElement;
+    row.scrollLeft = here.offsetLeft - row.offsetLeft - (row.clientWidth - here.offsetWidth) / 2;
+  }
+  for (const row of document.querySelectorAll(".tabs")) {  // it fades on the right while there is more to see
+    const fade = () => row.toggleAttribute("data-more", row.scrollLeft + row.clientWidth < row.scrollWidth - 2);
+    row.addEventListener("scroll", fade, { passive: true });
+    addEventListener("resize", fade);
+    fade();
   }
 
-  // -- the menu scrolls sideways on a narrow screen: the current page is brought into view ----------------
-  const here = document.querySelector("nav a[aria-current]");
-  if (here && here.scrollIntoView) here.scrollIntoView({ block: "nearest", inline: "center" });
+  // -- the menu of a phone is a popover: on a wide screen it is always there, so a window that grows closes it ---
+  const menu = document.getElementById("menu");
+  if (menu && menu.hidePopover) {
+    window.matchMedia("(min-width: 60rem)").addEventListener("change", (e) => { if (e.matches && menu.matches(":popover-open")) menu.hidePopover(); });
+  }
 
   // -- "Add a source": each kind has its own fields ------------------------------------------------------
   const kind = document.querySelector("select[data-kind]");
@@ -674,7 +680,7 @@
   const langs = document.querySelector(".langmenu");
   if (langs) {
     document.addEventListener("click", (e) => { if (!langs.contains(e.target)) langs.open = false; });
-    langs.addEventListener("keydown", (e) => { if (e.key === "Escape") { langs.open = false; langs.querySelector("summary").focus(); } });
+    langs.addEventListener("keydown", (e) => { if (e.key === "Escape" && langs.open) { e.preventDefault(); langs.open = false; langs.querySelector("summary").focus(); } });
   }
 
   // -- a settings card that was edited says so; one bar saves every edited card, and a box finds a setting -----
@@ -684,7 +690,9 @@
   const refresh = () => {
     if (!bar) return;
     const n = edited().length;
+    const came = bar.hidden && n > 0;
     bar.hidden = n === 0;
+    if (came && document.activeElement.closest("main form")) document.activeElement.scrollIntoView({ block: "nearest" }); // not under the bar
     const count = bar.querySelector("[data-count]");
     if (count) count.textContent = String(n);
   };
@@ -745,11 +753,14 @@
   }
 
   // -- Ctrl/Cmd+K: one box to go to a page, to search the library, or to ask for a scan ----------------------------
-  const opener = document.querySelector("[data-palette-open]");
-  if (opener && typeof HTMLDialogElement === "function") {
+  const openers = document.querySelectorAll("[data-palette-open]");
+  if (openers.length && typeof HTMLDialogElement === "function") {
     const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-    opener.querySelector("kbd").textContent = mac ? "⌘K" : "Ctrl K";
-    opener.hidden = false;
+    for (const opener of openers) {
+      const key = opener.querySelector("kbd");
+      if (key) key.textContent = mac ? "⌘K" : "Ctrl K";
+      opener.hidden = false;
+    }
     let box = null, input, list, items = [], at = 0, titles = [], asked = 0, wait = 0;
     const build = () => {
       box = document.createElement("dialog");
@@ -771,13 +782,7 @@
       });
       box.addEventListener("click", (e) => { if (e.target === box) box.close(); });
     };
-    const pages = () => {
-      const seen = new Set();
-      return [...document.querySelectorAll("header nav a[href]")].map((a) => {
-        const label = [...a.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim();
-        return { label, run: () => { location.href = a.href; } };
-      }).filter((p) => p.label && !seen.has(p.label) && seen.add(p.label));
-    };
+    const pages = () => JSON.parse(document.body.dataset.pages || "[]").map(({ label, hint, href }) => ({ label, hint, run: () => { location.href = href; } }));
     // The titles that match come from the bridge once the typing pauses; they join the list when they arrive.
     const lookup = () => {
       clearTimeout(wait);
@@ -797,7 +802,7 @@
     };
     const render = (keep) => {
       const q = input.value.trim().toLowerCase();
-      items = pages().filter((p) => !q || p.label.toLowerCase().includes(q));
+      items = pages().filter((p) => !q || `${p.label} ${p.hint}`.toLowerCase().includes(q));
       if (document.body.dataset.csrf && (!q || say("scan").toLowerCase().includes(q))) {
         items.push({ label: say("scan"), run: () => {
           const form = document.createElement("form");
@@ -806,14 +811,14 @@
           document.body.append(form); form.submit();
         } });
       }
-      if (q) for (const t of titles) items.push({ label: t.name, hint: t.id, run: () => { location.href = `/admin/library/${t.id}`; } });
+      if (q) for (const t of titles) items.push({ label: t.name, id: t.id, run: () => { location.href = `/admin/library/${t.id}`; } });
       if (q) items.push({ label: `“${input.value.trim()}”`, run: () => { location.href = `/admin/library?q=${encodeURIComponent(input.value.trim())}`; } });
       at = keep ? Math.min(at, Math.max(0, items.length - 1)) : 0;
       list.replaceChildren(...items.map((item, i) => {
         const li = document.createElement("li");
         li.setAttribute("role", "option");
         li.textContent = item.label;
-        if (item.hint) { const id = document.createElement("code"); id.textContent = item.hint; li.append(" ", id); }
+        if (item.id || item.hint) { const more = document.createElement(item.id ? "code" : "small"); more.textContent = item.id || item.hint; li.append(" ", more); }
         li.addEventListener("click", () => item.run());
         li.addEventListener("mousemove", () => { at = i; mark(); });
         return li;
@@ -829,7 +834,7 @@
       box.showModal();
       input.focus();
     };
-    opener.addEventListener("click", open);
+    for (const opener of openers) opener.addEventListener("click", open);
     document.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") { e.preventDefault(); if (box && box.open) box.close(); else open(); }
     });

@@ -113,7 +113,7 @@ def test_it_reaches_those_that_come_later_and_nobody_twice(tmp_path: Path) -> No
     assert [len(_got(p)) for p in people.values()] == [1, 1, 0]
     assert _events(app, "message_sent")[0][:2] == ("", "to consoles that came to be chosen, accounts: 1")
     page = boss.get(SENT).text
-    assert "Accounts it reached so far: 2" in _words(page) and "Messages sent (1)" in boss.get("/admin/messages").text
+    assert "Accounts it reached so far: 2" in _words(page) and page.count("#whole") == 1
     assert "Still going on: 1" in boss.get("/admin/messages").text
 
 
@@ -456,7 +456,7 @@ def test_a_message_that_goes_on_is_one_line(tmp_path: Path) -> None:
     with store._file.transaction() as db:  # as days pass between the two
         db.execute("UPDATE messages SET created = '2026-12-01T00:00:00Z' WHERE user = 'lea'")
     page = boss.get(SENT).text
-    assert "Messages sent (1)" in boss.get("/admin/messages").text
+    assert page.count("#whole") == 1
     assert "<strong>lea</strong>" in page and "<strong>tom</strong>" in page
 
 

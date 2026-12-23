@@ -1,5 +1,4 @@
-{% extends "base.html" %}
-{% block title %}{{ _("Statistics") }}{% endblock %}
+{% extends "statistics_base.html" %}
 {% macro time(minutes) %}{{ (minutes * 60) | playtime }}{% endmacro %}
 {% macro share(name, minutes, most, href="", note="") %}<li><span class="name">{% if href %}<a href="{{ href }}">{{ name }}</a>{% else %}{{ name }}{% endif %}{% if note %} <span class="dim small">{{ note }}</span>{% endif %}</span><progress max="{{ most or 1 }}" value="{{ minutes }}" aria-hidden="true"></progress><span class="figure">{{ time(minutes) }}</span></li>{% endmacro %}
 {% block body %}

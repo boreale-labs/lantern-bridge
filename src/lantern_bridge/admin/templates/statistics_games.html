@@ -1,6 +1,5 @@
-{% extends "base.html" %}
+{% extends "statistics_base.html" %}
 {% import "_statistics_draw.html" as show with context %}
-{% block title %}{{ _("Statistics") }}{% endblock %}
 {% macro says(band) %}{% if band.kind == "late" %}{{ _("outdated") }}{% elif band.kind == "current" %}{{ _("nothing outdated") }}{% else %}{{ _("not known") }}{% endif %}{% endmacro %}
 {% macro th(key, label, down_first=False) %}{% set here = shelves.sort == key %}<th scope="col"{% if here %} aria-sort="{{ 'descending' if shelves.down else 'ascending' }}"{% endif %}><a class="sortlink" href="{{ where }}{{ view.query(sort=key, down=(not shelves.down) if here else down_first) }}">{{ label }}{% if here %} <span aria-hidden="true">{{ '↓' if shelves.down else '↑' }}</span>{% endif %}</a></th>{% endmacro %}
 {% macro number(count, to) %}{% if to and count %}<a href="/admin/statistics/consoles{{ to }}">{{ count }}</a>{% else %}{{ count }}{% endif %}{% endmacro %}

@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Diagnostic") }}{% endblock %}
 {% block body %}
-<h1>{{ _("Diagnostic") }}</h1>
 <p class="lede">{{ _("The state of this bridge as text, to paste in a support request. It holds no password, token, address or path unless you ask for them.") }}</p>
 <div class="row">
   <button type="button" data-copy-text="{{ report }}">{{ _("Copy the diagnostic") }}</button>
