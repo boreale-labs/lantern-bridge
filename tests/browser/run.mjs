@@ -815,6 +815,33 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
   });
 }
 
+for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
+  await test(`${label}: a message goes on to the consoles that come later, until it is stopped`, size, async (page) => {
+    const words = `Update night ${label}`;
+    await page.goto(`${BASE}/messages/consoles?filter=${encodeURIComponent(JSON.stringify({ schema: 1, match: "all", conditions: [{ field: "firmware", operator: "lt", value: "24.0.0" }] }))}`);
+    await page.getByRole("link", { name: "Continue" }).click();
+    await page.waitForURL(/step=write/);
+    await page.fill("[name=body]", words);
+    await page.locator("[name=follow]").selectOption("7");
+    assert.ok(await noSideScroll(page), "the form scrolls sideways");
+    await page.getByRole("button", { name: "Send, and go on" }).click();
+    await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
+    await page.waitForURL(/messages\/sent\?m=goes_on/);
+    const card = page.locator("#going");
+    assert.ok((await card.innerText()).includes(words));
+    assert.ok((await card.innerText()).includes("Accounts it reached so far: 1"));
+    assert.ok(await noSideScroll(page), "the card scrolls sideways");
+    await card.getByRole("button", { name: "Stop" }).click();
+    await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
+    await page.waitForURL(/m=sending_stopped/);
+    assert.equal(await page.locator("#going").count(), 0, "it is still said to go on");
+    await page.getByRole("link", { name: words }).click();
+    await page.waitForURL(/of=/);
+    assert.ok((await page.locator("#became").innerText()).includes("What became of these consoles"));
+    assert.ok(await noSideScroll(page), "the message scrolls sideways");
+  });
+}
+
 await browser.close();
 server.kill();
 process.exit(failed ? 1 : 0);

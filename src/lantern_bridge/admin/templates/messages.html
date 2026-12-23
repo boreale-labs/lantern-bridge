@@ -3,7 +3,7 @@
 {% block body %}
 <h1>{{ _("Messages") }}</h1>
 <p class="lede">{{ _("What people write to you from their Lantern app or their own page. Each conversation is between one account and the administrators; accounts never see each other's.") }}</p>
-{% if sent %}<p><a class="button ghost" href="/admin/messages/sent">{{ _("Messages sent") }} ({{ sent }})</a></p>{% endif %}
+{% if sent or going %}<p><a class="button ghost" href="/admin/messages/sent">{{ _("Messages sent") }} ({{ sent }})</a>{% if going %} <span class="muted small">{{ _("Still going on: {count}", count=going) }}</span>{% endif %}</p>{% endif %}
 {% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% if not on %}<p class="empty card">{{ _("Messages are off.") }} <a href="/admin/config#messages">{{ _("Settings") }}</a></p>

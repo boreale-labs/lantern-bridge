@@ -8,8 +8,8 @@ an account shares which messages it saw, and the erasing of what is too old even
 
 ``messages-handled.json`` (0600, ``schema`` 1) remembers the last message an operator settled without answering
 (``handled``), and when each account that shares its views agreed to (``views``): of a message sent before, the bridge
-cannot say that it was not seen. A file of a newer schema is read as absent and never written over. Neither file is in
-the backup.
+cannot say that it was not seen. A file of a newer schema is read as absent and never written over. What is kept of the
+messages sent to chosen consoles is in ``sendings.sqlite3`` (sendings.py). None of the three is in the backup.
 """
 
 from __future__ import annotations
@@ -37,6 +37,9 @@ from lantern.server.library import Account
 from lantern.server.messages import StoredMessage, Target
 from lantern.server.sqlite_messages import MessagesSchemaError
 
+from lantern_bridge.sendings import FILE as SENDINGS
+from lantern_bridge.sendings import Sendings
+
 log = logging.getLogger("lantern_bridge.messages")
 
 FILE = "messages.sqlite3"
@@ -59,6 +62,7 @@ class Conversation:
 class BridgeMessages(SqliteMessages):
     def __init__(self, state_dir: Path) -> None:
         super().__init__(state_dir / FILE)
+        self.sendings = Sendings(state_dir / SENDINGS)
         self._handled_path = state_dir / HANDLED
         self._lock = threading.RLock()
         self._handled = self._read()
@@ -75,6 +79,7 @@ class BridgeMessages(SqliteMessages):
 
     def close(self) -> None:
         self._pool.shutdown(wait=True)
+        self.sendings.close()
         super().close()
 
     # -- what was settled without an answer ------------------------------------------
@@ -245,6 +250,7 @@ class BridgeMessages(SqliteMessages):
 
     def forget(self, user: str) -> None:
         super().forget(user)
+        self.sendings.forget(user)
         self.sweep()
         with self._lock:
             self._told.pop(user, None)
@@ -261,6 +267,7 @@ class BridgeMessages(SqliteMessages):
         self._tidied = now
         self.purge(utc(datetime.now(UTC) - timedelta(days=days)), utc())
         self.sweep()
+        self.sendings.prune({m.client_id for m in self.every() if m.sender == "server"}, datetime.now(UTC))
 
 
 PER_PAGE = 50

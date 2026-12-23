@@ -391,8 +391,9 @@ and its first pairing. Then:
   conversation), `per_minute` (10) and `per_day` (100) for what one account
   may write.
 - **Erasing and backup.** Deleting an account erases its messages. The backup
-  does not hold any of them (`messages.sqlite3`, `messages-handled.json`):
-  after a restore on a new machine, the conversations are gone.
+  does not hold any of them (`messages.sqlite3`, `messages-handled.json`,
+  `sendings.sqlite3`): after a restore on a new machine, the conversations are
+  gone.
 
 ### App backups
 
@@ -496,10 +497,25 @@ and its first pairing. Then:
   consoles whose user agreed to that use too are looked at, and the page says
   how many it leaves out and why. A console is named only if its user also
   agreed to be seen. Each account receives the message once; it says that it
-  was chosen by what a console shares, and leads to `/account/telemetry`,
-  where the person stops it. *Messages sent* lists it with the announcements.
-  The filters are not kept with the message. `messages = false` in
-  `[telemetry]` turns it off: the apps no longer ask for it.
+  was chosen by what a console shares, and leads to `/account/telemetry`, where
+  the person stops it. *Messages sent* lists it with the announcements.
+  `messages = false` in `[telemetry]` turns it off: the apps no longer ask for
+  it.
+- **Also those that come later.** Instead of being sent once, such a message
+  can go on for 7, 30, 60 or 90 days: the bridge looks at the filters again
+  each time a console sends news, and writes to the accounts that come to match
+  them. The page says first how many receive it at once, and how many others
+  could later. An account receives it once at most, whatever its consoles do.
+  *Messages sent* shows what still goes on and how many accounts it reached,
+  and stops it at any time; what was sent stays. At most 20 go on together, and
+  a filter about a message chooses only once. Turning the messages or the
+  telemetry off ends them all.
+- **What changed since.** The filters are kept with the message, without a
+  name, until it is erased (`sendings.sqlite3`, not in the backup). *Messages
+  sent* then says how many of these consoles no longer match them, how many
+  still do, and how many are not known: silent since the message, or no longer
+  shared. That is what changed after the message, not proof that the message is
+  why. It works whether people share what they saw or not.
 - **Settings.** `[telemetry]` holds `enabled`, `sections` (`system`, `apps`,
   `homebrew`, `play`: the bridge asks for nothing else, and a part you take
   out is erased for every console) and `days` (180 by default, 30 to 366: what

@@ -1,29 +1,11 @@
 {# The filters of a page of statistics, or of the page that chooses whom to write to: `view`, `choices` and `error`, `where` (its path), `kept`, `counted` and `unknown` (how many consoles); `joins` offers OR, `recent` the messages sent and `echoes` what came back of those asked about, `write_to` is where these filters choose whom to write to. #}
-{% set signs = {"eq": "=", "ne": "≠", "ge": "≥", "gt": ">", "le": "≤", "lt": "<"} %}
-{% macro clock(value) %}{{ value[:16] | replace("T", " ") }} UTC{% endmacro %}
-{% macro got(c) %}{% set name, value, did = choices.names[c.field], c.value, c.operator.value == "done" %}
-{%- if value is not string %}{{ _("{name}: downloaded from {start} to {end}", name=name, start=clock(value[0]), end=clock(value[1])) if did else _("{name}: not downloaded from {start} to {end}", name=name, start=clock(value[0]), end=clock(value[1])) }}
-{%- elif "T" in value %}{{ _("{name}: downloaded since {start}", name=name, start=clock(value)) if did else _("{name}: not downloaded since {start}", name=name, start=clock(value)) }}
-{%- else %}{{ _("{name}: downloaded in the last {span}", name=name, span=span(value)) if did else _("{name}: not downloaded in the last {span}", name=name, span=span(value)) }}{% endif %}{% endmacro %}
-{% macro echoed(c) %}{% set what, ident = c.field.split(":") %}{% set one = echoes.get(ident) %}{% set name = one.title | truncate(40) if one else _("A message no longer kept") %}
-{%- if what == "answer" %}{{ _("{name}: answered {answer}", name=name, answer=one.asks.get(c.value, c.value) if one else c.value) }}
-{%- elif what == "seen" %}{{ _("{name}: seen", name=name) if c.value == "yes" else _("{name}: not seen", name=name) }}
-{%- else %}{{ _("{name}: answered", name=name) if c.value == "yes" else _("{name}: not answered", name=name) }}{% endif %}{% endmacro %}
-{% macro says(c) %}{% if c.field.startswith("got-") %}{{ got(c) }}{% elif c.field.startswith(("seen:", "answered:", "answer:")) %}{{ echoed(c) }}{% elif c.field in ("late-games", "late-homebrew") and c.operator.value == "gt" and c.value == 0 %}{{ _("A game is outdated") if c.field == "late-games" else _("A homebrew is outdated") }}{% elif c.field.startswith(("game-late:", "homebrew-late:")) %}{{ choices.names[c.field] }}: {{ _("outdated") if c.operator.value == "present" else _("not outdated") }}{% else %}{{ asks(c) }}{% endif %}{% endmacro %}
-{% macro asks(c) %}{% if c.field == "model" %}{{ _("Model") }}{% elif c.field == "firmware" %}{{ _("Firmware") }}{% elif c.field == "received" %}{{ _("Received") }}{% elif c.field == "late-games" %}{{ _("Outdated games") }}{% elif c.field == "late-homebrew" %}{{ _("Outdated homebrew") }}{% else %}{{ choices.names[c.field] }}{% endif %}{% set op = c.operator.value %}
-{%- if op in signs %} {{ signs[op] }} {{ c.value }}
-{%- elif op == "between" %} {{ c.value[0] }} – {{ c.value[1] }}
-{%- elif op == "contains" %}: {{ _("contains {word}", word=c.value) }}
-{%- elif op == "within" %}: {{ _("in the last {span}", span=span(c.value)) }}
-{%- elif op == "older" %}: {{ _("more than {span} ago", span=span(c.value)) }}
-{%- elif op == "present" %}: {{ _("present") }}
-{%- else %}: {{ _("absent") }}{% endif %}{% endmacro %}
-{% macro span(value) %}{% if value.endswith("h") %}{{ _("{count} h", count=value[:-1]) }}{% else %}{{ _("{count} days", count=value[:-1]) }}{% endif %}{% endmacro %}
+{% import "_filter_words.html" as filters with context %}
+{% set signs = filters.signs %}
 {% macro kept_view() %}{% for name, value in view.asked(page=1).items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}{% endmacro %}
 {% macro joined() %}{% if joins and view.rule %}<label>{{ _("Joined") }} <select name="join"><option value="and">{{ _("AND") }}</option><option value="or">{{ _("OR") }}</option></select></label>{% endif %}{% endmacro %}
 {% macro compare() %}<label>{{ _("Compared") }} <select name="op">{% for op, sign in signs.items() %}<option value="{{ op }}">{{ sign }}</option>{% endfor %}{{ caller() if caller else "" }}</select></label>{% endmacro %}
 <div class="chips filters"><span class="dim small">{{ _("Filters") }}</span>
-  {% for one in view.rule.conditions if view.rule %}{% set text %}{% if one.conditions is defined %}{% for c in one.conditions %}{% if not loop.first %} {{ _("OR") if one.match.value == "any" else _("AND") }} {% endif %}{{ says(c) }}{% endfor %}{% else %}{{ says(one) }}{% endif %}{% endset %}
+  {% for one in view.rule.conditions if view.rule %}{% set text %}{{ filters.part(one) }}{% endset %}
   <a class="filter" href="{{ where }}{{ view.without(loop.index0) }}" aria-label="{{ _('Remove this filter: {filter}', filter=text | striptags) }}">{{ text }} <span aria-hidden="true">×</span></a>{% endfor %}
   {% if on and view.open %}<details{% if error %} open{% endif %}><summary>+ {{ _("Add a filter") }}</summary>
     {% if error %}<p class="note" role="alert">{{ _("There is no room for one more filter: remove one first.") if error == "full" else _("This time cannot be used: give an end after the start, a length of 400 days at most, or a version this server has the date of.") if error == "window" else _("This filter cannot be read: write a version such as 23.0.1, or a whole number of days, 400 at most.") }}</p>{% endif %}

@@ -427,9 +427,9 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   (90 per impostazione predefinita, da 1 a 365: poi il messaggio viene
   cancellato), `kept` (500 per conversazione), `per_minute` (10) e `per_day`
   (100) per ciò che un account può scrivere.
-- **Cancellazione e backup.** Eliminare un account cancella i suoi messaggi.
-  Il backup non ne contiene nessuno (`messages.sqlite3`,
-  `messages-handled.json`): dopo un ripristino su una nuova macchina, le
+- **Cancellazione e backup.** Eliminare un account cancella i suoi messaggi. Il
+  backup non ne contiene nessuno (`messages.sqlite3`, `messages-handled.json`,
+  `sendings.sqlite3`): dopo un ripristino su una nuova macchina, le
   conversazioni sono perse.
 
 ### Backup delle app
@@ -540,14 +540,30 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
 - **Scrivere alle console che sceglie.** *Messaggi › Scrivi alle console che
   sceglie* parte dagli stessi filtri, poi scrive agli account delle console
   trovate: quelle con un sistema vecchio, quelle senza un gioco. Si guardano
-  solo le console per cui la persona ha accettato anche questo uso, e la
-  pagina dice quante ne lascia fuori e perché. Una console è nominata solo se
-  la persona ha accettato anche che sia vista. Ogni account riceve il
-  messaggio una sola volta; dice che è stato scelto in base a ciò che una
-  console condivide e porta a `/account/telemetry`, dove la persona lo
-  interrompe. *Messaggi inviati* lo elenca insieme agli annunci. I filtri non
-  sono conservati con il messaggio. `messages = false` in `[telemetry]` lo
-  disattiva: le app non lo chiedono più.
+  solo le console per cui la persona ha accettato anche questo uso, e la pagina
+  dice quante ne lascia fuori e perché. Una console è nominata solo se la
+  persona ha accettato anche che sia vista. Ogni account riceve il messaggio
+  una sola volta; dice che è stato scelto in base a ciò che una console
+  condivide e porta a `/account/telemetry`, dove la persona lo interrompe.
+  *Messaggi inviati* lo elenca insieme agli annunci. `messages = false` in
+  `[telemetry]` lo disattiva: le app non lo chiedono più.
+- **Anche quelle che arriveranno dopo.** Invece di essere inviato una sola
+  volta, un messaggio così può continuare per 7, 30, 60 o 90 giorni: il bridge
+  riguarda i filtri ogni volta che una console dà notizie e scrive agli account
+  che arrivano a rispondervi. La pagina dice prima quanti lo ricevono subito e
+  quanti altri potrebbero riceverlo dopo. Un account lo riceve al massimo una
+  volta, qualunque cosa facciano le sue console. *Messaggi inviati* mostra ciò
+  che continua ancora e quanti account ha raggiunto, e lo interrompe in
+  qualsiasi momento; ciò che è stato inviato resta. Al massimo 20 continuano
+  insieme, e un filtro su un messaggio sceglie una sola volta. Disattivare i
+  messaggi o la telemetria li interrompe tutti.
+- **Che cosa è cambiato da allora.** I filtri sono conservati con il messaggio,
+  senza alcun nome, finché non viene cancellato (`sendings.sqlite3`, non nel
+  backup). *Messaggi inviati* dice allora quante di queste console non vi
+  rispondono più, quante vi rispondono ancora e quante non sono note:
+  silenziose dopo il messaggio, o non più condivise. È ciò che è cambiato dopo
+  il messaggio, non la prova che ne sia la causa. Funziona sia che le persone
+  condividano ciò che hanno visto, sia che non lo facciano.
 - **Impostazioni.** `[telemetry]` contiene `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`: il bridge non chiede altro, e una parte tolta
   viene cancellata per tutte le console) e `days` (180 per impostazione
