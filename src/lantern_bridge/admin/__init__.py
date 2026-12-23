@@ -78,7 +78,19 @@ from lantern_bridge import (
     tls,
     views,
 )
-from lantern_bridge.admin import attention, home, nav, netguard, outgoing, presets, settings, signin, wishes, words
+from lantern_bridge.admin import (
+    attention,
+    console,
+    home,
+    nav,
+    netguard,
+    outgoing,
+    presets,
+    settings,
+    signin,
+    wishes,
+    words,
+)
 from lantern_bridge.admin.auth import ROLES, AdminStore, Session
 from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
 from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, counter, flag, marked, pick, translator
@@ -3916,9 +3928,19 @@ def mount(app: FastAPI, admin: Admin) -> None:
             told = composer.Check("warn", "Still to fill in: {name}", name=", ".join(dict.fromkeys(places)))
             look = dataclasses.replace(look, checks=(*look.checks, told))
         people = [u for u in users().values() if named in (None, u.name)] if fields.get("to") != "consoles" else []
+        pictured = bool(look.draft.get("image") or fields.get("pictured") or fields.get("image_data"))
+        blocks = look.draft.get("rich") or [{"kind": "paragraph", "runs": [{"text": look.draft.get("body", "")}]}]
+        listed, cut = console.excerpt(blocks, pictured)
+        about = admin.lantern.about
+        logo = about.icon_name() if about is not None else None
         return {
             "look": look,
-            "pictured": bool(look.draft.get("image") or fields.get("pictured") or fields.get("image_data")),
+            "pictured": pictured,
+            "listed": listed,
+            "cut": cut,
+            "logo": f"{admin.lantern.base}/v1/server/icon/{logo}" if logo else None,
+            "bold": console.bold,
+            "brief": console.BRIEF,
             "barred": [u.name for u in people if "messages" not in u.scopes and u.state == "active"],
             "frozen": [u.name for u in people if u.state != "active"],
         }
