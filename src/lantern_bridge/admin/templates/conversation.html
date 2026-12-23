@@ -1,7 +1,9 @@
 {% extends "base.html" %}
+{% import "_account_head.html" as person with context %}
 {% set parent = ("/admin/messages", _("Messages")) %}
 {% block title %}{{ account.name }}{% endblock %}
 {% block heading %}{{ account.name }}{% if waiting %} <span class="pill wait">{{ _("to answer") }}</span>{% endif %}{% endblock %}
+{% block tabs %}{{ person.strip() }}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="/admin/static/editor.css">{% endblock %}
 {% block scripts %}<script src="/admin/static/editor.js" defer></script>{% endblock %}
 {% block body %}

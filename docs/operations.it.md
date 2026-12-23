@@ -343,14 +343,30 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   né segreti. Esportala dalle pagine (`/admin/events/export`) quando devi
   conservarla.
 
+### Invitare qualcuno
+
+- **Un solo modulo.** *Account › Invita qualcuno* chiede un nome e che cosa può
+  fare la persona, e crea insieme l'account e il suo invito. Per chi ha già un
+  account, usa *Aggiungi una console* nella sua pagina: la console riceve i
+  permessi di quell'account.
+- **Che cosa dare.** La pagina mostra poi l'indirizzo del server, un codice e
+  un codice QR che apre entrambi su un telefono. Un invito vale per una console
+  e sette giorni, salvo modifiche in *Opzioni*. Chi ha il codice può usarlo:
+  dallo solo a quella persona; *Revoca questo invito* lo ferma subito.
+- **L'indirizzo è quello con cui hai aperto le pagine.** Aprile all'indirizzo
+  usato dalle console, non a `localhost`: la pagina lo dice quando non ha un
+  indirizzo da dare.
+- **Segue la console.** Lascia la pagina aperta: dice quando la console si è
+  abbinata.
+
 ### Le pagine degli account
 
-- **Aprire un account alla sua persona.** Nella pagina dell'account, *Crea un
-  link* dà un link che funziona una sola volta, entro sette giorni. La persona
-  sceglie lì una password, oppure accede tramite il tuo provider OpenID
-  Connect. Su `/account` vede i suoi dispositivi e la sua attività, e approva
-  da sé un nuovo dispositivo, entro i diritti dell'account. Non raggiunge mai
-  `/admin/`.
+- **Aprire un account alla sua persona.** Nella scheda *Accesso* della pagina
+  dell'account, *Crea un link* dà un link che funziona una sola volta, entro
+  sette giorni. La persona sceglie lì una password, oppure accede tramite il
+  tuo provider OpenID Connect. Su `/account` vede i suoi dispositivi e la sua
+  attività, e approva da sé un nuovo dispositivo, entro i diritti dell'account.
+  Non raggiunge mai `/admin/`.
 - **Usare un certificato accettato dai browser.** Queste pagine rispondono
   ovunque risponda la libreria, con o senza `admin_lan_only`, e rifiutano
   `http://` da un'altra macchina. Dai al proxy un certificato di un'autorità

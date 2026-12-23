@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% set parent = ("/admin/accounts/" ~ person, person) if person else ("/admin/invitations", _("Invitations")) %}
+{% block title %}{{ _("Invitation for {name}", name=person) if person else _("This invitation no longer works") }}{% endblock %}
+{% block body %}
+{% if invitation %}<p class="lede">{{ _("Give this to {name}, and to nobody else: whoever has the code can pair a console with this account.", name=person) }}</p>{% endif %}
+<div class="card fatebox" id="fate" data-live="/admin/invitations/{{ id }}?fragment=1" aria-live="polite">{% include "_invitation.html" %}</div>
+{% if invitation %}
+<section class="card give" aria-labelledby="how">
+  <h2 id="how">{{ _("On the console") }}</h2>
+  <ol>
+    <li><p>{{ _("In a Lantern app, add this server:") }}</p>
+      {% if address %}<p class="given"><code>{{ address }}</code> <button type="button" class="ghost small" data-copy-text="{{ address }}">{{ icon("copy", 16) }}{{ _("Copy") }}</button></p>
+      {% else %}<p class="note">{{ _("You opened these pages at an address that only this computer understands. Open them at the one the consoles use to get the address, the link and the QR code; the code below works as it is.") }}</p>{% endif %}</li>
+    <li><p>{{ _("When it asks for one, type this invitation code:") }}</p>
+      <p class="given"><code class="code">{{ invitation.code }}</code> <button type="button" class="ghost small" data-copy-text="{{ invitation.code }}">{{ icon("copy", 16) }}{{ _("Copy") }}</button></p></li>
+    {% if server_key %}<li><p>{{ _("If the console shows the key of the server, it must be this one:") }}</p><p class="given"><code>{{ server_key }}</code></p></li>{% endif %}
+  </ol>
+  {% if link %}
+  <div class="far">
+    {% if code %}<svg class="qr" viewBox="0 0 {{ code.size }} {{ code.size }}" role="img" aria-label="{{ _('QR code of the invitation') }}" shape-rendering="crispEdges"><rect width="{{ code.size }}" height="{{ code.size }}" fill="#fff"/><path d="{{ code.path }}" fill="#000"/></svg>{% endif %}
+    <p>{{ _("Scanned with a phone, it opens a page with the address and the code.") }}</p>
+    <button type="button" class="ghost small" data-copy-text="{{ link }}">{{ icon("copy", 16) }}{{ _("Copy the link") }}</button>
+  </div>
+  {% endif %}
+</section>
+<form method="post" action="/admin/invitations/{{ id }}/revoke" class="revoke">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <button class="danger" data-confirm="{{ _('Revoke the invitation of {name}? Its code stops working at once.', name=person) }}">{{ _("Revoke this invitation") }}</button>
+</form>
+{% else %}
+<p>{% if person %}<a class="button ghost" href="/admin/accounts/{{ person }}">{{ _("See {name}", name=person) }}</a>{% else %}<a class="button" href="/admin/invitations/new">{{ _("Invite someone") }}</a>{% endif %}</p>
+{% endif %}
+{% endblock %}
