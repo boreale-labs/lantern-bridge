@@ -1,0 +1,152 @@
+{
+  "en-US": {
+    "bridge": "Home library",
+    "kids_room": "Kids' room",
+    "title": "Race night on Friday",
+    "when": "Tidepool Racers, eight players, from **8 p.m.**",
+    "bring": "Bring a controller if you have a spare one.",
+    "yes": "I'm in",
+    "maybe": "Maybe",
+    "no": "Not this time"
+  },
+  "fr": {
+    "bridge": "Ludothèque",
+    "kids_room": "Chambre des enfants",
+    "title": "Soirée course vendredi",
+    "when": "Tidepool Racers, à huit, à partir de **20 h**.",
+    "bring": "Apportez une manette si vous en avez une en plus.",
+    "yes": "Je viens",
+    "maybe": "Peut-être",
+    "no": "Pas cette fois"
+  },
+  "fr-CA": {
+    "bridge": "Ludothèque",
+    "kids_room": "Chambre des enfants",
+    "title": "Soirée de course vendredi",
+    "when": "Tidepool Racers, à huit, à partir de **20 h**.",
+    "bring": "Apportez une manette si vous en avez une de plus.",
+    "yes": "J’y serai",
+    "maybe": "Peut-être",
+    "no": "Pas cette fois"
+  },
+  "de": {
+    "bridge": "Heimbibliothek",
+    "kids_room": "Kinderzimmer",
+    "title": "Rennabend am Freitag",
+    "when": "Tidepool Racers, zu acht, ab **20 Uhr**.",
+    "bring": "Bringt einen Controller mit, wenn ihr einen übrig habt.",
+    "yes": "Bin dabei",
+    "maybe": "Vielleicht",
+    "no": "Diesmal nicht"
+  },
+  "es": {
+    "bridge": "Ludoteca",
+    "kids_room": "Cuarto de los niños",
+    "title": "Noche de carreras el viernes",
+    "when": "Tidepool Racers, ocho jugadores, desde las **20:00**.",
+    "bring": "Traed un mando si os sobra uno.",
+    "yes": "Me apunto",
+    "maybe": "Quizá",
+    "no": "Esta vez no"
+  },
+  "es-419": {
+    "bridge": "Ludoteca",
+    "kids_room": "Cuarto de los niños",
+    "title": "Noche de carreras el viernes",
+    "when": "Tidepool Racers, ocho jugadores, desde las **8 p. m.**",
+    "bring": "Traigan un control si les sobra uno.",
+    "yes": "Me apunto",
+    "maybe": "Tal vez",
+    "no": "Esta vez no"
+  },
+  "it": {
+    "bridge": "Ludoteca",
+    "kids_room": "Camera dei bambini",
+    "title": "Serata di gare venerdì",
+    "when": "Tidepool Racers, in otto, dalle **20**.",
+    "bring": "Portate un controller, se ne avete uno in più.",
+    "yes": "Ci sono",
+    "maybe": "Forse",
+    "no": "Stavolta no"
+  },
+  "nl": {
+    "bridge": "Thuisbibliotheek",
+    "kids_room": "Kinderkamer",
+    "title": "Raceavond op vrijdag",
+    "when": "Tidepool Racers, met z’n achten, vanaf **20.00 uur**.",
+    "bring": "Neem een controller mee als je er een over hebt.",
+    "yes": "Ik doe mee",
+    "maybe": "Misschien",
+    "no": "Deze keer niet"
+  },
+  "pt": {
+    "bridge": "Ludoteca",
+    "kids_room": "Quarto das crianças",
+    "title": "Noite de corridas na sexta",
+    "when": "Tidepool Racers, oito jogadores, a partir das **20h**.",
+    "bring": "Tragam um comando, se tiverem um a mais.",
+    "yes": "Vou",
+    "maybe": "Talvez",
+    "no": "Desta vez não"
+  },
+  "pt-BR": {
+    "bridge": "Ludoteca",
+    "kids_room": "Quarto das crianças",
+    "title": "Noite de corrida na sexta",
+    "when": "Tidepool Racers, oito jogadores, a partir das **20h**.",
+    "bring": "Tragam um controle, se tiverem um sobrando.",
+    "yes": "Eu vou",
+    "maybe": "Talvez",
+    "no": "Desta vez não"
+  },
+  "ru": {
+    "bridge": "Домашняя библиотека",
+    "kids_room": "Детская",
+    "title": "В пятницу вечер гонок",
+    "when": "Tidepool Racers, восемь игроков, с **20:00**.",
+    "bring": "Захватите контроллер, если есть лишний.",
+    "yes": "Приду",
+    "maybe": "Может быть",
+    "no": "Не в этот раз"
+  },
+  "ja": {
+    "bridge": "わが家のライブラリ",
+    "kids_room": "子ども部屋",
+    "title": "金曜はレースナイト",
+    "when": "Tidepool Racers を8人で、**20時**から。",
+    "bring": "コントローラーが余っていたら持ってきてください。",
+    "yes": "参加する",
+    "maybe": "たぶん",
+    "no": "今回はパス"
+  },
+  "ko": {
+    "bridge": "우리 집 라이브러리",
+    "kids_room": "아이 방",
+    "title": "금요일은 레이스의 밤",
+    "when": "Tidepool Racers, 8인 플레이, **저녁 8시**부터.",
+    "bring": "남는 컨트롤러가 있으면 가져와 주세요.",
+    "yes": "참가할게요",
+    "maybe": "아마도",
+    "no": "이번엔 패스"
+  },
+  "zh-Hans": {
+    "bridge": "家庭游戏库",
+    "kids_room": "儿童房",
+    "title": "周五赛车之夜",
+    "when": "Tidepool Racers，八人同玩，**晚上八点**开始。",
+    "bring": "有多余的手柄请带来。",
+    "yes": "我参加",
+    "maybe": "也许",
+    "no": "这次不了"
+  },
+  "zh-Hant": {
+    "bridge": "家庭遊戲庫",
+    "kids_room": "兒童房",
+    "title": "週五賽車之夜",
+    "when": "Tidepool Racers，八人同樂，**晚上八點**開始。",
+    "bring": "有多的手把請帶來。",
+    "yes": "我參加",
+    "maybe": "也許",
+    "no": "這次不了"
+  }
+}

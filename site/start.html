@@ -1,0 +1,87 @@
+  <section class="section" id="write">
+    <ol class="steps journey">
+      <li>
+        <h2>{{start_write_t}}</h2>
+        <p>{{start_write_x}}</p>
+        <div id="generator" class="gen">
+          <form autocomplete="off">
+            <label class="field"><span>{{gen_games}}</span><input name="games" type="text" value="/srv/games" spellcheck="false" autocapitalize="off"></label>
+            <div class="pair">
+              <label class="field"><span>{{gen_name}}</span><input name="name" type="text" value="Lantern Bridge" maxlength="60"></label>
+              <label class="field"><span>{{gen_port}}</span><input name="port" type="number" value="8080" min="1" max="65535" inputmode="numeric"></label>
+            </div>
+            <fieldset>
+              <legend>{{gen_shops}}</legend>
+              {{shops}}
+            </fieldset>
+          </form>
+          <div class="gen-out">
+            <h3>{{gen_compose}}</h3>
+            <pre tabindex="0"><code class="language-yaml">{{compose}}</code></pre>
+            <h3>{{gen_config}}</h3>
+            <pre tabindex="0"><code class="language-toml">{{config}}</code></pre>
+          </div>
+        </div>
+      </li>
+      <li>
+        <h2>{{start_run_t}}</h2>
+        <p>{{start_run_x}}</p>
+        <pre tabindex="0"><code>sudo chown -R 10001:10001 config
+docker compose up -d
+docker compose logs | grep "setup code"</code></pre>
+      </li>
+      <li>
+        <h2>{{start_open_t}}</h2>
+        <p>{{start_open_x}}</p>
+      </li>
+      <li>
+        <h2>{{start_pair_t}}</h2>
+        <p>{{start_pair_x}}</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="section split" id="plain">
+    <div class="section-head"><h2>{{start_plain_t}}</h2><p>{{start_plain_x}}</p></div>
+    <pre tabindex="0"><code>git clone --recurse-submodules \
+  https://github.com/boreale-labs/lantern-bridge
+cd lantern-bridge
+uv sync
+uv run lantern-bridge serve --port 8080</code></pre>
+  </section>
+
+  <section class="section split" id="identify" hidden
+    data-kind-base="{{idf_kind_base}}" data-kind-update="{{idf_kind_update}}" data-kind-dlc="{{idf_kind_dlc}}"
+    data-f-title="{{idf_f_title}}" data-f-app="{{idf_f_app}}" data-f-ver="{{idf_f_ver}}"
+    data-no-format="{{idf_no_format}}" data-no-id="{{idf_no_id}}" data-count="{{idf_count}}" data-empty="{{idf_empty}}">
+    <div class="section-head">
+      <h2>{{idf_title}}</h2>
+      <p>{{idf_lede}}</p>
+    </div>
+    <div class="idf">
+      <label class="field"><span>{{idf_label}}</span>
+        <textarea rows="5" spellcheck="false" autocapitalize="off">Frostline Tales [0100ABCD00010000][v0].nsp
+Frostline Tales [0100ABCD00010800][v196608].nsz
+Moss &amp; Ember - Night Garden [0100ABCD00021001][v0].xci
+Cinder Harbor (2025).nsp
+Paper Comet [0100ABCD00040000].zip</textarea>
+      </label>
+      <p class="idf-count" aria-live="polite"></p>
+      <ul class="idf-out"></ul>
+    </div>
+  </section>
+
+  <section class="section" id="sources">
+    <div class="section-head"><h2>{{cmp_title}}</h2></div>
+    {{compat}}
+  </section>
+
+  <section class="section split" id="questions">
+    <div class="section-head"><h2>{{faq_title}}</h2></div>
+    {{questions}}
+  </section>
+
+  <div class="ground"><section class="section">
+    <div class="section-head"><h2>{{start_next_t}}</h2><p>{{start_next_x}}</p></div>
+    <div class="actions"><a class="button primary" href="../operations/">{{nav_guide}}</a></div>
+  </section></div>
