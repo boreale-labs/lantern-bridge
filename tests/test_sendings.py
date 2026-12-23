@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import sqlite3
 from datetime import UTC, datetime, timedelta
@@ -312,7 +313,7 @@ def test_the_file_names_nobody(tmp_path: Path) -> None:
     _people(app, lea="22.1.0")
     _go_on(_operator(app))
     path = tmp_path / "state" / FILE
-    assert path.stat().st_mode & 0o777 == 0o600
+    assert os.name == "nt" or path.stat().st_mode & 0o777 == 0o600  # Windows has no such modes
     with sqlite3.connect(path) as db:
         rows = [*db.execute("SELECT * FROM sendings"), *db.execute("SELECT * FROM written")]
     assert "lea" not in repr(rows) and CONSOLE not in repr(rows)

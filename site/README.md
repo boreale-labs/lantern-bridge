@@ -1,22 +1,43 @@
 # The Bridge's website
 
-`bridge.lantern.boreale.dev`: one page, in the fifteen languages of Boréale's
-sites (English at the root, each other language in its folder), on GitHub
-Pages (Settings › Pages › Source: GitHub Actions, custom domain
-`bridge.lantern.boreale.dev`).
+`bridge.lantern.boreale.dev`, in the fifteen languages of Boréale's sites (English at the root, each other language in
+its folder), on GitHub Pages (Settings › Pages › Source: GitHub Actions, custom domain `bridge.lantern.boreale.dev`).
 
-It says what the bridge will read (folders, Tinfoil shops, Ownfoil, AeroFoil, RomM),
-how it works, who may do what (operators and their roles, accounts with presets, a page for each console, signing in through a proxy or a provider), how to run it (the development image, or a checkout), and what makes it distrustful.
-It says plainly that nothing is released yet, and names no draft: the text
-changes with the bridge, not with the specification.
+| Page | What it is for |
+| --- | --- |
+| Home (`/`) | What the bridge is in ten seconds, then the reader's own case: they turn on the places where their games are and see the library it makes. The administration's pages, what else it does, four questions. |
+| Getting started (`/start/`) | The two files, written in the page from what the reader has, then the three steps to a paired console. Below, for who hesitates: without Docker, which file names are recognised, what each source gives, trust. |
+| Operating guide (`/operations/`) | `docs/operations.md` and its translations, with their chapters beside them. |
+
+It says what the bridge does today, plainly that nothing is released yet, and names no draft of the specification: the
+text changes with the bridge.
 
 | Path | What it is |
 | --- | --- |
-| `site/template.html`, `site/home.html` | The page around the Bridge page, and the page. `{{key}}` is the key's text in the language's catalog. |
-| `site/i18n/<language>.json` | The page's texts, in the fifteen languages. What Boréale's sites share (the menus, the footer) is `library/boreale-site`'s. |
-| `site/assets/` | `site.css`, `code.js` (the copy buttons), `lang-key.js`. The fonts, marks and the chrome come from `library/boreale-site`. |
+| `site/template.html` | What is around every page, in boreale-site's landscape (`library/boreale-site/docs/design.md`). `{{key}}` is the key's text in the language's catalog. |
+| `site/home.html`, `site/start.html`, `site/lost.html` | The pages. |
+| `site/i18n/<language>.json` | Their texts, in the fifteen languages. What Boréale's sites share (the menus, the footer) is `library/boreale-site`'s. |
+| `site/assets/site.css` | What the landscape does not have: the shelf, the forms, the code, the guide. |
+| `site/assets/*.js` | `shelf.js` (the home page's shelf), `config.js` (the two files), `identify.js` (the bridge's naming rule, held to it by `tests/test_site_identify.py`), `toc.js`, `code.js` (the copy buttons), `lang-key.js`. Every page reads without them. |
+| `site/assets/covers/` | The covers of ten made-up games, on the shelf and in the screenshots. |
+| `site/assets/shots/` | The administration's screenshots, taken by `tools/site_shots.mjs`. |
+| `tools/site_scene.py` | The bridge drawn over the landscape's lake. |
 | `tools/build_site.py` | `python3 tools/build_site.py build`; `SITE_OFFLINE=1` skips boreale.dev's `versions.json`. Standard library only. |
-| `tools/check_site.py` | `python3 tools/check_site.py build`: the checks every Boréale site passes (links, catalogs, Content-Security-Policy, UTM, no e-mail address). |
+| `tools/check_site.py` | `python3 tools/check_site.py build`: the checks every Boréale site passes (links, catalogs, Content-Security-Policy, UTM, weight, no e-mail address). |
 
-A text added goes in all fifteen catalogs, translated. The site's marks and
-social preview are the brand kit's (`boreale/branding/bridge/`).
+A text added goes in all fifteen catalogs, rewritten in the language rather than translated word for word. The site's
+marks and social preview are the brand kit's (`boreale/branding/bridge/`).
+
+## The screenshots
+
+A change to the administration's library, account, statistics or sent messages takes them again, in every language and
+both themes, whole and cut for a phone:
+
+```bash
+uv sync
+PYTHON=.venv/bin/python node tools/site_shots.mjs    # about four minutes; --language fr, --only library
+```
+
+It starts `tools/demo_serve.py` (a made-up library, its texts in `tools/demo_texts.json`) once per language, and needs
+`playwright` for Node and Pillow. What each picture shows is `SHOTS`, at the top of the script: a page, the element the
+picture starts at and the one it ends with. A page that moves changes one line there.
