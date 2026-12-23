@@ -1,5 +1,5 @@
 // The pages' behaviour, all of it optional: without this script every form still works.
-// Overview: the hashing figures refresh. Logs: follow the stream, pause, search. Pairings: the tab shows how
+// Logs: follow the stream, pause, search. Pairings: the tab shows how
 // many wait. Everywhere: a confirmation dialog, a toast for what was saved, copy buttons, a password reveal.
 (() => {
   const say = (name) => document.body.dataset[name] || "";
@@ -145,25 +145,6 @@
     tween(bar, from, value, (v) => { bar.value = v; });
   };
 
-  // -- overview -----------------------------------------------------------------------------------------
-  const bind = (state) => {
-    for (const el of document.querySelectorAll("[data-bind]")) {
-      const value = state[el.dataset.bind];
-      if (value !== undefined && value !== null) count(el, String(value));
-    }
-    const total = Number(state.total) > 0;
-    const working = Number(state.pending) > 0;
-    for (const el of document.querySelectorAll("[data-hashing]")) el.hidden = !working;
-    for (const el of document.querySelectorAll("[data-done]")) el.hidden = !total || working;
-    for (const el of document.querySelectorAll("[data-idle]")) el.hidden = total;
-    const bar = document.getElementById("progress");
-    if (bar) {
-      glide(bar, state.total || 1, Number(state.hashed) || 0);
-      bar.classList.toggle("working", working);
-      const card = bar.closest(".card");
-      if (card) card.classList.toggle("working", working);
-    }
-  };
   // -- the live state under the bridge's name: every stream says whether it is up; one down reads "reconnecting…" -------
   const status = (() => {
     const places = document.querySelectorAll("[data-livestate]");
@@ -340,11 +321,6 @@
     follow("/admin/api/badges", (text) => { try { const found = typeof text === "string" ? JSON.parse(text) : text; dots(found); notify(found); } catch (_) { /* skipped */ } });
   }
 
-  if (document.getElementById("progress")) {
-    get().then(bind).catch(() => {});
-    follow("/admin/api/state", (text) => { try { bind(JSON.parse(text)); } catch (_) { /* skipped */ } });
-  }
-
   // -- tables: on a narrow screen each row becomes a card, so every cell carries its column's name -------
   const labelTables = (root) => {
     for (const table of root.querySelectorAll("table")) {
@@ -400,13 +376,13 @@
       svg.querySelector(".fill").setAttribute("d", `M${line} L120,28 L${point(samples[0]).split(",")[0]},28Z`);
     }
   };
-  const PICK = "td, .tile .n, .pill, progress";
+  const PICK = "td, .tile .n, .pill, .state .value, progress";
   const swap = (live, html) => {
     const next = document.createElement("div");
     next.innerHTML = html;
     ago(next);
     const was = [...live.querySelectorAll(PICK)], now = [...next.querySelectorAll(PICK)];
-    const ROWS = "tbody tr, .timeline .ev";
+    const ROWS = "tbody tr, .timeline .ev, .todo li";
     const rows = new Set([...live.querySelectorAll(ROWS)].map((tr) => tr.textContent.trim()));
     const changes = [];
     if (was.length === now.length && live.querySelectorAll(ROWS).length === next.querySelectorAll(ROWS).length) {

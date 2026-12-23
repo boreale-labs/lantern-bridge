@@ -46,9 +46,10 @@ def test_old_scans_a_full_disk_and_an_old_atlas_are_warned_about(tmp_path: Path,
 def test_the_overview_says_so(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path, sources=True))
     client.app.state.runtime.cycle(batch=1)  # type: ignore[attr-defined]
-    assert "all good" in client.get("/admin/").text
+    assert "Everything works." in client.get("/admin/").text
     client.app.state.runtime.stats.sources["games"] = SourceState(reachable=False, error="gone")  # type: ignore[attr-defined]
-    assert "gone" in client.get("/admin/").text
+    page = client.get("/admin/").text
+    assert "gone" in page and "Something is not working." in page and "Everything works." not in page
 
 
 def test_the_free_space_limit_is_a_setting_and_a_source_says_how_much_room_its_volume_has(

@@ -395,7 +395,7 @@ def test_a_contradiction_is_put_before_the_administrator(tmp_path: Path) -> None
     _choose(bridge, "games", "Frost Garden (World).xci", GAME)
     one = bridge.associations.all()[0]
     bridge.associations.put(replace(one, against=OTHER))
-    assert "A file says it is another game than the one chosen by hand" in client.get("/admin/").text
+    assert "Files that say they are another game than the one chosen by hand: 1" in client.get("/admin/").text
     page = client.get("/admin/library/ignored").text
     assert f"The file now says it is {OTHER}" in page and "contradicted" in page
 
