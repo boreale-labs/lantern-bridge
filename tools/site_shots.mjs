@@ -1,62 +1,126 @@
-// The screenshots of the Bridge's page (site/assets/shots/), taken from tools/demo_serve.py's made-up library.
-// Usage: node tools/site_shots.mjs   (needs `playwright`; PYTHON= the venv's Python, CHROME= a browser already there)
-import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
+// The screenshots of the Bridge's site (site/assets/shots/), taken from tools/demo_serve.py's made-up library:
+//
+//   node tools/site_shots.mjs [--language fr]... [--only library]...
+//
+// For each language, each picture of SHOTS in both themes, whole and cut for a phone, as landscape.shot() takes them:
+//
+//   site/assets/shots/<the language's folder>/<name>{,-phone}-{light,dark}.webp   (English's folder is shots/ itself)
+//
+// Every picture is one element of a page, or what starts at it, and never the menu but in the library's: when the
+// pages move, SHOTS is what changes, and this one command takes them all again (about four minutes).
+// Needs `playwright`, and Pillow for the WebP; PYTHON= the venv's Python, CHROME= a browser already there, JOBS=
+// languages at once (3).
+import { spawn, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || "playwright");
-const PORT = process.env.PORT || "8771";
-const BASE = `http://127.0.0.1:${PORT}/admin`;
+const PYTHON = process.env.PYTHON || "python";
+const PORT = Number(process.env.PORT || "8771");
 const PASSWORD = "correct horse battery staple";
-// [file, path, heading to scroll to (none: the top of the page)]
-const PAGES = [
-  ["overview", ""], ["library", "library"], ["sources", "sources"], ["activity", "activity", "The last days"], ["events", "events"], ["config", "config"],
-  ["accounts", "accounts"], ["console", null], ["operators", "operators"], ["statistics", "statistics?days=90", "Firmware, week by week"],
-  ["games", "statistics/games", "Installed games"],
-  ["play", "statistics/play?compare=1", "Play time by week"],
-];
-// The same pages on a phone (390 px wide, twice the pixels): the strip of the site shows them narrower than the others.
-const PHONE_PAGES = [["phone-overview", ""], ["phone-library", "library"]];
+const TEXTS = JSON.parse(readFileSync("tools/demo_texts.json", "utf8"));
+const COVERS = "site/assets/covers";
+const OUT = "site/assets/shots";
 
-const server = spawn(process.env.PYTHON || "python", ["tools/demo_serve.py", PORT], { stdio: ["ignore", "pipe", "inherit"] });
-await new Promise((resolve, reject) => {
-  server.stdout.on("data", (chunk) => String(chunk).includes("ready") && setTimeout(resolve, 500));
-  server.on("exit", (code) => reject(new Error(`the demo server stopped (${code})`)));
-});
+// `path`: the page. For each cut, the window's width, the element the picture starts at (none: the top of the page) and
+// the one it ends with, whole; its height is theirs, so it changes with the language, and the site reads it in the file.
+const SHOTS = {
+  library: { path: "library", wide: [1280, null, ".shelf li:nth-child(6)"], phone: [390, ".shelf", ".shelf li:nth-child(3)"] },
+  player: { path: "accounts/mia", wide: [700, "main .card", ".card:has([name=state])"], phone: [390, "main .card", "main .card .check"] },
+  statistics: { path: "statistics?days=90", wide: [700, ".overtime", ".overtime"], phone: [390, ".overtime", ".overtime .plot"] },
+  messages: { path: "messages/sent", wide: [700, "#whole", "#whole .legend"], phone: [390, "#whole", "#whole .msg-buttons"] },
+};
+const GAP = 12;  // around them, less than what is between two cards
+
+const wanted = (flag, all) => {
+  const chosen = process.argv.flatMap((arg, at) => (arg === flag ? [process.argv[at + 1]] : []));
+  for (const one of chosen) if (!all.includes(one)) throw new Error(`${flag}: ${one} is not one of ${all.join(", ")}`);
+  return chosen.length ? chosen : all;
+};
+const languages = wanted("--language", Object.keys(TEXTS));
+const names = wanted("--only", Object.keys(SHOTS));
+
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ["--no-sandbox"] } : {});
-mkdirSync("site/assets/shots", { recursive: true });
-try {
-  for (const [phone, pages] of [[false, PAGES], [true, PHONE_PAGES]]) {
-    const context = await browser.newContext(
-      phone
-        ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }
-        : { viewport: { width: 1200, height: 760 }, deviceScaleFactor: 1 },
-    );
-    const page = await context.newPage();
-    await page.goto(`${BASE}/login`);
-    await page.fill("input[name=name]", "maya");
-    await page.fill("input[name=password]", PASSWORD);
-    await page.getByRole("button", { name: "Sign in" }).click();
-    await page.waitForURL(`${BASE}/`);
-    for (const [name, path, heading] of pages) {
-      if (path === null) {
-        // a console's own page: the one of the child's console, reached from the list
-        await page.goto(`${BASE}/devices`);
-        await page.getByRole("link", { name: "Kids room" }).click();
-        await page.waitForURL(/\/admin\/devices\/[^/]+$/);
-      } else {
-        await page.goto(`${BASE}/${path}`);
+const work = mkdtempSync(join(tmpdir(), "site-shots-"));
+
+/** The drawings of the site as the pictures the demo's library serves: a bridge takes no SVG. */
+async function pictures() {
+  const page = await browser.newPage();
+  const draw = async (svg, file, width, height, position) => {
+    await page.setViewportSize({ width, height });
+    const markup = readFileSync(svg, "utf8").replace("<svg ", `<svg preserveAspectRatio="${position}" style="display:block;width:100vw;height:100vh" `);
+    await page.setContent(`<body style="margin:0">${markup}`);
+    await page.screenshot({ path: join(work, file) });
+  };
+  for (const file of readdirSync(COVERS)) await draw(join(COVERS, file), file.replace(".svg", ".png"), 480, 640, "xMidYMid slice");
+  await draw(join(COVERS, "tidepool-racers.svg"), "race-night.png", 960, 540, "xMidYMax slice");
+  await page.close();
+}
+
+function webp(png, file) {
+  const code = "import sys; from PIL import Image; Image.open(sys.argv[1]).convert('RGB').save(sys.argv[2], quality=76, method=6)";
+  const done = spawnSync("python3", ["-c", code, png, file], { stdio: "inherit" });
+  if (done.status !== 0) throw new Error(`${file}: not written`);
+}
+
+async function take(language, port) {
+  const admin = `http://127.0.0.1:${port}/admin`;
+  const server = spawn(PYTHON, ["tools/demo_serve.py", String(port)], {
+    stdio: ["ignore", "pipe", "inherit"],
+    env: { ...process.env, DEMO_LANGUAGE: language, DEMO_PICTURES: work },
+  });
+  try {
+    await new Promise((resolve, reject) => {
+      server.stdout.on("data", (chunk) => String(chunk).includes("ready") && setTimeout(resolve, 200));
+      server.on("exit", (code) => reject(new Error(`the demo server stopped (${code})`)));
+    });
+    const folder = language === "en-US" ? OUT : join(OUT, language.toLowerCase());
+    mkdirSync(folder, { recursive: true });
+    for (const cut of ["wide", "phone"]) {
+      const context = await browser.newContext({ deviceScaleFactor: cut === "phone" ? 2 : 1.5, reducedMotion: "reduce" });
+      await context.addCookies([{ name: "lb_lang", value: language === "en-US" ? "en" : language, url: admin }]);
+      const page = await context.newPage();
+      await page.goto(`${admin}/login`);
+      await page.fill("input[name=name]", "maya");
+      await page.fill("input[name=password]", PASSWORD);
+      await page.press("input[name=password]", "Enter");
+      await page.waitForURL(`${admin}/`);
+      for (const name of names) {
+        const shot = SHOTS[name];
+        const [width, from, to] = shot[cut];
+        await page.setViewportSize({ width, height: 900 });
+        for (const theme of ["light", "dark"]) {
+          await page.emulateMedia({ colorScheme: theme });
+          await page.goto(`${admin}/${shot.path}`);
+          await page.evaluate(() => document.fonts.ready);
+          await page.waitForTimeout(400);
+          // What stays on the screen while the page scrolls (the phone's bars) would be drawn across an element's picture.
+          if (from) await page.evaluate(() => document.querySelectorAll(".phonebar, .tabbar").forEach((bar) => bar.remove()));
+          const edge = (selector, side) => page.locator(selector).first().evaluate((e, s) => e.getBoundingClientRect()[s] + window.scrollY, side);
+          const top = from ? Math.floor(await edge(from, "top")) - GAP : 0;
+          const height = Math.ceil(await edge(to, "bottom")) + GAP - top;
+          const png = join(work, `${language}-${name}-${cut}-${theme}.png`);
+          await page.screenshot({ path: png, fullPage: true, clip: { x: 0, y: top, width, height } });
+          webp(png, join(folder, `${name}${cut === "phone" ? "-phone" : ""}-${theme}.webp`));
+        }
       }
-      if (heading) await page.getByRole("heading", { name: heading }).evaluate((h) => window.scrollTo(0, h.getBoundingClientRect().top + window.scrollY - 90));
-      await page.waitForTimeout(600);
-      // The library lives in a temporary folder: the page shows a plausible path instead (after the live blocks have drawn).
-      await page.evaluate(() => document.querySelectorAll("code").forEach((c) => { c.textContent = c.textContent.replace(/\/tmp\/[^/]+\/games/, "/srv/games"); }));
-      await page.screenshot({ path: `site/assets/shots/${name}.jpg`, type: "jpeg", quality: 82 });
-      console.log("shot", name);
+      await context.close();
     }
-    await context.close();
+    console.log(`site_shots: ${language}`);
+  } finally {
+    server.kill();
   }
+}
+
+try {
+  await pictures();
+  const queue = languages.map((language, at) => [language, PORT + at]);
+  await Promise.all(Array.from({ length: Number(process.env.JOBS || "3") }, async () => {
+    for (let next = queue.shift(); next; next = queue.shift()) await take(...next);
+  }));
 } finally {
   await browser.close();
-  server.kill();
+  rmSync(work, { recursive: true, force: true });
 }

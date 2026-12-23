@@ -4,12 +4,16 @@
 
 python tools/demo_serve.py PORT   (prints "ready" once the library is hashed)
 
-The games are made up (names and ids), the files are sparse and empty; nothing here is a real library.
+The games are made up (names and ids), the files are sparse and empty; nothing here is a real library. With
+DEMO_LANGUAGE=fr, what a person would have typed (the bridge's name, a console's, the message sent) is in that
+language (tools/demo_texts.json); with DEMO_PICTURES=<folder>, the games have their covers (<name>.png, the
+drawings of site/assets/covers/) and the message its picture (race-night.png).
 """
 
 from __future__ import annotations
 
 import dataclasses
+import json
 import math
 import os
 import struct
@@ -25,7 +29,7 @@ from lantern import e2e
 from lantern import signatures as sig
 from lantern.digest import format_digest, sha256_hex
 from lantern.messages import plain_rich
-from lantern.models import AppBackup, AppEncryption, Homebrew
+from lantern.models import AppBackup, AppEncryption, Homebrew, Image
 from lantern.server import app_messages
 from lantern.server.accounts import utc
 from lantern.server.activity import StoredActivity, new_activity_id
@@ -41,7 +45,12 @@ from lantern_bridge.config import Config, FolderSource
 from lantern_bridge.history import Delta
 from lantern_bridge.messages import Desk
 from lantern_bridge.sendings import Sending, mark_of
+from lantern_bridge.sources.sheets import Picture, Sheet
 
+TEXTS = json.loads((Path(__file__).parent / "demo_texts.json").read_text(encoding="utf-8"))[
+    os.environ.get("DEMO_LANGUAGE", "en-US")
+]
+PICTURES = Path(os.environ["DEMO_PICTURES"]) if "DEMO_PICTURES" in os.environ else None
 PASSWORD = "correct horse battery staple"
 MB = 1024 * 1024
 # name, title number, size in MB, version code of the update (0: none), size of the update in MB
@@ -71,7 +80,7 @@ def build(root: Path):  # type: ignore[no-untyped-def]
                 file.truncate(update_size * MB)
     config = Config(
         uid=new_uid(),
-        name="Living room",
+        name=TEXTS["bridge"],
         atlas=False,
         tls_spki="3f9a1c07b2e455d0" + "ab" * 24,
         sources=[FolderSource("games", games)],
@@ -81,9 +90,26 @@ def build(root: Path):  # type: ignore[no-untyped-def]
     assert store.create(store.setup_code() or "", "maya", PASSWORD) is None
     while app.state.runtime.cycle(batch=50):
         pass
+    covers(app)
     people(app)
     activity(app)
     return app
+
+
+def covers(app) -> None:  # type: ignore[no-untyped-def]
+    """The games' covers, as a source that has sheets would give them."""
+    if PICTURES is None:
+        return
+    projection = app.state.runtime.projection
+    sheets = projection.sheets["games"] = {}
+    for name, number, *_ in GAMES:
+        title = f"0100ABCD{number:04X}0000"
+        file = PICTURES / f"{name.replace(' & ', ' ').replace(' ', '-').lower()}.png"
+        ref = projection.shop_images.keep(file.read_bytes(), "png")
+        url = f"{projection.library.base}/v1/media/{projection.library.add_media(ref, 'png')}"
+        projection._pictures["games", file.name] = Image(url=url, width=480, height=640, sha256=ref.sha256)
+        sheets[title] = Sheet(title, icon=Picture(file.name, 480, 640))
+    projection.refresh()
 
 
 def people(app) -> None:  # type: ignore[no-untyped-def]
@@ -98,7 +124,7 @@ def people(app) -> None:  # type: ignore[no-untyped-def]
     accounts.create_user("zoe", presets.PRESETS["guest"])
     accounts.create_user("sam", presets.PRESETS["full"], state="frozen")
     for number, (user, device) in enumerate(
-        (("noah", "Living room"), ("noah", "Travel Lite"), ("mia", "Kids room"), ("zoe", "Guest console"))
+        (("noah", "Living room"), ("noah", "Travel Lite"), ("mia", TEXTS["kids_room"]), ("zoe", "Guest console"))
     ):
         key = sig.DeviceKey(bytes([number + 1] * 32)).public
         accounts.issue(user, device, accounts.user(user).scopes, key=key)
@@ -131,7 +157,7 @@ def people(app) -> None:  # type: ignore[no-untyped-def]
     fleet(app)
     downloads(app)
     for user, device, text in (
-        ("mia", "Kids room", "Can I have Tidepool Racers on my console too?"),
+        ("mia", TEXTS["kids_room"], "Can I have Tidepool Racers on my console too?"),
         ("noah", "Travel Lite", "Kite Valley stops at the second level since its update."),
     ):
         Desk(lantern, Account(scopes=frozenset({"messages"}), name=user, device_name=device)).write(
@@ -167,26 +193,29 @@ def snow() -> bytes:
 
 
 def rich_message(app) -> None:  # type: ignore[no-untyped-def]
-    """An announcement with everything a message may hold, and two answers to it."""
+    """An announcement with everything a message may hold, and the answers to it."""
     pages = app.state.admin_pages
     form = {
-        "title": f"{GAMES[0][0]} has an update",
-        "body": "Before you start it:\n- update **Atmosphère**;\n- then **PlayGuard**.",
+        "title": TEXTS["title"],
+        "body": f"{TEXTS['when']}\n\n{TEXTS['bring']}",
         "days": "7",
         "level": "info",
         "display": "poster",
-        "image": pages.lantern.keep_message_image(snow()),
-        "action1": "open_screen",
-        "action1_open_screen": "updates",
-        "action2": "answer",
-        "action2_answer": "Done / Later / I need help",
+        "image": pages.lantern.keep_message_image(
+            (PICTURES / "race-night.png").read_bytes() if PICTURES is not None else snow()
+        ),
+        "action1": "answer",
+        "action1_answer": f"{TEXTS['yes']} / {TEXTS['maybe']} / {TEXTS['no']}",
     }
     draft = composer.compose(form, pages.lantern.message_parts, pages.shelf())
     sent = pages.lantern.write_message(**draft, everyone=True)
-    for user, choice in (("mia", "c3"), ("noah", "c1")):
+    readers = [u.name for u in app.state.accounts.users() if "messages" in u.scopes and u.state == "active"]
+    for number, user in enumerate(readers):
         desk = Desk(pages.lantern, Account(scopes=frozenset({"messages"}), name=user))
-        desk.saw([sent.id])
-        desk.answer(sent.id, choice)
+        if number % 6 != 5:
+            desk.saw([sent.id])
+            if number % 5 != 4:
+                desk.answer(sent.id, "c3" if number % 7 == 3 else "c2" if number % 5 == 2 else "c1")
 
 
 def chosen_message(app) -> None:  # type: ignore[no-untyped-def]
@@ -248,7 +277,7 @@ def app_backups(app) -> None:  # type: ignore[no-untyped-def]
             ("noah", "Travel Lite", "org.example.pocket-shelf", 3 * 86400, 1_640_000),
             ("noah", "Living room", "org.example.tidewatch", 2 * 86400, 236_000),
             ("noah", "Travel Lite", "org.example.tidewatch", 86400, 118_000),
-            ("mia", "Kids room", "org.example.tidewatch", 5 * 3600, 96_000),
+            ("mia", TEXTS["kids_room"], "org.example.tidewatch", 5 * 3600, 96_000),
             ("noah", "Living room", "org.example.tidewatch", 7200, 241_000),
         )
     ):
@@ -380,7 +409,7 @@ def telemetry(app) -> None:  # type: ignore[no-untyped-def]
         ),
         (
             "mia",
-            "Kids room",
+            TEXTS["kids_room"],
             watch,
             5 * 3600,
             ["apps", "homebrew"],
@@ -620,7 +649,7 @@ def activity(app) -> None:  # type: ignore[no-untyped-def]
         (13 * day, "started", "", "0.5.0", ""),
         (9 * day, "paired", "noah", "Living room", "maya"),
         (9 * day - 600, "paired", "noah", "Travel Lite", "maya"),
-        (7 * day, "paired", "mia", "Kids room", "maya"),
+        (7 * day, "paired", "mia", TEXTS["kids_room"], "maya"),
         (5 * day, "settings", "", "Name: Living room", "maya"),
         (3 * day, "source_down", "games", "the folder cannot be read", ""),
         (3 * day - 300, "source_up", "games", "", ""),
