@@ -335,14 +335,30 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   segredos. Exporte-o a partir das páginas (`/admin/events/export`) quando
   precisar de o guardar.
 
+### Convidar alguém
+
+- **Um só formulário.** *Contas › Convidar alguém* pede um nome e o que a
+  pessoa pode fazer, e cria a conta e o convite em conjunto. Para quem já tem
+  conta, use *Adicionar uma consola* na página dela: a consola recebe as
+  permissões dessa conta.
+- **O que dar.** A página mostra depois o endereço do servidor, um código e um
+  código QR que abre ambos num telemóvel. Um convite vale para uma consola e
+  sete dias, salvo se o alterar em *Opções*. Quem tiver o código pode usá-lo:
+  dê-o só a essa pessoa; *Revogar este convite* termina-o de imediato.
+- **O endereço é aquele em que abriu as páginas.** Abra-as no endereço que as
+  consolas usam, não em `localhost`: a página avisa quando não tem um endereço
+  para dar.
+- **Acompanha a consola.** Deixe a página aberta: ela diz quando a consola
+  emparelhou.
+
 ### As páginas das contas
 
-- **Abrir uma conta à sua pessoa.** Na página da conta, *Criar uma ligação* dá
-  uma ligação que funciona uma só vez, no prazo de sete dias. A pessoa escolhe
-  aí uma palavra-passe, ou inicia sessão através do seu fornecedor OpenID
-  Connect. Em `/account` vê os seus dispositivos e a sua atividade, e aprova
-  ela própria um dispositivo novo, dentro dos direitos da conta. Nunca chega a
-  `/admin/`.
+- **Abrir uma conta à sua pessoa.** No separador *Acesso* da página da conta,
+  *Criar uma ligação* dá uma ligação que funciona uma só vez, no prazo de sete
+  dias. A pessoa escolhe aí uma palavra-passe, ou inicia sessão através do seu
+  fornecedor OpenID Connect. Em `/account` vê os seus dispositivos e a sua
+  atividade, e aprova ela própria um dispositivo novo, dentro dos direitos da
+  conta. Nunca chega a `/admin/`.
 - **Usar um certificado que os navegadores aceitem.** Estas páginas respondem
   onde quer que a biblioteca responda, com ou sem `admin_lan_only`, e recusam
   `http://` a partir de outra máquina. Dê ao proxy um certificado de uma

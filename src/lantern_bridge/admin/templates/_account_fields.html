@@ -1,16 +1,21 @@
-{# The fields that describe an account's rights: a preset, or rights one by one, and the age limit. `values` holds
-   the preset, the scopes held and the cap of an account being edited; `choices` the scopes the operator may give. #}
-<div class="form-grid">
-  <label>{{ _("Rights") }}
-    <select name="preset">
-      {% for key in ["full", "child", "guest", "custom"] %}<option value="{{ key }}"{% if values.preset == key %} selected{% endif %}>{{ preset_labels[key] }}</option>{% endfor %}
-    </select>
-  </label>
-  <label>{{ _("Age limit") }} <input name="age" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" value="{{ values.age }}" placeholder="{{ _('none') }}"></label>
-  <label class="check"><input type="checkbox" name="hide_unrated"{% if values.hide_unrated %} checked{% endif %}> {{ _("Hide what has no rating") }}</label>
-</div>
-<p class="dim small">{{ _("Full: library, saves, cheats, requests, sync and account. Child: the same without cheats, and an age limit (12 when left empty). Guest: the library only. Custom: the rights ticked below.") }} {{ _("Full and Child may also write to the people who run the server.") }} {{ _("Their apps may also keep encrypted backups here.") }}</p>
-<details{% if values.preset == "custom" %} open{% endif %}>
-  <summary>{{ _("Rights, for Custom") }}</summary>
-  <p class="ticks">{% for s in choices %}<label class="check"><input type="checkbox" name="scope.{{ s }}"{% if s in values.scopes %} checked{% endif %}> {{ _(right_names[s]) if s in right_names else s }}</label> {% endfor %}</p>
-</details>
+{# What an account may do: a preset, or rights one by one, and the age limit. `values` holds the preset, the scopes held
+   and the cap of an account being edited; `choices` the scopes the operator may give. #}
+<fieldset class="access">
+  <legend>{{ _("Access") }}</legend>
+  <div class="picks-grid">
+  {% for key, text in (
+    ("full", _("The library, saves, cheats, game requests, sync, messages and app backups.")),
+    ("child", _("The same without cheats, and an age limit: 12 when left empty.")),
+    ("guest", _("The library only.")),
+    ("custom", _("The rights you tick.")),
+  ) %}<label class="pick choice"><input type="radio" name="preset" value="{{ key }}"{% if values.preset == key %} checked{% endif %}><span><strong>{{ preset_labels[key] }}</strong><small>{{ text }}</small></span></label>
+  {% endfor %}
+  </div>
+  <div class="ticks by-hand" role="group" aria-label="{{ _('Rights, for Custom') }}">{% for s in choices %}<label class="check"><input type="checkbox" name="scope.{{ s }}"{% if s in values.scopes %} checked{% endif %}> {{ _(right_names[s]) if s in right_names else s }}</label> {% endfor %}</div>
+  {% if faults and faults.preset %}<p class="error small" id="fault-preset" role="alert">{{ icon("todo", 18) }}<span>{{ _(faults.preset) }}</span></p>{% endif %}
+  <div class="aged">
+    <label>{{ _("Age limit") }} <input name="age" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" value="{{ values.age }}" placeholder="{{ 12 if values.preset == 'child' else _('none') }}" data-none="{{ _('none') }}" autocomplete="off"{% if faults and faults.age %} aria-invalid="true" aria-describedby="fault-age" autofocus{% endif %}></label>
+    <label class="check"><input type="checkbox" name="hide_unrated"{% if values.hide_unrated %} checked{% endif %}> {{ _("Hide what has no rating") }}</label>
+  </div>
+  {% if faults and faults.age %}<p class="error small" id="fault-age" role="alert">{{ icon("todo", 18) }}<span>{{ _(faults.age) }}</span></p>{% endif %}
+</fieldset>

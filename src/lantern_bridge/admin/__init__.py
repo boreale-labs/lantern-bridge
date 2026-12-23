@@ -27,6 +27,7 @@ import sqlite3
 import tempfile
 import threading
 import time
+import unicodedata
 from collections.abc import AsyncIterator, Callable, Iterable, Iterator, Mapping
 from copy import deepcopy
 from datetime import UTC, date, datetime, timedelta
@@ -34,7 +35,7 @@ from functools import partial
 from importlib import resources
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
-from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response, StreamingResponse
@@ -44,7 +45,7 @@ from lantern import signatures as sig
 from lantern._base import DocumentError
 from lantern.models import AppBackup
 from lantern.server import AccountError, LanternApp
-from lantern.server.accounts import Device, User, parse_time, typed_code
+from lantern.server.accounts import Device, Invitation, User, parse_time, typed_code, utc
 from lantern.server.http import ProblemError, ServerResponse
 from lantern.server.messages import StoredMessage
 from lantern.server.pairing import Limiter
@@ -67,6 +68,7 @@ from lantern_bridge import (
     health,
     outbox,
     play_time,
+    qr,
     rankings,
     releases,
     reminders,
@@ -158,6 +160,7 @@ _HEADERS = {
     "Cache-Control": "no-store",
 }
 _USER_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.")
+_HOST = re.compile(r"[A-Za-z0-9._:\[\]-]{1,255}")
 #: The dot on the tab's icon, by how much it matters.
 _DOTS = {"bad": "#ff5a4f", "wait": "#ffc23d", "info": "#33bbff"}
 _STATIC = {
@@ -196,6 +199,7 @@ _DONE = {
     "account_added": "Account added.",
     "account_changed": "Account changed.",
     "account_deleted": "Account deleted.",
+    "invitation_revoked": "Invitation revoked: its code no longer works.",
     "device_changed": "Device changed.",
     "done": "Done.",
     "paired": "Approved: the device connects by itself in a few seconds.",
@@ -332,6 +336,8 @@ _FOLLOWED = (
     "/admin/messages/sent",
     "/admin/messages/outbox",
 )
+#: What became of an invitation, followed on its own page.
+_INVITATION = re.compile(r"/admin/invitations/i_[A-Za-z0-9_-]{1,64}")
 
 
 def picture(found: ServerResponse | None) -> Response:
@@ -692,6 +698,7 @@ class Admin:
             name=self.config.name,
             code=_grouped(invitation or code),
             invitation=bool(invitation),
+            address=self.address(request),
             onward="/admin/pair" + (f"?code={code}" if code else "") if here else None,
             account="/account/pair" + (f"?code={code}" if code else "")
             if self.space is not None and self.space.offered(request)
@@ -900,6 +907,20 @@ class Admin:
         return netguard.is_https(
             request.url.scheme, self.peer(request), request.headers.get("x-forwarded-proto"), self.proxies
         )
+
+    def address(self, request: Request) -> str:
+        """The address of this server as the request names it, to be typed on a console; empty for one that only this
+        very machine understands (`localhost`)."""
+        if self.oidc is not None:
+            return self.oidc.oidc.public_url
+        host = request.headers.get("host", "")
+        try:
+            name = urlsplit(f"//{host}").hostname or ""
+        except ValueError:
+            return ""
+        if not _HOST.fullmatch(host) or not name or is_loopback(name) or name.split(".")[-1] == "localhost":
+            return ""
+        return f"{'https' if self.secure(request) else 'http'}://{host}"
 
     def own_form(self, request: Request) -> bool:
         """Whether a form without a session (sign-in, preferences) comes from one of our own pages."""
@@ -2667,7 +2688,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if refused is not None:
             return Response(status_code=401, headers=_HEADERS)
         target = request.query_params.get("u", "")
-        if target.partition("?")[0] not in _FOLLOWED or "\n" in target or "\r" in target:
+        path = target.partition("?")[0]
+        if (path not in _FOLLOWED and not _INVITATION.fullmatch(path)) or "\n" in target or "\r" in target:
             raise HTTPException(404)
 
         holder = request.cookies.get(_COOKIE, "")
@@ -3496,17 +3518,24 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     # -- accounts --------------------------------------------------------------
 
+    def shop_logins(session: Session | None) -> AerofoilSource | None:
+        """The AeroFoil source, whose logins hold the name of a secret: only for the roles that may tie one."""
+        if session is None or not may(session.role, "POST", "/admin/accounts/x/login"):
+            return None
+        try:
+            return admin.aerofoil(admin.file())
+        except ConfigError:
+            return admin.aerofoil(admin.config)
+
+    def shown_login(login: Login) -> dict[str, Any]:
+        return {"user": login.user, "password_env": login.password_env, "set": login.password_env in os.environ}
+
     def accounts_page(
         request: Request, session: Session | None, status: int = 200, error: str | None = None
     ) -> Response:
         t = admin.tr(request)
         accounts = admin.lantern.accounts
-        try:
-            file = admin.file()
-        except ConfigError:
-            file = admin.config
-        # An AeroFoil login holds the name of a secret: only the roles that may tie one see it
-        aero = admin.aerofoil(file) if session and may(session.role, "POST", "/admin/accounts/x/login") else None
+        aero = shop_logins(session)
         logins = {x.account: x for x in aero.logins} if aero else {}
         rows: list[dict[str, Any]] = []
         every = accounts.users() if accounts is not None else []
@@ -3525,13 +3554,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                     "hide_unrated": user.rating_cap is not None and user.rating_cap.unrated == "hide",
                     "devices": [d.device for d in held],
                     "last": max((at for d in held if (at := last_used(d)) is not None), default=None),
-                    "login": {
-                        "user": login.user,
-                        "password_env": login.password_env,
-                        "set": login.password_env in os.environ,
-                    }
-                    if login
-                    else None,
+                    "login": shown_login(login) if login else None,
                 }
             )
         listed: Listing[dict[str, Any]] = arrange(
@@ -3561,8 +3584,6 @@ def mount(app: FastAPI, admin: Admin) -> None:
             status=status,
             active="accounts",
             list=listed,
-            values={"preset": "full", "scopes": presets.PRESETS["full"], "age": "", "hide_unrated": False},
-            choices=presets.grantable(session.role if session else None),
             aero={"id": aero.id, "user": aero.user} if aero else None,
             restart=admin.restart_needed(),
             message=t(done) if done else None,
@@ -3594,31 +3615,50 @@ def mount(app: FastAPI, admin: Admin) -> None:
         error: str | None = None,
         values: dict[str, Any] | None = None,
         link: tuple[str, str] | None = None,
+        tab: str = "access",
     ) -> Response:
+        """A person's page, by its tabs: their consoles, or their access, where every form of the account is (the
+        conversation is the third, `conversation_page`)."""
         accounts = admin.lantern.accounts
         user = accounts.user(name) if accounts is not None else None
         if accounts is None or user is None:
             return Response("No such account.", 404, headers=_HEADERS)
         done = _DONE.get(request.query_params.get("m", ""))
+        devices = accounts.devices(name)
+        shown: dict[str, Any] = {
+            "account": user,
+            "tab": tab,
+            "messages": admin.runtime.messages is not None,
+            "held": account_values(user),
+            "last": max((at for d in devices if (at := last_used(d)) is not None), default=None),
+            "editable": not presets.holds_more_than(user.scopes, session.role),
+        }
+        if tab == "consoles":
+            shown |= {
+                "devices": devices,
+                "last_used": last_used,
+                "invitations": [i for i in accounts.invitations() if i.user == name],
+                "app_backups": kept_for(name),
+                "app_names": app_names(admin.runtime.projection.library),
+                "says": {e.device_id: f"{s.user}/{s.console}" for s in told(name) for e in s.entries},
+            }
+        else:
+            aero = shop_logins(session)
+            shown |= {
+                "values": values or account_values(user),
+                "choices": presets.grantable(session.role),
+                "access": admin.space.people.access(user) if admin.space is not None else None,
+                "link": link,
+                "aero": aero,
+                "login": next((shown_login(x) for x in aero.logins if x.account == name), None) if aero else None,
+            }
         return admin.page(
             request,
-            "account.html",
+            "account.html" if tab == "consoles" else "account_access.html",
             session,
             status=status,
             active="accounts",
-            account=user,
-            devices=accounts.devices(name),
-            last_used=last_used,
-            invitations=[i for i in accounts.invitations() if i.user == name],
-            values=values or account_values(user),
-            access=admin.space.people.access(user) if admin.space is not None else None,
-            messages=admin.runtime.messages is not None,
-            app_backups=kept_for(name),
-            app_names=app_names(admin.runtime.projection.library),
-            telemetry=told(name),
-            link=link,
-            choices=presets.grantable(session.role),
-            editable=not presets.holds_more_than(user.scopes, session.role),
+            **shown,
             message=admin.tr(request)(done) if done else None,
             error=error,
         )
@@ -3637,30 +3677,31 @@ def mount(app: FastAPI, admin: Admin) -> None:
         session, fields, refused = await authed(request)
         if refused is not None or session is None:
             return refused or redirect("/login", request)
-        t = admin.tr(request)
         accounts = admin.lantern.accounts
         if accounts is None:
             return redirect("/", request)
-        name = fields.get("name", "").strip()
-        scopes, cap, problem = described(fields, session.role)
-        if not name or len(name) > 64 or not set(name) <= _USER_CHARS:
-            problem = "An account name is letters, digits, - _ and . (64 at most)."
-        elif accounts.user(name) is not None:
-            problem = "An account has that name already."
-        if problem is not None:
-            return accounts_page(request, session, 400, t(problem))
+        name, scopes, cap, wrong = person_of(fields, session.role)
+        if wrong is not None:
+            return invite_page(request, session, fields, 400, **wrong)
         try:
             accounts.create_user(name, scopes)
             if cap is not None:
                 accounts.update_user(name, rating_cap=cap)
         except AccountError as error:
-            return accounts_page(request, session, 400, error.detail)
+            return invite_page(request, session, fields, 400, error.detail)
         log.info("account %s added from the pages", name)
         admin.runtime.history.event("account_added", name, actor=session.name)
         return redirect(f"/accounts/{name}?m=account_added", request)
 
     @router.get("/accounts/{account}")
     async def account_get(account: str, request: Request) -> Response:
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        return account_view(request, session, account, tab="consoles")
+
+    @router.get("/accounts/{account}/access")
+    async def account_access_get(account: str, request: Request) -> Response:
         session, _, refused = await authed(request)
         if refused is not None or session is None:
             return refused or redirect("/login", request)
@@ -3702,7 +3743,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         accounts.update_user(account, scopes=scopes, rating_cap=cap)
         log.info("the rights of account %s were changed from the pages", _log_safe(account))
         admin.runtime.history.event("account_changed", account, actor=session.name)
-        return redirect(f"/accounts/{account}?m=account_changed", request)
+        return redirect(f"/accounts/{account}/access?m=account_changed", request)
 
     @router.post("/accounts/{account}/state")
     async def account_state(account: str, request: Request) -> Response:
@@ -3718,7 +3759,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         accounts.update_user(account, state=state)
         log.info("account %s is now %s", _log_safe(account), _log_safe(state))
         admin.runtime.history.event("account_changed", account, state, actor=session.name)
-        return redirect(f"/accounts/{account}?m=account_changed", request)
+        return redirect(f"/accounts/{account}/access?m=account_changed", request)
 
     @router.post("/accounts/{account}/access")
     async def account_access(account: str, request: Request) -> Response:
@@ -3744,14 +3785,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
             space.people.remove(account)
             log.info("the way in of account %s to its pages was removed", _log_safe(account))
             admin.runtime.history.event("account_changed", account, "own pages: no access", actor=session.name)
-            return redirect(f"/accounts/{account}?m=account_changed", request)
+            return redirect(f"/accounts/{account}/access?m=account_changed", request)
         code = space.people.make_link(user)
         log.info("a first-access link was made for account %s", _log_safe(account))
         admin.runtime.history.event("account_changed", account, "own pages: first-access link", actor=session.name)
-        if admin.oidc is not None:
-            base = admin.oidc.oidc.public_url
-        else:  # the name the operator uses, when it is one a password may be typed at
-            base = f"https://{request.headers.get('host', '')}" if admin.secure(request) else ""
+        base = admin.address(request)
+        if not base.startswith("https://"):  # a password is typed there
+            base = ""
         return account_view(request, session, account, link=(f"{base}/account/first#{code}" if base else "", code))
 
     @router.post("/accounts/{account}/delete")
@@ -3811,7 +3851,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             config.sources[config.sources.index(aero)] = dataclasses.replace(aero, logins=kept)
             return None
 
-        return await change(request, edit, "tied", back="accounts")
+        return await change(request, edit, "tied", back=f"accounts/{quote(account)}/access")
 
     @router.post("/accounts/{account}/login/remove")
     async def account_unlogin(account: str, request: Request) -> Response:
@@ -3823,7 +3863,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             config.sources[config.sources.index(aero)] = dataclasses.replace(aero, logins=kept)
             return None
 
-        return await change(request, edit, "untied", back="accounts")
+        return await change(request, edit, "untied", back=f"accounts/{quote(account)}/access")
 
     # -- the rights that came after some accounts --------------------------------
 
@@ -4123,6 +4163,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             status=status,
             active="messages",
             account=user,
+            tab="messages",
+            messages=True,
             page=Desk.operators(admin.lantern).page(name, request.query_params.get("c", "")),
             waiting=any(c.user == name and c.waiting for c in store.conversations()),
             views=admin.config.messages.views,
@@ -5164,26 +5206,100 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     # -- invitations -----------------------------------------------------------
 
-    def invitations_page(
-        request: Request, session: Session | None, status: int = 200, error: str | None = None, created: Any = None
-    ) -> Response:
-        accounts = admin.lantern.accounts
+    @router.get("/invitations")
+    async def invitations_get(request: Request) -> Response:
+        session, _, refused = await authed(request)
+        if refused is not None:
+            return refused
+        accounts, t = admin.lantern.accounts, admin.tr(request)
+        listed: Listing[Invitation] = arrange(
+            accounts.invitations() if accounts is not None else [],
+            request.query_params,
+            "/admin/invitations",
+            {
+                "name": Column(t("Account"), lambda i: i.user),
+                "expires": Column(t("Expires"), lambda i: parse_time(i.expires)),
+            },
+            default="expires",
+            text=lambda i: f"{i.user} {i.code} {i.note or ''}",
+        )
+        done = _DONE.get(request.query_params.get("m", ""))
         return admin.page(
             request,
             "invitations.html",
             session,
-            status=status,
             active="invitations",
-            error=error,
-            created=created,
-            invitations=accounts.invitations() if accounts is not None else [],
-            users=[u.name for u in accounts.users()] if accounts is not None else [],
+            list=listed,
+            message=t(done) if done else None,
         )
 
-    @router.get("/invitations")
-    async def invitations_get(request: Request) -> Response:
+    def invite_page(
+        request: Request,
+        session: Session,
+        form: Mapping[str, str] | None = None,
+        status: int = 200,
+        error: str | None = None,
+        *,
+        known: User | None = None,
+        faults: Mapping[str, str] | None = None,
+        taken: str = "",
+        better: str = "",
+    ) -> Response:
+        """The one form that brings a person in: a name, what they may do, and an invitation for their console.
+        `known`: an account that exists, to which a console is added. `form`: what was typed, given back; `faults`: what
+        is wrong, by field; `taken`: the account that has the name typed; `better`: a name close to it that fits."""
+        given = form or {}
+        ticked = tuple(s for s in presets.grantable(session.role) if given.get(f"scope.{s}"))
+        return admin.page(
+            request,
+            "invite.html",
+            session,
+            status=status,
+            active="invitations",
+            known=known,
+            held=account_values(known) if known is not None else None,
+            values={
+                "preset": given.get("preset", "full"),
+                "scopes": ticked if form else presets.PRESETS["full"],
+                "age": given.get("age", ""),
+                "hide_unrated": bool(given.get("hide_unrated")),
+            },
+            choices=presets.grantable(session.role),
+            form=given,
+            faults=faults or {},
+            taken=taken,
+            better=better,
+            error=error,
+        )
+
+    def person_of(fields: dict[str, str], role: str) -> tuple[str, tuple[str, ...], Any, dict[str, Any] | None]:
+        """The name, the scopes and the rating cap of a new account, or what `invite_page` says is wrong with them.
+        `Mia` is refused beside `mia`: nobody would tell which of the two a console belongs to."""
+        name = fields.get("name", "").strip()
+        scopes, cap, problem = described(fields, role)
+        accounts = admin.lantern.accounts
+        twin = next((u.name for u in accounts.users() if u.name.lower() == name.lower()), "") if accounts else ""
+        if not name or len(name) > 64 or not set(name) <= _USER_CHARS:
+            plain = unicodedata.normalize("NFKD", "-".join(name.split()))
+            better = "".join(c for c in plain if c in _USER_CHARS)[:64]
+            text = "An account name is letters, digits, - _ and . (64 at most)."
+            return name, scopes, cap, {"faults": {"name": text}, "better": better if better.strip("-_.") else ""}
+        if twin:
+            return name, scopes, cap, {"faults": {"name": "An account has that name already."}, "taken": twin}
+        if problem is not None:
+            return name, scopes, cap, {"faults": {"age" if problem.startswith("An age") else "preset": problem}}
+        return name, scopes, cap, None
+
+    @router.get("/invitations/new")
+    async def invite_get(request: Request) -> Response:
         session, _, refused = await authed(request)
-        return refused if refused is not None else invitations_page(request, session)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        accounts, name = admin.lantern.accounts, request.query_params.get("user", "")
+        known = accounts.user(name) if accounts is not None and name else None
+        if name and known is None:
+            return redirect("/invitations/new", request)
+        return invite_page(request, session, known=known)
 
     @router.post("/invitations")
     async def invitation_create(request: Request) -> Response:
@@ -5194,30 +5310,73 @@ def mount(app: FastAPI, admin: Admin) -> None:
         accounts = admin.lantern.accounts
         if accounts is None:
             return redirect("/", request)
-        name = fields.get("user", "").strip()
-        if not name or len(name) > 64 or not set(name) <= _USER_CHARS:
-            return invitations_page(
-                request, session, 400, t("An account name is letters, digits, - _ and . (64 at most).")
-            )
+        name = fields.get("user", "").strip()  # an account that exists, or else the `name` of a new one
+        user = accounts.user(name) if name else None
+        if name and user is None:
+            return redirect("/invitations/new", request)
+
+        def wrong(problem: str, status: int = 400) -> Response:
+            return invite_page(request, session, fields, status, t(problem), known=user)
+
         try:
             devices, days = int(fields.get("devices", "1")), int(fields.get("days", "7"))
         except ValueError:
             devices, days = 0, 0
         if not 1 <= devices <= 20 or days not in (1, 7, 30):
-            return invitations_page(request, session, 400, t("Choose a number of devices from 1 to 20."))
-        user = ensure_account(accounts, name, fields.get("preset", "full"), session.name)
+            faults = {"devices": "Choose a number of devices from 1 to 20."}
+            return invite_page(request, session, fields, 400, known=user, faults=faults)
         if user is None:
-            return invitations_page(request, session, 400, t("Choose a preset from the list."))
-        if presets.holds_more_than(user.scopes, session.role):
+            name, scopes, cap, bad = person_of(fields, session.role)
+            if bad is not None:
+                return invite_page(request, session, fields, 400, **bad)
+            try:
+                user = accounts.create_user(name, scopes)
+                if cap is not None:
+                    user = accounts.update_user(name, rating_cap=cap)
+            except AccountError as error:
+                return invite_page(request, session, fields, 400, error.detail)
+            log.info("account %s added from the pages", name)
+            admin.runtime.history.event("account_added", name, actor=session.name)
+        elif presets.holds_more_than(user.scopes, session.role):
             # an invitation hands its holder the account's scopes: not more than its author may give
-            return invitations_page(
-                request, session, 403, t("This account holds a scope that only an administrator may change.")
-            )
-        until = (datetime.now(UTC) + timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            return wrong("This account holds a scope that only an administrator may change.", 403)
+        until = utc(datetime.now(UTC) + timedelta(days=days))
         note = fields.get("note", "").strip()[:200] or None
         invitation = accounts.create_invitation(user.name, user.scopes, until, devices, note=note)
         log.info("an invitation for %s was created from the pages", user.name)
-        return invitations_page(request, session, created=invitation)
+        return redirect(f"/invitations/{invitation.id}", request)
+
+    @router.get("/invitations/{invitation_id}")
+    async def invitation_get(invitation_id: str, request: Request) -> Response:
+        """What to give the person: the address, the code and the link as a QR code, then the consoles that came by it.
+        The store forgets an invitation once it is used up, revoked or over: only its consoles still name it."""
+        session, _, refused = await authed(request)
+        if refused is not None:
+            return refused
+        accounts = admin.lantern.accounts
+        found = next((i for i in accounts.invitations() if i.id == invitation_id), None) if accounts else None
+        came = [d for d in accounts.devices() if d.invitation == invitation_id] if accounts else []
+        fragment = bool(request.query_params.get("fragment"))
+        base, link = admin.address(request), ""
+        if found is not None and base:
+            asked = {"invitation": found.code}
+            if (spki := tls.server_spki(admin.config)) is not None:
+                asked["spki"] = spki
+            link = f"{base}/pair?{urlencode(asked)}"
+        return admin.page(
+            request,
+            "_invitation.html" if fragment else "invitation.html",
+            session,
+            status=200 if fragment or found is not None or came else 404,
+            active="invitations",
+            id=invitation_id,
+            invitation=found,
+            devices=came,
+            person=found.user if found is not None else came[0].user if came else None,
+            address=base,
+            link=link,
+            code=qr.draw(link) if link and not fragment else None,
+        )
 
     @router.post("/invitations/{invitation_id}/revoke")
     async def invitation_revoke(invitation_id: str, request: Request) -> Response:
@@ -5227,7 +5386,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         accounts = admin.lantern.accounts
         if accounts is not None and accounts.revoke_invitation(invitation_id):
             log.info("invitation %s revoked", _log_safe(invitation_id))
-        return redirect("/invitations", request)
+        return redirect("/invitations?m=invitation_revoked", request)
 
     # -- diagnostic ------------------------------------------------------------
 

@@ -28,7 +28,7 @@ const OUT = "site/assets/shots";
 // the one it ends with, whole; its height is theirs, so it changes with the language, and the site reads it in the file.
 const SHOTS = {
   library: { path: "library", wide: [1280, null, ".shelf li:nth-child(6)"], phone: [390, ".shelf", ".shelf li:nth-child(3)"] },
-  player: { path: "accounts/mia", wide: [700, "main .card", ".card:has([name=state])"], phone: [390, "main .card", "main .card .check"] },
+  player: { path: "accounts/mia/access", wide: [700, "main .card", "main .card"], phone: [390, "main .card", "main .card .aged .check"] },
   statistics: { path: "statistics?days=90", wide: [700, ".overtime", ".overtime"], phone: [390, ".overtime", ".overtime .plot"] },
   messages: { path: "messages/sent", wide: [700, "#whole", "#whole .legend"], phone: [390, "#whole", "#whole .msg-buttons"] },
 };

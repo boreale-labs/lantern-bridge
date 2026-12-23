@@ -543,7 +543,7 @@ body.tv table{font-size:clamp(1rem,1.8vw,1.5rem)}
 .card.cert pre{overflow-x:auto}.card.cert .whole{overflow-wrap:anywhere}
 @media (max-width:40rem){.card.cert dl{grid-template-columns:minmax(0,1fr);gap:.2rem}.card.cert dd{margin:0 0 .5rem;overflow-wrap:anywhere}}
 /* A conversation, newest first: the reader's own side on the right. The text is somebody's, and stays text. */
-.talk{list-style:none;margin:1.2rem 0;padding:0;display:grid;gap:.7rem}
+.talk{list-style:none;margin:1.2rem 0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:.7rem}
 .talk>li{max-width:min(100%,44rem);padding:.7rem 1rem;background:var(--surface);border:1px solid var(--line);border-radius:14px;justify-self:start}
 .talk>li.mine{justify-self:end;border-color:color-mix(in srgb,var(--ice) 45%,var(--line))}
 .talk>li.important{border-left:4px solid var(--warn)}
@@ -802,7 +802,6 @@ th.num .sortlink{flex-direction:row-reverse}
 .ticks label.check{min-height:36px}
 table.facts th{width:14rem}
 .who-row{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .7rem}
-.tie summary{cursor:pointer;list-style:none}.tie summary::-webkit-details-marker{display:none}
 .as-link{color:var(--mist);text-decoration:underline;text-underline-offset:3px}
 @media (max-width:40rem){
   .listbar{gap:.6rem}.listbar label.grow{flex:1 1 9rem}
@@ -845,6 +844,60 @@ table.facts th{width:14rem}
 @media (max-width:74.99rem){table.list td time,table.full .line,table.list .sortlink{white-space:normal}}
 :is(.form-grid,details)+button{margin-top:.9rem}
 input:placeholder-shown{text-overflow:ellipsis}
+
+/* -- people: what an account may do (_account_fields.html), the form that invites, the invitation to give -------------- */
+.access{min-width:0;margin:0;padding:0;border:0}
+.access legend{margin:0 0 .5rem;padding:0;font:600 1.15rem/1.2 var(--display);letter-spacing:-.02em}
+.invite .access legend{color:var(--mist);font:400 .85rem/1.4 var(--body);letter-spacing:0;margin-bottom:.3rem}
+.picks-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:.6rem}
+.choice{flex-wrap:nowrap;align-items:flex-start;padding:.75rem .9rem}
+.choice input{flex:none;width:1.2rem;height:1.2rem;min-height:0;margin:.12rem 0 0;accent-color:var(--aurora)}
+.pick.choice>span:first-of-type{flex:1 1 0}
+.choice strong{display:block;font-weight:600;line-height:1.4}.choice small{display:block;font-size:.88rem;line-height:1.4;color:var(--mist)}
+.choice:has(:checked){background:var(--tint);box-shadow:inset 0 0 0 1px var(--aurora)}
+.choice:has(:focus-visible){outline:2px solid var(--aurora);outline-offset:2px}.choice :focus-visible{outline:none}
+.access:not(:has([value=custom]:checked)) .by-hand{display:none}
+.by-hand{margin-top:.9rem}
+.aged{display:flex;flex-wrap:wrap;gap:.6rem 1.5rem;align-items:end;margin:1rem 0 1.1rem}
+.aged>label:first-child{flex:0 1 12rem}.aged .check{min-height:44px}
+.invite{max-width:48rem;overflow:visible}
+.invite>*{margin-block:0 1.1rem}.invite>:last-child{margin-bottom:0}.invite .aged{margin-bottom:0}
+.invite>label{max-width:24rem}
+.more>summary{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;color:var(--mist);font-weight:500;cursor:pointer;list-style:none}
+.more>summary::-webkit-details-marker{display:none}
+.more>summary::before{content:"";width:.45rem;height:.45rem;margin-inline:.1rem .15rem;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg)}
+.more[open]>summary::before{transform:rotate(45deg)}
+.more>summary:hover{color:var(--snow)}
+.more>.form-grid{margin-top:.5rem}
+.invite .error,.access .error{display:flex;gap:.45rem;margin:.5rem 0 0}.invite .error{margin-bottom:1.1rem}.error>.i{flex:none;margin-top:.1rem}.access .error{margin-bottom:0}.invite [aria-invalid="true"],.access [aria-invalid="true"]{border-color:var(--danger)}
+html:not(.js) [data-copy-text]{display:none}
+.give,.fatebox{max-width:60rem}
+.fatebox{padding:.9rem 1.25rem}
+.fate{display:flex;align-items:center;gap:.7rem;margin:0}.fate .i{color:var(--dusk)}.fate.ok .i{color:var(--aurora)}.fate.wait .i{color:var(--warn)}
+.fate .i,.came .i,.given .i,.far .i{flex:none}
+.came{list-style:none;margin:.6rem 0 0;padding:0;display:grid;gap:.2rem}
+.came li{display:flex;flex-wrap:wrap;align-items:center;gap:.2rem .7rem;min-height:32px}.came .i{color:var(--dusk)}.came a{font-weight:600;color:var(--snow)}
+.fatebox:has(.fate:not(.wait))~:is(.give,.revoke){display:none}
+.give{display:grid;grid-template-columns:minmax(0,1fr) 14rem;gap:0 2.5rem;padding:1.4rem 1.5rem}
+.give h2{grid-column:1/-1;margin:0 0 1rem}
+.give:not(:has(.far)){grid-template-columns:minmax(0,1fr)}
+.give ol{margin:0;padding:0;list-style:none;counter-reset:give;display:grid;gap:1.3rem;align-content:start}
+.give li{counter-increment:give;position:relative;padding-left:2.5rem}
+.give li::before{content:counter(give);position:absolute;left:0;top:-.05rem;display:grid;place-items:center;width:1.7rem;height:1.7rem;border-radius:50%;background:var(--line);color:var(--snow);font:600 .85rem var(--body)}
+.give li p{margin:0}.give li .note{margin-top:.6rem}
+.give .given{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .9rem;margin-top:.45rem}
+.give code{padding:.25rem .6rem;font-size:1.05rem;overflow-wrap:anywhere}
+.give code.code{font-size:clamp(1.05rem,4.7vw,1.4rem);letter-spacing:.05em}
+.far{display:grid;gap:.7rem;justify-items:center;align-content:start;text-align:center;color:var(--mist);font-size:.9rem;line-height:1.45}
+.far p{margin:0}
+.qr{display:block;width:100%;max-width:14rem;height:auto;border-radius:12px;forced-color-adjust:none}
+:root[data-theme="light"] .qr{border:1px solid var(--line)}
+@media (max-width:52rem){
+  .give{grid-template-columns:minmax(0,1fr);gap:1.6rem;padding:1.1rem 1rem}.give h2{margin:0}
+  .far{padding-top:1.4rem;border-top:1px solid var(--line)}
+}
+@media (max-width:40rem){.invite>label{max-width:none}.give li{padding-left:2.2rem}.invite .ends button{flex:1 1 100%}}
+@media (forced-colors:active){.choice:has(:checked){outline:3px solid Highlight;outline-offset:-3px}.give li::before{border:1px solid CanvasText}}
 
 /* -- a message that was just sent: it can still be stopped (base.html), and the page of what has not left ------------ */
 .leaving{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1.2rem;margin:0 0 1.2rem;padding:.8rem 1.1rem;border-color:var(--aurora)}

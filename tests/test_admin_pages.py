@@ -201,18 +201,20 @@ def test_an_account_is_tied_to_an_aerofoil_user_and_freed(tmp_path: Path, monkey
     client = _with_aerofoil(tmp_path)
     csrf = _token(client, "/admin/accounts")
     # An invitation makes the account.
-    client.post("/admin/invitations", data={"csrf": csrf, "user": "alice", "days": "7", "devices": "1"})
+    client.post(
+        "/admin/invitations", data={"csrf": csrf, "name": "alice", "preset": "full", "days": "7", "devices": "1"}
+    )
     page = client.get("/admin/accounts")
     assert "alice" in page.text and "the service account" in page.text and "<code>svc</code>" in page.text
     tied = client.post(
         "/admin/accounts/alice/login", data={"csrf": csrf, "user": "alice-af", "password_env": "AF_ALICE"}
     )
-    assert tied.status_code == 303 and tied.headers["location"] == "/admin/accounts?m=tied"
+    assert tied.status_code == 303 and tied.headers["location"] == "/admin/accounts/alice/access?m=tied"
     (source,) = load(tmp_path / "state" / "config.toml").sources
     assert isinstance(source, AerofoilSource) and [(x.account, x.user, x.password_env) for x in source.logins] == [
         ("alice", "alice-af", "AF_ALICE")
     ]
-    shown = client.get("/admin/accounts?m=tied")
+    shown = client.get("/admin/accounts/alice/access?m=tied")
     assert (
         "alice-af" in shown.text
         and "Login tied." in shown.text
@@ -244,17 +246,19 @@ def test_an_invitation_is_created_listed_and_revoked(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path))
     csrf = _token(client, "/admin/invitations")
     made = client.post(
-        "/admin/invitations", data={"csrf": csrf, "user": "kid", "days": "1", "devices": "2", "note": "tablet"}
+        "/admin/invitations",
+        data={"csrf": csrf, "name": "kid", "preset": "full", "days": "1", "devices": "2", "note": "tablet"},
     )
-    assert made.status_code == 200 and "Invitation created for" in made.text
+    assert made.status_code == 303 and "Invitation for kid" in client.get(made.headers["location"]).text
     listed = client.get("/admin/invitations")
     assert "tablet" in listed.text and "0 of 2" in listed.text
     invitation_id = re.search(r"/admin/invitations/([^/]+)/revoke", listed.text)
     assert invitation_id
-    client.post(f"/admin/invitations/{invitation_id.group(1)}/revoke", data={"csrf": csrf})
+    gone = client.post(f"/admin/invitations/{invitation_id.group(1)}/revoke", data={"csrf": csrf})
+    assert "Invitation revoked: its code no longer works." in client.get(gone.headers["location"]).text
     assert "No open invitation." in client.get("/admin/invitations").text
     for form in (
-        {"user": "bad name!"},
+        {"name": "bad name!", "preset": "full"},
         {"user": "kid", "devices": "0"},
         {"user": "kid", "devices": "99"},
         {"user": "kid", "days": "3"},
@@ -325,10 +329,11 @@ def test_every_page_has_the_script_a_skip_link_and_no_inline_script(tmp_path: Pa
 def test_codes_can_be_copied_and_the_logs_can_be_searched(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path))
     csrf = _token(client, "/admin/invitations")
-    made = client.post("/admin/invitations", data={"csrf": csrf, "user": "kid", "days": "1", "devices": "1"})
-    assert made.text.count("data-copy-text=") == 2 and "data-toast" not in made.text
+    made = client.post("/admin/invitations", data={"csrf": csrf, "name": "kid", "preset": "full"})
+    page = client.get(made.headers["location"]).text
+    assert page.count("data-copy-text=") == 3 and "data-toast" not in page  # the address, the code and the link
     assert 'id="grep"' in client.get("/admin/logs").text and 'id="pause"' in client.get("/admin/logs").text
     config = client.post("/admin/config/general", data={"csrf": csrf, "name": "x", "remote_rate": "1"})
     assert "data-toast" in client.get(config.headers["location"]).text
     client.post("/admin/lang", data={"lang": "fr"})
-    assert "Copier" in client.get("/admin/invitations").text
+    assert "Copier" in client.get(made.headers["location"]).text

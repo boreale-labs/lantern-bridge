@@ -353,14 +353,31 @@ source, sa première lecture et son premier jumelage. Ensuite :
   secrets. Exportez-le à partir des pages (`/admin/events/export`) lorsque vous
   devez le conserver.
 
+### Inviter quelqu'un
+
+- **Un seul formulaire.** *Comptes › Inviter quelqu'un* demande un nom et ce
+  que la personne peut faire, et crée le compte et son invitation ensemble.
+  Pour quelqu'un qui a déjà un compte, prenez *Ajouter une console* sur sa page
+  : la console reçoit les droits de ce compte.
+- **Ce qu'il faut donner.** La page montre ensuite l'adresse du serveur, un
+  code, et un QR code qui ouvre les deux sur un téléphone. Une invitation vaut
+  pour une console et sept jours, sauf si vous changez cela dans *Options*. Qui
+  a le code peut s'en servir : ne le donnez qu'à cette personne ; *Révoquer
+  cette invitation* l'arrête tout de suite.
+- **L'adresse est celle où vous avez ouvert les pages.** Ouvrez-les à l'adresse
+  qu'utilisent les consoles, pas à `localhost` : la page le dit quand elle n'a
+  pas d'adresse à donner.
+- **Elle suit la console.** Laissez la page ouverte : elle dit quand la console
+  s'est appairée.
+
 ### Les pages des comptes
 
-- **Ouvrir un compte à sa personne.** Sur la page du compte, *Créer un lien*
-  donne un lien qui sert une seule fois, dans les sept jours. La personne y
-  choisit un mot de passe, ou se connecte par votre fournisseur OpenID Connect.
-  Sur `/account`, elle voit ses appareils et son activité, et approuve
-  elle-même un nouvel appareil, dans la limite des droits du compte. Elle
-  n'accède jamais à `/admin/`.
+- **Ouvrir un compte à sa personne.** Sur l'onglet *Accès* de la page du
+  compte, *Créer un lien* donne un lien qui sert une seule fois, dans les sept
+  jours. La personne y choisit un mot de passe, ou se connecte par votre
+  fournisseur OpenID Connect. Sur `/account`, elle voit ses appareils et son
+  activité, et approuve elle-même un nouvel appareil, dans la limite des droits
+  du compte. Elle n'accède jamais à `/admin/`.
 - **Prendre un certificat accepté par les navigateurs.** Ces pages répondent
   partout où la bibliothèque répond, avec ou sans `admin_lan_only`, et refusent
   `http://` depuis une autre machine. Donnez au proxy un certificat d'une

@@ -1,0 +1,6 @@
+{# What became of an invitation, followed live: it waits, its consoles came, or it is over. #}
+{% from "_icons.html" import icon %}
+{% if invitation %}<p class="fate wait">{{ icon("clock") }}<span><strong>{{ _("Waiting for the console") if invitation.devices == 1 else _("{n} of {total} consoles paired", n=invitation.used, total=invitation.devices) }}</strong> <span class="muted">· {{ _("Expires") }} {{ invitation.expires | stamp }}</span></span></p>
+{% elif devices %}<p class="fate ok">{{ icon("check") }}<strong>{{ _("Done: this invitation is used up.") }}</strong></p>
+{% else %}<p class="fate off">{{ icon("clock") }}<span>{{ _("It was used, was revoked or has expired. Make a new one if the person still needs it.") }}</span></p>{% endif %}
+{% if devices %}<ul class="came">{% for d in devices %}<li>{{ icon("consoles") }}<a href="/admin/devices/{{ d.id }}">{{ d.device }}</a> <span class="muted">{{ _("Paired") }} {{ d.created | stamp }}</span></li>{% endfor %}</ul>{% endif %}
