@@ -129,8 +129,8 @@ def test_the_setting_is_on_by_default_and_the_page_changes_it(tmp_path: Path) ->
     with pytest.raises(ConfigError):
         parse_messages({"rich": "yes"})
     client, path = _settings(tmp_path)
-    assert re.search(r'name="messages_rich" checked', client.get("/admin/config").text)
-    client.post("/admin/config/settings", data={"csrf": _token(client), "name": "Shelf", "messages": "on"})
+    assert re.search(r'name="messages_rich" checked', client.get("/admin/config/messages").text)
+    client.post("/admin/config/messages", data={"csrf": _token(client), "name": "Shelf", "messages": "on"})
     found = parse_text(path.read_text(encoding="utf-8")).messages
     assert found.enabled and not found.rich
     news = next(n for n in NEWS if n.id == "rich_messages")

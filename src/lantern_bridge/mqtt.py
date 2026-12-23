@@ -114,6 +114,8 @@ class Publisher:
         self._client.will_set(self.availability, "offline", qos=1, retain=True)
         self._client.on_connect = self._on_connect
         self._client.on_message = self._on_message
+        self._client.on_disconnect = self._on_disconnect
+        self.connected: bool | None = None  # None: no answer from the broker yet
         self._mqtt = mqtt
         self.event_topic = f"{self.base}/event"
         runtime.history.listeners.append(self._on_event)
@@ -156,13 +158,17 @@ class Publisher:
                 log.exception("the state could not be published")
 
     def _on_connect(self, client: Any, _userdata: Any, _flags: Any, reason: Any, *_: Any) -> None:
-        if getattr(reason, "is_failure", False):
+        self.connected = not getattr(reason, "is_failure", False)
+        if not self.connected:
             log.warning("the MQTT broker refused the connection: %s", reason)
             return
         log.info("connected to the MQTT broker at %s:%s", self._mqtt.host, self._mqtt.port)
         client.publish(self.availability, "online", qos=1, retain=True)
         client.subscribe(f"{self.base}/order/+", qos=1)
         self.publish()
+
+    def _on_disconnect(self, *_: Any) -> None:
+        self.connected = False
 
     def _on_message(self, _client: Any, _userdata: Any, message: Any) -> None:
         if getattr(message, "retain", False):

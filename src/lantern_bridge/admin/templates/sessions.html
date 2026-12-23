@@ -1,25 +1,18 @@
-{% extends "base.html" %}
-{% block title %}{{ _("Sessions") }}{% endblock %}
-{% block body %}
+{% extends "settings_base.html" %}
+{% block action %}{% if rows | length > 1 %}<form method="post" action="/admin/sessions/others/end"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="danger" data-confirm="{{ _n('End {count} other session? Whoever uses it has to sign in again.', 'End the {count} other sessions? Whoever uses them has to sign in again.', rows | length - 1) }}">{{ _("End all the other sessions") }}</button></form>{% endif %}{% endblock %}
+{% block pane %}
 <p class="lede">{{ _("Who is signed in to these pages, from where, and since when. A session you end is closed at once; it ends by itself after a while without use.") }}</p>
-<div class="scroll"><table>
-  <thead><tr><th>{{ _("Name") }}</th><th>{{ _("Role") }}</th><th>{{ _("From") }}</th><th>{{ _("Signed in") }}</th><th>{{ _("Last seen") }}</th><td></td></tr></thead>
+<div class="scroll"><table class="list signedin">
+  <thead><tr><th scope="col">{{ _("Name") }}</th><th scope="col">{{ _("From") }}</th><th scope="col">{{ _("Signed in") }}</th><th scope="col">{{ _("Last seen") }}</th><td></td></tr></thead>
   <tbody>
   {% for r in rows %}
   <tr>
-    <td><strong>{{ r.name }}</strong>{% if r.source != "local" %} <span class="pill">{{ r.source }}</span>{% endif %}{% if r.current %} <span class="pill ok">{{ _("this one") }}</span>{% endif %}</td>
-    <td>{{ roles[r.role] if r.role in roles else r.role }}</td>
-    <td><code>{{ r.address or "–" }}</code>{% if r.agent %}<br><span class="dim small" title="{{ r.agent }}">{{ r.agent[:60] }}</span>{% endif %}</td>
-    <td>{{ r.signed | when }}</td><td>{{ r.last | when }}</td>
-    <td><form method="post" action="/admin/sessions/{{ r.id }}/end"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost small"{% if r.current %} data-confirm="{{ _('End the session you are using? You will have to sign in again.') }}"{% endif %}>{{ _("Sign out") if r.current else _("End") }}</button></form></td>
+    <td class="lead">{{ r.name }}{% if r.source != "local" %} <span class="pill">{{ r.source }}</span>{% endif %}{% if r.current %} <span class="pill ok">{{ _("this device") }}</span>{% endif %}<span class="under">{{ roles[r.role] if r.role in roles else r.role }}</span></td>
+    <td class="wide"><code>{{ r.address or "–" }}</code>{% if r.agent %}<span class="under agent" title="{{ r.agent }}">{{ r.agent | browser }}</span>{% endif %}</td>
+    <td data-label="{{ _('Signed in') }}">{{ r.signed | when }}</td><td data-label="{{ _('Last seen') }}">{{ r.last | when }}</td>
+    <td class="deed"><form method="post" action="/admin/sessions/{{ r.id }}/end"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost small" data-confirm="{{ _('End the session you are using? You will have to sign in again.') if r.current else _('End this session of {name}?', name=r.name) }}"{% if not r.current %} aria-label="{{ _('End') }}: {{ r.name }}, {{ r.address or '–' }}"{% endif %}>{{ _("Sign out") if r.current else _("End") }}</button></form></td>
   </tr>
   {% endfor %}
   </tbody>
 </table></div>
-{% if rows | length > 1 %}
-<form method="post" action="/admin/sessions/others/end" class="row">
-  <input type="hidden" name="csrf" value="{{ session.csrf }}">
-  <button class="danger" data-confirm="{{ _('End every other session?') }}">{{ _("End all the other sessions") }}</button>
-</form>
-{% endif %}
 {% endblock %}

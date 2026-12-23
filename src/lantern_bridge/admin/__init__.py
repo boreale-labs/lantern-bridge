@@ -34,7 +34,7 @@ from functools import partial
 from importlib import resources
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
-from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response, StreamingResponse
@@ -76,25 +76,22 @@ from lantern_bridge import (
     tls,
     views,
 )
-from lantern_bridge.admin import attention, home, nav, netguard, presets, signin, words
+from lantern_bridge.admin import attention, home, nav, netguard, presets, settings, signin, words
 from lantern_bridge.admin.auth import ROLES, AdminStore, Session
 from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
 from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, counter, flag, marked, pick, translator
 from lantern_bridge.admin.listing import Column, Listing, arrange
 from lantern_bridge.admin.permissions import may
+from lantern_bridge.admin.settings import ENV_NAME
 from lantern_bridge.app_backups import app_names
 from lantern_bridge.arrivals import Arrival, Arrivals
 from lantern_bridge.catalog import FIRST_DOWN, KINDS, SORTS, Catalog, TitleInfo, search
 from lantern_bridge.compress import CONVERSIONS
 from lantern_bridge.conditions import RuleError, dumps, version_key
+from lantern_bridge.config import KINDS as SOURCE_KINDS
 from lantern_bridge.config import (
-    APP_BACKUP_LIMITS,
-    RANKING_ACCOUNTS,
-    RANKINGS,
-    TELEMETRY_SECTIONS,
     About,
     AerofoilSource,
-    BackupPlan,
     Config,
     ConfigError,
     FolderSource,
@@ -107,19 +104,10 @@ from lantern_bridge.config import (
     check,
     kind_of,
     load,
-    parse_about,
-    parse_account_pages,
-    parse_app_backups,
-    parse_backup,
-    parse_messages,
-    parse_motd,
-    parse_mqtt,
     parse_telemetry,
     parse_text,
-    parse_webhook,
     save,
 )
-from lantern_bridge.config import KINDS as SOURCE_KINDS
 from lantern_bridge.downloads import Downloads
 from lantern_bridge.hashing import sha_instructions, workers
 from lantern_bridge.history import MAX_EVENTS, Event
@@ -168,7 +156,6 @@ _HEADERS = {
 }
 _USER_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.")
 _HOST = re.compile(r"[A-Za-z0-9._:\[\]-]{1,255}")
-_ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 #: The dot on the tab's icon, by how much it matters.
 _DOTS = {"bad": "#ff5a4f", "wait": "#ffc23d", "info": "#33bbff"}
 _STATIC = {
@@ -213,7 +200,10 @@ _DONE = {
     "refused": "Refused: the device was told.",
     "gone": "This request has expired or was already answered. Start again on the device.",
     "scan": "Reading the sources again.",
-    "undone": "The previous settings are back. Restart the bridge to apply them.",
+    "notified": "Sent: look at your phone.",
+    "undone": "The previous settings are back.",
+    "undone_erased": "The previous settings are back. What was erased does not come back.",
+    "ended_others": "The other sessions were ended.",
     "imported": "The settings were imported.",
     "homebrew_added": "The repository is added: its latest release is read in a moment.",
     "homebrew_removed": "The repository is removed.",
@@ -1255,7 +1245,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             request,
             "sessions.html",
             session,
-            active="sessions",
+            **frame(request, session, "sessions"),
             rows=admin.store.listing(request.cookies.get(_COOKIE)),
             message=admin.tr(request)(_DONE[request.query_params["m"]])
             if request.query_params.get("m") in _DONE
@@ -1271,7 +1261,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if ended:
             log.info("%d other administration session(s) ended from the pages", ended)
             admin.runtime.history.event("session_ended", detail=f"{ended} session(s)", actor=session.name)
-        return redirect("/sessions?m=ended", request)
+        return redirect("/sessions?m=ended_others", request)
 
     @router.post("/sessions/{sid}/end")
     async def session_end(sid: str, request: Request) -> Response:
@@ -1288,8 +1278,15 @@ def mount(app: FastAPI, admin: Admin) -> None:
     # -- operators and one's own account ---------------------------------------
 
     def operators_page(
-        request: Request, session: Session, status: int = 200, error: str | None = None, message: str | None = None
+        request: Request,
+        session: Session,
+        status: int = 200,
+        error: str | None = None,
+        *,
+        message: str | None = None,
+        typed: dict[str, str] | None = None,
     ) -> Response:
+        """`typed` is what was refused: the new operator's fields and which one is wrong (`field`), or, `of` whom."""
         open_sessions: dict[str, int] = {}
         for row in admin.store.listing():
             open_sessions[row["name"]] = open_sessions.get(row["name"], 0) + 1
@@ -1298,10 +1295,11 @@ def mount(app: FastAPI, admin: Admin) -> None:
             "operators.html",
             session,
             status=status,
-            active="operators",
+            **frame(request, session, "operators"),
             operators=admin.store.operators(),
             open_sessions=open_sessions,
             role_names=ROLES,
+            typed=typed or {},
             error=error,
             message=message,
         )
@@ -1322,7 +1320,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         name = fields.get("name", "").strip()
         problem = admin.store.add(name, fields.get("role", ""), fields.get("password", ""))
         if problem is not None:
-            return operators_page(request, session, 400, error=admin.tr(request)(problem))
+            typed = {**fields, "field": "password" if "password" in problem.lower() else "name"}
+            return operators_page(request, session, 400, error=admin.tr(request)(problem), typed=typed)
         log.info("operator %s added as %s", name, fields.get("role"))
         admin.runtime.history.event("operator_added", name, actor=session.name)
         return redirect("/operators?m=operator_added", request)
@@ -1335,7 +1334,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         name = fields.get("name", "").strip()
         problem = admin.store.set_role(name, fields.get("role", ""))
         if problem is not None:
-            return operators_page(request, session, 400, error=admin.tr(request)(problem))
+            return operators_page(request, session, 400, error=admin.tr(request)(problem), typed={**fields, "of": name})
         log.info("operator %s is now %s", name, fields.get("role"))
         admin.runtime.history.event("operator_changed", name, actor=session.name)
         return redirect("/operators?m=operator_changed", request)
@@ -1349,7 +1348,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         keep = request.cookies.get(_COOKIE) if name == session.name else None
         problem = admin.store.set_password(name, fields.get("password", ""), keep)
         if problem is not None:
-            return operators_page(request, session, 400, error=admin.tr(request)(problem))
+            return operators_page(request, session, 400, error=admin.tr(request)(problem), typed={**fields, "of": name})
         log.info("the password of operator %s was set by the owner", name)
         admin.runtime.history.event("password_changed", name, actor=session.name)
         return redirect("/operators?m=password_changed", request)
@@ -1364,7 +1363,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return operators_page(request, session, 400, error=admin.tr(request)("You cannot remove yourself."))
         problem = admin.store.remove(name)
         if problem is not None:
-            return operators_page(request, session, 400, error=admin.tr(request)(problem))
+            return operators_page(request, session, 400, error=admin.tr(request)(problem), typed={**fields, "of": name})
         log.info("operator %s removed", name)
         admin.runtime.history.event("operator_removed", name, actor=session.name)
         return redirect("/operators?m=operator_removed", request)
@@ -2707,6 +2706,73 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     # -- settings --------------------------------------------------------------
 
+    def frame(request: Request, session: Session | None, key: str = "") -> dict[str, Any]:
+        """What every page of the settings shows around its own: the topics this role may open, and which one it is."""
+        role = session.role if session else None
+        shown = ((name, [x for x in topics if may(role, "GET", x.href)]) for name, topics in settings.GROUPS)
+        return {
+            "groups": [(name, topics) for name, topics in shown if topics],
+            "topic": settings.TOPICS.get(key),
+            "active": f"config-{key}" if key else "config",
+            "fields": settings.FIELDS,
+        }
+
+    def written() -> tuple[Config, str | None]:
+        """The settings as the file has them; the running ones, and why, when it cannot be read."""
+        try:
+            return admin.file(), None
+        except ConfigError as problem:
+            return admin.config, str(problem)
+
+    def said(problem: Exception, t: Any) -> str:
+        """What to say of a refusal, translated when it is one of the bridge's own sentences."""
+        if isinstance(problem, settings.Refused):
+            return str(t(problem.text, **problem.values))
+        if isinstance(problem, OSError):
+            return f"{problem.strerror or problem}"
+        text = str(problem)
+        return str(t(text)) if text in _FIXED or text in releases.FIXED or text in about.FIXED else text
+
+    def last_change(t: Any) -> list[settings.Change]:
+        """What taking the last change back would change; nothing when there is none."""
+        if not admin.previous_path.exists():
+            return []
+        try:
+            return settings.readable(changes(load(admin.previous_path), admin.file()), t)
+        except (ConfigError, OSError):
+            return []
+
+    def settings_home(
+        request: Request, session: Session | None, status: int = 200, error: str | None = None
+    ) -> Response:
+        """The first page of the settings: every topic and how it stands, or what a search finds."""
+        t = admin.tr(request)
+        file, broken = written()
+        around = frame(request, session)
+        asked = " ".join(request.query_params.get("q", "")[:100].split())
+        done = _DONE.get(request.query_params.get("m", ""))
+        return admin.page(
+            request,
+            "settings.html",
+            session,
+            status=500 if broken else status,
+            **around,
+            states=settings.states(
+                file,
+                operators=len(admin.store.operators()),
+                sessions=len(admin.store.listing()),
+                failed=admin.runtime.backups is not None and bool(admin.runtime.backups.error),
+                t=t,
+                n=counter(admin.lang(request)),
+            ),
+            q=asked,
+            found=settings.search(asked, [x for _, topics in around["groups"] for x in topics], t),
+            restart=admin.restart_needed(),
+            last=last_change(t),
+            message=t(done) if done else None,
+            error=error or broken,
+        )
+
     def ranked_accounts() -> int | None:
         """How many accounts agreed to be counted in the rankings; None while nobody is asked."""
         records = admin.lantern.telemetry
@@ -2714,55 +2780,77 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return None
         return rankings.agreed(records)
 
-    def settings_page(
+    def topic_page(
         request: Request,
         session: Session | None,
+        key: str,
         status: int = 200,
         *,
-        tested: dict[str, Any] | None = None,
-        error: str | None = None,
-        draft: dict[str, str] | None = None,
-        preview: list[str] | None = None,
-        imported: str = "",
+        problem: Exception | None = None,
+        typed: dict[str, str] | None = None,
+        **more: Any,
     ) -> Response:
+        """One page of the settings. `problem`: what a form was refused for, said beside its field when it is about
+        one; `typed`: what the form held, given back."""
         t = admin.tr(request)
-        sources_view = request.url.path.startswith(("/admin/sources", "/admin/config/sources"))
-        blocks = {"certificates": "_certificates.html", "state": "_sources.html"}
-        fragment = blocks.get(request.query_params.get("fragment", "")) if sources_view else None
-        try:
-            file = admin.file()
-        except ConfigError as problem:
-            return admin.page(
-                request,
-                "config.html",
-                session,
-                status=500,
-                active="config",
-                file=admin.config,
-                sources=[],
-                restart=True,
-                message=None,
-                error=str(problem),
-                tested=None,
-                prefill={},
-                can_undo=False,
-                history_spans=console_history.MONTHS,
-                histories_kept=None,
-                ranked=None,
-                atlas_info=None,
-                images_info=None,
-                backups=None,
-                updates=None,
-                preview=None,
-                imported="",
-                logo=None,
-                logo_error=None,
-                logos=about.LOGOS,
-                chosen="",
-                present=About(),
-                unpublished=False,
-                own_logo=False,
-            )
+        file, broken = written()
+        done = _DONE.get(request.query_params.get("m", ""))
+        error, wrong = more.pop("error", None), None
+        if isinstance(problem, settings.Refused):
+            wrong = (problem.field, said(problem, t))
+            error = t("Nothing is saved yet: put right what is marked below.")
+        elif problem is not None:
+            error = said(problem, t)
+        extra: dict[str, Any] = {}
+        if key == "about":
+            extra = presenting(request, file, typed)
+        elif key in ("access", "messages"):
+            extra = {"erases": settings}
+        elif key == "telemetry":
+            kept = kept_histories()
+            extra = {
+                "erases": settings,
+                "history_spans": console_history.MONTHS,
+                "histories_kept": (len(kept), sum(kept)),
+            }
+        elif key == "rankings":
+            extra = {"levels": settings.LEVELS, "ranked": ranked_accounts()}
+        elif key == "atlas":
+            extra = {"atlas_info": admin.runtime.atlas, "images_info": admin.runtime.atlas_images}
+        elif key == "integrations":
+            variable = file.mqtt.password_env if file.mqtt is not None else None
+            extra = {
+                "broker": admin.runtime.publisher,
+                "unset": variable if variable and variable not in os.environ else None,
+            }
+        return admin.page(
+            request,
+            f"settings_{key.replace('-', '_')}.html",
+            session,
+            status=500 if broken else status,
+            **frame(request, session, key),
+            file=file,
+            typed=typed,
+            wrong=wrong,
+            locked=session is None or not may(session.role, "POST", f"/admin/config/{key}"),
+            restart=admin.restart_needed(),
+            can_undo=done in (_DONE["saved"], _DONE["imported"]) and admin.previous_path.exists(),
+            message=t(done) if done else None,
+            error=error or broken,
+            backups=admin.runtime.backups,
+            updates=admin.runtime.updates,
+            **extra,
+            **more,
+        )
+
+    def kept_histories() -> list[int]:
+        """The size of each history of a console the bridge keeps."""
+        records = admin.lantern.telemetry
+        return [e.history_size for e in records.entries() if e.since is not None] if records is not None else []
+
+    def presenting(request: Request, file: Config, typed: dict[str, str] | None) -> dict[str, Any]:
+        """What the page of the presentation shows: the logos, and a suggestion as long as nothing is published."""
+        t = admin.tr(request)
         shown = admin.lantern.about.icon_name() if admin.lantern.about is not None else None
         logo_error = None
         if file.about.icon is not None:
@@ -2778,8 +2866,30 @@ def mount(app: FastAPI, admin: Admin) -> None:
         chosen = next(iter(about.LOGOS)) if unpublished else about.picked(file.about.icon)
         if chosen is None:
             chosen = "keep" if file.about.icon is not None else "none"
-        if draft and (draft.get("icon") in about.LOGOS or draft.get("icon") == "none"):
-            chosen = draft["icon"]
+        if typed and (typed.get("icon") in about.LOGOS or typed.get("icon") == "none"):
+            chosen = typed["icon"]
+        return {
+            "logo": f"{admin.lantern.base}/v1/server/icon/{shown}" if shown else None,
+            "logo_error": logo_error,
+            "logos": about.LOGOS,
+            "chosen": chosen,
+            "present": present,
+            "unpublished": unpublished,
+            "own_logo": file.about.icon is not None and about.picked(file.about.icon) is None,
+        }
+
+    def sources_view(
+        request: Request,
+        session: Session | None,
+        status: int = 200,
+        *,
+        tested: dict[str, Any] | None = None,
+        error: str | None = None,
+        draft: dict[str, str] | None = None,
+    ) -> Response:
+        t = admin.tr(request)
+        blocks = {"certificates": "_certificates.html", "state": "_sources.html"}
+        file, broken = written()
         sources = [
             {
                 "id": x.id,
@@ -2800,69 +2910,52 @@ def mount(app: FastAPI, admin: Admin) -> None:
             }
             for x in file.sources
         ]
-        records = admin.lantern.telemetry
-        kept = [e.history_size for e in records.entries() if e.since is not None] if records is not None else []
         done = _DONE.get(request.query_params.get("m", ""))
         return admin.page(
             request,
-            fragment or ("sources.html" if sources_view else "config.html"),
+            blocks.get(request.query_params.get("fragment", "")) or "sources.html",
             session,
-            status=status,
-            active="sources" if sources_view else "config",
+            status=500 if broken else status,
+            active="sources",
             file=file,
             sources=sources,
-            state=admin.state() if sources_view else None,
+            state=admin.state(),
             restart=admin.restart_needed(),
             message=t(done) if done else None,
-            error=error,
+            error=error or broken,
             tested=tested,
             prefill=draft or {},
             can_undo=admin.previous_path.exists(),
-            history_spans=console_history.MONTHS,
-            histories_kept=(len(kept), sum(kept)),
-            ranked=ranked_accounts(),
-            atlas_info=admin.runtime.atlas,
-            images_info=admin.runtime.atlas_images,
-            backups=admin.runtime.backups,
-            updates=admin.runtime.updates,
-            preview=preview,
-            imported=imported,
-            logo=f"{admin.lantern.base}/v1/server/icon/{shown}" if shown else None,
-            logo_error=logo_error,
-            logos=about.LOGOS,
-            chosen=chosen,
-            present=present,
-            unpublished=unpublished,
-            own_logo=file.about.icon is not None and about.picked(file.about.icon) is None,
         )
 
-    async def change(request: Request, edit: Any, done: str) -> Response:
-        """Applies `edit(config)` to the settings file and answers with the page (or the problem)."""
+    async def change(
+        request: Request, edit: Any, done: str, topic: str | None = None, *, back: str = "sources"
+    ) -> Response:
+        """Applies `edit(config, fields)` to the settings file and answers with the page the form is on (or with what
+        is wrong, there too): a `topic` of the settings, or one of the pages a form names in `back`."""
         session, fields, refused = await authed(request)
-        if refused is not None:
-            return refused
-        t = admin.tr(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
         try:
             config = admin.file()
-            problem = edit(config, fields)
-            done_keys: list[str] = []
-            if problem is None:
-                done_keys = admin.write(config)
-        except ConfigError as error:
-            problem = str(error)
-        except OSError as error:
-            problem = f"{error.strerror or error}"
-        if problem is not None:
-            typed = {k: v for k, v in fields.items() if k != "csrf"}
-            said = t(problem) if problem in _FIXED or problem in releases.FIXED or problem in about.FIXED else problem
+            if (text := edit(config, fields)) is not None:
+                raise ConfigError(text)
+            done_keys = admin.write(config)
+        except (ConfigError, OSError) as error:
+            status, typed = 500 if isinstance(error, OSError) else 400, {k: v for k, v in fields.items() if k != "csrf"}
+            if topic is not None:
+                return topic_page(request, session, topic, status, problem=error, typed=typed)
+            told = said(error, admin.tr(request))
             if fields.get("back") == "homebrew":
-                return homebrew_view(request, session, 400, error=said)
-            return settings_page(request, session, 400, error=said, draft=typed)
+                return homebrew_view(request, session, status, error=told)
+            return sources_view(request, session, status, error=told, draft=typed)
         log.info("settings changed from the pages: %s", done)
         admin.audit(session, done_keys, done)
         await admin.apply()
-        back = fields.get("back")
-        return redirect(f"/{back if back in ('start', 'sources', 'homebrew') else 'config'}?m={done}", request)
+        if topic is not None:
+            return redirect(f"/config/{topic}?m={done}", request)
+        named = fields.get("back")
+        return redirect(f"/{named if named in ('start', 'sources', 'homebrew') else back}?m={done}", request)
 
     _FIXED = {
         "No such source.",
@@ -2872,8 +2965,6 @@ def mount(app: FastAPI, admin: Admin) -> None:
         "That repository is already there.",
         "Choose a kind from the list.",
         "That repository is not there.",
-        "Choose a number of accounts from 1 to 1000.",
-        "Choose at least one ranking, or turn them off.",
     }
     _CERTIFICATE = ("once", "pin", "refuse", "forget")
 
@@ -2890,12 +2981,12 @@ def mount(app: FastAPI, admin: Admin) -> None:
             at = find(config, sid)
             source = config.sources[at] if at is not None else None
             if at is None or not isinstance(source, ShopSource) or action not in _CERTIFICATE:
-                return settings_page(request, session, 404, error=t("No such source."))
+                return sources_view(request, session, 404, error=t("No such source."))
             guard, shown = admin.runtime.certificates, admin.standing(source)
             # The key named is the one the page showed: another may have come since, which nobody compared.
             if action != "forget" and (shown is None or fields.get("spki") != shown.spki):
                 gone = "The certificate changed since this page was shown: compare its fingerprint again."
-                return settings_page(request, session, 409, error=t(gone))
+                return sources_view(request, session, 409, error=t(gone))
             spki = shown.spki if shown is not None else ""
             pin, refuse = source.pin_spki, source.refuse_spki
             if action == "pin":
@@ -2911,9 +3002,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 config.sources[at] = dataclasses.replace(source, pin_spki=pin, refuse_spki=refuse)
                 admin.write(config)
         except ConfigError as error:
-            return settings_page(request, session, 400, error=str(error))
+            return sources_view(request, session, 400, error=str(error))
         except OSError as error:
-            return settings_page(request, session, 500, error=f"{error.strerror or error}")
+            return sources_view(request, session, 500, error=f"{error.strerror or error}")
         said = {"once": "trusted for now", "pin": "pinned", "refuse": "refused", "forget": "forgotten"}[action]
         key = f" (key {short(spki)})" if spki else ""
         log.info("source %s: certificate %s from the pages%s", source.id, said, key)
@@ -2962,138 +3053,74 @@ def mount(app: FastAPI, admin: Admin) -> None:
     @router.get("/config")
     async def config_page(request: Request) -> Response:
         session, _, refused = await authed(request)
-        return refused if refused is not None else settings_page(request, session)
+        return refused if refused is not None else settings_home(request, session)
 
     @router.get("/sources")
     async def sources_page(request: Request) -> Response:
         session, _, refused = await authed(request)
-        return refused if refused is not None else settings_page(request, session)
+        return refused if refused is not None else sources_view(request, session)
 
-    def ranking_fields(f: dict[str, str]) -> dict[str, Any]:
-        """What the settings say of the rankings: one of the numbers offered, or `other` and the one typed."""
-        said = f["telemetry_rankings_accounts"]
-        said = f.get("telemetry_rankings_other", "").strip() if said == "other" else said
-        if not re.fullmatch(r"[0-9]{1,6}", said) or not RANKING_ACCOUNTS[0] <= int(said) <= RANKING_ACCOUNTS[1]:
-            raise ConfigError("Choose a number of accounts from 1 to 1000.")
-        on, kinds = "telemetry_rankings" in f, [k for k in RANKINGS if f"telemetry_ranking_{k}" in f]
-        if on and not kinds:
-            raise ConfigError("Choose at least one ranking, or turn them off.")
-        return {"rankings": on, "rankings_accounts": int(said), **({"rankings_kinds": kinds} if kinds else {})}
+    def settings_routes(key: str) -> None:
+        """The page of a topic, and the form that saves it."""
 
-    @router.post("/config/settings")
-    async def config_settings(request: Request) -> Response:
-        # Who may reach the library and these pages is the owner's to change: the others' forms leave it as it is.
-        who = admin.session(request)
-        owner = who is not None and may(who.role, "POST", "/admin/config/access")
+        @router.get(f"/config/{key}", name=f"settings {key}")
+        async def topic_get(request: Request) -> Response:
+            session, _, refused = await authed(request)
+            return refused if refused is not None else topic_page(request, session, key)
 
-        def edit(config: Config, f: dict[str, str]) -> str | None:
-            try:
-                rate = float(f.get("remote_rate", "10") or 0)
-            except ValueError as error:
-                raise ConfigError("the rate is a number") from error
-            if not 0 <= rate <= 1000:
-                raise ConfigError("the rate is between 0 and 1000")
-            config.name = f.get("name", "").strip()
-            config.motd = parse_motd(f.get("motd"))
-            config.remote_rate = rate
-            if owner:
-                config.public = "public" in f
-                config.admin_lan_only = "admin_lan_only" in f
-                config.account_pages = parse_account_pages(
-                    {
-                        **config.account_pages.extra,
-                        "enabled": "account_pages" in f,
-                        "activity_days": int(f["activity_days"])
-                        if f.get("activity_days", "").isdecimal()
-                        else config.account_pages.activity_days,
-                    }
-                )
-            config.messages = parse_messages(
-                {
-                    **config.messages.table(),
-                    "enabled": "messages" in f,
-                    "rich": "messages_rich" in f,
-                    "views": "messages_views" in f,
-                    **({"days": int(f["message_days"])} if f.get("message_days", "").isdecimal() else {}),
-                }
-            )
-            config.app_backups = parse_app_backups(
-                {
-                    **config.app_backups.table(),
-                    "enabled": "app_backups" in f,
-                    **{k: int(v) for k in APP_BACKUP_LIMITS if (v := f.get(f"app_backup_{k}", "")).isdecimal()},
-                }
-            )
-            config.telemetry = parse_telemetry(
-                {
-                    **config.telemetry.table(),
-                    "enabled": "telemetry" in f,
-                    # a form without the boxes (an older page) leaves them; with them, none ticked is refused
-                    **(
-                        {
-                            "sections": [s for s in TELEMETRY_SECTIONS if f"telemetry_{s}" in f],
-                            "messages": "telemetry_messages" in f,
-                        }
-                        if "telemetry_days" in f
-                        else {}
-                    ),
-                    **(ranking_fields(f) if "telemetry_rankings_accounts" in f else {}),
-                    **({"days": int(f["telemetry_days"])} if f.get("telemetry_days", "").isdecimal() else {}),
-                    **(
-                        {"history": "telemetry_history" in f, "history_days": int(f["telemetry_history_days"])}
-                        if f.get("telemetry_history_days", "").isdecimal()
-                        else {}
-                    ),
-                }
-            )
-            config.developer = "developer" in f
-            config.atlas = "atlas" in f
-            config.atlas_images = "atlas_images" in f
-            try:
-                config.atlas_images_mib = int(f.get("atlas_images_mib", "512") or 512)
-            except ValueError as error:
-                raise ConfigError("the image limit is a number of megabytes") from error
-            if not 16 <= config.atlas_images_mib <= 10240:
-                raise ConfigError("the image limit is between 16 and 10240 megabytes")
-            config.metrics = "metrics" in f
-            config.update_check = "update_check" in f
-            config.announce = "announce" in f
-            try:
-                config.low_disk_mb = int(f.get("low_disk_mb", "500") or 500)
-            except ValueError as error:
-                raise ConfigError("the disk limit is a number of megabytes") from error
-            try:
-                config.hash_threads = int(f.get("hash_threads", "0") or 0)
-                config.compress_threads = int(f.get("compress_threads", "0") or 0)
-            except ValueError as error:
-                raise ConfigError("the threads are a number, 0 for automatic") from error
-            config.webhook = parse_webhook(f.get("webhook", "").strip())
-            config.notify = parse_webhook(f.get("notify", "").strip(), "notify")
-            return None
+        if key not in settings.EDITS or key == "backup":  # its form is /config/backup/schedule
+            return
 
-        return await change(request, edit, "saved")
+        @router.post(f"/config/{key}", name=f"save {key}")
+        async def topic_post(request: Request) -> Response:
+            def edit(config: Config, f: dict[str, str]) -> None:
+                was = config.admin_lan_only
+                settings.EDITS[key](config, f)
+                if key == "about":
+                    logo(config, f)
+                if config.admin_lan_only and not was and not admin.reachable(request):
+                    raise settings.Refused(
+                        "admin_lan_only", "You are not on the local network: this would close these pages to you."
+                    )
 
-    @router.post("/config/about")
-    async def config_about(request: Request) -> Response:
-        """What the server says of itself. `icon` is `keep`, `none`, one of the bridge's logos, or `new`: the
-        image that comes as base64 in `icon_data`."""
+            return await change(request, edit, "saved", key)
 
-        def edit(config: Config, f: dict[str, str]) -> str | None:
-            choice, data = f.get("icon", "keep"), None
+    def logo(config: Config, f: dict[str, str]) -> None:
+        """The logo of the presentation. `icon` is `keep`, `none`, one of the bridge's logos, or `new`: the image that
+        comes as base64 in `icon_data`. The last thing read: a text that is refused leaves no file behind."""
+        choice, data = f.get("icon", "keep"), None
+        try:
             if choice == "new":
                 data = about.decode_icon(f.get("icon_data", ""))
             elif choice not in ("keep", "none"):
                 data = about.logo(choice)
-            fresh = parse_about(
-                {**config.about.extra, **{k: f.get(k, "") for k in ("provider", "text", "website", "account_url")}}
-            )
-            fresh.icon = config.about.icon if choice == "keep" else None
-            if data is not None:  # the last: a text that is refused leaves no file behind
-                fresh.icon = about.keep_icon(admin.config_path, data)
-            config.about = fresh
-            return None
+            if data is not None:
+                config.about.icon = about.keep_icon(admin.config_path, data)
+            elif choice == "none":
+                config.about.icon = None
+        except ConfigError as error:
+            raise settings.Refused("icon", str(error)) from error
 
-        return await change(request, edit, "saved")
+    for key in settings.PAGES:
+        settings_routes(key)
+
+    @router.post("/config/notifications/test")
+    async def config_notify_test(request: Request) -> Response:
+        """Sends a text to the address the settings have, and says whether it was taken."""
+        session, _, refused = await authed(request)
+        if refused is not None:
+            return refused
+        notifier = admin.runtime.notifier
+        if notifier is None:
+            return redirect("/config/notifications", request)
+        t = admin.tr(request)
+        await asyncio.to_thread(notifier.test)
+        if notifier.error is not None:
+            text = t(
+                "The address did not take the message: check it, and that its service runs ({why}).", why=notifier.error
+            )
+            return topic_page(request, session, "notifications", 502, error=text)
+        return redirect("/config/notifications?m=notified", request)
 
     @router.get("/config/export")
     async def config_export(request: Request) -> Response:
@@ -3128,21 +3155,29 @@ def mount(app: FastAPI, admin: Admin) -> None:
             incoming = check(parse_text(text, current.uid))
             lines = changes(current, incoming)
         except ConfigError as error:
-            return settings_page(request, session, 400, error=f"{t('The file cannot be used:')} {error}")
+            return topic_page(
+                request, session, "transfer", 400, error=f"{t('The file cannot be used:')} {error}", imported=text
+            )
         if not lines:
-            return settings_page(request, session, 200, error=t("This file changes nothing."))
+            return topic_page(request, session, "transfer", error=t("This file changes nothing."), imported=text)
         if not fields.get("confirm"):
-            return settings_page(request, session, 200, preview=lines, imported=text)
+            return topic_page(
+                request,
+                session,
+                "transfer",
+                preview=settings.readable(lines, t),
+                warnings=settings.losses(current, incoming, len(kept_histories())),
+                imported=text,
+            )
         try:
             done = admin.write(incoming)
-        except ConfigError as error:
-            return settings_page(request, session, 400, error=str(error))
-        except OSError as error:
-            return settings_page(request, session, 500, error=f"{error.strerror or error}")
+        except (ConfigError, OSError) as error:
+            status = 500 if isinstance(error, OSError) else 400
+            return topic_page(request, session, "transfer", status, problem=error, imported=text)
         log.info("settings imported from a file")
         admin.audit(session, done, "imported")
         await admin.apply()
-        return redirect("/config?m=imported", request)
+        return redirect("/config/transfer?m=imported", request)
 
     @router.post("/config/backup")
     async def config_backup(request: Request) -> Response:
@@ -3156,7 +3191,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         except (backup.BackupError, ConfigError, OSError, sqlite3.Error) as error:
             with contextlib.suppress(FileNotFoundError):
                 os.remove(scratch.name)
-            return settings_page(request, session, 400, error=str(error))
+            return topic_page(request, session, "backup", 400, error=str(error))
         log.info("a backup was downloaded")
         name = f"lantern-bridge-backup-{time.strftime('%Y%m%d-%H%M%S')}.zip"
         return FileResponse(
@@ -3169,54 +3204,22 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     @router.post("/config/backup/schedule")
     async def config_backup_schedule(request: Request) -> Response:
-        def edit(config: Config, f: dict[str, str]) -> str | None:
-            try:
-                hour = int(f.get("hour", "3") or 3)
-                keep = int(f.get("keep", "7") or 7)
-            except ValueError as error:
-                raise ConfigError("the hour and the number to keep are numbers") from error
-            plan = BackupPlan(
-                enabled="enabled" in f,
-                every=f.get("every", "daily"),
-                hour=hour,
-                keep=keep,
-                directory=f.get("directory", "").strip() or None,
-                extra=config.backup.extra,
-            )
-            config.backup = parse_backup(plan.table())
-            return None
+        def edit(config: Config, f: dict[str, str]) -> None:
+            settings.EDITS["backup"](config, f)
+            if (
+                config.backup.enabled
+            ):  # a folder that cannot be written to is said now, not the night of the first backup
+                try:
+                    where = backup.folder(config.backup, admin.config_path)
+                    where.mkdir(parents=True, exist_ok=True)
+                    with tempfile.TemporaryFile(dir=where):
+                        pass
+                except (OSError, ValueError) as error:
+                    why = getattr(error, "strerror", None) or str(error)
+                    text = "The bridge cannot write in this folder ({why})."
+                    raise settings.Refused("directory", text, why=why) from error
 
-        return await change(request, edit, "saved")
-
-    @router.post("/config/mqtt")
-    async def config_mqtt(request: Request) -> Response:
-        def edit(config: Config, f: dict[str, str]) -> str | None:
-            host = f.get("host", "").strip()
-            if not host:
-                config.mqtt = None  # no host: nothing is published
-                return None
-            try:
-                port = int(f.get("port", "1883") or 1883)
-            except ValueError as error:
-                raise ConfigError("the port is a number") from error
-            user, env = f.get("user", "").strip() or None, f.get("password_env", "").strip() or None
-            if env is not None and not _ENV_NAME.match(env):
-                raise ConfigError("a variable's name is letters, digits and _")
-            old = config.mqtt
-            config.mqtt = parse_mqtt(
-                {
-                    **(old.extra if old else {}),
-                    "host": host,
-                    "port": port,
-                    "prefix": f.get("prefix", "").strip() or "lantern-bridge",
-                    "tls": "tls" in f,
-                    **({"user": user} if user else {}),
-                    **({"password_env": env} if env else {}),
-                }
-            )
-            return None
-
-        return await change(request, edit, "saved")
+        return await change(request, edit, "saved", "backup")
 
     def build(f: dict[str, str]) -> Source:
         """The source the add form describes (ConfigError for what it cannot be)."""
@@ -3228,14 +3231,14 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return FolderSource(id=sid, path=Path(where), writable=f.get("writable") == "on")
         if cls is RommSource:
             token = f.get("token_env", "").strip() or None
-            if token is not None and not _ENV_NAME.match(token):
+            if token is not None and not ENV_NAME.match(token):
                 raise ConfigError("a variable's name is letters, digits and _")
             return RommSource(id=sid, url=where, token_env=token, files=f.get("sheets_only") != "on")
         user, env = f.get("user", "").strip() or None, f.get("password_env", "").strip() or None
-        if env is not None and not _ENV_NAME.match(env):
+        if env is not None and not ENV_NAME.match(env):
             raise ConfigError("a variable's name is letters, digits and _")
         hauth = f.get("hauth_env", "").strip() or None
-        if hauth is not None and not _ENV_NAME.match(hauth):
+        if hauth is not None and not ENV_NAME.match(hauth):
             raise ConfigError("a variable's name is letters, digits and _")
         built: Source = cls(id=sid, url=where, user=user, password_env=env, hauth_env=hauth)
         return built
@@ -3259,27 +3262,30 @@ def mount(app: FastAPI, admin: Admin) -> None:
         try:
             source = build(fields)
         except ConfigError as error:
-            return settings_page(request, session, 400, error=t(str(error)), draft=typed)
+            return sources_view(request, session, 400, error=t(str(error)), draft=typed)
         ok, text = await probe_source(source, t, Guard())
         shown = {"id": source.id or t("New source"), "ok": ok, "text": text}
-        return settings_page(request, session, tested=shown, draft=typed)
+        return sources_view(request, session, tested=shown, draft=typed)
 
     @router.post("/config/undo")
     async def config_undo(request: Request) -> Response:
+        """Brings the settings from before the last change back; again, and the change is back."""
         session, fields, refused = await authed(request)
-        if refused is not None:
-            return refused
-        t = admin.tr(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        on_sources, topic = fields.get("back") == "sources", settings.TOPICS.get(fields.get("back", ""))
         try:
-            done_keys = admin.undo()
-        except ConfigError as error:
-            return settings_page(request, session, 400, error=t(str(error)))
-        except OSError as error:
-            return settings_page(request, session, 500, error=f"{error.strerror or error}")
+            done = admin.undo()
+        except (ConfigError, OSError) as error:
+            status, told = 500 if isinstance(error, OSError) else 400, said(error, admin.tr(request))
+            shown = sources_view if on_sources else settings_home
+            return shown(request, session, status, error=told)
         log.info("settings changed from the pages: the last change was taken back")
-        admin.audit(session, done_keys, "undone")
+        admin.audit(session, done, "undone")
         await admin.apply()
-        return redirect(f"/{'sources' if fields.get('back') == 'sources' else 'config'}?m=undone", request)
+        there = "sources" if on_sources else f"config/{topic.key}" if topic is not None else "config"
+        erased = topic is not None and topic.key in settings.ERASING
+        return redirect(f"/{there}?m={'undone_erased' if erased else 'undone'}", request)
 
     def find(config: Config, sid: str) -> int | None:
         return next((n for n, x in enumerate(config.sources) if x.id == sid), None)
@@ -3434,11 +3440,11 @@ def mount(app: FastAPI, admin: Admin) -> None:
             at = find(admin.file(), sid)
             source = admin.file().sources[at] if at is not None else None
         except ConfigError as error:
-            return settings_page(request, session, 500, error=str(error))
+            return sources_view(request, session, 500, error=str(error))
         if source is None:
-            return settings_page(request, session, 404, error=t("No such source."))
+            return sources_view(request, session, 404, error=t("No such source."))
         ok, text = await probe_source(source, t)
-        return settings_page(request, session, tested={"id": sid, "ok": ok, "text": text})
+        return sources_view(request, session, tested={"id": sid, "ok": ok, "text": text})
 
     async def probe_source(source: Source, t: Any, guard: Guard | None = None) -> tuple[bool, str]:
         """Whether a source can be read: a folder is looked at, a shop is asked for its listing. `guard`: what
@@ -3810,13 +3816,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
             user, env = f.get("user", "").strip(), f.get("password_env", "").strip()
             if aero is None:
                 return "Only an AeroFoil source has logins."
-            if not known or not user or len(user) > 128 or not _ENV_NAME.match(env):
+            if not known or not user or len(user) > 128 or not ENV_NAME.match(env):
                 raise ConfigError("an account that exists, an AeroFoil user and the name of a variable are needed")
             kept = (*(x for x in aero.logins if x.account != account), Login(account, user, env))
             config.sources[config.sources.index(aero)] = dataclasses.replace(aero, logins=kept)
             return None
 
-        return _to_account(await change(request, edit, "tied"), account)
+        return await change(request, edit, "tied", back=f"accounts/{quote(account)}/access")
 
     @router.post("/accounts/{account}/login/remove")
     async def account_unlogin(account: str, request: Request) -> Response:
@@ -3828,14 +3834,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             config.sources[config.sources.index(aero)] = dataclasses.replace(aero, logins=kept)
             return None
 
-        return _to_account(await change(request, edit, "untied"), account)
-
-    def _to_account(response: Response, account: str) -> Response:
-        # `change` answers a redirect to the settings; the account's page is where these forms live.
-        if response.status_code == 303 and "/config" in response.headers["location"]:
-            there = response.headers["location"].replace("/config", f"/accounts/{account}/access")
-            return RedirectResponse(there, 303, headers=_HEADERS)
-        return response
+        return await change(request, edit, "untied", back=f"accounts/{quote(account)}/access")
 
     # -- the rights that came after some accounts --------------------------------
 

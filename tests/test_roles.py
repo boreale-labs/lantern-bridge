@@ -61,7 +61,11 @@ EXPECTED = {
     ("GET", "/admin/sources"): "admin",
     ("GET", "/admin/sessions"): "admin",
     ("GET", "/admin/config"): "admin",
-    ("POST", "/admin/config/settings"): "admin",
+    ("POST", "/admin/config/general"): "admin",
+    ("GET", "/admin/config/access"): "admin",
+    ("POST", "/admin/config/access"): "owner",
+    ("POST", "/admin/config/undo"): "admin",
+    ("GET", "/admin/config/transfer"): "owner",
     ("GET", "/admin/homebrew"): "admin",
     ("GET", "/admin/tasks"): "admin",
     ("GET", "/admin/logs"): "admin",
@@ -158,8 +162,9 @@ def test_each_role_sees_its_own_menu(tmp_path: Path) -> None:
 
 def test_the_tabs_of_an_entry_are_those_the_role_may_open(tmp_path: Path) -> None:
     team = _team(tmp_path)
-    tabs = team["admin"].get("/admin/config").text.split('<nav class="tabs"', 1)[1].split("</nav>", 1)[0]
-    assert "/admin/sessions" in tabs and "/admin/operators" not in tabs
+    page = team["admin"].get("/admin/config").text
+    assert 'href="/admin/sessions"' in page and "/admin/operators" not in page
+    assert "/admin/sessions" in team["admin"].get("/admin/config/general").text.split('class="subnav"', 1)[1]
     assert "/admin/operators" in team["owner"].get("/admin/config").text
     assert '<nav class="tabs"' not in team["observer"].get("/admin/activity").text  # a single page has no tabs
 
@@ -404,25 +409,19 @@ def test_the_command_line_says_when_there_is_no_operator_yet(
 
 
 def test_only_the_owner_changes_who_may_reach_the_library_and_the_pages(tmp_path: Path) -> None:
-    assert minimum("POST", "/admin/config/access") == "owner"  # not a page: the right the two boxes are shown under
+    assert minimum("POST", "/admin/config/access") == "owner" and minimum("GET", "/admin/config/access") == "admin"
     team = _team(tmp_path)
     owner, admin = team["owner"], team["admin"]
     config = owner.app.state.admin_pages.config_path  # type: ignore[attr-defined]
-    form = {"name": "Shelf", "remote_rate": "5"}
-    # an administrator saves its other settings; the two boxes of the form are disabled for it and change nothing
-    page = admin.get("/admin/config").text
-    assert re.search(r'name="public"[^>]*disabled', page) and re.search(r'name="admin_lan_only"[^>]*disabled', page)
-    token = _csrf(admin, "/admin/config")
-    assert admin.post("/admin/config/settings", data={**form, "csrf": token, "public": "on"}).status_code == 303
-    saved = load(config)
-    assert saved.name == "Shelf" and saved.public is False and saved.admin_lan_only is True
-    # the owner does
-    page = owner.get("/admin/config").text
-    assert not re.search(r'name="public"[^>]*disabled', page)
-    token = _csrf(owner, "/admin/config")
-    assert owner.post("/admin/config/settings", data={**form, "csrf": token, "public": "on"}).status_code == 303
-    saved = load(config)
-    assert saved.public is True and saved.admin_lan_only is False
+    page = admin.get("/admin/config/access").text  # an administrator reads them
+    assert re.search(r'id="f-public"[^>]*disabled', page) and re.search(r'id="f-admin_lan_only"[^>]*disabled', page)
+    assert "Only an owner can change these settings." in page and ">Save</button>" not in page
+    refused = admin.post("/admin/config/access", data={"csrf": _csrf(admin), "public": "on"})
+    assert refused.status_code == 403 and not load(config).public
+    page = owner.get("/admin/config/access").text  # the owner does
+    assert not re.search(r'id="f-public"[^>]*disabled', page)
+    saved = owner.post("/admin/config/access", data={"csrf": _csrf(owner), "public": "on"})
+    assert saved.status_code == 303 and load(config).public and not load(config).admin_lan_only
 
 
 def test_new_passwords_are_argon2id_and_an_scrypt_entry_is_replaced_at_sign_in(tmp_path: Path) -> None:

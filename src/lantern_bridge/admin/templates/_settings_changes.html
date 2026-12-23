@@ -1,0 +1,2 @@
+{# What changed, or would: (label, before, after); a text is only named. #}
+<ul class="changed">{% for one in lines %}<li>{% if one.code %}<code>{{ one.label }}</code>{% else %}{{ one.label }}{% endif %}{% if one.was or one.now %}: <span class="was">{{ one.was or "–" }}</span> <span aria-hidden="true">→</span><span class="unseen">{{ _("becomes") }}</span> <strong>{{ one.now or "–" }}</strong>{% elif one.note %}: {{ one.note }}{% endif %}</li>{% endfor %}</ul>

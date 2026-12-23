@@ -122,13 +122,13 @@ def test_a_setting_out_of_bounds_is_refused(raw: object) -> None:
 def test_the_page_writes_the_settings(tmp_path: Path) -> None:
     app = _bridge(tmp_path)
     boss = _operator(app)
-    assert 'name="telemetry" checked' in boss.get("/admin/config").text
+    assert 'name="telemetry" checked' in boss.get("/admin/config/telemetry").text
     form = {"name": "Test shelf", "telemetry": "on", "telemetry_system": "on", "telemetry_days": "90"}
-    assert _post(boss, "/admin/config/settings", "/admin/config", **form).status_code == 303
+    assert _post(boss, "/admin/config/telemetry", "/admin/config/telemetry", **form).status_code == 303
     kept = load(tmp_path / "state" / "config.toml").telemetry
     assert (kept.enabled, kept.sections, kept.days) == (True, ("system",), 90)
     del form["telemetry_system"]
-    assert _post(boss, "/admin/config/settings", "/admin/config", **form).status_code == 400
+    assert _post(boss, "/admin/config/telemetry", "/admin/config/telemetry", **form).status_code == 400
 
 
 # -- a console, its person and the operator --------------------------------------------

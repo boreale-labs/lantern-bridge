@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ _("Settings") }}{% endblock %}
+{% block tabs %}{% endblock %}
+{% block body %}
+{% if restart %}{% include "_settings_restart.html" %}{% endif %}
+<form class="toolbar listbar" method="get" action="/admin/config" role="search" data-autosubmit data-results="results" data-lost="{{ _('The bridge does not answer: the list has not changed.') }}">
+  <label class="grow"><span class="unseen">{{ _("Find a setting") }}</span> <span class="searchbox"><input type="search" name="q" id="q" value="{{ q }}" placeholder="{{ _('Find a setting…') }}" maxlength="100" autocomplete="off" enterkeyhint="search"><kbd class="key" aria-hidden="true">/</kbd></span></label>
+  <button class="ghost" data-apply>{{ _("Search") }}</button>
+</form>
+<div id="results">
+{% if q %}
+  <p class="{{ 'unseen' if found else 'dim' }}" role="status">{{ _n("{count} setting", "{count} settings", found | length) if found else _("No setting matches.") }}</p>
+  {% if found %}<ul class="topics">
+    {% for one in found %}<li>{{ icon(one.topic.icon) }}<div class="said"><p class="name"><a href="{{ one.href }}">{{ _(one.field.label if one.field else one.topic.label) }}</a><span class="what">{{ _(one.topic.label) if one.field else _(one.topic.what) }}</span></p></div>{{ icon("next", 18) }}</li>
+    {% endfor %}
+  </ul>{% else %}<p><a class="button ghost small" href="/admin/config">{{ _("Show everything") }}</a></p>{% endif %}
+{% else %}
+  <div class="columns">
+  {% for name, topics in groups %}<section aria-labelledby="group-of-{{ loop.index }}">
+    <h2 id="group-of-{{ loop.index }}">{{ _(name) }}</h2>
+    <ul class="topics">
+      {% for x in topics %}{% set how = states.get(x.key) %}<li>{{ icon(x.icon) }}<div class="said"><p class="name"><a href="{{ x.href }}">{{ _(x.label) }}</a><span class="what">{{ _(x.what) }}</span></p>{% if how %}<span class="how{{ ' word' if x.key != "general" and x.key != "about" }}{{ ' wait' if how[1] }}">{{ how[0] }}</span>{% endif %}</div>{{ icon("next", 18) }}</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+  </div>
+{% endif %}
+</div>
+{% if last %}<section class="lastchange" aria-labelledby="last-change">
+  <h2 id="last-change">{{ _("Last change") }}</h2>
+  {% with lines = last[:5] %}{% include "_settings_changes.html" %}{% endwith %}{% if last | length > 5 %}<p class="dim small">{{ _n("and {count} more", "and {count} more", last | length - 5) }}</p>{% endif %}
+  {% include "_settings_undo.html" %}
+</section>{% endif %}
+{% endblock %}

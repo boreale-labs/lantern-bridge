@@ -99,11 +99,11 @@ def test_the_developer_page_shows_requests_timings_and_raw_json(tmp_path: Path) 
 def test_the_developer_setting_is_saved_and_off_by_default(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path, sources=True))
     path = tmp_path / "state" / "config.toml"
-    page = client.get("/admin/config")
+    page = client.get("/admin/config/general")
     token = page.text.split('name="csrf" value="')[1].split('"')[0]
     assert "developer = false" in client.app.state.runtime.config.to_toml()  # type: ignore[attr-defined]
     done = client.post(
-        "/admin/config/settings",
+        "/admin/config/general",
         data={"csrf": token, "name": "Shelf", "remote_rate": "10", "developer": "on", "admin_lan_only": "on"},
     )
     assert done.status_code in (200, 303) and load(path).developer is True

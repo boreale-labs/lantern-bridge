@@ -1,0 +1,27 @@
+{% extends "settings_base.html" %}
+{% import "_settings.html" as ui with context %}
+{% block pane %}
+<section class="card" id="alerts" data-notify
+  data-title="{{ _('Lantern Bridge') }}"
+  data-overview="{{ _('Something needs a look.') }}" data-pairings="{{ _('A device is waiting to pair.') }}"
+  data-messages="{{ _('A person wrote to you.') }}" data-sources="{{ _('A source does not answer.') }}" data-tasks="{{ _('A conversion failed.') }}"
+  data-turn-off="{{ _('Turn alerts off') }}"
+  data-pushed="{{ _('Alerts also arrive when no page is open.') }}" data-csrf="{{ session.csrf }}"
+  data-on="{{ _('Alerts are on for this browser.') }}" data-off="{{ _('Alerts are off for this browser.') }}"
+  data-blocked="{{ _('This browser refuses alerts from this page: allow them in its site settings.') }}"
+  data-unsupported="{{ _('This browser cannot show alerts.') }}">
+  <h2>{{ _("Alerts on this device") }}</h2>
+  <p class="muted">{{ _("The pages can be installed as an app (from the browser's menu), and show an alert when something needs a look: a source that does not answer, a device waiting to pair, a failed conversion. Alerts come while the pages are open, in a tab or in the app.") }} <span data-push-note hidden>{{ _("To reach this device when no page is open, the bridge sends an encrypted message through the push service of the browser (Google, Mozilla, Apple or Microsoft), which sees that a message goes by but not what it says.") }}</span></p>
+  <p class="who-row scripted"><button type="button" class="ghost" data-notify-toggle>{{ _("Turn alerts on") }}</button> <span class="dim small" data-notify-state role="status"></span></p>
+</section>
+{{ ui.open() }}
+  <h2>{{ _("To your phone, or to another program") }}</h2>
+  {{ ui.text("notify", file.notify or "", "url", "https://ntfy.sh/…") }}
+  {{ ui.text("webhook", file.webhook or "", "url", "https://") }}
+{{ ui.close() }}
+{% if file.notify and not locked %}<form method="post" action="/admin/config/notifications/test" class="card aside">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <p>{{ _("Check that the alerts reach your phone: this sends one to the address you saved.") }}</p>
+  <button class="ghost">{{ _("Send a test") }}</button>
+</form>{% endif %}
+{% endblock %}

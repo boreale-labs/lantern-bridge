@@ -172,7 +172,7 @@ def test_a_rescan_order_reads_the_sources_again_and_a_retained_one_is_ignored(tm
 def test_the_pages_save_the_broker_and_empty_host_turns_it_off(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path, sources=True))
     path = tmp_path / "state" / "config.toml"
-    csrf = re.search(r'name="csrf" value="([^"]+)"', client.get("/admin/config").text).group(1)  # type: ignore[union-attr]
+    csrf = re.search(r'name="csrf" value="([^"]+)"', client.get("/admin/config/integrations").text).group(1)  # type: ignore[union-attr]
     form = {
         "csrf": csrf,
         "host": "broker.example.org",
@@ -181,14 +181,14 @@ def test_the_pages_save_the_broker_and_empty_host_turns_it_off(tmp_path: Path) -
         "password_env": "MQTT_PASSWORD",
         "tls": "on",
     }
-    assert "MQTT broker" in client.get("/admin/config").text
-    assert client.post("/admin/config/mqtt", data=form).status_code == 303
+    assert "MQTT broker" in client.get("/admin/config/integrations").text
+    assert client.post("/admin/config/integrations", data=form).status_code == 303
     saved = load(path).mqtt
     assert saved == Mqtt("broker.example.org", 8883, "bridge", "MQTT_PASSWORD", "lantern-bridge", True)
-    assert 'value="broker.example.org"' in client.get("/admin/config").text
+    assert 'value="broker.example.org"' in client.get("/admin/config/integrations").text
     for bad in ({"port": "many"}, {"port": "0"}, {"password_env": "not a name"}, {"user": "", "password_env": "P"}):
-        assert client.post("/admin/config/mqtt", data={**form, **bad}).status_code == 400, bad
-    assert client.post("/admin/config/mqtt", data={"csrf": csrf, "host": ""}).status_code == 303
+        assert client.post("/admin/config/integrations", data={**form, **bad}).status_code == 400, bad
+    assert client.post("/admin/config/integrations", data={"csrf": csrf, "host": ""}).status_code == 303
     assert load(path).mqtt is None
     assert new_uid()
 

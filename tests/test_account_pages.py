@@ -273,10 +273,10 @@ def test_the_settings_are_read_checked_and_written_back(tmp_path: Path) -> None:
         parse_text(text.replace("[account_pages]\nenabled = true", '[account_pages]\nenabled = "yes"'))
     app = _bridge(tmp_path)
     boss = _operator(app)
-    page = boss.get("/admin/config").text
+    page = boss.get("/admin/config/access").text
     assert 'name="activity_days"' in page
     fields = {"csrf": _csrf(page), "name": "Test shelf", "account_pages": "on", "activity_days": "7"}
-    assert boss.post("/admin/config/settings", data=fields).status_code == 303
+    assert boss.post("/admin/config/access", data=fields).status_code == 303
     assert load(tmp_path / "state" / "config.toml").account_pages == AccountPages(True, 7)
 
 

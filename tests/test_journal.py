@@ -115,8 +115,8 @@ def test_the_page_lists_events_and_the_settings_leave_a_line(tmp_path: Path) -> 
     assert empty.status_code == 200 and "Nothing yet" in empty.text
     csrf = _csrf(client.get("/admin/config").text)
     form = {"csrf": csrf, "remote_rate": "10", "admin_lan_only": "on"}
-    client.post("/admin/config/settings", data={**form, "name": "One"})
-    client.post("/admin/config/settings", data={**form, "name": "Two"})
+    client.post("/admin/config/general", data={**form, "name": "One"})
+    client.post("/admin/config/general", data={**form, "name": "Two"})
     client.post("/admin/config/undo", data={"csrf": csrf})
     page = client.get("/admin/events").text
     assert page.count("Settings saved") == 3  # a line for each save and for the undo

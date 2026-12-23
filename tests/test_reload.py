@@ -44,7 +44,7 @@ def test_a_save_from_the_pages_is_applied_with_no_restart(tmp_path: Path) -> Non
     page = admin.get("/admin/config")
     csrf = _csrf(page.text)
     assert "First name" in page.text and "was not applied" not in page.text
-    reply = admin.post("/admin/config/settings", data={"csrf": csrf, "name": "Second name", "rate": "0"})
+    reply = admin.post("/admin/config/general", data={"csrf": csrf, "name": "Second name", "rate": "0"})
     assert reply.status_code == 303, reply.text
     assert client.app.state.runtime is not runtime  # type: ignore[attr-defined]  # a new server runs
     page = admin.get("/admin/config")
