@@ -25,6 +25,7 @@ KINDS = {
     "source_up": ("Source back", "default", "white_check_mark"),
     "message": ("New message", "default", "speech_balloon"),
     "message_answered": ("New answer", "default", "speech_balloon"),
+    "message_missed": ("Message that did not leave", "default", "warning"),
     "update": ("Newer version out", "low", "package"),
     "backup_failed": ("Backup failed", "high", "warning"),
     "index_corrupt": ("Index damaged", "high", "warning"),

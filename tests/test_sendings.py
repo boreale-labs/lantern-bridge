@@ -83,7 +83,7 @@ def test_to_send_once_stays_what_the_first_button_does(tmp_path: Path) -> None:
     app = _bridge(tmp_path)
     people = _people(app, lea="22.1.0", tom="23.0.1")
     boss = _operator(app)
-    assert boss.post(WHERE, data=_form(_drawn(boss), follow="30")).headers["location"].endswith("sent=1&of=1")
+    assert boss.post(WHERE, data=_form(_drawn(boss), follow="30")).headers["location"].endswith("m=message_sent")
     (one,) = _kept(app).every()
     assert not one.goes_on and one.until is None and one.draft == {}
     _says(people["tom"], "22.1.0")
@@ -291,7 +291,7 @@ def test_a_reminder_never_goes_on(tmp_path: Path) -> None:
     asked = _about((f"seen:{ident}", "no"))
     page = _drawn(boss, asked)
     assert "Send, and go on" not in page and "a reminder never goes on by itself" in page
-    assert boss.post(WHERE, data=_form(page, go_on="1", follow="7")).status_code == 409
+    assert boss.post(WHERE, data=_form(page, go_on="1", follow="7")).status_code == 400
     assert _kept(app).every() == [] and len(_got(lea)) == 1
     boss.post(WHERE, data=_form(page))
     assert _kept(app).every() == [], "nor are its filters kept"

@@ -16,7 +16,7 @@ from lantern.server.activity import StoredActivity, new_activity_id
 from lantern.telemetry import week_of
 from lantern.uid import new_uid
 
-from lantern_bridge import compress
+from lantern_bridge import compress, outbox
 from lantern_bridge.admin import presets
 from lantern_bridge.app import make_app
 from lantern_bridge.config import Config, FolderSource
@@ -44,6 +44,7 @@ def build(root: Path):  # type: ignore[no-untyped-def]
         tls_spki="3f9a1c07b2e455d0" + "ab" * 24,
         sources=[FolderSource("games", games, writable=True)],
     )
+    outbox.HOLD = 3.0  # the tests wait for it
     app = make_app(config, root / "state", run=False)
     store = app.state.admin
     assert store.create(store.setup_code() or "", "boss", PASSWORD) is None
@@ -97,5 +98,6 @@ def play_time(app) -> None:  # type: ignore[no-untyped-def]
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as directory:
         application = build(Path(directory))
+        application.state.runtime.postman.start()
         print("ready", flush=True)
         uvicorn.run(application, host="127.0.0.1", port=int(sys.argv[1]), log_level="warning")

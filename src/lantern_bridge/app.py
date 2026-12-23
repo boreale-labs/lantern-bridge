@@ -34,12 +34,14 @@ from lantern_bridge.announce import Announcer
 from lantern_bridge.app_backups import BridgeAppBackups, limits_of, open_app_backups
 from lantern_bridge.compress import Compressor
 from lantern_bridge.config import Config
+from lantern_bridge.delivery import Delivery
 from lantern_bridge.downloads import Downloads
 from lantern_bridge.fleet import counter
 from lantern_bridge.history import History
 from lantern_bridge.logs import LogRing, install
 from lantern_bridge.messages import open_messages
 from lantern_bridge.metrics import render
+from lantern_bridge.outbox import Postman
 from lantern_bridge.reload import Reloadable
 from lantern_bridge.runtime import Runtime
 from lantern_bridge.sendings import Follower, stop_all
@@ -213,6 +215,15 @@ def _build(
         messages.answered = lambda user, everyone: runtime.history.event(
             "message_answered", user, "announcement" if everyone else ""
         )
+        delivery = Delivery(
+            lantern, runtime, messages, lambda: Downloads(runtime.diary, accounts) if runtime.diary.on else None
+        )
+        runtime.postman = Postman(
+            messages.outbox,
+            delivery,
+            delivery.written,
+            lambda kind, subject, detail, who: runtime.history.event(kind, subject, detail, actor=who),
+        )
     app.add_middleware(TrafficMiddleware, traffic=runtime.traffic)
     app.add_middleware(netguard.ForwardedScheme, trusted=netguard.parse_networks(config.trusted_proxies))
     app.state.admin = store
@@ -227,6 +238,8 @@ def _build(
 
     pages = Admin(config, runtime, lantern, ring, store, config_path=config_path)
     pages.reloader = shell
+    if runtime.messages is not None:
+        pages.delivery = delivery
     app.state.admin_pages = pages
     mount(app, pages)
     pages.space = own_pages.Space(pages, people, accounts)

@@ -18,6 +18,7 @@ import io
 import ipaddress
 import json
 import logging
+import math
 import os
 import platform
 import re
@@ -33,7 +34,7 @@ from functools import partial
 from importlib import resources
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response, StreamingResponse
@@ -43,7 +44,7 @@ from lantern import signatures as sig
 from lantern._base import DocumentError
 from lantern.models import AppBackup
 from lantern.server import AccountError, LanternApp
-from lantern.server.accounts import Device, User, parse_time, typed_code, utc
+from lantern.server.accounts import Device, User, parse_time, typed_code
 from lantern.server.http import ProblemError, ServerResponse
 from lantern.server.messages import StoredMessage
 from lantern.server.pairing import Limiter
@@ -64,6 +65,7 @@ from lantern_bridge import (
     effects,
     fleet,
     health,
+    outbox,
     play_time,
     releases,
     reminders,
@@ -73,7 +75,7 @@ from lantern_bridge import (
     tls,
     views,
 )
-from lantern_bridge.admin import attention, home, nav, netguard, presets, signin, words
+from lantern_bridge.admin import attention, home, nav, netguard, outgoing, presets, signin, words
 from lantern_bridge.admin.auth import ROLES, AdminStore, Session
 from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
 from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, counter, flag, marked, pick, translator
@@ -115,16 +117,19 @@ from lantern_bridge.config import (
     save,
 )
 from lantern_bridge.config import KINDS as SOURCE_KINDS
+from lantern_bridge.delivery import Delivery
 from lantern_bridge.downloads import Downloads
 from lantern_bridge.hashing import sha_instructions, workers
 from lantern_bridge.history import MAX_EVENTS, Event
 from lantern_bridge.identify import build as build_identity
 from lantern_bridge.identify import console_of
 from lantern_bridge.logs import LEVELS, LogRing
+from lantern_bridge.message_templates import PLACE
 from lantern_bridge.messages import BridgeMessages, Conversation, Desk, refusal
+from lantern_bridge.outbox import Item, OutboxError
 from lantern_bridge.rows import known_facts
 from lantern_bridge.runtime import Ignored, Runtime
-from lantern_bridge.sendings import MOST, SPANS, Sending
+from lantern_bridge.sendings import MOST, SPANS, mark_of
 from lantern_bridge.sources.certificates import Guard, Standing
 from lantern_bridge.sources.romm import Romm
 from lantern_bridge.split import classify, is_head, parts_of
@@ -137,7 +142,7 @@ log = logging.getLogger("lantern_bridge.admin")
 
 _BODY_LIMIT = 8192
 #: The forms that may bring an image for a message.
-_COMPOSER = re.compile(r"/admin/messages/(new|preview|consoles|with/[^/]+)")
+_COMPOSER = re.compile(r"/admin/messages/(new|preview|draft|consoles|outbox/erase|with/[^/]+)")
 _COOKIE = "lb_session"
 _THEME_COOKIE = "lb_theme"
 #: The account this browser last tried a message on: its operator's own, most likely.
@@ -179,6 +184,7 @@ _STATIC = {
     "jetbrains-mono.woff2": "font/woff2",
     "twemoji-flags.woff2": "font/woff2",
 }
+_NOT_THE_SAME = "The consoles are not the same any more: look at the list again, then send."
 #: What a settings page says after it saved (a fixed word in the address, never a text).
 _DONE = {
     "saved": "Saved.",
@@ -212,6 +218,14 @@ _DONE = {
     "message_sent": "Message sent.",
     "goes_on": "It goes on: see below whom it reached so far.",
     "sending_stopped": "Stopped: nobody else receives it.",
+    "scheduled": "It is planned: see below when it leaves.",
+    "stopped": "Nobody received it. It is a draft again.",
+    "too_late": "Too late: this message has left.",
+    "draft_kept": "Draft kept.",
+    "draft_erased": "Draft erased.",
+    "draft_gone": "This draft no longer exists: it was sent or erased.",
+    "template_removed": "Template removed.",
+    "templates_restored": "The first templates are back.",
     "message_settled": "Settled: this conversation no longer waits for an answer.",
     "app_backup_rights": "Right given. The devices already paired have to pair again to get it.",
     "app_backups_erased": "The app backups of this account were erased.",
@@ -266,6 +280,9 @@ _JOURNAL = (
     "account_deleted",
     "device_changed",
     "message",
+    "message_scheduled",
+    "message_stopped",
+    "message_missed",
     "message_sent",
     "message_answered",
     "sending_ended",
@@ -316,6 +333,7 @@ _FOLLOWED = (
     "/admin/sources",
     "/admin/messages",
     "/admin/messages/sent",
+    "/admin/messages/outbox",
 )
 
 
@@ -416,6 +434,7 @@ class Admin:
         self.config, self.runtime, self.lantern, self.ring, self.store = config, runtime, lantern, ring, store
         self.config_path = config_path
         self.space: Space | None = None  # the accounts' own pages, once mounted (see account/pages.py)
+        self.delivery: Delivery  # set by the application when messages are on: how they leave
         self.reloader: Any = None  # the server that swaps itself for a new one when the settings change
         self.networks = netguard.parse_networks(config.admin_allow)
         self.proxies = netguard.parse_networks(config.trusted_proxies)
@@ -620,9 +639,15 @@ class Admin:
             _n=counter(lang),
             _h=marked(lang),
             happened=lambda event: words.happened(event.kind, event.detail, tr, counter(lang)),
+            leaving=self.leaving(session, tr),
             **ctx,
         )
         return HTMLResponse(html, status_code=status, headers=_HEADERS)
+
+    def leaving(self, session: Session | None, tr: Callable[..., str]) -> list[outgoing.Row]:
+        """What this operator just sent and can still stop: every page says so."""
+        store = self.runtime.messages
+        return outgoing.rows(store.outbox.held(session.name), tr) if session is not None and store is not None else []
 
     def home(self, request: Request, status: str) -> HTMLResponse:
         """The page at the root, for a person who opens the bridge's address in a browser: no figure, no version,
@@ -758,8 +783,10 @@ class Admin:
         busy = sum(1 for j in jobs if j.state in ("queued", "running"))
         put("tasks", failed or busy, "bad" if failed else "info")
         put("messages", runtime.messages.waiting() if runtime.messages is not None else 0, "wait")
+        put("messages-outbox", len(runtime.messages.outbox.missed()) if runtime.messages is not None else 0, "wait")
         # Only the pages the role may open carry a dot
-        return {k: v for k, v in found.items() if may(role, "GET", "/admin/" if k == "overview" else f"/admin/{k}")}
+        where = {"overview": "", "messages-outbox": "messages/outbox"}
+        return {k: v for k, v in found.items() if may(role, "GET", f"/admin/{where.get(k, k)}")}
 
     def report(self, full: bool = False) -> str:
         """The bridge's state as text to paste in a support request. Without `full` it holds no password, no
@@ -1337,6 +1364,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         problem = admin.store.remove(name)
         if problem is not None:
             return operators_page(request, session, 400, error=admin.tr(request)(problem))
+        if admin.runtime.messages is not None:
+            admin.runtime.messages.outbox.forget_operator(name)
         log.info("operator %s removed", name)
         admin.runtime.history.event("operator_removed", name, actor=session.name)
         return redirect("/operators?m=operator_removed", request)
@@ -3787,7 +3816,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             "form": form or {},
             "offered": lantern.message_parts,
             "size": lantern.message_limits.size,
-            "client_id": secrets.token_urlsafe(18),
+            "client_id": (form or {}).get("client_id") or secrets.token_urlsafe(18),
             "words": composer,
             "buttons": lambda m: composer.shown_actions(m.get("actions") or (), t, shelf),
             "answers": lambda m: composer.answers_of(lantern, m["id"], m.get("actions") or ()),
@@ -3798,9 +3827,18 @@ def mount(app: FastAPI, admin: Admin) -> None:
         size = admin.lantern.message_limits.size
         look = composer.look(fields, admin.lantern.message_parts, admin.shelf(), size)
         named = fields.get("user", "") if fields.get("to") == "one" else None
+        unsaid: list[composer.Check] = []
         if named is not None and named not in users():
-            unsaid = composer.Check("todo", "Choose who receives it.", field="user")
-            look = dataclasses.replace(look, checks=(unsaid, *(c for c in look.checks if c.level != "ok")))
+            unsaid.append(composer.Check("todo", "Choose who receives it.", field="user"))
+        try:
+            outgoing.moment(fields, datetime.now(UTC))
+        except composer.ComposeError as error:
+            unsaid.append(composer.Check("todo", str(error), field=error.field))
+        if unsaid:
+            look = dataclasses.replace(look, checks=(*unsaid, *(c for c in look.checks if c.level != "ok")))
+        if places := PLACE.findall(f"{fields.get('title', '')}\n{fields.get('body', '')}"):
+            told = composer.Check("warn", "Still to fill in: {name}", name=", ".join(dict.fromkeys(places)))
+            look = dataclasses.replace(look, checks=(*look.checks, told))
         people = [u for u in users().values() if named in (None, u.name)] if fields.get("to") != "consoles" else []
         return {
             "look": look,
@@ -3876,17 +3914,23 @@ def mount(app: FastAPI, admin: Admin) -> None:
         wrong: composer.ComposeError | None = None,
         *,
         tried: str = "",
+        said: str = "",
         **more: Any,
     ) -> Response:
-        """The editor. `form`: what was typed, given back: with what is `wrong`, or once the message was sent to the
-        account `tried` alone. `more`: what the writing to consoles chosen adds to it."""
+        """The editor. `form`: a draft, or what was typed, given back: with what is `wrong`, with what was `said` of
+        it, or once the message was sent to the account `tried` alone. `more`: what the writing to consoles chosen adds
+        to it."""
         t, given = admin.tr(request), form or {}
         faults: dict[str, str] = {}
         if wrong is not None:
             looked = composer.look(given, admin.lantern.message_parts, admin.shelf(), admin.lantern.message_limits.size)
             faults = {c.field: t(c.text) for c in reversed(looked.checks) if c.level == "todo"}
+            faults = faults if wrong.field not in ("try_on", "template_name") else {}
             faults[wrong.field] = t(str(wrong))
-        everyone = users()
+        if tried:
+            said = t("Sent to {name} alone. Look at it there, then send it.", name=tried)
+        done = _DONE.get(request.query_params.get("m", ""))
+        store, everyone = admin.runtime.messages, users()
         return admin.page(
             request,
             "message_new.html",
@@ -3894,7 +3938,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             status=status,
             active="messages",
             **{
-                "on": admin.runtime.messages is not None,
+                "on": store is not None,
                 "to": "everyone",
                 "chooses": chooses(),
                 "names": sorted(everyone, key=str.lower),
@@ -3902,10 +3946,17 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "trials": trial_accounts(),
                 "trial": tried or trial_of(request, session),
                 "days": admin.config.messages.days,
-                "given": form is not None and "body" in given,
+                "given": wrong is not None or bool(said),
+                "keeps": store is not None and store.outbox.usable,
+                "held": math.ceil(outbox.HOLD),
+                "when": outgoing.shown_when(given),
+                "zone": words.zone(time.time()),
+                "templates": store.templates.every(t) if store is not None else [],
+                "drafts": len(store.outbox.drafts(session.name)) if store is not None and not given else 0,
+                "blank": not outbox.something(given),
                 "faults": faults,
                 "blocks": composer.read_blocks(composer.typed_text(given)),
-                "message": t("Sent to {name} alone. Look at it there, then send it.", name=tried) if tried else None,
+                "message": said or (t(done) if done else None),
                 "error": t(str(wrong)) if wrong is not None else None,
                 **composing(request, form),
                 **looking(given),
@@ -3935,25 +3986,17 @@ def mount(app: FastAPI, admin: Admin) -> None:
         wrong: composer.ComposeError | None = None,
         form: dict[str, str] | None = None,
         tried: str = "",
+        said: str = "",
     ) -> Response:
         """Whom to write to, then, `writing`, the message. `problem`: why a filter cannot be added; the rest is the
         editor's (`writing_page`)."""
-        records, now, t = admin.lantern.telemetry, datetime.now(UTC), admin.tr(request)
+        records, now = admin.lantern.telemetry, datetime.now(UTC)
         if records is None or not chooses():
             return admin.page(request, "messages_consoles.html", session, status=status, active="messages", on=False)
         shelf = telemetry.Shelf(admin.runtime.projection)
-        said, held = echoes(aim)
+        every, held = echoes(aim)
         found = targeting.pick(records, readers(), aim, now, shelf=shelf, downloads=shared_downloads(), echoes=held)
         arrivals = Arrivals(admin.runtime.history, admin.runtime.projection)
-        q = request.query_params
-        sent, asked = (q.get(k, "") for k in ("sent", "of"))
-        note = None
-        if re.fullmatch(r"[0-9]{1,6}", sent) and re.fullmatch(r"[0-9]{1,6}", asked):
-            note = t("Sent. Accounts that received it: {count}.", count=sent)
-            if sent != asked:
-                note += " " + t(
-                    "Left out, because they stopped being chosen meanwhile: {count}.", count=int(asked) - int(sent)
-                )
         store, others = admin.runtime.messages, {u.sheet.user for u in found.fleet} & readers()
         may = targeting.may_go_on(aim.rule) and store is not None and store.sendings.usable
         context: dict[str, Any] = {
@@ -3964,8 +4007,6 @@ def mount(app: FastAPI, admin: Admin) -> None:
             "choices": fleet.choices(aim.rule, found.fleet, shelf, arrivals),
         }
         if writing and (found.chosen or may):
-            if form and form.get("client_id"):  # a sending cut half-way goes on, and nobody gets it twice
-                context["client_id"] = form["client_id"]
             return writing_page(
                 request,
                 session,
@@ -3973,13 +4014,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 status,
                 wrong,
                 tried=tried,
+                said=said,
                 to="consoles",
                 spans=[(days, (now + timedelta(days=days)).date()) for days in SPANS],
                 others=len(others - set(found.users)),
                 full=store is not None and len(store.sendings.going_on()) >= MOST,
                 most=MOST,
                 rule=dumps(aim.rule) if aim.rule is not None else "",
-                drawn=utc(now),
                 **context,
             )
         return admin.page(
@@ -3993,10 +4034,10 @@ def mount(app: FastAPI, admin: Admin) -> None:
             counted=len(found.fleet),
             ages=targeting.AGES,
             echoes=held,
-            recent=[(g[0].id, views.first_words(g[0]), g[0].created) for g in said[: views.PER_PAGE]],
+            recent=[(g[0].id, views.first_words(g[0]), g[0].created) for g in every[: views.PER_PAGE]],
             seeing=admin.config.messages.views,
             problem=problem,
-            message=note,
+            message=None,
             error=admin.tr(request)(str(wrong)) if wrong is not None else None,
             **context,
         )
@@ -4026,6 +4067,16 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if store is None or user is None:
             return Response("No such conversation.", 404, headers=_HEADERS)
         done = _DONE.get(request.query_params.get("m", ""))
+        # what this operator began for them: a text alone goes on in the box, the rest in the editor
+        begun = [d for d in store.outbox.drafts(session.name) if d.to == "one" and d.fields.get("user") == name]
+        short = next((d for d in begun if outgoing.plain(d.fields)), None)
+        others = [
+            (d.id, outgoing.headline(d.fields) or admin.tr(request)("No text yet"), d.changed)
+            for d in begun
+            if d is not short
+        ]
+        if form is None and short is not None:
+            form = form_of(store, short)
         return admin.page(
             request,
             "conversation.html",
@@ -4040,7 +4091,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             state=seen_by(store, name),
             hidden=targeting.unnamed(admin.lantern.telemetry, store.every(name), store.targets(name)),
             blocks=composer.read_blocks(composer.typed_text(form or {})),
-            given=form is not None,
+            given=error is not None,
+            others=others,
             **composing(request, form),
             message=admin.tr(request)(done) if done else None,
             error=error,
@@ -4071,7 +4123,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 **composer.compose(fields, admin.lantern.message_parts, admin.shelf()),
                 user=user,
                 everyone=user is None,
-                client_id=fields.get("client_id") or None,
+                client_id=(fields.get("client_id") if not trial else None) or None,
             )
         except composer.ComposeError as error:
             return error
@@ -4080,6 +4132,247 @@ def mount(app: FastAPI, admin: Admin) -> None:
         detail = "a trial" if trial else "" if user else "to everyone"
         admin.runtime.history.event("message_sent", user or "", detail, actor=session.name)
         return None
+
+    # -- what has not left yet: the drafts, the seconds to cancel, the time chosen (outbox.py, outgoing.py) --------
+
+    def form_of(store: BridgeMessages, item: Item) -> dict[str, str]:
+        """The form of what is kept, its image given to the messages' store again: that one erases what none shows."""
+        fields = {k: v for k, v in item.fields.items() if k != "image"}
+        with contextlib.suppress(ProblemError):
+            if (image := store.outbox.image(item.id)) is not None:
+                fields["image"] = admin.lantern.keep_message_image(image)
+        return {**fields, "client_id": item.id, "revision": str(item.revision)}
+
+    def keep(session: Session, fields: dict[str, str], *, checked: bool = True) -> int:
+        """Keeps a form as a draft and gives its revision. `checked`: only over the revision the page knows."""
+        store, ident, held = admin.runtime.messages, fields.get("client_id", ""), fields.get("revision", "")
+        if store is None:
+            raise OutboxError("Messages are off.")
+        composer.keep_image(admin.lantern, fields)
+        revision = int(held) if re.fullmatch(r"[0-9]{1,9}", held) else 0
+        if checked and not revision and admin.delivery.written(Item(ident, session.name, fields)):
+            raise OutboxError("This message was sent already.")
+        if fields.get("image_waits") and (before := store.outbox.get(ident)) is not None:
+            fields["image"] = before.fields.get("image", "")  # the page went before it knew whether its image arrived
+        name = fields.get("image", "")
+        image = (store.image_data(name) or store.outbox.image(ident)) if name else None
+        turn = fields.get("turn", "")
+        page = (fields.get("page", "")[:40], int(turn)) if re.fullmatch(r"[0-9]{1,9}", turn) else ("", 0)
+        return store.outbox.save(ident, session.name, fields, image, revision if checked else None, page)
+
+    def dispatch(session: Session, fields: dict[str, str], approved: frozenset[str] | None = None) -> str:
+        """Sends what a form holds, in a few seconds or at the time it asks, and gives where the page goes then. The
+        same form again changes nothing. `approved`: the marks of the accounts the page showed. ComposeError: what is
+        wrong."""
+        store, now = admin.runtime.messages, datetime.now(UTC)
+        if store is None:
+            raise composer.ComposeError("Messages are off.")
+        at = outgoing.moment(fields, now)
+        composer.keep_image(admin.lantern, fields)
+        admin.delivery.compose(fields)
+        box, ident = store.outbox, fields.setdefault("client_id", secrets.token_urlsafe(18))
+        one = Item(ident, session.name, outbox.kept_fields(fields), approved=approved)
+        user, direct = one.fields.get("user", "") if one.to == "one" else "", False
+        try:
+            before = box.get(ident)
+            if before is not None and before.waits:
+                if before.fields != one.fields:
+                    raise OutboxError("This message waits to leave: stop it before you change it.")
+            elif before is None and admin.delivery.written(one):
+                direct = True
+            elif at is None and (outbox.HOLD <= 0 or not box.usable):
+                direct = True
+                detail = admin.delivery(one, now.timestamp())
+                with contextlib.suppress(OutboxError):
+                    box.erase(ident, session.name)
+                admin.runtime.history.event("message_sent", user, detail, actor=session.name)
+            else:
+                keep(session, fields, checked=False)
+                box.leave(ident, at or time.time() + outbox.HOLD, held=at is None, approved=approved)
+                if at is not None:
+                    to = {"one": "", "everyone": "to everyone, "}.get(one.to, "to consoles chosen by telemetry, ")
+                    detail = f"{to}for {datetime.fromtimestamp(at, UTC):%Y-%m-%d %H:%M} UTC"
+                    admin.runtime.history.event("message_scheduled", user, detail, actor=session.name)
+        except OutboxError as error:
+            raise composer.ComposeError(str(error)) from error
+        if at is not None:
+            return "/messages/outbox?m=scheduled"
+        said = f"?m={'goes_on' if fields.get('go_on') else 'message_sent'}" if direct else ""
+        return (f"/messages/with/{user}" if user else "/messages/sent") + said
+
+    def aside(
+        request: Request, session: Session, fields: dict[str, str], again: Callable[..., Response]
+    ) -> Response | None:
+        """The buttons of the editor that send nothing to others; None for the one that does."""
+        store = admin.runtime.messages
+        opened, kept = fields.pop("open", ""), fields.pop("keep", "")
+        as_template, trying = fields.pop("as_template", ""), fields.pop("try", "")
+        fields.setdefault("client_id", secrets.token_urlsafe(18))
+        try:
+            if opened or kept:  # `open`: an answer begun in a conversation goes on in the editor
+                if not outbox.something(fields):
+                    if opened:
+                        return redirect(f"/messages/new?{urlencode({'to': fields.get('user', '')})}", request)
+                    raise composer.ComposeError("Write a title or a text first.", "body")
+                keep(session, fields)
+                return redirect(
+                    f"/messages/new?draft={fields['client_id']}" + ("" if opened else "&m=draft_kept"), request
+                )
+            if as_template and store is not None:
+                composer.keep_image(admin.lantern, fields)
+                if not outbox.something(fields):
+                    raise composer.ComposeError("Write a title or a text first.", "body")
+                name = " ".join(fields.pop("template_name", "").split())
+                if (problem := store.templates.keep(name, fields, admin.tr(request))) is not None:
+                    raise composer.ComposeError(problem, "template_name")
+                return again(form=fields, said=admin.tr(request)("Kept as a template: {name}", name=name))
+        except (composer.ComposeError, OutboxError) as error:
+            wrong = error if isinstance(error, composer.ComposeError) else composer.ComposeError(str(error))
+            return again(form=fields, status=400, wrong=wrong)
+        return try_message(request, session, fields, again) if trying else None
+
+    @router.post("/messages/draft")
+    async def messages_draft(request: Request) -> Response:
+        """What is being written, kept as one types: its new revision, and the name of its image."""
+        session, fields, refused = await authed(request)
+        store = admin.runtime.messages
+        if refused is not None or session is None or store is None:
+            return refused or Response(status_code=404, headers=_HEADERS)
+        status, said = 200, dict[str, Any](revision=0, image="")
+        try:
+            if outbox.something(fields) or fields.get("image_data"):
+                said["revision"] = keep(session, fields)
+                said["image"] = fields.get("image", "")
+            else:  # all of it was erased: there is nothing to keep
+                store.outbox.erase(fields.get("client_id", ""), session.name)
+        except (OutboxError, composer.ComposeError) as error:
+            status, said = 409, {"error": admin.tr(request)(str(error))}
+        return Response(json.dumps(said), status, media_type="application/json", headers=_HEADERS)
+
+    @router.get("/messages/outbox")
+    async def messages_outbox(request: Request) -> Response:
+        """The drafts of the operator, and what waits or did not leave, whoever wrote it."""
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        store, t, q = admin.runtime.messages, admin.tr(request), request.query_params
+        done, fragment = _DONE.get(q.get("m", "")), bool(q.get("fragment"))
+        box = store.outbox if store is not None else None
+        items = [*box.missed(), *box.waiting(), *box.drafts(session.name)] if box is not None else []
+        late = q.get("m") == "too_late"
+        return admin.page(
+            request,
+            "_outbox.html" if fragment else "outbox.html",
+            session,
+            active="messages-outbox",
+            on=store is not None,
+            usable=box is not None and box.usable,
+            list=outgoing.listing(outgoing.rows(items, t), q, t),
+            templates=store.templates.every(t) if store is not None else [],
+            changed=store.templates.changed if store is not None else False,
+            days=admin.config.messages.days,
+            message=t(done) if done and not late else None,
+            error=t(done) if done and late else None,
+        )
+
+    @router.get("/messages/leaving")
+    async def messages_leaving(request: Request) -> Response:
+        """What the operator just sent: whether it still waits (``held``) or did not leave (``missed``)."""
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return Response(status_code=401, headers=_HEADERS)
+        box = admin.runtime.messages.outbox if admin.runtime.messages is not None else None
+        found = {
+            "held": [one.id for one in box.held(session.name)] if box is not None else [],
+            "missed": [one.id for one in box.missed()] if box is not None else [],
+        }
+        return Response(json.dumps(found), media_type="application/json", headers=_HEADERS)
+
+    @router.get("/messages/outbox/{ident}")
+    async def messages_waiting(ident: str, request: Request) -> Response:
+        """A message that waits, or that did not leave, as it was written."""
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        store, t = admin.runtime.messages, admin.tr(request)
+        one = store.outbox.get(ident) if store is not None else None
+        if store is None or one is None:
+            return redirect("/messages/outbox?m=draft_gone", request)
+        if one.leaves is None:
+            return redirect(f"/messages/new?draft={ident}", request)
+        form = form_of(store, one)
+        now = datetime.now(UTC)
+        view = targeting.read_aim(one.fields, now.date()) if one.to == "consoles" else None
+        return admin.page(
+            request,
+            "outbox_message.html",
+            session,
+            active="messages-outbox",
+            row=outgoing.rows([one], t)[0],
+            view=view,
+            why=t(one.missed),
+            **composing(request, form),
+            **looking(form | {"leaves": ""}),
+        )
+
+    @router.post("/messages/outbox/stop")
+    async def messages_unsend(request: Request) -> Response:
+        """It does not leave: a draft again, of the operator who stopped it."""
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        store, ident = admin.runtime.messages, fields.get("id", "")
+        one = store.outbox.get(ident) if store is not None else None
+        if store is None or one is None or (one.leaves is not None and not store.outbox.stop(ident, session.name)):
+            return redirect("/messages/outbox?m=too_late", request)
+        if one.waits and not one.held:
+            user = one.fields.get("user", "") if one.to == "one" else ""
+            admin.runtime.history.event("message_stopped", user, actor=session.name)
+        return redirect(f"/messages/new?draft={ident}" + ("&m=stopped" if one.waits else ""), request)
+
+    @router.post("/messages/outbox/send")
+    async def messages_send_now(request: Request) -> Response:
+        """What waits for its time, or did not leave, leaves now: with the same seconds to cancel it."""
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        store, ident = admin.runtime.messages, fields.get("id", "")
+        one = store.outbox.get(ident) if store is not None else None
+        if one is not None and one.held:  # pressed twice
+            return redirect("/messages/outbox", request)
+        at = time.time() + max(0.0, outbox.HOLD)
+        if store is None or one is None or one.leaves is None:
+            return redirect("/messages/outbox?m=too_late", request)
+        if not store.outbox.leave(ident, at, held=True, owner=session.name):
+            return redirect("/messages/outbox?m=too_late", request)
+        return redirect("/messages/outbox", request)
+
+    @router.post("/messages/outbox/erase")
+    async def messages_erase(request: Request) -> Response:
+        """A draft of the operator, or a message that did not leave. The editor sends its whole form."""
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        store, ident = admin.runtime.messages, fields.get("id") or fields.get("client_id", "")
+        with contextlib.suppress(OutboxError):
+            if store is not None:
+                store.outbox.erase(ident, session.name)
+        return redirect("/messages/outbox?m=draft_erased", request)
+
+    @router.post("/messages/templates")
+    async def messages_templates(request: Request) -> Response:
+        """Removes a template (``remove``), or puts back those the bridge comes with."""
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        store, key = admin.runtime.messages, fields.get("remove", "")
+        problem = None
+        if store is not None:
+            problem = store.templates.remove(key) if key else store.templates.restore()
+        if problem is not None:
+            log.warning("the templates of messages were not changed")
+        said = "" if problem else "?m=template_removed" if key else "?m=templates_restored"
+        return redirect(f"/messages/outbox{said}#templates", request)
 
     @router.get("/messages")
     async def messages_get(request: Request) -> Response:
@@ -4090,12 +4383,31 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     @router.get("/messages/new")
     async def message_new(request: Request) -> Response:
-        """The editor, for everyone, or for the account `to`."""
+        """The editor, for everyone or for the account `to`: blank, from a `template`, or on a `draft`."""
         session, _, refused = await authed(request)
         if refused is not None or session is None:
             return refused or redirect("/login", request)
-        name = request.query_params.get("to", "")
-        return writing_page(request, session, {"to": "one", "user": name} if name in users() else None)
+        store, q = admin.runtime.messages, request.query_params
+        if store is not None and (ident := q.get("draft", "")):
+            one = store.outbox.get(ident)
+            if one is None or (one.leaves is None and one.owner != session.name):
+                return redirect("/messages/outbox?m=draft_gone", request)
+            if one.leaves is not None:
+                return redirect(f"/messages/outbox/{ident}", request)
+            if one.to == "consoles":
+                aim = dataclasses.replace(targeting.read_aim(one.fields, datetime.now(UTC).date()), draft=ident)
+                said = f"&m={done}" if (done := q.get("m", "")) in _DONE else ""
+                return redirect(f"/messages/consoles{aim.query()}&step=write{said}", request)
+            return writing_page(request, session, form_of(store, one))
+        name = q.get("to", "")
+        person = {"to": "one", "user": name} if name in users() else {}
+        return writing_page(request, session, started(request) | person)
+
+    def started(request: Request) -> dict[str, str]:
+        """What the `template` of the address begins a message with."""
+        store, key = admin.runtime.messages, request.query_params.get("template", "")
+        found = store.templates.get(key, admin.tr(request)) if store is not None and key else None
+        return dict(found.fields) if found is not None else {}
 
     @router.post("/messages/new")
     async def message_write(request: Request) -> Response:
@@ -4104,19 +4416,17 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return refused or redirect("/login", request)
         if admin.runtime.messages is None:
             return writing_page(request, session, status=409)
-        if fields.pop("open", ""):  # an answer begun in a conversation goes on here
-            return writing_page(request, session, fields)
-        if fields.pop("try", ""):
-            return try_message(request, session, fields, partial(writing_page, request, session))
-        user = fields.get("user", "") if fields.get("to") == "one" else None
-        wrong: composer.ComposeError | None
-        if user is not None and user not in users():
-            wrong = composer.ComposeError("Choose who receives it.", "user")
-        else:
-            wrong = send(session, fields, user)
-        if wrong is not None:
-            return writing_page(request, session, fields, 400, wrong)
-        return redirect(f"/messages/with/{user}?m=message_sent" if user else "/messages/sent?m=message_sent", request)
+        answer = aside(request, session, fields, partial(writing_page, request, session))
+        if answer is not None:
+            return answer
+        try:
+            if fields.get("to") == "one" and fields.get("user", "") not in users():
+                raise composer.ComposeError("Choose who receives it.", "user")
+            if fields.get("to") != "one":  # a person chosen, then everyone
+                fields.pop("user", None)
+            return redirect(dispatch(session, fields), request)
+        except composer.ComposeError as error:
+            return writing_page(request, session, fields, 400, error)
 
     def try_message(
         request: Request, session: Session, fields: dict[str, str], again: Callable[..., Response]
@@ -4130,7 +4440,6 @@ def mount(app: FastAPI, admin: Admin) -> None:
             wrong = composer.ComposeError("Choose your account in the list.", "try_on")
         if wrong is not None:
             return again(form=fields, status=400, wrong=wrong)
-        fields.pop("client_id", "")
         response = again(form=fields, tried=name)
         response.set_cookie(
             _TRIAL_COOKIE,
@@ -4224,7 +4533,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 return redirect("/messages/consoles" + aim.query(rule=rule), request)
             except RuleError as error:
                 problem = refused_filter(error)
-        return consoles_page(request, session, aim, writing=asked.get("step") == "write", problem=problem)
+        writing, store, form = asked.get("step") == "write", admin.runtime.messages, None
+        one = store.outbox.get(aim.draft) if store is not None and aim.draft else None
+        if store is not None and one is not None and one.leaves is None and one.owner == session.name:
+            form = form_of(store, one) if writing else None
+        elif aim.draft:  # sent or erased since
+            aim = dataclasses.replace(aim, draft="")
+        return consoles_page(request, session, aim, writing=writing, problem=problem, form=form or started(request))
 
     @router.post("/messages/consoles")
     async def messages_to_consoles(request: Request) -> Response:
@@ -4234,79 +4549,30 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if refused is not None or session is None:
             return refused or redirect("/login", request)
         now, records, store = datetime.now(UTC), admin.lantern.telemetry, admin.runtime.messages
-        aim, go_on = targeting.read_aim(fields, now.date()), bool(fields.pop("go_on", ""))
+        aim, go_on = targeting.read_aim(fields, now.date()), bool(fields.get("go_on"))
         if records is None or store is None or not chooses():
             return consoles_page(request, session, aim, status=409)
-
-        def again(status: int, error: str, field: str = "") -> Response:
-            wrong = composer.ComposeError(error, field)
-            return consoles_page(request, session, aim, writing=True, status=status, wrong=wrong, form=fields)
-
-        if fields.pop("try", ""):
-            return try_message(request, session, fields, partial(consoles_page, request, session, aim, writing=True))
-
+        if store.outbox.get(ident := fields.get("client_id", "")) is not None:
+            aim = dataclasses.replace(aim, draft=ident)
+        answer = aside(request, session, fields, partial(consoles_page, request, session, aim, writing=True))
+        if answer is not None:
+            return answer
+        status, approved = 409, None
         try:
-            composer.keep_image(admin.lantern, fields)
-            draft = composer.compose(fields, admin.lantern.message_parts, admin.shelf())
-            shelf = telemetry.Shelf(admin.runtime.projection)
-            found = targeting.pick(
-                records, readers(), aim, now, shelf=shelf, downloads=shared_downloads(), echoes=echoes(aim)[1]
-            )
-            if aim.odd or aim.rule is None or fields.get("mark") != found.mark or not (found.chosen or go_on):
-                return again(409, "The consoles are not the same any more: look at the list again, then send.")
-            until = None
+            if aim.odd or aim.rule is None:
+                raise composer.ComposeError(_NOT_THE_SAME)
+            waits = (one := store.outbox.get(ident)) is not None and one.waits
+            if fields.get("leaves") != "later" and not waits:
+                found = admin.delivery.chosen(aim, now)
+                if fields.get("mark") != found.mark or not (found.chosen or go_on):
+                    raise composer.ComposeError(_NOT_THE_SAME)
+                approved = frozenset(mark_of(ident, name) for name in found.users)
+            status = 400
             if go_on:
-                if fields.get("follow", "") not in map(str, SPANS):
-                    raise composer.ComposeError("Choose a duration from the list.", "follow")
-                if not targeting.may_go_on(aim.rule) or not store.sendings.usable:
-                    return again(409, "This message cannot go on to those that come later.")
-                until = utc(now + timedelta(days=int(fields["follow"])))
-            draft.pop("expires", None)
-            ident, days = fields.get("client_id") or secrets.token_urlsafe(18), fields.get("days", "")
-            one = Sending(ident, utc(now), aim.rule, aim.age, until, None, session.name, days, draft)
-            sent = send_to_chosen(store, fields, one, found, now)
+                admin.delivery.goes_on(aim, fields, ident)
+            return redirect(dispatch(session, fields, approved), request)
         except composer.ComposeError as error:
-            return again(400, str(error), error.field)
-        except ProblemError as error:
-            return again(400, refusal(error))
-        detail = f"to consoles chosen by telemetry, accounts: {len(sent)}"
-        if until is not None:
-            detail += f", then to those that come later, until {until[:10]}"
-        admin.runtime.history.event("message_sent", "", detail, actor=session.name)
-        if until is not None:
-            return redirect("/messages/sent?m=goes_on", request)
-        return redirect(f"/messages/consoles?sent={len(sent)}&of={len(found.users)}", request)
-
-    def send_to_chosen(
-        store: BridgeMessages,
-        fields: dict[str, str],
-        one: Sending,
-        found: targeting.Pick,
-        now: datetime,
-    ) -> list[StoredMessage]:
-        """Writes to the consoles found, and keeps what the sending needs later (sendings.py). ProblemError and
-        ComposeError as the form is told."""
-        sendings, ident, draft = store.sendings, one.id, dict(one.draft)
-        goes_on, image = one.until is not None, draft.get("image")
-        with sendings.lock:
-            before = next((s for s in sendings.every() if s.id == ident), None)
-            if goes_on:
-                targeting.check(admin.lantern, ident, draft["body"])
-                if before is not None and dict(before.draft) != draft:
-                    raise ProblemError(409, "conflict", "This form was another sending's.")
-                if before is None and len(sendings.going_on()) >= MOST:
-                    raise composer.ComposeError("Too many messages go on already: stop one first.")
-            if before is None and (goes_on or effects.measurable(one.rule)):
-                sendings.keep(one, store.image_data(image) if image and goes_on else None)
-            draft["expires"] = targeting.until(fields.get("days", ""), fields.get("drawn", ""), now)
-            try:
-                sent = admin.lantern.write_to_consoles(draft.pop("body"), found.entries, client_id=ident, **draft)
-            except ProblemError:
-                if before is None and not store.sendings.marks(ident):
-                    sendings.drop(ident)
-                raise
-            sendings.wrote(ident, [m.client_id for m in sent])
-        return sent
+            return consoles_page(request, session, aim, writing=True, status=status, wrong=error, form=fields)
 
     @router.post("/messages/sent/stop")
     async def messages_stop(request: Request) -> Response:
@@ -4773,6 +5039,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return conversation_page(
                 request, session, account, status=400, error=admin.tr(request)(str(wrong)), form=fields
             )
+        with contextlib.suppress(OutboxError):
+            admin.runtime.messages.outbox.erase(fields.get("client_id", ""), session.name)
         return redirect(f"/messages/with/{account}?m=message_sent", request)
 
     @router.post("/messages/with/{account}/settle")

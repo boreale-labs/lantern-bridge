@@ -1,5 +1,5 @@
 // The editor of messages (templates/message_new.html, conversation.html). The text is written as it will look, the
-// bridge draws what a console shows of it, and what is written stays in this browser until it is sent.
+// bridge draws what a console shows of it, and keeps what is written as a draft until it is sent.
 // Without this script the forms still send all but an image: the text area takes three marks.
 (() => {
   const mac = /Mac|iP(hone|ad|od)/.test(navigator.platform);
@@ -391,52 +391,83 @@
     return { box, fill, html: () => html(blocks()) };
   };
 
-  // -- what is written stays in this browser: under the operator's name, erased once sent and at sign-out (app.js) ----
-  const SCHEMA = 1;
-  const drafts = (form) => {
-    const key = `lb-draft:${form.dataset.who}:${form.dataset.draft}`;
-    const kept = () => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
-    const newer = () => { const found = kept(); return !!found && found.schema > SCHEMA; };
+  // -- what is written is a draft the bridge keeps (outbox.py): saved as one types, one save at a time ----------------
+  // A save says which revision it changes, so that a draft open in two windows is never written over by the older one,
+  // and which page it is of and its number there: it may follow one whose answer never came back.
+  const drafts = (form, { state, address = () => {} }) => {
+    const { client_id: ident, revision } = form.elements, data = form.elements.image_data;
+    const page = [...crypto.getRandomValues(new Uint32Array(3))].map((n) => n.toString(36)).join("");
+    let dirty = false, busy = null, stopped = false, again = 0, turn = 0;
+    const body = () => {
+      const fields = new URLSearchParams();
+      for (const [name, value] of new FormData(form)) if (typeof value === "string" && !/^(image_data|try_on|template_name|mark)$/.test(name)) fields.append(name, value);
+      if (data && data.value) fields.set("image_data", data.value);
+      fields.set("page", page);
+      fields.set("turn", String(turn += 1));
+      return fields;
+    };
+    const say = (text) => { if (state && state.textContent !== text) state.textContent = text; };
+    const save = async () => {
+      if (stopped || busy || !dirty || form.dataset.leaving) return busy;
+      clearTimeout(again);
+      again = 0;
+      dirty = false;
+      const fields = body(), image = fields.get("image_data") || "";
+      const ask = async () => {
+        const answer = await fetch("/admin/messages/draft", { method: "POST", credentials: "same-origin", body: fields }).catch(() => null);
+        const out = answer && (answer.redirected || answer.status === 401 || answer.status === 403);
+        const told = answer && !out ? await answer.json().catch(() => null) : null;
+        if (told && told.error) { stopped = true; say(told.error); return; } // sent, erased or changed elsewhere: it is not written over
+        if (!told) { dirty = true; say(out ? form.dataset.signedOut : form.dataset.notKept); again = setTimeout(save, 8000); return; }
+        revision.value = told.revision;
+        if (image && data.value === image) { form.elements.image.value = told.image; data.value = ""; } // the bridge has it now
+        say(told.revision ? form.dataset.kept : "");
+        address(told.revision ? ident.value : "");
+      };
+      busy = ask();
+      await busy;
+      busy = null;
+      if (dirty && !again) save();
+      return null;
+    };
+    const soon = wait(700, save);
+    addEventListener("online", save);
+    // the page goes: what was typed a moment ago is sent along, short enough for the browser to carry it
+    addEventListener("pagehide", () => {
+      if (stopped || !(dirty || busy) || form.dataset.leaving) return;
+      const fields = body();
+      if (fields.has("image_data")) { fields.delete("image_data"); fields.set("image_waits", "1"); }
+      if (fields.toString().length < 60000) fetch("/admin/messages/draft", { method: "POST", credentials: "same-origin", body: fields, keepalive: true }).catch(() => {});
+      dirty = false;
+    });
+    addEventListener("beforeunload", (e) => { if (!form.dataset.leaving && dirty && again) e.preventDefault(); }); // only when it could not be kept
     return {
-      get: () => { const found = kept(); return found && found.schema === SCHEMA ? found : null; },
-      set: (what) => {
-        if (newer()) return false;
-        for (const whole of [{ schema: SCHEMA, ...what }, { schema: SCHEMA, ...what, image: "" }]) { // a full browser keeps the words at least
-          try { localStorage.setItem(key, JSON.stringify(whole)); return whole.image === what.image; } catch { /* no room */ }
-        }
-        return false;
-      },
-      drop: () => localStorage.removeItem(key),
-      sent: () => sessionStorage.setItem("lb-sent", key),
+      changed: () => { dirty = true; soon(); },
+      now: async () => { while (busy) await busy; if (dirty) await save(); }, // before the form goes
+      kept: () => Number(revision.value) > 0,
     };
   };
-  sessionStorage.getItem("lb-sent") && document.querySelector("[data-given]") && sessionStorage.removeItem("lb-sent"); // it was refused
 
   // -- an answer in a conversation: the text alone --------------------------------------------------------------------
   const reply = document.querySelector("[data-reply]");
   if (reply) {
-    const editor = reply.querySelector("[data-rich]"), draft = drafts(reply), area = reply.elements.body;
+    const editor = reply.querySelector("[data-rich]"), area = reply.elements.body;
     const text = editor ? rich(editor, reply) : null;
-    const found = draft.get();
-    if (found && !("given" in reply.dataset)) { if (text) text.fill(found.html || ""); else area.value = found.fields.body || ""; }
-    const keep = () => {
-      const before = draft.get() || { fields: {}, image: "" };
-      if (!area.value.trim() && !before.image && !before.fields.title) return draft.drop();
-      draft.set({ ...before, fields: { ...before.fields, body: area.value }, html: text ? text.html() : "" });
-    };
-    reply.addEventListener("input", wait(300, keep));
-    addEventListener("pagehide", () => { if (!reply.dataset.leaving) keep(); });
+    const draft = drafts(reply, { state: reply.querySelector("[data-state]") });
+    reply.addEventListener("input", draft.changed);
+    if ("given" in reply.dataset) draft.changed();
     reply.addEventListener("submit", (e) => {
-      if (e.submitter && e.submitter.name === "open") {
-        keep(); // the editor finds the whole of it, with what it already had
-        e.preventDefault();
-        location.assign(`/admin/messages/new?to=${encodeURIComponent(reply.elements.user.value)}`);
-      } else if (!area.value.trim()) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        (text ? text.box : area).focus();
-      } else { reply.dataset.leaving = "1"; draft.sent(); }
+      const opens = e.submitter && e.submitter.name === "open";
+      if (area.value.trim() && !opens) { reply.dataset.leaving = "1"; return; }
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (opens) { // the editor goes on with the draft
+        draft.now().then(() => location.assign(`/admin/messages/new?${draft.kept() ? `draft=${reply.elements.client_id.value}` : `to=${encodeURIComponent(reply.elements.user.value)}`}`));
+        return;
+      }
+      (text ? text.box : area).focus();
     }, true);
+    addEventListener("pageshow", () => { delete reply.dataset.leaving; });
   }
 
   // -- the whole editor -------------------------------------------------------------------------------------------------
@@ -445,7 +476,7 @@
   const one = (name, from = form) => from.querySelector(`[data-${name}]`);
   const all = (name, from = form) => [...from.querySelectorAll(`[data-${name}]`)];
   const changed = () => form.dispatchEvent(new Event("input", { bubbles: true }));
-  const draft = drafts(form), state = one("state"), say = one("say");
+  const state = one("state"), say = one("say");
 
   // the image, drawn again (which drops what the file says of its place and date) as a PNG or a JPEG within the bounds
   const field = one("image-field");
@@ -495,7 +526,7 @@
         settle(true);
       } catch {
         if (mine !== turn) return;
-        if (!data.value) settle(false);
+        if (!data.value && !form.elements.image.value) settle(false);
         wrong.querySelector("span").textContent = file.dataset.failed;
         wrong.hidden = false;
       } finally {
@@ -642,15 +673,63 @@
   };
 
   // who receives it: the button names them
-  const main = one("main");
+  const main = one("main"), label = main && main.querySelector(".now");
   const aim = () => {
     if (!main) return;
     const person = form.elements.user.value;
     if (checked("to") === "one") {
-      main.textContent = person ? main.dataset.one.replace("{name}", person) : main.dataset.nobody;
-      delete main.dataset.confirm;
-    } else { main.textContent = main.dataset.all; main.dataset.confirm = main.dataset.ask; }
+      label.textContent = person ? main.dataset.one.replace("{name}", person) : main.dataset.nobody;
+    } else label.textContent = main.dataset.all;
   };
+
+  // when it leaves: a day and a time of this browser's zone, which the bridge gets in UTC
+  const plan = one("when"), whenField = form.elements.when;
+  let sayWhen = () => {};
+  if (plan) {
+    const lang = document.documentElement.lang || "en", said = one("said"), quick = one("quick");
+    const at = el("input", { type: "hidden", name: "at" });
+    form.append(at);
+    const two = (n) => String(n).padStart(2, "0");
+    const typed = (d) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`;
+    const whole = new Intl.DateTimeFormat(lang, { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+    const near = new Intl.RelativeTimeFormat(lang, { numeric: "auto" });
+    const place = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const kept = plan.dataset.at && plan.dataset.at !== "gap" ? new Date(plan.dataset.at) : null;
+    if (kept && !Number.isNaN(+kept)) whenField.value = typed(kept); // written in another zone, it is the same moment here
+    const upper = (words) => words.charAt(0).toLocaleUpperCase(lang) + words.slice(1);
+    const distance = (d) => {
+      const minutes = Math.round((d - Date.now()) / 60000);
+      return minutes < 90 ? near.format(minutes, "minute") : minutes < 2160 ? near.format(Math.round(minutes / 60), "hour") : near.format(Math.round(minutes / 1440), "day");
+    };
+    sayWhen = () => {
+      const d = whenField.value ? new Date(whenField.value) : null;
+      const right = d && !Number.isNaN(+d), gap = right && typed(d) !== whenField.value.slice(0, 16); // the clocks jump over it
+      at.value = !right ? "" : gap ? "gap" : d.toISOString().replace(/\.\d+Z$/, "Z");
+      whenField.min = typed(new Date());
+      for (const b of quick.children) b.setAttribute("aria-pressed", String(b.value === whenField.value));
+      const coming = right && !gap && d > Date.now(), again = coming && typed(new Date(+d + 3600000)) === typed(d);
+      said.hidden = !coming;
+      if (coming) {
+        const [before, after] = plan.dataset.says.split("{when}");
+        said.replaceChildren(before, el("b", { textContent: whole.format(d) }), after, ` ${upper(distance(d))} · ${place}`, ...(again ? [el("br"), plan.dataset.twice] : []));
+      }
+    };
+    // the moments one most often means, in the words of the language
+    const day = new Intl.RelativeTimeFormat(lang, { numeric: "auto" }), hour = new Intl.DateTimeFormat(lang, { hour: "numeric", minute: "2-digit" }), weekday = new Intl.DateTimeFormat(lang, { weekday: "long" });
+    const moment = (days, h) => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days, h); };
+    const monday = ((8 - new Date().getDay()) % 7) || 7;
+    const offered = [[0, 19], [1, 9], [1, 19], ...(monday > 1 ? [[monday, 9]] : [])].filter(([days, h]) => moment(days, h) - Date.now() > 900000);
+    for (const [days, h] of offered) {
+      const d = moment(days, h), name = days < 2 ? day.format(days, "day") : weekday.format(d);
+      const b = el("button", { type: "button", value: typed(d), textContent: `${upper(name)}, ${hour.format(d)}` });
+      b.addEventListener("click", () => { whenField.value = b.value; changed(); });
+      quick.append(b);
+    }
+    quick.hidden = false;
+    setInterval(sayWhen, 30000);
+    sayWhen();
+    for (const r of form.querySelectorAll("[name=leaves]")) r.addEventListener("change", () => { if (r.value === "later" && r.checked && !whenField.value && offered.length) { whenField.value = quick.children[Math.min(1, offered.length - 1)].value; changed(); } });
+  }
 
   // -- what the console shows, asked of the bridge, so that the message is read in one place alone --------------------
   const seen = one("seen"), looks = all("look"), counter = one("count");
@@ -668,7 +747,7 @@
   const blame = () => { // beside each field, what is wrong with it: once the person tried to send
     for (const p of all("fault")) {
       const found = faults.find((f) => f.field === p.dataset.fault), name = p.dataset.fault;
-      if (name === "image" || name === "try_on" || name === "follow") continue;
+      if (/^(image|try_on|follow|template_name)$/.test(name)) continue;
       const show = tried && !!found;
       p.hidden = !show;
       if (show) p.querySelector("span").textContent = found.text;
@@ -687,7 +766,7 @@
     const answer = await fetch("/admin/messages/preview", { method: "POST", credentials: "same-origin", body: fields, signal: mine.signal }).catch(() => null);
     const page = answer && answer.ok && !answer.redirected ? await answer.text().catch(() => "") : "";
     if (mine.signal.aborted) return null;
-    if (!page) { state.textContent = form.dataset.offline; return false; }
+    if (!page) return false;
     const fresh = el("template");
     fresh.innerHTML = page;
     seen.replaceChildren(fresh.content);
@@ -706,50 +785,33 @@
     blame();
     return true;
   };
-  const save = () => {
-    const fields = {};
-    for (const [name, value] of new FormData(form)) if (typeof value === "string" && !/^(csrf|client_id|draft|image_data|filter|age|mark|drawn|escaped|follow|try_on)$/.test(name)) fields[name] = value;
-    if (fields.to === "consoles") delete fields.to;
-    const data = one("image-data"), image = data ? data.value : "";
-    const something = image || fields.image || (fields.title || "").trim() || fields.body.trim() || rows.some((row) => !row.hidden && kindOf(row).value);
-    one("forget").hidden = !something;
-    if (!something) { draft.drop(); state.textContent = ""; return; }
-    state.textContent = draft.set({ fields, html: text ? text.html() : "", image }) ? form.dataset.kept : form.dataset.notKept;
-  };
-  const saveSoon = wait(300, save), lookSoon = wait(250, look);
-  let checkedOnce = false;
-  form.addEventListener("input", () => { checkedOnce = false; follow(); aim(); saveSoon(); lookSoon(); });
-  form.addEventListener("change", (e) => { if (e.target.name === "display") { view = e.target.value; draw(); } if (e.target.name === "level") { view = checked("display") || view; draw(); } });
-  addEventListener("pagehide", () => { if (!form.dataset.leaving) save(); });
-
-  // the draft of the last time comes back, unless the bridge just gave the form back itself
-  const found = draft.get();
-  if (found && !("given" in form.dataset)) {
-    for (const [name, value] of Object.entries(found.fields)) {
-      if (name === "body" || (name === "to" && found.fields.to === "one" && !found.fields.user)) continue;
-      if (name === "user" && new URLSearchParams(location.search).has("to")) continue;
-      if (name === "to" && new URLSearchParams(location.search).has("to")) continue;
-      if (radios(name).length) check(name, value);
-      else if (form.elements[name] && form.elements[name].type !== "radio") { form.elements[name].value = value; if (form.elements[name].sync) form.elements[name].sync(); }
-    }
-    if (text) text.fill(found.html || ""); else form.elements.body.value = found.fields.body || "";
-    for (const row of rows) row.hidden = !kindOf(row).value;
-    if (rows.length) arrange();
-    if (found.image && takeImage) takeImage.from(found.image);
-    else if (found.fields.image && field) { form.elements.image.value = found.fields.image; const old = el("img", { alt: "", src: `/admin/messages/image/${found.fields.image}` }); old.addEventListener("load", () => { const c = one("image-now").querySelector("canvas"); c.width = old.naturalWidth; c.height = old.naturalHeight; c.getContext("2d").drawImage(old, 0, 0); picture = c; c.hidden = one("image-now").hidden = false; one("pick").hidden = true; changed(); }); old.addEventListener("error", () => { form.elements.image.value = ""; changed(); }); }
-    state.textContent = form.dataset.back;
-    one("forget").hidden = false;
-    view = checked("display") || "list";
-  }
-  one("forget").addEventListener("click", (e) => {
-    if (!e.currentTarget.dataset.confirmed) return; // app.js asks first
-    form.dataset.leaving = "1";
-    draft.drop();
-    location.assign(form.dataset.draft === "new" ? location.href : "/admin/messages/new");
+  // what is kept has an address: a reload, or the way back, finds it
+  for (const plain of all("plain")) if (plain.name === "keep") plain.hidden = true;
+  const start = one("starts"), carried = all("carry").map((a) => [a, a.getAttribute("href")]);
+  const draft = "keeps" in form.dataset ? drafts(form, {
+    state,
+    address: (ident) => {
+      const url = new URL(location.href);
+      for (const name of ["m", "template"]) url.searchParams.delete(name);
+      if (ident) { url.searchParams.set("draft", ident); url.searchParams.delete("to"); } else url.searchParams.delete("draft");
+      if (url.href !== location.href) history.replaceState(null, "", url);
+      for (const [a, href] of carried) { const to = new URL(href, location.href); if (ident) to.searchParams.set("draft", ident); else to.searchParams.delete("draft"); a.href = to.href; }
+      one("forget").hidden = !ident;
+    },
+  }) : { changed: () => {}, now: async () => {}, kept: () => false };
+  for (const [a] of carried) a.addEventListener("click", async (e) => { // what is typed goes along
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    await draft.now();
+    location.assign(a.href);
   });
+  const lookSoon = wait(250, look);
+  let checkedOnce = false;
+  form.addEventListener("input", () => { checkedOnce = false; if (start) start.hidden = true; follow(); aim(); sayWhen(); draft.changed(); lookSoon(); });
+  form.addEventListener("change", (e) => { if (e.target.name === "display") { view = e.target.value; draw(); } if (e.target.name === "level") { view = checked("display") || view; draw(); } });
   follow();
   aim();
-  if ("given" in form.dataset) save();
+  if ("given" in form.dataset) draft.changed();
   for (const bar of looks) {
     bar.hidden = false;
     bar.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; if (bar.dataset.look === "view") view = b.value; else seen.dataset[bar.dataset.look] = b.value; draw(); });
@@ -791,7 +853,7 @@
     const trying = button.matches("[data-try]");
     const ok = await look();
     if (ok === null) return;
-    if (ok === false) return say.textContent = form.dataset.offline;
+    if (ok === false) return state.textContent = form.dataset.offline;
     const stops = trying ? faults.filter((f) => f.field !== "user") : faults;
     if (trying && !form.elements.try_on.value) { const p = form.querySelector("[data-fault=try_on]"); p.querySelector("span").textContent = form.elements.try_on.dataset.missing; p.hidden = false; form.elements.try_on.setAttribute("aria-invalid", "true"); form.elements.try_on.focus(); return; }
     if (stops.length) {
@@ -805,10 +867,6 @@
     checkedOnce = true;
     button.click();
   }, true);
-  form.addEventListener("submit", (e) => {
-    save();
-    form.dataset.leaving = "1";
-    if (!(e.submitter && e.submitter.name === "try")) draft.sent();
-  });
+  form.addEventListener("submit", () => { form.dataset.leaving = "1"; });
   addEventListener("pageshow", () => { delete form.dataset.leaving; });
 })();

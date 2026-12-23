@@ -399,11 +399,23 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   `[messages]` lo desactiva.
 - **El editor.** *Mensaje nuevo* muestra el texto tal como quedará (se puede
   pegar de otro sitio, y deshacer), con la pantalla de la consola al lado,
-  oscura o clara, y lo que falta antes de enviarlo. Un mensaje aún no enviado se
-  queda en este navegador hasta que usted lo envíe, lo borre o cierre la sesión.
+  oscura o clara, y lo que falta antes de enviarlo. Lo que escribe se guarda en
+  el puente mientras teclea, solo para usted: sus borradores esperan en *Por
+  enviar* y se borran cuando nadie los toca durante `days` días.
 - **Probar antes.** *Enviármelo primero* entrega el mensaje a la cuenta que
   usted elija, y a nadie más. Cuando alguien responde a una pregunta, las
   notificaciones y los avisos del dispositivo lo dicen, nunca qué respondió.
+- **Más tarde.** *Cuándo sale* toma un día y una hora, en su zona horaria. Quién
+  recibe el mensaje se decide cuando sale. Si el puente está apagado en ese
+  momento, lo envía al volver, con una hora de retraso como máximo; después, el
+  mensaje espera su decisión en *Por enviar*. Un reinicio nunca lo envía dos
+  veces.
+- **Diez segundos para cancelar.** Lo que envía desde el editor sale diez
+  segundos después: *Cancelar el envío* lo convierte de nuevo en borrador. Los
+  demás administradores ven en *Por enviar* lo que espera, y pueden detenerlo.
+- **Plantillas.** *Guardar como plantilla* guarda el texto, los botones y cómo
+  se muestra, para empezar otro mensaje. El puente trae cuatro. Las plantillas
+  están en la copia de seguridad; los borradores y lo que espera, no.
 - **Visto o no.** *Mensajes enviados* muestra quién vio cada anuncio y quién
   respondió, y *Estadísticas* lo resume. Solo quienes aceptan dicen lo que
   vieron, en su aplicación o con *Decir qué mensajes he visto* en su página: la
@@ -431,8 +443,8 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   escribir una cuenta.
 - **Borrado y copia de seguridad.** Al eliminar una cuenta se borran sus
   mensajes. La copia de seguridad no contiene ninguno (`messages.sqlite3`,
-  `messages-handled.json`, `sendings.sqlite3`): tras una restauración en una
-  máquina nueva, las conversaciones se pierden.
+  `messages-handled.json`, `sendings.sqlite3`, `outbox.sqlite3`): tras una
+  restauración en una máquina nueva, las conversaciones se pierden.
 
 ### Copias de apps
 

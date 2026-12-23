@@ -144,6 +144,7 @@ def build(role: str | None, developer: bool, _: Callable[..., str]) -> Menu:
                     _("Messages"),
                     "messages",
                     ("messages", _("Conversations"), "messages"),
+                    ("messages-outbox", _("To send"), "messages/outbox"),
                     ("messages-sent", _("Messages sent"), "messages/sent"),
                 ),
             ],
