@@ -58,14 +58,18 @@ def test_the_activity_page_and_its_live_block(tmp_path: Path) -> None:
     page = client.get("/admin/activity")
     assert (
         page.status_code == 200
-        and "Transfers in progress" in page.text
-        and 'data-live="/admin/activity?fragment=1"' in page.text
+        and "Nothing is happening right now." in page.text  # one line, and no empty table
+        and "Transfers in progress" not in page.text
+        and 'data-live="/admin/activity?fragment=now"' in page.text
+        and "Last request:" in page.text
     )
-    assert "TestSwitch/1.0" in page.text
-    fragment = client.get("/admin/activity?fragment=1")
-    assert "<html" not in fragment.text and "Machines seen" in fragment.text
+    fragment = client.get("/admin/activity?fragment=now")
+    assert "<html" not in fragment.text and "Nothing is happening" in fragment.text and "Journal" not in fragment.text
+    traffic = client.get("/admin/activity/traffic").text
+    assert "TestSwitch/1.0" in traffic and 'data-live="/admin/activity/traffic?fragment=1"' in traffic
+    assert "<html" not in client.get("/admin/activity/traffic?fragment=1").text
     client.post("/admin/lang", data={"lang": "fr", "next": "/admin/activity"})
-    assert "Transferts en cours" in client.get("/admin/activity").text
+    assert "Rien ne se passe en ce moment." in client.get("/admin/activity").text
     assert _client(tmp_path / "other").get("/admin/activity").status_code == 303  # needs the administrator
 
 
@@ -192,7 +196,12 @@ def test_the_scans_say_what_they_found(tmp_path: Path) -> None:
     }  # the newest scan comes first
     assert ("added", "Night [0100BBBB00000000][v0].nsp") in seen
     page = client.get("/admin/activity")
-    assert "Recent changes" in page.text and "Aurora Quest" in page.text and "removed" in page.text
+    # the line of a scan opens on the names of its files, which the journal itself does not keep
+    line = page.text.split('class="ev scan"', 1)[1].split("</li>\n", 1)[0]
+    assert "1 file changed, 1 file removed" in line and "Aurora Quest" in line and line.count("<code>") == 2
+    assert all("Aurora" not in e.detail for e in runtime.history.events())
+    runtime.stats.changes.clear()  # the bridge started again
+    assert "<details" not in client.get("/admin/activity?fragment=journal").text
 
 
 def test_the_check_of_a_title_tells_what_a_console_would_meet(tmp_path: Path) -> None:
@@ -242,9 +251,9 @@ def test_a_token_makes_any_request_the_librarys(tmp_path: Path) -> None:
 def test_the_activity_page_and_the_metrics_say_how_many_are_apart(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path))
     client.get("/.well-known/lantern")
-    assert "1 simple request, apart" in client.get("/admin/activity").text
+    assert "1 simple request, apart" in client.get("/admin/activity/traffic").text
     client.post("/admin/lang", data={"lang": "fr", "next": "/admin/activity"})
-    assert "1 requête simple, à part" in client.get("/admin/activity").text
+    assert "1 requête simple, à part" in client.get("/admin/activity/traffic").text
 
 
 def test_a_transfer_in_progress_shows_its_share_and_the_page_draws_the_rates(tmp_path: Path) -> None:
@@ -253,11 +262,11 @@ def test_a_transfer_in_progress_shows_its_share_and_the_page_draws_the_rates(tmp
     transfer = traffic.begin("10.0.0.7", "GET", "/api/lantern/v1/files/x", None)
     transfer.total = 1000
     traffic.sent(transfer, 250)
-    page = client.get("/admin/activity?fragment=1").text
+    page = client.get("/admin/activity?fragment=now").text
     assert 'max="1000" value="250"' in page  # its share of the announced length
     assert 'data-spark="0"' in page and 'data-spark="1"' in page and "data-sample=" in page
     transfer.total = 0  # no length announced: no bar, and nothing divides by zero
-    assert 'max="0"' not in client.get("/admin/activity?fragment=1").text
+    assert 'max="0"' not in client.get("/admin/activity?fragment=now").text
     traffic.end(transfer, "")
 
 
@@ -294,5 +303,21 @@ def test_the_last_day_is_cut_to_a_day() -> None:
 def test_the_activity_page_draws_the_last_day_and_seeds_the_curve(tmp_path: Path) -> None:
     client = _admin(_public(tmp_path))
     client.get("/api/lantern/v1/apps", headers={"User-Agent": "TestSwitch/1.0"})
-    page = client.get("/admin/activity?fragment=1").text
+    page = client.get("/admin/activity/traffic").text
     assert 'class="card daychart"' in page and "<rect" in page and "data-seed=" in page
+
+
+def test_a_transfer_is_read_by_the_name_of_its_title_and_of_its_console(tmp_path: Path) -> None:
+    client = _dev(tmp_path)
+    runtime = client.app.state.runtime  # type: ignore[attr-defined]
+    (tmp_path / "games" / "Aurora Quest [0100AAAA00000000][v0].nsp").write_bytes(b"base")
+    runtime.cycle(batch=5)
+    runtime.browser.forget()
+    address = runtime.projection.library.apps()[0].file.rpartition("/")[2]
+    transfer = runtime.traffic.begin("10.0.0.7", "GET", f"/api/lantern/v1/files/{address}", None)
+    transfer.label = "Living room"
+    page = client.get("/admin/activity").text
+    assert "Aurora Quest" in page and address not in page and "Living room" in page
+    assert "Nothing is happening right now." not in page
+    transfer.path = "/api/lantern/v1/files/unknown"
+    assert "files/unknown" in client.get("/admin/activity").text  # an address that says nothing is shown as it is

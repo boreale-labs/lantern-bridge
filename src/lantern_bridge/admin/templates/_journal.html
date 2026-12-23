@@ -1,0 +1,21 @@
+{% import "_list.html" as lists with context %}
+{{ lists.kinds(list, _("Kind")) }}
+{% if list.rows %}
+{% set only = "&amp;kind=" ~ list.kind if list.kind else "" %}
+<ul class="timeline">
+  {% for e in list.rows %}
+  {% if loop.first or (e.ts | day | striptags) != (list.rows[loop.index0 - 1].ts | day | striptags) %}<li class="day"><h3>{{ e.ts | day }}</h3></li>{% endif %}
+  {% set told, found = happened(e) if e.detail else "", files.get(e.ts, []) if e.kind == "scan" else [] %}
+  <li class="ev {{ e.kind }}">{{ e.ts | hour }} <div class="what"><span class="head"><strong>{{ labels.get(e.kind, e.kind) }}</strong>
+    {%- if e.subject and e.kind != "settings" %} <span class="whom">{% if e.kind in of_an_account and e.subject in people %}<a href="/admin/accounts/{{ e.subject | urlencode }}">{{ e.subject }}</a>{% else %}{{ about(e) }}{% endif %}</span>{% endif %}</span>
+    {%- if found %}{% set kinds_found = found | map(attribute=1) | unique | list | length %}<details id="files-{{ (e.ts * 1000) | int }}"{% if list.q and names_file(list.q, found) %} open{% endif %}><summary>{{ told }}</summary><ul tabindex="0" aria-label="{{ told }}">{% for path, change in found %}<li>{% if kinds_found > 1 %}<span class="dim small">{{ {"added": _("added"), "changed": _("changed"), "removed": _("removed")}[change] }}</span> {% endif %}<code>{{ path }}</code></li>{% endfor %}{% if files_found(e.detail) > found | length %}<li class="dim small">{{ _n("and {count} more", "and {count} more", files_found(e.detail) - found | length) }}</li>{% endif %}</ul></details>
+    {%- elif told %} <span class="dim small">{{ told }}</span>{% endif %}
+    {%- if e.actor %} <span class="by dim small">{{ _("by {name}", name=e.subject if e.kind == "settings" and e.subject else e.actor) }}</span>{% endif %}</div></li>
+  {% endfor %}
+</ul>
+{{ lists.pager(list) }}
+<p class="small files-out"><a href="/admin/activity/export?format=csv{{ only | safe }}" download>{{ _("Download as CSV") }}</a> · <a href="/admin/activity/export?format=json{{ only | safe }}" download>{{ _("Download as JSON") }}</a></p>
+{% elif not usable %}<div class="empty card"><p>{{ _("The journal is off: the history file of this bridge cannot be used.") }}</p></div>
+{% elif list.narrowed %}{{ lists.nothing(list) }}
+{% else %}<p class="quiet"><span class="idle" aria-hidden="true"></span>{{ _("Nothing yet: the journal fills as the bridge scans, pairs and changes.") }}</p>
+{% endif %}

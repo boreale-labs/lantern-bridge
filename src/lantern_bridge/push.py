@@ -329,7 +329,7 @@ class Push:
     def text(self, event: Event, lang: str) -> dict[str, str]:
         what = self.translate(lang, KINDS[event.kind][0])
         body = f"{what}: {event.subject}" if event.subject else what
-        url = URLS.get(event.kind, "/admin/events")
+        url = URLS.get(event.kind, "/admin/activity")
         if event.kind == "message_answered" and not event.detail:  # not an announcement: it is in the conversation
             url = f"/admin/messages/with/{quote(event.subject, safe='')}"
         return {"title": self.name, "body": body, "tag": TAGS[event.kind], "url": url}

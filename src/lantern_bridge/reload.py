@@ -23,6 +23,7 @@ import contextlib
 import logging
 import os
 from collections.abc import Callable
+from itertools import islice
 from pathlib import Path
 from typing import Any
 
@@ -159,6 +160,9 @@ class Reloadable:
                     await loop.run_in_executor(None, new.state.runtime.start)
             else:
                 self.error = None
+            # the files of the last scans, newest first: the lines of the journal open on them
+            found, before = new.state.runtime.stats.changes, old.state.runtime.stats.changes
+            found.extend(islice(before, found.maxlen - len(found)))
             self.current = new
             task = asyncio.create_task(self._retire(old))
             self._tasks.add(task)

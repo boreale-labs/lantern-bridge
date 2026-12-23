@@ -332,8 +332,11 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   as pessoas iniciarem sessão do exterior, para que não seja apresentado nenhum
   formulário de palavra-passe.
 - **O diário** regista as alterações (quem, o quê, quando) sem caminhos nem
-  segredos. Exporte-o a partir das páginas (`/admin/events/export`) quando
-  precisar de o guardar.
+  segredos. Exporte-o a partir das páginas (`/admin/activity/export`) quando
+  precisar de o guardar. Está na página *Atividade*, por baixo do que está em
+  curso, e seis filtros organizam-no: ficheiros, consolas, contas, mensagens,
+  inícios de sessão e ponte. O separador *Tráfego* mostra as velocidades, as
+  máquinas e os últimos dias.
 
 ### Convidar alguém
 
