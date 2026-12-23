@@ -1,6 +1,6 @@
 {% extends "statistics_base.html" %}
 {# A header sorts by one thing, or by each of the things its cells hold: (key, label, from the highest down). #}
-{% macro th(columns, class="") %}<th scope="col"{% if class %} class="{{ class }}"{% endif %}{% for key, _label, _down in columns if list.sort == key %} aria-sort="{{ 'descending' if list.down else 'ascending' }}"{% endfor %}>{% for key, label, down in columns %}{% set here = list.sort == key %}<a class="sortlink{{ ' here' if here }}" href="/admin/statistics/consoles{{ view.query(sort=key, down=(not list.down) if here else down) }}">{{ label }}<span class="way" aria-hidden="true">{{ ('↓' if list.down else '↑') if here else '' }}</span></a>{% if not loop.last %}<br>{% endif %}{% endfor %}</th>{% endmacro %}
+{% macro th(columns, class="") %}<th scope="col"{% if class %} class="{{ class }}"{% endif %}{% for key, _label, _down in columns if list.sort == key %} aria-sort="{{ 'descending' if list.down else 'ascending' }}"{% endfor %}>{% for key, label, down in columns %}{% set here = list.sort == key %}<a class="sortlink{{ ' here' if here }}" href="/admin/statistics/consoles{{ view.query(sort=key, down=(not list.down) if here else down) }}">{{ label }}<span class="arrow" aria-hidden="true">{{ ('↓' if list.down else '↑') if here else '' }}</span></a>{% if not loop.last %}<br>{% endif %}{% endfor %}</th>{% endmacro %}
 {% import "_list.html" as lists with context %}
 {% block body %}
 {% include "_statistics.html" %}

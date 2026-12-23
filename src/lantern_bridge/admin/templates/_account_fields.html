@@ -12,5 +12,5 @@
 <p class="dim small">{{ _("Full: library, saves, cheats, requests, sync and account. Child: the same without cheats, and an age limit (12 when left empty). Guest: the library only. Custom: the rights ticked below.") }} {{ _("Full and Child may also write to the people who run the server.") }} {{ _("Their apps may also keep encrypted backups here.") }}</p>
 <details{% if values.preset == "custom" %} open{% endif %}>
   <summary>{{ _("Rights, for Custom") }}</summary>
-  <p class="checks">{% for s in choices %}<label class="check"><input type="checkbox" name="scope.{{ s }}"{% if s in values.scopes %} checked{% endif %}> {{ _(right_names[s]) if s in right_names else s }}</label> {% endfor %}</p>
+  <p class="ticks">{% for s in choices %}<label class="check"><input type="checkbox" name="scope.{{ s }}"{% if s in values.scopes %} checked{% endif %}> {{ _(right_names[s]) if s in right_names else s }}</label> {% endfor %}</p>
 </details>

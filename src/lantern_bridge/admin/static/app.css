@@ -722,7 +722,7 @@ td.late,td.late a{color:var(--warn);font-weight:600}.things td:first-child{overf
 /* -- one list everywhere (_list.html): a table on a wide screen; on a phone, rows of a line or two in a single box ----
    The cells: `lead` (what one opens), `side` (what waits on the right of it), `wide` (a line of its own), `num`, `none`
    (nothing to say: gone from a phone), and `data-label` on those that say nothing without the name of their column. */
-.over{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.unseen{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .pill,.badge{max-width:100%;width:fit-content}
 time,.num{font-variant-numeric:tabular-nums}
 .toolbar .searchbox{margin:0}
@@ -749,14 +749,14 @@ table.full .sortlink{white-space:normal}
   table.full{font-size:.88rem}table.full :is(th,td){padding-inline:.34rem}table.full th{font-size:.8rem}
   table.full .lead{min-width:6.5rem}
 }
-.way{display:inline-block;min-width:1em;text-align:center}
+.arrow{display:inline-block;min-width:1em;text-align:center}
 .sortlink{display:inline-flex;align-items:center;vertical-align:middle;gap:.15rem;min-height:24px}
 th.num .sortlink{flex-direction:row-reverse}
 .listfoot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem 1rem;margin:.8rem 0;min-height:36px}
 .listfoot p{margin:0}.listfoot.end{justify-content:flex-end}.listfoot.end:not(:has(nav)),.listfoot:not(:has(nav)):has(p:empty){display:none}
 .steps-nav{display:flex;align-items:center;gap:.7rem}
-.checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr));gap:.2rem 1rem}
-.checks label.check{min-height:36px}
+.ticks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr));gap:.2rem 1rem}
+.ticks label.check{min-height:36px}
 table.facts th{width:14rem}
 .who-row{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .7rem}
 .tie summary{cursor:pointer;list-style:none}.tie summary::-webkit-details-marker{display:none}
@@ -764,7 +764,7 @@ table.facts th{width:14rem}
 @media (max-width:40rem){
   .listbar{gap:.6rem}.listbar label.grow{flex:1 1 9rem}
   .listbar .order{display:grid;flex:0 1 9.5rem}
-  .listbar label.grow .over{position:static;width:auto;height:auto;margin:0;overflow:visible;clip-path:none}
+  .listbar label.grow .unseen{position:static;width:auto;height:auto;margin:0;overflow:visible;clip-path:none}
   .listbar .key{display:none}
   .scroll:has(>table.list){background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
   .scroll:has(>table.list){overflow:hidden}

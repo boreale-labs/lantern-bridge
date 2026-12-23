@@ -548,7 +548,7 @@
   const inPlace = (form, results) => {
     const said = document.createElement("p");
     let asked = null;
-    said.className = "over";
+    said.className = "unseen";
     said.setAttribute("role", "status");
     results.after(said);
     form.addEventListener("submit", (e) => {

@@ -657,7 +657,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     await page.waitForURL(`${BASE}/accounts?q=travelx`);
     assert.equal(await page.evaluate(() => document.activeElement.id), "q", "the search lost the focus");
     assert.ok(await page.evaluate(() => window.same), "the page was loaded again");
-    assert.match(await page.locator("p.over[role=status]").textContent(), /^Nothing matches “travelx”/);
+    assert.match(await page.locator("p.unseen[role=status]").textContent(), /^Nothing matches “travelx”/);
     await page.context().setOffline(true);
     await page.keyboard.type("y");
     await page.locator(".toast.bad", { hasText: "the list has not changed" }).waitFor();
