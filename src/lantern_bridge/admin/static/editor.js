@@ -782,6 +782,7 @@
     if (!page) return false;
     const fresh = el("template");
     fresh.innerHTML = page;
+    const scrolls = () => [...seen.querySelectorAll(".poster .text,.poster .words,.list .talk-area")], tops = scrolls().map((x) => x.scrollTop);
     seen.replaceChildren(fresh.content);
     const checks = one("checks", seen);
     faults = [...checks.querySelectorAll(".is-todo")].map((li) => ({ field: li.dataset.field || "", text: li.querySelector("b").textContent }));
@@ -795,6 +796,7 @@
     if (told && words !== told) say.textContent = words;
     told = words;
     draw();
+    scrolls().forEach((x, n) => { x.scrollTop = tops[n] || 0; });
     blame();
     return true;
   };
