@@ -814,15 +814,16 @@ await test("moments are the reader's, and the server's say their zone without sc
     const day = await own.locator(".timeline .day h3").first().textContent();
     await own.goto(`${BASE}/devices`);
     const paired = await own.locator("td time").first().textContent();
+    const pairedAt = await own.locator("td time").first().getAttribute("datetime"); // its own moment: midnight can pass between the two
     await context.close();
-    return { said, at, day, paired };
+    return { said, at, day, paired, pairedAt };
   };
   for (const zone of ["Asia/Tokyo", "America/Los_Angeles"]) {
-    const { said, at, day, paired } = await read({ timezoneId: zone });
-    const text = (options) => new Intl.DateTimeFormat("en", { timeZone: zone, ...options }).format(new Date(at));
+    const { said, at, day, paired, pairedAt } = await read({ timezoneId: zone });
+    const text = (options, moment = at) => new Intl.DateTimeFormat("en", { timeZone: zone, ...options }).format(new Date(moment));
     assert.equal(said, text({ hour: "numeric", minute: "2-digit" }), zone);
     assert.ok(day.includes(text({ month: "long", day: "numeric" })), `${zone}: ${day}`);
-    assert.ok(paired.includes(text({ month: "short", day: "numeric" })), `${zone}: ${paired}`);
+    assert.ok(paired.includes(text({ month: "short", day: "numeric" }, pairedAt)), `${zone}: ${paired}`);
   }
   assert.match((await read({ javaScriptEnabled: false })).paired, /^\d{4}-\d\d-\d\d \d\d:\d\d UTC/);
 });
