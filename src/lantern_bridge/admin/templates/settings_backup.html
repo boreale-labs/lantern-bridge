@@ -1,0 +1,23 @@
+{% extends "settings_base.html" %}
+{% import "_settings.html" as ui with context %}
+{% block pane %}
+{% macro command(text) %}{% set cut = text.partition("lantern-bridge restore") %}{{ cut[0] }}<code>{{ cut[1] }}</code>{{ cut[2] }}{% endmacro %}
+<form method="post" action="/admin/config/backup" class="card">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <h2>{{ _("Back up now") }}</h2>
+  <p class="muted">{{ command(_("A zip with the settings and the hashes the bridge worked out (the pairings are not in it: a device pairs again). To restore it, stop the bridge and run: lantern-bridge restore FILE.")) }}</p>
+  <button class="ghost" data-again>{{ _("Download a backup") }}</button>
+</form>
+{{ ui.open("/admin/config/backup/schedule") }}
+  <h2>{{ _("Scheduled backup") }}</h2>
+  <p class="muted">{{ _("The bridge writes a backup by itself, reads it back as a restoration would (and drops it if that fails), then keeps only the newest ones. It is the same archive as above, and it stays on this machine.") }}</p>
+  {% if backups is not none %}<p class="dim small" role="status">{% set last = backups.last() %}{% if last %}{{ _("Last backup:") }} {{ last | when }} · {{ _n("{count} archive kept", "{count} archives kept", backups.count()) }}{% else %}{{ _("No backup made yet.") }}{% endif %}{% if backups.error %} · <span class="error">{{ _("The last attempt failed:") }} {{ backups.error }}</span>{% endif %}</p>{% endif %}
+  {{ ui.toggle("enabled", file.backup.enabled) }}
+  <div class="depends">
+    {{ ui.choice("every", file.backup.every, (("daily", _("Every day")), ("weekly", _("Every week (Monday)")))) }}
+    {{ ui.number("hour", file.backup.hour) }}
+    {{ ui.number("keep", file.backup.keep, loses=_("The oldest archives are deleted at the next backup.")) }}
+    {{ ui.text("directory", file.backup.directory or "") }}
+  </div>
+{{ ui.close() }}
+{% endblock %}

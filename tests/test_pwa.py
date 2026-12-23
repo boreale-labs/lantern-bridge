@@ -42,5 +42,5 @@ def test_the_page_links_the_manifest_and_the_policy_lets_it_load(tmp_path: Path)
 
 def test_the_settings_have_the_button_that_turns_alerts_on(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path, sources=True))
-    page = client.get("/admin/config").text
+    page = client.get("/admin/config/notifications").text
     assert "data-notify-toggle" in page and 'id="alerts"' in page

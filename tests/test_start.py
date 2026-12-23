@@ -49,10 +49,10 @@ def test_an_empty_bridge_starts_with_the_form_and_leads_back_to_the_guide(tmp_pa
     assert [x.id for x in client.app.state.runtime.config.sources] == ["games"]  # type: ignore[attr-defined]
 
 
-def test_the_form_in_the_settings_still_leads_to_the_settings(tmp_path: Path) -> None:
+def test_the_form_of_the_sources_leads_to_the_sources(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path))
-    page = client.get("/admin/config")
-    assert 'name="back"' not in page.text
+    page = client.get("/admin/sources")
+    assert 'name="back" value="start"' not in page.text
     added = client.post(
         "/admin/config/sources",
         data={
@@ -63,7 +63,7 @@ def test_the_form_in_the_settings_still_leads_to_the_settings(tmp_path: Path) ->
             "back": "elsewhere",
         },
     )
-    assert added.headers["location"].startswith("/admin/config")  # only the guide is a way back
+    assert added.headers["location"].startswith("/admin/sources")  # only the guide is a way back
 
 
 def test_the_steps_follow_the_bridge_and_the_block_comes_alone(tmp_path: Path) -> None:

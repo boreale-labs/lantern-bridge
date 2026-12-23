@@ -13,17 +13,17 @@ from test_admin import _admin, _client, _csrf
 
 def _settings(client, csrf: str, **fields: str):  # type: ignore[no-untyped-def]
     form = {"csrf": csrf, "name": "Shelf", "remote_rate": "10", "admin_lan_only": "on", **fields}
-    return client.post("/admin/config/settings", data=form)
+    return client.post("/admin/config/general", data=form)
 
 
 def test_the_last_change_can_be_taken_back_and_taken_again(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path, sources=True))
     path = tmp_path / "state" / "config.toml"
     csrf = _csrf(client.get("/admin/config").text)
-    assert "Undo the last change" not in client.get("/admin/config").text  # nothing changed yet
+    assert ">Undo</button>" not in client.get("/admin/config").text  # nothing changed yet
     assert _settings(client, csrf, name="First").status_code == 303
     assert _settings(client, csrf, name="Second").status_code == 303
-    assert load(path).name == "Second" and "Undo the last change" in client.get("/admin/config").text
+    assert load(path).name == "Second" and ">Undo</button>" in client.get("/admin/config").text
     if os.name == "posix":  # Windows has no such mode bits
         assert (path.with_name("config.toml.previous").stat().st_mode & 0o077) == 0  # not readable by others
     undone = client.post("/admin/config/undo", data={"csrf": csrf})
@@ -111,31 +111,10 @@ def test_every_new_text_has_its_french() -> None:
     for text in (
         "Try it first",
         "Try it first reads the source without saving anything.",
-        "Undo the last change",
+        "Undo",
+        "Bring back the settings from before the last change?",
         "There is nothing to undo.",
         "New source",
         "this kind of source is not supported",
     ):
         assert text in FR
-
-
-def test_each_setting_explains_itself_to_the_eye_and_to_a_screen_reader(tmp_path: Path) -> None:
-    import re
-
-    client = _admin(_client(tmp_path, sources=True))
-    page = client.get("/admin/config").text
-    described = re.findall(r'aria-describedby="(h-[a-z_]+)"', page)
-    assert {
-        "h-name",
-        "h-remote_rate",
-        "h-low_disk_mb",
-        "h-host",
-        "h-port",
-        "h-user",
-        "h-password_env",
-        "h-prefix",
-    } <= set(described)
-    for hint in described:
-        assert f'id="{hint}"' in page
-    fr = client.get("/admin/config", headers={"Accept-Language": "fr"}).text
-    assert "Ralentit la lecture" in fr

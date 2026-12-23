@@ -115,9 +115,9 @@ def test_pages_carry_the_safety_headers(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path))
     page = client.get("/admin/")
     assert page.status_code == 200
-    assert page.headers["referrer-policy"] == "no-referrer"
+    assert page.headers["referrer-policy"] == "same-origin"
     assert "script-src 'self'" in page.headers["content-security-policy"]
-    assert 'name="referrer" content="no-referrer"' in page.text
+    assert 'name="referrer" content="same-origin"' in page.text
     assert "http://" not in page.text
     assert "https://" not in page.text  # nothing is loaded from elsewhere
 

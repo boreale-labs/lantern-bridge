@@ -71,7 +71,7 @@ def test_the_observer_cannot_change_anything_even_with_its_own_csrf_token(tmp_pa
     token = _csrf(eye, "/admin/")
     for path, data in (
         ("/admin/scan", {"action": "rehash"}),
-        ("/admin/config/settings", {"name": "Hacked", "remote_rate": "1"}),
+        ("/admin/config/general", {"name": "Hacked", "remote_rate": "1"}),
         ("/admin/operators", {"name": "other", "role": "owner", "password": SEE + "x"}),
         ("/admin/config/backup", {}),
     ):

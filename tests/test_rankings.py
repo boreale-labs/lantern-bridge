@@ -297,7 +297,7 @@ def test_a_list_chosen_after_the_count_of_the_week_waits_for_the_next(tmp_path: 
     assert set(_lists(lea)) == {"Most installed"}
     boss = _operator(app)
     chosen = {"telemetry_ranking_rising": "", "telemetry_ranking_most-downloaded": "on"}
-    assert _settings(boss, telemetry_rankings_accounts="1", account_pages="on", **chosen).status_code == 303
+    assert _settings(boss, telemetry_rankings_accounts="1", **chosen).status_code == 303
     app.state.runtime.cycle(batch=50)
     assert _lists(lea) == {}, "one count a week at most (L-5.10-54)"
     assert "Not counted this week" in boss.get(PAGE).text
@@ -385,10 +385,8 @@ def test_a_game_is_taken_out_and_put_back_by_an_administrator(tmp_path: Path) ->
 
 
 def _settings(boss: TestClient, **more: str) -> Any:
-    fields = {"name": "Test shelf", "remote_rate": "10", "telemetry": "on", "telemetry_days": "180"}
-    fields |= dict.fromkeys(("telemetry_system", "telemetry_apps", "telemetry_play"), "on")
-    fields |= {"telemetry_rankings": "on", "telemetry_ranking_rising": "on"} | more
-    return _post(boss, "/admin/config/settings", "/admin/config", **{k: v for k, v in fields.items() if v})
+    fields = {"telemetry_rankings": "on", "telemetry_ranking_rising": "on"} | more
+    return _post(boss, "/admin/config/rankings", "/admin/config/rankings", **{k: v for k, v in fields.items() if v})
 
 
 def test_the_number_is_one_of_those_offered_or_ones_own(tmp_path: Path) -> None:
@@ -399,7 +397,7 @@ def test_the_number_is_one_of_those_offered_or_ones_own(tmp_path: Path) -> None:
         found: TelemetryPlan = app.state.admin_pages.config.telemetry
         return found
 
-    page = boss.get("/admin/config").text
+    page = boss.get("/admin/config/rankings").text
     for risk in ("Anyone can guess who plays what", "One can sometimes guess", "The safest of these"):
         assert risk in page
     assert 'value="10" checked' in page
@@ -407,17 +405,18 @@ def test_the_number_is_one_of_those_offered_or_ones_own(tmp_path: Path) -> None:
     assert (plan().rankings_accounts, plan().rankings_kinds) == (3, ("rising",))
     assert _settings(boss, telemetry_rankings_accounts="other", telemetry_rankings_other="7").status_code == 303
     assert (
-        plan().rankings_accounts == 7 and 'value="other" id="rankings-other" checked' in boss.get("/admin/config").text
+        plan().rankings_accounts == 7
+        and 'value="other" id="rankings-other" checked' in boss.get("/admin/config/rankings").text
     )
     for wrong in ("", "0", "1001", "two", "-3", "²"):
         refused = _settings(boss, telemetry_rankings_accounts="other", telemetry_rankings_other=wrong)
-        assert refused.status_code == 400 and "Choose a number of accounts from 1 to 1000." in refused.text
+        assert refused.status_code == 400 and "Write a whole number from 1 to 1000." in refused.text
     none = _settings(boss, telemetry_rankings_accounts="3", telemetry_ranking_rising="")
     assert none.status_code == 400 and "Choose at least one ranking" in none.text
     off = _settings(boss, telemetry_rankings_accounts="3", telemetry_rankings="", telemetry_ranking_rising="")
     assert off.status_code == 303 and (plan().rankings, plan().rankings_kinds) == (False, ("rising",))
     assert "The rankings are off" in boss.get(PAGE).text
-    assert _settings(boss).status_code == 303 and plan().rankings_accounts == 3, "an older form leaves them"
+    assert _settings(boss).status_code == 303 and plan().rankings_accounts == 3, "a form without it leaves it"
 
 
 def test_a_lower_number_waits_for_the_people_and_a_higher_one_does_not(tmp_path: Path) -> None:

@@ -1,0 +1,889 @@
+# SPDX-FileCopyrightText: 2026 JigSawFr
+# SPDX-License-Identifier: MIT
+"""The settings, one page a topic: what each page holds, what its form changes, and what the first page says of it.
+
+A `Topic` is a page: the menu, the search box of the pages, the list on the first page and the frame of the page itself
+all read it. A `Field` is one setting: its label, the line under it, its key in ``config.toml`` and its bounds, so that
+the page, the search, the check and the sentence "what changed" never disagree. To add a setting: a `Field` here, its
+line in the function that reads the form, its control in ``templates/settings_<topic>.html``.
+"""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from dataclasses import dataclass
+
+from lantern_bridge import rankings
+from lantern_bridge.config import (
+    ACTIVITY_DAYS,
+    APP_BACKUP_LIMITS,
+    HISTORY_DAYS,
+    MESSAGE_LIMITS,
+    RANKING_ACCOUNTS,
+    RANKINGS,
+    TELEMETRY_SECTIONS,
+    About,
+    BackupPlan,
+    Config,
+    ConfigError,
+    parse_about,
+    parse_account_pages,
+    parse_app_backups,
+    parse_backup,
+    parse_messages,
+    parse_motd,
+    parse_mqtt,
+    parse_telemetry,
+    parse_webhook,
+)
+
+ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+@dataclass(frozen=True, slots=True)
+class Field:
+    name: str  # in the form; the control's id is `f-<name>`
+    label: str
+    key: str  # in config.toml, with its table
+    hint: str = ""
+    least: float = 0
+    most: float = 0  # with `least`, the bounds of a number; of a text, how long it may be
+
+
+@dataclass(frozen=True, slots=True)
+class Topic:
+    key: str
+    label: str
+    icon: str  # a name of _icons.html
+    what: str  # one line, on the first page
+    fields: tuple[Field, ...] = ()
+    path: str = ""  # after /admin/; empty: config/<key>
+
+    @property
+    def href(self) -> str:
+        return "/admin/" + (self.path or f"config/{self.key}")
+
+
+class Refused(ConfigError):
+    """What a form says cannot be kept: said beside the field, in words that tell how to put it right."""
+
+    def __init__(self, field: str, text: str, **values: object) -> None:
+        super().__init__(text)
+        self.field, self.text, self.values = field, text, values
+
+
+NUMBER = "Write a whole number from {least} to {most}."
+ADDRESS = "Write an address that starts with http:// or https://, without a user or a password in it."
+SECURE = "Write an address that starts with https://."
+VARIABLE = "Write the name of an environment variable: letters, digits and _."
+
+# What a change does at once and that taking it back does not mend: asked before it is saved.
+OPENS = "Anyone who can reach this server will read the whole library, without pairing."
+OLD_MESSAGES = "The messages older than that are erased."
+VIEWS = "Who saw your messages is erased at once."
+HISTORIES = "Every history of the consoles is erased at once."
+OLDER = "What is older is erased at once."
+OLD_ACTIVITY = "The activity of the accounts older than that is erased."
+OLD_TELEMETRY = "What consoles without news for longer said is erased."
+#: The pages whose changes may erase something.
+ERASING = ("access", "messages", "telemetry")
+
+GROUPS: tuple[tuple[str, tuple[Topic, ...]], ...] = (
+    (
+        "Server",
+        (
+            Topic(
+                "general",
+                "General",
+                "settings",
+                "The name of the bridge, its message, its updates",
+                (
+                    Field(
+                        "name", "Name shown to devices", "name", "Shown in the library list of the Lantern apps.", 1, 64
+                    ),
+                    Field(
+                        "motd",
+                        "Message shown in the apps (optional)",
+                        "motd",
+                        "Anyone who reaches the server can read it, without pairing.",
+                        0,
+                        500,
+                    ),
+                    Field(
+                        "announce",
+                        "Announce on the local network",
+                        "announce",
+                        "Consoles and phones find this bridge without typing its address. "
+                        "Only its name and its identifier are said.",
+                    ),
+                    Field(
+                        "update_check",
+                        "Look for new versions",
+                        "update_check",
+                        "Reads GitHub's latest release once a day and says here when it is newer. "
+                        "Nothing is downloaded.",
+                    ),
+                    Field(
+                        "developer",
+                        "Developer mode",
+                        "developer",
+                        "Adds a page with the requests, the raw JSON and the timings, in Health and logs.",
+                    ),
+                ),
+            ),
+            Topic(
+                "about",
+                "Presentation",
+                "image",
+                "The logo and the text the apps show before anyone pairs",
+                (
+                    Field("icon", "Logo", "about.icon"),
+                    Field(
+                        "provider",
+                        "Provided by",
+                        "about.provider",
+                        "The person or the group behind this server. A nickname is enough.",
+                        0,
+                        128,
+                    ),
+                    Field("text", "Description", "about.text", "", 0, 2000),
+                    Field("website", "Website", "about.website", "An address that starts with https://.", 0, 2048),
+                    Field(
+                        "account_url",
+                        "Page where people manage their account",
+                        "about.account_url",
+                        "The /account page of this bridge, at the address people reach it by.",
+                        0,
+                        2048,
+                    ),
+                ),
+            ),
+            Topic(
+                "speed",
+                "Speed and disk",
+                "gauge",
+                "How hard the bridge works, and the room it keeps free",
+                (
+                    Field(
+                        "hash_threads",
+                        "Files checked at the same time",
+                        "hash_threads",
+                        "0 lets the bridge choose; take 1 or 2 for a hard disk or a network share. Checking a "
+                        "file reads it whole, to know what it is.",
+                        0,
+                        64,
+                    ),
+                    Field(
+                        "remote_rate",
+                        "Reading speed over the network (MiB/s)",
+                        "remote_rate",
+                        "So that network shares stay usable while their files are checked. 0: no limit.",
+                        0,
+                        1000,
+                    ),
+                    Field(
+                        "compress_threads",
+                        "Processor threads for a conversion",
+                        "compress_threads",
+                        "0 uses every core; write fewer to keep some for the rest.",
+                        0,
+                        64,
+                    ),
+                    Field(
+                        "low_disk_mb",
+                        "Warn below this free space (MiB)",
+                        "low_disk_mb",
+                        "On the disk where the bridge keeps its index: Home says when less than this is left.",
+                        20,
+                        10_000_000,
+                    ),
+                ),
+            ),
+            Topic(
+                "atlas",
+                "Game details",
+                "library",
+                "Genres, dates, players and covers, from Atlas",
+                (
+                    Field(
+                        "atlas",
+                        "Complete the games with Atlas",
+                        "atlas",
+                        "Genres, developer, publisher, release date, players and tags. "
+                        "The bridge fetches one public file once a day.",
+                    ),
+                    Field(
+                        "atlas_images",
+                        "Covers and artworks",
+                        "atlas_images",
+                        "Takes the images Atlas names from IGDB once, then serves them from here: "
+                        "no console or phone ever calls IGDB.",
+                    ),
+                    Field("atlas_images_mib", "Largest size of the images (MiB)", "atlas_images_mib", "", 16, 10240),
+                ),
+            ),
+        ),
+    ),
+    (
+        "Alerts and connections",
+        (
+            Topic(
+                "notifications",
+                "Notifications",
+                "bell",
+                "On this device, on your phone, or to another program",
+                (
+                    Field(
+                        "notify",
+                        "Phone alerts (ntfy)",
+                        "notify",
+                        "The address of your ntfy topic: you get a message when a source stops answering or a "
+                        "new version of the bridge is out. No path and no title of your library is in it.",
+                        0,
+                        512,
+                    ),
+                    Field(
+                        "webhook",
+                        "Webhook, for another program",
+                        "webhook",
+                        "Called when scans find changes, at most every ten seconds: a POST of JSON with how many "
+                        "files were added, changed or removed per source (no path, no title). A failed call is "
+                        "not repeated.",
+                        0,
+                        512,
+                    ),
+                ),
+            ),
+            Topic(
+                "integrations",
+                "Integrations",
+                "plug",
+                "Home Assistant through MQTT, Prometheus",
+                (
+                    Field(
+                        "host",
+                        "Host",
+                        "mqtt.host",
+                        "The name or address of the broker on your network. Empty: nothing is published.",
+                        0,
+                        253,
+                    ),
+                    Field("port", "Port", "mqtt.port", "Usually 1883, or 8883 with TLS.", 1, 65535),
+                    Field("tls", "Encrypt the connection (TLS)", "mqtt.tls"),
+                    Field("user", "User", "mqtt.user", "Leave empty for a broker that asks for no login.", 0, 128),
+                    Field(
+                        "password_env",
+                        "Password variable",
+                        "mqtt.password_env",
+                        "The name of an environment variable that holds the password, never the password itself.",
+                        0,
+                        128,
+                    ),
+                    Field(
+                        "prefix",
+                        "Topic prefix",
+                        "mqtt.prefix",
+                        "Topics start with this, then the bridge's id. Change it only to keep several bridges apart.",
+                        0,
+                        128,
+                    ),
+                    Field(
+                        "metrics",
+                        "Metrics for Prometheus",
+                        "metrics",
+                        "The address /metrics answers to the local network, in the Prometheus format.",
+                    ),
+                ),
+            ),
+        ),
+    ),
+    (
+        "People",
+        (
+            Topic(
+                "access",
+                "Access",
+                "key",
+                "Who reaches the library, these pages and the accounts' own",
+                (
+                    Field(
+                        "public",
+                        "Open library",
+                        "public",
+                        "Anyone who reaches the server reads the library, without pairing.",
+                    ),
+                    Field(
+                        "admin_lan_only",
+                        "These pages answer on the local network only",
+                        "admin_lan_only",
+                        "From elsewhere, nobody can even try a password.",
+                    ),
+                    Field(
+                        "account_pages",
+                        "Pages for the accounts",
+                        "account_pages.enabled",
+                        "At /account, a person you gave a link to sees their devices and approves a new one, "
+                        "from wherever the library answers, over HTTPS only.",
+                    ),
+                    Field(
+                        "activity_days",
+                        "Days an account's activity is kept, for its own page (0: nothing is kept)",
+                        "account_pages.activity_days",
+                        "",
+                        0,
+                        ACTIVITY_DAYS,
+                    ),
+                ),
+            ),
+            Topic("operators", "Operators", "accounts", "Who signs in to these pages, and their role", (), "operators"),
+            Topic("sessions", "Sessions", "devices", "Who is signed in now, and from where", (), "sessions"),
+            Topic(
+                "messages",
+                "Messages",
+                "messages",
+                "What people and you may write to each other",
+                (
+                    Field(
+                        "messages",
+                        "Messages",
+                        "messages.enabled",
+                        "People write to you from their Lantern app or their own page, and you answer or announce "
+                        "something to everyone.",
+                    ),
+                    Field(
+                        "messages_rich",
+                        "Rich messages",
+                        "messages.rich",
+                        "Your messages may have formatting, an image, buttons, a priority and a way to be shown.",
+                    ),
+                    Field(
+                        "messages_views",
+                        "Who saw a message",
+                        "messages.views",
+                        "People may choose to say which of your messages they saw.",
+                    ),
+                    Field("message_days", "Days a message is kept", "messages.days", "", 1, MESSAGE_LIMITS["days"]),
+                ),
+            ),
+            Topic(
+                "app-backups",
+                "App backups",
+                "archive",
+                "What the consoles' apps may keep here, encrypted",
+                (
+                    Field(
+                        "app_backups",
+                        "App backups",
+                        "app_backups.enabled",
+                        "The consoles' apps may keep backups of their own data here, encrypted on the console: "
+                        "the bridge cannot read them.",
+                    ),
+                    Field(
+                        "app_backup_size_mib",
+                        "Largest backup (MiB)",
+                        "app_backups.size_mib",
+                        "",
+                        1,
+                        APP_BACKUP_LIMITS["size_mib"],
+                    ),
+                    Field(
+                        "app_backup_kept",
+                        "Backups kept of each app on each console",
+                        "app_backups.kept",
+                        "The oldest makes room for the new one.",
+                        1,
+                        APP_BACKUP_LIMITS["kept"],
+                    ),
+                    Field(
+                        "app_backup_device_mib",
+                        "Space for one console (MiB)",
+                        "app_backups.device_mib",
+                        "Once it is full, a new backup is refused until some are erased.",
+                        1,
+                        APP_BACKUP_LIMITS["device_mib"],
+                    ),
+                    Field(
+                        "app_backup_account_mib",
+                        "Space for one account (MiB)",
+                        "app_backups.account_mib",
+                        "Once it is full, a new backup is refused until some are erased.",
+                        1,
+                        APP_BACKUP_LIMITS["account_mib"],
+                    ),
+                    Field(
+                        "app_backup_account_kept",
+                        "Backups kept for one account",
+                        "app_backups.account_kept",
+                        "",
+                        1,
+                        APP_BACKUP_LIMITS["account_kept"],
+                    ),
+                ),
+            ),
+            Topic(
+                "telemetry",
+                "Telemetry",
+                "statistics",
+                "What the consoles may say of themselves, once people agree",
+                (
+                    Field(
+                        "telemetry",
+                        "Telemetry",
+                        "telemetry.enabled",
+                        "The apps may ask people to share what their console says of itself, for you to see it: "
+                        "nothing is sent before they agree.",
+                    ),
+                    Field(
+                        "telemetry_sections",
+                        "What people are asked for",
+                        "telemetry.sections",
+                        "What you untick is erased at once, for every console.",
+                    ),
+                    Field(
+                        "telemetry_days",
+                        "Days without news before a console's telemetry is erased",
+                        "telemetry.days",
+                        "",
+                        30,
+                        366,
+                    ),
+                    Field(
+                        "telemetry_messages",
+                        "Write to chosen consoles",
+                        "telemetry.messages",
+                        "The telemetry helps you choose who gets a message. Only the people who agreed to this "
+                        "too are included, and every such message says so.",
+                    ),
+                    Field(
+                        "telemetry_history",
+                        "History of the consoles",
+                        "telemetry.history",
+                        "People may also have the history of their console kept: what changed, by day, "
+                        "and the time played by week.",
+                    ),
+                    Field(
+                        "telemetry_history_days",
+                        "How long a history is kept",
+                        "telemetry.history_days",
+                        "Made shorter, what is older is erased at once. Made longer, each person keeps the old "
+                        "duration until they agree to the new one. Kept forever, a history stays until its owner "
+                        "stops it, even without news of the console.",
+                        *HISTORY_DAYS,
+                    ),
+                ),
+            ),
+            Topic(
+                "rankings",
+                "Rankings",
+                "ranking",
+                "The popular games of this server, shown in the apps",
+                (
+                    Field(
+                        "telemetry_rankings",
+                        "Rankings",
+                        "telemetry.rankings",
+                        "The apps may show every account which games are popular on this server, counted from the "
+                        "people who agreed to it.",
+                    ),
+                    Field("telemetry_rankings_kinds", "Lists to show", "telemetry.rankings_kinds"),
+                    Field(
+                        "telemetry_rankings_accounts",
+                        "How many accounts a game needs to be in a list",
+                        "telemetry.rankings_accounts",
+                        "The apps tell each person this number before they agree. If you lower it, everybody is asked "
+                        "again, and whoever has not answered is not counted. If you raise it, nobody is asked and the "
+                        "lists are counted again at once.",
+                        *RANKING_ACCOUNTS,
+                    ),
+                ),
+            ),
+        ),
+    ),
+    (
+        "Safekeeping",
+        (
+            Topic(
+                "backup",
+                "Backup",
+                "archive",
+                "One now, or by itself every day or week",
+                (
+                    Field("enabled", "Back up on a schedule", "backup.enabled"),
+                    Field("every", "How often", "backup.every"),
+                    Field("hour", "Hour (0 to 23)", "backup.hour", "By the clock of this machine.", 0, 23),
+                    Field("keep", "Archives to keep", "backup.keep", "The oldest ones are deleted.", 1, 365),
+                    Field("directory", "Folder (empty: backups next to the settings)", "backup.directory"),
+                ),
+            ),
+            Topic(
+                "transfer",
+                "Export and import",
+                "transfer",
+                "The settings as one file, to keep or for another bridge",
+            ),
+        ),
+    ),
+)
+
+TOPICS: dict[str, Topic] = {topic.key: topic for _, topics in GROUPS for topic in topics}
+#: The topics that are pages of settings.py's own, under /admin/config.
+PAGES = tuple(topic.key for topic in TOPICS.values() if not topic.path)
+FIELDS: dict[str, Field] = {field.name: field for topic in TOPICS.values() for field in topic.fields}
+_BY_KEY = {field.key: (topic, field) for topic in TOPICS.values() for field in topic.fields}
+#: Changed from the statistics, not from a page of the settings: only its name is needed, for what changed.
+_WITHOUT = Field("", "Games removed from the rankings", "telemetry.rankings_without")
+_BY_KEY[_WITHOUT.key] = (Topic("", _WITHOUT.label, "", ""), _WITHOUT)
+
+
+# -- what the forms change ------------------------------------------------------------------------------------
+
+
+def number(f: Mapping[str, str], name: str, now: int) -> int:
+    """The number a field holds; `now` for a form that does not have the field."""
+    if name not in f:
+        return now
+    field, said = FIELDS[name], f[name].strip()
+    if not re.fullmatch(r"[0-9]{1,9}", said) or not field.least <= int(said) <= field.most:
+        raise Refused(name, NUMBER, least=int(field.least), most=int(field.most))
+    return int(said)
+
+
+def _address(f: Mapping[str, str], name: str) -> str | None:
+    try:
+        return parse_webhook(f.get(name, "").strip(), name)
+    except ConfigError as error:
+        raise Refused(name, ADDRESS) from error
+
+
+def _general(config: Config, f: Mapping[str, str]) -> None:
+    config.name = f.get("name", "").strip()
+    if not config.name:
+        raise Refused("name", "Write a name.")
+    try:
+        config.motd = parse_motd(f.get("motd"))
+    except ConfigError as error:
+        raise Refused(
+            "motd", "Write a plain text of {most} characters at most.", most=int(FIELDS["motd"].most)
+        ) from error
+    config.announce, config.update_check, config.developer = "announce" in f, "update_check" in f, "developer" in f
+
+
+def _about(config: Config, f: Mapping[str, str]) -> None:
+    """What the server says of itself, but its logo, which is a file (see the page's own route)."""
+    for name in ("website", "account_url"):
+        if (said := f.get(name, "").strip()) and not said.startswith("https://"):
+            raise Refused(name, SECURE)
+    icon = config.about.icon
+    config.about = parse_about(
+        {**config.about.extra, **{k: f.get(k, "") for k in ("provider", "text", "website", "account_url")}}
+    )
+    config.about.icon = icon
+
+
+def _speed(config: Config, f: Mapping[str, str]) -> None:
+    config.hash_threads = number(f, "hash_threads", config.hash_threads)
+    config.compress_threads = number(f, "compress_threads", config.compress_threads)
+    config.low_disk_mb = number(f, "low_disk_mb", config.low_disk_mb)
+    if "remote_rate" in f:
+        said, most = f["remote_rate"].strip().replace(",", "."), FIELDS["remote_rate"].most
+        if not re.fullmatch(r"[0-9]{1,6}(\.[0-9]{1,6})?", said) or float(said) > most:
+            raise Refused("remote_rate", "Write a number from {least} to {most}.", least=0, most=int(most))
+        config.remote_rate = float(said)
+
+
+def _atlas(config: Config, f: Mapping[str, str]) -> None:
+    config.atlas, config.atlas_images = "atlas" in f, "atlas_images" in f
+    config.atlas_images_mib = number(f, "atlas_images_mib", config.atlas_images_mib)
+
+
+def _notifications(config: Config, f: Mapping[str, str]) -> None:
+    config.notify, config.webhook = _address(f, "notify"), _address(f, "webhook")
+
+
+def _integrations(config: Config, f: Mapping[str, str]) -> None:
+    config.metrics = "metrics" in f
+    host = f.get("host", "").strip()
+    old = config.mqtt
+    if not host:
+        if old is None and any(f.get(name, "").strip() for name in ("user", "password_env")):
+            raise Refused("host", "Write the address of the broker too.")
+        config.mqtt = None  # no host: nothing is published
+        return
+    port = number(f, "port", old.port if old else 1883)
+    user, env = f.get("user", "").strip(), f.get("password_env", "").strip()
+    if env and not ENV_NAME.match(env):
+        raise Refused("password_env", VARIABLE)
+    if bool(user) != bool(env):
+        if user:
+            raise Refused("password_env", "Name the variable that holds the password of this user, or empty the user.")
+        raise Refused("user", "Write the user this password is for, or empty the variable.")
+    raw = {
+        **(old.extra if old else {}),
+        "host": host,
+        "port": port,
+        "prefix": f.get("prefix", "").strip() or "lantern-bridge",
+        "tls": "tls" in f,
+        **({"user": user, "password_env": env} if user else {}),
+    }
+    try:
+        config.mqtt = parse_mqtt(raw)
+    except ConfigError as error:  # what is left to refuse
+        raise Refused("prefix", "Write a topic without + or #, and without a / at either end.") from error
+
+
+def _access(config: Config, f: Mapping[str, str]) -> None:
+    config.public, config.admin_lan_only = "public" in f, "admin_lan_only" in f
+    config.account_pages = parse_account_pages(
+        {
+            **config.account_pages.extra,
+            "enabled": "account_pages" in f,
+            "activity_days": number(f, "activity_days", config.account_pages.activity_days),
+        }
+    )
+
+
+def _messages(config: Config, f: Mapping[str, str]) -> None:
+    config.messages = parse_messages(
+        {
+            **config.messages.table(),
+            "enabled": "messages" in f,
+            "rich": "messages_rich" in f,
+            "views": "messages_views" in f,
+            "days": number(f, "message_days", config.messages.days),
+        }
+    )
+
+
+def _app_backups(config: Config, f: Mapping[str, str]) -> None:
+    limits = {k: number(f, f"app_backup_{k}", getattr(config.app_backups, k)) for k in APP_BACKUP_LIMITS}
+    if limits["size_mib"] > limits["device_mib"]:
+        raise Refused(
+            "app_backup_device_mib", "Write {least} at least: the largest backup has to fit.", least=limits["size_mib"]
+        )
+    if limits["device_mib"] > limits["account_mib"]:
+        raise Refused(
+            "app_backup_account_mib", "Write {least} at least: the space of one console.", least=limits["device_mib"]
+        )
+    config.app_backups = parse_app_backups({**config.app_backups.table(), "enabled": "app_backups" in f, **limits})
+
+
+def _telemetry(config: Config, f: Mapping[str, str]) -> None:
+    now, on = config.telemetry, "telemetry" in f
+    sections = [s for s in TELEMETRY_SECTIONS if f"telemetry_{s}" in f]
+    if on and not sections:
+        raise Refused("telemetry_sections", "Choose at least one of them, or turn the telemetry off.")
+    days = f.get("telemetry_history_days", "")
+    config.telemetry = parse_telemetry(
+        {
+            **now.table(),
+            "enabled": on,
+            "sections": sections or list(now.sections),
+            "days": number(f, "telemetry_days", now.days),
+            "messages": "telemetry_messages" in f,
+            "history": "telemetry_history" in f,
+            "history_days": int(days) if re.fullmatch(r"[0-9]{1,4}", days) else now.history_days,
+        }
+    )
+
+
+#: The numbers of accounts offered for the rankings: for whom, what it lets others guess, and `wait` for a risky one.
+LEVELS = (
+    (
+        1,
+        "Household",
+        "Anyone can guess who plays what: one person is enough for a game to appear. Only for people who know each "
+        "other.",
+        "wait",
+    ),
+    (3, "Friends", "One can sometimes guess who plays, above all in a small group.", "wait"),
+    (5, "Group", "It is hard to guess who plays.", ""),
+    (10, "Public", "The safest of these: advised when the users do not know each other.", ""),
+)
+
+
+def _rankings(config: Config, f: Mapping[str, str]) -> None:
+    now, on = config.telemetry, "telemetry_rankings" in f
+    kinds = [k for k in RANKINGS if f"telemetry_ranking_{k}" in f]
+    if on and not kinds:
+        raise Refused("telemetry_rankings_kinds", "Choose at least one ranking, or turn them off.")
+    name = "telemetry_rankings_accounts"
+    said = f.get(name, str(now.rankings_accounts))  # one of those offered, or `other` and the one typed
+    said = f.get("telemetry_rankings_other", "") if said == "other" else said
+    config.telemetry = parse_telemetry(
+        {
+            **now.table(),
+            "rankings": on,
+            "rankings_kinds": kinds or list(now.rankings_kinds),
+            "rankings_accounts": number({name: said}, name, now.rankings_accounts),
+        }
+    )
+
+
+def _backup(config: Config, f: Mapping[str, str]) -> None:
+    now = config.backup
+    config.backup = parse_backup(
+        BackupPlan(
+            enabled="enabled" in f,
+            every=f.get("every", now.every),
+            hour=number(f, "hour", now.hour),
+            keep=number(f, "keep", now.keep),
+            directory=f.get("directory", "").strip() or None,
+            extra=now.extra,
+        ).table()
+    )
+
+
+#: What the form of each page does to the settings. A form has every field of its page: a box it does not hold is off.
+EDITS: dict[str, Callable[[Config, Mapping[str, str]], None]] = {
+    "general": _general,
+    "about": _about,
+    "speed": _speed,
+    "atlas": _atlas,
+    "notifications": _notifications,
+    "integrations": _integrations,
+    "access": _access,
+    "messages": _messages,
+    "app-backups": _app_backups,
+    "telemetry": _telemetry,
+    "rankings": _rankings,
+    "backup": _backup,
+}
+
+
+# -- what the pages say -----------------------------------------------------------------------------------------
+
+
+def states(
+    config: Config, *, operators: int, sessions: int, failed: bool, t: Callable[..., str], n: Callable[..., str]
+) -> dict[str, tuple[str, str]]:
+    """How each topic stands, in a few words, and `wait` when it needs a look. `failed`: the last backup did."""
+
+    def switch(on: bool) -> tuple[str, str]:
+        return (t("on") if on else t("off"), "")
+
+    threads = config.hash_threads
+    days = config.account_pages.activity_days if config.account_pages.enabled else 0
+    linked = [name for name, on in (("MQTT", config.mqtt is not None), ("Prometheus", config.metrics)) if on]
+    every = t("Every day") if config.backup.every == "daily" else t("Every week (Monday)")
+    said = {
+        "general": (config.name, ""),
+        "about": (t("Nothing published") if config.about == About() else config.about.provider or t("Published"), ""),
+        "speed": (n("{count} file at once", "{count} files at once", threads) if threads else t("Automatic"), ""),
+        "atlas": switch(config.atlas),
+        "notifications": switch(bool(config.notify or config.webhook)),
+        "integrations": (", ".join(linked), "") if linked else switch(False),
+        "access": (t("public, without pairing"), "wait") if config.public else (t("paired consoles only"), ""),
+        "operators": (n("{count} operator", "{count} operators", operators), ""),
+        "sessions": (n("{count} open", "{count} open", sessions), ""),
+        "messages": switch(config.messages.enabled),
+        "app-backups": switch(config.app_backups.enabled),
+        "telemetry": switch(config.telemetry.enabled),
+        "rankings": switch(config.telemetry.enabled and bool(rankings.given(config.telemetry, days))),
+        "backup": (every, "") if config.backup.enabled else switch(False),
+    }
+    if failed:
+        said["backup"] = (t("the last one failed"), "wait")
+    return said
+
+
+def _plain(text: str) -> str:
+    """For comparing: without case nor accents, so that `reseau` finds `réseau`."""
+    return "".join(c for c in unicodedata.normalize("NFKD", text.casefold()) if not unicodedata.combining(c))
+
+
+@dataclass(frozen=True, slots=True)
+class Found:
+    topic: Topic
+    field: Field | None  # None: the page itself
+
+    @property
+    def href(self) -> str:
+        return self.topic.href + (f"#f-{self.field.name}" if self.field is not None else "")
+
+
+def search(asked: str, topics: Sequence[Topic], t: Callable[..., str]) -> list[Found]:
+    """The settings whose words, in the reader's language or in English, or whose key in the file hold every word of
+    `asked`: those whose name says it first, then those whose explanation does."""
+    words, whole = _plain(asked[:100]).split(), " ".join(_plain(asked[:100]).split())
+    if not words:
+        return []
+
+    def every() -> Iterator[tuple[int, Found]]:
+        for topic in topics:
+            if whole in (_plain(t(topic.label)), _plain(topic.label)):
+                yield 0, Found(topic, None)
+            for field in (
+                None,
+                *(x for x in topic.fields if x.label != topic.label),
+            ):  # a page's own switch is the page
+                if field is None and whole in (_plain(t(topic.label)), _plain(topic.label)):
+                    continue
+                one = field or topic
+                about = field.hint if field is not None else topic.what
+                name = _plain(" ".join((t(one.label), one.label, one.key)))
+                more = _plain(" ".join((name, t(topic.label), topic.label, t(about) if about else "", about)))
+                if all(w in name for w in words):
+                    yield 1, Found(topic, field)
+                elif all(w in more for w in words):
+                    yield 2, Found(topic, field)
+
+    return [found for _, found in sorted(every(), key=lambda pair: pair[0])]
+
+
+def losses(before: Config, after: Config, histories: int) -> list[str]:
+    """What an import erases at once, or opens to everyone. `histories`: how many are kept."""
+
+    def seen(config: Config) -> bool:
+        return config.messages.enabled and config.messages.views
+
+    was, now = before.telemetry, after.telemetry
+    shorter = 0 < now.history_days < (was.history_days or now.history_days + 1)
+    told = (
+        (after.public and not before.public, OPENS),
+        (after.messages.days < before.messages.days, OLD_MESSAGES),
+        (
+            before.messages.enabled and before.messages.views and not (after.messages.enabled and after.messages.views),
+            VIEWS,
+        ),
+        (set(was.sections) > set(now.sections), "Part of what the consoles said is erased at once."),
+        (histories and was.enabled and was.history and not (now.enabled and now.history), HISTORIES),
+        (histories and now.enabled and now.history and shorter, OLDER),
+        (after.account_pages.activity_days < before.account_pages.activity_days, OLD_ACTIVITY),
+        (now.days < was.days, OLD_TELEMETRY),
+    )
+    return [text for lost, text in told if lost]
+
+
+@dataclass(frozen=True, slots=True)
+class Change:
+    label: str
+    was: str = ""
+    now: str = ""
+    note: str = ""  # of a text, whose value is not said
+    code: bool = False  # a key no page has: shown as the file writes it
+
+
+def readable(lines: Sequence[str], t: Callable[..., str]) -> list[Change]:
+    """What `config.changes` answers, in the words of the pages."""
+
+    def word(value: str) -> str:
+        return {"true": t("on"), "false": t("off")}.get(value, value)
+
+    out = []
+    for line in lines:
+        key, _, values = line.partition(": ")
+        was, _, now = values.partition(" -> ")
+        source = re.fullmatch(r"sources\.([^. ]+) (added|removed)", key)
+        if source is not None:
+            text = "Source added: {id}" if source[2] == "added" else "Source removed: {id}"
+            out.append(Change(t(text, id=source[1])))
+        elif key in _BY_KEY:
+            topic, field = _BY_KEY[key]
+            label = t(field.label)
+            name = label if field.label == topic.label else f"{t(topic.label)}: {label}"
+            out.append(Change(name, word(was), word(now), "" if now else t("changed")))
+        else:
+            out.append(Change(key, word(was), word(now), "" if now else t("changed"), code=True))
+    return out

@@ -91,7 +91,7 @@ def test_it_takes_the_messages_the_telemetry_and_its_own_setting(
     assert ("messages" in (said or {"uses": []})["uses"]) is offered
     boss = _operator(app)
     assert ("all on" not in boss.get(WHERE).text) is offered
-    posted = boss.post(WHERE, data={"csrf": _csrf(boss.get("/admin/config").text), **ASKED, "body": "Hello"})
+    posted = boss.post(WHERE, data={"csrf": _csrf(boss.get("/admin/config/telemetry").text), **ASKED, "body": "Hello"})
     assert posted.status_code == 409
 
 
@@ -102,9 +102,9 @@ def test_the_setting_is_kept_and_checked(tmp_path: Path) -> None:
     with pytest.raises(ConfigError):
         parse_telemetry({"messages": "yes"})
     client, path = _settings(tmp_path)
-    assert re.search(r'name="telemetry_messages" checked', client.get("/admin/config").text)
+    assert re.search(r'name="telemetry_messages" checked', client.get("/admin/config/telemetry").text)
     form = {"csrf": _token(client), "name": "Shelf", "messages": "on", "telemetry": "on", "telemetry_system": "on"}
-    client.post("/admin/config/settings", data={**form, "telemetry_days": "180"})
+    client.post("/admin/config/telemetry", data={**form, "telemetry_days": "180"})
     assert not parse_text(path.read_text(encoding="utf-8")).telemetry.messages
     news = next(n for n in NEWS if n.id == "targeted_messages")
     assert news.on(parse_text("")) and not news.on(parse_text("[telemetry]\nmessages = false\n"))
@@ -177,7 +177,7 @@ def test_without_a_filter_nobody_is_chosen(tmp_path: Path) -> None:
     assert "Consoles that can be chosen: 1." in page and "<textarea" not in page
     odd = boss.get(WHERE, params={"filter": "{"}).text
     assert "nobody is chosen" in odd and "Consoles chosen" not in odd
-    token = _csrf(boss.get("/admin/config").text)
+    token = _csrf(boss.get("/admin/config/telemetry").text)
     assert boss.post(WHERE, data={"csrf": token, "body": "Hello", "mark": ""}).status_code == 409
 
 

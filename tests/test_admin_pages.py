@@ -101,7 +101,7 @@ def test_the_settings_page_lists_the_sources_and_adds_and_removes_one(tmp_path: 
             "password_env": "SHOP_PW",
         },
     )
-    assert added.status_code == 303 and added.headers["location"] == "/admin/config?m=added"
+    assert added.status_code == 303 and added.headers["location"] == "/admin/sources?m=added"
     saved = load(path)
     assert [s.id for s in saved.sources] == ["games", "shop"] and saved.uid == client.app.state.runtime.config.uid  # type: ignore[attr-defined]
     onpage = client.post("/admin/config/sources/shop/up", data={"csrf": csrf, "back": "sources"})
@@ -137,15 +137,10 @@ def test_a_setting_the_reader_would_refuse_is_refused_and_nothing_is_written(tmp
         assert reply.status_code == 400 and 'role="alert"' in reply.text, form
     assert not path.exists()
     assert client.post("/admin/config/sources/none/remove", data={"csrf": csrf}).status_code == 400
-    assert client.post("/admin/config/settings", data={"csrf": csrf, "name": "", "remote_rate": "5"}).status_code == 400
-    assert (
-        client.post("/admin/config/settings", data={"csrf": csrf, "name": "x", "remote_rate": "-1"}).status_code == 400
-    )
-    assert (
-        client.post("/admin/config/settings", data={"csrf": csrf, "name": "x", "remote_rate": "many"}).status_code
-        == 400
-    )
-    assert client.post("/admin/config/settings", data={"name": "x"}).status_code == 403  # no csrf
+    assert client.post("/admin/config/general", data={"csrf": csrf, "name": ""}).status_code == 400
+    for rate in ("-1", "many", "1001"):
+        assert client.post("/admin/config/speed", data={"csrf": csrf, "remote_rate": rate}).status_code == 400
+    assert client.post("/admin/config/general", data={"name": "x"}).status_code == 403  # no csrf
 
 
 def test_the_server_settings_are_saved_and_unknown_keys_survive(tmp_path: Path) -> None:
@@ -153,10 +148,13 @@ def test_the_server_settings_are_saved_and_unknown_keys_survive(tmp_path: Path) 
     live = client.app.state.runtime.config  # type: ignore[attr-defined]
     path.write_text(live.to_toml() + '\nfuture_key = "kept"\n')
     csrf = _token(client)
-    done = client.post(
-        "/admin/config/settings", data={"csrf": csrf, "name": "My shelf", "remote_rate": "2.5", "public": "on"}
-    )
-    assert done.status_code == 303
+    for page, form in (
+        ("general", {"name": "My shelf"}),
+        ("speed", {"remote_rate": "2,5"}),
+        ("access", {"public": "on"}),
+    ):
+        done = client.post(f"/admin/config/{page}", data={"csrf": csrf, **form})
+        assert done.status_code == 303 and done.headers["location"] == f"/admin/config/{page}?m=saved"
     saved = load(path)
     assert (saved.name, saved.remote_rate, saved.public, saved.admin_lan_only) == ("My shelf", 2.5, True, False)
     assert 'future_key = "kept"' in path.read_text()
@@ -307,7 +305,7 @@ def test_the_new_pages_need_a_session(tmp_path: Path) -> None:
     client.cookies.clear()
     for path in ("/admin/config", "/admin/accounts", "/admin/invitations", "/admin/diagnostic.json"):
         assert client.get(path).headers["location"] == "/admin/login"
-    for path in ("/admin/config/settings", "/admin/config/sources", "/admin/invitations", "/admin/accounts/a/login"):
+    for path in ("/admin/config/general", "/admin/config/sources", "/admin/invitations", "/admin/accounts/a/login"):
         assert client.post(path, data={}).headers["location"] == "/admin/login"
 
 
@@ -330,7 +328,7 @@ def test_codes_can_be_copied_and_the_logs_can_be_searched(tmp_path: Path) -> Non
     made = client.post("/admin/invitations", data={"csrf": csrf, "user": "kid", "days": "1", "devices": "1"})
     assert made.text.count("data-copy-text=") == 2 and "data-toast" not in made.text
     assert 'id="grep"' in client.get("/admin/logs").text and 'id="pause"' in client.get("/admin/logs").text
-    config = client.post("/admin/config/settings", data={"csrf": csrf, "name": "x", "remote_rate": "1"})
+    config = client.post("/admin/config/general", data={"csrf": csrf, "name": "x", "remote_rate": "1"})
     assert "data-toast" in client.get(config.headers["location"]).text
     client.post("/admin/lang", data={"lang": "fr"})
     assert "Copier" in client.get("/admin/invitations").text

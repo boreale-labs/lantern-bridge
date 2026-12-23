@@ -44,7 +44,7 @@ HANDSHAKE = "/.well-known/lantern"
 
 
 def _post(client: TestClient, **fields: str) -> Any:
-    csrf = re.search(r'name="csrf" value="([^"]+)"', client.get("/admin/config").text)
+    csrf = re.search(r'name="csrf" value="([^"]+)"', client.get("/admin/config/about").text)
     assert csrf
     return client.post("/admin/config/about", data={"csrf": csrf.group(1), **fields})
 
@@ -65,13 +65,13 @@ def test_nothing_is_said_until_the_operator_writes_it(tmp_path: Path) -> None:
 
 def test_the_form_comes_filled_in_and_nothing_is_published_before_it_is_saved(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path))
-    page = client.get("/admin/config").text
+    page = client.get("/admin/config/about").text
     assert 'name="provider" value="Test shelf"' in page and about.WELCOME in page
     assert re.search(r'value="lantern" aria-label="Lantern" checked', page)
-    assert "data-publish" in page and "about" not in client.get(HANDSHAKE).json()
+    assert "Publish this presentation" in page and "about" not in client.get(HANDSHAKE).json()
     _post(client, icon="lantern", provider="Test shelf")
-    page = client.get("/admin/config").text
-    assert "data-publish" not in page and about.WELCOME not in page  # what was left empty stays so
+    page = client.get("/admin/config/about").text
+    assert "Publish this presentation" not in page and about.WELCOME not in page  # what was left empty stays so
     assert client.get(HANDSHAKE).json()["about"]["provider"] == "Test shelf"
 
 
@@ -93,7 +93,7 @@ def test_a_logo_of_the_bridge_is_picked_shown_as_chosen_and_kept(tmp_path: Path)
     assert _post(client, icon="cat").status_code == 303
     said = client.get(HANDSHAKE).json()["about"]
     assert client.get(said["icon"]["url"]).content == about.logo("cat")
-    page = client.get("/admin/config").text
+    page = client.get("/admin/config/about").text
     assert re.search(r'value="cat" aria-label="Cat" checked', page) and 'value="keep"' not in page
     _post(client, icon="cat", provider="Camille")
     assert len(_kept(tmp_path)) == 1
@@ -171,7 +171,7 @@ def test_the_form_sets_what_the_handshake_says_and_serves_the_logo(tmp_path: Pat
     served = TestClient(client.app).get(said["icon"]["url"])  # nobody signed in, no token
     assert served.status_code == 200 and served.content == PNG
     assert icon_problem(ServerIcon.from_json(said["icon"]), served.content) is None
-    page = client.get("/admin/config").text
+    page = client.get("/admin/config/about").text
     assert said["icon"]["sha256"] in page and "Camille" in page
 
 
@@ -189,7 +189,7 @@ def test_only_the_logos_the_settings_can_still_name_are_kept(tmp_path: Path) -> 
     _post(client, icon="new", icon_data=_b64(PNG))
     _post(client, icon="new", icon_data=_b64(OTHER))
     assert len(_kept(tmp_path)) == 2  # the one before can be brought back
-    csrf = re.search(r'name="csrf" value="([^"]+)"', client.get("/admin/config").text)
+    csrf = re.search(r'name="csrf" value="([^"]+)"', client.get("/admin/config/about").text)
     assert csrf
     client.post("/admin/config/undo", data={"csrf": csrf.group(1)})
     assert client.get(HANDSHAKE).json()["about"]["icon"]["size"] == len(PNG)

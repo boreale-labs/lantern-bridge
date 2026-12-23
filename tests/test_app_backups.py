@@ -98,13 +98,15 @@ def test_a_setting_out_of_bounds_is_refused(raw: object) -> None:
 def test_the_page_writes_the_settings(tmp_path: Path) -> None:
     app = _bridge(tmp_path)
     boss = _operator(app)
-    page = boss.get("/admin/config").text
+    page = boss.get("/admin/config/app-backups").text
     form = {"name": "Test shelf", "app_backup_size_mib": "2", "app_backup_kept": "4", "app_backup_device_mib": "20"}
     assert 'name="app_backups" checked' in page
-    assert _post(boss, "/admin/config/settings", "/admin/config", **form).status_code == 303
+    assert _post(boss, "/admin/config/app-backups", "/admin/config/app-backups", **form).status_code == 303
     kept = load(tmp_path / "state" / "config.toml").app_backups
     assert (kept.enabled, kept.size_mib, kept.kept, kept.device_mib, kept.account_mib) == (False, 2, 4, 20, 256)
-    refused = _post(boss, "/admin/config/settings", "/admin/config", **{**form, "app_backup_size_mib": "30"})
+    refused = _post(
+        boss, "/admin/config/app-backups", "/admin/config/app-backups", **{**form, "app_backup_size_mib": "30"}
+    )
     assert refused.status_code == 400
 
 

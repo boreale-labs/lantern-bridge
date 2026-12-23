@@ -267,8 +267,8 @@ def test_the_message_of_the_day_is_set_from_the_settings_and_served(tmp_path: Pa
     csrf = re.search(r'name="csrf" value="([^"]+)"', client.get("/admin/config").text)
     assert csrf
     form = {"csrf": csrf.group(1), "name": "Test shelf", "admin_lan_only": "on"}
-    saved = client.post("/admin/config/settings", data={**form, "motd": "  Two new   co-op games.  "})
+    saved = client.post("/admin/config/general", data={**form, "motd": "  Two new   co-op games.  "})
     assert saved.status_code == 303, saved.text
     assert client.get("/.well-known/lantern").json()["motd"] == "Two new co-op games."
-    client.post("/admin/config/settings", data={**form, "motd": ""})
+    client.post("/admin/config/general", data={**form, "motd": ""})
     assert "motd" not in client.get("/.well-known/lantern").json()

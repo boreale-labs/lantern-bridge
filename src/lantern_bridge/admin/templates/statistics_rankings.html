@@ -8,7 +8,7 @@
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}{% endblock %}
 {% block body %}
 {% include "_statistics.html" %}
-{% set settings %}{% if can("/admin/config") %}<a href="/admin/config#rankings">{{ _("Settings") }}</a>{% endif %}{% endset %}
+{% set settings %}{% if can("/admin/config") %}<a href="/admin/config/rankings">{{ _("Settings") }}</a>{% endif %}{% endset %}
 {% set needs = _("The most downloaded games have no list: the accounts' activity has to be kept for at least {days} days.", days=activity_days) %}
 {% if on and not plan.rankings %}<p class="note" role="status">{{ _("The rankings are off: nobody is asked, and no app shows one.") }} {{ settings }}</p>
 {% elif on and not board and unkept and plan.rankings_kinds == ("most-downloaded",) %}<p class="note" role="status">{{ needs }} {{ settings }}</p>

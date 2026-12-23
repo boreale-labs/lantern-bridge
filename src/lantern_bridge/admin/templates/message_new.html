@@ -9,7 +9,7 @@
 {% block scripts %}<script src="/admin/static/editor.js" defer></script>{% endblock %}
 {% block body %}
 {% import "_editor.html" as edit with context %}
-{% if not on %}<p class="empty card">{{ _("Messages are off.") }} <a href="/admin/config#messages">{{ _("Settings") }}</a></p>
+{% if not on %}<p class="empty card">{{ _("Messages are off.") }} <a href="/admin/config/messages">{{ _("Settings") }}</a></p>
 {% else %}
 {% set one = form.to == "one" %}
 {% set display = form.display or ("brief" if "brief" in offered.displays else "list") %}
