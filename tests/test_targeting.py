@@ -33,6 +33,7 @@ from test_messages import API, _events
 from test_telemetry import CONSOLE, GUARD, SHELF, _full, _offer, _send
 
 WHERE = "/admin/messages/consoles"
+SENT = "/admin/messages/sent?m=message_sent"
 ALL = ["view", "statistics", "messages"]
 OLD = with_condition(None, {"field": "firmware", "operator": "lt", "value": "23.0.1"})
 ASKED = {"filter": dumps(OLD)}
@@ -141,7 +142,7 @@ def test_the_downloads_choose_only_those_who_agreed_to_have_them_read(tmp_path: 
     # tom did not, but the list began today: of a week ago nobody can say
     assert "2 did not say what is asked" in answer.text and "mia" not in answer.text
     sent = boss.post(WHERE, data=_form(_drawn(boss, chosen)))
-    assert sent.status_code == 303 and "sent=1" in sent.headers["location"]
+    assert sent.status_code == 303 and sent.headers["location"].endswith("m=message_sent")
     assert [len(_got(people[name])) for name in ("lea", "tom", "mia")] == [1, 0, 0]
 
 
@@ -165,7 +166,7 @@ def test_a_console_not_to_be_seen_is_chosen_but_not_named(tmp_path: Path) -> Non
     boss = _operator(app)
     page = _drawn(boss)
     assert "Chosen but not named: 1." in page and "<strong>lea</strong>" not in page and "s console" not in page
-    assert boss.post(WHERE, data=_form(page)).headers["location"] == f"{WHERE}?sent=1&of=1"
+    assert boss.post(WHERE, data=_form(page)).headers["location"] == SENT
     assert _got(lea)[0]["targeted"] is True
 
 
@@ -239,14 +240,12 @@ def test_each_account_gets_it_once_and_is_told_why(tmp_path: Path) -> None:
     boss = _operator(app)
     form = _form(_drawn(boss), title="An update", days="7")
     for _ in range(2):  # a double press
-        assert boss.post(WHERE, data=form).headers["location"] == f"{WHERE}?sent=2&of=2"
+        assert boss.post(WHERE, data=form).headers["location"] == SENT
     assert _got(people["tom"]) == []
     (got,) = _got(people["lea"])
     assert got["targeted"] and got["targets"] == [{"console": CONSOLE, "device": "lea's console"}]
     assert got["body"].startswith("An update") and "announcement" not in got
     assert _events(app, "message_sent")[0][:2] == ("", "to consoles chosen by telemetry, accounts: 2")
-    assert "Accounts that received it: 2." in boss.get(f"{WHERE}?sent=2&of=2").text
-    assert "meanwhile: 1." in boss.get(f"{WHERE}?sent=1&of=2").text
     talk = boss.get("/admin/messages/with/lea").text
     assert "Chosen by what it shares" in talk and "lea&#39;s console" in talk
     mine = _signed(app).get("/account/messages").text
@@ -283,7 +282,7 @@ def test_a_list_that_changed_is_shown_again_instead_of_sent(tmp_path: Path) -> N
     assert again.status_code == 409 and "not the same any more" in again.text
     assert "Update your system." in again.text and form["client_id"] in again.text
     assert _got(people["lea"]) == _got(people["tom"]) == []
-    assert boss.post(WHERE, data=_form(again.text)).headers["location"] == f"{WHERE}?sent=1&of=1"
+    assert boss.post(WHERE, data=_form(again.text)).headers["location"] == SENT
     assert len(_got(people["lea"])) == 1 and _got(people["tom"]) == []
 
 
@@ -296,12 +295,9 @@ def test_a_message_that_is_not_right_is_given_back_and_nobody_gets_it(tmp_path: 
     assert refused.status_code == 400 and 'role="alert"' in refused.text and _got(lea) == []
 
 
-def test_the_same_form_ends_at_the_same_time() -> None:
-    now = datetime(2026, 12, 22, 10, 0, tzinfo=UTC)
-    drawn = "2026-12-22T09:30:00Z"
-    assert until("7", drawn, now) == until("7", drawn, now + timedelta(minutes=5)) == "2026-12-29T09:30:00Z"
-    assert until("1", "2026-12-20T09:30:00Z", now) == until("1", "x", now) == "2026-12-23T10:00:00Z"
-    assert until("", drawn, now) is None
+def test_how_long_it_is_shown_counts_from_when_it_leaves() -> None:
+    left = datetime(2026, 12, 22, 10, 0, tzinfo=UTC)
+    assert until("7", left) == "2026-12-29T10:00:00Z" and until("", left) is None
 
 
 # -- stopping it -----------------------------------------------------------------------------

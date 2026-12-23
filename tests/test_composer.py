@@ -432,11 +432,13 @@ def test_the_editor_opens_for_a_person_and_goes_on_with_an_answer(tmp_path: Path
     app = _bridge(tmp_path)
     boss, console = _operator(app), _console(app)
     page = boss.get("/admin/messages/new?to=lea").text
-    assert "Send to lea" in page and 'data-draft="with:lea"' in page and "data-given" not in page
-    assert 'data-draft="new"' in boss.get("/admin/messages/new?to=nobody").text
+    assert "Send to lea" in page and "data-given" not in page
+    assert "Send to lea" not in boss.get("/admin/messages/new?to=nobody").text
     begun = {"to": "one", "user": "lea", "body": "**Hi**"}
     opened = _post(boss, "/admin/messages/new", "/admin/messages/with/lea", open="1", **begun)
-    assert opened.status_code == 200 and "<p><strong>Hi</strong></p></template>" in opened.text
+    assert opened.status_code == 303
+    draft = boss.get(opened.headers["location"]).text
+    assert "<p><strong>Hi</strong></p></template>" in draft and "Send to lea" in draft
     assert app.state.runtime.messages.every() == []
     nobody = _post(boss, "/admin/messages/new", "/admin/messages/new", **{**begun, "user": "nobody"})
     assert nobody.status_code == 400 and "Choose who receives it." in nobody.text

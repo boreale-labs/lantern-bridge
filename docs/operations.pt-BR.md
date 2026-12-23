@@ -381,12 +381,24 @@ primeira leitura e pelo primeiro pareamento. Depois:
   o texto. `rich = false` em `[messages]` desativa isso.
 - **O editor.** *Nova mensagem* mostra o texto como ele vai ficar (dá para colar
   de outro lugar, e desfazer), com a tela do console ao lado, escura ou clara, e
-  o que falta antes do envio. Uma mensagem ainda não enviada fica neste
-  navegador até você a enviar, apagar ou sair.
+  o que falta antes do envio. O que você escreve fica salvo na ponte enquanto
+  digita, só para você: seus rascunhos esperam em *Por enviar* e são apagados
+  quando ninguém mexe neles por `days` dias.
 - **Testar primeiro.** *Enviar para mim primeiro* entrega a mensagem à conta que
   você escolher, e a mais ninguém. Quando alguém responde a uma pergunta, as
   notificações e os alertas do dispositivo avisam, nunca dizendo o que foi
   respondido.
+- **Mais tarde.** *Quando sai* aceita um dia e uma hora, no seu fuso horário.
+  Quem recebe a mensagem é decidido quando ela sai. Se a ponte estiver desligada
+  nesse momento, ela envia a mensagem quando voltar, com no máximo uma hora de
+  atraso; depois disso, a mensagem espera a sua decisão em *Por enviar*. Uma
+  reinicialização nunca a envia duas vezes.
+- **Dez segundos para cancelar.** O que você envia pelo editor sai dez segundos
+  depois: *Cancelar o envio* faz dela um rascunho de novo. Os outros
+  administradores veem em *Por enviar* o que espera, e podem parar.
+- **Modelos.** *Salvar como modelo* guarda o texto, os botões e a forma de
+  mostrar, para começar outra mensagem. A ponte traz quatro. Os modelos estão no
+  backup; os rascunhos e o que espera, não.
 - **Vista ou não.** *Mensagens enviadas* mostra, para cada anúncio, quem o viu e
   quem respondeu, e *Estatísticas* faz o resumo. Só quem aceita diz o que viu,
   no aplicativo ou com *Dizer quais mensagens eu vi* na própria página: a conta
@@ -413,10 +425,10 @@ primeira leitura e pelo primeiro pareamento. Depois:
   por padrão, de 1 a 365: depois a mensagem é apagada), `kept` (500 por
   conversa), `per_minute` (10) e `per_day` (100) para o que uma conta pode
   escrever.
-- **Exclusão e backup.** Excluir uma conta apaga as mensagens dela. O backup
-  não contém nenhuma (`messages.sqlite3`, `messages-handled.json`,
-  `sendings.sqlite3`): depois de uma restauração em uma máquina nova, as
-  conversas se perdem.
+- **Exclusão e backup.** Excluir uma conta apaga as mensagens dela. O backup não
+  contém nenhuma (`messages.sqlite3`, `messages-handled.json`,
+  `sendings.sqlite3`, `outbox.sqlite3`): depois de uma restauração em uma
+  máquina nova, as conversas se perdem.
 
 ### Backups de apps
 

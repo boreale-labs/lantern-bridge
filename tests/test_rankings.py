@@ -13,13 +13,23 @@ import pytest
 from fastapi.testclient import TestClient
 from lantern.server.accounts import utc
 from lantern.server.activity import StoredActivity, new_activity_id
+from lantern.server.telemetry import TelemetrySettings
 from lantern.telemetry import week_of
+from lantern.uid import new_uid
 
 from lantern_bridge import rankings
 from lantern_bridge.admin import presets
 from lantern_bridge.admin.i18n import CATALOGS
 from lantern_bridge.admin.permissions import may
-from lantern_bridge.config import RANKINGS, AccountPages, ConfigError, FolderSource, TelemetryPlan, parse_telemetry
+from lantern_bridge.config import (
+    RANKINGS,
+    AccountPages,
+    ConfigError,
+    FolderSource,
+    TelemetryPlan,
+    load_or_create,
+    parse_telemetry,
+)
 from lantern_bridge.telemetry import settings_of
 from test_account_pages import _bridge, _operator, _post, _signed
 from test_telemetry import _full, _offer, _send
@@ -90,6 +100,30 @@ def test_the_rankings_are_on_with_ten_accounts_until_told_otherwise() -> None:
     assert parse_telemetry({"rankings_accounts": 1, "rankings_without": [AMBER.lower(), AMBER]}).rankings_without == (
         AMBER,
     )
+
+
+@pytest.mark.parametrize("text", [None, "", "[telemetry]\nenabled = true\ndays = 200\n"], ids=["new", "none", "older"])
+def test_without_a_setting_the_ten_of_the_bridge_are_used_not_the_number_of_the_sdk(
+    tmp_path: Path, text: str | None
+) -> None:
+    """The SDK's own default is 5: a bridge just installed, or updated from before the rankings, must not fall on it."""
+    path = tmp_path / "config.toml"
+    if text is not None:
+        path.write_text(f'uid = "{new_uid()}"\nname = "Test shelf"\n{text}')
+    plan = load_or_create(path).telemetry
+    people = [f"user{n}" for n in range(9)]
+    app = _shelf(tmp_path, plan, *people)
+    records = app.state.admin_pages.lantern.telemetry
+    assert TelemetrySettings().rankings_accounts != 10 and records.settings.rankings_accounts == 10
+    has: dict[str, Any] = {"apps": _apps(AMBER, BIRCH, CEDAR)}
+    for name in people:
+        _agree(app, name, 10, **has)
+    lea = _full(app)
+    assert lea.get("/.well-known/lantern").json()["limits"]["rankings_accounts"] == 10
+    assert _lists(lea) == {}, "nine accounts are not enough"
+    _send(lea, uses=["rankings"], rankings_accounts=10, **has)
+    records.store.keep_rankings(None)  # as when the next week begins
+    assert _lists(lea) == {"Most installed": [AMBER, BIRCH, CEDAR]}
 
 
 @pytest.mark.parametrize(
