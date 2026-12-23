@@ -883,7 +883,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     await send.click();
     await page.locator("#fault-body").waitFor();
     assert.equal(await page.locator("dialog[open]").count(), 0);
-    assert.equal(await page.evaluate(() => document.activeElement.id), "body");
+    assert.equal(await page.evaluate(() => document.activeElement.id), "message-text");
     // headings and lists as in other editors, undone and done again
     await type("# Night");
     await press("Enter");
