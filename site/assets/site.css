@@ -11,6 +11,31 @@
   .road { fill: var(--build-2); }
 }
 
+/* What moves: a load of games crosses from the library to the houses, and each lamp swells as it goes under. The arch is
+   612 wide on a wide screen, 360 on a phone: 13 bays, then 9, and the load takes 11 of the 20 seconds. */
+.load { opacity: 0; --over: 612px; }
+.scene.live .load { animation: over 20s linear infinite; }
+@keyframes over { 0% { opacity: 0; transform: translateX(0); } 3% { opacity: 1; } 52% { opacity: 1; } 55%, 100% { opacity: 0; transform: translateX(var(--over)); } }
+.lamp { transform-box: fill-box; transform-origin: center; }
+.scene.live .lamp { animation: lamp 20s linear calc(var(--k) * 11s / var(--bays) - 1.2s) infinite; --bays: 13; }
+@keyframes lamp { 0%, 14%, 100% { transform: none; } 6% { transform: scale(1.6); } }
+@media (max-width: 760px) {
+  .load { --over: 360px; }
+  .scene.live .lamp { --bays: 9; }
+}
+.lamp-1 { --k: 1; }
+.lamp-2 { --k: 2; }
+.lamp-3 { --k: 3; }
+.lamp-4 { --k: 4; }
+.lamp-5 { --k: 5; }
+.lamp-6 { --k: 6; }
+.lamp-7 { --k: 7; }
+.lamp-8 { --k: 8; }
+.lamp-9 { --k: 9; }
+.lamp-10 { --k: 10; }
+.lamp-11 { --k: 11; }
+.lamp-12 { --k: 12; }
+
 /* ---- The home page's shelf: sources to turn on, the library they make. */
 #try .section-head { gap: 18px; }
 .switches { margin: 14px 0 0; padding: 0; list-style: none; border-bottom: 1px solid var(--line); }
