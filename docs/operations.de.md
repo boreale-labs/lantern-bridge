@@ -429,12 +429,25 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   es aus.
 - **Der Editor.** *Neue Nachricht* zeigt den Text so, wie er aussehen wird (er
   lässt sich einfügen und rückgängig machen), daneben den Bildschirm der
-  Konsole, dunkel oder hell, und was vor dem Senden noch fehlt. Eine noch nicht
-  gesendete Nachricht bleibt in diesem Browser, bis Sie sie senden, löschen oder
-  sich abmelden.
+  Konsole, dunkel oder hell, und was vor dem Senden noch fehlt. Was Sie
+  schreiben, speichert die Bridge beim Tippen, nur für Sie: Ihre Entwürfe warten
+  unter *Zu senden* und werden gelöscht, wenn sie `days` Tage lang niemand
+  anrührt.
 - **Zuerst ausprobieren.** *Zuerst an mich senden* gibt die Nachricht nur dem
   Konto, das Sie auswählen. Beantwortet jemand eine Frage, melden es die
   Benachrichtigungen und die Hinweise auf dem Gerät, nie die Antwort selbst.
+- **Später.** *Wann sie hinausgeht* nimmt einen Tag und eine Uhrzeit in Ihrer
+  Zeitzone. Wer die Nachricht erhält, wird erst beim Versand bestimmt. Ist die
+  Bridge dann aus, sendet sie die Nachricht bei ihrer Rückkehr, bis zu eine
+  Stunde später; danach wartet die Nachricht unter *Zu senden* auf Ihre
+  Entscheidung. Ein Neustart sendet sie nie zweimal.
+- **Zehn Sekunden zum Abbrechen.** Was Sie im Editor senden, geht zehn Sekunden
+  später hinaus: *Senden abbrechen* macht daraus wieder einen Entwurf. Die
+  anderen Administratoren sehen unter *Zu senden*, was wartet, und können es
+  anhalten.
+- **Vorlagen.** *Als Vorlage speichern* behält Text, Schaltflächen und Anzeige,
+  um damit eine andere Nachricht zu beginnen. Vier bringt die Bridge mit. Die
+  Vorlagen sind in der Sicherung, die Entwürfe und was wartet nicht.
 - **Gesehen oder nicht.** *Gesendete Nachrichten* zeigt zu jeder Ankündigung,
   wer sie gesehen und wer geantwortet hat; *Statistik* fasst es zusammen. Nur
   wer zustimmt, teilt mit, was er gesehen hat, in der App oder mit *Mitteilen,
@@ -465,8 +478,8 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   (100) für das, was ein Konto schreiben darf.
 - **Löschen und Sicherung.** Wird ein Konto gelöscht, werden seine Nachrichten
   gelöscht. Die Sicherung enthält keine davon (`messages.sqlite3`,
-  `messages-handled.json`, `sendings.sqlite3`): Nach einer Wiederherstellung
-  auf einem neuen Rechner sind die Unterhaltungen weg.
+  `messages-handled.json`, `sendings.sqlite3`, `outbox.sqlite3`): Nach einer
+  Wiederherstellung auf einem neuen Rechner sind die Unterhaltungen weg.
 
 ### App-Sicherungen
 

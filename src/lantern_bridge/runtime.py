@@ -43,6 +43,7 @@ from lantern_bridge.mqtt import Publisher
 from lantern_bridge.news import News
 from lantern_bridge.notify import Notifier
 from lantern_bridge.nup import NupError, NupInfo, is_nup, read_nup
+from lantern_bridge.outbox import Postman
 from lantern_bridge.pulse import Pulse
 from lantern_bridge.push import Push
 from lantern_bridge.releases import Releases
@@ -239,6 +240,7 @@ class Runtime:
         self.traffic = Traffic(history=self.history, pulse=self.pulse)
         #: Set by the application: the conversations with the accounts (None: off), and what erases the old ones.
         self.messages: BridgeMessages | None = None
+        self.postman: Postman | None = None  # sends what the administrators wrote once its time comes
         self.tidy: list[Callable[[], None]] = []
         self.listed = False  # whether the library was filled once: until then, it says nothing of what is here
         self.stats = Stats(sources={source.id: SourceState() for source in config.sources})
@@ -945,6 +947,8 @@ class Runtime:
         if self.config.mqtt is not None:
             self.publisher = Publisher(self, self.config.mqtt)
             self.publisher.start()
+        if self.postman is not None:
+            self.postman.start()
         self._thread = threading.Thread(target=self._loop, name="lantern-bridge-index", daemon=True)
         self._thread.start()
         for source in self.shops:
@@ -991,6 +995,8 @@ class Runtime:
             self.announcer.stop()
         if self.publisher is not None:
             self.publisher.stop()
+        if self.postman is not None:
+            self.postman.stop()
         if self.webhook is not None:
             self.webhook.close()
         if self.notifier is not None:

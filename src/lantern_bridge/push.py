@@ -57,6 +57,7 @@ KINDS = {
     "source_up": ("Source back", "normal"),
     "message": ("New message", "normal"),
     "message_answered": ("New answer", "normal"),
+    "message_missed": ("Message that did not leave", "normal"),
     "update": ("Newer version out", "low"),
     "index_corrupt": ("Index damaged", "high"),
     "converted": ("File converted", "low"),
@@ -67,12 +68,17 @@ TAGS = {
     "source_up": "lb-sources",
     "message": "lb-messages",
     "message_answered": "lb-answers",
+    "message_missed": "lb-outbox",
     "update": "lb-update",
     "converted": "lb-tasks",
     "index_corrupt": "lb-index",
 }
 #: Where an alert leads, when not to the journal.
-URLS = {"message": "/admin/messages", "message_answered": "/admin/messages/sent"}
+URLS = {
+    "message": "/admin/messages",
+    "message_answered": "/admin/messages/sent",
+    "message_missed": "/admin/messages/outbox",
+}
 VAPID_SUBJECT = "https://github.com/boreale-labs/lantern-bridge"  # RFC 8292: a contact the push service can look at
 TTL = 3600  # seconds a push service keeps a message for a device that is off
 

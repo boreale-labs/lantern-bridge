@@ -29,7 +29,7 @@
   <button type="button" class="tap" data-palette-open aria-label="{{ _('Search') }}" hidden>{{ icon("search") }}</button>
   <button type="button" class="tap" popovertarget="me" aria-label="{{ session.name }}: {{ _('My account') }}"><span class="avatar" aria-hidden="true">{{ session.name[:1] | upper }}</span></button>
 </header>
-<nav class="side" id="menu" aria-label="{{ _('Pages') }}" popover>
+<nav class="side" id="menu" data-operator="{{ session.name }}" aria-label="{{ _('Pages') }}" popover>
   <div class="brand"><img src="/admin/static/bridge.svg" alt="" width="34" height="34"><span>{{ name }}<small class="livestate" data-livestate data-on="{{ _('live') }}" data-off="{{ _('reconnecting…') }}" role="status" hidden><span class="txt">{{ _("live") }}</span></small></span></div>
   <button type="button" class="find" data-palette-open hidden>{{ icon("search", 18) }}<span>{{ _("Search") }}</span><kbd class="key" aria-hidden="true"></kbd></button>
   <div class="pages">
@@ -83,6 +83,10 @@
 {% endblock %}
 {% block tabs %}{% if grouped %}{{ parts.tabs(place.strip(active), place.label) }}{% endif %}{% endblock %}
 {% block notices %}
+{% for row in leaving or () %}<div class="card leaving" data-leaving="{{ row.item.id }}" data-for="{{ row.left }}" data-sent="{{ _('Message sent.') }}" data-missed="{{ _('A message did not leave.') }}">
+  <p role="status"><strong>{{ row.words }}</strong> <span>{{ _("It leaves in a few seconds for: {name}", name=row.to) }}</span></p>
+  <form method="post" action="/admin/messages/outbox/stop"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="id" value="{{ row.item.id }}"><button class="ghost">{{ _("Cancel the sending") }}<span class="left" data-left aria-hidden="true"></span></button></form>
+</div>{% endfor %}
 {% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% endblock %}

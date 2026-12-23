@@ -425,12 +425,24 @@ source, sa première lecture et son premier jumelage. Ensuite :
   cela montre le texte. `rich = false` dans `[messages]` le désactive.
 - **L'éditeur.** *Nouveau message* montre le texte tel qu'il sera (on peut le
   coller d'ailleurs, et annuler), avec l'écran de la console à côté, sombre ou
-  clair, et ce qui manque avant l'envoi. Un message pas encore envoyé reste dans
-  ce navigateur jusqu'à ce que vous l'envoyiez, l'effaciez ou vous déconnectiez.
+  clair, et ce qui manque avant l'envoi. Ce que vous écrivez est gardé sur le
+  pont au fil de la frappe, pour vous seul : vos brouillons attendent dans *À
+  envoyer*, et sont effacés quand personne n'y touche pendant `days` jours.
 - **Essayer d'abord.** *Me l'envoyer d'abord* donne le message au compte que
   vous choisissez, et à personne d'autre. Quand quelqu'un répond à une question,
   les notifications et les alertes de l'appareil le disent, jamais ce qui a été
   répondu.
+- **Plus tard.** *Quand il part* prend un jour et une heure, dans votre fuseau
+  horaire. Les destinataires sont choisis au moment du départ. Si le pont est
+  éteint à ce moment, il envoie le message à son retour, jusqu'à une heure de
+  retard ; au-delà, le message attend votre décision dans *À envoyer*. Un
+  redémarrage ne l'envoie jamais deux fois.
+- **Dix secondes pour annuler.** Ce que vous envoyez depuis l'éditeur part dix
+  secondes plus tard : *Annuler l'envoi* en refait un brouillon. Les autres
+  administrateurs voient dans *À envoyer* ce qui attend, et peuvent l'arrêter.
+- **Modèles.** *Garder comme modèle* garde le texte, les boutons et l'affichage,
+  pour commencer un autre message. Quatre sont fournis avec le pont. Les modèles
+  sont dans la sauvegarde ; les brouillons et ce qui attend n'y sont pas.
 - **Vu ou non.** *Messages envoyés* montre pour chaque annonce qui l'a vue et
   qui a répondu, et *Statistiques* en fait le bilan. Seules les personnes qui
   acceptent disent ce qu'elles ont vu, dans leur app ou avec *Dire quels
@@ -460,8 +472,8 @@ source, sa première lecture et son premier jumelage. Ensuite :
   peut écrire.
 - **Effacement et sauvegarde.** Supprimer un compte efface ses messages. La
   sauvegarde n'en contient aucun (`messages.sqlite3`, `messages-handled.json`,
-  `sendings.sqlite3`) : après une restauration sur une nouvelle machine, les
-  conversations sont perdues.
+  `sendings.sqlite3`, `outbox.sqlite3`) : après une restauration sur une
+  nouvelle machine, les conversations sont perdues.
 
 ### Sauvegardes d'apps
 

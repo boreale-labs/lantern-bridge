@@ -6,7 +6,8 @@ The archive is a zip with `manifest.json` (`schema` 1: the bridge's version, the
 three databases, copied through SQLite's own backup so they are consistent while the bridge runs: `index.sqlite3` (the
 hashes: hours of work on a large library) and `activity.sqlite3` (the days, the devices seen, when each version
 arrived) and `statistics.sqlite3` (how many consoles had what each day, of nobody in particular); `associations.json`,
-the games chosen by hand for the files that do not say theirs; and the server's logo, when the pages keep one
+the games chosen by hand for the files that do not say theirs; `message-templates.json`, the texts to start a message
+from; and the server's logo, when the pages keep one
 (`server-icon/…`). Pairings and accounts are not in it: a device pairs again, and a copy of tokens is a secret to
 guard.
 
@@ -44,11 +45,11 @@ log = logging.getLogger("lantern_bridge.backup")
 SCHEMA = 1
 DATABASES = ("index.sqlite3", "activity.sqlite3", "statistics.sqlite3")
 #: The files the pages write in the state folder that no scan gives back.
-CHOICES = "associations.json"
+CHOICES = ("associations.json", "message-templates.json")
 MANIFEST = "manifest.json"
 CONFIG = "config.toml"
 #: What an archive may hold (and the logo, `about.KEPT`), nothing else is written to disk.
-NAMES = frozenset({MANIFEST, CONFIG, CHOICES, *DATABASES})
+NAMES = frozenset({MANIFEST, CONFIG, *CHOICES, *DATABASES})
 #: The most an archive may unpack to (a sanity limit against a bad file, not a limit of the bridge).
 MAX_BYTES = 64 << 30
 
@@ -97,9 +98,10 @@ def make(state_dir: Path, config_path: Path, dest: Path, now: float | None = Non
                 _copy_database(source, copy)
                 archive.write(copy, name)
                 names.append(name)
-        with contextlib.suppress(FileNotFoundError):  # written whole then renamed: always consistent
-            archive.write(state_dir / CHOICES, CHOICES)
-            names.append(CHOICES)
+        for name in CHOICES:
+            with contextlib.suppress(FileNotFoundError):  # written whole then renamed: always consistent
+                archive.write(state_dir / name, name)
+                names.append(name)
     return names
 
 
@@ -166,7 +168,7 @@ def verify(archive_path: Path) -> list[str]:
                     raise BackupError(f"{name} cannot be read: {error}") from error
                 if result is None or result[0] != "ok":
                     raise BackupError(f"{name} fails its integrity check")
-        return [name for name in (MANIFEST, CONFIG, CHOICES, *DATABASES, *_logos(infos)) if name in infos]
+        return [name for name in (MANIFEST, CONFIG, *CHOICES, *DATABASES, *_logos(infos)) if name in infos]
 
 
 def restore(archive_path: Path, state_dir: Path, config_path: Path) -> list[str]:
@@ -174,7 +176,7 @@ def restore(archive_path: Path, state_dir: Path, config_path: Path) -> list[str]
     with _open(archive_path) as archive:
         infos = _validated(archive)
         done: list[str] = []
-        for name in (CONFIG, CHOICES, *DATABASES, *_logos(infos)):
+        for name in (CONFIG, *CHOICES, *DATABASES, *_logos(infos)):
             if name not in infos:
                 continue
             # the logo goes beside the settings that name it

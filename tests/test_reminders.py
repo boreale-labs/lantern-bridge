@@ -141,14 +141,14 @@ def test_a_reminder_of_a_chosen_message_is_for_the_consoles_it_was_for(tmp_path:
     uses = ["view", "statistics", "messages"]
     assert other.put(where, json=_document(uses=uses, system=_firmware("23.0.1"))).status_code == 201
     boss = _operator(app)
-    assert boss.post(WHERE, data=_form(_drawn(boss))).headers["location"].endswith("sent=2&of=2")
+    assert boss.post(WHERE, data=_form(_drawn(boss))).headers["location"].endswith("m=message_sent")
     _saw(people["tom"], _got(people["tom"])[0]["id"])
     (link,) = _buttons(boss.get(SENT).text).values()
     page = boss.get(link).text
     assert "Consoles chosen: 1 · accounts: 1" in page and "s console" in page and "Bedroom" not in page
     asked = {k: v[0] for k, v in parse_qs(urlsplit(link).query).items()}
     form = _form(_drawn(boss, asked), body="Did you see it?")
-    assert boss.post(WHERE, data=form).headers["location"].endswith("sent=1&of=1")
+    assert boss.post(WHERE, data=form).headers["location"].endswith("m=message_sent")
     assert _got(people["lea"])[0]["body"] == "Did you see it?" and len(_got(people["tom"])) == 1
 
 
@@ -164,7 +164,7 @@ def test_who_saw_it_while_the_reminder_was_written_does_not_get_it(tmp_path: Pat
     _saw(people["lea"], ident)
     again = boss.post(WHERE, data=form)
     assert again.status_code == 409 and "not the same any more" in again.text
-    assert boss.post(WHERE, data=_form(again.text)).headers["location"].endswith("sent=1&of=1")
+    assert boss.post(WHERE, data=_form(again.text)).headers["location"].endswith("m=message_sent")
     assert len(_got(people["lea"])) == 1 and len(_got(people["tom"])) == 2
 
 

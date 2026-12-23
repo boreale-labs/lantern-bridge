@@ -44,7 +44,7 @@ def test_the_archive_holds_the_settings_and_the_databases_and_no_accounts(tmp_pa
     out = tmp_path / "b.zip"
     assert backup.make(state, config, out, now=1_000_000) == ["manifest.json", "config.toml", *backup.DATABASES]
     with zipfile.ZipFile(out) as archive:
-        assert set(archive.namelist()) == backup.NAMES - {backup.CHOICES}  # no game was chosen by hand
+        assert set(archive.namelist()) == backup.NAMES - {*backup.CHOICES}  # no game was chosen by hand
         manifest = json.loads(archive.read("manifest.json"))
     assert manifest["schema"] == 1 and manifest["created"] == 1_000_000 and manifest["bridge"]["uid"] == UID
 

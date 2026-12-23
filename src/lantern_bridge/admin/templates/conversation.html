@@ -11,14 +11,18 @@
 {% if account.state != "active" %}<p class="note" role="status">{{ _("This account is frozen: it reads your message once you thaw it.") }}</p>
 {% elif "messages" not in account.scopes %}<p class="note" role="status">{{ _("This account cannot read or write messages yet.") }} <a href="/admin/messages#rights">{{ _("Give the right") }}</a></p>{% endif %}
 {% if views and not shares %}<p class="dim small">{{ _("{name} does not share which messages they saw.", name=account.name) }}</p>{% endif %}
-<form method="post" action="/admin/messages/with/{{ account.name }}" class="card reply" data-reply data-draft="with:{{ account.name }}" data-who="{{ session.name }}"{% if given %} data-given{% endif %}>
+{% if others %}<div class="card going-on"><p>{{ _("Your other drafts for {name}", name=account.name) }}</p><ul>{% for id, words, changed in others %}<li><a href="/admin/messages/new?draft={{ id }}" dir="auto">{{ words }}</a> <span class="dim small">{{ changed | when }}</span></li>{% endfor %}</ul></div>{% endif %}
+<form method="post" action="/admin/messages/with/{{ account.name }}" class="card reply" data-reply{% if given %} data-given{% endif %} data-kept="{{ _('Draft kept') }}" data-not-kept="{{ _('Not kept: the bridge does not answer. It tries again.') }}" data-signed-out="{{ _('Not kept: you are signed out. Copy your text, then sign in again.') }}">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   <input type="hidden" name="client_id" value="{{ client_id }}">
+  <input type="hidden" name="revision" value="{{ form.revision or 0 }}">
+  {% if form.escaped %}<noscript><input type="hidden" name="escaped" value="1"></noscript>{% endif %}
   <input type="hidden" name="to" value="one">
   <input type="hidden" name="user" value="{{ account.name }}">
   {% import "_editor.html" as edit with context %}
   {{ edit.editor(blocks, false, 4) }}
   <div class="ends">
+    <p class="kept" data-state role="status">{% if form.revision and form.revision != "0" and not given %}{{ _("Draft kept") }}{% endif %}</p>
     <button class="ghost" name="open" value="1" formaction="/admin/messages/new" formnovalidate>{{ _("Add an image, buttons or an end") }}</button>
     <button>{{ _("Send") }}</button>
   </div>

@@ -20,11 +20,11 @@ import dataclasses
 import hashlib
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import ClassVar
 
 from lantern.server import LanternApp
-from lantern.server.accounts import Accounts, parse_time
+from lantern.server.accounts import Accounts, parse_time, utc
 from lantern.server.http import ProblemError
 from lantern.server.messages import StoredMessage, Target
 from lantern.server.telemetry import StoredTelemetry, TelemetryRecords
@@ -33,6 +33,7 @@ from lantern_bridge import reminders
 from lantern_bridge.conditions import Kind, Rule, dumps, parse
 from lantern_bridge.downloads import Downloads
 from lantern_bridge.fleet import FIELDS, PAGE, Unit, View, choose, read_view, units, value_of
+from lantern_bridge.outbox import IDENT
 from lantern_bridge.reminders import ALL_FIELDS, Echo
 from lantern_bridge.sendings import Sending, Sendings, mark_of
 from lantern_bridge.telemetry import Shelf
@@ -50,11 +51,13 @@ class Aim(View):
     """What the address of the page says: the filters, and how recent the news of a console has to be."""
 
     age: int = _AGE
+    draft: str = ""  # the message being written, which a change of the filters must not lose
     fields: ClassVar[Mapping[str, Kind]] = ALL_FIELDS
 
     def asked(self, **changes: object) -> dict[str, object]:
         age = changes.get("age", self.age)
-        return View.asked(self, **changes) | ({"age": age} if age != _AGE else {})
+        draft = {"draft": self.draft} if self.draft else {}
+        return View.asked(self, **changes) | ({"age": age} if age != _AGE else {}) | draft
 
 
 def read_aim(asked: Mapping[str, str], today: date) -> Aim:
@@ -65,7 +68,12 @@ def read_aim(asked: Mapping[str, str], today: date) -> Aim:
     age = asked.get("age", str(_AGE))
     known = age in map(str, AGES)
     fields = {f.name: getattr(view, f.name) for f in dataclasses.fields(View)}
-    return Aim(**fields | {"odd": view.odd or not known}, age=int(age) if known else _AGE)
+    draft = asked.get("draft", "")
+    return Aim(
+        **fields | {"odd": view.odd or not known},
+        age=int(age) if known else _AGE,
+        draft=draft if IDENT.fullmatch(draft) else "",
+    )
 
 
 def address(rule: Rule, today: date) -> str:
@@ -231,7 +239,7 @@ def follow_up(
             if store.find("server", "", mark) is None:  # else it was written, and a cut kept it from being noted
                 if any(_same_text(m, one) for m in (*store.every(user), *store.view(user))):
                     continue
-                draft = dict(one.draft) | {"expires": until(one.shown, "", now)}
+                draft = dict(one.draft) | {"expires": until(one.shown, now)}
                 try:
                     if (image := sendings.image(one.id)) is not None:  # erased meanwhile, when no message showed it
                         lantern.keep_message_image(image)
@@ -256,15 +264,9 @@ def _same_text(message: StoredMessage, one: Sending) -> bool:
     )
 
 
-def until(days: str, drawn: str, now: datetime) -> str | None:
-    """When a message shown for `days` ends, counted from when its form was drawn (within the hour): the same form sent
-    again is then the same message, and finishes what a cut left unsent."""
-    if not days:
-        return None
-    start = parse_time(drawn)
-    if start is None or not now - timedelta(hours=1) <= start <= now:
-        start = now
-    return (start.astimezone(UTC) + timedelta(days=int(days))).strftime("%Y-%m-%dT%H:%M:%SZ")
+def until(days: str, start: datetime) -> str | None:
+    """When a message shown for `days` ends, counted from when it leaves."""
+    return utc(start + timedelta(days=int(days))) if days else None
 
 
 def sendings(

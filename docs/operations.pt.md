@@ -405,11 +405,23 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   isto mostra o texto. `rich = false` em `[messages]` desativa-o.
 - **O editor.** *Nova mensagem* mostra o texto tal como ficará (pode ser colado
   de outro lado, e anulado), com o ecrã da consola ao lado, escuro ou claro, e o
-  que falta antes do envio. Uma mensagem ainda não enviada fica neste navegador
-  até a enviar, a apagar ou terminar a sessão.
+  que falta antes do envio. O que escreve fica guardado na ponte à medida que
+  digita, só para si: os seus rascunhos esperam em *Por enviar* e são apagados
+  quando ninguém lhes mexe durante `days` dias.
 - **Experimentar primeiro.** *Enviar-me primeiro* entrega a mensagem à conta que
   escolher, e a mais ninguém. Quando alguém responde a uma pergunta, as
   notificações e os alertas do dispositivo dizem-no, nunca o que foi respondido.
+- **Mais tarde.** *Quando sai* aceita um dia e uma hora, no seu fuso horário.
+  Quem recebe a mensagem é decidido quando ela sai. Se a ponte estiver desligada
+  nesse momento, envia-a quando voltar, com uma hora de atraso no máximo; depois
+  disso, a mensagem espera a sua decisão em *Por enviar*. Um reinício nunca a
+  envia duas vezes.
+- **Dez segundos para cancelar.** O que envia a partir do editor sai dez
+  segundos depois: *Cancelar o envio* torna-o de novo um rascunho. Os outros
+  administradores veem em *Por enviar* o que espera, e podem pará-lo.
+- **Modelos.** *Guardar como modelo* guarda o texto, os botões e a forma de
+  mostrar, para começar outra mensagem. A ponte traz quatro. Os modelos estão na
+  cópia de segurança; os rascunhos e o que espera, não.
 - **Vista ou não.** *Mensagens enviadas* mostra, para cada anúncio, quem o viu e
   quem respondeu, e *Estatísticas* faz o resumo. Só quem aceita diz o que viu,
   na sua aplicação ou com *Dizer que mensagens vi* na sua página: a conta e o
@@ -435,10 +447,10 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   por predefinição, de 1 a 365: depois a mensagem é apagada), `kept` (500 por
   conversa), `per_minute` (10) e `per_day` (100) para o que uma conta pode
   escrever.
-- **Apagar e cópia de segurança.** Eliminar uma conta apaga as suas mensagens.
-  A cópia de segurança não contém nenhuma (`messages.sqlite3`,
-  `messages-handled.json`, `sendings.sqlite3`): depois de um restauro numa
-  máquina nova, as conversas perdem-se.
+- **Apagar e cópia de segurança.** Eliminar uma conta apaga as suas mensagens. A
+  cópia de segurança não contém nenhuma (`messages.sqlite3`,
+  `messages-handled.json`, `sendings.sqlite3`, `outbox.sqlite3`): depois de um
+  restauro numa máquina nova, as conversas perdem-se.
 
 ### Cópias de apps
 

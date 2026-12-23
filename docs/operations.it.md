@@ -415,11 +415,23 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   tutto questo mostra il testo. `rich = false` in `[messages]` lo disattiva.
 - **L'editor.** *Nuovo messaggio* mostra il testo come apparirà (si può
   incollare da altrove, e annullare), con accanto lo schermo della console,
-  scuro o chiaro, e ciò che manca prima dell'invio. Un messaggio non ancora
-  inviato resta in questo browser finché non lo invia, lo cancella o esce.
+  scuro o chiaro, e ciò che manca prima dell'invio. Ciò che scrive viene salvato
+  sul bridge mentre digita, solo per lei: le bozze attendono in *Da inviare* e
+  vengono cancellate quando nessuno le tocca per `days` giorni.
 - **Provare prima.** *Invialo prima a me* consegna il messaggio all'account che
   sceglie, e a nessun altro. Quando qualcuno risponde a una domanda, le
   notifiche e gli avvisi del dispositivo lo dicono, mai che cosa ha risposto.
+- **Più tardi.** *Quando parte* accetta un giorno e un'ora, nel suo fuso orario.
+  Chi riceve il messaggio viene stabilito alla partenza. Se in quel momento il
+  bridge è spento, lo invia quando torna, con al massimo un'ora di ritardo;
+  oltre, il messaggio attende la sua decisione in *Da inviare*. Un riavvio non
+  lo invia mai due volte.
+- **Dieci secondi per annullare.** Ciò che invia dall'editor parte dieci secondi
+  dopo: *Annulla l'invio* lo fa tornare una bozza. Gli altri amministratori
+  vedono in *Da inviare* ciò che attende, e possono fermarlo.
+- **Modelli.** *Salva come modello* conserva il testo, i pulsanti e come viene
+  mostrato, per iniziare un altro messaggio. Il bridge ne porta quattro. I
+  modelli sono nel backup; le bozze e ciò che attende no.
 - **Visto o no.** *Messaggi inviati* mostra per ogni annuncio chi l'ha visto e
   chi ha risposto, e *Statistiche* ne fa il riepilogo. Solo chi accetta dice che
   cosa ha visto, nella sua app o con *Dire quali messaggi ho visto* sulla sua
@@ -449,8 +461,8 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   (100) per ciò che un account può scrivere.
 - **Cancellazione e backup.** Eliminare un account cancella i suoi messaggi. Il
   backup non ne contiene nessuno (`messages.sqlite3`, `messages-handled.json`,
-  `sendings.sqlite3`): dopo un ripristino su una nuova macchina, le
-  conversazioni sono perse.
+  `sendings.sqlite3`, `outbox.sqlite3`): dopo un ripristino su una nuova
+  macchina, le conversazioni sono perse.
 
 ### Backup delle app
 

@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 from lantern.server.accounts import parse_time
 
 from lantern_bridge import health
+from lantern_bridge.admin.outgoing import headline
 from lantern_bridge.config import ShopSource
 
 if TYPE_CHECKING:
@@ -158,6 +159,32 @@ def _people(runtime: Runtime, pairings: Sequence[Pending]) -> list[Item]:
     return items
 
 
+def _missed(runtime: Runtime) -> list[Item]:
+    """The messages planned for a time at which they could not leave: somebody has to say what becomes of them."""
+    missed = runtime.messages.outbox.missed() if runtime.messages is not None else []
+    items = [
+        Item(
+            WAIT,
+            "A message did not leave at its time",
+            note=one.missed if "{" not in one.missed else "",
+            detail=headline(one.fields),
+            at=one.leaves,
+            href=f"/admin/messages/outbox/{one.id}",
+            link="Decide",
+            icon="messages",
+            private=True,
+        )
+        for one in missed[:EACH]
+    ]
+    if len(missed) > EACH:
+        left = {"count": len(missed) - EACH}
+        text = "Other messages that did not leave: {count}"
+        items.append(
+            Item(WAIT, text, left, href="/admin/messages/outbox", link="To send", icon="messages", private=True)
+        )
+    return items
+
+
 def collect(runtime: Runtime, pairings: Sequence[Pending], restart: bool, paired: int | None = None) -> list[Item]:
     items: list[Item] = []
     if not runtime.config.sources:
@@ -167,6 +194,7 @@ def collect(runtime: Runtime, pairings: Sequence[Pending], restart: bool, paired
         text = "No device is paired yet"
         items.append(Item(INFO, text, href="/admin/start", link="Setup guide", icon="consoles"))
     items += _checks(runtime)
+    items += _missed(runtime)
     if restart:
         text = "The settings file changed but was not applied: the bridge keeps running with the settings it has."
         items.append(Item(WAIT, text, href="/admin/config", link="Settings"))
