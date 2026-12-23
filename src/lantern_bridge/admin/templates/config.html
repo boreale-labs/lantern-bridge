@@ -72,6 +72,21 @@
   <p class="dim small">{{ _("Made shorter, what is older is erased at once; turned off, or with telemetry off, every history is. Made longer, the old duration stays for each person until they agree to the new one. Without an end, a console without news is not erased either: it stays until its owner stops it.") }}</p>
   {% if histories_kept and histories_kept[0] %}<p class="dim small">{{ _("Histories kept now: {count}, {size} in all.", count=histories_kept[0], size=histories_kept[1] | size) }}</p>{% endif %}
   </fieldset>
+  <fieldset class="group" id="rankings"><legend>{{ _("Rankings") }}</legend>
+  <p><label class="check"><input type="checkbox" name="telemetry_rankings"{% if file.telemetry.rankings %} checked{% endif %}> {{ _("The apps may show every account which games are popular on this server, counted from the people who agreed to it") }}</label></p>
+  <p class="dim small">{{ _("The lists give an order, never a name nor a number. They need the telemetry, and are counted once a week. Turned off, they go at once.") }} <a href="/admin/statistics/rankings">{{ _("See the rankings") }}</a></p>
+  <p>{% for kind, name in (("most-played", _("Most played")), ("rising", _("Rising")), ("most-installed", _("Most installed"))) %}<label class="check"><input type="checkbox" name="telemetry_ranking_{{ kind }}"{% if kind in file.telemetry.rankings_kinds %} checked{% endif %}> {{ name }}</label> {% endfor %}</p>
+  {% set number = file.telemetry.rankings_accounts %}{% set free = number not in (1, 3, 5, 10) %}
+  <div role="radiogroup" aria-labelledby="rankings-number" aria-describedby="rankings-lower">
+  <p id="rankings-number"><strong>{{ _("How many accounts a game needs to be in a list") }}</strong></p>
+  <div class="levels">
+    {% for n, name, risk, level in ((1, _("Household"), _("Anyone can guess who plays what: one person is enough for a game to appear. Only for people who know each other."), "wait"), (3, _("Friends"), _("One can sometimes guess who plays, above all in a small group."), "wait"), (5, _("Group"), _("It is hard to guess who plays."), ""), (10, _("Public"), _("The safest of these: advised when the users do not know each other."), "")) %}<label class="level{% if level %} {{ level }}{% endif %}"><input type="radio" name="telemetry_rankings_accounts" value="{{ n }}"{% if n == number %} checked{% endif %}><span><strong>{{ _("1 account") if n == 1 else _("{count} accounts", count=n) }}</strong> · {{ name }}<small>{{ risk }}</small></span></label>
+    {% endfor %}<div class="level"><label><input type="radio" name="telemetry_rankings_accounts" value="other" id="rankings-other"{% if free %} checked{% endif %}><span><strong>{{ _("Another number") }}</strong><small>{{ _("With 1 or 2, others can guess who plays.") }}</small></span></label>
+      <input type="number" name="telemetry_rankings_other" min="1" max="1000" step="1" inputmode="numeric" value="{{ number if free else '' }}" aria-label="{{ _('Another number of accounts, from 1 to 1000') }}" placeholder="1–1000" data-picks="rankings-other"></div>
+  </div></div>
+  <p class="note" id="rankings-lower">{{ _("The apps tell each person this number before they agree. If you lower it, everybody is asked again, and whoever has not answered is not counted. If you raise it, nobody is asked and the lists are counted again at once.") }}</p>
+  <p class="dim small">{% if ranked is not none %}{{ _("Accounts that agree to be counted now: {count}.", count=ranked) }} {% endif %}{{ _("Whatever the number, a game that everybody plays says that each one plays it.") }}</p>
+  </fieldset>
   <fieldset class="group" id="integrations"><legend>{{ _("Integrations") }}</legend>
   <p><label class="check"><input type="checkbox" name="atlas"{% if file.atlas %} checked{% endif %}> {{ _("Atlas: fill in genres, developer, publisher, release date, players and tags (the bridge fetches one public file once a day)") }}</label></p>
   <p><label class="check"><input type="checkbox" name="atlas_images"{% if file.atlas_images %} checked{% endif %}> {{ _("Atlas images: take the covers and artworks Atlas names from IGDB once, and serve them from this bridge (no console or phone ever calls IGDB)") }}</label></p>

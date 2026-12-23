@@ -1,0 +1,45 @@
+{% extends "statistics_base.html" %}
+{% set rules = {"most-played": _("By how many accounts played the game for 30 minutes or more."), "rising": _("By how many more accounts played it than over the 4 weeks before."), "most-installed": _("By how many accounts have the game on a console.")} %}
+{% macro named(title_id) %}{{ titles[title_id].name if title_id in titles else title(title_id) or title_id }}{% endmacro %}
+{% macro game(title_id) %}{% set t = titles.get(title_id) %}<span class="cover tone-{{ t.tone if t else 0 }}" aria-hidden="true"><span>{{ t.initials if t else "?" }}</span>{% if title_id in icons %}<img src="/admin/library/{{ title_id }}/image/icon" alt="" loading="lazy">{% endif %}</span>
+      <span class="name">{% if t %}<a href="/admin/library/{{ title_id }}">{{ t.name }}</a>{% else %}{{ named(title_id) }}{% endif %}</span>{% endmacro %}
+{% macro act(what, title_id, label, words) %}{% if can("/admin/statistics/rankings/" ~ what, "POST") %}<form method="post" action="/admin/statistics/rankings/{{ what }}"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost small" name="game" value="{{ title_id }}" aria-label="{{ words }}">{{ label }}</button></form>{% endif %}{% endmacro %}
+{% block notices %}{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}{% endblock %}
+{% block body %}
+{% include "_statistics.html" %}
+{% set settings %}{% if can("/admin/config") %}<a href="/admin/config#rankings">{{ _("Settings") }}</a>{% endif %}{% endset %}
+{% if on and not plan.rankings %}<p class="note" role="status">{{ _("The rankings are off: nobody is asked, and no app shows one.") }} {{ settings }}</p>
+{% elif on and not board %}<p class="note" role="status">{{ _("No list can be made: the bridge does not ask the consoles for the games or the play time it needs.") }} {{ settings }}</p>
+{% elif board %}
+<section class="card" aria-label="{{ _('How they are counted') }}">
+  <p>{{ _("A game needs 1 account to be in a list: anyone can guess who plays what.") if plan.rankings_accounts == 1 else _("A game needs {count} accounts to be in a list.", count=plan.rankings_accounts) }}{% if plan.rankings_accounts == 2 %} {{ _("With 1 or 2, others can guess who plays.") }}{% endif %} {{ _("Accounts that agree to be counted now: {count}.", count=board.agreed) }} {{ settings }}</p>
+  <p class="muted small">{% if board.calculated %}{{ _h("Counted on {day}, over the weeks from {first} to {last}.", day=board.calculated | string | date, first=board.first | string | date, last=board.last | string | date) }} {% endif %}{{ _h("Next count on {day}: what people start or stop sharing shows from then.", day=board.next | string | date) }}{% if board.calculated and board.accounts > plan.rankings_accounts %} {{ _("These lists were still counted with {count} accounts.", count=board.accounts) }}{% endif %}</p>
+</section>
+{% if not board.calculated %}<p class="empty card" role="status">{{ _("The library is being read. The lists come right after: open this page again in a moment.") }}</p>
+{% else %}
+<div class="ranked">
+  {% for one in board.lists %}<section class="card">
+    <h2>{{ _(one.name) }}</h2>
+    <p class="muted small">{{ rules[one.kind] }}</p>
+    {% if one.games %}<ol>
+      {% for id in one.games %}<li><span class="place" aria-hidden="true">{{ loop.index }}</span>
+      {{ game(id) }}
+      {{ act("remove", id, _("Remove"), _("Remove {name} from the rankings", name=named(id))) }}</li>
+      {% endfor %}
+    </ol>{% else %}<p class="dim">{{ _("Not shown yet: a list needs at least 3 games with enough accounts.") }}</p>{% endif %}
+  </section>
+  {% endfor %}
+</div>
+<p class="dim small">{{ _("An app leaves out the games that an account's age limit hides, so its list may be shorter. No app is told a name, a number of accounts or a play time.") }}</p>
+{% endif %}
+{% if plan.rankings_without %}<section class="card ranked" id="removed">
+  <h2>{{ _("Games removed from the rankings") }}</h2>
+  <ul>
+    {% for id in plan.rankings_without %}<li>{{ game(id) }}
+      {{ act("restore", id, _("Put back"), _("Put {name} back in the rankings", name=named(id))) }}</li>
+    {% endfor %}
+  </ul>
+</section>{% endif %}
+{% endif %}
+{% endblock %}

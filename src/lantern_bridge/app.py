@@ -9,34 +9,36 @@ from __future__ import annotations
 
 import dataclasses
 import logging
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
+from datetime import date
 from functools import partial
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, Response
+from lantern.models import App
 from lantern.server import LanternApp, ServerRequest, ServerResponse
 from lantern.server.fastapi import include
 from lantern.server.library import Account, Library
 from lantern.server.message_parts import MessageParts
 from lantern.server.messages import MessageLimits
+from lantern.server.rankings import Download, Rankings
 
-from lantern_bridge import health
+from lantern_bridge import health, rankings
 from lantern_bridge.about import server_about
 from lantern_bridge.account import pages as own_pages
 from lantern_bridge.account.store import PeopleStore
 from lantern_bridge.accounts import BridgeAccounts
 from lantern_bridge.admin import Admin, mount, netguard
 from lantern_bridge.admin.auth import AdminStore
-from lantern_bridge.admin.i18n import translator
+from lantern_bridge.admin.i18n import LANGUAGES, translator
 from lantern_bridge.announce import Announcer
 from lantern_bridge.app_backups import BridgeAppBackups, limits_of, open_app_backups
 from lantern_bridge.compress import Compressor
 from lantern_bridge.config import Config
 from lantern_bridge.downloads import Downloads
 from lantern_bridge.fleet import counter
-from lantern_bridge.history import History
 from lantern_bridge.logs import LogRing, install
 from lantern_bridge.messages import open_messages
 from lantern_bridge.metrics import render
@@ -90,11 +92,21 @@ def _no_page(_: ServerRequest) -> ServerResponse:
 
 
 class _Server(LanternApp):
-    """The SDK's server, whose sign-out by a device leaves its line in the bridge's journal too."""
+    """The SDK's server, whose sign-out by a device leaves its line in the bridge's journal too, and which ranks its
+    games once its library is read."""
 
-    def __init__(self, history: History, library: Library, **how: Any) -> None:
+    def __init__(self, runtime: Runtime, library: Library, **how: Any) -> None:
         super().__init__(library, **how)
-        self.history = history
+        self.runtime, self.history = runtime, runtime.history
+
+    def _ranked(self) -> tuple[Rankings | None, dict[tuple[str, str], App]]:
+        """Before the library is read, those already counted: the lists of the week would be counted on an empty one,
+        and kept."""
+        return super()._ranked() if self.runtime.listed else (rankings.standing(self.telemetry), {})
+
+    def _downloads(self, first: date, users: Collection[str]) -> list[Download] | None:
+        """No list is made of the downloads yet, so the activity is not read for one."""
+        return None
 
     def h_account_sign_out(self, request: ServerRequest, account: Account, args: Sequence[str]) -> ServerResponse:
         answer = super().h_account_sign_out(request, account, args)
@@ -140,7 +152,7 @@ def _build(
     runtime.compressor = compressor
     compressor.attach(runtime)
     lantern = _Server(
-        runtime.history,
+        runtime,
         library,
         uid=config.uid,
         name=config.name,
@@ -159,6 +171,7 @@ def _build(
         telemetry_settings=settings_of(config.telemetry, messages=messages is not None, activity=runtime.diary.on)
         if telemetry is not None
         else None,
+        ranking_titles=rankings.titles(LANGUAGES, translator),
         motd=config.motd,
         activity=runtime.diary if runtime.diary.on else None,
         activity_days=runtime.diary.days,
@@ -185,6 +198,7 @@ def _build(
         runtime.tidy.append(partial(accounts.messages.tidy, kept.days))
     if lantern.telemetry is not None:
         runtime.tidy.append(sweeper(lantern.telemetry))
+        runtime.tidy.append(rankings.ranker(lantern.rankings))
         runtime.tidy.append(counter(lantern.telemetry, runtime.counts, lambda: Shelf(runtime.projection)))
     if (kept_messages := accounts.messages) is not None:
         records, sendings = lantern.telemetry, kept_messages.sendings

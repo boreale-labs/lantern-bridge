@@ -22,12 +22,17 @@ ITALIC = re.compile(r"(?<![\w*])\*([^*\n]+)\*(?![\w*])")
 
 # Relative links of the repository (for example ../SECURITY.md) point to the repository on the site.
 REPO_BLOB = "https://github.com/boreale-labs/lantern-bridge/blob/main/"
+# The guide in English, which the translations name as the reference: its page on the site.
+GUIDE = "https://bridge.lantern.boreale.dev/operations/"
 
 
 def _link_target(target: str) -> str:
     if target.startswith(("http://", "https://", "#")):
         return target
-    return REPO_BLOB + target.removeprefix("../").removeprefix("./")
+    if target.startswith("../"):
+        return REPO_BLOB + target.removeprefix("../")
+    name = target.removeprefix("./")
+    return GUIDE if name == "operations.md" else f"{REPO_BLOB}docs/{name}"
 
 
 def inline(text: str) -> str:

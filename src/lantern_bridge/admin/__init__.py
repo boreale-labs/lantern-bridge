@@ -65,6 +65,7 @@ from lantern_bridge import (
     fleet,
     health,
     play_time,
+    rankings,
     releases,
     reminders,
     selfcheck,
@@ -86,6 +87,8 @@ from lantern_bridge.compress import CONVERSIONS
 from lantern_bridge.conditions import RuleError, dumps, version_key
 from lantern_bridge.config import (
     APP_BACKUP_LIMITS,
+    RANKING_ACCOUNTS,
+    RANKINGS,
     TELEMETRY_SECTIONS,
     About,
     AerofoilSource,
@@ -218,6 +221,8 @@ _DONE = {
     "app_backup_rights": "Right given. The devices already paired have to pair again to get it.",
     "app_backups_erased": "The app backups of this account were erased.",
     "telemetry_erased": "What the consoles sent was erased.",
+    "ranking_removed": "Removed: no list shows this game any more.",
+    "ranking_restored": "Put back: the lists may show this game again.",
     "message_rights": "Right given. The devices already paired have to pair again to get it.",
     "associated": "Associated: the file joins the library once it is hashed.",
     "dissociated": "Removed: the file goes back to the ignored files at the next read of its source.",
@@ -2680,6 +2685,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     # -- settings --------------------------------------------------------------
 
+    def ranked_accounts() -> int | None:
+        """How many accounts agreed to be counted in the rankings; None while nobody is asked."""
+        records = admin.lantern.telemetry
+        if records is None or rankings.USE not in records.settings.uses:
+            return None
+        return rankings.agreed(records)
+
     def settings_page(
         request: Request,
         session: Session | None,
@@ -2714,6 +2726,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 can_undo=False,
                 history_spans=console_history.MONTHS,
                 histories_kept=None,
+                ranked=None,
                 atlas_info=None,
                 images_info=None,
                 backups=None,
@@ -2785,6 +2798,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             can_undo=admin.previous_path.exists(),
             history_spans=console_history.MONTHS,
             histories_kept=(len(kept), sum(kept)),
+            ranked=ranked_accounts(),
             atlas_info=admin.runtime.atlas,
             images_info=admin.runtime.atlas_images,
             backups=admin.runtime.backups,
@@ -2836,6 +2850,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         "That repository is already there.",
         "Choose a kind from the list.",
         "That repository is not there.",
+        "Choose a number of accounts from 1 to 1000.",
+        "Choose at least one ranking, or turn them off.",
     }
     _CERTIFICATE = ("once", "pin", "refuse", "forget")
 
@@ -2931,6 +2947,17 @@ def mount(app: FastAPI, admin: Admin) -> None:
         session, _, refused = await authed(request)
         return refused if refused is not None else settings_page(request, session)
 
+    def ranking_fields(f: dict[str, str]) -> dict[str, Any]:
+        """What the settings say of the rankings: one of the numbers offered, or `other` and the one typed."""
+        said = f["telemetry_rankings_accounts"]
+        said = f.get("telemetry_rankings_other", "").strip() if said == "other" else said
+        if not re.fullmatch(r"[0-9]{1,6}", said) or not RANKING_ACCOUNTS[0] <= int(said) <= RANKING_ACCOUNTS[1]:
+            raise ConfigError("Choose a number of accounts from 1 to 1000.")
+        on, kinds = "telemetry_rankings" in f, [k for k in RANKINGS if f"telemetry_ranking_{k}" in f]
+        if on and not kinds:
+            raise ConfigError("Choose at least one ranking, or turn them off.")
+        return {"rankings": on, "rankings_accounts": int(said), **({"rankings_kinds": kinds} if kinds else {})}
+
     @router.post("/config/settings")
     async def config_settings(request: Request) -> Response:
         # Who may reach the library and these pages is the owner's to change: the others' forms leave it as it is.
@@ -2988,6 +3015,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                         if "telemetry_days" in f
                         else {}
                     ),
+                    **(ranking_fields(f) if "telemetry_rankings_accounts" in f else {}),
                     **({"days": int(f["telemetry_days"])} if f.get("telemetry_days", "").isdecimal() else {}),
                     **(
                         {"history": "telemetry_history" in f, "history_days": int(f["telemetry_history_days"])}
@@ -4731,6 +4759,73 @@ def mount(app: FastAPI, admin: Admin) -> None:
             weeks=weeks,
             week=timedelta(days=6),
         )
+
+    def rankings_page(
+        request: Request, session: Session, status: int = 200, error: str | None = None, done: str | None = None
+    ) -> Response:
+        plan, records = admin.config.telemetry, admin.lantern.telemetry
+        on = records is not None and plan.enabled
+        today = datetime.now(UTC).date()
+        shelf = telemetry.Shelf(admin.runtime.projection)
+        found = (
+            rankings.board(records, admin.lantern.rankings(), today)
+            if records is not None and on and rankings.given(plan)
+            else None
+        )
+        catalog = admin.runtime.browser.catalog()
+        ranked = {title_id for one in found.lists for title_id in one.games} if found is not None else set()
+        return admin.page(
+            request,
+            "statistics_rankings.html",
+            session,
+            status=status,
+            active="statistics",
+            tab="rankings",
+            on=on,
+            view=fleet.View(today, today),
+            plan=plan,
+            board=found,
+            titles=catalog.titles,
+            icons=icons_of(ranked),
+            title=shelf.title,
+            message=admin.tr(request)(done) if done else None,
+            error=error,
+        )
+
+    @router.get("/statistics/rankings")
+    async def statistics_rankings(request: Request) -> Response:
+        """The rankings as the accounts get them, and the games none shows."""
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        return rankings_page(request, session, done=_DONE.get(request.query_params.get("m", "")))
+
+    @router.post("/statistics/rankings/{what}")
+    async def statistics_rankings_change(what: str, request: Request) -> Response:
+        """Takes a game out of every list, or puts it back."""
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        title_id = fields.get("game", "").upper()
+        if what not in ("remove", "restore") or not title_id:
+            return Response("No such page.", 404, headers=_HEADERS)
+        try:
+            config = admin.file()
+            without = [t for t in config.telemetry.rankings_without if t != title_id]
+            config.telemetry = parse_telemetry(
+                {
+                    **config.telemetry.table(),
+                    "rankings_without": [*without, title_id] if what == "remove" else without,
+                }
+            )
+            done = admin.write(config)
+        except ConfigError as error:
+            return rankings_page(request, session, 400, str(error))
+        except OSError as error:
+            return rankings_page(request, session, 500, f"{error.strerror or error}")
+        admin.audit(session, done, "saved")
+        await admin.apply()
+        return redirect(f"/statistics/rankings?m=ranking_{what}d", request)
 
     @router.get("/statistics/messages")
     async def statistics_messages(request: Request) -> Response:

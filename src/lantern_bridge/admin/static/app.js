@@ -626,6 +626,10 @@
     form.addEventListener("input", mark);
     form.addEventListener("change", mark);
   }
+  // Typing a number of one's own chooses it
+  for (const field of document.querySelectorAll("[data-picks]")) {
+    field.addEventListener("input", () => { document.getElementById(field.dataset.picks).checked = true; });
+  }
   if (bar) {
     document.body.classList.add("saveall");
     const button = bar.querySelector("button");
