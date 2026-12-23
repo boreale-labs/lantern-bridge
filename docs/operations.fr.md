@@ -325,8 +325,11 @@ son premier appairage. Ensuite :
   `<public_url>/admin/login/oidc/callback`. Associez les groupes du fournisseur à des
   rôles dans `[sign_in.roles]`, et mettez `local = false` quand tout le monde se
   connecte de l'extérieur, pour qu'aucun formulaire de mot de passe ne soit proposé.
-- **Le journal** note les changements (qui, quoi, quand) sans chemins ni secrets.
-  Exportez-le depuis les pages (`/admin/events/export`) pour le garder.
+- **Le journal** note les changements (qui, quoi, quand) sans chemins ni
+  secrets. Exportez-le depuis les pages (`/admin/activity/export`) pour le
+  garder. Il est sur la page *Activité*, sous ce qui est en cours, et six
+  filtres le trient : fichiers, consoles, comptes, messages, connexions, pont.
+  L'onglet *Trafic* montre les débits, les machines et les derniers jours.
 
 ### Inviter quelqu'un
 

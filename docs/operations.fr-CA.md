@@ -350,8 +350,11 @@ source, sa première lecture et son premier jumelage. Ensuite :
   `local = false` une fois que tout le monde se connecte par l'extérieur, afin
   qu'aucun formulaire de mot de passe ne soit proposé.
 - **Le journal** consigne les changements (qui, quoi, quand) sans chemins ni
-  secrets. Exportez-le à partir des pages (`/admin/events/export`) lorsque vous
-  devez le conserver.
+  secrets. Exportez-le à partir des pages (`/admin/activity/export`) lorsque
+  vous devez le conserver. Il est sur la page *Activité*, sous ce qui est en
+  cours, et six filtres le trient : fichiers, consoles, comptes, messages,
+  connexions, pont. L'onglet *Trafic* montre les débits, les machines et les
+  derniers jours.
 
 ### Inviter quelqu'un
 

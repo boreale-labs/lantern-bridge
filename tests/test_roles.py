@@ -25,14 +25,14 @@ EXPECTED = {
     ("GET", "/admin"): "observer",
     ("GET", "/admin/api/state"): "observer",
     ("GET", "/admin/activity"): "observer",
+    ("GET", "/admin/activity/traffic"): "observer",
     ("GET", "/admin/library"): "observer",
     ("GET", "/admin/library/export"): "observer",
     ("GET", "/admin/static/app.css"): "observer",
     ("GET", "/admin/me"): "observer",
     ("POST", "/admin/me"): "observer",
     ("POST", "/admin/logout"): "observer",
-    ("GET", "/admin/events"): "manager",
-    ("GET", "/admin/events/export"): "manager",
+    ("GET", "/admin/activity/export"): "manager",
     ("GET", "/admin/pairings"): "manager",
     ("POST", "/admin/pairings/x"): "manager",
     ("GET", "/admin/devices"): "manager",
@@ -152,9 +152,9 @@ def test_each_role_sees_its_own_menu(tmp_path: Path) -> None:
         assert shown <= pages
         return pages
 
-    assert menu("observer") == {"", "library", "activity"}
+    assert menu("observer") == {"", "library", "activity", "activity/traffic"}
     managers = menu("manager")
-    assert managers >= {"pairings", "devices", "accounts", "invitations", "events"}
+    assert managers >= {"pairings", "devices", "accounts", "invitations"}
     assert not managers & {"config", "sources", "operators", "logs", "diagnostic", "sessions"}
     assert "config" in menu("admin") and "operators" not in menu("admin")
     assert "operators" in menu("owner")
@@ -166,7 +166,7 @@ def test_the_tabs_of_an_entry_are_those_the_role_may_open(tmp_path: Path) -> Non
     assert 'href="/admin/sessions"' in page and "/admin/operators" not in page
     assert "/admin/sessions" in team["admin"].get("/admin/config/general").text.split('class="subnav"', 1)[1]
     assert "/admin/operators" in team["owner"].get("/admin/config").text
-    assert '<nav class="tabs"' not in team["observer"].get("/admin/activity").text  # a single page has no tabs
+    assert '<nav class="tabs"' not in team["observer"].get("/admin/library").text  # a single page has no tabs
 
 
 def test_an_admin_does_not_see_the_backup_nor_the_transfer_of_the_settings(tmp_path: Path) -> None:
@@ -179,7 +179,7 @@ def test_a_manager_decides_on_consoles_but_sees_no_secret_names(tmp_path: Path) 
     team = _team(tmp_path)
     assert team["manager"].get("/admin/pairings").status_code == 200
     assert team["manager"].get("/admin/accounts").status_code == 200
-    assert team["manager"].get("/admin/events").status_code == 200
+    assert "Journal" in team["manager"].get("/admin/activity").text
     assert team["manager"].post("/admin/scan", data={"csrf": _csrf(team["manager"])}).status_code == 403
 
 

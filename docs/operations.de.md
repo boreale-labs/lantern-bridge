@@ -352,8 +352,11 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   des Anbieters in `[sign_in.roles]` Rollen zu und setzen Sie `local = false`,
   sobald sich alle extern anmelden, damit kein Passwortformular angeboten wird.
 - **Das Journal** hält Änderungen fest (wer, was, wann), ohne Pfade oder
-  Geheimnisse. Exportieren Sie es über die Seiten (`/admin/events/export`), wenn
-  Sie es aufbewahren müssen.
+  Geheimnisse. Exportieren Sie es über die Seiten (`/admin/activity/export`),
+  wenn Sie es aufbewahren müssen. Es steht auf der Seite *Aktivität* unter
+  dem, was gerade läuft, und sechs Filter ordnen es: Dateien, Konsolen,
+  Konten, Nachrichten, Anmeldungen, Bridge. Der Reiter *Datenverkehr* zeigt
+  die Übertragungsraten, die Geräte und die letzten Tage.
 
 ### Jemanden einladen
 

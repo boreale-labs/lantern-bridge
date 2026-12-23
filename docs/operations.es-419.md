@@ -337,8 +337,11 @@ fuente, su primera lectura y su primera vinculación. Después:
   las personas inicien sesión desde fuera, para que no se ofrezca ningún
   formulario de contraseña.
 - **El historial** registra los cambios (quién, qué, cuándo) sin rutas ni
-  secretos. Expórtalo desde las páginas (`/admin/events/export`) cuando necesites
-  conservarlo.
+  secretos. Expórtalo desde las páginas (`/admin/activity/export`) cuando
+  necesites conservarlo. Está en la página *Actividad*, debajo de lo que está
+  en curso, y seis filtros lo ordenan: archivos, consolas, cuentas, mensajes,
+  inicios de sesión y puente. La pestaña *Tráfico* muestra las velocidades,
+  los equipos y los últimos días.
 
 ### Invitar a alguien
 
