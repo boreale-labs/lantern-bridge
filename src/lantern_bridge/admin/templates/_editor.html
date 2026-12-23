@@ -6,7 +6,7 @@
 {% macro editor(start, titled, rows) %}
 <div class="editor"{% if offered.rich %} data-rich data-placeholder="{{ _('Write your message') }}"{% endif %}>
   {% if offered.rich %}
-  <div class="format" role="toolbar" aria-label="{{ _('Formatting') }}" aria-controls="body" data-tools hidden>
+  <div class="format" role="toolbar" aria-label="{{ _('Formatting') }}" aria-controls="message-text" data-tools hidden>
     <button type="button" data-do="bold" aria-pressed="false" aria-label="{{ _('Bold') }}" title="{{ _('Bold') }} (Ctrl+B)"><strong aria-hidden="true">B</strong></button>
     <button type="button" data-do="heading" aria-pressed="false"><strong aria-hidden="true">H</strong><span>{{ _("Heading") }}</span></button>
     <button type="button" data-do="list" aria-pressed="false">{{ icon("bullets", 20) }}<span>{{ _("List") }}</span></button>
@@ -16,8 +16,8 @@
   </div>
   {% if titled %}<input class="title" name="title" maxlength="120" dir="auto" autocomplete="off" aria-label="{{ _('Title (optional)') }}" placeholder="{{ _('Title (optional)') }}" value="{{ form.title }}">{% endif %}
   {% endif %}
-  <label class="hush" for="body" id="body-label">{{ _("Message") }}</label>
-  <textarea id="body" name="body" rows="{{ rows }}" maxlength="{{ size }}" dir="auto" placeholder="{{ _('Write your message') }}"{% if faults and faults.body %} aria-invalid="true" aria-describedby="fault-body"{% endif %}{% if not (titled and offered.rich) %} required{% endif %}>{{ form.body }}</textarea>
+  <label class="hush" for="message-text" id="body-label">{{ _("Message") }}</label>
+  <textarea id="message-text" name="body" rows="{{ rows }}" maxlength="{{ size }}" dir="auto" placeholder="{{ _('Write your message') }}"{% if faults and faults.body %} aria-invalid="true" aria-describedby="fault-body"{% endif %}{% if not (titled and offered.rich) %} required{% endif %}>{{ form.body }}</textarea>
   {% if offered.rich %}
   <template data-start>{{ show.written(start) }}</template>
   <p class="under" data-plain>{{ _("**bold**, # before a heading, - before each item of a list.") }}</p>

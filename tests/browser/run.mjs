@@ -908,10 +908,10 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
       const data = new DataTransfer();
       data.setData("text/html", "<h1 style='color:red'>Big</h1><p>A <span style='font-weight:700'>b</span> <a href='https://example.org'>c</a><script>1</script></p><ol><li><p>x</p></li></ol><img src=x>");
       data.setData("text/plain", "Big A b c x");
-      document.querySelector("#body").dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+      document.querySelector("#message-text").dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
     });
     assert.equal(await marked(page), "# Big\n\nA **b** c\n\n- x");
-    assert.equal(await page.locator("#body :is(a,img,script,span,[style])").count(), 0);
+    assert.equal(await page.locator("#message-text :is(a,img,script,span,[style])").count(), 0);
     // the toolbar is one stop, its arrows go through it
     await press("Shift+Tab", "Shift+Tab");
     await press("ArrowRight");

@@ -126,7 +126,7 @@
     area.hidden = true;
     area.required = false;
     area.removeAttribute("id");
-    box.id = "body";
+    box.id = "message-text"; // never the name of the field: Firefox forgets a field by its name once it loses the same id
     editor.querySelector("label.hush").addEventListener("click", () => box.focus());
     tools.hidden = false;
     for (const plain of form.querySelectorAll("[data-plain]")) plain.hidden = true;

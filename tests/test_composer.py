@@ -444,3 +444,10 @@ def test_the_editor_opens_for_a_person_and_goes_on_with_an_answer(tmp_path: Path
     assert sent.headers["location"].endswith("/admin/messages/with/lea?m=message_sent")
     assert _first(console)["body"] == "Hi"
     assert boss.post("/admin/messages", data={"body": "x"}).status_code == 405
+
+
+def test_the_text_has_an_id_that_is_not_its_name(tmp_path: Path) -> None:
+    """The editor takes the id away from the text area; Firefox then no longer finds a field named the same."""
+    page = _operator(_stocked(tmp_path)).get("/admin/messages/new").text
+    area = re.search(r"<textarea[^>]*>", page)
+    assert area is not None and 'name="body"' in area[0] and 'id="body"' not in area[0]
