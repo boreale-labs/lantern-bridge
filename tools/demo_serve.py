@@ -83,6 +83,8 @@ def build(root: Path):  # type: ignore[no-untyped-def]
         pass
     people(app)
     activity(app)
+    # A console that asks to connect: it waits ten minutes, on the home page
+    assert app.state.admin_pages.lantern.desk.start("Bedroom Switch", ("library",), None)
     return app
 
 

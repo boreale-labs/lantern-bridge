@@ -73,7 +73,7 @@ from lantern_bridge import (
     tls,
     views,
 )
-from lantern_bridge.admin import attention, nav, netguard, presets, signin
+from lantern_bridge.admin import attention, home, nav, netguard, presets, signin
 from lantern_bridge.admin.auth import ROLES, AdminStore, Session
 from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
 from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, flag, pick, translator
@@ -520,6 +520,10 @@ class Admin:
             "waiting": len(self.lantern.desk.waiting()) if self.lantern.desk is not None else 0,
         }
 
+    def lines(self, state: dict[str, Any]) -> list[home.Line]:
+        """The state of the bridge, as the home page says it."""
+        return home.lines(self.runtime, state, build.label(), _size, _duration)
+
     def standing(self, source: Source) -> Standing | None:
         """Where a source stands with its certificate: None for a folder, and for a shop the usual check accepts."""
         return self.runtime.certificate(source) if isinstance(source, ShopSource) else None
@@ -769,12 +773,12 @@ class Admin:
             if count > 0:
                 found[key] = {"n": count, "level": level}
 
-        waiting = len(self.lantern.desk.waiting()) if self.lantern.desk is not None else 0
-        look = [i for i in attention.collect(runtime, waiting, self.restart_needed()) if i.level != attention.INFO]
+        pairings = self.lantern.desk.waiting() if self.lantern.desk is not None else []
+        look = [i for i in attention.collect(runtime, pairings, self.restart_needed()) if i.level != attention.INFO]
         put("overview", len(look), "bad" if any(i.level == attention.BAD for i in look) else "wait")
         put("activity", len(runtime.traffic.active), "info")
         put("library", len(runtime.browser.catalog().flagged()), "wait")
-        put("pairings", waiting, "wait")
+        put("pairings", len(pairings), "wait")
         down = sum(1 for state in runtime.stats.sources.values() if state.reachable is False)
         slow = sum(1 for state in runtime.stats.sources.values() if state.degraded)
         put("sources", down or slow, "bad" if down else "wait")
@@ -1426,24 +1430,44 @@ def mount(app: FastAPI, admin: Admin) -> None:
         session, _, refused = await authed(request)
         if refused is not None:
             return refused
-        state = admin.state()
-        part = {"todo": "_todo.html", "sources": "_sources.html"}.get(request.query_params.get("fragment", ""))
+        role = session.role if session is not None else None
+        state, now = admin.state(), datetime.now(UTC)
+        shown: dict[str, Any] = {}
+        part = {"todo": "_todo.html", "state": "_state.html"}.get(request.query_params.get("fragment", ""))
+        if part != "_state.html":
+            desk, accounts = admin.lantern.desk, admin.lantern.accounts
+            items = attention.collect(
+                admin.runtime,
+                desk.waiting() if desk is not None else [],
+                admin.restart_needed(),
+                paired=len(accounts.devices()) if accounts is not None else None,
+            )
+            shown["todo"] = [
+                i
+                for i in items
+                if (not i.private or may(role, "GET", i.href)) and (not i.news or may(role, "POST", "/admin/news"))
+            ]
+        if part != "_todo.html":
+            shown["lines"] = admin.lines(state)
+        if part is None:
+            records = admin.lantern.telemetry if admin.config.telemetry.enabled else None
+            taken: list[home.Pick] = []
+            sharing = 0
+            if records is not None and may(role, "GET", "/admin/statistics/games"):
+                shelf = telemetry.Shelf(admin.runtime.projection)
+                units = fleet.units(records, "statistics", now, None, shared_downloads())
+                taken, sharing = home.most_taken(units, shelf, now)
+            came = home.lately(admin.runtime, now)
+            shown |= {"taken": taken, "sharing": sharing, "came": came, "sources": admin.config.sources}
+            shown["titles"] = admin.runtime.browser.catalog().titles
+            shown["icons"] = icons_of(pick.id for pick in (*taken, *came))
         return admin.page(
             request,
             part or "overview.html",
             session,
             active="overview",
-            checks=health.run(admin.runtime),
-            todo=attention.collect(
-                admin.runtime,
-                state["waiting"],
-                admin.restart_needed(),
-                paired=len(admin.lantern.accounts.devices()) if admin.lantern.accounts is not None else None,
-            ),
-            state=state,
-            uid=admin.config.uid,
-            public=admin.config.public,
             message=admin.tr(request)(_DONE[done]) if (done := request.query_params.get("m", "")) in _DONE else None,
+            **shown,
         )
 
     @router.post("/news")
@@ -2654,7 +2678,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
     ) -> Response:
         t = admin.tr(request)
         sources_view = request.url.path.startswith(("/admin/sources", "/admin/config/sources"))
-        fragment = sources_view and request.query_params.get("fragment") == "certificates"
+        blocks = {"certificates": "_certificates.html", "state": "_sources.html"}
+        fragment = blocks.get(request.query_params.get("fragment", "")) if sources_view else None
         try:
             file = admin.file()
         except ConfigError as problem:
@@ -2730,12 +2755,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
         done = _DONE.get(request.query_params.get("m", ""))
         return admin.page(
             request,
-            "_certificates.html" if fragment else "sources.html" if sources_view else "config.html",
+            fragment or ("sources.html" if sources_view else "config.html"),
             session,
             status=status,
             active="sources" if sources_view else "config",
             file=file,
             sources=sources,
+            state=admin.state() if sources_view else None,
             restart=admin.restart_needed(),
             message=t(done) if done else None,
             error=error,

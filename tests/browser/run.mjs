@@ -936,6 +936,27 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
   });
 }
 
+for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
+  await test(`${label}: a console that asks to connect comes to the home page by itself, and leaves it once dealt with`, size, async (page) => {
+    await page.goto(`${BASE}/`);
+    await page.locator("ol li", { hasText: "Kite Race" }).waitFor(); // downloaded by the console that shares it
+    await page.waitForFunction(() => document.querySelector("[data-live]").dataset.html !== undefined, null, { timeout: 4000 });
+    const device = `Attic console ${label}`;
+    const asked = await page.request.post(`${BASE.replace("/admin", "")}/api/lantern/v1/pairing`, { data: { schema: 1, device, scopes: ["library"] } });
+    assert.ok(asked.ok(), `the pairing was refused: ${asked.status()}`);
+    const line = page.locator(".todo li", { hasText: `${device} asks to connect` });
+    await line.waitFor({ timeout: 8000 });
+    assert.ok(await noSideScroll(page), "the list scrolls sideways");
+    await line.getByRole("link", { name: "Check the code" }).focus();
+    await page.keyboard.press("Enter");
+    await page.waitForURL(/\/pairings$/);
+    await page.locator("button[value=refuse]").first().click();
+    await page.waitForURL(/pairings\?m=/);
+    await page.goto(`${BASE}/`);
+    assert.equal(await page.locator(".todo li", { hasText: device }).count(), 0, "it still waits");
+  });
+}
+
 await browser.close();
 server.kill();
 process.exit(failed ? 1 : 0);

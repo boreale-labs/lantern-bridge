@@ -31,5 +31,8 @@
   </tbody>
 </table></div>
 
+{% if state.sources %}<h2>{{ _("State of the sources") }}</h2>
+<div data-live="/admin/sources?fragment=state">{% include "_sources.html" %}</div>
+{% endif %}
 {% set back = "sources" %}{% include "_add_source.html" %}
 {% endblock %}
