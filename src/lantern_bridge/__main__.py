@@ -42,7 +42,7 @@ def build_parser() -> argparse.ArgumentParser:
     restore.add_argument("file", type=Path)
     aero_key = commands.add_parser(
         "aerofoil-key",
-        help="make the key pair for an AeroFoil whose index is encrypted for the bridge (see the README)",
+        help="make the key pair for an AeroFoil whose index is encrypted for the bridge (see docs/sources.md)",
     )
     aero_key.add_argument(
         "-o", "--output", type=Path, default=Path("aerofoil-index.pem"), help="the private key to write"

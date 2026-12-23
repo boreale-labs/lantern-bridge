@@ -255,8 +255,8 @@ def home_values(language: str, catalog: dict, root: str) -> dict:
 
 # ---- Getting started.
 
-# What each kind of source gives the library, by feature (README.md, "A Tinfoil shop / An Ownfoil / An AeroFoil / A RomM
-# as a source"), in SOURCES' order: 1 where the source does it.
+# What each kind of source gives the library, by feature (docs/sources.md, "A Tinfoil shop /
+# An Ownfoil / An AeroFoil / A RomM as a source"), in SOURCES' order: 1 where the source does it.
 COMPAT_ROWS = (
     ("cmp_row_library", (1, 1, 1, 1, 1)),
     ("cmp_row_place", (1, 0, 0, 0, 0)),
