@@ -465,6 +465,27 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   `sendings.sqlite3`, `outbox.sqlite3`): na een herstel op een nieuwe machine
   zijn de gesprekken weg.
 
+### Spelverzoeken
+
+- **Wie vraagt wat.** Een Lantern-app kan om een spel vragen dat de bibliotheek
+  niet heeft. *Spelverzoeken*, in het menu, heeft een regel per spel, met wie
+  erom vroeg en wanneer; *Start* toont de laatste. De pagina van een account
+  heeft de eigen verzoeken, en de persoon ziet ze op `/account`, waar er een
+  kan worden ingetrokken.
+- **Antwoorden.** *Weigeren* heeft plaats voor een woord uitleg, *Schrijven*
+  opent een bericht en *Markeren als toegevoegd* is voor een spel dat de bridge
+  niet ziet. Elk antwoord gaat naar iedereen die erom vroeg, of vanaf de pagina
+  van een account alleen naar die persoon, en is definitief. Een verzoek sluit
+  vanzelf wanneer het spel in de bibliotheek komt.
+- **Wie mag vragen.** Een account met het recht om spellen te vragen: de
+  voorinstellingen *Volledig* en *Kind* hebben het, *Gast* niet.
+- **Uitzetten.** `enabled = false` in `[requests]`, of *Instellingen ›
+  Spelverzoeken*: niemand kan nog vragen en de pagina's verdwijnen. Wat
+  gevraagd is, blijft bewaard tot u het weer aanzet.
+- **Wissen en back-up.** De bridge bewaart wie om welk spel vroeg, wanneer, en
+  het antwoord, in `requests.sqlite3`. Een account verwijderen wist de
+  verzoeken ervan. De back-up bevat er geen.
+
 ### App-back-ups
 
 - **Wat het is.** Een app op de console (een homebrew die Lantern spreekt) kan

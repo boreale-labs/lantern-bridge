@@ -432,6 +432,27 @@ and its first pairing. Then:
   `sendings.sqlite3`, `outbox.sqlite3`): after a restore on a new machine, the
   conversations are gone.
 
+### Game requests
+
+- **Who asks for what.** A Lantern app can ask for a game the library does not
+  have. *Game requests*, in the menu, has a line for each game, with who asked
+  and when; *Home* shows the latest ones. The page of an account has its own
+  requests, and the person sees them on `/account`, where they can take one
+  back.
+- **Answering.** *Decline* has room for a word to explain, *Write* opens a
+  message, and *Mark as added* is for a game the bridge does not see. Each
+  answer goes to everybody who asked, or to one person from the page of their
+  account, and is final. A request closes by itself when the game arrives in
+  the library.
+- **Who can ask.** An account with the right to ask for games: the presets
+  *Full* and *Child* have it, *Guest* does not.
+- **Turning it off.** `enabled = false` in `[requests]`, or *Settings › Game
+  requests*: nobody can ask any more and the pages leave. What was asked is
+  kept until you turn it on again.
+- **Erasing and backup.** The bridge keeps who asked for which game, when, and
+  the answer, in `requests.sqlite3`. Deleting an account erases its requests.
+  The backup does not hold any of them.
+
 ### App backups
 
 - **What they are.** An app on a console (a homebrew that speaks Lantern) may

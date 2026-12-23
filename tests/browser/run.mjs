@@ -1407,6 +1407,39 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
   });
 }
 
+for (const [label, size, game] of [["desktop", { width: 1280, height: 800 }, "Lighthouse Letters"], ["phone", { width: 390, height: 800 }, "Gale Riders"]]) {
+  await test(`${label}: a game somebody asked for is declined from the keyboard, with a word`, size, async (page) => {
+    await page.goto(`${BASE}/requests`);
+    const line = page.locator(".asks li", { hasText: game });
+    const decline = line.getByRole("button", { name: "Decline" }).first();
+    const heights = await line.locator(".act button").evaluateAll((all) => all.filter((b) => b.checkVisibility()).map((b) => b.getBoundingClientRect().height));
+    if (label === "phone") assert.ok(Math.min(...heights) >= 43.5, `a target is ${Math.min(...heights)} px high`);
+    await decline.focus();
+    await page.keyboard.press("Enter");
+    const box = page.locator(".askbox:popover-open");
+    await box.waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.name), "reason", "the word to explain is ready to be typed");
+    await page.keyboard.press("Escape");
+    await box.waitFor({ state: "detached" }).catch(() => assert.fail("Escape does not close it"));
+    assert.equal((await page.evaluate(() => document.activeElement.textContent)).trim(), "Decline", "the focus comes back");
+    await line.getByRole("button", { name: /^Mark as added/ }).click();
+    for (let i = 0; i < 5; i++) await page.keyboard.press("Tab");
+    assert.ok(await page.evaluate(() => document.activeElement.closest(".askbox")), "the keyboard left the box");
+    await page.keyboard.press("Escape");
+    await decline.focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("It is not sold any more.");
+    assert.ok(await noSideScroll(page));
+    await box.getByRole("button", { name: "Decline" }).click();
+    await page.waitForURL(/\/requests/);
+    await page.locator("#toasts").getByText("declined").waitFor();
+    assert.equal(await page.locator(".asks li", { hasText: game }).count(), 0, "it does not wait any more");
+    assert.ok(await page.evaluate(() => document.activeElement.closest("#content")), "the reader goes on from the list");
+    await page.getByRole("link", { name: "Games declined" }).click();
+    assert.ok((await page.locator(".asks li", { hasText: game }).innerText()).includes("It is not sold any more."));
+  });
+}
+
 await test("the forms work over http, at a name of the local network", { width: 1280, height: 800 }, async (page) => {
   const lan = `http://bridge.lan:${PORT}/admin`;
   await page.goto(`${lan}/login`);

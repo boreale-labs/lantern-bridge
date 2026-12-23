@@ -13,6 +13,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlencode
 
 from lantern.server.accounts import parse_time, utc
 
@@ -165,7 +166,7 @@ def _people(runtime: Runtime, pairings: Sequence[Pending]) -> list[Item]:
 
 
 def _wishes(runtime: Runtime) -> list[Item]:
-    """The games asked for lately, a line for each, the oldest first. The older ones wait on their own page."""
+    """The games asked for lately, a line for each, the oldest first, and how many others wait on their own page."""
     since = utc(datetime.now(UTC) - RECENT)
     store = runtime.asks
     waiting = gather(r for r in store.requests() if r.status == OPEN) if store is not None else []
@@ -174,18 +175,19 @@ def _wishes(runtime: Runtime) -> list[Item]:
         Item(
             INFO,
             "{name} would like {game}" if len(one.people) == 1 else "Several people would like {game}",
-            {"name": one.people[0], "game": runtime.game_name(one.title_id) or one.name or one.title_id},
+            {"name": one.people[0], "game": name},
             detail=", ".join(one.people) if len(one.people) > 1 else "",
             at=_since(one.last),
-            href=HREF,
+            href=HREF + "?" + urlencode({"q": name[:100]}),
             link="See the request",
             icon="requests",
             private=True,
         )
         for one in wished[:EACH]
+        if (name := runtime.game_name(one.title_id) or one.name or one.title_id)
     ]
-    if len(wished) > EACH:
-        left = {"count": len(wished) - EACH}
+    if items and len(waiting) > len(items):
+        left = {"count": len(waiting) - len(items)}
         text = "Other games people would like: {count}"
         items.append(
             Item(INFO, text, left, href="/admin/requests", link="Game requests", icon="requests", private=True)

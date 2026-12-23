@@ -484,6 +484,28 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   `messages-handled.json`, `sendings.sqlite3`, `outbox.sqlite3`): Nach einer
   Wiederherstellung auf einem neuen Rechner sind die Unterhaltungen weg.
 
+### Spielwünsche
+
+- **Wer sich was wünscht.** Eine Lantern-App kann um ein Spiel bitten, das die
+  Bibliothek nicht hat. *Spielwünsche* im Menü zeigt eine Zeile pro Spiel, mit
+  wem und wann; *Start* zeigt die neuesten. Die Seite eines Kontos zeigt dessen
+  Wünsche, und die Person sieht sie unter `/account`, wo sie einen zurückziehen
+  kann.
+- **Antworten.** *Ablehnen* bietet Platz für ein Wort zur Erklärung,
+  *Schreiben* öffnet eine Nachricht, und *Als hinzugefügt markieren* ist für
+  ein Spiel, das die Bridge nicht sieht. Jede Antwort geht an alle, die gefragt
+  haben, oder von der Seite eines Kontos aus nur an diese Person, und ist
+  endgültig. Ein Wunsch schließt sich von selbst, wenn das Spiel in der
+  Bibliothek ankommt.
+- **Wer fragen darf.** Ein Konto mit dem Recht, sich Spiele zu wünschen: Die
+  Vorlagen *Voll* und *Kind* haben es, *Gast* nicht.
+- **Ausschalten.** `enabled = false` in `[requests]` oder *Einstellungen ›
+  Spielwünsche*: Niemand kann mehr fragen, und die Seiten verschwinden.
+  Bestehende Wünsche bleiben, bis Sie wieder einschalten.
+- **Löschen und Sicherung.** Die Bridge bewahrt in `requests.sqlite3` auf, wer
+  sich wann welches Spiel gewünscht hat, und die Antwort. Wird ein Konto
+  gelöscht, werden seine Wünsche gelöscht. Die Sicherung enthält keine davon.
+
 ### App-Sicherungen
 
 - **Was das ist.** Eine App auf der Konsole (ein Homebrew, das Lantern

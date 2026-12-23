@@ -4501,7 +4501,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return writing_page(request, session, form_of(store, one))
         name = q.get("to", "")
         person = {"to": "one", "user": name} if name in users() else {}
-        return writing_page(request, session, started(request) | person)
+        about = {"title": title} if (title := q.get("title", "").strip()[:120]) else {}
+        return writing_page(request, session, started(request) | about | person)
 
     def started(request: Request) -> dict[str, str]:
         """What the `template` of the address begins a message with."""
@@ -4750,6 +4751,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if name and (name not in people or store is None):
             return Response("No such account.", 404, headers=_HEADERS)
         found = wishes.rows(admin.runtime, store.requests(name or None) if store is not None else [], people)
+        if name and store is not None:
+            found = wishes.shared(found, store.requests(), name)
         fragment = bool(request.query_params.get("fragment")) and request.method == "GET"
         done = _DONE.get(request.query_params.get("m", ""))
         template, more = "_requests.html" if fragment else "requests.html", {"active": "requests"}
@@ -4826,10 +4829,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
             detail = "the game was added" if verdict == DONE else "declined"
             admin.runtime.history.event("request_answered", person, detail, actor=session.name)
         said = "request_gone" if not told else "request_added" if verdict == DONE else "request_declined"
+        near = (
+            f"#ask-{quote(line)}" if (line := fields.get("near", "")) else "#content"
+        )  # the reader goes on from there
         if user:
-            return redirect(f"/accounts/{user}/requests?m={said}", request)
-        kept = {k: v for k in ("q", "sort") if (v := fields.get(k, ""))}
-        return redirect("/requests?" + urlencode({**kept, "m": said}), request)
+            return redirect(f"/accounts/{user}/requests?m={said}{near}", request)
+        kept = {k: v for k in ("q", "sort", "page") if (v := fields.get(k, ""))}
+        return redirect("/requests?" + urlencode({**kept, "m": said}) + near, request)
 
     # -- the backups of the consoles' apps ------------------------------------------
 

@@ -13,6 +13,6 @@
   {% endfor %}
   </tbody>
 </table></div>
-{% elif "requests" in account.scopes %}<p class="empty card">{{ _("You have not asked for a game yet.") }}</p>
+{% elif "requests" in account.scopes %}<p class="empty card">{{ _("You have no game request.") }}</p>
 {% else %}<p class="note" role="status">{{ _("Your account may not ask for games. Ask the person who runs the server for this right.") }}</p>{% endif %}
 {% endblock %}

@@ -9,7 +9,7 @@ of an age limit. What was answered stays as it was said: these are for a line th
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from lantern import ratings
@@ -41,6 +41,7 @@ class Row:
     icon: bool
     due: str | None = None  # the day it comes out, when that is to come
     barred: tuple[str, ...] = ()  # those whose age limit would hide it
+    also: tuple[str, ...] = ()  # on the page of one person: the others who wait for it, whom the answer does not reach
 
     @property
     def initials(self) -> str:
@@ -73,6 +74,17 @@ def rows(runtime: Runtime, requests: Sequence[StoredRequest], people: Mapping[st
     return [
         _row(runtime, ask, titles.get(ask.title_id.upper()) if ask.platform == "switch" else None, people)
         for ask in gather(requests)
+    ]
+
+
+def shared(found: Sequence[Row], every: Sequence[StoredRequest], person: str) -> list[Row]:
+    """The rows of `person`, each with the others who wait for the same game."""
+    waiting = {(a.platform, a.title_id): a.people for a in gather(r for r in every if r.status == OPEN)}
+    return [
+        replace(r, also=tuple(p for p in waiting.get((r.ask.platform, r.ask.title_id), ()) if p != person))
+        if r.ask.status == OPEN
+        else r
+        for r in found
     ]
 
 
@@ -113,7 +125,7 @@ def listing(found: Sequence[Row], asked: Mapping[str, str], t: Callable[..., str
         kinds=[
             (OPEN, t("To decide"), lambda r: r.ask.status == OPEN),
             (DONE, t("Games added"), lambda r: r.ask.status == DONE),
-            (DECLINED, t("Declined"), lambda r: r.ask.status == DECLINED),
+            (DECLINED, t("Games declined"), lambda r: r.ask.status == DECLINED),
         ],
         usual=OPEN,
         steady=True,

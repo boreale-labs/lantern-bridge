@@ -467,6 +467,26 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   `sendings.sqlite3`, `outbox.sqlite3`): dopo un ripristino su una nuova
   macchina, le conversazioni sono perse.
 
+### Richieste di giochi
+
+- **Chi chiede cosa.** Un'app Lantern può chiedere un gioco che la libreria non
+  ha. *Richieste di giochi*, nel menu, ha una riga per gioco, con chi l'ha
+  chiesto e quando; *Home* mostra le ultime. La pagina di un account ha le sue
+  richieste, e la persona le vede su `/account`, dove può ritirarne una.
+- **Rispondere.** *Rifiuta* lascia spazio a una parola di spiegazione, *Scrivi*
+  apre un messaggio e *Segna come aggiunto* serve per un gioco che il bridge
+  non vede. Ogni risposta va a tutti quelli che l'hanno chiesto, o a una sola
+  persona dalla pagina del suo account, ed è definitiva. Una richiesta si
+  chiude da sola quando il gioco arriva nella libreria.
+- **Chi può chiedere.** Un account con il diritto di chiedere giochi: i profili
+  *Completo* e *Bambino* lo hanno, *Ospite* no.
+- **Disattivarle.** `enabled = false` in `[requests]`, o *Impostazioni ›
+  Richieste di giochi*: nessuno può più chiedere e le pagine spariscono. Ciò
+  che è stato chiesto resta finché non le riattivi.
+- **Cancellazione e backup.** Il bridge conserva chi ha chiesto quale gioco,
+  quando, e la risposta, in `requests.sqlite3`. Eliminare un account cancella
+  le sue richieste. Il backup non ne contiene nessuna.
+
 ### Backup delle app
 
 - **Che cosa sono.** Un'app della console (un homebrew che parla Lantern) può

@@ -733,7 +733,7 @@ def mount(app: FastAPI, space: Space) -> None:
             with contextlib.suppress(ProblemError):  # withdrawn meanwhile, from a console
                 space.lantern.h_request_delete(ServerRequest("DELETE", "/", {}), caller, (ident,))
         done = "request_removed" if one is not None and one.status != OPEN else "request_withdrawn"
-        return redirect(f"/requests?m={done}")
+        return redirect(f"/requests?m={done}#content")
 
     # -- what the consoles say of themselves -------------------------------------------------------
 

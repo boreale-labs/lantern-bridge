@@ -475,9 +475,13 @@
   const listen = (root) => [...root.querySelectorAll("[data-live]")].filter((live) => live.dataset.live.startsWith("/")).map((live) =>
     follow(live.dataset.live, (html) => {
       if (document.hidden || html === live.dataset.html) return;
-      if (live.contains(document.activeElement) && document.activeElement !== document.body) return; // not under a click or a keyboard
+      const here = document.activeElement, line = here && here.matches("li[id]") ? here.id : ""; // a line come back to is only read
+      if (!line && live.contains(here) && here !== document.body) return; // not under a click or a keyboard
+      if (live.querySelector(".askbox:popover-open")) return;
       if (document.querySelector("dialog[open]")) return; // nor while a question about one of its buttons is open
+      const read = line && live.contains(here);
       swap(live, html);
+      if (read) document.getElementById(line)?.focus({ preventScroll: true });
       live.dataset.html = html;
       labelTables(live);
     }));
@@ -505,6 +509,16 @@
   if (menu && menu.hidePopover) {
     window.matchMedia("(min-width: 60rem)").addEventListener("change", (e) => { if (e.matches && menu.matches(":popover-open")) menu.hidePopover(); });
   }
+
+  // -- a box that answers a game request is a popover, which works without this: the keyboard stays in it ------
+  document.addEventListener("keydown", (e) => {
+    const box = e.key === "Tab" && document.querySelector(".askbox:popover-open");
+    if (!box) return;
+    const stops = [...box.querySelectorAll("a[href], button, textarea")], here = stops.indexOf(document.activeElement);
+    if (here > (e.shiftKey ? 0 : -1) && here < stops.length - (e.shiftKey ? 0 : 1)) return;
+    e.preventDefault();
+    stops[e.shiftKey ? stops.length - 1 : 0].focus();
+  });
 
   // -- "Add a source": each kind has its own fields ------------------------------------------------------
   const kind = document.querySelector("select[data-kind]");

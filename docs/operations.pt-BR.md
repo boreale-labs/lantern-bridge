@@ -449,6 +449,26 @@ primeira leitura e pelo primeiro pareamento. Depois:
   `sendings.sqlite3`, `outbox.sqlite3`): depois de uma restauração em uma
   máquina nova, as conversas se perdem.
 
+### Solicitações de jogos
+
+- **Quem pede o quê.** Um app Lantern pode pedir um jogo que a biblioteca não
+  tem. *Solicitações de jogos*, no menu, tem uma linha por jogo, com quem pediu
+  e quando; *Início* mostra as últimas. A página de uma conta tem as próprias
+  solicitações, e a pessoa as vê em `/account`, onde pode retirar uma.
+- **Responder.** *Recusar* deixa espaço para uma palavra de explicação,
+  *Escrever* abre uma mensagem e *Marcar como adicionado* serve para um jogo
+  que a ponte não vê. Cada resposta vai para todos os que pediram, ou para uma
+  só pessoa a partir da página da conta dela, e é definitiva. Uma solicitação
+  se fecha sozinha quando o jogo chega à biblioteca.
+- **Quem pode pedir.** Uma conta com o direito de pedir jogos: as predefinições
+  *Completo* e *Criança* têm esse direito, *Convidado* não.
+- **Desativar.** `enabled = false` em `[requests]`, ou *Configurações ›
+  Solicitações de jogos*: ninguém mais pode pedir e as páginas somem. O que foi
+  pedido fica guardado até você ativar de novo.
+- **Exclusão e backup.** A ponte guarda quem pediu qual jogo, quando, e a
+  resposta, em `requests.sqlite3`. Excluir uma conta apaga as solicitações
+  dela. O backup não contém nenhuma.
+
 ### Backups de apps
 
 - **O que são.** Um app do console (um homebrew que fala Lantern) pode guardar

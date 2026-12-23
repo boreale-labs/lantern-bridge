@@ -698,7 +698,7 @@
  "waiting for an answer": "aguardando resposta",
  "Withdraw the request for {game}": "Retirar a solicitação de {game}",
  "Withdraw your request for {game}? You can ask again later.": "Retirar sua solicitação de {game}? Você pode solicitar de novo mais tarde.",
- "You have not asked for a game yet.": "Você ainda não solicitou nenhum jogo.",
+ "You have no game request.": "Você não tem nenhuma solicitação de jogo.",
  "Your account may not ask for games. Ask the person who runs the server for this right.": "Sua conta não pode solicitar jogos. Peça essa permissão à pessoa que administra o servidor.",
  "The request is withdrawn.": "A solicitação foi retirada.",
  "The request is removed from your page.": "A solicitação não está mais na sua página.",

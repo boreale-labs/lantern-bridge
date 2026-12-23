@@ -233,7 +233,7 @@ def test_the_page_answers_everybody_who_asked_for_a_game(tmp_path: Path) -> None
     page = client.get("/admin/requests").text
     assert page.count('<span dir="auto">Orchard Knights</span>') == 1 and 'value="r1,r2"' in page
     done = _answer(client, "r1,r2", "declined", reason="  Not \r\n this year ")
-    assert done.headers["location"] == "/admin/requests?m=request_declined"
+    assert done.headers["location"] == "/admin/requests?m=request_declined#content"
     assert {(r.status, r.reason) for r in store.requests()} == {("declined", "Not this year")}
     assert "Not this year" in client.get("/admin/requests?kind=declined").text
     assert "Every request has its answer." in client.get("/admin/requests").text
@@ -246,10 +246,10 @@ def test_an_answer_is_final_and_a_second_press_says_so(tmp_path: Path) -> None:
     client, store = _people(tmp_path, "lea")
     store.add(_ask("r1", "lea"))
     assert _answer(client, "r1", q="orch", sort="name").headers["location"] == (
-        "/admin/requests?q=orch&sort=name&m=request_added"
+        "/admin/requests?q=orch&sort=name&m=request_added#content"
     )
-    assert _answer(client, "r1", "declined").headers["location"] == "/admin/requests?m=request_gone"
-    assert _answer(client, "nothing,", "done").headers["location"] == "/admin/requests?m=request_gone"
+    assert _answer(client, "r1", "declined").headers["location"] == "/admin/requests?m=request_gone#content"
+    assert _answer(client, "nothing,", "done").headers["location"] == "/admin/requests?m=request_gone#content"
     assert [r.status for r in store.requests()] == ["done"]
     assert _answer(client, "r1", "maybe").status_code == 404 and _answer(client, "r1", user="nobody").status_code == 404
 
@@ -270,7 +270,7 @@ def test_the_page_of_an_account_answers_that_person_alone(tmp_path: Path) -> Non
     page = client.get("/admin/accounts/lea/requests").text
     assert 'value="r1"' in page and "r2" not in page
     done = _answer(client, "r1,r2", user="lea")
-    assert done.headers["location"] == "/admin/accounts/lea/requests?m=request_added"
+    assert done.headers["location"] == "/admin/accounts/lea/requests?m=request_added#content"
     assert {r.user: r.status for r in store.requests()} == {"lea": "done", "zoe": "open"}
     assert "Game added" in client.get("/admin/accounts/lea/requests").text
     assert client.get("/admin/accounts/nobody/requests").status_code == 404
@@ -291,11 +291,26 @@ def test_the_menu_and_the_home_page_say_that_somebody_asks(tmp_path: Path) -> No
     home = client.get("/admin/").text
     assert "lea would like Orchard Knights" in home and "Lost Letters" not in home  # it waits on its own page
     store.add(_ask("r2", "zoe", created=utc(), name="Orchard Knights"))
-    (item,) = attention._wishes(app.state.runtime)
+    item, others = attention._wishes(app.state.runtime)
+    assert others.fields == {"count": 1}  # the one of January is counted, not told of
+    assert item.href == "/admin/requests?q=Orchard+Knights"
     assert item.text == "Several people would like {game}" and item.detail == "lea, zoe" and item.private
     for n in range(5):
         store.add(_ask(f"m{n}", "sam", f"0100ABCD000{n}1000", utc()))
-    assert attention._wishes(app.state.runtime)[-1].fields == {"count": 3}
+    assert attention._wishes(app.state.runtime)[-1].fields == {"count": 4}
+
+
+def test_the_reader_goes_on_from_the_next_line(tmp_path: Path) -> None:
+    client, store = _people(tmp_path, "lea", "zoe")
+    for ident, user, title in (("r1", "lea", GAME), ("r2", "zoe", GAME), ("r3", "lea", OTHER)):
+        store.add(_ask(ident, user, title))
+    page = client.get("/admin/accounts/lea/requests").text
+    assert page.count("Also asked by zoe") == 1  # whom an answer from here does not reach
+    assert 'id="ask-r1"' in page and 'name="near" value="r3"' in page
+    where = _answer(client, "r1,r2", near="r3", page="2", q="0100").headers["location"]
+    assert where == "/admin/requests?q=0100&page=2&m=request_added#ask-r3"
+    page = client.get("/admin/messages/new?to=lea&title=Orchard%20%22Knights%22").text
+    assert 'value="Orchard &#34;Knights&#34;"' in page
 
 
 def test_turned_off_from_the_settings_the_page_says_so(tmp_path: Path) -> None:
@@ -315,7 +330,7 @@ def test_a_person_sees_the_answer_and_takes_a_request_back(tmp_path: Path) -> No
     app = _bridge(tmp_path)
     app.state.accounts.update_user("lea", scopes=("library", "requests"))
     browser, store = _signed(app), app.state.runtime.asks
-    assert "You have not asked for a game yet." in browser.get("/account/requests").text
+    assert "You have no game request." in browser.get("/account/requests").text
     store.add(_ask("r1", "lea", name="Orchard Knights"))
     store.add(_ask("r2", "lea", OTHER, name="Lost Letters"))
     store.add(_ask("r3", "zoe", name="Orchard Knights"))
@@ -323,6 +338,12 @@ def test_a_person_sees_the_answer_and_takes_a_request_back(tmp_path: Path) -> No
     page = browser.get("/account/requests").text
     assert page.index("Orchard Knights") < page.index("Lost Letters") and "Not this year" in page and "r3" not in page
     assert _post(browser, "/account/requests/withdraw", id="r3").status_code == 303  # somebody else's: nothing happens
-    assert _post(browser, "/account/requests/withdraw", id="r1").headers["location"].endswith("m=request_withdrawn")
-    assert _post(browser, "/account/requests/withdraw", id="r2").headers["location"].endswith("m=request_removed")
+    assert (
+        _post(browser, "/account/requests/withdraw", id="r1")
+        .headers["location"]
+        .endswith("m=request_withdrawn#content")
+    )
+    assert (
+        _post(browser, "/account/requests/withdraw", id="r2").headers["location"].endswith("m=request_removed#content")
+    )
     assert [r.id for r in store.requests()] == ["r3"]
