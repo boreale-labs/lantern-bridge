@@ -83,6 +83,9 @@ def build(root: Path):  # type: ignore[no-untyped-def]
         uid=new_uid(),
         name=TEXTS["bridge"],
         atlas=False,
+        # tools/site_shots.mjs is the proxy of one page, whose address is in the picture
+        trusted_proxies=["127.0.0.0/8"],
+        admin_hosts=["127.0.0.1", "games.example.org"],
         tls_spki="3f9a1c07b2e455d0" + "ab" * 24,
         sources=[FolderSource("games", games)],
         telemetry=TelemetryPlan(rankings_accounts=3),
@@ -130,6 +133,8 @@ def people(app) -> None:  # type: ignore[no-untyped-def]
     ):
         key = sig.DeviceKey(bytes([number + 1] * 32)).public
         accounts.issue(user, device, accounts.user(user).scopes, key=key)
+    accounts.create_user("juno", presets.PRESETS["full"])
+    accounts.create_invitation("juno", presets.PRESETS["full"], utc(datetime.now(UTC) + timedelta(days=7)), 1)
     # noah signs in to their own pages (over http, on this very machine only)
     app.state.people.use_link(app.state.people.make_link(accounts.user("noah")), password=PASSWORD)
     diary, now = app.state.runtime.diary, time.time()
