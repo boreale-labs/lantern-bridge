@@ -351,7 +351,10 @@ class Runtime:
             self.webhook.note(source, result)
         if result.added or result.changed or result.removed:
             log.info("source %s: +%d ~%d -%d", source, result.added, result.changed, result.removed)
-            self.history.event("scan", source, f"+{result.added} ~{result.changed} -{result.removed}")
+            found = f"+{result.added} ~{result.changed} -{result.removed}"
+            self.history.event(
+                "scan", source, found, now=now
+            )  # the moment of its files above: the journal opens on them
 
     def shop_delay(self, source: str) -> float:
         """Seconds the pass waits after the last read of this shop before reading it again."""

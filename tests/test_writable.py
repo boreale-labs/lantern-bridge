@@ -149,6 +149,7 @@ def test_the_texts_are_in_french_too(tmp_path: Path) -> None:
 def test_a_deletion_is_a_labelled_kind_of_the_journal(tmp_path: Path) -> None:
     client, _ = _shelf(tmp_path)
     _delete(client, "games", UPDATE)
-    page = client.get("/admin/events").text
-    assert "File deleted" in page and "kind=deleted" in page and "1 file" in page
-    assert "File deleted" in client.get("/admin/events?kind=deleted").text
+    page = client.get("/admin/activity").text
+    assert "File deleted" in page and "1 file" in page
+    assert "File deleted" in client.get("/admin/activity?kind=files").text
+    assert "File deleted" not in client.get("/admin/activity?kind=messages").text

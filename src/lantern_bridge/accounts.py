@@ -114,7 +114,7 @@ class BridgeAccounts(SqliteAccounts):
         ):
             return
         try:
-            known = self._file(runtime, transfer.path.rpartition(_FILES)[2])
+            known = self.behind(runtime, transfer.path.rpartition(_FILES)[2])
             device = next((d for d in self.devices() if f"device:{d.id}" == transfer.key), None)
         except Exception as error:  # noqa: BLE001  (the answer is already sent: a line is not worth an error)
             log.warning("a download could not be noted: %s", type(error).__name__)
@@ -123,7 +123,7 @@ class BridgeAccounts(SqliteAccounts):
             what, part, held = known
             self.diary.sent(device.user, device.id, what, part, transfer.sent, held=held)
 
-    def _file(self, runtime: Runtime, file_id: str) -> tuple[str, str, tuple[Content, ...]] | None:
+    def behind(self, runtime: Runtime, file_id: str) -> tuple[str, str, tuple[Content, ...]] | None:
         """What is behind a file's address: a title's or a homebrew's id, the part of it, and the versions the file
         holds (more than one when an update is merged into the game). The addresses are read again when one is new (at
         most every second)."""

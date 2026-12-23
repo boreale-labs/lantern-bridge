@@ -54,12 +54,12 @@ def test_what_an_operator_does_from_the_pages_is_signed_and_exported(tmp_path: P
     events = client.app.state.runtime.history.events()  # type: ignore[attr-defined]
     added = next(e for e in events if e.kind == "account_added")
     assert added.subject == "lea" and added.actor == "boss"
-    page = client.get("/admin/events").text
-    assert "· boss" in page
-    rows = list(csv.reader(io.StringIO(client.get("/admin/events/export?format=csv").text)))
+    page = client.get("/admin/activity").text
+    assert ">by boss</span>" in page
+    rows = list(csv.reader(io.StringIO(client.get("/admin/activity/export?format=csv").text)))
     assert rows[0] == ["time", "kind", "subject", "detail", "actor"]
     assert ["account_added", "lea", "", "boss"] in [r[1:] for r in rows]
-    exported = json.loads(client.get("/admin/events/export?format=json").text)
+    exported = json.loads(client.get("/admin/activity/export?format=json").text)
     assert exported["schema"] == 1
     assert {"kind": "account_added", "subject": "lea", "detail": "", "actor": "boss"}.items() <= next(
         e for e in exported["events"] if e["kind"] == "account_added"

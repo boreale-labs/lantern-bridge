@@ -35,14 +35,16 @@ _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
         (r"/admin/statistics/rankings/.+", "admin", False),
         # A manager's: who may use the bridge, and the consoles that do.
         (
-            r"/admin/(accounts|pair|pairings|devices|invitations|events|app-backups|news|telemetry|statistics)(/.*)?",
+            r"/admin/(accounts|pair|pairings|devices|invitations|app-backups|news|telemetry|statistics)(/.*)?",
             "manager",
             False,
         ),
+        # The journal, which the page of the activity shows to who may take it away
+        (r"/admin/activity/export", "manager", False),
         # An admin's: saying which game an ignored file is (the page of the ignored files is everybody's to read)
         (r"/admin/library/ignored/.+", "admin", False),
         # What an observer looks at, and cannot change.
-        (r"/admin(/api/state|/api/badges|/activity|/live)?", "observer", True),
+        (r"/admin(/api/state|/api/badges|/activity(/traffic)?|/live)?", "observer", True),
         (r"/admin/(library|static)(/.*)?", "observer", True),
     )
 )

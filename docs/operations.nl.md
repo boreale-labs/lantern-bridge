@@ -336,8 +336,11 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   aan rollen in `[sign_in.roles]`, en stel `local = false` in zodra iedereen zich
   van buitenaf aanmeldt, zodat er geen wachtwoordformulier wordt aangeboden.
 - **Het logboek** registreert wijzigingen (wie, wat, wanneer) zonder paden of
-  geheimen. Exporteer het vanaf de pagina's (`/admin/events/export`) als je het
-  moet bewaren.
+  geheimen. Exporteer het vanaf de pagina's (`/admin/activity/export`) als je
+  het moet bewaren. Het staat op de pagina *Activiteit*, onder wat er bezig
+  is, en zes filters ordenen het: bestanden, consoles, accounts, berichten,
+  aanmeldingen, bridge. Het tabblad *Verkeer* toont de snelheden, de apparaten
+  en de laatste dagen.
 
 ### Iemand uitnodigen
 

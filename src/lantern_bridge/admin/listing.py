@@ -107,10 +107,11 @@ def arrange[T](
     per_page: int = PER_PAGE,
     anchor: str = "",
     kept: Mapping[str, str] | None = None,
+    steady: bool = False,
 ) -> Listing[T]:
     """The rows an address asks for. `default`: the order when it says none, as ``sort`` writes it; empty, for a list
     without columns, leaves the rows as they come. `text`: what the search looks in, for every word. An order, a
-    kind or a page that does not exist is as none."""
+    kind or a page that does not exist is as none. `steady`: every kind keeps its place, also with nothing in it."""
     q = " ".join(asked.get("q", "")[:100].split()) if text is not None else ""
     words = q.casefold().split()
     found = [r for r in rows if all(w in text(r).casefold() for w in words)] if text is not None and words else [*rows]
@@ -119,7 +120,7 @@ def arrange[T](
     test = next((keep for key, _, keep in kinds if key == kind), None)
     if test is None:
         kind = ""
-    offered = [c for c in counted if c[2] or c[0] == kind]
+    offered = counted if steady else [c for c in counted if c[2] or c[0] == kind]
     kept_rows = [r for r in found if test(r)] if test is not None else found
 
     order = asked.get("sort", "")
@@ -145,7 +146,7 @@ def arrange[T](
         per_page=per_page,
         q=q,
         kind=kind,
-        kinds=offered if len(offered) > 1 or kind else [],
+        kinds=offered if rows and (len(offered) > 1 or kind) else [],
         sort=key,
         down=down,
         default=default,

@@ -1,8 +1,0 @@
-{% extends "base.html" %}
-{% import "_list.html" as lists with context %}
-{% block title %}{{ _("Journal") }}{% endblock %}
-{% block body %}
-<p class="lede">{{ _("What happened to the bridge, newest first: scans that found changes, a source gone and back, devices paired or revoked, settings saved. Kept for 90 days, with no path and no title.") }}</p>
-{{ lists.bar(list, _("A name, a source or a word")) }}
-<div id="results"><div id="live" data-live="{{ list.query(fragment=1, page=list.page) }}">{% include "_events.html" %}</div></div>
-{% endblock %}

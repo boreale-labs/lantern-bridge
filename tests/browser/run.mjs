@@ -69,7 +69,7 @@ const since = ["statistics", "statistics/play", "statistics/games"].map((path) =
 
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
   await test(`${label}: every page fits the width`, size, async (page) => {
-    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", ...topics, "operators", "sessions", "diagnostic", "messages", "messages/new", "messages/with/noah", "messages/consoles", "messages/sent", "messages/outbox", "accounts", "accounts/noah", "accounts/noah/access", "devices", "events", "invitations", "invitations/new", "invitations/new?user=noah", "sources", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since]) {
+    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", ...topics, "operators", "sessions", "diagnostic", "messages", "messages/new", "messages/with/noah", "messages/consoles", "messages/sent", "messages/outbox", "accounts", "accounts/noah", "accounts/noah/access", "devices", "activity/traffic", "activity?kind=bridge", "invitations", "invitations/new", "invitations/new?user=noah", "sources", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since]) {
       await page.goto(`${BASE}/${path}`);
       assert.ok(await noSideScroll(page), `${path || "overview"} scrolls sideways`);
       const wide = await page.evaluate(() => [...document.querySelectorAll(".scroll:has(>table.list)")].filter((el) => el.scrollWidth > el.clientWidth + 1).length);
@@ -193,7 +193,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
   await test(`${label}: without EventSource the block is asked again every two seconds`, size, async (page) => {
     await page.addInitScript(() => { Object.defineProperty(window, "EventSource", { value: undefined }); });
     await page.goto(`${BASE}/activity`);
-    const live = page.locator("[data-live]");
+    const live = page.locator("#now");
     await live.evaluate((el) => { el.innerHTML = "<p id=stale>stale</p>"; });
     await page.waitForSelector("#stale", { state: "detached", timeout: 6000 });
   });
@@ -317,7 +317,7 @@ await test("desktop: the search shortcut", { width: 1280, height: 800 }, async (
 
 await test("light theme: the text of every page has an AA contrast", { width: 1200, height: 900 }, async (page) => {
   await page.context().addCookies([{ name: "lb_theme", value: "light", url: `${BASE}/` }]);
-  for (const path of ["", "library", "library?view=list", "library/0100AAAA00000000", "activity", "events", "devices", "pairings", "config", ...topics, "operators", "sessions", "sources", "logs", "diagnostic", "statistics", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since, "statistics?field=firmware&op=ge&value=23.0.1", "statistics?field=firmware&op=ge&value=no", "statistics/messages", "messages", "messages/sent", "messages/consoles", "messages/consoles?field=firmware&op=ge&value=20.0.0"]) {
+  for (const path of ["", "library", "library?view=list", "library/0100AAAA00000000", "activity", "activity/traffic", "devices", "pairings", "config", ...topics, "operators", "sessions", "sources", "logs", "diagnostic", "statistics", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since, "statistics?field=firmware&op=ge&value=23.0.1", "statistics?field=firmware&op=ge&value=no", "statistics/messages", "messages", "messages/sent", "messages/consoles", "messages/consoles?field=firmware&op=ge&value=20.0.0"]) {
     await page.goto(`${BASE}/${path}`);
     const bad = await page.evaluate(() => {
       const lum = (c) => { const a = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]; };
@@ -528,7 +528,7 @@ await test("the flags are drawn by the bundled font", { width: 1280, height: 800
 });
 
 await test("the live block shows a server event at once, not at the next tick", { width: 1200, height: 800 }, async (page) => {
-  await page.goto(`${BASE}/activity`);
+  await page.goto(`${BASE}/activity/traffic`);
   await page.waitForFunction(() => document.querySelector("[data-live]").dataset.html !== undefined, null, { timeout: 4000 });
   await page.waitForTimeout(1500); // the stream is idle now: it waits for a change, or five seconds
   const before = await page.locator("[data-live]").first().evaluate((el) => el.dataset.html);
@@ -540,7 +540,7 @@ await test("the live block shows a server event at once, not at the next tick", 
 
 await test("a changed figure of a live block lights up once, and the menu says the pages are live", { width: 1200, height: 800 }, async (page) => {
   await page.request.get(`${BASE.replace("/admin", "")}/api/lantern/v1/apps`); // a machine is known already: its row changes, none is added
-  await page.goto(`${BASE}/activity`);
+  await page.goto(`${BASE}/activity/traffic`);
   await page.waitForSelector(".side [data-livestate]:not([hidden]):not(.down)", { timeout: 4000 });
   assert.equal((await page.locator(".side [data-livestate]").innerText()).trim(), "live");
   await page.waitForFunction(() => document.querySelector("[data-live]").dataset.html !== undefined, null, { timeout: 4000 });
@@ -557,7 +557,7 @@ await test("a changed figure of a live block lights up once, and the menu says t
 await test("the rates are drawn under their tiles, and the tab says when something needs a look", { width: 1200, height: 800 }, async (page) => {
   const refused = [];
   page.on("console", (line) => line.type() === "error" && refused.push(line.text()));
-  await page.goto(`${BASE}/activity`);
+  await page.goto(`${BASE}/activity/traffic`);
   await page.waitForFunction(() => document.querySelector("svg[data-spark] .line")?.getAttribute("d"), null, { timeout: 4000 });
   await page.goto(`${BASE}/`);
   await page.waitForSelector("[data-badge]", { state: "attached" });
@@ -653,8 +653,8 @@ await test("the library: j and k walk the shelf, Space looks at a title, the arr
 });
 
 await test("the journal follows the server: a new line slides in by itself", { width: 1200, height: 800 }, async (page) => {
-  await page.goto(`${BASE}/events`);
-  await page.waitForFunction(() => document.querySelector("[data-live]").dataset.html !== undefined, null, { timeout: 4000 });
+  await page.goto(`${BASE}/activity`);
+  await page.waitForFunction(() => document.querySelector("#live").dataset.html !== undefined, null, { timeout: 4000 });
   const before = await page.locator(".timeline .ev").count();
   const other = await page.context().newPage();
   await other.goto(`${BASE}/config/notifications`);
@@ -663,23 +663,55 @@ await test("the journal follows the server: a new line slides in by itself", { w
   await other.waitForURL(/notifications\?m=/);
   await page.waitForFunction((n) => document.querySelectorAll(".timeline .ev").length > n, before, { timeout: 8000 });
   assert.ok((await page.locator(".timeline .ev").first().innerText()).includes("Settings saved"));
+  // a line opened to read its files stays open when another one comes
+  const files = page.locator(".timeline details summary").first();
+  await files.click();
+  await page.evaluate(() => document.activeElement.blur());
+  const lines = await page.locator(".timeline .ev").count();
+  await other.goto(`${BASE}/config/notifications`);
+  await other.fill("input[name=webhook]", `https://example.org/again-${Date.now()}`);
+  await save(other).click();
+  await other.waitForURL(/notifications\?m=/);
+  await page.waitForFunction((n) => document.querySelectorAll(".timeline .ev").length > n, lines, { timeout: 8000 });
+  assert.ok(await page.locator(".timeline details[open] li").first().isVisible(), "the files are still read");
   await other.close();
 });
 
+for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
+  await test(`${label}: activity: a line when nothing goes on, the six families whole, a search in place`, size, async (page) => {
+    await page.goto(`${BASE}/activity`);
+    await page.getByText("Nothing is happening right now.").waitFor();
+    assert.equal(await page.locator(".tvonly").isVisible(), false, "the figures are for the full screen");
+    const cut = await page.evaluate(() => [...document.querySelectorAll(".chips a")].filter((a) => { const r = a.getBoundingClientRect(); return r.right > innerWidth || r.left < 0 || a.scrollWidth > a.clientWidth + 1; }).length);
+    assert.equal(cut, 0, "no filter is cut");
+    assert.ok((await page.locator(".chips a").count()) <= 7, "all, and six families");
+    await page.locator(".chips").getByRole("link", { name: /^Bridge/ }).click();
+    await page.waitForURL(/kind=bridge/);
+    assert.equal(await page.locator(".timeline .ev:not(.started, .settings, .update, .restored, .backup_done, .backup_failed)").count(), 0);
+    await page.getByRole("searchbox", { name: "Search" }).fill("nothing has this name");
+    await page.getByRole("link", { name: "Show everything" }).click();
+    await page.waitForURL((url) => !url.search);
+    assert.ok(await page.locator(".timeline .ev").count() > 0);
+  });
+}
+
 await test("the activity page as a screen across the room: only the big figures, and a way out", { width: 1280, height: 720 }, async (page) => {
+  await page.request.get(`${BASE.replace("/admin", "")}/api/lantern/v1/apps`); // the last day has something to draw
   await page.goto(`${BASE}/activity`);
   assert.ok(await page.locator("body:not(.tv) .side").isVisible());
   await page.locator("[data-tv]").click();
   await page.waitForSelector("body.tv");
   assert.ok(!(await page.locator(".side").isVisible()) && !(await page.locator("footer").isVisible()), "the menu and the footer are gone");
   assert.ok(await page.locator(".tile").first().isVisible() && await page.locator(".daychart").isVisible());
-  assert.ok(!(await page.locator(".notv").first().isVisible()), "the long tables are left out");
+  assert.ok(!(await page.locator(".notv").first().isVisible()), "the journal is left out");
   const size = await page.locator(".tile .n").first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   assert.ok(size >= 48, `the figures are big (${size}px)`);
   assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 400), "the figures and the day fit a screen, the transfers may go below");
   assert.ok(await page.locator("[data-tv-exit]").isVisible());
+  assert.ok(await page.locator("[data-tv-exit]").evaluate((el) => el === document.activeElement), "the way out has the focus");
   await page.locator("[data-tv-exit]").click();
   await page.waitForSelector("body:not(.tv)");
+  assert.ok(await page.locator("[data-tv]").evaluate((el) => el === document.activeElement), "and gives it back");
   assert.ok(await page.locator(".side").isVisible());
   await page.goto(`${BASE}/activity?tv=1`); // a screen that opens the address by itself
   await page.waitForSelector("body.tv");
@@ -709,7 +741,7 @@ await test("push: the service worker shows a message of the bridge as an alert, 
   });
   const shown = () => worker.evaluate(() => self.__shown);
   const deliver = (data) => cdp.send("ServiceWorker.deliverPushMessage", { origin: new URL(BASE).origin, registrationId: registration.registrationId, data: typeof data === "string" ? data : JSON.stringify(data) });
-  const message = { title: "Test shelf", body: "Source down: games", tag: "lb-sources", url: "/admin/events" };
+  const message = { title: "Test shelf", body: "Source down: games", tag: "lb-sources", url: "/admin/activity" };
   await deliver(message); // a page is in front: it alerts by itself, the worker stays quiet
   await new Promise((resolve) => setTimeout(resolve, 500));
   assert.deepEqual(await shown(), []);
@@ -720,7 +752,7 @@ await test("push: the service worker shows a message of the bridge as an alert, 
   await deliver("not json at all"); // a message that is not ours still shows something (a push must always be visible)
   for (let i = 0; i < 30 && (await shown()).length < 3; i++) await new Promise((resolve) => setTimeout(resolve, 150));
   assert.deepEqual(await shown(), [
-    { title: "Test shelf", body: "Source down: games", tag: "lb-sources", url: "/admin/events" },
+    { title: "Test shelf", body: "Source down: games", tag: "lb-sources", url: "/admin/activity" },
     { title: "Test shelf", body: "Source down: games", tag: "lb-update", url: "/admin/" },
     { title: "Lantern Bridge", body: "", tag: undefined, url: "/admin/" },
   ]);
@@ -780,10 +812,10 @@ await test("moments are the reader's, and the server's say their zone without sc
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, storageState: state, ...options });
     const own = await context.newPage();
     await own.clock.install({ time: new Date(Date.now() + 40 * 86400000) }); // long ago for the reader: a date and a time
-    await own.goto(`${BASE}/events`);
+    await own.goto(`${BASE}/activity`);
     const said = await own.locator(".timeline .ev time").first().textContent();
     const at = await own.locator(".timeline .ev time").first().getAttribute("datetime");
-    const day = await own.locator(".timeline .day h2").first().textContent();
+    const day = await own.locator(".timeline .day h3").first().textContent();
     await own.goto(`${BASE}/devices`);
     const paired = await own.locator("td time").first().textContent();
     await context.close();
@@ -792,7 +824,7 @@ await test("moments are the reader's, and the server's say their zone without sc
   for (const zone of ["Asia/Tokyo", "America/Los_Angeles"]) {
     const { said, at, day, paired } = await read({ timezoneId: zone });
     const text = (options) => new Intl.DateTimeFormat("en", { timeZone: zone, ...options }).format(new Date(at));
-    assert.equal(said, text({ hour: "numeric", minute: "2-digit", second: "2-digit" }), zone);
+    assert.equal(said, text({ hour: "numeric", minute: "2-digit" }), zone);
     assert.ok(day.includes(text({ month: "long", day: "numeric" })), `${zone}: ${day}`);
     assert.ok(paired.includes(text({ month: "short", day: "numeric" })), `${zone}: ${paired}`);
   }

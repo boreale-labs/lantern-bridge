@@ -58,7 +58,7 @@ def test_a_repository_is_removed_and_read_again_on_demand(tmp_path: Path) -> Non
 def test_the_journal_says_the_repository_changed_without_a_value(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path, sources=True))
     _add(client, _csrf(client.get("/admin/homebrew").text), "someone/tool")
-    journal = client.get("/admin/events?kind=settings").text
+    journal = client.get("/admin/activity?kind=bridge").text
     assert "homebrew" in journal
 
 

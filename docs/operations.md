@@ -314,7 +314,10 @@ and its first pairing. Then:
   roles in `[sign_in.roles]`, and set `local = false` once every person signs
   in from outside, so no password form is offered.
 - **The journal** records changes (who, what, when) without paths or secrets.
-  Export it from the pages (`/admin/events/export`) when you need to keep it.
+  Export it from the pages (`/admin/activity/export`) when you need to keep
+  it. It is on the *Activity* page, under what is going on, and six filters
+  sort it: files, consoles, accounts, messages, sign-ins, bridge. The
+  *Traffic* tab has the rates, the machines and the last days.
 
 ### Invite someone
 

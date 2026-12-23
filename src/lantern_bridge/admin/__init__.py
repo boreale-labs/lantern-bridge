@@ -245,52 +245,11 @@ _DONE = {
 
 
 #: The kinds of the journal, in the order of its filter.
-def _of_kind(kind: str, event: Event) -> bool:
-    return event.kind == kind
+def _in_family(kinds: frozenset[str], event: Event) -> bool:
+    return event.kind in kinds
 
 
-_JOURNAL = (
-    "started",
-    "scan",
-    "source_down",
-    "source_up",
-    "source_degraded",
-    "source_recovered",
-    "update",
-    "settings",
-    "paired",
-    "pairing_refused",
-    "revoked",
-    "restored",
-    "backup_done",
-    "backup_failed",
-    "index_rebuilt",
-    "index_corrupt",
-    "deleted",
-    "converted",
-    "associated",
-    "association_removed",
-    "association_lost",
-    "association_conflict",
-    "signin_blocked",
-    "signin_denied",
-    "session_ended",
-    "operator_added",
-    "operator_changed",
-    "operator_removed",
-    "password_changed",
-    "account_added",
-    "account_changed",
-    "account_deleted",
-    "device_changed",
-    "message",
-    "message_scheduled",
-    "message_stopped",
-    "message_missed",
-    "message_sent",
-    "message_answered",
-    "sending_ended",
-)
+_FAMILIES = {key: (label, frozenset(kinds)) for key, label, kinds in words.FAMILIES}
 
 
 def _attachment(extension: str) -> dict[str, str]:
@@ -329,7 +288,7 @@ _FOLLOWED = (
     "/admin",
     "/admin/",
     "/admin/activity",
-    "/admin/events",
+    "/admin/activity/traffic",
     "/admin/start",
     "/admin/api/state",
     "/admin/api/badges",
@@ -2139,15 +2098,105 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return Response("No such running task.", 404, headers=_HEADERS)
         return RedirectResponse("/admin/tasks", status_code=303, headers=_HEADERS)
 
-    def activity_data(request: Request) -> dict[str, Any]:
-        traffic = admin.runtime.traffic
+    def now_data() -> dict[str, Any]:
+        """What the bridge is doing at this moment."""
+        from lantern_bridge.accounts import BridgeAccounts  # here: that module reads this package
+
+        traffic, compressor = admin.runtime.traffic, admin.runtime.compressor
         transfers, clients, _ = traffic.snapshot()
-        now, t = time.monotonic(), admin.tr(request)
+        sent, accounts = {}, admin.lantern.accounts
+        titles = admin.runtime.browser.catalog().titles if transfers else {}
+        for one in transfers:  # a file is read by the name of its title, when its address says which
+            _, address, ident = one.path.rpartition("/files/")
+            behind = accounts.behind(admin.runtime, ident) if address and isinstance(accounts, BridgeAccounts) else None
+            if behind is not None and (title := titles.get(behind[0])) is not None and title.name:
+                sent[one.id] = (title.name, behind[1])
+        return {
+            "sent_files": sent,
+            "transfers": transfers,
+            "jobs": [j for j in (compressor.jobs() if compressor else []) if j.state in ("queued", "running")],
+            "latest": max(clients, key=lambda c: c.last, default=None),
+            "rates": traffic.rates(),
+            "day": traffic.day(),
+            "seconds": traffic.seconds(),
+            "totals": traffic.totals,
+            "state": admin.state(),
+            "now": time.monotonic(),
+        }
+
+    def journal_data(request: Request) -> dict[str, Any]:
+        t, runtime = admin.tr(request), admin.runtime
+        names = {kind: t(label) for kind, label in words.EVENTS.items()}
+        titles = runtime.browser.catalog().titles
+
+        def about(event: Event) -> str:
+            """The subject in words: a title keeps its id in the journal, and is read by its name."""
+            title = titles.get(event.subject) if event.kind in words.OF_A_TITLE else None
+            return title.name if title is not None and title.name else event.subject
+
+        changed: dict[float, list[tuple[str, str]]] = {}
+        for at, _, kind, path in runtime.stats.changes:
+            changed.setdefault(at, []).append((path, kind))
+
+        def text(e: Event) -> str:
+            files = " ".join(path for path, _ in changed.get(e.ts, ())) if e.kind == "scan" else ""
+            return " ".join((names.get(e.kind, e.kind), e.subject, about(e), told(e), e.actor, files))
+
+        def told(e: Event) -> str:
+            return f"{e.detail} {words.happened(e.kind, e.detail, t, counter(admin.lang(request)))}"
+
+        listed: Listing[Event] = arrange(
+            runtime.history.events(MAX_EVENTS),
+            request.query_params,
+            "/admin/activity",
+            {},
+            text=text,
+            steady=True,
+            kinds=[(key, t(label), partial(_in_family, kinds)) for key, (label, kinds) in _FAMILIES.items()],
+            per_page=30,
+            anchor="journal",
+        )
+        accounts = admin.lantern.accounts
+        return {
+            "list": listed,
+            "labels": names,
+            "about": about,
+            "people": {u.name for u in accounts.users()} if accounts is not None else set(),
+            "files": {at: sorted(found, key=lambda f: f[0].casefold()) for at, found in changed.items()},
+            "files_found": words.files_found,
+            "names_file": lambda q, found: any(w in path.casefold() for w in q.casefold().split() for path, _ in found),
+            "of_an_account": words.OF_AN_ACCOUNT,
+            "usable": runtime.history.usable,
+        }
+
+    @router.get("/activity")
+    async def activity(request: Request) -> Response:
+        """What goes on, in a line when nothing does, and what happened before for who may read the journal."""
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        reads = may(session.role, "GET", "/admin/activity/export")
+        part = request.query_params.get("fragment")
+        if part == "now":
+            return admin.page(request, "_now.html", session, active="activity", **now_data())
+        if part and not reads:
+            return Response("Not for this role.", 403, headers=_HEADERS)
+        journal = journal_data(request) if reads else {}
+        if part:
+            return admin.page(request, "_journal.html", session, active="activity", **journal)
+        return admin.page(request, "activity.html", session, active="activity", reads=reads, **now_data(), **journal)
+
+    @router.get("/activity/traffic")
+    async def activity_traffic(request: Request) -> Response:
+        session, _, refused = await authed(request)
+        if refused is not None:
+            return refused
+        clients, t = admin.runtime.traffic.snapshot()[1], admin.tr(request)
         days = admin.runtime.history.days(14)
         machines: Listing[Client] = arrange(
             clients,
             request.query_params,
-            "/admin/activity",
+            "/admin/activity/traffic",
             {
                 "name": Column(t("Machine"), lambda c: c.name),
                 "last": Column(t("Last seen"), lambda c: c.last, down=True),
@@ -2158,60 +2207,25 @@ def mount(app: FastAPI, admin: Admin) -> None:
             per_page=10,
             anchor="machines",
         )
-        return {
-            "changes": list(admin.runtime.stats.changes)[:30],
-            "days": days,
-            "days_max": max((d.sent for d in days), default=0),
-            "transfers": transfers,
-            "jobs": [
-                j
-                for j in (admin.runtime.compressor.jobs() if admin.runtime.compressor else [])
-                if j.state in ("queued", "running")
-            ],
-            "machines": machines,
-            "rates": traffic.rates(),
-            "day": traffic.day(),
-            "seconds": traffic.seconds(),
-            "totals": traffic.totals,
-            "uptime": time.time() - admin.runtime.stats.started,
-            "state": admin.state(),
-            "now": now,
-        }
-
-    @router.get("/events")
-    async def events_page(request: Request) -> Response:
-        session, _, refused = await authed(request)
-        if refused is not None:
-            return refused
-        t, history = admin.tr(request), admin.runtime.history
-        names = {kind: t(label) for kind, label in words.EVENTS.items()}
-        listed: Listing[Event] = arrange(
-            history.events(MAX_EVENTS),
-            request.query_params,
-            "/admin/events",
-            {},
-            text=lambda e: " ".join((names.get(e.kind, e.kind), e.subject, e.detail, e.actor)),
-            kinds=[(kind, names[kind], partial(_of_kind, kind)) for kind in _JOURNAL],
-            per_page=50,
-        )
         return admin.page(
             request,
-            "_events.html" if request.query_params.get("fragment") else "events.html",
+            "_traffic.html" if request.query_params.get("fragment") else "traffic.html",
             session,
-            active="events",
-            list=listed,
-            labels=names,
-            usable=history.usable,
+            active="traffic",
+            **now_data(),
+            machines=machines,
+            days=days,
+            days_max=max((d.sent for d in days), default=0),
+            uptime=time.time() - admin.runtime.stats.started,
         )
 
-    @router.get("/events/export")
+    @router.get("/activity/export")
     async def events_export(request: Request) -> Response:
         _, _, refused = await authed(request)
         if refused is not None:
             return refused
-        kind = request.query_params.get("kind", "")
-        kind = kind if kind in _JOURNAL else ""
-        rows = admin.runtime.history.events(MAX_EVENTS, kind)
+        _, only = _FAMILIES.get(request.query_params.get("kind", ""), ("", frozenset()))
+        rows = [e for e in admin.runtime.history.events(MAX_EVENTS) if not only or e.kind in only]
         if request.query_params.get("format") == "json":
             body = json.dumps(
                 {
@@ -2236,14 +2250,6 @@ def mount(app: FastAPI, admin: Admin) -> None:
         for e in rows:
             writer.writerow([iso_time(e.ts), *(_csv_safe(v) for v in (e.kind, e.subject, e.detail, e.actor))])
         return Response(out.getvalue(), media_type="text/csv; charset=utf-8", headers=_attachment("csv"))
-
-    @router.get("/activity")
-    async def activity(request: Request) -> Response:
-        session, _, refused = await authed(request)
-        if refused is not None:
-            return refused
-        template = "_activity.html" if request.query_params.get("fragment") else "activity.html"
-        return admin.page(request, template, session, active="activity", **activity_data(request))
 
     def developer_only() -> None:
         if not admin.config.developer:
