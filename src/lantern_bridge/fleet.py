@@ -42,7 +42,7 @@ from datetime import UTC, date, datetime, timedelta
 from datetime import time as clock
 from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 from urllib.parse import urlencode
 
 from lantern.homebrew import packages_of
@@ -362,7 +362,7 @@ class _Fields(Mapping[str, Kind]):
 FIELDS = _Fields()
 
 
-def _value(unit: Unit, name: str) -> object:
+def value_of(unit: Unit, name: str) -> object:
     """What a console says of a field. Only its games and its homebrew are whole lists: an app that did not speak, or
     something in the background that no app told of, may well be there."""
     s = unit.sheet
@@ -400,29 +400,35 @@ def _value(unit: Unit, name: str) -> object:
     return held[id_] if asks else "here"
 
 
-def _asked(rule: Rule | Group) -> Iterator[Condition]:
+def asked_by(rule: Rule | Group) -> Iterator[Condition]:
+    """Every condition of a rule, those of its groups included."""
     for one in rule.conditions:
         if isinstance(one, Group):
-            yield from _asked(one)
+            yield from asked_by(one)
         else:
             yield one
 
 
-def choose(rule: Rule | None, fleet: Iterable[Unit], now: datetime) -> tuple[list[Unit], int]:
-    """The consoles a filter keeps, and how many it leaves out because they did not say what it asks."""
+def choose(
+    rule: Rule | None, fleet: Iterable[Unit], now: datetime, tell: Callable[[Unit, str], object] = value_of
+) -> tuple[list[Unit], int]:
+    """The consoles a filter keeps, and how many it leaves out because they did not say what it asks. `tell`: what is
+    known of a field for a console, for a page that has more of them."""
     if rule is None:
         return list(fleet), 0
-    names = {condition.field for condition in _asked(rule)}
+    names = {condition.field for condition in asked_by(rule)}
     chosen, unknown = [], 0
     for unit in fleet:
-        answer = judge(rule, {name: _value(unit, name) for name in names}, now=now).answer
+        answer = judge(rule, {name: tell(unit, name) for name in names}, now=now).answer
         if answer is Answer.YES:
             chosen.append(unit)
         unknown += answer is Answer.UNKNOWN
     return chosen, unknown
 
 
-def with_condition(rule: Rule | None, row: Mapping[str, object], *, either: bool = False) -> Rule:
+def with_condition(
+    rule: Rule | None, row: Mapping[str, object], *, either: bool = False, fields: Mapping[str, Kind] = FIELDS
+) -> Rule:
     """The rule with one more condition, which has to be true as well, or, with `either`, it or the last one. Raises
     `RuleError`."""
     rows: list[Any] = to_document(rule)["conditions"] if rule is not None else []
@@ -434,7 +440,7 @@ def with_condition(rule: Rule | None, row: Mapping[str, object], *, either: bool
         rows.append({"match": "any", "conditions": [*held, *([row] if row not in held else [])]})
     elif row not in rows:
         rows.append(row)
-    return parse({"schema": 1, "match": "all", "conditions": rows}, FIELDS)
+    return parse({"schema": 1, "match": "all", "conditions": rows}, fields)
 
 
 def _downloaded(
@@ -559,7 +565,7 @@ def choices(rule: Rule | None, fleet: Sequence[Unit], shelf: Shelf, arrivals: Ar
         ours = {key for key in shelf.homebrew if f"homebrew-version:{key}" in homebrew or key in here}
         got |= {f"got-homebrew:{key}": shelf.homebrew[key].name for key in ours}
         names |= got
-    for condition in _asked(rule) if rule is not None else ():
+    for condition in asked_by(rule) if rule is not None else ():
         if (asks := _GOT.fullmatch(condition.field)) is not None:
             names[condition.field] = _called(asks[1], asks[3], int(asks[2]) if asks[2] else None, shelf, arrivals)
             continue
@@ -603,6 +609,7 @@ class View:
     week_to: date | None = None
     since: Arrival | None = None
     odd: bool = False  # the address asked for something that cannot be read: this is the usual view instead
+    fields: ClassVar[Mapping[str, Kind]] = FIELDS  # what its filters can ask
 
     def asked(self, **changes: object) -> dict[str, object]:
         """What an address says for this view with `changes`: what is usual is left out."""
@@ -649,7 +656,7 @@ class View:
     def open(self) -> bool:
         """Whether one more filter can be added."""
         try:
-            with_condition(self.rule, {"field": "received", "operator": "within", "value": "399d"})
+            with_condition(self.rule, {"field": "received", "operator": "within", "value": "399d"}, fields=self.fields)
         except RuleError:
             return False
         return True
@@ -687,7 +694,12 @@ def play_weeks(today: date, count: int = SENT_WEEKS) -> list[date]:
     return [monday - timedelta(weeks=n) for n in range(count - 1, -1, -1)]
 
 
-def read_view(asked: Mapping[str, str], today: date, find: Callable[[str], Arrival | None] = lambda _: None) -> View:
+def read_view(
+    asked: Mapping[str, str],
+    today: date,
+    find: Callable[[str], Arrival | None] = lambda _: None,
+    fields: Mapping[str, Kind] = FIELDS,
+) -> View:
     """The view of an address. What cannot be read gives the usual view, and says so: never a wrong figure. `find`: the
     version an address names (arrivals.py)."""
     usual = View(today - timedelta(days=_USUAL - 1), today)
@@ -735,7 +747,7 @@ def read_view(asked: Mapping[str, str], today: date, find: Callable[[str], Arriv
         return odd
     if "filter" in asked:
         try:
-            view = replace(view, rule=loads(asked["filter"], FIELDS))
+            view = replace(view, rule=loads(asked["filter"], fields))
         except RuleError:  # of a newer bridge too: everybody instead of the few that were asked would be a wrong figure
             return odd
     compare = asked.get("compare") == "1"

@@ -404,6 +404,15 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   “onbekend”, nooit “niet gezien”. *Stoppen en wissen* wist wat er is gezegd.
   `views = false`, of de berichten uitzetten, wist alle weergaven en alle
   akkoorden.
+- **Herinneren.** Onder een bericht in *Verzonden berichten* staan knoppen om
+  te schrijven aan wie het niet heeft gezien, wie niet heeft geantwoord of wie
+  een bepaald antwoord gaf: ze openen *Schrijven aan consoles die u kiest* met
+  dat filter, en het bericht schrijft u zelf. Er gaat nooit iets vanzelf uit.
+  Een herinnering bereikt alleen mensen die er in de telemetrie van hun console
+  ook mee instemden voor berichten gekozen te worden; de knop zegt hoeveel.
+  “Niet gezien” geldt alleen voor wie deelt wat er is gezien. Voegt u nog een
+  filter toe, dan worden consoles die niet genoemd mogen worden niet meer
+  bekeken: beide samen zouden verraden wie het zijn.
 - **Wie mag schrijven.** Een nieuw account met het profiel *Volledig* of
   *Kind*. Een account van vóór de berichten heeft dit recht pas als u het in
   *Berichten* aanvinkt, en de apparaten moeten daarna opnieuw worden

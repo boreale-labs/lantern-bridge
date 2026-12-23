@@ -237,10 +237,9 @@ def test_nothing_is_offered_while_nobody_agreed_or_no_list_is_kept(tmp_path: Pat
 
 
 def test_the_time_played_since_a_version_is_that_of_its_whole_weeks(app: Any) -> None:
-    view = read_view(
-        {"since": f"{MOSS}:0"}, TODAY, Arrivals(app.state.runtime.history, app.state.runtime.projection).find
-    )
-    assert played(view, [], [], NOW).weeks == []
+    now = datetime.now(UTC)  # not that of the module: the version came during this test, perhaps after midnight
+    find = Arrivals(app.state.runtime.history, app.state.runtime.projection).find
+    assert played(read_view({"since": f"{MOSS}:0"}, now.date(), find), [], [], now).weeks == []
 
 
 # -- for the account itself --------------------------------------------------------------------

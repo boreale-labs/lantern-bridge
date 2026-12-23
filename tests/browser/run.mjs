@@ -371,6 +371,8 @@ await test("a changed figure of a live block lights up once, and the header says
 });
 
 await test("the rates are drawn under their tiles, and the tab says when something needs a look", { width: 1200, height: 800 }, async (page) => {
+  const refused = [];
+  page.on("console", (line) => line.type() === "error" && refused.push(line.text()));
   await page.goto(`${BASE}/activity`);
   await page.waitForFunction(() => document.querySelector("svg[data-spark] .line")?.getAttribute("d"), null, { timeout: 4000 });
   await page.goto(`${BASE}/`);
@@ -380,6 +382,11 @@ await test("the rates are drawn under their tiles, and the tab says when somethi
   const look = Object.entries(badges).filter(([k, b]) => k !== "manage" && b.level !== "info").reduce((n, [, b]) => n + b.n, 0);
   const title = await page.title();
   assert.equal(/^\(\d+\) /.test(title) ? Number(title.match(/^\((\d+)\)/)[1]) : 0, look, `the title counts what needs a look (${title})`);
+  const levels = Object.entries(badges).filter(([k]) => k !== "manage").map(([, b]) => b.level);
+  const level = ["bad", "wait", "info"].find((l) => levels.includes(l));
+  const icon = await page.locator("link[rel=icon]").getAttribute("href");
+  assert.ok(icon.endsWith(level ? `/admin/static/bridge-${level}.svg` : "/admin/static/bridge.svg"), `the icon has its dot (${icon})`);
+  assert.deepEqual(refused, [], "the pages' policy refuses nothing");
 });
 
 await test("Ctrl+K opens the command box: filter, go to a page, search the library", { width: 1200, height: 800 }, async (page) => {
@@ -744,10 +751,13 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     await page.waitForURL(/m=/);
     await page.getByRole("link", { name: /^Messages sent/ }).click();
     await page.waitForURL(/\/messages\/sent$/);
-    const image = page.locator("main img[src*='/messages/image/']").first();
-    await image.scrollIntoViewIfNeeded();
-    await page.waitForFunction(() => document.querySelector("main img[src*='/messages/image/']").naturalWidth > 0);
-    assert.deepEqual(await image.evaluate((node) => [node.naturalWidth, node.naturalHeight]), [1280, 640]);
+    // The list of this page is live: a refresh may put another image in place of the one found, so it is looked for anew
+    const drawn = await page.waitForFunction(() => {
+      const image = document.querySelector("main img[src*='/messages/image/']");
+      image?.scrollIntoView();
+      return image?.naturalWidth ? [image.naturalWidth, image.naturalHeight] : null;
+    });
+    assert.deepEqual(await drawn.jsonValue(), [1280, 640]);
     assert.ok((await page.locator("main").innerText()).includes(words));
     assert.ok(await noSideScroll(page), "the page scrolls sideways once it is sent");
     assert.deepEqual(refused, []);
@@ -771,6 +781,34 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     await page.fill("[name=body]", `**${words}**`);
     await page.locator("[data-preview] strong", { hasText: words }).waitFor();
     assert.ok(await noSideScroll(page), "the form scrolls sideways");
+    await page.getByRole("button", { name: "Send to the accounts chosen (1)" }).click();
+    await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
+    await page.waitForURL(/sent=1&of=1/);
+  });
+}
+
+for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
+  await test(`${label}: a message without an answer leads to a reminder, still to write`, size, async (page) => {
+    const words = `Kart night ${label}?`;
+    await page.goto(`${BASE}/messages`);
+    await page.fill("[name=body]", words);
+    await page.locator("[data-more]").click();
+    await page.locator("[name=action1]").selectOption("answer");
+    await page.locator("[name=action1_answer]").fill("Yes / No");
+    await page.getByRole("button", { name: /^Send to every/ }).click();
+    await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
+    await page.waitForURL(/m=message_sent/);
+    await page.goto(`${BASE}/messages/sent`);
+    assert.ok(await noSideScroll(page), "the buttons scroll the page sideways");
+    await page.getByRole("link", { name: "Write to those who have not answered (1)" }).click();
+    await page.waitForURL(/messages\/consoles\?filter=/);
+    assert.ok((await page.locator(".filters").first().innerText()).includes(`${words}: not answered`));
+    assert.ok((await page.locator("main table").innerText()).includes("noah"));
+    assert.ok(await noSideScroll(page), "the list scrolls sideways");
+    await page.getByRole("link", { name: "Continue" }).click();
+    await page.waitForURL(/step=write/);
+    assert.equal(await page.inputValue("[name=body]"), "", "nothing is written in the person's place");
+    await page.fill("[name=body]", "Are you coming?");
     await page.getByRole("button", { name: "Send to the accounts chosen (1)" }).click();
     await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
     await page.waitForURL(/sent=1&of=1/);

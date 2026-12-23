@@ -420,6 +420,16 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   Minute, sonst nichts. Die anderen gelten als „unbekannt“, nie als „nicht
   gesehen“. *Beenden und löschen* löscht das Mitgeteilte. `views = false` oder
   das Ausschalten der Nachrichten löscht alle Angaben und alle Zustimmungen.
+- **Erinnern.** Unter einer Nachricht in *Gesendete Nachrichten* schreiben
+  Schaltflächen an alle, die sie nicht gesehen haben, nicht geantwortet haben
+  oder eine bestimmte Antwort gegeben haben: Sie öffnen *An ausgewählte
+  Konsolen schreiben* mit diesem Filter, die Nachricht schreiben Sie selbst.
+  Nichts wird je von allein gesendet. Eine Erinnerung erreicht nur Personen,
+  die in der Telemetrie ihrer Konsole auch der Auswahl für Nachrichten
+  zugestimmt haben; die Schaltfläche nennt ihre Zahl. „Nicht gesehen“ gilt nur
+  für Personen, die mitteilen, was sie gesehen haben. Kommt ein weiterer Filter
+  hinzu, werden Konsolen, die nicht genannt werden dürfen, nicht mehr
+  berücksichtigt: Beides zusammen würde verraten, wer sie sind.
 - **Wer schreiben darf.** Ein neues Konto mit der Vorgabe *Voll* oder *Kind*.
   Ein Konto aus der Zeit vor den Nachrichten hat dieses Recht erst, wenn Sie
   es unter *Nachrichten* ankreuzen, und seine Geräte müssen danach erneut

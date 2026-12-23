@@ -417,6 +417,15 @@ source, sa première lecture et son premier jumelage. Ensuite :
   autres sont « inconnus », jamais « pas vu ». *Arrêter et effacer* efface ce
   qui a été dit. `views = false`, ou la désactivation des messages, efface
   toutes les vues et tous les accords.
+- **Relancer.** Sous un message de *Messages envoyés*, des boutons écrivent à
+  ceux qui ne l'ont pas vu, qui n'ont pas répondu ou qui ont donné une réponse
+  : ils ouvrent *Écrire aux consoles de votre choix* avec ce filtre, et il
+  reste à écrire. Rien ne part jamais tout seul. Une relance n'atteint que les
+  personnes qui ont aussi accepté d'être choisies pour des messages, dans la
+  télémétrie de leur console ; leur nombre est sur le bouton. « Pas vu » ne se
+  dit que de celles qui partagent leurs vues. Si vous y ajoutez un autre
+  filtre, les consoles à ne pas nommer ne sont plus regardées : les deux
+  ensemble diraient qui c'est.
 - **Qui peut écrire.** Un nouveau compte avec le préréglage *Complet* ou
   *Enfant*. Un compte créé avant les messages n'a pas ce droit tant que vous
   ne l'avez pas coché dans *Messages*, et ses appareils doivent ensuite se

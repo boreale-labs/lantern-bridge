@@ -406,6 +406,14 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   cuenta y el minuto, nada más. Los demás constan como «desconocido», nunca como
   «no visto». *Detener y borrar* borra lo que se dijo. `views = false`, o
   desactivar los mensajes, borra todas las vistas y todos los acuerdos.
+- **Recordar.** Debajo de un mensaje de *Mensajes enviados*, unos botones
+  escriben a quienes no lo han visto, no han respondido o dieron una respuesta:
+  abren *Escribir a las consolas que elija* con ese filtro, y el mensaje queda
+  por escribir. Nada se envía nunca solo. Un recordatorio solo llega a las
+  personas que también aceptaron ser elegidas para mensajes, en la telemetría
+  de su consola; el botón dice cuántas son. «No visto» solo se dice de quienes
+  comparten lo que han visto. Si añade otro filtro, las consolas que no se
+  pueden nombrar dejan de mirarse: ambas cosas juntas dirían quiénes son.
 - **Quién puede escribir.** Una cuenta nueva con el perfil *Completo* o
   *Infantil*. Una cuenta anterior a los mensajes no tiene ese permiso hasta
   que usted la marque en *Mensajes*, y después sus dispositivos tienen que

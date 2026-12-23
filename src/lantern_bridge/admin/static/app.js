@@ -404,29 +404,17 @@
   // icon (red: broken, amber: worth a look, blue: going on), so that it shows from another tab too.
   const baseTitle = document.title;
   const icon = document.querySelector("link[rel=icon]");
-  const mark = new Image();
-  mark.src = icon ? icon.href : "";
-  const LEVEL = { bad: "#ff5a4f", wait: "#ffc23d", info: "#33bbff" };
+  const plain = icon ? icon.href : "";
   let drawn = "";
   const tab = (badges) => {
     const list = Object.entries(badges).filter(([key]) => key !== "manage");
     const look = list.filter(([, b]) => b.level !== "info").reduce((n, [, b]) => n + b.n, 0);
     document.title = look ? `(${look}) ${baseTitle}` : baseTitle;
     const level = list.some(([, b]) => b.level === "bad") ? "bad" : list.some(([, b]) => b.level === "wait") ? "wait" : list.length ? "info" : "";
-    if (!icon || level === drawn || !mark.complete || !mark.naturalWidth) return;
+    if (!icon || level === drawn) return;
     drawn = level;
-    try {
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 64;
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(mark, 0, 0, 64, 64);
-      if (level) {
-        ctx.beginPath(); ctx.arc(48, 16, 14, 0, 7); ctx.fillStyle = "#0b1424"; ctx.fill();
-        ctx.beginPath(); ctx.arc(48, 16, 10, 0, 7); ctx.fillStyle = LEVEL[level]; ctx.fill();
-      }
-      icon.type = "image/png";
-      icon.href = canvas.toDataURL("image/png");
-    } catch (_) { /* an icon that cannot be drawn stays as it was */ }
+    // Drawn by the server: the pages' policy takes images from here only, never a data: address
+    icon.href = level ? `/admin/static/bridge-${level}.svg` : plain;
   };
   // What shows up while the page is open is said where the eyes are: a toast, once, when a count grows.
   const announce = (badges, was) => {
