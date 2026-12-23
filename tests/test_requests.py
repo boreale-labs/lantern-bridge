@@ -231,7 +231,7 @@ def test_the_page_answers_everybody_who_asked_for_a_game(tmp_path: Path) -> None
     store.add(_ask("r1", "lea", name="Orchard Knights"))
     store.add(_ask("r2", "zoe", name="Orchard Knights"))
     page = client.get("/admin/requests").text
-    assert page.count('<span dir="auto">Orchard Knights</span>') == 1 and 'value="r1,r2"' in page
+    assert page.count('dir="auto">Orchard Knights</span>') == 1 and 'value="r1,r2"' in page
     done = _answer(client, "r1,r2", "declined", reason="  Not \r\n this year ")
     assert done.headers["location"] == "/admin/requests?m=request_declined#content"
     assert {(r.status, r.reason) for r in store.requests()} == {("declined", "Not this year")}

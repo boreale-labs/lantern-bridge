@@ -7,14 +7,14 @@
 <img class="mark" src="/admin/static/bridge.svg" alt="" width="72" height="72">
 <h1>{{ _("Sign in") }}</h1>
 <p class="lede">{{ _("The administration pages of this bridge.") }}</p>
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if error %}<p class="error" role="alert" id="wrong">{{ error }}</p>{% endif %}
 {% if pairing and not note %}<p class="good" role="status">{{ _("Sign in to approve the device that is waiting.") }}</p>{% endif %}
 {% if note %}<p class="good" role="status">{{ note }}</p>{% endif %}
 {% if oidc %}<p><a class="button" href="/admin/login/oidc">{% if oidc_label %}{{ _("Sign in with {name}", name=oidc_label) }}{% else %}{{ _("Sign in with your single sign-on") }}{% endif %}</a></p>{% endif %}
 {% if local %}
 <form method="post" class="stack">
-  <label>{{ _("Name") }} <input name="name" autocomplete="username" required autofocus></label>
-  <label>{{ _("Password") }} <span class="reveal"><input name="password" type="password" autocomplete="current-password" required><button type="button" class="link" data-reveal>{{ _("Show") }}</button></span></label>
+  <label>{{ _("Name") }} <input name="name" value="{{ typed }}" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required{% if not typed %} autofocus{% endif %}></label>
+  <label>{{ _("Password") }} <span class="reveal"><input name="password" type="password" autocomplete="current-password" required{% if error %} aria-describedby="wrong"{% endif %}{% if typed %} autofocus{% endif %}><button type="button" class="link" data-reveal>{{ _("Show") }}</button></span></label>
   <button>{{ _("Sign in") }}</button>
 </form>
 {% endif %}

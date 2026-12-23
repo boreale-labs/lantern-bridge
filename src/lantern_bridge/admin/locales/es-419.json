@@ -1,14 +1,11 @@
 {
  "Add its address in a Lantern-compatible app on your console to browse and download the library.": "Agrega su dirección en una aplicación compatible con Lantern en su consola para explorar y descargar la biblioteca.",
  "The pages can be installed as an app (from the browser's menu), and show an alert when something needs a look: a source that does not answer, a device waiting to pair, a failed conversion. Alerts come while the pages are open, in a tab or in the app.": "Las páginas se pueden instalar como app (desde el menú del navegador) y muestran una alerta cuando algo necesita revisión: una fuente que no contesta, un dispositivo que espera para vincularse, una conversión fallida. Las alertas llegan mientras las páginas están abiertas, en una pestaña o en la app.",
- "Open Lantern on the console, add this server, then accept its request here.": "Abra Lantern en la consola, agrega este servidor y acepte aquí su solicitud.",
  "added": "agregado",
  "Nothing here yet: add a source, then let the bridge scan and hash it.": "Todavía no hay nada: agrega una fuente y deje que el puente la analice y calcule sus hashes.",
  "Add a source": "Agregar una fuente",
  "Add": "Agregar",
- "The server wrote a one-time code in its log (administrator setup code). Enter it here with the name and the password you want.": "El servidor ha escrito un código de un solo uso en su registro (código de configuración del administrador). Ingréscalo aquí con el nombre y la contraseña que desee.",
  "Source added.": "Fuente agregida.",
- "The source you added was not applied: see the note on the settings page.": "La fuente que agregó no se aplicó: consulte la nota en la página de ajustes.",
  "The settings as one file, to keep or to give to another bridge. It holds no password (a source only names the variable that does) and the bridge keeps its own identity when a file is imported.": "La configuración en un solo archivo, para guardarlo o pasárselo a otro bridge. No incluye ninguna contraseña (una fuente solo indica el nombre de la variable que la contiene) y el bridge conserva su propia identidad cuando se importa un archivo.",
  "Export the settings": "Exportar la configuración",
  "This file would change:": "Este archivo cambiaría lo siguiente:",
@@ -91,5 +88,16 @@
  "Source added: {id}": "Fuente agregada: {id}",
  "Takes the images Atlas names from IGDB once, then serves them from here: no console or phone ever calls IGDB.": "Toma una vez de IGDB las imágenes que nombra Atlas y luego las sirve desde aquí: ninguna consola ni teléfono llama nunca a IGDB.",
  "To your phone, or to another program": "A su teléfono o a otro programa",
- "Write the name of an environment variable: letters, digits and _.": "Escriba el nombre de una variable de entorno: letras, números y _."
+ "Write the name of an environment variable: letters, digits and _.": "Escriba el nombre de una variable de entorno: letras, números y _.",
+ "The bridge could not start reading: the source is saved, but not in use.": "El puente no pudo empezar a leer: la fuente está guardada, pero no está en uso.",
+ "The bridge found files, but could not tell which games they are.": "El puente encontró archivos, pero no reconoció los juegos.",
+ "The bridge could not read {address}. Check the address, and that the server is on.": "El puente no pudo leer {address}. Compruebe la dirección y que el servidor esté encendido.",
+ "A folder on this machine": "Una carpeta de esta computadora",
+ "Games are files that end in .nsp, .nsz, .xci, .xcz or .nup. Add some, or choose another place.": "Los juegos son archivos que terminan en .nsp, .nsz, .xci, .xcz o .nup. Agregue alguno o elija otro lugar.",
+ "How to add HTTPS": "Cómo agregar HTTPS",
+ "In a Lantern app, add this server:": "En una aplicación Lantern, agregue este servidor:",
+ "It runs in a container and only sees the folders you give it: add yours under “volumes” in the compose file, then start it again. Or use a server you already have.": "Se ejecuta en un contenedor y solo ve las carpetas que usted le da: agregue la suya en «volumes» del archivo compose y vuelva a iniciarlo. O use un servidor que ya tenga.",
+ "The bridge found no folder of games by itself.": "El puente no encontró por sí solo ninguna carpeta de juegos.",
+ "You opened this page at an address that only this computer understands. Open it at the one your consoles use: it then shows what to type on them.": "Abrió esta página en una dirección que solo entiende esta computadora. Ábrala en la que usan sus consolas: entonces muestra qué escribir en ellas.",
+ "You opened this page over http://: it works for you, but the apps of a console refuse it.": "Abrió esta página por http://: a usted le funciona, pero las aplicaciones de una consola lo rechazan."
 }

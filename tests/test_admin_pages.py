@@ -167,9 +167,13 @@ def test_a_folder_and_a_missing_one_are_tested(tmp_path: Path) -> None:
     csrf = _token(client)
     ok = client.post("/admin/config/sources/games/test", data={"csrf": csrf})
     assert "The folder is there and can be read." in ok.text and 'class="good"' in ok.text
-    client.post(
-        "/admin/config/sources", data={"csrf": csrf, "kind": "folder", "id": "gone", "where": str(tmp_path / "nope")}
-    )
+    gone = tmp_path / "gone"
+    fields = {"csrf": csrf, "kind": "folder", "id": "gone", "where": str(gone)}
+    refused = client.post("/admin/config/sources", data=fields)  # never there: a slip of the keyboard
+    assert refused.status_code == 400 and "The bridge cannot find" in refused.text
+    gone.mkdir()
+    assert client.post("/admin/config/sources", data=fields).status_code == 303
+    gone.rmdir()
     bad = client.post("/admin/config/sources/gone/test", data={"csrf": csrf})
     assert "The folder cannot be read." in bad.text
     assert client.post("/admin/config/sources/none/test", data={"csrf": csrf}).status_code == 404

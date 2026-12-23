@@ -53,6 +53,8 @@ def _app(tmp_path: Path, table: dict[str, Any], *, peer: str = "10.0.0.5") -> Te
 def _owner(client: TestClient) -> None:
     code = client.app.state.admin.setup_code()  # type: ignore[attr-defined]
     assert client.post("/admin/setup", data={"code": code, "name": "boss", "password": PASSWORD}).status_code == 303
+    client.app.state.admin.revoke_others(None)  # type: ignore[attr-defined]  # the setup signs in: nobody is, here
+    client.cookies.clear()
 
 
 def _via_proxy(user: str, groups: str) -> dict[str, str]:
