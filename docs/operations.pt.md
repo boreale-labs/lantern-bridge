@@ -381,12 +381,16 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   as contas. Os administradores e o proprietário leem estas conversas; os
   gestores e os operadores só de leitura, não. Cada conta só vê a sua.
 - **Mais do que texto.** Uma mensagem pode ter um título, palavras a negrito,
-  listas, uma imagem e uma prioridade, e aparecer como uma linha, uma faixa ou
-  um cartaz. Até três botões abrem um jogo, uma atualização, um homebrew, um
-  ecrã da aplicação ou uma ligação, ou fazem uma pergunta: *Mensagens* conta
-  então as respostas e diz quem as deu. Uma pré-visualização mostra o
-  resultado antes do envio. Uma aplicação que não sabe mostrar tudo isto
-  mostra o texto. `rich = false` em `[messages]` desativa-o.
+  listas, uma imagem e uma prioridade, e aparecer na lista, como notificação,
+  como faixa ou em ecrã inteiro. Até três botões abrem um jogo, uma atualização,
+  um homebrew, um ecrã da aplicação ou uma ligação, ou fazem uma pergunta:
+  *Mensagens* conta então as respostas e diz quem as deu. Uma pré-visualização
+  mostra o resultado antes do envio. Uma aplicação que não sabe mostrar tudo
+  isto mostra o texto. `rich = false` em `[messages]` desativa-o.
+- **O editor.** *Nova mensagem* mostra o texto tal como ficará (pode ser colado
+  de outro lado, e anulado), com o ecrã da consola ao lado, escuro ou claro, e o
+  que falta antes do envio. Uma mensagem ainda não enviada fica neste navegador
+  até a enviar, a apagar ou terminar a sessão.
 - **Experimentar primeiro.** *Enviar-me primeiro* entrega a mensagem à conta que
   escolher, e a mais ninguém. Quando alguém responde a uma pergunta, as
   notificações e os alertas do dispositivo dizem-no, nunca o que foi respondido.

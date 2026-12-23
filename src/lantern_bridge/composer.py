@@ -5,9 +5,12 @@ shows it.
 
 The text is typed with three marks: ``# `` before a heading, ``- `` before an item of a list, ``**`` around what is
 bold. It becomes the blocks of the specification, whose plain text is the message's ``body``: an app that does not know
-the blocks shows it whole. A text without any mark goes as it is, with no blocks.
+the blocks shows it whole. A text without any mark goes as it is, with no blocks. The visual editor of the pages writes
+these marks itself, with a backslash before a sign the person typed for what it is (the field ``escaped`` says so).
 
-A form that is not right raises ``ComposeError`` with one of the fixed texts of the pages, translated there.
+A form that is not right raises ``ComposeError`` with one of the fixed texts of the pages, translated there, and the
+field it is about. ``look()`` reads the same form while it is being written: what can be shown of it, and all that is
+missing.
 """
 
 from __future__ import annotations
@@ -43,14 +46,29 @@ DISPLAY_NAMES = {
     "banner": "Banner on the app's home",
     "poster": "Full screen, when the app opens",
 }
+#: The same ways to be shown, on the cards of the form: a name, then what happens.
+DISPLAY_CARDS = {
+    "list": ("List", "Waits in the list of messages"),
+    "brief": ("Notification", "Shows for a moment, then waits in the list"),
+    "banner": ("Banner", "Stays on the app's home until it is closed"),
+    "poster": ("Full screen", "Opens once, when the app starts"),
+}
+LEVEL_CARDS = {
+    "quiet": ("Quiet", "Counts nowhere and alerts nobody."),
+    "info": ("Normal", "Counts as unread."),
+    "important": ("Important", "Counts as unread, and stays first until it is read."),
+}
+DAY_NAMES = {"": "No end", "1": "1 day", "7": "7 days", "30": "30 days"}
 ACTION_NAMES = {
     "open_screen": "Open a screen of the app",
-    "answer": "Ask for an answer",
+    "answer": "Ask a question",
     "open_title": "Show a game",
-    "get_title": "Offer a game, an update or a DLC",
+    "get_title": "Offer a game or an update",
     "open_homebrew": "Show a homebrew",
     "link": "Show a link as a QR code",
 }
+#: The most answers a question of the form offers.
+ANSWERS = 4
 SCREEN_NAMES = {
     "updates": "See the updates",
     "downloads": "See the downloads",
@@ -70,8 +88,20 @@ _LAST = re.compile(r"\[([^\[\]]+)\]\s*$")
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
+#: A sign written for what it is, and what stands for it while the marks are read: code points no text holds.
+_ESCAPED = re.compile(r"\\([\\#*•-])")
+_SIGNS = "\\#*•-"
+_HIDE = {sign: chr(0xFDD0 + n) for n, sign in enumerate(_SIGNS)}
+_SHOW = str.maketrans({stand: sign for sign, stand in _HIDE.items()})
+_NOBODY = str.maketrans(dict.fromkeys(_HIDE.values()))
+
+
 class ComposeError(ValueError):
-    """The form is not right; the message is one of the pages' fixed texts."""
+    """The form is not right; the message is one of the pages' fixed texts. `field`: the part of the form concerned."""
+
+    def __init__(self, text: str, field: str = "") -> None:
+        super().__init__(text)
+        self.field = field
 
 
 # -- the text ----------------------------------------------------------------------------
@@ -81,12 +111,19 @@ def _runs(text: str) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for place, part in enumerate(_BOLD.split(text)):  # one part in two was between two marks
         if part:
-            out.append({"text": part, "bold": True} if place % 2 else {"text": part})
+            run: dict[str, Any] = {"text": part.translate(_SHOW)}
+            out.append({**run, "bold": True} if place % 2 else run)
     return out
 
 
-def blocks(text: str, title: str = "") -> list[dict[str, Any]] | None:
-    """The blocks of a typed text, under `title` when there is one; None when it has no mark at all."""
+def typed_text(fields: Mapping[str, str]) -> str:
+    """The text of a form, its signs that are no marks (``escaped``) put aside: `blocks` gives them back."""
+    body = fields.get("body", "").replace("\r\n", "\n").replace("\r", "\n").translate(_NOBODY).strip()
+    return _ESCAPED.sub(lambda found: _HIDE[found[1]], body) if fields.get("escaped") else body
+
+
+def read_blocks(text: str, title: str = "") -> list[dict[str, Any]]:
+    """The blocks of a typed text, under `title` when there is one."""
     out: list[dict[str, Any]] = [{"kind": "heading", "runs": [{"text": title}]}] if title else []
     lines: list[str] = []
     items: list[dict[str, Any]] = []
@@ -115,6 +152,12 @@ def blocks(text: str, title: str = "") -> list[dict[str, Any]] | None:
                 close()
             lines.append(line)
     close()
+    return out
+
+
+def blocks(text: str, title: str = "") -> list[dict[str, Any]] | None:
+    """The same; None when the text has no mark at all and no title."""
+    out = read_blocks(text, title)
     marked = any(b["kind"] != "paragraph" or any(r.get("bold") for r in b["runs"]) for b in out)
     return out if marked else None
 
@@ -182,15 +225,15 @@ def _label(text: str) -> str:
     return text
 
 
-def _action(kind: str, value: str, label: str, shelf: Shelf) -> dict[str, Any]:
+def _action(kind: str, value: str, label: str, answers: Iterable[str], shelf: Shelf) -> dict[str, Any]:
     if kind == "open_screen":
         if value not in SCREENS:
             raise ComposeError("Choose a screen from the list.")
         return {"kind": kind, "screen": value}
     if kind == "answer":
-        choices = [_label(c) for c in value.split("/") if c.strip()]
+        choices = [_label(c) for c in answers if c.strip()]
         if not 2 <= len(choices) <= 4 or len(set(choices)) != len(choices):
-            raise ComposeError("Give 2 to 4 different answers, with a / between them.")
+            raise ComposeError("Give at least two different answers.")
         return {"kind": kind, "choices": [{"id": f"c{n}", "label": c} for n, c in enumerate(choices, 1)]}
     if kind == "link":
         if link_host(value) is None:
@@ -203,21 +246,38 @@ def _action(kind: str, value: str, label: str, shelf: Shelf) -> dict[str, Any]:
     return {**out, "app_id": ident} if kind == "get_title" and ident != title.title_id else out
 
 
-def read_actions(fields: Mapping[str, str], offered: Iterable[str], shelf: Shelf) -> list[dict[str, Any]]:
-    """The buttons of a form: ``action1`` its kind, ``action1_<kind>`` what it needs, ``action1_label`` a link's
-    words. A row without a kind is none."""
-    out = []
+def _button(n: int, fields: Mapping[str, str], offered: Iterable[str], shelf: Shelf) -> dict[str, Any] | None:
+    """The button of a row of the form: ``action1`` its kind, ``action1_<kind>`` what it needs, ``action1_label`` a
+    link's words, ``action1_answer1`` to ``4`` the answers of a question. None for a row without a kind."""
+    kind, row = fields.get(f"action{n}", ""), f"action{n}"
+    if not kind:
+        return None
+    if kind not in offered or kind not in ACTION_NAMES:
+        raise ComposeError("Choose a button from the list.", row)
+    answers = [fields.get(f"{row}_answer{k}", "") for k in range(1, ANSWERS + 1)]
+    try:
+        return _action(kind, fields.get(f"{row}_{kind}", "").strip(), fields.get(f"{row}_label", ""), answers, shelf)
+    except ComposeError as error:
+        raise ComposeError(str(error), row) from error
+
+
+def read_actions(
+    fields: Mapping[str, str], offered: Iterable[str], shelf: Shelf, wrong: list[ComposeError] | None = None
+) -> list[dict[str, Any]]:
+    """The buttons of a form. `wrong`: takes what is not right in place of the first one being raised."""
+    out: list[dict[str, Any]] = []
     for n in range(1, BUTTONS + 1):
-        kind = fields.get(f"action{n}", "")
-        if not kind:
-            continue
-        if kind not in offered or kind not in ACTION_NAMES:
-            raise ComposeError("Choose a button from the list.")
-        out.append(
-            _action(kind, fields.get(f"action{n}_{kind}", "").strip(), fields.get(f"action{n}_label", ""), shelf)
-        )
-    if sum(a["kind"] == "answer" for a in out) > 1:
-        raise ComposeError("A message asks for one answer at most.")
+        try:
+            action = _button(n, fields, offered, shelf)
+            if action is None:
+                continue
+            if action["kind"] == "answer" and any(a["kind"] == "answer" for a in out):
+                raise ComposeError("A message asks one question at most.", f"action{n}")
+            out.append(action)
+        except ComposeError as error:
+            if wrong is None:
+                raise
+            wrong.append(error)
     return out
 
 
@@ -235,25 +295,11 @@ def keep_image(lantern: LanternApp, fields: dict[str, str]) -> None:
         try:
             fields["image"] = lantern.keep_message_image(base64.b64decode(data, validate=True))
         except (ProblemError, binascii.Error, ValueError) as error:
-            raise ComposeError(NOT_AN_IMAGE) from error
+            raise ComposeError(NOT_AN_IMAGE, "image") from error
 
 
-def compose(fields: Mapping[str, str], offered: MessageParts, shelf: Shelf) -> dict[str, Any]:
-    """What ``LanternApp.write_message()`` takes of a form, only of what this server offers now."""
-    days, level = fields.get("days", ""), fields.get("level", "info")
-    if days not in DAYS:
-        raise ComposeError("Choose a duration from the list.")
-    if fields.get("important"):  # the form of a server whose messages are texts alone
-        level = "important"
-    if level not in offered.levels:
-        raise ComposeError("Choose a priority from the list.")
-    end = datetime.now(UTC) + timedelta(days=int(days)) if days else None
-    body = fields.get("body", "").replace("\r\n", "\n").replace("\r", "\n").strip()
-    out: dict[str, Any] = {
-        "level": level,
-        "expires": end.strftime("%Y-%m-%dT%H:%M:%SZ") if end is not None else None,
-        "author": fields.get("author", "").strip() or None,
-    }
+def _text(fields: Mapping[str, str], offered: MessageParts) -> dict[str, Any]:
+    body = typed_text(fields)
     if offered.rich:
         rich = blocks(body, " ".join(fields.get("title", "").split()))
         if rich is not None:
@@ -261,26 +307,143 @@ def compose(fields: Mapping[str, str], offered: MessageParts, shelf: Shelf) -> d
             try:
                 read_rich([*rich], offered.rich, body)
             except ValueError as error:
-                raise ComposeError("Too much formatting for one message: shorten it.") from error
-            out["rich"] = rich
+                raise ComposeError("Too much formatting for one message: shorten it.", "body") from error
+            return {"body": body, "rich": rich}
+    return {"body": body.translate(_SHOW)}
+
+
+def _manner(fields: Mapping[str, str], offered: MessageParts) -> dict[str, Any]:
+    """Its priority, until when it is shown, and how."""
+    days, level = fields.get("days", ""), fields.get("level", "info")
+    if days not in DAYS:
+        raise ComposeError("Choose a duration from the list.", "days")
+    if level not in offered.levels:
+        raise ComposeError("Choose a priority from the list.", "level")
+    end = datetime.now(UTC) + timedelta(days=int(days)) if days else None
+    out: dict[str, Any] = {"level": level, "expires": end.strftime("%Y-%m-%dT%H:%M:%SZ") if end is not None else None}
     if offered.displays:
         display = fields.get("display", "brief")
         if display not in offered.displays:
-            raise ComposeError("Choose how it is shown from the list.")
+            raise ComposeError("Choose how it is shown from the list.", "display")
         if level == "quiet":
             if display in ENDED:
-                raise ComposeError("A quiet message stays in the list: choose another priority, or the list.")
+                raise ComposeError(
+                    "A quiet message stays in the list: choose another priority, or the list.", "display"
+                )
             display = "list"
         if display in ENDED and end is None:
-            raise ComposeError("A banner or a full screen needs an end: choose how long it is shown.")
+            raise ComposeError("A banner or a full screen needs an end: choose how long it is shown.", "days")
         out["display"] = display
-    if offered.image and (image := fields.get("image", "")):
-        if _SHA256.fullmatch(image) is None:
-            raise ComposeError(NOT_AN_IMAGE)
-        out["image"] = image
+    return out
+
+
+def _image(fields: Mapping[str, str], offered: MessageParts) -> dict[str, Any]:
+    if not offered.image or not (image := fields.get("image", "")):
+        return {}
+    if _SHA256.fullmatch(image) is None:
+        raise ComposeError(NOT_AN_IMAGE, "image")
+    return {"image": image}
+
+
+def compose(fields: Mapping[str, str], offered: MessageParts, shelf: Shelf) -> dict[str, Any]:
+    """What ``LanternApp.write_message()`` takes of a form, only of what this server offers now."""
+    out = {
+        **_text(fields, offered),
+        "author": fields.get("author", "").strip() or None,
+        **_manner(fields, offered),
+        **_image(fields, offered),
+    }
     if offered.actions and (actions := read_actions(fields, offered.actions, shelf)):
         out["actions"] = actions
-    return {"body": body, **out}
+    return out
+
+
+# -- the form while it is being written ------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class Check:
+    """A line of what the page says before anything is sent. `level`: ``todo`` what must be put right, ``warn`` what is
+    worth knowing, ``ok``. `text` and `more` are fixed texts, `name` what `text` names, `field` the part concerned."""
+
+    level: str
+    text: str
+    more: str = ""
+    field: str = ""
+    name: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class Look:
+    """A form as far as it can be shown: `draft` what is right of it, `title` and `rest` its first words and the others
+    on one line, as a line or a banner has them, `checks` what the page says of it."""
+
+    draft: Mapping[str, Any]
+    title: str
+    rest: str
+    checks: tuple[Check, ...]
+
+    @property
+    def size(self) -> int:
+        return len(self.draft.get("body", "").encode())
+
+    @property
+    def empty(self) -> bool:
+        return not self.draft.get("body")
+
+    @property
+    def headed(self) -> bool:
+        """Whether it starts with a heading, which a full screen draws as its title."""
+        rich = self.draft.get("rich")
+        return isinstance(rich, list) and rich[0]["kind"] == "heading"
+
+
+#: From this many signs, or lines, a text no longer fits a full screen (docs/message-preview.md).
+_LONG, _TALL = 480, 9
+
+
+def look(fields: Mapping[str, str], offered: MessageParts, shelf: Shelf, size: int) -> Look:
+    """Reads a form that may be half written. `size`: the most bytes a message's text may have."""
+    wrong: list[ComposeError] = []
+    draft: dict[str, Any] = {}
+    for part in (_text, _manner, _image):
+        try:
+            draft |= part(fields, offered)
+        except ComposeError as error:
+            wrong.append(error)
+    if offered.actions:
+        draft["actions"] = read_actions(fields, offered.actions, shelf, wrong)
+    body = str(draft.get("body", ""))
+    draft["author"] = fields.get("author", "").strip() or None
+    if not body and not any(e.field == "body" for e in wrong):
+        wrong.insert(0, ComposeError("Write a title or a text first.", "body"))
+    if len(body.encode()) > size:
+        wrong.insert(0, ComposeError("The message is too long.", "body"))
+    lines = [line.strip().removeprefix("- ") for line in body.split("\n") if line.strip()]
+    checks = [Check("todo", str(e), field=e.field) for e in wrong]
+    if not wrong:
+        checks.append(Check("ok", "Ready to send"))
+    if draft.get("display") == "poster":
+        checks.append(
+            Check(
+                "warn",
+                "A full screen needs each person's agreement",
+                "Whoever did not give it sees a banner instead.",
+            )
+        )
+        if len(body) > _LONG or len(lines) > _TALL:
+            checks.append(Check("warn", "This is long for a full screen", "People have to scroll to read it all."))
+    for action in draft.get("actions", ()):
+        if action["kind"] == "get_title":
+            checks.append(
+                Check(
+                    "warn",
+                    "PlayGuard does not show “Get {name}”",
+                    "It downloads nothing. Say it in the text too.",
+                    name=shelf.name(action),
+                )
+            )
+    return Look(draft, lines[0] if lines else "", " ".join(lines[1:]), tuple(checks))
 
 
 # -- how a page shows what a message holds ---------------------------------------------------

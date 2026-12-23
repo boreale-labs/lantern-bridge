@@ -2,16 +2,24 @@
 {% set parent = ("/admin/messages", _("Messages")) %}
 {% block title %}{{ account.name }}{% endblock %}
 {% block heading %}{{ account.name }}{% if waiting %} <span class="pill wait">{{ _("to answer") }}</span>{% endif %}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/admin/static/editor.css">{% endblock %}
+{% block scripts %}<script src="/admin/static/editor.js" defer></script>{% endblock %}
 {% block body %}
 {% import "_message.html" as show with context %}
 {% if account.state != "active" %}<p class="note" role="status">{{ _("This account is frozen: it reads your message once you thaw it.") }}</p>
 {% elif "messages" not in account.scopes %}<p class="note" role="status">{{ _("This account cannot read or write messages yet.") }} <a href="/admin/messages#rights">{{ _("Give the right") }}</a></p>{% endif %}
 {% if views and not shares %}<p class="dim small">{{ _("{name} does not share which messages they saw.", name=account.name) }}</p>{% endif %}
-<form method="post" action="/admin/messages/with/{{ account.name }}" class="card">
+<form method="post" action="/admin/messages/with/{{ account.name }}" class="card reply" data-reply data-draft="with:{{ account.name }}" data-who="{{ session.name }}"{% if given %} data-given{% endif %}>
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   <input type="hidden" name="client_id" value="{{ client_id }}">
-  {% set short = true %}{% include "_message_fields.html" %}
-  <button>{{ _("Send") }}</button>
+  <input type="hidden" name="to" value="one">
+  <input type="hidden" name="user" value="{{ account.name }}">
+  {% import "_editor.html" as edit with context %}
+  {{ edit.editor(blocks, false, 4) }}
+  <div class="ends">
+    <button class="ghost" name="open" value="1" formaction="/admin/messages/new" formnovalidate>{{ _("Add an image, buttons or an end") }}</button>
+    <button>{{ _("Send") }}</button>
+  </div>
 </form>
 {% if waiting and page["items"] %}<form method="post" action="/admin/messages/with/{{ account.name }}/settle">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">

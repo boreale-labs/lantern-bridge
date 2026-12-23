@@ -205,7 +205,9 @@ def rich_message(app) -> None:  # type: ignore[no-untyped-def]
             (PICTURES / "race-night.png").read_bytes() if PICTURES is not None else snow()
         ),
         "action1": "answer",
-        "action1_answer": f"{TEXTS['yes']} / {TEXTS['maybe']} / {TEXTS['no']}",
+        "action1_answer1": TEXTS["yes"],
+        "action1_answer2": TEXTS["maybe"],
+        "action1_answer3": TEXTS["no"],
     }
     draft = composer.compose(form, pages.lantern.message_parts, pages.shelf())
     sent = pages.lantern.write_message(**draft, everyone=True)

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% import "_list.html" as lists with context %}
 {% block title %}{{ _("Messages") }}{% endblock %}
-{% block action %}{% if on %}<a class="button" href="#write">{{ icon("plus", 18) }}{{ _("New message") }}</a>{% endif %}{% endblock %}
+{% block action %}{% if on %}<a class="button" href="/admin/messages/new">{{ icon("plus", 18) }}{{ _("New message") }}</a>{% endif %}{% endblock %}
 {% block body %}
 <p class="lede">{{ _("What people write to you from their Lantern app or their own page. Each conversation is between one account and the administrators; accounts never see each other's.") }}</p>
 {% if going %}<p class="going"><a href="/admin/messages/sent">{{ _("Still going on: {count}", count=going) }}</a></p>{% endif %}
@@ -10,17 +10,6 @@
 {{ lists.bar(list, _("A name or a word")) }}
 <div id="results"><div id="live" data-live="{{ list.query(fragment=1, page=list.page) }}">{% include "_messages.html" %}</div></div>
 <p class="dim small">{{ _("A message is erased after {days} days, or with its account. The backup does not hold them.", days=days) }}</p>
-<form method="post" action="/admin/messages" class="card" id="write">
-  <input type="hidden" name="csrf" value="{{ session.csrf }}">
-  <input type="hidden" name="client_id" value="{{ client_id }}">
-  <h2>{{ _("Announce to everyone") }}</h2>
-  <p class="muted">{{ _("Every account of today receives it; one made later does not. It cannot be taken back: give it an end when it only matters for a while.") }}</p>
-  {% include "_message_fields.html" %}
-  <div class="sending"><button data-confirm="{{ _('Send this to every account? It cannot be taken back.') }}">{{ _("Send to everyone") }}</button>
-  {% if trials %}<label>{{ _("Your account") }} <select name="try_on"><option value="">{{ _("Choose") }}</option>{% for name in trials %}<option{% if name == trial %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
-  <button class="ghost" name="try" value="1">{{ _("Send it to me first") }}</button>{% endif %}</div>
-</form>
-{% if chooses %}<p><a class="button ghost" href="/admin/messages/consoles">{{ _("Write to consoles you choose") }}</a></p>{% endif %}
 {% if without %}
 <form method="post" action="/admin/messages/rights" class="card" id="rights">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
