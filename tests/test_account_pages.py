@@ -9,6 +9,8 @@ import contextlib
 import hashlib
 import re
 import sqlite3
+import threading
+from concurrent.futures import ThreadPoolExecutor, wait
 from importlib import resources
 from pathlib import Path
 from typing import Any
@@ -575,6 +577,38 @@ def test_an_account_made_again_is_told_nothing_of_the_one_deleted(tmp_path: Path
     assert _post(boss, "/admin/accounts/lea/delete", "/admin/accounts/lea").status_code == 303
     app.state.accounts.create_user("lea", scopes)
     assert told(_console(app, _pair(app, "lea", "Bedroom", scopes))) == []
+
+
+def test_a_request_under_way_leaves_nothing_to_the_next_account(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its console had its token read when the account was deleted: what it writes is erased too (spec § 5.7)."""
+    app, scopes = _bridge(tmp_path), presets.PRESETS["full"]
+    accounts, boss = app.state.accounts, _operator(app)
+    old = _console(app, _pair(app, "lea", "Living room", scopes))
+    real, reading, go = accounts.user, threading.Event(), threading.Event()
+
+    def held(name: str) -> Any:
+        found = real(name)
+        if name == "lea" and not reading.is_set():
+            reading.set()
+            assert go.wait(10)
+        return found
+
+    said = {"schema": 1, "client_id": new_uid(), "body": "Hello"}
+    with ThreadPoolExecutor() as pool:
+        monkeypatch.setattr(accounts, "user", held)
+        written = pool.submit(old.post, "/api/lantern/v1/messages", json=said)
+        assert reading.wait(10)
+        erased = pool.submit(_post, boss, "/admin/accounts/lea/delete", "/admin/accounts/zoe")
+        wait([erased], timeout=0.5)
+        assert not erased.done()
+        go.set()
+        assert written.result(10).status_code == 201
+        assert erased.result(10).status_code == 303
+    accounts.create_user("lea", scopes)
+    kept = _console(app, _pair(app, "lea", "Bedroom", scopes)).get("/api/lantern/v1/messages")
+    assert (kept.status_code, kept.json()["items"]) == (200, [])
 
 
 def test_the_command_line_deletes_the_same(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

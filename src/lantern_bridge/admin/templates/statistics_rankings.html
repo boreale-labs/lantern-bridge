@@ -1,5 +1,5 @@
 {% extends "statistics_base.html" %}
-{% set rules = {"most-played": _("By how many accounts played the game for 30 minutes or more."), "rising": _("By how many more accounts played it than over the 4 weeks before."), "most-installed": _("By how many accounts have the game on a console.")} %}
+{% set rules = {"most-played": _("By how many accounts played the game for 30 minutes or more."), "rising": _("By how many more accounts played it than over the 4 weeks before."), "most-installed": _("By how many accounts have the game on a console."), "most-downloaded": _("By how many accounts downloaded the game, an update or a DLC of it here. Only those that also agreed to have their downloads read count.")} %}
 {% macro named(title_id) %}{{ titles[title_id].name if title_id in titles else title(title_id) or title_id }}{% endmacro %}
 {% macro game(title_id) %}{% set t = titles.get(title_id) %}<span class="cover tone-{{ t.tone if t else 0 }}" aria-hidden="true"><span>{{ t.initials if t else "?" }}</span>{% if title_id in icons %}<img src="/admin/library/{{ title_id }}/image/icon" alt="" loading="lazy">{% endif %}</span>
       <span class="name">{% if t %}<a href="/admin/library/{{ title_id }}">{{ t.name }}</a>{% else %}{{ named(title_id) }}{% endif %}</span>{% endmacro %}
@@ -9,7 +9,9 @@
 {% block body %}
 {% include "_statistics.html" %}
 {% set settings %}{% if can("/admin/config") %}<a href="/admin/config/rankings">{{ _("Settings") }}</a>{% endif %}{% endset %}
+{% set needs = _("The most downloaded games have no list: the accounts' activity has to be kept for at least {days} days.", days=activity_days) %}
 {% if on and not plan.rankings %}<p class="note" role="status">{{ _("The rankings are off: nobody is asked, and no app shows one.") }} {{ settings }}</p>
+{% elif on and not board and unkept and plan.rankings_kinds == ("most-downloaded",) %}<p class="note" role="status">{{ needs }} {{ settings }}</p>
 {% elif on and not board %}<p class="note" role="status">{{ _("No list can be made: the bridge does not ask the consoles for the games or the play time it needs.") }} {{ settings }}</p>
 {% elif board %}
 <section class="card" aria-label="{{ _('How they are counted') }}">
@@ -27,10 +29,12 @@
       {{ game(id) }}
       {{ act("remove", id, _("Remove"), _("Remove {name} from the rankings", name=named(id))) }}</li>
       {% endfor %}
-    </ol>{% else %}<p class="dim">{{ _("Not shown yet: a list needs at least 3 games with enough accounts.") }}</p>{% endif %}
+    </ol>{% elif one.waits %}<p class="dim">{{ _h("Not counted this week. This list is counted on a Monday, over 4 whole weeks of the accounts' activity: it can come on {day}.", day=one.waits | string | date) }}</p>
+    {% else %}<p class="dim">{{ _("Not shown yet: a list needs at least 3 games with enough accounts.") }}</p>{% endif %}
   </section>
   {% endfor %}
 </div>
+{% if unkept %}<p class="note">{{ needs }} {{ settings }}</p>{% endif %}
 <p class="dim small">{{ _("An app leaves out the games that an account's age limit hides, so its list may be shorter. No app is told a name, a number of accounts or a play time.") }}</p>
 {% endif %}
 {% if plan.rankings_without %}<section class="card ranked" id="removed">

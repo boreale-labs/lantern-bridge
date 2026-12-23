@@ -1148,6 +1148,30 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
   });
 }
 
+await test("the preview of a message: what is too long scrolls, stays where it was as one types, and bold is the console's", { width: 1280, height: 900 }, async (page) => {
+  await page.goto(`${BASE}/messages/new?template=question`);
+  await page.fill("[name=title]", "Frostline Tales is here");
+  await page.locator("#message-text").click();
+  await page.keyboard.press("Control+a");
+  for (let n = 0; n < 16; n++) { await page.keyboard.type(`Line ${n}`); await page.keyboard.press("Enter"); }
+  await page.locator("[data-look=view] [value=poster]").click();
+  const words = page.locator(".poster .words");
+  await words.filter({ hasText: "Line 15" }).waitFor();
+  assert.ok(await words.evaluate((x) => x.scrollHeight > x.clientHeight + 20), "a long text is cut");
+  const screen = await page.locator(".poster").boundingBox(), pad = await page.locator(".poster .pad").last().boundingBox();
+  assert.ok(pad.y + pad.height < screen.y + screen.height * 0.9, "the buttons left the screen");
+  await words.evaluate((x) => { x.scrollTop = 30; });
+  await page.keyboard.press("Tab");
+  await page.fill("[name=title]", "Another title");
+  await page.locator(".poster .title", { hasText: "Another title" }).waitFor();
+  assert.ok(Math.abs(await words.evaluate((x) => x.scrollTop) - 30) <= 1, "the preview went back to its start");
+  const weight = (selector) => page.locator(selector).first().evaluate((x) => getComputedStyle(x).fontWeight);
+  assert.deepEqual([await weight(".poster .title"), await weight(".poster .pad")], ["700", "400"]);
+  await page.fill("[name=title]", "雪山の物語");
+  await page.locator(".poster .title", { hasText: "雪山" }).waitFor();
+  assert.equal(await weight(".poster .title"), "400");
+});
+
 for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
   await test(`${label}: a message is planned, stopped, and one just sent is cancelled`, size, async (page) => {
     await page.goto(`${BASE}/messages/new?template=question`);
@@ -1538,6 +1562,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     await page.waitForURL(/\/statistics\/rankings$/);
     const ranked = page.locator("div.ranked ol").first().locator("li");
     assert.equal(await ranked.count(), 3);
+    assert.equal(await page.locator("div.ranked section").filter({ hasText: "Most downloaded" }).locator("li").count(), 3);
     await page.getByRole("button", { name: "Remove Kite Race from the rankings" }).first().click();
     await page.getByText("Removed: no list shows this game any more.").waitFor();
     assert.equal(await page.locator("div.ranked li").filter({ hasText: "Kite Race" }).count(), 0);

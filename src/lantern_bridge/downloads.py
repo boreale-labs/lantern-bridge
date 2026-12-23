@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: 2026 JigSawFr
 # SPDX-License-Identifier: MIT
 """What the consoles downloaded here, for those whose user agreed to it: the use ``downloads`` of the telemetry (Lantern
-spec § 5.10), which adds to being counted and to being written to.
+spec § 5.10), which adds to being counted, to being written to and to the rankings (rankings.py
+reads the activity by itself).
 
 Nothing more is kept for it. It is the account's own activity (account/diary.py), read for the devices whose telemetry
 has that use in effect and for no other (L-5.10-41), so it goes when its person erases it or when it is too old. The

@@ -764,6 +764,7 @@ def states(
         return (t("on") if on else t("off"), "")
 
     threads = config.hash_threads
+    days = config.account_pages.activity_days if config.account_pages.enabled else 0
     linked = [name for name, on in (("MQTT", config.mqtt is not None), ("Prometheus", config.metrics)) if on]
     every = t("Every day") if config.backup.every == "daily" else t("Every week (Monday)")
     said = {
@@ -779,7 +780,7 @@ def states(
         "messages": switch(config.messages.enabled),
         "app-backups": switch(config.app_backups.enabled),
         "telemetry": switch(config.telemetry.enabled),
-        "rankings": switch(config.telemetry.enabled and bool(rankings.given(config.telemetry))),
+        "rankings": switch(config.telemetry.enabled and bool(rankings.given(config.telemetry, days))),
         "backup": (every, "") if config.backup.enabled else switch(False),
     }
     if failed:

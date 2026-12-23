@@ -79,7 +79,7 @@ from lantern_bridge import (
     tls,
     views,
 )
-from lantern_bridge.admin import attention, home, nav, netguard, outgoing, presets, settings, signin, words
+from lantern_bridge.admin import attention, console, home, nav, netguard, outgoing, presets, settings, signin, words
 from lantern_bridge.admin.auth import ROLES, AdminStore, Session
 from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
 from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, counter, flag, marked, pick, translator
@@ -2881,7 +2881,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "histories_kept": (len(kept), sum(kept)),
             }
         elif key == "rankings":
-            extra = {"levels": settings.LEVELS, "ranked": ranked_accounts()}
+            extra = {"levels": settings.LEVELS, "ranked": ranked_accounts(), "activity_days": rankings.ACTIVITY_DAYS}
         elif key == "atlas":
             extra = {"atlas_info": admin.runtime.atlas, "images_info": admin.runtime.atlas_images}
         elif key == "integrations":
@@ -3944,7 +3944,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 error=t("This account holds a scope that only an administrator may change."),
             )
         try:
-            admin.lantern.delete_account(account)
+            # Off the loop: it waits for the requests under way before it erases what the account has.
+            await asyncio.to_thread(admin.lantern.delete_account, account)
         except AccountError as error:
             return account_view(request, session, account, status=409, error=error.detail)
         await drop_login(session, account)
@@ -4040,9 +4041,19 @@ def mount(app: FastAPI, admin: Admin) -> None:
             told = composer.Check("warn", "Still to fill in: {name}", name=", ".join(dict.fromkeys(places)))
             look = dataclasses.replace(look, checks=(*look.checks, told))
         people = [u for u in users().values() if named in (None, u.name)] if fields.get("to") != "consoles" else []
+        pictured = bool(look.draft.get("image") or fields.get("pictured") or fields.get("image_data"))
+        blocks = look.draft.get("rich") or [{"kind": "paragraph", "runs": [{"text": look.draft.get("body", "")}]}]
+        listed, cut = console.excerpt(blocks, pictured)
+        about = admin.lantern.about
+        logo = about.icon_name() if about is not None else None
         return {
             "look": look,
-            "pictured": bool(look.draft.get("image") or fields.get("pictured") or fields.get("image_data")),
+            "pictured": pictured,
+            "listed": listed,
+            "cut": cut,
+            "logo": f"{admin.lantern.base}/v1/server/icon/{logo}" if logo else None,
+            "bold": console.bold,
+            "brief": console.BRIEF,
             "barred": [u.name for u in people if "messages" not in u.scopes and u.state == "active"],
             "frozen": [u.name for u in people if u.state != "active"],
         }
@@ -5206,8 +5217,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         today = datetime.now(UTC).date()
         shelf = telemetry.Shelf(admin.runtime.projection)
         found = (
-            rankings.board(records, admin.lantern.rankings(), today)
-            if records is not None and on and rankings.given(plan)
+            rankings.board(records, admin.lantern.rankings(), today, admin.runtime.diary.whole_since())
+            if records is not None and on and rankings.USE in records.settings.uses
             else None
         )
         catalog = admin.runtime.browser.catalog()
@@ -5223,6 +5234,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
             view=fleet.View(today, today),
             plan=plan,
             board=found,
+            unkept=rankings.DOWNLOADED in plan.rankings_kinds
+            and admin.runtime.diary.kept_days < rankings.ACTIVITY_DAYS,
+            activity_days=rankings.ACTIVITY_DAYS,
             titles=catalog.titles,
             icons=icons_of(ranked),
             title=shelf.title,

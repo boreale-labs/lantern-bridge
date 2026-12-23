@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import sys
 import tempfile
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -19,7 +20,7 @@ from lantern.uid import new_uid
 from lantern_bridge import compress, outbox
 from lantern_bridge.admin import presets
 from lantern_bridge.app import make_app
-from lantern_bridge.config import Config, FolderSource, TelemetryPlan
+from lantern_bridge.config import AccountPages, Config, FolderSource, TelemetryPlan
 
 PASSWORD = "correct horse battery staple"
 TITLES = {"Aurora Quest": "0100AAAA00000000", "Night Harbor": "0100BBBB00000000", "Kite Race": "0100CCCC00000000"}
@@ -44,6 +45,7 @@ def build(root: Path):  # type: ignore[no-untyped-def]
         tls_spki="3f9a1c07b2e455d0" + "ab" * 24,
         sources=[FolderSource("games", games, writable=True)],
         telemetry=TelemetryPlan(rankings_accounts=1),
+        account_pages=AccountPages(activity_days=60),  # four whole weeks whatever the day
     )
     outbox.HOLD = 3.0  # the tests wait for it
     app = make_app(config, root / "state", run=False)
@@ -101,7 +103,12 @@ def play_time(app) -> None:  # type: ignore[no-untyped-def]
     taken = StoredActivity(
         new_activity_id(), "noah", "download", utc(datetime.now(UTC)), device, held.id, "switch", TITLES["Kite Race"]
     )
-    app.state.runtime.diary.add(taken, held.created)
+    diary = app.state.runtime.diary
+    diary.add(taken, held.created)
+    diary._db.execute("UPDATE whole SET since = ?", (utc(datetime.now(UTC) - timedelta(days=60)),))
+    for title_id in TITLES.values():
+        at = utc(datetime.now(UTC) - timedelta(days=14))
+        diary.add(replace(taken, id=new_activity_id(), time=at, title_id=title_id), utc(datetime.now(UTC)))
     records.store.keep_rankings(None)  # those of the first look at the library, before anybody agreed
     app.state.admin_pages.lantern.rankings()
 
