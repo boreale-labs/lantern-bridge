@@ -72,6 +72,15 @@ NEWS = (
         ),
     ),
     New(
+        "rankings",
+        "New: the apps can show everybody which games are the most played, rising and most installed here, counted "
+        "from the people who agree. It is on, and a game needs 10 accounts to be in a list. If you want fewer, choose "
+        "now: lowering the number later asks everybody again.",
+        "/admin/statistics/rankings",
+        "Rankings",
+        lambda config: config.telemetry.enabled and config.telemetry.rankings,
+    ),
+    New(
         "rich_messages",
         "New: your messages can have a heading, lists, an image and buttons, and ask for an answer. It is on; an app "
         "that does not know them shows the text. You can turn it off in the settings.",

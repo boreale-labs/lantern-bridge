@@ -36,6 +36,7 @@ A gateway that presents a library which does not speak [Lantern](https://github.
 - 🗝️ **App backups** — the consoles' apps keep encrypted backups of their own settings and activity here. The bridge cannot read them; it shows who keeps how many, their size and their date.
 - 📊 **Telemetry, with their agreement** — a console can tell you its system, its games, its homebrew and its play time by week. Its app asks first, and the person sees, stops and erases what was sent. If they choose it, the bridge also keeps the history of what changed.
 - 📈 **Statistics** — how many consoles are on which system, model and app, which games and homebrew they have and how many are outdated, today and day by day, with a comparison, filters and a list to sort, the time played week by week, and what was downloaded here since a version came. Only the consoles whose user agreed are counted, and the counts name nobody.
+- 🏆 **Rankings, with their agreement** — the most played, rising and most installed games of the server, which the apps show to every account: an order alone, with no name and no number. You choose how many accounts a game needs, from 1.
 - 🖥️ **A small web interface** — status of the sources and of the hashing queue, devices to approve, live logs, configuration.
 - 📡 **Found on its own** — on the local network the bridge answers Lantern's discovery datagram (UDP 47115) and announces itself with DNS-SD (`_lantern._tcp`), so a console or a phone lists it without an address typed.
 - 🛡️ **Distrustful of its upstream** — it follows no URL outside the origin it was configured with, and caps what it reads.
@@ -390,7 +391,7 @@ account_kept = 200   # and how many (1 to 5000)
 **Telemetry.** A console can say things of itself to the server (Lantern spec § 5.10): its system, the games and the homebrew installed, the time played by week. An app asks its user on the console first, part by part, and sends nothing before they agree. *Telemetry*, in the administration, shows what each console said last, and so does the page of its device: the managers and the administrators see it, a read-only operator does not.
 
 - The person sees at `/account/telemetry` what was sent, word for word, and stops there one part, one app or everything. What is stopped is erased at once, and the app has to ask again. The right is `account`, in the presets *Full* and *Child*.
-- The bridge asks for three things: to *see* it, to *count* the console with the others, and to *choose* by it whom to write to (both below). A person may agree to one without the others. What an app did not say reads as not known, and what the person kept to themselves as not shared.
+- The bridge asks for several things: to *see* it, to *count* the console with the others, to *choose* by it whom to write to, and to count its games in the *rankings* (all below). A person may agree to one without the others. What an app did not say reads as not known, and what the person kept to themselves as not shared.
 - *History* is a choice of its own: for who makes it, the bridge also keeps what changed on the console, by the day it learned of it, and the time played by week beyond the 12 weeks an app sends. It is on the console's page and at `/account/telemetry`, where stopping it erases it. A longer `history_days` waits for the person to agree again; without an end, a silent console is not erased either.
 - Turned off, no console is asked and nothing is taken; the histories are erased. What is kept stays hidden from the operators; its owners can erase it, or an administrator erases it all from *Telemetry*.
 - It is in `telemetry.sqlite3`, for the bridge's user only. It is erased `days` days after a console's last sending, with the device, and with the account. It is in the person's *Download a copy*, never in the logs nor in the bridge's backup.
@@ -403,6 +404,10 @@ days = 180                                        # without news of a console (3
 messages = true                                   # false: nobody is chosen by it for a message, and no app asks for that
 history = true                                    # false: no history is offered, and those kept are erased
 history_days = 365                                # how long one is kept (90 to 730), 0 for no end
+rankings = true                                   # false: no list of the popular games, and those kept are erased
+rankings_accounts = 10                            # how many accounts a game needs to be in one (1 to 1000)
+rankings_kinds = ["most-played", "rising", "most-installed"]
+rankings_without = []                             # title ids no list shows
 ```
 
 **Statistics.** *Statistics*, in the administration, counts the consoles whose user agreed to be counted, once each however many apps speak for them.
@@ -420,6 +425,15 @@ history_days = 365                                # how long one is kept (90 to 
 - Once an hour the bridge counts the day under way again, by UTC day: how many consoles had each value, without an account, a device or a console's identifier. For the games and the homebrew, it keeps only how many consoles had something outdated. These counts stay 400 days in `statistics.sqlite3`, even after a person stops or erases their telemetry, and their page says so. In a small group, one can still guess whose console it is. A day that was not counted is a gap, never a zero.
 - *Write to these consoles*, on each page, takes its filters to a message (administrators only).
 - The managers and the administrators see the consoles, a read-only operator does not. There is no setting of its own: turning telemetry off stops the counting, and what was counted stays readable.
+
+**Rankings.** The apps can show every account which games are popular on this server: the most played over the last 4 weeks, those on the rise and the most installed. It is one more agreement (the `rankings` use of the telemetry), and only the people who gave it are counted, once each.
+
+- A list gives an order: no app is told a name, a number of accounts or a time. A game needs 10 accounts to be in one, and a list needs at least 3 games. An account never gets a game its age limit hides.
+- *Settings › Rankings* changes the number: 1 (a household), 3 (friends), 5 (a group), 10 (a public server) or any other up to 1000. The lower it is, the easier it gets to guess who plays what, and with 1 or 2 anyone can; the page says so beside each choice.
+- The apps tell the number to each person before they agree. Lowering it asks everybody again, and who has not answered is not counted. Raising it asks nobody, and the lists are counted again at once.
+- They are counted once a week, so that nobody can follow a person from one day to the next. Who stops, in the app or at `/account/telemetry`, leaves them at the next count.
+- *Statistics › Rankings* shows the managers and the administrators the lists as the apps get them, and an administrator removes a game from them there or puts it back.
+- It is on by default like the rest of the telemetry, and nothing is counted before people agree. `rankings = false` in `[telemetry]` erases the lists at once.
 
 **Writing to the consoles you choose.** *Messages › Write to consoles you choose* takes the same filters, then writes to the accounts of the consoles they find (Lantern spec § 5.9): those on an old system, those without a game.
 

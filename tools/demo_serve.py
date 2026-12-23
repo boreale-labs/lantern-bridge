@@ -41,7 +41,7 @@ from lantern_bridge import composer, targeting
 from lantern_bridge.account.diary import Content
 from lantern_bridge.admin import presets
 from lantern_bridge.app import make_app
-from lantern_bridge.config import Config, FolderSource
+from lantern_bridge.config import Config, FolderSource, TelemetryPlan
 from lantern_bridge.history import Delta
 from lantern_bridge.messages import Desk
 from lantern_bridge.sendings import Sending, mark_of
@@ -84,6 +84,7 @@ def build(root: Path):  # type: ignore[no-untyped-def]
         atlas=False,
         tls_spki="3f9a1c07b2e455d0" + "ab" * 24,
         sources=[FolderSource("games", games)],
+        telemetry=TelemetryPlan(rankings_accounts=3),
     )
     app = make_app(config, root / "state", run=False)
     store = app.state.admin
@@ -156,6 +157,8 @@ def people(app) -> None:  # type: ignore[no-untyped-def]
     brews(app)
     fleet(app)
     downloads(app)
+    lantern.telemetry.store.keep_rankings(None)  # those of the first look at the library, before anybody agreed
+    lantern.rankings()
     for user, device, text in (
         ("mia", TEXTS["kids_room"], "Can I have Tidepool Racers on my console too?"),
         ("noah", "Travel Lite", "Kite Valley stops at the second level since its update."),
@@ -424,7 +427,8 @@ def telemetry(app) -> None:  # type: ignore[no-untyped-def]
         document = {
             "schema": 1,
             "consent": new_uid(),
-            "uses": ["view", "statistics", "messages", "history"],
+            "uses": ["view", "statistics", "messages", "rankings", "history"],
+            "rankings_accounts": 3,
             "history_days": 365,
             "refused": refused,
             "app": {"name": name, "version": version},
@@ -470,6 +474,8 @@ def club_play(number: int, sent: datetime) -> dict[str, object]:
         if (game + number) % 3 == 0:
             continue
         minutes = {w: (game * 37 + number * 53 + at * 71) % (420 - 30 * game) for at, w in enumerate(weeks)}
+        if game in (2, 5, 8):  # what the club discovers these days
+            minutes = {w: 0 if w in weeks[:8] else n + 40 for w, n in minutes.items()}
         minutes[weeks[-1]] //= 4
         titles.append({"title_id": f"0100ABCD{game:04X}0000", "weeks": {w: n for w, n in minutes.items() if n}})
     return {"first_week": weeks[0], "last_week": weeks[-1], "partial": [weeks[-1]], "titles": titles}
@@ -507,7 +513,7 @@ def fleet(app) -> None:  # type: ignore[no-untyped-def]
     people = ("ines", "otto", "yuki", "lena", "marco", "sofia", "emil", "rosa", "hugo", "nora")
     for number, user in enumerate(people):
         app.state.accounts.create_user(user, presets.PRESETS["full"])
-        ago = 41 * 86400 if user == "hugo" else (number * 7919) % 90 * 3600
+        ago = 41 * 86400 if user == "hugo" else number * 19 % 50 * 3600
         lantern.telemetry.now = lambda ago=ago: datetime.now(UTC) - timedelta(seconds=ago)
         device = ("Living room", "Handheld", "Bedroom")[number % 3]
         system = {
@@ -543,6 +549,9 @@ def fleet(app) -> None:  # type: ignore[no-untyped-def]
         document = {"schema": 1, "consent": new_uid(), "refused": [], "apps": apps}
         document["uses"] = ["view", "statistics", *(["downloads"] if number % 5 != 4 else [])]
         document["uses"] += ["messages"] if number % 5 else []
+        if number != 7:  # one keeps out of the rankings
+            document["uses"].append("rankings")
+            document["rankings_accounts"] = 3
         document["homebrew"] = brewed
         document |= {"app": {"name": name, "version": version}, "system": system}
         if user != "rosa":  # she kept the time played to herself

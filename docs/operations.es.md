@@ -537,6 +537,25 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   que el puente llevara esa lista, o después de que una persona la borre, no lo
   sabe: la página lo dice, nunca «ninguna». Con `activity_days` en 0 o las
   páginas de las cuentas cerradas, no se pide ni se lee nada de esto.
+- **Clasificaciones.** Las apps pueden mostrar a todas las cuentas tres listas
+  de juegos de este servidor: los más jugados de las últimas 4 semanas, los
+  que están en alza y los más instalados. Es un acuerdo más, que la app pide
+  en la consola: solo se cuenta a quien lo dio, una vez cada uno. Una lista da
+  un orden, nunca un nombre, un número de cuentas ni un tiempo. Un juego
+  necesita 10 cuentas para entrar, y una lista al menos 3 juegos. *Ajustes ›
+  Clasificaciones* acepta 1, 3, 5, 10 o cualquier número hasta 1000. **Con 1 o
+  2, cualquiera puede adivinar quién juega a qué**: resérvelo para personas
+  que se conocen. Las apps dicen el número a cada persona antes de que acepte.
+  Si lo baja, se vuelve a preguntar a todos y nadie cuenta hasta responder; si
+  lo sube, no se pregunta a nadie y las listas se recalculan de inmediato. Si
+  no, se calculan una vez por semana, para que no se pueda seguir a nadie de
+  un día a otro; quien lo detiene sale de ellas en el recuento siguiente.
+  *Estadísticas › Clasificaciones* muestra las listas tal como las reciben las
+  apps, y un administrador puede quitar allí un juego. Está activado por
+  defecto, pero no se cuenta nada antes de que las personas acepten. En
+  `[telemetry]`: `rankings`, `rankings_accounts`, `rankings_kinds`
+  (`most-played`, `rising`, `most-installed`) y `rankings_without` (los juegos
+  quitados).
 - **Escribir a las consolas que elija.** *Mensajes › Escribir a las consolas
   que elija* parte de los mismos filtros y escribe después a las cuentas de las
   consolas encontradas: las que tienen un sistema antiguo, las que no tienen un

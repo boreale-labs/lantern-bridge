@@ -640,6 +640,22 @@ form[role=search]{max-width:46rem}form[role=search] .grow{flex:1 1 14rem}
 .share progress::-moz-progress-bar{background:var(--band-same);border-radius:0 4px 4px 0}
 td.late,td.late a{color:var(--warn);font-weight:600}.things td:first-child{overflow-wrap:anywhere;min-width:9rem}.things .held{width:26%;min-width:6rem}.things progress{height:.55rem;display:block}
 @media (max-width:40rem){.things .held{display:none}}
+/* The rankings: the lists side by side, and the number of accounts in the settings. */
+div.ranked{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));gap:0 1rem;align-items:start}
+.ranked ol,.ranked ul{list-style:none;margin:0;padding:0}
+.ranked li{display:flex;align-items:center;gap:.75rem;min-height:56px;padding:.45rem 0;border-top:1px solid var(--line)}
+.ranked li:first-child{border-top:0}
+.ranked .place{flex:none;width:1.6rem;text-align:right;font:600 1rem var(--mono);color:var(--mist)}
+.ranked .cover{width:2.1rem;border-radius:7px}.ranked .cover span{font-size:.75rem}
+.ranked .name{flex:1;min-width:0;overflow-wrap:anywhere}.ranked .name a{display:inline-flex;align-items:center;min-height:44px}
+.ranked form{flex:none;margin:0}
+#removed ul{max-width:40rem}
+.levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:.6rem;margin:.6rem 0 1rem}
+.level{display:flex;align-items:flex-start;gap:.7rem;min-height:44px;padding:.75rem .9rem;border:1px solid var(--line);border-radius:12px;color:var(--mist);cursor:pointer}
+.level strong{color:var(--snow)}.level small{display:block;margin-top:.2rem;font-size:.88rem;line-height:1.4}
+.level:hover{border-color:var(--mist)}.level:has(:checked){border-color:var(--aurora)}.level.wait:has(:checked){border-color:var(--warn)}
+.level input[type=radio]{flex:none;width:1.2rem;height:1.2rem;min-height:0;margin:.15rem 0 0;accent-color:var(--aurora)}
+#rankings{min-width:0}div.level{flex-wrap:wrap}.level>label{flex:1 1 9rem;min-width:0;display:flex;gap:.7rem;cursor:pointer}.level span{min-width:0;overflow-wrap:anywhere}.level input[type=number]{flex:none;width:6rem}
 .badge{white-space:nowrap}
 @media (forced-colors:active){.plot rect,.split rect,.legend .swatch,.gap{forced-color-adjust:none}}
 
