@@ -355,13 +355,30 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   Geheimnisse. Exportieren Sie es über die Seiten (`/admin/events/export`), wenn
   Sie es aufbewahren müssen.
 
+### Jemanden einladen
+
+- **Ein Formular.** *Konten › Jemanden einladen* fragt nach einem Namen und
+  danach, was die Person darf, und legt Konto und Einladung zusammen an. Hat
+  jemand schon ein Konto, nehmen Sie *Konsole hinzufügen* auf dessen Seite: Die
+  Konsole erhält die Rechte dieses Kontos.
+- **Was Sie weitergeben.** Die Seite zeigt dann die Adresse des Servers, einen
+  Code und einen QR-Code, der beides auf einem Telefon öffnet. Eine Einladung
+  gilt für eine Konsole und sieben Tage, außer Sie ändern das unter *Optionen*.
+  Wer den Code hat, kann ihn nutzen: Geben Sie ihn nur dieser Person; *Diese
+  Einladung widerrufen* beendet sie sofort.
+- **Die Adresse ist die, unter der Sie die Seiten geöffnet haben.** Öffnen Sie
+  sie unter der Adresse, die die Konsolen verwenden, nicht unter `localhost`:
+  Die Seite sagt es, wenn sie keine Adresse angeben kann.
+- **Sie folgt der Konsole.** Lassen Sie die Seite offen: Sie sagt, wann die
+  Konsole gekoppelt ist.
+
 ### Die eigenen Seiten der Konten
 
-- **Ein Konto für seine Person öffnen.** Auf der Seite des Kontos erstellt
-  *Link erstellen* einen Link, der einmal und innerhalb von sieben Tagen
-  funktioniert. Die Person wählt dort ein Passwort oder meldet sich über Ihren
-  OpenID-Connect-Anbieter an. Unter `/account` sieht sie ihre Geräte und ihre
-  Aktivität und genehmigt ein neues Gerät selbst, im Rahmen der Rechte des
+- **Ein Konto für seine Person öffnen.** Auf dem Tab *Zugriff* der Kontoseite
+  erstellt *Link erstellen* einen Link, der einmal und innerhalb von sieben
+  Tagen funktioniert. Die Person wählt dort ein Passwort oder meldet sich über
+  Ihren OpenID-Connect-Anbieter an. Unter `/account` sieht sie ihre Geräte und
+  ihre Aktivität und genehmigt ein neues Gerät selbst, im Rahmen der Rechte des
   Kontos. `/admin/` erreicht sie nie.
 - **Ein Zertifikat verwenden, das Browser akzeptieren.** Diese Seiten antworten
   überall, wo die Bibliothek antwortet, mit oder ohne `admin_lan_only`, und

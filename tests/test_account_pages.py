@@ -101,12 +101,12 @@ def _lines(app: Any, name: str = "lea") -> Any:
 def test_the_operator_gives_a_link_which_opens_the_account_once(tmp_path: Path) -> None:
     app = _bridge(tmp_path)
     boss = _operator(app)
-    page = boss.get("/admin/accounts/lea")
+    page = boss.get("/admin/accounts/lea/access")
     assert "no access" in page.text
     made = boss.post("/admin/accounts/lea/access", data={"csrf": _csrf(page.text), "do": "link"})
     assert made.status_code == 200 and "You are not on an https address" in made.text
     code = re.search(r"<code>((?:[0-9A-Z]{4}-){5}[0-9A-Z]{4})</code>", made.text)
-    assert code and code.group(1) not in boss.get("/admin/accounts/lea").text  # shown once
+    assert code and code.group(1) not in boss.get("/admin/accounts/lea/access").text  # shown once
     browser = _browser(app)
     first = browser.get("/account/first")
     assert first.status_code == 200 and "data-from-hash" in first.text
@@ -116,7 +116,7 @@ def test_the_operator_gives_a_link_which_opens_the_account_once(tmp_path: Path) 
     home = browser.get("/account")
     assert home.status_code == 200 and "lea" in home.text and RIGHTS["saves"] in home.text
     assert _browser(app).post("/account/first", data=fields).status_code == 400
-    assert "password set" in boss.get("/admin/accounts/lea").text
+    assert "password set" in boss.get("/admin/accounts/lea/access").text
     kinds = [(e.kind, e.subject, e.detail) for e in app.state.runtime.history.events()]
     assert ("account_changed", "lea", "own pages: first-access link") in kinds
 

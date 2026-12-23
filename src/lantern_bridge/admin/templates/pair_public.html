@@ -15,7 +15,8 @@ main{width:100%;max-width:30rem;background:var(--card);border:1px solid var(--li
 svg{width:72px;height:72px}
 h1{margin:16px 0 4px;font-size:1.5rem}
 p{margin:8px 0;color:var(--mute)}
-code{font:600 1.35rem ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;color:var(--fg);overflow-wrap:anywhere}
+code{font:600 1.35rem ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;color:var(--fg);overflow-wrap:anywhere;user-select:all}
+.key{font-size:1rem;letter-spacing:.02em}
 .go{display:inline-block;margin-top:16px;padding:10px 20px;border-radius:10px;background:var(--link);color:var(--bg);font-weight:600;text-decoration:none}
 .other{color:var(--link)}
 </style>
@@ -26,7 +27,11 @@ code{font:600 1.35rem ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em
 <h1>{{ name }}</h1>
 {% if invitation %}
 <p>{{ _("This is an invitation to this server. In a Lantern app on your device, add this server and type this code:") }}</p>
-<p><code>{{ code }}</code></p>
+{% if address %}<p>{{ _("Address of the server") }}</p>
+<p><code class="key">{{ address }}</code></p>
+<p>{{ _("Invitation code") }}</p>
+{% endif %}<p><code>{{ code }}</code></p>
+<p>{{ _("If the code is refused, ask for a new one.") }}</p>
 {% elif onward or account %}
 <p>{{ _("A device asks to use this server. Sign in to see it, then approve or refuse it.") }}</p>
 {% if code %}<p><code>{{ code }}</code></p>{% endif %}

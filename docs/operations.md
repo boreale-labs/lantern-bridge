@@ -316,13 +316,31 @@ and its first pairing. Then:
 - **The journal** records changes (who, what, when) without paths or secrets.
   Export it from the pages (`/admin/events/export`) when you need to keep it.
 
+### Invite someone
+
+- **One form.** *Accounts › Invite someone* asks for a name and what the person
+  may do, and makes the account and its invitation together. For somebody who
+  has an account already, use *Add a console* on their page: the console gets
+  the rights of that account.
+- **What to give.** The page then shows the address of the server, a code, and
+  a QR code that opens both on a phone. An invitation is for one console and
+  seven days unless you say otherwise under *Options*. Whoever has the code can
+  use it, so give it to that person only; *Revoke this invitation* stops it at
+  once.
+- **The address is the one you opened the pages at.** Open them at the address
+  the consoles use, not at `localhost`: the page says so when it has no address
+  to give.
+- **It follows the console.** Leave the page open: it says when the console has
+  paired.
+
 ### The accounts' own pages
 
-- **Open an account to its person.** On the account's page, *Make a link* gives
-  a link that works once, within seven days. The person chooses a password
-  there, or signs in through your OpenID Connect provider. At `/account` they
-  see their devices and their activity, and approve a new device for
-  themselves, within the account's rights. They never reach `/admin/`.
+- **Open an account to its person.** On the *Access* tab of the account's page,
+  *Make a link* gives a link that works once, within seven days. The person
+  chooses a password there, or signs in through your OpenID Connect provider.
+  At `/account` they see their devices and their activity, and approve a new
+  device for themselves, within the account's rights. They never reach
+  `/admin/`.
 - **Use a certificate browsers accept.** These pages answer wherever the
   library does, `admin_lan_only` or not, and refuse `http://` from another
   machine. Give the proxy a certificate from a public authority; for a server

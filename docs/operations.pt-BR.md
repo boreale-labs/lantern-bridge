@@ -327,13 +327,30 @@ primeira leitura e pelo primeiro pareamento. Depois:
   segredos. Exporte-o pelas páginas (`/admin/events/export`) quando precisar
   guardá-lo.
 
+### Convidar alguém
+
+- **Um só formulário.** *Contas › Convidar alguém* pede um nome e o que a
+  pessoa pode fazer, e cria a conta e o convite juntos. Para quem já tem conta,
+  use *Adicionar um console* na página dela: o console recebe as permissões
+  dessa conta.
+- **O que dar.** A página mostra depois o endereço do servidor, um código e um
+  código QR que abre os dois em um celular. Um convite vale para um console e
+  sete dias, a menos que você mude isso em *Opções*. Quem tiver o código pode
+  usá-lo: dê só a essa pessoa; *Revogar este convite* o encerra na hora.
+- **O endereço é aquele em que você abriu as páginas.** Abra-as no endereço que
+  os consoles usam, não em `localhost`: a página avisa quando não tem um
+  endereço para dar.
+- **Ela acompanha o console.** Deixe a página aberta: ela diz quando o console
+  foi pareado.
+
 ### As páginas das contas
 
-- **Abrir uma conta à sua pessoa.** Na página da conta, *Criar um link* dá um
-  link que funciona uma única vez, em até sete dias. A pessoa escolhe ali uma
-  senha, ou entra pelo seu provedor OpenID Connect. Em `/account` ela vê seus
-  dispositivos e sua atividade, e aprova por conta própria um dispositivo novo,
-  dentro dos direitos da conta. Ela nunca chega a `/admin/`.
+- **Abrir uma conta à sua pessoa.** Na aba *Acesso* da página da conta, *Criar
+  um link* dá um link que funciona uma única vez, em até sete dias. A pessoa
+  escolhe ali uma senha, ou entra pelo seu provedor OpenID Connect. Em
+  `/account` ela vê seus dispositivos e sua atividade, e aprova por conta
+  própria um dispositivo novo, dentro dos direitos da conta. Ela nunca chega a
+  `/admin/`.
 - **Usar um certificado que os navegadores aceitem.** Estas páginas respondem
   onde quer que a biblioteca responda, com ou sem `admin_lan_only`, e recusam
   `http://` a partir de outra máquina. Dê ao proxy um certificado de uma

@@ -1025,13 +1025,36 @@
   }
 
   // -- copy ---------------------------------------------------------------------------------------------
+  // -- what is wrong in a closed part of a form: the part opens, so that the browser can show it --------------------
+  document.addEventListener("invalid", (e) => { const part = e.target.closest("details"); if (part) part.open = true; }, true);
+  // -- the age limit of an account says what an empty box means: a child's has one all the same ----------------------
+  for (const age of document.querySelectorAll(".access [name=age]")) {
+    age.form.addEventListener("change", (e) => { if (e.target.name === "preset") age.placeholder = e.target.value === "child" ? "12" : age.dataset.none; });
+  }
+
+  // The pages are often read over http, on the local network, where a browser gives no clipboard: the old way still works
+  const clip = (text) => {
+    if (navigator.clipboard) return navigator.clipboard.writeText(text);
+    const box = document.createElement("textarea"), back = document.activeElement;
+    box.value = text;
+    box.className = "unseen";
+    box.readOnly = true;
+    document.body.append(box);
+    box.select();
+    const done = document.execCommand("copy");
+    box.remove();
+    if (back) back.focus({ preventScroll: true });
+    return done ? Promise.resolve() : Promise.reject(new Error("no clipboard"));
+  };
   document.addEventListener("click", (e) => {
     const copy = e.target.closest && e.target.closest("[data-copy-text]");
-    if (!copy || !navigator.clipboard) return;
-    navigator.clipboard.writeText(copy.dataset.copyText).then(() => {
-      const label = copy.textContent;
-      copy.textContent = say("copied");
-      setTimeout(() => { copy.textContent = label; }, 1500);
+    if (!copy || copy.dataset.done) return;
+    clip(copy.dataset.copyText).then(() => {
+      const label = [...copy.childNodes];
+      copy.style.minWidth = `${copy.offsetWidth}px`;
+      copy.dataset.done = "1";
+      copy.replaceChildren(say("copied"));
+      setTimeout(() => { copy.replaceChildren(...label); copy.style.minWidth = ""; delete copy.dataset.done; }, 1500);
     }).catch(() => {});
   });
 

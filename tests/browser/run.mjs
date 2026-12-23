@@ -57,7 +57,7 @@ const since = ["statistics", "statistics/play", "statistics/games"].map((path) =
 
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
   await test(`${label}: every page fits the width`, size, async (page) => {
-    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", "diagnostic", "messages", "messages/new", "messages/with/noah", "messages/consoles", "messages/sent", "accounts", "devices", "events", "invitations", "sources", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since]) {
+    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", "diagnostic", "messages", "messages/new", "messages/with/noah", "messages/consoles", "messages/sent", "accounts", "accounts/noah", "accounts/noah/access", "devices", "events", "invitations", "invitations/new", "invitations/new?user=noah", "sources", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since]) {
       await page.goto(`${BASE}/${path}`);
       assert.ok(await noSideScroll(page), `${path || "overview"} scrolls sideways`);
       const wide = await page.evaluate(() => [...document.querySelectorAll(".scroll:has(>table.list)")].filter((el) => el.scrollWidth > el.clientWidth + 1).length);
@@ -811,7 +811,7 @@ await test("a conversion that fails lights a dot in the menu, readable in both t
 for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "noah"], ["phone", { width: 390, height: 800 }, "mia"]]) {
   await test(`${label}: a person opens their account with a link, approves their device, and signs out`, size, async (page) => {
     const origin = new URL(BASE).origin, word = "a long enough word";
-    await page.goto(`${BASE}/accounts/${name}`);
+    await page.goto(`${BASE}/accounts/${name}/access`);
     await page.getByRole("button", { name: "Make a link" }).click();
     const code = await page.locator("#access code").innerText();
     const context = await browser.newContext({ viewport: size }); // the person's own browser
@@ -1157,6 +1157,60 @@ await test("the forms work over http, at a name of the local network", { width: 
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL(`${lan}/`);
 });
+
+for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
+  await test(`${label}: someone is invited in one form, and the page follows their console`, size, async (page) => {
+    const lan = `http://bridge.lan:${PORT}`, name = `new-${label}`;
+    await page.goto(`${lan}/admin/login`); // the address a console uses: this machine's own is not given to anyone
+    await page.fill("input[name=name]", "boss");
+    await page.fill("input[name=password]", PASSWORD);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.waitForURL(`${lan}/admin/`);
+    await page.goto(`${lan}/admin/accounts`);
+    await page.getByRole("link", { name: "Invite someone" }).click();
+    await page.getByLabel("Name").fill(name);
+    const byHand = page.locator(".by-hand");
+    assert.equal(await byHand.isVisible(), false, "the rights one by one are hidden");
+    await page.getByRole("radio", { name: "Full" }).focus();
+    await page.keyboard.press("ArrowUp"); // the last one: Custom
+    assert.equal(await byHand.isVisible(), true, "Custom shows the rights one by one");
+    await page.keyboard.press("ArrowDown");
+    await page.getByRole("radio", { name: "Child" }).check();
+    const targets = await page.evaluate(() => [...document.querySelectorAll(".invite .choice, .invite summary, .invite button, .invite input[name=name]")].map((el) => el.getBoundingClientRect().height));
+    assert.ok(Math.min(...targets) >= 39.5, `a target is ${Math.min(...targets)} px high`);
+    assert.equal(await page.getByRole("textbox", { name: "Age limit" }).getAttribute("placeholder"), "12", "what an empty box means for a child");
+    await page.getByText("Options: how long").click();
+    await page.getByLabel("Consoles that may use it").fill("50");
+    await page.getByText("Options: how long").click();
+    await page.getByRole("button", { name: "Create the invitation" }).click();
+    await page.locator("details.more[open]").waitFor(); // what is wrong in it is shown
+    await page.getByLabel("Consoles that may use it").fill("1");
+    await page.getByRole("button", { name: "Create the invitation" }).click();
+    await page.waitForURL(/\/invitations\/i[^/]*$/);
+    assert.ok(await page.getByRole("img", { name: "QR code of the invitation" }).isVisible());
+    assert.ok(await noSideScroll(page), "the invitation scrolls sideways");
+    const button = page.locator(".given button").nth(1), words = await button.innerText();
+    await button.click(); // over http a browser has no clipboard: the other way copies too
+    await page.locator(".given button", { hasText: "Copied" }).waitFor();
+    await page.waitForFunction((was) => document.querySelectorAll(".given button")[1].innerText === was, words);
+    assert.equal(await button.locator("svg").count(), 1, "the icon is back");
+    const link = await page.locator("[data-copy-text*='/pair?']").getAttribute("data-copy-text");
+    const code = new URL(link).searchParams.get("invitation");
+    assert.ok(link.startsWith(`${lan}/pair?`), link);
+    const paired = await fetch(`http://127.0.0.1:${PORT}/api/lantern/v1/pairing`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ schema: 1, device: `${name}'s console`, scopes: ["library"], invitation: code }),
+    });
+    assert.ok(paired.ok, `pairing: ${paired.status}`);
+    await page.locator(".fate.ok").waitFor({ timeout: 12000 }); // without reloading
+    assert.equal(await page.locator(".give").isVisible(), false, "a code used up is not shown any more");
+    await page.getByRole("link", { name: `${name}'s console` }).waitFor();
+    await page.goto(`${lan}/admin/accounts/${name}`);
+    await page.getByRole("link", { name: "Access", exact: true }).click();
+    assert.equal(await page.getByRole("radio", { name: "Child" }).isChecked(), true);
+  });
+}
 
 // last: a change of settings swaps the server, and this one does not read its library again (run=False)
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {

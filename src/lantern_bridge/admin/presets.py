@@ -69,7 +69,7 @@ def scopes_from(preset: str, form: Mapping[str, str], role: str | None) -> tuple
         return (), "Choose a preset from the list."
     ticked = [s for s in grantable(role) if form.get(f"scope.{s}")]
     if not ticked:
-        return (), "Tick at least one scope."
+        return (), "Tick at least one right."
     return ordered_scopes(ticked), None
 
 
@@ -80,7 +80,7 @@ def cap_from(preset: str, age_text: str, hide_unrated: bool) -> tuple[RatingCap 
         text = str(CHILD_AGE)
     if not text:
         return None, None
-    if not text.isdigit():
-        return None, "An age is a number from 0 to 99."
+    if not text.isdigit() or int(text) == 0:
+        return None, "An age is a number from 1 to 99."
     cap = RatingCap(age=int(text), unrated="hide" if hide_unrated else None)
-    return (None, "An age is a number from 0 to 99.") if cap_problem(cap) else (cap, None)
+    return (None, "An age is a number from 1 to 99.") if cap_problem(cap) else (cap, None)

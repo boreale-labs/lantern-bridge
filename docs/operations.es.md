@@ -342,14 +342,31 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   secretos. Expórtelo desde las páginas (`/admin/events/export`) cuando necesite
   conservarlo.
 
+### Invitar a alguien
+
+- **Un solo formulario.** *Cuentas › Invitar a alguien* pide un nombre y lo que
+  la persona puede hacer, y crea la cuenta y su invitación a la vez. Para
+  alguien que ya tiene cuenta, use *Añadir una consola* en su página: la
+  consola recibe los permisos de esa cuenta.
+- **Qué dar.** La página muestra después la dirección del servidor, un código y
+  un código QR que abre ambos en un teléfono. Una invitación vale para una
+  consola y siete días, salvo que lo cambie en *Opciones*. Quien tenga el
+  código puede usarlo: déselo solo a esa persona; *Revocar esta invitación* la
+  detiene al momento.
+- **La dirección es la que usó para abrir las páginas.** Ábralas en la
+  dirección que usan las consolas, no en `localhost`: la página lo dice cuando
+  no tiene una dirección que dar.
+- **Sigue a la consola.** Deje la página abierta: dice cuándo se ha vinculado
+  la consola.
+
 ### Las páginas de las cuentas
 
-- **Abrir una cuenta a su persona.** En la página de la cuenta, *Crear un
-  enlace* da un enlace que sirve una sola vez, en un plazo de siete días. La
-  persona elige allí una contraseña, o inicia sesión con su proveedor de OpenID
-  Connect. En `/account` ve sus dispositivos y su actividad, y aprueba ella
-  misma un dispositivo nuevo, dentro de los derechos de la cuenta. Nunca llega
-  a `/admin/`.
+- **Abrir una cuenta a su persona.** En la pestaña *Acceso* de la página de la
+  cuenta, *Crear un enlace* da un enlace que sirve una sola vez, en un plazo de
+  siete días. La persona elige allí una contraseña, o inicia sesión con su
+  proveedor de OpenID Connect. En `/account` ve sus dispositivos y su
+  actividad, y aprueba ella misma un dispositivo nuevo, dentro de los derechos
+  de la cuenta. Nunca llega a `/admin/`.
 - **Usar un certificado que los navegadores acepten.** Estas páginas responden
   allí donde responde la biblioteca, con o sin `admin_lan_only`, y rechazan
   `http://` desde otra máquina. Dé al proxy un certificado de una autoridad
