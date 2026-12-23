@@ -47,11 +47,15 @@ const test = async (name, size, body) => {
 const noSideScroll = (page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
+// the editor of messages: what is typed in its box, and the marks it gives to the bridge
+const write = async (page, words) => { await page.getByRole("textbox", { name: "Message" }).click(); await page.keyboard.type(words); };
+const marked = (page) => page.evaluate(() => document.querySelector("[name=body]").value);
+
 const since = ["statistics", "statistics/play", "statistics/games"].map((path) => `${path}?since=0100AAAA00000000%3A0`);
 
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
   await test(`${label}: every page fits the width`, size, async (page) => {
-    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", "diagnostic", "messages", "messages/consoles", "messages/sent", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", ...since]) {
+    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", "diagnostic", "messages", "messages/new", "messages/with/noah", "messages/consoles", "messages/sent", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", ...since]) {
       await page.goto(`${BASE}/${path}`);
       assert.ok(await noSideScroll(page), `${path || "overview"} scrolls sideways`);
     }
@@ -815,13 +819,16 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     const refused = [];
     page.on("console", (line) => line.type() === "error" && line.text().includes("blob:") && refused.push(line.text()));
     await page.goto(`${BASE}/messages`);
+    await page.getByRole("link", { name: "New message" }).click();
+    await page.waitForURL(/messages\/new$/);
     const words = `Composer ${label}`;
     await page.fill("[name=title]", words);
-    const text = page.locator("[name=body]");
-    await text.fill("Read this");
-    await text.selectText();
+    const text = page.getByRole("textbox", { name: "Message" });
+    await text.click();
+    await page.keyboard.type("Read this");
+    await page.keyboard.press("Control+a");
     await page.getByRole("button", { name: "Bold" }).click();
-    assert.equal(await text.inputValue(), "**Read this**");
+    assert.equal(await marked(page), "**Read this**");
     // a photo larger than what a message holds: the page redraws it
     const photo = await page.evaluate(() => {
       const canvas = Object.assign(document.createElement("canvas"), { width: 3000, height: 1500 });
@@ -833,18 +840,25 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     await page.waitForFunction(() => document.querySelector("[data-image-data]").value.length > 100);
     await page.locator("[data-more]").click();
     await page.selectOption("[name=action1]", "answer");
-    assert.ok(await page.locator("[name=action1_answer]").isVisible() && !(await page.locator("[name=action1_link]").isVisible()));
-    await page.fill("[name=action1_answer]", "Done / Later");
+    assert.ok(await page.locator("[name=action1_answer1]").isVisible() && !(await page.locator("[name=action1_link]").isVisible()));
+    await page.fill("[name=action1_answer1]", "Done");
+    await page.fill("[name=action1_answer2]", "Later");
+    await page.check("[name=display][value=banner]");
+    assert.equal(await page.locator("[name=days]:checked").inputValue(), "7", "a banner has an end from the start");
     const preview = page.locator("[data-preview]");
-    await preview.getByText("Later").waitFor();
+    await preview.locator(".banner canvas").waitFor();
+    assert.match(await preview.locator(".banner .head-bar").innerText(), /^Pulka/);
+    await preview.getByRole("button", { name: "PlayGuard" }).click();
+    assert.match(await preview.locator(".banner .head-bar").innerText(), /^PlayGuard/, "the other app shows its own name");
+    await preview.getByRole("button", { name: "List" }).click();
+    await preview.locator(".list").getByText("Later").waitFor();
     assert.ok((await preview.innerText()).includes(words));
-    assert.equal(await preview.locator("strong", { hasText: "Read this" }).count(), 1);
+    assert.equal(await preview.locator(".list strong", { hasText: "Read this" }).count(), 1);
     assert.ok(await noSideScroll(page), "the form scrolls sideways");
-    await page.getByRole("button", { name: "Send to everyone" }).click();
+    await page.getByRole("button", { name: /^Send to \d+ pe/ }).click();
     await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
-    await page.waitForURL(/m=/);
-    await page.locator(".tabs").getByRole("link", { name: /^Messages sent/ }).click();
-    await page.waitForURL(/\/messages\/sent$/);
+    await page.waitForURL(/messages\/sent\?m=message_sent/);
+    assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), [], "the draft goes once the message is sent");
     // The list of this page is live: a refresh may put another image in place of the one found, so it is looked for anew
     const drawn = await page.waitForFunction(() => {
       const image = document.querySelector("main img[src*='/messages/image/']");
@@ -854,6 +868,87 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     assert.deepEqual(await drawn.jsonValue(), [1280, 640]);
     assert.ok((await page.locator("main").innerText()).includes(words));
     assert.ok(await noSideScroll(page), "the page scrolls sideways once it is sent");
+    assert.deepEqual(refused, []);
+  });
+}
+
+for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
+  await test(`${label}: the editor keeps what is written, says what is missing beside it, and works from the keyboard`, size, async (page) => {
+    const refused = [];
+    page.on("console", (line) => line.type() === "error" && refused.push(line.text()));
+    const type = (text) => page.keyboard.type(text), press = async (...keys) => { for (const key of keys) await page.keyboard.press(key); };
+    await page.goto(`${BASE}/messages/new`);
+    const send = page.locator("[data-main]");
+    // nothing is asked before what is missing is said, beside the field, with the focus on it
+    await send.click();
+    await page.locator("#fault-body").waitFor();
+    assert.equal(await page.locator("dialog[open]").count(), 0);
+    assert.equal(await page.evaluate(() => document.activeElement.id), "message-text");
+    // headings and lists as in other editors, undone and done again
+    await type("# Night");
+    await press("Enter");
+    await type("- one * two");
+    await press("Enter");
+    await type("three");
+    await press("Enter", "Enter");
+    await type("end");
+    assert.equal(await marked(page), "# Night\n\n- one \\* two\n- three\n\nend");
+    await page.locator("#fault-body").waitFor({ state: "hidden" });
+    await press("Home", "Backspace");
+    assert.equal(await marked(page), "# Night\n\n- one \\* two\n- threeend");
+    await press("Control+z");
+    assert.equal(await marked(page), "# Night\n\n- one \\* two\n- three\n\nend");
+    await press("Control+a", "Delete");
+    assert.equal(await marked(page), "");
+    await press("Control+z", "Control+Shift+z", "Control+z");
+    assert.match(await marked(page), /three/);
+    // what comes from elsewhere keeps its bold, its headings and its lists, and nothing else
+    await press("Control+a");
+    await page.evaluate(() => {
+      const data = new DataTransfer();
+      data.setData("text/html", "<h1 style='color:red'>Big</h1><p>A <span style='font-weight:700'>b</span> <a href='https://example.org'>c</a><script>1</script></p><ol><li><p>x</p></li></ol><img src=x>");
+      data.setData("text/plain", "Big A b c x");
+      document.querySelector("#message-text").dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    });
+    assert.equal(await marked(page), "# Big\n\nA **b** c\n\n- x");
+    assert.equal(await page.locator("#message-text :is(a,img,script,span,[style])").count(), 0);
+    // the toolbar is one stop, its arrows go through it
+    await press("Shift+Tab", "Shift+Tab");
+    await press("ArrowRight");
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.do), "heading");
+    // it is there again after leaving the page, its image and its buttons too
+    await page.locator("[data-more]").click();
+    await page.selectOption("[name=action1]", "link");
+    await page.waitForFunction(() => Object.keys(localStorage).length === 1 && Object.values(localStorage)[0].includes('"link"'));
+    await page.goto(`${BASE}/library`);
+    await page.goto(`${BASE}/messages/new`);
+    assert.equal(await marked(page), "# Big\n\nA **b** c\n\n- x");
+    // a button that is not right says so in its own row
+    await send.click();
+    await page.locator("#fault-action1").waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.name), "action1");
+    await page.locator("[data-button=action1] [data-off]").click();
+    // the preview in the whole window gives the focus back
+    const larger = page.locator(label === "phone" ? "[data-see]" : "[data-larger]");
+    await larger.click();
+    await page.locator("dialog.larger[open]").waitFor();
+    await press("Escape");
+    assert.ok(await larger.evaluate((el) => el === document.activeElement));
+    // to one person: the button names them, nothing more is asked
+    await page.check("[name=to][value=one]");
+    await page.selectOption("[name=user]", "noah");
+    assert.equal((await send.innerText()).trim(), "Send to noah");
+    await send.click();
+    await page.waitForURL(/with\/noah\?m=message_sent/);
+    assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), []);
+    // an answer begun in the conversation goes on in the editor, and is erased with the session
+    await write(page, `Begun ${label}`);
+    await page.getByRole("button", { name: "Add an image, buttons or an end" }).click();
+    await page.waitForURL(/new\?to=noah/);
+    assert.equal(await marked(page), `Begun ${label}`);
+    await page.evaluate(() => document.querySelector("form[action='/admin/logout']").requestSubmit());
+    await page.waitForURL(/login/);
+    assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), []);
     assert.deepEqual(refused, []);
   });
 }
@@ -872,8 +967,10 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     await page.getByRole("link", { name: "Continue" }).click();
     await page.waitForURL(/step=write/);
     const words = `Chosen ${label}`;
-    await page.fill("[name=body]", `**${words}**`);
-    await page.locator("[data-preview] strong", { hasText: words }).waitFor();
+    await page.getByRole("textbox", { name: "Message" }).click();
+    await page.keyboard.press("Control+b");
+    await page.keyboard.type(words);
+    await page.locator("[data-preview] .list strong", { hasText: words }).waitFor({ state: "attached" });
     assert.ok(await noSideScroll(page), "the form scrolls sideways");
     await page.getByRole("button", { name: "Send to the accounts chosen (1)" }).click();
     await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
@@ -884,12 +981,13 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
 for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
   await test(`${label}: a message without an answer leads to a reminder, still to write`, size, async (page) => {
     const words = `Kart night ${label}?`;
-    await page.goto(`${BASE}/messages`);
-    await page.fill("[name=body]", words);
+    await page.goto(`${BASE}/messages/new`);
+    await write(page, words);
     await page.locator("[data-more]").click();
     await page.locator("[name=action1]").selectOption("answer");
-    await page.locator("[name=action1_answer]").fill("Yes / No");
-    await page.getByRole("button", { name: /^Send to every/ }).click();
+    await page.locator("[name=action1_answer1]").fill("Yes");
+    await page.locator("[name=action1_answer2]").fill("No");
+    await page.getByRole("button", { name: /^Send to \d+ pe/ }).click();
     await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
     await page.waitForURL(/m=message_sent/);
     await page.goto(`${BASE}/messages/sent`);
@@ -901,8 +999,8 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     assert.ok(await noSideScroll(page), "the list scrolls sideways");
     await page.getByRole("link", { name: "Continue" }).click();
     await page.waitForURL(/step=write/);
-    assert.equal(await page.inputValue("[name=body]"), "", "nothing is written in the person's place");
-    await page.fill("[name=body]", "Are you coming?");
+    assert.equal(await marked(page), "", "nothing is written in the person's place");
+    await write(page, "Are you coming?");
     await page.getByRole("button", { name: "Send to the accounts chosen (1)" }).click();
     await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
     await page.waitForURL(/sent=1&of=1/);
@@ -915,7 +1013,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     await page.goto(`${BASE}/messages/consoles?filter=${encodeURIComponent(JSON.stringify({ schema: 1, match: "all", conditions: [{ field: "firmware", operator: "lt", value: "24.0.0" }] }))}`);
     await page.getByRole("link", { name: "Continue" }).click();
     await page.waitForURL(/step=write/);
-    await page.fill("[name=body]", words);
+    await write(page, words);
     await page.locator("[name=follow]").selectOption("7");
     assert.ok(await noSideScroll(page), "the form scrolls sideways");
     await page.getByRole("button", { name: "Send, and go on" }).click();

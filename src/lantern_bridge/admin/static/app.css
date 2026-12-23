@@ -543,31 +543,8 @@ form[role=search]{max-width:46rem}form[role=search] .grow{flex:1 1 14rem}
 .associate:has([name=kind][value=base]:checked) :is(.for-update,.for-dlc),.associate:has([name=kind][value=update]:checked) .for-dlc:not(.for-update){display:none}
 .timeline .ev.association_conflict,.timeline .ev.association_lost{border-left-color:var(--warn)}
 .timeline .ev.association_conflict::before,.timeline .ev.association_lost::before{background:var(--warn)}
-/* -- a message with more than a text: the form that writes it, and how it is shown ------------------------------------ */
-.composer{display:grid;gap:1.2rem 2rem;margin:.8rem 0 1.2rem}
-.composer .write,.composer .how{display:grid;gap:1rem;align-content:start;min-width:0}
-@media (min-width:56rem){.composer{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}}
-.composer [hidden]{display:none}
-.composer p{margin:0}
-.composer.short{grid-template-columns:minmax(0,1fr)}
-.composer .extras>summary{cursor:pointer;color:var(--mist);font-weight:500;min-height:32px}
-.composer .extras>div{display:grid;gap:1.2rem 2rem;margin-top:.8rem}
-@media (min-width:56rem){.composer .extras>div{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}}
-.composer fieldset{border:0;margin:0;padding:0;min-width:0;display:grid;gap:.6rem}
-.composer legend{font:600 1rem var(--display);padding:0;margin:0 0 .6rem}
-.composer input[type=radio]{min-height:0;width:1.2rem;height:1.2rem;flex:none;accent-color:var(--aurora)}
-.composer label.check:has(:disabled){color:var(--dusk)}
-.marks{display:flex;flex-wrap:wrap;gap:.5rem}.marks button{min-height:40px;padding:.3rem .9rem}
-.composer .row{display:grid;gap:.5rem;align-items:start}
-.composer .needs{display:grid;gap:.5rem;min-width:0}
-@media (min-width:40rem){.composer .row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}}
-.composer [data-more],.composer [data-drop]{justify-self:start}
-.picked{display:grid;gap:.6rem;margin-top:.6rem}
-.picked img,.picked canvas{max-width:16rem;width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
-.preview h3{font:600 1rem var(--display);margin:0 0 .6rem}
-.preview .shown{padding:.9rem 1rem;border:1px solid var(--line);border-radius:14px;background:var(--night);display:grid;gap:.6rem}
+/* -- a message with more than a text: how it is shown (editor.css has the form that writes it) ----------------------- */
 .msg-image{display:block;max-width:min(100%,26rem);height:auto;border-radius:12px;margin:.5rem 0}
-.shown .msg-image{width:100%;margin:0}
 .body.rich{white-space:normal;display:grid;gap:.5rem}
 .body.rich h3{font:600 1.1rem/1.3 var(--display);margin:0}
 .body.rich p{margin:0;white-space:pre-wrap}
@@ -740,4 +717,4 @@ td.late,td.late a{color:var(--warn);font-weight:600}.things td:first-child{overf
 }
 :lang(ja){word-break:auto-phrase}
 /* a bar of actions came up: what the keyboard reaches stops above it */
-:root:has(.savebar.all:not([hidden]),.bulkbar:not([hidden])){scroll-padding-bottom:calc(var(--below) + 5.5rem)}
+:root:has(.savebar.all:not([hidden]),.bulkbar:not([hidden]),.sendbar){scroll-padding-bottom:calc(var(--below) + 5.5rem)}

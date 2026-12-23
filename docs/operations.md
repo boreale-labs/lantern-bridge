@@ -358,11 +358,16 @@ and its first pairing. Then:
   the managers and the read-only operators do not. Each account sees only its
   own.
 - **Beyond the text.** A message can have a title, bold words, lists, an image
-  and a priority, and be shown as a line, a banner or a poster. Up to three
-  buttons open a game, an update, a homebrew, a screen of the app or a link,
-  or ask a question: *Messages* then counts the answers and says who gave
-  them. A preview shows the result before you send. An app that cannot show
-  all this shows the text. `rich = false` in `[messages]` turns it off.
+  and a priority, and be shown in the list, as a notification, as a banner or on
+  the full screen. Up to three buttons open a game, an update, a homebrew, a
+  screen of the app or a link, or ask a question: *Messages* then counts the
+  answers and says who gave them. A preview shows the result before you send. An
+  app that cannot show all this shows the text. `rich = false` in `[messages]`
+  turns it off.
+- **The editor.** *New message* shows the text as it will look (it can be pasted
+  from elsewhere, and undone), with the console's screen beside it, dark or
+  light, and what is missing before it can go. A message not sent yet stays in
+  this browser until you send it, erase it or sign out.
 - **Try it first.** *Send it to me first* gives the message to the account you
   choose, and to nobody else. When somebody answers a question, the
   notifications and *Alerts on this device* say so, never what was answered.

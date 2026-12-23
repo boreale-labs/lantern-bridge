@@ -69,173 +69,6 @@
     });
   }
 
-  // The form that writes a message: marks around what is selected, an image drawn again (which drops what the file says of
-  // its place and date) as a PNG or a JPEG within the specification's bounds, one row for each button, and a preview the
-  // bridge makes, so that the marks are read in one place alone. Without this script the form still sends all but an image.
-  for (const box of document.querySelectorAll("[data-composer]")) {
-    const form = box.closest("form"), text = form.elements.body;
-    const one = (name) => box.querySelector(`[data-${name}]`);
-    const changed = () => form.dispatchEvent(new Event("input", { bubbles: true }));
-
-    one("marks").hidden = false;
-    one("marks").addEventListener("click", (e) => {
-      const button = e.target.closest("[data-mark]");
-      if (!button) return;
-      let [from, to] = [text.selectionStart, text.selectionEnd];
-      let fresh;
-      if (button.dataset.mark === "bold") {
-        const picked = text.value.slice(from, to);
-        const inner = picked.trim();
-        fresh = inner ? picked.replace(inner, () => `**${inner}**`) : "****";
-      } else {
-        const sign = button.dataset.mark === "heading" ? "# " : "- ";
-        from = text.value.lastIndexOf("\n", from - 1) + 1;
-        const end = text.value.indexOf("\n", to);
-        to = end < 0 ? text.value.length : end;
-        const lines = text.value.slice(from, to).split("\n");
-        const all = lines.every((line) => line.startsWith(sign));
-        fresh = lines.map((line) => (all ? line.slice(2) : sign + line.replace(/^(#{1,3}|[-*•]) +/, ""))).join("\n");
-      }
-      text.focus();
-      text.setRangeText(fresh, from, to, "end");
-      if (fresh === "****") text.setSelectionRange(from + 2, from + 2);
-      changed();
-    });
-
-    const file = one("image");
-    let picture = null;
-    if (file) {
-      const [now, data, problem] = [one("image-now"), one("image-data"), one("image-error")];
-      const canvas = now.querySelector("canvas");
-      const hold = (on) => { for (const b of form.querySelectorAll("button:not([type=button])")) b.disabled = on; };
-      let turn = 0;
-      one("image-field").hidden = false;
-      one("image-pick").hidden = false;
-      file.addEventListener("change", async () => {
-        const mine = (turn += 1);
-        problem.hidden = true;
-        if (!file.files[0]) return;
-        hold(true);
-        try {
-          const image = await createImageBitmap(file.files[0]);
-          const most = 512 * 1024, scale = Math.min(1, 1280 / image.width, 720 / image.height);
-          const [w, h] = [Math.round(image.width * scale), Math.round(image.height * scale)];
-          if (w < 64 || h < 64) throw new Error("too small");
-          const draw = (behind) => {
-            canvas.width = w;
-            canvas.height = h;
-            const pen = canvas.getContext("2d");
-            if (behind) { pen.fillStyle = "#0b1424"; pen.fillRect(0, 0, w, h); } // a JPEG has no transparency
-            pen.imageSmoothingQuality = "high";
-            pen.drawImage(image, 0, 0, w, h);
-          };
-          const fits = (url) => (url.split(",")[1].length * 0.75 <= most ? url.split(",")[1] : "");
-          let found = "";
-          if (file.files[0].type === "image/png") { draw(false); found = fits(canvas.toDataURL("image/png")); }
-          for (const quality of [0.9, 0.8, 0.65, 0.5, 0.3]) {
-            if (found) break;
-            draw(true);
-            found = fits(canvas.toDataURL("image/jpeg", quality));
-          }
-          if (mine !== turn) return;
-          if (!found) throw new Error("too large");
-          data.value = found;
-          canvas.hidden = false;
-          for (const old of now.querySelectorAll("img")) old.remove();
-          form.elements.no_image.checked = false;
-          now.hidden = false;
-          picture = canvas;
-        } catch {
-          if (mine !== turn) return;
-          problem.textContent = file.dataset.failed;
-          problem.hidden = false;
-        }
-        file.value = "";
-        hold(false);
-        changed();
-      });
-    }
-
-    const rows = [...box.querySelectorAll("[data-button]")], more = one("more");
-    const adjust = (row) => {
-      const kind = row.querySelector("select").value;
-      for (const el of row.querySelectorAll("[data-for]")) el.hidden = el.dataset.for !== kind;
-    };
-    const count = () => { if (more) more.hidden = rows.every((row) => !row.hidden); };
-    for (const row of rows) {
-      const kind = row.querySelector("select"), drop = row.querySelector("[data-drop]"), list = row.querySelector("datalist");
-      row.hidden = !kind.value;
-      drop.hidden = false;
-      adjust(row);
-      kind.addEventListener("change", () => adjust(row));
-      drop.addEventListener("click", () => {
-        kind.value = "";
-        for (const input of row.querySelectorAll("input")) input.value = "";
-        row.hidden = true;
-        count();
-        more.focus();
-        changed();
-      });
-      let timer = 0;
-      for (const input of row.querySelectorAll("[data-find]")) {
-        input.addEventListener("input", () => {
-          clearTimeout(timer);
-          timer = setTimeout(async () => {
-            const reply = await fetch(`/admin/messages/find?${new URLSearchParams({ kind: input.dataset.for, q: input.value.replace(/\s*\[[^\]]*\]?$/, "") })}`, { credentials: "same-origin" }).catch(() => null);
-            if (!reply || !reply.ok) return;
-            list.replaceChildren(...(await reply.json()).map((name) => { const o = document.createElement("option"); o.value = name; return o; }));
-          }, 200);
-        });
-      }
-    }
-    if (more) {
-      more.addEventListener("click", () => {
-        const row = rows.find((r) => r.hidden);
-        if (!row) return;
-        row.hidden = false;
-        count();
-        row.querySelector("select").focus();
-      });
-      count();
-    }
-
-    const priority = () => {
-      const level = form.elements.level.value, quiet = level === "quiet";
-      for (const radio of box.querySelectorAll("[name=display]")) {
-        const loud = radio.value === "banner" || radio.value === "poster";
-        radio.disabled = quiet && loud;
-        if (quiet && loud && radio.checked) box.querySelector("[name=display][value=list]").checked = true;
-      }
-      const shown = form.elements.display ? form.elements.display.value : "";
-      form.elements.days.required = shown === "banner" || shown === "poster"; // they need an end
-    };
-    form.addEventListener("change", priority);
-    priority();
-
-    const preview = one("preview"), shown = one("shown");
-    let timer = 0, turn = 0;
-    const refresh = async () => {
-      const mine = (turn += 1);
-      const fields = new URLSearchParams(new FormData(form));
-      fields.delete("image_data");
-      const empty = !text.value.trim() && !(form.elements.title && form.elements.title.value.trim());
-      const reply = empty ? null : await fetch("/admin/messages/preview", { method: "POST", credentials: "same-origin", body: fields }).catch(() => null);
-      if (mine !== turn) return;
-      preview.hidden = empty;
-      if (!reply || !reply.ok) return;
-      shown.innerHTML = await reply.text();
-      const kept = box.querySelector("[data-image-now] img");
-      const source = form.elements.no_image && form.elements.no_image.checked ? null : picture || kept;
-      if (!source) return;
-      const copy = source === kept ? kept.cloneNode() : document.createElement("canvas");
-      if (source !== kept) { copy.width = picture.width; copy.height = picture.height; copy.getContext("2d").drawImage(picture, 0, 0); }
-      copy.className = "msg-image";
-      shown.prepend(copy);
-    };
-    form.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(refresh, 300); });
-    refresh();
-  }
-
   // An account that agreed says which messages it saw: those whose first and last lines were both on the screen.
   const told = document.querySelector("[data-views]");
   if (told && "IntersectionObserver" in window) {
@@ -1063,8 +896,10 @@
   document.addEventListener("click", (e) => {
     const trigger = e.target.closest && e.target.closest("[data-confirm]");
     if (!trigger || trigger.dataset.confirmed || !dialog.showModal) return;
+    if (trigger.form && trigger.type === "submit" && !trigger.formNoValidate && !trigger.form.reportValidity()) return e.preventDefault(); // what is missing comes before the question
     e.preventDefault();
     ask(trigger.dataset.confirm).then((yes) => {
+      trigger.focus({ preventScroll: true });
       if (!yes) return;
       trigger.dataset.confirmed = "1";
       trigger.click();
@@ -1138,6 +973,17 @@
       }
     }, 0);
   });
+  // The drafts of messages (editor.js) are the operator's: signing out erases them, and so does a message that was sent
+  document.addEventListener("submit", (e) => {
+    if (e.target.getAttribute("action") !== "/admin/logout") return;
+    for (const form of document.querySelectorAll("[data-draft]")) form.dataset.leaving = "1"; // it does not write it again
+    for (const key of Object.keys(localStorage)) if (key.startsWith("lb-draft:")) localStorage.removeItem(key);
+  });
+  const left = new URLSearchParams(location.search);
+  if (sessionStorage.getItem("lb-sent") && (/^(message_sent|goes_on)$/.test(left.get("m") || "") || left.has("sent"))) {
+    localStorage.removeItem(sessionStorage.getItem("lb-sent"));
+    sessionStorage.removeItem("lb-sent");
+  }
   window.addEventListener("pageshow", (e) => {
     if (e.persisted) location.reload(); // back to a form: it comes up fresh, its buttons usable
   });

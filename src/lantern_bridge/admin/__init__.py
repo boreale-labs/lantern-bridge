@@ -135,7 +135,7 @@ log = logging.getLogger("lantern_bridge.admin")
 
 _BODY_LIMIT = 8192
 #: The forms that may bring an image for a message.
-_COMPOSER = re.compile(r"/admin/messages(/with/[^/]+|/consoles)?")
+_COMPOSER = re.compile(r"/admin/messages/(new|preview|consoles|with/[^/]+)")
 _COOKIE = "lb_session"
 _THEME_COOKIE = "lb_theme"
 #: The account this browser last tried a message on: its operator's own, most likely.
@@ -164,6 +164,9 @@ _DOTS = {"bad": "#ff5a4f", "wait": "#ffc23d", "info": "#33bbff"}
 _STATIC = {
     "app.css": "text/css",
     "app.js": "text/javascript",
+    "console.css": "text/css",
+    "editor.css": "text/css",
+    "editor.js": "text/javascript",
     "theme.js": "text/javascript",
     "bridge.svg": "image/svg+xml",
     "icon-192.png": "image/png",
@@ -3717,7 +3720,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     def composing(request: Request, form: dict[str, str] | None) -> dict[str, Any]:
         """What the form that writes a message needs, and what shows the ones already written. `form`: what was typed,
-        given back with an error."""
+        given back."""
         t, shelf, lantern = admin.tr(request), admin.shelf(), admin.lantern
         return {
             "form": form or {},
@@ -3727,6 +3730,22 @@ def mount(app: FastAPI, admin: Admin) -> None:
             "words": composer,
             "buttons": lambda m: composer.shown_actions(m.get("actions") or (), t, shelf),
             "answers": lambda m: composer.answers_of(lantern, m["id"], m.get("actions") or ()),
+        }
+
+    def looking(fields: Mapping[str, str]) -> dict[str, Any]:
+        """What `_preview.html` shows of a form being written: the message, what is missing, and who cannot read it."""
+        size = admin.lantern.message_limits.size
+        look = composer.look(fields, admin.lantern.message_parts, admin.shelf(), size)
+        named = fields.get("user", "") if fields.get("to") == "one" else None
+        if named is not None and named not in users():
+            unsaid = composer.Check("todo", "Choose who receives it.", field="user")
+            look = dataclasses.replace(look, checks=(unsaid, *(c for c in look.checks if c.level != "ok")))
+        people = [u for u in users().values() if named in (None, u.name)] if fields.get("to") != "consoles" else []
+        return {
+            "look": look,
+            "pictured": bool(look.draft.get("image") or fields.get("pictured") or fields.get("image_data")),
+            "barred": [u.name for u in people if "messages" not in u.scopes and u.state == "active"],
+            "frozen": [u.name for u in people if u.state != "active"],
         }
 
     def users() -> dict[str, User]:
@@ -3748,14 +3767,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
         session: Session,
         status: int = 200,
         error: str | None = None,
-        form: dict[str, str] | None = None,
-        *,
-        tried: str = "",
     ) -> Response:
-        """`tried`: the account the message of `form` was just sent to alone, before it goes to everyone."""
         store, t = admin.runtime.messages, admin.tr(request)
         done = _DONE.get(request.query_params.get("m", ""))
-        said = t("Sent to {name} alone: look at it there, then send it to everyone.", name=tried) if tried else None
         fragment = bool(request.query_params.get("fragment"))
         full = store is not None and not fragment
         return admin.page(
@@ -3767,14 +3781,55 @@ def mount(app: FastAPI, admin: Admin) -> None:
             on=store is not None,
             conversations=store.conversations() if store is not None else [],
             going=len(store.sendings.going_on()) if store is not None and full else 0,
-            trials=trial_accounts() if full else [],
-            trial=tried or trial_of(request, session),
             without=[] if fragment else without("messages", session),
             days=admin.config.messages.days,
-            chooses=chooses(),
-            **composing(request, form),
-            message=said or (t(done) if done else None),
+            message=t(done) if done else None,
             error=error,
+        )
+
+    def writing_page(
+        request: Request,
+        session: Session,
+        form: dict[str, str] | None = None,
+        status: int = 200,
+        wrong: composer.ComposeError | None = None,
+        *,
+        tried: str = "",
+        **more: Any,
+    ) -> Response:
+        """The editor. `form`: what was typed, given back: with what is `wrong`, or once the message was sent to the
+        account `tried` alone. `more`: what the writing to consoles chosen adds to it."""
+        t, given = admin.tr(request), form or {}
+        faults: dict[str, str] = {}
+        if wrong is not None:
+            looked = composer.look(given, admin.lantern.message_parts, admin.shelf(), admin.lantern.message_limits.size)
+            faults = {c.field: t(c.text) for c in reversed(looked.checks) if c.level == "todo"}
+            faults[wrong.field] = t(str(wrong))
+        everyone = users()
+        return admin.page(
+            request,
+            "message_new.html",
+            session,
+            status=status,
+            active="messages",
+            **{
+                "on": admin.runtime.messages is not None,
+                "to": "everyone",
+                "chooses": chooses(),
+                "names": sorted(everyone, key=str.lower),
+                "count": len(trial_accounts()),
+                "trials": trial_accounts(),
+                "trial": tried or trial_of(request, session),
+                "days": admin.config.messages.days,
+                "given": form is not None and "body" in given,
+                "faults": faults,
+                "blocks": composer.read_blocks(composer.typed_text(given)),
+                "message": t("Sent to {name} alone. Look at it there, then send it.", name=tried) if tried else None,
+                "error": t(str(wrong)) if wrong is not None else None,
+                **composing(request, form),
+                **looking(given),
+                **more,
+            },
         )
 
     def said_by(store: BridgeMessages) -> tuple[list[list[StoredMessage]], dict[str, str]]:
@@ -3796,10 +3851,12 @@ def mount(app: FastAPI, admin: Admin) -> None:
         writing: bool = False,
         status: int = 200,
         problem: str = "",
-        error: str | None = None,
+        wrong: composer.ComposeError | None = None,
         form: dict[str, str] | None = None,
+        tried: str = "",
     ) -> Response:
-        """Whom to write to, then, `writing`, the message. `problem`: why a filter cannot be added."""
+        """Whom to write to, then, `writing`, the message. `problem`: why a filter cannot be added; the rest is the
+        editor's (`writing_page`)."""
         records, now, t = admin.lantern.telemetry, datetime.now(UTC), admin.tr(request)
         if records is None or not chooses():
             return admin.page(request, "messages_consoles.html", session, status=status, active="messages", on=False)
@@ -3816,11 +3873,34 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 note += " " + t(
                     "Left out, because they stopped being chosen meanwhile: {count}.", count=int(asked) - int(sent)
                 )
-        context = composing(request, form)
-        if form and form.get("client_id"):  # a sending cut half-way goes on, and nobody gets it twice
-            context["client_id"] = form["client_id"]
         store, others = admin.runtime.messages, {u.sheet.user for u in found.fleet} & readers()
         may = targeting.may_go_on(aim.rule) and store is not None and store.sendings.usable
+        context: dict[str, Any] = {
+            "view": aim,
+            "where": "/admin/messages/consoles",
+            "found": found,
+            "may_go_on": may,
+            "choices": fleet.choices(aim.rule, found.fleet, shelf, arrivals),
+        }
+        if writing and (found.chosen or may):
+            if form and form.get("client_id"):  # a sending cut half-way goes on, and nobody gets it twice
+                context["client_id"] = form["client_id"]
+            return writing_page(
+                request,
+                session,
+                {**(form or {}), "to": "consoles"},
+                status,
+                wrong,
+                tried=tried,
+                to="consoles",
+                spans=[(days, (now + timedelta(days=days)).date()) for days in SPANS],
+                others=len(others - set(found.users)),
+                full=store is not None and len(store.sendings.going_on()) >= MOST,
+                most=MOST,
+                rule=dumps(aim.rule) if aim.rule is not None else "",
+                drawn=utc(now),
+                **context,
+            )
         return admin.page(
             request,
             "messages_consoles.html",
@@ -3828,28 +3908,16 @@ def mount(app: FastAPI, admin: Admin) -> None:
             status=status,
             active="messages",
             on=True,
-            view=aim,
-            where="/admin/messages/consoles",
             joins=True,
-            found=found,
-            choices=fleet.choices(aim.rule, found.fleet, shelf, arrivals),
             counted=len(found.fleet),
             ages=targeting.AGES,
             echoes=held,
             recent=[(g[0].id, views.first_words(g[0]), g[0].created) for g in said[: views.PER_PAGE]],
             seeing=admin.config.messages.views,
-            writing=writing and (bool(found.chosen) or may),
-            may_go_on=may,
-            spans=[(days, (now + timedelta(days=days)).date().isoformat()) for days in SPANS],
-            others=len(others - set(found.users)),
-            full=store is not None and len(store.sendings.going_on()) >= MOST,
-            most=MOST,
-            rule=dumps(aim.rule) if aim.rule is not None else "",
-            drawn=utc(now),
             problem=problem,
             message=note,
+            error=admin.tr(request)(str(wrong)) if wrong is not None else None,
             **context,
-            error=error,
         )
 
     def echoes(aim: targeting.Aim) -> tuple[list[list[StoredMessage]], dict[str, reminders.Echo]]:
@@ -3890,6 +3958,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             shares=store.shares_views(name),
             state=seen_by(store, name),
             hidden=targeting.unnamed(admin.lantern.telemetry, store.every(name), store.targets(name)),
+            blocks=composer.read_blocks(composer.typed_text(form or {})),
+            given=form is not None,
             **composing(request, form),
             message=admin.tr(request)(done) if done else None,
             error=error,
@@ -3909,9 +3979,11 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
         return of
 
-    def send(session: Session, fields: dict[str, str], user: str | None, *, trial: bool = False) -> str | None:
-        """Writes to an account, or to everyone; the fixed text of what is wrong, or None once it is sent. The image
-        of `fields` is kept first, so that a form given back still has it. `trial`: before it goes to everyone."""
+    def send(
+        session: Session, fields: dict[str, str], user: str | None, *, trial: bool = False
+    ) -> composer.ComposeError | None:
+        """Writes to an account, or to everyone; what is wrong, or None once it is sent. The image of `fields` is kept
+        first, so that a form given back still has it. `trial`: before it goes to the others."""
         try:
             composer.keep_image(admin.lantern, fields)
             admin.lantern.write_message(
@@ -3921,9 +3993,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 client_id=fields.get("client_id") or None,
             )
         except composer.ComposeError as error:
-            return str(error)
+            return error
         except ProblemError as error:
-            return refusal(error)
+            return composer.ComposeError(refusal(error), "body" if error.status == 413 else "")
         detail = "a trial" if trial else "" if user else "to everyone"
         admin.runtime.history.event("message_sent", user or "", detail, actor=session.name)
         return None
@@ -3935,27 +4007,50 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return refused or redirect("/login", request)
         return messages_page(request, session)
 
-    @router.post("/messages")
-    async def messages_announce(request: Request) -> Response:
+    @router.get("/messages/new")
+    async def message_new(request: Request) -> Response:
+        """The editor, for everyone, or for the account `to`."""
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        name = request.query_params.get("to", "")
+        return writing_page(request, session, {"to": "one", "user": name} if name in users() else None)
+
+    @router.post("/messages/new")
+    async def message_write(request: Request) -> Response:
         session, fields, refused = await authed(request)
         if refused is not None or session is None:
             return refused or redirect("/login", request)
         if admin.runtime.messages is None:
-            return messages_page(request, session, 409)
+            return writing_page(request, session, status=409)
+        if fields.pop("open", ""):  # an answer begun in a conversation goes on here
+            return writing_page(request, session, fields)
         if fields.pop("try", ""):
-            return try_message(request, session, fields)
-        problem = send(session, fields, None)
-        if problem is not None:
-            return messages_page(request, session, 400, admin.tr(request)(problem), fields)
-        return redirect("/messages?m=message_sent", request)
+            return try_message(request, session, fields, partial(writing_page, request, session))
+        user = fields.get("user", "") if fields.get("to") == "one" else None
+        wrong: composer.ComposeError | None
+        if user is not None and user not in users():
+            wrong = composer.ComposeError("Choose who receives it.", "user")
+        else:
+            wrong = send(session, fields, user)
+        if wrong is not None:
+            return writing_page(request, session, fields, 400, wrong)
+        return redirect(f"/messages/with/{user}?m=message_sent" if user else "/messages/sent?m=message_sent", request)
 
-    def try_message(request: Request, session: Session, fields: dict[str, str]) -> Response:
-        """The message to one account alone, the operator's own: the form comes back as it was, for everyone."""
+    def try_message(
+        request: Request, session: Session, fields: dict[str, str], again: Callable[..., Response]
+    ) -> Response:
+        """The message to one account alone, the operator's own: the form comes back as it was (`again`)."""
         name = fields.get("try_on", "")
-        problem = "Choose your account in the list."
-        if name not in trial_accounts() or (problem := send(session, fields, name, trial=True) or ""):
-            return messages_page(request, session, 400, admin.tr(request)(problem), fields)
-        response = messages_page(request, session, form=fields, tried=name)
+        wrong: composer.ComposeError | None
+        if name in trial_accounts():
+            wrong = send(session, fields, name, trial=True)
+        else:
+            wrong = composer.ComposeError("Choose your account in the list.", "try_on")
+        if wrong is not None:
+            return again(form=fields, status=400, wrong=wrong)
+        fields.pop("client_id", "")
+        response = again(form=fields, tried=name)
         response.set_cookie(
             _TRIAL_COOKIE,
             name,
@@ -4057,13 +4152,17 @@ def mount(app: FastAPI, admin: Admin) -> None:
         session, fields, refused = await authed(request)
         if refused is not None or session is None:
             return refused or redirect("/login", request)
-        now, t, records, store = datetime.now(UTC), admin.tr(request), admin.lantern.telemetry, admin.runtime.messages
+        now, records, store = datetime.now(UTC), admin.lantern.telemetry, admin.runtime.messages
         aim, go_on = targeting.read_aim(fields, now.date()), bool(fields.pop("go_on", ""))
         if records is None or store is None or not chooses():
             return consoles_page(request, session, aim, status=409)
 
-        def again(status: int, error: str) -> Response:
-            return consoles_page(request, session, aim, writing=True, status=status, error=t(error), form=fields)
+        def again(status: int, error: str, field: str = "") -> Response:
+            wrong = composer.ComposeError(error, field)
+            return consoles_page(request, session, aim, writing=True, status=status, wrong=wrong, form=fields)
+
+        if fields.pop("try", ""):
+            return try_message(request, session, fields, partial(consoles_page, request, session, aim, writing=True))
 
         try:
             composer.keep_image(admin.lantern, fields)
@@ -4077,7 +4176,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             until = None
             if go_on:
                 if fields.get("follow", "") not in map(str, SPANS):
-                    raise composer.ComposeError("Choose a duration from the list.")
+                    raise composer.ComposeError("Choose a duration from the list.", "follow")
                 if not targeting.may_go_on(aim.rule) or not store.sendings.usable:
                     return again(409, "This message cannot go on to those that come later.")
                 until = utc(now + timedelta(days=int(fields["follow"])))
@@ -4086,7 +4185,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             one = Sending(ident, utc(now), aim.rule, aim.age, until, None, session.name, days, draft)
             sent = send_to_chosen(store, fields, one, found, now)
         except composer.ComposeError as error:
-            return again(400, str(error))
+            return again(400, str(error), error.field)
         except ProblemError as error:
             return again(400, refusal(error))
         detail = f"to consoles chosen by telemetry, accounts: {len(sent)}"
@@ -4147,13 +4246,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         session, fields, refused = await authed(request)
         if refused is not None or session is None or admin.runtime.messages is None:
             return refused or Response(status_code=404, headers=_HEADERS)
-        draft, problem = {}, None
-        try:
-            draft = composer.compose(fields, admin.lantern.message_parts, admin.shelf())
-        except composer.ComposeError as error:
-            problem = admin.tr(request)(str(error))
-        shown = {**draft, "image": None}  # the page draws the image itself: it was not sent yet
-        return admin.page(request, "_preview.html", session, m=shown, problem=problem, **composing(request, None))
+        fields["image"] = ""  # the page draws the image itself: it was not sent yet
+        return admin.page(request, "_preview.html", session, **composing(request, fields), **looking(fields))
 
     @router.get("/messages/find")
     async def messages_find(request: Request) -> Response:
@@ -4568,10 +4662,10 @@ def mount(app: FastAPI, admin: Admin) -> None:
         accounts = admin.lantern.accounts
         if admin.runtime.messages is None or accounts is None or accounts.user(account) is None:
             return Response("No such conversation.", 404, headers=_HEADERS)
-        problem = send(session, fields, account)
-        if problem is not None:
+        wrong = send(session, fields, account)
+        if wrong is not None:
             return conversation_page(
-                request, session, account, status=400, error=admin.tr(request)(problem), form=fields
+                request, session, account, status=400, error=admin.tr(request)(str(wrong)), form=fields
             )
         return redirect(f"/messages/with/{account}?m=message_sent", request)
 

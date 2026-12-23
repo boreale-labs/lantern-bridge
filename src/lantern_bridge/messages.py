@@ -127,13 +127,15 @@ class BridgeMessages(SqliteMessages):
     # -- the conversations ---------------------------------------------------------------
 
     def conversations(self) -> list[Conversation]:
-        """One line for each account that has messages, those that wait first, then the latest."""
+        """One line for each account that wrote or was written to, those that wait first, then the latest. A message
+        sent to many is in none: it is in *Messages sent*, and an account that only received one has no line."""
         with self._lock:
             if self._summary is None or time.monotonic() - self._summed > _FRESH:
                 last: dict[str, StoredMessage] = {}
                 count: dict[str, int] = {}
+                many = self.targets()
                 for message in self.every():
-                    if message.user is not None:
+                    if message.user is not None and message.id not in many:
                         last[message.user] = message
                         count[message.user] = count.get(message.user, 0) + 1
                 settled = self._handled["handled"] if self._handled is not None else {}

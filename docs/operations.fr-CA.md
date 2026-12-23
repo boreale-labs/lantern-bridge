@@ -400,12 +400,16 @@ source, sa première lecture et son premier jumelage. Ensuite :
   lisent ces conversations ; les gestionnaires et les opérateurs en lecture
   seule, non. Chaque compte ne voit que la sienne.
 - **Au-delà du texte.** Un message peut avoir un titre, des mots en gras, des
-  listes, une image et une priorité, et s'afficher en une ligne, en bannière
-  ou en affiche. Jusqu'à trois boutons ouvrent un jeu, une mise à jour, un
-  homebrew, un écran de l'app ou un lien, ou posent une question : *Messages*
-  compte alors les réponses et dit qui les a données. Un aperçu montre le
-  résultat avant l'envoi. Une app qui ne sait pas afficher tout cela montre le
-  texte. `rich = false` dans `[messages]` le désactive.
+  listes, une image et une priorité, et s'afficher dans la liste, en
+  notification, en bannière ou en plein écran. Jusqu'à trois boutons ouvrent un
+  jeu, une mise à jour, un homebrew, un écran de l'app ou un lien, ou posent une
+  question : *Messages* compte alors les réponses et dit qui les a données. Un
+  aperçu montre le résultat avant l'envoi. Une app qui ne sait pas afficher tout
+  cela montre le texte. `rich = false` dans `[messages]` le désactive.
+- **L'éditeur.** *Nouveau message* montre le texte tel qu'il sera (on peut le
+  coller d'ailleurs, et annuler), avec l'écran de la console à côté, sombre ou
+  clair, et ce qui manque avant l'envoi. Un message pas encore envoyé reste dans
+  ce navigateur jusqu'à ce que vous l'envoyiez, l'effaciez ou vous déconnectiez.
 - **Essayer d'abord.** *Me l'envoyer d'abord* donne le message au compte que
   vous choisissez, et à personne d'autre. Quand quelqu'un répond à une question,
   les notifications et les alertes de l'appareil le disent, jamais ce qui a été
