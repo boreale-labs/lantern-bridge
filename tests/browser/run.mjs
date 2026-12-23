@@ -53,12 +53,19 @@ const noSideScroll = (page) =>
 const write = async (page, words) => { await page.getByRole("textbox", { name: "Message" }).click(); await page.keyboard.type(words); };
 const marked = (page) => page.evaluate(() => document.querySelector("[name=body]").value);
 
+// a message that was sent leaves once the seconds to cancel it are over (three of them here: serve.py)
+const left = async (page) => {
+  await page.locator("[data-leaving]").waitFor();
+  await page.locator("[data-leaving]").waitFor({ state: "detached" });
+  await page.locator("#toasts").getByText("Message sent.").waitFor();
+};
+
 const topics = ["general", "about", "speed", "atlas", "notifications", "integrations", "access", "messages", "app-backups", "telemetry", "rankings", "backup", "transfer"].map((key) => `config/${key}`);
 const since = ["statistics", "statistics/play", "statistics/games"].map((path) => `${path}?since=0100AAAA00000000%3A0`);
 
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
   await test(`${label}: every page fits the width`, size, async (page) => {
-    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", ...topics, "operators", "sessions", "diagnostic", "messages", "messages/new", "messages/with/noah", "messages/consoles", "messages/sent", "accounts", "devices", "events", "invitations", "sources", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since]) {
+    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", ...topics, "operators", "sessions", "diagnostic", "messages", "messages/new", "messages/with/noah", "messages/consoles", "messages/sent", "messages/outbox", "accounts", "devices", "events", "invitations", "sources", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since]) {
       await page.goto(`${BASE}/${path}`);
       assert.ok(await noSideScroll(page), `${path || "overview"} scrolls sideways`);
       const wide = await page.evaluate(() => [...document.querySelectorAll(".scroll:has(>table.list)")].filter((el) => el.scrollWidth > el.clientWidth + 1).length);
@@ -1004,9 +1011,8 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     assert.equal(await preview.locator(".list strong", { hasText: "Read this" }).count(), 1);
     assert.ok(await noSideScroll(page), "the form scrolls sideways");
     await page.getByRole("button", { name: /^Send to \d+ pe/ }).click();
-    await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
-    await page.waitForURL(/messages\/sent\?m=message_sent/);
-    assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), [], "the draft goes once the message is sent");
+    await page.waitForURL(/messages\/sent$/);
+    await left(page);
     // The list of this page is live: a refresh may put another image in place of the one found, so it is looked for anew
     const drawn = await page.waitForFunction(() => {
       const image = document.querySelector("main img[src*='/messages/image/']");
@@ -1067,9 +1073,13 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     // it is there again after leaving the page, its image and its buttons too
     await page.locator("[data-more]").click();
     await page.selectOption("[name=action1]", "link");
-    await page.waitForFunction(() => Object.keys(localStorage).length === 1 && Object.values(localStorage)[0].includes('"link"'));
-    await page.goto(`${BASE}/library`);
-    await page.goto(`${BASE}/messages/new`);
+    await page.waitForURL(/new\?draft=/);
+    await page.goto(`${BASE}/library`); // at once: what was typed last goes along
+    await page.waitForTimeout(500);
+    await page.goto(`${BASE}/messages/outbox`);
+    assert.ok(await noSideScroll(page), "the drafts scroll sideways");
+    await page.locator("main table").getByRole("link", { name: "Big" }).first().click();
+    await page.waitForURL(/new\?draft=/);
     assert.equal(await marked(page), "# Big\n\nA **b** c\n\n- x");
     // a button that is not right says so in its own row
     await send.click();
@@ -1087,17 +1097,146 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     await page.selectOption("[name=user]", "noah");
     assert.equal((await send.innerText()).trim(), "Send to noah");
     await send.click();
-    await page.waitForURL(/with\/noah\?m=message_sent/);
-    assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), []);
+    await page.waitForURL(/with\/noah$/);
+    await left(page);
+    await page.locator(".talk").getByText("Big").first().waitFor(); // it came by itself
     // an answer begun in the conversation goes on in the editor, and is erased with the session
     await write(page, `Begun ${label}`);
     await page.getByRole("button", { name: "Add an image, buttons or an end" }).click();
-    await page.waitForURL(/new\?to=noah/);
+    await page.waitForURL(/new\?draft=/);
     assert.equal(await marked(page), `Begun ${label}`);
-    await page.evaluate(() => document.querySelector("form[action='/admin/logout']").requestSubmit());
-    await page.waitForURL(/login/);
-    assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), []);
+    await page.locator("[data-forget]").click();
+    await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
+    await page.waitForURL(/outbox\?m=draft_erased/);
     assert.deepEqual(refused, []);
+  });
+}
+
+for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
+  await test(`${label}: a message is planned, stopped, and one just sent is cancelled`, size, async (page) => {
+    await page.goto(`${BASE}/messages/new?template=question`);
+    assert.equal(await page.inputValue("[name=title]"), "What do you think?");
+    const words = `Planned ${label}`;
+    await page.fill("[name=title]", words);
+    const main = page.locator("[data-main]");
+    await page.check("[name=leaves][value=later]");
+    assert.equal((await main.innerText()).trim(), "Schedule");
+    assert.ok(await page.inputValue("[name=when]"), "a time is offered at once");
+    await page.fill("[name=when]", "2020-01-01T10:00");
+    await main.click();
+    await page.locator("#fault-when").waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.name), "when");
+    await page.locator("[data-quick] button").last().click();
+    await page.locator("#fault-when").waitFor({ state: "hidden" });
+    assert.match(await page.locator("[data-said]").innerText(), /^It leaves /);
+    assert.ok(await noSideScroll(page), "the form scrolls sideways");
+    await main.click();
+    await page.waitForURL(/outbox\?m=scheduled/);
+    await page.getByRole("link", { name: words }).click();
+    await page.waitForURL(/outbox\/[\w-]+$/);
+    assert.ok(await noSideScroll(page), "the message that waits scrolls sideways");
+    await page.getByRole("button", { name: "Stop it and change it" }).click();
+    await page.waitForURL(/draft=.*m=stopped/);
+    assert.ok(await page.isChecked("[name=leaves][value=later]"));
+    await page.check("[name=leaves][value=now]");
+    await page.addInitScript(() => { const real = Date.now; Date.now = () => real() + 3600e3; }); // a clock an hour ahead
+    await main.click();
+    await page.waitForURL(/messages\/sent$/);
+    assert.match(await page.locator("[data-left]").innerText(), /^[123]$/, "the seconds left are the bridge's own");
+    await page.getByRole("button", { name: "Cancel the sending" }).click();
+    await page.waitForURL(/draft=.*m=stopped/);
+    assert.equal(await page.inputValue("[name=title]"), words);
+    await page.locator("[data-forget]").click();
+    await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
+    await page.waitForURL(/draft_erased/);
+  });
+
+  // the answers take their time, and come while the person presses the button
+  const slow = (page) => page.route(/messages\/(preview|draft)$/, async (route) => { await new Promise((r) => setTimeout(r, 400)); await route.continue().catch(() => {}); });
+
+  for (const [when, button, there] of [["now", "Send to", /messages\/sent$/], ["later", "Schedule", /outbox\?m=scheduled/]]) {
+    await test(`${label}: a message that leaves ${when} goes at the first press, whatever the preview is doing`, size, async (page) => {
+      await page.goto(`${BASE}/messages/new`);
+      await page.check(`[name=leaves][value=${when}]`);
+      await page.fill("[name=title]", "Pressed at once");
+      await page.waitForTimeout(1200);
+      await slow(page);
+      const main = page.locator("[data-main]");
+      assert.match(await main.innerText(), new RegExp(button));
+      await write(page, "The last word.");
+      await main.click(); // the preview of the last letter is asked a moment later
+      await page.waitForURL(there, { timeout: 8000 });
+      if (when === "now") { await page.getByRole("button", { name: "Cancel the sending" }).click(); await page.waitForURL(/m=stopped/); assert.match(await marked(page), /The last word\./, "nothing typed is missing"); }
+    });
+  }
+
+  await test(`${label}: a press is not lost when the image is still being read, nor when the page moves under it`, size, async (page) => {
+    await page.goto(`${BASE}/messages/new`);
+    await page.evaluate(() => { const real = window.createImageBitmap; window.createImageBitmap = async (...all) => { await new Promise((r) => setTimeout(r, 2000)); return real(...all); }; });
+    await page.fill("[name=title]", "With its image");
+    const png = await page.evaluate(() => { const c = document.createElement("canvas"); c.width = 320; c.height = 180; c.getContext("2d").fillRect(0, 0, 320, 180); return c.toDataURL("image/png").split(",")[1]; });
+    await page.locator("input[type=file]").first().setInputFiles({ name: "race.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+    await page.locator("[data-main]").click();
+    await page.waitForURL(/messages\/sent$/, { timeout: 8000 });
+    await page.getByRole("button", { name: "Cancel the sending" }).click();
+    await page.waitForURL(/m=stopped/);
+    assert.ok(await page.inputValue("[name=image]"), "the image goes with it");
+
+    await page.goto(`${BASE}/messages/new`);
+    const seen = () => page.evaluate(() => document.querySelector("[data-seen]").innerText);
+    let answer;
+    const down = new Promise((go) => { answer = go; });
+    await page.route(/messages\/preview$/, async (route) => { await down; await route.continue().catch(() => {}); });
+    const asked = page.waitForRequest(/messages\/preview$/);
+    await page.fill("[name=title]", "Held down");
+    await asked;
+    await page.locator("[data-main]").hover();
+    await page.mouse.down();
+    const came = page.waitForResponse(/messages\/preview$/);
+    answer();
+    await came;
+    await page.waitForTimeout(300);
+    assert.doesNotMatch(await seen(), /Held down/, "the page waits for the button to be let go");
+    await page.mouse.up();
+    await page.waitForURL(/messages\/sent$/, { timeout: 8000 });
+    await page.getByRole("button", { name: "Cancel the sending" }).click();
+    await page.waitForURL(/m=stopped/);
+  });
+
+  await test(`${label}: what was typed while a save was on its way goes along when one leaves`, size, async (page) => {
+    await page.goto(`${BASE}/messages/new`);
+    await page.evaluate(() => { // the bridge has the first save, the page never hears of it
+      const real = window.fetch;
+      window.fetch = (url, options) => {
+        const answer = real(url, options);
+        if (url !== "/admin/messages/draft") return answer;
+        window.fetch = real;
+        document.title = "held";
+        return new Promise(() => {});
+      };
+    });
+    await page.fill("[name=title]", `Going ${label}`);
+    await page.waitForFunction(() => document.title === "held");
+    await page.fill("[name=title]", `Gone ${label}`);
+    await page.goto(`${BASE}/library`);
+    await page.waitForTimeout(500);
+    await page.goto(`${BASE}/messages/outbox`);
+    await page.getByRole("link", { name: `Gone ${label}` }).click();
+    await page.locator("[data-forget]").click();
+    await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
+    await page.waitForURL(/draft_erased/);
+  });
+
+  await test(`${label}: the drafts a browser kept go to the bridge once`, size, async (page) => {
+    await page.evaluate(() => localStorage.setItem("lb-draft:boss:new", JSON.stringify({ schema: 1, fields: { title: "Old one", body: "**Kept**", level: "info" }, html: "<p><strong>Kept</strong></p>", image: "" })));
+    await page.goto(`${BASE}/library`);
+    await page.waitForFunction(() => !localStorage.getItem("lb-draft:boss:new"));
+    await page.goto(`${BASE}/messages/outbox`);
+    await page.getByRole("link", { name: "Old one" }).click();
+    assert.equal(await marked(page), "**Kept**");
+    await page.locator("[data-forget]").click();
+    await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
+    await page.waitForURL(/draft_erased/);
   });
 }
 
@@ -1121,8 +1260,8 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     await page.locator("[data-preview] .list strong", { hasText: words }).waitFor({ state: "attached" });
     assert.ok(await noSideScroll(page), "the form scrolls sideways");
     await page.getByRole("button", { name: "Send to the accounts chosen (1)" }).click();
-    await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
-    await page.waitForURL(/sent=1&of=1/);
+    await page.waitForURL(/messages\/sent$/);
+    await left(page);
   });
 }
 
@@ -1136,8 +1275,8 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     await page.locator("[name=action1_answer1]").fill("Yes");
     await page.locator("[name=action1_answer2]").fill("No");
     await page.getByRole("button", { name: /^Send to \d+ pe/ }).click();
-    await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
-    await page.waitForURL(/m=message_sent/);
+    await page.waitForURL(/messages\/sent$/);
+    await left(page);
     await page.goto(`${BASE}/messages/sent`);
     assert.ok(await noSideScroll(page), "the buttons scroll the page sideways");
     await page.getByRole("link", { name: "Write to those who have not answered (1)" }).click();
@@ -1150,8 +1289,8 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     assert.equal(await marked(page), "", "nothing is written in the person's place");
     await write(page, "Are you coming?");
     await page.getByRole("button", { name: "Send to the accounts chosen (1)" }).click();
-    await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
-    await page.waitForURL(/sent=1&of=1/);
+    await page.waitForURL(/messages\/sent$/);
+    await left(page);
   });
 }
 
@@ -1170,7 +1309,9 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     assert.ok(await noSideScroll(page), "the form scrolls sideways");
     await page.getByRole("button", { name: "Send, and go on" }).click();
     await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
-    await page.waitForURL(/messages\/sent\?m=goes_on/);
+    await page.waitForURL(/messages\/sent$/);
+    await left(page);
+    await page.reload();
     const card = page.locator("#going");
     assert.ok((await card.innerText()).includes(words));
     assert.ok((await card.innerText()).includes("Accounts it reached so far: 1"));

@@ -7,7 +7,7 @@
 .compose .card{margin:0;overflow:visible}
 .compose h2{margin:0 0 .8rem}
 .compose h3{font:600 .95rem var(--body);letter-spacing:0;margin:0 0 .5rem}
-.writing,.seeing{display:grid;gap:1rem;min-width:0}
+.writing,.seeing{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;min-width:0}
 .part{margin-top:1.4rem}
 .under{margin:.5rem 0 0;font-size:.875rem;line-height:1.5;color:var(--mist)}
 .fault{display:flex;gap:.45rem;align-items:start;margin:.5rem 0 0;font-size:.9rem;color:var(--danger)}.fault .i{margin-top:.15rem}
@@ -115,8 +115,24 @@ dialog.larger::backdrop{background:rgb(4 8 16 / .75)}
 dialog.larger .card{margin:0;background:none}
 .try{display:flex;flex-wrap:wrap;gap:.7rem;align-items:end}.try label{flex:1 1 11rem}
 
+/* when it leaves: what is only true at once, or only later, follows the choice, even without the script */
+.compose:has([name=leaves][value=later]:checked) .now,.compose:not(:has([name=leaves][value=later]:checked)) .later{display:none}
+.starts{grid-column:1/-1;align-items:center;margin:0}.starts .onward{margin-inline-start:auto}
+[data-when]{margin-top:1rem}[data-when] label{display:block;max-width:20rem}
+.quick{margin:0 0 .8rem}.quick:empty{display:none}
+.quick button{min-height:36px;padding:.2rem .85rem;border:1px solid var(--line);border-radius:999px;background:none;color:var(--mist);font-size:.9rem;font-weight:500}
+.quick button:not([aria-pressed="true"]):hover{border-color:var(--mist);color:var(--snow);box-shadow:none}
+.quick [aria-pressed="true"]{background:var(--snow);color:var(--abyss);border-color:var(--snow);font-weight:600}
+[data-said] b{color:var(--snow);font-weight:600}
+.again>summary{cursor:pointer;font:600 .95rem var(--body)}.again[open]>summary{margin-bottom:.6rem}.again .try{margin-top:.8rem}
+.waits{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem 1.25rem;align-items:start}.waits .card{margin:0}
+.waits .acts{margin-top:1.2rem}.waits .acts form{margin:0}
+.waits dl{display:grid;grid-template-columns:minmax(0,max-content) minmax(5.5em,1fr);gap:.4rem 1.2rem;margin:1rem 0 0}.waits dt{color:var(--mist)}.waits dd{margin:0;overflow-wrap:anywhere}
+@media (min-width:75rem){.waits{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}}
+
 .sendbar{position:sticky;bottom:var(--below);z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:.6rem .9rem;padding:.8rem 1.1rem;border:1px solid var(--line);border-radius:var(--radius);background:var(--night)}
 .sendbar .kept{margin:0 auto 0 0;font-size:.9rem;color:var(--mist)}.sendbar .link{font-size:.9rem}
+.reply .ends .kept{flex:1;align-self:center;margin:0;font-size:.9rem;color:var(--mist)}
 .reply .ends{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.6rem;margin-top:.8rem}.reply .ends .ghost{margin-inline-end:auto}
 
 @media (min-width:75rem){
@@ -134,7 +150,7 @@ dialog.larger .card{margin:0;background:none}
   .reply .ends button{flex:1 1 100%}
 }
 @media (forced-colors:active){
-  .seg input:checked+span,.seg [aria-pressed="true"],.seen-as [aria-pressed="true"],.format [aria-pressed="true"],.way:has(:checked),.found [aria-selected="true"]{outline:3px solid Highlight;outline-offset:-3px}
+  .seg input:checked+span,.seg [aria-pressed="true"],.seen-as [aria-pressed="true"],.quick [aria-pressed="true"],.format [aria-pressed="true"],.way:has(:checked),.found [aria-selected="true"]{outline:3px solid Highlight;outline-offset:-3px}
   .editor,.way,.btn,.sendbar,.seg{border-color:CanvasText}
 }
 @media (prefers-contrast:more){.editor,.way,.btn,.seg,.drop{border-color:var(--mist)}}

@@ -16,7 +16,7 @@ from lantern.server.activity import StoredActivity, new_activity_id
 from lantern.telemetry import week_of
 from lantern.uid import new_uid
 
-from lantern_bridge import compress
+from lantern_bridge import compress, outbox
 from lantern_bridge.admin import presets
 from lantern_bridge.app import make_app
 from lantern_bridge.config import Config, FolderSource, TelemetryPlan
@@ -45,6 +45,7 @@ def build(root: Path):  # type: ignore[no-untyped-def]
         sources=[FolderSource("games", games, writable=True)],
         telemetry=TelemetryPlan(rankings_accounts=1),
     )
+    outbox.HOLD = 3.0  # the tests wait for it
     app = make_app(config, root / "state", run=False)
     store = app.state.admin
     assert store.create(store.setup_code() or "", "boss", PASSWORD) is None
@@ -101,5 +102,15 @@ def play_time(app) -> None:  # type: ignore[no-untyped-def]
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as directory:
         application = build(Path(directory))
+        application.state.runtime.postman.start()
+        built = application._build
+
+        def build_again(config, shell):  # type: ignore[no-untyped-def]
+            """The settings saved from the pages make another server, which sends what waits as this one did."""
+            new = built(config, shell)
+            new.state.runtime.postman.start()
+            return new
+
+        application._build = build_again
         print("ready", flush=True)
         uvicorn.run(application, host="127.0.0.1", port=int(sys.argv[1]), log_level="warning")

@@ -1,6 +1,11 @@
 // The service worker of the administration pages. It makes the pages installable and shows a notification when a
 // page asks it to; it keeps nothing: the pages are private and are always read from the bridge.
-self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("install", (event) => {
+  self.skipWaiting();
+  // What a page sends as it goes (the last words of a draft) is lost if it has to pass here first: where the browser
+  // knows how, it goes straight to the bridge.
+  if (event.addRoutes) event.waitUntil(event.addRoutes({ condition: { requestMethod: "POST" }, source: "network" }).catch(() => {}));
+});
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", (event) => {
   if (event.request.mode !== "navigate") return;

@@ -361,6 +361,7 @@
       const seconds = (d - Date.now()) / 1000, far_ = Math.abs(seconds);
       if (far_ < 60) return relative.format(Math.trunc(seconds), "second");
       if (far_ < 3600) return relative.format(Math.trunc(seconds / 60), "minute");
+      if (seconds >= 3600 && days(d) < 2) return `${relative.format(days(d), "day")}, ${hour(d)}`; // to come: the time itself
       if (far_ < 86400) return relative.format(Math.trunc(seconds / 3600), "hour");
       if (Math.abs(days(d)) === 1) return `${relative.format(days(d), "day")}, ${hour(d)}`;
       return thisYear(d) ? near(d) : far(d);
@@ -1081,16 +1082,48 @@
       }
     }, 0);
   });
-  // The drafts of messages (editor.js) are the operator's: signing out erases them, and so does a message that was sent
-  document.addEventListener("submit", (e) => {
-    if (e.target.getAttribute("action") !== "/admin/logout") return;
-    for (const form of document.querySelectorAll("[data-draft]")) form.dataset.leaving = "1"; // it does not write it again
-    for (const key of Object.keys(localStorage)) if (key.startsWith("lb-draft:")) localStorage.removeItem(key);
-  });
-  const left = new URLSearchParams(location.search);
-  if (sessionStorage.getItem("lb-sent") && (/^(message_sent|goes_on)$/.test(left.get("m") || "") || left.has("sent"))) {
-    localStorage.removeItem(sessionStorage.getItem("lb-sent"));
-    sessionStorage.removeItem("lb-sent");
+  // Drafts were kept in this browser until 0.2: those of this operator go to the bridge, once, and leave the browser.
+  // To be removed with the first version of 2027-07 or after.
+  const mine = document.querySelector("[data-operator]"), csrf = document.querySelector('.mebox [name="csrf"]');
+  if (mine && csrf) (async () => {
+    for (const key of Object.keys(localStorage).filter((k) => k.startsWith(`lb-draft:${mine.dataset.operator}:`))) {
+      let old = null;
+      try { old = JSON.parse(localStorage.getItem(key)); } catch { /* nothing to read */ }
+      if (old && old.schema === 1 && old.fields) {
+        const fields = new URLSearchParams({ ...old.fields, ...(old.html ? { escaped: "1" } : {}), csrf: csrf.value, client_id: crypto.getRandomValues(new Uint8Array(12)).reduce((all, n) => all + n.toString(16).padStart(2, "0"), "") });
+        if (old.image) fields.set("image_data", old.image);
+        const answer = await fetch("/admin/messages/draft", { method: "POST", credentials: "same-origin", body: fields }).catch(() => null);
+        if (!answer || answer.redirected || !(answer.ok || answer.status === 409)) return;
+      }
+      localStorage.removeItem(key);
+    }
+  })();
+
+  // -- a message just sent can be stopped for a few seconds (base.html); then what follows it on the page is read again --
+  for (const strip of document.querySelectorAll("[data-leaving]")) {
+    // counted from when the page came, never by this device's own time of day, which may be wrong
+    const came = performance.getEntriesByType("navigation")[0]?.responseStart || 0;
+    const until = came + Number(strip.dataset.for), left = strip.querySelector("[data-left]");
+    let over = false;
+    const look = async () => {
+      const answer = await fetch("/admin/messages/leaving", { credentials: "same-origin" }).catch(() => null);
+      const found = answer && answer.ok && !answer.redirected ? await answer.json().catch(() => null) : null;
+      if (!found || found.held.includes(strip.dataset.leaving)) { setTimeout(look, 1500); return; }
+      const missed = found.missed.includes(strip.dataset.leaving);
+      toast(missed ? strip.dataset.missed : strip.dataset.sent, missed ? "bad" : "good", missed ? `/admin/messages/outbox/${strip.dataset.leaving}` : "");
+      if (strip.contains(document.activeElement)) document.getElementById("content").focus({ preventScroll: true });
+      strip.remove();
+      const talk = document.querySelector(".talk");
+      const page = talk && await fetch(location.href, { credentials: "same-origin" }).then((r) => (r.ok ? r.text() : "")).catch(() => "");
+      const fresh = page && new DOMParser().parseFromString(page, "text/html").querySelector(".talk");
+      if (fresh) { talk.replaceWith(fresh); moments(document); }
+    };
+    const tick = () => {
+      const seconds = Math.max(0, Math.ceil((until - performance.now()) / 1000));
+      left.textContent = seconds || "";
+      if (seconds) setTimeout(tick, 250); else if (!over) { over = true; strip.querySelector("button").disabled = true; look(); }
+    };
+    tick();
   }
   window.addEventListener("pageshow", (e) => {
     if (e.persisted) location.reload(); // back to a form: it comes up fresh, its buttons usable

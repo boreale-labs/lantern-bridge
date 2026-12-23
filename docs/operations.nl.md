@@ -395,12 +395,24 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   `rich = false` in `[messages]` zet het uit.
 - **De editor.** *Nieuw bericht* toont de tekst zoals die eruit zal zien
   (plakken en ongedaan maken kan), met het scherm van de console ernaast, donker
-  of licht, en wat er nog ontbreekt voor het verzenden. Een bericht dat nog niet
-  is verzonden, blijft in deze browser tot u het verzendt, wist of u afmeldt.
+  of licht, en wat er nog ontbreekt voor het verzenden. Wat u schrijft, wordt
+  tijdens het typen op de bridge bewaard, alleen voor u: uw concepten wachten in
+  *Te sturen* en worden gewist als niemand ze `days` dagen aanraakt.
 - **Eerst proberen.** *Eerst naar mij verzenden* geeft het bericht aan het
   account dat u kiest, en aan niemand anders. Als iemand een vraag beantwoordt,
   zeggen de meldingen en de waarschuwingen op het apparaat dat, nooit wat het
   antwoord was.
+- **Later.** *Wanneer het vertrekt* neemt een dag en een tijd, in uw eigen
+  tijdzone. Wie het bericht ontvangt, wordt bij het vertrek bepaald. Staat de
+  bridge dan uit, dan verstuurt hij het bericht zodra hij terug is, tot een uur
+  te laat; daarna wacht het bericht in *Te sturen* op uw beslissing. Een
+  herstart verstuurt het nooit twee keer.
+- **Tien seconden om te annuleren.** Wat u vanuit de editor verstuurt, vertrekt
+  tien seconden later: *Verzenden annuleren* maakt er weer een concept van. De
+  andere beheerders zien in *Te sturen* wat wacht en kunnen het stoppen.
+- **Sjablonen.** *Als sjabloon bewaren* bewaart de tekst, de knoppen en de
+  weergave, om een ander bericht mee te beginnen. Vier horen bij de bridge. De
+  sjablonen zitten in de back-up; de concepten en wat wacht niet.
 - **Gezien of niet.** *Verzonden berichten* toont per aankondiging wie die zag
   en wie antwoordde, en *Statistieken* vat het samen. Alleen wie akkoord gaat,
   zegt wat die zag, in de app of met *Zeggen welke berichten ik heb gezien* op
@@ -430,8 +442,8 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   schrijven.
 - **Wissen en back-up.** Een account verwijderen wist de berichten ervan. De
   back-up bevat er geen (`messages.sqlite3`, `messages-handled.json`,
-  `sendings.sqlite3`): na een herstel op een nieuwe machine zijn de gesprekken
-  weg.
+  `sendings.sqlite3`, `outbox.sqlite3`): na een herstel op een nieuwe machine
+  zijn de gesprekken weg.
 
 ### App-back-ups
 

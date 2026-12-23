@@ -366,11 +366,22 @@ and its first pairing. Then:
   turns it off.
 - **The editor.** *New message* shows the text as it will look (it can be pasted
   from elsewhere, and undone), with the console's screen beside it, dark or
-  light, and what is missing before it can go. A message not sent yet stays in
-  this browser until you send it, erase it or sign out.
+  light, and what is missing before it can go. What you write is kept on the
+  bridge as you type, for you alone: your drafts wait in *To send*, and are
+  erased when nobody touches them for `days` days.
 - **Try it first.** *Send it to me first* gives the message to the account you
   choose, and to nobody else. When somebody answers a question, the
   notifications and *Alerts on this device* say so, never what was answered.
+- **Later.** *When it leaves* takes a day and a time, in your own time zone. Who
+  receives the message is worked out when it leaves. If the bridge is off then,
+  it sends the message when it is back, up to an hour late; after that the
+  message waits in *To send* until you decide. A restart never sends it twice.
+- **Ten seconds to cancel.** What you send from the editor leaves ten seconds
+  later: *Cancel the sending* makes it a draft again. The other administrators
+  see in *To send* what waits, and can stop it.
+- **Templates.** *Keep it as a template* keeps the text, the buttons and how the
+  message is shown, to start another from. Four come with the bridge. The
+  templates are in the backup; the drafts and what waits are not.
 - **Seen, or not.** *Messages sent* shows each announcement with who saw it and
   who answered, and *Statistics* sums them up. Only people who agree say what
   they saw, in their app or with *Say which messages I saw* on their page: the
@@ -397,8 +408,8 @@ and its first pairing. Then:
   may write.
 - **Erasing and backup.** Deleting an account erases its messages. The backup
   does not hold any of them (`messages.sqlite3`, `messages-handled.json`,
-  `sendings.sqlite3`): after a restore on a new machine, the conversations are
-  gone.
+  `sendings.sqlite3`, `outbox.sqlite3`): after a restore on a new machine, the
+  conversations are gone.
 
 ### App backups
 
