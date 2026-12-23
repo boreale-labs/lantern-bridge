@@ -14,13 +14,14 @@
   --bg:#0b1424;--fg:#eef2f8;--fg2:#a9b5c9;--card:#1a2a45;--bubble:#121e33;--rule:rgb(255 255 255 / .14);--teal:#2ec4a6;--teal-soft:rgb(46 196 166 / .1);
   --amber:#ffb547;--amber-soft:rgb(255 181 71 / .1);
   --key-bg:#eef2f8;--key-fg:#0b1424;--toast:#1a2a45;--toast-fg:#eef2f8;
-  container-type:inline-size;width:100%;aspect-ratio:16/9;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+  position:relative;container-type:inline-size;width:100%;aspect-ratio:16/9;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
 [data-mode="light"] .console{
   --bg:#edf0f4;--fg:#0b1424;--fg2:#3f4c63;--card:#f3f5f8;--bubble:#fff;--rule:rgb(11 20 36 / .1);--teal:#0a705f;--teal-soft:rgb(20 163 138 / .1);
   --amber:#8a5200;--amber-soft:#fff3df;
   --key-bg:#0b1424;--key-fg:#fff;--toast:rgb(11 20 36 / .94);--toast-fg:#eef2f8}
 .console[hidden]{display:none}
-.screen{--u:calc(100cqw / 1280);position:relative;width:100%;height:100%;overflow:hidden;color:var(--fg);font:400 calc(var(--poster-text)*var(--u))/1.45 "Inter",var(--body);overflow-wrap:anywhere}
+/* placed and not `height:100%`, which WebKit counts too tall inside an aspect ratio */
+.screen{--u:calc(100cqw / 1280);position:absolute;inset:0;overflow:hidden;color:var(--fg);font:400 calc(var(--poster-text)*var(--u))/1.45 "Inter",var(--body);overflow-wrap:anywhere}
 .screen :is(p,ul){margin:0;padding:0}
 /* The text font has one weight: titles and bold words take the titles' face, and what it cannot draw stays as it is. */
 .screen :is(strong,.title,.head,.next,i.logo):not(.flat){font-family:var(--display),"Inter",var(--body);font-weight:700}
