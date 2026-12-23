@@ -1089,6 +1089,10 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
 for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
   await test(`${label}: a message goes on to the consoles that come later, until it is stopped`, size, async (page) => {
     const words = `Update night ${label}`;
+    await page.addInitScript(() => {
+      window.streams = [];
+      window.EventSource = class extends EventSource { constructor(...of) { super(...of); window.streams.push(this); } };
+    });
     await page.goto(`${BASE}/messages/consoles?filter=${encodeURIComponent(JSON.stringify({ schema: 1, match: "all", conditions: [{ field: "firmware", operator: "lt", value: "24.0.0" }] }))}`);
     await page.getByRole("link", { name: "Continue" }).click();
     await page.waitForURL(/step=write/);
@@ -1103,6 +1107,10 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     assert.ok((await card.innerText()).includes("Accounts it reached so far: 1"));
     assert.ok(await noSideScroll(page), "the card scrolls sideways");
     await card.getByRole("button", { name: "Stop" }).click();
+    await page.evaluate(() => { // the list changes while the question is open: its button must still be there to answer
+      const html = JSON.stringify(`${document.getElementById("live").innerHTML}<p></p>`);
+      for (const stream of window.streams) stream.onmessage({ data: html });
+    });
     await page.locator("dialog[open]").getByRole("button", { name: "Confirm" }).click();
     await page.waitForURL(/m=sending_stopped/);
     assert.equal(await page.locator("#going").count(), 0, "it is still said to go on");

@@ -472,6 +472,7 @@
     follow(live.dataset.live, (html) => {
       if (document.hidden || html === live.dataset.html) return;
       if (live.contains(document.activeElement) && document.activeElement !== document.body) return; // not under a click or a keyboard
+      if (document.querySelector("dialog[open]")) return; // nor while a question about one of its buttons is open
       swap(live, html);
       live.dataset.html = html;
       labelTables(live);
