@@ -95,13 +95,13 @@ def test_a_file_that_says_nothing_of_it_keeps_twelve_months() -> None:
 @pytest.mark.parametrize(
     ("plan", "uses", "days"),
     [
-        (TelemetryPlan(), ["view", "statistics", "messages", "downloads", "history"], 365),
+        (TelemetryPlan(), ["view", "statistics", "messages", "rankings", "downloads", "history"], 365),
         (
             TelemetryPlan(history_days=0),
-            ["view", "statistics", "messages", "downloads", "history"],
+            ["view", "statistics", "messages", "rankings", "downloads", "history"],
             None,
         ),  # absent is without an end (L-5.10-35)
-        (TelemetryPlan(history=False), ["view", "statistics", "messages", "downloads"], None),
+        (TelemetryPlan(history=False), ["view", "statistics", "messages", "rankings", "downloads"], None),
         (TelemetryPlan(enabled=False), None, None),
     ],
 )

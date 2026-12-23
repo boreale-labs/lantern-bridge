@@ -632,6 +632,10 @@
     if (discard) discard.addEventListener("click", go);
     look();
   }
+  // Typing a number of one's own chooses it (on the page: heard before the form looks at what it holds)
+  for (const field of document.querySelectorAll("[data-picks]")) {
+    field.addEventListener("input", () => { document.getElementById(field.dataset.picks).checked = true; });
+  }
   addEventListener("beforeunload", (e) => { if (edited.size && !leaving) e.preventDefault(); });
   const erases = (form) => {
     if ([...form.querySelectorAll("fieldset[data-some]")].some((set) => set.offsetParent && !set.querySelector(":checked"))) return []; // it will be refused

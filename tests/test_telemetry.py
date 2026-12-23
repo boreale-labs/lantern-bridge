@@ -139,7 +139,7 @@ def test_only_the_use_the_bridge_makes_is_announced(tmp_path: Path) -> None:
     family, said = _offer(console)
     asked = {
         "sections": ["system", "apps", "homebrew", "play"],
-        "uses": ["view", "statistics", "messages", "downloads", "history"],
+        "uses": ["view", "statistics", "messages", "rankings", "downloads", "history"],
     }
     assert family == 1 and said == asked
     limits = console.get("/.well-known/lantern").json()["limits"]

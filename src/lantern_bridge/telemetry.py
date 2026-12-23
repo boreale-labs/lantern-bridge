@@ -9,7 +9,8 @@ of its apps.
 The bridge makes these uses of telemetry: ``view``, the people who run it see a console's sheet, ``statistics``, it
 counts it with the others (fleet.py), and ``messages``, they choose by it whom to write to (targeting.py).
 ``downloads`` adds to the last two what the console downloaded here, read from the account's activity (downloads.py),
-as long as the bridge keeps one. A use is announced only by the version that makes it. ``history``, a choice of its own,
+as long as the bridge keeps one. ``rankings`` counts its games in the lists every account sees (rankings.py). A use is
+announced only by the version that makes it. ``history``, a choice of its own,
 keeps what changed too (see console_history.py). The documents go to no log, and the file is not in the bridge's own
 backup: a restoration would bring back what somebody erased.
 """
@@ -33,6 +34,7 @@ from lantern.telemetry import SECTIONS, week_of, week_start
 
 from lantern_bridge.config import TelemetryPlan
 from lantern_bridge.library import Projection
+from lantern_bridge.rankings import PLATFORM, given
 
 log = logging.getLogger("lantern_bridge.telemetry")
 
@@ -58,9 +60,23 @@ def settings_of(plan: TelemetryPlan, *, messages: bool, activity: bool) -> Telem
     """What the SDK holds to, and tells the apps. Off, no use is offered: what is kept can still be erased. `messages`:
     whether this server has messages, without which nobody is chosen to be written to. `activity`: whether it keeps what
     the devices download."""
-    more = {"messages": messages and plan.messages, "downloads": activity, "history": plan.history}
+    kinds = given(plan)
+    more = {
+        "messages": messages and plan.messages,
+        "rankings": bool(kinds),
+        "downloads": activity,
+        "history": plan.history,
+    }
     uses = (*USES, *(use for use, on in more.items() if on)) if plan.enabled else ()
-    return TelemetrySettings(sections=plan.sections, uses=uses, days=plan.days, history_days=plan.history_days or None)
+    return TelemetrySettings(
+        sections=plan.sections,
+        uses=uses,
+        days=plan.days,
+        history_days=plan.history_days or None,
+        rankings_accounts=plan.rankings_accounts,
+        rankings=kinds,
+        unranked=[(PLATFORM, title_id) for title_id in plan.rankings_without],
+    )
 
 
 class BridgeTelemetry(SqliteTelemetry):

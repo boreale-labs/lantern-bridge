@@ -15,11 +15,14 @@ import unicodedata
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 
+from lantern_bridge import rankings
 from lantern_bridge.config import (
     ACTIVITY_DAYS,
     APP_BACKUP_LIMITS,
     HISTORY_DAYS,
     MESSAGE_LIMITS,
+    RANKING_ACCOUNTS,
+    RANKINGS,
     TELEMETRY_SECTIONS,
     About,
     BackupPlan,
@@ -471,6 +474,31 @@ GROUPS: tuple[tuple[str, tuple[Topic, ...]], ...] = (
                     ),
                 ),
             ),
+            Topic(
+                "rankings",
+                "Rankings",
+                "ranking",
+                "The popular games of this server, shown in the apps",
+                (
+                    Field(
+                        "telemetry_rankings",
+                        "Rankings",
+                        "telemetry.rankings",
+                        "The apps may show every account which games are popular on this server, counted from the "
+                        "people who agreed to it.",
+                    ),
+                    Field("telemetry_rankings_kinds", "Lists to show", "telemetry.rankings_kinds"),
+                    Field(
+                        "telemetry_rankings_accounts",
+                        "How many accounts a game needs to be in a list",
+                        "telemetry.rankings_accounts",
+                        "The apps tell each person this number before they agree. If you lower it, everybody is asked "
+                        "again, and whoever has not answered is not counted. If you raise it, nobody is asked and the "
+                        "lists are counted again at once.",
+                        *RANKING_ACCOUNTS,
+                    ),
+                ),
+            ),
         ),
     ),
     (
@@ -504,6 +532,9 @@ TOPICS: dict[str, Topic] = {topic.key: topic for _, topics in GROUPS for topic i
 PAGES = tuple(topic.key for topic in TOPICS.values() if not topic.path)
 FIELDS: dict[str, Field] = {field.name: field for topic in TOPICS.values() for field in topic.fields}
 _BY_KEY = {field.key: (topic, field) for topic in TOPICS.values() for field in topic.fields}
+#: Changed from the statistics, not from a page of the settings: only its name is needed, for what changed.
+_WITHOUT = Field("", "Games removed from the rankings", "telemetry.rankings_without")
+_BY_KEY[_WITHOUT.key] = (Topic("", _WITHOUT.label, "", ""), _WITHOUT)
 
 
 # -- what the forms change ------------------------------------------------------------------------------------
@@ -657,6 +688,39 @@ def _telemetry(config: Config, f: Mapping[str, str]) -> None:
     )
 
 
+#: The numbers of accounts offered for the rankings: for whom, what it lets others guess, and `wait` for a risky one.
+LEVELS = (
+    (
+        1,
+        "Household",
+        "Anyone can guess who plays what: one person is enough for a game to appear. Only for people who know each "
+        "other.",
+        "wait",
+    ),
+    (3, "Friends", "One can sometimes guess who plays, above all in a small group.", "wait"),
+    (5, "Group", "It is hard to guess who plays.", ""),
+    (10, "Public", "The safest of these: advised when the users do not know each other.", ""),
+)
+
+
+def _rankings(config: Config, f: Mapping[str, str]) -> None:
+    now, on = config.telemetry, "telemetry_rankings" in f
+    kinds = [k for k in RANKINGS if f"telemetry_ranking_{k}" in f]
+    if on and not kinds:
+        raise Refused("telemetry_rankings_kinds", "Choose at least one ranking, or turn them off.")
+    name = "telemetry_rankings_accounts"
+    said = f.get(name, str(now.rankings_accounts))  # one of those offered, or `other` and the one typed
+    said = f.get("telemetry_rankings_other", "") if said == "other" else said
+    config.telemetry = parse_telemetry(
+        {
+            **now.table(),
+            "rankings": on,
+            "rankings_kinds": kinds or list(now.rankings_kinds),
+            "rankings_accounts": number({name: said}, name, now.rankings_accounts),
+        }
+    )
+
+
 def _backup(config: Config, f: Mapping[str, str]) -> None:
     now = config.backup
     config.backup = parse_backup(
@@ -683,6 +747,7 @@ EDITS: dict[str, Callable[[Config, Mapping[str, str]], None]] = {
     "messages": _messages,
     "app-backups": _app_backups,
     "telemetry": _telemetry,
+    "rankings": _rankings,
     "backup": _backup,
 }
 
@@ -714,6 +779,7 @@ def states(
         "messages": switch(config.messages.enabled),
         "app-backups": switch(config.app_backups.enabled),
         "telemetry": switch(config.telemetry.enabled),
+        "rankings": switch(config.telemetry.enabled and bool(rankings.given(config.telemetry))),
         "backup": (every, "") if config.backup.enabled else switch(False),
     }
     if failed:

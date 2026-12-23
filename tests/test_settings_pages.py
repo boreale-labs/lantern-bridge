@@ -47,6 +47,7 @@ def test_every_text_of_the_settings_has_its_french() -> None:
     texts |= set(re.findall(r'Refused\(\s*"[a-z_]+", "([^"]+)"', source))
     texts |= set(re.findall(r'^[A-Z_]+ = "([^"]+)"', source, re.MULTILINE))
     texts |= set(re.findall(r'\bt\("([^"]+)"', source))
+    texts |= {text for _, who, risk, _ in settings.LEVELS for text in (who, risk)}
     assert len(texts) > 120 and sorted(texts - set(FR)) == []
 
 
@@ -113,6 +114,13 @@ def test_the_search_answers_without_script_and_only_offers_what_the_role_may_ope
         ("app-backups", {"app_backup_size_mib": "60", "app_backup_device_mib": "32"}, "app_backup_device_mib", "60"),
         ("app-backups", {"app_backup_account_mib": "100"}, "app_backup_account_mib", "Write 128 at least"),
         ("telemetry", {"telemetry": "on"}, "telemetry_sections", "Choose at least one of them"),
+        ("rankings", {"telemetry_rankings": "on"}, "telemetry_rankings_kinds", "Choose at least one ranking"),
+        (
+            "rankings",
+            {"telemetry_rankings_accounts": "other", "telemetry_rankings_other": "0"},
+            "telemetry_rankings_accounts",
+            "Write a whole number from 1 to 1000.",
+        ),
         ("backup", {"enabled": "on", "hour": "30"}, "hour", "Write a whole number from 0 to 23."),
     ],
 )
@@ -189,6 +197,7 @@ def test_the_last_change_is_said_in_the_words_of_the_pages(tmp_path: Path) -> No
 
 def test_what_changed_reads_as_words() -> None:
     lines = ["public: false -> true", "name", "sources.shop added", "sources.old removed", "future: 1 -> 2"]
+    lines.append("telemetry.rankings_without: [] -> [0100AAAA00000000]")
     said = settings.readable(lines, _plain)
     assert [(x.label, x.was, x.now, x.note, x.code) for x in said] == [
         ("Access: Open library", "off", "on", "", False),
@@ -196,6 +205,7 @@ def test_what_changed_reads_as_words() -> None:
         ("Source added: shop", "", "", "", False),
         ("Source removed: old", "", "", "", False),
         ("future", "1", "2", "", True),
+        ("Games removed from the rankings", "[]", "[0100AAAA00000000]", "", False),
     ]
 
 

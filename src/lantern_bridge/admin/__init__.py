@@ -65,6 +65,7 @@ from lantern_bridge import (
     fleet,
     health,
     play_time,
+    rankings,
     releases,
     reminders,
     selfcheck,
@@ -101,6 +102,7 @@ from lantern_bridge.config import (
     check,
     kind_of,
     load,
+    parse_telemetry,
     parse_text,
     save,
 )
@@ -207,6 +209,8 @@ _DONE = {
     "app_backup_rights": "Right given. The devices already paired have to pair again to get it.",
     "app_backups_erased": "The app backups of this account were erased.",
     "telemetry_erased": "What the consoles sent was erased.",
+    "ranking_removed": "Removed: no list shows this game any more.",
+    "ranking_restored": "Put back: the lists may show this game again.",
     "message_rights": "Right given. The devices already paired have to pair again to get it.",
     "associated": "Associated: the file joins the library once it is hashed.",
     "dissociated": "Removed: the file goes back to the ignored files at the next read of its source.",
@@ -2745,6 +2749,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
             error=error or broken,
         )
 
+    def ranked_accounts() -> int | None:
+        """How many accounts agreed to be counted in the rankings; None while nobody is asked."""
+        records = admin.lantern.telemetry
+        if records is None or rankings.USE not in records.settings.uses:
+            return None
+        return rankings.agreed(records)
+
     def topic_page(
         request: Request,
         session: Session | None,
@@ -2778,6 +2789,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "history_spans": console_history.MONTHS,
                 "histories_kept": (len(kept), sum(kept)),
             }
+        elif key == "rankings":
+            extra = {"levels": settings.LEVELS, "ranked": ranked_accounts()}
         elif key == "atlas":
             extra = {"atlas_info": admin.runtime.atlas, "images_info": admin.runtime.atlas_images}
         elif key == "integrations":
@@ -4743,6 +4756,73 @@ def mount(app: FastAPI, admin: Admin) -> None:
             weeks=weeks,
             week=timedelta(days=6),
         )
+
+    def rankings_page(
+        request: Request, session: Session, status: int = 200, error: str | None = None, done: str | None = None
+    ) -> Response:
+        plan, records = admin.config.telemetry, admin.lantern.telemetry
+        on = records is not None and plan.enabled
+        today = datetime.now(UTC).date()
+        shelf = telemetry.Shelf(admin.runtime.projection)
+        found = (
+            rankings.board(records, admin.lantern.rankings(), today)
+            if records is not None and on and rankings.given(plan)
+            else None
+        )
+        catalog = admin.runtime.browser.catalog()
+        ranked = {title_id for one in found.lists for title_id in one.games} if found is not None else set()
+        return admin.page(
+            request,
+            "statistics_rankings.html",
+            session,
+            status=status,
+            active="statistics",
+            tab="rankings",
+            on=on,
+            view=fleet.View(today, today),
+            plan=plan,
+            board=found,
+            titles=catalog.titles,
+            icons=icons_of(ranked),
+            title=shelf.title,
+            message=admin.tr(request)(done) if done else None,
+            error=error,
+        )
+
+    @router.get("/statistics/rankings")
+    async def statistics_rankings(request: Request) -> Response:
+        """The rankings as the accounts get them, and the games none shows."""
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        return rankings_page(request, session, done=_DONE.get(request.query_params.get("m", "")))
+
+    @router.post("/statistics/rankings/{what}")
+    async def statistics_rankings_change(what: str, request: Request) -> Response:
+        """Takes a game out of every list, or puts it back."""
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        title_id = fields.get("game", "").upper()
+        if what not in ("remove", "restore") or not title_id:
+            return Response("No such page.", 404, headers=_HEADERS)
+        try:
+            config = admin.file()
+            without = [t for t in config.telemetry.rankings_without if t != title_id]
+            config.telemetry = parse_telemetry(
+                {
+                    **config.telemetry.table(),
+                    "rankings_without": [*without, title_id] if what == "remove" else without,
+                }
+            )
+            done = admin.write(config)
+        except ConfigError as error:
+            return rankings_page(request, session, 400, str(error))
+        except OSError as error:
+            return rankings_page(request, session, 500, f"{error.strerror or error}")
+        admin.audit(session, done, "saved")
+        await admin.apply()
+        return redirect(f"/statistics/rankings?m=ranking_{what}d", request)
 
     @router.get("/statistics/messages")
     async def statistics_messages(request: Request) -> Response:

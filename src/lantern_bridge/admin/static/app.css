@@ -630,6 +630,22 @@ form[role=search]{max-width:46rem}form[role=search] .grow{flex:1 1 14rem}
 .share progress::-moz-progress-bar{background:var(--band-same);border-radius:0 4px 4px 0}
 td.late,td.late a{color:var(--warn);font-weight:600}.things td:first-child{overflow-wrap:anywhere;min-width:9rem}.things .held{width:26%;min-width:6rem}.things progress{height:.55rem;display:block}
 @media (max-width:40rem){.things .held{display:none}}
+/* The rankings: the lists side by side, and the number of accounts in the settings. */
+div.ranked{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));gap:0 1rem;align-items:start}
+.ranked ol,.ranked ul{list-style:none;margin:0;padding:0}
+.ranked li{display:flex;align-items:center;gap:.75rem;min-height:56px;padding:.45rem 0;border-top:1px solid var(--line)}
+.ranked li:first-child{border-top:0}
+.ranked .place{flex:none;width:1.6rem;text-align:right;font:600 1rem var(--mono);color:var(--mist)}
+.ranked .cover{width:2.1rem;border-radius:7px}.ranked .cover span{font-size:.75rem}
+.ranked .name{flex:1;min-width:0;overflow-wrap:anywhere}.ranked .name a{display:inline-flex;align-items:center;min-height:44px}
+.ranked form{flex:none;margin:0}
+#removed ul{max-width:40rem}
+.levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:.6rem;margin:.6rem 0 1rem}
+.level{display:flex;align-items:flex-start;gap:.7rem;min-height:44px;padding:.75rem .9rem;border:1px solid var(--line);border-radius:12px;color:var(--mist);cursor:pointer}
+.level strong{color:var(--snow)}.level small{display:block;margin-top:.2rem;font-size:.88rem;line-height:1.4}
+.level:hover{border-color:var(--mist)}.level:has(:checked){border-color:var(--aurora)}.level.wait:has(:checked){border-color:var(--warn)}
+.level input[type=radio]{flex:none;width:1.2rem;height:1.2rem;min-height:0;margin:.15rem 0 0;accent-color:var(--aurora)}
+div.level{flex-wrap:wrap}.level>label{flex:1 1 9rem;min-width:0;display:flex;gap:.7rem;cursor:pointer}.level span{min-width:0;overflow-wrap:anywhere}.level input[type=number]{flex:none;width:6rem}
 .badge{white-space:nowrap}
 @media (forced-colors:active){.plot rect,.split rect,.legend .swatch,.gap{forced-color-adjust:none}}
 
@@ -866,7 +882,7 @@ input[type=file]{padding-block:.4rem}input::file-selector-button{margin-inline-e
 .depends{margin-inline-start:.1rem;padding-inline-start:1.1rem;border-inline-start:2px solid var(--line)}.depends>.now:first-child{margin-top:.2rem}
 .setting.toggle:has(>input:not(:checked))+.depends:not(:has(:target,[aria-invalid])),.setting.toggle:has(>input:not(:checked))+.now+.depends:not(:has(:target,[aria-invalid])){display:none}
 fieldset.setting{display:block;border:0;border-top:1px solid var(--line);margin:0;padding:.85rem 0;min-width:0}fieldset.setting legend{float:left;width:100%;padding:0;margin-bottom:.4rem}fieldset.setting legend+*{clear:both}
-.ticks-of .ticks{grid-template-columns:repeat(auto-fill,minmax(min(100%,7.5rem),1fr));margin-bottom:.4rem}.ticks-of label.check{min-height:44px}
+.ticks-of .ticks{grid-template-columns:repeat(auto-fill,minmax(min(100%,7.5rem),1fr));margin-bottom:.4rem}.ticks-of label.check{min-height:44px}#f-telemetry_rankings_kinds .ticks{grid-template-columns:repeat(auto-fill,minmax(min(100%,9.5rem),1fr))}
 input[role=switch]{appearance:none;position:relative;width:3rem;height:1.75rem;min-height:0;margin:.5rem 0;padding:0;border:2px solid var(--dusk);border-radius:999px;background:none;cursor:pointer}
 input[role=switch]::before{content:"";position:absolute;top:50%;left:.25rem;width:1rem;height:1rem;border-radius:50%;background:var(--dusk);transform:translateY(-50%)}
 input[role=switch]:checked{border-color:var(--aurora);background:var(--aurora)}input[role=switch]:checked::before{left:calc(100% - 1.25rem);background:var(--abyss)}

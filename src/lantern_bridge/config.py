@@ -12,7 +12,7 @@ import os
 import re
 import tomllib
 from copy import deepcopy
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -319,6 +319,9 @@ APP_BACKUP_LIMITS = {
 TELEMETRY_SECTIONS = ("system", "apps", "homebrew", "play")
 #: How long a console's history may be kept, in days; 0 keeps it without an end.
 HISTORY_DAYS = (90, 730)
+#: The rankings of games (rankings.py), and how many accounts a game may be asked to have before it is in one.
+RANKINGS = ("most-played", "rising", "most-installed")
+RANKING_ACCOUNTS = (1, 1000)
 
 
 @dataclass(slots=True)
@@ -331,6 +334,10 @@ class TelemetryPlan:
     messages: bool = True  # whether a message may go to the consoles chosen by what they share (see targeting.py)
     history: bool = True  # whether a person may also have what changed on their console kept; false erases it
     history_days: int = 365  # how long; 0: without an end, and then `days` does not erase that console either
+    rankings: bool = True  # whether the games of those who agree make lists that every account sees; false erases them
+    rankings_accounts: int = 10  # how many accounts a game needs to be in one; a lower number is agreed to again
+    rankings_kinds: tuple[str, ...] = RANKINGS  # the lists given
+    rankings_without: tuple[str, ...] = ()  # the title ids that no list shows
     # Everything this version does not know, kept to be written back.
     extra: dict[str, Any] = field(default_factory=dict, repr=False)
 
@@ -343,6 +350,10 @@ class TelemetryPlan:
             "messages": self.messages,
             "history": self.history,
             "history_days": self.history_days,
+            "rankings": self.rankings,
+            "rankings_accounts": self.rankings_accounts,
+            "rankings_kinds": list(self.rankings_kinds),
+            "rankings_without": list(self.rankings_without),
         }
 
 
@@ -454,10 +465,32 @@ def parse_telemetry(raw: object) -> TelemetryPlan:
     kept, (least, most) = raw.get("history_days", TelemetryPlan().history_days), HISTORY_DAYS
     if isinstance(kept, bool) or not isinstance(kept, int) or not (kept == 0 or least <= kept <= most):
         raise ConfigError(f"`telemetry.history_days` must be a number from {least} to {most}, or 0 for no end")
-    known = ("enabled", "sections", "days", "messages", "history", "history_days")
+    rankings = raw.get("rankings", True)
+    if not isinstance(rankings, bool):
+        raise ConfigError("`telemetry.rankings` must be true or false")
+    accounts, (fewest, top) = raw.get("rankings_accounts", TelemetryPlan().rankings_accounts), RANKING_ACCOUNTS
+    if isinstance(accounts, bool) or not isinstance(accounts, int) or not fewest <= accounts <= top:
+        raise ConfigError(f"`telemetry.rankings_accounts` must be a number from {fewest} to {top}")
+    kinds = raw.get("rankings_kinds", list(RANKINGS))
+    if not isinstance(kinds, list) or not kinds or any(k not in RANKINGS for k in kinds):
+        raise ConfigError(f"`telemetry.rankings_kinds` must list one or more of {', '.join(RANKINGS)}")
+    without = raw.get("rankings_without", [])
+    if not isinstance(without, list) or not all(isinstance(t, str) and _TITLE_ID.fullmatch(t) for t in without):
+        raise ConfigError("`telemetry.rankings_without` must list title ids, of 16 hexadecimal digits")
+    known = {f.name for f in fields(TelemetryPlan)} - {"extra"}
     extra = {k: v for k, v in raw.items() if k not in known}
     return TelemetryPlan(
-        enabled, tuple(s for s in TELEMETRY_SECTIONS if s in sections), days, messages, history, kept, extra=extra
+        enabled,
+        tuple(s for s in TELEMETRY_SECTIONS if s in sections),
+        days,
+        messages,
+        history,
+        kept,
+        rankings,
+        accounts,
+        tuple(k for k in RANKINGS if k in kinds),
+        tuple(dict.fromkeys(t.upper() for t in without)),
+        extra=extra,
     )
 
 
@@ -783,6 +816,7 @@ def parse_mqtt(raw: object) -> Mqtt | None:
     return Mqtt(host.strip(), port, user, env, prefix, tls, {k: v for k, v in raw.items() if k not in own})
 
 
+_TITLE_ID = re.compile(r"^[0-9A-Fa-f]{16}$")
 _HEADER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,63}$")
 _CLAIM = re.compile(r"^[A-Za-z0-9_:./-]{1,64}$")
 _ENV = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")

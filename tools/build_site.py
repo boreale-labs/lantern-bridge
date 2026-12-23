@@ -200,7 +200,7 @@ def home_values(language: str, catalog: dict, root: str) -> dict:
             f'<a class="button" href="start/">{catalog["nav_start"]}</a><small>{catalog["home_status"]}</small></div>\n  </section>'
         ),
         "scene": landscape.scene(
-            site_scene.WIDE, catalog["scene_label"], ground=site_scene.GROUND, phone=site_scene.PHONE
+            site_scene.WIDE, catalog["scene_label"], ground=site_scene.GROUND, phone=site_scene.PHONE, css="crossing"
         ),
         "facts": landscape.facts([(catalog[f"fact_{k}_t"], catalog[f"fact_{k}_x"]) for k in ("files", "home", "who")]),
         "sources": sources(catalog),
@@ -366,7 +366,7 @@ def page_html(template: str, language: str, catalog: dict, path: str | None, gui
             "title": catalog["title_bridge"],
             "description": html.escape(catalog["description_bridge"], quote=True),
             "og_locale": OG_LOCALES[language],
-            "social": f"social/{language}.jpg",
+            "share_image": BRIDGE.share_image(language, catalog["title_bridge"]),
             "theme": landscape.theme(),
             "indexing": BRIDGE.indexing(language, path or "", path is None),
             "structured": "",

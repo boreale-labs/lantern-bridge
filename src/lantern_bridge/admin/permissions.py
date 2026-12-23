@@ -31,6 +31,8 @@ _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
         (r"/admin/telemetry/erase", "admin", False),
         # An admin's, as the messages are: what was seen of them
         (r"/admin/statistics/messages", "admin", False),
+        # An admin's: which games no ranking shows, a setting
+        (r"/admin/statistics/rankings/.+", "admin", False),
         # A manager's: who may use the bridge, and the consoles that do.
         (
             r"/admin/(accounts|pair|pairings|devices|invitations|events|app-backups|news|telemetry|statistics)(/.*)?",
