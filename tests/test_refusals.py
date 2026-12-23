@@ -29,6 +29,11 @@ def test_without_a_session_the_page_stands_alone_and_asks_for_no_file(tmp_path: 
         assert "app.css" not in page.text and "default-src 'none'" in page.headers["content-security-policy"]
 
 
+def test_a_browser_finds_the_icon_it_asks_for_by_itself(tmp_path: Path) -> None:
+    icon = _client(tmp_path, host="203.0.113.7").get("/favicon.ico")
+    assert icon.status_code == 200 and icon.headers["content-type"] == "image/svg+xml" and b"<svg" in icon.content
+
+
 def test_a_script_and_the_protocol_keep_their_plain_answers(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path, sources=True))
     assert "<html" not in client.get("/admin/nowhere", headers={"accept": "*/*"}).text

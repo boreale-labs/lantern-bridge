@@ -967,7 +967,7 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
     const own = await context.newPage();
     const errors = [];
     own.on("pageerror", (error) => errors.push(String(error)));
-    own.on("console", (line) => line.type() === "error" && errors.push(line.text()));
+    own.on("console", (line) => line.type() === "error" && errors.push(`${line.text()} ${line.location().url}`));
     try {
       await own.goto(`${origin}/account/first#${code}`);
       assert.equal(await own.inputValue("input[name=code]"), code, "the code of the link is in the form");

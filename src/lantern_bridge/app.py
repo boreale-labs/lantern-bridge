@@ -12,6 +12,7 @@ import logging
 from collections.abc import Collection, Sequence
 from datetime import date
 from functools import partial
+from importlib import resources
 from pathlib import Path
 from typing import Any
 
@@ -293,6 +294,13 @@ def _build(
         if "text/html" not in request.headers.get("accept", ""):
             raise HTTPException(404)
         return pages.home(request, health.overall(health.run(runtime)))
+
+    icon = (resources.files("lantern_bridge.admin") / "static" / "bridge.svg").read_bytes()
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    async def favicon() -> Response:
+        """What a browser asks for by itself, most of all for the two public pages, which name no file."""
+        return Response(icon, media_type="image/svg+xml", headers={"Cache-Control": "max-age=86400"})
 
     @app.get("/pair", include_in_schema=False)
     async def pair(request: Request) -> Response:
