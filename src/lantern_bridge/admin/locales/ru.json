@@ -1617,7 +1617,7 @@
  "Game requests are off.": "Заявки на игры отключены.",
  "Your answer: {text}": "Ваш ответ: {text}",
  "Already in the library.": "Уже в библиотеке.",
- "Comes out on {day}, according to Atlas.": "По данным Atlas, выходит {day}.",
+ "Comes out on {day}, according to Atlas.": "Дата выхода по данным Atlas: {day}",
  "Above the age limit of {names}: it will stay hidden from them.": "Выше возрастного ограничения ({names}): игра останется скрытой.",
  "Decline {game}": "Отклонить: {game}",
  "Mark {game} as added": "Отметить как добавленную: {game}",

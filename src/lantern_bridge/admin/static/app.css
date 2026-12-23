@@ -1006,7 +1006,7 @@ input[role=switch]:disabled,.setting :disabled{cursor:not-allowed;opacity:.65}
 @media (max-width:59.99rem){.columns{columns:1}}
 @media (max-width:40rem){
   .crumb a{min-height:44px}.setting.toggle>label{display:flex;align-items:center;min-height:44px}.signedin button.small{min-height:44px}
-  .topics li{padding-inline:.9rem .7rem;gap:.1rem .75rem}.topics .how{max-width:100%;text-align:left}table.signedin .under{display:block}table.list.signedin tr>td.lead{flex:1 1 9rem}table.list.signedin td.deed{flex:none}
+  .topics li{padding-inline:.9rem .7rem;gap:.1rem .75rem}.topics .how{max-width:100%;text-align:left}table.signedin .under{display:block}table.list:is(.signedin,.wished) tr>td.lead{flex:1 1 9rem}table.list:is(.signedin,.wished) td.deed{flex:none}
   .setting>input:not([type=checkbox]){width:6.5rem}.setting.wide>input:not([type=checkbox]){width:100%}.setting>select{max-width:min(100%,11rem)}.setting{column-gap:.9rem}
   .depends{padding-inline-start:.8rem}.savebar button{flex:1 1 7rem}.savebar .button{flex:0 1 auto}.savebar [data-dirty-note]{flex-basis:100%}
   .people summary{padding-inline:.9rem}.people details>:not(summary){margin-inline:.9rem}
