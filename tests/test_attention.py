@@ -109,7 +109,7 @@ def test_the_overview_blocks_come_alone_to_follow_the_server(tmp_path: Path) -> 
     todo = client.get("/admin/?fragment=todo").text
     assert "A source does not answer" in todo and "<html" not in todo
     sources = client.get("/admin/?fragment=sources").text
-    assert "gone" in sources and "<html" not in sources and "<table>" in sources
+    assert "gone" in sources and "<html" not in sources and "<table" in sources
     assert "<html" in client.get("/admin/?fragment=nothing").text  # an unknown block is the whole page
 
 
@@ -117,4 +117,4 @@ def test_the_observer_may_follow_the_blocks_too(tmp_path: Path) -> None:
     boss, eye = _with_observer(tmp_path)
     _runtime(boss).cycle(batch=1)
     reply = eye.get("/admin/?fragment=sources")
-    assert reply.status_code == 200 and "<table>" in reply.text and "Rehash" in reply.text
+    assert reply.status_code == 200 and "<table" in reply.text and "Rehash" in reply.text

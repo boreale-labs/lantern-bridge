@@ -65,8 +65,8 @@
   <p><label class="check"><input type="checkbox" name="telemetry_messages"{% if file.telemetry.messages %} checked{% endif %}> {{ _("You may choose by it whom to write to, once each person agreed to that too: every such message says so") }}</label></p>
   <p><label class="check"><input type="checkbox" name="telemetry_history"{% if file.telemetry.history %} checked{% endif %}> {{ _("People may also have the history of their console kept: what changed, by day, and the time played by week") }}</label></p>
   <p><label>{{ _("How long a history is kept") }} <select name="telemetry_history_days">
-    {% for days, months in history_spans.items() %}<option value="{{ days }}"{% if days == file.telemetry.history_days %} selected{% endif %}>{{ _("{count} months", count=months) }}</option>
-    {% endfor %}{% if file.telemetry.history_days and file.telemetry.history_days not in history_spans %}<option value="{{ file.telemetry.history_days }}" selected>{{ _("{count} days", count=file.telemetry.history_days) }}</option>
+    {% for days, months in history_spans.items() %}<option value="{{ days }}"{% if days == file.telemetry.history_days %} selected{% endif %}>{{ _n("{count} month", "{count} months", months) }}</option>
+    {% endfor %}{% if file.telemetry.history_days and file.telemetry.history_days not in history_spans %}<option value="{{ file.telemetry.history_days }}" selected>{{ _n("{count} day", "{count} days", file.telemetry.history_days) }}</option>
     {% endif %}<option value="0"{% if file.telemetry.history_days == 0 %} selected{% endif %}>{{ _("Without an end") }}</option>
   </select></label></p>
   <p class="dim small">{{ _("Made shorter, what is older is erased at once; turned off, or with telemetry off, every history is. Made longer, the old duration stays for each person until they agree to the new one. Without an end, a console without news is not erased either: it stays until its owner stops it.") }}</p>
@@ -76,8 +76,8 @@
   <p><label class="check"><input type="checkbox" name="atlas"{% if file.atlas %} checked{% endif %}> {{ _("Atlas: fill in genres, developer, publisher, release date, players and tags (the bridge fetches one public file once a day)") }}</label></p>
   <p><label class="check"><input type="checkbox" name="atlas_images"{% if file.atlas_images %} checked{% endif %}> {{ _("Atlas images: take the covers and artworks Atlas names from IGDB once, and serve them from this bridge (no console or phone ever calls IGDB)") }}</label></p>
   <p><label>{{ _("Atlas images: size of the folder, at most (MiB)") }} <input name="atlas_images_mib" type="number" min="16" max="10240" value="{{ file.atlas_images_mib }}"></label></p>
-  {% if images_info is not none %}<p class="dim small">{{ images_info | length }} {{ _("images") }} · {{ (images_info.total / 1048576) | round(1) }} MiB</p>{% endif %}
-  {% if atlas_info is not none %}<p class="dim small">{% if atlas_info.fetched %}{{ atlas_info | length }} {{ _("games") }} · {{ _("fetched") }} {{ atlas_info.fetched | when }}{% else %}{{ _("Not fetched yet.") }}{% endif %}{% if atlas_info.error %} · {{ _("last attempt failed") }}: {{ atlas_info.error }}{% endif %}</p>{% endif %}
+  {% if images_info is not none %}<p class="dim small">{{ _n("{count} image", "{count} images", images_info | length) }} · {{ images_info.total | size }}</p>{% endif %}
+  {% if atlas_info is not none %}<p class="dim small">{% if atlas_info.fetched %}{{ _n("{count} game", "{count} games", atlas_info | length) }} · {{ _("fetched") }} {{ atlas_info.fetched | when }}{% else %}{{ _("Not fetched yet.") }}{% endif %}{% if atlas_info.error %} · {{ _("last attempt failed") }}: {{ atlas_info.error }}{% endif %}</p>{% endif %}
   <p><label class="check"><input type="checkbox" name="metrics"{% if file.metrics %} checked{% endif %}> {{ _("Metrics: answer /metrics (Prometheus format) to the local network") }}</label></p>
   <p><label class="check"><input type="checkbox" name="announce"{% if file.announce %} checked{% endif %}> {{ _("Announce on the local network: consoles and phones find this bridge without typing its address (its name and uid only)") }}</label></p>
   <p><label class="check"><input type="checkbox" name="update_check"{% if file.update_check %} checked{% endif %}> {{ _("Updates: read GitHub's latest release once a day and say here when it is newer (nothing is downloaded)") }}</label></p>
@@ -166,7 +166,7 @@
     <label>{{ _("Archives to keep") }} <input type="number" name="keep" min="1" max="365" value="{{ file.backup.keep }}"></label>
   </div>
   <p><label>{{ _("Folder (empty: backups next to the settings)") }} <input type="text" name="directory" value="{{ file.backup.directory or '' }}" autocomplete="off"></label></p>
-  {% if backups is not none %}<p class="dim small" role="status">{% set last = backups.last() %}{% if last %}{{ _("Last backup:") }} {{ last | when }} · {{ backups.count() }} {{ _("archives kept") }}{% else %}{{ _("No backup made yet.") }}{% endif %}{% if backups.error %} · {{ _("The last attempt failed:") }} {{ backups.error }}{% endif %}</p>{% endif %}
+  {% if backups is not none %}<p class="dim small" role="status">{% set last = backups.last() %}{% if last %}{{ _("Last backup:") }} {{ last | when }} · {{ _n("{count} archive kept", "{count} archives kept", backups.count()) }}{% else %}{{ _("No backup made yet.") }}{% endif %}{% if backups.error %} · {{ _("The last attempt failed:") }} {{ backups.error }}{% endif %}</p>{% endif %}
   <button>{{ _("Save the schedule") }}</button>
 </form>
 

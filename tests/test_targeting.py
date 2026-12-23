@@ -387,8 +387,8 @@ def test_a_sending_is_one_line_of_the_messages_sent(tmp_path: Path) -> None:
     (of,) = re.findall(r"/admin/messages/sent\?of=([^#&]+)#whole", (sent := boss.get("/admin/messages/sent").text))
     assert "to consoles chosen" in sent and "1 of 1" in sent and "A word to mia" not in sent
     for name in ("lea", "tom"):
-        assert f"<strong>{name}</strong>" in sent
-    assert "<strong>mia</strong>" not in sent
+        assert f'/messages/with/{name}">{name}</a>' in sent
+    assert '/messages/with/mia">mia</a>' not in sent
     assert boss.get("/admin/messages/sent", params={"of": of}).status_code == 200
 
 
@@ -398,7 +398,7 @@ def test_who_did_not_agree_to_be_seen_is_counted_and_never_named(tmp_path: Path)
     assert _send(people["tom"], uses=["messages"], system=_firmware("22.1.0")).status_code < 300
     assert _post(boss, WHERE, WHERE, **_form(_drawn(boss))).status_code == 303
     sent = boss.get("/admin/messages/sent").text
-    assert "<strong>lea</strong>" in sent and "<strong>tom</strong>" not in sent
+    assert '/messages/with/lea">lea</a>' in sent and '/messages/with/tom">tom</a>' not in sent
     assert "Chosen but not named: 1." in sent
     assert "Chosen by what it shares" in boss.get("/admin/messages/with/lea").text
     assert "Chosen by what it shares" not in boss.get("/admin/messages/with/tom").text

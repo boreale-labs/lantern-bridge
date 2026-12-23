@@ -250,7 +250,7 @@ def test_an_invitation_is_created_listed_and_revoked(tmp_path: Path) -> None:
     )
     assert made.status_code == 200 and "Invitation created for" in made.text
     listed = client.get("/admin/invitations")
-    assert "tablet" in listed.text and "0 / 2" in listed.text
+    assert "tablet" in listed.text and "0 of 2" in listed.text
     invitation_id = re.search(r"/admin/invitations/([^/]+)/revoke", listed.text)
     assert invitation_id
     client.post(f"/admin/invitations/{invitation_id.group(1)}/revoke", data={"csrf": csrf})

@@ -119,7 +119,7 @@ def test_the_library_says_an_update_exists_and_the_pages_show_it(tmp_path: Path)
     title = runtime.browser.catalog().titles[BARE]
     assert title.update_exists and title.known is not None and title.known.version == 65536
     page = client.get(f"/admin/library/{BARE}").text
-    assert "Newest version known" in page and "v65536" in page and "2021-01-01" in page
+    assert "Newest version known" in page and "update 1" in page and "2021-01-01" in page
     assert "update out" in client.get("/admin/library").text
     assert any(
         "Newer versions exist" in i.text

@@ -193,6 +193,8 @@ Open `http://<host>:8080/admin/`. The first time, the server writes a one-time *
 
 The pages wear Boréale's night, in the fifteen languages of Boréale (the browser's language, or the one chosen under your name in the menu: English, French and Canadian French, German, Spanish and Latin American Spanish, Italian, Dutch, Portuguese and Brazilian Portuguese, Russian, Japanese, Korean, Simplified and Traditional Chinese; a text a language lacks falls back to its base, then to English), with the fonts served from the bridge. The theme is automatic (it follows the browser's own light or dark preference, and when that changes), with a light and a dark choice one click away under your name in the menu (a choice of that browser, kept in a cookie). Both keep to WCAG AA contrast.
 
+**Reading a list.** Accounts, consoles, messages, the activity and the library are the same list everywhere: a search box (*/* goes to it) that answers while you type and keeps what you asked in the address, so a list can be bookmarked or sent; columns that sort; pages of 25; and, when nothing matches, a way back to everything. On a phone a row is a few lines that open wherever they are touched. Moments are written in the time of whoever reads (*5 minutes ago*, *yesterday, 21:04*, then the date and the time), sizes, versions and rights in words. Without script the search has its button, and the moments say the server's zone.
+
 **Finding one's way.** The menu at the side has a few entries in four groups: *Content* (library, homebrew, sources), *People* (accounts, consoles, messages), *Monitoring* (activity, statistics) and *Bridge* (settings, health and logs), and shows only what the role may open. Pages about the same thing are tabs of one entry: the pairings and the invitations are with the accounts, the tasks with the sources, the journal with the activity, the operators and the sessions with the settings, the logs with the health. On a phone, a bar at the bottom keeps the four everyday pages under the thumb and *Menu* opens all of them. *Ctrl K* (or *Search*) goes to any page, tabs included, and to any title of the library. The addresses of the pages have not changed. The menu, the tabs and the box under your name work without script and with the keyboard alone (*Escape* closes them).
 
 The pages answer the local network only (private and loopback addresses). Three settings in `config.toml` fit them to a proxy or a stricter network:
@@ -447,18 +449,18 @@ icon = "logo.png"                                     # a relative path is read 
 - A logo that cannot be used is left out of the handshake, with a line in the log and the reason on the page; the library is served all the same.
 - A name and a logo prove nothing: a device still compares the fingerprint when it pairs.
 
-**Accounts and rights.** An account is what the devices paired with it act as: none of them goes beyond it. A form sets its rights as a preset, or scope by scope:
+**Accounts and rights.** An account is what the devices paired with it act as: none of them goes beyond it. A form sets its rights as a preset, or right by right:
 
-| Preset | Scopes |
+| Preset | Rights |
 |---|---|
 | Full | library, saves, cheats, requests, sync, account, messages, app_backups |
 | Child | the same without cheats, and an age limit (12 when the field is left empty) |
 | Guest | the library only |
-| Custom | the scopes ticked, `cheats.write` and `admin` only for an administrator |
+| Custom | the rights ticked; writing cheats and administration from an app (`cheats.write`, `admin`) only for an administrator |
 
 The age limit is a rating cap for the whole account, applied at once to its devices already paired (where a device has a cap of its own, the stricter holds); *Hide what has no rating* hides the unrated. Changing the rights cuts the devices' scopes back with it. *Freeze* keeps the devices paired and answers them as a frozen account until you thaw it. *Delete* removes the account with its devices, invitations, save backups, app backups, requests, sync data and messages, and its AeroFoil login. A manager may do all this, but neither give nor change a scope it may not give: an account holding `admin` or `cheats.write` is for an administrator. When a pairing is approved, or an invitation made, for an account that does not exist yet, the form's preset makes it; an account that exists keeps its own rights.
 
-**Consoles.** *Devices* lists the consoles paired with the bridge, and each has a page: its account, its scopes, the age limit in force (the stricter of its own and its account's), when it paired and was last used, the short fingerprint of its key, the address and the program it last called from, and how much it asked for and was sent. From there you can give it a name of your own, take rights away (untick a scope, or give it an age limit of its own: it never gains more than it was paired with), suspend it, or revoke it. A suspended console stays paired and is answered as a frozen account until you lift the suspension, which a revocation does not allow (it has to pair again). When a pairing waits for approval, its code and the fingerprint of the console's key are shown to compare with the ones the console displays.
+**Consoles.** *Devices* lists the consoles paired with the bridge, and each has a page: its account, its rights, the age limit in force (the stricter of its own and its account's), when it paired and was last used, the short fingerprint of its key, the address and the program it last called from, and how much it asked for and was sent. From there you can give it a name of your own, take rights away (untick a right, or give it an age limit of its own: it never gains more than it was paired with), suspend it, or revoke it. A suspended console stays paired and is answered as a frozen account until you lift the suspension, which a revocation does not allow (it has to pair again). When a pairing waits for approval, its code and the fingerprint of the console's key are shown to compare with the ones the console displays.
 
 ### 🐳 In a container
 

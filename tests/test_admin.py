@@ -203,8 +203,8 @@ def test_a_pairing_can_be_refused_and_a_device_revoked(tmp_path: Path) -> None:
         user = store.user("family") or store.create_user("family", ("library",))
         store.issue(user.name, "Phone", ("library",))
     devices = client.get("/admin/devices")
-    revoke = re.search(r'action="/admin/devices/([^"]+)/revoke"', devices.text)
-    assert revoke
+    revoke = re.search(r'href="/admin/devices/([^"]+)"', devices.text)
+    assert revoke and f'action="/admin/devices/{revoke[1]}/revoke"' in client.get(f"/admin/devices/{revoke[1]}").text
     assert client.post(f"/admin/devices/{revoke.group(1)}/revoke", data={"csrf": token}).status_code == 303
     assert "Phone" not in client.get("/admin/devices").text
 

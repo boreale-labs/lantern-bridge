@@ -83,7 +83,7 @@ def test_the_qr_code_leads_to_a_page_that_approves_the_device(tmp_path: Path) ->
     page = _open(client, asked)
     assert page.status_code == 200 and "Kitchen &lt;b&gt;Switch" in page.text
     assert asked["code"] in page.text and SHORT in page.text  # both to compare with the device (L-5.3-2)
-    assert "Wants: library" in page.text
+    assert "Asks for: Library" in page.text
     assert _collect(client, asked) == 202  # opening the page approved nothing (L-5.2-11)
     action, fields = _form(page.text)
     done = client.post(action, data={**fields, "decision": "approve"}, follow_redirects=True)

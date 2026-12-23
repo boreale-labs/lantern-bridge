@@ -40,7 +40,7 @@ def test_a_console_has_a_page_with_what_the_bridge_knows_of_it(tmp_path: Path) -
     assert f'href="/admin/devices/{device.id}"' in listing and "Living room" in listing
     page = client.get(f"/admin/devices/{device.id}")
     assert page.status_code == 200
-    for shown in ("Living room", "lea", "library, saves, cheats", sig.short_fingerprint(KEY.public)):
+    for shown in ("Living room", "lea", "Library, Saves, Cheats", sig.short_fingerprint(KEY.public)):
         assert shown in page.text, shown
     assert client.get("/admin/devices/d_0000000000000000").status_code == 404
     assert f"/admin/devices/{device.id}" in client.get("/admin/accounts/lea").text  # and from its account's page

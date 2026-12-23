@@ -1,6 +1,6 @@
 {# The period of a page of statistics: `view`, `where` (its path) and `all`, which says what was counted since when. With a filter there is none to choose, unless something is counted over it (`spans`). #}
 {% if not view.rule or spans %}<div class="chips"><span class="dim small">{{ _("Period") }}</span>
-  {% for n in periods %}<a href="{{ where }}{{ view.query(days=n) }}"{% if view.days == n %} aria-current="true"{% endif %}>{{ _("{count} days", count=n) }}</a>{% endfor %}
+  {% for n in periods %}<a href="{{ where }}{{ view.query(days=n) }}"{% if view.days == n %} aria-current="true"{% endif %}>{{ _n("{count} day", "{count} days", n) }}</a>{% endfor %}
   <details{% if not view.days and not view.since %} open{% endif %}><summary>{{ _("Between two dates") }}</summary>
     <form method="get" action="{{ where }}" class="row">
       <label>{{ _("First day") }} <input type="date" name="from" min="{{ oldest }}" max="{{ today }}" value="{{ view.first }}" required></label>
@@ -12,8 +12,8 @@
   {% include "_statistics_since.html" %}
   {% if all.comparable %}<a href="{{ where }}{{ view.query(compare=not view.compare) }}"{% if view.compare %} aria-current="true"{% endif %}>{{ _("Compare with the period before") }}</a>{% endif %}
 </div>
-<p class="muted small">{% include "_statistics_came.html" %} {{ _("From {first} to {last}, both included, by UTC day.", first=view.first, last=view.last) }}
+<p class="muted small">{% include "_statistics_came.html" %} {{ _h("From {first} to {last}, both included, by UTC day.", first=view.first | string | date, last=view.last | string | date) }}
   {% if view.rule and tab == "fleet" %}{{ _("With a filter, only the chart follows the period: the other figures are those of today, and are not compared.") }}
-  {% else %}{% if all.since and all.since > view.first %}{{ _("The counts begin on {day}.", day=all.since) }}{% endif %}
+  {% else %}{% if all.since and all.since > view.first %}{{ _h("The counts begin on {day}.", day=all.since | string | date) }}{% endif %}
   {% if all.since and not all.comparable %}{{ _("There is nothing to compare with: the period before is not counted whole.") }}{% endif %}
-  {% if all.earlier %}{{ _("Compared with {day}.", day=all.earlier) }}{% endif %}{% endif %}</p>{% endif %}
+  {% if all.earlier %}{{ _h("Compared with {day}.", day=all.earlier | string | date) }}{% endif %}{% endif %}</p>{% endif %}

@@ -18,6 +18,6 @@
 {%- elif op == "older" %}: {{ _("more than {span} ago", span=span(c.value)) }}
 {%- elif op == "present" %}: {{ _("present") }}
 {%- else %}: {{ _("absent") }}{% endif %}{% endmacro %}
-{% macro span(value) %}{% if value.endswith("h") %}{{ _("{count} h", count=value[:-1]) }}{% else %}{{ _("{count} days", count=value[:-1]) }}{% endif %}{% endmacro %}
+{% macro span(value) %}{% if value.endswith("h") %}{{ _("{count} h", count=value[:-1]) }}{% else %}{{ _n("{count} day", "{count} days", value[:-1] | int) }}{% endif %}{% endmacro %}
 {% macro part(one) %}{% if one.conditions is defined %}{% for c in one.conditions %}{% if not loop.first %} {{ _("OR") if one.match.value == "any" else _("AND") }} {% endif %}{{ says(c) }}{% endfor %}{% else %}{{ says(one) }}{% endif %}{% endmacro %}
 {% macro rule(r) %}{% for one in r.conditions %}{% if not loop.first %} <span class="dim">{{ _("AND") if r.match.value == "all" else _("OR") }}</span> {% endif %}<span class="pill">{{ part(one) }}</span>{% endfor %}{% endmacro %}

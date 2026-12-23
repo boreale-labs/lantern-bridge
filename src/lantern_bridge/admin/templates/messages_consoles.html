@@ -14,7 +14,7 @@
 <section class="card viewbar" aria-label="{{ _('Filters') }}">
   {% set kept, unknown, error = found.chosen | length, found.unknown, problem %}{% include "_statistics_filters.html" %}
   <div class="chips filters"><span class="dim small">{{ _("Heard within") }}</span>
-    {% for age in ages %}<a href="{{ where }}{{ view.query(age=age) }}"{% if view.age == age %} aria-current="true"{% endif %}>{{ _("{count} days", count=age) if age else _("whatever its age") }}</a>{% endfor %}
+    {% for age in ages %}<a href="{{ where }}{{ view.query(age=age) }}"{% if view.age == age %} aria-current="true"{% endif %}>{{ _n("{count} day", "{count} days", age) if age else _("whatever its age") }}</a>{% endfor %}
   </div>
 </section>
 {% endif %}

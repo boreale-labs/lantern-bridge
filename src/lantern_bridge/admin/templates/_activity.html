@@ -1,26 +1,27 @@
+{% import "_list.html" as lists with context %}
 <section class="cards" data-sample="{{ rates.bytes | round | int }},{{ (rates.requests * 10) | round | int }}" data-seed="{% for s in seconds if s[1] or s[2] %}{{ s[0] }}:{{ s[2] }}:{{ s[1] * 10 }};{% endfor %}">
   <div class="tile"><span class="n">{{ transfers | length }}</span><span class="what">{{ _("transfers in progress") }}</span></div>
   <div class="tile"><span class="n">{{ rates.bytes | size }}/s</span><span class="what">{{ _("sent now") }}</span><svg class="spark" data-spark="0" viewBox="0 0 120 28" preserveAspectRatio="none" aria-hidden="true"><path class="fill"/><path class="line"/></svg></div>
-  <div class="tile"><span class="n">{{ "%.1f"|format(rates.requests) }}</span><span class="what">{{ _("requests a second") }}</span><svg class="spark" data-spark="1" viewBox="0 0 120 28" preserveAspectRatio="none" aria-hidden="true"><path class="fill"/><path class="line"/></svg></div>
-  <div class="tile"><span class="n">{{ totals.sent | size }}</span><span class="what">{{ _("sent since the start") }} · {{ totals.requests }} {{ _("requests") }}{% if totals.errors %} · {{ totals.errors }} {{ _("errors") }}{% endif %}{% if totals.simple %} · <span title="{{ _('Health checks, browsers and scanners: not counted above.') }}">{{ totals.simple }} {{ _("simple requests, apart") }}</span>{% endif %}</span></div>
+  <div class="tile"><span class="n">{{ rates.requests | number(1) }}</span><span class="what">{{ _("requests a second") }}</span><svg class="spark" data-spark="1" viewBox="0 0 120 28" preserveAspectRatio="none" aria-hidden="true"><path class="fill"/><path class="line"/></svg></div>
+  <div class="tile"><span class="n">{{ totals.sent | size }}</span><span class="what">{{ _("sent since the start") }} · {{ _n("{count} request", "{count} requests", totals.requests) }}{% if totals.errors %} · {{ _n("{count} error", "{count} errors", totals.errors) }}{% endif %}{% if totals.simple %} · <span title="{{ _('Health checks, browsers and scanners: not counted above.') }}">{{ _n("{count} simple request, apart", "{count} simple requests, apart", totals.simple) }}</span>{% endif %}</span></div>
 </section>
 
 {% set peak = (day | map(attribute=2) | max) if day else 0 %}
 <h2>{{ _("The last 24 hours") }}</h2>
 <div class="card daychart">
   <svg viewBox="0 0 {{ day | length }} 40" preserveAspectRatio="none" role="img" aria-label="{{ _('The last 24 hours') }}">
-    {% for start, requests, sent in day %}<rect x="{{ loop.index0 }}" width=".8" {% if sent and peak %}{% set h = [0.8, sent / peak * 38] | max %}y="{{ 40 - h }}" height="{{ h }}"{% else %}y="39.4" height=".6" class="none"{% endif %}><title>{{ start | clock }} · {{ sent | size }} · {{ requests }} {{ _("requests") }}</title></rect>{% endfor %}
+    {% for start, requests, sent in day %}<rect x="{{ loop.index0 }}" width=".8" {% if sent and peak %}{% set h = [0.8, sent / peak * 38] | max %}y="{{ 40 - h }}" height="{{ h }}"{% else %}y="39.4" height=".6" class="none"{% endif %}><title data-at="{{ start | iso }}">{{ start | hour | striptags }} · {{ sent | size }} · {{ _n("{count} request", "{count} requests", requests) }}</title></rect>{% endfor %}
   </svg>
   <span class="peak dim small" aria-hidden="true">↑ {{ peak | size }}</span>
-  <p class="dim small axis"><span>{% if day %}{{ day[0][0] | day }} {{ (day[0][0] | clock)[:5] }}{% endif %}</span><span>{% if day %}{{ (day[-1][0] | clock)[:5] }}{% endif %}</span></p>
+  <p class="dim small axis"><span>{% if day %}{{ day[0][0] | day }} {{ day[0][0] | hour }}{% endif %}</span><span>{% if day %}{{ day[-1][0] | hour }}{% endif %}</span></p>
 </div>
 
 <h2>{{ _("Transfers in progress") }}</h2>
-<div class="scroll"><table>
+<div class="scroll"><table class="list">
   <thead><tr><th>{{ _("Machine") }}</th><th>{{ _("Request") }}</th><th>{{ _("Range") }}</th><th>{{ _("Sent") }}</th><th>{{ _("Rate") }}</th><th>{{ _("For") }}</th></tr></thead>
   <tbody>
   {% for t in transfers %}
-  <tr><td><span class="beat" aria-hidden="true"></span>{{ t.client }}</td><td><code>{{ t.method }} {{ t.path[-48:] }}</code></td><td>{{ t.range or "–" }}</td><td>{{ t.sent | size }}{% if t.total %}<progress class="mini working" max="{{ t.total }}" value="{{ [t.sent, t.total] | min }}" aria-label="{{ _('Sent') }}"></progress>{% endif %}</td><td>{{ t.rate | size }}/s{% if t.total and t.rate and t.total > t.sent %}<br><span class="dim small">{{ ((t.total - t.sent) / t.rate) | duration }}</span>{% endif %}</td><td>{{ "%.0f"|format(now - t.started) }} s</td></tr>
+  <tr><td class="lead"><span class="beat" aria-hidden="true"></span>{{ t.client }}</td><td class="wide"><code>{{ t.method }} {{ t.path[-48:] }}</code></td><td class="{{ '' if t.range else 'none' }}" data-label="{{ _('Range') }}">{{ t.range or "–" }}</td><td data-label="{{ _('Sent') }}">{{ t.sent | size }}{% if t.total %}<progress class="mini working" max="{{ t.total }}" value="{{ [t.sent, t.total] | min }}" aria-label="{{ _('Sent') }}"></progress>{% endif %}</td><td>{{ t.rate | size }}/s{% if t.total and t.rate and t.total > t.sent %}<br><span class="dim small">{{ ((t.total - t.sent) / t.rate) | duration }}</span>{% endif %}</td><td>{{ (now - t.started) | duration }}</td></tr>
   {% else %}
   <tr><td colspan="6">{{ _("Nothing is being sent.") }}</td></tr>
   {% endfor %}
@@ -30,44 +31,45 @@
 <div class="notv">
 {% if jobs %}
 <h2>{{ _("Conversions") }} <a class="small" href="/admin/tasks">{{ _("Tasks") }}</a></h2>
-<div class="scroll"><table>
-  <thead><tr><th>{{ _("File") }}</th><th>{{ _("Task") }}</th><th>{{ _("Progress") }}</th></tr></thead>
+<div class="scroll"><table class="list">
+  <thead><tr><th scope="col">{{ _("File") }}</th><th scope="col">{{ _("Task") }}</th><th scope="col">{{ _("Progress") }}</th></tr></thead>
   <tbody>
   {% for j in jobs %}
-  <tr><td><code>{{ j.name }}</code></td><td>{{ _("Compress to {format}", format=j.target | upper) if j.action == "compress" else _("Decompress to {format}", format=j.target | upper) }}</td><td>{% include "_jobprogress.html" %}</td></tr>
+  <tr><td class="lead file"><code>{{ j.name }}</code></td><td>{{ _("Compress to {format}", format=j.target | upper) if j.action == "compress" else _("Decompress to {format}", format=j.target | upper) }}</td><td class="wide">{% include "_jobprogress.html" %}</td></tr>
   {% endfor %}
   </tbody>
 </table></div>
 {% endif %}
 
-<h2>{{ _("Machines seen") }}</h2>
-<div class="scroll"><table>
-  <thead><tr><th>{{ _("Machine") }}</th><th>{{ _("Program") }}</th><th>{{ _("Last seen") }}</th><th>{{ _("Requests") }}</th><th>{{ _("Sent") }}</th></tr></thead>
+<h2 id="machines">{{ _("Machines seen") }}</h2>
+<div class="scroll"><table class="list">
+  <thead><tr>{{ lists.th(machines, "name") }}<th scope="col">{{ _("Program") }}</th>{{ lists.th(machines, "last") }}{{ lists.th(machines, "requests", "num") }}{{ lists.th(machines, "sent", "num") }}</tr></thead>
   <tbody>
-  {% for c in clients %}
-  <tr><td>{% if c.label %}<strong>{{ c.label }}</strong> <span class="dim">{{ c.address }}</span>{% else %}{{ c.address }}{% endif %}</td><td class="dim">{{ c.agent or "–" }}</td><td>{{ c.last | when }}</td><td>{{ c.requests }}</td><td>{{ c.sent | size }}</td></tr>
+  {% for c in machines.rows %}
+  <tr><td class="lead">{% if c.label %}{{ c.label }} <span class="dim">{{ c.address }}</span>{% else %}{{ c.address }}{% endif %}</td><td class="dim program{{ '' if c.agent else ' none' }}">{{ c.agent or "–" }}</td><td>{{ c.last | when }}</td><td class="num" data-label="{{ _('Requests') }}">{{ c.requests | number }}</td><td class="num" data-label="{{ _('Sent') }}">{{ c.sent | size }}</td></tr>
   {% else %}
   <tr><td colspan="5">{{ _("No machine has called the library since the bridge started.") }} <a class="button small ghost" href="/admin/devices">{{ _("Paired devices") }}</a></td></tr>
   {% endfor %}
   </tbody>
 </table></div>
+{{ lists.pager(machines) }}
 
 <h2>{{ _("The last days") }}</h2>
-<div class="scroll"><table>
-  <thead><tr><th>{{ _("Day") }}</th><th>{{ _("Sent") }}</th><td></td><th>{{ _("Requests") }}</th><th>{{ _("Errors") }}</th></tr></thead>
+<div class="scroll"><table class="list">
+  <thead><tr><th scope="col">{{ _("Day") }}</th><th scope="col" class="num">{{ _("Sent") }}</th><td></td><th scope="col" class="num">{{ _("Requests") }}</th><th scope="col" class="num">{{ _("Errors") }}</th></tr></thead>
   <tbody>
   {% for d in days | reverse %}
-  <tr><td>{{ d.day }}</td><td>{{ d.sent | size }}</td><td class="daybar"><progress max="{{ days_max or 1 }}" value="{{ d.sent }}"></progress></td><td>{{ d.requests }}</td><td>{{ d.errors or "–" }}</td></tr>
+  <tr><td class="lead">{{ d.day | date }}</td><td class="num">{{ d.sent | size }}</td><td class="daybar"><progress max="{{ days_max or 1 }}" value="{{ d.sent }}" aria-hidden="true"></progress></td><td class="num" data-label="{{ _('Requests') }}">{{ d.requests | number }}</td><td class="num{{ '' if d.errors else ' none' }}" data-label="{{ _('Errors') }}">{{ d.errors | number if d.errors else "–" }}</td></tr>
   {% endfor %}
   </tbody>
 </table></div>
 
 <h2>{{ _("Recent changes in the sources") }}</h2>
-<div class="scroll"><table>
-  <thead><tr><th>{{ _("When") }}</th><th>{{ _("Source") }}</th><th>{{ _("Change") }}</th><th>{{ _("File") }}</th></tr></thead>
+<div class="scroll"><table class="list">
+  <thead><tr><th scope="col">{{ _("File") }}</th><th scope="col">{{ _("Change") }}</th><th scope="col">{{ _("Source") }}</th><th scope="col">{{ _("When") }}</th></tr></thead>
   <tbody>
   {% for when, source, kind, path in changes %}
-  <tr><td>{{ when | when }}</td><td>{{ source }}</td><td><span class="pill {{ 'ok' if kind == 'added' else 'wait' if kind == 'changed' else 'bad' }}">{{ {"added": _("added"), "changed": _("changed"), "removed": _("removed")}[kind] }}</span></td><td><code>{{ path[-64:] }}</code></td></tr>
+  <tr><td class="lead file"><code>{{ path[-64:] }}</code></td><td><span class="pill {{ 'ok' if kind == 'added' else 'wait' if kind == 'changed' else 'bad' }}">{{ {"added": _("added"), "changed": _("changed"), "removed": _("removed")}[kind] }}</span></td><td>{{ source }}</td><td>{{ when | when }}</td></tr>
   {% else %}
   <tr><td colspan="4">{{ _("No change since the bridge started. A new pass can be asked for on Home.") }}</td></tr>
   {% endfor %}
@@ -79,6 +81,6 @@
 <h2>{{ _("Hashing") }}</h2>
 <div class="card{% if state.pending %} working{% endif %}">
   <progress{% if state.pending %} class="working"{% endif %} max="{{ state.total or 1 }}" value="{{ state.hashed }}"></progress>
-  <p>{% if state.pending %}<span class="pill wait live">{{ _("running") }}</span> {% endif %}{{ state.hashed }} / {{ state.total }} {{ _("files hashed") }} · {{ state.pending_bytes | size }} {{ _("to go") }}{% if state.rate %} · {{ state.rate | size }}/s{% endif %}{% if state.eta %} · {{ _("time left") }} {{ (state.eta / 60) | round | int }} min{% endif %}</p>
+  <p>{% if state.pending %}<span class="pill wait live">{{ _("running") }}</span> {% endif %}{{ _n("{done} of {count} file hashed", "{done} of {count} files hashed", state.total, done=state.hashed | number) }}{% if state.pending %} · {{ _("{size} to go", size=state.pending_bytes | size) }}{% endif %}{% if state.rate %} · {{ state.rate | size }}/s{% endif %}{% if state.eta %} · {{ _("time left") }} {{ state.eta | duration }}{% endif %}</p>
 </div>
-<p class="dim small notv">{{ _("Up for") }} {{ (uptime / 60) | round | int }} min. {{ _("The tiles above start again with the bridge; the days and the machines are kept for 90 days.") }}</p>
+<p class="dim small notv">{{ _("Up for") }} {{ uptime | duration }}. {{ _("The tiles above start again with the bridge; the days and the machines are kept for 90 days.") }}</p>

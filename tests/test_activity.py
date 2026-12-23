@@ -242,9 +242,9 @@ def test_a_token_makes_any_request_the_librarys(tmp_path: Path) -> None:
 def test_the_activity_page_and_the_metrics_say_how_many_are_apart(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path))
     client.get("/.well-known/lantern")
-    assert "1 simple requests, apart" in client.get("/admin/activity").text
+    assert "1 simple request, apart" in client.get("/admin/activity").text
     client.post("/admin/lang", data={"lang": "fr", "next": "/admin/activity"})
-    assert "1 requêtes simples, à part" in client.get("/admin/activity").text
+    assert "1 requête simple, à part" in client.get("/admin/activity").text
 
 
 def test_a_transfer_in_progress_shows_its_share_and_the_page_draws_the_rates(tmp_path: Path) -> None:

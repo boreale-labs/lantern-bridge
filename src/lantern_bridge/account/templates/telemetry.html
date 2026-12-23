@@ -16,7 +16,7 @@
   <p class="muted">{{ _("Received") }} {{ entry.received | stamp }} · {{ entry.size | size }}</p>
   {% if entry.sections %}<details><summary>{{ _("See what was sent") }}</summary>{% include "shared/_telemetry.html" %}</details>{% endif %}
   {% set history = histories.get((entry.console, entry.homebrew)) %}
-  {% if history %}<details{% if whole %} open{% endif %}><summary>{{ _("See the history of this console, kept since {day}", day=history.since) }}</summary>{% include "shared/_history.html" %}</details>
+  {% if history %}<details{% if whole %} open{% endif %}><summary>{{ _h("See the history of this console, kept since {day}", day=history.since | string | date) }}</summary>{% include "shared/_history.html" %}</details>
   {% elif keeps %}<p class="dim small">{{ _("No history of this console is kept: you did not choose it in the app, or you stopped it.") }}</p>{% endif %}
   <form method="post" action="/account/telemetry/stop" class="row">
     <input type="hidden" name="csrf" value="{{ session.csrf }}">

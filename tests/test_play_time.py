@@ -278,7 +278,7 @@ def test_the_filters_narrow_it_and_the_list_is_sorted_by_it(tmp_path: Path) -> N
 
     assert order("desc") == ["tom", "lea", "mia"] and order("asc") == ["lea", "tom", "mia"]
     page = boss.get("/admin/statistics/consoles?sort=played").text
-    assert 'aria-sort="descending"' in page and "1 h 30 min" in page
+    assert 'aria-sort="descending"' in page and "1\u00a0h 30\u00a0min" in page
 
 
 def test_the_page(tmp_path: Path) -> None:

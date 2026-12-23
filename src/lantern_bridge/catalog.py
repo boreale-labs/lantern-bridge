@@ -49,6 +49,8 @@ class FileInfo:
     system: str | None = None
     system_exact: bool = False
     by_hand: bool = False  # a person said which game it is (`associations`)
+    #: The version as the game writes it (3.0.0), when its package says it: `version` is only the code it carries.
+    version_name: str | None = None
 
 
 @dataclass(slots=True)
@@ -101,6 +103,12 @@ class TitleInfo:
     @property
     def latest(self) -> int:
         return max((f.version for f in self.files if f.type in ("base", "update")), default=0)
+
+    @property
+    def latest_name(self) -> str | None:
+        """The version `latest` is, as the game writes it, when one of its files says it."""
+        mine = (f for f in self.files if f.type in ("base", "update") and f.version == self.latest)
+        return next((f.version_name for f in mine if f.version_name), None)
 
     def count(self, kind: str) -> int:
         return sum(1 for f in self.files if f.type == kind)
@@ -290,6 +298,7 @@ def build(index: SqliteIndex, projection: Projection) -> Catalog:
                 system=identity.system,
                 system_exact=identity.system_exact,
                 by_hand=identity.confidence == "hand",
+                version_name=identity.version_name,
             )
         )
     for title_id, title in titles.items():

@@ -1,19 +1,28 @@
 {% extends "base.html" %}
-{% block title %}{{ _("Devices") }}{% endblock %}
+{% import "_list.html" as lists with context %}
+{% block title %}{{ _("Consoles") }}{% endblock %}
 {% block body %}
-<p class="lede">{{ _("The devices paired with this bridge, and the account each one acts for.") }}</p>
-<div class="scroll"><table>
-  <thead><tr><th>{{ _("Device") }}</th><th>{{ _("Account") }}</th><th>{{ _("Scopes") }}</th><th>{{ _("Paired") }}</th><th>{{ _("Last used") }}</th><th>{{ _("Bound") }}</th><td></td></tr></thead>
+<p class="lede">{{ _("The consoles paired with this bridge, and the account each one acts for.") }} {{ _("Open one to rename it, take rights away or revoke it.") }}</p>
+{{ lists.bar(list, _("A console or an account")) }}
+<div id="results">
+{{ lists.kinds(list, _("Use")) }}
+{% if list.rows %}
+<div class="scroll"><table class="list">
+  <thead><tr>{{ lists.th(list, "name") }}{{ lists.th(list, "account") }}<th scope="col">{{ _("Rights") }}</th>{{ lists.th(list, "paired") }}{{ lists.th(list, "used") }}</tr></thead>
   <tbody>
-  {% for d in devices %}
+  {% for d in list.rows %}{% set last = used(d) %}
   <tr>
-    <td><a href="/admin/devices/{{ d.id }}"><strong>{{ d.device }}</strong></a>{% if d.suspended %} <span class="pill wait">{{ _("suspended") }}</span>{% endif %}</td><td>{{ d.user }}</td><td>{{ d.scopes | join(", ") }}</td>
-    <td>{{ d.created }}</td><td>{{ d.last_used or "–" }}</td><td>{{ _("yes") if d.bound else _("no") }}</td>
-    <td><form method="post" action="/admin/devices/{{ d.id }}/revoke"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="danger small" data-confirm="{{ _('Revoke this device? It has to pair again.') }}">{{ _("Revoke") }}</button></form></td>
+    <td class="lead"><a href="/admin/devices/{{ d.id }}">{{ d.device }}</a>{% if d.suspended %} <span class="pill wait">{{ _("suspended") }}</span>{% endif %}</td>
+    <td>{{ d.user }}</td>
+    <td>{{ rights(d.scopes) }}</td>
+    <td data-label="{{ _('Paired') }}">{{ d.created | stamp }}</td>
+    <td class="{{ '' if last else 'none' }}" data-label="{{ _('Last used') }}">{% if last %}{{ last.timestamp() | when }}{% else %}<span class="dim">{{ _("not yet") }}</span>{% endif %}</td>
   </tr>
-  {% else %}
-  <tr><td colspan="7">{{ _("No device is paired yet.") }} {{ _("Open Lantern on the console and pick this server, then accept its request in") }} <a href="/admin/pairings">{{ _("Pairings") }}</a>. <a href="/admin/start">{{ _("Setup guide") }}</a></td></tr>
   {% endfor %}
   </tbody>
 </table></div>
+{{ lists.pager(list) }}
+{% elif list.narrowed %}{{ lists.nothing(list) }}
+{% else %}<div class="empty card"><p>{{ _("No device is paired yet.") }} {{ _("Open Lantern on the console and pick this server, then accept its request here.") }}</p><p><a class="button" href="/admin/pairings">{{ _("Pairings") }}</a> <a class="button ghost" href="/admin/start">{{ _("Setup guide") }}</a></p></div>{% endif %}
+</div>
 {% endblock %}

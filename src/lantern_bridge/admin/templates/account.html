@@ -39,15 +39,15 @@
 </section>
 {% endif %}
 {% if messages and can("/admin/messages") %}<p><a href="/admin/messages/with/{{ account.name }}">{{ _("Messages") }}</a>{% if "messages" not in account.scopes %} <span class="dim small">{{ _("This account cannot read or write messages yet.") }}</span>{% endif %}</p>{% endif %}
-<h2>{{ _("Devices") }}</h2>
-<div class="scroll"><table>
-  <thead><tr><th>{{ _("Device") }}</th><th>{{ _("Scopes") }}</th><th>{{ _("Paired") }}</th><th>{{ _("Last used") }}</th></tr></thead>
+<h2>{{ _("Consoles") }}</h2>
+<div class="scroll"><table class="list">
+  <thead><tr><th scope="col">{{ _("Console") }}</th><th scope="col">{{ _("Rights") }}</th><th scope="col">{{ _("Paired") }}</th><th scope="col">{{ _("Last used") }}</th></tr></thead>
   <tbody>
-  {% for d in devices %}<tr><td><a href="/admin/devices/{{ d.id }}"><strong>{{ d.device }}</strong></a>{% if d.suspended %} <span class="pill wait">{{ _("suspended") }}</span>{% endif %}</td><td>{{ d.scopes | join(", ") }}</td><td>{{ d.created }}</td><td>{{ d.last_used or "–" }}</td></tr>
+  {% for d in devices %}<tr><td class="lead"><a href="/admin/devices/{{ d.id }}">{{ d.device }}</a>{% if d.suspended %} <span class="pill wait">{{ _("suspended") }}</span>{% endif %}</td><td class="wide">{{ rights(d.scopes) }}</td><td data-label="{{ _('Paired') }}">{{ d.created | stamp }}</td><td data-label="{{ _('Last used') }}">{{ last_used(d) | when }}</td></tr>
   {% else %}<tr><td colspan="4">{{ _("No device is paired with this account.") }}</td></tr>{% endfor %}
   </tbody>
 </table></div>
-<p class="dim small"><a href="/admin/devices">{{ _("Devices") }} →</a></p>
+<p class="dim small"><a href="/admin/devices">{{ _("Consoles") }} →</a></p>
 {% if app_backups %}
 <h2 id="app-backups">{{ _("App backups") }}</h2>
 {% set by_device = true %}{% include "_app_backups.html" %}
@@ -64,10 +64,10 @@
 <ul>{% for s in telemetry %}<li><a href="/admin/telemetry/{{ s.user }}/{{ s.console }}">{{ s.device }}</a> <span class="dim small">{{ _("Received") }} {{ s.received | stamp }}</span></li>{% endfor %}</ul>
 {% endif %}
 <h2>{{ _("Open invitations") }}</h2>
-<div class="scroll"><table>
-  <thead><tr><th>{{ _("Code") }}</th><th>{{ _("Used") }}</th><th>{{ _("Expires") }}</th><th>{{ _("Note") }}</th></tr></thead>
+<div class="scroll"><table class="list">
+  <thead><tr><th scope="col">{{ _("Code") }}</th><th scope="col">{{ _("Used") }}</th><th scope="col">{{ _("Expires") }}</th><th scope="col">{{ _("Note") }}</th></tr></thead>
   <tbody>
-  {% for i in invitations %}<tr><td><code>{{ i.code }}</code></td><td>{{ i.used }} / {{ i.devices }}</td><td>{{ i.expires }}</td><td>{{ i.note or "–" }}</td></tr>
+  {% for i in invitations %}<tr><td class="lead"><code>{{ i.code }}</code></td><td data-label="{{ _('Used') }}"><span class="nobr">{{ _("{n} of {total}", n=i.used, total=i.devices) }}</span></td><td data-label="{{ _('Expires') }}">{{ i.expires | stamp }}</td><td class="{{ '' if i.note else 'none' }}">{{ i.note or "–" }}</td></tr>
   {% else %}<tr><td colspan="4">{{ _("No open invitation.") }}</td></tr>{% endfor %}
   </tbody>
 </table></div>

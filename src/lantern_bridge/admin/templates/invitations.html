@@ -9,7 +9,7 @@
   <div class="form-grid">
     <label>{{ _("Account") }} <input name="user" list="users" value="family" maxlength="64" required></label>
     <label>{{ _("If new, its rights") }} <select name="preset">{% for key in ["full", "child", "guest"] %}<option value="{{ key }}">{{ preset_labels[key] }}</option>{% endfor %}</select></label>
-    <label>{{ _("Valid for") }} <select name="days"><option value="1">1 {{ _("day") }}</option><option value="7" selected>7 {{ _("days") }}</option><option value="30">30 {{ _("days") }}</option></select></label>
+    <label>{{ _("Valid for") }} <select name="days"><option value="1">{{ _n("{count} day", "{count} days", 1) }}</option><option value="7" selected>{{ _n("{count} day", "{count} days", 7) }}</option><option value="30">{{ _n("{count} day", "{count} days", 30) }}</option></select></label>
     <label>{{ _("Devices that may use it") }} <input name="devices" type="number" min="1" max="20" value="1" required></label>
     <label>{{ _("Note") }} <input name="note" maxlength="200"></label>
     <button>{{ _("Create") }}</button>
@@ -17,13 +17,13 @@
   <datalist id="users">{% for u in users %}<option value="{{ u }}">{% endfor %}</datalist>
 </form>
 <h2>{{ _("Open invitations") }}</h2>
-<div class="scroll"><table>
-  <thead><tr><th>{{ _("Code") }}</th><th>{{ _("Account") }}</th><th>{{ _("Used") }}</th><th>{{ _("Expires") }}</th><th>{{ _("Note") }}</th><td></td></tr></thead>
+<div class="scroll"><table class="list">
+  <thead><tr><th scope="col">{{ _("Code") }}</th><th scope="col">{{ _("Account") }}</th><th scope="col">{{ _("Used") }}</th><th scope="col">{{ _("Expires") }}</th><th scope="col">{{ _("Note") }}</th><td></td></tr></thead>
   <tbody>
   {% for i in invitations %}
   <tr>
-    <td><code>{{ i.code }}</code> <button type="button" class="link" data-copy-text="{{ i.code }}">{{ _("Copy") }}</button></td><td>{{ i.user }}</td><td>{{ i.used }} / {{ i.devices }}</td><td>{{ i.expires }}</td><td>{{ i.note or "–" }}</td>
-    <td><form method="post" action="/admin/invitations/{{ i.id }}/revoke"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="danger small" data-confirm="{{ _('Revoke this invitation?') }}">{{ _("Revoke") }}</button></form></td>
+    <td class="lead"><code>{{ i.code }}</code> <button type="button" class="link" data-copy-text="{{ i.code }}">{{ _("Copy") }}</button></td><td>{{ i.user }}</td><td data-label="{{ _('Used') }}"><span class="nobr">{{ _("{n} of {total}", n=i.used, total=i.devices) }}</span></td><td data-label="{{ _('Expires') }}">{{ i.expires | stamp }}</td><td class="{{ '' if i.note else 'none' }}">{{ i.note or "–" }}</td>
+    <td class="side"><form method="post" action="/admin/invitations/{{ i.id }}/revoke"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="danger small" data-confirm="{{ _('Revoke this invitation?') }}">{{ _("Revoke") }}</button></form></td>
   </tr>
   {% else %}
   <tr><td colspan="6">{{ _("No open invitation.") }} {{ _("Create one above and give its code to the person, who types it in Lantern when adding this server.") }}</td></tr>

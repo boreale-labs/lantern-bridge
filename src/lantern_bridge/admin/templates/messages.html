@@ -1,12 +1,14 @@
 {% extends "base.html" %}
+{% import "_list.html" as lists with context %}
 {% block title %}{{ _("Messages") }}{% endblock %}
 {% block action %}{% if on %}<a class="button" href="#write">{{ icon("plus", 18) }}{{ _("New message") }}</a>{% endif %}{% endblock %}
 {% block body %}
 <p class="lede">{{ _("What people write to you from their Lantern app or their own page. Each conversation is between one account and the administrators; accounts never see each other's.") }}</p>
-{% if going %}<p><a href="/admin/messages/sent">{{ _("Still going on: {count}", count=going) }}</a></p>{% endif %}
+{% if going %}<p class="going"><a href="/admin/messages/sent">{{ _("Still going on: {count}", count=going) }}</a></p>{% endif %}
 {% if not on %}<p class="empty card">{{ _("Messages are off.") }} <a href="/admin/config#messages">{{ _("Settings") }}</a></p>
 {% else %}
-<div id="live" data-live="/admin/messages?fragment=1">{% include "_messages.html" %}</div>
+{{ lists.bar(list, _("A name or a word")) }}
+<div id="results"><div id="live" data-live="{{ list.query(fragment=1, page=list.page) }}">{% include "_messages.html" %}</div></div>
 <p class="dim small">{{ _("A message is erased after {days} days, or with its account. The backup does not hold them.", days=days) }}</p>
 <form method="post" action="/admin/messages" class="card" id="write">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">

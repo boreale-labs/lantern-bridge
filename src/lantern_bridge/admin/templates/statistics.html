@@ -5,7 +5,7 @@
 {% macro card(title, rows, most) %}<section class="card share">
   <h2>{{ title }}</h2>
   {% if rows %}<ul>
-    {% for r in rows %}<li><span class="name">{% if r.others %}{{ _("{count} others", count=r.others) }}{% elif r.name or r.version %}{{ named(r, (r.name ~ " " ~ r.version) | trim) }}{% else %}<span class="dim">{{ _("not known") }}</span>{% endif %}{% if r.newest %} <span class="pill ok">{{ _("newest") }}</span>{% endif %}</span><progress max="{{ most or 1 }}" value="{{ r.count }}" aria-hidden="true"></progress><span class="figure">{{ r.count }}{{ show.change(r) }}</span></li>
+    {% for r in rows %}<li><span class="name">{% if r.others %}{{ _n("{count} other", "{count} others", r.others) }}{% elif r.name or r.version %}{{ named(r, (r.name ~ " " ~ r.version) | trim) }}{% else %}<span class="dim">{{ _("not known") }}</span>{% endif %}{% if r.newest %} <span class="pill ok">{{ _("newest") }}</span>{% endif %}</span><progress max="{{ most or 1 }}" value="{{ r.count }}" aria-hidden="true"></progress><span class="figure">{{ r.count }}{{ show.change(r) }}</span></li>
     {% endfor %}
   </ul>{% else %}<p class="dim">{{ _("Not known, no app says it.") }}</p>{% endif %}
 </section>{% endmacro %}
@@ -20,17 +20,17 @@
 {% elif not all.day %}<p class="empty card">{{ _("Nothing was counted over this period.") }}</p>
 {% elif not all.consoles.count and not all.bars | selectattr("total") | list %}<p class="empty card">{{ _("No console is counted yet. An app that can asks its user once, on the console: nothing is sent before they agree.") }}</p>
 {% else %}
-<h2>{{ _("On {day}", day=all.day) }}</h2>
+<h2>{{ _h("On {day}", day=all.day | string | date) }}</h2>
 <div class="cards">
   {% if view.rule %}<a class="tile" href="/admin/statistics/consoles{{ view.query() }}"><span class="n">{{ all.consoles.count }}</span><span class="what">{{ _("consoles, of the {total} counted", total=all.total) }}</span></a>
-  {% else %}<div class="tile"><span class="n">{{ all.consoles.count }}</span><span class="what">{{ _("consoles counted") }}{{ show.change(all.consoles) }}{% if all.day == today %}<br><span class="dim small">{{ _("{count} devices are paired", count=paired) }}</span>{% endif %}</span></div>{% endif %}
+  {% else %}<div class="tile"><span class="n">{{ all.consoles.count }}</span><span class="what">{{ _("consoles counted") }}{{ show.change(all.consoles) }}{% if all.day == today %}<br><span class="dim small">{{ _n("{count} device is paired", "{count} devices are paired", paired) }}</span>{% endif %}</span></div>{% endif %}
   {% if all.newest %}{{ show.tile(all.newest, _("on firmware {version}, the newest seen here", version=all.newest.version), lead(all.newest)) }}{% endif %}
   {% if all.custom %}{{ show.tile(all.custom, _("on {name} {version}, the newest seen here", name=all.custom.name, version=all.custom.version), lead(all.custom)) }}{% endif %}
   {{ show.tile(all.stale, _("without news for 30 days, counted all the same"), lead(all.stale)) }}
 </div>
 {% set title = _("Firmware, week by week") if all.weekly else _("Firmware, day by day") %}
 {% if not view.rule %}{{ show.chart(title, all, says) }}
-{% elif all.bars %}{% set lead %}{{ _("Drawn from the consoles that have a history: {count} of the {total} chosen.", count=all.kept, total=all.consoles.count) }}{% if all.since > view.first %} {{ _("The first history begins on {day}.", day=all.since) }}{% endif %}{% endset %}
+{% elif all.bars %}{% set lead %}{{ _("Drawn from the consoles that have a history: {count} of the {total} chosen.", count=all.kept, total=all.consoles.count) }}{% if all.since > view.first %} {{ _h("The first history begins on {day}.", day=all.since | string | date) }}{% endif %}{% endset %}
 {{ show.chart(title, all, says, gap=_("no history yet"), lead=lead, note=_("A console is in the chart from the day its history began: a lower bar on the left is not a fall. After more than 30 days without news, it is not known from its last news on.")) }}
 {% else %}<section class="card overtime">
   <h2>{{ _("Over time") }}</h2>
