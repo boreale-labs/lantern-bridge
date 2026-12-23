@@ -869,7 +869,7 @@ input:placeholder-shown{text-overflow:ellipsis}
 .pane .card>h2:not(:first-of-type){margin-top:1.8rem}
 .setting{display:flex;flex-wrap:wrap;gap:.15rem 1.25rem;align-items:center;padding:.85rem 0;border-top:1px solid var(--line)}
 .pane form.card>input[type=hidden]:first-child+.setting,.card>h2+.setting{border-top:0;padding-top:.1rem}
-.setting>label,.setting>legend{color:var(--snow);font:500 1rem/1.4 var(--body);overflow-wrap:break-word;min-width:0}.setting>label{flex:1 1 9rem}
+.setting>label,.setting>legend{color:var(--snow);font:500 1rem/1.4 var(--body);overflow-wrap:anywhere;min-width:0}.setting>label{flex:1 1 9rem}
 .setting>:is(input,select,textarea){flex:none;max-width:100%;width:8.5rem}.setting>select{width:auto;max-width:min(100%,14rem)}
 .setting>:is(.hint,.error){flex:0 1 100%;margin:0;max-width:62ch;line-height:1.45}.setting .hint,.card>.hint{color:var(--mist);font-size:.88rem}
 .setting.wide{display:grid;gap:.35rem}.setting.wide>:is(input,textarea){width:100%}
