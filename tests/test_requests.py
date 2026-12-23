@@ -336,7 +336,8 @@ def test_a_person_sees_the_answer_and_takes_a_request_back(tmp_path: Path) -> No
     store.add(_ask("r3", "zoe", name="Orchard Knights"))
     app.state.admin_pages.lantern.answer_request("r2", "declined", "Not this year")
     page = browser.get("/account/requests").text
-    assert page.index("Orchard Knights") < page.index("Lost Letters") and "Not this year" in page and 'value="r3"' not in page
+    assert page.index("Orchard Knights") < page.index("Lost Letters") and "Not this year" in page
+    assert 'value="r3"' not in page
     assert _post(browser, "/account/requests/withdraw", id="r3").status_code == 303  # somebody else's: nothing happens
     assert (
         _post(browser, "/account/requests/withdraw", id="r1")
