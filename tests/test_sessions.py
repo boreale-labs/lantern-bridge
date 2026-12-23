@@ -102,7 +102,7 @@ def test_a_blocked_sign_in_is_in_the_journal_once(tmp_path: Path) -> None:
         stranger.post("/admin/login", data={"name": "boss", "password": "wrong guess"})
     blocked = [e for e in client.app.state.runtime.history.events() if e.kind == "signin_blocked"]  # type: ignore[attr-defined]
     assert len(blocked) == 1 and "10.9.9.9" not in blocked[0].detail  # once, and no address in the journal
-    page = client.get("/admin/events").text
+    page = client.get("/admin/activity").text
     assert "Sign-ins blocked" in page
 
 

@@ -55,7 +55,14 @@ def build(root: Path):  # type: ignore[no-untyped-def]
     for n in range(30):  # enough of them for a second page
         app.state.accounts.create_user(f"guest{n:02d}", presets.PRESETS["guest"])
     app.state.accounts.issue("guest07", "Travel console", presets.PRESETS["guest"])
-    app.state.runtime.history.event("settings", detail="saved")
+    history = app.state.runtime.history
+    for n in range(4):  # enough lines for a search, of several families
+        history.event("account_added", f"guest{n:02d}", actor="boss")
+        history.event("signin_blocked", detail="too many wrong passwords")
+    history.event("settings", detail="saved")
+    sent = app.state.runtime.traffic.begin("192.0.2.7", "GET", "/api/lantern/v1/apps", None)
+    app.state.runtime.traffic.sent(sent, 4096)  # the last day has something to draw
+    app.state.runtime.traffic.end(sent, "")
     play_time(app)
     return app
 

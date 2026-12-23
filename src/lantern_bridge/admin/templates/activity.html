@@ -1,8 +1,16 @@
 {% extends "base.html" %}
+{% import "_list.html" as lists with context %}
 {% block title %}{{ _("Activity") }}{% endblock %}
 {% block action %}<button type="button" class="ghost" data-tv>{{ _("Full screen") }}</button>{% endblock %}
 {% block body %}
-<p class="lede">{{ _("Who is reading the library right now, and how far the hashing has come.") }}</p>
-<div id="live" data-live="{{ machines.query(fragment=1, page=machines.page) }}">{% include "_activity.html" %}</div>
-<button type="button" class="tvexit ghost" data-tv-exit aria-label="{{ _('Cancel') }}" title="{{ _('Cancel') }}" hidden>×</button>
+<div id="now" data-live="/admin/activity?fragment=now">{% include "_now.html" %}</div>
+{% if reads %}
+<section class="notv" aria-labelledby="journal">
+  <h2 id="journal">{{ _("Journal") }}</h2>
+  <p class="lede">{{ _("What happened, newest first. Kept for 90 days.") }}</p>
+  {{ lists.bar(list, _("A name, a source or a word")) }}
+  <div id="results"><div id="live" data-live="{{ list.query(fragment='journal', page=list.page) }}">{% include "_journal.html" %}</div></div>
+</section>
+{% endif %}
+<button type="button" class="tvexit ghost" data-tv-exit aria-label="{{ _('Exit full screen') }}" title="{{ _('Exit full screen') }}" hidden>×</button>
 {% endblock %}
