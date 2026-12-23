@@ -102,12 +102,12 @@ def test_the_address_is_kept_in_the_file(tmp_path: Path) -> None:
 def test_the_settings_page_saves_it(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path, sources=True))
     path = tmp_path / "state" / "config.toml"
-    csrf = re.search(r'name="csrf" value="([^"]+)"', client.get("/admin/config").text).group(1)  # type: ignore[union-attr]
+    csrf = re.search(r'name="csrf" value="([^"]+)"', client.get("/admin/config/notifications").text).group(1)  # type: ignore[union-attr]
     form = {"csrf": csrf, "name": "Shelf", "remote_rate": "10", "admin_lan_only": "on"}
-    assert client.post("/admin/config/settings", data={**form, "webhook": URL}).status_code == 303
-    assert load(path).webhook == URL and f'value="{URL}"' in client.get("/admin/config").text
-    assert client.post("/admin/config/settings", data={**form, "webhook": "ftp://nope"}).status_code == 400
-    assert client.post("/admin/config/settings", data={**form, "webhook": ""}).status_code == 303
+    assert client.post("/admin/config/notifications", data={**form, "webhook": URL}).status_code == 303
+    assert load(path).webhook == URL and f'value="{URL}"' in client.get("/admin/config/notifications").text
+    assert client.post("/admin/config/notifications", data={**form, "webhook": "ftp://nope"}).status_code == 400
+    assert client.post("/admin/config/notifications", data={**form, "webhook": ""}).status_code == 303
     assert load(path).webhook is None
 
 

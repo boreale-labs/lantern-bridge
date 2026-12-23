@@ -276,7 +276,7 @@ class AdminStore:
             if role not in ROLES:
                 return "Choose a role from the list."
             if found.get("role") == "owner" and role != "owner" and self._owners(entries) < 2:
-                return "The last owner keeps that role."
+                return "This is the only owner: make someone else an owner first."
             found["role"] = role
             data["operators"] = entries
             self._write(data)
@@ -319,7 +319,7 @@ class AdminStore:
             if found is None:
                 return "No such operator."
             if found.get("role") == "owner" and self._owners(entries) < 2:
-                return "The last owner keeps that role."
+                return "This is the only owner: make someone else an owner first."
             data["operators"] = [e for e in entries if e is not found]
             self._write(data)
             self._drop(name, None)

@@ -1,0 +1,28 @@
+{% extends "settings_base.html" %}
+{% import "_settings.html" as ui with context %}
+{% block pane %}
+{% set kept = histories_kept[0] %}
+{% set history_lost = _(erases.HISTORIES) if kept else "" %}
+{{ ui.open() }}
+  {{ ui.toggle("telemetry", file.telemetry.enabled, loses=history_lost) }}
+  <p class="dim small now">{{ _("Turned off, nothing new is taken and every history is erased at once. The rest can still be erased, by its owners or from the Telemetry page.") }}</p>
+  <div class="depends">
+    <fieldset data-some class="setting ticks-of" id="f-telemetry_sections" aria-describedby="{{ "e-telemetry_sections " if wrong and wrong[0] == "telemetry_sections" }}h-telemetry_sections">
+      <legend>{{ _(fields.telemetry_sections.label) }}</legend>
+      <div class="ticks">{% for s, label in (("system", _("System")), ("apps", _("Games")), ("homebrew", _("Homebrew")), ("play", _("Play time"))) %}<label class="check"><input type="checkbox" name="telemetry_{{ s }}"{% if ((("telemetry_" ~ s) in typed) if typed is not none else (s in file.telemetry.sections)) %} checked{% endif %}{% if locked %} disabled{% endif %} data-loses="{{ _("Erased at once, for every console:") }}" data-name="{{ label }}"> {{ label }}</label>{% endfor %}</div>
+      {{ ui.about("telemetry_sections") }}
+    </fieldset>
+    {{ ui.number("telemetry_days", file.telemetry.days, loses=_(erases.OLD_TELEMETRY)) }}
+    {{ ui.toggle("telemetry_messages", file.telemetry.messages) }}
+    {{ ui.toggle("telemetry_history", file.telemetry.history, loses=history_lost) }}
+    <div class="depends">
+      {% set now = file.telemetry.history_days %}
+      {% set ns = namespace(options=[]) %}
+      {% for days, months in history_spans.items() %}{% set ns.options = ns.options + [(days, _n("{count} month", "{count} months", months))] %}{% endfor %}
+      {% if now and now not in history_spans %}{% set ns.options = ns.options + [(now, _n("{count} day", "{count} days", now))] %}{% endif %}
+      {{ ui.choice("telemetry_history_days", now, ns.options + [(0, _("Forever"))], loses=_(erases.OLDER) if kept else "") }}
+      {% if kept %}<p class="dim small now">{{ _("Histories kept now: {count}, {size} in all.", count=kept, size=histories_kept[1] | size) }}</p>{% endif %}
+    </div>
+  </div>
+{{ ui.close() }}
+{% endblock %}

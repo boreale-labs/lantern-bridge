@@ -1,0 +1,15 @@
+{% extends "settings_base.html" %}
+{% import "_settings.html" as ui with context %}
+{% block pane %}
+{{ ui.open() }}
+  {{ ui.toggle("atlas", file.atlas) }}
+  <div class="depends">
+    {% if atlas_info is not none %}<p class="dim small now">{% if atlas_info.fetched %}{{ _n("{count} game", "{count} games", atlas_info | length) }} · {{ _("fetched") }} {{ atlas_info.fetched | when }}{% else %}{{ _("Not fetched yet.") }}{% endif %}{% if atlas_info.error %} · <span class="error">{{ _("last attempt failed") }}: {{ atlas_info.error }}</span>{% endif %}</p>{% endif %}
+    {{ ui.toggle("atlas_images", file.atlas_images) }}
+    <div class="depends">
+      {% if images_info is not none %}<p class="dim small now">{{ _n("{count} image", "{count} images", images_info | length) }} · {{ images_info.total | size }}</p>{% endif %}
+      {{ ui.number("atlas_images_mib", file.atlas_images_mib) }}
+    </div>
+  </div>
+{{ ui.close() }}
+{% endblock %}

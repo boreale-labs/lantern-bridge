@@ -1,0 +1,33 @@
+{% extends "settings_base.html" %}
+{% import "_settings.html" as ui with context %}
+{% block pane %}
+<p class="lede">{{ _("What the Lantern apps show of this server, before anyone pairs. Anyone who reaches the server can read it, so write only what you want to publish. Everything is optional.") }}</p>
+{% if unpublished %}<p class="note">{{ _("Nothing is published yet. The bridge filled this in for you: change what you like, then publish.") }}</p>{% endif %}
+{% macro tile(value, name, hidden=false) %}<label class="logo" title="{{ name }}"{% if hidden %} data-logo-tile hidden{% endif %}><input type="radio" name="icon" value="{{ value }}" aria-label="{{ name }}"{% if chosen == value %} checked{% endif %}{% if locked %} disabled{% endif %}>{{ caller() }}</label>{% endmacro %}
+{{ ui.open() }}
+  {% set wrong_logo = wrong[1] if wrong and wrong[0] == "icon" else logo_error %}
+  <fieldset class="logos" id="f-icon"{% if wrong_logo %} aria-describedby="e-icon"{% endif %}>
+    <legend>{{ _("Logo") }}</legend>
+    <div class="logo-grid">
+      {% if own_logo %}{% call tile("keep", _("Your image")) %}{% if logo %}<img src="{{ logo }}" alt="" width="64" height="64" data-logo-now>{% else %}<span class="blank" aria-hidden="true">?</span>{% endif %}{% endcall %}{% endif %}
+      {% call tile("new", _("The image you just chose"), true) %}<canvas width="144" height="144" aria-hidden="true" data-logo-new></canvas>{% endcall %}
+      {% for value, name in logos.items() %}{% call tile(value, _(name)) %}<img src="/admin/static/logos/{{ value }}.svg" alt="" width="64" height="64" loading="lazy">{% endcall %}{% endfor %}
+      {% call tile("none", _("No logo")) %}<span class="blank" aria-hidden="true">{{ _("No logo") }}</span>{% endcall %}
+    </div>
+    <div class="setting wide" data-logo-field hidden>
+      <label for="f-logo">{{ _("Or your own image") }}</label>
+      <input type="file" id="f-logo" name="logo" form="" accept="image/png,image/jpeg,image/webp" data-logo data-failed="{{ _('This image cannot be read: choose a PNG or a JPEG.') }}" aria-describedby="h-logo">
+      <p class="hint" id="h-logo">{{ _("A square image is best. This page makes it 512 pixels wide at most before sending it, and leaves out its date and place.") }}</p>
+    </div>
+    <input type="hidden" name="icon_data" data-logo-data>
+    <p class="error small" role="alert" id="e-icon" data-logo-error{% if not wrong_logo %} hidden{% endif %}>{{ wrong_logo or "" }}</p>
+  </fieldset>
+  {{ ui.text("provider", present.provider or "") }}
+  <div class="setting wide">
+    <label for="f-text">{{ _(fields.text.label) }}</label>
+    <textarea id="f-text" name="text" rows="4" maxlength="2000"{% if locked %} disabled{% endif %}>{{ ui.typing("text", present.text or "") }}</textarea>
+  </div>
+  {{ ui.text("website", present.website or "", "url", "https://") }}
+  {{ ui.text("account_url", present.account_url or "", "url", "https://") }}
+{{ ui.close(_("Publish this presentation") if unpublished else "") }}
+{% endblock %}

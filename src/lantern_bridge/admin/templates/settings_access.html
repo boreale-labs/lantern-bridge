@@ -1,0 +1,12 @@
+{% extends "settings_base.html" %}
+{% import "_settings.html" as ui with context %}
+{% block pane %}
+{{ ui.open() }}
+  {{ ui.toggle("public", file.public, opens=_(erases.OPENS)) }}
+  {{ ui.toggle("admin_lan_only", file.admin_lan_only) }}
+  {{ ui.toggle("account_pages", file.account_pages.enabled) }}
+  <div class="depends">
+    {{ ui.number("activity_days", file.account_pages.activity_days, loses=_(erases.OLD_ACTIVITY)) }}
+  </div>
+{{ ui.close() }}
+{% endblock %}
