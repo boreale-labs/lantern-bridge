@@ -560,6 +560,25 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   Liste führte oder nachdem eine Person sie gelöscht hat, weiß sie es nicht: Die
   Seite sagt das, nie „keine“. Mit `activity_days` auf 0 oder geschlossenen
   Kontoseiten wird nichts davon gefragt oder gelesen.
+- **Ranglisten.** Die Apps können jedem Konto drei Spielelisten dieses Servers
+  zeigen: die in den letzten 4 Wochen meistgespielten, die im Aufwind und die
+  am meisten installierten. Dafür braucht es eine weitere Zustimmung, um die
+  die App auf der Konsole bittet: Gezählt wird nur, wer zugestimmt hat, je
+  einmal. Eine Liste zeigt eine Reihenfolge, nie einen Namen, eine Zahl von
+  Konten oder eine Zeit. Ein Spiel braucht 10 Konten, um hineinzukommen, und
+  eine Liste mindestens 3 Spiele. *Einstellungen › Ranglisten* nimmt 1, 3, 5,
+  10 oder jede Zahl bis 1000. **Bei 1 oder 2 kann jeder erraten, wer was
+  spielt**: nur für Leute, die sich kennen. Die Apps nennen jeder Person die
+  Zahl vor der Zustimmung. Senken Sie sie, werden alle erneut gefragt, und
+  niemand zählt, bevor er geantwortet hat; erhöhen Sie sie, wird niemand
+  gefragt, und die Listen werden sofort neu gezählt. Sonst wird einmal pro
+  Woche gezählt, damit niemand eine Person von Tag zu Tag verfolgen kann; wer
+  aufhört, verschwindet bei der nächsten Zählung. *Statistik › Ranglisten*
+  zeigt die Listen so, wie die Apps sie bekommen, und ein Administrator kann
+  dort ein Spiel entfernen. Es ist von Haus aus eingeschaltet, doch ohne
+  Zustimmung wird nichts gezählt. In `[telemetry]`: `rankings`,
+  `rankings_accounts`, `rankings_kinds` (`most-played`, `rising`,
+  `most-installed`) und `rankings_without` (die entfernten Spiele).
 - **An ausgewählte Konsolen schreiben.** *Nachrichten › An ausgewählte Konsolen
   schreiben* geht von denselben Filtern aus und schreibt dann an die Konten der
   gefundenen Konsolen: solche mit altem System, solche ohne ein bestimmtes

@@ -19,7 +19,7 @@ from lantern.uid import new_uid
 from lantern_bridge import compress
 from lantern_bridge.admin import presets
 from lantern_bridge.app import make_app
-from lantern_bridge.config import Config, FolderSource
+from lantern_bridge.config import Config, FolderSource, TelemetryPlan
 
 PASSWORD = "correct horse battery staple"
 TITLES = {"Aurora Quest": "0100AAAA00000000", "Night Harbor": "0100BBBB00000000", "Kite Race": "0100CCCC00000000"}
@@ -43,6 +43,7 @@ def build(root: Path):  # type: ignore[no-untyped-def]
         atlas=False,
         tls_spki="3f9a1c07b2e455d0" + "ab" * 24,
         sources=[FolderSource("games", games, writable=True)],
+        telemetry=TelemetryPlan(rankings_accounts=1),
     )
     app = make_app(config, root / "state", run=False)
     store = app.state.admin
@@ -72,7 +73,8 @@ def play_time(app) -> None:  # type: ignore[no-untyped-def]
             {
                 "schema": 1,
                 "consent": consent,
-                "uses": ["view", "statistics", "messages", "downloads", "history"],
+                "uses": ["view", "statistics", "messages", "rankings", "downloads", "history"],
+                "rankings_accounts": 1,
                 "history_days": 365,
                 "refused": [],
                 "app": {"name": "Shelf", "version": "1.0.0"},
@@ -88,6 +90,8 @@ def play_time(app) -> None:  # type: ignore[no-untyped-def]
         new_activity_id(), "noah", "download", utc(datetime.now(UTC)), device, held.id, "switch", TITLES["Kite Race"]
     )
     app.state.runtime.diary.add(taken, held.created)
+    records.store.keep_rankings(None)  # those of the first look at the library, before anybody agreed
+    app.state.admin_pages.lantern.rankings()
 
 
 if __name__ == "__main__":

@@ -496,6 +496,23 @@ and its first pairing. Then:
   that list, or after a person erased it, it does not know: the page says so,
   never "none". With `activity_days` at 0 or the accounts' pages closed, nothing
   of it is asked nor read.
+- **Rankings.** The apps can show every account three lists of games of this
+  server: the most played over the last 4 weeks, those on the rise, and the
+  most installed. It is one more agreement, which an app asks on the console:
+  only the people who agreed are counted, once each. A list gives an order,
+  never a name, a number of accounts or a time. A game needs 10 accounts to be
+  in one, and a list needs at least 3 games. *Settings › Rankings* takes 1, 3,
+  5, 10 or any number up to 1000. **With 1 or 2, anyone can guess who plays
+  what**: keep that for people who know each other. The apps tell each person
+  the number before they agree. If you lower it, everybody is asked again and
+  nobody counts until they answer; if you raise it, nobody is asked and the
+  lists are counted again at once. Otherwise they are counted once a week, so
+  that nobody can follow a person from one day to the next; who stops leaves
+  them at the next count. *Statistics › Rankings* shows the lists as the apps
+  get them, and an administrator can remove a game there. It is on by default,
+  but nothing is counted before people agree. In `[telemetry]`: `rankings`,
+  `rankings_accounts`, `rankings_kinds` (`most-played`, `rising`,
+  `most-installed`) and `rankings_without` (the games removed).
 - **Writing to the consoles you choose.** *Messages › Write to consoles you
   choose* starts from the same filters, then writes to the accounts of the
   consoles found: those on an old system, those without a game. Only the

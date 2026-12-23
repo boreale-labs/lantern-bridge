@@ -95,6 +95,7 @@ _DONE = {
     "backups_erased": "Your apps' backups were erased.",
     "telemetry_unchosen": "Stopped: nobody chooses you by what this console shares any more.",
     "downloads_stopped": "Stopped: this server no longer reads what this console downloaded.",
+    "rankings_stopped": "Stopped: your games leave the rankings at the next count, within a week.",
     "telemetry_stopped": "Stopped, and what this server had of it was erased.",
     "password_changed": "Password changed.",
     "ended": "Your other sessions were ended.",
@@ -703,6 +704,7 @@ def mount(app: FastAPI, space: Space) -> None:
             whole=request.query_params.get("history") == "all",
             keeps=plan.enabled and plan.history,
             chooses=records is not None and "messages" in records.settings.uses,
+            ranks=plan.rankings_accounts if records is not None and "rankings" in records.settings.uses else None,
             endless=any(h.days is None for h in histories.values()),
             words=SECTION_NAMES,
             downloads=any("downloads" in entry.uses for entry, _ in shared),
@@ -713,19 +715,21 @@ def mount(app: FastAPI, space: Space) -> None:
 
     @router.post("/telemetry/stop")
     async def telemetry_stop(request: Request) -> Response:
-        """Stops one section of a console and an app, its downloads being read, its history, being chosen by it for a
-        message, all of it, or everything: what was kept of it alone is erased, and the console learns of it at its next
-        sending."""
+        """Stops one section of a console and an app, its downloads being read, its history, its place in the rankings,
+        being chosen by it for a message, all of it, or everything: what was kept of it alone is erased, and the
+        console learns of it at its next sending."""
         who, fields, refused = await authed(request)
         if refused is not None or who is None:
             return refused or redirect("/login")
         records, name = space.lantern.telemetry, who[1].name
         console, homebrew, section = (fields.get(k, "") for k in ("console", "homebrew", "section"))
         if records is not None:
-            if section in (*SECTIONS, "downloads", "history", "messages"):
+            if section in (*SECTIONS, "downloads", "history", "messages", "rankings"):
                 records.stop_choice(name, console, homebrew, section)
                 if section == "messages" and records.entry(name, console, homebrew) is not None:
                     return redirect("/telemetry?m=telemetry_unchosen")
+                if section == "rankings":
+                    return redirect("/telemetry?m=rankings_stopped")
             elif console:
                 records.stop(name, console, homebrew)
             elif fields.get("all"):
