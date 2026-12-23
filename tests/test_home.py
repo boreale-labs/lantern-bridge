@@ -92,6 +92,8 @@ def test_the_most_taken_games_come_from_the_consoles_that_share_and_from_this_we
     picks, sharing = home.most_taken(units, shelf, NOW)
     assert sharing == 3
     assert [(p.name, p.count) for p in picks] == [("Birch", 2), ("Cedar", 1), ("Dune", 1)]
+    assert home.most_taken([_unit(("gone", 1))], shelf, NOW) == ([], 0)  # taken, but nobody can name it
+    assert home.most_taken([_unit(("A", 9))], shelf, NOW) == ([], 1)
     assert home.most_taken([SimpleNamespace(taken=None)], shelf, NOW) == ([], 0)  # type: ignore[list-item]
 
 
@@ -109,3 +111,13 @@ def test_a_new_game_is_shown_once_with_its_link(tmp_path: Path) -> None:
     page = client.get("/admin/").text
     assert "New in the library" in page
     assert page.count('href="/admin/library/0100ABCD00010000"') == 1
+
+
+def test_a_game_without_a_name_is_not_shown_as_new(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    bare, named = "0100ABCD00010000", "0100ABCD00020000"
+    came = [
+        SimpleNamespace(id=i, name=n, code=0, version="1.0.0", at=NOW, source="")
+        for i, n in ((bare, bare), (named, "Alder"))
+    ]
+    monkeypatch.setattr("lantern_bridge.arrivals.Arrivals.latest", lambda *_a, **_k: came)
+    assert [p.name for p in home.lately(_bridge(tmp_path), NOW)] == ["Alder"]

@@ -149,7 +149,8 @@ def lines(
 
 def most_taken(units: Sequence[Unit], shelf: Shelf, now: datetime) -> tuple[list[Pick], int]:
     """What the most consoles downloaded in the last seven days, and how many consoles share what they download: the
-    others are not in it, and a download nobody can date is not counted."""
+    others are not in it, and a download nobody can date is not counted. When none of what they took has a name (the
+    library is still to be read), there is nothing to show, rather than "nothing was downloaded"."""
     sharing = [unit.taken for unit in units if unit.taken is not None]
     counts: Counter[str] = Counter()
     for taken in sharing:
@@ -159,6 +160,8 @@ def most_taken(units: Sequence[Unit], shelf: Shelf, now: datetime) -> tuple[list
     names = {id_: entry.name for id_, entry in shelf.homebrew.items()}
     named = ((id_, shelf.title(id_) or names.get(id_), n) for id_, n in counts.items())
     picks = [Pick(id_, name, n) for id_, name, n in named if name]
+    if counts and not picks:
+        return [], 0
     return sorted(picks, key=lambda p: (-p.count, p.name.casefold(), p.id))[:SHOWN], len(sharing)
 
 
@@ -167,6 +170,8 @@ def lately(runtime: Runtime, now: datetime) -> list[Pick]:
     out: dict[str, Pick] = {}
     for one in Arrivals(runtime.history, runtime.projection).latest(now=now, days=LATELY.days):
         title = game_of(one.id)
+        if one.name in (one.id, title):  # the library is still to be read: a bare id says nothing to a person
+            continue
         kind = "homebrew" if one.source == "published" else "update" if title != one.id else "game"
         # A version nobody named is only a number of the system's own: it says nothing to a person
         version = "" if one.version == f"v{one.code}" else one.version

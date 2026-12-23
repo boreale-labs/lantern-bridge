@@ -57,6 +57,12 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     }
   });
 
+  await test(`${label}: the home page counts what the consoles that share it downloaded`, size, async (page) => {
+    await page.locator("ol li", { hasText: "Kite Race" }).waitFor();
+    await page.getByRole("link", { name: "See the statistics" }).click();
+    await page.waitForURL(/\/statistics\/games\?days=7$/);
+  });
+
   await test(`${label}: a filter of the statistics is added, kept from page to page and removed`, size, async (page) => {
     await page.goto(`${BASE}/statistics?days=7`);
     await page.locator(".filters summary").click();
@@ -939,7 +945,6 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
 for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
   await test(`${label}: a console that asks to connect comes to the home page by itself, and leaves it once dealt with`, size, async (page) => {
     await page.goto(`${BASE}/`);
-    await page.locator("ol li", { hasText: "Kite Race" }).waitFor(); // downloaded by the console that shares it
     await page.waitForFunction(() => document.querySelector("[data-live]").dataset.html !== undefined, null, { timeout: 4000 });
     const device = `Attic console ${label}`;
     const asked = await page.request.post(`${BASE.replace("/admin", "")}/api/lantern/v1/pairing`, { data: { schema: 1, device, scopes: ["library"] } });
