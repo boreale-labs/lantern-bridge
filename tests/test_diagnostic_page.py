@@ -90,6 +90,6 @@ def test_the_page_copies_toggles_and_is_for_the_administrator(tmp_path: Path) ->
     assert 'data-copy-text="lantern-bridge' in page and "/admin/diagnostic?full=1" in page
     assert "/admin/diagnostic.json" in page and "issues/new" in page
     assert 'href="/admin/diagnostic"' in client.get("/admin/diagnostic?full=1").text  # and back to the short one
-    assert 'href="/admin/diagnostic"' in client.get("/admin/").text  # it is in the Manage menu
+    assert 'href="/admin/diagnostic"' in client.get("/admin/").text  # it is in the menu
     client.post("/admin/lang", data={"lang": "fr", "next": "/admin/diagnostic"})
     assert "état de ce pont en texte" in client.get("/admin/diagnostic").text

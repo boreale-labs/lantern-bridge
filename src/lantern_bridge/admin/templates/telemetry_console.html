@@ -1,8 +1,7 @@
 {% extends "base.html" %}
+{% set parent = ("/admin/telemetry", _("Telemetry")) %}
 {% block title %}{{ sheet.user }} · {{ sheet.device }}{% endblock %}
 {% block body %}
-<p class="dim small"><a href="/admin/telemetry">← {{ _("Telemetry") }}</a></p>
-<h1>{{ sheet.user }} · {{ sheet.device }}</h1>
 <p class="lede">{{ _("What this console said last, which its user agreed to show you.") }}</p>
 {% include "_telemetry.html" %}
 {% if history %}

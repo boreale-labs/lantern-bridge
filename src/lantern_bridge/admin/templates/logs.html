@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Logs") }}{% endblock %}
 {% block body %}
-<h1>{{ _("Logs") }}</h1>
 <form method="get" class="row">
   <label>{{ _("Level") }} <select name="level" id="level">{% for l in levels %}<option{% if l == level %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
   <button class="ghost">{{ _("Filter") }}</button>

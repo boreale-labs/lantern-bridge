@@ -148,7 +148,7 @@ El logotipo elegido desde las páginas se respalda con la configuración.
   se toca nada más en la carpeta. Un puente que estaba apagado a esa hora hace el
   respaldo pendiente al arrancar. Una falla se reintenta una hora después y
   aparece como una línea `backup_failed` en el historial, una advertencia
-  `backup` en `/healthz` y un elemento en la vista general. En un contenedor, los
+  `backup` en `/healthz` y un elemento en *Inicio*. En un contenedor, los
   archivos quedan en `./config/backups` en el host: cópialos fuera de la máquina
   (por ejemplo, con una tarea cron que los mueva a `/srv/backups`).
 - **Restaurar:** detén el puente y luego restaura el archivo en el volumen de
@@ -177,7 +177,7 @@ al día con el `quick_check` de SQLite y las reglas que deben cumplir sus filas.
   escaneo vuelve a calcular los hashes. Conserva el archivo `.corrupt-*` unos
   días por si lo necesitas y luego elimínalo.
 - **Un daño detectado con el puente en funcionamiento** hace fallar la
-  verificación de estado (`/healthz` y la vista general lo indican). Detén el
+  verificación de estado (`/healthz` y *Inicio* lo indican). Detén el
   puente, respalda la carpeta de configuración y vuelve a iniciarlo: la revisión
   de arranque aparta el archivo dañado.
 - Después de cualquier restauración o reconstrucción, `lantern-bridge status`
@@ -191,7 +191,7 @@ responder con su listado (que se lee aproximadamente cada cinco minutos) y un
 AeroFoil debe aceptar su inicio de sesión. Una fuente que se queda callada
 aparece en cuatro lugares, así que no tienes que vigilar las páginas:
 
-- la vista general y los puntos del menú (rojo si está caída, ámbar si vale la
+- *Inicio* y los puntos del menú (rojo si está caída, ámbar si vale la
   pena mirarla);
 - la verificación de estado (`/healthz` y `lantern-bridge status`);
 - las notificaciones, si configuras una dirección en *Ajustes* (`notify`): un
@@ -305,7 +305,7 @@ restauración rechaza un archivo con un esquema más reciente, así que volver a
 una versión anterior implica restaurar un archivo creado por esa versión.
 
 El puente consulta GitHub una vez al día para saber si hay una versión más
-reciente y lo indica en la vista general (`update_check = false` lo desactiva).
+reciente y lo indica en *Inicio* (`update_check = false` lo desactiva).
 No descarga nada.
 
 ## 6. Acceso a las páginas de administración
@@ -315,13 +315,13 @@ solo uso (busca `setup code`). Ingrésalo junto con el nombre y una contraseña
 segura para el propietario. `/admin/start` guía un puente vacío por su primera
 fuente, su primera lectura y su primera vinculación. Después:
 
-- **Roles.** Solo lectura ve la vista general, la biblioteca y la actividad;
+- **Roles.** Solo lectura ve *Inicio*, la biblioteca y la actividad;
   gestor agrega el historial, los dispositivos y las cuentas; administrador
   agrega las fuentes, la configuración, los registros y la página de
   desarrollador; propietario agrega los operadores, el respaldo y la exportación
   e importación de la configuración. Dale a cada persona el rol más bajo que
   necesite y quita los operadores que ya no uses.
-- **Sesiones.** *Gestionar › Sesiones* muestra quién tiene la sesión iniciada y
+- **Sesiones.** *Ajustes › Sesiones* muestra quién tiene la sesión iniciada y
   desde dónde. Cierra las sesiones que no reconozcas; una sesión termina sola
   después de 30 minutos de inactividad (8 horas como máximo).
 - **Límites de inicio de sesión.** Cinco contraseñas incorrectas en cinco minutos
@@ -440,7 +440,7 @@ fuente, su primera lectura y su primera vinculación. Después:
   cuenta anterior no tiene ese permiso hasta que usted la marque en *Copias de
   apps*, y después sus dispositivos tienen que vincularse de nuevo. En la
   consola, la persona todavía debe activar la copia en la app. Tras la
-  actualización que las trae, la vista general lo indica hasta que pulse
+  actualización que las trae, *Inicio* lo indica hasta que pulse
   *Entendido*.
 - **Límites.** `[app_backups]` contiene `size_mib` (8, la copia más grande),
   `kept` (10 por app y por consola: se va la más antigua), `device_mib` (128

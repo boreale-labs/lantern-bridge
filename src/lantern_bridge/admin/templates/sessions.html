@@ -1,11 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Sessions") }}{% endblock %}
 {% block body %}
-<h1>{{ _("Sessions") }}</h1>
 <p class="lede">{{ _("Who is signed in to these pages, from where, and since when. A session you end is closed at once; it ends by itself after a while without use.") }}</p>
-{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
 <div class="scroll"><table>
-  <thead><tr><th>{{ _("Name") }}</th><th>{{ _("Role") }}</th><th>{{ _("From") }}</th><th>{{ _("Signed in") }}</th><th>{{ _("Last seen") }}</th><th></th></tr></thead>
+  <thead><tr><th>{{ _("Name") }}</th><th>{{ _("Role") }}</th><th>{{ _("From") }}</th><th>{{ _("Signed in") }}</th><th>{{ _("Last seen") }}</th><td></td></tr></thead>
   <tbody>
   {% for r in rows %}
   <tr>

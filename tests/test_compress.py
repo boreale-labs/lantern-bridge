@@ -227,4 +227,4 @@ def test_the_tasks_page_is_for_the_administrator_and_in_french(tmp_path: Path, t
     client.post("/admin/lang", data={"lang": "fr", "next": "/admin/tasks"})
     page = client.get("/admin/tasks").text
     assert "Tâches" in page and "Aucune tâche pour l" in page
-    assert 'href="/admin/tasks"' in client.get("/admin/").text  # in the Manage menu
+    assert 'href="/admin/tasks"' in client.get("/admin/sources").text  # a tab of the sources

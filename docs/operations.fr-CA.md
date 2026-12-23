@@ -154,7 +154,7 @@ Le logo choisi depuis les pages est sauvegardé avec les réglages.
   éteint à l'heure prévue effectue la sauvegarde manquée à son démarrage. Un échec
   est retenté une heure plus tard et apparaît sous forme d'une ligne
   `backup_failed` dans le journal, d'un avertissement `backup` dans `/healthz` et
-  d'un élément dans la vue d'ensemble. Dans un conteneur, les archives se trouvent
+  d'un élément dans *Accueil*. Dans un conteneur, les archives se trouvent
   dans `./config/backups` sur l'hôte : copiez-les hors de la machine (par exemple
   au moyen d'une tâche cron qui les déplace vers `/srv/backups`).
 - **Restauration :** arrêtez le pont, puis restaurez l'archive dans le volume de
@@ -184,7 +184,7 @@ respecter.
   perdu, mais la prochaine analyse recalcule les empreintes. Gardez le fichier
   `.corrupt-*` quelques jours au cas où vous en auriez besoin, puis supprimez-le.
 - **Des dommages détectés pendant que le pont fonctionne** font échouer la
-  vérification de santé (`/healthz` et la vue d'ensemble le signalent). Arrêtez le
+  vérification de santé (`/healthz` et *Accueil* le signalent). Arrêtez le
   pont, sauvegardez le dossier de configuration, puis redémarrez-le : la
   vérification au démarrage met de côté le fichier endommagé.
 - Après toute restauration ou reconstruction, `lantern-bridge status` indique la
@@ -198,7 +198,7 @@ boutique doit fournir sa liste (lue environ toutes les cinq minutes) et un
 AeroFoil doit accepter sa connexion. Une source devenue muette apparaît à quatre
 endroits, vous n'avez donc pas à surveiller les pages :
 
-- la vue d'ensemble et les points du menu (rouge en cas de panne, ambre si cela
+- *Accueil* et les points du menu (rouge en cas de panne, ambre si cela
   mérite un coup d'œil);
 - la vérification de santé (`/healthz` et `lantern-bridge status`);
 - les notifications, si vous avez défini une adresse dans les *Réglages*
@@ -317,7 +317,7 @@ retour à une version antérieure suppose de restaurer une archive créée par c
 version.
 
 Le pont interroge GitHub une fois par jour pour savoir s'il existe une version
-plus récente et l'indique dans la vue d'ensemble (`update_check = false` désactive
+plus récente et l'indique dans *Accueil* (`update_check = false` désactive
 cette fonction). Il ne télécharge rien.
 
 ## 6. Accès aux pages d'administration
@@ -327,14 +327,14 @@ le journal (cherchez `setup code`). Saisissez-le avec le nom du propriétaire et
 mot de passe robuste. `/admin/start` accompagne un pont vide jusqu'à sa première
 source, sa première lecture et son premier jumelage. Ensuite :
 
-- **Rôles.** Le rôle lecture seule voit la vue d'ensemble, la bibliothèque et
+- **Rôles.** Le rôle lecture seule voit *Accueil*, la bibliothèque et
   l'activité; le gestionnaire ajoute le journal, les appareils et les comptes;
   l'administrateur ajoute les sources, les réglages, les journaux techniques et la
   page développeur; le propriétaire ajoute les opérateurs, la sauvegarde ainsi que
   l'exportation et l'importation des réglages. Attribuez à chaque personne le rôle
   le moins élevé dont elle a besoin, et retirez les opérateurs que vous n'utilisez
   plus.
-- **Sessions.** *Gérer › Sessions* indique qui est connecté et à partir d'où.
+- **Sessions.** *Réglages › Sessions* indique qui est connecté et à partir d'où.
   Mettez fin à toute session que vous ne reconnaissez pas; une session se termine
   d'elle-même après 30 minutes d'inactivité (8 heures au maximum).
 - **Limites de connexion.** Cinq mots de passe erronés en cinq minutes à partir
@@ -454,7 +454,7 @@ source, sa première lecture et son premier jumelage. Ensuite :
   compte créé avant n'a pas ce droit tant que vous ne l'avez pas coché dans
   *Sauvegardes d'apps*, et ses appareils doivent ensuite se jumeler de
   nouveau. Sur la console, la personne doit encore activer la sauvegarde dans
-  l'app. Après la mise à jour qui les apporte, la vue d'ensemble le dit
+  l'app. Après la mise à jour qui les apporte, *Accueil* le dit
   jusqu'à ce que vous appuyiez sur *Compris*.
 - **Limites.** `[app_backups]` contient `size_mib` (8, la plus grosse
   sauvegarde), `kept` (10 par app et par console : la plus ancienne s'en va),

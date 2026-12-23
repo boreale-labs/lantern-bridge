@@ -148,7 +148,7 @@ Het logo dat via de pagina's is gekozen, gaat mee met de instellingen.
   niets in de map aangeraakt. Een bridge die op dat uur uitstond, maakt de
   gemiste back-up zodra hij start. Een mislukking wordt een uur later opnieuw
   geprobeerd en verschijnt als logboekregel `backup_failed`, als waarschuwing
-  `backup` in `/healthz` en als item in het overzicht. In een container staan de
+  `backup` in `/healthz` en als item op *Start*. In een container staan de
   archieven in `./config/backups` op de host: kopieer ze naar een plek buiten de
   machine (bijvoorbeeld met een cronjob die ze naar `/srv/backups` verplaatst).
 - **Herstellen:** stop de bridge en zet daarna het archief terug in het
@@ -177,7 +177,7 @@ de `quick_check` van SQLite en de regels waaraan de rijen moeten voldoen.
   `.corrupt-*`-bestand een paar dagen voor het geval je het nodig hebt, en
   verwijder het daarna.
 - **Schade die tijdens het draaien wordt gevonden** laat de gezondheidscontrole
-  mislukken (`/healthz` en het overzicht melden dit). Stop de bridge, maak een
+  mislukken (`/healthz` en *Start* melden dit). Stop de bridge, maak een
   back-up van de configuratiemap en start hem opnieuw: de controle bij het
   starten zet het beschadigde bestand opzij.
 - Na een herstel of heropbouw toont `lantern-bridge status` de voortgang van het
@@ -191,7 +191,7 @@ zijn lijst leveren (ongeveer elke vijf minuten gelezen) en een AeroFoil moet de
 aanmelding accepteren. Een bron die stilvalt, verschijnt op vier plaatsen, dus
 je hoeft de pagina's niet in de gaten te houden:
 
-- het overzicht en de stippen in het menu (rood bij een defect, oranje als het
+- *Start* en de stippen in het menu (rood bij een defect, oranje als het
   een blik waard is);
 - de gezondheidscontrole (`/healthz` en `lantern-bridge status`);
 - de meldingen, als je in *Instellingen* een adres hebt ingesteld (`notify`):
@@ -306,7 +306,7 @@ weigert een archief met een nieuwer schema, dus teruggaan naar een oudere versie
 betekent een archief terugzetten dat met die oudere versie is gemaakt.
 
 De bridge controleert eens per dag op GitHub of er een nieuwere release is en
-meldt dat in het overzicht (`update_check = false` zet dit uit). Hij downloadt
+meldt dat op *Start* (`update_check = false` zet dit uit). Hij downloadt
 niets.
 
 ## 6. Toegang tot de beheerpagina's
@@ -316,13 +316,13 @@ geschreven (zoek naar `setup code`). Voer die in met de naam en een sterk
 wachtwoord voor de eigenaar. `/admin/start` leidt een lege bridge door zijn
 eerste bron, eerste inlezing en eerste koppeling. Daarna:
 
-- **Rollen.** Alleen-lezen ziet het overzicht, de bibliotheek en de activiteit;
+- **Rollen.** Alleen-lezen ziet *Start*, de bibliotheek en de activiteit;
   manager voegt het logboek, de apparaten en de accounts toe; beheerder voegt de
   bronnen, de instellingen, de logs en de ontwikkelaarspagina toe; eigenaar
   voegt de operators, de back-up en het exporteren en importeren van
   instellingen toe. Geef iedereen de laagste rol die nodig is en verwijder
   operators die je niet meer gebruikt.
-- **Sessies.** *Beheren › Sessies* toont wie waarvandaan is aangemeld. Beëindig
+- **Sessies.** *Instellingen › Sessies* toont wie waarvandaan is aangemeld. Beëindig
   een sessie die je niet herkent; een sessie eindigt vanzelf na 30 minuten
   inactiviteit (hoogstens 8 uur).
 - **Aanmeldlimieten.** Vijf foute wachtwoorden in vijf minuten vanaf één adres,
@@ -441,7 +441,7 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   ouder account heeft dit recht pas als u het in *App-back-ups* aanvinkt, en
   de apparaten moeten daarna opnieuw worden gekoppeld. Op de console moet de
   persoon de back-up ook nog in de app aanzetten. Na de update die ze brengt,
-  meldt het overzicht dit totdat u op *Begrepen* drukt.
+  meldt *Start* dit totdat u op *Begrepen* drukt.
 - **Limieten.** `[app_backups]` bevat `size_mib` (8, de grootste back-up),
   `kept` (10 per app en per console: de oudste verdwijnt), `device_mib` (128
   voor één console), `account_mib` (256) en `account_kept` (200) voor één

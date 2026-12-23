@@ -1,11 +1,9 @@
 {% extends "base.html" %}
+{% set parent = ("/admin/library/ignored", _("Ignored files")) %}
 {% block title %}{{ _("Which game is this file?") }}{% endblock %}
 {% block body %}
-<p class="crumb"><a href="/admin/library/ignored">← {{ _("Ignored files") }}</a></p>
-<h1>{{ _("Which game is this file?") }}</h1>
 {% set why = file.why %}
 <p class="file-asked"><code>{{ file_name }}</code><br><span class="dim small">{{ file.source }} · {{ file.size | size }}{% if not before %} · {% include "_why.html" %}{% endif %}</span></p>
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% if before and before.against %}<p class="error">{{ _("The file now says it is {id}. The choice is not used: remove it, or choose again.", id=before.against) }}</p>{% endif %}
 <form method="get" action="/admin/library/ignored/file" class="row" role="search">
   <input type="hidden" name="source" value="{{ file.source }}"><input type="hidden" name="path" value="{{ file.path }}">

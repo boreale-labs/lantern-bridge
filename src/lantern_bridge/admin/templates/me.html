@@ -1,10 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ _("My account") }}{% endblock %}
 {% block body %}
-<h1>{{ _("My account") }}</h1>
 <p class="lede">{{ session.name }} · {{ roles[session.role] if session.role in roles else session.role }}</p>
-{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% if session.source != "local" %}
 <div class="card"><p>{{ _("Your password is managed by your single sign-on.") }}</p></div>
 {% else %}

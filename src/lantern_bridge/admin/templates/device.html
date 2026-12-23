@@ -1,11 +1,9 @@
 {% extends "base.html" %}
+{% set parent = ("/admin/devices", _("Consoles")) %}
 {% block title %}{{ device.device }}{% endblock %}
+{% block heading %}{{ device.device }}{% if device.suspended %} <span class="pill wait">{{ _("suspended") }}</span>{% endif %}{% endblock %}
 {% block body %}
-<p class="dim small"><a href="/admin/devices">← {{ _("Devices") }}</a></p>
-<h1>{{ device.device }}{% if device.suspended %} <span class="pill wait">{{ _("suspended") }}</span>{% endif %}</h1>
 <p class="lede">{{ _("A console paired with this bridge. What it may do is what its account allows, less what you take away here.") }}</p>
-{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 <div class="scroll"><table>
   <tbody>
   <tr><th scope="row">{{ _("Account") }}</th><td>{% if account %}<a href="/admin/accounts/{{ account.name }}">{{ account.name }}</a>{% else %}{{ device.user }}{% endif %}{% if account and account.state != "active" %} <span class="pill wait">{{ _("frozen") }}</span>{% endif %}</td></tr>

@@ -1,5 +1,4 @@
-{% extends "base.html" %}
-{% block title %}{{ _("Statistics") }}{% endblock %}
+{% extends "statistics_base.html" %}
 {% macro th(key, label, down_first=False) %}{% set here = list.sort == key %}<th scope="col"{% if here %} aria-sort="{{ 'descending' if list.down else 'ascending' }}"{% endif %}><a class="sortlink" href="/admin/statistics/consoles{{ view.query(sort=key, down=(not list.down) if here else down_first) }}">{{ label }}{% if here %} <span aria-hidden="true">{{ '↓' if list.down else '↑' }}</span>{% endif %}</a></th>{% endmacro %}
 {% block body %}
 {% include "_statistics.html" %}

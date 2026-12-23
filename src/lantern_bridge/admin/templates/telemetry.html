@@ -1,9 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Telemetry") }}{% endblock %}
 {% block body %}
-<h1>{{ _("Telemetry") }}</h1>
 <p class="lede">{{ _("What the consoles say of themselves, once the person who uses them agreed to it in an app. They can see it, stop it and erase it at any time.") }}</p>
-{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
 {% if not usable %}<p class="error" role="alert">{{ _("What the consoles sent cannot be read, or comes from a newer version of the bridge: nothing is taken. The log says more.") }}</p>
 {% elif not on %}<p class="note" role="status">{{ _("Telemetry is off: no console is asked, and nothing is taken.") }} {% if can("/admin/config") %}<a href="/admin/config#telemetry">{{ _("Settings") }}</a>{% endif %}</p>
 {% if kept %}<form method="post" action="/admin/telemetry/erase" class="card">

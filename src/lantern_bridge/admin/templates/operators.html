@@ -1,12 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Operators") }}{% endblock %}
 {% block body %}
-<h1>{{ _("Operators") }}</h1>
-<p class="lede">{{ _("Who signs in to these pages, and what each may do. An owner can do everything; an administrator runs the sources, the settings and the library; a manager decides on consoles, accounts and invitations; a read-only operator looks at the overview, the library and the activity.") }}</p>
-{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<p class="lede">{{ _("Who signs in to these pages, and what each may do. An owner can do everything; an administrator runs the sources, the settings and the library; a manager decides on consoles, accounts and invitations; a read-only operator looks at Home, the library and the activity.") }}</p>
 <div class="scroll"><table>
-  <thead><tr><th>{{ _("Name") }}</th><th>{{ _("Role") }}</th><th>{{ _("Last signed in") }}</th><th>{{ _("Sessions") }}</th><th></th></tr></thead>
+  <thead><tr><th>{{ _("Name") }}</th><th>{{ _("Role") }}</th><th>{{ _("Last signed in") }}</th><th>{{ _("Sessions") }}</th><td></td></tr></thead>
   <tbody>
   {% for o in operators %}
   <tr>

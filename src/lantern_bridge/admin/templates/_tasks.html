@@ -1,6 +1,6 @@
 {% if compress_status != "ready" %}<p class="note" role="status">{{ _("Compression needs the nsz tool and your own prod.keys in the configuration folder.") }} {{ _("The nsz tool is not installed.") if compress_status == "no_tool" else _("No prod.keys in the configuration folder.") }}</p>{% endif %}
 <div class="scroll"><table>
-  <thead><tr><th>{{ _("File") }}</th><th>{{ _("Task") }}</th><th>{{ _("State") }}</th><th>{{ _("Progress") }}</th><th></th></tr></thead>
+  <thead><tr><th>{{ _("File") }}</th><th>{{ _("Task") }}</th><th>{{ _("State") }}</th><th>{{ _("Progress") }}</th><td></td></tr></thead>
   <tbody>
   {% for j in jobs %}
   <tr>

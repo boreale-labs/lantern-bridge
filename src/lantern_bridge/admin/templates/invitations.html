@@ -1,9 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Invitations") }}{% endblock %}
 {% block body %}
-<h1>{{ _("Invitations") }}</h1>
 <p class="lede">{{ _("An invitation is a code that pairs a device without anyone approving it. Give it to someone you trust, for a short time.") }}</p>
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% if created %}<p class="good" role="status">{{ _("Invitation created for") }} <strong>{{ created.user }}</strong>: <code class="code">{{ created.code }}</code> <button type="button" class="ghost small" data-copy-text="{{ created.code }}">{{ _("Copy") }}</button></p>{% endif %}
 <form method="post" action="/admin/invitations" class="card">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
@@ -20,7 +18,7 @@
 </form>
 <h2>{{ _("Open invitations") }}</h2>
 <div class="scroll"><table>
-  <thead><tr><th>{{ _("Code") }}</th><th>{{ _("Account") }}</th><th>{{ _("Used") }}</th><th>{{ _("Expires") }}</th><th>{{ _("Note") }}</th><th></th></tr></thead>
+  <thead><tr><th>{{ _("Code") }}</th><th>{{ _("Account") }}</th><th>{{ _("Used") }}</th><th>{{ _("Expires") }}</th><th>{{ _("Note") }}</th><td></td></tr></thead>
   <tbody>
   {% for i in invitations %}
   <tr>

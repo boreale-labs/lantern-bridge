@@ -1,16 +1,14 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Messages") }}{% endblock %}
+{% block action %}{% if on %}<a class="button" href="#write">{{ icon("plus", 18) }}{{ _("New message") }}</a>{% endif %}{% endblock %}
 {% block body %}
-<h1>{{ _("Messages") }}</h1>
 <p class="lede">{{ _("What people write to you from their Lantern app or their own page. Each conversation is between one account and the administrators; accounts never see each other's.") }}</p>
-{% if sent or going %}<p><a class="button ghost" href="/admin/messages/sent">{{ _("Messages sent") }} ({{ sent }})</a>{% if going %} <span class="muted small">{{ _("Still going on: {count}", count=going) }}</span>{% endif %}</p>{% endif %}
-{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if going %}<p><a href="/admin/messages/sent">{{ _("Still going on: {count}", count=going) }}</a></p>{% endif %}
 {% if not on %}<p class="empty card">{{ _("Messages are off.") }} <a href="/admin/config#messages">{{ _("Settings") }}</a></p>
 {% else %}
 <div id="live" data-live="/admin/messages?fragment=1">{% include "_messages.html" %}</div>
 <p class="dim small">{{ _("A message is erased after {days} days, or with its account. The backup does not hold them.", days=days) }}</p>
-<form method="post" action="/admin/messages" class="card">
+<form method="post" action="/admin/messages" class="card" id="write">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   <input type="hidden" name="client_id" value="{{ client_id }}">
   <h2>{{ _("Announce to everyone") }}</h2>

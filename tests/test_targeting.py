@@ -380,11 +380,10 @@ def test_a_sending_is_one_line_of_the_messages_sent(tmp_path: Path) -> None:
     people, boss = _people(app, lea="22.1.0", tom="22.1.0", mia="23.0.1"), _operator(app)
     assert people["lea"].patch(f"{API}/account", json={"schema": 1, "views": True}).json()["views"] is True
     app.state.admin_pages.lantern.write_message("A word to mia alone", user="mia")
-    assert "Messages sent</a>" in (page := _drawn(boss))
+    assert "/admin/messages/sent" in (page := _drawn(boss))
     assert _post(boss, WHERE, WHERE, **_form(page)).status_code == 303
     seen = _got(people["lea"])[0]["id"]
     assert people["lea"].post(f"{API}/messages/read", json={"schema": 1, "seen": [seen]}).status_code == 204
-    assert "Messages sent (1)" in boss.get("/admin/messages").text
     (of,) = re.findall(r"/admin/messages/sent\?of=([^#&]+)#whole", (sent := boss.get("/admin/messages/sent").text))
     assert "to consoles chosen" in sent and "1 of 1" in sent and "A word to mia" not in sent
     for name in ("lea", "tom"):
