@@ -2016,5 +2016,8 @@
  "{count} drafts": "{count} 份草稿",
  "Question": "提问",
  "A message did not leave at its time": "有一条消息未按时发出",
- "Other messages that did not leave: {count}": "其他未发出的消息：{count}"
+ "Other messages that did not leave: {count}": "其他未发出的消息：{count}",
+ "Only your account and the people who run this server can read them.": "只有你的账户和此服务器的管理者可以阅读。",
+ "Read it all": "阅读全文",
+ "Write a message": "写消息"
 }

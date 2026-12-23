@@ -2040,5 +2040,8 @@
  "{count} drafts|few": "{count} черновика",
  "Question": "Вопрос",
  "A message did not leave at its time": "Сообщение не ушло в назначенное время",
- "Other messages that did not leave: {count}": "Другие неотправленные сообщения: {count}"
+ "Other messages that did not leave: {count}": "Другие неотправленные сообщения: {count}",
+ "Only your account and the people who run this server can read them.": "Их видят только ваша учётная запись и те, кто управляет сервером.",
+ "Read it all": "Читать полностью",
+ "Write a message": "Написать сообщение"
 }

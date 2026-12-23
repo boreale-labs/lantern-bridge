@@ -2016,5 +2016,8 @@
  "{count} drafts": "{count} concepten",
  "Question": "Vraag",
  "A message did not leave at its time": "Een bericht is niet op tijd vertrokken",
- "Other messages that did not leave: {count}": "Andere niet vertrokken berichten: {count}"
+ "Other messages that did not leave: {count}": "Andere niet vertrokken berichten: {count}",
+ "Only your account and the people who run this server can read them.": "Alleen je account en de beheerders van deze server kunnen ze lezen.",
+ "Read it all": "Alles lezen",
+ "Write a message": "Schrijf een bericht"
 }

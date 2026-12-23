@@ -2016,5 +2016,8 @@
  "{count} drafts": "{count} brouillons",
  "Question": "Question",
  "A message did not leave at its time": "Un message n'est pas parti à l'heure prévue",
- "Other messages that did not leave: {count}": "Autres messages non partis : {count}"
+ "Other messages that did not leave: {count}": "Autres messages non partis : {count}",
+ "Only your account and the people who run this server can read them.": "Seuls votre compte et ceux qui gèrent ce serveur peuvent les lire.",
+ "Read it all": "Tout lire",
+ "Write a message": "Écrire un message"
 }

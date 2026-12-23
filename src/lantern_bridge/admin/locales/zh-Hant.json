@@ -2016,5 +2016,8 @@
  "{count} drafts": "{count} 份草稿",
  "Question": "提問",
  "A message did not leave at its time": "有一則訊息未準時送出",
- "Other messages that did not leave: {count}": "其他未送出的訊息：{count}"
+ "Other messages that did not leave: {count}": "其他未送出的訊息：{count}",
+ "Only your account and the people who run this server can read them.": "只有你的帳戶和此伺服器的管理者可以閱讀。",
+ "Read it all": "閱讀全文",
+ "Write a message": "撰寫訊息"
 }

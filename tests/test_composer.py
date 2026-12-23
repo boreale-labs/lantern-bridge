@@ -23,7 +23,7 @@ from lantern.models import RatingCap
 from lantern.server.message_parts import MessageParts
 
 from lantern_bridge import composer
-from lantern_bridge.admin import presets
+from lantern_bridge.admin import console, presets
 from lantern_bridge.composer import blocks
 from lantern_bridge.config import ConfigError, Messages, parse_messages, parse_text
 from lantern_bridge.messages import FILE, BridgeMessages
@@ -262,6 +262,38 @@ def test_the_preview_reads_the_marks_and_keeps_nothing(tmp_path: Path) -> None:
     said = _post(boss, "/admin/messages/preview", "/admin/messages/new", body="x", action1="link").text
     assert "https://" in said
     assert app.state.runtime.messages.every() == []
+
+
+def test_the_preview_is_bold_only_where_a_console_is(tmp_path: Path) -> None:
+    boss = _operator(_bridge(tmp_path))
+
+    def shown(**fields: str) -> str:
+        return str(_post(boss, "/admin/messages/preview", "/admin/messages/new", **fields).text)
+
+    page = shown(title="Привет, été", body="**the pack** and **パック**")
+    assert '<p class="title">Привет, été</p>' in page and '<p class="head">' in page
+    assert "<strong>the pack</strong>" in page and "<strong>パック" not in page and "パック" in page
+    page = shown(title="雪山 1.4.0", body="x")
+    assert '<p class="title flat">雪山 1.4.0</p>' in page and '<p class="head flat">' in page
+
+
+def test_the_preview_cuts_a_long_text_as_the_list_does() -> None:
+    def said(text: str, bold: bool = False) -> dict[str, Any]:
+        return {"kind": "paragraph", "runs": [{"text": text, **({"bold": True} if bold else {})}]}
+
+    short = [said("one"), said("two", True)]
+    assert console.excerpt(short, False) == (short, False)
+    nine = [said(str(n)) for n in range(9)]
+    assert console.excerpt(nine, False) == (nine, False)
+    assert console.excerpt([*nine, said("more")], False) == (nine, True)
+    assert console.excerpt(nine, True) == (nine[:5], True)
+    long, cut = console.excerpt([said("a" * 1000, True)], False)
+    assert cut and long == [said("a" * (9 * 62 - 1) + "…", True)]
+    wide, cut = console.excerpt([said("雪" * 1000)], False)
+    assert cut and len(wide[0]["runs"][0]["text"]) == (9 * 62 - 1) // 2 + 1
+    items: dict[str, Any] = {"kind": "list", "items": [{"runs": [{"text": str(n)}]} for n in range(12)]}
+    kept, cut = console.excerpt([items], False)
+    assert cut and len(kept[0]["items"]) == 9 and items["items"][11]["runs"][0]["text"] == "11"
 
 
 def test_the_fields_find_the_games_the_server_offers(tmp_path: Path) -> None:

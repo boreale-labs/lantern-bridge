@@ -2016,5 +2016,8 @@
  "{count} drafts": "下書き {count} 件",
  "Question": "質問",
  "A message did not leave at its time": "予定の時刻に送信されなかったメッセージがあります",
- "Other messages that did not leave: {count}": "ほかの未送信メッセージ: {count}"
+ "Other messages that did not leave: {count}": "ほかの未送信メッセージ: {count}",
+ "Only your account and the people who run this server can read them.": "読めるのは、あなたのアカウントとこのサーバーの管理者だけです。",
+ "Read it all": "全文を読む",
+ "Write a message": "メッセージを書く"
 }

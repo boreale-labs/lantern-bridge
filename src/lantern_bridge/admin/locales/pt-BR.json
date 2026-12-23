@@ -870,5 +870,6 @@
  "You have too many drafts: erase some first.": "Você tem rascunhos demais: apague alguns primeiro.",
  "As soon as you send it": "Assim que você enviar",
  "What do you think?": "O que você acha?",
- "A message did not leave at its time": "Uma mensagem não saiu no horário previsto"
+ "A message did not leave at its time": "Uma mensagem não saiu no horário previsto",
+ "Only your account and the people who run this server can read them.": "Só a sua conta e quem administra este servidor podem lê-las."
 }
