@@ -124,7 +124,7 @@ def test_the_older_address_leads_to_the_console_and_to_its_history(tmp_path: Pat
     assert boss.get(f"/admin/telemetry/lea/{other}").headers["location"] == where
     first = boss.get(old).headers["location"]
     assert first == f"{where}?console={CONSOLE}"
-    assert QUEST in boss.get(first).text and KART not in boss.get(first).text.split("told", 1)[1]
+    assert QUEST in boss.get(first).text and KART not in boss.get(first).text.split('class="heard"', 1)[1]
     page = boss.get(where).text
     assert KART in page and f"?console={CONSOLE}" in page
 
