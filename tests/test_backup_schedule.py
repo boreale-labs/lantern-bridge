@@ -62,7 +62,7 @@ def _schedule(tmp_path: Path, plan: BackupPlan | None = None) -> tuple[backup.Sc
     state, config = _state(tmp_path)
     seen: list[tuple[str, str, str]] = []
 
-    def event(kind: str, subject: str = "", detail: str = "") -> None:
+    def event(kind: str, subject: str = "", detail: str = "", *, actor: str = "") -> None:
         seen.append((kind, subject, detail))
 
     return backup.Scheduled(plan or BackupPlan(True, "daily", 3, 2), state, config, event), seen

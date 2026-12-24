@@ -205,6 +205,8 @@ def restore(archive_path: Path, state_dir: Path, config_path: Path) -> list[str]
 PREFIX = "lantern-bridge-backup-"
 #: Only files of this form are ever listed or deleted by the schedule.
 _ARCHIVE = re.compile(rf"{PREFIX}\d{{8}}-\d{{6}}\.zip")
+#: One is made at a time, whoever asked for it: a server put in place of another shares it.
+_MAKING = threading.Lock()
 RETRY = 3600.0  # seconds before a failed scheduled backup is tried again
 
 
@@ -287,8 +289,35 @@ class Scheduled:
         last = self.last()
         return last is None or last < last_slot(self.plan, now)
 
+    @property
+    def running(self) -> bool:
+        return _MAKING.locked()
+
     def run_once(self, now: float | None = None) -> str | None:
         """Makes one backup; returns the archive's name, or None after a failure (said in `error` and the journal)."""
+        with _MAKING:
+            return self._make(now)
+
+    def start(self, actor: str) -> threading.Thread | None:
+        """Makes one now, beside, for `actor`; None when one is being made already."""
+        if not _MAKING.acquire(blocking=False):
+            return None
+
+        def work() -> None:
+            try:
+                self._make(actor=actor)
+            finally:
+                _MAKING.release()
+
+        thread = threading.Thread(target=work, name="lantern-bridge-backup-asked", daemon=True)
+        try:
+            thread.start()
+        except RuntimeError:  # no thread to be had
+            _MAKING.release()
+            raise
+        return thread
+
+    def _make(self, now: float | None = None, actor: str = "") -> str | None:
         stamp = time.time() if now is None else now
         name = f"{PREFIX}{time.strftime('%Y%m%d-%H%M%S', time.localtime(stamp))}.zip"
         final = self.directory / name
@@ -302,15 +331,15 @@ class Scheduled:
             with contextlib.suppress(OSError):
                 partial.unlink(missing_ok=True)
             self.error, self.failed = str(error) or type(error).__name__, stamp
-            log.warning("the scheduled backup failed: %s", self.error)
+            log.warning("the backup failed: %s", self.error)
             if self._event is not None:
-                self._event("backup_failed", detail=self.error)
+                self._event("backup_failed", detail=self.error, actor=actor)
             return None
         self.error = self.failed = None
         gone = prune(self.directory, self.plan.keep)
-        log.info("a scheduled backup was written: %s (%d old one(s) deleted)", name, len(gone))
+        log.info("a backup was written: %s (%d old one(s) deleted)", name, len(gone))
         if self._event is not None:
-            self._event("backup_done", subject=name, detail=f"{len(archives(self.directory))} kept")
+            self._event("backup_done", subject=name, detail=f"{len(archives(self.directory))} kept", actor=actor)
         return name
 
     def run(self, stop: threading.Event) -> None:
