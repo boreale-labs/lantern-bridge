@@ -121,9 +121,9 @@ def _disk(runtime: Runtime, checks: Mapping[str, str], size: Callable[[float], s
 
 def _kept(runtime: Runtime, size: Callable[[float], str]) -> Line | None:
     """The games of the shops kept here; nothing to say without a shop."""
-    if runtime.cache is None or not runtime.shops:
+    if runtime.cache is None or not runtime.far:
         return None
-    name, href, kept = "Kept games", "/admin/config/cache", runtime.cache.standing()
+    name, href, kept = "Kept games", "/admin/library/kept", runtime.cache.standing()
     if not kept.on:
         return Line(name, OFF, "off", href=href)
     if kept.trouble in WRONG:

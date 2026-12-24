@@ -264,6 +264,17 @@ ist. Die Dateien Ihrer Ordner werden nie kopiert.
   die wenigsten Konsolen angefordert haben, nie eines, das gerade
   heruntergeladen wird. Ein Spiel, das weniger gefragt ist als alle behaltenen,
   wird weitergereicht, ohne behalten zu werden.
+- **Immer hier.** Heften Sie ein Spiel auf seiner Seite in *Bibliothek* an: Das
+  Spiel, sein neuestes Update und seine DLC werden gelesen, bevor jemand sie
+  anfragt, und machen nie Platz für andere. *Bibliothek › Behaltene Spiele*
+  zeigt, was hier ist und warum.
+- **Neue Updates.** Ein Update für ein Spiel, das drei oder mehr Konsolen haben,
+  wird nachts zwischen 1 und 7 Uhr hier eingelesen, damit niemand auf den Shop
+  wartet. Andere Stunden geben Sie mit `ahead_from` und `ahead_to` an (zweimal
+  dieselbe: jederzeit), oder `ahead = false`.
+- **Ein langsamer Ordner.** Ein Ordner auf einem NAS in einem langsamen Netzwerk
+  kann wie ein Shop behandelt werden: *Dieser Ordner ist langsam* unter
+  *Quellen*, oder `slow = true` in seinem `[[sources]]`.
 - **Wo.** In `cache/` im Zustandsordner. Wenn viele Konsolen bei Ihnen
   herunterladen, geben Sie einen Ordner auf einem schnellen Datenträger an (im
   Container zuerst einhängen), keine Netzwerkfreigabe.
@@ -274,6 +285,9 @@ ist. Die Dateien Ihrer Ordner werden nie kopiert.
 [cache]
 enabled = true
 gib = 0                      # 0: ein Fünftel des freien Platzes
+ahead = true                 # die neuen Updates, bevor jemand sie anfragt
+ahead_from = 1               # zwischen diesen Stunden
+ahead_to = 7
 directory = "/data/games"    # optional
 ```
 

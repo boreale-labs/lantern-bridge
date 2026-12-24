@@ -22,7 +22,7 @@ from pathlib import Path
 from lantern.server import MemoryLibrary
 from lantern.server.file_index import Entry, Row, SyncResult
 
-from lantern_bridge import __version__, associations, package_facts, shop_headers
+from lantern_bridge import __version__, associations, keeping, package_facts, shop_headers
 from lantern_bridge.account.diary import Diary
 from lantern_bridge.announce import Announcer
 from lantern_bridge.api.tokens import TokenStore
@@ -240,8 +240,10 @@ class Runtime:
             token = os.environ.get(config.github_token_env or "") if config.github_token_env else None
             self.releases = Releases(state_dir, library, list(config.homebrew), token=token or None)
         self._releases_thread: threading.Thread | None = None
+        self.projection.slow = {s.id for s in config.sources if isinstance(s, FolderSource) and s.slow}
         self.projection.replaced = lambda source, path: self.rehash([(source, path)])
         self.cache: GameCache | None = None  # the shops' games kept here; set by the application, likewise
+        self.keeper = keeping.Keeper(self, state_dir)  # which of them are read before anybody asks
         self.network: Network | None = None  # where the time of the downloads goes; likewise
         self.compressor: Compressor | None = None  # set by the application: it outlives a reload
         self.webhooks: Webhooks | None = None  # likewise
@@ -888,6 +890,7 @@ class Runtime:
         self.listed = True
         if self.cache is not None:
             self.cache.listed(self.projection.relayed(), {row.sha256 for row in self.index.hashed() if row.sha256})
+            self.keeper.plan()
         self.pulse.bump()
         return done + taken
 
@@ -987,6 +990,11 @@ class Runtime:
         )
         self.browser.forget()
         self.wake()
+
+    @property
+    def far(self) -> bool:
+        """Whether some source is far: its games are then kept here."""
+        return bool(self.shops or self.projection.slow)
 
     def source_of(self, path: str) -> str:
         """The source of a file of this machine; `homebrew` for those the bridge fetches itself."""

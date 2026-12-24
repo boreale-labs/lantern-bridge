@@ -266,6 +266,24 @@ GROUPS: tuple[tuple[str, tuple[Topic, ...]], ...] = (
                         "The whole path of a folder of this machine, on a fast disk. The bridge makes its own folder "
                         "in it, and touches nothing else.",
                     ),
+                    Field(
+                        "cache_ahead",
+                        "Take the new updates before anybody asks",
+                        "cache.ahead",
+                        "When an update comes for a game that three consoles or more have, it is read here at night, "
+                        "so that nobody waits for the shop.",
+                    ),
+                    Field(
+                        "cache_ahead_from",
+                        "Read ahead from (hour)",
+                        "cache.ahead_from",
+                        "The updates and the pinned games that are not here yet are read between these two hours, on "
+                        "the clock of this machine. The same hour twice: at any time. The speed is the one of Speed "
+                        "and disk.",
+                        0,
+                        23,
+                    ),
+                    Field("cache_ahead_to", "Until (hour)", "cache.ahead_to", "", 0, 23),
                 ),
             ),
             Topic(
@@ -1016,7 +1034,9 @@ def _cache(config: Config, f: Mapping[str, str]) -> None:
     now, where = config.cache, f.get("cache_directory", config.cache.directory or "").strip()
     if where and ("\0" in where or not Path(where).is_absolute()):
         raise Refused("cache_directory", "Write the whole path of a folder, such as /data/games.")
-    config.cache = CachePlan("cache" in f, number(f, "cache_gib", now.gib), where or None, now.extra)
+    hours = number(f, "cache_ahead_from", now.ahead_from), number(f, "cache_ahead_to", now.ahead_to)
+    room = number(f, "cache_gib", now.gib)
+    config.cache = CachePlan("cache" in f, room, where or None, now.extra, "cache_ahead" in f, *hours)
 
 
 def _backup(config: Config, f: Mapping[str, str]) -> None:

@@ -46,6 +46,8 @@ class FolderSource:
     #: Off unless the settings say so: the bridge then never writes in the folder (a read-only volume is fine).
     #: On, the pages may delete a file of it and compress it.
     writable: bool = False
+    #: The folder is far (a NAS over a slow network): its games go through the bridge's own disk, as a shop's do.
+    slow: bool = False
 
     @property
     def location(self) -> str:
@@ -746,9 +748,20 @@ class CachePlan:
     gib: int = 0  # the room they may take; 0: a fifth of what is free
     directory: str | None = None  # None: `cache` in the state folder
     extra: dict[str, Any] = field(default_factory=dict)
+    ahead: bool = True  # the updates many consoles will ask for are read before they do
+    # What is read before anybody asks is between these hours of the machine's local time; the same twice: at any hour.
+    ahead_from: int = 1
+    ahead_to: int = 7
 
     def table(self) -> dict[str, Any]:
-        table = {**self.extra, "enabled": self.enabled, "gib": self.gib}
+        table = {
+            **self.extra,
+            "enabled": self.enabled,
+            "gib": self.gib,
+            "ahead": self.ahead,
+            "ahead_from": self.ahead_from,
+            "ahead_to": self.ahead_to,
+        }
         if self.directory is not None:
             table["directory"] = self.directory
         return table
@@ -774,8 +787,15 @@ def parse_cache(raw: object) -> CachePlan:
         not isinstance(directory, str) or "\0" in directory or not Path(directory.strip()).is_absolute()
     ):
         raise ConfigError("`cache.directory` must be the whole path of a folder")
-    extra = {k: v for k, v in raw.items() if k not in {"enabled", "gib", "directory"}}
-    return CachePlan(enabled, gib, directory.strip() if isinstance(directory, str) else None, extra)
+    ahead, hours = raw.get("ahead", True), (raw.get("ahead_from", 1), raw.get("ahead_to", 7))
+    if not isinstance(ahead, bool):
+        raise ConfigError("`cache.ahead` must be true or false")
+    for key, hour in zip(("ahead_from", "ahead_to"), hours, strict=True):
+        if isinstance(hour, bool) or not isinstance(hour, int) or not 0 <= hour <= 23:
+            raise ConfigError(f"`cache.{key}` must be an hour from 0 to 23")
+    known = {"enabled", "gib", "directory", "ahead", "ahead_from", "ahead_to"}
+    extra = {k: v for k, v in raw.items() if k not in known}
+    return CachePlan(enabled, gib, directory.strip() if isinstance(directory, str) else None, extra, ahead, *hours)
 
 
 def parse_feeds(raw: object) -> FeedsPlan:
@@ -994,6 +1014,8 @@ def _source_table(source: Source) -> dict[str, Any]:
         folder: dict[str, Any] = {"id": source.id, "kind": "folder", "path": str(source.path)}
         if source.writable:
             folder["writable"] = True
+        if source.slow:
+            folder["slow"] = True
         return folder
     table: dict[str, Any] = {"id": source.id, "kind": kind_of(source), "url": source.url}
     if isinstance(source, RommSource) and source.token_env is not None:
@@ -1401,8 +1423,11 @@ def _parse(data: dict[str, Any]) -> Config:
             writable = raw.get("writable", False)
             if not isinstance(writable, bool):
                 raise ConfigError(f"source {sid!r}: `writable` must be true or false")
-            sources.append(FolderSource(id=sid, path=Path(path), writable=writable))
-            own = {"id", "kind", "path", "writable"}
+            slow = raw.get("slow", False)
+            if not isinstance(slow, bool):
+                raise ConfigError(f"source {sid!r}: `slow` must be true or false")
+            sources.append(FolderSource(id=sid, path=Path(path), writable=writable, slow=slow))
+            own = {"id", "kind", "path", "writable", "slow"}
         elif kind == "romm":
             if raw.get("user") is not None or raw.get("password_env") is not None:
                 raise ConfigError(

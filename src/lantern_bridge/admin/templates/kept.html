@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% import "_list.html" as lists with context %}
+{% block title %}{{ _("Kept games") }}{% endblock %}
+{% block body %}
+<p class="lede">{{ _("Your shops and your slow folders are far. The first console that asks for one of their games has it read there once; it then stays on this disk, and everybody gets it from here.") }}</p>
+{% if kept is none or not kept.on %}<div class="empty card"><p>{{ _("Nothing is kept: each game is read at its shop, every time.") }}</p>{% if can("/admin/config/cache") %}<p><a class="button" href="/admin/config/cache">{{ _("Settings") }}</a></p>{% endif %}</div>
+{% elif not far and not list.every %}<div class="empty card"><p>{{ _("All your sources are fast folders of this machine: their games are sent from there, and nothing has to be kept.") }}</p>{% if can("/admin/sources") %}<p class="dim">{{ _("If one of them is a NAS over a slow network, say so in the sources.") }}</p><p><a class="button ghost" href="/admin/sources">{{ _("Sources") }}</a></p>{% endif %}</div>
+{% else %}{{ lists.bar(list, _("A game")) }}
+<div id="results"><div id="live" data-live="{{ list.query(fragment=1, page=list.page) }}">{% include "_kept.html" %}</div></div>{% endif %}
+{% endblock %}

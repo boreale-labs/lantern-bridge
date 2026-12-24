@@ -96,6 +96,8 @@ curl -H "Authorization: Bearer $TOKEN" http://bridge.lan:8080/api/bridge/v1/stat
 | `GET /library/issues` | `library.read` | doubles, an add-on without its game, a name that says another game |
 | `GET /library/ignored` | `library.read` | the files left out, and why |
 | `GET /sources` | `status.read` | how each source is, and what it holds |
+| `GET /cache` | `status.read` | the games kept from the shops and the slow folders: the room they take, what is still to be read ahead |
+| `GET /cache/files` | `library.read` | each file that is kept or is to be, and why |
 | `GET /traffic` | `status.read` | what goes out now and day by day, all machines together; `days`, 90 at most |
 | `GET /tasks`, `GET /tasks/{id}` | `status.read` | the conversions, and how far they are |
 | `GET /journal` | `journal.read` | what happened, the last first; narrow with `family`, `kind`, `subject`, `since`, `until` |
@@ -176,6 +178,9 @@ hashed again in the pages or by a token shows at once.
 | `PUT /library/homebrew/repositories/{owner}/{name}` | `library.write` | follows a repository of GitHub: `asset`, `kind`, `prerelease` |
 | `DELETE /library/homebrew/repositories/{owner}/{name}` | `library.write` | stops following it |
 | `POST /library/homebrew/check` | `status.run` | asks GitHub again for the last releases |
+| `PUT /cache/pins/{title_id}` | `library.write` | pins a game of a shop or of a slow folder: it always stays on the bridge |
+| `DELETE /cache/pins/{title_id}` | `library.write` | unpins it |
+| `POST /cache/read` | `status.run` | reads what is pinned or new and not here yet, without waiting for the night |
 
 ```sh
 curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
@@ -288,7 +293,7 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
 | `general` | `name`, `motd`, `announce`, `update_check`, `developer` |
 | `about` | `provider`, `text` |
 | `speed` | `hash_threads`, `remote_rate`, `compress_threads`, `low_disk_mb`, `line_mbps` |
-| `cache` | `enabled`, `gib` |
+| `cache` | `enabled`, `gib`, `ahead`, `ahead_from`, `ahead_to` |
 | `atlas` | `enabled`, `images`, `images_mib` |
 | `mail` | `chosen_a_day`; `enabled` is only read |
 | `integrations` | `metrics`; `mqtt` and `ntfy`, whether they are on, are only read |

@@ -1410,3 +1410,8 @@ table.tokens .more>summary{font-size:.88rem;min-height:36px}table.tokens .lead{m
   .way em{margin:.2rem 0 0}
 }
 @media (forced-colors:active){.way .tight::before,.daychart.network rect,.swatch{forced-color-adjust:none}}
+
+/* -- the kept games: the room they take, and why each is there (_kept.html) ---------------------------------------- */
+.room{margin:0 0 1.4rem;max-width:46rem}.room .much{margin:0 0 .5rem}.room .much strong{font-size:1.25rem}.room .muted{margin:.6rem 0 0}
+.room .coming{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem 1rem;margin-top:.9rem}.room .coming :is(p,form){margin:0}
+table.keeps progress.mini{margin-inline-start:auto}

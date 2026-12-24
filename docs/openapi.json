@@ -1876,6 +1876,245 @@
         ]
       }
     },
+    "/cache": {
+      "get": {
+        "summary": "What the bridge keeps of its shops and its slow folders",
+        "description": "The room it takes, what it spared them, and what is still to be read ahead.\n\nRight: `status.read`.",
+        "operationId": "get_cache",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cache"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "status.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/cache/files": {
+      "get": {
+        "summary": "The files that are kept or are to be, by name, and why",
+        "description": "Right: `library.read`.",
+        "operationId": "list_kept",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `next` of the page before. It lasts an hour.",
+              "title": "Cursor"
+            },
+            "description": "The `next` of the page before. It lasts an hour."
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many lines a page holds: 100, and 500 at most.",
+              "title": "Page Size"
+            },
+            "description": "How many lines a page holds: 100, and 500 at most."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeptList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "library.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/cache/pins/{title_id}": {
+      "put": {
+        "summary": "Pins a game: it always stays here",
+        "description": "Its game, its newest update and its add-ons are read ahead, in the hours of the settings, and never make room for others. Only a game that a shop or a slow folder has can be pinned (404). Pinned again, nothing changes.\n\nRight: `library.write`.",
+        "operationId": "pin_title",
+        "parameters": [
+          {
+            "name": "title_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Title Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pin"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "library.write"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Unpins a game",
+        "description": "What is here of it stays while consoles ask for it. A game that is not pinned is left as it is.\n\nRight: `library.write`.",
+        "operationId": "unpin_title",
+        "parameters": [
+          {
+            "name": "title_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Title Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pin"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "library.write"
+            ]
+          }
+        ]
+      }
+    },
+    "/cache/read": {
+      "post": {
+        "summary": "Reads what is missing now",
+        "description": "The pinned games and the new updates that are not here yet, without waiting for the hours of the settings. Asked for again within ten seconds, it is the same reading.\n\nRight: `status.run`.",
+        "operationId": "read_ahead",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Queued"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "status.run"
+            ]
+          }
+        ]
+      }
+    },
     "/accounts": {
       "get": {
         "summary": "The accounts, by name",
@@ -4733,6 +4972,117 @@
         "type": "object",
         "title": "BackupSettings"
       },
+      "Cache": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "description": "Whether they are kept. Everything else is 0 when they are not."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Why nothing new can be kept: `unwritable`, `full`, or `newer` when a newer version of the bridge left its games there."
+          },
+          "games": {
+            "type": "integer",
+            "title": "Games",
+            "description": "Files that are here whole.",
+            "default": 0
+          },
+          "parts": {
+            "type": "integer",
+            "title": "Parts",
+            "description": "Files that are here in part.",
+            "default": 0
+          },
+          "held": {
+            "type": "integer",
+            "title": "Held",
+            "description": "The bytes they take.",
+            "default": 0
+          },
+          "room": {
+            "type": "integer",
+            "title": "Room",
+            "description": "The most they may take now.",
+            "default": 0
+          },
+          "sent": {
+            "type": "integer",
+            "title": "Sent",
+            "description": "Bytes of them sent to the consoles since the bridge started.",
+            "default": 0
+          },
+          "read": {
+            "type": "integer",
+            "title": "Read",
+            "description": "Bytes read at the shops and in the slow folders for that.",
+            "default": 0
+          },
+          "early": {
+            "type": "integer",
+            "title": "Early",
+            "description": "Of `read`, what was read before anybody asked.",
+            "default": 0
+          },
+          "again": {
+            "type": "integer",
+            "title": "Again",
+            "description": "Of `read`, what had been here a while ago and had made room for others.",
+            "default": 0
+          },
+          "dropped": {
+            "type": "integer",
+            "title": "Dropped",
+            "description": "Files that made room for others since the bridge started.",
+            "default": 0
+          },
+          "waiting": {
+            "type": "integer",
+            "title": "Waiting",
+            "description": "Files to read ahead that are not here whole yet.",
+            "default": 0
+          },
+          "no_room": {
+            "type": "integer",
+            "title": "No Room",
+            "description": "Files to read ahead that there is no room for.",
+            "default": 0
+          },
+          "filling": {
+            "type": "boolean",
+            "title": "Filling",
+            "description": "Whether one is being read ahead now.",
+            "default": false
+          },
+          "open": {
+            "type": "boolean",
+            "title": "Open",
+            "description": "Whether the hours of the settings allow it now.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "Cache",
+        "description": "The games of the shops and of the slow folders that are kept on the bridge's own disk."
+      },
       "CacheSettings": {
         "properties": {
           "enabled": {
@@ -4745,7 +5095,7 @@
               }
             ],
             "title": "Enabled",
-            "description": "Whether the games of the shops are kept here."
+            "description": "Whether the games of the shops and the slow folders are kept here."
           },
           "gib": {
             "anyOf": [
@@ -4760,6 +5110,46 @@
             ],
             "title": "Gib",
             "description": "The most room they take; 0 lets the bridge choose."
+          },
+          "ahead": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ahead",
+            "description": "Whether the new updates are read before the consoles ask for them."
+          },
+          "ahead_from": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 23.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ahead From",
+            "description": "The hour from which files are read ahead, on the clock of the machine."
+          },
+          "ahead_to": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 23.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ahead To",
+            "description": "The hour at which that stops; the same as `ahead_from`: at any time."
           }
         },
         "additionalProperties": false,
@@ -6708,6 +7098,178 @@
         ],
         "title": "JournalLine"
       },
+      "KeptLine": {
+        "properties": {
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sha256",
+            "description": "Absent for a pinned game that no shop and no slow folder has now."
+          },
+          "title_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Id",
+            "description": "Absent for a file that left the library: it goes within a day."
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type",
+            "description": "`base`, `update` or `dlc`."
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "why": {
+            "type": "string",
+            "enum": [
+              "pinned",
+              "update",
+              "asked",
+              "before"
+            ],
+            "title": "Why",
+            "description": "Why it is here, or is to be: somebody pinned the game, it is a new update many consoles should ask for, consoles asked for it lately, or did a while ago (it makes room first)."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "whole",
+              "part",
+              "reading",
+              "waiting",
+              "no_room",
+              "local"
+            ],
+            "title": "State",
+            "description": "`reading`: ahead of any console. `waiting`: not here yet. `local`: a pinned game that needs no copy, since no shop and no slow folder has it now."
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "held": {
+            "type": "integer",
+            "title": "Held",
+            "description": "The bytes of it that are here."
+          },
+          "wanted": {
+            "type": "integer",
+            "title": "Wanted",
+            "description": "The consoles that asked for it lately, or should ask for it."
+          },
+          "taken": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taken",
+            "description": "When a console last took some of it."
+          }
+        },
+        "type": "object",
+        "required": [
+          "why",
+          "state",
+          "size",
+          "held",
+          "wanted"
+        ],
+        "title": "KeptLine"
+      },
+      "KeptList": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "How many there are on all the pages."
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next",
+            "description": "Give it back as `cursor` for the next page; absent on the last one."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/KeptLine"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "KeptList"
+      },
       "Last": {
         "properties": {
           "id": {
@@ -7579,6 +8141,31 @@
         ],
         "title": "Pairings",
         "description": "The consoles that wait to be let in. Their codes are on their screens only."
+      },
+      "Pin": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "title_id": {
+            "type": "string",
+            "title": "Title Id"
+          },
+          "pinned": {
+            "type": "boolean",
+            "title": "Pinned"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title_id",
+          "pinned"
+        ],
+        "title": "Pin",
+        "description": "Whether a game always stays here."
       },
       "Problem": {
         "properties": {
@@ -8681,6 +9268,12 @@
             ],
             "title": "Free",
             "description": "Bytes free where a folder is."
+          },
+          "slow": {
+            "type": "boolean",
+            "title": "Slow",
+            "description": "A folder said to be slow: its games are kept on the bridge's own disk, like a shop's.",
+            "default": false
           },
           "hashed": {
             "type": "integer",

@@ -86,7 +86,8 @@ def test_every_setting_told_is_one_that_can_be_changed_but_three(tmp_path: Path)
     assert told - set(KEYS) == {"mail.enabled", "integrations.mqtt", "integrations.ntfy"} and set(KEYS) <= told
     said = _do(_open(tmp_path, motd="Hello"), "GET", "/settings")
     assert said["general"]["motd"] == "Hello" and "provider" not in said["about"]
-    assert said["cache"] == {"enabled": True, "gib": 0} and said["backup"]["every"] == "daily"
+    assert said["cache"] == {"enabled": True, "gib": 0, "ahead": True, "ahead_from": 1, "ahead_to": 7}
+    assert said["backup"]["every"] == "daily"
     assert {f"{t}.{f}" for t, x in said.items() if t != "schema" for f in x} == told - {"about.provider", "about.text"}
 
 

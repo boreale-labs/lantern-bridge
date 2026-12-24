@@ -56,6 +56,7 @@ from lantern_bridge.fleet import counter
 from lantern_bridge.game_cache import GameCache
 from lantern_bridge.game_requests import FILE as REQUESTS_FILE
 from lantern_bridge.hook_events import Item
+from lantern_bridge.keeping import behind
 from lantern_bridge.logs import LogRing, install
 from lantern_bridge.mail import Mail, returns
 from lantern_bridge.messages import FILE as MESSAGES_FILE
@@ -114,6 +115,7 @@ def make_app(
         logging.getLogger("lantern_bridge.account").warning("the accounts' own pages are off: %s", locked)
     compressor = Compressor(state_dir)  # shared: a job goes on through a settings reload
     cache = GameCache(state_dir)  # shared: the games of the shops kept here, and what is being read of them
+    cache.waits = True  # until the library says which games are pinned
     network = Network(state_dir)  # shared: a minute being measured does not end with a settings reload
     cache.meter = network.read
     guard = Guard()  # shared: a certificate trusted until the bridge stops stays so through a settings reload
@@ -330,6 +332,7 @@ def _build(
     if lantern.telemetry is not None:
         runtime.tidy.append(sweeper(lantern.telemetry))
         runtime.tidy.append(rankings.ranker(lantern.rankings))
+        runtime.keeper.behind = partial(behind, lantern.telemetry, runtime.projection)
         runtime.tidy.append(counter(lantern.telemetry, runtime.counts, lambda: Shelf.of(runtime.projection)))
     if (kept_messages := accounts.messages) is not None:
         records, sendings = lantern.telemetry, kept_messages.sendings
@@ -464,6 +467,7 @@ def _build(
         return PlainTextResponse(render(runtime), media_type="text/plain; version=0.0.4; charset=utf-8")
 
     # last: a server that cannot be built changes nothing of what is kept
+    cache.pace = int(config.remote_rate * (1 << 20))
     cache.configure(config.cache)
     network.line = config.line_mbps * 125_000
     return app
