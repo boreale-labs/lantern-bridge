@@ -8,7 +8,8 @@ bridge keeps about an account goes in here too. ``docs/account-export.md`` says 
 
 What is left out, on purpose:
 
-- every secret: the password's hash, the tokens and their hashes, the codes of invitations and links, the sessions;
+- every secret: the password's hash, the tokens and their hashes, the addresses of the feeds, the codes of invitations
+  and links, the sessions;
 - who else had a hand in it: an administrator's name, the note they put on an invitation;
 - the titles the account's age limit hides now, as on the account's page.
 """
@@ -34,6 +35,7 @@ from lantern_bridge import console_history
 from lantern_bridge.account.store import PeopleStore
 from lantern_bridge.accounts import BridgeAccounts
 from lantern_bridge.api.tokens import TokensOff
+from lantern_bridge.feeds.store import FeedsOff
 from lantern_bridge.notices import ACCOUNT, Reader
 from lantern_bridge.runtime import Runtime
 from lantern_bridge.telemetry import without_hidden
@@ -163,6 +165,24 @@ class Export:
             }
             for t in kept
             if t.account_created == user.created
+        ]
+
+    def _feeds(self, user: User) -> list[dict[str, Any]]:
+        """The feeds it made, never their addresses."""
+        try:
+            kept = self.accounts.feeds.of(user)
+        except (sqlite3.Error, FeedsOff):
+            return []
+        return [
+            {
+                "id": f.id,
+                "kind": f.kind,
+                "language": f.lang,
+                "created": _at(f.created),
+                "renewed": _at(f.renewed),
+                **_known(parts=list(f.parts) or None, last_used=_at(f.used)[:10] if f.used is not None else None),
+            }
+            for f in kept
         ]
 
     def _activity(self, user: User) -> list[dict[str, Any]]:
@@ -358,6 +378,7 @@ class Export:
             "devices": [self._device(d) for d in self.accounts.devices(user.name)],
             "invitations": self._invitations(user),
             "api_tokens": self._tokens(user),
+            "feeds": self._feeds(user),
             "activity": self._activity(user),
             **_known(activity_since=self.runtime.diary.whole_since(user.name)),
             "journal": self._journal(user),

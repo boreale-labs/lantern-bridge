@@ -22,7 +22,7 @@ from lantern_bridge import compress, outbox
 from lantern_bridge.admin import presets
 from lantern_bridge.api.rights import MEMBER_RIGHTS
 from lantern_bridge.app import make_app
-from lantern_bridge.config import AccountPages, ApiPlan, Config, FolderSource, MailPlan, TelemetryPlan
+from lantern_bridge.config import AccountPages, ApiPlan, Config, FeedsPlan, FolderSource, MailPlan, TelemetryPlan
 
 PASSWORD = "correct horse battery staple"
 TITLES = {"Aurora Quest": "0100AAAA00000000", "Night Harbor": "0100BBBB00000000", "Kite Race": "0100CCCC00000000"}
@@ -51,6 +51,7 @@ def build(root: Path):  # type: ignore[no-untyped-def]
         # on, for its pages; nobody listens there, and no message can leave this machine
         mail=MailPlan(True, "smtp", "bridge@example.org", site="https://bridge.example.org", host="127.0.0.1", port=9),
         api=ApiPlan(enabled=True, lan_only=False, member_rights=tuple(MEMBER_RIGHTS)),
+        feeds=FeedsPlan(enabled=True),
     )
     outbox.HOLD = 3.0  # the tests wait for it
     app = make_app(config, root / "state", run=False)

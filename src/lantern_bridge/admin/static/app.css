@@ -1188,6 +1188,7 @@ table.wheres{width:100%;margin:.6rem 0 1.2rem;border-collapse:collapse}.wheres :
 .standing dt{font-size:.85rem}.standing dd{overflow-wrap:anywhere}.standing .pill{margin-inline-start:.3rem}
 .deeds{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}.deeds form{margin:0}.source .deeds .last{margin-inline-start:auto}
 td.deed .deeds{justify-content:flex-end}
+@media (max-width:40rem){table.list.feeds .under{display:block}table.list.feeds tr>td.lead,table.list.feeds td.deed{flex:1 1 100%}table.list.feeds td.deed{order:1;margin-top:.4rem}table.list.feeds td.deed .deeds{justify-content:flex-start}}
 .logbar{align-items:end}.logbar .pill{align-self:end;margin-bottom:.65rem}
 .said-check{margin:1rem 0}.said-check p{margin:.2rem 0 0;padding-inline-start:1.85rem}
 .exports{margin-inline-start:auto;color:var(--mist);font-size:.88rem}.exports a{display:inline-flex;align-items:center;min-height:32px;margin-inline-start:.4rem}

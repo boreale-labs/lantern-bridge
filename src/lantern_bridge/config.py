@@ -312,6 +312,18 @@ class ApiPlan:
 
 
 @dataclass(slots=True)
+class FeedsPlan:
+    """The feeds people follow in a feed reader, made on their own pages (see the package `feeds`). Off by default."""
+
+    enabled: bool = False
+    # Everything this version does not know, kept to be written back.
+    extra: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def table(self) -> dict[str, Any]:
+        return {**self.extra, "enabled": self.enabled}
+
+
+@dataclass(slots=True)
 class Messages:
     """What people and the administrators write to each other (see messages.py), and its limits: they are said to the
     apps, which show them."""
@@ -705,6 +717,17 @@ def parse_api(raw: object) -> ApiPlan:
     return ApiPlan(enabled, lan_only, ordered(rights), {k: v for k, v in raw.items() if k not in known})
 
 
+def parse_feeds(raw: object) -> FeedsPlan:
+    if raw is None:
+        return FeedsPlan()
+    if not isinstance(raw, dict):
+        raise ConfigError("`feeds` must be a table")
+    enabled = raw.get("enabled", False)
+    if not isinstance(enabled, bool):
+        raise ConfigError("`feeds.enabled` must be true or false")
+    return FeedsPlan(enabled, {k: v for k, v in raw.items() if k != "enabled"})
+
+
 BACKUP_EVERY = ("daily", "weekly")
 
 
@@ -787,6 +810,7 @@ class Config:
     status_page: str = "accounts"
     # The API for scripts and other tools: off by default.
     api: ApiPlan = field(default_factory=ApiPlan)
+    feeds: FeedsPlan = field(default_factory=FeedsPlan)
     messages: Messages = field(default_factory=Messages)
     app_backups: AppBackups = field(default_factory=AppBackups)
     # What people may ask for.
@@ -869,6 +893,8 @@ class Config:
             data["two_factor"] = self.two_factor.table()
         if self.api != ApiPlan():
             data["api"] = self.api.table()
+        if self.feeds != FeedsPlan():
+            data["feeds"] = self.feeds.table()
         data["messages"] = self.messages.table()
         data["app_backups"] = self.app_backups.table()
         data["requests"] = self.requests.table()
@@ -1196,6 +1222,7 @@ def _parse(data: dict[str, Any]) -> Config:
         "two_factor",
         "status_page",
         "api",
+        "feeds",
         "messages",
         "app_backups",
         "requests",
@@ -1274,6 +1301,7 @@ def _parse(data: dict[str, Any]) -> Config:
     if status_page not in STATUS_READERS:
         raise ConfigError('`status_page` must be "everyone", "accounts" or "admins"')
     api = parse_api(data.get("api"))
+    feeds = parse_feeds(data.get("feeds"))
     messages = parse_messages(data.get("messages"))
     app_backups = parse_app_backups(data.get("app_backups"))
     requests = parse_requests(data.get("requests"))
@@ -1385,6 +1413,7 @@ def _parse(data: dict[str, Any]) -> Config:
         two_factor=two_factor,
         status_page=status_page,
         api=api,
+        feeds=feeds,
         messages=messages,
         app_backups=app_backups,
         requests=requests,
