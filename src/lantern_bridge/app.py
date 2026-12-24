@@ -46,7 +46,7 @@ from lantern_bridge.api.tokens import TokenStore
 from lantern_bridge.app_backups import FOLDER as BACKUPS_FOLDER
 from lantern_bridge.app_backups import BridgeAppBackups, limits_of, open_app_backups
 from lantern_bridge.compress import Compressor
-from lantern_bridge.config import Config
+from lantern_bridge.config import Config, save
 from lantern_bridge.delivery import Delivery
 from lantern_bridge.downloads import Downloads
 from lantern_bridge.fleet import counter
@@ -129,6 +129,21 @@ def make_app(
 def _no_page(_: ServerRequest) -> ServerResponse:
     """The SDK asks for a page of ours instead of its fallback; its adapter then leaves `/pair` to the application."""
     raise RuntimeError("/pair is a route of the application")
+
+
+def _move_webhook(config: Config, path: Path, webhooks: Webhooks) -> None:
+    """`webhook` of config.toml, the only address there was before the destinations, becomes one of them and leaves the
+    file. Only bridges older than the first release have it: this goes with the second release."""
+    url = config.left("webhook")
+    if url is None or (isinstance(url, str) and url.strip() and not webhooks.take_over(url)):
+        return
+    config.drop("webhook")
+    try:
+        save(path, config)
+    except OSError as error:  # moved all the same: the next start finds the address there already
+        logging.getLogger("lantern_bridge.webhooks").warning(
+            "the settings file still holds its old webhook: %s", type(error).__name__
+        )
 
 
 def _tell_of_pairings(desk: PairingDesk, webhooks: Webhooks) -> None:
@@ -236,6 +251,7 @@ def _build(
     compressor.attach(runtime)
     app.state.webhooks = webhooks
     webhooks.attach(runtime)
+    _move_webhook(config, config_path, webhooks)
     accounts.webhooks = webhooks
     app.state.mail = mail
     runtime.mail = accounts.mail = mail

@@ -77,7 +77,7 @@ const left = async (page) => {
   await page.locator("#toasts").getByText("Message sent.").waitFor();
 };
 
-const topics = ["general", "about", "speed", "atlas", "notifications", "mail", "integrations", "api", "access", "messages", "requests", "app-backups", "telemetry", "rankings", "backup", "transfer"].map((key) => `config/${key}`);
+const topics = ["general", "about", "speed", "atlas", "notifications", "mail", "integrations", "api", "webhooks", "webhooks/new", "access", "messages", "requests", "app-backups", "telemetry", "rankings", "backup", "transfer"].map((key) => `config/${key}`);
 const since = ["statistics", "statistics/play", "statistics/games"].map((path) => `${path}?since=0100AAAA00000000%3A0`);
 
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
@@ -440,12 +440,12 @@ const save = (page) => page.locator("form[data-dirty] .savebar button");
 
 await test("settings: a box finds a setting on any page, and leads to it", { width: 1280, height: 800 }, async (page) => {
   await page.goto(`${BASE}/config`);
-  assert.equal(await page.locator(".topics li").count(), 18, "a page a topic, the operators and the sessions");
+  assert.equal(await page.locator(".topics li").count(), 19, "a page a topic, the operators and the sessions");
   await page.fill("#q", "webhook");
   await page.waitForFunction(() => document.querySelectorAll("#results .topics li").length === 1);
   await page.locator("#results a").click();
-  await page.waitForURL(/config\/notifications#f-webhook$/);
-  assert.equal(await page.locator("h1").innerText(), "Notifications");
+  await page.waitForURL(/config\/webhooks$/);
+  assert.equal(await page.locator("h1").innerText(), "Webhooks");
   await page.goto(`${BASE}/config`);
   await page.fill("#q", "zzzz");
   await page.locator("#results").getByText("No setting matches.").waitFor();
@@ -744,7 +744,7 @@ await test("the journal follows the server: a new line slides in by itself", { w
   const before = await page.locator(".timeline .ev").count();
   const other = await page.context().newPage();
   await other.goto(`${BASE}/config/notifications`);
-  await other.fill("input[name=webhook]", `https://example.org/hook-${Date.now()}`);
+  await other.fill("input[name=notify]", `https://example.org/hook-${Date.now()}`);
   await save(other).click();
   await landed(other, /notifications\?m=/);
   await page.waitForFunction((n) => document.querySelectorAll(".timeline .ev").length > n, before, { timeout: 8000 });
@@ -755,7 +755,7 @@ await test("the journal follows the server: a new line slides in by itself", { w
   await page.evaluate(() => document.activeElement.blur());
   const lines = await page.locator(".timeline .ev").count();
   await other.goto(`${BASE}/config/notifications`);
-  await other.fill("input[name=webhook]", `https://example.org/again-${Date.now()}`);
+  await other.fill("input[name=notify]", `https://example.org/again-${Date.now()}`);
   await save(other).click();
   await landed(other, /notifications\?m=/);
   await page.waitForFunction((n) => document.querySelectorAll(".timeline .ev").length > n, lines, { timeout: 8000 });
@@ -1732,6 +1732,79 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     await page.getByRole("button", { name: "Put Kite Race back in the rankings" }).click();
     await page.getByText("Put back: the lists may show this game again.").waitFor();
     assert.equal(await ranked.count(), 3);
+  });
+}
+
+for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
+  await test(`${label}: webhooks: added after a word on its address, tested, sent again, renewed, paused, deleted`, size, async (page) => {
+    const calls = [];
+    let answer = 500; // the first call fails for good: it is sent again by hand
+    const receiver = createServer((asked, reply) => {
+      let text = "";
+      asked.on("data", (chunk) => (text += chunk));
+      asked.on("end", () => { calls.push({ headers: asked.headers, body: JSON.parse(text) }); reply.writeHead(answer).end(); });
+    });
+    await new Promise((resolve) => receiver.listen(0, "127.0.0.1", resolve));
+    const name = `Shelf lamp ${label}`;
+    const fits = async (what) => {
+      assert.ok(await noSideScroll(page), `${what} scrolls sideways`);
+      if (label !== "phone") return;
+      const small = await page.evaluate(() => [...document.querySelectorAll("main :is(button, a.button, label.check)")].filter((el) => el.checkVisibility()).map((el) => [el.textContent.trim(), Math.round(el.getBoundingClientRect().height)]).filter(([, height]) => height < 44));
+      assert.deepEqual(small, [], `${what}: under 44 px`);
+    };
+    const confirm = () => page.locator("dialog[open] button[value=yes]").click();
+    try {
+      await page.goto(`${BASE}/config/webhooks`);
+      await page.getByRole("link", { name: "Add a webhook" }).click();
+      await page.getByLabel("Name", { exact: true }).fill(name);
+      await page.getByLabel("Address to call").fill(`http://127.0.0.1:${receiver.address().port}/hook/very-secret`);
+      const events = page.getByRole("group", { name: "Events" });
+      assert.equal(await events.getByRole("checkbox").count(), 28, "every event can be chosen");
+      assert.ok(await events.getByRole("group", { name: "Library" }).getByLabel("Files added").isChecked());
+      await fits("the form");
+      await page.getByRole("button", { name: "Add", exact: true }).click();
+      const ask = page.getByRole("group", { name: "This address is on your network: 127.0.0.1" });
+      await ask.waitFor();
+      assert.ok(await ask.getByRole("checkbox", { name: "Allow 127.0.0.1 for this webhook" }).evaluate((el) => el === document.activeElement), "the keyboard is on the question");
+      await fits("the question");
+      await page.keyboard.press("Space");
+      await page.getByRole("button", { name: "Add", exact: true }).click();
+      const box = page.getByRole("region", { name: "The secret of this webhook" });
+      const secret = (await box.locator("code").innerText()).trim();
+      assert.match(secret, /^whsec_/);
+      assert.equal(await page.locator("h1").innerText(), name);
+      await fits("the page of a webhook");
+      assert.ok(!(await page.content()).includes("very-secret"), "the address is not shown");
+      await page.getByRole("button", { name: "Send a test" }).click();
+      await page.getByText("It answered with the error 500.").first().waitFor(); // it follows the server by itself
+      assert.equal(await box.count(), 0, "the secret was shown once");
+      assert.equal(calls[0].body.type, "webhook.test");
+      assert.ok(calls[0].headers["webhook-signature"].startsWith("v1,"));
+      await page.getByRole("button", { name: "Pause", exact: true }).click();
+      await confirm();
+      await page.getByRole("button", { name: "Resume" }).click();
+      answer = 204;
+      await page.getByRole("button", { name: "Send again: Trial call" }).click();
+      await page.locator("#live").getByText("Taken", { exact: true }).waitFor();
+      await page.locator("#live").getByText("The last call was taken.").waitFor();
+      assert.equal(calls.at(-1).headers["webhook-id"], calls[0].headers["webhook-id"], "the same event");
+      await fits("what was sent");
+      await page.getByRole("button", { name: "Make a new secret" }).click();
+      await confirm();
+      await box.waitFor();
+      assert.notEqual((await box.locator("code").innerText()).trim(), secret);
+      await page.goto(`${BASE}/config/webhooks`);
+      const line = page.locator(".topics li", { hasText: name });
+      assert.ok((await line.innerText()).includes("The last call was taken."));
+      await fits("the list");
+      await line.getByRole("link", { name }).click();
+      await page.getByRole("button", { name: "Delete this webhook" }).click();
+      await confirm();
+      await page.getByText("The webhook is deleted.").waitFor();
+      assert.equal(await page.locator(".topics li", { hasText: name }).count(), 0);
+    } finally {
+      receiver.close();
+    }
   });
 }
 
