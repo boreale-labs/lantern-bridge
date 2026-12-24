@@ -79,6 +79,8 @@ BUSY = 120.0
 GONE = DAY
 #: Seconds between two writes of the state, and between two looks at the room.
 WRITE_EVERY, TEND_EVERY = 2.0, 60.0
+#: Seconds a game that made room is remembered, and how many are: read again before, it should have stayed.
+MISSED_FOR, MISSED = 30 * DAY, 1000
 #: How many (game, console) are remembered, so that one console counts once a day.
 REMEMBERED = 50_000
 
@@ -90,6 +92,7 @@ CREATE TABLE IF NOT EXISTS games (sha256 TEXT PRIMARY KEY, size INTEGER NOT NULL
     digests BLOB NOT NULL, whole INTEGER NOT NULL, used REAL NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS pieces (sha256 TEXT PRIMARY KEY, size INTEGER NOT NULL, digests BLOB NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS asked (sha256 TEXT PRIMARY KEY, count REAL NOT NULL, at REAL NOT NULL) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS dropped (sha256 TEXT PRIMARY KEY, at REAL NOT NULL, have BLOB NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS place (folder TEXT NOT NULL);
 """
 
@@ -197,6 +200,7 @@ class Standing:
     sent: int  # to the consoles, of the games of the shops
     read: int  # from the shops for that
     dropped: int  # games that made room for others
+    again: int  # of `read`, what had been here and made room less than `MISSED_FOR` ago
     folder: Path
     trouble: str = ""  # "unwritable", "full" or "newer"
 
@@ -221,6 +225,8 @@ class Sending:
         self._relay: Iterator[bytes] | None = None
         #: What was given of a slow piece before it could be checked, and where that begins.
         self._given: tuple[int, hashlib._Hash] | None = None
+        #: Seconds so far spent on the disk, and waiting for the shop (network.py); the rest is the bridge's own.
+        self.disk = self.shop = 0.0
 
     def close(self) -> None:
         self._let_go()
@@ -271,7 +277,9 @@ class Sending:
                     self.cache._count(sent=len(data))
                     yield data
                 elif state == "unchecked":
+                    began = time.perf_counter()
                     await run_in_threadpool(self.cache._check, game, n)
+                    self.disk += time.perf_counter() - began
                 elif not isinstance(state, _Fetch):  # `missing`: there is no room for it
                     async for data in self._passed_on(at, stop):
                         at += len(data)
@@ -292,17 +300,22 @@ class Sending:
                 await run_in_threadpool(self._as_given, at)
             self._given = None
 
+    async def _wait(self, done: asyncio.Future[None], most: float | None = None) -> None:
+        began = time.perf_counter()
+        await asyncio.wait({done}, timeout=most)
+        self.shop += time.perf_counter() - began
+
     async def _as_it_arrives(self, fetch: _Fetch, at: int, stop: int) -> AsyncIterator[bytes]:
         """Waits for a piece; one that is slow to come is given as it arrives, up to where it is."""
         done = asyncio.wrap_future(fetch.done)
-        await asyncio.wait({done}, timeout=PATIENCE)
+        await self._wait(done, PATIENCE)
         if done.done():
             return
         self.cache._hurry(fetch)
         while not done.done():
             there = min(stop, fetch.n * PIECE + min(fetch.arrived, fetch.game.length(fetch.n) - HELD_BACK))
             if there <= at:
-                await asyncio.wait({done}, timeout=0.2)
+                await self._wait(done, 0.2)
                 continue
             data = await run_in_threadpool(self._read, at, min(CHUNK, there - at))
             if not data:
@@ -313,7 +326,7 @@ class Sending:
             at += len(data)
             self.cache._count(sent=len(data))
             yield data
-        await asyncio.wait({done})
+        await self._wait(done)
         if isinstance(fetch.error, Mismatch):
             raise fetch.error
 
@@ -333,13 +346,25 @@ class Sending:
         """From the shop to the console, kept nowhere."""
         self._relay = iter(self.remote.read(at, stop - at))
         try:
-            while (data := await run_in_threadpool(next, self._relay, None)) is not None:
-                self.cache._count(sent=len(data), read=len(data))
+            while True:
+                data, took = await run_in_threadpool(self._next, self._relay)
+                self.shop += took
+                if data is None:
+                    break
+                self.cache._count(sent=len(data))
+                self.cache._was_read(self.remote, at // PIECE, len(data), took)
+                at += len(data)
                 yield data
         finally:
             self._hang_up()
 
+    @staticmethod
+    def _next(relay: Iterator[bytes]) -> tuple[bytes | None, float]:
+        began = time.perf_counter()
+        return next(relay, None), time.perf_counter() - began
+
     def _read(self, at: int, length: int) -> bytes:
+        began = time.perf_counter()
         try:
             if self._file is None:
                 if self.game is None:
@@ -350,6 +375,8 @@ class Sending:
         except OSError as error:
             log.warning("a kept game cannot be read back: %s", error.strerror or error)
             return b""
+        finally:
+            self.disk += time.perf_counter() - began
 
 
 class GameCache:
@@ -367,7 +394,10 @@ class GameCache:
         self._lanes: dict[str, _Lane] = {}
         self._active = 0
         self._room = 0
-        self._sent = self._read = self._dropped = 0
+        self._sent = self._read = self._dropped = self._again = 0
+        self._missed: dict[str, tuple[float, bytes]] = {}  # games that made room: when, and the pieces they had
+        #: Told of each read at a shop: its source, the bytes, the seconds, whether they had been here (network.py).
+        self.meter: Callable[..., None] | None = None
         self._lock = threading.Lock()
         self._files = threading.RLock()
         self._pool = ThreadPoolExecutor(MOST_READS, thread_name_prefix="lantern-bridge-cache-read")
@@ -449,7 +479,8 @@ class GameCache:
     def _empty(self, folder: Path) -> None:
         with self._lock:
             self._games.clear()
-        self._write(("DELETE FROM games WHERE ?", [(1,)]))
+            self._missed.clear()
+        self._write(("DELETE FROM games WHERE ?", [(1,)]), ("DELETE FROM dropped WHERE ?", [(1,)]))
         if folder.is_dir():
             for sub in folder.iterdir():
                 if len(sub.name) == 2 and sub.is_dir():  # only what this module makes
@@ -484,8 +515,13 @@ class GameCache:
             for s, count, at in self._rows("SELECT sha256, count, at FROM asked")
             if isinstance(count, float) and isinstance(at, float)
         }
+        missed = {
+            str(s): (at, have)
+            for s, at, have in self._rows("SELECT sha256, at, have FROM dropped ORDER BY at")
+            if isinstance(at, float) and isinstance(have, bytes)
+        }
         with self._lock:
-            self._games, self._asked = games, asked
+            self._games, self._asked, self._missed = games, asked, missed
         self._write(
             (
                 "DELETE FROM games WHERE sha256 = ?",
@@ -547,8 +583,25 @@ class GameCache:
             for game in leaving:
                 del self._games[game.sha256]
             self._dropped += len(leaving)
+        self._miss(leaving, now)
         self._delete(leaving)
         return True
+
+    def _miss(self, games: Collection[_Game], now: float) -> None:
+        """These made room for others: read again soon, they will have been missed."""
+        with self._lock:
+            for game in games:
+                self._missed.pop(game.sha256, None)  # it goes back in last: the first is the oldest
+                self._missed[game.sha256] = (now, bytes(game.have))
+            old = [s for s, (at, _) in self._missed.items() if now - at > MISSED_FOR]
+            old += [s for s in list(self._missed)[: max(0, len(self._missed) - MISSED)] if s not in old]
+            for sha256 in old:
+                del self._missed[sha256]
+            rows = [(g.sha256, *self._missed[g.sha256]) for g in games if g.sha256 in self._missed]
+        self._write(
+            ("INSERT OR REPLACE INTO dropped VALUES (?, ?, ?)", list(rows)),
+            ("DELETE FROM dropped WHERE sha256 = ?", [(s,) for s in old]),
+        )
 
     def _delete(self, games: Collection[_Game]) -> None:
         for game in games:
@@ -638,10 +691,19 @@ class GameCache:
             game.used, game.dirty = time.time(), True
             self._pump()  # what was to be read ahead of it is not, unless somebody else takes it
 
-    def _count(self, *, sent: int = 0, read: int = 0) -> None:
+    def _count(self, *, sent: int) -> None:
         with self._lock:
             self._sent += sent
-            self._read += read
+
+    def _was_read(self, remote: Remote, n: int, count: int, took: float) -> None:
+        """A shop gave `count` bytes of the piece `n`."""
+        with self._lock:
+            at, had = self._missed.get(remote.sha256, (0.0, b""))
+            again = n < len(had) and bool(had[n]) and time.time() - at <= MISSED_FOR
+            self._read += count
+            self._again += count if again else 0
+        if self.meter is not None:
+            self.meter(remote.source, count, took, again=again)
 
     def _piece(self, sending: Sending, game: _Game, n: int, ahead: bool) -> _Fetch | str:
         """Where a piece is: `here`, `unchecked` (since the bridge started), on its way, or `missing` for good."""
@@ -762,6 +824,7 @@ class GameCache:
             self.trouble = "full"
             raise OSError(28, "the disk is almost full")
         digest, fetch.arrived = hashlib.sha256(), 0
+        began = time.perf_counter()
         pieces = fetch.remote.read(n * PIECE, length)
         with self.path(game.sha256).open("r+b", buffering=0) as file:
             file.seek(n * PIECE)
@@ -773,8 +836,8 @@ class GameCache:
                 view = memoryview(part)
                 while view:
                     view = view[file.write(view) :]
-                self._count(read=len(part))
                 fetch.arrived += len(part)
+        self._was_read(fetch.remote, n, fetch.arrived, time.perf_counter() - began)
         if fetch.arrived != length:
             raise UpstreamError("the shop closed the file early")
         if game.proven and digest.digest() != game.digest(n):
@@ -913,6 +976,7 @@ class GameCache:
         with self._files:
             self._look()
             with self._lock:
+                made_room: list[_Game] = []
                 leaving = [
                     g
                     for g in self._games.values()
@@ -924,6 +988,7 @@ class GameCache:
                     if total <= self._room:
                         break
                     leaving.append(game)
+                    made_room.append(game)
                     total -= game.held
                     self._dropped += 1
                 for game in leaving:
@@ -931,6 +996,7 @@ class GameCache:
                 old = [s for s in self._asked if self._score(s, now) < 0.01 and s not in self._games]
                 for sha256 in old:
                     del self._asked[sha256]
+            self._miss(made_room, now)
             self._delete(leaving)
             if old:
                 self._write(("DELETE FROM asked WHERE sha256 = ?", [(s,) for s in old]))
@@ -958,6 +1024,7 @@ class GameCache:
                 sent=self._sent,
                 read=self._read,
                 dropped=self._dropped,
+                again=self._again,
                 folder=self.folder,
                 trouble=self.trouble,
             )

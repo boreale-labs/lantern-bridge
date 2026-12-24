@@ -66,6 +66,8 @@
   "faq_9_a": "It reads the list of files at the start of a package, its ticket, and the small XML files some tools add. It never needs a console key and never reads the encrypted content. That is how it knows which game a file really is: if the name and the package disagree, the package wins and the file is listed for you to check.",
   "faq_10_q": "Can I use a shop with a self-signed certificate?",
   "faq_10_a": "Yes, once you have decided. The bridge shows the fingerprint of the shop's key and sends nothing, not even the login, until you trust it until the next restart, pin it or refuse it. If a pinned key changes, the shop is blocked and the bridge asks again. The usual check of certificates is never turned off for the other shops.",
+  "faq_11_q": "Why is a download slow?",
+  "faq_11_a": "The bridge tells you. The Network page follows each download from the shop to the console and names what holds it back: a slow shop, the disk, the bridge's processor, your connection, or the console's own Wi-Fi. It keeps figures only: never which game, nor a whole address.",
   "ops_description": "How to run the bridge in production: a hardened install, backups and restores, the index, sources that stop answering, updates, and access to the pages.",
   "nav_does": "What it does",
   "nav_start": "Getting started",

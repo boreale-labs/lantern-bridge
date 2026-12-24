@@ -754,6 +754,8 @@ class CachePlan:
         return table
 
 
+#: The fastest line one may declare, in Mb/s.
+LINE_MBPS = 1_000_000
 #: The most room the games of the shops may be given, in GiB.
 CACHE_GIB = 1_000_000
 
@@ -883,6 +885,8 @@ class Config:
     sign_in: SignIn | None = None
     # Megabytes free on the volume of the state below which the health says to look (it fails below 20).
     low_disk_mb: int = 500
+    # What the server's own connection can send, in Mb/s, for the page of the network; 0: unknown. It limits nothing.
+    line_mbps: int = 0
     # Files hashed at once, from the folders (0: the machine decides, see `hashing.workers`). Hashing is the SHA-256
     # of OpenSSL, which already uses the processor's own instructions; more files at once use more cores.
     hash_threads: int = 0
@@ -933,6 +937,8 @@ class Config:
         data["announce"] = self.announce
         data["announce_port"] = self.announce_port
         data["low_disk_mb"] = self.low_disk_mb
+        if self.line_mbps:
+            data["line_mbps"] = self.line_mbps
         if self.hash_threads:
             data["hash_threads"] = self.hash_threads
         if self.compress_threads:
@@ -1267,6 +1273,7 @@ def _parse(data: dict[str, Any]) -> Config:
         "announce",
         "announce_port",
         "low_disk_mb",
+        "line_mbps",
         "hash_threads",
         "compress_threads",
         "homebrew",
@@ -1331,6 +1338,9 @@ def _parse(data: dict[str, Any]) -> Config:
     low_disk = data.get("low_disk_mb", 500)
     if isinstance(low_disk, bool) or not isinstance(low_disk, int) or not 20 <= low_disk <= 10_000_000:
         raise ConfigError("`low_disk_mb` must be a number of megabytes, 20 or more")
+    line = data.get("line_mbps", 0)
+    if isinstance(line, bool) or not isinstance(line, int) or not 0 <= line <= LINE_MBPS:
+        raise ConfigError(f"`line_mbps` must be a whole number from 0 to {LINE_MBPS}")
     threads: dict[str, int] = {}
     for key in ("hash_threads", "compress_threads"):
         count = data.get(key, 0)
@@ -1488,6 +1498,7 @@ def _parse(data: dict[str, Any]) -> Config:
         announce=announce,
         announce_port=announce_port,
         low_disk_mb=low_disk,
+        line_mbps=line,
         homebrew=homebrew,
         github_token_env=token_env.strip() if isinstance(token_env, str) else None,
         hash_threads=threads["hash_threads"],

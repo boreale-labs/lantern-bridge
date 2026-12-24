@@ -50,6 +50,7 @@ _SPANS = {
     "zh-Hant": ("秒", "分鐘", "小時", "天"),
 }
 _SHORT = ("s", "min", "h", "d")
+_MILLI = {"ru": "мс", "ja": "ミリ秒", "ko": "밀리초", "zh-Hans": "毫秒", "zh-Hant": "毫秒"}
 
 
 def number(count: float, lang: str = "en", decimals: int = 0) -> str:
@@ -149,6 +150,18 @@ def day(stamp: float) -> Markup:
 def percent(share: float, lang: str = "en") -> str:
     """A share of a hundred: 67% in English, with a space before the mark where the language wants one."""
     return f"{number(share, lang)}{_HARD if lang.partition('-')[0] in ('fr', 'de', 'es', 'ru') else ''}%"
+
+
+def part(share: float, lang: str = "en") -> str:
+    """The same of a share of one: 0.67 is 67%. What there is a little of is not said to be nothing."""
+    return ("<" if 0 < share < 0.005 else "") + percent(1 if 0 < share < 0.005 else share * 100, lang)
+
+
+def milliseconds(seconds: float, lang: str = "en") -> str:
+    """A short wait, counted in seconds: 120 ms, 1.4 s."""
+    if seconds < 0.9995:
+        return f"{number(max(1, round(seconds * 1000)), lang)}{_HARD}{_MILLI.get(lang, 'ms')}"
+    return f"{number(seconds, lang, 1)}{_HARD}{_SPANS.get(lang, _SHORT)[0]}"
 
 
 def tick(text: str) -> Markup:
@@ -500,6 +513,8 @@ def install(env: Environment) -> None:
         date=date,
         tick=tick,
         percent=spoken(percent),
+        part=spoken(part),
+        milliseconds=spoken(milliseconds),
         iso=iso,
         version=spoken_version,
     )

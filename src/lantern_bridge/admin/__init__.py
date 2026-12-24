@@ -53,6 +53,7 @@ from lantern.server.pairing import Limiter
 from lantern.spki import short
 from lantern.telemetry import week_of
 from starlette.background import BackgroundTask
+from starlette.concurrency import run_in_threadpool
 
 from lantern_bridge import (
     SPEC_DRAFT,
@@ -90,6 +91,7 @@ from lantern_bridge.admin import (
     hooks,
     nav,
     netguard,
+    network_page,
     opening,
     outgoing,
     presets,
@@ -370,6 +372,7 @@ _FOLLOWED = (
     "/admin/",
     "/admin/activity",
     "/admin/activity/traffic",
+    "/admin/activity/network",
     "/admin/start",
     "/admin/api/state",
     "/admin/api/badges",
@@ -1177,6 +1180,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             raise HTTPException(400, _OTHER_NAME)
 
     router = APIRouter(prefix="/admin", dependencies=[Depends(local_only)])
+    network_past = network_page.Reader()
     static = resources.files("lantern_bridge.admin") / "static"
 
     def redirect(path: str, request: Request, token: str | bool | None = False) -> RedirectResponse:
@@ -2566,6 +2570,51 @@ def mount(app: FastAPI, admin: Admin) -> None:
             days=days,
             days_max=max((d.sent for d in days), default=0),
             uptime=time.time() - admin.runtime.stats.started,
+        )
+
+    @router.get("/activity/network")
+    async def activity_network(request: Request) -> Response:
+        session, _, refused = await authed(request)
+        if refused is not None:
+            return refused
+        network, t = admin.runtime.network, admin.tr(request)
+        if network is None:
+            raise HTTPException(404)
+        period = request.query_params.get("period", "")
+        period = period if period in network_page.PERIODS else "day"
+        now, past = network.now(), await run_in_threadpool(network_past.past, network, period)
+        accounts = admin.lantern.accounts
+        paired = {d.id: (d.device, d.user) for d in accounts.devices()} if accounts is not None else {}
+        consoles: Listing[network_page.Console] = arrange(
+            network_page.consoles(network, now, past, paired.get),
+            request.query_params,
+            "/admin/activity/network",
+            {
+                "name": Column(t("Console"), lambda c: c.name),
+                "now": Column(t("Now"), lambda c: c.now or None, down=True),
+                "usual": Column(t("Usual speed"), lambda c: c.usual, down=True),
+                "sent": Column(t("Sent in 24 hours"), lambda c: c.sent, down=True),
+            },
+            default="-now",
+            text=lambda c: f"{c.name} {c.account} {c.net}",
+            anchor="consoles",
+            kept={"period": period if period != "day" else ""},
+        )
+        return admin.page(
+            request,
+            "_network.html" if request.query_params.get("fragment") else "network.html",
+            session,
+            active="network",
+            now=now,
+            past=past,
+            period=period,
+            lasted=max(60.0, time.time() - now.since) if now.since else 0,
+            place=network_page.PLACES.get(now.state, ""),
+            consoles=consoles,
+            downloading=network.downloading(),
+            rate=admin.runtime.traffic.rates()["bytes"] if now.sending else 0,
+            keeping=admin.runtime.config.cache.enabled,
+            usable=network.usable,
         )
 
     @router.get("/activity/export")

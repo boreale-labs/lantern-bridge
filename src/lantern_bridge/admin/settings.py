@@ -25,6 +25,7 @@ from lantern_bridge.config import (
     CACHE_GIB,
     CHOSEN_A_DAY,
     HISTORY_DAYS,
+    LINE_MBPS,
     MESSAGE_LIMITS,
     RANKING_ACCOUNTS,
     RANKINGS,
@@ -223,6 +224,15 @@ GROUPS: tuple[tuple[str, tuple[Topic, ...]], ...] = (
                         "On the disk where the bridge keeps its index: Home says when less than this is left.",
                         20,
                         10_000_000,
+                    ),
+                    Field(
+                        "line_mbps",
+                        "What your connection can send (Mb/s)",
+                        "line_mbps",
+                        "The upload speed of the server's line, or of its network port if everybody is at home. The "
+                        "page Network then says when it is full. It limits nothing; 0 means you do not know.",
+                        0,
+                        LINE_MBPS,
                     ),
                 ),
             ),
@@ -789,6 +799,7 @@ def _speed(config: Config, f: Mapping[str, str]) -> None:
     config.hash_threads = number(f, "hash_threads", config.hash_threads)
     config.compress_threads = number(f, "compress_threads", config.compress_threads)
     config.low_disk_mb = number(f, "low_disk_mb", config.low_disk_mb)
+    config.line_mbps = number(f, "line_mbps", config.line_mbps)
     if "remote_rate" in f:
         said, most = f["remote_rate"].strip().replace(",", "."), FIELDS["remote_rate"].most
         if not re.fullmatch(r"[0-9]{1,6}(\.[0-9]{1,6})?", said) or float(said) > most:

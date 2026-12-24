@@ -66,6 +66,8 @@
   "faq_9_a": "Sie liest die Dateiliste am Anfang eines Pakets, sein Ticket und die kleinen XML-Dateien, die manche Werkzeuge hinzufügen. Sie braucht nie einen Konsolenschlüssel und liest nie den verschlüsselten Inhalt. So weiß sie, welches Spiel eine Datei wirklich enthält: Widersprechen sich Name und Paket, gilt das Paket, und die Datei wird Ihnen zur Prüfung aufgelistet.",
   "faq_10_q": "Kann ich einen Shop mit selbstsigniertem Zertifikat verwenden?",
   "faq_10_a": "Ja, sobald Sie entschieden haben. Die Bridge zeigt den Fingerabdruck des Shop-Schlüssels und sendet nichts, nicht einmal die Anmeldedaten, bis Sie ihm bis zum nächsten Neustart vertrauen, ihn anheften oder ablehnen. Ändert sich ein angehefteter Schlüssel, wird der Shop gesperrt und die Bridge fragt erneut. Die übliche Zertifikatsprüfung wird für die anderen Shops nie abgeschaltet.",
+  "faq_11_q": "Warum ist ein Download langsam?",
+  "faq_11_a": "Die Bridge sagt es Ihnen. Die Seite Netzwerk verfolgt jeden Download vom Shop bis zur Konsole und nennt, was ihn bremst: ein langsamer Shop, das Laufwerk, der Prozessor der Bridge, Ihre Verbindung oder das WLAN der Konsole. Sie behält nur Zahlen: nie, welches Spiel, und keine vollständige Adresse.",
   "ops_description": "So betreiben Sie den Bridge im Produktivbetrieb: gehärtete Installation, Sicherung und Wiederherstellung, Index, Quellen, die nicht mehr antworten, Aktualisierungen und Zugang zu den Seiten.",
   "nav_does": "Was sie kann",
   "nav_start": "Erste Schritte",

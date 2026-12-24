@@ -32,7 +32,14 @@ def _with_observer(tmp_path: Path) -> tuple[TestClient, TestClient]:
 
 def test_the_observer_sees_the_overview_the_library_and_the_activity(tmp_path: Path) -> None:
     _, eye = _with_observer(tmp_path)
-    for page in ("/admin/", "/admin/library", "/admin/library/checks", "/admin/activity", "/admin/api/state"):
+    for page in (
+        "/admin/",
+        "/admin/library",
+        "/admin/library/checks",
+        "/admin/activity",
+        "/admin/activity/network",
+        "/admin/api/state",
+    ):
         assert eye.get(page).status_code == 200, page
     html = eye.get("/admin/").text
     menu = html.split("<nav", 1)[1].split("</nav>", 1)[0]  # the menu offers only what the account may open
