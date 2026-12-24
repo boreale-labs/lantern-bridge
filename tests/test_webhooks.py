@@ -270,7 +270,7 @@ def test_a_name_that_changes_its_address_is_not_followed_home(engine: Made, rece
     _until(lambda: _states(one, to.id) == [FAILED])
     assert one.store.deliveries(to.id)[0].why == addresses.NOT_AGREED and receiver.calls == []
     one.store.change(to.id, agreed=[HERE])  # somebody agrees to the new one
-    assert one.store.again(one.store.deliveries(to.id)[0].id)
+    assert one.store.again(one.store.deliveries(to.id)[0].id, to.id)
     one.changed()
     _until(lambda: _states(one, to.id) == [DONE])
 

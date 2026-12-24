@@ -44,7 +44,7 @@ from typing import TYPE_CHECKING
 import httpx
 
 from lantern_bridge import __version__, addresses, health
-from lantern_bridge.hook_events import TEST, Gatherer, Group, Item, body, of_line
+from lantern_bridge.hook_events import FAMILIES, TEST, Gatherer, Group, Item, body, of_line
 from lantern_bridge.hook_store import FILE, MAX_DESTINATIONS, Delivery, Destination, HookError, Store, check_url
 from lantern_bridge.identify import identify
 
@@ -263,12 +263,34 @@ class Webhooks:
             raise HookError("unknown_destination" if found is None else "turned_off")
         group = Group(TEST, time.time(), 0.0, count=1)
         event = self.store.record(TEST, group.at, body(group, self._bridge()), only=ident)
-        self._wake()
+        self.changed()
         return event
 
     def changed(self) -> None:
         """A destination was added or changed, or a delivery is to be made again: looks at once."""
         self._wake()
+        self._shown()
+
+    def _shown(self) -> None:
+        """The pages that show the destinations are drawn again."""
+        if self._runtime is not None:
+            self._runtime.pulse.bump()
+
+    def take_over(self, url: str) -> bool:
+        """The single address the settings held before there were destinations, made into one that hears of the library.
+        False when it has to be tried again later. An address of the house is not agreed to: the page asks."""
+        try:
+            if all(d.url != check_url(url) for d in self.store.destinations()):
+                self.store.add("Webhook", url, FAMILIES["library"])
+        except HookError as error:
+            if error.code in ("off", "too_many"):
+                log.warning("the webhook of the settings waits to be moved: %s", error.code)
+                return False
+            log.warning("the webhook of the settings is dropped: %s", error.code)
+        except sqlite3.Error as error:
+            log.warning("the webhook of the settings waits to be moved: %s", type(error).__name__)
+            return False
+        return True
 
     def in_trouble(self) -> list[Destination]:
         """The destinations the bridge turned off by itself: somebody is to look at them."""
@@ -412,6 +434,7 @@ class Webhooks:
             self._running.pop(one.id, None)
             if self._tick is not None:
                 self._tick.set()
+            self._shown()
 
     def _settle(self, one: Destination, delivery: Delivery, answer: _Answer, ms: int) -> None:
         now = time.time()

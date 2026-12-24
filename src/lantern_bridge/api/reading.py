@@ -178,6 +178,11 @@ class Library:
         return sorted(found, key=lambda pair: pair[0])
 
     @cached_property
+    def files(self) -> dict[str, tuple[TitleInfo, FileInfo]]:
+        """Each file by its id, with its title."""
+        return {file_id(f.source, f.path): (t, f) for t in self.catalog.titles.values() for f in t.files}
+
+    @cached_property
     def flagged(self) -> frozenset[str]:
         return frozenset(self.catalog.flagged())
 
@@ -341,15 +346,16 @@ def _account(request: Request) -> User | None:
     return caller.account
 
 
-def add_routes(routes: Routes, runtime: Runtime, pages: Callable[[], Pages]) -> None:
-    """Every route of this file. `pages` is asked for on each request: the tokens' file, which has the key of the
-    cursors, may not be readable when the bridge starts."""
+def add_routes(routes: Routes, runtime: Runtime, pages: Callable[[], Pages]) -> Reader:
+    """Every route of this file; what they share, for the routes that act. `pages` is asked for on each request: the
+    tokens' file, which has the key of the cursors, may not be readable when the bridge starts."""
     reader = Reader(runtime, pages, Shelves(runtime))
     _add_library(routes, reader)
     _add_files_to_settle(routes, reader)
     _add_state(routes, reader)
     _add_journal(routes, reader)
     _add_statistics(routes, runtime)
+    return reader
 
 
 def _add_library(routes: Routes, reader: Reader) -> None:
@@ -509,7 +515,7 @@ def _ignored(line: IgnoredLine) -> SortKey:
 # -- the state of the bridge ------------------------------------------------------------------------
 
 
-def _task(job: Job) -> dict[str, Any]:
+def task(job: Job) -> dict[str, Any]:
     """A conversion. Neither the file nor what the tool said: both may tell a path."""
     return {
         "id": str(job.id),
@@ -592,7 +598,7 @@ def _add_state(routes: Routes, reader: Reader) -> None:
         The fifty last ones since the bridge started. The hashing still to do is in the status and the sources.
         """
         jobs = runtime.compressor.jobs() if runtime.compressor is not None else []
-        return Tasks(items=[TaskLine(**_task(job)) for job in jobs], total=len(jobs))
+        return Tasks(items=[TaskLine(**task(job)) for job in jobs], total=len(jobs))
 
     @routes.add("GET", "/tasks/{task_id}", "status.read", Task)
     def get_task(task_id: str) -> Task:
@@ -601,7 +607,7 @@ def _add_state(routes: Routes, reader: Reader) -> None:
         job = next((j for j in jobs if str(j.id) == task_id), None)
         if job is None:
             raise not_found("No such task: it is too old, or the bridge restarted.")
-        return Task(**_task(job))
+        return Task(**task(job))
 
 
 # -- the journal ---------------------------------------------------------------------------------------

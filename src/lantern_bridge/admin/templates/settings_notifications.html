@@ -6,9 +6,8 @@
   <a class="button ghost" href="/admin/notifications">{{ _("My notifications") }}</a>
 </section>
 {{ ui.open() }}
-  <h2>{{ _("To your phone, or to another program") }}</h2>
+  <h2>{{ _("To your phone") }}</h2>
   {{ ui.text("notify", file.notify or "", "url", "https://ntfy.sh/…") }}
-  {{ ui.text("webhook", file.webhook or "", "url", "https://") }}
 {{ ui.close() }}
 {% if file.notify and not locked %}<form method="post" action="/admin/config/notifications/test" class="card aside">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">

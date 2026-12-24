@@ -195,6 +195,10 @@ EVENTS = {
     "index_corrupt": "Index damaged",
     "deleted": "File deleted",
     "converted": "File converted",
+    "read_again": "Reading asked for",
+    "rehash": "Files to hash again",
+    "converting": "Conversion asked for",
+    "conversion_cancelled": "Conversion cancelled",
     "associated": "Game chosen by hand",
     "association_removed": "Choice of a game removed",
     "association_lost": "Choice dropped: the file was replaced",
@@ -242,6 +246,10 @@ FAMILIES = (
             "index_corrupt",
             "deleted",
             "converted",
+            "read_again",
+            "rehash",
+            "converting",
+            "conversion_cancelled",
             "associated",
             "association_removed",
             "association_lost",
@@ -287,7 +295,17 @@ FAMILIES = (
 )
 #: The kinds whose subject is the id of a title, and those whose subject is an account.
 OF_A_TITLE = frozenset(
-    ("deleted", "converted", "associated", "association_removed", "association_lost", "association_conflict")
+    (
+        "deleted",
+        "converted",
+        "rehash",
+        "converting",
+        "conversion_cancelled",
+        "associated",
+        "association_removed",
+        "association_lost",
+        "association_conflict",
+    )
 )
 OF_AN_ACCOUNT = frozenset(FAMILIES[1][2] + FAMILIES[2][2] + FAMILIES[3][2])
 #: The details the bridge writes itself, and how they are read. Anything else is a name or a value, given as it is.
