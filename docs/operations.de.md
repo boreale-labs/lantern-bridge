@@ -824,6 +824,10 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   ablehnt oder deren Empfänger eine als Spam meldet, bekommt keine mehr, bis die
   Person sie erneut bestätigt oder Sie es auf der Zugangsseite des Kontos wieder
   erlauben.
+  Wenn Sie an alle oder an ausgewählte Konsolen schreiben, kreuzen Sie *Auch per
+  E-Mail* an: Wer Nachrichten sofort gewählt hat, bekommt dann den Text selbst.
+  Die Seite sagt vorher, wie viele das sind und wie viele Tage es dauert;
+  *Gesendete Nachrichten* zeigt, wie weit der Versand ist, und beendet ihn.
 - **Was die Bridge verlässt.** Die Benachrichtigung geht verschlüsselt über den
   Push-Dienst des Browsers (Google, Mozilla, Apple oder Microsoft): Die Bridge
   muss ihn über das Internet erreichen. Die Geräte stehen in `push.sqlite3`, die

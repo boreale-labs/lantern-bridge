@@ -1229,6 +1229,7 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
   });
 }
 
+// First of those that send to everyone: Messages sent may keep an older message open beside the one just sent
 for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
   await test(`${label}: a message is written with its image and its buttons, previewed, and sent`, size, async (page) => {
     const refused = [];
@@ -1283,6 +1284,40 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     await page.waitForFunction((said) => document.querySelector("main").innerText.includes(said), words); // likewise
     assert.ok(await noSideScroll(page), "the page scrolls sideways once it is sent");
     assert.deepEqual(refused, []);
+  });
+}
+
+for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
+  await test(`${label}: a message to everyone goes by e-mail too, seen before it leaves, then stopped`, size, async (page) => {
+    await page.goto(`${BASE}/messages/new`);
+    const part = page.locator("#by-mail"), box = part.getByRole("checkbox");
+    await part.getByText(/^3 people of \d+ get the e-mail\.$/).waitFor();
+    assert.ok(!await box.isChecked(), "nothing goes by e-mail unless one asks");
+    await page.getByLabel("One person").check({ force: true });
+    assert.ok(await part.isHidden(), "it is there for one person");
+    await page.getByLabel("Everyone").check({ force: true });
+    await box.check();
+    await write(page, `The server moves tonight, ${label}.`);
+    await page.getByLabel("Quiet", { exact: true }).check({ force: true });
+    await page.locator("[data-main]").click();
+    await part.getByText("A quiet message tells nobody it is there").waitFor();
+    await page.getByLabel("Normal", { exact: true }).check({ force: true });
+    const [seen] = await Promise.all([page.context().waitForEvent("page"), part.getByRole("button", { name: "See the e-mail" }).click()]);
+    await seen.getByText(`The server moves tonight, ${label}.`).waitFor();
+    assert.ok(await noSideScroll(seen), "the e-mail scrolls sideways");
+    await seen.close();
+    assert.ok(await noSideScroll(page), "the editor scrolls sideways");
+    await page.locator("[data-main]").click(); // the page is still there, and still sends
+    await left(page);
+    await page.goto(`${BASE}/messages/sent`);
+    const going = page.locator("#leaving .going").filter({ hasText: label });
+    await going.getByText("0 of 3 sent").waitFor(); // nobody listens where the tests write
+    assert.ok(await noSideScroll(page), "what was sent scrolls sideways");
+    await going.getByRole("button", { name: "Stop" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Stop" }).click();
+    await page.locator("#toasts, [role=status]").getByText("nobody else gets the e-mail").first().waitFor();
+    assert.equal(await going.count(), 0, "it still leaves");
+    await page.locator("#by-mail").getByText("Left out: 3").waitFor();
   });
 }
 

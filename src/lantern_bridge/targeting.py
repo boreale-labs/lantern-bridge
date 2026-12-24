@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import ClassVar
@@ -217,10 +217,12 @@ def follow_up(
     *,
     shelf: Shelf | None = None,
     downloads: Downloads | None = None,
+    wrote: Callable[[str, str], object] | None = None,
 ) -> int:
     """Writes a sending that goes on to the accounts whose consoles answer its filters now and that it did not write to
     yet; how many that is. An account that holds the same text already, from another sending or an announcement, is left
-    alone. Raises ValueError when it can no longer be sent."""
+    alone. `wrote`: called with the sending and each account it reached. Raises ValueError when it can no longer be
+    sent."""
     records, store = lantern.telemetry, lantern.messages
     if records is None or store is None or USE not in records.settings.uses:
         raise ValueError("the messages to chosen consoles are off")
@@ -250,6 +252,8 @@ def follow_up(
                     if error.status != 409:  # it is there already: written at the same time, as the settings changed
                         raise ValueError(f"the server refuses its message ({error.status})") from error
                 written += 1
+            if wrote is not None:  # first: after a cut the account is looked at again, and nothing is done twice
+                wrote(one.id, user)
             sendings.wrote(one.id, [mark])
     return written
 

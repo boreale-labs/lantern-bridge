@@ -15,10 +15,11 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import cache
 from importlib import resources
+from typing import Any
 
 from jinja2 import Environment, PackageLoader, StrictUndefined, select_autoescape
 
-from lantern_bridge.mail.store import DAY, NOTICE, WEEK
+from lantern_bridge.mail.store import DAY, MESSAGE, NOTICE, WEEK
 from lantern_bridge.mail.ways import Mail
 
 Translate = Callable[..., str]
@@ -121,6 +122,9 @@ KINDS = {
     NOTICE: Kind(
         "What is new on {server}", "", _SEE, "/account/notifications", label="Chosen notification", footer=_CHOSEN
     ),
+    MESSAGE: Kind(
+        "A message from {server}", "", _SEE, "/account/messages", label="Message to several people", footer=_CHOSEN
+    ),
     DAY: Kind("Your summary of the day", _UNSEEN, _SEE, "/account/notifications", footer=_CHOSEN),
     WEEK: Kind("Your summary of the week", _UNSEEN, _SEE, "/account/notifications", footer=_CHOSEN),
     "test": Kind(
@@ -176,12 +180,16 @@ def write(
     items: Sequence[Sequence[str]] = (),
     page: str = "",
     stop: str = "",
+    heading: str = "",
+    blocks: Sequence[Mapping[str, Any]] = (),
+    signed: str = "",
+    picture: bytes = b"",
 ) -> Mail:
     """The whole message. The same words come out of the same facts: one that is sent again is the same.
 
     `items`: what happened, each a sentence and the names under it, in the language of the message; alone, it is the
     title. `page`: where the button leads instead of the page of the kind. `stop`: the code of the link that stops
-    these messages."""
+    these messages. `heading`, `blocks`, `signed` and `picture`: a message somebody wrote (`MESSAGE`), as it is."""
     what, facts = KINDS[kind], facts or {}
     said = {"server": server, "account": account, "days": facts.get("days", "")}
 
@@ -193,6 +201,7 @@ def write(
     title = " ".join(text(what.subject).split())
     if kind == NOTICE and len(items) == 1:
         title, items = items[0][0].rstrip(".。"), [("", items[0][1])] if items[0][1] else []
+    title = heading or title
     leave = f"{site}/account/unsubscribe/{stop}" if stop else ""
     shown = {
         "lang": lang,
@@ -201,6 +210,9 @@ def write(
         "line": text(what.line),
         "facts": [(tr(name), facts[key]) for key, name in FACTS.items() if facts.get(key)],
         "items": items,
+        "blocks": blocks,
+        "signed": signed,
+        "picture": bool(picture),
         "stop": leave,
         "stop_it": tr("Stop these messages"),
         "button": text(what.button),
@@ -216,6 +228,6 @@ def write(
         subject=title,
         text=env.get_template("letter.txt").render(shown),
         html=env.get_template("letter.html").render(shown),
-        images=pictures(),
+        images={**pictures(), **({"picture": picture} if picture else {})},
         stop=leave,
     )

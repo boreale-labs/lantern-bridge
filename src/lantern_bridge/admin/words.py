@@ -250,6 +250,7 @@ EVENTS = {
     "message_sent": "Message sent",
     "message_answered": "New answer",
     "sending_ended": "A message to chosen consoles no longer goes on",
+    "mailing_stopped": "E-mails of a message stopped",
 }
 #: The journal's filters: every kind above is in one of them, and in one only.
 FAMILIES = (
@@ -304,6 +305,7 @@ FAMILIES = (
             "message_sent",
             "message_answered",
             "sending_ended",
+            "mailing_stopped",
         ),
     ),
     (
@@ -401,6 +403,7 @@ _COUNTED = (
     (re.compile(r"app backups erased: (\d+)"), "{count} app backup erased", "{count} app backups erased"),
 )
 _REACHED = re.compile(r"(.+), accounts: (\d+)(?:, then to those that come later, until (\d{4}-\d\d-\d\d))?")
+_MAILED = re.compile(r"(?:(.+), )?by e-mail: (\d+)(?: of (\d+))?")
 _PLANNED = re.compile(r"(?:(.+), )?for (\d{4}-\d\d-\d\d) (\d\d:\d\d) UTC")
 
 
@@ -437,6 +440,11 @@ def happened(kind: str, detail: str, tr: Callable[..., str], tn: Callable[..., s
     for pattern, one, other in _COUNTED:
         if match := pattern.fullmatch(detail):
             return tn(one, other, int(match[1]))
+    if mailed := _MAILED.fullmatch(detail):
+        if mailed[3]:
+            return tr("{n} of {total} sent", n=mailed[2], total=mailed[3])
+        by = tr("by e-mail: {count}", count=mailed[2])
+        return Markup("{} · {}").format(happened(kind, mailed[1], tr, tn), by) if mailed[1] else by
     if (reached := _REACHED.fullmatch(detail)) and reached[1] in _SAID:
         accounts = tn("{count} account", "{count} accounts", int(reached[2]))
         told_to = Markup("{} · {}").format(tr(_SAID[reached[1]]), accounts)

@@ -777,6 +777,10 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   Um endereço que recusa uma mensagem, ou cujo destinatário marca uma como spam,
   deixa de as receber até a pessoa o confirmar de novo ou você o permitir na
   página de acesso da conta.
+  Quando escrever a todos ou a consolas escolhidas, assinale *Também por
+  e-mail*: quem escolheu as mensagens de imediato recebe então o texto. A página
+  diz antes quantos são e quantos dias demora; *Mensagens enviadas* diz em que
+  ponto está o envio e para-o.
 - **O que sai da ponte.** A notificação passa, cifrada, pelo serviço de envio do
   navegador (Google, Mozilla, Apple ou Microsoft): a ponte tem de o conseguir
   alcançar pela Internet. Os dispositivos estão em `push.sqlite3`, as escolhas em

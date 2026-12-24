@@ -27,6 +27,7 @@ from lantern_bridge.config import AccountPages, ApiPlan, Config, FeedsPlan, Fold
 from lantern_bridge.mail import person_of
 from lantern_bridge.mail.store import COMPLAINT, REFUSED
 from lantern_bridge.network import _PUT, ALL, Minute, Span
+from lantern_bridge.notices import ACCOUNT, MAIL, Reader
 
 PASSWORD = "correct horse battery staple"
 TITLES = {"Aurora Quest": "0100AAAA00000000", "Night Harbor": "0100BBBB00000000", "Kite Race": "0100CCCC00000000"}
@@ -76,6 +77,10 @@ def build(root: Path):  # type: ignore[no-untyped-def]
             app.state.mail.store.tie(person, f"{name}@example.org", "en", now)
         with app.state.mail.store._write() as db:
             app.state.mail.store._halt(db, (person.name, person.created), why, now + 1, now + 1)
+    for n in (20, 21, 22):  # a message to many also goes to them by e-mail
+        user = app.state.accounts.update_user(f"guest{n}", scopes=(*presets.PRESETS["guest"], "messages"))
+        app.state.mail.store.tie(person_of(user), f"guest{n}@example.org", "en", time.time())
+        app.state.notices.set(Reader(ACCOUNT, user.name, user.created), "message", MAIL, True)
     tokens = app.state.accounts.tokens  # one of the bridge, one that never ends, one of an account
     tokens.create("Status screen", ["status.read", "library.read"], made_by="boss")
     endless, _ = tokens.create("Nightly job", ["status.read", "files.delete"], made_by="boss", days=None)

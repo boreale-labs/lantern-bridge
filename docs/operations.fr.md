@@ -787,6 +787,10 @@ son premier appairage. Ensuite :
   destinataire en signale un comme indésirable, n'en reçoit plus jusqu'à ce que
   la personne la confirme de nouveau, ou que vous l'autorisiez dans l'onglet
   *Accès* du compte.
+  Quand vous écrivez à tout le monde ou à des consoles choisies, cochez *Aussi
+  par e-mail* : ceux qui ont choisi les messages tout de suite en reçoivent
+  alors le texte. La page dit d'avance combien ils sont et combien de jours il
+  faut ; *Messages envoyés* dit où en est l'envoi et l'arrête.
 - **Ce qui sort du pont.** La notification part, chiffrée, par le service d'envoi du
   navigateur (Google, Mozilla, Apple ou Microsoft) : le pont doit pouvoir le joindre par
   Internet. Les appareils sont dans `push.sqlite3`, les choix dans `notices.sqlite3`, la

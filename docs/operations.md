@@ -738,6 +738,10 @@ and its first pairing. Then:
   E-mail* limits how many leave a day. An address that refuses a message, or
   whose reader calls one spam, gets no more of them until its person confirms it
   again, or you allow it on the *Access* tab of the account.
+  When you write to everyone or to consoles you choose, tick *By e-mail too*:
+  those who chose messages at once then get the text itself. The page says
+  beforehand how many they are and how many days it takes, and *Messages sent*
+  says how far it is and stops it.
 - **What leaves the bridge.** The notification goes, encrypted, through the push
   service of the browser (Google, Mozilla, Apple or Microsoft): the bridge must
   reach it over the Internet. The devices are in `push.sqlite3`, the choices in
