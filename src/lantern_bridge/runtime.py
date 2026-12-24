@@ -63,6 +63,7 @@ from lantern_bridge.traffic import Traffic
 from lantern_bridge.updates import Updates
 from lantern_bridge.upstream import AeroSaves, BridgeLibrary, Cheats, Ledger, Logins
 from lantern_bridge.webhook import Webhook
+from lantern_bridge.webhooks import Webhooks
 
 log = logging.getLogger("lantern_bridge.runtime")
 
@@ -237,6 +238,7 @@ class Runtime:
             self.releases = Releases(state_dir, library, list(config.homebrew), token=token or None)
         self._releases_thread: threading.Thread | None = None
         self.compressor: Compressor | None = None  # set by the application: it outlives a reload
+        self.webhooks: Webhooks | None = None  # likewise
         self.pulse = Pulse()  # what the pages' live blocks wait on
         self.history.listeners.append(lambda _event: self.pulse.bump())
         self.traffic = Traffic(history=self.history, pulse=self.pulse)
@@ -369,6 +371,8 @@ class Runtime:
                 self.stats.changes.appendleft((now, source, kind, path.rsplit("#", 1)[-1]))
         if self.webhook is not None:
             self.webhook.note(source, result)
+        if self.webhooks is not None:
+            self.webhooks.scanned(self, source, result)
         if result.added or result.changed or result.removed:
             log.info("source %s: +%d ~%d -%d", source, result.added, result.changed, result.removed)
             found = f"+{result.added} ~{result.changed} -{result.removed}"
@@ -960,6 +964,8 @@ class Runtime:
 
     def start(self) -> None:
         self.history.event("started", detail=__version__)
+        if self.webhooks is not None:
+            self.webhooks.start()
         if self.announcer is not None:
             self.announcer.start()
         self._services_thread = threading.Thread(

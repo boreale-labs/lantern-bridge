@@ -13,17 +13,19 @@ import contextlib
 import logging
 import sqlite3
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from pathlib import Path
+from typing import Any
 
 from lantern.homebrew import packages_of
 from lantern.server import SqliteAccounts
-from lantern.server.accounts import Device, utc
+from lantern.server.accounts import Device, User, utc
 from lantern.server.activity import StoredActivity, new_activity_id
 from lantern.server.sqlite_telemetry import SqliteTelemetry
 
 from lantern_bridge.account.diary import Content, Diary
 from lantern_bridge.account.store import PeopleStore
+from lantern_bridge.api.tokens import FILE, TokenStore
 from lantern_bridge.app_backups import BridgeAppBackups, open_app_backups
 from lantern_bridge.config import ConfigError, load
 from lantern_bridge.game_requests import GameRequests
@@ -31,6 +33,7 @@ from lantern_bridge.messages import BridgeMessages, open_messages
 from lantern_bridge.runtime import Runtime
 from lantern_bridge.telemetry import open_telemetry
 from lantern_bridge.traffic import Transfer
+from lantern_bridge.webhooks import Webhooks
 
 log = logging.getLogger("lantern_bridge.account")
 
@@ -47,6 +50,7 @@ class BridgeAccounts(SqliteAccounts):
         app_backups: BridgeAppBackups | None,
         *,
         telemetry: SqliteTelemetry | None,
+        tokens: TokenStore,
         requests: GameRequests | None = None,
     ) -> None:
         super().__init__(path)
@@ -54,7 +58,9 @@ class BridgeAccounts(SqliteAccounts):
         self.messages = messages  # there even when messages are off: a deleted account's go all the same
         self.app_backups = app_backups  # likewise
         self.telemetry = telemetry  # likewise
+        self.tokens = tokens  # those of the API; likewise
         self.requests = requests  # likewise
+        self.webhooks: Webhooks | None = None  # told of the accounts and devices, whoever changes them
         self._files: dict[str, tuple[str, str, tuple[Content, ...]]] = {}  # file id -> title id, part, versions
         self._read = 0.0
         if diary is not None:
@@ -80,6 +86,10 @@ class BridgeAccounts(SqliteAccounts):
     def delete_user(self, name: str) -> None:
         super().delete_user(name)
         self.people.remove(name)
+        try:
+            self.tokens.forget(name)
+        except sqlite3.Error as error:  # they open nothing without their account
+            log.error("the API tokens of a deleted account are still kept: %s", type(error).__name__)
         if self.messages is not None:
             self.messages.forget(name)
         if self.app_backups is not None:
@@ -93,12 +103,42 @@ class BridgeAccounts(SqliteAccounts):
                 log.error("the telemetry of a deleted account is still kept: %s", type(error).__name__)
         if self.diary is not None:
             self.diary.forget(name)
+        if self.webhooks is not None:
+            self.webhooks.forget(name)
+            self.webhooks.tell("account.deleted", {"account": name})
+
+    def _tell(self, kind: str, account: str, device: str | None = None) -> None:
+        if self.webhooks is not None:
+            self.webhooks.tell(kind, {"account": account, "device": device})
+
+    def create_user(self, name: str, scopes: Sequence[str], state: str = "active") -> User:
+        user = super().create_user(name, scopes, state)
+        self._tell("account.created", user.name)
+        return user
+
+    def update_user(self, name: str, **what: Any) -> User:
+        user = super().update_user(name, **what)
+        self._tell("account.changed", user.name)
+        return user
+
+    def issue(self, user: str, device: str, scopes: Sequence[str], **how: Any) -> tuple[str, Device]:
+        token, record = super().issue(user, device, scopes, **how)
+        self._tell("device.paired", record.user, record.device)
+        return token, record
+
+    def revoke(self, device_id: str) -> bool:
+        known = next((d for d in self.devices() if d.id == device_id), None) if self.webhooks is not None else None
+        done = super().revoke(device_id)
+        if done and known is not None:
+            self._tell("device.revoked", known.user, known.device)
+        return done
 
     def close(self) -> None:
         if self.messages is not None:
             self.messages.close()
         if self.telemetry is not None:
             self.telemetry.close()
+        self.tokens.close()
         super().close()
 
     # -- what the devices do, for the account's own page -----------------------------
@@ -167,6 +207,7 @@ def opened(state: Path, config_path: Path) -> Iterator[BridgeAccounts]:
         open_messages(state),
         open_app_backups(state),
         telemetry=open_telemetry(state),
+        tokens=TokenStore(state / FILE),
     )
     try:
         yield accounts

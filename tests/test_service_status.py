@@ -116,7 +116,14 @@ def test_the_links_of_the_bridge_are_checks_of_its_health_that_never_fail_it(tmp
     runtime.releases = SimpleNamespace(status=lambda: [{"checked": 1.0, "error": "x"}, {"checked": 1.0, "error": ""}])
     states = _states(app)
     assert (states["mqtt"], states["alerts"], states["homebrew"]) == ("ok", "ok", "ok")
-    runtime.publisher = runtime.releases = runtime.notifier = None
+    runtime.notifier, hook = None, SimpleNamespace(enabled=False, off_because="failing")
+    engine, runtime.webhooks = runtime.webhooks, SimpleNamespace(store=SimpleNamespace(destinations=lambda: [hook]))
+    assert _states(app)["alerts"] == "part"
+    hook.off_because = None  # turned off by hand: nobody waits for it
+    assert _states(app)["alerts"] == "off"
+    hook.enabled = True
+    assert _states(app)["alerts"] == "ok"
+    runtime.publisher, runtime.releases, runtime.webhooks = None, None, engine
 
 
 def test_every_text_of_the_services_has_its_french() -> None:

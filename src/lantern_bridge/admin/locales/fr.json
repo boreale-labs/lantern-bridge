@@ -578,6 +578,8 @@
  "Operator added": "Opérateur ajouté",
  "Operator changed": "Opérateur modifié",
  "Operator removed": "Opérateur retiré",
+ "API token created": "Jeton d'API créé",
+ "API token revoked": "Jeton d'API révoqué",
  "Password changed": "Mot de passe changé",
  "Keyboard shortcuts": "Raccourcis clavier",
  "A frozen account can do nothing for now: its devices stay paired and are answered as frozen until you thaw it.": "Un compte gelé ne peut rien faire pour l'instant : ses appareils restent appairés et reçoivent une réponse « gelé » jusqu'au dégel.",

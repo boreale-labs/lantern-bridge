@@ -232,7 +232,7 @@ def _people(runtime: Runtime, checks: Checks) -> list[Service]:
             "/admin/app-backups",
         ),
     ):
-        state = OFF if not on else DOWN if f"store:{key}" in checks else OK
+        state = OFF if not on else DOWN if f"store-{key}" in checks else OK
         text = {OFF: "", OK: good, DOWN: "This does not work for now."}[state]
         out.append(Service(key, _USED, name, state, text, href=href if on else f"/admin/config/{key}"))
     return out

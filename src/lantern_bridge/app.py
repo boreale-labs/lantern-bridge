@@ -25,7 +25,9 @@ from lantern.server.fastapi import include
 from lantern.server.library import Account, Library
 from lantern.server.message_parts import MessageParts
 from lantern.server.messages import MessageLimits
+from lantern.server.pairing import PairingDesk, Pending
 from lantern.server.rankings import Download, Rankings
+from lantern.server.title_requests import StoredRequest
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from lantern_bridge import health, rankings
@@ -37,6 +39,9 @@ from lantern_bridge.admin import Admin, mount, netguard
 from lantern_bridge.admin.auth import AdminStore
 from lantern_bridge.admin.i18n import LANGUAGES, translator
 from lantern_bridge.announce import Announcer
+from lantern_bridge.api import routes as api
+from lantern_bridge.api.tokens import FILE as TOKENS_FILE
+from lantern_bridge.api.tokens import TokenStore
 from lantern_bridge.app_backups import FOLDER as BACKUPS_FOLDER
 from lantern_bridge.app_backups import BridgeAppBackups, limits_of, open_app_backups
 from lantern_bridge.compress import Compressor
@@ -45,6 +50,7 @@ from lantern_bridge.delivery import Delivery
 from lantern_bridge.downloads import Downloads
 from lantern_bridge.fleet import counter
 from lantern_bridge.game_requests import FILE as REQUESTS_FILE
+from lantern_bridge.hook_events import Item
 from lantern_bridge.logs import LogRing, install
 from lantern_bridge.messages import FILE as MESSAGES_FILE
 from lantern_bridge.messages import open_messages
@@ -59,15 +65,23 @@ from lantern_bridge.targeting import follow_up
 from lantern_bridge.telemetry import Shelf, open_telemetry, settings_of, sweeper
 from lantern_bridge.traffic import TrafficMiddleware
 from lantern_bridge.upstream import BridgeLibrary
+from lantern_bridge.webhooks import Webhooks
 
 
 def make_app(
-    config: Config, state_dir: Path, *, run: bool = True, json_logs: bool = False, config_path: Path | None = None
+    config: Config,
+    state_dir: Path,
+    *,
+    run: bool = True,
+    json_logs: bool = False,
+    config_path: Path | None = None,
+    port: int | None = None,
 ) -> Reloadable:
     """A Lantern server for `config`; its state (index, accounts) lives in `state_dir`.
 
     `config_path` is the file the settings pages write (by default `config.toml` in `state_dir`). The server it
     returns builds a new one from that file when the settings change (see `reload.py`), with no restart.
+    `port` is the one it listens on, which no webhook may call.
     `run=False` leaves the background pass off (tests call `app.state.runtime.cycle()`).
     """
     state_dir.mkdir(parents=True, exist_ok=True)
@@ -86,8 +100,9 @@ def make_app(
         logging.getLogger("lantern_bridge.account").warning("the accounts' own pages are off: %s", locked)
     compressor = Compressor(state_dir)  # shared: a job goes on through a settings reload
     guard = Guard()  # shared: a certificate trusted until the bridge stops stays so through a settings reload
+    webhooks = Webhooks(state_dir, port=port)  # shared: what waits to be sent goes on through a settings reload
     return Reloadable(
-        lambda cfg, shell: _build(cfg, state_dir, path, (store, people, ring, compressor, guard), shell),
+        lambda cfg, shell: _build(cfg, state_dir, path, (store, people, ring, compressor, guard, webhooks), shell),
         config,
         path,
         run=run,
@@ -97,6 +112,18 @@ def make_app(
 def _no_page(_: ServerRequest) -> ServerResponse:
     """The SDK asks for a page of ours instead of its fallback; its adapter then leaves `/pair` to the application."""
     raise RuntimeError("/pair is a route of the application")
+
+
+def _tell_of_pairings(desk: PairingDesk, webhooks: Webhooks) -> None:
+    """Somebody waits for an approval: the webhooks are told which device, never its code, which is what approves it."""
+    before = desk.announce
+
+    def waiting(entry: Pending) -> None:
+        if before is not None:
+            before(entry)
+        webhooks.tell("pairing.waiting", {"device": entry.device})
+
+    desk.announce = waiting
 
 
 class _Server(LanternApp):
@@ -128,6 +155,14 @@ class _Server(LanternApp):
         self.history.event("revoked", name, (account.device_name or "")[:64], actor=name)
         return answer
 
+    def answer_request(self, request_id: str, status: str, reason: str | None = None) -> StoredRequest | None:
+        """Every answer goes through here: a person's, the AeroFoil's, and the game that comes."""
+        answered = super().answer_request(request_id, status, reason)
+        if answered is not None and self.runtime.webhooks is not None:
+            item: Item = {"account": answered.user, "answer": "declined" if status == "declined" else "added"}
+            self.runtime.webhooks.tell("request.answered", item)
+        return answered
+
     def offered(self, family: str) -> bool:
         """The apps' backups, once closed to new ones, stay as long as somebody has some to take back or erase."""
         if family == "app_backups" and isinstance(store := self.app_backups, BridgeAppBackups):
@@ -139,12 +174,13 @@ def _build(
     config: Config,
     state_dir: Path,
     config_path: Path,
-    shared: tuple[AdminStore, PeopleStore, LogRing, Compressor, Guard],
+    shared: tuple[AdminStore, PeopleStore, LogRing, Compressor, Guard, Webhooks],
     shell: Reloadable,
 ) -> FastAPI:
     """One Lantern server for `config`: what a reload makes again. What outlives it is `shared`: the operators'
-    and the accounts' sessions, the recent log, the compression jobs and what was seen of the shops' certificates."""
-    store, people, ring, compressor, guard = shared
+    and the accounts' sessions, the recent log, the compression jobs, the webhooks and what was seen of the shops'
+    certificates."""
+    store, people, ring, compressor, guard, webhooks = shared
     library = BridgeLibrary(base="/api/lantern")
     runtime = Runtime(config, state_dir, library, config_path=config_path, certificates=guard)
     backups = open_app_backups(state_dir, config.app_backups)
@@ -156,6 +192,7 @@ def _build(
         open_messages(state_dir),
         backups,
         telemetry=telemetry,
+        tokens=TokenStore(state_dir / TOKENS_FILE),
         requests=runtime.requests,
     )
     kept = config.messages
@@ -175,6 +212,9 @@ def _build(
     app.state.compressor = compressor
     runtime.compressor = compressor
     compressor.attach(runtime)
+    app.state.webhooks = webhooks
+    webhooks.attach(runtime)
+    accounts.webhooks = webhooks
     lantern = _Server(
         runtime,
         library,
@@ -213,6 +253,8 @@ def _build(
     if config.announce:
         runtime.announcer = Announcer(lantern, config.announce_port)
     runtime.push.translate = lambda lang, text: translator(lang)(text)  # a push speaks the language of its device
+    if lantern.desk is not None:
+        _tell_of_pairings(lantern.desk, webhooks)
     include(app, lantern)
 
     def identify(token: str) -> tuple[str, str] | None:
@@ -285,6 +327,7 @@ def _build(
     mount(app, pages)
     pages.space = own_pages.Space(pages, people, accounts)
     own_pages.mount(app, pages.space)
+    app.state.api = api.mount(app, config, runtime, pages, accounts)
 
     async def refused(request: Request, error: Exception) -> Response:
         """A page that cannot be shown says so as a page; the protocol's own routes keep their plain answers."""

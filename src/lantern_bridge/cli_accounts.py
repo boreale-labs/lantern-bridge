@@ -169,6 +169,7 @@ def _delete(args: argparse.Namespace, state: Path) -> None:
 
     from lantern_bridge.account.store import PeopleStore
     from lantern_bridge.accounts import BridgeAccounts
+    from lantern_bridge.api.tokens import FILE, TokenStore
     from lantern_bridge.app_backups import open_app_backups
     from lantern_bridge.config import AerofoilSource, load, save
     from lantern_bridge.messages import open_messages
@@ -187,6 +188,7 @@ def _delete(args: argparse.Namespace, state: Path) -> None:
             open_messages(state),
             open_app_backups(state),
             telemetry=open_telemetry(state),
+            tokens=TokenStore(state / FILE),
             requests=runtime.requests,
         ) as accounts:
             lantern = LanternApp(

@@ -578,6 +578,8 @@
  "Operator added": "Operator toegevoegd",
  "Operator changed": "Operator gewijzigd",
  "Operator removed": "Operator verwijderd",
+ "API token created": "API-token aangemaakt",
+ "API token revoked": "API-token ingetrokken",
  "Password changed": "Wachtwoord gewijzigd",
  "Keyboard shortcuts": "Sneltoetsen",
  "A frozen account can do nothing for now: its devices stay paired and are answered as frozen until you thaw it.": "Een bevroren account kan voorlopig niets doen: de apparaten blijven gekoppeld en krijgen het antwoord ‘bevroren’ tot u het ontdooit.",

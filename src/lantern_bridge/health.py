@@ -29,7 +29,7 @@ OLD_ATLAS = 21 * 86400.0
 
 @dataclass(frozen=True, slots=True)
 class Check:
-    #: "source:<id>", "scan:<id>", "disk", "index", "atlas", "backup", "homebrew", "mqtt", "alerts", "store:<key>"
+    #: "source:<id>", "scan:<id>", "disk", "index", "atlas", "backup", "homebrew", "mqtt", "alerts", "store-<key>"
     name: str
     status: str
     detail: str = ""
@@ -94,10 +94,14 @@ def _links(runtime: Runtime) -> list[Check]:
         up = runtime.publisher.connected
         checks.append(Check("mqtt", OK if up else WARN, "" if up else "the broker does not answer"))
     senders = [sender for sender in (runtime.notifier, runtime.webhook) if sender is not None]
-    if senders:
-        why = next((sender.error for sender in senders if sender.error), None)
+    hooks = runtime.webhooks.store.destinations() if runtime.webhooks is not None else []
+    stopped = any(hook.off_because is not None for hook in hooks)  # the bridge turned it off: it kept failing
+    if senders or stopped or any(hook.enabled for hook in hooks):
+        why = next(
+            (sender.error for sender in senders if sender.error), "a webhook was turned off" if stopped else None
+        )
         checks.append(Check("alerts", WARN if why else OK, why or ""))
-    checks += [Check(f"store:{key}", WARN, file) for key, file in runtime.unusable.items()]
+    checks += [Check(f"store-{key}", WARN, file) for key, file in runtime.unusable.items()]
     return checks
 
 

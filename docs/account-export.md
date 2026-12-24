@@ -22,6 +22,7 @@ bytes, and a field with nothing to say is absent.
 | `account` | `name`, `state`, `created`, `scopes` (its rights), `rating_cap` (its age limit) and `sign_in`: whether it has a `password`, and the `issuer`, `subject` and `name` of its `single_sign_on`. `views`: whether it says which messages it saw (`true` or `false`). |
 | `devices` | Each paired device: `name`, `created`, `last_used`, `scopes`, `suspended`, `app`, and `traffic`: its last `address` and `agent`, its `first` and `last` request, and its `requests` and bytes `sent`, in all and for each of the last 90 days. |
 | `invitations` | The invitations to pair a device with the account: `created`, `expires`, `scopes`, how many `devices` they are for and how many `used` them. |
+| `api_tokens` | The tokens of the server's API the account made, and those that expired less than 30 days ago: `name`, `rights`, `created`, `expires`, the day it was `last_used` and the `address` that used it. |
 | `activity` | The lines of the *Activity* page. A download has its `files`: for each version, its `part`, `id`, `version_code`, `version`, the bytes `sent` and when it was `last` downloaded. The bytes of a file that holds several versions count on its first one. |
 | `activity_since` | Since when that list is whole: before it, a missing download may only be one the server did not keep. Absent when it keeps no activity. |
 | `journal` | What the server's journal says of the account: `time`, `kind`, `detail`. |
@@ -33,8 +34,8 @@ bytes, and a field with nothing to say is absent.
 
 What is not in it:
 
-- the secrets: the password's hash, the devices' tokens, the codes of
-  invitations and links, the browser sessions;
+- the secrets: the password's hash, the tokens of the devices and of
+  the API, the codes of invitations and links, the browser sessions;
 - the other people: another account's data, the name of the operator who did
   something, the note an operator put on an invitation;
 - in the activity, the messages and the telemetry, the titles the account's age

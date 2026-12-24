@@ -64,6 +64,8 @@ Give the bridge a broker (*Settings › Integrations*, or a `[mqtt]` table: `hos
 
 Set an address in *Settings › Notifications* (or `webhook` in `config.toml`) and the bridge sends it one POST of JSON when scans found changes, at most every ten seconds: `schema` 1, `event` `scan`, the bridge (id, name, version) and, per source, how many files were `added`, `changed` or `removed`. No path and no title. A call that fails is logged and not repeated. A secret the receiver wants goes in the address's path (no credentials in the address).
 
+An engine for several destinations, with signed calls, more events and new tries, is there without its page yet: [webhooks.md](webhooks.md) says what it sends. It will replace this address.
+
 ## Notifications
 
 Set an address in *Settings › Notifications*, where *Send a test* checks that it reaches you (or `notify` in `config.toml`) and the bridge sends it a short text when a source stops answering (priority high), when it is back, when a newer release is out, and when a person wrote to you (who and from which device, never the text): a POST of plain text with ntfy-style `Title`, `Priority` and `Tags` headers, which ntfy reads as is (`https://ntfy.sh/your-topic`). No path and no title of your library is in it; a call that fails is logged and not repeated.
@@ -166,6 +168,10 @@ The proxy's headers are believed **only** from an address of `trusted_proxies` (
 ## Accounts and consoles from a terminal
 
 For an installation without a browser, or a script, the same store as the pages (the bridge may run): `lantern-bridge account list|create|freeze|unfreeze|delete` (`create <name> --preset full|child|guest --age 12 --hide-unrated`; `delete <name> --yes` takes the account's consoles, invitations and what is kept for it, and its AeroFoil login, with it) and `lantern-bridge device list|suspend|resume|revoke` (`device list --account <name>`; `suspend|resume|revoke <id>` with the id the list shows). `list` prints a table, or JSON of `schema` 1 with `--json`; neither shows a token or its hash. Each change is a line of the journal whose actor is `(command line)`. Add `--config <file>` when the bridge's files are not in the current folder (in a container: `docker exec <container> lantern-bridge account list`).
+
+## The API
+
+For a script or another tool: `[api]` turns it on, `lantern-bridge token create` makes a token. Off by default. [Its guide](api.md) says what a token may do and where the API answers.
 
 ## Approving a device
 
