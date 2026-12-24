@@ -1875,10 +1875,2296 @@
           }
         ]
       }
+    },
+    "/accounts": {
+      "get": {
+        "summary": "The accounts, by name",
+        "description": "Nothing is said of how a person signs in to their own pages, nor of their address for the e-mails.\n\nRight: `people.read`.",
+        "operationId": "list_accounts",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "Part of a name.",
+              "default": "",
+              "title": "Q"
+            },
+            "description": "Part of a name."
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "active",
+                    "frozen"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `next` of the page before. It lasts an hour.",
+              "title": "Cursor"
+            },
+            "description": "The `next` of the page before. It lasts an hour."
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many lines a page holds: 100, and 500 at most.",
+              "title": "Page Size"
+            },
+            "description": "How many lines a page holds: 100, and 500 at most."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accounts"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "people.read"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "summary": "Creates an account",
+        "description": "Then invite its consoles. A name that is taken answers 409.\n\nRight: `people.write`.",
+        "operationId": "create_account",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewAccount"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountSheet"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "people.write"
+            ]
+          }
+        ]
+      }
+    },
+    "/accounts/{name}": {
+      "get": {
+        "summary": "An account",
+        "description": "Right: `people.read`.",
+        "operationId": "get_account",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountSheet"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "people.read"
+            ]
+          }
+        ]
+      },
+      "patch": {
+        "summary": "Changes the rights of an account, its age limit, or freezes it",
+        "description": "Its consoles lose the rights it loses, and it stays signed in to none while it is frozen. The same again changes nothing.\n\nRight: `people.write`.",
+        "operationId": "change_account",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "title": "Name"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountSheet"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "people.write"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Deletes an account and everything kept of it, for good",
+        "description": "Its consoles, its saves and those of its apps, its requests, its messages, its own tokens. One at a time.\n\nRight: `people.delete`.",
+        "operationId": "delete_account",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "title": "Name"
+            }
+          },
+          {
+            "name": "confirm",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "description": "The name of the account.",
+              "title": "Confirm"
+            },
+            "description": "The name of the account."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountGone"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "people.delete"
+            ]
+          }
+        ]
+      }
+    },
+    "/accounts/group": {
+      "post": {
+        "summary": "Freezes, thaws or changes the rights of up to 500 accounts",
+        "description": "Each line has its result: one that is not found stops none of the others.\n\nRight: `people.write`.",
+        "operationId": "change_accounts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountGroup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Grouped"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "people.write"
+            ]
+          }
+        ]
+      }
+    },
+    "/devices": {
+      "get": {
+        "summary": "The consoles that are paired, by account",
+        "description": "What a console says of itself (its games, its system, how long it is played) is not here: its user agreed to show it to who runs the server, not to a program that sends it elsewhere.\n\nRight: `people.read`.",
+        "operationId": "list_devices",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "Part of its name or of its account's.",
+              "default": "",
+              "title": "Q"
+            },
+            "description": "Part of its name or of its account's."
+          },
+          {
+            "name": "account",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Account"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "active",
+                    "suspended"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "name": "idle_since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only those that did not come since this time, as `2026-12-24T12:00:00Z`.",
+              "title": "Idle Since"
+            },
+            "description": "Only those that did not come since this time, as `2026-12-24T12:00:00Z`."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `next` of the page before. It lasts an hour.",
+              "title": "Cursor"
+            },
+            "description": "The `next` of the page before. It lasts an hour."
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many lines a page holds: 100, and 500 at most.",
+              "title": "Page Size"
+            },
+            "description": "How many lines a page holds: 100, and 500 at most."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Devices"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "people.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/devices/{device_id}": {
+      "get": {
+        "summary": "A console",
+        "description": "Right: `people.read`.",
+        "operationId": "get_device",
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "title": "Device Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceSheet"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "people.read"
+            ]
+          }
+        ]
+      },
+      "patch": {
+        "summary": "Renames a console, takes rights away from it, sets its age limit, or suspends it",
+        "description": "A suspended console stays paired and is answered nothing. The same again changes nothing.\n\nRight: `people.write`.",
+        "operationId": "change_device",
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "title": "Device Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceSheet"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "people.write"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Signs a console out",
+        "description": "Its saves stay with its account. To come back, it is paired again.\n\nRight: `people.write`.",
+        "operationId": "revoke_device",
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "title": "Device Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceGone"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "people.write"
+            ]
+          }
+        ]
+      }
+    },
+    "/devices/group": {
+      "post": {
+        "summary": "Suspends, resumes, revokes or takes rights away from up to 500 consoles",
+        "description": "Each line has its result: one that is not found stops none of the others.\n\nRight: `people.write`.",
+        "operationId": "change_devices",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceGroup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Grouped"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "people.write"
+            ]
+          }
+        ]
+      }
+    },
+    "/pairings": {
+      "get": {
+        "summary": "The consoles that wait to be let in, the first to come first",
+        "description": "Each waits ten minutes. Its code is on its screen, and not here: whoever has it could let it in elsewhere.\n\nRight: `people.read`.",
+        "operationId": "list_pairings",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `next` of the page before. It lasts an hour.",
+              "title": "Cursor"
+            },
+            "description": "The `next` of the page before. It lasts an hour."
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many lines a page holds: 100, and 500 at most.",
+              "title": "Page Size"
+            },
+            "description": "How many lines a page holds: 100, and 500 at most."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pairings"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "people.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/pairings/{pairing_id}/approve": {
+      "post": {
+        "summary": "Lets a console in, for an account",
+        "description": "`code` is what the console shows: it says that it is the one you mean.\n\nRight: `people.write`.",
+        "operationId": "approve_pairing",
+        "parameters": [
+          {
+            "name": "pairing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "title": "Pairing Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Approval"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Paired"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "people.write"
+            ]
+          }
+        ]
+      }
+    },
+    "/pairings/{pairing_id}/refuse": {
+      "post": {
+        "summary": "Refuses a console that waits",
+        "description": "Right: `people.write`.",
+        "operationId": "refuse_pairing",
+        "parameters": [
+          {
+            "name": "pairing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "title": "Pairing Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refused"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "people.write"
+            ]
+          }
+        ]
+      }
+    },
+    "/invitations": {
+      "get": {
+        "summary": "The invitations that still work, the oldest first",
+        "description": "One that is used up, revoked or over is forgotten; its consoles keep its id.\n\nRight: `people.read`.",
+        "operationId": "list_invitations",
+        "parameters": [
+          {
+            "name": "account",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Account"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `next` of the page before. It lasts an hour.",
+              "title": "Cursor"
+            },
+            "description": "The `next` of the page before. It lasts an hour."
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many lines a page holds: 100, and 500 at most.",
+              "title": "Page Size"
+            },
+            "description": "How many lines a page holds: 100, and 500 at most."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invitations"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "people.read"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "summary": "Makes an invitation for each of up to 200 accounts",
+        "description": "A console that gives the code is let in at once, with the rights of the account: the code is given this once, and is a secret. Asked for again, it makes others.\n\nRight: `people.write`.",
+        "operationId": "invite",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewInvitations"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invited"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "people.write"
+            ]
+          }
+        ]
+      }
+    },
+    "/invitations/{invitation_id}": {
+      "delete": {
+        "summary": "Ends an invitation. The consoles that came by it stay",
+        "description": "Right: `people.write`.",
+        "operationId": "revoke_invitation",
+        "parameters": [
+          {
+            "name": "invitation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "title": "Invitation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationGone"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "people.write"
+            ]
+          }
+        ]
+      }
+    },
+    "/requests": {
+      "get": {
+        "summary": "The games people ask for, the last asked first",
+        "description": "A member gets their own.\n\nRight: `requests.read`.\n\nOpen to members' tokens.",
+        "operationId": "list_requests",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "open",
+                    "done",
+                    "declined"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "account",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Not for a member.",
+              "title": "Account"
+            },
+            "description": "Not for a member."
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only those made or answered since, as `2026-12-24T12:00:00Z`.",
+              "title": "Since"
+            },
+            "description": "Only those made or answered since, as `2026-12-24T12:00:00Z`."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `next` of the page before. It lasts an hour.",
+              "title": "Cursor"
+            },
+            "description": "The `next` of the page before. It lasts an hour."
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many lines a page holds: 100, and 500 at most.",
+              "title": "Page Size"
+            },
+            "description": "How many lines a page holds: 100, and 500 at most."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameRequests"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "requests.read"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "summary": "Asks for a game",
+        "description": "For a member's token alone, in the name of its account. The same game asked for again is the same request (200).\n\nRight: `requests.write`.\n\nOpen to members' tokens.",
+        "operationId": "ask_for_game",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameRequestSheet"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "requests.write"
+            ]
+          }
+        ]
+      }
+    },
+    "/requests/{request_id}": {
+      "delete": {
+        "summary": "Withdraws a request",
+        "description": "For a member's token alone: one of its account.\n\nRight: `requests.write`.\n\nOpen to members' tokens.",
+        "operationId": "withdraw_request",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "title": "Request Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestGone"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "requests.write"
+            ]
+          }
+        ]
+      }
+    },
+    "/requests/answers": {
+      "post": {
+        "summary": "Answers up to 200 requests: the game was added, or no",
+        "description": "Who asked is told. An answer is final. A game that comes to the library answers its requests by itself.\n\nRight: `requests.write`.",
+        "operationId": "answer_requests",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Answers"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Answered"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "requests.write"
+            ]
+          }
+        ]
+      }
+    },
+    "/messages": {
+      "get": {
+        "summary": "The messages, the newest first: the conversations and the announcements",
+        "description": "Those sent to consoles chosen by what they say of themselves are left out: to have received one tells what a console has.\n\nRight: `messages.read`.",
+        "operationId": "list_messages",
+        "parameters": [
+          {
+            "name": "account",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A conversation.",
+              "title": "Account"
+            },
+            "description": "A conversation."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "account",
+                    "server"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A time, as `2026-12-24T12:00:00Z`.",
+              "title": "Since"
+            },
+            "description": "A time, as `2026-12-24T12:00:00Z`."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `next` of the page before. It lasts an hour.",
+              "title": "Cursor"
+            },
+            "description": "The `next` of the page before. It lasts an hour."
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many lines a page holds: 100, and 500 at most.",
+              "title": "Page Size"
+            },
+            "description": "How many lines a page holds: 100, and 500 at most."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Messages"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "messages.read"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "summary": "Writes to an account, or to everyone",
+        "description": "It leaves at once. The same `client_id` with the same text is the same message (200), and with another text a conflict (409).\n\nRight: `messages.send`.",
+        "operationId": "send_message",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewMessage"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageSheet"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "messages.send"
+            ]
+          }
+        ]
+      }
+    },
+    "/messages/{message_id}/recipients": {
+      "get": {
+        "summary": "Whom a message of the server was sent to, by name: who saw it, and who answered what",
+        "description": "A person who does not say what they saw is `unknown`, never `not_seen`.\n\nRight: `messages.read`.",
+        "operationId": "list_recipients",
+        "parameters": [
+          {
+            "name": "message_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "title": "Message Id"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `next` of the page before. It lasts an hour.",
+              "title": "Cursor"
+            },
+            "description": "The `next` of the page before. It lasts an hour."
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many lines a page holds: 100, and 500 at most.",
+              "title": "Page Size"
+            },
+            "description": "How many lines a page holds: 100, and 500 at most."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipts"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "messages.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/conversations": {
+      "get": {
+        "summary": "The accounts that wrote or were written to: those that wait for an answer first, then the last",
+        "description": "Right: `messages.read`.",
+        "operationId": "list_conversations",
+        "parameters": [
+          {
+            "name": "waiting",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`true`: only those that wait for an answer.",
+              "title": "Waiting"
+            },
+            "description": "`true`: only those that wait for an answer."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `next` of the page before. It lasts an hour.",
+              "title": "Cursor"
+            },
+            "description": "The `next` of the page before. It lasts an hour."
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many lines a page holds: 100, and 500 at most.",
+              "title": "Page Size"
+            },
+            "description": "How many lines a page holds: 100, and 500 at most."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversations"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "messages.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/conversations/{account}/settle": {
+      "post": {
+        "summary": "Says that a conversation needs no answer, up to a message",
+        "description": "It waits again when the person writes.\n\nRight: `messages.send`.",
+        "operationId": "settle_conversation",
+        "parameters": [
+          {
+            "name": "account",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "title": "Account"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Settle"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settled"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "messages.send"
+            ]
+          }
+        ]
+      }
     }
   },
   "components": {
     "schemas": {
+      "Account": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "active",
+              "frozen"
+            ],
+            "title": "State"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Scopes",
+            "description": "What it may do, as the Lantern protocol names it."
+          },
+          "rating_cap": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgeLimit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its age limit, on all its consoles."
+          },
+          "devices": {
+            "type": "integer",
+            "title": "Devices",
+            "description": "How many consoles it has."
+          },
+          "created": {
+            "type": "string",
+            "title": "Created"
+          },
+          "last_used": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used",
+            "description": "When one of its consoles last came."
+          },
+          "protected": {
+            "type": "boolean",
+            "title": "Protected",
+            "description": "It holds a right only an administrator may give: no token changes it."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "state",
+          "scopes",
+          "devices",
+          "created",
+          "protected"
+        ],
+        "title": "Account"
+      },
+      "AccountChange": {
+        "properties": {
+          "state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "frozen"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "scopes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scopes",
+            "description": "All it may do from now on: its consoles lose what it loses."
+          },
+          "rating_cap": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AskedLimit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its age limit; `null` takes it away."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AccountChange",
+        "description": "What to change of an account; what is absent stays."
+      },
+      "AccountGone": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "deleted": {
+            "type": "boolean",
+            "const": true,
+            "title": "Deleted",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "AccountGone",
+        "description": "An account that was deleted."
+      },
+      "AccountGroup": {
+        "properties": {
+          "do": {
+            "type": "string",
+            "enum": [
+              "freeze",
+              "thaw",
+              "scopes"
+            ],
+            "title": "Do"
+          },
+          "accounts": {
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "type": "array",
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Accounts"
+          },
+          "add": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Add",
+            "description": "With `scopes`: the rights they get.",
+            "default": []
+          },
+          "remove": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Remove",
+            "description": "With `scopes`: the rights they lose.",
+            "default": []
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "do",
+          "accounts"
+        ],
+        "title": "AccountGroup",
+        "description": "One gesture on several accounts."
+      },
+      "AccountSheet": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "active",
+              "frozen"
+            ],
+            "title": "State"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Scopes",
+            "description": "What it may do, as the Lantern protocol names it."
+          },
+          "rating_cap": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgeLimit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its age limit, on all its consoles."
+          },
+          "devices": {
+            "type": "integer",
+            "title": "Devices",
+            "description": "How many consoles it has."
+          },
+          "created": {
+            "type": "string",
+            "title": "Created"
+          },
+          "last_used": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used",
+            "description": "When one of its consoles last came."
+          },
+          "protected": {
+            "type": "boolean",
+            "title": "Protected",
+            "description": "It holds a right only an administrator may give: no token changes it."
+          },
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "state",
+          "scopes",
+          "devices",
+          "created",
+          "protected"
+        ],
+        "title": "AccountSheet",
+        "description": "An account."
+      },
+      "Accounts": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "How many there are on all the pages."
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next",
+            "description": "Give it back as `cursor` for the next page; absent on the last one."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Account"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "Accounts"
+      },
+      "AgeLimit": {
+        "properties": {
+          "age": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 99.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age"
+          },
+          "system": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "System"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          },
+          "unrated": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unrated",
+            "description": "`hide`: what has no rating is not shown either."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AgeLimit",
+        "description": "An age limit, as Lantern writes it. A console paired by another tool may have one of a rating system."
+      },
+      "AnswerLine": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "answered",
+              "not_open",
+              "not_found"
+            ],
+            "title": "Result",
+            "description": "`not_open`: it has its answer already, which is final."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "result"
+        ],
+        "title": "AnswerLine"
+      },
+      "Answered": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerLine"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "dry_run"
+        ],
+        "title": "Answered",
+        "description": "What became of each request."
+      },
+      "Answers": {
+        "properties": {
+          "requests": {
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Requests"
+          },
+          "answer": {
+            "type": "string",
+            "enum": [
+              "done",
+              "declined"
+            ],
+            "title": "Answer",
+            "description": "`done`: the game was added."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 512,
+            "title": "Reason",
+            "description": "A word with `declined`, 512 bytes at most.",
+            "default": ""
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "requests",
+          "answer"
+        ],
+        "title": "Answers",
+        "description": "The same answer to several requests."
+      },
+      "App": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "version"
+        ],
+        "title": "App"
+      },
+      "Approval": {
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Account"
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 32,
+            "title": "Code",
+            "description": "The code the console shows: it says this is the right console."
+          },
+          "scopes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scopes",
+            "description": "Absent: what it asks for."
+          },
+          "rating_cap": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AskedLimit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An age limit of its own."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "account",
+          "code"
+        ],
+        "title": "Approval",
+        "description": "The account that lets a console in."
+      },
       "ArrivalLine": {
         "properties": {
           "title_id": {
@@ -1979,6 +4265,37 @@
         ],
         "title": "ArrivalList"
       },
+      "AskedLimit": {
+        "properties": {
+          "age": {
+            "type": "integer",
+            "maximum": 99.0,
+            "minimum": 1.0,
+            "title": "Age"
+          },
+          "unrated": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "show",
+                  "hide"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unrated"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "age"
+        ],
+        "title": "AskedLimit"
+      },
       "Check": {
         "properties": {
           "kind": {
@@ -2073,6 +4390,74 @@
         "title": "Chosen",
         "description": "The game a file is served as."
       },
+      "Conversation": {
+        "properties": {
+          "account": {
+            "type": "string",
+            "title": "Account"
+          },
+          "waiting": {
+            "type": "boolean",
+            "title": "Waiting",
+            "description": "Its last message is the person's, and nobody answered nor settled it."
+          },
+          "messages": {
+            "type": "integer",
+            "title": "Messages"
+          },
+          "last": {
+            "$ref": "#/components/schemas/Last"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account",
+          "waiting",
+          "messages",
+          "last"
+        ],
+        "title": "Conversation"
+      },
+      "Conversations": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "How many there are on all the pages."
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next",
+            "description": "Give it back as `cursor` for the next page; absent on the last one."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Conversation"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "Conversations"
+      },
       "Conversion": {
         "properties": {
           "level": {
@@ -2128,6 +4513,394 @@
         ],
         "title": "Deleted",
         "description": "A file that is no longer on the disk."
+      },
+      "Device": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "account": {
+            "type": "string",
+            "title": "Account"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "active",
+              "suspended"
+            ],
+            "title": "State"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Scopes",
+            "description": "What it may do, never more than its account."
+          },
+          "rating_cap": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgeLimit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own age limit: the stricter of the two holds."
+          },
+          "app": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/App"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The app it was paired with, as it says it."
+          },
+          "created": {
+            "type": "string",
+            "title": "Created",
+            "description": "When it was paired."
+          },
+          "last_used": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used"
+          },
+          "expires": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires"
+          },
+          "invitation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invitation",
+            "description": "The id of the invitation it came by."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "account",
+          "state",
+          "scopes",
+          "created"
+        ],
+        "title": "Device"
+      },
+      "DeviceChange": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "suspended"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "scopes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scopes",
+            "description": "The rights it keeps. It gets none back: that takes a new pairing."
+          },
+          "rating_cap": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AskedLimit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own age limit; `null` takes it away."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "DeviceChange",
+        "description": "What to change of a console; what is absent stays."
+      },
+      "DeviceGone": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "revoked": {
+            "type": "boolean",
+            "const": true,
+            "title": "Revoked",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "DeviceGone",
+        "description": "A console that was signed out."
+      },
+      "DeviceGroup": {
+        "properties": {
+          "do": {
+            "type": "string",
+            "enum": [
+              "suspend",
+              "resume",
+              "revoke",
+              "scopes"
+            ],
+            "title": "Do"
+          },
+          "devices": {
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "type": "array",
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Devices"
+          },
+          "remove": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Remove",
+            "description": "With `scopes`: the rights they lose.",
+            "default": []
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "do",
+          "devices"
+        ],
+        "title": "DeviceGroup",
+        "description": "One gesture on several consoles."
+      },
+      "DeviceSheet": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "account": {
+            "type": "string",
+            "title": "Account"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "active",
+              "suspended"
+            ],
+            "title": "State"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Scopes",
+            "description": "What it may do, never more than its account."
+          },
+          "rating_cap": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgeLimit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own age limit: the stricter of the two holds."
+          },
+          "app": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/App"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The app it was paired with, as it says it."
+          },
+          "created": {
+            "type": "string",
+            "title": "Created",
+            "description": "When it was paired."
+          },
+          "last_used": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used"
+          },
+          "expires": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires"
+          },
+          "invitation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invitation",
+            "description": "The id of the invitation it came by."
+          },
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "account",
+          "state",
+          "scopes",
+          "created"
+        ],
+        "title": "DeviceSheet",
+        "description": "A console."
+      },
+      "Devices": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "How many there are on all the pages."
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next",
+            "description": "Give it back as `cursor` for the next page; absent on the last one."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Device"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "Devices"
       },
       "Event": {
         "properties": {
@@ -2432,6 +5205,283 @@
         ],
         "title": "Game"
       },
+      "GameRequest": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account",
+            "description": "Who asks. Not for a member, who sees their own."
+          },
+          "platform": {
+            "type": "string",
+            "title": "Platform"
+          },
+          "title_id": {
+            "type": "string",
+            "title": "Title Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "done",
+              "declined"
+            ],
+            "title": "Status"
+          },
+          "created": {
+            "type": "string",
+            "title": "Created"
+          },
+          "updated": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated",
+            "description": "When it was answered."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "What was said with a refusal."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "platform",
+          "title_id",
+          "status",
+          "created"
+        ],
+        "title": "GameRequest"
+      },
+      "GameRequestSheet": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account",
+            "description": "Who asks. Not for a member, who sees their own."
+          },
+          "platform": {
+            "type": "string",
+            "title": "Platform"
+          },
+          "title_id": {
+            "type": "string",
+            "title": "Title Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "done",
+              "declined"
+            ],
+            "title": "Status"
+          },
+          "created": {
+            "type": "string",
+            "title": "Created"
+          },
+          "updated": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated",
+            "description": "When it was answered."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "What was said with a refusal."
+          },
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "platform",
+          "title_id",
+          "status",
+          "created"
+        ],
+        "title": "GameRequestSheet",
+        "description": "A game somebody asks for."
+      },
+      "GameRequests": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "How many there are on all the pages."
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next",
+            "description": "Give it back as `cursor` for the next page; absent on the last one."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GameRequest"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "GameRequests"
+      },
+      "GroupLine": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The name of the account, or the id of the console."
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "changed",
+              "unchanged",
+              "not_found",
+              "protected",
+              "refused"
+            ],
+            "title": "Result",
+            "description": "`protected`: only an administrator may change it, on the pages. `refused`: nothing would be left of its rights."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "result"
+        ],
+        "title": "GroupLine"
+      },
+      "Grouped": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GroupLine"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "changed": {
+            "type": "integer",
+            "title": "Changed"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "changed",
+          "dry_run"
+        ],
+        "title": "Grouped",
+        "description": "What a gesture did, line by line."
+      },
       "Happened": {
         "properties": {
           "count": {
@@ -2652,6 +5702,231 @@
         ],
         "title": "IgnoredList"
       },
+      "Invitation": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "account": {
+            "type": "string",
+            "title": "Account"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Scopes"
+          },
+          "devices": {
+            "type": "integer",
+            "title": "Devices",
+            "description": "How many consoles it lets in."
+          },
+          "used": {
+            "type": "integer",
+            "title": "Used",
+            "description": "How many came."
+          },
+          "created": {
+            "type": "string",
+            "title": "Created"
+          },
+          "expires": {
+            "type": "string",
+            "title": "Expires"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "account",
+          "scopes",
+          "devices",
+          "used",
+          "created",
+          "expires"
+        ],
+        "title": "Invitation"
+      },
+      "InvitationGone": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "revoked": {
+            "type": "boolean",
+            "const": true,
+            "title": "Revoked",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "InvitationGone",
+        "description": "An invitation that lets nobody in any more."
+      },
+      "InvitationLine": {
+        "properties": {
+          "account": {
+            "type": "string",
+            "title": "Account"
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "made",
+              "not_found",
+              "protected",
+              "full"
+            ],
+            "title": "Result",
+            "description": "`protected`: only an administrator may invite for it. `full`: there are 1 000 already."
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code",
+            "description": "What is typed on the console: a secret, given this once."
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link",
+            "description": "The page that shows it; absent without an address to give."
+          },
+          "expires": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account",
+          "result"
+        ],
+        "title": "InvitationLine"
+      },
+      "Invitations": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "How many there are on all the pages."
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next",
+            "description": "Give it back as `cursor` for the next page; absent on the last one."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Invitation"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "Invitations",
+        "description": "The invitations that still work. Their codes were given once, when they were made."
+      },
+      "Invited": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InvitationLine"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "dry_run"
+        ],
+        "title": "Invited",
+        "description": "The invitations made, line by line."
+      },
       "IssueLine": {
         "properties": {
           "kind": {
@@ -2822,6 +6097,33 @@
         ],
         "title": "JournalLine"
       },
+      "Last": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "from": {
+            "type": "string",
+            "enum": [
+              "account",
+              "server"
+            ],
+            "title": "From"
+          },
+          "created": {
+            "type": "string",
+            "title": "Created"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "from",
+          "created"
+        ],
+        "title": "Last"
+      },
       "Library": {
         "properties": {
           "titles": {
@@ -2853,6 +6155,530 @@
           "pending"
         ],
         "title": "Library"
+      },
+      "Message": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "from": {
+            "type": "string",
+            "enum": [
+              "account",
+              "server"
+            ],
+            "title": "From",
+            "description": "`server`: whoever runs the bridge."
+          },
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account",
+            "description": "Whose conversation it is in; absent for an announcement."
+          },
+          "announcement": {
+            "type": "boolean",
+            "title": "Announcement",
+            "description": "It was sent to everybody."
+          },
+          "created": {
+            "type": "string",
+            "title": "Created"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "device": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device",
+            "description": "The console it was written on."
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "reply_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply To"
+          },
+          "expires": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "from",
+          "announcement",
+          "created",
+          "body"
+        ],
+        "title": "Message"
+      },
+      "MessageSheet": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "from": {
+            "type": "string",
+            "enum": [
+              "account",
+              "server"
+            ],
+            "title": "From",
+            "description": "`server`: whoever runs the bridge."
+          },
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account",
+            "description": "Whose conversation it is in; absent for an announcement."
+          },
+          "announcement": {
+            "type": "boolean",
+            "title": "Announcement",
+            "description": "It was sent to everybody."
+          },
+          "created": {
+            "type": "string",
+            "title": "Created"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "device": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device",
+            "description": "The console it was written on."
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "reply_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply To"
+          },
+          "expires": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires"
+          },
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "from",
+          "announcement",
+          "created",
+          "body"
+        ],
+        "title": "MessageSheet",
+        "description": "A message."
+      },
+      "Messages": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "How many there are on all the pages."
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next",
+            "description": "Give it back as `cursor` for the next page; absent on the last one."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Message"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "Messages"
+      },
+      "NewAccount": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Name",
+            "description": "Letters, digits, `-`, `_` and `.`; no other account has it, whatever its capitals."
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "full",
+                  "child",
+                  "guest"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preset",
+            "description": "Ready-made rights. `child`: with an age limit, of 12 unless `rating_cap` says it."
+          },
+          "scopes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scopes"
+          },
+          "rating_cap": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AskedLimit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "active",
+              "frozen"
+            ],
+            "title": "State",
+            "default": "active"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "NewAccount",
+        "description": "An account to create: with a `preset`, or with its `scopes`."
+      },
+      "NewInvitations": {
+        "properties": {
+          "accounts": {
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Accounts"
+          },
+          "devices": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Devices",
+            "description": "How many consoles each lets in.",
+            "default": 1
+          },
+          "days": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Days",
+            "default": 7
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Note",
+            "default": ""
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "accounts"
+        ],
+        "title": "NewInvitations",
+        "description": "An invitation for each of these accounts."
+      },
+      "NewMessage": {
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{16,64}$",
+            "title": "Client Id",
+            "description": "Drawn for this message: sent again, it is the same message."
+          },
+          "account": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "everyone": {
+            "anyOf": [
+              {
+                "type": "boolean",
+                "const": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Everyone"
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 4096,
+            "title": "Body"
+          },
+          "level": {
+            "type": "string",
+            "maxLength": 32,
+            "title": "Level",
+            "description": "`info`, or another the server offers.",
+            "default": "info"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author",
+            "description": "The name to sign with."
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 35
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "reply_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply To"
+          },
+          "expires": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires",
+            "description": "When it goes away by itself."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "client_id",
+          "body"
+        ],
+        "title": "NewMessage",
+        "description": "A plain text for an `account`, or for `everyone`."
+      },
+      "NewRequest": {
+        "properties": {
+          "title_id": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Title Id"
+          },
+          "platform": {
+            "type": "string",
+            "maxLength": 32,
+            "title": "Platform",
+            "default": "switch"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title_id"
+        ],
+        "title": "NewRequest",
+        "description": "A game a member asks for."
       },
       "Newer": {
         "properties": {
@@ -2900,6 +6726,141 @@
           "version"
         ],
         "title": "Origin"
+      },
+      "Paired": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "account": {
+            "type": "string",
+            "title": "Account"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Scopes",
+            "description": "What it got: what it asked for and its account has."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "account",
+          "scopes"
+        ],
+        "title": "Paired",
+        "description": "A console that was let in: it takes its token itself."
+      },
+      "Pairing": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "device": {
+            "type": "string",
+            "title": "Device",
+            "description": "The name the console gives itself."
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Scopes",
+            "description": "What it asks for."
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key",
+            "description": "The short fingerprint of its key."
+          },
+          "app": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/App"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created": {
+            "type": "string",
+            "title": "Created"
+          },
+          "expires": {
+            "type": "string",
+            "title": "Expires"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "device",
+          "scopes",
+          "created",
+          "expires"
+        ],
+        "title": "Pairing"
+      },
+      "Pairings": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "How many there are on all the pages."
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next",
+            "description": "Give it back as `cursor` for the next page; absent on the last one."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Pairing"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "Pairings",
+        "description": "The consoles that wait to be let in. Their codes are on their screens only."
       },
       "Problem": {
         "properties": {
@@ -2994,6 +6955,131 @@
         "type": "object",
         "title": "Queued",
         "description": "What was asked for is noted: the bridge does it as soon as it can."
+      },
+      "Receipt": {
+        "properties": {
+          "account": {
+            "type": "string",
+            "title": "Account"
+          },
+          "view": {
+            "type": "string",
+            "enum": [
+              "seen",
+              "not_seen",
+              "unknown"
+            ],
+            "title": "View",
+            "description": "`unknown`: this person does not say what they saw, or did not when it was sent."
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer",
+            "description": "The choice they made, in words, when the message asks."
+          },
+          "answered": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account",
+          "view"
+        ],
+        "title": "Receipt"
+      },
+      "Receipts": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "How many there are on all the pages."
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next",
+            "description": "Give it back as `cursor` for the next page; absent on the last one."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Receipt"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "Receipts",
+        "description": "Whom a message was sent to, and what came back."
+      },
+      "Refused": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "refused": {
+            "type": "boolean",
+            "const": true,
+            "title": "Refused",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "Refused",
+        "description": "A console that was refused."
       },
       "Rehash": {
         "properties": {
@@ -3316,6 +7402,74 @@
           "served"
         ],
         "title": "RepositoryLine"
+      },
+      "RequestGone": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "withdrawn": {
+            "type": "boolean",
+            "const": true,
+            "title": "Withdrawn",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "RequestGone",
+        "description": "A request that was withdrawn."
+      },
+      "Settle": {
+        "properties": {
+          "up_to": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Up To",
+            "description": "The last message that was read: one that came since still waits."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "up_to"
+        ],
+        "title": "Settle",
+        "description": "Up to which message there is nothing to answer."
+      },
+      "Settled": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "account": {
+            "type": "string",
+            "title": "Account"
+          },
+          "waiting": {
+            "type": "boolean",
+            "title": "Waiting"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account",
+          "waiting"
+        ],
+        "title": "Settled",
+        "description": "A conversation, once settled."
       },
       "Share": {
         "properties": {

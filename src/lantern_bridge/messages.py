@@ -161,6 +161,55 @@ class BridgeMessages(SqliteMessages):
     def waiting(self) -> int:
         return sum(1 for c in self.conversations() if c.waiting)
 
+    # -- their list, for the API -----------------------------------------------------------
+
+    def _tellable(self, user: str | None, sender: str | None, since: str | None, days: int) -> tuple[str, list[object]]:
+        """Which messages the API tells of: none that telemetry chose, as being chosen says what a console has, and
+        nobody agreed that a script reads that; and none that is over."""
+        now = datetime.now(UTC)
+        where = [
+            "NOT EXISTS (SELECT 1 FROM message_targets t WHERE t.message = l.id)",
+            "(l.expires IS NULL OR l.expires > ?)",
+            "l.created >= ?",
+        ]
+        args: list[object] = [utc(now), max(utc(now - timedelta(days=days)), since or "")]
+        for column, value in (("user", user), ("sender", sender)):
+            if value is not None:
+                where.append(f"l.{column} = ?")
+                args.append(value)
+        return " AND ".join(where), args
+
+    def lines(
+        self,
+        *,
+        user: str | None = None,
+        sender: str | None = None,
+        since: str | None = None,
+        days: int,
+        before: int | None = None,
+        limit: int,
+    ) -> list[StoredMessage]:
+        """Messages, the newest first: at most `limit`, those before the number `before`."""
+        where, args = self._tellable(user, sender, since, days)
+        if before is not None:
+            where, args = f"{where} AND l.seq < ?", [*args, before]
+        inner = f"SELECT l.seq FROM messages l WHERE {where} ORDER BY l.seq DESC LIMIT ?"  # noqa: S608
+        return self._select(f"seq IN ({inner})", (*args, limit))[::-1]
+
+    def count_lines(
+        self, *, user: str | None = None, sender: str | None = None, since: str | None = None, days: int
+    ) -> int:
+        where, args = self._tellable(user, sender, since, days)
+        with self._file.lock:
+            found = self._file.db.execute(f"SELECT COUNT(*) FROM messages l WHERE {where}", args).fetchone()  # noqa: S608
+        return int(found[0])
+
+    def line(self, message_id: str, *, days: int) -> StoredMessage | None:
+        """A message the API tells of."""
+        where, args = self._tellable(None, None, None, days)
+        found = self._select(f"seq IN (SELECT l.seq FROM messages l WHERE {where} AND l.id = ?)", (*args, message_id))  # noqa: S608
+        return found[0] if found else None
+
     # -- the store, whatever writes to it (a device, an admin app, the pages) ----------------
 
     def add(

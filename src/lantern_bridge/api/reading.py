@@ -294,7 +294,7 @@ def _file(file: FileInfo, shelf: Shelf, inside: bool) -> FileLine:
 # -- the routes ----------------------------------------------------------------------------------------
 
 
-def _moment(text: str | None, name: str) -> float | None:
+def moment(text: str | None, name: str) -> float | None:
     if text is None:
         return None
     if (at := parse_time(text)) is None:
@@ -327,21 +327,21 @@ class Reader:
             return rows[start : start + count]
 
         items, following = self.pages().cut(
-            read, key, cursor=cursor, size=_text(size), listing=_listing(request, *filters)
+            read, key, cursor=cursor, size=text(size), listing=listing(request, *filters)
         )
         return items, {"total": len(rows), "next": following}
 
 
-def _text(size: int | None) -> str | None:
+def text(size: int | None) -> str | None:
     return str(size) if size is not None else None
 
 
-def _listing(request: Request, *filters: str | None) -> tuple[str | None, ...]:
-    account = _account(request)
+def listing(request: Request, *filters: str | None) -> tuple[str | None, ...]:
+    account = account_of(request)
     return (request.url.path, *((account.name, account.created) if account is not None else ("", "")), *filters)
 
 
-def _account(request: Request) -> User | None:
+def account_of(request: Request) -> User | None:
     caller: Caller = request.state.caller
     return caller.account
 
@@ -381,7 +381,7 @@ def _add_library(routes: Routes, reader: Reader) -> None:
         The library as it was two minutes ago at most; a file changed in the pages shows at once. A member gets those
         their console would show.
         """
-        account = _account(request)
+        account = account_of(request)
         inside = account is None
         if not inside and (source or state):
             raise ProblemError(403, "forbidden", "A member's token does not narrow by source nor by state.")
@@ -408,7 +408,7 @@ def _add_library(routes: Routes, reader: Reader) -> None:
 
         A member gets the files this server gives out, without where they are.
         """
-        account = _account(request)
+        account = account_of(request)
         library = reader.shelves.now()
         shelf = library.whole if account is None else library.offered
         title = shelf.by_id.get(title_id.upper())
@@ -428,7 +428,7 @@ def _add_library(routes: Routes, reader: Reader) -> None:
         Those that were there before the bridge noted dates have none, and are not listed. Ask again with `since` to
         read only what came meanwhile.
         """
-        account, library, start = _account(request), reader.shelves.now(), _moment(since, "since")
+        account, library, start = account_of(request), reader.shelves.now(), moment(since, "since")
         shelf, allowed = library.whole if account is None else library.offered, _allows(runtime, account)
         found = [c for c in shelf.arrivals if (start is None or c.at >= start) and allowed(c.title.title_id)]
         items, said = reader.cut(request, found, lambda c: c.key, cursor, page_size, since)
@@ -455,7 +455,7 @@ def _add_library(routes: Routes, reader: Reader) -> None:
 
         A member gets those their console would show.
         """
-        account = _account(request)
+        account = account_of(request)
         cap = account.rating_cap if account is not None else None
         found = [e for e in runtime.projection.library.homebrew(()) if not ratings.hidden(e.ratings, cap)]
         found.sort(key=lambda e: (caseless(e.name), e.id))
@@ -639,15 +639,15 @@ def _add_journal(routes: Routes, reader: Reader) -> None:
         asked: dict[str, Any] = {
             "kinds": kinds,
             "subject": subject,
-            "since": _moment(since, "since"),
-            "until": _moment(until, "until"),
+            "since": moment(since, "since"),
+            "until": moment(until, "until"),
         }
         items, following = reader.pages().cut(
             lambda after, count: history.lines(**asked, before=-int(after[0]) if after else None, limit=count),
             lambda line: (-line[0],),
             cursor=cursor,
-            size=_text(page_size),
-            listing=_listing(request, family, kind, subject, since, until),
+            size=text(page_size),
+            listing=listing(request, family, kind, subject, since, until),
         )
         return Journal(
             items=[

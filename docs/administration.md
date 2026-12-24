@@ -225,7 +225,7 @@ For an installation without a browser, or a script, the same store as the pages 
 
 ## The API
 
-For a script or another tool, off by default. *Settings › API* turns it on (the owner), says whether it answers outside the local network and what the holders of accounts may give to tokens of their own, and lists every token: what it opens, its last use, its end. The owner makes them there, an administrator can revoke any of them. `lantern-bridge token` does the same from a terminal. [Its guide](api.md) says what a token may do and where the API answers.
+For a script or another tool, off by default. *Settings › API* turns it on (the owner), says whether it answers outside the local network and what the holders of accounts may give to tokens of their own, and lists every token: what it opens, its last use, its end. The owner makes them there, an administrator can revoke any of them. `lantern-bridge token` does the same from a terminal. It reads and manages the library, the accounts, the consoles, the game requests and the messages, never further than a manager may on the pages; how people sign in stays on the pages. [Its guide](api.md) says what a token may do and where the API answers.
 
 ## Approving a device
 
