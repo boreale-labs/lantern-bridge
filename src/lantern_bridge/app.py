@@ -37,6 +37,8 @@ from lantern_bridge.admin import Admin, mount, netguard
 from lantern_bridge.admin.auth import AdminStore
 from lantern_bridge.admin.i18n import LANGUAGES, translator
 from lantern_bridge.announce import Announcer
+from lantern_bridge.api import routes as api
+from lantern_bridge.api.tokens import FILE, TokenStore
 from lantern_bridge.app_backups import BridgeAppBackups, limits_of, open_app_backups
 from lantern_bridge.compress import Compressor
 from lantern_bridge.config import Config
@@ -153,6 +155,7 @@ def _build(
         open_messages(state_dir),
         backups,
         telemetry=telemetry,
+        tokens=TokenStore(state_dir / FILE),
         requests=runtime.requests,
     )
     kept = config.messages
@@ -273,6 +276,7 @@ def _build(
     mount(app, pages)
     pages.space = own_pages.Space(pages, people, accounts)
     own_pages.mount(app, pages.space)
+    app.state.api = api.mount(app, config, runtime, pages, accounts)
 
     async def refused(request: Request, error: Exception) -> Response:
         """A page that cannot be shown says so as a page; the protocol's own routes keep their plain answers."""

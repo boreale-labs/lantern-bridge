@@ -21,6 +21,8 @@ import tomli_w
 from lantern.server import ServerAbout
 from lantern.uid import check_uid, new_uid
 
+from lantern_bridge.api.rights import MEMBER_RIGHTS, ordered
+
 SCHEMA = 1
 DEFAULT_NAME = "Lantern bridge"
 MOTD_LENGTH = 500  # characters of the message of the day
@@ -258,6 +260,28 @@ class AccountPages:
 
 
 ACTIVITY_DAYS = 90  # at most
+
+
+@dataclass(slots=True)
+class ApiPlan:
+    """The API for scripts and other tools, under `/api/bridge/v1` (see the package `api`). Off by default."""
+
+    enabled: bool = False
+    # True: it answers only where the administration pages may (`admin_allow`, `admin_hosts`). False: everywhere, over
+    # HTTPS outside the local network.
+    lan_only: bool = True
+    # The rights the holder of an account may give to tokens of their own. Empty: members have no tokens.
+    member_rights: tuple[str, ...] = ()
+    # Everything this version does not know, kept to be written back.
+    extra: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def table(self) -> dict[str, Any]:
+        return {
+            **self.extra,
+            "enabled": self.enabled,
+            "lan_only": self.lan_only,
+            "member_rights": list(self.member_rights),
+        }
 
 
 @dataclass(slots=True)
@@ -530,6 +554,22 @@ def parse_account_pages(raw: object) -> AccountPages:
     return AccountPages(enabled, days, {k: v for k, v in raw.items() if k not in {"enabled", "activity_days"}})
 
 
+def parse_api(raw: object) -> ApiPlan:
+    if raw is None:
+        return ApiPlan()
+    if not isinstance(raw, dict):
+        raise ConfigError("`api` must be a table")
+    enabled, lan_only = raw.get("enabled", False), raw.get("lan_only", True)
+    for key, value in (("enabled", enabled), ("lan_only", lan_only)):
+        if not isinstance(value, bool):
+            raise ConfigError(f"`api.{key}` must be true or false")
+    rights = parse_list(raw.get("member_rights"), "api.member_rights")
+    if unknown := sorted(set(rights) - set(MEMBER_RIGHTS)):
+        raise ConfigError(f"`api.member_rights` takes {', '.join(MEMBER_RIGHTS)}, not {', '.join(unknown)}")
+    known = {"enabled", "lan_only", "member_rights"}
+    return ApiPlan(enabled, lan_only, ordered(rights), {k: v for k, v in raw.items() if k not in known})
+
+
 BACKUP_EVERY = ("daily", "weekly")
 
 
@@ -607,6 +647,8 @@ class Config:
     backup: BackupPlan = field(default_factory=BackupPlan)
     # The accounts' own pages.
     account_pages: AccountPages = field(default_factory=AccountPages)
+    # The API for scripts and other tools: off by default.
+    api: ApiPlan = field(default_factory=ApiPlan)
     messages: Messages = field(default_factory=Messages)
     app_backups: AppBackups = field(default_factory=AppBackups)
     # What people may ask for.
@@ -676,6 +718,8 @@ class Config:
         if self.backup != BackupPlan():
             data["backup"] = self.backup.table()
         data["account_pages"] = self.account_pages.table()
+        if self.api != ApiPlan():
+            data["api"] = self.api.table()
         data["messages"] = self.messages.table()
         data["app_backups"] = self.app_backups.table()
         data["requests"] = self.requests.table()
@@ -1000,6 +1044,7 @@ def _parse(data: dict[str, Any]) -> Config:
         "mqtt",
         "backup",
         "account_pages",
+        "api",
         "messages",
         "app_backups",
         "requests",
@@ -1073,6 +1118,7 @@ def _parse(data: dict[str, Any]) -> Config:
     mqtt = parse_mqtt(data.get("mqtt"))
     backup = parse_backup(data.get("backup"))
     account_pages = parse_account_pages(data.get("account_pages"))
+    api = parse_api(data.get("api"))
     messages = parse_messages(data.get("messages"))
     app_backups = parse_app_backups(data.get("app_backups"))
     requests = parse_requests(data.get("requests"))
@@ -1181,6 +1227,7 @@ def _parse(data: dict[str, Any]) -> Config:
         mqtt=mqtt,
         backup=backup,
         account_pages=account_pages,
+        api=api,
         messages=messages,
         app_backups=app_backups,
         requests=requests,

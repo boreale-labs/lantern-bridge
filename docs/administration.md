@@ -166,6 +166,10 @@ The proxy's headers are believed **only** from an address of `trusted_proxies` (
 
 For an installation without a browser, or a script, the same store as the pages (the bridge may run): `lantern-bridge account list|create|freeze|unfreeze|delete` (`create <name> --preset full|child|guest --age 12 --hide-unrated`; `delete <name> --yes` takes the account's consoles, invitations and what is kept for it, and its AeroFoil login, with it) and `lantern-bridge device list|suspend|resume|revoke` (`device list --account <name>`; `suspend|resume|revoke <id>` with the id the list shows). `list` prints a table, or JSON of `schema` 1 with `--json`; neither shows a token or its hash. Each change is a line of the journal whose actor is `(command line)`. Add `--config <file>` when the bridge's files are not in the current folder (in a container: `docker exec <container> lantern-bridge account list`).
 
+## The API
+
+For a script or another tool: `[api]` turns it on, `lantern-bridge token create` makes a token. Off by default. [Its guide](api.md) says what a token may do and where the API answers.
+
 ## Approving a device
 
 A device that pairs shows a code, a QR code and the short fingerprint of the server's key. The QR code opens `/pair`, which shows the code and the server's key to compare with the device, then leads to the administration: the operator signs in (a manager at least), sees the device, what it asks for, the code and the server's key, and approves or refuses. Opening the page approves nothing; a code works once, for ten minutes, and ten wrong codes from an address close the page to it for a while. From where the administration does not answer (`admin_lan_only`, `admin_hosts`), `/pair` shows the server's key and says what to do, never whether the code is a good one.
