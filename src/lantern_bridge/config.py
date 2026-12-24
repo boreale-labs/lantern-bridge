@@ -13,6 +13,7 @@ import re
 import tomllib
 from copy import deepcopy
 from dataclasses import dataclass, field, fields
+from datetime import date
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -260,6 +261,29 @@ class AccountPages:
 
 
 ACTIVITY_DAYS = 90  # at most
+
+
+#: Who may have to sign in with a second factor after their password.
+SECOND_FOR = ("nobody", "operators", "everyone")
+SECOND_DAYS = 90  # of grace, at most
+
+
+@dataclass(slots=True)
+class TwoFactor:
+    """Who must sign in with a second factor (`[two_factor]`). Anybody may turn theirs on, whatever this says."""
+
+    required: str = "nobody"  # one of SECOND_FOR
+    days: int = 14  # given to people to set it up when this is turned on
+    starts: date | None = None  # the day it became, or becomes, compulsory; None: at once
+    # Everything this version does not know, kept to be written back.
+    extra: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def table(self) -> dict[str, Any]:
+        table = {**self.extra, "required": self.required, "days": self.days}
+        if self.starts is not None:
+            table["starts"] = self.starts.isoformat()
+        return table
+
 
 #: Who reads the status page, from the widest: whoever reaches the server, who signed in to an account, the operators.
 STATUS_READERS = ("everyone", "accounts", "admins")
@@ -557,6 +581,25 @@ def parse_account_pages(raw: object) -> AccountPages:
     return AccountPages(enabled, days, {k: v for k, v in raw.items() if k not in {"enabled", "activity_days"}})
 
 
+def parse_two_factor(raw: object) -> TwoFactor:
+    if raw is None:
+        return TwoFactor()
+    if not isinstance(raw, dict):
+        raise ConfigError("`two_factor` must be a table")
+    required, days, starts = raw.get("required", "nobody"), raw.get("days", 14), raw.get("starts")
+    if required not in SECOND_FOR:
+        raise ConfigError('`two_factor.required` must be "nobody", "operators" or "everyone"')
+    if isinstance(days, bool) or not isinstance(days, int) or not 0 <= days <= SECOND_DAYS:
+        raise ConfigError(f"`two_factor.days` must be a number of days from 0 to {SECOND_DAYS}")
+    try:
+        day = date.fromisoformat(starts) if isinstance(starts, str) else starts
+    except ValueError:
+        day = starts
+    if day is not None and type(day) is not date:
+        raise ConfigError("`two_factor.starts` must be a day, like 2027-01-31")
+    return TwoFactor(required, days, day, {k: v for k, v in raw.items() if k not in {"required", "days", "starts"}})
+
+
 def parse_api(raw: object) -> ApiPlan:
     if raw is None:
         return ApiPlan()
@@ -690,6 +733,7 @@ class Config:
     cache: CachePlan = field(default_factory=CachePlan)
     # The accounts' own pages.
     account_pages: AccountPages = field(default_factory=AccountPages)
+    two_factor: TwoFactor = field(default_factory=TwoFactor)
     # Who reads the status page of the services (one of STATUS_READERS). The operators always do.
     status_page: str = "accounts"
     # The API for scripts and other tools: off by default.
@@ -771,6 +815,8 @@ class Config:
             data["backup"] = self.backup.table()
         data["cache"] = self.cache.table()
         data["account_pages"] = self.account_pages.table()
+        if self.two_factor != TwoFactor():
+            data["two_factor"] = self.two_factor.table()
         if self.api != ApiPlan():
             data["api"] = self.api.table()
         data["messages"] = self.messages.table()
@@ -1096,6 +1142,7 @@ def _parse(data: dict[str, Any]) -> Config:
         "backup",
         "cache",
         "account_pages",
+        "two_factor",
         "status_page",
         "api",
         "messages",
@@ -1170,6 +1217,7 @@ def _parse(data: dict[str, Any]) -> Config:
     mqtt = parse_mqtt(data.get("mqtt"))
     backup = parse_backup(data.get("backup"))
     account_pages = parse_account_pages(data.get("account_pages"))
+    two_factor = parse_two_factor(data.get("two_factor"))
     status_page = data.get("status_page", "accounts")
     if status_page not in STATUS_READERS:
         raise ConfigError('`status_page` must be "everyone", "accounts" or "admins"')
@@ -1282,6 +1330,7 @@ def _parse(data: dict[str, Any]) -> Config:
         backup=backup,
         cache=parse_cache(data.get("cache")),
         account_pages=account_pages,
+        two_factor=two_factor,
         status_page=status_page,
         api=api,
         messages=messages,

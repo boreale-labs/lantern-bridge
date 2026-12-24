@@ -108,7 +108,7 @@ SUBJECTS: tuple[Subject, ...] = (
     Subject(
         "security",
         ACCOUNT,
-        "A new device or a new browser on your account",
+        "A new device or browser on your account, or a change to how you sign in",
         "Something new uses your account.",
         "{count} new things use your account.",
         "/account/notifications",
@@ -175,7 +175,7 @@ SUBJECTS: tuple[Subject, ...] = (
     Subject(
         "security",
         OPERATOR,
-        "A new browser signs in to your operator account",
+        "A new browser on your operator account, or a change to how you sign in",
         "Something new uses your account.",
         "{count} new things use your account.",
         "/admin/notifications",
@@ -267,7 +267,15 @@ def words(who: Reader, key: str, facts: Mapping[str, str], count: Callable[..., 
     found = subject(who.kind, key)
     if found is None:
         return Words(count(*_SEVERAL, many), HOME[who.kind], False)
+    if key == "security" and not {*facts.get("what", "").split("\n")}.isdisjoint(WAY_IN):
+        return Words(count(_WAY_IN, _WAY_IN, many), _WAY_IN_PAGES[who.kind], True)
     return Words(count(found.one, found.many, many), found.page, found.urgent)
+
+
+#: What `facts["what"]` says when the way in to an account changed, under the subject `security`; its own sentence.
+WAY_IN = ("second_on", "second_off", "second_reset")
+_WAY_IN = "How you sign in to your account changed."
+_WAY_IN_PAGES = {ACCOUNT: "/account/security", OPERATOR: "/admin/me"}
 
 
 class Channel(Protocol):

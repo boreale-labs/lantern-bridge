@@ -360,6 +360,23 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
 - **Limiti di accesso.** Cinque password errate in cinque minuti da un
   indirizzo, o trenta in quindici minuti per un nome, bloccano per un po' gli
   ulteriori tentativi; la cronologia registra il blocco senza l'indirizzo.
+- **Verifica in due passaggi.** Ognuno può attivarla per sé, in *Il mio
+  account* o *Sicurezza*: dopo la password, le pagine chiedono un codice di
+  sei cifre di un'app di autenticazione o di un gestore di password come
+  1Password. Dieci codici di recupero, mostrati una volta, sostituiscono un
+  telefono perso. *Impostazioni › Verifica in due passaggi* la rende
+  obbligatoria per gli operatori, o per tutti, dopo i giorni indicati
+  (`[two_factor]`). Le console e i token dell'API non sono interessati. Una
+  modifica importante (operatori, accesso, token, backup) chiede di nuovo la
+  password o il codice dieci minuti dopo l'accesso. Per chi ha perso tutto, il
+  proprietario reimposta un operatore in *Operatori* e un amministratore
+  reimposta un account nella sua scheda *Accesso*; dalla macchina,
+  `lantern-bridge operator reset-two-factor <nome>` e `lantern-bridge account
+  reset-two-factor <nome>`. L'orologio della macchina deve essere giusto. I
+  segreti sono sigillati con `seal.key`, accanto alle impostazioni e in nessun
+  backup; `LANTERN_BRIDGE_SEAL_KEY` indica un altro file (32 byte casuali in
+  base64) per tenere la chiave altrove. Senza di essa i codici non funzionano
+  più, quelli di recupero sì.
 - **Accesso tramite un provider.** Con un proxy di autenticazione, imposta
   `[sign_in.proxy]` e `trusted_proxies` (senza, la modalità si rifiuta di
   avviarsi). Con OpenID Connect, imposta `[sign_in.oidc]` con `issuer`,

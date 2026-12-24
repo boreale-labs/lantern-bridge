@@ -345,6 +345,23 @@ primeira leitura e pelo primeiro pareamento. Depois:
 - **Limites de login.** Cinco senhas erradas em cinco minutos a partir de um
   endereço, ou trinta em quinze minutos para um nome, bloqueiam novas tentativas
   por um tempo; o diário registra o bloqueio sem o endereço.
+- **Autenticação de dois fatores.** Cada pessoa pode ativá-la para si, em
+  *A minha conta* ou *Segurança*: depois da senha, as páginas pedem um código de
+  seis dígitos de um app autenticador ou de um gerenciador de senhas como o
+  1Password. Dez códigos de recuperação, mostrados uma só vez, substituem um
+  celular perdido. *Configurações › Autenticação de dois fatores* a torna
+  obrigatória para os operadores, ou para todos, após os dias indicados
+  (`[two_factor]`). Os consoles e os tokens da API não são afetados. Uma
+  alteração importante (operadores, acesso, tokens, backup) pede de novo a
+  senha ou o código dez minutos depois do login. Para quem perdeu tudo, o
+  proprietário redefine um operador em *Operadores* e um administrador
+  redefine uma conta na aba *Acesso*; a partir da máquina, `lantern-bridge
+  operator reset-two-factor <nome>` e `lantern-bridge account reset-two-factor
+  <nome>`. O relógio da máquina precisa estar certo. Os segredos são selados
+  com `seal.key`, ao lado das configurações e em nenhum backup;
+  `LANTERN_BRIDGE_SEAL_KEY` indica outro arquivo (32 bytes aleatórios em
+  base64) para guardar a chave em outro lugar. Sem ela os códigos deixam de
+  funcionar, e os de recuperação continuam valendo.
 - **Login por um provedor.** Com um proxy de autenticação, defina
   `[sign_in.proxy]` e `trusted_proxies` (sem isso, o modo se recusa a iniciar).
   Com OpenID Connect, defina `[sign_in.oidc]` com `issuer`, `client_id`,
