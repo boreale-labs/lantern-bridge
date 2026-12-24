@@ -161,7 +161,8 @@ def test_two_apps_of_a_console_are_one_sheet(tmp_path: Path, caplog: pytest.LogC
     boss = _operator(app)
     listed = boss.get("/admin/telemetry").text
     assert listed.count(f"/admin/telemetry/lea/{CONSOLE}") == 1 and "Switch OLED" in listed and "23.0.1" in listed
-    page = boss.get(f"/admin/telemetry/lea/{CONSOLE}").text
+    where = boss.get(f"/admin/telemetry/lea/{CONSOLE}").headers["location"]
+    page = boss.get(where).text
     for said in (
         "1.12.0",
         "Atmosphère",
@@ -172,10 +173,14 @@ def test_two_apps_of_a_console_are_one_sheet(tmp_path: Path, caplog: pytest.LogC
         "30\u00a0min",
     ):
         assert said in page, said
-    assert "Pocket Radio &lt;b&gt;" in page and "copied by hand" in page and "counted so far" in page
+    assert "counted so far" in page and "Pocket Radio" not in page
+    brewed = boss.get(f"{where}?view=homebrew").text
+    assert "Pocket Radio &lt;b&gt;" in brewed and "copied by hand" in brewed and QUEST not in brewed
     assert "Zk3vQ0s1T9bXhR7mWc2LpA" not in page
     for device in app.state.accounts.devices("lea"):
-        assert f"/admin/telemetry/lea/{CONSOLE}" in boss.get(f"/admin/devices/{device.id}").text
+        assert (
+            "7\u00a0h 45\u00a0min" in boss.get(f"/admin/devices/{device.id}").text
+        )  # the page of each is the console's
     assert f"/admin/telemetry/lea/{CONSOLE}" in boss.get("/admin/accounts/lea").text
     assert boss.get(f"/admin/telemetry/zoe/{CONSOLE}").status_code == 404
     assert "Pocket Radio" not in caplog.text and QUEST not in caplog.text
@@ -219,7 +224,7 @@ def test_the_age_limit_hides_a_game_from_the_account_not_from_the_operator(tmp_p
     assert QUEST not in browser.get("/account/telemetry").text
     copy = zipfile.ZipFile(io.BytesIO(browser.get("/account/export").content)).read("account.json").decode()
     assert QUEST not in copy
-    assert QUEST in _operator(app).get(f"/admin/telemetry/lea/{CONSOLE}").text
+    assert QUEST in _operator(app).get(f"/admin/telemetry/lea/{CONSOLE}", follow_redirects=True).text
 
 
 def test_the_copy_of_an_account_holds_its_own(tmp_path: Path) -> None:

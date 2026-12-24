@@ -92,6 +92,25 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     }
   });
 
+  await test(`${label}: a console's page has its landscape, its lists and its access, within the width`, size, async (page) => {
+    await page.goto(`${BASE}/telemetry`);
+    await page.locator("a[href^='/admin/telemetry/noah/']").first().click(); // the address the lists still give
+    await page.waitForURL(/\/admin\/devices\/[^/]+$/);
+    const where = page.url();
+    assert.equal(await page.locator(".shore svg:visible").count(), 1, "one drawing of the landscape at a time");
+    const list = await page.locator(".played").boundingBox();
+    assert.ok(list && list.width > 200 && list.height > 40, "the games of the console are not on the page");
+    for (const path of ["", "?view=homebrew", "?view=history", "?history=all", "/access"]) {
+      await page.goto(`${where}${path}`);
+      const folded = page.locator("main details:not([open]) > summary:visible");
+      while (await folded.count()) await folded.first().click();
+      assert.ok(await noSideScroll(page), `the console's page ${path} scrolls sideways`);
+    }
+    await page.goto(where);
+    await page.getByRole("link", { name: "Change the access" }).click();
+    await page.waitForURL(`${where}/access`);
+  });
+
   await test(`${label}: the home page counts what the consoles that share it downloaded`, size, async (page) => {
     await page.locator("ol li", { hasText: "Kite Race" }).waitFor();
     await page.locator("a[href='/admin/statistics/games?days=7']").click();

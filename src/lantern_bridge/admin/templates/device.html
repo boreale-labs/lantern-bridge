@@ -1,60 +1,108 @@
+{# A console: what it says of itself, over the weeks it was played, and its access. `sheet` is None when it shares nothing here. #}
 {% extends "base.html" %}
 {% block look %}{% endblock %}
 {% set parent = ("/admin/devices", _("Consoles")) %}
 {% block title %}{{ device.device }}{% endblock %}
-{% block heading %}{{ device.device }}{% if device.suspended %} <span class="pill wait">{{ _("suspended") }}</span>{% endif %}{% endblock %}
+{% block sky %}<div class="sky high" aria-hidden="true"></div>{% endblock %}
+{% block head %}
+<div class="overshore">
+  <p class="crumb"><a href="{{ parent[0] }}">{{ icon("back", 16) }}{{ parent[1] }}</a></p>
+  <div class="pagehead"><h1 dir="auto">{{ device.device }}{% if device.suspended %} <span class="pill wait">{{ _("suspended") }}</span>{% endif %}</h1>
+    <div class="do">{% if writes and can("/admin/messages/with/" ~ device.user) %}<a class="button" href="/admin/messages/with/{{ device.user }}" aria-label="{{ _('Write to {name}', name=device.user) }}"><span class="long">{{ _("Write to {name}", name=device.user) }}</span><span class="short">{{ _("Write") }}</span></a>{% endif %}</div></div>
+  <p class="say">{% if not sheet %}{{ _("This console shares nothing with you") }}
+    {%- elif sheet.minutes is not none %}{{ _n("{time} played in {count} week", "{time} played in {count} weeks", sheet.weeks, time=(sheet.minutes * 60) | playtime) }}
+    {%- elif "play" in sheet.refused %}{{ _("Its play time is not shared") }}{% else %}{{ _("Its play time is not known") }}{% endif %}</p>
+  <p class="and">{% if sheet and sheet.model %}{{ sheet.model }} · {% endif %}{{ device.user }}{% if lately %} · {{ _("Last used") }} {{ lately | when }}{% endif %}</p>
+  {{ drawn }}
+</div>
+{% endblock %}
+{% block tabs %}{% if views | length > 1 %}{% set here_ = "/admin/devices/" ~ device.id ~ "?" ~ ("console=" ~ sheet.console ~ "&" if others else "") %}
+{% set names = {"games": _("Games"), "homebrew": _("Homebrew"), "history": _("History")} %}{% set items = [] %}
+{% for key in views %}{% set _x = items.append((names[key], here_ ~ "view=" ~ key, key == view, "")) %}{% endfor %}{{ parts.tabs(items, _("What this console says of itself")) }}{% endif %}{% endblock %}
 {% block body %}
-<p class="lede">{{ _("A console paired with this bridge. What it may do is what its account allows, less what you take away here.") }}</p>
-<div class="scroll"><table class="facts">
-  <tbody>
-  <tr><th scope="row">{{ _("Account") }}</th><td>{% if account %}<a href="/admin/accounts/{{ account.name }}">{{ account.name }}</a>{% else %}{{ device.user }}{% endif %}{% if account and account.state != "active" %} <span class="pill wait">{{ _("frozen") }}</span>{% endif %}</td></tr>
-  <tr><th scope="row">{{ _("Rights") }}</th><td>{{ rights(device.scopes) }}</td></tr>
-  <tr><th scope="row">{{ _("Age limit") }}</th><td>{% if in_force is not none %}{{ in_force }}{% else %}<span class="dim">{{ _("no limit") }}</span>{% endif %}</td></tr>
-  <tr><th scope="row">{{ _("Paired") }}</th><td>{{ device.created | stamp }}</td></tr>
-  <tr><th scope="row">{{ _("Last used") }}</th><td>{{ used | when }}</td></tr>
-  <tr><th scope="row">{{ _("Its own key") }}</th><td>{% if device.key %}<code>{{ fingerprint(device.key) }}</code>{% elif device.bound %}{{ _("yes") }}{% else %}{{ _("no") }}{% endif %}</td></tr>
-  {% if device.expires %}<tr><th scope="row">{{ _("Expires") }}</th><td>{{ device.expires | stamp }}</td></tr>{% endif %}
-  {% if seen %}
-  <tr><th scope="row">{{ _("Last seen from") }}</th><td><code>{{ seen.address }}</code>{% if seen.agent %} <span class="dim small" title="{{ seen.agent }}">{{ seen.agent[:60] }}</span>{% endif %}</td></tr>
-  <tr><th scope="row">{{ _("Requests") }}</th><td>{{ seen.requests | number }} · {{ seen.sent | size }}</td></tr>
+<div class="console-page">
+<div class="heard">
+{% if not sheet %}
+  <section>
+    {% if asks %}<h2>{{ _("Its games stay with it") }}</h2>
+    <p class="muted">{{ _("On this console, nobody agreed to show you its games or its play time, or none of its apps offers to. That is chosen on the console.") }}</p>
+    {% else %}<p class="muted">{{ _("Telemetry is off: no console is asked, and nothing is taken.") }}</p>{% endif %}
+  </section>
+{% else %}
+  <dl class="spec">
+    {% if sheet.version %}<div><dt>{{ _("Firmware") }}</dt><dd>{{ sheet.version }}</dd></div>{% endif %}
+    {% if sheet.custom %}<div><dt>{{ sheet.custom }}</dt><dd>{{ sheet.custom_version or "–" }}</dd></div>{% endif %}
+    {% if sheet.installed is not none %}<div><dt>{{ _("Games") }}</dt><dd>{{ sheet.installed | number }}</dd></div>{% endif %}
+    <div><dt>{{ _("Last news") }}</dt><dd>{{ sheet.received | stamp }}</dd></div>
+  </dl>
+  {% if sheet.modules %}<p class="muted"><span class="dim">{{ _("In the background") }}</span> {% for name, version in sheet.modules %}{{ name }}{% if version %} {{ version }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+  {% if view == "games" %}
+  <section>
+    <h2>{% if late %}{{ _n("{count} game out of {total} has an update", "{count} games out of {total} have an update", late, total=sheet.installed | number) }}{% else %}{{ _("Games") }}{% endif %}</h2>
+    {% include "_telemetry_games.html" %}
+  </section>
+  {% elif view == "homebrew" %}
+  <section>
+    <h2>{{ _("Homebrew") }}</h2>
+    {% include "_telemetry_homebrew.html" %}
+  </section>
+  {% elif view == "history" %}
+  <section>
+    <h2 id="history">{{ _("History") }}</h2>
+    <p class="muted">{{ _h("Its user chose to have the history of this console kept, since {day}. They can stop it at any time, which erases it.", day=history.since | string | date) }}</p>
+    {% include "_history.html" %}
+  </section>
   {% endif %}
-  </tbody>
-</table></div>
-{% if app_backups %}
-<h2 id="app-backups">{{ _("App backups") }}</h2>
-{% set by_device = false %}{% include "_app_backups.html" %}
+  {% include "_telemetry_silent.html" %}
+  {% if weeks and view != "history" %}
+  <details class="fold"><summary>{{ _("Play time by week") }}</summary>
+    <div class="scroll"><table class="list">
+      <thead><tr><th scope="col">{{ _("Week of") }}</th><th scope="col" class="num">{{ _("Played") }}</th></tr></thead>
+      <tbody>
+      {% for w in weeks | reverse %}<tr><td class="lead">{{ w.monday | string | date }}</td><td class="num">{% if w.minutes is none %}<span class="dim">{{ _("not known") }}</span>{% else %}{{ (w.minutes * 60) | playtime }}{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </details>
+  {% endif %}
+  <details class="fold"><summary>{{ _("Sent by") }}</summary>
+    <p class="muted">{{ _("What this console said last, which its user agreed to show you.") }}</p>
+    <div class="scroll"><table class="list">
+      <thead><tr><th scope="col">{{ _("App") }}</th><th scope="col">{{ _("Device") }}</th><th scope="col">{{ _("What") }}</th><th scope="col">{{ _("Received") }}</th></tr></thead>
+      <tbody>
+      {% for e in sheet.entries %}<tr><td class="lead">{{ sheet.apps[e.homebrew][0] }} {{ sheet.apps[e.homebrew][1] }}</td><td><a href="/admin/devices/{{ e.device_id }}">{{ e.device }}</a></td><td class="wide">{% for s in e.sections %}{{ _(words[s]) }}{% if not loop.last %}, {% endif %}{% else %}–{% endfor %}</td><td>{{ e.received | stamp }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% if endless %}<p class="dim small">{{ _("Kept without an end, as its user was told: until they stop it, the device is revoked or the account is deleted. The bridge's own backup does not hold it.") }}</p>
+    {% else %}<p class="dim small">{{ _("Kept until its owner stops it, the device is revoked, the account is deleted, or {days} days pass without news. The bridge's own backup does not hold it.", days=days) }}</p>{% endif %}
+  </details>
+  {% for s in others %}<p><a href="/admin/devices/{{ device.id }}?console={{ s.console }}">{{ _("What this console says of itself") }}</a> <span class="dim small">{{ _("Received") }} {{ s.received | stamp }}</span></p>
+  {% endfor %}
 {% endif %}
-{% for s in telemetry %}<p id="telemetry"><a href="/admin/telemetry/{{ s.user }}/{{ s.console }}">{{ _("What this console says of itself") }} →</a> <span class="dim small">{{ _("Received") }} {{ s.received | stamp }}</span></p>
-{% endfor %}
-<form method="post" action="/admin/devices/{{ device.id }}/rename" class="card" data-dirty>
-  <input type="hidden" name="csrf" value="{{ session.csrf }}">
-  <h2>{{ _("Name") }}</h2>
-  <div class="form-grid"><label>{{ _("Name") }} <input name="name" value="{{ device.device }}" maxlength="64" required></label></div>
-  <button>{{ _("Save") }}</button>
-</form>
-
-<form method="post" action="/admin/devices/{{ device.id }}/rights" class="card" data-dirty>
-  <input type="hidden" name="csrf" value="{{ session.csrf }}">
-  <h2>{{ _("Take rights away") }}</h2>
-  <p class="muted">{{ _("Untick a right to take it from this console, or give it an age limit of its own. To give it more, pair it again.") }}</p>
-  <p class="ticks">{% for s in device.scopes %}<label class="check"><input type="checkbox" name="scope.{{ s }}"{% if s in values.scopes %} checked{% endif %}> {{ _(right_names[s]) if s in right_names else s }}</label> {% endfor %}</p>
-  <div class="form-grid">
-    <label>{{ _("Age limit") }} <input name="age" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" value="{{ values.age }}" placeholder="{{ _('none') }}"></label>
-    <label class="check"><input type="checkbox" name="hide_unrated"{% if values.hide_unrated %} checked{% endif %}> {{ _("Hide what has no rating") }}</label>
-  </div>
-  <button>{{ _("Save") }}</button>
-</form>
-
-<form method="post" action="/admin/devices/{{ device.id }}/suspend" class="card">
-  <input type="hidden" name="csrf" value="{{ session.csrf }}">
-  <h2>{{ _("Suspend") }}</h2>
-  <p class="muted">{{ _("A suspended console stays paired but can do nothing until you lift the suspension: it is answered as a frozen account. Revoking it, instead, makes it pair again.") }}</p>
-  {% if device.suspended %}<button name="state" value="active">{{ _("Lift the suspension") }}</button>{% else %}<button name="state" value="suspended" class="ghost" data-confirm="{{ _('Suspend this console? It can do nothing until you lift the suspension.') }}">{{ _("Suspend") }}</button>{% endif %}
-</form>
-
-<form method="post" action="/admin/devices/{{ device.id }}/revoke" class="card">
-  <input type="hidden" name="csrf" value="{{ session.csrf }}">
-  <h2>{{ _("Revoke") }}</h2>
-  <button class="danger" data-confirm="{{ _('Revoke this device? It has to pair again.') }}">{{ _("Revoke") }}</button>
-</form>
+{% if app_backups %}
+  <section>
+    <h2 id="app-backups">{{ _("App backups") }}</h2>
+    {% set by_device = false %}{% include "_app_backups.html" %}
+  </section>
+{% endif %}
+</div>
+<section class="card access" aria-labelledby="access">
+  <h2 id="access">{{ _("Access") }}</h2>
+  <dl>
+    <div><dt>{{ _("Account") }}</dt><dd>{% if account %}<a href="/admin/accounts/{{ account.name }}">{{ account.name }}</a>{% else %}{{ device.user }}{% endif %}{% if account and account.state != "active" %} <span class="pill wait">{{ _("frozen") }}</span>{% endif %}</dd></div>
+    <div><dt>{{ _("Rights") }}</dt><dd>{{ rights(device.scopes) }}</dd></div>
+    <div><dt>{{ _("Age limit") }}</dt><dd>{% if in_force is not none %}{{ in_force }}{% else %}{{ _("no limit") }}{% endif %}</dd></div>
+    <div><dt>{{ _("Paired") }}</dt><dd>{{ device.created | stamp }}</dd></div>
+    <div><dt>{{ _("Last used") }}</dt><dd>{{ used | when }}</dd></div>
+    <div><dt>{{ _("Its own key") }}</dt><dd>{% if device.key %}<code>{{ fingerprint(device.key) }}</code>{% elif device.bound %}{{ _("yes") }}{% else %}{{ _("no") }}{% endif %}</dd></div>
+    {% if device.expires %}<div><dt>{{ _("Expires") }}</dt><dd>{{ device.expires | stamp }}</dd></div>{% endif %}
+    {% if seen %}
+    <div><dt>{{ _("Last seen from") }}</dt><dd><code>{{ seen.address }}</code>{% if seen.agent %} <span class="dim small" title="{{ seen.agent }}">{{ seen.agent[:60] }}</span>{% endif %}</dd></div>
+    <div><dt>{{ _("Requests") }}</dt><dd>{{ seen.requests | number }} · {{ seen.sent | size }}</dd></div>
+    {% endif %}
+  </dl>
+  <a class="button ghost" href="/admin/devices/{{ device.id }}/access">{{ _("Change the access") }}</a>
+</section>
+</div>
 {% endblock %}
