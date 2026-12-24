@@ -140,7 +140,6 @@ from lantern_bridge.runtime import Ignored, Runtime
 from lantern_bridge.sendings import MOST, SPANS, mark_of
 from lantern_bridge.sources.certificates import Guard, Standing
 from lantern_bridge.sources.romm import Romm
-from lantern_bridge.split import classify, is_head, parts_of
 from lantern_bridge.traffic import Client
 
 if TYPE_CHECKING:
@@ -1735,26 +1734,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         session, _, refused = await authed(request)
         if refused is not None:
             return refused
-        stats = admin.runtime.stats
-
-        # source, name, size, why, and the key of the file when a person may say which game it is
-        def in_folders() -> list[tuple[str, str, int, str, str, str]]:
-            return [
-                (source, path, size, "gap", "", "") if gap(source, path) else (source, path, size, "id", "", path)
-                for source, found in list(stats.ignored.items())
-                for path, size in found
-            ]
-
-        def gap(source: str, path: str) -> bool:
-            root = admin.runtime.roots.get(source)
-            return classify(path) is not None and (not is_head(path) or root is None or parts_of(root, path) is None)
-
-        files = await asyncio.to_thread(in_folders)  # the parts of a cut package are looked at on the disk
-        files += [
-            (source, x.path, x.size, x.why, x.detail, x.key if x.why in associations.SETTLED else "")
-            for source, found in stats.left_out.items()
-            for x in found
-        ]
+        files = await asyncio.to_thread(admin.runtime.left_out)  # the parts of a cut package are looked at on the disk
         chosen = [
             {
                 "one": one,
@@ -1771,7 +1751,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             "ignored.html",
             session,
             active="library",
-            files=sorted(files),
+            files=files,
             chosen=chosen,
             locked=admin.runtime.associations.locked is not None,
             message=admin.tr(request)(done) if done else None,

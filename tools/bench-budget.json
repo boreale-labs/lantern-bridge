@@ -1,6 +1,7 @@
 {
   "schema": 1,
   "titles": 50000,
+  "consoles": 1500,
   "measured": {
     "date": "2026-12-21",
     "where": "4-core container, tools/bench.py --titles 50000 --batch 10000",
@@ -14,7 +15,19 @@
     "quiet_pass_s": 10.0,
     "slowest_query_ms": 83
   },
+  "measured_api": {
+    "date": "2026-12-24",
+    "where": "4-core container, tools/bench.py --titles 50000 --batch 10000",
+    "api_crowded_ms": 682.8,
+    "api_first_ms": 6108.5,
+    "api_list_ms": 75.9,
+    "api_page_ms": 1908.3
+  },
   "limits": {
+    "api_crowded_ms": 1800,
+    "api_first_ms": 15000,
+    "api_list_ms": 200,
+    "api_page_ms": 5000,
     "atlas_mib": 50,
     "atlas_s": 0.6,
     "catalog_s": 6,

@@ -192,6 +192,11 @@ class Traffic:
                 return f"device:{cached[1][0]}", cached[1][1]
         return f"addr:{address}", ""
 
+    def sending(self) -> int:
+        """How many files are being sent now."""
+        with self._lock:
+            return sum("/files/" in t.path for t in self.active.values())
+
     # -- recording -------------------------------------------------------------------------------
 
     def online(self, device_id: str) -> bool:
