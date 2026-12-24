@@ -175,13 +175,19 @@ def _delete(args: argparse.Namespace, state: Path) -> None:
     from lantern_bridge.feeds.store import FILE as FEEDS_FILE
     from lantern_bridge.feeds.store import FeedStore
     from lantern_bridge.messages import open_messages
+    from lantern_bridge.notices import FILE as NOTICES
+    from lantern_bridge.notices import NoticeStore
+    from lantern_bridge.push import FILE as DEVICES
+    from lantern_bridge.push import DeviceStore
     from lantern_bridge.runtime import Runtime
+    from lantern_bridge.sealing import Sealer
     from lantern_bridge.telemetry import open_telemetry
     from lantern_bridge.upstream import BridgeLibrary
 
     config = load(args.config)
     library = BridgeLibrary(base="/api/lantern")
     runtime = Runtime(config, state, library)
+    notices, push = NoticeStore(state / NOTICES), DeviceStore(state / DEVICES, Sealer(state))
     try:
         with BridgeAccounts(
             state / "accounts.sqlite3",
@@ -193,6 +199,8 @@ def _delete(args: argparse.Namespace, state: Path) -> None:
             tokens=TokenStore(state / FILE),
             feeds=FeedStore(state / FEEDS_FILE),
             requests=runtime.requests,
+            notices=notices,
+            push=push,
         ) as accounts:
             lantern = LanternApp(
                 library,
@@ -206,6 +214,8 @@ def _delete(args: argparse.Namespace, state: Path) -> None:
             lantern.delete_account(args.name)
     finally:
         runtime.close()
+        notices.close()
+        push.close()
     aero = next((s for s in config.sources if isinstance(s, AerofoilSource)), None)
     if aero is not None and any(x.account == args.name for x in aero.logins):
         kept = tuple(x for x in aero.logins if x.account != args.name)

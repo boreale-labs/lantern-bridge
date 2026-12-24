@@ -331,19 +331,27 @@ class History:
         except sqlite3.Error as error:
             log.warning("the versions could not be dated: %s", error)
 
-    def arrived(self, versions: Iterable[tuple[str, int]]) -> None:
-        """The library offers these versions (application id, version code) now: those never seen get this date."""
+    def arrived(self, versions: Iterable[tuple[str, int]]) -> list[str]:
+        """The library offers these versions (application id, version code) now: those never seen get this date. The
+        applications that never had any version here before."""
         if self._db is None:
-            return
-        now = time.time()
+            return []
+        now, versions = time.time(), list(versions)
         try:
             with self._lock, self._db:
+                new = [
+                    app_id
+                    for app_id in dict.fromkeys(a for a, _ in versions)
+                    if self._db.execute("SELECT 1 FROM arrivals WHERE app_id = ? LIMIT 1", (app_id,)).fetchone() is None
+                ]
                 self._db.executemany(
                     "INSERT OR IGNORE INTO arrivals (app_id, version_code, time) VALUES (?, ?, ?)",
                     [(app_id, code, now) for app_id, code in versions],
                 )
         except sqlite3.Error as error:
             log.warning("the versions could not be dated: %s", error)
+            return []
+        return new
 
     def arrival(self, app_id: str, code: int) -> float | None:
         """Since when this version can be had here; None when it never could, or was there before the dates."""

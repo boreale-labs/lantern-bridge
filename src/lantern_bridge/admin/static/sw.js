@@ -1,5 +1,7 @@
-// The service worker of the administration pages. It makes the pages installable and shows a notification when a
-// page asks it to; it keeps nothing: the pages are private and are always read from the bridge.
+// The service worker of the pages, of the accounts' own as of the administration: it is served at the root of each, and
+// what it opens stays under its scope. It makes the pages installable and shows the notifications the bridge sends;
+// it keeps nothing: the pages are private and are always read from the bridge.
+const HOME = new URL(self.registration.scope).pathname; // "/admin/" or "/account/"
 self.addEventListener("install", (event) => {
   self.skipWaiting();
   // What a page sends as it goes (the last words of a draft) is lost if it has to pass here first: where the browser
@@ -16,28 +18,34 @@ self.addEventListener("fetch", (event) => {
     ),
   );
 });
-// A message from the bridge through the browser's push service: shown as an alert. A page that is in front already
-// says it by itself (and a notification of the same tag replaces the one of the page, so a hidden tab is not told twice).
+// Where a notification leads: a page of this side of the bridge, whatever the message says.
+const inside = (address) => {
+  try {
+    const url = new URL(address, self.location.origin);
+    if (url.origin === self.location.origin && url.pathname.startsWith(HOME)) return url.pathname + url.search;
+  } catch (_) { /* no address */ }
+  return HOME;
+};
+// A message of the bridge, in the form Safari shows by itself (push.py). It is always shown, also when a page is open:
+// a browser takes the subscription back from who receives a push and shows nothing.
 self.addEventListener("push", (event) => {
-  let data = {};
-  try { data = event.data ? event.data.json() : {}; } catch (_) { /* a message that is not ours says nothing */ }
-  const url = typeof data.url === "string" && data.url.startsWith("/admin/") ? data.url : "/admin/";
+  let said = {};
+  try { said = (event.data && event.data.json().notification) || {}; } catch (_) { /* a message that is not ours says nothing */ }
   event.waitUntil(
-    self.clients.matchAll({ type: "window" }).then((all) => {
-      if (all.some((client) => client.visibilityState === "visible")) return undefined;
-      return self.registration.showNotification(String(data.title || "Lantern Bridge"), {
-        body: String(data.body || ""), tag: typeof data.tag === "string" ? data.tag : undefined,
-        icon: "/admin/static/icon-192.png", data: { url },
-      });
+    self.registration.showNotification(String(said.title || "Lantern Bridge"), {
+      body: String(said.body || ""), lang: typeof said.lang === "string" ? said.lang : undefined,
+      tag: typeof said.tag === "string" ? said.tag : undefined, icon: `${HOME}static/icon-192.png`, data: { url: inside(said.navigate) },
     }),
   );
 });
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const target = event.notification.data && event.notification.data.url ? event.notification.data.url : "/admin/";
+  const target = inside(event.notification.data && event.notification.data.url);
   event.waitUntil(
-    self.clients.matchAll({ type: "window" }).then((all) => {
-      for (const client of all) if ("focus" in client) { client.navigate(target); return client.focus(); }
+    self.clients.matchAll({ type: "window" }).then(async (all) => {
+      for (const client of all) {
+        try { await client.navigate(target); return await client.focus(); } catch (_) { /* a page that cannot be led there */ }
+      }
       return self.clients.openWindow(target);
     }),
   );

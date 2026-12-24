@@ -81,6 +81,8 @@ class BridgeMessages(SqliteMessages):
         self._tidied: float | None = None
         #: Called with (account, device) when a person writes, from a thread of its own: what listens may be slow.
         self.wrote: Callable[[str, str], None] | None = None
+        #: Called with a message the operators sent, as `wrote` is.
+        self.sent: Callable[[StoredMessage], None] | None = None
         #: Called with (account, whether the message went to everyone) when a person answers one, as `wrote` is.
         self.answered: Callable[[str, bool], None] | None = None
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="lantern-bridge-messages")
@@ -167,6 +169,8 @@ class BridgeMessages(SqliteMessages):
         kept = super().add(message, to, targets)
         if kept.id != message.id:  # the same one, sent again
             return kept
+        if kept.sender == "server" and self.sent is not None:
+            self._pool.submit(self._tell_people, kept)
         with self._lock:
             self._summary = None
             user, now = kept.user, time.monotonic()
@@ -199,6 +203,13 @@ class BridgeMessages(SqliteMessages):
             self._answers_told[message_id] = now
         self._pool.submit(self._tell_answer, user, message.user is None)
         return changed
+
+    def _tell_people(self, message: StoredMessage) -> None:
+        try:
+            if self.sent is not None:
+                self.sent(message)
+        except Exception:
+            log.exception("the people could not be told of a message")
 
     def _tell(self, user: str, device: str) -> None:
         try:

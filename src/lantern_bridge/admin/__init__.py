@@ -66,6 +66,7 @@ from lantern_bridge import (
     fleet,
     folders,
     health,
+    notice_pages,
     outbox,
     play_time,
     qr,
@@ -148,6 +149,7 @@ from lantern_bridge.traffic import Client, Crossing
 
 if TYPE_CHECKING:
     from lantern_bridge.account.pages import Space
+    from lantern_bridge.notice_events import Events
 
 log = logging.getLogger("lantern_bridge.admin")
 
@@ -209,6 +211,7 @@ _STATIC = {
     "console.css": "text/css",
     "editor.css": "text/css",
     "editor.js": "text/javascript",
+    "push.js": "text/javascript",
     "theme.js": "text/javascript",
     "bridge.svg": "image/svg+xml",
     "icon-192.png": "image/png",
@@ -447,6 +450,7 @@ class Admin:
         accounts = lantern.accounts
         self.tokens: TokenStore | None = getattr(accounts, "tokens", None)  # those of the API, also while it is off
         self.space: Space | None = None  # the accounts' own pages, once mounted (see account/pages.py)
+        self.events: Events  # set by the application: what people are told of
         self.delivery: Delivery  # set by the application when messages are on: how they leave
         self.reloader: Any = None  # the server that swaps itself for a new one when the settings change
         self.networks = netguard.parse_networks(config.admin_allow)
@@ -620,6 +624,7 @@ class Admin:
             name=self.config.name,
             developer=self.config.developer,
             reload_error=getattr(self.reloader, "error", None),
+            untold=self.events.notices.store.unseen(self.events.operator(session)) if session else 0,
             mark=partial(nav.total, self.badges(session.role) if session else {}),
             server_key=tls.server_key(self.config),
             fingerprint=lambda key: sig.short_fingerprint(key) if key else "",
@@ -1532,6 +1537,39 @@ def mount(app: FastAPI, admin: Admin) -> None:
         log.info("operator %s changed their password", session.name)
         admin.runtime.history.event("password_changed", session.name, actor=session.name)
         return redirect("/me?m=password_changed", request)
+
+    async def person(request: Request) -> notice_pages.Person | Response:
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        return notice_pages.Person(admin.events.operator(session), fields, session)
+
+    def https_help(request: Request) -> str:
+        lang = admin.lang(request)
+        return f"{_SITE}{'' if lang == 'en' else lang.lower() + '/'}start/#https"
+
+    def notices_page(request: Request, template: str, session: Session, status: int, **shown: Any) -> Response:
+        said = notice_pages.DONE.get(request.query_params.get("m", ""))
+        message = admin.tr(request)(said) if said is not None else None
+        shown |= {"message": message, "help": https_help(request)}
+        return admin.page(request, template, session, status, active="", **shown)
+
+    notice_pages.add(
+        router,
+        notice_pages.Side(
+            base="/admin",
+            notices=admin.events.notices,
+            push=admin.events.push,
+            person=person,
+            page=notices_page,
+            redirect=lambda request, path: redirect(path, request),
+            lang=admin.lang,
+            tr=admin.tr,
+            secure=admin.secure,
+            game=lambda _session, ident: admin.runtime.game_name(ident),
+            headers=_HEADERS,
+        ),
+    )
 
     @router.post("/logout")
     async def logout(request: Request) -> Response:
@@ -2899,42 +2937,6 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return Response(status_code=401, headers=_HEADERS)
         return Response(json.dumps(admin.badges(session.role)), media_type="application/json", headers=_HEADERS)
 
-    @router.get("/push/key")
-    async def push_key(request: Request) -> Response:
-        """The key a browser subscribes to push with, or null when push is off (a file of a newer schema)."""
-        _, _, refused = await authed(request)
-        if refused is not None:
-            return Response(status_code=403, headers=_HEADERS)
-        push = admin.runtime.push
-        body = {"key": push.public_key() if push.on else None}
-        return Response(json.dumps(body), media_type="application/json", headers=_HEADERS)
-
-    @router.post("/push/subscribe")
-    async def push_subscribe(request: Request) -> Response:
-        _, fields, refused = await authed(request)
-        if refused is not None:
-            return refused
-        kept = admin.runtime.push.subscribe(
-            fields.get("endpoint", ""),
-            fields.get("p256dh", ""),
-            fields.get("auth", ""),
-            admin.lang(request),
-            request.headers.get("user-agent", ""),
-        )
-        if not kept:
-            return Response("This subscription is not acceptable.", 400, headers=_HEADERS)
-        log.info("a device subscribed to the alerts that come without a page open")
-        return Response(status_code=204, headers=_HEADERS)
-
-    @router.post("/push/unsubscribe")
-    async def push_unsubscribe(request: Request) -> Response:
-        _, fields, refused = await authed(request)
-        if refused is not None:
-            return refused
-        if admin.runtime.push.unsubscribe(fields.get("endpoint", "")):
-            log.info("a device left the alerts that come without a page open")
-        return Response(status_code=204, headers=_HEADERS)
-
     @router.get("/live")
     async def live(request: Request) -> Response:
         """Server-sent events for one block of a page: its fresh content, sent when it changes (not every pass)."""
@@ -3447,7 +3449,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             address=address,
             secure=admin.secure(request),
             code=qr.draw(f"{address}/") if address.startswith("https://") else None,
-            help=f"{_SITE}{'' if admin.lang(request) == 'en' else admin.lang(request).lower() + '/'}start/#https",
+            help=https_help(request),
             message=t(done) if done else None,
             error=broken,
             wrong=error,

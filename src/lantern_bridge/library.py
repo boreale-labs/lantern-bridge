@@ -91,7 +91,7 @@ class Projection:
         self._titles: dict[str, Title] = {}
         self.edition = 0  # one more each time what the library offers, or says of a title, changes
         self.provenance: dict[str, dict[str, str]] = {}  # title id -> field -> where the value comes from
-        self.arrived: Callable[[list[tuple[str, int]]], None] = lambda _: None  # told of the versions just listed
+        self.arrived: Callable[[list[tuple[str, int]]], object] = lambda _: None  # told of the versions just listed
         self.atlas: Atlas | None = None  # what Atlas says of a game, when the setting is on
         self.sheets: dict[str, dict[str, Sheet]] = {}  # source -> title id -> what the source says of the game
         self._pictures: dict[tuple[str, str], Image] = {}  # (source, address) -> the image as the library serves it
