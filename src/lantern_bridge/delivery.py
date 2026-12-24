@@ -69,7 +69,7 @@ class Delivery:
             targeting.readers(self.lantern.accounts),
             aim,
             now,
-            shelf=Shelf(self.runtime.projection),
+            shelf=Shelf.of(self.runtime.projection),
             downloads=self.downloads(),
             echoes=held,
         )

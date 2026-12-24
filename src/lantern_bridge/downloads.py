@@ -21,7 +21,7 @@ from datetime import datetime, timedelta
 from lantern.server.accounts import Accounts, parse_time
 from lantern.server.telemetry import StoredTelemetry
 
-from lantern_bridge.account.diary import Diary, Download
+from lantern_bridge.account.diary import Diary, Download, Downloaded
 from lantern_bridge.arrivals import game_of
 from lantern_bridge.conditions import Log
 
@@ -71,14 +71,31 @@ class Downloads:
 
     def of(self, entries: Sequence[StoredTelemetry]) -> Taken | None:
         """What a console downloaded, from what its apps said; None when its user did not agree to have it read."""
-        agreed = {e.device_id for e in entries if USE in e.uses}
-        if not agreed or not self.diary.on:
-            return None
-        lines, whole = self.diary.downloads(entries[0].user, sorted(agreed))
-        starts = [parse_time(whole), *(parse_time(self._paired.get(id_)) for id_ in agreed)]
+        return self.of_each([entries])[0]
+
+    def of_each(self, consoles: Sequence[Sequence[StoredTelemetry]]) -> list[Taken | None]:
+        """The same for many consoles, read at once."""
+        if not self.diary.on:
+            return [None] * len(consoles)
+        agreed = [{e.device_id for e in entries if USE in e.uses} for entries in consoles]
+        asked: dict[str, set[str]] = {}
+        for entries, devices in zip(consoles, agreed, strict=True):
+            if devices:
+                asked.setdefault(entries[0].user, set()).update(devices)
+        held = self.diary.downloads(asked) if asked else {}
+        return [
+            self._taken(entries, devices, held.get(entries[0].user)) if devices else None
+            for entries, devices in zip(consoles, agreed, strict=True)
+        ]
+
+    def _taken(self, entries: Sequence[StoredTelemetry], agreed: set[str], held: Downloaded | None) -> Taken:
+        if held is None:  # no such account any more
+            return Taken((), None)
+        lines = sorted((one for id_ in agreed for one in held.lines.get(id_, ())), key=lambda one: -one[0])
+        starts = [parse_time(held.since), *(parse_time(self._paired.get(id_)) for id_ in agreed)]
         known = [start for start in starts if start is not None]
         complete = len(known) == len(starts) and agreed >= {e.device_id for e in entries}
-        return Taken(tuple(lines), max(known) if complete else None)
+        return Taken(tuple(line for _, line in lines), max(known) if complete else None)
 
 
 def titles(taken: Iterable[Taken | None]) -> set[str]:

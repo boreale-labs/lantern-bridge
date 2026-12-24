@@ -23,14 +23,16 @@ import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
+from functools import partial
 from pathlib import Path
+from typing import Any, cast
 
 from lantern._base import DocumentError, JSONObject
 from lantern.homebrew import packages_of
 from lantern.models import Telemetry, TelemetryApp, TelemetryHomebrew, TelemetryPlay
 from lantern.server.sqlite_telemetry import SqliteTelemetry, TelemetrySchemaError
 from lantern.server.telemetry import StoredTelemetry, TelemetryHistory, TelemetryRecords, TelemetrySettings, compact
-from lantern.telemetry import SECTIONS, week_of, week_start
+from lantern.telemetry import MAIN_USES, SECTIONS, week_of, week_start
 
 from lantern_bridge.config import TelemetryPlan
 from lantern_bridge.library import Projection
@@ -81,7 +83,44 @@ def settings_of(plan: TelemetryPlan, *, messages: bool, activity_days: int) -> T
 
 class BridgeTelemetry(SqliteTelemetry):
     """The SDK's store, which also notes in a history that a console had been silent: what changed meanwhile is dated
-    by the day it came back, and nobody must read the time between as "nothing changed"."""
+    by the day it came back, and nobody must read the time between as "nothing changed".
+
+    What the pages make of it stays in memory for up to an hour (`made`), so that one about a thousand consoles does
+    not read them all each time. The entries themselves are asked for each time: they alone say what is there, and for
+    which uses."""
+
+    def __init__(self, path: Path) -> None:
+        super().__init__(path)
+        self._made: dict[tuple[str, str, str], tuple[tuple[object, ...], Any]] = {}
+
+    def made[T](
+        self, what: str, entries: Sequence[StoredTelemetry], of: tuple[object, ...], make: Callable[[], T]
+    ) -> T:
+        """What `make` gives for the `entries` of a console, made again when one of them, or anything of `of`, changed
+        in any way."""
+        key, now = (entries[0].user, entries[0].console, what), (*entries, *of)
+        known = self._made.get(key)
+        if known is not None and known[0] == now:
+            return cast("T", known[1])
+        value = make()
+        self._made[key] = now, value
+        return value
+
+    def drop(self, key: tuple[str, str, str], ended: str | None = None) -> None:
+        super().drop(key, ended)
+        self._let_go(lambda held: held[:2] == key[:2])
+
+    def forget(self, user: str) -> None:
+        super().forget(user)
+        self._let_go(lambda held: held[0] == user)
+
+    def _let_go(self, which: Callable[[tuple[str, str, str]], bool]) -> None:
+        for key in [key for key in list(self._made) if which(key)]:
+            self._made.pop(key, None)
+
+    def let_go(self) -> None:
+        """Holds nothing in memory any more: the command line may have erased some of it."""
+        self._made.clear()
 
     def save(self, entry: StoredTelemetry, document: JSONObject, history: TelemetryHistory | None) -> StoredTelemetry:
         if history is not None and entry.since is not None:
@@ -120,6 +159,8 @@ def sweeper(records: TelemetryRecords) -> Callable[[], None]:
         if last is None or time.monotonic() - last >= _SWEEP:
             last = time.monotonic()
             records.sweep()
+            if isinstance(records.store, BridgeTelemetry):
+                records.store.let_go()
 
     return sweep
 
@@ -238,8 +279,26 @@ class Shelf:
                 if code >= self.latest.get(app.title_id, (-1, ""))[0]:
                     self.latest[app.title_id] = code, name or f"v{code}"
         self.homebrew = {entry.id: entry for entry in projection.library.homebrew(())}
+        self._newest: dict[str, Newest | None] = {}
+
+    @staticmethod
+    def of(projection: Projection) -> Shelf:
+        """The shelf of the whole library as it is now: the same one until something of it changes, for what is made of
+        it to be kept as long."""
+        now = projection.mark()
+        held = projection.shelf
+        if held is not None and len(held[0]) == len(now) and all(a is b for a, b in zip(held[0], now, strict=True)):
+            return cast("Shelf", held[1])
+        shelf = Shelf(projection)  # after its mark: a change meanwhile is read the next time
+        projection.shelf = now, shelf
+        return shelf
 
     def newest(self, title_id: str) -> Newest | None:
+        if title_id not in self._newest:
+            self._newest[title_id] = self._find(title_id)
+        return self._newest[title_id]
+
+    def _find(self, title_id: str) -> Newest | None:
         if (held := self.latest.get(title_id)) is not None:
             return Newest(*held)
         atlas = self.projection.atlas
@@ -321,10 +380,14 @@ def _homebrew(document: Telemetry, shelf: Shelf) -> list[Item]:
 
 
 def sheet(
-    kept: Sequence[tuple[StoredTelemetry, Telemetry]], projection: Projection | None, wanted: Sequence[str] = SECTIONS
+    kept: Sequence[tuple[StoredTelemetry, Telemetry]],
+    projection: Projection | None,
+    wanted: Sequence[str] = SECTIONS,
+    shelf: Shelf | None = None,
 ) -> Sheet:
     """One console from what its apps sent, the last received first. `wanted`: the sections the server asks for.
-    Without a `projection`, the games and the homebrew are not read against the library, nor listed."""
+    Without a `projection`, the games and the homebrew are not read against the library, nor listed. `shelf`: the
+    library read once, for many consoles."""
     out = Sheet([entry for entry, _ in kept])
     out.apps = {entry.homebrew: (doc.app.name, doc.app.version) for entry, doc in kept}
 
@@ -348,7 +411,7 @@ def sheet(
     listed = last("apps")
     apps = listed.apps or [] if listed is not None else []
     if projection is not None:
-        shelf = Shelf(projection, {a.title_id for a in apps})
+        shelf = shelf or Shelf(projection, {a.title_id for a in apps})
         if listed is not None or played is not None:
             out.games, out.listed = _games(apps, played, shelf), listed is not None
         if (found := last("homebrew")) is not None:
@@ -367,6 +430,28 @@ def _read(document: JSONObject) -> Telemetry | None:
         return None
 
 
+def made[T](
+    records: TelemetryRecords,
+    what: str,
+    entries: Sequence[StoredTelemetry],
+    of: tuple[object, ...],
+    make: Callable[[], T],
+) -> T:
+    """`BridgeTelemetry.made`, where the records are kept by it."""
+    store = records.store
+    return store.made(what, entries, of, make) if isinstance(store, BridgeTelemetry) else make()
+
+
+def _document(records: TelemetryRecords, entry: StoredTelemetry, use: str) -> Telemetry | None:
+    """The document of an entry this use is in effect for. The main uses read the same of it, all there is."""
+
+    def read() -> Telemetry | None:
+        document = records.document(*entry.key, use=use)
+        return _read(document) if document is not None else None
+
+    return made(records, f"document {entry.homebrew}", [entry], (), read) if use in MAIN_USES else read()
+
+
 def gathered(
     records: TelemetryRecords, use: str, *, user: str | None = None, console: str | None = None
 ) -> list[list[tuple[StoredTelemetry, Telemetry]]]:
@@ -376,8 +461,7 @@ def gathered(
     for entry in records.entries(user, use=use):
         if console not in (None, entry.console):
             continue
-        document = records.document(*entry.key, use=use)
-        if document is not None and (read := _read(document)) is not None:
+        if (read := _document(records, entry, use)) is not None:
             kept.setdefault((entry.user, entry.console), []).append((entry, read))
     return list(kept.values())
 
@@ -391,8 +475,15 @@ def consoles(
     console: str | None = None,
 ) -> list[Sheet]:
     """The sheets of the consoles `gathered` finds, one for each."""
+    shelf, sections = Shelf.of(projection), records.settings.sections
     return [
-        sheet(some, projection, records.settings.sections)
+        made(
+            records,
+            "sheet",
+            [entry for entry, _ in some],
+            (shelf, sections),
+            partial(sheet, some, projection, sections, shelf),
+        )
         for some in gathered(records, use, user=user, console=console)
     ]
 
@@ -424,5 +515,5 @@ def own(
         document = records.document(*entry.key)
         read = _read(without_hidden(document, hides)) if document is not None else None
         if read is not None:
-            out.append((entry, sheet([(entry, read)], projection, records.settings.sections)))
+            out.append((entry, sheet([(entry, read)], projection, records.settings.sections, Shelf.of(projection))))
     return out

@@ -11,10 +11,11 @@
 {{ lists.kinds(list, _("Rights")) }}
 {% if list.rows %}
 <div class="scroll"><table class="list">
-  <thead><tr>{{ lists.th(list, "name") }}<th scope="col">{{ _("Rights") }}</th>{{ lists.th(list, "devices") }}{{ lists.th(list, "last") }}{% if aero %}<th scope="col">{{ _("Acts on the AeroFoil as") }}</th>{% endif %}</tr></thead>
+  <thead><tr>{{ lists.tick_all() }}{{ lists.th(list, "name") }}<th scope="col">{{ _("Rights") }}</th>{{ lists.th(list, "devices") }}{{ lists.th(list, "last") }}{% if aero %}<th scope="col">{{ _("Acts on the AeroFoil as") }}</th>{% endif %}</tr></thead>
   <tbody>
   {% for a in list.rows %}
   <tr>
+    {{ lists.tick(a.name, a.name) }}
     <td class="lead"><span class="who-row"><span class="avatar" aria-hidden="true">{{ a.name[:1] | upper }}</span><a href="/admin/accounts/{{ a.name }}">{{ a.name }}</a>{% if a.state != "active" %} <span class="pill wait">{{ _("frozen") }}</span>{% endif %}</span></td>
     <td>{{ preset_labels[a.preset] }}{% if a.age is not none %}, {{ _("up to age {age}", age=a.age) }}{% if a.hide_unrated %} <span class="dim small">({{ _("unrated hidden") }})</span>{% endif %}{% endif %}{% if a.preset == "custom" %}<br><span class="dim small">{{ rights(a.scopes) }}</span>{% endif %}</td>
     <td{% if not a.devices %} class="none"{% endif %}>{% if a.devices %}{{ a.devices[:2] | join(", ") }}{% if a.devices | length > 2 %} <span class="dim nobr">{{ _("and {count} more", count=a.devices | length - 2) }}</span>{% endif %}{% else %}<span class="dim">{{ _("none") }}</span>{% endif %}</td>
@@ -24,6 +25,10 @@
   {% endfor %}
   </tbody>
 </table></div>
+{% call lists.group(list, every) %}
+  <button class="ghost small" name="do" value="freeze" data-asks="{{ _('Freeze the selected accounts ({count})? Their devices can do nothing until you thaw them.', count='{n}') }}">{{ _("Freeze") }}</button>
+  <button class="ghost small" name="do" value="thaw">{{ _("Thaw") }}</button>
+{% endcall %}
 {{ lists.pager(list) }}
 {% elif list.narrowed %}{{ lists.nothing(list) }}
 {% else %}<div class="empty card"><p>{{ _("No account yet: invite someone, or approve the console that asks to pair.") }}</p></div>{% endif %}
