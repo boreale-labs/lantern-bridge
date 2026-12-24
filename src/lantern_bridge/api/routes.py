@@ -28,6 +28,7 @@ from starlette.types import Message
 
 from lantern_bridge import build as this_build
 from lantern_bridge import health
+from lantern_bridge.api import BASE
 from lantern_bridge.api.door import Caller, Door, Gate, problem
 from lantern_bridge.api.live import EventStream, Live
 from lantern_bridge.api.paging import Pages
@@ -39,7 +40,6 @@ if TYPE_CHECKING:
     from lantern_bridge.runtime import Runtime
     from lantern_bridge.webhooks import Webhooks
 
-BASE = "/api/bridge/v1"
 DESCRIPTION = "/openapi.json"
 #: The most bytes the body of a request may hold.
 MOST_BODY = 64 << 10
@@ -165,6 +165,8 @@ class _Route(APIRoute):
     304."""
 
     check: Callable[[Request], Caller] | None = None
+    right: str | None = None
+    members = False
 
     def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
         handler = super().get_route_handler()
@@ -234,6 +236,7 @@ class Routes:
             route = self.app.router.routes[-1]
             assert isinstance(route, _Route)  # noqa: S101
             route.check = self.door.needs(right, members=members)
+            route.right, route.members = right, members
             return function
 
         return added

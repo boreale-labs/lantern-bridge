@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {# One page of the settings (settings.py): the topics at the side on a wide screen, the way back to all of them above, then
    the block `pane`. After a change was saved, the way to take it back stays beside the word that says so. #}
-{% set parent = ("/admin/config", _("Settings")) %}
+{% set parent = back or ("/admin/config", _("Settings")) %}
 {% block title %}{{ _(topic.label) }}{% endblock %}
 {% block notices %}
 {% if can_undo %}<div class="good undo"><p role="status">{{ message }}</p>{% include "_settings_undo.html" %}</div>

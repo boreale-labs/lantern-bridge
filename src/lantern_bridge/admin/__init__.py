@@ -91,6 +91,7 @@ from lantern_bridge.admin import (
     settings,
     shore,
     signin,
+    tokens,
     wishes,
     words,
 )
@@ -101,6 +102,8 @@ from lantern_bridge.admin.listing import Column, Listing, arrange
 from lantern_bridge.admin.opening import Load
 from lantern_bridge.admin.permissions import may
 from lantern_bridge.admin.settings import ENV_NAME
+from lantern_bridge.api import BASE as API_BASE
+from lantern_bridge.api.tokens import LIFETIMES, TokenError, TokensOff, TokenStore
 from lantern_bridge.app_backups import app_names
 from lantern_bridge.arrivals import Arrival, Arrivals
 from lantern_bridge.catalog import FIRST_DOWN, KINDS, SORTS, Catalog, TitleInfo, search
@@ -234,6 +237,7 @@ _DONE = {
     "deleted": "The file was deleted from the disk.",
     "converting": "Queued: the conversion starts when the ones before it are done.",
     "ended": "The session was ended.",
+    "token_revoked": "The token is revoked: it opens nothing any more.",
     "operator_added": "Operator added.",
     "operator_changed": "Operator changed.",
     "operator_removed": "Operator removed.",
@@ -437,6 +441,8 @@ class Admin:
     ) -> None:
         self.config, self.runtime, self.lantern, self.ring, self.store = config, runtime, lantern, ring, store
         self.config_path = config_path
+        accounts = lantern.accounts
+        self.tokens: TokenStore | None = getattr(accounts, "tokens", None)  # those of the API, also while it is off
         self.space: Space | None = None  # the accounts' own pages, once mounted (see account/pages.py)
         self.delivery: Delivery  # set by the application when messages are on: how they leave
         self.reloader: Any = None  # the server that swaps itself for a new one when the settings change
@@ -3062,6 +3068,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "broker": admin.runtime.publisher,
                 "unset": variable if variable and variable not in os.environ else None,
             }
+        elif key == "api":
+            extra = tokens_of(request, session)
         return admin.page(
             request,
             f"settings_{key.replace('-', '_')}.html",
@@ -3081,6 +3089,95 @@ def mount(app: FastAPI, admin: Admin) -> None:
             **extra,
             **more,
         )
+
+    def api_address(request: Request) -> str:
+        """Where a script calls the API: as the reader reaches these pages."""
+        return (admin.address(request) or str(request.base_url).rstrip("/")) + API_BASE
+
+    def tokens_of(request: Request, session: Session | None) -> dict[str, Any]:
+        """The tokens of the API, for its page: each with what it may do now. None when their file cannot be read."""
+        store, accounts = admin.tokens, admin.lantern.accounts
+        t, on = admin.tr(request), admin.config.api.enabled
+        around: dict[str, Any] = {
+            "words": tokens,
+            "erases": settings,
+            "api_on": on,
+            "address": api_address(request) if on else "",
+        }
+        try:
+            held = store.everyone() if store is not None else []
+        except (TokensOff, sqlite3.Error):
+            return {**around, "list": None}
+        shown = tokens.listed(held, request.query_params, "/admin/config/api", t)
+        users = {x.account: accounts.user(x.account) for x in shown.rows if x.member} if accounts is not None else {}
+        now = {x.id: tokens.standing(x, users.get(x.account), admin.config.api.member_rights) for x in shown.rows}
+        return {**around, "list": shown, "now": now}
+
+    def token_page(
+        request: Request, session: Session, status: int = 200, *, error: TokenError | None = None, **more: Any
+    ) -> Response:
+        """Making a token: the form, what is asked before a right that can do harm, then the token itself, once."""
+        t = admin.tr(request)
+        return admin.page(
+            request,
+            "settings_api_new.html",
+            session,
+            status=status,
+            **frame(request, session, "api"),
+            back=("/admin/config/api", t("API")),
+            words=tokens,
+            days=LIFETIMES,
+            address=api_address(request),
+            wrong=error.field or "name" if error is not None else "",
+            said=t(error.text, **error.values) if error is not None else "",
+            **{"wanted": tokens.Draft(), **more},
+        )
+
+    @router.get("/config/api/new")
+    async def token_new(request: Request) -> Response:
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        if not admin.config.api.enabled:
+            return redirect("/config/api", request)
+        return token_page(request, session)
+
+    @router.post("/config/api/new")
+    async def token_create(request: Request) -> Response:
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        if not admin.config.api.enabled or admin.tokens is None:
+            return redirect("/config/api", request)
+        draft = tokens.read(fields)
+        if "back" in fields:
+            return token_page(request, session, wanted=draft)
+        try:
+            admin.tokens.check(draft.name, draft.rights, days=draft.days)
+            if draft.risks and fields.get("sure") != draft.seal:
+                return token_page(request, session, wanted=draft, asks=draft.risks)
+            secret, made = admin.tokens.create(draft.name, draft.rights, made_by=session.name, days=draft.days)
+        except TokenError as error:
+            return token_page(request, session, 400, error=error, wanted=draft)
+        except (TokensOff, sqlite3.Error):
+            return redirect("/config/api", request)  # which says that the file cannot be used
+        log.info("a token of the API was made from the pages")
+        admin.runtime.history.event("token_created", made.name, actor=session.name)
+        return token_page(request, session, made=made, secret=secret)
+
+    @router.post("/config/api/revoke")
+    async def token_revoke(request: Request) -> Response:
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        try:
+            gone = admin.tokens.revoke(fields.get("id", "")) if admin.tokens is not None else None
+        except (TokensOff, sqlite3.Error):
+            return redirect("/config/api", request)
+        if gone is not None:
+            log.info("a token of the API was revoked from the pages")
+            admin.runtime.history.event("token_revoked", gone.name, gone.account, actor=session.name)
+        return redirect("/config/api?m=token_revoked", request)
 
     def kept_histories() -> list[int]:
         """The size of each history of a console the bridge keeps."""

@@ -10,7 +10,8 @@ may still change until a release holds it.
 
 ## Turn it on
 
-It is off by default, and its address then answers `404`. In `config.toml`:
+It is off by default, and its address then answers `404`. The owner turns it
+on in *Settings › API*, which writes this in `config.toml`:
 
 ```toml
 [api]
@@ -26,6 +27,18 @@ the address of the caller, and that it came over HTTPS.
 
 ## Make a token
 
+On the pages: *Settings › API*, then *Create a token* (the owner). Give it a
+name, what it may do (*Read only*, *Automation*, or *Custom*, right by right,
+each with what it opens) and a lifetime. A right that can do harm (deleting
+files, managing the accounts, the messages, changing the settings) and a token
+without an end are asked twice. The token is then shown, that once: copy it
+before you leave the page. The list says what each token opens, who made it,
+when and from where it was last used and when it ends; an administrator can
+revoke any of them, those of the accounts included. The home page tells the
+owner and the administrators a week before a token of the bridge ends.
+
+In a terminal:
+
 ```sh
 lantern-bridge token create "Status screen"                      # the template read, 90 days
 lantern-bridge token create "Nightly job" --template automation --days 365
@@ -34,7 +47,7 @@ lantern-bridge token list
 lantern-bridge token revoke t_0123456789abcdef
 ```
 
-The token (`lbr_…`) is printed once, alone on the standard output. The bridge
+The command prints the token (`lbr_…`) once, alone on the standard output. The bridge
 keeps only its SHA-256, in `api-tokens.sqlite3`, which is not in the backup:
 after a restore on another machine, make new ones. `--days` takes 30, 90, 365
 or `never`. Revoking works at once, and both are lines of the journal.
@@ -54,9 +67,11 @@ today, but several others open events of [the stream](#follow-what-happens).
 
 A member is the holder of an account. They have no token unless
 `member_rights` names what theirs may do: `library.read`, `requests.read`,
-`requests.write`, and nothing else is possible. Then
+`requests.write`, and nothing else is possible (*What the tokens of the
+accounts may do*, in *Settings › API*). Each person then makes and revokes
+their own on the *Security* page of `/account`, ten in an hour at most;
 `lantern-bridge token create "My script" --account lea --right library.read`
-makes one for the account `lea`.
+makes one for the account `lea` from a terminal.
 
 Such a token never does more than the account itself, nor more than
 `member_rights`; both are looked at on every request, so taking a right away

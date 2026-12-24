@@ -25,10 +25,9 @@ import pytest
 import uvicorn
 from lantern.uid import new_uid
 
-from lantern_bridge.api import live
+from lantern_bridge.api import BASE, live
 from lantern_bridge.api.live import EventStream, Live, chosen
 from lantern_bridge.api.rights import RIGHTS
-from lantern_bridge.api.routes import BASE
 from lantern_bridge.api.tokens import FILE, TokenStore
 from lantern_bridge.app import make_app
 from lantern_bridge.config import ApiPlan, Config, load, save
