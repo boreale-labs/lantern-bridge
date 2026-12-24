@@ -41,6 +41,7 @@ from lantern_bridge.history import History
 from lantern_bridge.identify import identify, name_parts
 from lantern_bridge.index_check import EVERY, open_sound, problems
 from lantern_bridge.library import Projection
+from lantern_bridge.mail import Mail
 from lantern_bridge.messages import BridgeMessages
 from lantern_bridge.mqtt import Publisher
 from lantern_bridge.news import News
@@ -242,6 +243,7 @@ class Runtime:
         self.cache: GameCache | None = None  # the shops' games kept here; set by the application, likewise
         self.compressor: Compressor | None = None  # set by the application: it outlives a reload
         self.webhooks: Webhooks | None = None  # likewise
+        self.mail: Mail | None = None  # likewise
         self.notices: Notices | None = None  # likewise: what people chose to be told of
         self.tokens: TokenStore | None = None  # those of the API, while the settings have it on; likewise
         self.pulse = Pulse()  # what the pages' live blocks wait on
@@ -1002,6 +1004,8 @@ class Runtime:
         self.history.event("started", detail=__version__)
         if self.webhooks is not None:
             self.webhooks.start()
+        if self.mail is not None:
+            self.mail.start()
         if self.notices is not None:
             self.notices.start()
         if self.cache is not None:

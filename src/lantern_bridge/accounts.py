@@ -31,6 +31,8 @@ from lantern_bridge.config import ConfigError, load
 from lantern_bridge.feeds.store import FILE as FEEDS_FILE
 from lantern_bridge.feeds.store import FeedStore
 from lantern_bridge.game_requests import GameRequests
+from lantern_bridge.mail import Mail
+from lantern_bridge.mail.store import FILE as MAIL_FILE
 from lantern_bridge.messages import BridgeMessages, open_messages
 from lantern_bridge.notices import ACCOUNT, NoticeStore
 from lantern_bridge.notices import FILE as NOTICES
@@ -73,6 +75,7 @@ class BridgeAccounts(SqliteAccounts):
         self.requests = requests  # likewise
         self.notices, self.push = notices, push  # what they chose to be told of, and on which devices; likewise
         self.webhooks: Webhooks | None = None  # told of the accounts and devices, whoever changes them
+        self.mail: Mail | None = None  # keeps their addresses, and tells them they are deleted
         self.paired: Callable[[Device], None] | None = None  # told of each new device, by the notices
         self._files: dict[str, tuple[str, str, tuple[Content, ...]]] = {}  # file id -> title id, part, versions
         self._read = 0.0
@@ -97,7 +100,10 @@ class BridgeAccounts(SqliteAccounts):
         return done
 
     def delete_user(self, name: str) -> None:
+        user = self.user(name)
         super().delete_user(name)
+        if self.mail is not None and user is not None:
+            self.mail.farewell(user)
         self.people.remove(name)
         try:
             self.tokens.forget(name)
@@ -222,10 +228,10 @@ class BridgeAccounts(SqliteAccounts):
 def opened(state: Path, config_path: Path) -> Iterator[BridgeAccounts]:
     """The accounts for a command line, beside a bridge that may be running."""
     try:
-        pages = load(config_path).account_pages
-        days = pages.activity_days if pages.enabled else 0
+        config = load(config_path)
     except (ConfigError, OSError):
-        days = 0
+        config = None
+    days = config.account_pages.activity_days if config is not None and config.account_pages.enabled else 0
     diary = Diary(state / "diary.sqlite3", days) if days else None
     notices, push = NoticeStore(state / NOTICES), DeviceStore(state / DEVICES, Sealer(state))
     accounts = BridgeAccounts(
@@ -240,9 +246,15 @@ def opened(state: Path, config_path: Path) -> Iterator[BridgeAccounts]:
         notices=notices,
         push=push,
     )
+    if (state / MAIL_FILE).exists():
+        accounts.mail = Mail(state)  # writes down what the bridge sends
+        if config is not None:
+            accounts.mail.configure(config.mail, config.name, accounts)
     try:
         yield accounts
     finally:
+        if accounts.mail is not None:
+            accounts.mail.close()
         accounts.close()
         notices.close()
         push.close()

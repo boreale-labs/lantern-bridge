@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 
 from lantern_bridge.config import ShopSource
 from lantern_bridge.game_cache import WRONG
+from lantern_bridge.mail.ways import WHY as MAIL_WHY
 
 if TYPE_CHECKING:
     from lantern_bridge.backup import Scheduled
@@ -33,7 +34,7 @@ OLD_ATLAS = 21 * 86400.0
 @dataclass(frozen=True, slots=True)
 class Check:
     #: "source:<id>", "scan:<id>", "disk", "index", "atlas", "cache", "backup", "homebrew", "mqtt", "alerts",
-    #: "store-<key>"
+    #: "mail", "store-<key>"
     name: str
     status: str
     detail: str = ""  # for the pages: it may quote a path, or what a shop answered
@@ -121,6 +122,10 @@ def _links(runtime: Runtime) -> list[Check]:
     if notifier is not None or stopped or any(hook.enabled for hook in hooks):
         why = (notifier.error if notifier is not None else None) or (HOOK_OFF if stopped else None)
         checks.append(Check("alerts", WARN if why else OK, why or ""))
+    if runtime.mail is not None and runtime.config.mail.enabled:
+        mail = runtime.mail
+        why = MAIL_WHY[mail.trouble] if mail.trouble else "" if mail.store.usable else "mail.sqlite3 cannot be used"
+        checks.append(Check("mail", WARN if why else OK, why))
     checks += [Check(f"store-{key}", WARN, file) for key, file in runtime.unusable.items()]
     return checks
 

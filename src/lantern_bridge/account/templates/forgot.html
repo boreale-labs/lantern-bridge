@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Forgotten password") }}{% endblock %}
+{% block head %}{% include "shared/_still.html" %}{% endblock %}{% block notices %}{% endblock %}
+{% block body %}
+<div class="auth">
+<h1>{{ _("Forgotten password") }}</h1>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if sent %}
+<p class="good" role="status">{{ _("If this account has a confirmed address and a password, a message is on its way with a link.") }}</p>
+<p>{{ _("It can take a few minutes. Nothing came? Look among the spam, or ask the person who runs the server for a link.") }}</p>
+{% else %}
+<p class="lede">{{ _("Type the name of your account, or the address you confirmed: you get a link to choose a new password.") }}</p>
+<form method="post" action="/account/forgot" class="stack">
+  <label>{{ _("Account or address") }} <input name="who" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required autofocus></label>
+  <button>{{ _("Send me a link") }}</button>
+</form>
+{% endif %}
+<p><a href="/account/login">{{ _("Sign in") }}</a></p>
+</div>
+{% endblock %}

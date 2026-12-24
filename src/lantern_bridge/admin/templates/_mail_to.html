@@ -1,0 +1,5 @@
+{# Who gets a message an operator sends, and in which language. #}
+<div class="form-grid">
+  <label>{{ _("Their address") }} <input name="to" type="email" maxlength="254" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+  <label>{{ _("Language of the message") }} <select name="lang">{% for code, label, _flag in languages %}<option value="{{ code }}"{% if code == lang %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+</div>

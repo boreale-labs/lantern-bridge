@@ -43,6 +43,7 @@ from lantern_bridge.config import (
     parse_app_backups,
     parse_backup,
     parse_feeds,
+    parse_mail,
     parse_messages,
     parse_motd,
     parse_mqtt,
@@ -89,6 +90,7 @@ class Refused(ConfigError):
 NUMBER = "Write a whole number from {least} to {most}."
 ADDRESS = "Write an address that starts with http:// or https://, without a user or a password in it."
 SECURE = "Write an address that starts with https://."
+MAILBOX = "Write an e-mail address, such as bridge@example.org."
 VARIABLE = "Write the name of an environment variable: letters, digits and _."
 
 # What a change does at once and that taking it back does not mend: asked before it is saved.
@@ -296,6 +298,61 @@ GROUPS: tuple[tuple[str, tuple[Topic, ...]], ...] = (
                         "new version of the bridge is out. No path and no title of your library is in it.",
                         0,
                         512,
+                    ),
+                ),
+            ),
+            Topic(
+                "mail",
+                "E-mail",
+                "mail",
+                "What people get by e-mail: invitations, a forgotten password, a new sign-in",
+                (
+                    Field("mail_enabled", "Write to people by e-mail", "mail.enabled"),
+                    Field("mail_way", "Service", "mail.way"),
+                    Field(
+                        "mail_key",
+                        "Key of Resend",
+                        "mail.key",
+                        "A key that can only send is enough. It is kept sealed on this server and never shown again.",
+                        0,
+                        512,
+                    ),
+                    Field("mail_host", "Server", "mail.host", "Its name, such as smtp.example.org.", 0, 253),
+                    Field("mail_port", "Port of the server", "mail.port", "", 1, 65535),
+                    Field("mail_security", "Encryption", "mail.security"),
+                    Field("mail_user", "User of the server", "mail.user", "Empty when it asks for none.", 0, 254),
+                    Field(
+                        "mail_password",
+                        "Password of the server",
+                        "mail.password",
+                        "It is kept sealed on this server and never shown again.",
+                        0,
+                        512,
+                    ),
+                    Field(
+                        "mail_sender",
+                        "Sender's address",
+                        "mail.sender",
+                        "Its domain must be yours, and known to the service.",
+                        0,
+                        254,
+                    ),
+                    Field("mail_name", "Sender's name", "mail.name", "Empty: the name of the server.", 0, 64),
+                    Field(
+                        "mail_reply_to",
+                        "Address for the answers",
+                        "mail.reply_to",
+                        "Optional: where an answer goes. People see it.",
+                        0,
+                        254,
+                    ),
+                    Field(
+                        "mail_site",
+                        "Address of this server",
+                        "mail.site",
+                        "Where people open it, in https://: the links of the messages start with it.",
+                        0,
+                        256,
                     ),
                 ),
             ),
@@ -738,6 +795,37 @@ def _notifications(config: Config, f: Mapping[str, str]) -> None:
     config.notify = _address(f, "notify")
 
 
+def _mail(config: Config, f: Mapping[str, str]) -> None:
+    now = config.mail
+    raw = {
+        **now.extra,
+        "enabled": "mail_enabled" in f,
+        "way": f.get("mail_way", now.way),
+        "security": f.get("mail_security", now.security),
+        "port": number(f, "mail_port", now.port),
+    }
+    for key, wrong in (
+        ("sender", MAILBOX),
+        ("reply_to", MAILBOX),
+        ("site", SECURE),
+        ("host", "Write the name or the address of the server."),
+        ("user", ""),
+        ("name", ""),
+    ):
+        raw[key] = f.get(f"mail_{key}", "").strip()
+        try:
+            parse_mail({key: raw[key]})
+        except ConfigError as error:
+            raise Refused(f"mail_{key}", wrong or "This text is too long, or holds what cannot be shown.") from error
+    if raw["enabled"]:
+        for key in ("sender", "site", *(("host",) if raw["way"] == "smtp" else ())):
+            if not raw[key]:
+                raise Refused(f"mail_{key}", "Fill this in to turn the e-mails on.")
+    if raw["user"] and raw["security"] == "none":
+        raise Refused("mail_security", "Choose an encryption: the password would travel in clear.")
+    config.mail = parse_mail(raw)
+
+
 def _integrations(config: Config, f: Mapping[str, str]) -> None:
     config.metrics = "metrics" in f
     host = f.get("host", "").strip()
@@ -921,6 +1009,7 @@ EDITS: dict[str, Callable[[Config, Mapping[str, str]], None]] = {
     "cache": _cache,
     "atlas": _atlas,
     "notifications": _notifications,
+    "mail": _mail,
     "integrations": _integrations,
     "api": _api,
     "feeds": _feeds,
@@ -967,6 +1056,7 @@ def states(
         "cache": (room, "") if config.cache.enabled else switch(False),
         "atlas": switch(config.atlas),
         "notifications": switch(bool(config.notify)),
+        "mail": switch(config.mail.enabled),
         "webhooks": (n("{count} webhook", "{count} webhooks", webhooks), "") if webhooks else switch(False),
         "integrations": (", ".join(linked), "") if linked else switch(False),
         "api": switch(config.api.enabled),

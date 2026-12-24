@@ -23,6 +23,12 @@
   <input type="{{ type }}" {{ attrs(name, hint) }} value="{{ typing(name, now) }}"{% if fields[name].most %} maxlength="{{ fields[name].most }}"{% endif %}{% if placeholder %} placeholder="{{ placeholder }}"{% endif %}{% if required %} required{% endif %}{% if loses %} data-loses="{{ loses }}"{% endif %}{% if moves %} data-moves="{{ moves }}"{% endif %} spellcheck="false">
   {{ about(name, hint) }}
 </div>{% endmacro %}
+{# A key or a password: what is kept is never given back, nor what was just typed. `kept`: there is one. #}
+{% macro secret(name, kept) %}<div class="setting wide">
+  <label for="f-{{ name }}">{{ _(fields[name].label) }}{% if kept %} <span class="pill ok">{{ _("kept") }}</span>{% endif %}</label>
+  <input type="password" {{ attrs(name) }} maxlength="{{ fields[name].most }}" autocomplete="new-password" spellcheck="false"{% if kept %} placeholder="{{ _('Leave empty to keep the one there is') }}"{% endif %}>
+  {{ about(name) }}
+</div>{% endmacro %}
 {# `options`: (value, text) #}
 {% macro choice(name, now, options, loses="") %}<div class="setting">
   <label for="f-{{ name }}">{{ _(fields[name].label) }}</label>

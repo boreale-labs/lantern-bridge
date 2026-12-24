@@ -22,6 +22,15 @@
     <button type="button" class="ghost small" data-copy-text="{{ link }}">{{ icon("copy", 16) }}{{ _("Copy the link") }}</button>
   </div>
   {% endif %}
+  {% if mails %}
+  <form method="post" action="/admin/invitations/{{ id }}/mail">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <h3>{{ _("Send it by e-mail") }}</h3>
+    {% include "_mail_to.html" %}
+    <p class="dim small">{{ _("The address only serves for this message: it is not kept.") }}</p>
+    <button class="ghost">{{ _("Send") }}</button>
+  </form>
+  {% endif %}
 </section>
 <form method="post" action="/admin/invitations/{{ id }}/revoke" class="revoke">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">

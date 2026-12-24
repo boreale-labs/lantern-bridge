@@ -295,6 +295,16 @@ def _behind(runtime: Runtime, checks: Checks) -> list[Service]:
             "/admin/config/notifications",
             inside=True,
         ),
+        _checked(
+            "mail",
+            _BEHIND,
+            "E-mail",
+            checks.get("mail"),
+            "The messages leave.",
+            "The messages wait: the service does not take them.",
+            "/admin/config/mail",
+            inside=True,
+        ),
     ]
 
 

@@ -120,6 +120,8 @@
   "more_stats_x": "Sistemas, juegos instalados, tiempo de juego: solo cuentan las consolas cuyo jugador ha dicho que sí.",
   "more_alerts_t": "Avisos donde estés",
   "more_alerts_x": "En tu teléfono u ordenador, por ntfy, un webhook o Home Assistant: una fuente que deja de responder, una respuesta, un juego nuevo.",
+  "more_mail_t": "Correos para tu gente",
+  "more_mail_x": "Una invitación, una contraseña olvidada, un nuevo inicio de sesión: por correo, con Resend o tu propio servidor.",
   "more_signin_t": "Tu propio inicio de sesión",
   "more_signin_x": "Authelia, Authentik o cualquier proveedor OpenID Connect.",
   "more_self_t": "Su propia copia de seguridad",

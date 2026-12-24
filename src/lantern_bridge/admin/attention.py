@@ -137,6 +137,9 @@ def _checks(runtime: Runtime) -> list[Item]:
         elif kind == "alerts":
             text = "The last alert did not leave"
             items.append(Item(level, text, detail=detail, href="/admin/config/notifications", link="Settings"))
+        elif kind == "mail":
+            text = "The e-mails do not leave"
+            items.append(Item(level, text, detail=detail, href="/admin/config/mail", link="Settings"))
         elif kind.startswith("store-"):
             text = "A file of the bridge cannot be used: what it holds is off"
             items.append(Item(level, text, detail=detail, href="/admin/logs", link="Logs"))

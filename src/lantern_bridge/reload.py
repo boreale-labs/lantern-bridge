@@ -97,6 +97,7 @@ class Reloadable:
                 await loop.run_in_executor(None, self._close, self.current)
                 await loop.run_in_executor(None, self.current.state.cache.close)
                 await loop.run_in_executor(None, self.current.state.webhooks.close)  # last: it hears of all the rest
+                await loop.run_in_executor(None, self.current.state.mail.close)
                 await loop.run_in_executor(None, self._quiet, self.current)
                 await send({"type": "lifespan.shutdown.complete"})
                 return
