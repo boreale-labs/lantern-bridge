@@ -5,23 +5,59 @@ and whatever else changes them calls them too, so that a rule is written once. E
 line in the journal, with who asked: its owner finds it in what they take away.
 
 They read and write files, once per console: call them from a thread of their own, never from the loop.
+
+A refusal is a `Refused` (actions.py). `role` is that of who asks: nobody gives a right they may not give, nor changes
+an account that holds one. A token of the API asks as a manager does.
 """
 
 from __future__ import annotations
 
 import logging
-from collections.abc import Collection
-from typing import TYPE_CHECKING
+from collections.abc import Collection, Sequence
+from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING, Any
 
-from lantern.server.accounts import AccountError
+from lantern.server.accounts import ACCOUNT_NAME, UNSET, AccountError, ordered_scopes, parse_time, utc
+from lantern.server.http import ProblemError
+
+from lantern_bridge.actions import Refused
+from lantern_bridge.game_requests import DECLINED, DONE
 
 if TYPE_CHECKING:
+    from lantern.models import RatingCap
     from lantern.server import LanternApp
-    from lantern.server.accounts import Accounts, Device
+    from lantern.server.accounts import Accounts, Device, Invitation, User
+    from lantern.server.pairing import Pending
 
     from lantern_bridge.runtime import Runtime
 
 log = logging.getLogger("lantern_bridge.people")
+
+#: The most invitations there may be at once, as the Lantern protocol's own administration has it.
+MOST_INVITATIONS = 1000
+HELD = "This account holds a scope that only an administrator may change."
+
+
+def may_change(user: User, role: str) -> bool:
+    """Whether somebody of this role may change this account, its consoles and its ways in."""
+    from lantern_bridge.admin import presets  # here: that package reads this module
+
+    return not presets.holds_more_than(user.scopes, role)
+
+
+def _guard(user: User, role: str) -> None:
+    if not may_change(user, role):
+        raise Refused("protected", HELD)
+
+
+def last_used(runtime: Runtime, device: Device) -> datetime | None:
+    """The last time a console came, from what its token says and from what the bridge saw since it started."""
+    seen = runtime.traffic.clients.get(f"device:{device.id}")
+    moments = [parse_time(device.last_used), datetime.fromtimestamp(seen.last, UTC) if seen is not None else None]
+    return max((m for m in moments if m is not None), default=None)
+
+
+# -- the consoles ------------------------------------------------------------------------------------
 
 
 def device(accounts: Accounts | None, device_id: str) -> Device | None:
@@ -42,12 +78,13 @@ def _named(accounts: Accounts, ids: Collection[str]) -> list[Device]:
 
 def suspend_devices(
     lantern: LanternApp, runtime: Runtime, ids: Collection[str], suspended: bool, *, actor: str = ""
-) -> int:
-    """Suspends these consoles, or lifts their suspension; how many changed. One that is so already, or that is not
+) -> list[str]:
+    """Suspends these consoles, or lifts their suspension; those that changed. One that is so already, or that is not
     there any more, is left out."""
-    accounts, state, done = lantern.accounts, "suspended" if suspended else "active", 0
+    accounts, state = lantern.accounts, "suspended" if suspended else "active"
+    done: list[str] = []
     if accounts is None:
-        return 0
+        return done
     for found in _named(accounts, ids):
         if found.suspended == suspended:
             continue
@@ -56,17 +93,18 @@ def suspend_devices(
         except AccountError:  # revoked since the list was read
             continue
         runtime.history.event("device_changed", found.user, f"{found.device[:48]}: {state}", actor=actor)
-        done += 1
-    log.info("%d console(s) are now %s", done, state)
+        done.append(found.id)
+    log.info("%d console(s) are now %s", len(done), state)
     return done
 
 
-def revoke_devices(lantern: LanternApp, runtime: Runtime, ids: Collection[str], *, actor: str = "") -> int:
-    """Revokes these consoles; how many were. As `LanternApp.revoke_device` for each of them, which reads every
+def revoke_devices(lantern: LanternApp, runtime: Runtime, ids: Collection[str], *, actor: str = "") -> list[str]:
+    """Revokes these consoles; those that were. As `LanternApp.revoke_device` for each of them, which reads every
     console to find one."""
-    accounts, done = lantern.accounts, 0
+    accounts = lantern.accounts
+    done: list[str] = []
     if accounts is None:
-        return 0
+        return done
     for found in _named(accounts, ids):
         if not accounts.revoke(found.id):
             continue
@@ -74,20 +112,137 @@ def revoke_devices(lantern: LanternApp, runtime: Runtime, ids: Collection[str], 
         if lantern.telemetry is not None:
             lantern.telemetry.device_gone(found.user, found.id)
         runtime.history.event("revoked", found.user, found.device[:64], actor=actor)
-        done += 1
+        done.append(found.id)
     if done and lantern.hub is not None:
         lantern.hub.wake()  # their streams end now
-    log.info("%d console(s) revoked", done)
+    log.info("%d console(s) revoked", len(done))
     return done
+
+
+def rename_device(accounts: Accounts, runtime: Runtime, found: Device, name: str, *, actor: str = "") -> Device:
+    """Gives a console another name. Refused `name`."""
+    name = " ".join(name.split())
+    if not 1 <= len(name) <= 64 or not name.isprintable():
+        raise Refused("name", "A device name is 1 to 64 characters.")
+    if name == found.device:
+        return found
+    changed = _known(accounts, found.id, device=name)
+    log.info("a console was renamed")
+    runtime.history.event("device_changed", found.user, name, actor=actor)
+    return changed
+
+
+def limit_device(
+    accounts: Accounts,
+    runtime: Runtime,
+    found: Device,
+    *,
+    scopes: Collection[str] | None = None,
+    rating_cap: Any = UNSET,
+    actor: str = "",
+) -> Device:
+    """Keeps only these of a console's rights, and sets its own age limit (None: none). It never gets a right back:
+    that takes a new pairing. Refused `empty`."""
+    kept = found.scopes if scopes is None else tuple(s for s in found.scopes if s in scopes)
+    if not kept:
+        raise Refused("empty", "Keep at least one scope.")
+    if kept == found.scopes and (rating_cap is UNSET or rating_cap == found.rating_cap):
+        return found
+    changed = _known(accounts, found.id, scopes=kept, rating_cap=rating_cap)
+    log.info("the rights of a console were changed")
+    runtime.history.event("device_changed", found.user, found.device[:64], actor=actor)
+    return changed
+
+
+def _known(accounts: Accounts, device_id: str, **what: Any) -> Device:
+    try:
+        return accounts.update_device(device_id, **what)
+    except AccountError:  # revoked since it was read
+        raise Refused("gone", "No such device.") from None
+
+
+# -- the accounts ------------------------------------------------------------------------------------
+
+
+def twin(accounts: Accounts, name: str) -> str:
+    """The account that has this name already, whatever its capitals: nobody would tell `Mia` from `mia`."""
+    return next((u.name for u in accounts.users() if u.name.lower() == name.lower()), "")
+
+
+def add_account(
+    accounts: Accounts,
+    runtime: Runtime,
+    name: str,
+    scopes: Sequence[str],
+    rating_cap: RatingCap | None = None,
+    *,
+    state: str = "active",
+    role: str,
+    actor: str = "",
+) -> User:
+    """Creates an account. Refused `name`, `exists`, `empty` or `protected`."""
+    from lantern_bridge.admin import presets
+
+    if not ACCOUNT_NAME.match(name):
+        raise Refused("name", "An account name is letters, digits, - _ and . (64 at most).")
+    if twin(accounts, name):
+        raise Refused("exists", "An account has that name already.")
+    if not scopes:
+        raise Refused("empty", "Tick at least one right.")
+    if presets.holds_more_than(tuple(scopes), role):
+        raise Refused("protected", "Only an administrator may give this right.")
+    try:
+        # held until its age limit is set: nothing gets in between
+        user = accounts.create_user(name, scopes, "frozen" if rating_cap is not None else state)
+        if rating_cap is not None:
+            user = accounts.update_user(name, rating_cap=rating_cap, state=state)
+    except AccountError as error:
+        raise Refused("exists", error.detail) from None
+    log.info("account %s added", name)
+    runtime.history.event("account_added", name, actor=actor)
+    return user
+
+
+def change_account(
+    accounts: Accounts,
+    runtime: Runtime,
+    user: User,
+    *,
+    scopes: Sequence[str] | None = None,
+    rating_cap: Any = UNSET,
+    role: str,
+    actor: str = "",
+    detail: str = "",
+) -> User:
+    """Gives an account these rights and this age limit; its consoles lose the rights it loses. Refused `empty`,
+    `protected` or `gone`."""
+    from lantern_bridge.admin import presets
+
+    _guard(user, role)
+    wanted = user.scopes if scopes is None else ordered_scopes(scopes)
+    if not wanted:
+        raise Refused("empty", "Tick at least one right.")
+    if presets.holds_more_than(wanted, role):
+        raise Refused("protected", "Only an administrator may give this right.")
+    if wanted == user.scopes and (rating_cap is UNSET or rating_cap == user.rating_cap):
+        return user
+    try:
+        changed = accounts.update_user(user.name, scopes=wanted, rating_cap=rating_cap)
+    except AccountError:
+        raise Refused("gone", "No such account.") from None
+    log.info("the rights of account %s were changed", user.name)
+    runtime.history.event("account_changed", user.name, detail, actor=actor)
+    return changed
 
 
 def set_accounts_state(
     lantern: LanternApp, runtime: Runtime, names: Collection[str], state: str, *, actor: str = ""
-) -> int:
-    """Freezes these accounts (`frozen`) or thaws them (`active`); how many changed."""
-    accounts, wanted, done = lantern.accounts, set(names), 0
+) -> list[str]:
+    """Freezes these accounts (`frozen`) or thaws them (`active`); those that changed."""
+    accounts, wanted = lantern.accounts, set(names)
+    done: list[str] = []
     if accounts is None:
-        return 0
+        return done
     for user in accounts.users():
         if user.name not in wanted or user.state == state:
             continue
@@ -96,6 +251,96 @@ def set_accounts_state(
         except AccountError:  # deleted since the list was read
             continue
         runtime.history.event("account_changed", user.name, state, actor=actor)
-        done += 1
-    log.info("%d account(s) are now %s", done, state)
+        done.append(user.name)
+    if done and lantern.hub is not None:
+        lantern.hub.wake()  # a frozen account's streams end now
+    log.info("%d account(s) are now %s", len(done), state)
+    return done
+
+
+def delete_account(lantern: LanternApp, runtime: Runtime, user: User, *, role: str, actor: str = "") -> None:
+    """Deletes an account and all that is kept of it; waits for its requests under way. Refused `protected` or
+    `gone`. Its login of an AeroFoil is a setting: `Admin.drop_login` comes after."""
+    _guard(user, role)
+    try:
+        lantern.delete_account(user.name)
+    except AccountError as error:
+        raise Refused("gone" if error.status == 404 else "failed", error.detail) from None
+    log.info("account %s was deleted", user.name)
+    runtime.history.event("account_deleted", user.name, actor=actor)
+
+
+# -- the ways in -------------------------------------------------------------------------------------
+
+
+def approve_pairing(
+    lantern: LanternApp,
+    runtime: Runtime,
+    entry: Pending,
+    user: User,
+    *,
+    scopes: Sequence[str] | None = None,
+    rating_cap: RatingCap | None = None,
+    role: str,
+    actor: str = "",
+) -> tuple[str, ...]:
+    """Lets the console that waits in, for this account; the rights it gets. Refused `protected`: it would hold a
+    right that who approves may not give."""
+    _guard(user, role)
+    assert lantern.desk is not None  # noqa: S101
+    granted = lantern.desk.approve(entry, user.name, scopes, rating_cap)
+    log.info("a pairing was approved for %s: %s", user.name, ", ".join(granted) or "no scope")
+    runtime.history.event("paired", user.name, entry.device[:64], actor=actor)
+    return granted
+
+
+def refuse_pairing(lantern: LanternApp, runtime: Runtime, entry: Pending, *, actor: str = "") -> None:
+    assert lantern.desk is not None  # noqa: S101
+    lantern.desk.refuse(entry)
+    log.info("a pairing was refused")
+    runtime.history.event("pairing_refused", detail=entry.device[:64], actor=actor)
+
+
+def invite(
+    accounts: Accounts, runtime: Runtime, user: User, *, devices: int, days: int, note: str, role: str, actor: str = ""
+) -> Invitation:
+    """An invitation for consoles of this account, with all its rights. Refused `protected`."""
+    _guard(user, role)
+    until = utc(datetime.now(UTC) + timedelta(days=days))
+    made = accounts.create_invitation(user.name, user.scopes, until, devices, note=note[:200] or None)
+    log.info("an invitation for %s was created", user.name)
+    runtime.history.event("account_changed", user.name, "invitation made", actor=actor)
+    return made
+
+
+def uninvite(accounts: Accounts, runtime: Runtime, invitation: Invitation, *, actor: str = "") -> bool:
+    """Ends an invitation; False when it was over already."""
+    if not accounts.revoke_invitation(invitation.id):
+        return False
+    log.info("an invitation for %s was revoked", invitation.user)
+    runtime.history.event("account_changed", invitation.user, "invitation revoked", actor=actor)
+    return True
+
+
+# -- the games they ask for --------------------------------------------------------------------------
+
+
+def answer_requests(
+    lantern: LanternApp, runtime: Runtime, ids: Sequence[str], verdict: str, word: str = "", *, actor: str = ""
+) -> list[str]:
+    """Says that games were added (`done`), or no (`declined`, with a word), to who asked; the requests answered. One
+    answered already is left as it is. Each person has one line in the journal, whatever the number of their games."""
+    told: dict[str, None] = {}
+    done: list[str] = []
+    for ident in ids:
+        try:
+            one = lantern.answer_request(ident, verdict, word or None if verdict == DECLINED else None)
+        except ProblemError:  # answered meanwhile, by somebody else or by the game's arrival
+            continue
+        if one is not None:
+            told[one.user] = None
+            done.append(ident)
+    for person in told:
+        detail = "the game was added" if verdict == DONE else "declined"
+        runtime.history.event("request_answered", person, detail, actor=actor)
     return done

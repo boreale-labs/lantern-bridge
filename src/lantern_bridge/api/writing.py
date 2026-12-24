@@ -63,11 +63,15 @@ _STATUS = {
     "not_ready": (409, "not_ready"),
     "full": (409, "not_ready"),
     "unsupported": (400, "bad_request"),
+    "name": (400, "bad_request"),
+    "empty": (400, "bad_request"),
+    "protected": (403, "protected"),
 }
 
 
 @contextmanager
-def _refusals() -> Iterator[None]:
+def refusals() -> Iterator[None]:
+    """A refusal of what the pages call too, as the API answers it."""
     try:
         yield
     except Refused as error:
@@ -75,7 +79,7 @@ def _refusals() -> Iterator[None]:
         raise ProblemError(status, code, str(error)) from None
 
 
-def _actor(request: Request) -> str:
+def actor_of(request: Request) -> str:
     caller: Caller = request.state.caller
     return caller.actor
 
@@ -117,7 +121,7 @@ def _add_sources(routes: Routes, reader: Reader) -> None:
 
         Asked for again within ten seconds, it is the same reading.
         """
-        actions.read_again(runtime, actor=_actor(request))
+        actions.read_again(runtime, actor=actor_of(request))
         return Queued()
 
     @routes.add("POST", "/sources/{source_id}/read", "status.run", Queued, status=202)
@@ -127,7 +131,7 @@ def _add_sources(routes: Routes, reader: Reader) -> None:
         Asked for again within ten seconds, it is the same reading.
         """
         source = _source(runtime, source_id)
-        actions.read_again(runtime, source.id, actor=_actor(request))
+        actions.read_again(runtime, source.id, actor=actor_of(request))
         return Queued(source=source.id)
 
     @routes.add("POST", "/sources/{source_id}/test", "status.run", Trial)
@@ -159,7 +163,7 @@ def _add_sources(routes: Routes, reader: Reader) -> None:
         source = _source(runtime, source_id)
         if asked.confirm != source.id:
             raise bad_request("confirm is the id of the source.")
-        return Queued(source=source.id, files=actions.rehash_source(runtime, source.id, actor=_actor(request)))
+        return Queued(source=source.id, files=actions.rehash_source(runtime, source.id, actor=actor_of(request)))
 
 
 # -- the files ---------------------------------------------------------------------------------------------
@@ -195,7 +199,7 @@ def _add_files(routes: Routes, reader: Reader) -> None:
                 titles.add(held[0].title_id)
         if not asked.dry_run:
             subject = next(iter(titles)) if len(titles) == 1 else ""
-            actions.rehash_files(runtime, files, subject, actor=_actor(request))
+            actions.rehash_files(runtime, files, subject, actor=actor_of(request))
         return Rehashed(items=lines, files=len(files), dry_run=asked.dry_run)
 
     @routes.add("DELETE", "/library/files/{file_id}", "files.delete", Deleted)
@@ -211,8 +215,8 @@ def _add_files(routes: Routes, reader: Reader) -> None:
         title, file = _file(reader, file_id)
         if confirm != file.name:
             raise bad_request("confirm is the name of the file.")
-        with _refusals():
-            actions.delete_file(runtime, title.title_id, file.source, file.path, actor=_actor(request))
+        with refusals():
+            actions.delete_file(runtime, title.title_id, file.source, file.path, actor=actor_of(request))
         return Deleted(id=file_id, title_id=title.title_id)
 
     @routes.add("POST", "/library/files/{file_id}/convert", "library.write", Task, status=202)
@@ -226,7 +230,7 @@ def _add_files(routes: Routes, reader: Reader) -> None:
         if asked.delete_original and "files.delete" not in caller.rights:
             raise ProblemError(403, "forbidden", "This token lacks the right files.delete.")
         title, file = _file(reader, file_id)
-        with _refusals():
+        with refusals():
             job = actions.convert_file(
                 runtime,
                 title.title_id,
@@ -255,7 +259,7 @@ def _add_tasks(routes: Routes, reader: Reader) -> None:
         job = next((j for j in jobs if str(j.id) == task_id), None)
         if job is None:
             raise not_found("No such task: it is too old, or the bridge restarted.")
-        if not actions.cancel_conversion(runtime, job.id, actor=_actor(request)) and not job.cancel:
+        if not actions.cancel_conversion(runtime, job.id, actor=actor_of(request)) and not job.cancel:
             raise ProblemError(409, "conflict", f"The task is over: {job.state}.")
         return Task(**task(job))
 
@@ -291,8 +295,8 @@ def _add_games(routes: Routes, reader: Reader) -> None:
             )
         except associations.ChoiceError as error:
             raise bad_request(str(error)) from None
-        with _refusals():
-            actions.choose_game(runtime, file, app_id, version, actor=_actor(request))
+        with refusals():
+            actions.choose_game(runtime, file, app_id, version, actor=actor_of(request))
         said = associations.Association(file.source, file.path, file.size, file.mtime_ns, app_id, version).identity
         return Chosen(id=ident, title_id=said.title_id, type=said.type, app_id=app_id, version=version)  # type: ignore[arg-type]
 
@@ -303,8 +307,8 @@ def _add_games(routes: Routes, reader: Reader) -> None:
         It goes back to the ignored files. Asked for again, there is nothing to forget (404).
         """
         where = place(ident)
-        with _refusals():
-            known = where is not None and actions.forget_game(runtime, *where, actor=_actor(request))
+        with refusals():
+            known = where is not None and actions.forget_game(runtime, *where, actor=actor_of(request))
         if not known:
             raise not_found("Nobody said the game of this file.")
         return Forgotten(id=ident)
@@ -314,7 +318,7 @@ def _add_games(routes: Routes, reader: Reader) -> None:
 
 
 @dataclass(frozen=True, slots=True)
-class _Who:
+class Who:
     """Who changes the settings, as the journal of the pages writes it."""
 
     name: str
@@ -367,8 +371,8 @@ def _add_homebrew(routes: Routes, reader: Reader, admin: Admin) -> None:
         text = "The settings cannot be written." if isinstance(error, OSError) else "The settings refuse it."
         raise ProblemError(500 if isinstance(error, OSError) else 409, "not_done", text) from None
 
-    def who(request: Request) -> _Who:
-        return _Who(_actor(request), "token", admin.client(request))
+    def who(request: Request) -> Who:
+        return Who(actor_of(request), "token", admin.client(request))
 
     @routes.add("GET", "/library/homebrew/repositories", "library.read", Repositories)
     def list_repositories(request: Request, cursor: Cursor = None, page_size: Size = None) -> Repositories:
@@ -421,5 +425,5 @@ def _add_homebrew(routes: Routes, reader: Reader, admin: Admin) -> None:
         Asked for again within ten seconds, it is the same check. Without a token of GitHub in the settings, GitHub
         answers 60 times an hour.
         """
-        actions.check_homebrew(runtime, actor=_actor(request))
+        actions.check_homebrew(runtime, actor=actor_of(request))
         return Queued()

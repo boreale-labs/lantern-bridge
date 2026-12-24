@@ -6,8 +6,8 @@
 
 A real server on this machine answers real requests, one at a time, then eight at once. The bridge is made of a fake
 library (tools/bench.py) and, for each number of consoles: two accounts for three consoles, a token of the API for each
-account, 90 days of traffic of every console, fifty journal lines per console up to the most the bridge keeps, and 400
-days of counts whose detail grows with the consoles. tools/bench.py runs it each night with 1 500 consoles.
+account, 90 days of traffic of every console, fifty journal lines per console up to the most the bridge keeps, 400 days
+of counts whose detail grows with the consoles, two requests and ten messages per console, and an announcement. tools/bench.py runs it each night with 1 500 consoles.
 """
 
 from __future__ import annotations
@@ -31,6 +31,9 @@ from typing import Any
 
 import uvicorn
 from lantern.models import RatingCap
+from lantern.server.accounts import utc
+from lantern.server.messages import StoredMessage
+from lantern.server.title_requests import StoredRequest
 
 from lantern_bridge.admin import presets
 from lantern_bridge.api import BASE
@@ -44,7 +47,7 @@ SIZES = (100, 200, 500, 1000, 2000)
 ROUNDS = 12  # how often each address is asked, one at a time
 AT_ONCE = 8
 KINDS = ("paired", "revoked", "scan", "login", "message_sent", "renamed")
-#: What is asked: a name, an address, and whether a member asks (theirs is a child's account, with an age limit).
+#: What is asked: a name, an address (`{consoles}`: how many there are), and whether a member asks (theirs is a child's account, with an age limit).
 ASKED = (
     ("status", "/status", False),
     ("sources", "/sources", False),
@@ -59,9 +62,36 @@ ASKED = (
     ("journal, an account", "/journal?subject=person-7&page_size=500", False),
     ("statistics", "/statistics", False),
     ("statistics, 400 days", f"/statistics/days?days={COUNTED_DAYS}", False),
+    ("accounts", "/accounts?page_size=500", False),
+    ("consoles", "/devices?page_size=500", False),
+    ("consoles, a search", "/devices?q=person-7", False),
+    ("requests", "/requests?page_size=500", False),
+    ("messages", "/messages?page_size=500", False),
+    ("messages, an account", "/messages?account=person-7&page_size=500", False),
+    ("recipients", "/messages/m-all-{consoles}/recipients?page_size=500", False),
+    ("conversations", "/conversations?page_size=500", False),
 )
 #: The lists read to their last page.
-WHOLE = (("titles", "/library/titles?page_size=500"), ("journal", "/journal?page_size=500"))
+WHOLE = (
+    ("titles", "/library/titles?page_size=500"),
+    ("journal", "/journal?page_size=500"),
+    ("messages", "/messages?page_size=500"),
+)
+
+
+def _write_to(app: Any, n: int, name: str, now: float) -> None:
+    """What the console `n` asked for, and what was said with its account."""
+    asks, messages = app.state.runtime.asks, app.state.runtime.messages
+    created = utc(datetime.fromtimestamp(now - 3600, UTC))
+    for k in range(2):
+        asks.add(StoredRequest(f"r-{n}-{k}", name, "switch", f"01{n * 2 + k:09X}0000A", "open", created))
+    for k in range(10):
+        ident, sender = f"m-{n}-{k}", "server" if k % 2 else "account"
+        author = "" if sender == "server" else name
+        messages.add(
+            StoredMessage(ident, sender, author, name, ident, created, f"Message {k} of console {n}."),
+            [name] if k % 2 else (),
+        )
 
 
 def fill(app: Any, state: Path, before: int, consoles: int) -> None:
@@ -77,6 +107,10 @@ def fill(app: Any, state: Path, before: int, consoles: int) -> None:
                 f"Token {n}", ["library.read"], made_by=name, owner=person, member_rights=tuple(MEMBER_RIGHTS)
             )
         devices.append(accounts.issue(name, f"Console {n}", presets.PRESETS["full"])[1].id)
+        _write_to(app, n, name, now)
+    everybody, ident = [u.name for u in accounts.users()], f"m-all-{consoles}"
+    said = StoredMessage(ident, "server", "", None, ident, utc(datetime.now(UTC)), "Welcome to everybody.")
+    app.state.runtime.messages.add(said, everybody)
     with closing(sqlite3.connect(state / "activity.sqlite3")) as db, db:
         db.executemany(
             "INSERT INTO days VALUES (?, ?, 40, 5000000, 0)",
@@ -146,7 +180,7 @@ class Asker:
                     else {}
                 )
                 if not member:
-                    rights.append("statistics.read")
+                    rights += ["statistics.read", "people.read", "requests.read", "messages.read"]
                 name = f"Bench {time.monotonic_ns()}"
                 token, left = self.app.state.accounts.tokens.create(name, rights, made_by="boss", **how)[0], 100
             self.used[member] = (token, left - 1)
@@ -190,7 +224,8 @@ def measure(config: Config, state: Path, sizes: Sequence[int]) -> dict[int, dict
             fill(app, state, before, size)
             before, slowest, crowded = size, 0.0, []
             print(f"\n{size} consoles              alone: middle  slowest   {AT_ONCE} at once: middle  slowest (ms)")
-            for name, address, member in ASKED:
+            for name, asked, member in ASKED:
+                address = asked.format(consoles=size)
                 alone = sorted(asker.ask(address, member)[0] for _ in range(ROUNDS))
                 many = sorted(pool.map(lambda _, a=address, m=member: asker.ask(a, m)[0], range(AT_ONCE * 5)))
                 print(

@@ -3,10 +3,10 @@
 For a script, an automation or another tool. It is the bridge's own, under
 `/api/bridge/v1`, beside the Lantern protocol the consoles speak
 (`/api/lantern`). Today it reads the state of the bridge, the library, the
-journal and the statistics, gives the events as they happen, and
-[acts on the library](#act-on-the-library); the accounts and the settings come
-next. The form of `v1`
-may still change until a release holds it.
+journal and the statistics, gives the events as they happen,
+[acts on the library](#act-on-the-library), and [manages the accounts, the
+consoles, the game requests and the messages](#manage-the-people); the settings
+come next. The form of `v1` may still change until a release holds it.
 
 ## Turn it on
 
@@ -59,9 +59,9 @@ or `never`. Revoking works at once, and both are lines of the journal.
 
 The other rights are given one by one with `--right`: `journal.read`,
 `statistics.read`, `library.write`, `files.delete`, `people.read`,
-`people.write`, `requests.write`, `messages.read`, `messages.send`,
-`settings.read`, `settings.write`. Only the first four open an address
-today, but several others open events of [the stream](#follow-what-happens).
+`people.write`, `people.delete`, `requests.write`, `messages.read`,
+`messages.send`, `settings.read`, `settings.write`. The last two open no
+address yet; `settings.read` opens events of [the stream](#follow-what-happens).
 
 ## Tokens of members
 
@@ -103,6 +103,14 @@ curl -H "Authorization: Bearer $TOKEN" http://bridge.lan:8080/api/bridge/v1/stat
 | `GET /statistics` | `statistics.read` | the consoles added up, on one `day` |
 | `GET /statistics/days` | `statistics.read` | the same totals day by day; `days`, 400 at most |
 | `GET /library/homebrew/repositories` | `library.read` | the repositories of GitHub the bridge follows, and how each is |
+| `GET /accounts`, `GET /accounts/{name}` | `people.read` | the accounts: rights, age limit, consoles; `q`, `state` |
+| `GET /devices`, `GET /devices/{id}` | `people.read` | the consoles that are paired; `q`, `account`, `state`, `idle_since` |
+| `GET /pairings` | `people.read` | the consoles that wait to be let in |
+| `GET /invitations` | `people.read` | the invitations that still work; `account` |
+| `GET /requests` | `requests.read` | the games people ask for, the last first; `status`, `account`, `since` |
+| `GET /messages` | `messages.read` | the messages and the announcements, the newest first; `account`, `from`, `since` |
+| `GET /messages/{id}/recipients` | `messages.read` | whom a message of the server was sent to, who saw it, who answered what |
+| `GET /conversations` | `messages.read` | the accounts that wrote or were written to; `waiting` |
 | `GET /openapi.json` | none | this API in OpenAPI 3.1, also in [`openapi.json`](openapi.json) |
 
 - A token goes in the `Authorization` header only, never in an address. No
@@ -120,9 +128,11 @@ curl -H "Authorization: Bearer $TOKEN" http://bridge.lan:8080/api/bridge/v1/stat
 | 403 | `forbidden` | the token lacks the right, or the caller is not on the local network |
 | 403 | `https_required` | from outside, without HTTPS |
 | 403 | `account_frozen` | the account of a member's token is frozen |
+| 403 | `protected` | only an administrator may change this account, or give this right, on the pages |
 | 403 | `read_only` | the settings do not open this folder to changes |
 | 404 | `not_found` | no such address, or nothing of that id for this token |
 | 409 | `conflict` | what is there now does not allow it; `detail` says why |
+| 409 | `turned_off` | the settings turn the requests or the messages off |
 | 409 | `not_ready` | nothing can be converted now: no tool, no keys, or 50 conversions already waiting |
 | 410 | `gone` | the `Last-Event-ID` of a stream is too old: events may be missing |
 | 413 | `too_large` | the body of a request is over 64 KiB |
@@ -196,6 +206,65 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
 
 No member's token opens any of these.
 
+## Manage the people
+
+| Address | Right | What it does |
+| --- | --- | --- |
+| `POST /accounts` | `people.write` | creates an account: `name`, then a `preset` (`full`, `child`, `guest`) or `scopes`; `rating_cap`, `state` |
+| `PATCH /accounts/{name}` | `people.write` | changes its `scopes`, its `rating_cap`, or its `state` (`active`, `frozen`) |
+| `POST /accounts/group` | `people.write` | `freeze`, `thaw` or `scopes` (`add`, `remove`) on 500 accounts; `dry_run` |
+| `DELETE /accounts/{name}` | `people.delete` | deletes an account and everything kept of it, for good; `?confirm=`: its name |
+| `PATCH /devices/{id}` | `people.write` | changes the `name` of a console, its `scopes` (fewer only), its `rating_cap`, or its `state` (`active`, `suspended`) |
+| `POST /devices/group` | `people.write` | `suspend`, `resume`, `revoke` or `scopes` (`remove`) on 500 consoles; `dry_run` |
+| `DELETE /devices/{id}` | `people.write` | signs a console out |
+| `POST /pairings/{id}/approve` | `people.write` | lets a console in: `account`, and the `code` it shows; `scopes`, `rating_cap` |
+| `POST /pairings/{id}/refuse` | `people.write` | refuses it |
+| `POST /invitations` | `people.write` | an invitation for each of 200 accounts: `devices`, `days`, `note`; `dry_run` |
+| `DELETE /invitations/{id}` | `people.write` | ends an invitation |
+| `POST /requests` | `requests.write`, a member's | asks for a game: `title_id` |
+| `DELETE /requests/{id}` | `requests.write`, a member's | withdraws one of its account |
+| `POST /requests/answers` | `requests.write` | answers 200 requests: `done`, or `declined` with a `reason`; `dry_run` |
+| `POST /messages` | `messages.send` | writes to an `account`, or to `everyone`: `client_id`, `body` |
+| `POST /conversations/{account}/settle` | `messages.send` | says that nothing is left to answer, `up_to` a message |
+
+```sh
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"do": "freeze", "accounts": ["mia", "tom"], "dry_run": true}' "$BRIDGE/accounts/group"
+```
+
+- **A token goes no further than a manager of the pages.** It gives neither
+  `admin` nor `cheats.write`, and changes nothing of an account that holds one,
+  its consoles and invitations included: `protected`. `GET /accounts` says
+  which they are.
+- **A group gives the result of each line**, and one that is not found stops
+  none of the others. With `dry_run`, it says the same and does nothing.
+- **Deleting an account has a right of its own**, `people.delete`, which the
+  owner gives under the check the pages ask for that gesture. One account at a
+  time, its name said again in `confirm`.
+- **A code lets somebody in.** A console that waits is listed without its code,
+  and approving it takes the one on its screen. The code of an invitation is in
+  the answer that makes it, that once: keep it as a secret. Asking again makes
+  another invitation.
+- **A console gets no right back** by the API, nor by the pages: that takes a
+  new pairing.
+- **A message is sent once.** Draw a `client_id` (16 to 64 letters, digits,
+  `-` or `_`) for each: the same one with the same text answers `200` and sends
+  nothing, and with another text `409`.
+- **An answer to a request is final**, and who asked is told. A game that comes
+  to the library answers its requests by itself.
+- **The journal** has the same lines as for the pages, with `API: ` and the
+  name of the token as their author. Settling a conversation leaves none.
+- The accounts and the consoles carry no date of change: to follow them, listen
+  to `account` and `device` in [the stream](#follow-what-happens).
+
+**What stays on the pages.** How a person signs in to their own pages (the first
+link, the password, the second factor, the passkeys) and their address for the
+e-mails are neither changed nor told here: the pages ask who does it for a
+password or a code again, which a script cannot give. An account that is
+`protected` is changed there, by an administrator. So are the messages that are
+more than a text: a picture, a question, a template, a date to leave at, and
+the consoles chosen by what they say of themselves.
+
 ## What an answer never says
 
 - **No path and no address**: a file has its name, its source and an id, and a
@@ -207,12 +276,18 @@ No member's token opens any of these.
 - **The statistics** count the consoles whose user agreed to it, and nothing
   else. Under five consoles there is only `minimum`; a version, a model or an
   app that fewer than five have is counted in `others`, without its name.
+- **What a console says of itself** (its games, its system, how long it is
+  played): its user agreed to show it to who runs the server, not to a program.
+  A message sent to consoles chosen that way is left out for the same reason.
+- **Who does not say what they saw**: they are `unknown` among those who
+  received a message, never `not_seen`.
 
 **A member's token** reads the titles, the arrivals and the homebrew, as their
-console would: what the bridge offers, under the age limit of the account. It
-gets no source, no file name and nothing of what waits or is left out, and the
-filters `source` and `state` are refused. An age limit set on one console only
-is not looked at: the token is the account's.
+console would: what the bridge offers, under the strictest age limit there is on
+the account or on any of its consoles, as a token does not say which console it
+stands for. It gets no source, no file name and nothing of what waits or is left
+out, and the filters `source` and `state` are refused. It also reads, makes and
+withdraws the game requests of its account, and nothing else of the people.
 
 ## On a big bridge
 
@@ -227,6 +302,10 @@ pages of 500, middle of twelve requests):
 | `/statistics` | 2 ms | 2 ms | 2 ms | 3 ms | 5 ms |
 | `/statistics/days`, 400 days | 10 ms | 10 ms | 10 ms | 10 ms | 11 ms |
 | `/traffic`, 90 days | 4 ms | 6 ms | 14 ms | 26 ms | 53 ms |
+| `/accounts` | 3 ms | 4 ms | 9 ms | 14 ms | 23 ms |
+| `/devices` | 3 ms | 4 ms | 8 ms | 11 ms | 18 ms |
+| `/requests`, two per console | 3 ms | 4 ms | 7 ms | 11 ms | 20 ms |
+| `/messages`, ten per console | 7 ms | 7 ms | 7 ms | 9 ms | 9 ms |
 
 With eight requests at once, each takes about ten times as long. What weighs
 is the library: with 50 000 titles and 1 500 consoles a page of titles takes
@@ -237,7 +316,9 @@ The writes answer without waiting for the work they start: asking for the hashes
 of 500 titles again, or of a whole source, takes 20 ms, and 300 ms just after the
 library changed. Deleting a file reads the folder again before it answers: 240 to
 290 ms. Both with 3 000 titles (5 000 files) and 1 500 consoles, and more as the
-folder grows.
+folder grows. With 2 000 consoles, a gesture on 500 accounts or consoles takes 1
+to 2 seconds, 200 invitations half a second, and 200 answers to requests about 3
+seconds when 4 000 are kept.
 
 ## Follow what happens
 

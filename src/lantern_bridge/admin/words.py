@@ -344,6 +344,8 @@ _SAID = {
     "own pages: two-factor and passkeys reset": "two-factor sign-in reset and passkeys removed",
     "own pages: no access": "can no longer open their own pages",
     "own pages: first-access link": "link given to open their own pages",
+    "invitation made": "invitation made",
+    "invitation revoked": "invitation revoked",
     "the folder cannot be read": "the folder cannot be read",
     "stopped": "stopped",
     "its day came": "its day came",
