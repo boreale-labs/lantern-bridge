@@ -364,7 +364,8 @@ def test_https_asks_for_the_certificate_of_the_name(engine: Made, tmp_path: Path
     asked: list[str | None] = []
     served.sni_callback = lambda _link, name, _context: asked.append(name)
     secure.server.socket = served.wrap_socket(secure.server.socket, server_side=True)
-    one = engine(tls=ssl.create_default_context(cafile=str(cert)), steps=())
+    # One try each: a busy machine must not take the second of the other tests for a receiver that does not answer
+    one = engine(tls=ssl.create_default_context(cafile=str(cert)), steps=(), timeout=6.0)
     right = one.store.add("Right", secure.url().replace("http:", "https:"), ["backup.done"], [HERE])
     wrong = one.store.add("Wrong", secure.url(host="other.test").replace("http:", "https:"), ["backup.done"], [HERE])
     one.start()

@@ -1441,5 +1441,13 @@
  "Stop these e-mails? Nobody else gets one. The message stays, and so does what was sent.": "Parar estes e-mails? Ninguém mais recebe nenhum. A mensagem fica, e o que foi enviado também.",
  "Stopped: nobody else gets the e-mail.": "Parado: ninguém mais recebe o e-mail.",
  "Today's share is used up. It takes {days} days, today included: {share} a day at most.": "A parte do dia acabou. Leva {days} dias, incluindo hoje: {share} por dia no máximo.",
- "“Sent” says that the mail service took it, not that it was read.": "“Enviado” diz que o serviço de e-mail o aceitou, não que foi lido."
+ "“Sent” says that the mail service took it, not that it was read.": "“Enviado” diz que o serviço de e-mail o aceitou, não que foi lido.",
+ "{part} of what leaves has to be read there first, and the consoles wait for it.": "{part} do que sai precisa ser lido lá primeiro, e os consoles esperam.",
+ "{name}: the consoles share a network that is full": "{name}: os consoles compartilham uma rede cheia",
+ "Too much is read at the shops": "Lê-se demais nas lojas",
+ "These games are kept as they arrive: the next consoles will not wait.": "Estes jogos são guardados à medida que chegam: os próximos consoles não vão esperar.",
+ "The consoles elsewhere go at their usual speed. Look at the connection of this place, then at its Wi-Fi: a second access point or a cable is what helps there.": "Em outros locais, os consoles vão à velocidade habitual. Veja a conexão deste local e depois o Wi-Fi dele: lá, o que ajuda é um segundo ponto de acesso ou um cabo.",
+ "What you call the places the consoles download from": "Como você chama os locais de onde os consoles baixam",
+ "{name}: write addresses such as 192.168.20.0/24, or the address of a console.": "{name}: escreva endereços como 192.168.20.0/24, ou o endereço de um console.",
+ "Empty a name to take it away. The bridge keeps only the start of an address, 192.168.20.0/24 for 192.168.20.14: never the whole of one.": "Apague um nome para removê-lo. A ponte só guarda o início de um endereço, 192.168.20.0/24 para 192.168.20.14: nunca o endereço inteiro."
 }
