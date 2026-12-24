@@ -183,6 +183,11 @@ class Sheet:
         return self.entries[0].console
 
     @property
+    def page(self) -> str:
+        """Where an operator reads it: the page of the device heard last, which may speak for another now."""
+        return f"/admin/devices/{self.entries[0].device_id}?console={self.console}"
+
+    @property
     def received(self) -> str:
         return self.entries[0].received
 

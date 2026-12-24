@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import dataclasses
 import ipaddress
 import logging
 import secrets
@@ -32,14 +33,23 @@ from lantern.server.http import ProblemError, ServerRequest
 from lantern.server.library import Account
 from lantern.server.pairing import Limiter, Pending
 from lantern.telemetry import SECTIONS
-from markupsafe import Markup
 
 from lantern_bridge import composer, console_history, tls
 from lantern_bridge.account import export
 from lantern_bridge.account.diary import Line
 from lantern_bridge.account.store import SESSION_SECONDS, PeopleStore, PersonSession
 from lantern_bridge.accounts import BridgeAccounts
-from lantern_bridge.admin import _HEADERS, _STATIC, OLD_FORM, Admin, is_loopback, pair_code, picture, signin
+from lantern_bridge.admin import (
+    _HEADERS,
+    _STATIC,
+    OLD_FORM,
+    Admin,
+    is_loopback,
+    opening,
+    pair_code,
+    picture,
+    signin,
+)
 from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
 from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, counter, flag, marked
 from lantern_bridge.app_backups import app_names
@@ -153,11 +163,13 @@ class Space:
                 [
                     PackageLoader("lantern_bridge.account", "templates"),
                     PrefixLoader({"shared": PackageLoader("lantern_bridge.admin", "templates")}),
+                    PackageLoader("lantern_bridge.admin", "templates"),  # what the shared ones include
                 ]
             ),
             autoescape=select_autoescape(["html"]),
         )
         self.env.filters.update(admin.env.filters)
+        self.env.globals["still"] = admin.env.globals["still"]
 
     # -- a request ---------------------------------------------------------------
 
@@ -266,14 +278,39 @@ class Space:
         return records is not None and (self.config.telemetry.enabled or bool(records.entries(user.name)))
 
     def devices(self, user: User) -> list[dict[str, Any]]:
-        active, clients, _ = self.runtime.traffic.snapshot()
-        busy = {t.key for t in active}
+        _, clients, _ = self.runtime.traffic.snapshot()
         seen = {c.key: c for c in clients}
-        rows = []
-        for device in self.accounts.devices(user.name):
-            key = f"device:{device.id}"
-            rows.append({"device": device, "active": key in busy, "seen": seen.get(key)})
-        return rows
+        return [
+            {"device": d, "online": self.runtime.traffic.online(d.id), "seen": seen.get(f"device:{d.id}")}
+            for d in self.accounts.devices(user.name)
+        ]
+
+    def opening(self, user: User) -> dict[str, Any]:
+        """The top of a person's own page: their consoles on the shore, and what those download on the bridge. It is
+        dark when nothing can be downloaded, without a word of why: that is the operators' to know."""
+        traffic, stats = self.runtime.traffic, self.runtime.stats
+        devices = [d for d in self.accounts.devices(user.name) if not d.suspended]
+        names = {f"device:{d.id}": d.device for d in devices}
+        crossings = [c for c in traffic.crossings() if c.key in names]
+        loads = [
+            dataclasses.replace(load, id="", name="") if load.id and self.hides(user, load.id) else load
+            for load in self.admin.loads(crossings, names)
+        ]
+        down = [s.id for s in self.config.sources if (seen := stats.sources.get(s.id)) and seen.reachable is False]
+        titles = self.runtime.browser.catalog().titles
+        here, games = opening.reachable(titles, down)
+        _, clients, _ = traffic.snapshot()
+        out = bool(games) and not here
+        here_now = [c.key for c in crossings] + [f"device:{d.id}" for d in devices if traffic.online(d.id)]
+        top = opening.Opening(
+            "down" if out else "fine",
+            dark=out or user.state != "active",
+            loads=loads,
+            more=max(len(crossings) - opening.SHOWN, 0),
+            consoles=len({c.key for c in crossings if not c.done}),
+            houses=opening.houses(devices, clients, here_now, True),
+        )
+        return {"top": top, "looks": opening.looks(loads), "short": opening.short, "titles": titles, "covers": ()}
 
     def own_device(self, user: User, device_id: str) -> Device | None:
         return next((d for d in self.accounts.devices(user.name) if d.id == device_id), None)
@@ -377,13 +414,14 @@ def mount(app: FastAPI, space: Space) -> None:
 
     # -- signing in and out ------------------------------------------------------------
 
-    def login_page(request: Request, status: int = 200, error: str | None = None) -> Response:
+    def login_page(request: Request, status: int = 200, error: str | None = None, name: str = "") -> Response:
         label = admin.sign_in.oidc.label if admin.sign_in is not None and admin.sign_in.oidc is not None else ""
         return space.page(
             request,
             "login.html",
             status=status,
             error=error,
+            typed=name[:64],
             note=admin.tr(request)("You are signed out.") if request.query_params.get("out") else None,
             pairing=bool(pair_code(request.cookies.get(_PAIR_COOKIE))),
             oidc=space.oidc is not None,
@@ -400,23 +438,12 @@ def mount(app: FastAPI, space: Space) -> None:
         """Opens the session, on a page that leads on by itself: the cookie is strict, and a redirect that follows a
         visit from another site (the provider) would be sent without it."""
         people.close(request.cookies.get(COOKIE))
-        response = onward(request, landing(request, welcome))
+        response = admin.onward(request, landing(request, welcome))
         space.cookie(response, request, COOKIE, people.open(user, source), max_age=SESSION_SECONDS, samesite="strict")
         space.cookie(response, request, _PAIR_COOKIE, None)
         space.cookie(response, request, _OIDC_COOKIE, None)
         log.info("an account signed in to its own pages")
         return response
-
-    def onward(request: Request, target: str) -> Response:
-        t = admin.tr(request)
-        link = Markup('<a href="{}">{}</a>').format(target, t("Continue"))
-        return HTMLResponse(
-            Markup('<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer">')
-            + Markup('<meta http-equiv="refresh" content="0;url={}"><title>{}</title><p>{}</p>').format(
-                target, t("Continue"), link
-            ),
-            headers=_HEADERS,
-        )
 
     @router.get("/login")
     async def login_form(request: Request) -> Response:
@@ -436,13 +463,13 @@ def mount(app: FastAPI, space: Space) -> None:
         # counted before the check, so that many at once get no more tries than one after the other
         if wait := space.attempts.hit(key) or space.names.hit(name):
             log.warning("sign-ins to an account's pages are blocked for a while (from %s)", key)
-            return login_page(request, 429, too_many(request, wait))
+            return login_page(request, 429, too_many(request, wait), name)
         user = accounts.user(name)
         if not await space.hashed(lambda: people.check(user, password)) or user is None:
             log.warning("a sign-in to an account's pages failed from %s", key)
             if space.attempts.wait(key) or space.names.wait(name):  # this very failure shut the door
                 space.runtime.history.event("signin_blocked", detail="too many wrong passwords (accounts' pages)")
-            return login_page(request, 401, admin.tr(request)("Wrong name or password."))
+            return login_page(request, 401, admin.tr(request)("Wrong name or password."), name)
         return sign_in(request, user, "password")
 
     @router.post("/logout")
@@ -565,7 +592,7 @@ def mount(app: FastAPI, space: Space) -> None:
             if isinstance(found, Response):
                 return found
             # a page that leads on: the policy of these pages lets no form end at another site
-            return bound(onward(request, found[0]), request, found[1])
+            return bound(admin.onward(request, found[0]), request, found[1])
         if password != fields.get("again", ""):
             return first_page(request, 400, t("The two new passwords differ."), code)
         problem = await space.hashed(lambda: people.use_link(code, password=password))
@@ -586,6 +613,7 @@ def mount(app: FastAPI, space: Space) -> None:
             status=status,
             active="account",
             devices=space.devices(who[1]),
+            **space.opening(who[1]),
             rights=[RIGHTS.get(s, s) for s in who[1].scopes],
             words=RIGHTS,
             age=cap.age if cap is not None else None,
@@ -596,7 +624,11 @@ def mount(app: FastAPI, space: Space) -> None:
     @router.get("")
     async def home(request: Request) -> Response:
         who, _, refused = await authed(request)
-        return refused or redirect("/login") if who is None else account_page(request, who)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        if request.query_params.get("fragment") == "opening":
+            return space.page(request, "_own_opening.html", who, **space.opening(who[1]))
+        return account_page(request, who)
 
     @router.post("/devices/{device_id}/rename")
     async def rename(device_id: str, request: Request) -> Response:
