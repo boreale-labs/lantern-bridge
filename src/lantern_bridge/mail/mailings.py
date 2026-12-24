@@ -147,8 +147,8 @@ class Mailings:
         with self.store._write() as db:
             return bool(
                 db.execute(
-                    "DELETE FROM letters WHERE id = ? AND state = ? AND EXISTS (SELECT 1 FROM mailing_to t JOIN mailings m "
-                    "ON m.id = t.mailing WHERE t.letter = letters.id AND m.content IS NULL)",
+                    "DELETE FROM letters WHERE id = ? AND state = ? AND EXISTS (SELECT 1 FROM mailing_to t JOIN "
+                    "mailings m ON m.id = t.mailing WHERE t.letter = letters.id AND m.content IS NULL)",
                     (letter, WAITING),
                 ).rowcount
             )

@@ -177,7 +177,7 @@ def test_it_leaves_within_the_share_of_the_day_after_what_concerns_security(
     now = time.time
     seen = _to(first[1:])
     for day in (1, 2, 3):
-        monkeypatch.setattr(mails.time, "time", lambda day=day: now() + day * 86400)
+        monkeypatch.setattr(time, "time", lambda day=day: now() + day * 86400)
         seen += _to(_leave(app, box))
     assert sorted(seen) == names and _far(app, ident) == (7, 0, 0, 0)
     assert app.state.mail.mailings.live() == [ident]
@@ -273,7 +273,7 @@ def test_quiet_hours_are_waited_for(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     ident = _write(boss)
     assert _to(_leave(app, box)) == ["tom"] and _far(app, ident) == (1, 1, 0, 0)
     then = time.time() + 2 * 3600
-    monkeypatch.setattr(mails.time, "time", lambda: then)
+    monkeypatch.setattr(time, "time", lambda: then)
     assert _to(_leave(app, box)) == ["lea"]
 
 
