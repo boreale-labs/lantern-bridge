@@ -2217,5 +2217,17 @@
  "The most downloaded games are counted from the accounts' activity, which has to be kept for at least {days} days, and only for the people who also agreed to have their downloads read. They are counted on a Monday: after a change of these settings, their list may be missing until the next one.": "De meest gedownloade games worden geteld uit de activiteit van de accounts, die minstens {days} dagen moet worden bewaard, en alleen voor mensen die er ook mee hebben ingestemd dat hun downloads worden gelezen. Ze worden op een maandag geteld: na een wijziging van deze instellingen kan hun lijst tot de volgende maandag ontbreken.",
  "If you also agreed to have your downloads read, they count in the list of the most downloaded games.": "Als u er ook mee hebt ingestemd dat uw downloads worden gelezen, tellen ze mee in de lijst van de meest gedownloade games.",
  "If you agreed to the rankings as well, your downloads also count in the list of the most downloaded games, which every account of this server sees: an order, never a name nor a number.": "Als u ook met de ranglijsten hebt ingestemd, tellen uw downloads bovendien mee in de lijst van de meest gedownloade games, die elk account van deze server ziet: een volgorde, nooit een naam of een aantal.",
- "New: the apps can show everybody which games are the most played, rising, most installed and most downloaded here, counted from the people who agree. It is on, and a game needs 10 accounts to be in a list. If you want fewer, choose now: lowering the number later asks everybody again.": "Nieuw: de apps kunnen iedereen tonen welke games hier het meest gespeeld, stijgend, het meest geïnstalleerd en het meest gedownload zijn, geteld bij de mensen die instemmen. Het staat aan, en een game heeft 10 accounts nodig om in een lijst te komen. Wilt u er minder, kies dan nu: het aantal later verlagen vraagt het iedereen opnieuw."
+ "New: the apps can show everybody which games are the most played, rising, most installed and most downloaded here, counted from the people who agree. It is on, and a game needs 10 accounts to be in a list. If you want fewer, choose now: lowering the number later asks everybody again.": "Nieuw: de apps kunnen iedereen tonen welke games hier het meest gespeeld, stijgend, het meest geïnstalleerd en het meest gedownload zijn, geteld bij de mensen die instemmen. Het staat aan, en een game heeft 10 accounts nodig om in een lijst te komen. Wilt u er minder, kies dan nu: het aantal later verlagen vraagt het iedereen opnieuw.",
+ "{time} played in {count} week": "{time} gespeeld in {count} week",
+ "{time} played in {count} weeks": "{time} gespeeld in {count} weken",
+ "{count} game out of {total} has an update": "{count} van de {total} games heeft een update",
+ "{count} games out of {total} have an update": "{count} van de {total} games hebben een update",
+ "This console shares nothing with you": "Deze console deelt niets met u",
+ "Its games stay with it": "De games blijven op de console",
+ "On this console, nobody agreed to show you its games or its play time, or none of its apps offers to. That is chosen on the console.": "Op deze console heeft niemand ermee ingestemd u de games of de speeltijd te tonen, of geen enkele app biedt het aan. Dat wordt op de console gekozen.",
+ "Its play time is not shared": "De speeltijd wordt niet gedeeld",
+ "Its play time is not known": "De speeltijd is niet bekend",
+ "Change the access": "Toegang wijzigen",
+ "{version} is on its way": "{version} is onderweg",
+ "Last news": "Laatste bericht"
 }

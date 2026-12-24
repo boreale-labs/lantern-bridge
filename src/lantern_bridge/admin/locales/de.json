@@ -2217,5 +2217,17 @@
  "The most downloaded games are counted from the accounts' activity, which has to be kept for at least {days} days, and only for the people who also agreed to have their downloads read. They are counted on a Monday: after a change of these settings, their list may be missing until the next one.": "Die am meisten heruntergeladenen Spiele werden aus der Aktivität der Konten gezählt, die mindestens {days} Tage aufbewahrt werden muss, und nur bei Personen, die auch dem Lesen ihrer Downloads zugestimmt haben. Gezählt wird an einem Montag: Nach einer Änderung dieser Einstellungen kann ihre Liste bis zum nächsten Montag fehlen.",
  "If you also agreed to have your downloads read, they count in the list of the most downloaded games.": "Wenn Sie auch dem Lesen Ihrer Downloads zugestimmt haben, zählen diese in der Liste der am meisten heruntergeladenen Spiele.",
  "If you agreed to the rankings as well, your downloads also count in the list of the most downloaded games, which every account of this server sees: an order, never a name nor a number.": "Wenn Sie auch den Ranglisten zugestimmt haben, zählen Ihre Downloads zusätzlich in der Liste der am meisten heruntergeladenen Spiele, die jedes Konto dieses Servers sieht: eine Reihenfolge, nie ein Name oder eine Zahl.",
- "New: the apps can show everybody which games are the most played, rising, most installed and most downloaded here, counted from the people who agree. It is on, and a game needs 10 accounts to be in a list. If you want fewer, choose now: lowering the number later asks everybody again.": "Neu: Die Apps können allen zeigen, welche Spiele hier am meisten gespielt, im Aufwind, am meisten installiert und am meisten heruntergeladen sind, gezählt bei denen, die zustimmen. Es ist eingeschaltet, und ein Spiel braucht 10 Konten, um in eine Liste zu kommen. Wenn Sie weniger möchten, wählen Sie jetzt: Eine spätere Senkung fragt alle erneut."
+ "New: the apps can show everybody which games are the most played, rising, most installed and most downloaded here, counted from the people who agree. It is on, and a game needs 10 accounts to be in a list. If you want fewer, choose now: lowering the number later asks everybody again.": "Neu: Die Apps können allen zeigen, welche Spiele hier am meisten gespielt, im Aufwind, am meisten installiert und am meisten heruntergeladen sind, gezählt bei denen, die zustimmen. Es ist eingeschaltet, und ein Spiel braucht 10 Konten, um in eine Liste zu kommen. Wenn Sie weniger möchten, wählen Sie jetzt: Eine spätere Senkung fragt alle erneut.",
+ "{time} played in {count} week": "{time} in {count} Woche gespielt",
+ "{time} played in {count} weeks": "{time} in {count} Wochen gespielt",
+ "{count} game out of {total} has an update": "{count} von {total} Spielen hat ein Update",
+ "{count} games out of {total} have an update": "{count} von {total} Spielen haben ein Update",
+ "This console shares nothing with you": "Diese Konsole teilt nichts mit Ihnen",
+ "Its games stay with it": "Ihre Spiele bleiben bei ihr",
+ "On this console, nobody agreed to show you its games or its play time, or none of its apps offers to. That is chosen on the console.": "Auf dieser Konsole hat niemand zugestimmt, Ihnen Spiele oder Spielzeit zu zeigen, oder keine ihrer Apps bietet es an. Das wird auf der Konsole entschieden.",
+ "Its play time is not shared": "Die Spielzeit wird nicht geteilt",
+ "Its play time is not known": "Die Spielzeit ist nicht bekannt",
+ "Change the access": "Zugriff ändern",
+ "{version} is on its way": "{version} ist unterwegs",
+ "Last news": "Zuletzt gemeldet"
 }

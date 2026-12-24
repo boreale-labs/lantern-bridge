@@ -405,6 +405,10 @@
         if (el.textContent !== now) el.textContent = now;
         if (!el.title && el.className !== "day") el.title = whole(d);
       }
+      for (const el of root.querySelectorAll("text[data-day]")) { // a week under a bar of a drawing
+        const [y, m, d] = el.dataset.day.split("-").map(Number);
+        el.textContent = brief(new Date(y, m - 1, d));
+      }
       for (const el of root.querySelectorAll("title[data-at]")) { // a bar of a chart: the hour it stands for comes first
         el.textContent = hour(new Date(el.dataset.at)) + el.textContent.slice(el.textContent.indexOf(" · "));
       }

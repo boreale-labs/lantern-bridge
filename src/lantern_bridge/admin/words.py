@@ -93,6 +93,12 @@ def playtime(seconds: float, lang: str = "en") -> str:
     return " ".join(parts)
 
 
+def roughly(minutes: int, lang: str = "en") -> str:
+    """Time played, over a bar: in whole hours, or in minutes under one."""
+    _, m, h, _ = _SPANS.get(lang, _SHORT)
+    return f"{number(round(minutes / 60), lang)}{_HARD}{h}" if minutes >= 60 or not minutes else f"{minutes}{_HARD}{m}"
+
+
 def zone(stamp: float) -> str:
     """The server's zone at that moment, as UTC+1: a name such as CET says less, and is not the same everywhere."""
     minutes = (time.localtime(stamp).tm_gmtoff or 0) // 60
