@@ -17,6 +17,7 @@ import dataclasses
 import ipaddress
 import json
 import logging
+import re
 import secrets
 import sqlite3
 import time
@@ -67,6 +68,10 @@ from lantern_bridge.messages import PER_PAGE, Desk, refusal, typed
 from lantern_bridge.notice_events import network, reader_of
 from lantern_bridge.notices import Notices
 from lantern_bridge.rankings import DOWNLOADED
+from lantern_bridge.second import STEP_SECONDS
+from lantern_bridge.second_pages import COOKIE as STEP_COOKIE
+from lantern_bridge.second_pages import LATE, Person, Side
+from lantern_bridge.second_pages import mount as mount_second
 from lantern_bridge.telemetry import SECTION_NAMES, own
 
 log = logging.getLogger("lantern_bridge.account")
@@ -126,11 +131,16 @@ _DONE = {
     "rankings_stopped": "Stopped: your games leave the rankings at the next count, within a week.",
     "telemetry_stopped": "Stopped, and what this server had of it was erased.",
     "password_changed": "Password changed.",
+    "second_off": "Two-factor sign-in is off.",
     "token_revoked": "The token is revoked: it opens nothing any more.",
     "ended": "Your other sessions were ended.",
     "welcome": "You are signed in. Next time, sign in the same way.",
     **notice_pages.DONE,
 }
+
+
+#: The changes a person confirms with their password or their code when the last check is old (see `Side.checked`).
+_CONFIRMED = re.compile(r"/account/(security/(two-factor/(start|codes|off)|tokens)|feeds(/[^/]+/renew)?)")
 
 
 @dataclass(slots=True)
@@ -166,6 +176,7 @@ class Space:
         self.oidc: signin.OidcSignIn | None = None
         if admin.oidc is not None:  # the same provider, its own way back and its own attempts
             self.oidc = admin.oidc.sibling("/account")
+        self.second: Side  # the pages of a person's second factor, set by `mount`
         self.linking: dict[str, _Linking] = {}  # the first-access code each sign-on under way will use
         self.attempts = Limiter(10, 300.0)  # passwords and first-access codes, per address
         self.names = Limiter(30, 900.0)  # passwords, per account
@@ -257,6 +268,7 @@ class Space:
             _=t,
             _n=counter(lang),
             _h=marked(lang),
+            **(self.second.notices(self.second.person(who)) if who is not None else {}),
             **ctx,
         )
         return HTMLResponse(html, status_code=status, headers=_HEADERS)
@@ -416,6 +428,13 @@ def mount(app: FastAPI, space: Space) -> None:
             fields = await admin.form(request)
             if not secrets.compare_digest(fields.get("csrf", "").encode(), who[0].csrf.encode()):
                 return None, {}, old_form(request)
+        path = request.url.path
+        if side.must(side.person(who)) and not path.startswith(("/account/security/two-factor", "/account/logout")):
+            return None, {}, redirect("/security/two-factor")  # nothing else opens before
+        if request.method == "POST" and _CONFIRMED.fullmatch(path):
+            fields, held = await side.checked(request, who, fields)
+            if held is not None:
+                return None, {}, held
         return who, fields, None
 
     # -- what every page needs -------------------------------------------------------
@@ -454,6 +473,8 @@ def mount(app: FastAPI, space: Space) -> None:
 
     def login_page(request: Request, status: int = 200, error: str | None = None, name: str = "") -> Response:
         label = admin.sign_in.oidc.label if admin.sign_in is not None and admin.sign_in.oidc is not None else ""
+        if error is None and request.query_params.get("late"):
+            status, error = 401, admin.tr(request)(LATE)
         return space.page(
             request,
             "login.html",
@@ -461,6 +482,7 @@ def mount(app: FastAPI, space: Space) -> None:
             error=error,
             typed=name[:64],
             note=admin.tr(request)("You are signed out.") if request.query_params.get("out") else None,
+            changing=request.query_params.get("to") == "password",
             pairing=bool(pair_code(request.cookies.get(_PAIR_COOKIE))),
             oidc=space.oidc is not None,
             oidc_label=label,
@@ -470,14 +492,27 @@ def mount(app: FastAPI, space: Space) -> None:
         code = pair_code(request.cookies.get(_PAIR_COOKIE))
         if code:
             return f"/account/pair?code={code}"
+        if request.query_params.get("to") == "password":
+            return "/account/security"
         return "/account?m=welcome" if welcome else "/account"
 
     def sign_in(request: Request, user: User, source: str, *, welcome: bool = False) -> Response:
+        """After the password, the link or the single sign-on: the code first when the account has a second factor,
+        whichever way the person came in, else the session."""
+        ahead = landing(request, welcome)
+        if not people.second(user).on:
+            return open_session(request, user, source, ahead)
+        response = admin.onward(request, "/account/login/code")
+        side.cookie(response, request, STEP_COOKIE, side.ask_code(request, user, user.name, source, ahead=ahead))
+        space.cookie(response, request, _OIDC_COOKIE, None)
+        return response
+
+    def open_session(request: Request, user: User, source: str, ahead: str) -> Response:
         """Opens the session, on a page that leads on by itself: the cookie is strict, and a redirect that follows a
         visit from another site (the provider) would be sent without it."""
         people.close(request.cookies.get(COOKIE))
         space.notices.signed_in(reader_of(user), request.headers.get("user-agent", ""), network(admin.client(request)))
-        response = admin.onward(request, landing(request, welcome))
+        response = admin.onward(request, ahead)
         space.cookie(response, request, COOKIE, people.open(user, source), max_age=SESSION_SECONDS, samesite="strict")
         space.cookie(response, request, _PAIR_COOKIE, None)
         space.cookie(response, request, _OIDC_COOKIE, None)
@@ -488,7 +523,9 @@ def mount(app: FastAPI, space: Space) -> None:
     async def login_form(request: Request) -> Response:
         if (refused := unsafe(request)) is not None:
             return refused
-        return redirect("") if space.signed(request) is not None else login_page(request)
+        if space.signed(request) is None:
+            return login_page(request)
+        return redirect("/security" if request.query_params.get("to") == "password" else "")
 
     @router.post("/login")
     async def login_post(request: Request) -> Response:
@@ -520,6 +557,66 @@ def mount(app: FastAPI, space: Space) -> None:
         response = redirect("/login?out=1")
         space.cookie(response, request, COOKIE, None)
         return response
+
+    def person_of(who: tuple[PersonSession, User]) -> Person:
+        session, user = who
+        return Person(
+            user,
+            user.name,
+            session.csrf,
+            session.gate,
+            password=people.access(user).password,
+            outside=session.source == "sso",
+        )
+
+    def step_cookie(response: Response, request: Request, name: str, value: str | None) -> None:
+        if value is None:
+            response.delete_cookie(name, path="/account/login")
+        else:
+            response.set_cookie(
+                name,
+                value,
+                max_age=STEP_SECONDS,
+                path="/account/login",
+                httponly=True,
+                samesite="strict",
+                secure=admin.secure(request),
+            )
+
+    async def proves(user: User, password: str) -> bool:
+        return await space.hashed(lambda: people.check(user, password))
+
+    side = space.second = Side(
+        kind="account",
+        root="/account",
+        base="/account/security/two-factor",
+        home="/account/security",
+        session_cookie=COOKIE,
+        store=people,
+        server=lambda: space.config.name,
+        plan=lambda: space.config.two_factor,
+        authed=authed,
+        person=person_of,
+        find=accounts.user,
+        show=lambda request, who, template, status=200, **ctx: space.page(
+            request, template, who, status, active="security" if who is not None else "", **ctx
+        ),
+        redirect=redirect,
+        cookie=step_cookie,
+        own_form=admin.own_form,
+        form=admin.form,
+        old_form=old_form,
+        unsafe=unsafe,
+        enter=lambda request, user, step: open_session(request, user, step.source, step.ahead),
+        spend=lambda request, name: space.attempts.hit(space.key(request)) or space.names.hit(name),
+        proves=proves,
+        miss=lambda request, name: None,  # counted before the check
+        tr=admin.tr,
+        event=space.runtime.history.event,
+        changed=lambda user, what: admin.events.way_in(reader_of(user), what),
+        again=lambda: "/account/login/oidc" if space.oidc is not None else None,
+    )
+    mount_second(router, side)
 
     async def to_provider(request: Request, code: str | None) -> tuple[str, str] | Response:
         """The provider's address and the cookie of the attempt; `code` is the first-access code it will use up."""

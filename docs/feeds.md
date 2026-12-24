@@ -21,7 +21,7 @@ On *My account › My RSS feeds* (`/account/feeds`), choose a feed and copy its 
 - **New in the library**: the new games, updates and DLC, or only some of these. What comes for one game within an hour is one entry.
 - **Answers to my requests**: a game that was asked for is there, or the request was declined, with the reason given.
 
-An account has five feeds at most. The address is shown once. *New address* replaces it: the old one stops at once, and the reader that gets the new one shows nothing twice. A feed is written in the language the page had when its address was made.
+An account has five feeds at most. The address is shown once. *New address* replaces it: the old one stops at once, and the reader that gets the new one shows nothing twice. A feed is written in the language the page had when its address was made. Ten minutes after the sign-in, making or renewing an address asks for the password or the code again.
 
 ## Who can read it
 

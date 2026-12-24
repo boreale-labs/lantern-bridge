@@ -12,6 +12,7 @@ import stat
 import time
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from xml.etree import ElementTree
 
@@ -22,14 +23,14 @@ from lantern.models import RatingCap
 from lantern.server.title_requests import StoredRequest
 from uvicorn.logging import AccessFormatter
 
-from lantern_bridge import logs
+from lantern_bridge import logs, second
 from lantern_bridge.admin import presets
 from lantern_bridge.config import AccountPages, ConfigError, FeedsPlan, parse_feeds
 from lantern_bridge.feeds import atom, routes
 from lantern_bridge.feeds.content import title_of
 from lantern_bridge.feeds.store import FILE, MAX_FEEDS, SCHEMA, FeedError, FeedsOff, FeedStore
 from lantern_bridge.sources.sheets import Sheet
-from test_account_pages import HERE, _bridge, _browser, _operator, _pair, _post, _signed
+from test_account_pages import HERE, WORD, _bridge, _browser, _operator, _pair, _post, _signed
 from test_admin import _csrf
 
 NS = {"a": "http://www.w3.org/2005/Atom"}
@@ -141,6 +142,25 @@ def test_a_feed_is_changed_by_its_own_person_with_their_page_alone(tmp_path: Pat
     assert _signed(app).post(f"/account/feeds/{feed.id}/delete").status_code in (400, 403)  # no token of the page
     assert _browser(app).post(f"/account/feeds/{feed.id}/delete").status_code != 200
     assert _browser(app).get(path).status_code == 200
+
+
+def test_an_address_is_given_after_a_fresh_check_of_the_person(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """An open session alone makes no address that would outlive it; deleting one stays quick."""
+    app = _app(tmp_path)
+    browser, path = _signed(app), _made(app, parts="dlc")
+    late = SimpleNamespace(time=time.time, monotonic=lambda: time.monotonic() + second.FRESH_SECONDS)
+    (feed,) = app.state.accounts.feeds.of(app.state.accounts.user("lea"))
+    monkeypatch.setattr(second, "time", late)
+    asked = _post(browser, f"/account/feeds/{feed.id}/renew")
+    assert "Confirm that it is you" in asked.text and _browser(app).get(path).status_code == 200
+    asked = _post(browser, "/account/feeds", kind="library", base="on")
+    assert "Confirm that it is you" in asked.text and "/feeds/" not in asked.text.replace("/account/feeds", "")
+    held = re.findall(r'name="held" value="([^"]+)"', asked.text)[0]
+    done = browser.post("/account/feeds", data={"csrf": _csrf(asked.text), "held": held, "password": WORD})
+    assert done.status_code == 200 and re.search(r"/feeds/[\w-]{43}\.atom", done.text)
+    late.monotonic = lambda: time.monotonic() + 3 * second.FRESH_SECONDS
+    assert _post(browser, f"/account/feeds/{feed.id}/delete").status_code == 303
+    assert _browser(app).get(path).status_code == 404
 
 
 def test_the_page_says_why_a_feed_is_refused(tmp_path: Path) -> None:

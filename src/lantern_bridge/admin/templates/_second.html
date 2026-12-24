@@ -1,0 +1,18 @@
+{# The card of one's own two-factor sign-in, on My account and on Security. #}
+<section class="card" id="two-factor" aria-labelledby="two-factor-title">
+  <h2 id="two-factor-title">{{ _("Two-factor sign-in") }}</h2>
+  {% if second.on %}
+  <p><span class="pill ok">{{ _("on") }}</span>{% if second_since %} <span class="muted">{{ _h("since {day}", day=second_since | date) }}</span>{% endif %}</p>
+  <p>{{ _("After your password, these pages ask for a code from your authenticator app or your password manager.") }}</p>
+  <p class="{{ "note" if second.codes < 3 else "muted" }}">{{ _n("{count} recovery code left.", "{count} recovery codes left.", second.codes) }}{% if second.codes < 3 %} {{ _("Make new ones before you run out.") }}{% endif %}</p>
+  <div class="row">
+    <form method="post" action="{{ second_base }}/codes"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost" data-confirm="{{ _("Make new recovery codes? Those you kept stop working.") }}">{{ _("Make new recovery codes") }}</button></form>
+    {% if not second_required %}<form method="post" action="{{ second_base }}/off"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="danger" data-confirm="{{ _("Turn two-factor sign-in off? Your password alone will open these pages.") }}">{{ _("Turn off") }}</button></form>{% endif %}
+  </div>
+  {% if second_required %}<p class="dim small">{{ _("This server asks for it: it cannot be turned off.") }}</p>{% endif %}
+  <p class="dim small">{{ _("New phone? Your password manager or your app moves its codes itself. Otherwise, turn it off, then on again.") if not second_required else _("New phone? Your password manager or your app moves its codes itself. Otherwise, ask the person who runs the server to reset it.") }}</p>
+  {% else %}
+  <p>{{ _("A stolen password is then not enough: signing in also asks for a six-digit code that only your phone or your password manager knows.") }}</p>
+  <form method="post" action="{{ second_base }}/start"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button>{{ _("Turn on") }}</button></form>
+  {% endif %}
+</section>

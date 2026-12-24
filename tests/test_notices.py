@@ -28,6 +28,7 @@ from lantern_bridge.admin import presets
 from lantern_bridge.admin.i18n import FR
 from lantern_bridge.notice_events import network
 from lantern_bridge.notices import (
+    _WAY_IN,
     ACCOUNT,
     APP,
     KEEP_DAYS,
@@ -236,7 +237,7 @@ def test_a_phone_keeps_its_network_and_a_home_is_one() -> None:
 
 def test_every_text_of_a_notice_is_in_the_catalogs() -> None:
     texts = [t for s in SUBJECTS for t in (s.label, s.one, s.many)]
-    texts += [*notice_pages.DONE.values(), *notice_pages._TRIALS.values(), Push.label, "On this page"]
+    texts += [_WAY_IN, *notice_pages.DONE.values(), *notice_pages._TRIALS.values(), Push.label, "On this page"]
     assert [t for t in texts if t not in FR] == []
 
 

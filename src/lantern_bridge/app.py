@@ -415,6 +415,12 @@ def _build(
         """Where a device's QR code leads (`verify` and `verify_complete`, spec § 5.2)."""
         return pages.pair(request)
 
+    @app.get("/.well-known/change-password", include_in_schema=False)
+    async def change_password(request: Request) -> Response:
+        """Where a password manager sends a person who changes their password (W3C, A Well-Known URL for Changing
+        Passwords): their own page, the operators', or the choice when both are there."""
+        return pages.change_password(request)
+
     @app.get("/status", include_in_schema=False)
     async def status_page() -> Response:
         """The address to give to people; the page is among the accounts' own, which sign in who has to."""

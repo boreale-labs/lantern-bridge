@@ -19,7 +19,7 @@ bytes, and a field with nothing to say is absent.
 | Part | What it holds |
 | --- | --- |
 | `generated`, `server` | When the copy was made, and the `name` and `uid` of the server. |
-| `account` | `name`, `state`, `created`, `scopes` (its rights), `rating_cap` (its age limit) and `sign_in`: whether it has a `password`, and the `issuer`, `subject` and `name` of its `single_sign_on`. `views`: whether it says which messages it saw (`true` or `false`). |
+| `account` | `name`, `state`, `created`, `scopes` (its rights), `rating_cap` (its age limit) and `sign_in`: whether it has a `password`, its `two_factor` (since when, and how many recovery codes are left; `null` without one), and the `issuer`, `subject` and `name` of its `single_sign_on`. `views`: whether it says which messages it saw (`true` or `false`). |
 | `devices` | Each paired device: `name`, `created`, `last_used`, `scopes`, `suspended`, `app`, and `traffic`: its last `address` and `agent`, its `first` and `last` request, and its `requests` and bytes `sent`, in all and for each of the last 90 days. |
 | `invitations` | The invitations to pair a device with the account: `created`, `expires`, `scopes`, how many `devices` they are for and how many `used` them. |
 | `api_tokens` | The tokens of the server's API the account made, and those that expired less than 30 days ago: `name`, `rights`, `created`, `expires`, the day it was `last_used` and the `address` that used it. |

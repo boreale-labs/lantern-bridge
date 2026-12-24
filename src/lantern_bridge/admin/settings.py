@@ -14,6 +14,7 @@ import re
 import unicodedata
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date, timedelta
 
 from lantern_bridge import rankings
 from lantern_bridge.api.rights import MEMBER_RIGHTS
@@ -24,6 +25,8 @@ from lantern_bridge.config import (
     MESSAGE_LIMITS,
     RANKING_ACCOUNTS,
     RANKINGS,
+    SECOND_DAYS,
+    SECOND_FOR,
     STATUS_READERS,
     TELEMETRY_SECTIONS,
     About,
@@ -42,6 +45,7 @@ from lantern_bridge.config import (
     parse_mqtt,
     parse_requests,
     parse_telemetry,
+    parse_two_factor,
 )
 
 ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -96,6 +100,13 @@ OUTSIDE = "A token then works from anywhere this server is reached, over HTTPS o
 OLD_TELEMETRY = "What consoles without news for longer said is erased."
 #: The pages whose changes may erase something.
 ERASING = ("access", "messages", "telemetry")
+
+#: Who must use two-factor sign-in, in words.
+SECOND_SAID = {
+    "nobody": "Whoever wants to",
+    "operators": "The operators",
+    "everyone": "The operators and the accounts",
+}
 
 GROUPS: tuple[tuple[str, tuple[Topic, ...]], ...] = (
     (
@@ -387,6 +398,29 @@ GROUPS: tuple[tuple[str, tuple[Topic, ...]], ...] = (
                         "status_page",
                         "At /status, it says which services work and since when, without any address, file, version "
                         "or name. The operators always see it here, with the details.",
+                    ),
+                ),
+            ),
+            Topic(
+                "two-factor",
+                "Two-factor sign-in",
+                "health",
+                "Who must type a code after their password",
+                (
+                    Field(
+                        "second_for",
+                        "Who must use it",
+                        "two_factor.required",
+                        "Anyone can turn it on for themselves. A person who signs in with your single sign-on is not "
+                        "asked: that service checks them.",
+                    ),
+                    Field(
+                        "second_days",
+                        "Days given to set it up",
+                        "two_factor.days",
+                        "Counted from the day you save this. After that, nothing else opens before it is set up.",
+                        0,
+                        SECOND_DAYS,
                     ),
                 ),
             ),
@@ -728,6 +762,20 @@ def _access(config: Config, f: Mapping[str, str]) -> None:
         config.status_page = f["status_page"]
 
 
+def _two_factor(config: Config, f: Mapping[str, str]) -> None:
+    now = config.two_factor
+    required = f.get("second_for", now.required)
+    if required not in SECOND_FOR:
+        required = now.required
+    days = number(f, "second_days", now.days)
+    table = {**now.table(), "required": required, "days": days}
+    if required == "nobody":
+        table.pop("starts", None)
+    elif (required, days) != (now.required, now.days):  # the same form again does not push the day back
+        table["starts"] = (date.today() + timedelta(days=days)).isoformat()
+    config.two_factor = parse_two_factor(table)
+
+
 def _messages(config: Config, f: Mapping[str, str]) -> None:
     config.messages = parse_messages(
         {
@@ -834,6 +882,7 @@ EDITS: dict[str, Callable[[Config, Mapping[str, str]], None]] = {
     "api": _api,
     "feeds": _feeds,
     "access": _access,
+    "two-factor": _two_factor,
     "messages": _messages,
     "requests": _requests,
     "app-backups": _app_backups,
@@ -878,6 +927,7 @@ def states(
         "api": switch(config.api.enabled),
         "feeds": switch(config.feeds.enabled),
         "access": (t("public, without pairing"), "wait") if config.public else (t("paired consoles only"), ""),
+        "two-factor": (t(SECOND_SAID[config.two_factor.required]), ""),
         "operators": (n("{count} operator", "{count} operators", operators), ""),
         "sessions": (n("{count} open", "{count} open", sessions), ""),
         "messages": switch(config.messages.enabled),

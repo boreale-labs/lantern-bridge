@@ -3,6 +3,7 @@
 // ONLY="menu|tabs" runs the tests whose name matches; PORT lets two runs share a machine (each takes the ten that follow).
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { createHmac } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, request } from "node:http";
 import { createRequire } from "node:module";
@@ -77,7 +78,7 @@ const left = async (page) => {
   await page.locator("#toasts").getByText("Message sent.").waitFor();
 };
 
-const topics = ["general", "about", "speed", "atlas", "notifications", "integrations", "api", "webhooks", "webhooks/new", "feeds", "access", "messages", "requests", "app-backups", "telemetry", "rankings", "backup", "transfer"].map((key) => `config/${key}`);
+const topics = ["general", "about", "speed", "atlas", "notifications", "integrations", "api", "webhooks", "webhooks/new", "feeds", "access", "two-factor", "messages", "requests", "app-backups", "telemetry", "rankings", "backup", "transfer"].map((key) => `config/${key}`);
 const since = ["statistics", "statistics/play", "statistics/games"].map((path) => `${path}?since=0100AAAA00000000%3A0`);
 
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
@@ -440,7 +441,7 @@ const save = (page) => page.locator("form[data-dirty] .savebar button");
 
 await test("settings: a box finds a setting on any page, and leads to it", { width: 1280, height: 800 }, async (page) => {
   await page.goto(`${BASE}/config`);
-  assert.equal(await page.locator(".topics li").count(), 19, "a page a topic, the operators and the sessions");
+  assert.equal(await page.locator(".topics li").count(), 20, "a page a topic, the operators and the sessions");
   await page.fill("#q", "webhook");
   await page.waitForFunction(() => document.querySelectorAll("#results .topics li").length === 1);
   await page.locator("#results a").click();
@@ -1710,6 +1711,62 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
       await new Promise((resolve) => { fresh.exitCode !== null ? resolve() : fresh.once("exit", resolve); setTimeout(resolve, 5000).unref(); });
       rmSync(home, { recursive: true, force: true });
     }
+  });
+}
+
+// two-factor sign-in, turned off again at the end: every other test signs in with the password alone
+const code = (secret, ahead) => { // RFC 6238, as an app computes it
+  const bits = [...secret].map((c) => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(c).toString(2).padStart(5, "0")).join("");
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000) + ahead));
+  const hash = createHmac("sha1", Buffer.from(bits.match(/.{8}/g).map((byte) => parseInt(byte, 2)))).update(counter).digest();
+  return String((hash.readUInt32BE(hash[19] & 15) & 0x7fffffff) % 1e6).padStart(6, "0");
+};
+for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
+  await test(`${label}: two-factor sign-in is turned on, asked for, replaced by a recovery code and turned off`, size, async (page) => {
+    page.on("dialog", (dialog) => dialog.accept());
+    await page.goto(`${BASE}/me`);
+    await page.locator("#two-factor").getByRole("button", { name: "Turn on" }).click();
+    await page.getByRole("img", { name: "QR code to add this account to an app" }).waitFor();
+    assert.ok(await noSideScroll(page), "the setup scrolls sideways");
+    const link = new URL(await page.getByRole("link", { name: "Open in an app on this device" }).getAttribute("href"));
+    assert.equal(link.searchParams.get("issuer"), "Browser tests");
+    const secret = link.searchParams.get("secret");
+    const field = page.getByLabel("Type the six digits the app shows:");
+    assert.ok(await field.evaluate((el) => el === document.activeElement), "the code is not where one types");
+    await field.fill(code(secret, 0));
+    await page.keyboard.press("Enter");
+    await page.getByText("Two-factor sign-in is on.").waitFor();
+    const codes = await page.locator(".codes li code").allTextContents();
+    assert.equal(codes.length, 10);
+    assert.ok(await noSideScroll(page), "the recovery codes scroll sideways");
+    const signIn = async () => {
+      await page.context().clearCookies();
+      await page.goto(`${BASE}/login`);
+      await page.fill("input[name=name]", "boss");
+      await page.fill("input[name=password]", PASSWORD);
+      await page.getByRole("button", { name: "Sign in" }).click();
+      await page.waitForURL(`${BASE}/login/code`);
+    };
+    await signIn();
+    assert.ok(await noSideScroll(page), "the code scrolls sideways");
+    await page.getByLabel("Six-digit code").fill(code(secret, 1));
+    await page.keyboard.press("Enter");
+    await page.waitForURL(`${BASE}/`);
+    await signIn();
+    await page.getByText("I do not have my phone").click();
+    await page.getByLabel("Recovery code", { exact: true }).fill(codes[0]);
+    await page.getByRole("button", { name: "Use this code" }).click();
+    await page.waitForURL(`${BASE}/`);
+    await page.getByText("A recovery code opened your account").waitFor();
+    assert.ok(await noSideScroll(page), "what is told scrolls sideways");
+    await page.getByRole("button", { name: "I have read it" }).click();
+    await page.getByText("A recovery code opened your account").waitFor({ state: "detached" });
+    await page.goto(`${BASE}/me`);
+    await page.getByText("9 recovery codes left.").waitFor();
+    await page.locator("#two-factor").getByRole("button", { name: "Turn off" }).click();
+    await page.locator("dialog[open] button").filter({ hasText: "Turn off" }).click();
+    await page.getByText("Two-factor sign-in is off.").waitFor();
   });
 }
 

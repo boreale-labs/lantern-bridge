@@ -13,19 +13,19 @@
 <form method="post" class="stack">
   <div class="field">
     <label for="code">{{ _("Setup code") }}</label>
-    <input id="code" name="code" value="{{ typed.code }}" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="64" placeholder="XXXX-XXXX" required{% if not wrong %} autofocus{% endif %}{{ about("code") }}>
+    <input id="code" name="code" data-1p-ignore value="{{ typed.code }}" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="64" placeholder="XXXX-XXXX" required{% if not wrong %} autofocus{% endif %}{{ about("code") }}>
     <span class="hint" id="h-code">{{ _("The bridge wrote it in its log when it started. To read it:") if container else _("The bridge wrote it where it was started, or in its log, on the line that says “setup code”.") }}</span>
     {% if container %}<span class="command"><code>docker compose logs | grep "setup code"</code> <button type="button" class="link" data-copy-text='docker compose logs | grep "setup code"'>{{ _("Copy") }}</button></span>{% endif %}
     {{ said("code") }}
   </div>
   <div class="field">
-    <label for="name">{{ _("Your name") }}</label>
-    <input id="name" name="name" value="{{ typed.name }}" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="64"{{ about("name") }}>
+    <label for="username">{{ _("Your name") }}</label>
+    <input id="username" name="name" value="{{ typed.name }}" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="64"{{ about("name") }}>
     {{ said("name", _("You sign in with it.")) }}
   </div>
   <div class="field">
-    <label for="password">{{ _("Password") }}</label>
-    <span class="reveal"><input id="password" name="password" type="password" autocomplete="new-password" required minlength="10"{{ about("password") }}><button type="button" class="link" data-reveal>{{ _("Show") }}</button></span>
+    <label for="new-password">{{ _("Password") }}</label>
+    <span class="reveal"><input id="new-password" name="password" type="password" autocomplete="new-password" required minlength="10" passwordrules="minlength: 10; allowed: ascii-printable;"{{ about("password") }}><button type="button" class="link" data-reveal>{{ _("Show") }}</button></span>
     {{ said("password", _("10 characters at least.")) }}
   </div>
   <button>{{ _("Create and continue") }}</button>
