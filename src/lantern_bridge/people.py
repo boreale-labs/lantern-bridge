@@ -18,7 +18,6 @@ from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from lantern.server.accounts import ACCOUNT_NAME, UNSET, AccountError, ordered_scopes, parse_time, utc
-from lantern.server.http import ProblemError
 
 from lantern_bridge.actions import Refused
 from lantern_bridge.game_requests import DECLINED, DONE
@@ -330,17 +329,8 @@ def answer_requests(
 ) -> list[str]:
     """Says that games were added (`done`), or no (`declined`, with a word), to who asked; the requests answered. One
     answered already is left as it is. Each person has one line in the journal, whatever the number of their games."""
-    told: dict[str, None] = {}
-    done: list[str] = []
-    for ident in ids:
-        try:
-            one = lantern.answer_request(ident, verdict, word or None if verdict == DECLINED else None)
-        except ProblemError:  # answered meanwhile, by somebody else or by the game's arrival
-            continue
-        if one is not None:
-            told[one.user] = None
-            done.append(ident)
-    for person in told:
-        detail = "the game was added" if verdict == DONE else "declined"
-        runtime.history.event("request_answered", person, detail, actor=actor)
-    return done
+    done = lantern.answer_requests(ids, verdict, word or None if verdict == DECLINED else None).answered
+    people = list(dict.fromkeys(r.user for r in done))
+    detail = "the game was added" if verdict == DONE else "declined"
+    runtime.history.event_each("request_answered", people, detail, actor=actor)
+    return [r.id for r in done]

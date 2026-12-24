@@ -3167,7 +3167,7 @@
     },
     "/requests/answers": {
       "post": {
-        "summary": "Answers up to 200 requests: the game was added, or no",
+        "summary": "Answers up to 1,000 requests: the game was added, or no",
         "description": "Who asked is told. An answer is final. A game that comes to the library answers its requests by itself.\n\nRight: `requests.write`.",
         "operationId": "answer_requests",
         "requestBody": {
@@ -4062,7 +4062,7 @@
               "maxLength": 64
             },
             "type": "array",
-            "maxItems": 200,
+            "maxItems": 1000,
             "minItems": 1,
             "title": "Requests"
           },

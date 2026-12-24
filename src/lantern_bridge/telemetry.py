@@ -32,9 +32,9 @@ from lantern.homebrew import packages_of
 from lantern.models import Telemetry, TelemetryApp, TelemetryHomebrew, TelemetryPlay
 from lantern.server.sqlite_telemetry import SqliteTelemetry, TelemetrySchemaError
 from lantern.server.telemetry import StoredTelemetry, TelemetryHistory, TelemetryRecords, TelemetrySettings, compact
-from lantern.telemetry import MAIN_USES, SECTIONS, week_of, week_start
+from lantern.telemetry import MAIN_USES, week_of, week_start
 
-from lantern_bridge.config import TelemetryPlan
+from lantern_bridge.config import TELEMETRY_SECTIONS, TelemetryPlan
 from lantern_bridge.library import Projection
 from lantern_bridge.rankings import PLATFORM, given
 
@@ -382,7 +382,7 @@ def _homebrew(document: Telemetry, shelf: Shelf) -> list[Item]:
 def sheet(
     kept: Sequence[tuple[StoredTelemetry, Telemetry]],
     projection: Projection | None,
-    wanted: Sequence[str] = SECTIONS,
+    wanted: Sequence[str] = TELEMETRY_SECTIONS,
     shelf: Shelf | None = None,
 ) -> Sheet:
     """One console from what its apps sent, the last received first. `wanted`: the sections the server asks for.
