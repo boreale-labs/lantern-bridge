@@ -2,7 +2,7 @@
 {% import "_message.html" as show with context %}
 {% import "_list.html" as lists with context %}
 {% import "_filter_words.html" as filters with context %}
-{% macro said(r) %}{% if r.state == "seen" %}{{ r.seen | stamp }}{% elif r.state == "not_yet" %}<span class="dim">{{ _("Not seen yet") }}</span>{% elif r.state == "later" %}<span class="dim">{{ _("Not known: agreed after it was sent") }}</span>{% else %}<span class="dim">{{ _("Does not share their views") }}</span>{% endif %}{% endmacro %}
+{% import "_readers.html" as people with context %}
 {% if going %}<section class="card" id="going" aria-label="{{ _('Still going on') }}"><h2>{{ _("Still going on") }}</h2>
   <p class="muted small">{{ _("Each account whose console comes to match these filters receives the message once, until its last day.") }}</p>
   {% for s in going %}<div class="going"><div>
@@ -63,14 +63,11 @@
     <p class="small muted">{{ _("{n} of {total} answered", n=whole.answered, total=whole.readers | length) }}</p>
     <ul>{% for label, n in whole.asks %}<li><span class="name" dir="auto">{{ label }}</span><progress max="{{ whole.answered or 1 }}" value="{{ n }}" aria-hidden="true"></progress><span class="figure">{{ n }}</span></li>{% endfor %}</ul>
   </div>{% endif %}
-  {% if whole.readers and (views or whole.asks is not none) %}<div class="scroll"><table class="list">
-    <thead><tr><th scope="col">{{ _("Account") }}</th>{% if views %}<th scope="col">{{ _("Seen") }}</th>{% endif %}{% if whole.asks is not none %}<th scope="col">{{ _("Answer") }}</th>{% endif %}</tr></thead>
-    <tbody>{% for r in whole.readers | selectattr("named") %}<tr><td class="lead"><a href="/admin/messages/with/{{ r.user }}">{{ r.user }}</a></td>{% if views %}<td>{{ said(r) }}</td>{% endif %}{% if whole.asks is not none %}<td dir="auto" class="{{ '' if r.answer else 'none' }}" data-label="{{ _('Answer') }}">{{ r.answer or "–" }}</td>{% endif %}</tr>
-    {% endfor %}</tbody>
-  </table></div>{% endif %}
+  {% set named = whole.readers | selectattr("named") | list %}
+  {% if named and (views or whole.asks is not none) %}<div>{{ people.table(named[:few], views, whole.asks is not none) }}
+  {% if named | length > few %}<p><a class="button ghost" href="/admin/messages/sent/{{ whole.message.id }}">{{ _("See every account ({count})", count=named | length | number) }}</a></p>{% endif %}</div>{% endif %}
   </div>
-  {% set hidden = whole.readers | rejectattr("named") | list | length %}
-  {% if hidden %}<p class="muted small">{{ _("Chosen but not named: {count}. Their user did not agree to be seen one by one.", count=hidden) }}</p>{% endif %}
+  {{ people.unnamed(whole.readers | length - named | length) }}
   <p class="dim small">{{ _("Erased with the message, after {days} days.", days=days) }} {% if views %}{{ _("A view is also erased as soon as its person stops sharing them. Seen does not say understood.") }}{% endif %}</p>
 </section>
 {% endif %}
