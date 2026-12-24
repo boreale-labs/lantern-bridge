@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import io
 import logging
+import os
 import re
 import sqlite3
 import stat
@@ -113,7 +114,7 @@ def test_only_the_hash_of_an_address_is_kept_in_a_private_file(tmp_path: Path) -
     app = _app(tmp_path)
     secret = _made(app)[7:-5]
     file = tmp_path / "state" / FILE
-    assert stat.S_IMODE(file.stat().st_mode) == 0o600
+    assert os.name == "nt" or stat.S_IMODE(file.stat().st_mode) == 0o600  # Windows has no such modes
     app.state.accounts.feeds.close()
     assert secret.encode() not in b"".join(p.read_bytes() for p in (tmp_path / "state").glob(FILE + "*"))
 

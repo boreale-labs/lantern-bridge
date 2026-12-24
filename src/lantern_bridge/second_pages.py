@@ -151,6 +151,11 @@ class Side:
         open anything then."""
         return second.must(self.plan(), self.kind) and not self.store.second(who).on and bool(self.store.passkeys(who))
 
+    def only_passkey(self, request: Request, who: Any) -> bool:
+        """Whether a change is confirmed with a passkey and not with the password, which would prove too little."""
+        at = self.site(request)
+        return self.passkey_stands(who) and at is not None and any(one.rp == at.rp for one in self.store.passkeys(who))
+
     def asks_more(self, who: Any, outside: bool = False) -> bool:
         """Whether a sign-in goes on with a second step. `outside`: it came by the single sign-on."""
         return self.store.second(who).on or (not outside and self.passkey_stands(who))
@@ -205,7 +210,7 @@ class Side:
             problem = self.try_code(request, person.who, person.name, fields.get("code", ""))
             if problem is not None:
                 return {}, self.confirm(request, session, held, 400, problem)
-        elif person.password:
+        elif person.password and not self.only_passkey(request, person.who):
             if wait := self.spend(request, person.name):
                 return {}, self.confirm(request, session, held, 429, self.too_many(request, wait))
             if not await self.proves(person.who, fields.get("password", "")):
@@ -236,7 +241,7 @@ class Side:
             action=request.url.path,
             person=person.name,
             by_code=self.store.second(person.who).on,
-            by_password=person.password,
+            by_password=person.password and not self.only_passkey(request, person.who),
             passkey=self.passkey_of(request, person.who, self._confirming(person)) if person.password else None,
             sign_in_again=self.again(),
             back=self.home,

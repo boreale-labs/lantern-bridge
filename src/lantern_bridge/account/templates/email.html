@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Confirm your address") }}{% endblock %}
+{% block head %}{% include "shared/_still.html" %}{% endblock %}{% block notices %}{% endblock %}
+{% block body %}
+<div class="auth">
+<h1>{{ _("Confirm your address") }}</h1>
+<p class="lede">{{ _("One press, and the messages about your account come to this address.") }}</p>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" action="/account/email" class="stack">
+  <label>{{ _("Code of the link") }} <input name="code" value="{{ code }}" maxlength="64" autocomplete="off" spellcheck="false" required data-from-hash></label>
+  <button>{{ _("Confirm this address") }}</button>
+</form>
+</div>
+{% endblock %}

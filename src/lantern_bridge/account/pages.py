@@ -32,7 +32,7 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response, StreamingResponse
 from jinja2 import ChoiceLoader, Environment, PackageLoader, PrefixLoader, select_autoescape
 from lantern import ratings
-from lantern.server.accounts import Device, User, utc
+from lantern.server.accounts import Device, User, typed_code, utc
 from lantern.server.http import ProblemError, ServerRequest
 from lantern.server.library import Account
 from lantern.server.pairing import Limiter, Pending
@@ -41,7 +41,7 @@ from lantern.telemetry import SECTIONS
 from lantern_bridge import composer, console_history, notice_pages, tls
 from lantern_bridge.account import export
 from lantern_bridge.account.diary import Line
-from lantern_bridge.account.store import SESSION_SECONDS, PeopleStore, PersonSession
+from lantern_bridge.account.store import SESSION_SECONDS, PeopleStore, PersonSession, too_short
 from lantern_bridge.accounts import BridgeAccounts
 from lantern_bridge.admin import (
     _HEADERS,
@@ -54,16 +54,20 @@ from lantern_bridge.admin import (
     picture,
     signin,
     tokens,
+    words,
 )
 from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
 from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, counter, flag, marked
 from lantern_bridge.api import BASE as API_BASE
 from lantern_bridge.api.tokens import LIFETIMES, MAX_MEMBER, TokenError, TokensOff
 from lantern_bridge.app_backups import app_names
+from lantern_bridge.config import parse_mailbox
 from lantern_bridge.feeds import routes as feeds
 from lantern_bridge.feeds.store import LIBRARY, Feed, FeedError, FeedsOff
 from lantern_bridge.fleet import KEEP_DAYS
 from lantern_bridge.game_requests import OPEN
+from lantern_bridge.mail import FAILS as MAIL_FAILS
+from lantern_bridge.mail import RESET
 from lantern_bridge.messages import PER_PAGE, Desk, refusal, typed
 from lantern_bridge.notice_events import network, reader_of
 from lantern_bridge.notices import Notices
@@ -81,6 +85,8 @@ log = logging.getLogger("lantern_bridge.account")
 COOKIE = "lb_account"
 _THEME_COOKIE = "lb_theme"
 _OIDC_COOKIE = "lb_account_oidc"
+#: Tells a browser that signed in before from a new one, which the account is told of by e-mail.
+_KNOWN_COOKIE = "lb_account_known"
 #: The code of the device to approve, kept while its person signs in.
 _PAIR_COOKIE = "lb_account_pair"
 _HOME = ("localhost", "127.0.0.1", "::1")
@@ -133,6 +139,9 @@ _DONE = {
     "rankings_stopped": "Stopped: your games leave the rankings at the next count, within a week.",
     "telemetry_stopped": "Stopped, and what this server had of it was erased.",
     "password_changed": "Password changed.",
+    "address_asked": "A message is on its way to this address: open its link to confirm it.",
+    "address_confirmed": "Your address is confirmed.",
+    "address_removed": "Your address is erased.",
     "second_off": "Two-factor sign-in is off.",
     "passkey_added": "Passkey added. Next time, sign in with it.",
     "passkey_renamed": "Passkey renamed.",
@@ -144,10 +153,19 @@ _DONE = {
 }
 
 
+#: What the sign-in page says to who was led there, by the word in its address.
+_LOGIN_NOTES = {
+    "out": "You are signed out.",
+    "changed": "Password changed.",
+    "confirmed": "Your address is confirmed.",
+}
+_NOT_NOW = "The server could not do it now: try again later."
 #: The changes a person confirms with their password or their code when the last check is old (see `Side.checked`).
 _CONFIRMED = re.compile(
     r"/account/(security/(two-factor/(start|codes|off)|passkeys/(start|remove)|tokens)|feeds(/[^/]+/renew)?)"
 )
+#: These ask for the password of now in their own form. The code comes on top of it, or the provider when there is none.
+_ADDRESS = re.compile(r"/account/security/email(/remove)?")
 
 
 @dataclass(slots=True)
@@ -188,9 +206,11 @@ class Space:
         self.attempts = Limiter(10, 300.0)  # passwords and first-access codes, per address
         self.names = Limiter(30, 900.0)  # passwords, per account
         self.codes = Limiter(10, 600.0)  # pairing codes that name no device, per address (spec § 5.2)
+        self.forgotten = Limiter(5, 900.0)  # new passwords asked for, per address
         self.starts = Limiter(20, 300.0)  # single sign-ons begun, per address
         self.making = Limiter(10, 3600.0)  # tokens of the API made, per account: each is a line of the journal
         self.copies = Limiter(6, 3600.0)  # copies of an account's data, per account: each reads all its backups
+        self.mail = self.runtime.mail
         self.hashing = asyncio.Semaphore(2)  # each hash takes 64 MiB: a crowd waits instead of filling the memory
         self.env = Environment(
             loader=ChoiceLoader(
@@ -223,6 +243,11 @@ class Space:
         return (
             self.config.status_page == "everyone" and self.config.account_pages.enabled and self.people.locked is None
         )
+
+    @property
+    def writes(self) -> bool:
+        """Whether the server sends e-mail."""
+        return self.mail is not None and self.mail.on
 
     def key(self, request: Request) -> str:
         return _by(self.admin.client(request))
@@ -440,7 +465,9 @@ def mount(app: FastAPI, space: Space) -> None:
             ("/account/security/two-factor", "/account/security/passkeys", "/account/logout")
         ):
             return None, {}, redirect("/security/two-factor")  # nothing else opens before
-        if request.method == "POST" and _CONFIRMED.fullmatch(path):
+        access = people.access(who[1]) if request.method == "POST" and _ADDRESS.fullmatch(path) else None
+        again = access is not None and (side.asks_more(who[1]) or not access.password)
+        if again or (request.method == "POST" and _CONFIRMED.fullmatch(path)):
             fields, held = await side.checked(request, who, fields)
             if held is not None:
                 return None, {}, held
@@ -490,7 +517,10 @@ def mount(app: FastAPI, space: Space) -> None:
             status=status,
             error=error,
             typed=name[:64],
-            note=admin.tr(request)("You are signed out.") if request.query_params.get("out") else None,
+            note=next(
+                (admin.tr(request)(text) for key, text in _LOGIN_NOTES.items() if key in request.query_params), None
+            ),
+            forgotten=space.writes,
             changing=request.query_params.get("to") == "password",
             pairing=bool(pair_code(request.cookies.get(_PAIR_COOKIE))),
             passkey=side.passkey_sign_in(request),
@@ -526,8 +556,19 @@ def mount(app: FastAPI, space: Space) -> None:
         space.cookie(response, request, COOKIE, people.open(user, source), max_age=SESSION_SECONDS, samesite="strict")
         space.cookie(response, request, _PAIR_COOKIE, None)
         space.cookie(response, request, _OIDC_COOKIE, None)
+        if space.mail is not None:
+            agent = words.browser(request.headers.get("user-agent"))
+            if known := space.mail.signed_in(user, request.cookies.get(_KNOWN_COOKIE), agent):
+                space.cookie(response, request, _KNOWN_COOKIE, known, max_age=400 * 86400, samesite="strict")
         log.info("an account signed in to its own pages")
         return response
+
+    def first_used(user: User, code: str) -> None:
+        """A first-access link just served. An account that had an address learns that its way in changed."""
+        if space.mail is not None:
+            if space.mail.mailbox(user) is not None:
+                space.mail.tell_account(user, "password")
+            space.mail.first_used(user, typed_code(code))
 
     @router.get("/login")
     async def login_form(request: Request) -> Response:
@@ -579,6 +620,12 @@ def mount(app: FastAPI, space: Space) -> None:
             outside=session.source == "sso",
         )
 
+    def way_in_changed(user: User, what: str) -> None:
+        """On their devices, and at the address they confirmed."""
+        admin.events.way_in(reader_of(user), what)
+        if space.mail is not None:
+            space.mail.tell_account(user, what)
+
     def step_cookie(response: Response, request: Request, name: str, value: str | None) -> None:
         if value is None:
             response.delete_cookie(name, path="/account/login")
@@ -624,7 +671,7 @@ def mount(app: FastAPI, space: Space) -> None:
         miss=lambda request, name: None,  # counted before the check
         tr=admin.tr,
         event=space.runtime.history.event,
-        changed=lambda user, what: admin.events.way_in(reader_of(user), what),
+        changed=way_in_changed,
         again=lambda: "/account/login/oidc" if space.oidc is not None else None,
         site=admin.site,
         local=lambda: True,
@@ -705,6 +752,8 @@ def mount(app: FastAPI, space: Space) -> None:
         user = accounts.user(found[0])
         if user is None or user.created != found[1]:
             return login_page(request, 403, t("This account is no longer there."))
+        if linking is not None:
+            first_used(user, linking.code)
         return sign_in(request, user, "sso", welcome=linking is not None)
 
     # -- the first access -----------------------------------------------------------------
@@ -752,7 +801,96 @@ def mount(app: FastAPI, space: Space) -> None:
         problem = await space.hashed(lambda: people.use_link(code, password=password))
         if problem is not None:
             return first_page(request, 400, t(problem), code)
+        first_used(user, code)
         return sign_in(request, user, "password", welcome=True)
+
+    # -- what comes by e-mail: a new password, and an address to confirm ----------------------
+
+    @router.get("/forgot")
+    async def forgot_form(request: Request) -> Response:
+        if (refused := unsafe(request)) is not None:
+            return refused
+        if not space.writes:
+            raise HTTPException(404)
+        return space.page(request, "forgot.html", sent="sent" in request.query_params)
+
+    @router.post("/forgot")
+    async def forgot_post(request: Request) -> Response:
+        """Answers the same at once whatever was typed: whether an account exists is not said here, nor shown by the
+        time it takes."""
+        if (refused := unsafe(request)) is not None:
+            return refused
+        if not space.writes or space.mail is None:
+            raise HTTPException(404)
+        if not admin.own_form(request):
+            return old_form(request)
+        said = (await admin.form(request)).get("who", "").strip()[:254]
+        if wait := space.forgotten.hit(space.key(request)):
+            return space.page(request, "forgot.html", status=429, sent=False, error=too_many(request, wait))
+        if said:
+            space.mail.ask_reset(said)
+        return redirect("/forgot?sent=1")
+
+    def reset_page(request: Request, status: int = 200, error: str | None = None, code: str = "") -> Response:
+        return space.page(request, "reset.html", status=status, error=error, code=code, minutes=round(RESET / 60))
+
+    @router.get("/reset")
+    async def reset_form(request: Request) -> Response:
+        """As for a first access, the code is after the `#` of the link."""
+        return unsafe(request) or reset_page(request)
+
+    @router.post("/reset")
+    async def reset_post(request: Request) -> Response:
+        """Sets the password and nothing more: the person signs in afterwards, with all that asks for."""
+        if (refused := unsafe(request)) is not None:
+            return refused
+        if not admin.own_form(request):
+            return old_form(request)
+        fields, t = await admin.form(request), admin.tr(request)
+        code, new = fields.get("code", "")[:128], fields.get("password", "")
+        if wait := space.attempts.hit(space.key(request)):
+            return reset_page(request, 429, too_many(request, wait))
+        over = t("This link has expired or was already used. Ask for a new one.")
+        try:
+            if space.mail is None or space.mail.reset_opens(code) is None:
+                return reset_page(request, 400, over)
+            if new != fields.get("again", ""):
+                return reset_page(request, 400, t("The two new passwords differ."), code)
+            if (short := too_short(new)) is not None:
+                return reset_page(request, 400, t(short), code)
+            user = space.mail.use_reset(code)
+        except MAIL_FAILS:
+            return reset_page(request, 503, t(_NOT_NOW), code)
+        if user is None or await space.hashed(lambda: people.set_password(user, new, None)) is not None:
+            return reset_page(request, 400, over)
+        space.mail.tell_account(user, "password")
+        log.info("an account chose a new password by its e-mail address")
+        return redirect("/login?changed=1")
+
+    @router.get("/email")
+    async def email_form(request: Request) -> Response:
+        """Where the link that confirms an address leads. Opening it does nothing: a mail server may look at links."""
+        return unsafe(request) or space.page(request, "email.html", code="")
+
+    @router.post("/email")
+    async def email_post(request: Request) -> Response:
+        if (refused := unsafe(request)) is not None:
+            return refused
+        if not admin.own_form(request):
+            return old_form(request)
+        code, t = (await admin.form(request)).get("code", "")[:128], admin.tr(request)
+        if wait := space.attempts.hit(space.key(request)):
+            return space.page(request, "email.html", status=429, error=too_many(request, wait), code=code)
+        try:
+            user = space.mail.confirm(code) if space.mail is not None else None
+        except MAIL_FAILS:
+            return space.page(request, "email.html", status=503, error=t(_NOT_NOW), code=code)
+        if user is None:
+            over = t("This link has expired or was already used. Ask for a new one.")
+            return space.page(request, "email.html", status=400, error=over, code="")
+        who = space.signed(request)
+        same = who is not None and who[1].name == user.name
+        return redirect("/security?m=address_confirmed" if same else "/login?confirmed=1")
 
     # -- the account ------------------------------------------------------------------------
 
@@ -1264,6 +1402,8 @@ def mount(app: FastAPI, space: Space) -> None:
             access=people.access(who[1]),
             others=people.others(request.cookies.get(COOKIE)),
             **passkey_card(side, request, who),
+            mailbox=space.mail.mailbox(who[1]) if space.mail is not None else None,
+            writes=space.writes,
             error=error,
             api=own_tokens(request, who[1]),
             words=tokens,
@@ -1350,7 +1490,54 @@ def mount(app: FastAPI, space: Space) -> None:
         if problem is not None:
             return security_page(request, who, 400, t(problem))
         log.info("an account changed the password of its own pages")
+        if space.mail is not None:
+            space.mail.tell_account(user, "password")
         return redirect("/security?m=password_changed")
+
+    async def owner(request: Request, fields: dict[str, str], user: User) -> tuple[int, str] | None:
+        """Whoever changes the address could then ask for a new password: the one of now is needed, if there is one.
+        The status and the text of the refusal, or None."""
+        if not people.access(user).password:
+            return None
+        if wait := space.attempts.hit(space.key(request)) or space.names.hit(user.name):
+            return 429, too_many(request, wait)
+        if not await space.hashed(lambda: people.check(user, fields.get("current", ""))):
+            return 400, admin.tr(request)("The current password is not right.")
+        return None
+
+    @router.post("/security/email")
+    async def address(request: Request) -> Response:
+        who, fields, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        t = admin.tr(request)
+        if space.mail is None or not space.writes:
+            raise HTTPException(404)
+        found = parse_mailbox(fields.get("address", ""))
+        if found is None:
+            return security_page(request, who, 400, t("This is not an e-mail address."))
+        if (wrong := await owner(request, fields, who[1])) is not None:
+            return security_page(request, who, *wrong)
+        try:
+            if not space.mail.ask_check(who[1], found, admin.lang(request)):
+                return security_page(request, who, 429, t("Too many messages were asked for: try again in an hour."))
+        except MAIL_FAILS:
+            return security_page(request, who, 503, t(_NOT_NOW))
+        return redirect("/security?m=address_asked")
+
+    @router.post("/security/email/remove")
+    async def address_remove(request: Request) -> Response:
+        who, fields, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        if (wrong := await owner(request, fields, who[1])) is not None:
+            return security_page(request, who, *wrong)
+        try:
+            if space.mail is not None:
+                space.mail.remove(who[1])
+        except MAIL_FAILS:
+            return security_page(request, who, 503, admin.tr(request)(_NOT_NOW))
+        return redirect("/security?m=address_removed")
 
     @router.post("/security/others")
     async def end_others(request: Request) -> Response:

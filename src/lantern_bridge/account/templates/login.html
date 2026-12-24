@@ -16,6 +16,7 @@
 </form>
 {% if passkey %}{{ keys.use(passkey, "/account/login/passkey" ~ ("?to=password" if changing else ""), _("Sign in with a passkey"), renew="/account/login/passkey") }}{% endif %}
 <p class="note">{{ _("Did your browser warn you about this address? Then do not type a password: ask the person who runs the server for an invitation code, or to approve your device.") }}</p>
+{% if forgotten %}<p><a href="/account/forgot">{{ _("Forgotten password?") }}</a></p>{% endif %}
 <p class="dim small">{{ _("No password yet, or forgotten? The person who runs the server can give you a link.") }}</p>
 </div>
 {% endblock %}

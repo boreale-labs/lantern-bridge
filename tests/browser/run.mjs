@@ -78,7 +78,7 @@ const left = async (page) => {
   await page.locator("#toasts").getByText("Message sent.").waitFor();
 };
 
-const topics = ["general", "about", "speed", "atlas", "notifications", "integrations", "api", "webhooks", "webhooks/new", "feeds", "access", "two-factor", "messages", "requests", "app-backups", "telemetry", "rankings", "backup", "transfer"].map((key) => `config/${key}`);
+const topics = ["general", "about", "speed", "atlas", "notifications", "mail", "integrations", "api", "webhooks", "webhooks/new", "feeds", "access", "two-factor", "messages", "requests", "app-backups", "telemetry", "rankings", "backup", "transfer"].map((key) => `config/${key}`);
 const since = ["statistics", "statistics/play", "statistics/games"].map((path) => `${path}?since=0100AAAA00000000%3A0`);
 
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
@@ -439,9 +439,35 @@ await test("light theme: the text of every page has an AA contrast", { width: 12
 
 const save = (page) => page.locator("form[data-dirty] .savebar button");
 
+// before the tests of the settings, each a line of the journal: its page holds 30, and a full one counts no new line
+await test("the journal follows the server: a new line slides in by itself", { width: 1200, height: 800 }, async (page) => {
+  await page.goto(`${BASE}/activity`);
+  await page.waitForFunction(() => document.querySelector("#live").dataset.html !== undefined, null, { timeout: 4000 });
+  const before = await page.locator(".timeline .ev").count();
+  const other = await page.context().newPage();
+  await other.goto(`${BASE}/config/notifications`);
+  await other.fill("input[name=notify]", `https://example.org/hook-${Date.now()}`);
+  await save(other).click();
+  await landed(other, /notifications\?m=/);
+  await page.waitForFunction((n) => document.querySelectorAll(".timeline .ev").length > n, before, { timeout: 8000 });
+  assert.ok((await page.locator(".timeline .ev").first().innerText()).includes("Settings saved"));
+  // a line opened to read its files stays open when another one comes
+  const files = page.locator(".timeline details summary").first();
+  await files.click();
+  await page.evaluate(() => document.activeElement.blur());
+  const lines = await page.locator(".timeline .ev").count();
+  await other.goto(`${BASE}/config/notifications`);
+  await other.fill("input[name=notify]", `https://example.org/again-${Date.now()}`);
+  await save(other).click();
+  await landed(other, /notifications\?m=/);
+  await page.waitForFunction((n) => document.querySelectorAll(".timeline .ev").length > n, lines, { timeout: 8000 });
+  assert.ok(await page.locator(".timeline details[open] li").first().isVisible(), "the files are still read");
+  await other.close();
+});
+
 await test("settings: a box finds a setting on any page, and leads to it", { width: 1280, height: 800 }, async (page) => {
   await page.goto(`${BASE}/config`);
-  assert.equal(await page.locator(".topics li").count(), 20, "a page a topic, the operators and the sessions");
+  assert.equal(await page.locator(".topics li").count(), 21, "a page a topic, the operators and the sessions");
   await page.fill("#q", "webhook");
   await page.waitForFunction(() => document.querySelectorAll("#results .topics li").length === 1);
   await page.locator("#results a").click();
@@ -739,31 +765,6 @@ await test("the library: j and k walk the shelf, Space looks at a title, the arr
   assert.equal(await page.inputValue("#q"), "j");
 });
 
-await test("the journal follows the server: a new line slides in by itself", { width: 1200, height: 800 }, async (page) => {
-  await page.goto(`${BASE}/activity`);
-  await page.waitForFunction(() => document.querySelector("#live").dataset.html !== undefined, null, { timeout: 4000 });
-  const before = await page.locator(".timeline .ev").count();
-  const other = await page.context().newPage();
-  await other.goto(`${BASE}/config/notifications`);
-  await other.fill("input[name=notify]", `https://example.org/hook-${Date.now()}`);
-  await save(other).click();
-  await landed(other, /notifications\?m=/);
-  await page.waitForFunction((n) => document.querySelectorAll(".timeline .ev").length > n, before, { timeout: 8000 });
-  assert.ok((await page.locator(".timeline .ev").first().innerText()).includes("Settings saved"));
-  // a line opened to read its files stays open when another one comes
-  const files = page.locator(".timeline details summary").first();
-  await files.click();
-  await page.evaluate(() => document.activeElement.blur());
-  const lines = await page.locator(".timeline .ev").count();
-  await other.goto(`${BASE}/config/notifications`);
-  await other.fill("input[name=notify]", `https://example.org/again-${Date.now()}`);
-  await save(other).click();
-  await landed(other, /notifications\?m=/);
-  await page.waitForFunction((n) => document.querySelectorAll(".timeline .ev").length > n, lines, { timeout: 8000 });
-  assert.ok(await page.locator(".timeline details[open] li").first().isVisible(), "the files are still read");
-  await other.close();
-});
-
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
   await test(`${label}: activity: a line when nothing goes on, the six families whole, a search in place`, size, async (page) => {
     await page.goto(`${BASE}/activity`);
@@ -1018,6 +1019,27 @@ await test("a conversion that fails lights a dot in the menu, readable in both t
     assert.ok(ratio >= 4.5, `the dot is readable in the ${theme} theme (${ratio.toFixed(2)})`);
   }
 });
+
+for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
+  await test(`${label}: a forgotten password is asked for by e-mail, and its link asks for a new one`, size, async (page) => {
+    const origin = new URL(BASE).origin, code = "abcd-efgh-ijkl0123456789";
+    await page.context().clearCookies();
+    await page.goto(`${origin}/account/login`);
+    await page.getByRole("link", { name: "Forgotten password?" }).click();
+    await page.waitForURL(/\/account\/forgot$/);
+    assert.ok(await noSideScroll(page), "the page scrolls sideways");
+    await page.getByLabel("Account or address").fill("nobody here");
+    await page.keyboard.press("Enter");
+    await page.getByRole("status").getByText("If this account has a confirmed address").waitFor();
+    for (const [path, button] of [["reset", "Save"], ["email", "Confirm this address"]]) {
+      await page.goto(`${origin}/account/${path}#${code}`);
+      assert.equal(await page.inputValue("input[name=code]"), code, `the code of the link is in the form of ${path}`);
+      assert.ok(!page.url().includes(code), "and no longer in the address");
+      assert.ok(await page.getByRole("button", { name: button }).isVisible(), `${path} has its button`);
+      assert.ok(await noSideScroll(page), `${path} scrolls sideways`);
+    }
+  });
+}
 
 // Last: once somebody can sign in to their account, a device's QR code offers it first.
 for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "noah"], ["phone", { width: 390, height: 800 }, "mia"]]) {

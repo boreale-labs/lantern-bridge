@@ -27,6 +27,7 @@ from lantern_bridge.notices import APP
 from lantern_bridge.passkeys import Site, site
 from test_account_pages import HERE, WORD, _back, _bridge, _browser, _link, _operator, _post, _signed, _sso
 from test_admin import PASSWORD, _csrf
+from test_mail_pages import _confirmed, _leave, _on
 from test_two_factor import Clock, _code, _events, _step, _turn_on, clock  # noqa: F401 (a fixture)
 
 ADMIN = "https://bridge.lan"
@@ -362,6 +363,22 @@ def test_where_a_second_factor_is_compulsory_a_passkey_is_one(tmp_path: Path, cl
     assert _post(lea, f"{SECURITY}/remove", "/account/security", passkey=ident).status_code == 303
 
 
+def test_where_a_passkey_stands_for_it_the_password_confirms_nothing(tmp_path: Path, clock: Clock) -> None:  # noqa: F811
+    app = _bridge(tmp_path, two_factor=TwoFactor("everyone", 0, date.today()))
+    lea, manager = _signed(app), Manager()
+    started = _post(lea, f"{SECURITY}/start", "/account/security/two-factor")
+    page = lea.get(started.headers["location"]).text
+    lea.post(SECURITY, data={"csrf": _csrf(page), "credential": manager.create(_asked(page), HERE)})
+    clock.ahead += second.FRESH_SECONDS
+    asked = _post(lea, f"{SECURITY}/start", "/account/security")
+    assert "Confirm with a passkey" in asked.text and "current-password" not in asked.text
+    form = {"csrf": _csrf(asked.text), "held": re.findall(r'name="held" value="([^"]+)"', asked.text)[0]}
+    refused = lea.post(f"{SECURITY}/start", data={**form, "password": WORD})
+    assert refused.status_code == 200 and "Confirm with a passkey" in refused.text
+    done = lea.post(f"{SECURITY}/start", data={**form, "credential": manager.get(_asked(refused.text), HERE)})
+    assert done.headers["location"] == SECURITY
+
+
 def test_a_compulsory_passkey_of_another_name_says_where_it_serves(tmp_path: Path) -> None:
     app = _bridge(tmp_path, two_factor=TwoFactor("everyone", 0, date.today()))
     lea = _signed(app)
@@ -430,6 +447,17 @@ def test_the_command_line_brings_the_last_owner_back(tmp_path: Path, capsys: pyt
     assert not AdminStore(state / "admin.json").passkeys("boss")
     store = PeopleStore(state / "people.json")
     assert store.reset(app.state.accounts.user("lea"), "") == (False, 1)
+
+
+def test_a_passkey_added_and_removed_is_told_by_e_mail(tmp_path: Path) -> None:
+    app, box = _on(tmp_path)
+    lea = _signed(app)
+    _confirmed(app, box, lea)
+    _add(lea, SECURITY, Manager())
+    assert ["passkey was added" in mail.subject for mail in _leave(app, box)] == [True]
+    ident = re.findall(r'name="passkey" value="([^"]+)"', lea.get("/account/security").text)[0]
+    _post(lea, f"{SECURITY}/remove", "/account/security", passkey=ident)
+    assert ["passkey was removed" in mail.subject for mail in _leave(app, box)] == [True]
 
 
 # -- the rest ---------------------------------------------------------------------------------------------------------

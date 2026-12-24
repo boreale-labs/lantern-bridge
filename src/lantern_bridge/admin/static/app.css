@@ -1040,6 +1040,7 @@ input[role=switch]::before{content:"";position:absolute;top:50%;left:.25rem;widt
 input[role=switch]:checked{border-color:var(--aurora);background:var(--aurora)}input[role=switch]:checked::before{left:calc(100% - 1.25rem);background:var(--abyss)}
 :root[data-theme="light"] input[role=switch]:checked{background:var(--aurora)}:root[data-theme="light"] input[role=switch]:checked::before{background:#fff}
 input[role=switch]:disabled,.setting :disabled{cursor:not-allowed;opacity:.65}
+.by-way:has(#f-mail_way option[value=resend]:checked) .only-smtp:not(:has([aria-invalid])),.by-way:has(#f-mail_way option[value=smtp]:checked) .only-resend:not(:has([aria-invalid])){display:none}
 .good.undo{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem 1rem;padding-block:.45rem}.good.undo>*{margin:0}
 .card.aside{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6rem 1rem}.card.aside p{flex:1 1 16rem;margin:0;color:var(--mist)}
 .people{list-style:none;margin:0 0 1.5rem;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}

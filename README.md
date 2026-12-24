@@ -55,6 +55,7 @@ The files of a source are not modified, unless a folder is opened to changes (`w
 - **People's pages** at `/account`: their devices, activity and messages, and a status page that says which services work. RSS feeds, if you turn them on.
 - **Messages** to and from the people who use the server, with buttons and answers.
 - **Statistics and rankings**, only from the consoles whose user agreed.
+- **E-mail**, off until you set it: invitations, forgotten passwords and what changes on an account, through Resend or any SMTP server ([how](docs/mail.md)).
 - **Integrations**: MQTT, [webhooks](docs/webhooks.md) for Home Assistant, n8n or a script, ntfy, Web Push (operators and accounts, on phones and computers), metadata from [Atlas](https://github.com/boreale-labs/Atlas).
 - **Backups** of the settings on a schedule, and storage for the encrypted backups of client apps.
 - **Discovery** on the LAN: Lantern's datagram (UDP 47115) and DNS-SD.
@@ -113,6 +114,7 @@ The conformance suite of the specification runs in CI against the bridge, over f
 
 - [Sources](docs/sources.md): each kind of source, and how a file is identified.
 - [Administration pages](docs/administration.md): what each does, and its settings in `config.toml`.
+- [E-mail](docs/mail.md): setting it up, what is sent, and what is kept.
 - [API](docs/api.md): for scripts and other tools, off by default.
 - [RSS feeds](docs/feeds.md): new games and answers to requests, in a feed reader.
 - [In a container](docs/container.md): images, compose file, pairing from the command line.
