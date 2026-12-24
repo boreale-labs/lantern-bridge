@@ -19,6 +19,7 @@ from urllib.parse import urlencode
 from lantern.server.accounts import parse_time, utc
 
 from lantern_bridge import health
+from lantern_bridge.admin import hooks
 from lantern_bridge.admin.outgoing import headline
 from lantern_bridge.admin.tokens import SOON
 from lantern_bridge.api.tokens import TokensOff
@@ -126,6 +127,8 @@ def _checks(runtime: Runtime) -> list[Item]:
         elif kind == "mqtt":
             text = "The broker does not answer, or refuses the bridge"
             items.append(Item(level, text, detail="MQTT", href="/admin/config/integrations", link="Settings"))
+        elif kind == "alerts" and detail == health.HOOK_OFF:
+            continue  # `_hooks` says which
         elif kind == "alerts":
             text = "The last alert did not leave"
             items.append(Item(level, text, detail=detail, href="/admin/config/notifications", link="Settings"))
@@ -236,6 +239,16 @@ def _missed(runtime: Runtime) -> list[Item]:
     return items
 
 
+def _hooks(runtime: Runtime) -> list[Item]:
+    """The webhooks that wait for somebody: turned off by the bridge, or whose name leads to a machine of the house that
+    nobody allowed."""
+    items: list[Item] = []
+    for one, said in hooks.stuck(runtime):
+        text = "The webhook {name} was turned off" if one.off_because else "The webhook {name} cannot be called"
+        items.append(Item(WAIT, text, {"name": one.name}, note=said.text, href=f"{hooks.PATH}/{one.id}", link="Decide"))
+    return items
+
+
 def _tokens(runtime: Runtime) -> list[Item]:
     """The tokens of the bridge that end soon: whatever uses one stops that day, without a word."""
     try:
@@ -274,6 +287,7 @@ def collect(runtime: Runtime, pairings: Sequence[Pending], restart: bool, paired
         items.append(Item(INFO, text, href="/admin/start", link="Setup guide", icon="consoles"))
     items += _checks(runtime)
     items += _missed(runtime)
+    items += _hooks(runtime)
     items += _tokens(runtime)
     if restart:
         text = "The settings file changed but was not applied: the bridge keeps running with the settings it has."

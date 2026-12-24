@@ -1,0 +1,8 @@
+{# The webhooks, one line each (_webhooks.html), which follow the server. Their form and their own page are apart. #}
+{% extends "settings_base.html" %}
+{% block action %}{% if usable %}<a class="button" href="{{ path }}/new">{{ icon("plus", 18) }}{{ _("Add a webhook") }}</a>{% endif %}{% endblock %}
+{% block pane %}
+<p class="lede">{{ _("When something happens here, the bridge can call Home Assistant, n8n or a script of yours. Each one gets only the events you choose.") }}</p>
+{% if usable %}<div id="live" data-live="{{ path }}?fragment=1">{% include "_webhooks.html" %}</div>
+{% include "_webhook_help.html" %}{% endif %}
+{% endblock %}

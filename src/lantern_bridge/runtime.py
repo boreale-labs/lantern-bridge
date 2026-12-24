@@ -63,7 +63,6 @@ from lantern_bridge.split import classify, is_head, parts_of, stat_of
 from lantern_bridge.traffic import Traffic
 from lantern_bridge.updates import Updates
 from lantern_bridge.upstream import AeroSaves, BridgeLibrary, Cheats, Ledger, Logins
-from lantern_bridge.webhook import Webhook
 from lantern_bridge.webhooks import Webhooks
 
 log = logging.getLogger("lantern_bridge.runtime")
@@ -185,7 +184,6 @@ class Runtime:
         self._updates_thread: threading.Thread | None = None
         self._backup_thread: threading.Thread | None = None
         self.announcer: Announcer | None = None  # set by the server builder, which owns the Lantern app
-        self.webhook = Webhook(config.webhook, config.uid, config.name) if config.webhook else None
         self._shop_scanned: dict[str, float] = {}
         self._shop_delay: dict[
             str, float
@@ -380,8 +378,6 @@ class Runtime:
         ):
             for path in paths:
                 self.stats.changes.appendleft((now, source, kind, path.rsplit("#", 1)[-1]))
-        if self.webhook is not None:
-            self.webhook.note(source, result)
         if self.webhooks is not None:
             self.webhooks.scanned(self, source, result)
         if result.added or result.changed or result.removed:
@@ -1064,8 +1060,6 @@ class Runtime:
             self.publisher.stop()
         if self.postman is not None:
             self.postman.stop()
-        if self.webhook is not None:
-            self.webhook.close()
         if self.notifier is not None:
             self.notifier.close()
         if self.updates is not None:
