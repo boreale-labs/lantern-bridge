@@ -1276,7 +1276,8 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     await larger.click();
     await page.locator("dialog.larger[open]").waitFor();
     await press("Escape");
-    assert.ok(await larger.evaluate((el) => el === document.activeElement));
+    // the event that gives it back comes after the window is closed, not with it
+    await page.waitForFunction((el) => el === document.activeElement, await larger.elementHandle());
     // to one person: the button names them, nothing more is asked
     await page.check("[name=to][value=one]");
     await page.selectOption("[name=user]", "noah");
