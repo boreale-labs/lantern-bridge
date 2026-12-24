@@ -13,6 +13,7 @@
   <p class="dim small">{{ _("Never write a password or a pairing code here: nobody needs to ask you for one.") }}</p>
   <button>{{ _("Send") }}</button>
 </form>
+{% if page["items"] | selectattr("from", "equalto", "account") | list and silent("message") %}<p class="muted">{{ _("Do you want to be told when an answer comes?") }} <a href="/account/notifications">{{ _("Choose how") }}</a></p>{% endif %}
 <h2 class="unseen">{{ _("Conversation") }}</h2>
 <ol class="talk"{% if shares %} data-views="{{ session.csrf }}"{% endif %}>{% for m in page["items"] %}
   <li{% if m.id in telling %} data-seen="{{ m.id }}"{% endif %} class="{{ 'mine' if m.from == 'account' else 'theirs' }}{% if m.level == 'important' %} important{% endif %}">

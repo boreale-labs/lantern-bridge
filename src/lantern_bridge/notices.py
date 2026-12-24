@@ -1,0 +1,783 @@
+# SPDX-FileCopyrightText: 2026 JigSawFr
+# SPDX-License-Identifier: MIT
+"""What the bridge tells people: which subjects each one chose, where they go, and what was told.
+
+A person (`Reader`) is the holder of an account or an operator. For each subject they choose where it goes: a list on
+the bridge (`APP`), and the channels that registered (push, e-mail...). Everything is off until they turn it on. What
+goes to a channel is also in the list, so that a notification that was swiped away can still be read.
+
+`tell()` writes a line down and returns: a thread sends it. What happens again within `GATHER` seconds is one line
+with a count, what falls in a person's quiet hours waits for their end, and several subjects that then leave together
+are one notification.
+
+A channel gets a `Notice` with little in it. What a locked screen may show is `words()`: a sentence that names nobody
+and no game; the names are only in the list.
+
+`notices.sqlite3` (0600, `schema` 1 as its `user_version`, in no backup) holds the choices, the quiet hours and the
+lines of the last `KEEP_DAYS` days. A file of a newer schema is left alone and nobody is told anything.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import json
+import logging
+import os
+import re
+import sqlite3
+import threading
+import time
+from collections.abc import Callable, Iterator, Mapping
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Protocol
+from zoneinfo import ZoneInfo
+
+log = logging.getLogger("lantern_bridge.notices")
+
+FILE = "notices.sqlite3"
+SCHEMA = 1
+KEEP_DAYS = 30
+MAX_LINES = 200  # kept for one person
+GATHER = 60.0
+GATHER_URGENT = 5.0
+#: Seconds a browser that did not come back is still known, and an operator a provider vouched for still told.
+KNOWN = 90 * 86400.0
+VOUCHED = 30 * 86400.0
+_TIDY = 3600.0
+
+ACCOUNT, OPERATOR = "account", "operator"
+#: The list on the bridge, which is no channel: it is always there.
+APP = "app"
+#: What a channel is given when several subjects leave together.
+SEVERAL = "several"
+
+
+@dataclass(frozen=True, slots=True)
+class Reader:
+    """Who is told. `created` tells an account from another one made later under the same name; for an operator a
+    provider vouches for, it is where they come from (`proxy`, `oidc`)."""
+
+    kind: str
+    name: str
+    created: str
+
+
+@dataclass(frozen=True, slots=True)
+class Subject:
+    key: str
+    kind: str  # ACCOUNT or OPERATOR
+    label: str  # as the page of the choices names it
+    one: str  # as a notification says it, once
+    many: str  # and several times
+    page: str  # where it leads
+    urgent: bool = False
+    first: bool = False  # chosen for whoever turns their first device on, who sees it and can change it
+    channels: tuple[str, ...] | None = None  # the only ones that may carry it; None: all of them, and the list
+
+
+SUBJECTS: tuple[Subject, ...] = (
+    Subject(
+        "message",
+        ACCOUNT,
+        "Messages from this server",
+        "You have a message.",
+        "You have {count} messages.",
+        "/account/messages",
+        first=True,
+    ),
+    Subject(
+        "request_answered",
+        ACCOUNT,
+        "Answers to your game requests",
+        "A game request was answered.",
+        "{count} game requests were answered.",
+        "/account/requests",
+        first=True,
+    ),
+    Subject(
+        "games",
+        ACCOUNT,
+        "New games in the library",
+        "A new game is in the library.",
+        "{count} new games are in the library.",
+        "/account/notifications",
+    ),
+    Subject(
+        "security",
+        ACCOUNT,
+        "A new device or a new browser on your account",
+        "Something new uses your account.",
+        "{count} new things use your account.",
+        "/account/notifications",
+        urgent=True,
+        first=True,
+    ),
+    Subject(
+        "source_down",
+        OPERATOR,
+        "A source stops answering",
+        "A source does not answer.",
+        "Sources stopped answering {count} times.",
+        "/admin/sources",
+        urgent=True,
+        first=True,
+    ),
+    Subject(
+        "source_up",
+        OPERATOR,
+        "A source is back",
+        "A source is back.",
+        "Sources came back {count} times.",
+        "/admin/sources",
+    ),
+    Subject(
+        "disk_full",
+        OPERATOR,
+        "The disk is nearly full",
+        "The disk is nearly full.",
+        "The disk is nearly full.",
+        "/admin/status",
+        urgent=True,
+        first=True,
+    ),
+    Subject(
+        "backup_failed",
+        OPERATOR,
+        "A backup fails",
+        "A backup failed.",
+        "{count} backups failed.",
+        "/admin/config/backup",
+        urgent=True,
+        first=True,
+    ),
+    Subject(
+        "index_corrupt",
+        OPERATOR,
+        "The index is damaged",
+        "The index is damaged.",
+        "The index is damaged.",
+        "/admin/status",
+        urgent=True,
+        first=True,
+    ),
+    Subject(
+        "signin_blocked",
+        OPERATOR,
+        "Sign-ins blocked after too many wrong passwords",
+        "Sign-ins were blocked.",
+        "Sign-ins were blocked {count} times.",
+        "/admin/activity",
+        urgent=True,
+    ),
+    Subject(
+        "security",
+        OPERATOR,
+        "A new browser signs in to your operator account",
+        "Something new uses your account.",
+        "{count} new things use your account.",
+        "/admin/notifications",
+        urgent=True,
+        first=True,
+    ),
+    Subject(
+        "pairing",
+        OPERATOR,
+        "A device waits to pair",
+        "A device is waiting to pair.",
+        "{count} devices are waiting to pair.",
+        "/admin/pairings",
+        urgent=True,
+    ),
+    Subject(
+        "requested",
+        OPERATOR,
+        "Game requests",
+        "Somebody asked for a game.",
+        "{count} games were asked for.",
+        "/admin/requests",
+        first=True,
+    ),
+    Subject(
+        "message",
+        OPERATOR,
+        "Messages from people",
+        "A person wrote to you.",
+        "People wrote to you {count} times.",
+        "/admin/messages",
+        first=True,
+    ),
+    Subject(
+        "message_answered",
+        OPERATOR,
+        "Answers to your messages",
+        "A message was answered.",
+        "{count} messages were answered.",
+        "/admin/messages/sent",
+    ),
+    Subject(
+        "message_missed",
+        OPERATOR,
+        "A planned message that did not leave",
+        "A message did not leave.",
+        "{count} messages did not leave.",
+        "/admin/messages/outbox",
+        first=True,
+    ),
+    Subject(
+        "converted",
+        OPERATOR,
+        "Conversions that end",
+        "A conversion ended.",
+        "{count} conversions ended.",
+        "/admin/tasks",
+    ),
+    Subject(
+        "update",
+        OPERATOR,
+        "A newer version of the bridge",
+        "A newer version of the bridge is out.",
+        "A newer version of the bridge is out.",
+        "/admin/status",
+    ),
+)
+_SEVERAL = ("There is something new.", "{count} things are new.")
+#: Where each kind of person reads their list.
+HOME = {ACCOUNT: "/account/notifications", OPERATOR: "/admin/notifications"}
+
+
+def subject(kind: str, key: str) -> Subject | None:
+    return next((s for s in SUBJECTS if s.kind == kind and s.key == key), None)
+
+
+@dataclass(frozen=True, slots=True)
+class Words:
+    """A notification, as anybody who sees the screen may read it."""
+
+    body: str
+    page: str
+    urgent: bool
+
+
+def words(who: Reader, key: str, facts: Mapping[str, str], count: Callable[..., str]) -> Words:
+    """What a channel says of a notice. `count` is the counter of the language (`i18n.counter`)."""
+    many = int(facts.get("count", "1"))
+    found = subject(who.kind, key)
+    if found is None:
+        return Words(count(*_SEVERAL, many), HOME[who.kind], False)
+    return Words(count(found.one, found.many, many), found.page, found.urgent)
+
+
+class Channel(Protocol):
+    key: str  # "push", "mail"
+    label: str  # the title of its column, an English text of the catalogs
+
+    def ready(self, who: Reader) -> bool:
+        """Whether something sent now would reach them: a device is there, an address is confirmed."""
+
+    def send(self, who: Reader, subject: str, facts: Mapping[str, str], key: str) -> None:
+        """Takes a notice to carry; never blocks. `subject` may be `SEVERAL`; `facts["count"]` says how many times it
+        happened; `key` is this notice's own."""
+
+
+@dataclass(frozen=True, slots=True)
+class Quiet:
+    """The hours nothing buzzes, in minutes of the day of `zone`. Off when both are the same."""
+
+    start: int = 0
+    end: int = 0
+    zone: str = "UTC"
+    urgent: bool = True  # what is urgent comes through all the same
+
+    @property
+    def on(self) -> bool:
+        return self.start != self.end
+
+    def until(self, now: float) -> float | None:
+        """When the quiet hours that hold `now` end; None outside of them."""
+        if not self.on:
+            return None
+        here = datetime.fromtimestamp(now, zone(self.zone))
+        minute = here.hour * 60 + here.minute
+        inside = self.start <= minute < self.end if self.start < self.end else minute >= self.start or minute < self.end
+        if not inside:
+            return None
+        day = here.date() + timedelta(days=1 if self.end <= minute else 0)
+        # built from the clock on the wall, so that a night when the clocks change ends at the hour that was asked
+        end = datetime(day.year, day.month, day.day, self.end // 60, self.end % 60, tzinfo=here.tzinfo)
+        return max(end.timestamp(), now + 1)
+
+
+def zone(name: str) -> ZoneInfo:
+    """The zone of that name, UTC when there is none."""
+    try:
+        return ZoneInfo(name)
+    except (KeyError, OSError, ValueError):  # not found is a KeyError
+        return ZoneInfo("UTC")
+
+
+@dataclass(frozen=True, slots=True)
+class Line:
+    """One thing a person was told, or is about to be."""
+
+    id: int
+    subject: str
+    count: int
+    facts: Mapping[str, str]
+    at: float  # when it last happened
+    seen: bool
+
+
+_TABLES = """
+CREATE TABLE IF NOT EXISTS choices (kind TEXT, name TEXT, created TEXT, subject TEXT, channel TEXT,
+    PRIMARY KEY (kind, name, created, subject, channel)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS choices_subject ON choices (kind, subject);
+CREATE TABLE IF NOT EXISTS quiet (kind TEXT, name TEXT, created TEXT, start INTEGER NOT NULL, end INTEGER NOT NULL,
+    zone TEXT NOT NULL, urgent INTEGER NOT NULL, PRIMARY KEY (kind, name, created)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS lines (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, name TEXT NOT NULL,
+    created TEXT NOT NULL, subject TEXT NOT NULL, count INTEGER NOT NULL, facts TEXT NOT NULL, at REAL NOT NULL,
+    due REAL NOT NULL, sent INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS lines_reader ON lines (kind, name, created, id);
+CREATE INDEX IF NOT EXISTS lines_due ON lines (sent, due);
+CREATE TABLE IF NOT EXISTS told (kind TEXT, name TEXT, created TEXT, subject TEXT, key TEXT, at REAL NOT NULL,
+    PRIMARY KEY (kind, name, created, subject, key)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS browsers (kind TEXT, name TEXT, created TEXT, mark TEXT, at REAL NOT NULL,
+    PRIMARY KEY (kind, name, created, mark)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS vouched (name TEXT, source TEXT, role TEXT NOT NULL, at REAL NOT NULL,
+    PRIMARY KEY (name, source)) WITHOUT ROWID;
+"""
+_OWNED = ("choices", "quiet", "lines", "told", "browsers")
+_WHO = "kind = ? AND name = ? AND created = ?"
+
+
+class NoticeStore:
+    """Safe from several threads, and beside another process (the command line). When the disk fails, a write raises
+    `sqlite3.Error` and nothing is half done."""
+
+    def __init__(self, path: Path) -> None:
+        self._lock = threading.RLock()
+        self._db: sqlite3.Connection | None = None
+        db: sqlite3.Connection | None = None
+        try:
+            os.close(os.open(path, os.O_RDWR | os.O_CREAT, 0o600))
+            db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
+            if db.execute("PRAGMA user_version").fetchone()[0] > SCHEMA:
+                log.warning("notifications are off: %s was written by a newer version", path.name)
+                db.close()
+                return
+            db.execute("PRAGMA secure_delete = ON")  # what is erased of a person is erased
+            db.executescript(_TABLES)
+            db.execute(f"PRAGMA user_version = {SCHEMA}")
+        except (OSError, sqlite3.Error) as error:
+            log.warning("notifications are off: %s cannot be used (%s)", path.name, type(error).__name__)
+            if db is not None:
+                db.close()
+            return
+        self._db = db
+
+    @property
+    def usable(self) -> bool:
+        return self._db is not None
+
+    @contextlib.contextmanager
+    def _write(self) -> Iterator[sqlite3.Connection]:
+        """Everything it does, or nothing."""
+        with self._lock:
+            if self._db is None:
+                raise sqlite3.OperationalError("the file is not usable")
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                yield self._db
+            except BaseException:
+                self._db.execute("ROLLBACK")
+                raise
+            self._db.execute("COMMIT")
+
+    def _read(self, sql: str, values: tuple[object, ...] = ()) -> list[tuple[object, ...]]:
+        with self._lock:
+            return self._db.execute(sql, values).fetchall() if self._db is not None else []
+
+    # -- what a person chose ---------------------------------------------------------------------------------------
+
+    def choices(self, who: Reader) -> set[tuple[str, str]]:
+        """The (subject, channel) pairs that are on."""
+        rows = self._read(f"SELECT subject, channel FROM choices WHERE {_WHO}", _key(who))  # noqa: S608
+        return {(str(s), str(c)) for s, c in rows}
+
+    def set(self, who: Reader, subject: str, channel: str, on: bool) -> None:
+        with self._write() as db:
+            if on:
+                db.execute("INSERT OR IGNORE INTO choices VALUES (?,?,?,?,?)", (*_key(who), subject, channel))
+            else:
+                db.execute(
+                    f"DELETE FROM choices WHERE {_WHO} AND subject = ? AND channel = ?",  # noqa: S608
+                    (*_key(who), subject, channel),
+                )
+
+    def readers(self, kind: str, subject: str) -> list[Reader]:
+        """Who wants to be told of it, wherever that is."""
+        rows = self._read("SELECT DISTINCT name, created FROM choices WHERE kind = ? AND subject = ?", (kind, subject))
+        return [Reader(kind, str(name), str(created)) for name, created in rows]
+
+    def everyone(self) -> list[Reader]:
+        """Everybody something is kept of."""
+        sql = " UNION ".join(f"SELECT kind, name, created FROM {table}" for table in _OWNED)  # noqa: S608
+        return [Reader(str(k), str(n), str(c)) for k, n, c in self._read(sql)]
+
+    def quiet(self, who: Reader) -> Quiet:
+        rows = self._read(f"SELECT start, end, zone, urgent FROM quiet WHERE {_WHO}", _key(who))  # noqa: S608
+        return Quiet(_int(rows[0][0]), _int(rows[0][1]), str(rows[0][2]), bool(rows[0][3])) if rows else Quiet()
+
+    def set_quiet(self, who: Reader, quiet: Quiet) -> None:
+        with self._write() as db:
+            db.execute(
+                "INSERT OR REPLACE INTO quiet VALUES (?,?,?,?,?,?,?)",
+                (*_key(who), quiet.start, quiet.end, quiet.zone, int(quiet.urgent)),
+            )
+
+    # -- the lines -------------------------------------------------------------------------------------------------
+
+    def add(
+        self, who: Reader, subject: str, facts: Mapping[str, str], key: str, *, count: int, when: tuple[float, float]
+    ) -> bool:
+        """Writes a line down, or adds to the one of that subject that has not left yet. False when `key` was told
+        already. `when`: now, and when it is to leave."""
+        now, due = when
+        with self._write() as db:
+            fresh = db.execute("INSERT OR IGNORE INTO told VALUES (?,?,?,?,?,?)", (*_key(who), subject, key, now))
+            if not fresh.rowcount:
+                return False
+            waiting = db.execute(
+                f"SELECT id, facts FROM lines WHERE {_WHO} AND subject = ? AND sent = 0",  # noqa: S608
+                (*_key(who), subject),
+            ).fetchone()
+            if waiting is not None:
+                facts = _gathered(json.loads(waiting[1]), facts)
+            text = json.dumps(dict(facts), ensure_ascii=False)
+            if waiting is not None:
+                db.execute(
+                    "UPDATE lines SET count = count + ?, facts = ?, at = ?, seen = 0 WHERE id = ?",
+                    (count, text, now, waiting[0]),
+                )
+            else:
+                db.execute(
+                    "INSERT INTO lines (kind, name, created, subject, count, facts, at, due) VALUES (?,?,?,?,?,?,?,?)",
+                    (*_key(who), subject, count, text, now, due),
+                )
+        return True
+
+    def lines(self, who: Reader) -> list[Line]:
+        """The newest first."""
+        rows = self._read(
+            f"SELECT id, subject, count, facts, at, seen FROM lines WHERE {_WHO} ORDER BY at DESC, id DESC LIMIT ?",  # noqa: S608
+            (*_key(who), MAX_LINES),
+        )
+        return [_line(row) for row in rows]
+
+    def unseen(self, who: Reader) -> int:
+        rows = self._read(f"SELECT COUNT(*) FROM lines WHERE {_WHO} AND seen = 0", _key(who))  # noqa: S608
+        return _int(rows[0][0]) if rows else 0
+
+    def see(self, who: Reader, up_to: int) -> None:
+        with self._write() as db:
+            db.execute(
+                f"UPDATE lines SET seen = 1 WHERE {_WHO} AND id <= ? AND seen = 0",  # noqa: S608
+                (*_key(who), up_to),
+            )
+
+    def clear(self, who: Reader) -> None:
+        """Empties the list; what is still to leave does not leave."""
+        with self._write() as db:
+            db.execute(f"DELETE FROM lines WHERE {_WHO}", _key(who))  # noqa: S608
+
+    def due(self, now: float) -> dict[Reader, list[Line]]:
+        """What is to leave now, by person."""
+        rows = self._read(
+            "SELECT kind, name, created, id, subject, count, facts, at, seen FROM lines "
+            "WHERE sent = 0 AND due <= ? ORDER BY id LIMIT 5000",
+            (now,),
+        )
+        found: dict[Reader, list[Line]] = {}
+        for row in rows:
+            found.setdefault(Reader(str(row[0]), str(row[1]), str(row[2])), []).append(_line(row[3:]))
+        return found
+
+    def next_due(self) -> float | None:
+        rows = self._read("SELECT MIN(due) FROM lines WHERE sent = 0")
+        return float(str(rows[0][0])) if rows and rows[0][0] is not None else None
+
+    def left(self, lines: list[Line]) -> None:
+        with self._write() as db:
+            db.executemany("UPDATE lines SET sent = 1 WHERE id = ?", [(line.id,) for line in lines])
+
+    def later(self, lines: list[Line], due: float) -> None:
+        with self._write() as db:
+            db.executemany("UPDATE lines SET due = ? WHERE id = ?", [(due, line.id) for line in lines])
+
+    # -- the browsers a person signs in with, and the operators a provider vouches for -----------------------------
+
+    def met(self, who: Reader, mark: str, now: float) -> bool:
+        """Notes a browser; whether it is a new one for somebody who has others."""
+        with self._write() as db:
+            db.execute("DELETE FROM browsers WHERE at < ?", (now - KNOWN,))
+            known = [
+                r[0]
+                for r in db.execute(f"SELECT mark FROM browsers WHERE {_WHO}", _key(who))  # noqa: S608
+            ]
+            db.execute("INSERT OR REPLACE INTO browsers VALUES (?,?,?,?,?)", (*_key(who), mark, now))
+        return bool(known) and mark not in known
+
+    def vouch(self, name: str, source: str, role: str, now: float) -> None:
+        with self._write() as db:
+            db.execute("INSERT OR REPLACE INTO vouched VALUES (?,?,?,?)", (name, source, role, now))
+
+    def vouched(self, name: str, source: str, now: float) -> str | None:
+        """The role a provider gave at the last sign-in; None when that is too long ago to hold."""
+        rows = self._read(
+            "SELECT role FROM vouched WHERE name = ? AND source = ? AND at >= ?", (name, source, now - VOUCHED)
+        )
+        return str(rows[0][0]) if rows else None
+
+    # -- what goes -------------------------------------------------------------------------------------------------
+
+    def forget(self, who: Reader) -> None:
+        with self._write() as db:
+            for table in _OWNED:
+                db.execute(f"DELETE FROM {table} WHERE {_WHO}", _key(who))  # noqa: S608
+
+    def forget_name(self, kind: str, name: str) -> None:
+        """Everything of whoever has this name, and had it before."""
+        with self._write() as db:
+            for table in _OWNED:
+                db.execute(f"DELETE FROM {table} WHERE kind = ? AND name = ?", (kind, name))  # noqa: S608
+
+    def prune(self, now: float) -> None:
+        old = now - KEEP_DAYS * 86400
+        with self._write() as db:
+            db.execute("DELETE FROM lines WHERE sent = 1 AND at < ?", (old,))
+            db.execute("DELETE FROM told WHERE at < ?", (old,))
+            db.execute("DELETE FROM vouched WHERE at < ?", (now - VOUCHED,))
+            db.execute(
+                "DELETE FROM lines WHERE id IN (SELECT id FROM (SELECT id, ROW_NUMBER() OVER "
+                "(PARTITION BY kind, name, created ORDER BY id DESC) AS place FROM lines) WHERE place > ?)",
+                (MAX_LINES,),
+            )
+
+    def close(self) -> None:
+        with self._lock:
+            if self._db is not None:
+                self._db.close()
+                self._db = None
+
+
+def _key(who: Reader) -> tuple[str, str, str]:
+    return who.kind, who.name, who.created
+
+
+def _int(value: object) -> int:
+    return int(str(value))
+
+
+def _gathered(before: Mapping[str, str], now: Mapping[str, str]) -> dict[str, str]:
+    """The facts of what happened again: a value may have several lines, one for each time, the newest first."""
+    out = dict(before)
+    for key, value in now.items():
+        known = [*value.split("\n"), *before.get(key, "").split("\n")]
+        out[key] = "\n".join([v for v in dict.fromkeys(known) if v][:MAX_LINES])
+    return out
+
+
+def _line(row: tuple[object, ...]) -> Line:
+    facts = json.loads(str(row[3]))
+    return Line(_int(row[0]), str(row[1]), _int(row[2]), facts, float(str(row[4])), bool(row[5]))
+
+
+def browser_mark(agent: str, network: str) -> str:
+    """What tells a browser from another: its make (a new version is no new browser) and the network it is on. Only a
+    hash is kept."""
+    return hashlib.sha256(f"{re.sub(r'[0-9._]+', '', agent)}|{network}".encode()).hexdigest()[:24]
+
+
+class Notices:
+    """One for the life of the bridge: a settings reload registers its channels and its rules again."""
+
+    def __init__(self, store: NoticeStore, *, gather: float = GATHER, urgent: float = GATHER_URGENT) -> None:
+        self.store = store
+        self.gather, self.gather_urgent = gather, urgent
+        self.channels: dict[str, Channel] = {}
+        #: Whether this person is still there and may know of this subject (None: whether they are
+        #: still there); the application gives it.
+        self.may: Callable[[Reader, str | None], bool] = lambda _who, _subject: True
+        self._wake = threading.Event()
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+        self._tidied = 0.0
+
+    @property
+    def usable(self) -> bool:
+        return self.store.usable
+
+    # -- the choices -----------------------------------------------------------------------------------------------
+
+    def register(self, channel: Channel) -> None:
+        """Adds a channel, or puts it in the place of the one of its key."""
+        self.channels[channel.key] = channel
+
+    def subjects(self, who: Reader) -> list[Subject]:
+        """What this person may be told of."""
+        return [s for s in SUBJECTS if s.kind == who.kind and self.may(who, s.key)]
+
+    @staticmethod
+    def carries(subject: Subject, channel: str) -> bool:
+        return subject.channels is None or channel in subject.channels
+
+    def choices(self, who: Reader) -> dict[tuple[str, str], bool]:
+        on = self.store.choices(who)
+        return {
+            (s.key, channel): (s.key, channel) in on
+            for s in self.subjects(who)
+            for channel in (APP, *self.channels)
+            if self.carries(s, channel)
+        }
+
+    def set(self, who: Reader, subject: str, channel: str, on: bool) -> None:
+        """Turning off always works, for what a channel offers from outside the pages (the link of an e-mail)."""
+        found = next((s for s in SUBJECTS if s.kind == who.kind and s.key == subject), None)
+        if on and (
+            found is None or not self.carries(found, channel) or (channel != APP and channel not in self.channels)
+        ):
+            raise ValueError("this subject does not go there")
+        self.store.set(who, subject, channel, on)
+
+    def begin(self, who: Reader, channel: str) -> None:
+        """Somebody just turned a channel on for the first time: what most people want of it is chosen for them."""
+        if any(on for (_, where), on in self.choices(who).items() if where == channel):
+            return
+        for s in self.subjects(who):
+            if s.first and self.carries(s, channel):
+                self.store.set(who, s.key, channel, True)
+
+    # -- telling ---------------------------------------------------------------------------------------------------
+
+    def tell(
+        self,
+        subject: str,
+        facts: Mapping[str, str],
+        *,
+        to: Reader | None = None,
+        kind: str = OPERATOR,
+        key: str,
+        count: int = 1,
+    ) -> None:
+        """Something happened. `to` is who it is for, None for everyone of `kind` who chose it. `key` names what
+        happened: the same one is told once. Never raises: it is called from requests and from the scan."""
+        try:
+            for who in self.store.readers(kind, subject) if to is None else [to]:
+                self._note(who, subject, facts, key, count)
+        except sqlite3.Error as error:
+            log.error("a notice could not be written down: %s", type(error).__name__)
+
+    def _note(self, who: Reader, key: str, facts: Mapping[str, str], event: str, count: int) -> None:
+        found = subject(who.kind, key)
+        if found is None or not any(s == key for s, _ in self.store.choices(who)) or not self.may(who, key):
+            return
+        now = time.time()
+        due = now + (self.gather_urgent if found.urgent else self.gather)
+        if self.store.add(who, key, facts, event, count=count, when=(now, due)):
+            self._wake.set()
+
+    def signed_in(self, who: Reader, agent: str, network: str) -> None:
+        """Somebody opened a session; they are told when the browser is one they never used."""
+        try:
+            now = time.time()
+            if self.store.usable and self.store.met(who, browser_mark(agent, network), now):
+                self.tell("security", {"what": "browser", "agent": agent[:160]}, to=who, key=f"browser:{now}")
+        except sqlite3.Error as error:
+            log.error("a browser could not be noted: %s", type(error).__name__)
+
+    # -- sending ---------------------------------------------------------------------------------------------------
+
+    def turn(self, now: float | None = None) -> None:
+        """Sends what is due."""
+        now = time.time() if now is None else now
+        for who, lines in self.store.due(now).items():
+            quiet = self.store.quiet(who)
+            until = quiet.until(now)
+            ready = lines
+            if until is not None:
+                ready = [x for x in lines if quiet.urgent and _urgent(who, x.subject)]
+                if held := [x for x in lines if x not in ready]:
+                    self.store.later(held, until)
+            if ready:
+                self.store.left(
+                    ready
+                )  # first: a crash loses a notification, which is still in the list, and sends none twice
+                self._carry(who, ready)
+
+    def _carry(self, who: Reader, lines: list[Line]) -> None:
+        on = self.store.choices(who)
+        for channel in list(self.channels.values()):
+            mine = [x for x in lines if (x.subject, channel.key) in on and self.may(who, x.subject)]
+            if not mine:
+                continue
+            try:
+                if not channel.ready(who):
+                    continue
+                if len(mine) == 1:
+                    line = mine[0]
+                    channel.send(who, line.subject, {**line.facts, "count": str(line.count)}, f"line:{line.id}")
+                else:
+                    total = str(sum(x.count for x in mine))
+                    channel.send(who, SEVERAL, {"count": total}, f"line:{mine[-1].id}")
+            except Exception:
+                log.exception("a notice could not be given to %s", channel.key)
+
+    def tidy(self) -> None:
+        """Erases what is old, and what is left of people who are gone. Once an hour at most."""
+        now = time.time()
+        if not self.usable or now - self._tidied < _TIDY:
+            return
+        self._tidied = now
+        try:
+            self.store.prune(now)
+            for who in self.store.everyone():
+                if not self.may(who, None):
+                    self.store.forget(who)
+        except sqlite3.Error as error:
+            log.error("the old notices are still kept: %s", type(error).__name__)
+
+    def start(self) -> None:
+        """Starts once; the reloads that follow change nothing."""
+        if self._thread is None and self.usable and not self._stop.is_set():
+            self._thread = threading.Thread(target=self._run, name="lantern-bridge-notices", daemon=True)
+            self._thread.start()
+
+    def _run(self) -> None:
+        while not self._stop.is_set():
+            self._wake.clear()
+            try:
+                self.turn()
+                due = self.store.next_due()
+            except Exception:
+                log.exception("the notices could not be sent")
+                due = time.time() + 60
+            self._wake.wait(None if due is None else min(max(due - time.time(), 0.1), 3600.0))
+
+    def close(self) -> None:
+        """Ends; what was not sent leaves at the next start."""
+        self._stop.set()
+        self._wake.set()
+        if self._thread is not None:
+            self._thread.join(timeout=5)
+        self.store.close()
+
+
+def _urgent(who: Reader, key: str) -> bool:
+    found = subject(who.kind, key)
+    return found is not None and found.urgent
+
+
+def iso(at: float) -> str:
+    return datetime.fromtimestamp(at, UTC).isoformat(timespec="seconds").replace("+00:00", "Z")

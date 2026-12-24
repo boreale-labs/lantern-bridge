@@ -119,7 +119,7 @@
   "more_stats_t": "Estatísticas, se concordarem",
   "more_stats_x": "Sistemas, jogos instalados, tempo de jogo: só contam as consolas cujo jogador disse que sim.",
   "more_alerts_t": "Alertas onde estiver",
-  "more_alerts_x": "No navegador, por ntfy, um webhook ou Home Assistant, quando uma fonte deixa de responder.",
+  "more_alerts_x": "No telemóvel ou no computador, por ntfy, um webhook ou Home Assistant: uma fonte que deixa de responder, uma resposta, um jogo novo.",
   "more_signin_t": "O seu próprio início de sessão",
   "more_signin_x": "Authelia, Authentik ou qualquer fornecedor OpenID Connect.",
   "more_self_t": "A sua própria cópia de segurança",
