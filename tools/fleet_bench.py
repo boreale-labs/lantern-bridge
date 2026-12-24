@@ -80,6 +80,7 @@ PAGES = (
     "/statistics/consoles",
     "/activity",
     "/activity/traffic",
+    "/activity/network",
     "/messages/consoles",
     "/library",
 )
