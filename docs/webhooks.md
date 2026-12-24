@@ -7,7 +7,91 @@ SPDX-License-Identifier: MIT
 
 The bridge can call other programs (Home Assistant, n8n, a script of yours) when something happens. Each destination has the events it chose and a secret of its own.
 
-> The engine is in place, and the page that adds a destination is not yet: until it is, no call is made. The single address of *Settings › Notifications* (see [administration.md](administration.md#webhook)) works as before.
+## Adding one
+
+In *Settings › Webhooks*, **Add a webhook** takes a name, the address to call and the events. The page of the webhook then:
+
+- shows its **secret** once, to copy into the receiver. *Make a new secret* replaces it, and the old one still works for 24 hours;
+- **sends a test** (an event of type `webhook.test`), and says what the receiver answered;
+- lists **what was sent** over the last seven days, with the answer or the reason of a failure, and **sends again** what you choose;
+- **pauses** it (what waits is given up, and nothing is kept for later), changes it, or deletes it.
+
+The whole address is not shown again, since it is often a secret: only its host is.
+
+**An address of your own network** (Home Assistant's, usually) is refused until you allow it: the form comes back with the exact IP address the name leads to, and a box to tick. Without this, a name that starts to lead elsewhere could make the bridge knock at your router or at another machine. What you allow is this one address, for this one webhook. If the machine later changes address, nothing more is sent, *Home* says so, and the page of the webhook asks again: give such a machine a fixed address in your router.
+
+A bridge that had the single `webhook` address of `config.toml` keeps it: it becomes a webhook named *Webhook* that hears of the `library` events, and the key leaves the file. Its calls now have [the form below](#a-call), and an address of your network has to be allowed once.
+
+## Home Assistant
+
+Tried with Home Assistant 2026.12. In *Settings › Automations*, create an automation, choose *Edit in YAML*, and paste this with an id of your own in place of `REPLACE-WITH-A-LONG-RANDOM-ID` (a password generator makes a good one):
+
+```yaml
+alias: Lantern bridge
+mode: queued
+triggers:
+  - trigger: webhook
+    webhook_id: lantern-REPLACE-WITH-A-LONG-RANDOM-ID
+    allowed_methods: [POST]
+    local_only: true
+actions:
+  - variables:
+      items: "{{ trigger.json.data['items'] }}"
+      names: "{{ items | map(attribute='name', default='') | select | unique | join(', ') }}"
+  - choose:
+      - conditions: "{{ trigger.json.type == 'library.added' }}"
+        sequence:
+          - action: persistent_notification.create
+            data:
+              title: "{{ trigger.json.bridge.name }}"
+              message: "New files: {{ trigger.json.data['count'] }}. {{ names }}"
+      - conditions: "{{ trigger.json.type == 'source.down' }}"
+        sequence:
+          - action: persistent_notification.create
+            data:
+              title: "{{ trigger.json.bridge.name }}"
+              message: "A source does not answer: {{ items | map(attribute='source') | join(', ') }}"
+      - conditions: "{{ trigger.json.type == 'webhook.test' }}"
+        sequence:
+          - action: persistent_notification.create
+            data:
+              title: "{{ trigger.json.bridge.name }}"
+              message: "The webhook works."
+```
+
+The address to give the bridge is `http://homeassistant.local:8123/api/webhook/lantern-` followed by your id. Replace `persistent_notification.create` with `notify.` and the name of your phone to get it there.
+
+- Write `data['items']`, never `data.items`: the second is a function in a template.
+- Home Assistant does not check the signature. The id in the address is what protects it: keep it long and to yourself.
+- Home Assistant answers `200` even to an id no automation has. *Taken* on the page of the bridge then says that Home Assistant was reached; the notification of the test says that the automation runs.
+- `local_only: true` refuses calls from the internet. If the bridge is not on the network of Home Assistant, set it to `false` and use an HTTPS address.
+
+## n8n
+
+Tried with n8n 3.7.
+
+1. Add a **Webhook** node: method `POST`, a path of your own, *Respond* `Immediately`, and the option **Raw Body** on (the signature is that of the exact bytes).
+2. Add a **Code** node after it, with the secret the bridge showed:
+
+   ```js
+   const crypto = require('crypto');
+   const secret = 'whsec_…';
+   const { headers } = $input.first().json;
+   const raw = await this.helpers.getBinaryDataBuffer(0, 'data');
+
+   const id = headers['webhook-id'], stamp = headers['webhook-timestamp'];
+   if (Math.abs(Date.now() / 1000 - Number(stamp)) > 300) throw new Error('an old call');
+   const key = Buffer.from(secret.replace('whsec_', ''), 'base64');
+   const mine = crypto.createHmac('sha256', key).update(`${id}.${stamp}.`).update(raw).digest('base64');
+   if (!headers['webhook-signature'].split(' ').includes(`v1,${mine}`)) throw new Error('not from the bridge');
+
+   return [{ json: JSON.parse(raw.toString()) }];
+   ```
+
+3. Add a **Switch** node on `{{ $json.type }}` with one output per event (`library.added`, `source.down`…), then what you want: `{{ $json.data.count }}` and `{{ $json.data.items }}` hold what happened.
+4. **Publish** the workflow, and give the bridge the **Production URL** of the Webhook node, with a host the bridge can reach (not `localhost`, unless both run on the same machine outside of containers).
+
+n8n lets a Code node use `crypto` only when its environment has `NODE_FUNCTION_ALLOW_BUILTIN=crypto` (on the task runners, if they are apart). Without it, leave the Code node out, take *Raw Body* off, read the event in `{{ $json.body.type }}`, and choose a path nobody can guess.
 
 ## The events
 
@@ -72,7 +156,7 @@ When a secret is replaced, the old one signs beside the new one for 24 hours.
 
 An answer from 200 to 299 within ten seconds is a success; what it says is not read. Anything else is a failure, and the call is made again after about 5 seconds, 5 minutes, 30 minutes, 2 hours, 5 hours and 10 hours (`Retry-After` is respected). The order is not promised.
 
-A destination that answers `410`, or that has taken nothing for five days, is turned off. At most four calls are made at once and one per destination, and a dead destination does not delay the others. At most 1,000 calls wait for one destination; beyond that the oldest are given up.
+A destination that answers `410`, or that has taken nothing for five days, is turned off, and *Home* says so. At most four calls are made at once and one per destination, and a dead destination does not delay the others. At most 1,000 calls wait for one destination; beyond that the oldest are given up.
 
 The events, the destinations and what was sent are kept in `api-events.sqlite3` (for the bridge's own user only, seven days or 100,000 events, not in the backup).
 
@@ -81,7 +165,7 @@ The events, the destinations and what was sent are kept in `api-events.sqlite3` 
 The bridge looks the name up at each call, judges the address it gives, and connects to that very address:
 
 - an address of the internet needs HTTPS, with a valid certificate;
-- an address of your network (private, `localhost`, Tailscale) needs your agreement, for that address and that destination; HTTP is fine there. If the name later leads to another address of your network, the call is not made until you agree to it: give such a machine a fixed address;
+- an address of your network (private, `localhost`, Tailscale) has to be [allowed](#adding-one), that address and for that destination; HTTP is fine there;
 - link-local addresses (`169.254.169.254` among them), the other addresses where a cloud keeps its metadata, and the bridge itself are always refused.
 
 Redirects are not followed, and the proxy of the environment (`HTTP_PROXY`) is not used.

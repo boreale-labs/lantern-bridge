@@ -95,7 +95,7 @@ def test_the_links_of_the_bridge_are_checks_of_its_health_that_never_fail_it(tmp
     runtime.config.mqtt = Mqtt("192.0.2.9")
     assert _states(app)["mqtt"] == "wait"  # no answer yet
     runtime.publisher = SimpleNamespace(connected=False)
-    runtime.notifier, runtime.webhook = SimpleNamespace(error=None), SimpleNamespace(error="ConnectError")
+    runtime.notifier = SimpleNamespace(error="ConnectError")
     runtime.releases = SimpleNamespace(status=lambda: [{"checked": 1.0, "error": "GitHub answered 500."}])
     runtime.unusable = {"messages": "messages.sqlite3"}
     states = _states(app)
@@ -112,7 +112,7 @@ def test_the_links_of_the_bridge_are_checks_of_its_health_that_never_fail_it(tmp
         assert text in home
     assert "The broker does not answer, or refuses the bridge" in home
     runtime.publisher = SimpleNamespace(connected=True)
-    runtime.webhook = None
+    runtime.notifier = SimpleNamespace(error=None)
     runtime.releases = SimpleNamespace(status=lambda: [{"checked": 1.0, "error": "x"}, {"checked": 1.0, "error": ""}])
     states = _states(app)
     assert (states["mqtt"], states["alerts"], states["homebrew"]) == ("ok", "ok", "ok")

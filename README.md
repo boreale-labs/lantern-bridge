@@ -55,7 +55,7 @@ The files of a source are not modified, unless a folder is opened to changes (`w
 - **People's pages** at `/account`: their devices, activity and messages, and a status page that says which services work.
 - **Messages** to and from the people who use the server, with buttons and answers.
 - **Statistics and rankings**, only from the consoles whose user agreed.
-- **Integrations**: MQTT, webhook, ntfy, web push, metadata from [Atlas](https://github.com/boreale-labs/Atlas).
+- **Integrations**: MQTT, [webhooks](docs/webhooks.md) for Home Assistant, n8n or a script, ntfy, web push, metadata from [Atlas](https://github.com/boreale-labs/Atlas).
 - **Backups** of the settings on a schedule, and storage for the encrypted backups of client apps.
 - **Discovery** on the LAN: Lantern's datagram (UDP 47115) and DNS-SD.
 

@@ -1,0 +1,42 @@
+{# A new webhook, or the name, the address and the events of `one`. What is wrong is said under its field; an address of the
+   house brings the form back with the question (`asks`). #}
+{% extends "settings_base.html" %}
+{% set parent = (path ~ "/" ~ one.id, one.name) if one else (path, _("Webhooks")) %}
+{% set beside = false %}
+{% block title %}{{ _("Edit the webhook") if one else _("Add a webhook") }}{% endblock %}
+{% macro fault(name) %}{% if wrong and wrong[0] == name %}<p class="error small" id="e-{{ name }}">{{ wrong[1] }}</p>{% endif %}{% endmacro %}
+{% macro bad(name) %}{% if wrong and wrong[0] == name %} aria-invalid="true" autofocus{% endif %}{% endmacro %}
+{% block pane %}
+<form method="post" action="{{ path }}{{ '/' ~ one.id ~ '/edit' if one }}" class="card" autocomplete="off" data-dirty{% if typed is not none %} data-unsaved{% endif %}>
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <div class="setting wide">
+    <label for="f-name">{{ _("Name") }}</label>
+    <input id="f-name" name="name" maxlength="{{ longest }}" value="{{ values.name }}" placeholder="Home Assistant" required{% if wrong and wrong[0] == "name" %} aria-describedby="e-name"{% endif %}{{ bad("name") }}>
+    {{ fault("name") }}
+  </div>
+  <div class="setting wide">
+    <label for="f-url">{{ _("Address to call") }}</label>
+    <input id="f-url" name="url" type="url" inputmode="url" maxlength="2048" value="{{ values.url }}" placeholder="http://192.168.1.20:8123/api/webhook/…" spellcheck="false"{% if not one %} required{% endif %} aria-describedby="{{ 'e-url ' if wrong and wrong[0] == 'url' }}h-url"{{ bad("url") }}>
+    <p class="hint" id="h-url">{% if one %}{{ _("Leave it empty to keep the present one, on {host}.", host=one.host) }} {% endif %}{{ _("Home Assistant or n8n gives it to you. On the internet, it has to start with https://. On your own network, http:// is fine, but the bridge calls a machine there only once you have allowed its exact address: it asks you when you save.") }}</p>
+    {{ fault("url") }}
+    {% if asks %}<div class="note allow" role="group" aria-labelledby="ask-title">
+      {% include "_webhook_ask.html" %}
+      <label class="check"><input type="checkbox" name="agree" value="{{ asks | join(' ') }}" autofocus> {{ _("Allow {address} for this webhook", address=asks | join(", ")) }}</label>
+    </div>{% endif %}
+  </div>
+  <fieldset class="setting events" id="f-events"{% if wrong and wrong[0] == "events" %} aria-describedby="e-events"{% endif %}>
+    <legend>{{ _("Events") }}</legend>
+    <p class="hint">{{ _("What happens within ten seconds is told in one call. Never sent: a file path, a password, a pairing code, the text of a message, or what somebody downloads.") }}</p>
+    {{ fault("events") }}
+    <div class="families">
+    {% for name, naming, kinds in families %}<fieldset class="group">
+      <legend>{{ _(name) }}{% if naming %} <span class="dim small">{{ _("names a person or a console") }}</span>{% endif %}</legend>
+      {% for kind, label in kinds %}<label class="check"><input type="checkbox" name="event.{{ kind }}"{% if kind in chosen %} checked{% endif %}> <span>{{ _(label) }}</span></label>
+      {% endfor %}
+    </fieldset>{% endfor %}
+    </div>
+  </fieldset>
+  <div class="savebar"><p class="dim small" data-dirty-note role="status" hidden>{{ _("Unsaved changes.") }}</p><a class="button ghost" href="{{ parent[0] }}" data-discard hidden>{{ _("Discard") }}</a><button>{{ _("Save") if one else _("Add") }}</button></div>
+</form>
+{% include "_webhook_help.html" %}
+{% endblock %}

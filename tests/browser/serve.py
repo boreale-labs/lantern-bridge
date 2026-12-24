@@ -125,6 +125,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as directory:
         application = build(Path(directory))
         application.state.runtime.postman.start()
+        application.state.webhooks.start()
         built = application._build
 
         def build_again(config, shell):  # type: ignore[no-untyped-def]

@@ -1,0 +1,41 @@
+{# One webhook: its secret when it was just made, the question about its address, how it does, and what one can do with it. #}
+{% extends "settings_base.html" %}
+{% set parent = (path, _("Webhooks")) %}
+{% block title %}{{ one.name }}{% endblock %}
+{% macro act(what) %}<form method="post" action="{{ path }}/{{ one.id }}/{{ what }}"><input type="hidden" name="csrf" value="{{ session.csrf }}">{{ caller() }}</form>{% endmacro %}
+{% block pane %}
+<p class="lede">{{ one.host }} · {{ counted }}</p>
+{% if secret %}<section class="card give" aria-labelledby="secret-title">
+  <h2 id="secret-title">{{ _("The secret of this webhook") }}</h2>
+  <div>
+    <p>{{ _("The receiver can check with it that a call really comes from this bridge. Copy it now: it will not be shown again.") }}</p>
+    <p class="given"><code>{{ secret[0] }}</code> <button type="button" class="ghost small" data-copy-text="{{ secret[0] }}">{{ icon("copy", 16) }}{{ _("Copy") }}</button></p>
+    {% if secret[1] %}<p class="muted">{{ _("The old one still signs beside it for 24 hours: put the new one in the receiver before then.") }}</p>{% endif %}
+  </div>
+</section>{% endif %}
+{% if asks %}<form method="post" action="{{ path }}/{{ one.id }}/allow" class="note allow" aria-labelledby="ask-title">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  {% include "_webhook_ask.html" %}
+  <button name="agree" value="{{ asks | join(' ') }}">{{ _("Allow {address} for this webhook", address=asks | join(", ")) }}</button>
+</form>{% elif trouble %}<p class="note">{{ _(trouble) }}</p>{% endif %}
+<div class="deeds">
+  {% if one.enabled %}{% call act("test") %}<button>{{ _("Send a test") }}</button>{% endcall %}
+  {% call act("pause") %}<button class="ghost" data-confirm="{{ _('Pause {name}? What waits to be sent is given up, and nothing is kept for later.', name=one.name) }}">{{ _("Pause") }}</button>{% endcall %}
+  {% else %}{% call act("resume") %}<button>{{ _("Resume") }}</button>{% endcall %}{% endif %}
+  <a class="button ghost" href="{{ path }}/{{ one.id }}/edit">{{ _("Edit") }}</a>
+</div>
+<div id="live" class="hooklife" data-live="{{ path }}/{{ one.id }}?fragment=1{{ '&before=%d' % before if before }}">{% include "_webhook.html" %}</div>
+<section class="card" aria-labelledby="chosen">
+  <h2 id="chosen">{{ _("Events") }}</h2>
+  <p>{% for name in events %}{{ _(name) }}{{ ", " if not loop.last }}{% endfor %}</p>
+</section>
+<section class="card" aria-labelledby="signature">
+  <h2 id="signature">{{ _("Secret") }}</h2>
+  <p class="muted">{{ _("Each call is signed with a secret that only this webhook has. Lost, or seen by somebody else? Make a new one: the old one still works for 24 hours, so that you have time to replace it.") }}</p>
+  {% call act("secret") %}<button class="ghost" data-confirm="{{ _('Make a new secret for {name}? The old one stops working in 24 hours.', name=one.name) }}">{{ _("Make a new secret") }}</button>{% endcall %}
+</section>
+<section class="card" aria-labelledby="remove">
+  <h2 id="remove">{{ _("Delete") }}</h2>
+  {% call act("delete") %}<button class="danger" data-confirm="{{ _('Delete the webhook {name}? What was sent to it is erased too.', name=one.name) }}">{{ _("Delete this webhook") }}</button>{% endcall %}
+</section>
+{% endblock %}
