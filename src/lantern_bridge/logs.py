@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import threading
 import time
 from collections import deque
@@ -13,6 +14,25 @@ from dataclasses import dataclass
 
 LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
 _ROOT = "lantern_bridge"
+#: The address of a feed is a secret (feeds/store.py), wherever it stands in a path, even one typed wrong or whose
+#: characters are written `%66`.
+_FEED = re.compile("(" + "".join(f"(?:{c}|%{ord(c):x})" for c in "/feeds/") + r"+)[^/?#\s\"']+", re.IGNORECASE)
+
+
+def hide_feeds(text: str) -> str:
+    """`text`, a path or a line of a log, without the secret of a feed's address."""
+    return _FEED.sub(r"\1…", text)
+
+
+class _HideFeeds(logging.Filter):
+    """uvicorn writes the address of each request in its log."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(hide_feeds(arg) if isinstance(arg, str) else arg for arg in record.args)
+        if isinstance(record.msg, str):
+            record.msg = hide_feeds(record.msg)
+        return True
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,6 +97,10 @@ class JsonFormatter(logging.Formatter):
 
 def install(ring: LogRing, *, json_lines: bool = False) -> None:
     """Send the bridge's logs to `ring`, and to standard error (as JSON lines when asked)."""
+    for name in ("uvicorn.access", "uvicorn.error"):  # uvicorn sets its handlers again when it starts, not its filters
+        written = logging.getLogger(name)
+        if not any(isinstance(f, _HideFeeds) for f in written.filters):
+            written.addFilter(_HideFeeds())
     logger = logging.getLogger(_ROOT)
     logger.setLevel(logging.INFO)
     if ring not in logger.handlers:

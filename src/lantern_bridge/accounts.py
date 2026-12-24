@@ -28,6 +28,8 @@ from lantern_bridge.account.store import PeopleStore
 from lantern_bridge.api.tokens import FILE, TokenStore
 from lantern_bridge.app_backups import BridgeAppBackups, open_app_backups
 from lantern_bridge.config import ConfigError, load
+from lantern_bridge.feeds.store import FILE as FEEDS_FILE
+from lantern_bridge.feeds.store import FeedStore
 from lantern_bridge.game_requests import GameRequests
 from lantern_bridge.messages import BridgeMessages, open_messages
 from lantern_bridge.notices import ACCOUNT, NoticeStore
@@ -56,6 +58,7 @@ class BridgeAccounts(SqliteAccounts):
         *,
         telemetry: SqliteTelemetry | None,
         tokens: TokenStore,
+        feeds: FeedStore,
         notices: NoticeStore,
         push: DeviceStore,
         requests: GameRequests | None = None,
@@ -66,6 +69,7 @@ class BridgeAccounts(SqliteAccounts):
         self.app_backups = app_backups  # likewise
         self.telemetry = telemetry  # likewise
         self.tokens = tokens  # those of the API; likewise
+        self.feeds = feeds  # likewise
         self.requests = requests  # likewise
         self.notices, self.push = notices, push  # what they chose to be told of, and on which devices; likewise
         self.webhooks: Webhooks | None = None  # told of the accounts and devices, whoever changes them
@@ -99,6 +103,10 @@ class BridgeAccounts(SqliteAccounts):
             self.tokens.forget(name)
         except sqlite3.Error as error:  # they open nothing without their account
             log.error("the API tokens of a deleted account are still kept: %s", type(error).__name__)
+        try:
+            self.feeds.forget(name)
+        except sqlite3.Error as error:  # likewise
+            log.error("the feeds of a deleted account are still kept: %s", type(error).__name__)
         for kept in (self.notices, self.push):
             if kept.usable:
                 try:
@@ -156,6 +164,7 @@ class BridgeAccounts(SqliteAccounts):
         if self.telemetry is not None:
             self.telemetry.close()
         self.tokens.close()
+        self.feeds.close()
         super().close()
 
     # -- what the devices do, for the account's own page -----------------------------
@@ -227,6 +236,7 @@ def opened(state: Path, config_path: Path) -> Iterator[BridgeAccounts]:
         open_app_backups(state),
         telemetry=open_telemetry(state),
         tokens=TokenStore(state / FILE),
+        feeds=FeedStore(state / FEEDS_FILE),
         notices=notices,
         push=push,
     )

@@ -1,0 +1,10 @@
+{% extends "settings_base.html" %}
+{% import "_settings.html" as ui with context %}
+{% block pane %}
+{{ ui.open() }}
+  {{ ui.toggle("feeds", file.feeds.enabled) }}
+  <p class="dim small now">{{ _("Each feed has a private address, and shows only what its person sees on their consoles, age limit included. A frozen or deleted account loses its feeds at once.") }}</p>
+  <p class="dim small now">{{ _("Turned off, the feeds stop at once. They are kept, and answer again when you turn this on.") }}</p>
+  {% if not file.account_pages.enabled %}<p class="note">{{ _("The pages for the accounts are off: nobody can make a feed.") }} <a href="/admin/config/access#f-account_pages">{{ _("Access") }}</a></p>{% endif %}
+{{ ui.close() }}
+{% endblock %}
