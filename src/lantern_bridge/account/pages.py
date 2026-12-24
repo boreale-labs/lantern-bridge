@@ -301,13 +301,14 @@ class Space:
         here, games = opening.reachable(titles, down)
         _, clients, _ = traffic.snapshot()
         out = bool(games) and not here
+        here_now = [c.key for c in crossings] + [f"device:{d.id}" for d in devices if traffic.online(d.id)]
         top = opening.Opening(
             "down" if out else "fine",
             dark=out or user.state != "active",
             loads=loads,
             more=max(len(crossings) - opening.SHOWN, 0),
             consoles=len({c.key for c in crossings if not c.done}),
-            houses=opening.houses(devices, clients, [c.key for c in crossings], True),
+            houses=opening.houses(devices, clients, here_now, True),
         )
         return {"top": top, "looks": opening.looks(loads), "short": opening.short, "titles": titles, "covers": ()}
 

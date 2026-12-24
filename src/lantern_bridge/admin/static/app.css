@@ -1153,7 +1153,7 @@ fieldset.group{min-width:0;margin:1.2rem 0;padding:0;border:0}fieldset.group leg
 .rise .land{position:absolute;z-index:-1;top:calc(var(--air) - var(--up));left:calc(50% - 50vw);width:100vw;height:calc(var(--up) + 9rem)}
 .rise .sky{--horizon:var(--up);--sky-height:100%;background-color:#081020}
 :root[data-theme="light"] .rise .sky{background-color:#bcd5f2}
-.rise .sky::before{inset:auto 0 9rem;height:14rem;background:radial-gradient(34rem 13rem at 50% 2rem,rgb(var(--veil) / .55),transparent)}
+.rise .sky::before{inset:auto 0 9rem;height:26rem;background:radial-gradient(34rem 13rem at 50% 14rem,rgb(var(--veil) / .55),transparent)}
 .rise .sky::after{height:7.5rem}
 .rise .place{--home-horizon:var(--up);z-index:auto;inset:0;height:auto}
 .door main{padding-top:0}
