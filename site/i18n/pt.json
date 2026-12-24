@@ -66,6 +66,8 @@
   "faq_9_a": "Lê a lista de ficheiros no início de um pacote, o seu ticket e os pequenos ficheiros XML que algumas ferramentas acrescentam. Nunca precisa de uma chave da consola e nunca lê o conteúdo cifrado. É assim que sabe que jogo é realmente cada ficheiro: se o nome e o pacote não coincidirem, vale o pacote e o ficheiro aparece numa lista para verificar.",
   "faq_10_q": "Posso usar uma loja com certificado autoassinado?",
   "faq_10_a": "Sim, depois de decidir. A ponte mostra a impressão digital da chave da loja e não envia nada, nem sequer as credenciais, até que a aceite até ao próximo reinício, a fixe ou a recuse. Se uma chave fixada mudar, a loja é bloqueada e a ponte volta a perguntar. A verificação habitual dos certificados nunca é desligada para as outras lojas.",
+  "faq_11_q": "Porque é que uma transferência é lenta?",
+  "faq_11_a": "A ponte diz-lho. A página Rede segue cada transferência da loja até à consola e indica o que a trava: uma loja lenta, o disco, o processador da ponte, a sua ligação ou o Wi-Fi da consola. Guarda apenas números: nunca que jogo, nem um endereço completo.",
   "ops_description": "Como executar a ponte em produção: instalação reforçada, cópias de segurança e restauro, o índice, as fontes que deixam de responder, as atualizações e o acesso às páginas.",
   "nav_does": "O que faz",
   "nav_start": "Primeiros passos",

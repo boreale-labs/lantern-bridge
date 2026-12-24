@@ -737,6 +737,10 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   balancer o un controllo del container.
 - `/metrics` (testo Prometheus) risponde solo se `metrics = true`, e solo agli
   indirizzi della rete locale, qualunque sia `admin_lan_only`.
+- *Attività › Rete* dice che cosa frena i download: uno shop, il disco, il
+  bridge, la connessione o le console ([dettagli](network.md), in inglese). Le
+  misure sono in `network.sqlite3`: 48 ore per console, poi solo somme, mai un
+  gioco né un indirizzo intero. Il backup non le contiene.
 - `lantern-bridge status` stampa dall'interno del container l'avanzamento del
   calcolo degli hash e lo stato delle sorgenti: `docker exec bridge lantern-bridge status`.
 - *Diagnostica* (amministratore) produce un testo da incollare in una richiesta

@@ -26,6 +26,7 @@ EXPECTED = {
     ("GET", "/admin/api/state"): "observer",
     ("GET", "/admin/activity"): "observer",
     ("GET", "/admin/activity/traffic"): "observer",
+    ("GET", "/admin/activity/network"): "observer",
     ("GET", "/admin/library"): "observer",
     ("GET", "/admin/status"): "observer",
     ("GET", "/admin/library/export"): "observer",
@@ -160,7 +161,7 @@ def test_each_role_sees_its_own_menu(tmp_path: Path) -> None:
         assert shown <= pages
         return pages
 
-    assert menu("observer") == {"", "library", "activity", "activity/traffic", "status"}
+    assert menu("observer") == {"", "library", "activity", "activity/traffic", "activity/network", "status"}
     managers = menu("manager")
     assert managers >= {"pairings", "devices", "accounts", "invitations"}
     assert not managers & {"config", "sources", "operators", "logs", "diagnostic", "sessions"}

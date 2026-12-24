@@ -738,6 +738,10 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   voor een load balancer of een containercontrole.
 - `/metrics` (Prometheus-tekst) antwoordt alleen als `metrics = true`, en alleen
   aan adressen van het lokale netwerk, wat `admin_lan_only` ook zegt.
+- *Activiteit › Netwerk* zegt wat de downloads tegenhoudt: een shop, de schijf,
+  de bridge, je verbinding of de consoles ([meer](network.md), in het Engels).
+  De metingen staan in `network.sqlite3`: 48 uur per console, daarna alleen
+  sommen, nooit een game of een volledig adres. De back-up bevat ze niet.
 - `lantern-bridge status` toont vanuit de container de voortgang van het hashen
   en de toestand van de bronnen: `docker exec bridge lantern-bridge status`.
 - *Diagnose* (beheerder) maakt een tekst om in een supportverzoek te plakken,

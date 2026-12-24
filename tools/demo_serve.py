@@ -7,7 +7,8 @@ python tools/demo_serve.py PORT   (prints "ready" once the library is hashed)
 The games are made up (names and ids), the files are sparse and empty; nothing here is a real library. With
 DEMO_LANGUAGE=fr, what a person would have typed (the bridge's name, a console's, the message sent) is in that
 language (tools/demo_texts.json); with DEMO_PICTURES=<folder>, the games have their covers (<name>.png, the
-drawings of site/assets/covers/) and the message its picture (race-night.png).
+drawings of site/assets/covers/) and the message its picture (race-night.png). With DEMO_NETWORK=line (or shop, bridge,
+consoles, quiet…, as network.STATES), the page Network has a quarter of downloads, held back there now.
 """
 
 from __future__ import annotations
@@ -45,6 +46,7 @@ from lantern_bridge.app import make_app
 from lantern_bridge.config import Config, FolderSource, TelemetryPlan
 from lantern_bridge.history import Delta
 from lantern_bridge.messages import Desk
+from lantern_bridge.network import _PUT, ALL, Minute, Span, Times, Usual
 from lantern_bridge.sendings import Sending, mark_of
 from lantern_bridge.sources.sheets import Picture, Sheet
 
@@ -98,6 +100,8 @@ def build(root: Path):  # type: ignore[no-untyped-def]
     covers(app)
     people(app)
     activity(app)
+    if "DEMO_NETWORK" in os.environ:
+        network(app, os.environ["DEMO_NETWORK"])
     return app
 
 
@@ -701,6 +705,82 @@ def activity(app) -> None:  # type: ignore[no-untyped-def]
         (2 * hour, "scan", "games", "+1 ~0 -0", ""),
     ):
         history.event(kind, subject, detail, now=now - ago, actor=actor)
+
+
+def network(app, state: str) -> None:  # type: ignore[no-untyped-def]
+    """A made-up quarter of downloads, and last minutes held back by `state` (DEMO_NETWORK), for the page Network."""
+    net = app.state.runtime.network
+    devices = [device for device in app.state.accounts.devices() if not device.suspended]
+    if not devices:
+        return
+    end = int(time.time() // 60) * 60
+    speeds = [(4 + (7 * n + 3) % 11 / 2) * MB for n in range(len(devices))]  # as a Switch does by Wi-Fi
+    taking = devices[: max(4, int(len(devices) * 0.7))]
+    net.line = int(sum(speeds[: len(taking)]) * 0.8)  # and a line a little short for them
+
+    def span(seconds: int, load: float, what: str, consoles: int) -> Span:
+        """`load`: how much of the line is taken."""
+        sent = int(net.line * load * seconds)
+        waits = {"line": (0.02, 0.01, 0.05, 0.02), "shop": (0.02, 0.01, 0.05, 0.66), "bridge": (0.38, 0.12, 0.12, 0)}
+        wait, decide, disk, shop = waits.get(what, (0.02, 0.01, 0.06, 0.03))
+        spent = consoles * seconds * 0.8
+        first, asked = Times(), Times()
+        for n in range(max(1, consoles)):
+            first.note(0.03 + 0.2 * (n % 9 == 0) + shop / 2)
+            asked.note(0.24 if what == "bridge" else 0.002 + 0.01 * (n % 11 == 0))
+        return Span(
+            seconds=seconds, requests=max(1, sent // (400 * MB)), sent=sent, busy=0.0, peak=net.line * load,
+            consoles=consoles, wait=spent * wait, decide=spent * decide, disk=spent * disk, shop=spent * shop,
+            send=spent * (1 - wait - decide - disk - shop), cut=consoles // 6, source=int(what == "shop"),
+            cpu=seconds * (0.97 if what == "bridge" else 0.06 + 0.35 * load), remote=int(sent * 0.62),
+            read=int(sent * 0.11), reading=seconds * 0.2, again=int(sent * 0.018), first=first, asked=asked,
+            states={what if sent > 8 * MB else "quiet": max(1, seconds // 60)},
+        )  # fmt: skip
+
+    rows = []
+    for step, count in ((86400, 90), (3600, 168), (60, 1440)):
+        last = end // step * step
+        for back in range(count, 0, -1):
+            at = last - back * step
+            if at // 86400 % 31 == 12 and step == 86400:
+                continue  # the bridge was off that day
+            wave = 0.5 + 0.5 * math.sin((at / 3600 % 24 - 14) / 24 * 2 * math.pi)  # the evening
+            load = (0.12 + 0.88 * wave**2) * (0.85 + 0.15 * ((at // 86400 * 5) % 7) / 6)
+            if step == 86400:
+                load = 0.2 + 0.4 * ((at // 86400 * 5) % 7) / 6
+            what = "line" if load > 0.8 else "shop" if at // 3600 % 29 == 0 else "consoles"
+            whole = span(step, load, what, max(1, int(load * len(devices))))
+            rows.append((step, at, "all", "", *whole.row()))
+            if step != 60:
+                for key, part in (("192.168.1.0/24", 0.55), ("192.168.20.0/24", 0.3), ("203.0.113.0/24", 0.15)):
+                    one = Span(sent=int(whole.sent * part), consoles=max(1, round(whole.consoles * part)))
+                    rows.append((step, at, "net", key, *one.row()))
+                for source, part in (("games", 0.38), ("shop", 0.62)):
+                    one = Span(sent=int(whole.sent * part), consoles=max(1, round(whole.consoles * part)))
+                    rows.append((step, at, "source", source, *one.row()))
+    for n, device in enumerate(devices):
+        key, busy = f"device:{device.id}", 600.0 + 97 * (n * 7 % 13)
+        net._usual[key] = Usual(speeds[n], 40, end)
+        one = Span(sent=int(speeds[n] * busy), busy=busy, requests=3)
+        rows.append((60, end - 7200, "console", key, *one.row()))
+    load = {"line": 0.96, "bridge": 0.7, "shop": 0.3, "quiet": 0.0}.get(state, 0.55)
+    part = min(1.0, net.line * load / sum(speeds[: len(taking)]))
+    for back in range(12, 0, -1):
+        minute = Minute(end - back * 60, 0.0, 0.0, state=state)
+        minute.spans[ALL] = span(60, load, state, len(taking))
+        if load:
+            minute.spans["source", "shop"] = Span(shop=60.0)
+            for n, device in enumerate(taking):
+                machine, slow = f"device:{device.id}", 0.3 if state == "console" and n == 1 else part
+                minute.spans["console", machine] = Span(sent=int(speeds[n] * slow * 60), busy=60.0, seconds=60.0)
+                minute.who["net", "192.168.1.0/24"] = {f"device:{one.id}" for one in taking}
+        net._recent.append(minute)
+    if load:
+        net._open = {f"device:{device.id}": [1, time.monotonic()] for device in taking}
+        app.state.runtime.traffic._buckets.update(
+            {int(time.time()) + n: [12, int(net.line * load)] for n in range(3600)}
+        )
+    net._write((_PUT, rows))
 
 
 if __name__ == "__main__":

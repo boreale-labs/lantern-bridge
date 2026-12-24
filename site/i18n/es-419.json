@@ -66,6 +66,8 @@
   "faq_9_a": "Lee la lista de archivos al principio del paquete, su ticket y los pequeños archivos XML que añaden algunas herramientas. Nunca necesita una clave de la consola ni lee el contenido cifrado. Así sabe qué juego es de verdad cada archivo: si el nombre y el paquete no coinciden, manda el paquete y el archivo aparece en una lista para que lo revises.",
   "faq_10_q": "¿Puedo usar una tienda con certificado autofirmado?",
   "faq_10_a": "Sí, una vez que lo hayas decidido. El puente muestra la huella de la clave de la tienda y no envía nada, ni siquiera las credenciales, hasta que la aceptes hasta el próximo reinicio, la fijes o la rechaces. Si una clave fijada cambia, la tienda se bloquea y el puente vuelve a preguntar. La verificación habitual de certificados nunca se desactiva para las demás tiendas.",
+  "faq_11_q": "¿Por qué es lenta una descarga?",
+  "faq_11_a": "El puente te lo dice. La página Red sigue cada descarga desde la tienda hasta la consola y nombra lo que la frena: una tienda lenta, el disco, el procesador del puente, tu conexión o el Wi-Fi de la consola. Solo guarda cifras: nunca qué juego, ni una dirección completa.",
   "ops_description": "Cómo ejecutar el puente en producción: instalación reforzada, respaldos y restauración, el índice, las fuentes que dejan de responder, las actualizaciones y el acceso a las páginas.",
   "nav_does": "Qué hace",
   "nav_start": "Primeros pasos",

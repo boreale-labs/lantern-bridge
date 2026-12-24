@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Network") }}{% endblock %}
+{% block body %}
+{% set small = true %}{% include "_place.html" %}
+<p class="lede">{{ _("What the downloads wait for, from your shops to the consoles.") }}</p>
+<div id="live" data-live="{{ consoles.query(fragment=1, page=consoles.page) }}">{% include "_network.html" %}</div>
+{% endblock %}

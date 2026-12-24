@@ -208,7 +208,7 @@ def shot(name: str, alt: str, language: str, root: str) -> str:
 
 MORE = ("requests", "stats", "alerts", "mail", "self", "signin")
 HOME_QUESTIONS = ("q_server", "q_open", "q_change", "q_apps", "q_net")
-START_QUESTIONS = ("faq_2", "faq_3", "faq_5", "faq_10", "faq_9", "faq_6", "faq_8")
+START_QUESTIONS = ("faq_2", "faq_3", "faq_5", "faq_11", "faq_10", "faq_9", "faq_6", "faq_8")
 
 
 def questions(catalog: dict, keys: tuple[str, ...]) -> str:

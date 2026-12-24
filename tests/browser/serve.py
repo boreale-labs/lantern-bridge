@@ -26,6 +26,7 @@ from lantern_bridge.app import make_app
 from lantern_bridge.config import AccountPages, ApiPlan, Config, FeedsPlan, FolderSource, MailPlan, TelemetryPlan
 from lantern_bridge.mail import person_of
 from lantern_bridge.mail.store import COMPLAINT, REFUSED
+from lantern_bridge.network import _PUT, ALL, Minute, Span
 
 PASSWORD = "correct horse battery staple"
 TITLES = {"Aurora Quest": "0100AAAA00000000", "Night Harbor": "0100BBBB00000000", "Kite Race": "0100CCCC00000000"}
@@ -92,6 +93,7 @@ def build(root: Path):  # type: ignore[no-untyped-def]
     app.state.runtime.traffic.sent(sent, 4096)  # the last day has something to draw
     app.state.runtime.traffic.end(sent, "")
     play_time(app)
+    downloads(app.state.runtime.network, app.state.accounts.devices())
     asks = app.state.runtime.asks  # one game two people ask for, one asked for alone, one declined
     for number, (user, name) in enumerate(
         (("noah", "Lighthouse Letters"), ("mia", "Lighthouse Letters"), ("noah", "Gale Riders"), ("mia", "Moss Maze"))
@@ -100,6 +102,22 @@ def build(root: Path):  # type: ignore[no-untyped-def]
         asks.add(StoredRequest(f"ask{number}", user, "switch", title, "open", utc(), name=name))
     app.state.admin_pages.lantern.answer_request("ask3", "declined", "It is not sold any more.")
     return app
+
+
+def downloads(network, devices) -> None:  # type: ignore[no-untyped-def]
+    """A line that has been full for a while, for the page of the network."""
+    network.line, end = 40_000_000, int(time.time() // 60) * 60
+    for back in range(30, 0, -1):
+        minute = Minute(end - back * 60, 0.0, 0.0, state="line")
+        whole = Span(seconds=60, requests=9, sent=2_300_000_000, consoles=4, send=200, disk=20, shop=9, wait=5, cpu=20)
+        whole.remote, whole.read, whole.again, whole.states = 900_000_000, 90_000_000, 9_000_000, {"line": 1}
+        whole.first.note(0.1)
+        whole.asked.note(0.01)
+        minute.spans = {ALL: whole, ("net", "192.0.2.0/24"): whole, ("source", "games"): whole}
+        for device in devices:
+            minute.spans["console", f"device:{device.id}"] = Span(seconds=60, sent=500_000_000, busy=60)
+        network._recent.append(minute)
+        network._write((_PUT, [(60, minute.at, *key, *span.row()) for key, span in minute.spans.items()]))
 
 
 def play_time(app) -> None:  # type: ignore[no-untyped-def]

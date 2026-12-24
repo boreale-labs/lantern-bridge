@@ -1,0 +1,68 @@
+# Where the downloads slow down
+
+*Activity › Network* says in one sentence what holds the downloads back, if anything does, and draws it on the way the bytes go: your shops, the disk, the bridge, your connection, the consoles. It needs no setting to work, and one to be complete: *Settings › Speed and disk › What your connection can send* (`line_mbps`, in megabits a second; 0, the default, means you do not know). It is the upload speed of the server's line, or of its network port when everybody is at home. It limits nothing: it only lets the page say when the line is full.
+
+## What the page says
+
+| It says | It saw | What helps |
+|---|---|---|
+| The bridge has too much to do | a processor core busy at 85 % or more, and another request waiting 150 ms or more | a faster processor |
+| A shop gives its games slowly | more than half of the time spent waiting for it | [keeping its games here](sources.md), with more room |
+| The disk is too slow | more than half of the time spent reading it | an SSD for the kept games |
+| The bridge takes long to answer | more than a third of the time spent on who asks, and for what | its state folder on an SSD |
+| Your connection is full | 85 % of `line_mbps` leaving, for three consoles or more | a faster line, or fewer at once |
+| The consoles share a network that is full | most of them well under their usual speed, with nothing here in the way | the line, then the Wi-Fi: a second access point, or a cable |
+| One console is slower than usual | the others at their usual speed | its Wi-Fi, then its memory card |
+| As fast as the consoles can | each at its usual speed | nothing here |
+
+The time is that of the consoles' downloads, the moments between two pieces of a game included: a console asks for a game piece by piece, and the system takes each one from the bridge well before the console has it.
+
+A verdict is said once it held for four of the last five minutes. A console's **usual speed** is learnt: the best it keeps when nothing here is in its way. The bridge cannot tell whether that is its Wi-Fi, its bus or its card, and does not pretend to.
+
+*Kept games* that made room for others and were asked for again are counted: a lot of them means more room would spare the shops.
+
+## What a console can take
+
+These figures were published by players and testers; none was measured by us on a console. Yours may differ: the page shows what each one really does.
+
+| Link | Usual, MB/s | Seen |
+|---|---|---|
+| Switch 1, Wi-Fi | 10 | [6 to 12](https://gbatemp.net/threads/using-tinfoil-and-nut-over-lan.611359/), [up to 15](https://gbatemp.net/threads/nintendo-switch-maxing-out-the-wifi-speed.620179/) |
+| Switch 1, wired (dock or USB-C) | 35 | [30 to 45](https://gbatemp.net/threads/using-tinfoil-and-nut-over-lan.611359/), [23](https://www.gigazine.net/gsc_news/en/20250816-usb-c-lan-cable-sanwa-supply) |
+| A 100 Mb/s adapter | 11 | computed |
+| Switch 2, Wi-Fi | 30 | [10 to 50](https://www.nintendolife.com/features/poll-how-are-your-download-speeds-on-switch-2) |
+| Switch 2, wired (dock) | 40 | [15 to 106](https://www.nintendolife.com/features/poll-how-are-your-download-speeds-on-switch-2), often held back by the player's own line |
+
+The side ports of the first dock are [USB 2.0](https://www.nintendo.com/us/gaming-systems/switch/tech-specs/): a gigabit adapter never gives a Switch 1 a gigabit. Writing is rarely the limit over Wi-Fi: a good microSD takes [about 60 MB/s](https://github.com/dominatorul/sdbench-results/issues/11), a microSD Express in a Switch 2 [70 to 91](https://www.memorywolf.com/blogs/reviews/fastest-512gb-microsd-express-cards-nintendo-switch-2). An old card can be slower than a cable.
+
+How many of them fill the server's line, at the usual speeds above:
+
+| Line, sending | Switch 1, Wi-Fi | Switch 1, wired | Switch 2, Wi-Fi | Switch 2, wired |
+|---|---|---|---|---|
+| 100 Mb/s | 2 | 1 | 1 | 1 |
+| 500 Mb/s | 6 | 2 | 2 | 2 |
+| 1 Gb/s | 12 | 4 | 4 | 3 |
+| 2.5 Gb/s | 30 | 9 | 10 | 8 |
+| 10 Gb/s | 118 | 34 | 40 | 30 |
+
+A Wi-Fi access point is shared too: fifteen consoles behind one do not get fifteen times 10 MB/s.
+
+## What is kept
+
+In `network.sqlite3`, in the state folder: one line a minute for 48 hours, one an hour for 90 days, one a day for 400 days, with sums and no detail of who took what. A console has lines of its own for 48 hours only, and one number that stays, its usual speed, dropped after 90 days without a download. Networks are cut to their `/24` (`/64` in IPv6). No game, no file and no whole address is written. Revoking a console erases what is known of it. It takes a few megabytes at home, and about 150 for a thousand consoles that never stop. The file is not in the bridge's backup, and the bridge starts a new one when it is gone.
+
+## Metrics
+
+With `metrics = true`, `/metrics` has the same measurements, as totals: never a console, an account or an address. All start with `lantern_bridge_`.
+
+| Name | What it counts |
+|---|---|
+| `sent_bytes_total`, `files_sent_total` | what left, and how many answers |
+| `source_sent_bytes_total{source}` | the same bytes, by source |
+| `source_read_bytes_total{source}`, `source_reading_seconds_total{source}` | what was read at the shops, and for how long |
+| `kept_read_again_bytes_total` | what was read again after it had made room |
+| `download_seconds_total{stage}` | where the time went in the bridge: `wait`, `decide`, `disk`, `shop`, `send` (until the system took the last byte, not until the console had it) |
+| `download_errors_total{kind}` | `cut` (by the console), `refused`, `source`, `server` |
+| `first_byte_seconds`, `request_wait_seconds` | histograms: until a file starts, and how long another request waits meanwhile |
+| `consoles_downloading`, `line_bytes_per_second`, `cpu_seconds_total` | now, what you said of the line, the processor |
+| `download_limit{by}` | 1 for what holds the downloads back now |
