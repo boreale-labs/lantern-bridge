@@ -183,7 +183,7 @@ For an installation without a browser, or a script, the same store as the pages 
 
 ## The API
 
-For a script or another tool: `[api]` turns it on, `lantern-bridge token create` makes a token. Off by default. [Its guide](api.md) says what a token may do and where the API answers.
+For a script or another tool, off by default. *Settings › API* turns it on (the owner), says whether it answers outside the local network and what the holders of accounts may give to tokens of their own, and lists every token: what it opens, its last use, its end. The owner makes them there, an administrator can revoke any of them. `lantern-bridge token` does the same from a terminal. [Its guide](api.md) says what a token may do and where the API answers.
 
 ## Approving a device
 
@@ -198,7 +198,7 @@ tls_certificate = "/certs/fullchain.pem"   # the PEM file, or instead the SHA-25
 
 ## The accounts' own pages
 
-On the *Access* tab of an account's page, *Make a link* gives a link that works once, within seven days. The person opens it, chooses a password or signs in through your OpenID Connect provider, and from then on signs in at `/account`. The top of their page is the same bridge as on *Home*, with their own consoles alone: a lit house is one that is online, and what they download crosses it, said in words too. There they see their devices (rename one, sign one out), their rights and their activity, change their password, and sign their other browsers out. They approve a device for themselves: its QR code leads to *Sign in with my account*, the page shows the device's code and the server's key to compare, and only the rights the account holds can be given (never `admin`, which an operator approves). *I run this server* on the same page keeps the operator's way. *Close their pages* closes the pages to that account; its devices stay paired.
+On the *Access* tab of an account's page, *Make a link* gives a link that works once, within seven days. The person opens it, chooses a password or signs in through your OpenID Connect provider, and from then on signs in at `/account`. The top of their page is the same bridge as on *Home*, with their own consoles alone: a lit house is one that is online, and what they download crosses it, said in words too. There they see their devices (rename one, sign one out), their rights and their activity, change their password, sign their other browsers out, and make tokens for [the API](api.md#tokens-of-members) when you allow it. They approve a device for themselves: its QR code leads to *Sign in with my account*, the page shows the device's code and the server's key to compare, and only the rights the account holds can be given (never `admin`, which an operator approves). *I run this server* on the same page keeps the operator's way. *Close their pages* closes the pages to that account; its devices stay paired.
 
 - An account never opens `/admin/`: its sessions (24 hours, 2 hours idle), cookies, form tokens and sign-in limits are its own.
 - The pages answer wherever the library does, over HTTPS; `http://` only from the machine itself. Serve a certificate browsers accept: [the operating guide](operations.md#the-accounts-own-pages) says how. After a browser's warning, nobody should type a password: use an invitation code, or approve the device yourself.

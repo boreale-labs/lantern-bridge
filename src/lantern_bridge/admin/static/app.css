@@ -1324,3 +1324,16 @@ td.deed .deeds{justify-content:flex-end}
   .filters-bar>label{flex:1 1 9rem}.toolbar.filters-bar>.grow{flex:1 1 100%}.filters-bar select{width:100%;max-width:none}
 }
 @media (forced-colors:active){.lit{background:Highlight;forced-color-adjust:none}.lit.no{background:none;border-color:CanvasText}}
+
+/* -- the tokens of the API: what each right opens, the token shown once, the list (settings_api*.html, _tokens.html) -- */
+.ticks.wide{grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr))!important;gap:.3rem 1.4rem}
+.ticks.wide label.check{align-items:flex-start;min-height:44px;padding-block:.35rem}.ticks.wide small{display:block;margin-top:.1rem;color:var(--mist);font-size:.88rem;line-height:1.4}
+.ticks.wide .pill{margin-inline-start:.3rem;font-size:.78rem}.ticks.wide em,.opens em{color:var(--mist)}
+.setting.kinds .levels{grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr))}
+form:has([name=kind]:not([value=custom]):checked) .by-kind{display:none}
+.opens{list-style:none;margin:.3rem 0 .8rem;padding:0;display:grid;gap:.45rem;font-weight:400}
+.opens strong{color:var(--snow);font-weight:500}.opens span{display:block;color:var(--mist);font-size:.88rem;line-height:1.4}
+.risks{list-style:none;margin:1rem 0 1.3rem;padding:0;display:grid;gap:.7rem}.risks li{display:flex;gap:.6rem;align-items:flex-start}.risks .i{flex:none;color:var(--warn)}
+.token{margin-bottom:1.6rem}.token h2:focus{outline:none}.token .secret{font-size:1rem;user-select:all}
+table.tokens .more>summary{font-size:.88rem;min-height:36px}table.tokens .lead{max-width:22rem}
+@media (max-width:40rem){table.tokens .lead{max-width:none}table.tokens .more>summary{min-height:44px}}
