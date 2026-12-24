@@ -61,7 +61,7 @@ from lantern_bridge.mail import Mail, returns
 from lantern_bridge.messages import FILE as MESSAGES_FILE
 from lantern_bridge.messages import open_messages
 from lantern_bridge.metrics import render
-from lantern_bridge.network import Network
+from lantern_bridge.network import Names, Network
 from lantern_bridge.notice_events import Events, wire
 from lantern_bridge.notices import FILE as NOTICES_FILE
 from lantern_bridge.notices import Notices, NoticeStore
@@ -466,5 +466,5 @@ def _build(
 
     # last: a server that cannot be built changes nothing of what is kept
     cache.configure(config.cache)
-    network.line = config.line_mbps * 125_000
+    network.line, network.names = config.line_mbps * 125_000, Names(config.networks)
     return app

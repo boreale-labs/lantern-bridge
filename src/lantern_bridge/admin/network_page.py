@@ -10,17 +10,19 @@ from __future__ import annotations
 
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
-from lantern_bridge.network import DAY, HOUR, TIGHT, Network, Now, Span
+from lantern_bridge.network import DAY, HOUR, TIGHT, Names, Network, Now, Span
 
 KEPT = 20.0
 #: The periods of the page: its name in the address -> how long a bar is, in seconds, and how many there are.
 PERIODS = {"day": (900, 96), "week": (HOUR, 168), "quarter": (DAY, 90)}
 MOST = 10  # networks, and sources, listed
+UNNAMED, EMPTY = 30, 3  # lines of the page that names the networks: those seen without a name, and empty ones
 #: Which place of the way each verdict points at, from the shops to the consoles.
 PLACES = {
+    "cold": "shop",
     "shop": "shop",
     "disk": "disk",
     "bridge": "bridge",
@@ -47,7 +49,8 @@ class Past:
     whole: Span
     held: list[tuple[str, int]]  # what held the downloads back, and for how many seconds, the longest first
     sources: list[tuple[str, Span]]
-    networks: list[tuple[str, Span]]
+    networks: list[tuple[str, Span]]  # by name, for those that have one
+    names: Names  # those of `networks`
     took: dict[str, tuple[int, float]]  # console -> bytes over 24 hours, seconds of download
 
     @property
@@ -79,6 +82,38 @@ class Console:
     sent: int  # over 24 hours
 
 
+@dataclass(frozen=True, slots=True)
+class Row:
+    """A range of addresses on the page that names them."""
+
+    range: str
+    name: str = ""
+    sent: int = 0
+    seen: bool = False  # the consoles came from it: its addresses are not to be typed
+
+
+def naming(network: Network, names: Mapping[str, str], typed: Mapping[str, str] | None, now: float) -> list[Row]:
+    """The ranges with a name, the networks without one that the consoles downloaded the most from in 90 days, and a few
+    empty lines. `typed`: a form that was refused, whose lines come back as they were. Reads the file."""
+    spans = network.by_key("net", DAY, now - 90 * DAY)
+    known = Names(names)
+    if typed is not None and "range-0" in typed:
+        count = sum(key.startswith("range-") for key in typed)
+        lines = [(typed.get(f"range-{n}", ""), typed.get(f"name-{n}", "")) for n in range(count)]
+        return [Row(at, name, spans[at].sent if at in spans else 0, at in spans) for at, name in lines]
+    within: dict[str, int] = {}
+    for key, span in spans.items():
+        if (wide := known.range_of(key)) is not None:
+            within[wide] = within.get(wide, 0) + span.sent
+    by_name = sorted(names.items(), key=lambda one: (one[1].casefold(), one[0]))
+    others = sorted((key for key in spans if key and known.range_of(key) is None), key=lambda key: -spans[key].sent)
+    return [
+        *(Row(at, name, within.get(at, 0)) for at, name in by_name),
+        *(Row(key, "", spans[key].sent, True) for key in others[:UNNAMED]),
+        *(Row("") for _ in range(EMPTY)),
+    ]
+
+
 def most(spans: dict[str, Span]) -> list[tuple[str, Span]]:
     rows = [(key, span) for key, span in spans.items() if span.sent or span.source]
     return sorted(rows, key=lambda row: -row[1].sent)[:MOST]
@@ -102,7 +137,8 @@ def read(network: Network, period: str, now: float) -> Past:
         whole=whole,
         held=sorted(((s, m * 60) for s, m in whole.states.items() if s in TIGHT), key=lambda row: -row[1]),
         sources=most(network.by_key("source", by, since)),
-        networks=most(network.by_key("net", by, since)),
+        networks=most(network.by_key("net", by, since, network.names.of)),
+        names=network.names,
         took=network.consoles(now - DAY),
     )
 
@@ -117,7 +153,8 @@ class Reader:
     def past(self, network: Network, period: str) -> Past:
         with self._lock:
             found = self._past.get(period)
-            if found is None or found[1] is not network or time.monotonic() - found[0] >= KEPT:
+            same = found is not None and found[1] is network and found[2].names is network.names
+            if found is None or not same or time.monotonic() - found[0] >= KEPT:
                 found = self._past[period] = (time.monotonic(), network, read(network, period, time.time()))
             return found[2]
 

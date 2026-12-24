@@ -736,7 +736,8 @@ son premier appairage. Ensuite :
 - *Activité › Réseau* dit ce qui retient les téléchargements : une boutique, le disque,
   le pont, votre connexion ou les consoles ([détails](network.md), en anglais). Les
   mesures sont dans `network.sqlite3` : 48 heures par console, puis des sommes, jamais
-  un jeu ni une adresse entière. La sauvegarde ne les contient pas.
+  un jeu ni une adresse entière. La sauvegarde ne les contient pas. Les noms de vos
+  réseaux, comme *Club* pour `192.168.20.0/24`, sont dans *Réglages › Réseaux*.
 - `lantern-bridge status` affiche l'avancement du calcul et l'état des sources, depuis
   le conteneur : `docker exec bridge lantern-bridge status`.
 - *Diagnostic* (administrateur) produit un texte à coller dans une demande d'aide, sans
