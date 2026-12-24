@@ -760,6 +760,11 @@ source, sa première lecture et son premier jumelage. Ensuite :
   d'un répartiteur de charge ou d'une vérification de conteneur.
 - `/metrics` (texte Prometheus) ne répond que si `metrics = true`, et uniquement
   aux adresses du réseau local, peu importe la valeur de `admin_lan_only`.
+- *Activité › Réseau* indique ce qui retient les téléchargements : une boutique,
+  le disque, le pont, votre connexion ou les consoles ([détails](network.md), en
+  anglais). Les mesures sont dans `network.sqlite3` : 48 heures par console, puis
+  des sommes, jamais un jeu ni une adresse complète. La sauvegarde ne les
+  contient pas.
 - `lantern-bridge status` affiche la progression du calcul des empreintes et
   l'état des sources à partir de l'intérieur du conteneur : `docker exec bridge lantern-bridge status`.
 - *Diagnostic* (administrateur) produit un texte à coller dans une demande de

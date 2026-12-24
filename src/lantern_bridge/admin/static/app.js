@@ -344,7 +344,8 @@
         el.textContent = brief(new Date(y, m - 1, d));
       }
       for (const el of root.querySelectorAll("title[data-at]")) { // a bar of a chart: the hour it stands for comes first
-        el.textContent = hour(new Date(el.dataset.at)) + el.textContent.slice(el.textContent.indexOf(" · "));
+        const at = new Date(el.dataset.at);
+        el.textContent = ("dated" in el.dataset ? whole(at) : hour(at)) + el.textContent.slice(el.textContent.indexOf(" · "));
       }
     };
   })();

@@ -166,7 +166,7 @@ directory = "/data/games"    # optional, a whole path; the bridge makes `lantern
 - **The room.** `gib`, or a fifth of what is free; whatever it says, a tenth of the disk stays free. Each console that takes a game counts for one, once a day, and that count loses half its weight every two weeks: the games with the lowest count go first, never one being downloaded. A game asked for less than all those that are kept, or larger than the room, is passed on without being kept. A game that left the library goes a day later.
 - **On the disk.** One file for each game, named by its SHA-256, in `cache/` of the state folder or in the folder you give; what is known of them is in `cache.sqlite3` (0600, `schema` 1), beside the settings. Any of it can be lost: it is read again. Turning the cache off, or choosing another folder, deletes the files. None of it is in the backup.
 
-Its state is on *Settings › Kept games* and *Home*, in `/healthz` (a `cache` warning when nothing can be kept) and in `/metrics` (`lantern_bridge_kept_*`).
+Its state is on *Settings › Kept games* and *Home*, in `/healthz` (a `cache` warning when nothing can be kept) and in `/metrics` (`lantern_bridge_kept_*`). *Activity › Network* says how much of what is sent came from there, and what was [read again](network.md) for want of room.
 
 ## Slow or unstable shops
 
