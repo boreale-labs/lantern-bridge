@@ -119,7 +119,7 @@
   "more_stats_t": "동의한 사람만 담는 통계",
   "more_stats_x": "시스템, 설치된 게임, 플레이 시간. 플레이어가 동의한 콘솔만 집계합니다.",
   "more_alerts_t": "어디서나 받는 알림",
-  "more_alerts_x": "소스가 응답하지 않으면 브라우저, ntfy, 웹훅, Home Assistant로 알립니다.",
+  "more_alerts_x": "휴대전화나 컴퓨터, ntfy, 웹훅, Home Assistant로 소스 중단, 답변, 새 게임을 알립니다.",
   "more_mail_t": "사용자에게 보내는 메일",
   "more_mail_x": "초대, 잊은 비밀번호, 새 로그인을 메일로 알립니다. Resend나 직접 운영하는 메일 서버로 보냅니다.",
   "more_signin_t": "쓰던 로그인 그대로",

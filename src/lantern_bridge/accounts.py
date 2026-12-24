@@ -13,7 +13,7 @@ import contextlib
 import logging
 import sqlite3
 import time
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -32,7 +32,12 @@ from lantern_bridge.game_requests import GameRequests
 from lantern_bridge.mail import Mail
 from lantern_bridge.mail.store import FILE as MAIL_FILE
 from lantern_bridge.messages import BridgeMessages, open_messages
+from lantern_bridge.notices import ACCOUNT, NoticeStore
+from lantern_bridge.notices import FILE as NOTICES
+from lantern_bridge.push import FILE as DEVICES
+from lantern_bridge.push import DeviceStore
 from lantern_bridge.runtime import Runtime
+from lantern_bridge.sealing import Sealer
 from lantern_bridge.telemetry import open_telemetry
 from lantern_bridge.traffic import Transfer
 from lantern_bridge.webhooks import Webhooks
@@ -53,6 +58,8 @@ class BridgeAccounts(SqliteAccounts):
         *,
         telemetry: SqliteTelemetry | None,
         tokens: TokenStore,
+        notices: NoticeStore,
+        push: DeviceStore,
         requests: GameRequests | None = None,
     ) -> None:
         super().__init__(path)
@@ -62,8 +69,10 @@ class BridgeAccounts(SqliteAccounts):
         self.telemetry = telemetry  # likewise
         self.tokens = tokens  # those of the API; likewise
         self.requests = requests  # likewise
+        self.notices, self.push = notices, push  # what they chose to be told of, and on which devices; likewise
         self.webhooks: Webhooks | None = None  # told of the accounts and devices, whoever changes them
         self.mail: Mail | None = None  # keeps their addresses, and tells them they are deleted
+        self.paired: Callable[[Device], None] | None = None  # told of each new device, by the notices
         self._files: dict[str, tuple[str, str, tuple[Content, ...]]] = {}  # file id -> title id, part, versions
         self._read = 0.0
         if diary is not None:
@@ -96,6 +105,12 @@ class BridgeAccounts(SqliteAccounts):
             self.tokens.forget(name)
         except sqlite3.Error as error:  # they open nothing without their account
             log.error("the API tokens of a deleted account are still kept: %s", type(error).__name__)
+        for kept in (self.notices, self.push):
+            if kept.usable:
+                try:
+                    kept.forget_name(ACCOUNT, name)
+                except sqlite3.Error as error:  # nobody is told without their account, and the next sweep erases it
+                    log.error("the notices of a deleted account are still kept: %s", type(error).__name__)
         if self.messages is not None:
             self.messages.forget(name)
         if self.app_backups is not None:
@@ -130,6 +145,8 @@ class BridgeAccounts(SqliteAccounts):
     def issue(self, user: str, device: str, scopes: Sequence[str], **how: Any) -> tuple[str, Device]:
         token, record = super().issue(user, device, scopes, **how)
         self._tell("device.paired", record.user, record.device)
+        if self.paired is not None:
+            self.paired(record)
         return token, record
 
     def revoke(self, device_id: str) -> bool:
@@ -206,6 +223,7 @@ def opened(state: Path, config_path: Path) -> Iterator[BridgeAccounts]:
         config = None
     days = config.account_pages.activity_days if config is not None and config.account_pages.enabled else 0
     diary = Diary(state / "diary.sqlite3", days) if days else None
+    notices, push = NoticeStore(state / NOTICES), DeviceStore(state / DEVICES, Sealer(state))
     accounts = BridgeAccounts(
         state / "accounts.sqlite3",
         PeopleStore(state / "people.json"),
@@ -214,6 +232,8 @@ def opened(state: Path, config_path: Path) -> Iterator[BridgeAccounts]:
         open_app_backups(state),
         telemetry=open_telemetry(state),
         tokens=TokenStore(state / FILE),
+        notices=notices,
+        push=push,
     )
     if (state / MAIL_FILE).exists():
         accounts.mail = Mail(state)  # writes down what the bridge sends
@@ -225,5 +245,7 @@ def opened(state: Path, config_path: Path) -> Iterator[BridgeAccounts]:
         if accounts.mail is not None:
             accounts.mail.close()
         accounts.close()
+        notices.close()
+        push.close()
         if diary is not None:
             diary.close()

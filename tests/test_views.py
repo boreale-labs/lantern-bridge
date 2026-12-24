@@ -20,9 +20,7 @@ from lantern_bridge import views
 from lantern_bridge.admin import presets
 from lantern_bridge.admin.permissions import may
 from lantern_bridge.config import ConfigError, Messages, parse_messages, parse_text
-from lantern_bridge.history import Event
 from lantern_bridge.messages import HANDLED, BridgeMessages
-from lantern_bridge.push import Push
 from test_account_pages import _bridge, _operator, _post, _signed
 from test_messages import API, _bridge_again, _console, _events, _until
 
@@ -307,13 +305,6 @@ def test_an_answer_is_told_once_in_a_while_and_never_what_it_says(
     monkeypatch.setattr(store_module, "QUIET", 0.0)
     _answer(tom, everyone, "c1")
     _until(lambda: ("tom", "announcement", "") in _events(app, "message_answered"))
-
-
-def test_the_alert_of_an_answer_leads_to_it(tmp_path: Path) -> None:
-    push = Push(tmp_path, "Shelf")
-    for detail, url in (("announcement", "/admin/messages/sent"), ("", "/admin/messages/with/lea")):
-        said = push.text(Event(0.0, "message_answered", "lea", detail), "en")
-        assert (said["body"], said["url"]) == ("New answer: lea", url)
 
 
 def test_a_message_is_tried_on_ones_own_account_before_it_goes_to_everyone(tmp_path: Path) -> None:

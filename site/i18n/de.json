@@ -119,7 +119,7 @@
   "more_stats_t": "Statistiken, wenn sie zustimmen",
   "more_stats_x": "Systeme, installierte Spiele, Spielzeit: Es zählen nur Konsolen, deren Spieler Ja gesagt hat.",
   "more_alerts_t": "Meldungen, wo Sie sind",
-  "more_alerts_x": "Im Browser, per ntfy, Webhook oder Home Assistant, wenn eine Quelle nicht mehr antwortet.",
+  "more_alerts_x": "Auf Telefon oder Computer, per ntfy, Webhook oder Home Assistant: eine Quelle, die nicht mehr antwortet, eine Antwort, ein neues Spiel.",
   "more_mail_t": "E-Mails an Ihre Leute",
   "more_mail_x": "Eine Einladung, ein vergessenes Passwort, eine neue Anmeldung: per E-Mail, über Resend oder Ihren eigenen Mailserver.",
   "more_signin_t": "Ihre eigene Anmeldung",

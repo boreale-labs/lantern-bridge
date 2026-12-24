@@ -119,7 +119,7 @@
   "more_stats_t": "Statistics, if they agree",
   "more_stats_x": "Systems, installed games, play time: only the consoles whose player said yes are counted.",
   "more_alerts_t": "Alerts where you are",
-  "more_alerts_x": "In your browser, ntfy, a webhook or Home Assistant, when a source stops answering.",
+  "more_alerts_x": "On your phone or computer, by ntfy, a webhook or Home Assistant: a source that stops answering, a reply, a new game.",
   "more_mail_t": "Letters to your people",
   "more_mail_x": "An invitation, a forgotten password, a new sign-in: by e-mail, through Resend or your own mail server.",
   "more_signin_t": "Your own sign-in",

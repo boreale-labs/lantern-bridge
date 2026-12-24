@@ -119,7 +119,7 @@
   "more_stats_t": "Statistieken, als ze akkoord zijn",
   "more_stats_x": "Systemen, geïnstalleerde spellen, speeltijd: alleen consoles waarvan de speler ja heeft gezegd tellen mee.",
   "more_alerts_t": "Meldingen waar je bent",
-  "more_alerts_x": "In je browser, via ntfy, een webhook of Home Assistant, als een bron niet meer antwoordt.",
+  "more_alerts_x": "Op je telefoon of computer, via ntfy, een webhook of Home Assistant: een bron die niet meer antwoordt, een antwoord, een nieuw spel.",
   "more_mail_t": "E-mails aan je mensen",
   "more_mail_x": "Een uitnodiging, een vergeten wachtwoord, een nieuwe aanmelding: per e-mail, via Resend of je eigen mailserver.",
   "more_signin_t": "Je eigen aanmelding",

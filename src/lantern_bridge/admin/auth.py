@@ -19,6 +19,7 @@ import os
 import secrets
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -110,6 +111,8 @@ class AdminStore:
         self._lock = threading.RLock()
         self._sessions: dict[str, Session] = {}
         self._setup_code: str | None = None
+        #: Told of each session that opens, by whichever way in.
+        self.opened: Callable[[Session], None] | None = None
 
     def _read(self) -> dict[str, Any]:
         try:
@@ -353,6 +356,8 @@ class AdminStore:
                 found["last"] = session.signed
                 data["operators"] = entries
                 self._write(data)
+        if self.opened is not None:
+            self.opened(session)
         return token, session
 
     def session(self, token: str | None, touch: bool = True) -> Session | None:

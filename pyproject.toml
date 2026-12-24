@@ -39,6 +39,7 @@ dependencies = [
     "paho-mqtt>=2.1.0",
     "pycryptodome>=3.20",
     "tomli-w>=1.2.0",
+    "tzdata>=2025.2",
     "uvicorn>=0.30",
     "websockets>=13",
     "zstandard>=0.22",

@@ -97,8 +97,15 @@ class Reloadable:
                 await loop.run_in_executor(None, self._close, self.current)
                 await loop.run_in_executor(None, self.current.state.webhooks.close)  # last: it hears of all the rest
                 await loop.run_in_executor(None, self.current.state.mail.close)
+                await loop.run_in_executor(None, self._quiet, self.current)
                 await send({"type": "lifespan.shutdown.complete"})
                 return
+
+    @staticmethod
+    def _quiet(app: FastAPI) -> None:
+        """The notices hear of the end too, and their channel sends what is on its way."""
+        app.state.notices.close()
+        app.state.push.close()
 
     @staticmethod
     def _close(app: FastAPI) -> None:

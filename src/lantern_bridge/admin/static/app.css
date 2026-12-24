@@ -1146,6 +1146,19 @@ fieldset.group{min-width:0;margin:1.2rem 0;padding:0;border:0}fieldset.group leg
 .stops .row{clear:both;align-items:center;gap:.5rem}.stops .danger{margin-inline-start:auto}
 @media (max-width:40rem){.stops button,.own-device .ends :is(form.apart,form.apart button){min-height:44px}.stops .danger{margin-inline-start:0}}
 
+/* -- the notifications (notifications.html): what was told, this device, what goes where --------------------------------- */
+.notices-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.3rem 1rem;margin-bottom:.7rem}.notices-head :is(h2,form){margin:0}
+.notices{list-style:none;padding-block:.3rem}.notices li{display:flex;flex-wrap:wrap;align-items:baseline;gap:.1rem .7rem;padding:.7rem 0;border-bottom:1px solid var(--line)}
+.notices li:last-child{border-bottom:0}.notices li>a{display:inline-block;min-height:24px;color:var(--snow);text-decoration-color:var(--dusk)}.notices .fresh>a{font-weight:600}
+.notices .when{margin-inline-start:auto}.notices .under{flex:1 1 100%;overflow-wrap:anywhere}
+.push [data-when]>:last-child,.push .more>p{margin-bottom:0}.push .ways{margin:.4rem 0;padding-inline-start:1.4rem}.push .ways li{margin:.35rem 0}
+table.wheres{width:100%;margin:.6rem 0 1.2rem;border-collapse:collapse}.wheres :is(th,td){padding:.2rem .4rem;border-bottom:1px solid var(--line);vertical-align:middle}
+.wheres thead :is(th,td){vertical-align:bottom;text-align:center;font-size:.85rem;font-weight:500;color:var(--mist)}.wheres tbody th{width:auto;padding-inline-start:0;text-align:start;font-weight:500;color:var(--snow)}
+.wheres tbody td{width:7rem;text-align:center}.wheres .box{display:inline-grid;place-items:center;min-width:44px;min-height:44px;margin:0;cursor:pointer}.wheres .box input{margin:0}
+@media (max-width:40rem){.wheres tbody td{width:4.6rem}.wheres :is(th,td){padding-inline:.15rem}.own-device .ends form>button{min-height:44px}}
+.wants .setting.toggle>label{flex:1 1 calc(100% - 5rem)}.wants .setting.toggle>.hint{flex-basis:100%}.notices .pill,.wheres .pill{margin-inline-start:.3rem}:is(.notices,.push,.wants,.notices-head,.takes){max-width:56rem}
+.mebox a .dot{margin-inline-start:auto}
+
 /* -- the landscape in the flow of a page: at the door of the pages (_still.html), over the form; on a person's own first page
    (_own_opening.html), under their name. .rise is the room it takes, --air over its horizon and --water under it; the
    picture and the bridge stand on that line however tall the words before it are, and go up behind them. ------------- */
