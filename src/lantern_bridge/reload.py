@@ -95,6 +95,7 @@ class Reloadable:
                 loop = asyncio.get_running_loop()
                 await loop.run_in_executor(None, self.current.state.compressor.close)  # a job's folder is left clean
                 await loop.run_in_executor(None, self._close, self.current)
+                await loop.run_in_executor(None, self.current.state.webhooks.close)  # last: it hears of all the rest
                 await send({"type": "lifespan.shutdown.complete"})
                 return
 
