@@ -83,7 +83,7 @@ const since = ["statistics", "statistics/play", "statistics/games"].map((path) =
 
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
   await test(`${label}: every page fits the width`, size, async (page) => {
-    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", ...topics, "config/api/new", "operators", "sessions", "status", "diagnostic", "messages", "messages/new", "messages/with/noah", "messages/consoles", "messages/sent", "messages/outbox", "requests", "requests?kind=declined", "accounts", "accounts/noah", "accounts/noah/requests", "accounts/noah/access", "devices", "activity/traffic", "activity?kind=bridge", "invitations", "invitations/new", "invitations/new?user=noah", "sources", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since]) {
+    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", ...topics, "config/api/new", "operators", "sessions", "status", "diagnostic", "messages", "messages/new", "messages/with/noah", "messages/consoles", "messages/sent", "messages/outbox", "requests", "requests?kind=declined", "accounts", "accounts/noah", "accounts/noah/requests", "accounts/noah/access", "accounts?kind=mail", "devices", "activity/traffic", "activity?kind=bridge", "invitations", "invitations/new", "invitations/new?user=noah", "sources", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since]) {
       await page.goto(`${BASE}/${path}`);
       assert.ok(await noSideScroll(page), `${path || "overview"} scrolls sideways`);
       const wide = await page.evaluate(() => [...document.querySelectorAll(".scroll:has(>table.list)")].filter((el) => el.scrollWidth > el.clientWidth + 1).length);
@@ -1079,6 +1079,22 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
   });
 }
 
+for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "guest10"], ["phone", { width: 390, height: 800 }, "guest11"]]) {
+  await test(`${label}: an operator finds the accounts whose e-mails stopped, and writes there again`, size, async (page) => {
+    await page.goto(`${BASE}/config/mail`);
+    await page.locator("#stopped").getByRole("link", { name: "See these accounts" }).click();
+    await page.waitForURL(`${BASE}/accounts?kind=mail`);
+    assert.ok(await page.getByRole("link", { name, exact: true }).isVisible(), "the account is in the list");
+    assert.equal(await page.getByRole("link", { name: "guest00", exact: true }).count(), 0, "the others are not");
+    assert.ok(await noSideScroll(page), "the list scrolls sideways");
+    await page.goto(`${BASE}/accounts/${name}/access`);
+    assert.ok(await noSideScroll(page), "the account scrolls sideways");
+    await page.getByRole("button", { name: "Write there again" }).click();
+    await page.getByRole("status").getByText("Messages go to this address again.").waitFor();
+    assert.equal(await page.getByRole("button", { name: "Write there again" }).count(), 0, "nothing is stopped any more");
+  });
+}
+
 // Last: once somebody can sign in to their account, a device's QR code offers it first.
 for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "noah"], ["phone", { width: 390, height: 800 }, "mia"]]) {
   await test(`${label}: a person opens their account with a link, approves their device, and signs out`, size, async (page) => {
@@ -1124,6 +1140,9 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
         assert.notEqual(await own.evaluate(() => getComputedStyle(document.querySelector(".pages-nav")).zIndex), "auto", "the pages' tabs stand over the landscape");
         assert.ok(await noSideScroll(own), `/account${path} scrolls sideways`);
       }
+      await own.goto(`${origin}/account/notifications`);
+      await own.getByRole("link", { name: "Confirm it again" }).click(); // its e-mails stopped: the page says so, and where to go
+      await own.locator("section[aria-labelledby='mail']").getByText(name === "mia" ? "This address refused a message" : "was reported as spam").waitFor();
       await own.goto(`${origin}/account/notifications`);
       const rhythm = own.getByLabel("The summary leaves");
       assert.ok(!(await rhythm.isVisible()), "nothing is asked of a summary nobody wants");

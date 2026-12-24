@@ -9,6 +9,7 @@ language. To add a service: a class with `send`, its name in `config.MAIL_WAYS`,
 
 from __future__ import annotations
 
+import re
 import smtplib
 import ssl
 from base64 import b64encode
@@ -28,6 +29,8 @@ from lantern_bridge.config import MailPlan
 
 TIMEOUT = 15.0
 RESEND = "https://api.resend.com"
+#: The mark on a message at Resend, which its events give back: the id of the message (returns.py).
+TAG = "lantern_bridge"
 #: Seconds everything waits when the service refuses the bridge itself: a wrong key is not right a minute later.
 HOLD = 1800.0
 
@@ -49,6 +52,10 @@ WHY = {
     "secret": "The key or the password is missing: write it again.",
     "sealed": "The bridge can no longer read this message: its seal.key changed.",
     "refused": "The recipient's address was refused.",
+    "back": "It came back: this address does not exist, or takes no mail any more.",
+    "later": "It came back: the mailbox was full, or did not want this message.",
+    "suppressed": "Resend no longer writes to this address: it is on its suppression list.",
+    "complaint": "Its reader called it spam.",
     "content": "The service refuses this message.",
     "unsure": "The connection broke at the last moment: it may have left, so it is not sent twice.",
     "late": "It could not leave in time.",
@@ -75,6 +82,7 @@ class Answer:
     what: str
     why: str = ""
     after: float | None = None  # seconds the service asks to wait
+    gone: bool = False  # the server says that the address itself takes no mail: nothing more is to go there
 
 
 class Way(Protocol):
@@ -92,6 +100,20 @@ def _stopping(mail: Mail) -> dict[str, str]:
     if not mail.stop:
         return {}
     return {"List-Unsubscribe": f"<{mail.stop}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"}
+
+
+#: What a server says of the address: it does not exist, moved, or is closed (RFC 3463, 5.1.x and 5.2.1). 5.7.x is about
+#: who sends, 5.2.2 a full mailbox, 5.1.7 and 5.1.8 the sender's address: none of them says anything of this one.
+_GONE = re.compile(rb"\s*5\.(?:1\.(?:0|1|2|3|6|10)|2\.1)\b")
+_CODED = re.compile(rb"\s*5\.\d{1,3}\.\d{1,3}\b")
+
+
+def _gone(code: int, said: bytes, *, bare: bool) -> bool:
+    """Whether a refusal is about the address for good. A server that gives no detailed code is believed on the number
+    alone when it answered the address (`bare`), unless it speaks of relaying: it is the bridge it does not want."""
+    if _CODED.match(said) and not said.lstrip().startswith(b"5.0.0"):
+        return _GONE.match(said) is not None
+    return bare and code in (550, 551, 553) and b"relay" not in said.lower()
 
 
 def _seconds(value: str | None) -> float | None:
@@ -124,6 +146,7 @@ class Resend:
             "html": mail.html,
             "text": mail.text,
             "headers": _AUTOMATIC | _stopping(mail),
+            "tags": [{"name": TAG, "value": mail.id}],
             "attachments": [
                 {
                     "filename": f"{cid}.png",
@@ -238,12 +261,15 @@ class Smtp:
             code, _ = server.mail(self.plan.sender)
             if code >= 400:
                 return Answer(AGAIN, "service") if code < 500 else Answer(STOP, "sender", HOLD)
-            code, _ = server.rcpt(mail.to)
+            code, said = server.rcpt(mail.to)
             if code >= 400:
-                return Answer(AGAIN, "service") if code < 500 else Answer(NEVER, "refused")
+                gone = _gone(code, said, bare=True)
+                return Answer(AGAIN, "service") if code < 500 else Answer(NEVER, "refused", gone=gone)
             last = True  # from here on, a connection that breaks may have done its work
-            code, _ = server.data(content)
+            code, said = server.data(content)
             if code >= 400:
+                if code >= 500 and _gone(code, said, bare=False):  # some only look at the address then
+                    return Answer(NEVER, "refused", gone=True)
                 return Answer(AGAIN, "service") if code < 500 else Answer(NEVER, "content")
             return Answer(SENT)
         except smtplib.SMTPDataError as error:

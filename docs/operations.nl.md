@@ -769,7 +769,9 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   mensen die je host berichten, antwoorden en nieuwe games ook per e-mail
   krijgen, meteen of in een dagelijks of wekelijks overzicht. Elke e-mail heeft
   een link die ze stopt. De e-mailinstellingen beperken hoeveel er per dag
-  vertrekken.
+  vertrekken. Een adres dat een bericht weigert, of waarvan de ontvanger er een
+  als spam meldt, krijgt er geen meer tot de persoon het opnieuw bevestigt of
+  jij het weer toestaat op de toegangspagina van het account.
 - **Wat de bridge verlaat.** De melding gaat versleuteld via de pushdienst van de
   browser (Google, Mozilla, Apple of Microsoft): de bridge moet die via internet
   kunnen bereiken. De apparaten staan in `push.sqlite3`, de keuzes in

@@ -121,7 +121,7 @@
   "more_alerts_t": "Alerts where you are",
   "more_alerts_x": "On your phone or computer, by ntfy, a webhook or Home Assistant: a source that stops answering, a reply, a new game.",
   "more_mail_t": "Letters to your people",
-  "more_mail_x": "An invitation, a forgotten password, a new sign-in, and the summary of new games each person chooses: by e-mail, through Resend or your own mail server.",
+  "more_mail_x": "An invitation, a forgotten password, a new sign-in, and the summary of new games each person chooses: by e-mail, through Resend or your own mail server. When an address refuses, the server stops writing there.",
   "more_signin_t": "Your own sign-in",
   "more_signin_x": "Authelia, Authentik or any OpenID Connect provider.",
   "more_self_t": "Its own backup",

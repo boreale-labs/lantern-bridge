@@ -121,7 +121,7 @@
   "more_alerts_t": "Meldingen waar je bent",
   "more_alerts_x": "Op je telefoon of computer, via ntfy, een webhook of Home Assistant: een bron die niet meer antwoordt, een antwoord, een nieuw spel.",
   "more_mail_t": "E-mails aan je mensen",
-  "more_mail_x": "Een uitnodiging, een vergeten wachtwoord, een nieuwe aanmelding en het overzicht van nieuwe games dat ieder zelf kiest: per e-mail, via Resend of je eigen mailserver.",
+  "more_mail_x": "Een uitnodiging, een vergeten wachtwoord, een nieuwe aanmelding en het overzicht van nieuwe games dat ieder zelf kiest: per e-mail, via Resend of je eigen mailserver. Weigert een adres, dan schrijft de server er niet meer heen.",
   "more_signin_t": "Je eigen aanmelding",
   "more_signin_x": "Authelia, Authentik of elke OpenID Connect-provider.",
   "more_self_t": "Zijn eigen back-up",

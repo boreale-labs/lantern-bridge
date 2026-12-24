@@ -126,5 +126,7 @@
  "On a security key or on this device alone, add a second one in case you lose it.": "En una llave de seguridad o solo en este dispositivo, agregue una segunda por si la pierde.",
  "This server asks for two-factor sign-in, and this passkey stands for it: add another one, or turn two-factor sign-in on, then remove it.": "Este servidor exige la verificación en dos pasos, y esta llave de acceso la sustituye: agregue otra o active la verificación en dos pasos, y después quítela.",
  "Your account has no confirmed address yet.": "Su cuenta todavía no tiene una dirección confirmada.",
- "Add my address": "Agregar mi dirección"
+ "Add my address": "Agregar mi dirección",
+ "When an address refuses a message, or its reader calls it spam, Resend can tell this server, which then stops writing there. At Resend, add a webhook with this address and these three events, then copy its signing secret here. This server must be reachable from the Internet.": "Cuando una dirección rechaza un mensaje, o su destinatario lo marca como no deseado, Resend puede decírselo a este servidor, que deja entonces de escribir allí. En Resend, agregue un webhook con esta dirección y estos tres eventos, y copie aquí su secreto de firma. Este servidor debe ser accesible desde Internet.",
+ "A call was refused ({when}): the secret is not the one of this webhook, or the clock of this machine is wrong.": "Se rechazó una llamada ({when}): el secreto no es el de este webhook, o el reloj de este equipo está mal."
 }

@@ -55,7 +55,7 @@ The files of a source are not modified, unless a folder is opened to changes (`w
 - **People's pages** at `/account`: their devices, activity and messages, and a status page that says which services work. RSS feeds, if you turn them on.
 - **Messages** to and from the people who use the server, with buttons and answers.
 - **Statistics and rankings**, only from the consoles whose user agreed.
-- **E-mail**, off until you set it: invitations, forgotten passwords and what changes on an account, and the notifications or the summary each person chooses, through Resend or any SMTP server ([how](docs/mail.md)).
+- **E-mail**, off until you set it: invitations, forgotten passwords and what changes on an account, and the notifications or the summary each person chooses, through Resend or any SMTP server; an address that refuses them gets no more ([how](docs/mail.md)).
 - **Integrations**: MQTT, [webhooks](docs/webhooks.md) for Home Assistant, n8n or a script, ntfy, Web Push (operators and accounts, on phones and computers), metadata from [Atlas](https://github.com/boreale-labs/Atlas).
 - **Backups** of the settings on a schedule, and storage for the encrypted backups of client apps.
 - **Discovery** on the LAN: Lantern's datagram (UDP 47115) and DNS-SD.

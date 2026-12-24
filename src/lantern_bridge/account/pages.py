@@ -1424,6 +1424,7 @@ def mount(app: FastAPI, space: Space) -> None:
             others=people.others(request.cookies.get(COOKIE)),
             **passkey_card(side, request, who),
             mailbox=space.mail.mailbox(who[1]) if space.mail is not None else None,
+            lost=space.mail is not None and space.mail.lost_check(who[1]),
             writes=space.writes,
             error=error,
             api=own_tokens(request, who[1]),
@@ -1485,7 +1486,7 @@ def mount(app: FastAPI, space: Space) -> None:
             secure=admin.secure,
             game=lambda who, ident: admin.events.game(who[1], ident),
             headers=_HEADERS,
-            address=lambda who: box.address if space.mail and (box := space.mail.mailbox(who[1])) else None,
+            address=lambda who: space.mail.mailbox(who[1]) if space.mail is not None else None,
         ),
     )
 

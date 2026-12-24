@@ -25,6 +25,7 @@ from lantern_bridge.api.rights import MEMBER_RIGHTS
 from lantern_bridge.app import make_app
 from lantern_bridge.config import AccountPages, ApiPlan, Config, FeedsPlan, FolderSource, MailPlan, TelemetryPlan
 from lantern_bridge.mail import person_of
+from lantern_bridge.mail.store import COMPLAINT, REFUSED
 
 PASSWORD = "correct horse battery staple"
 TITLES = {"Aurora Quest": "0100AAAA00000000", "Night Harbor": "0100BBBB00000000", "Kite Race": "0100CCCC00000000"}
@@ -67,6 +68,13 @@ def build(root: Path):  # type: ignore[no-untyped-def]
             db.execute("INSERT INTO stops VALUES (?, ?, ?)", (f"stop-{name}", person.name, person.created))
     for n in range(30):  # enough of them for a second page
         app.state.accounts.create_user(f"guest{n:02d}", presets.PRESETS["guest"])
+    stops = {"noah": COMPLAINT, "mia": REFUSED, "guest10": REFUSED, "guest11": COMPLAINT}  # addresses that stopped
+    for name, why in stops.items():
+        person, now = person_of(app.state.accounts.user(name)), time.time()
+        if name.startswith("guest"):
+            app.state.mail.store.tie(person, f"{name}@example.org", "en", now)
+        with app.state.mail.store._write() as db:
+            app.state.mail.store._halt(db, (person.name, person.created), why, now + 1, now + 1)
     tokens = app.state.accounts.tokens  # one of the bridge, one that never ends, one of an account
     tokens.create("Status screen", ["status.read", "library.read"], made_by="boss")
     endless, _ = tokens.create("Nightly job", ["status.read", "files.delete"], made_by="boss", days=None)

@@ -800,7 +800,10 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   Personen, die Sie beherbergen, Nachrichten, Antworten und neue Spiele auch per
   E-Mail bekommen, sofort oder in einer täglichen oder wöchentlichen Übersicht.
   Jede E-Mail enthält einen Link, der sie beendet. Die E-Mail-Einstellungen
-  begrenzen, wie viele pro Tag hinausgehen.
+  begrenzen, wie viele pro Tag hinausgehen. Eine Adresse, die eine Nachricht
+  ablehnt oder deren Empfänger eine als Spam meldet, bekommt keine mehr, bis die
+  Person sie erneut bestätigt oder Sie es auf der Zugangsseite des Kontos wieder
+  erlauben.
 - **Was die Bridge verlässt.** Die Benachrichtigung geht verschlüsselt über den
   Push-Dienst des Browsers (Google, Mozilla, Apple oder Microsoft): Die Bridge
   muss ihn über das Internet erreichen. Die Geräte stehen in `push.sqlite3`, die

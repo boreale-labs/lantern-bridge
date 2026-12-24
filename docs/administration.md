@@ -71,7 +71,7 @@ Set an address in *Settings › Notifications*, where *Send a test* checks that 
 
 ## E-mail
 
-*Settings › E-mail* lets the server write to people: an invitation, the link of a new account, a forgotten password, a sign-in from an unknown browser and what changes on an account. It is off until an administrator sets it, with [Resend](https://resend.com) or any SMTP server; each person may also choose to get their messages, answers and new games that way, at once or in a summary (*Chosen messages a day, at most* keeps the rest of your service's allowance for links and security); the page checks the domain of the sender, sends a test and says what became of the last messages. [mail.md](mail.md) walks through it.
+*Settings › E-mail* lets the server write to people: an invitation, the link of a new account, a forgotten password, a sign-in from an unknown browser and what changes on an account. It is off until an administrator sets it, with [Resend](https://resend.com) or any SMTP server; each person may also choose to get their messages, answers and new games that way, at once or in a summary (*Chosen messages a day, at most* keeps the rest of your service's allowance for links and security); the page checks the domain of the sender, sends a test and says what became of the last messages. An address that refuses a message, or whose reader calls one spam, gets no more of them, by the [webhook of Resend](mail.md#the-webhook-of-resend) or the answer of the SMTP server; *Accounts* can show those accounts alone, and the *Access* tab of each writes there again. [mail.md](mail.md) walks through it.
 
 ## Notifications on a device
 
