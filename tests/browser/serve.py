@@ -81,6 +81,8 @@ def build(root: Path):  # type: ignore[no-untyped-def]
         user = app.state.accounts.update_user(f"guest{n}", scopes=(*presets.PRESETS["guest"], "messages"))
         app.state.mail.store.tie(person_of(user), f"guest{n}@example.org", "en", time.time())
         app.state.notices.set(Reader(ACCOUNT, user.name, user.created), "message", MAIL, True)
+    for n in range(23, 30):  # with the others, more than a message names under it
+        app.state.accounts.update_user(f"guest{n}", scopes=(*presets.PRESETS["guest"], "messages"))
     tokens = app.state.accounts.tokens  # one of the bridge, one that never ends, one of an account
     tokens.create("Status screen", ["status.read", "library.read"], made_by="boss")
     endless, _ = tokens.create("Nightly job", ["status.read", "files.delete"], made_by="boss", days=None)

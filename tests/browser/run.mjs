@@ -1247,7 +1247,6 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
   });
 }
 
-// First of those that send to everyone: Messages sent may keep an older message open beside the one just sent
 for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
   await test(`${label}: a message is written with its image and its buttons, previewed, and sent`, size, async (page) => {
     const refused = [];
@@ -1487,6 +1486,34 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     await page.locator("[data-forget]").click();
     await page.locator("dialog[open]").getByRole("button", { name: "Erase the draft" }).click();
     await page.waitForURL(/draft_erased/);
+  });
+
+  await test(`${label}: the message just sent takes the place of the one before it, and its accounts have a page`, size, async (page) => {
+    const send = async (words) => {
+      await page.goto(`${BASE}/messages/new`);
+      await page.fill("[name=title]", words);
+      await write(page, `All of ${words}.`);
+      await page.locator("[data-main]").click();
+      await page.waitForURL(/messages\/sent$/);
+      await left(page);
+      await page.locator("#whole").getByText(`All of ${words}.`).waitFor();
+    };
+    await send(`First ${label}`);
+    await send(`Second ${label}`); // the page came while the first one was the newest
+    await page.locator("table.sent").getByRole("link", { name: `First ${label}` }).click();
+    await page.locator("#whole").getByText(`All of First ${label}.`).waitFor();
+    assert.equal(await page.locator("#whole table.list tbody tr").count(), 8);
+    assert.ok(await noSideScroll(page), "the message scrolls sideways");
+    await page.getByRole("link", { name: /^See every account \(\d+\)$/ }).click();
+    await page.waitForURL(/messages\/sent\/[\w-]+$/);
+    const rows = page.locator("#results tbody tr");
+    assert.ok(await rows.count() > 8);
+    assert.ok(await noSideScroll(page), "the accounts scroll sideways");
+    await page.getByRole("searchbox").fill("noah");
+    await page.waitForFunction(() => document.querySelectorAll("#results tbody tr").length === 1);
+    assert.match(await rows.innerText(), /noah/);
+    await page.goto(`${BASE}/messages/sent`);
+    await page.locator("#whole").getByText(`All of Second ${label}.`).waitFor();
   });
 
   // the answers take their time, and come while the person presses the button
