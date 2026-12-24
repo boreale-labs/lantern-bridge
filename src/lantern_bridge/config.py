@@ -573,6 +573,44 @@ def parse_api(raw: object) -> ApiPlan:
     return ApiPlan(enabled, lan_only, ordered(rights), {k: v for k, v in raw.items() if k not in known})
 
 
+@dataclass(slots=True)
+class CachePlan:
+    """The games of the shops kept on the bridge's own disk (`[cache]`)."""
+
+    enabled: bool = True
+    gib: int = 0  # the room they may take; 0: a fifth of what is free
+    directory: str | None = None  # None: `cache` in the state folder
+    extra: dict[str, Any] = field(default_factory=dict)
+
+    def table(self) -> dict[str, Any]:
+        table = {**self.extra, "enabled": self.enabled, "gib": self.gib}
+        if self.directory is not None:
+            table["directory"] = self.directory
+        return table
+
+
+#: The most room the games of the shops may be given, in GiB.
+CACHE_GIB = 1_000_000
+
+
+def parse_cache(raw: object) -> CachePlan:
+    if raw is None:
+        return CachePlan()
+    if not isinstance(raw, dict):
+        raise ConfigError("`cache` must be a table")
+    enabled, gib, directory = raw.get("enabled", True), raw.get("gib", 0), raw.get("directory")
+    if not isinstance(enabled, bool):
+        raise ConfigError("`cache.enabled` must be true or false")
+    if isinstance(gib, bool) or not isinstance(gib, int) or not 0 <= gib <= CACHE_GIB:
+        raise ConfigError(f"`cache.gib` must be a whole number from 0 to {CACHE_GIB}")
+    if directory is not None and (
+        not isinstance(directory, str) or "\0" in directory or not Path(directory.strip()).is_absolute()
+    ):
+        raise ConfigError("`cache.directory` must be the whole path of a folder")
+    extra = {k: v for k, v in raw.items() if k not in {"enabled", "gib", "directory"}}
+    return CachePlan(enabled, gib, directory.strip() if isinstance(directory, str) else None, extra)
+
+
 BACKUP_EVERY = ("daily", "weekly")
 
 
@@ -648,6 +686,8 @@ class Config:
     mqtt: Mqtt | None = None
     # The scheduled backup: off by default.
     backup: BackupPlan = field(default_factory=BackupPlan)
+    # The games of the shops, kept here once a console asked for them: on by default.
+    cache: CachePlan = field(default_factory=CachePlan)
     # The accounts' own pages.
     account_pages: AccountPages = field(default_factory=AccountPages)
     # Who reads the status page of the services (one of STATUS_READERS). The operators always do.
@@ -723,6 +763,7 @@ class Config:
             data["mqtt"] = self.mqtt.table()
         if self.backup != BackupPlan():
             data["backup"] = self.backup.table()
+        data["cache"] = self.cache.table()
         data["account_pages"] = self.account_pages.table()
         if self.api != ApiPlan():
             data["api"] = self.api.table()
@@ -1049,6 +1090,7 @@ def _parse(data: dict[str, Any]) -> Config:
         "about",
         "mqtt",
         "backup",
+        "cache",
         "account_pages",
         "status_page",
         "api",
@@ -1236,6 +1278,7 @@ def _parse(data: dict[str, Any]) -> Config:
         metrics=metrics,
         mqtt=mqtt,
         backup=backup,
+        cache=parse_cache(data.get("cache")),
         account_pages=account_pages,
         status_page=status_page,
         api=api,

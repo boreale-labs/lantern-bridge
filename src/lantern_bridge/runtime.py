@@ -34,6 +34,7 @@ from lantern_bridge.compress import Compressor
 from lantern_bridge.config import AerofoilSource, Config, FolderSource, OwnfoilSource, RommSource, ShopSource
 from lantern_bridge.fleet import FILE as COUNTS
 from lantern_bridge.fleet import Counts
+from lantern_bridge.game_cache import GameCache, Pieces
 from lantern_bridge.game_requests import GameRequests, open_requests
 from lantern_bridge.hashing import IGNORED_LIMIT, hash_many, scan_packages, workers
 from lantern_bridge.history import History
@@ -238,6 +239,8 @@ class Runtime:
             token = os.environ.get(config.github_token_env or "") if config.github_token_env else None
             self.releases = Releases(state_dir, library, list(config.homebrew), token=token or None)
         self._releases_thread: threading.Thread | None = None
+        self.projection.replaced = lambda source, path: self.rehash([(source, path)])
+        self.cache: GameCache | None = None  # the shops' games kept here; set by the application, likewise
         self.compressor: Compressor | None = None  # set by the application: it outlives a reload
         self.webhooks: Webhooks | None = None  # likewise
         self.notices: Notices | None = None  # likewise: what people chose to be told of
@@ -763,7 +766,7 @@ class Runtime:
             if self._remote_failed.get((row.source, row.path), 0) > now:
                 continue
             began = time.monotonic()
-            digest, total = hashlib.sha256(), 0
+            digest, pieces, total = hashlib.sha256(), Pieces(), 0
             limit = self.config.remote_rate * (1 << 20)
             due = 0.0  # seconds the bytes read so far take at the configured rate
             with self._remote_lock:
@@ -773,6 +776,7 @@ class Runtime:
                     if self._stop.is_set():
                         return False
                     digest.update(chunk)
+                    pieces.update(chunk)
                     total += len(chunk)
                     if total > row.size:
                         raise UpstreamError("the file is larger than the shop said")
@@ -790,6 +794,8 @@ class Runtime:
             finally:
                 with self._remote_lock:
                     self._remote_active -= 1
+            if self.cache is not None:
+                self.cache.learn(digest.hexdigest(), total, pieces.digests())
             if self.index.set_hash(row, digest.hexdigest()):
                 with self._remote_lock:
                     self.stats.timings[(row.source, row.path)] = (time.monotonic() - began, time.time())
@@ -877,6 +883,8 @@ class Runtime:
         taken = self.projection.fetch_pictures() + self.projection.fetch_atlas_images()
         self.projection.refresh()
         self.listed = True
+        if self.cache is not None:
+            self.cache.listed(self.projection.relayed(), {row.sha256 for row in self.index.hashed() if row.sha256})
         self.pulse.bump()
         return done + taken
 
@@ -997,6 +1005,8 @@ class Runtime:
             self.webhooks.start()
         if self.notices is not None:
             self.notices.start()
+        if self.cache is not None:
+            self.cache.start()
         if self.announcer is not None:
             self.announcer.start()
         self._services_thread = threading.Thread(

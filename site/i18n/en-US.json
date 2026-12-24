@@ -98,7 +98,7 @@
   "path_text": "Apps such as Pulka read Lantern, an open protocol. Your server does not speak it? The bridge translates.",
   "path_library": "Your library",
   "path_library_text": "Ownfoil, AeroFoil, RomM or plain folders, on a machine of yours.",
-  "path_bridge_text": "Presents it as it is, and changes nothing in it.",
+  "path_bridge_text": "Presents it as it is, and changes nothing in it. A game read on another server is kept on the bridge, then sent from there to all your consoles.",
   "path_lantern_text": "Lists the games and gives each file the checksum that proves it whole.",
   "path_pulka_text": "Browses, downloads and installs, on the Switch.",
   "lib_title": "It reads, it never touches",

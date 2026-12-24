@@ -81,6 +81,14 @@ def render(runtime: Runtime) -> str:
             for state in ("hashed", "pending")
         ],
     )
+    if runtime.cache is not None:
+        kept = runtime.cache.standing()
+        metric("kept_games", "gauge", "Games of the shops kept here whole.", ("", kept.games))
+        metric("kept_bytes", "gauge", "Bytes the games of the shops take here.", ("", kept.held))
+        metric("kept_room_bytes", "gauge", "The most bytes they may take now.", ("", kept.room))
+        metric("kept_sent_bytes_total", "counter", "Bytes of the shops' games sent since the start.", ("", kept.sent))
+        metric("kept_read_bytes_total", "counter", "Bytes read at the shops for that.", ("", kept.read))
+        metric("kept_dropped_total", "counter", "Kept games that made room for others.", ("", kept.dropped))
     metric("requests_total", "counter", "Library requests answered since the start.", ("", traffic.totals.requests))
     metric(
         "simple_requests_total",

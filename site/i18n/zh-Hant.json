@@ -98,7 +98,7 @@
   "path_text": "Pulka 等應用程式讀取的是開放協定 Lantern。您的伺服器不支援？橋接器來翻譯。",
   "path_library": "您的遊戲庫",
   "path_library_text": "Ownfoil、AeroFoil、RomM 或一般資料夾，放在您自己的機器上。",
-  "path_bridge_text": "原樣呈現，不做任何更動。",
+  "path_bridge_text": "原樣呈現，不做任何更動。從其他伺服器讀取的遊戲會保留在橋接器上，再從那裡傳送到您的所有遊戲機。",
   "path_lantern_text": "列出遊戲，並為每個檔案提供證明其完整的校驗碼。",
   "path_pulka_text": "在 Switch 上瀏覽、下載和安裝。",
   "lib_title": "只讀取，什麼都不碰",

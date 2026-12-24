@@ -223,6 +223,35 @@ with the same key stays accepted. Every choice can be changed on the same page.
 A shop whose certificate is recognised works as before, with nothing to decide.
 These rules are the bridge's own; the Lantern specification does not cover them.
 
+### The games of the shops, kept on the bridge
+
+A game a console takes from a shop is read there only once. Each part that
+arrives is checked, kept on the disk of the bridge, and sent from there to every
+console that asks for it, even while the rest is still arriving. A kept game
+goes on being served while its shop is off. The files of your folders are never
+copied.
+
+- **Room.** A fifth of what is free on the disk, unless you give a size in
+  *Settings › Kept games*. A tenth of the disk always stays free, whatever size
+  you give.
+- **When there is no room left.** The games the fewest consoles asked for lately
+  go first, and never one that is being downloaded. A game asked for less than
+  all the kept ones is passed on without being kept.
+- **Where.** In `cache/`, in the state folder. If many consoles download from
+  you, give a folder on a fast disk (in a container, mount it first), rather
+  than a network share.
+- **Backups.** The kept games are not in them: the shops still have them. Leave
+  `cache/` out if you copy the state folder yourself.
+
+```toml
+[cache]
+enabled = true
+gib = 0                      # 0: a fifth of what is free
+directory = "/data/games"    # optional
+```
+
+Turning this off, or choosing another folder, deletes what was kept.
+
 ### A RomM server
 
 If the bridge can mount RomM's library read-only, add its `roms/switch` as a

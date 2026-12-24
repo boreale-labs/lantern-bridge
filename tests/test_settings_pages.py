@@ -122,6 +122,8 @@ def test_the_search_answers_without_script_and_only_offers_what_the_role_may_ope
             "Write a whole number from 1 to 1000.",
         ),
         ("backup", {"enabled": "on", "hour": "30"}, "hour", "Write a whole number from 0 to 23."),
+        ("cache", {"cache": "on", "cache_gib": "-1"}, "cache_gib", "Write a whole number from 0 to"),
+        ("cache", {"cache": "on", "cache_directory": "games"}, "cache_directory", "the whole path of a folder"),
     ],
 )
 def test_a_refusal_is_said_beside_its_field_and_what_was_typed_stays(
@@ -147,6 +149,27 @@ def test_a_backup_folder_that_cannot_be_written_is_refused(tmp_path: Path) -> No
     assert refused.status_code == 400 and "The bridge cannot write in this folder" in refused.text
     assert _post(client, "backup", enabled="on", directory=str(tmp_path / "kept"), **form).status_code == 303
     assert (tmp_path / "kept").is_dir()
+
+
+def test_the_kept_games_take_the_room_and_the_folder_they_are_given(tmp_path: Path) -> None:
+    client = _admin(_client(tmp_path, sources=True))
+    cache = client.app.state.cache  # type: ignore[attr-defined]
+    page = client.get("/admin/config/cache").text
+    assert "0 whole games" in page and "None of your sources is a shop" in page
+    assert "Since the bridge started" not in page  # nothing was sent yet
+    (tmp_path / "file").write_text("x")
+    refused = _post(client, "cache", cache="on", cache_gib="3", cache_directory=str(tmp_path / "file" / "in"))
+    assert refused.status_code == 400 and "The bridge cannot write in this folder" in refused.text
+    disk = tmp_path / "disk"
+    assert _post(client, "cache", cache="on", cache_gib="3", cache_directory=str(disk)).status_code == 303
+    assert cache.plan.gib == 3 and cache.folder == disk / "lantern-bridge-cache"
+    assert "data-moves=" in client.get("/admin/config/cache").text  # another folder: what is kept goes
+    cache.trouble = "unwritable"
+    assert f"cannot write in {disk}" in client.get("/admin/config/cache").text
+    cache.trouble = "full"
+    assert "The disk is nearly full" in client.get("/admin/config/cache").text
+    assert _post(client, "cache").status_code == 303 and not cache.plan.enabled
+    assert "whole games" not in client.get("/admin/config/cache").text
 
 
 def test_nobody_closes_the_pages_to_themselves(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

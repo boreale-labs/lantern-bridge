@@ -228,6 +228,35 @@ página. Uma loja com um certificado reconhecido funciona como antes, sem nada
 para decidir. Estas regras são próprias da ponte; a especificação Lantern não
 trata delas.
 
+### Os jogos das lojas, guardados na ponte
+
+Um jogo que um console pega de uma loja é lido lá uma única vez. Cada parte que
+chega é verificada, guardada no disco da ponte e enviada dali a todos os
+consoles que a pedem, mesmo enquanto o resto ainda está chegando. Um jogo
+guardado continua sendo servido quando a sua loja está desligada. Os arquivos
+das suas pastas nunca são copiados.
+
+- **Espaço.** Um quinto do que está livre no disco, a menos que você informe um
+  tamanho em *Configurações › Jogos guardados*. Um décimo do disco fica sempre
+  livre, seja qual for o tamanho informado.
+- **Quando não há mais espaço.** Saem primeiro os jogos que menos consoles
+  pediram ultimamente, nunca um que esteja sendo baixado. Um jogo menos pedido
+  do que todos os guardados é transmitido sem ser guardado.
+- **Onde.** Em `cache/`, na pasta de estado. Se muitos consoles baixam do seu
+  servidor, informe uma pasta em um disco rápido (em um contêiner, monte-a
+  primeiro), e não um compartilhamento de rede.
+- **Backups.** Os jogos guardados não estão neles: as lojas continuam com eles.
+  Deixe `cache/` de fora se copiar a pasta de estado por conta própria.
+
+```toml
+[cache]
+enabled = true
+gib = 0                      # 0: um quinto do que está livre
+directory = "/data/games"    # opcional
+```
+
+Desligar isso, ou escolher outra pasta, exclui o que estava guardado.
+
 ### Um servidor RomM
 
 Se a ponte puder montar a biblioteca do RomM somente para leitura, adicione a

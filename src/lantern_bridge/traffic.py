@@ -21,6 +21,7 @@ from typing import Any, NamedTuple
 
 from lantern_bridge.history import MAX_ADDRESSES, MAX_DEVICES, Delta, History
 from lantern_bridge.pulse import Pulse
+from lantern_bridge.sending import MACHINE
 
 Scope = MutableMapping[str, Any]
 Message = MutableMapping[str, Any]
@@ -457,6 +458,7 @@ class TrafficMiddleware:
         transfer = self.traffic.begin(
             client, scope.get("method", "GET"), path, headers.get("range"), headers.get("authorization")
         )
+        scope[MACHINE] = transfer.key
 
         async def counting(message: Message) -> None:
             if message["type"] == "http.response.start":
