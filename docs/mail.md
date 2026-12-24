@@ -12,6 +12,7 @@ without it nothing changes: links and codes are handed over by hand, and nobody 
 | *Confirm your address* | The address a person types on their *Security* page |
 | *Choose a new password* | The confirmed address of the account |
 | New sign-in from an unknown browser, password changed, two-factor sign-in turned on, off or reset, address no longer used, account closed | The confirmed address of the account |
+| What a person chose on *My notifications*: a message from the server, the answer to a request, new games, at once or in a daily or weekly summary | The confirmed address of the account |
 
 Each is written in the language of its reader, among the fifteen of the pages, with a text version. A message holds no
 tracking pixel and no rewritten link, and reads without its picture.
@@ -49,11 +50,34 @@ host = "smtp.example.org"
 port = 587
 security = "starttls"                  # "tls", "starttls" or "none"
 user = "bridge"
+# with either way
+chosen_a_day = 80                      # notifications and summaries, a day; 0: no limit
 ```
 
 The key and the password are not in it. The page takes them, seals them on the machine (`mail.sqlite3`, with the key in
 `seal.key`) and never shows them again; the export of the settings and the backup do not hold them. After a restore on
 another machine, write the key again, and people confirm their address again.
+
+## What each one chooses
+
+With a confirmed address, the page *My notifications* of an account has a part *By e-mail*. For messages from the
+server, answers to requests and new games, its person takes *No*, *At once* or *In the summary*. Everything is on *No*
+at first, and an operator cannot turn it on for them.
+
+- **The summary** leaves every day, or every Monday, at the hour the person picks, in their time zone. It says what
+  they have not seen yet on the page; when there is nothing, nothing leaves.
+- **What it says.** The names of the games (twelve at most, never one the age limit of the account hides), and that
+  there is a message, never its text.
+- **Quiet hours** hold what is sent at once, as on a device.
+- **To stop them**, each carries a link to a page with one button, which works without signing in, and the headers that
+  let a mail program show its own *Unsubscribe* (`List-Unsubscribe` and `List-Unsubscribe-Post`, RFC 8058). Both stop
+  every message of this kind, summary included, and drop those that wait. The button of the mail program is pressed by
+  the mail service, so it needs a server that answers from the Internet; the page only needs to open for its reader.
+- **The security of the account is not a choice**: those messages always come.
+
+The address of that page is a secret of the account. It only stops these messages: it opens nothing. It is in no log of
+the bridge, and serves no more once the address changes. The log of a reverse proxy may keep it: leave
+`/account/unsubscribe/` out of it, as [for the feeds](feeds.md).
 
 ## How it leaves
 
@@ -65,6 +89,9 @@ another machine, write the key again, and people confirm their address again.
 - When the service refuses the key or the sender, or its allowance is used up, everything waits and the bridge says so:
   on the page, on *Home*, in `/healthz` and on the status page.
 - An account causes 20 messages a day at most, and three requests of a new password an hour.
+- What people chose leaves after everything else, `chosen_a_day` a day at most: 80 by default, so that the 100 a day of
+  a free Resend account keep room for links and security. What is over waits for the next day; with a larger allowance,
+  raise it. An account gets ten notifications sent at once a day at most: the rest stays on its page.
 
 ## What is kept, and what is not
 
@@ -74,8 +101,10 @@ another machine, write the key again, and people confirm their address again.
 - The list of the last messages says their kind, their account and what became of them, for 30 days: never the address,
   nor a word of what they said.
 - The account's last message, *Your account is closed*, waits sealed for a day at most, then its address is erased too.
-- Your mail service sees the address and the text of what it delivers, as any does: its own terms say how long it keeps
-  them.
+- What each one chose is with their other notifications, in `notices.sqlite3`; the secret of the page that stops them is
+  in `mail.sqlite3`. Neither is in the backup.
+- Your mail service sees the address and the text of what it delivers, names of games included, as any does: its own
+  terms say how long it keeps them.
 
 ## A forgotten password
 

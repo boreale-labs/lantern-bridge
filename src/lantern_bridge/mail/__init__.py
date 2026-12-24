@@ -15,6 +15,8 @@ What holds everywhere:
 - links start with the address of the settings, never with the one of a request;
 - asking for a new password is answered before anything is looked up, so neither the answer nor its time tells whether
   an account exists;
+- what a person chose to get (`tell_chosen`) leaves after all the rest, within a share of the day (`mail.chosen_a_day`)
+  that leaves room for the links in the allowance of the service, and stops with one press on its link;
 - operators get nothing here: who holds the mail service would otherwise hold their accounts.
 """
 
@@ -36,7 +38,7 @@ from lantern.server.accounts import User
 
 from lantern_bridge.config import MailPlan
 from lantern_bridge.mail import ways
-from lantern_bridge.mail.store import FAILED, FILE, SENT, Code, Letter, Mailbox, MailOff, Person, Store
+from lantern_bridge.mail.store import FAILED, FILE, NOTICE, SENT, Code, Letter, Mailbox, MailOff, Person, Store
 from lantern_bridge.mail.texts import KINDS, Translate, moment, write
 from lantern_bridge.sealing import Sealer, SealError
 
@@ -57,6 +59,8 @@ PACE = {"resend": 0.5, "smtp": 1.0}
 LOOK = 15.0
 #: Messages an account may cause: new passwords and checks an hour, of any kind a day.
 RESETS, CHECKS, DAY = 3, 5, 20
+#: Messages a person chose to get each time, a day: what comes on top is in their list on the bridge.
+NOTICES = 10
 #: Accounts of one address that get a link when it is given instead of a name.
 SHARED = 5
 
@@ -167,9 +171,10 @@ class Mail:
         code: str = "",
         facts: dict[str, str] | None = None,
         life: float = LIFE,
+        **more: Any,
     ) -> bool:
         ident, now = secrets.token_hex(16), time.time()
-        content = json.dumps({"to": to, "lang": lang, "account": account, "code": code, "facts": facts or {}})
+        content = json.dumps({"to": to, "lang": lang, "account": account, "code": code, "facts": facts or {}, **more})
         done = self.store.add(
             ident, kind, person, self.sealer.seal(content, f"mail:letter:{ident}"), now=now, until=now + life
         )
@@ -188,7 +193,16 @@ class Mail:
         return self._written(letter.id, letter.kind, **said)
 
     def _written(
-        self, ident: str, kind: str, *, to: str, lang: str, account: str, code: str = "", facts: dict[str, str]
+        self,
+        ident: str,
+        kind: str,
+        *,
+        to: str,
+        lang: str,
+        account: str,
+        code: str = "",
+        facts: dict[str, str],
+        **more: Any,
     ) -> ways.Mail:
         return write(
             ident,
@@ -201,6 +215,7 @@ class Mail:
             tr=self.translate(lang),
             code=code,
             facts=facts,
+            **more,
         )
 
     def tell_account(self, user: User, kind: str, **facts: str) -> bool:
@@ -221,6 +236,35 @@ class Mail:
         except FAILS as error:
             log.error("a message (%s) could not be written: %s", kind, type(error).__name__)
             return False
+
+    def tell_chosen(self, user: User, kind: str, items: Sequence[tuple[str, str]], page: str) -> bool:
+        """Sends an account what it chose to get (a kind of `CHOSEN`): see `texts.write`. Never raises and never waits:
+        whether a message was written down."""
+        try:
+            person, now = person_of(user), time.time()
+            box = self.store.mailbox(person) if self.on else None
+            if box is None:
+                return False
+            if kind == NOTICE and self.store.made_since(person, now - 86400, NOTICE) >= NOTICES:
+                log.info("a chosen message was not written: its account got %d today", NOTICES)
+                return False
+            stop = self.store.stop_code(person)
+            return self._queue(kind, person, user.name, box.address, box.lang, items=items, page=page, stop=stop)
+        except FAILS as error:
+            log.error("a message (%s) could not be written: %s", kind, type(error).__name__)
+            return False
+
+    def stopped_by(self, code: str) -> User | None:
+        """The account whose chosen messages a link stops."""
+        person = self.store.stops(code)
+        user = self.accounts.user(person.name) if person is not None and self.accounts is not None else None
+        return user if user is not None and person == person_of(user) else None
+
+    @property
+    def share_used(self) -> bool:
+        """Whether the messages people chose wait for tomorrow (midnight UTC, as Resend counts)."""
+        share = self.plan.chosen_a_day
+        return share > 0 and self.store.chosen_since(time.time() // 86400 * 86400) >= share
 
     def mailbox(self, user: User) -> Mailbox | None:
         """The address an account confirmed."""
@@ -459,7 +503,7 @@ class Mail:
         with self._sending:
             if self._until > now:
                 return min(LOOK, self._until - now)
-            letter = self.store.next()
+            letter = self.store.next(now, chosen=not self.share_used)
             if letter is None:
                 return LOOK
             if letter.next_at > now:

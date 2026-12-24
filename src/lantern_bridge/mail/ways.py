@@ -66,6 +66,8 @@ class Mail:
     text: str = field(repr=False)
     html: str = field(repr=False)
     images: Mapping[str, bytes] = field(default_factory=dict, repr=False)  # PNG files the page shows, by `cid:` name
+    #: The address that stops the messages of this kind, for those a person chose to get (RFC 8058).
+    stop: str = field(default="", repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,6 +85,13 @@ class Way(Protocol):
 
 #: What tells a mailbox that a machine wrote: no "I am on holiday" comes back (RFC 3834).
 _AUTOMATIC = {"Auto-Submitted": "auto-generated", "X-Auto-Response-Suppress": "All"}
+
+
+def _stopping(mail: Mail) -> dict[str, str]:
+    """What a mailbox shows its own "Unsubscribe" with: it then posts to that address by itself."""
+    if not mail.stop:
+        return {}
+    return {"List-Unsubscribe": f"<{mail.stop}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"}
 
 
 def _seconds(value: str | None) -> float | None:
@@ -114,7 +123,7 @@ class Resend:
             "subject": mail.subject,
             "html": mail.html,
             "text": mail.text,
-            "headers": _AUTOMATIC,
+            "headers": _AUTOMATIC | _stopping(mail),
             "attachments": [
                 {
                     "filename": f"{cid}.png",
@@ -206,7 +215,9 @@ class Smtp:
         return server
 
     def send(self, mail: Mail) -> Answer:
-        content = self.message(mail).as_bytes()
+        # by hand: the library cuts an address longer than a line, and no mailbox follows it then
+        first = "".join(f"{key}: {value}\r\n" for key, value in _stopping(mail).items())
+        content = first.encode("ascii") + self.message(mail).as_bytes()
         try:
             server = self._open()
         except (ssl.SSLError, smtplib.SMTPNotSupportedError):

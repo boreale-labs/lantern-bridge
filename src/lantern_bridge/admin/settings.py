@@ -23,6 +23,7 @@ from lantern_bridge.config import (
     ACTIVITY_DAYS,
     APP_BACKUP_LIMITS,
     CACHE_GIB,
+    CHOSEN_A_DAY,
     HISTORY_DAYS,
     MESSAGE_LIMITS,
     RANKING_ACCOUNTS,
@@ -353,6 +354,15 @@ GROUPS: tuple[tuple[str, tuple[Topic, ...]], ...] = (
                         "Where people open it, in https://: the links of the messages start with it.",
                         0,
                         256,
+                    ),
+                    Field(
+                        "mail_chosen_a_day",
+                        "Chosen messages a day, at most",
+                        "mail.chosen_a_day",
+                        "The notifications and summaries people ask for. The others wait for the next day, and the "
+                        "rest of your service's allowance stays free for links and security. 0: no limit.",
+                        0,
+                        CHOSEN_A_DAY,
                     ),
                 ),
             ),
@@ -803,6 +813,7 @@ def _mail(config: Config, f: Mapping[str, str]) -> None:
         "way": f.get("mail_way", now.way),
         "security": f.get("mail_security", now.security),
         "port": number(f, "mail_port", now.port),
+        "chosen_a_day": number(f, "mail_chosen_a_day", now.chosen_a_day),
     }
     for key, wrong in (
         ("sender", MAILBOX),

@@ -68,6 +68,10 @@ def _at(seconds: float) -> str:
     return datetime.fromtimestamp(seconds, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _clock(minutes: int) -> str:
+    return f"{minutes // 60:02d}:{minutes % 60:02d}"
+
+
 def _known(**fields: Any) -> dict[str, Any]:
     """The fields that have a value."""
     return {k: v for k, v in fields.items() if v is not None}
@@ -295,19 +299,20 @@ class Export:
     def _notifications(self, user: User) -> dict[str, Any]:
         """What it chose to be told of, on which devices, and what it was told; never the address of a device."""
         notices, who = self.accounts.notices, Reader(ACCOUNT, user.name, user.created)
-        quiet = notices.quiet(who)
+        quiet, digest = notices.quiet(who), notices.digest(who)
         return {
             "choices": [{"subject": s, "to": channel} for s, channel in sorted(notices.choices(who))],
             **_known(
                 quiet_hours={
-                    "from": f"{quiet.start // 60:02d}:{quiet.start % 60:02d}",
-                    "to": f"{quiet.end // 60:02d}:{quiet.end % 60:02d}",
+                    "from": _clock(quiet.start),
+                    "to": _clock(quiet.end),
                     "zone": quiet.zone,
                     "urgent": quiet.urgent,
                 }
                 if quiet.on
                 else None
             ),
+            **_known(summary={"every": digest.every, "at": _clock(digest.minute)} if digest is not None else None),
             "devices": [
                 {"name": d.name, "added": _at(d.added), "last_used": _at(d.used), "language": d.lang}
                 for d in self.accounts.push.of(who)

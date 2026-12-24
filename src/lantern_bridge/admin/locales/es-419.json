@@ -124,5 +124,7 @@
  "added on {day}": "agregada el {day}",
  "It serves at {site} only. If the server changes its name one day, sign in with your password and add a new one.": "Solo sirve en {site}. Si algún día el servidor cambia de nombre, inicie sesión con su contraseña y agregue una nueva.",
  "On a security key or on this device alone, add a second one in case you lose it.": "En una llave de seguridad o solo en este dispositivo, agregue una segunda por si la pierde.",
- "This server asks for two-factor sign-in, and this passkey stands for it: add another one, or turn two-factor sign-in on, then remove it.": "Este servidor exige la verificación en dos pasos, y esta llave de acceso la sustituye: agregue otra o active la verificación en dos pasos, y después quítela."
+ "This server asks for two-factor sign-in, and this passkey stands for it: add another one, or turn two-factor sign-in on, then remove it.": "Este servidor exige la verificación en dos pasos, y esta llave de acceso la sustituye: agregue otra o active la verificación en dos pasos, y después quítela.",
+ "Your account has no confirmed address yet.": "Su cuenta todavía no tiene una dirección confirmada.",
+ "Add my address": "Agregar mi dirección"
 }
