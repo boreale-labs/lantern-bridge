@@ -11,7 +11,7 @@ without it nothing changes: links and codes are handed over by hand, and nobody 
 | *Your account is ready*, with the link to choose how to sign in | The address an operator types on the *Access* tab of the account |
 | *Confirm your address* | The address a person types on their *Security* page |
 | *Choose a new password* | The confirmed address of the account |
-| New sign-in from an unknown browser, password changed, address no longer used, account closed | The confirmed address of the account |
+| New sign-in from an unknown browser, password changed, two-factor sign-in turned on, off or reset, address no longer used, account closed | The confirmed address of the account |
 
 Each is written in the language of its reader, among the fifteen of the pages, with a text version. A message holds no
 tracking pixel and no rewritten link, and reads without its picture.
@@ -81,7 +81,7 @@ another machine, write the key again, and people confirm their address again.
 
 The page answers the same whether the account exists or not, and as fast. The link serves once, for 30 minutes, and
 stops serving when the password changes. It ends every session, opens none: the person then signs in as usual, with
-their second step if they have one. An account that only signs in through your OpenID Connect provider gets no link.
+their two-factor code if they have one. An account that only signs in through your OpenID Connect provider gets no link.
 
 An operator's password is not reset this way, or whoever holds the mailbox would hold the server: run
 `lantern-bridge operator reset` on its machine.

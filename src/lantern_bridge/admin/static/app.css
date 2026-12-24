@@ -1326,6 +1326,19 @@ td.deed .deeds{justify-content:flex-end}
 }
 @media (forced-colors:active){.lit{background:Highlight;forced-color-adjust:none}.lit.no{background:none;border-color:CanvasText}}
 
+/* two-factor sign-in: what is told at the top, the code, and the recovery codes */
+.way-in{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;justify-content:space-between}
+.way-in p{flex:1 1 20rem}.way-in p+p:has(>a:only-child){flex:0 1 auto}.way-in form{flex:none}
+input[autocomplete="one-time-code"]{font:500 1.3rem var(--mono);letter-spacing:.18em;max-width:13rem}
+.work .lede+.card.give.give{padding-top:1.4rem}.give li p+p{margin-top:.6rem}
+.give form.code{display:flex;flex-wrap:wrap;gap:.7rem;align-items:center;margin-top:.5rem;font-size:1rem;letter-spacing:normal;color:inherit}
+.give li details{margin-top:.6rem}.give li summary,.other summary{cursor:pointer;color:var(--mist)}
+.give code.secret{font-size:1rem;letter-spacing:.04em}
+.auth .other{margin:1.6rem 0 1rem}.auth .other[open]>summary{margin-bottom:.8rem}
+.codes{max-width:36rem}
+.codes ul{list-style:none;margin:0 0 1.2rem;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:.35rem 1.5rem}
+.codes li code{font-size:1.05rem;letter-spacing:.04em;white-space:nowrap}
+
 /* -- the tokens of the API: what each right opens, the token shown once, the list (settings_api*.html, _tokens.html) -- */
 .ticks.wide{grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr))!important;gap:.3rem 1.4rem}
 .ticks.wide label.check{align-items:flex-start;min-height:44px;padding-block:.35rem}.ticks.wide small{display:block;margin-top:.1rem;color:var(--mist);font-size:.88rem;line-height:1.4}

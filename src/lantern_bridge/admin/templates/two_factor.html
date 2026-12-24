@@ -1,0 +1,46 @@
+{# Turning two-factor sign-in on: why, the QR code and the first code, then the recovery codes, shown once. An operator's
+   page and an account's: `base.html` is the one of whichever side shows it. #}
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% if not forced and codes is not defined %}{% set parent = (home, _("My account") if home == "/admin/me" else _("Security")) %}{% endif %}
+{% block title %}{{ _("Your recovery codes") if codes is defined else _("Two-factor sign-in") }}{% endblock %}
+{% block body %}
+{% if codes is defined %}
+<p class="lede">{% if fresh %}{{ _("Two-factor sign-in is on.") }} {% endif %}{{ _("Keep these codes somewhere safe. If you lose your phone, each of them opens your account once, in place of the code. They are not shown again.") }}</p>
+{% set text = codes | join("\n") %}
+<section class="card codes" aria-label="{{ _("Your recovery codes") }}">
+  <ul>{% for code in codes %}<li><code>{{ code }}</code></li>{% endfor %}</ul>
+  <div class="row"><button type="button" class="ghost" data-copy-text="{{ text }}">{{ icon("copy", 16) }}{{ _("Copy") }}</button>
+  <a class="button ghost" download="recovery-codes.txt" href="data:text/plain;charset=utf-8,{{ (name ~ " · " ~ person ~ "\n\n" ~ text ~ "\n") | urlencode }}">{{ _("Download") }}</a></div>
+  <p class="dim small">{{ _("In a password manager, put them in the notes of this sign-in.") }}</p>
+</section>
+<p><a class="button" href="{{ home }}">{{ _("I have kept them") }}</a></p>
+{% elif setup %}
+<p class="lede">{{ _("Any authenticator app will do, and so will a password manager such as 1Password.") }}</p>
+<section class="card give" aria-labelledby="how">
+  <h2 id="how">{{ _("Add this account to your app") }}</h2>
+  <ol>
+    <li><p>{{ _("Scan the QR code with the app, or from your password manager on this screen.") }}</p>
+      <p><a class="button ghost" href="{{ setup.link }}">{{ _("Open in an app on this device") }}</a></p>
+      <details><summary>{{ _("Type the key instead") }}</summary><p class="given"><code class="secret">{{ setup.secret }}</code> <button type="button" class="ghost small" data-copy-text="{{ setup.secret | replace(" ", "") }}">{{ icon("copy", 16) }}{{ _("Copy") }}</button></p></details></li>
+    <li><p><label for="one-time-code">{{ _("Type the six digits the app shows:") }}</label></p>
+      <form method="post" action="{{ second_base }}" class="code" id="two-factor-form">
+        <input type="hidden" name="csrf" value="{{ session.csrf }}">
+        <input id="one-time-code" name="code" autocomplete="one-time-code" inputmode="numeric" autocapitalize="none" spellcheck="false" maxlength="16" required autofocus{% if error %} aria-invalid="true"{% endif %}>
+        <button>{{ _("Turn on") }}</button>
+      </form></li>
+  </ol>
+  <div class="far">
+    {% if setup.qr %}<svg class="qr" viewBox="0 0 {{ setup.qr.size }} {{ setup.qr.size }}" role="img" aria-label="{{ _("QR code to add this account to an app") }}" shape-rendering="crispEdges"><rect width="{{ setup.qr.size }}" height="{{ setup.qr.size }}" fill="#fff"/><path d="{{ setup.qr.path }}" fill="#000"/></svg>{% endif %}
+    <p>{{ name }}<br>{{ person }}</p>
+  </div>
+</section>
+{% else %}
+<p class="lede">{% if forced %}{{ _("This server asks for two-factor sign-in. Set it up to go on: it takes a minute.") }}{% else %}{{ _("A stolen password is then not enough: signing in also asks for a six-digit code that only your phone or your password manager knows.") }}{% endif %}</p>
+<form method="post" action="{{ second_base }}/start" class="card">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <p>{{ _("You need an authenticator app, or a password manager such as 1Password.") }}</p>
+  <button>{{ _("Set it up") }}</button>
+</form>
+{% endif %}
+{% endblock %}

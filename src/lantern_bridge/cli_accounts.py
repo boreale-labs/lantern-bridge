@@ -13,7 +13,10 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from lantern_bridge.second import Kept
 
 #: What the journal shows as the actor of a line made here; an operator's name cannot look like it.
 ACTOR = "(command line)"
@@ -43,6 +46,9 @@ def add_parsers(commands: Any, default_config: Path, config_help: str) -> list[a
     create.add_argument("--hide-unrated", action="store_true", help="with an age limit: hide what has no rating")
     for action, text in (("freeze", "refuse every console of an account, for now"), ("unfreeze", "lift the freeze")):
         leaf(actions, action, text).add_argument("name")
+    leaf(
+        actions, "reset-two-factor", "turn the two-factor sign-in of an account off: the phone and the codes are lost"
+    ).add_argument("name")
     delete = leaf(actions, "delete", "delete an account with its consoles, invitations and what is kept for it")
     delete.add_argument("name")
     delete.add_argument("--yes", action="store_true", help="confirm: there is no undoing it")
@@ -85,6 +91,20 @@ def _note(state: Path, kind: str, subject: str = "", detail: str = "") -> None:
     history = History(state / "activity.sqlite3")
     history.event(kind, subject, detail, actor=ACTOR)
     history.close()
+
+
+def reset_second(store: Kept[Any], who: Any, name: str, state: Path) -> int:
+    """Turns the second factor of an operator or of an account off. They are told at the top of their pages."""
+    if not store.turn_off(who, by=""):
+        print(f"lantern-bridge: {name} has no two-factor sign-in", file=sys.stderr)
+        return 1
+    print(f"The two-factor sign-in of {name} is off: the password alone opens the pages.")
+    if store.kind == "operator":
+        _note(state, "second_reset", name)
+        print("Sessions already open stay open until they end; restart the bridge to close them now.")
+    else:
+        _note(state, "account_changed", name, "own pages: two-factor reset")
+    return 0
 
 
 def _print_json(document: dict[str, Any]) -> None:
@@ -144,6 +164,10 @@ def _account(args: argparse.Namespace, accounts: Any, state: Path) -> int:
         return 0
     if accounts.user(args.name) is None:
         raise AccountError(404, "not_found", "No such account.")
+    if args.action == "reset-two-factor":
+        from lantern_bridge.account.store import PeopleStore
+
+        return reset_second(PeopleStore(state / "people.json"), accounts.user(args.name), args.name, state)
     if args.action in ("freeze", "unfreeze"):
         new = "frozen" if args.action == "freeze" else "active"
         accounts.update_user(args.name, state=new)

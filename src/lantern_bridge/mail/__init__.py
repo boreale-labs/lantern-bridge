@@ -207,7 +207,7 @@ class Mail:
         """Tells an account something about itself, at the address it confirmed; does nothing without one. Never raises
         and never waits: whether a message was written down."""
         try:
-            if not self.on:
+            if not self.on or kind not in KINDS:
                 return False
             person = person_of(user)
             box = self.store.mailbox(person)

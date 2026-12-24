@@ -7,31 +7,33 @@
 <ul class="people">
   {% for o in operators %}{% set mine = o.name == session.name %}{% set asked = typed.of == o.name %}<li>
     <details{% if asked %} open{% endif %}>
-      <summary><span class="avatar" aria-hidden="true">{{ o.name[:1] | upper }}</span><span class="name">{{ o.name }}{% if mine %} <span class="pill ok">{{ _("you") }}</span>{% endif %}<span class="what">{{ roles[o.role] }} · {% if o.last %}{{ _("Last signed in") }} {{ o.last | when }}{% else %}{{ _("never signed in") }}{% endif %}{% if open_sessions.get(o.name) %} · {{ _n("{count} session", "{count} sessions", open_sessions[o.name]) }}{% endif %}</span></span><span class="as-link"><span class="closed">{{ _("Edit") }}</span><span class="opened">{{ _("Close") }}</span></span></summary>
+      <summary><span class="avatar" aria-hidden="true">{{ o.name[:1] | upper }}</span><span class="name">{{ o.name }}{% if mine %} <span class="pill ok">{{ _("you") }}</span>{% endif %}{% if seconds.get(o.name) %} <span class="pill">{{ _("Two-factor") }}</span>{% endif %}<span class="what">{{ roles[o.role] }} · {% if o.last %}{{ _("Last signed in") }} {{ o.last | when }}{% else %}{{ _("never signed in") }}{% endif %}{% if open_sessions.get(o.name) %} · {{ _n("{count} session", "{count} sessions", open_sessions[o.name]) }}{% endif %}</span></span><span class="as-link"><span class="closed">{{ _("Edit") }}</span><span class="opened">{{ _("Close") }}</span></span></summary>
       {% if asked and error %}<p class="error small" role="alert">{{ error }}</p>{% endif %}
       <form method="post" action="/admin/operators/role" class="row" autocomplete="off" data-dirty>
         <input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="name" value="{{ o.name }}">
         <label>{{ _("Role") }} <select name="role">{% for r in role_names %}<option value="{{ r }}"{% if r == (typed.role if asked and typed.role else o.role) %} selected{% endif %}>{{ named(r) }}</option>{% endfor %}</select></label>
         <button class="ghost"{% if mine %} data-confirm="{{ _('Change your own role? You may no longer open some of these pages.') }}"{% endif %}>{{ _("Save") }}</button>
       </form>
-      <form method="post" action="/admin/operators/password" class="row" autocomplete="off" data-dirty>
+      <form method="post" action="/admin/operators/password" class="row" data-dirty>
         <input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="name" value="{{ o.name }}">
-        <label>{{ _("New password") }} <input name="password" type="password" minlength="10" autocomplete="new-password" required></label>
+        <input class="unseen" name="username" type="text" autocomplete="username" value="{{ o.name }}" readonly tabindex="-1" aria-hidden="true">
+        <label>{{ _("New password") }} <input name="password" type="password" minlength="10" passwordrules="minlength: 10; allowed: ascii-printable;" autocomplete="new-password" required></label>
         <button class="ghost" data-confirm="{{ _('Set a new password for {name}? Their sessions end.', name=o.name) }}">{{ _("Set") }}</button>
       </form>
-      {% if not mine %}<form method="post" action="/admin/operators/remove"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="name" value="{{ o.name }}"><button class="danger" data-confirm="{{ _('Remove {name}? They can no longer sign in, and their sessions end.', name=o.name) }}">{{ _("Remove {name}", name=o.name) }}</button></form>{% endif %}
+      {% if not mine and seconds.get(o.name) %}<form method="post" action="/admin/operators/two-factor"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="name" value="{{ o.name }}"><button class="ghost" data-confirm="{{ _('Reset the two-factor sign-in of {name}? Their password alone will open these pages, and they are told so.', name=o.name) }}">{{ _("Reset two-factor sign-in") }}</button></form>
+      {% endif %}{% if not mine %}<form method="post" action="/admin/operators/remove"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="name" value="{{ o.name }}"><button class="danger" data-confirm="{{ _('Remove {name}? They can no longer sign in, and their sessions end.', name=o.name) }}">{{ _("Remove {name}", name=o.name) }}</button></form>{% endif %}
     </details>
   </li>
   {% endfor %}
 </ul>
 
-<form method="post" action="/admin/operators" class="card" id="add" autocomplete="off" data-dirty>
+<form method="post" action="/admin/operators" class="card" id="add" data-dirty>
   {% set field = typed.field if not typed.of else "" %}
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   <h2>{{ _("Add an operator") }}</h2>
   <div class="setting wide">
     <label for="new-name">{{ _("Name") }}</label>
-    <input id="new-name" name="name" maxlength="64" autocomplete="off" value="{{ typed.name or '' if not typed.of else '' }}" required{% if field == "name" %} aria-invalid="true" aria-describedby="e-name" autofocus{% endif %}>
+    <input id="new-name" name="name" maxlength="64" autocomplete="username" autocapitalize="none" spellcheck="false" value="{{ typed.name or '' if not typed.of else '' }}" required{% if field == "name" %} aria-invalid="true" aria-describedby="e-name" autofocus{% endif %}>
     {% if field == "name" %}<p class="error small" role="alert" id="e-name">{{ error }}</p>{% endif %}
   </div>
   <fieldset class="setting roles">
@@ -41,7 +43,7 @@
   </fieldset>
   <div class="setting wide">
     <label for="new-password">{{ _("Password") }}</label>
-    <input id="new-password" name="password" type="password" minlength="10" autocomplete="new-password" required aria-describedby="{{ "e-password " if field == "password" }}h-password"{% if field == "password" %} aria-invalid="true" autofocus{% endif %}>
+    <input id="new-password" name="password" type="password" minlength="10" passwordrules="minlength: 10; allowed: ascii-printable;" autocomplete="new-password" required aria-describedby="{{ "e-password " if field == "password" }}h-password"{% if field == "password" %} aria-invalid="true" autofocus{% endif %}>
     <p class="hint" id="h-password">{{ _("Ten characters at least. Give it to them yourself; they can change it from their own account.") }}</p>
     {% if field == "password" %}<p class="error small" role="alert" id="e-password">{{ error }}</p>{% endif %}
   </div>

@@ -17,14 +17,14 @@ from lantern_bridge.admin.auth import rank
 _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
     (re.compile(pattern), role, reads)
     for pattern, role, reads in (
-        # Everybody: signing out, one's own password and one's own notifications.
-        (r"/admin/(logout|me|notifications(/.*)?)", "observer", False),
+        # Everybody: signing out, one's own password, second factor and notifications.
+        (r"/admin/(logout|me(/.+)?|notifications(/.*)?)", "observer", False),
         # The owner's: the operators, and what takes the whole bridge out or puts one in.
         (r"/admin/operators(/.*)?", "owner", False),
         (r"/admin/config/(export|import|transfer|backup(/schedule)?)", "owner", False),
         # Who may reach the library and these pages: an admin reads it, only the owner changes it.
-        (r"/admin/config/access", "admin", True),
-        (r"/admin/config/access", "owner", False),
+        (r"/admin/config/(access|two-factor)", "admin", True),
+        (r"/admin/config/(access|two-factor)", "owner", False),
         # The tokens of the API are the owner's to make; an admin reads the page, and ends one that leaked
         (r"/admin/config/api", "admin", True),
         (r"/admin/config/api/revoke", "admin", False),
@@ -54,6 +54,27 @@ _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
 )
 
 _READS = ("GET", "HEAD")
+
+#: The changes somebody at an open session must not make by the session alone: the password or the code is asked again
+#: when the last check is old (`Admin.confirmed`). What only closes (revoking, ending sessions) stays quick.
+_CONFIRMED = tuple(
+    re.compile(pattern)
+    for pattern in (
+        r"/admin/me/two-factor/(start|codes|off)",
+        r"/admin/operators(/.*)?",
+        r"/admin/config/(access|two-factor|import|backup|undo)",
+        # The tokens of the API, and where the webhooks send
+        r"/admin/config/api(/new)?",
+        r"/admin/config/webhooks(/[^/]+/(edit|allow|secret))?",
+        # An account, and the way in to its pages
+        r"/admin/accounts/[^/]+/(access|delete|two-factor)",
+    )
+)
+
+
+def confirmed(path: str) -> bool:
+    """Whether a form sent there needs a fresh check of who sends it."""
+    return any(pattern.fullmatch(path.rstrip("/")) for pattern in _CONFIRMED)
 
 
 def minimum(method: str, path: str) -> str:

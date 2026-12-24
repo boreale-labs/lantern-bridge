@@ -14,19 +14,23 @@ even when another process (the command line) wrote the file.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
 import secrets
 import threading
 import time
-from dataclasses import dataclass
+from collections.abc import Iterator
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from lantern.server.accounts import User, new_code, typed_code
 
 from lantern_bridge.admin.auth import MIN_LENGTH, hash_password, password_matches
+from lantern_bridge.sealing import Sealer
+from lantern_bridge.second import Gate, Kept, Second
 
 SCHEMA = 1
 SESSION_SECONDS = 24 * 3600
@@ -51,6 +55,7 @@ class Access:
     password: bool = False
     sso: str | None = None  # the name the provider gave, None when the account is not tied to it
     link: float | None = None  # until when its first-access link serves, by the clock on the wall
+    second: Second = field(default_factory=Second)
 
     @property
     def any(self) -> bool:
@@ -66,6 +71,8 @@ class PersonSession:
     expires: float
     seen: float
     source: str  # "password" or "sso"
+    #: When this person last proved who they are, for the changes that ask it again.
+    gate: Gate = field(default_factory=Gate, repr=False)
 
 
 def _digest(code: str) -> str:
@@ -77,9 +84,12 @@ def too_short(password: str) -> str | None:
     return f"Pick a password of at least {MIN_LENGTH} characters." if len(password) < MIN_LENGTH else None
 
 
-class PeopleStore:
+class PeopleStore(Kept[User]):
+    kind = "account"
+
     def __init__(self, path: Path) -> None:
         self.path = path
+        self.sealer = Sealer(path.parent)
         self._lock = threading.RLock()
         self._sessions: dict[str, PersonSession] = {}
 
@@ -129,6 +139,29 @@ class PeopleStore:
             return None
         return next((e for e in entries if e["name"] == user.name and e.get("created") == user.created), None)
 
+    # -- the second factor (see `Kept`) ----------------------------------------
+
+    def _entry(self, who: User) -> dict[str, Any] | None:
+        return self._of(self._entries(self._read()), who)
+
+    @contextlib.contextmanager
+    def _editing(self, who: User) -> Iterator[dict[str, Any] | None]:
+        with self._lock:
+            data = self._read()
+            entries = self._entries(data)
+            found = self._of(entries, who)
+            before = json.dumps(found)
+            yield found
+            if found is not None and json.dumps(found) != before:
+                self._write(data, entries)
+
+    def _end_sessions(self, who: User, entry: dict[str, Any], keep: str | None) -> None:
+        """By the stamp, which the sessions of a bridge that runs beside a command line are compared with too."""
+        entry["stamp"] = secrets.token_hex(8)
+        for token, session in self._sessions.items():
+            if token == keep and session.name == who.name and session.created == who.created:
+                session.stamp = entry["stamp"]
+
     # -- what an operator does -------------------------------------------------
 
     @property
@@ -152,6 +185,7 @@ class PeopleStore:
             password=bool(entry.get("hash")),
             sso=str(sso.get("name", "")) if isinstance(sso, dict) else None,
             link=until if until > time.time() else None,
+            second=self.second(user),
         )
 
     def sign_in(self, user: User) -> dict[str, Any]:
@@ -160,9 +194,10 @@ class PeopleStore:
             entry = self._of(self._entries(self._read()), user) or {}
         except PeopleSchemaError:
             entry = {}
-        sso = entry.get("sso")
+        sso, second = entry.get("sso"), self.second(user) if entry else Second()
         return {
             "password": bool(entry.get("hash")),
+            "two_factor": {"since": second.since, "recovery_codes_left": second.codes} if second.on else None,
             "single_sign_on": {k: str(sso.get(k, "")) for k in ("issuer", "subject", "name")}
             if isinstance(sso, dict)
             else None,

@@ -85,8 +85,9 @@ KINDS = {
         "/account/security",
         _NOT_YOU,
     ),
-    "second_on": Kind("Two-step sign-in is turned on", _ABOUT, "Open my account", "/account/security", _NOT_YOU),
-    "second_off": Kind("Two-step sign-in is turned off", _ABOUT, "Open my account", "/account/security", _NOT_YOU),
+    "second_on": Kind("Two-factor sign-in turned on", _ABOUT, "Open my account", "/account/security", _NOT_YOU),
+    "second_off": Kind("Two-factor sign-in turned off", _ABOUT, "Open my account", "/account/security", _NOT_YOU),
+    "second_reset": Kind("Two-factor sign-in reset", _ABOUT, "Open my account", "/account/security", _NOT_YOU),
     "passkey_added": Kind("A passkey was added", _ABOUT, "Open my account", "/account/security", _NOT_YOU),
     "passkey_removed": Kind("A passkey was removed", _ABOUT, "Open my account", "/account/security", _NOT_YOU),
     "closed": Kind(
