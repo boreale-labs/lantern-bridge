@@ -985,5 +985,6 @@
  "These pages are off for now": "Estas páginas estão desativadas por enquanto",
  "The person who runs the server finds why in its logs.": "A pessoa que administra o servidor encontra o motivo nos logs.",
  "Something went wrong": "Algo deu errado",
- "The bridge could not make this page. Its logs say why.": "A ponte não conseguiu criar esta página. Os logs dizem por quê."
+ "The bridge could not make this page. Its logs say why.": "A ponte não conseguiu criar esta página. Os logs dizem por quê.",
+ "not shared": "não compartilhado"
 }

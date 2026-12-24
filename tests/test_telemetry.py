@@ -9,10 +9,12 @@ import json
 import logging
 import os
 import sqlite3
+import time
 import zipfile
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -26,6 +28,7 @@ from lantern_bridge.admin.permissions import may
 from lantern_bridge.app import make_app
 from lantern_bridge.config import Config, ConfigError, TelemetryPlan, load, parse_telemetry, parse_text
 from lantern_bridge.telemetry import FILE, sheet
+from lantern_bridge.traffic import ONLINE
 from test_account_pages import _bridge, _console, _operator, _pair, _post, _signed
 
 API = "/api/lantern/v1/telemetry"
@@ -383,3 +386,53 @@ def test_a_version_this_server_has_beyond_the_console_is_said(tmp_path: Path) ->
     app.state.runtime.projection.atlas = atlas
     (item,) = _sheet(app, _document(apps=APPS)).games
     assert (item.newer, item.elsewhere, item.known) == ("v196608", True, True)
+
+
+# -- the list of the consoles ------------------------------------------------------------
+
+
+def _row(page: str, name: str) -> str:
+    (row,) = [r for r in page.split("<tr>") if f">{name}</a>" in r]
+    return row
+
+
+def test_the_consoles_list_says_who_is_online_and_what_is_outdated(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = _bridge(tmp_path)
+    shares, silent = _full(app, name="Switch"), _full(app, "zoe", "Bedroom")
+    assert _send(shares, system=SYSTEM, apps=APPS).status_code < 300
+    app.state.runtime.projection.atlas = SimpleNamespace(
+        latest=lambda _: SimpleNamespace(version=196608), title_name=lambda _: None
+    )
+    boss = _operator(app)
+    page = boss.get("/admin/devices").text
+    row = _row(page, "Switch")
+    assert "23.0.1" in row and "1 outdated game<" in row and ">Online<" in row
+    # who did not agree is told apart from who is up to date
+    row = _row(page, "Bedroom")
+    assert row.count("not shared") == 2 and "outdated" not in row and ">Online<" not in row
+    late = boss.get("/admin/devices?kind=late").text
+    assert ">Switch</a>" in late and ">Bedroom</a>" not in late
+    here = boss.get("/admin/devices?kind=online").text
+    assert ">Switch</a>" in here and ">Bedroom</a>" not in here
+    for key in ("firmware", "late"):  # what is not known stays last, whichever way
+        for way in ("", "&dir=desc", "&dir=asc"):
+            page = boss.get(f"/admin/devices?sort={key}{way}").text
+            assert page.index(">Switch</a>") < page.index(">Bedroom</a>"), (key, way)
+    assert silent.get("/api/lantern/v1/account").status_code < 500
+    assert ">Online<" in _row(boss.get("/admin/devices").text, "Bedroom")
+    now = time.time()
+    monkeypatch.setattr("lantern_bridge.traffic.time.time", lambda: now + ONLINE + 1)
+    assert ">Online<" not in _row(boss.get("/admin/devices").text, "Bedroom")
+
+
+def test_a_working_page_is_told_from_the_ones_with_a_look_of_their_own(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    _full(app)
+    boss = _operator(app)
+    (device,) = [d for d in app.state.accounts.devices() if d.device == "Switch"]
+    for path in ("devices", "accounts", "library", "config/general", "statistics", "messages"):
+        assert '<body class="app work" ' in boss.get(f"/admin/{path}").text, path
+    for path in ("", f"devices/{device.id}"):
+        assert '<body class="app" ' in boss.get(f"/admin/{path}").text, path

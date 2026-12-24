@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="/admin/static/app.css">
 {% block styles %}{% endblock %}
 </head>
-<body{% if session %} class="app"{% endif %} data-cancel="{{ _('Cancel') }}" data-confirm-label="{{ _('Confirm') }}" data-unsaved="{{ _('Your changes are not saved yet. Leave without them?') }}" data-leave="{{ _('Leave') }}" data-stay="{{ _('Stay') }}" data-save-anyway="{{ _('Save anyway') }}" data-copy="{{ _('Copy') }}" data-copied="{{ _('Copied') }}" data-show="{{ _('Show') }}" data-hide="{{ _('Hide') }}" data-working="{{ _('Working…') }}" data-search="{{ _('Search') }}" data-open="{{ _('Open') }}" data-shortcuts="{{ _('Keyboard shortcuts') }}" data-next="{{ _('Next') }}" data-previous="{{ _('Previous') }}" data-scan="{{ _('Scan now') }}"{% if session and can("/admin/scan", "POST") %} data-csrf="{{ session.csrf }}"{% endif %}{% if session %} data-pages='{{ menu.pages | tojson }}'{% endif %} data-t-overview="{{ _('Something needs a look.') }}" data-t-pairings="{{ _('A device is waiting to pair.') }}" data-t-messages="{{ _('A person wrote to you.') }}" data-t-sources="{{ _('A source does not answer.') }}" data-t-tasks="{{ _('A conversion failed.') }}">
+<body{% if session %} class="app{% block look %} work{% endblock %}"{% endif %} data-cancel="{{ _('Cancel') }}" data-confirm-label="{{ _('Confirm') }}" data-unsaved="{{ _('Your changes are not saved yet. Leave without them?') }}" data-leave="{{ _('Leave') }}" data-stay="{{ _('Stay') }}" data-save-anyway="{{ _('Save anyway') }}" data-copy="{{ _('Copy') }}" data-copied="{{ _('Copied') }}" data-show="{{ _('Show') }}" data-hide="{{ _('Hide') }}" data-working="{{ _('Working…') }}" data-search="{{ _('Search') }}" data-open="{{ _('Open') }}" data-shortcuts="{{ _('Keyboard shortcuts') }}" data-next="{{ _('Next') }}" data-previous="{{ _('Previous') }}" data-scan="{{ _('Scan now') }}"{% if session and can("/admin/scan", "POST") %} data-csrf="{{ session.csrf }}"{% endif %}{% if session %} data-pages='{{ menu.pages | tojson }}'{% endif %} data-t-overview="{{ _('Something needs a look.') }}" data-t-pairings="{{ _('A device is waiting to pair.') }}" data-t-messages="{{ _('A person wrote to you.') }}" data-t-sources="{{ _('A source does not answer.') }}" data-t-tasks="{{ _('A conversion failed.') }}">
 {% import "_parts.html" as parts with context %}
 {% from "_icons.html" import icon %}
 {% set place = menu.at(active or "") %}
@@ -75,7 +75,8 @@
 {% endif %}
 {# A page fills these blocks: `title`, `heading` (when it is more than that text), `action` (the one thing people come
    here to do, on the right of the title) and `body`, which starts with a `.lede`. The tabs, what was saved (`message`)
-   and what went wrong (`error`) are drawn here. A page reached from another one sets `parent`, (its address, its name),
+   and what went wrong (`error`) are drawn here. `look` is the kind of page: a working one ("the working pages" of app.css)
+   unless it says otherwise, as those that give the landscape more room do. A page reached from another one sets `parent`, (its address, its name),
    before its blocks: it gets a way back in place of the tabs. #}
 <main id="content" tabindex="-1">
 {% block head %}
