@@ -10,7 +10,7 @@ filters choose anew. When something no longer holds, the message stays and says 
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -84,6 +84,24 @@ class Delivery:
         if len(going) >= MOST and all(one.id != ident for one in going):
             raise composer.ComposeError(_MANY)
 
+    # -- by e-mail too (group_mail.py) -----------------------------------------------------
+
+    def _mailed(self, item: Item, draft: Mapping[str, Any]) -> bool:
+        """Before a message to many is written: whether its e-mails follow."""
+        group = self.runtime.group_mail
+        if group is None or item.to == "one" or not item.fields.get("mail"):
+            return False
+        image = draft.get("image")
+        data = self.store.image_data(image) if image else None
+        return group.open(item.id, draft, data, goes_on=bool(item.fields.get("go_on")))
+
+    def _address(self, item: Item, names: Collection[str] | None = None) -> str:
+        """Once it is written, whom it goes to by e-mail; what the journal adds."""
+        group = self.runtime.group_mail
+        if group is None or not group.on or item.to == "one" or not item.fields.get("mail"):
+            return ""
+        return f", by e-mail: {group.address(item.id, names)}"
+
     # -- when it leaves --------------------------------------------------------------------
 
     def written(self, item: Item) -> bool:
@@ -98,12 +116,14 @@ class Delivery:
         fields = dict(item.fields)
         start = datetime.fromtimestamp(int(since), UTC)
         if item.to != "consoles" and self.written(item):  # a cut came before it was noted
-            return "" if item.to == "one" else "to everyone"
+            return "" if item.to == "one" else "to everyone" + self._address(item)
+        mailed = False
         try:
             if (image := self.store.outbox.image(item.id)) is not None:  # the messages' store erases what none shows
                 fields["image"] = self.lantern.keep_message_image(image)
             draft = self.compose(fields)
             draft["expires"] = targeting.until(fields.get("days", ""), start)
+            mailed = self._mailed(item, draft)
             if item.to == "consoles":
                 return self._consoles(item, fields, draft, start)
             user = fields.get("user", "") if item.to == "one" else None
@@ -111,11 +131,13 @@ class Delivery:
             if user is not None and (accounts is None or accounts.user(user) is None):
                 raise OutboxError("The person it was for no longer has an account.")
             self.lantern.write_message(**draft, user=user, everyone=user is None, client_id=item.id)
-        except composer.ComposeError as error:
-            raise OutboxError(str(error)) from error
-        except ProblemError as error:
-            raise OutboxError(refusal(error)) from error
-        return "" if user is not None else "to everyone"
+        except (composer.ComposeError, ProblemError, OutboxError) as error:
+            if mailed and self.runtime.group_mail is not None:
+                self.runtime.group_mail.drop(item.id)
+            if isinstance(error, OutboxError):
+                raise
+            raise OutboxError(refusal(error) if isinstance(error, ProblemError) else str(error)) from error
+        return "" if user is not None else "to everyone" + self._address(item)
 
     def _consoles(self, item: Item, fields: dict[str, str], draft: dict[str, Any], start: datetime) -> str:
         aim, go_on = targeting.read_aim(fields, start.date()), bool(fields.get("go_on"))
@@ -136,7 +158,9 @@ class Delivery:
         one = Sending(item.id, utc(start), aim.rule, aim.age, last, None, item.owner, fields.get("days", ""), body)
         sent = self._send(one, found, draft)
         said = f"to consoles chosen by telemetry, accounts: {len(sent)}"
-        return said + (f", then to those that come later, until {last[:10]}" if last is not None else "")
+        mailed = self._address(item, {m.user for m in sent if m.user})
+        said += f", then to those that come later, until {last[:10]}" if last is not None else ""
+        return said + mailed
 
     def _send(self, one: Sending, found: targeting.Pick, draft: dict[str, Any]) -> list[StoredMessage]:
         """Writes to the consoles found, and keeps what the sending needs later (sendings.py)."""

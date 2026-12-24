@@ -776,6 +776,10 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   destinatario ne segnala uno come spam, non ne riceve più finché la persona non
   lo conferma di nuovo o tu non lo consenti nella pagina di accesso
   dell'account.
+  Quando scrivi a tutti o a console scelte, spunta *Anche per e-mail*: chi ha
+  scelto i messaggi subito ne riceve allora il testo. La pagina dice prima
+  quanti sono e quanti giorni servono; *Messaggi inviati* dice a che punto è
+  l'invio e lo interrompe.
 - **Che cosa esce dal bridge.** La notifica passa, cifrata, per il servizio di
   invio del browser (Google, Mozilla, Apple o Microsoft): il bridge deve poterlo
   raggiungere via Internet. I dispositivi sono in `push.sqlite3`, le scelte in

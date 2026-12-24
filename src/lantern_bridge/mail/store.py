@@ -39,11 +39,15 @@ MAX_BROWSERS = 20
 
 #: The states of a message: to be sent (again), on its way now, taken by the service, given up.
 WAITING, SENDING, SENT, FAILED = "waiting", "sending", "sent", "failed"
+#: The state of an account that is no longer to get a message sent to many (mailings.py).
+LEFT_OUT = "out"
 
 #: The kinds a person chose to get (notice_mail.py), one each time or in the summary of a day or a week. They leave
 #: after all the others, and never take the place of a link or of a word about security.
 NOTICE, DAY, WEEK = "notice", "digest_day", "digest_week"
-CHOSEN = (NOTICE, DAY, WEEK)
+#: A message of the operators to many (mailings.py), for those who chose to get such messages at once.
+MESSAGE = "message"
+CHOSEN = (NOTICE, DAY, WEEK, MESSAGE)
 #: What stops the messages to an address: it takes none (nothing leaves any more but the link that confirms it again),
 #: or its reader called one spam (what a person chose stops; what concerns security goes on, or whoever holds the
 #: mailbox could silence it).
@@ -76,8 +80,20 @@ CREATE TABLE IF NOT EXISTS stopped (name TEXT NOT NULL, created TEXT NOT NULL, w
     PRIMARY KEY (name, created));
 CREATE TABLE IF NOT EXISTS heard (id TEXT PRIMARY KEY, at REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS secrets (about TEXT PRIMARY KEY, sealed TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS mailings (id TEXT PRIMARY KEY, made REAL NOT NULL, content TEXT, ready INTEGER NOT NULL
+    DEFAULT 0, goes_on INTEGER NOT NULL DEFAULT 0, stopped INTEGER NOT NULL DEFAULT 0, over REAL);
+CREATE TABLE IF NOT EXISTS mailing_to (mailing TEXT NOT NULL, name TEXT NOT NULL, created TEXT NOT NULL,
+    state TEXT NOT NULL, due REAL NOT NULL, letter TEXT, PRIMARY KEY (mailing, name, created)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS mailing_to_due ON mailing_to (state, due);
+CREATE INDEX IF NOT EXISTS mailing_to_letter ON mailing_to (letter);
+CREATE TRIGGER IF NOT EXISTS mailing_letter AFTER UPDATE OF state ON letters WHEN NEW.kind = 'message' BEGIN
+    UPDATE mailing_to SET state = CASE NEW.state WHEN 'sent' THEN 'sent' WHEN 'failed' THEN 'failed' ELSE 'going' END
+    WHERE letter = NEW.id; END;
+CREATE TRIGGER IF NOT EXISTS mailing_dropped AFTER DELETE ON letters
+    WHEN OLD.kind = 'message' AND OLD.state IN ('waiting', 'sending') BEGIN
+    UPDATE mailing_to SET state = 'out' WHERE letter = OLD.id; END;
 """
-_OWNED = ("people", "codes", "browsers", "letters", "stops", "stopped")
+_OWNED = ("people", "codes", "browsers", "letters", "stops", "stopped", "mailing_to")
 _LETTER = "id, kind, name, created, state, attempts, made, next_at, until, way, last_at, why, content"
 
 
@@ -234,6 +250,9 @@ class Store:
             f"DELETE FROM letters WHERE name = ? AND created = ? AND state = ? AND kind IN {_CHOSEN}",  # noqa: S608
             (*who, WAITING),
         )
+        db.execute(
+            "UPDATE mailing_to SET state = ? WHERE name = ? AND created = ? AND state = ?", (LEFT_OUT, *who, WAITING)
+        )
 
     def untie(self, person: Person) -> Mailbox | None:
         """Removes an address, and every link on its way; what it was."""
@@ -351,6 +370,11 @@ class Store:
         """The last message of a kind made for an account."""
         where = "WHERE name = ? AND created = ? AND kind = ? ORDER BY seq DESC LIMIT 1"
         return next(iter(self._letters(where, (person.name, person.created, kind))), None)
+
+    def mailboxes(self) -> dict[Person, str]:
+        """Every account with a confirmed address, and why its messages are stopped, if they are."""
+        rows = self._read("SELECT name, created, coalesce(why, '') FROM people LEFT JOIN stopped USING (name, created)")
+        return {Person(str(name), str(created)): str(why) for name, created, why in rows}
 
     def forget(self, name: str) -> None:
         """Erases all there is of an account."""

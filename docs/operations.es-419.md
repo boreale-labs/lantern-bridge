@@ -775,6 +775,10 @@ fuente, su primera lectura y su primera vinculación. Después:
   limita cuántos salen por día. Una dirección que rechaza un mensaje, o cuyo
   destinatario marca uno como spam, no recibe más hasta que la persona la
   confirme de nuevo o tú lo permitas en la página de acceso de la cuenta.
+  Cuando escribas a todos o a consolas elegidas, marca *También por correo*:
+  quienes eligieron los mensajes al momento reciben entonces el texto. La página
+  dice antes cuántos son y cuántos días hacen falta, y *Mensajes enviados* dice
+  por dónde va el envío y lo detiene.
 - **Qué sale del puente.** La notificación pasa, cifrada, por el servicio de envío
   del navegador (Google, Mozilla, Apple o Microsoft): el puente debe poder
   alcanzarlo por Internet. Los dispositivos están en `push.sqlite3`, las

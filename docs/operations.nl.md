@@ -776,6 +776,10 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   vertrekken. Een adres dat een bericht weigert, of waarvan de ontvanger er een
   als spam meldt, krijgt er geen meer tot de persoon het opnieuw bevestigt of
   jij het weer toestaat op de toegangspagina van het account.
+  Als je aan iedereen of aan gekozen consoles schrijft, vink dan *Ook per
+  e-mail* aan: wie berichten meteen koos, krijgt dan de tekst zelf. De pagina
+  zegt vooraf hoeveel mensen dat zijn en hoeveel dagen het duurt; *Verzonden
+  berichten* zegt hoe ver het is en stopt het.
 - **Wat de bridge verlaat.** De melding gaat versleuteld via de pushdienst van de
   browser (Google, Mozilla, Apple of Microsoft): de bridge moet die via internet
   kunnen bereiken. De apparaten staan in `push.sqlite3`, de keuzes in

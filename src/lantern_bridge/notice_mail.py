@@ -4,7 +4,9 @@
 time or in a summary.
 
 A mailbox is no locked screen: the message names the games, but for those an age limit hides. It never holds the text
-of a message of the server, which is read on its page. What concerns the security of an account is no choice and does
+of a message of the server, which is read on its page: one the operators also send by e-mail comes with its text from
+group_mail.py, in the place of the word that says it is there. What concerns the security of an account is no choice
+and does
 not come from here: `Mail.tell_account` always sends it.
 """
 
@@ -56,9 +58,12 @@ class MailChannel:
         count, items, page = self.counter(box.lang), [], HOME[ACCOUNT]
         for key in SUBJECTS:
             mine = [x for x in lines if x.subject == key]
-            if not mine:
+            many = sum(x.count for x in mine)
+            if not summary:  # those whose text goes by e-mail are not told of twice (group_mail.py)
+                many -= sum(len(ids.split("\n")) for x in mine if (ids := x.facts.get("mailed")))
+            if many <= 0:
                 continue
-            said = words(who, key, {"count": str(sum(x.count for x in mine))}, count)
+            said = words(who, key, {"count": str(many)}, count)
             games = dict.fromkeys(i for x in mine for i in x.facts.get("games", "").split("\n") if i)
             names = [name for i in games if (name := self.game(user, i))]
             more = ["…"] if len(names) > NAMED else []

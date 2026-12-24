@@ -346,6 +346,7 @@ def _build(
                         now,
                         shelf=Shelf.of(runtime.projection),
                         downloads=Downloads(runtime.diary, accounts) if runtime.diary.on else None,
+                        wrote=lambda ident, user: runtime.group_mail and runtime.group_mail.address(ident, [user]),
                     ),
                     news=lambda: max((e.seq for e in records.entries(use=CHOSEN)), default=0),
                     tell=lambda kind, detail: runtime.history.event(kind, "", detail),
@@ -396,6 +397,8 @@ def _build(
         hides=pages.space.hides,
     )
     wire(events)
+    going = messages.sendings.going_on if messages is not None else list
+    runtime.tidy.append(lambda: events.group.settle({one.id for one in going()}))
     lantern.told = events.answered
     pages.events = events
     mount(app, pages)

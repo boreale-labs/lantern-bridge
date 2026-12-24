@@ -49,7 +49,7 @@ _LOOK = 30.0  # the clock of the machine may be set meanwhile: it is read again 
 
 #: The fields of the form that make a message; the others (who asks, what the page showed) are not kept.
 _FIELDS = re.compile(
-    r"title|body|escaped|level|display|days|author|image|to|user|filter|age|go_on|follow|leaves|when|at|zone"
+    r"title|body|escaped|level|display|days|author|image|to|user|mail|filter|age|go_on|follow|leaves|when|at|zone"
     r"|action[1-3](_(label|answer[1-4]|open_screen|open_title|get_title|open_homebrew|link))?"
 )
 IDENT = re.compile(r"[A-Za-z0-9_-]{16,64}")

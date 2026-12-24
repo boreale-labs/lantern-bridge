@@ -885,6 +885,6 @@
     checkedOnce = true;
     button.click();
   }, true);
-  form.addEventListener("submit", () => { form.dataset.leaving = "1"; });
+  form.addEventListener("submit", (e) => { if (!e.submitter || e.submitter.formTarget !== "_blank") form.dataset.leaving = "1"; });
   addEventListener("pageshow", () => { delete form.dataset.leaving; });
 })();

@@ -27,6 +27,7 @@ from lantern_bridge.accounts import BridgeAccounts
 from lantern_bridge.admin.auth import AdminSchemaError, AdminStore, Session
 from lantern_bridge.admin.i18n import counter
 from lantern_bridge.admin.permissions import may
+from lantern_bridge.group_mail import GroupMail
 from lantern_bridge.history import Event
 from lantern_bridge.mail import Mail
 from lantern_bridge.mail import person_of as mail_person
@@ -92,6 +93,7 @@ class Events:
         self.lantern, self.accounts, self.operators, self.hides = lantern, accounts, operators, hides
         self.mail = mail
         self.letters = MailChannel(mail, user=self.account, game=self.game, counter=counter)
+        self.group = GroupMail(mail, notices.store, lantern=lantern, accounts=accounts, may=self.reads)
         self._swept = 0.0
 
     # -- who ------------------------------------------------------------------------------------------------------
@@ -123,13 +125,18 @@ class Events:
             return False
         if key is None:
             return True
+        if key == "message":
+            return self.reads(user)
         if not self.runtime.config.account_pages.enabled or user.state != "active":
             return False
-        if key == "message":
-            return self.runtime.messages is not None and "messages" in user.scopes
         if key == "request_answered":
             return self.runtime.asks is not None and "requests" in user.scopes
         return key != "games" or "library" in user.scopes
+
+    def reads(self, user: User) -> bool:
+        """Whether an account may read the messages of the server on its pages."""
+        there = self.runtime.config.account_pages.enabled and self.runtime.messages is not None
+        return there and user.state == "active" and "messages" in user.scopes
 
     def account(self, who: Reader) -> User | None:
         """The account of a reader; None once it is gone, or another one of its name."""
@@ -170,9 +177,10 @@ class Events:
         """The operators sent a message: told to whoever sees it, but for one sent quietly."""
         if message.level == "quiet" and self.lantern.message_parts.quiet:
             return
+        facts = {"mailed": message.id} if self.group.covers(message) else {}
         for who in self.notices.store.readers(ACCOUNT, "message"):
             if message.user in (None, who.name) and any(m.id == message.id for m in self.lantern.messages_of(who.name)):
-                self.notices.tell("message", {}, to=who, key=message.id)
+                self.notices.tell("message", facts, to=who, key=message.id)
 
     def paired(self, device: Device) -> None:
         user = self.accounts.user(device.user)
@@ -237,7 +245,8 @@ def wire(events: Events) -> None:
     notices.register(events.push)
     notices.register(events.letters)
     events.push.name = runtime.config.name
-    runtime.notices = notices
+    runtime.notices, runtime.group_mail = notices, events.group
+    events.mail.still = events.group.still
     runtime.history.listeners.append(events.on_line)
     runtime.tidy.append(events.tidy)
     accounts.paired = events.paired

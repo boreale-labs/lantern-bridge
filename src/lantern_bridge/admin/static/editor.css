@@ -28,6 +28,7 @@
 
 .aim{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1.1rem}.aim a{display:inline-flex;align-items:center;min-height:32px}
 .for-one{margin-top:.8rem;max-width:24rem}
+.compose:not(:has([name=mail]:checked)) .if-mail{display:none}.if-mail .ghost{margin-top:.8rem}
 .compose:has([name=to][value=one]:checked) .for-everyone,.compose:not(:has([name=to][value=one]:checked)) .for-one{display:none}
 
 /* the text, written as it will look */
