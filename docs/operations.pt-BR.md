@@ -750,7 +750,9 @@ primeira leitura e pelo primeiro pareamento. Depois:
   que você hospeda também podem receber por e-mail as mensagens, as respostas e
   os jogos novos, na hora ou em um resumo diário ou semanal. Cada e-mail tem um
   link que interrompe os envios. As configurações do e-mail limitam quantos saem
-  por dia.
+  por dia. Um endereço que recusa uma mensagem, ou cujo destinatário marca uma
+  como spam, não recebe mais nenhuma até a pessoa confirmá-lo de novo ou você
+  permitir na página de acesso da conta.
 - **O que sai da ponte.** A notificação passa, criptografada, pelo serviço de envio
   do navegador (Google, Mozilla, Apple ou Microsoft): a ponte precisa alcançá-lo
   pela Internet. Os dispositivos ficam em `push.sqlite3`, as escolhas em

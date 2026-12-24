@@ -774,7 +774,9 @@ fuente, su primera lectura y su primera vinculación. Después:
   personas que alojas también pueden recibir por correo los mensajes, las
   respuestas y los juegos nuevos, al momento o en un resumen diario o semanal.
   Cada correo lleva un enlace que los detiene. La configuración del correo
-  limita cuántos salen por día.
+  limita cuántos salen por día. Una dirección que rechaza un mensaje, o cuyo
+  destinatario marca uno como spam, no recibe más hasta que la persona la
+  confirme de nuevo o tú lo permitas en la página de acceso de la cuenta.
 - **Qué sale del puente.** La notificación pasa, cifrada, por el servicio de envío
   del navegador (Google, Mozilla, Apple o Microsoft): el puente debe poder
   alcanzarlo por Internet. Los dispositivos están en `push.sqlite3`, las

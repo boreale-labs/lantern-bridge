@@ -722,7 +722,9 @@ and its first pairing. Then:
 - **By e-mail.** Once e-mail is set and their address is confirmed, the people
   you host may also get messages, answers and new games by e-mail, at once or in
   a daily or weekly summary. Each e-mail has a link that stops them. *Settings ›
-  E-mail* limits how many leave a day.
+  E-mail* limits how many leave a day. An address that refuses a message, or
+  whose reader calls one spam, gets no more of them until its person confirms it
+  again, or you allow it on the *Access* tab of the account.
 - **What leaves the bridge.** The notification goes, encrypted, through the push
   service of the browser (Google, Mozilla, Apple or Microsoft): the bridge must
   reach it over the Internet. The devices are in `push.sqlite3`, the choices in

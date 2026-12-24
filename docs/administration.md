@@ -71,7 +71,7 @@ Set an address in *Settings › Notifications*, where *Send a test* checks that 
 
 ## E-mail
 
-*Settings › E-mail* lets the server write to people: an invitation, the link of a new account, a forgotten password, a sign-in from an unknown browser and what changes on an account. It is off until an administrator sets it, with [Resend](https://resend.com) or any SMTP server; each person may also choose to get their messages, answers and new games that way, at once or in a summary (*Chosen messages a day, at most* keeps the rest of your service's allowance for links and security); the page checks the domain of the sender, sends a test and says what became of the last messages. [mail.md](mail.md) walks through it.
+*Settings › E-mail* lets the server write to people: an invitation, the link of a new account, a forgotten password, a sign-in from an unknown browser and what changes on an account. It is off until an administrator sets it, with [Resend](https://resend.com) or any SMTP server; each person may also choose to get their messages, answers and new games that way, at once or in a summary (*Chosen messages a day, at most* keeps the rest of your service's allowance for links and security); the page checks the domain of the sender, sends a test and says what became of the last messages. An address that refuses a message, or whose reader calls one spam, gets no more of them, by the [webhook of Resend](mail.md#the-webhook-of-resend) or the answer of the SMTP server; *Accounts* can show those accounts alone, and the *Access* tab of each writes there again. [mail.md](mail.md) walks through it.
 
 ## Notifications on a device
 
@@ -226,7 +226,7 @@ For an installation without a browser, or a script, the same store as the pages 
 
 ## The API
 
-For a script or another tool, off by default. *Settings › API* turns it on (the owner), says whether it answers outside the local network and what the holders of accounts may give to tokens of their own, and lists every token: what it opens, its last use, its end. The owner makes them there, an administrator can revoke any of them. `lantern-bridge token` does the same from a terminal. [Its guide](api.md) says what a token may do and where the API answers.
+For a script or another tool, off by default. *Settings › API* turns it on (the owner), says whether it answers outside the local network and what the holders of accounts may give to tokens of their own, and lists every token: what it opens, its last use, its end. The owner makes them there, an administrator can revoke any of them. `lantern-bridge token` does the same from a terminal. It reads and manages the library, the accounts, the consoles, the game requests and the messages, never further than a manager may on the pages; how people sign in stays on the pages. [Its guide](api.md) says what a token may do and where the API answers.
 
 ## Approving a device
 

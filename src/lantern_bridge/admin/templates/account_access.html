@@ -24,7 +24,15 @@
   {% else %}<p>{{ _("You are not on an https address, so the bridge cannot write the whole link: the person opens /account/first at the server's https address and types this code.") }}</p>
   <p><code>{{ link[1] }}</code> <button type="button" class="link" data-copy-text="{{ link[1] }}">{{ _("Copy") }}</button></p>{% endif %}
   {% endif %}
-  <p>{% if mailbox %}<span class="pill ok">{{ _("e-mail address confirmed") }}</span> {% endif %}{% if access.password %}<span class="pill ok">{{ _("password set") }}</span> {% endif %}{% if access.sso is not none %}<span class="pill ok">{{ _("Single sign-on") }}: {{ access.sso }}</span> {% endif %}{% if access.second.on %}<span class="pill ok">{{ _("Two-factor") }}</span> {% endif %}{% if access.passkeys %}<span class="pill ok">{{ _("Passkey") }}</span> {% endif %}{% if access.link %}<span class="pill wait">{{ _("link not used yet") }}</span> {% endif %}{% if not access.any and not access.link %}<span class="pill">{{ _("no access") }}</span>{% endif %}</p>
+  <p>{% if mailbox %}<span class="pill {{ "wait" if mailbox.stopped else "ok" }}">{{ _("E-mails stopped") if mailbox.stopped else _("e-mail address confirmed") }}</span> {% endif %}{% if access.password %}<span class="pill ok">{{ _("password set") }}</span> {% endif %}{% if access.sso is not none %}<span class="pill ok">{{ _("Single sign-on") }}: {{ access.sso }}</span> {% endif %}{% if access.second.on %}<span class="pill ok">{{ _("Two-factor") }}</span> {% endif %}{% if access.passkeys %}<span class="pill ok">{{ _("Passkey") }}</span> {% endif %}{% if access.link %}<span class="pill wait">{{ _("link not used yet") }}</span> {% endif %}{% if not access.any and not access.link %}<span class="pill">{{ _("no access") }}</span>{% endif %}</p>
+  {% if mailbox and mailbox.stopped %}
+  <form method="post" action="/admin/accounts/{{ account.name }}/mail" class="note lift" id="mail">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <p>{% if mailbox.stopped == "refused" %}{{ _h("Their address refused a message on {day}: nothing is sent there any more. They see it on their Security page, and can confirm it again or give another one.", day=mailbox.stopped_day | date) }}{% else %}{{ _h("On {day}, they reported a message as spam: their notifications and summaries stopped. What concerns the security of their account still leaves.", day=mailbox.stopped_day | date) }}{% endif %}</p>
+    <button class="ghost">{{ _("Write there again") }}</button>
+    <p class="dim small">{{ _("If your mail service blocks the address too, take it off its list first, or the next message comes back.") }}</p>
+  </form>
+  {% endif %}
   <form method="post" action="/admin/accounts/{{ account.name }}/access" class="row">
     <input type="hidden" name="csrf" value="{{ session.csrf }}">
     <button name="do" value="link" class="ghost">{{ _("Make a link") }}</button>

@@ -123,7 +123,7 @@
   "more_alerts_t": "どこにいても通知",
   "more_alerts_x": "スマートフォンやパソコン、ntfy、Webhook、Home Assistant に、ソースの停止、返答、新しいゲームを知らせます。",
   "more_mail_t": "利用者へのメール",
-  "more_mail_x": "招待、忘れたパスワード、新しいサインイン、そして各自が選ぶ新しいゲームのまとめをメールで。Resend でも、自前のメールサーバーでも。",
+  "more_mail_x": "招待、忘れたパスワード、新しいサインイン、そして各自が選ぶ新しいゲームのまとめをメールで。Resend でも、自前のメールサーバーでも。拒否したアドレスには、もう送りません。",
   "more_signin_t": "使い慣れたサインイン",
   "more_signin_x": "Authelia、Authentik、そのほかの OpenID Connect プロバイダー。",
   "more_self_t": "ブリッジ自身のバックアップ",

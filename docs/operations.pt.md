@@ -760,6 +760,9 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   que aloja também podem receber por e-mail as mensagens, as respostas e os
   jogos novos, de imediato ou num resumo diário ou semanal. Cada e-mail tem uma
   ligação que os para. As definições do e-mail limitam quantos partem por dia.
+  Um endereço que recusa uma mensagem, ou cujo destinatário marca uma como spam,
+  deixa de as receber até a pessoa o confirmar de novo ou você o permitir na
+  página de acesso da conta.
 - **O que sai da ponte.** A notificação passa, cifrada, pelo serviço de envio do
   navegador (Google, Mozilla, Apple ou Microsoft): a ponte tem de o conseguir
   alcançar pela Internet. Os dispositivos estão em `push.sqlite3`, as escolhas em

@@ -76,8 +76,8 @@ LEAST = 8 << 20  # bytes in a minute under which there is nothing to judge
 BUSY_CPU, BUSY_WAIT = 0.85, 0.150  # of one core, and seconds another request waits (95 %)
 CALM_CPU = 0.70
 FULL = 0.85  # of the line
-# Parts of the time of the downloads. Measured with tools/fleet_bench.py: a disk slower than the consoles takes all of it,
-# and an SSD 1 %; the checks take 1 to 3 % by Wi-Fi, and up to a quarter for a few consoles faster than any Switch.
+# Parts of the time of the downloads. Measured with tools/fleet_bench.py: a disk slower than the consoles takes all
+# of it, and an SSD 1 %; the checks take 1 to 3 % by Wi-Fi, and up to a quarter for a few consoles faster than any Switch.
 HALF, DECIDING = 0.50, 0.35
 FIT, SLOW = 0.80, 0.50  # of a console's usual speed
 CROWD = 3  # consoles under which a line is not said to be shared
@@ -188,7 +188,8 @@ class Span:
         """The part of the time of the downloads; that of `send` has what the bridge does not see of the way out.
 
         With a processor that has time, what waits for its turn waits for those who hold the threads: measured with a
-        disk of 120 MB/s, 20 downloads spend half of their time in that queue. It is time of the disk, not of the bridge.
+        disk of 120 MB/s, 20 downloads spend half of their time in that queue. That is time of the disk, not of the
+        bridge.
         """
         whole = max(self.spent, self.busy)
         spent = whole - self.spent + self.send if stage == "send" else float(getattr(self, stage))

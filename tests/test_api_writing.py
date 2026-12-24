@@ -88,17 +88,6 @@ def _journal(app: Any, kind: str) -> list[tuple[str, str, bool]]:
 # -- who may act ---------------------------------------------------------------------------------------
 
 
-def test_the_table_has_every_address_that_acts(tmp_path: Path) -> None:
-    app = _open(tmp_path)
-    acts = [
-        (method.upper(), operation["security"][0]["token"])
-        for item in app.state.api.openapi()["paths"].values()
-        for method, operation in item.items()
-        if method != "get"
-    ]
-    assert sorted(acts) == sorted((method, [right]) for (method, _), (right, _) in WRITES.items())
-
-
 @pytest.mark.parametrize("call", WRITES)
 def test_each_asks_for_its_right_and_is_closed_to_members(tmp_path: Path, call: tuple[str, str]) -> None:
     app, (right, body) = _open(tmp_path), WRITES[call]

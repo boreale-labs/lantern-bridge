@@ -140,7 +140,7 @@ def test_a_right_that_can_do_harm_is_asked_twice_and_so_is_a_token_without_an_en
     assert app.state.accounts.tokens.everyone() == []
     # an answer given for one thing is not one for another
     more = _make(boss, **{**custom, "right.people.write": "on", "days": "never"}, sure="files.delete")
-    assert "delete accounts" in more.text and "never ends" in more.text and not SECRET.search(more.text)
+    assert "let consoles in" in more.text and "never ends" in more.text and not SECRET.search(more.text)
     again = _make(boss, **custom, back="1")
     assert re.search(r'name="right\.files\.delete" checked', again.text) and 'value="Status screen"' in again.text
     secret = _secret(_make(boss, **custom, sure="files.delete").text)

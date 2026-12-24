@@ -349,9 +349,9 @@ async def _known(_: Request, error: Exception) -> Response:
     return problem(ProblemError(500, "internal_error"))
 
 
-def build(runtime: Runtime, door: Door, live: Live, admin: Admin) -> FastAPI:
+def build(runtime: Runtime, door: Door, live: Live, admin: Admin, accounts: BridgeAccounts) -> FastAPI:
     """The API without its gate."""
-    from lantern_bridge.api import reading, writing  # they are written with what is above
+    from lantern_bridge.api import people, reading, writing  # they are written with what is above
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
     app.router.route_class = _Route
@@ -361,6 +361,7 @@ def build(runtime: Runtime, door: Door, live: Live, admin: Admin) -> FastAPI:
     _add_routes(routes, runtime, live)
     reader = reading.add_routes(routes, runtime, lambda: Pages(door.tokens.cursor_key))
     writing.add_routes(routes, reader, admin)
+    people.add_routes(routes, reader, admin, accounts)
     app.state.live = live
 
     async def description(_: Request) -> Response:
@@ -379,6 +380,6 @@ def mount(
     if not config.api.enabled:
         return None
     door = Door(accounts.tokens, accounts, config.api.member_rights, admin.client)
-    api = build(runtime, door, Live(webhooks, door), admin)
+    api = build(runtime, door, Live(webhooks, door), admin, accounts)
     app.mount(BASE, Gate(api, config, admin))
     return api

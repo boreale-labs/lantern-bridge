@@ -346,6 +346,15 @@ GROUPS: tuple[tuple[str, tuple[Topic, ...]], ...] = (
                         0,
                         512,
                     ),
+                    Field(
+                        "mail_events",
+                        "Signing secret of the webhook",
+                        "mail.events",
+                        "Resend shows it on the page of the webhook; it starts with whsec_. It is kept sealed on this "
+                        "server and never shown again.",
+                        0,
+                        256,
+                    ),
                     Field("mail_host", "Server", "mail.host", "Its name, such as smtp.example.org.", 0, 253),
                     Field("mail_port", "Port of the server", "mail.port", "", 1, 65535),
                     Field("mail_security", "Encryption", "mail.security"),

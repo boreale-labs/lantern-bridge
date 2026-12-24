@@ -769,7 +769,10 @@ son premier appairage. Ensuite :
   personnes que vous hébergez peuvent aussi recevoir par e-mail les messages,
   les réponses et les nouveaux jeux, tout de suite ou dans un résumé du jour ou
   de la semaine. Chaque e-mail porte un lien qui les arrête. *Réglages › E-mail*
-  limite combien partent par jour.
+  limite combien partent par jour. Une adresse qui refuse un message, ou dont le
+  destinataire en signale un comme indésirable, n'en reçoit plus jusqu'à ce que
+  la personne la confirme de nouveau, ou que vous l'autorisiez dans l'onglet
+  *Accès* du compte.
 - **Ce qui sort du pont.** La notification part, chiffrée, par le service d'envoi du
   navigateur (Google, Mozilla, Apple ou Microsoft) : le pont doit pouvoir le joindre par
   Internet. Les appareils sont dans `push.sqlite3`, les choix dans `notices.sqlite3`, la

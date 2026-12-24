@@ -14,6 +14,15 @@
   <div class="only-resend">
     <p class="muted">{{ _("Resend sends for you, for free up to 100 messages a day. Open an account there, add your domain, then make a key that can only send.") }} <a href="https://resend.com/domains" rel="noreferrer">{{ _("Domains at Resend") }}</a> · <a href="https://resend.com/api-keys" rel="noreferrer">{{ _("Keys at Resend") }}</a></p>
     {{ ui.secret("mail_key", kept and now.way == "resend") }}
+    <h3 id="returns">{{ _("What comes back") }}</h3>
+    <p class="muted">{{ _("When an address refuses a message, or its reader calls it spam, Resend can tell this server, which then stops writing there. At Resend, add a webhook with this address and these three events, then copy its signing secret here. This server must be reachable from the Internet.") }} <a href="https://resend.com/webhooks" rel="noreferrer">{{ _("Webhooks at Resend") }}</a></p>
+    {% if now.site %}<p><code>{{ now.site }}{{ events_path }}</code> <button type="button" class="link" data-copy-text="{{ now.site }}{{ events_path }}">{{ _("Copy") }}</button></p>{% endif %}
+    <p>{% for name in events %}<code>{{ name }}</code>{% if not loop.last %} · {% endif %}{% endfor %}</p>
+    {{ ui.secret("mail_events", listens and now.way == "resend") }}
+    {% if listens and now.way == "resend" %}
+    {% if refused %}<p class="error" role="alert">{{ _h("A call was refused ({when}): the secret is not the one of this webhook, or the clock of this machine is wrong.", when=refused | when) }}</p>
+    {% else %}<p class="dim small" role="status">{{ _h("Last call from Resend: {when}.", when=heard | when) if heard else _("Resend has not called yet: it only does when a message comes back.") }}</p>{% endif %}
+    {% endif %}
   </div>
   <div class="only-smtp">
     <p class="muted">{{ _("Any mail server takes the messages this way: the one of your provider, of your domain, or your own.") }}</p>
@@ -60,6 +69,13 @@
   <button class="ghost">{{ _("Send a test") }}</button>
 </form>
 {% endif %}
+{% if stopped %}
+<section class="card" id="stopped" aria-labelledby="stopped-title">
+  <h2 id="stopped-title">{{ _("Addresses that stopped") }}</h2>
+  <p>{{ _n("{count} account gets no more e-mails, or only those about its security: its address refused a message, or its person reported one as spam.", "{count} accounts get no more e-mails, or only those about their security: their address refused a message, or their person reported one as spam.", stopped) }}</p>
+  <p><a class="button ghost" href="/admin/accounts?kind=mail">{{ _("See these accounts") }}</a></p>
+</section>
+{% endif %}
 {% if letters %}
 <section class="card" aria-labelledby="sent-title">
   <h2 id="sent-title">{{ _("The last messages") }}</h2>
@@ -67,7 +83,7 @@
   <div class="scroll"><table class="list">
     <thead><tr><th scope="col">{{ _("Message") }}</th><th scope="col">{{ _("Account") }}</th><th scope="col">{{ _("State") }}</th><th scope="col">{{ _("When") }}</th></tr></thead>
     <tbody>
-    {% for x in letters %}<tr><td class="lead">{{ _(kind_label(x.kind)) }}</td><td data-label="{{ _('Account') }}">{% if x.person.name %}<a href="/admin/accounts/{{ x.person.name }}">{{ x.person.name }}</a>{% else %}–{% endif %}</td><td class="wide"><span class="pill {{ {'sent': 'ok', 'failed': 'bad'}.get(x.state, 'wait') }}">{{ {"sent": _("sent"), "failed": _("given up"), "waiting": _("waits"), "sending": _("leaving")}[x.state] }}</span>{% if x.why and x.state != "sent" %} <span class="dim small">{{ _(why.get(x.why, x.why)) }}</span>{% endif %}</td><td>{{ (x.last_at or x.made) | when }}</td></tr>
+    {% for x in letters %}<tr><td class="lead">{{ _(kind_label(x.kind)) }}</td><td data-label="{{ _('Account') }}">{% if x.person.name %}<a href="/admin/accounts/{{ x.person.name }}">{{ x.person.name }}</a>{% else %}–{% endif %}</td><td class="wide"><span class="pill {{ {'sent': 'ok', 'failed': 'bad'}.get(x.state, 'wait') }}">{{ _("came back") if x.why in ("back", "later", "suppressed") else {"sent": _("sent"), "failed": _("given up"), "waiting": _("waits"), "sending": _("leaving")}[x.state] }}</span>{% if x.why and (x.state != "sent" or x.why == "complaint") %} <span class="dim small">{{ _(why.get(x.why, x.why)) }}</span>{% endif %}</td><td>{{ (x.last_at or x.made) | when }}</td></tr>
     {% endfor %}
     </tbody>
   </table></div>

@@ -1054,6 +1054,7 @@ input[role=switch]:disabled,.setting :disabled{cursor:not-allowed;opacity:.65}
 .roles input{margin:.2rem 0 0}
 .scripted{display:none}.js .scripted{display:revert}.js .who-row.scripted{display:flex}.js label.scripted{display:grid}
 .note ul{margin:.3rem 0 0;padding-inline-start:1.2rem}.note p{margin:0}
+.note.lift button{margin:.7rem 0 .6rem}
 .signedin td.wide{min-width:10rem}td .agent{max-width:26rem;overflow-wrap:anywhere}
 @media (min-width:75rem){
   .settings{display:grid;grid-template-columns:12.5rem minmax(0,1fr);gap:2.25rem;align-items:start}.settings .pane{max-width:48rem}

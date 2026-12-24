@@ -30,6 +30,8 @@ FILE = "mail.sqlite3"
 SCHEMA = 1
 #: Days what became of a message is kept.
 KEEP_DAYS = 30
+#: After what the secret of a service is kept for: the one its events are signed with.
+EVENTS = ":events"
 #: Messages that may wait at once: past it, a new one is refused rather than filling the disk.
 MAX_WAITING = 2000
 #: Browsers remembered for one account: past it, the oldest is forgotten.
@@ -42,6 +44,14 @@ WAITING, SENDING, SENT, FAILED = "waiting", "sending", "sent", "failed"
 #: after all the others, and never take the place of a link or of a word about security.
 NOTICE, DAY, WEEK = "notice", "digest_day", "digest_week"
 CHOSEN = (NOTICE, DAY, WEEK)
+#: What stops the messages to an address: it takes none (nothing leaves any more but the link that confirms it again),
+#: or its reader called one spam (what a person chose stops; what concerns security goes on, or whoever holds the
+#: mailbox could silence it).
+REFUSED, COMPLAINT = "refused", "complaint"
+#: What still leaves for an address that is refused: the links that confirm one, and prove that it works.
+_PROVING = ("check", "first")
+#: Days the id of an event is kept, so that it is heard once: Resend tries for 28 hours.
+HEARD_DAYS = 3
 _CHOSEN = "('" + "', '".join(CHOSEN) + "')"
 #: How many of them may wait at once.
 MAX_CHOSEN = 5000
@@ -62,9 +72,12 @@ CREATE INDEX IF NOT EXISTS letters_person ON letters (name, created, made);
 CREATE INDEX IF NOT EXISTS letters_last ON letters (last_at);
 CREATE TABLE IF NOT EXISTS stops (code TEXT PRIMARY KEY, name TEXT NOT NULL, created TEXT NOT NULL,
     UNIQUE (name, created));
+CREATE TABLE IF NOT EXISTS stopped (name TEXT NOT NULL, created TEXT NOT NULL, why TEXT NOT NULL, at REAL NOT NULL,
+    PRIMARY KEY (name, created));
+CREATE TABLE IF NOT EXISTS heard (id TEXT PRIMARY KEY, at REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS secrets (about TEXT PRIMARY KEY, sealed TEXT NOT NULL);
 """
-_OWNED = ("people", "codes", "browsers", "letters", "stops")
+_OWNED = ("people", "codes", "browsers", "letters", "stops", "stopped")
 _LETTER = "id, kind, name, created, state, attempts, made, next_at, until, way, last_at, why, content"
 
 
@@ -85,6 +98,13 @@ class Mailbox:
     address: str
     lang: str
     since: float
+    stopped: str = ""  # REFUSED or COMPLAINT, and since when
+    stopped_at: float = 0.0
+
+    @property
+    def stopped_day(self) -> str:
+        """The day it stopped (`2026-12-21`)."""
+        return time.strftime("%Y-%m-%d", time.localtime(self.stopped_at))
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,9 +193,14 @@ class Store:
     def mailbox(self, person: Person) -> Mailbox | None:
         """The confirmed address of an account, or None."""
         rows = self._read(
-            "SELECT address, lang, since FROM people WHERE name = ? AND created = ?", (person.name, person.created)
+            "SELECT address, lang, since, coalesce(why, ''), coalesce(at, 0) FROM people "
+            "LEFT JOIN stopped USING (name, created) WHERE name = ? AND created = ?",
+            (person.name, person.created),
         )
-        return Mailbox(str(rows[0][0]), str(rows[0][1]), float(str(rows[0][2]))) if rows else None
+        if not rows:
+            return None
+        address, lang, since, why, at = map(str, rows[0])
+        return Mailbox(address, lang, float(since), why, float(at))
 
     def at(self, address: str) -> list[Person]:
         """The accounts that confirmed this address. The case does not count: nobody remembers how it was typed."""
@@ -194,6 +219,7 @@ class Store:
         was = db.execute("SELECT address FROM people WHERE name = ? AND created = ?", who).fetchone()
         if was is not None and str(was[0]).lower() != address.lower():
             Store._stop(db, who)
+        db.execute("DELETE FROM stopped WHERE name = ? AND created = ?", who)  # it just proved that it works
         db.execute("INSERT OR REPLACE INTO people VALUES (?, ?, ?, ?, ?)", (*who, address, lang, now))
 
     @staticmethod
@@ -213,7 +239,7 @@ class Store:
         """Removes an address, and every link on its way; what it was."""
         was = self.mailbox(person)
         with self._write() as db:
-            for table in ("people", "codes"):
+            for table in ("people", "codes", "stopped"):
                 db.execute(
                     f"DELETE FROM {table} WHERE name = ? AND created = ?",  # noqa: S608
                     (person.name, person.created),
@@ -240,6 +266,91 @@ class Store:
         """Those that wait do not leave."""
         with self._write() as db:
             self._drop_chosen(db, (person.name, person.created))
+
+    # -- the addresses that take no more mail --------------------------------------------------------------------
+
+    def _halt(self, db: sqlite3.Connection, who: tuple[str, str], why: str, made: float, now: float) -> bool:
+        """Stops what leaves for an account, for a message made at `made`. False when it changes nothing: it is stopped
+        already, or the address was proved, or let through by an operator, since that message."""
+        row = db.execute(
+            "SELECT since, coalesce(why, ''), coalesce(at, 0) FROM people LEFT JOIN stopped USING (name, created) "
+            "WHERE name = ? AND created = ?",
+            who,
+        ).fetchone()
+        if row is None or made < row[0] or row[1] in (why, REFUSED) or (not row[1] and made < row[2]):
+            return False
+        db.execute("INSERT OR REPLACE INTO stopped VALUES (?, ?, ?, ?)", (*who, why, now))
+        if why == REFUSED:
+            db.execute(
+                "DELETE FROM letters WHERE name = ? AND created = ? AND state = ? AND kind NOT IN (?, ?)",
+                (*who, WAITING, *_PROVING),
+            )
+        else:
+            self._drop_chosen(db, who)
+        return True
+
+    def _refused(self, db: sqlite3.Connection, address: str, made: float, now: float) -> list[Person]:
+        """An address takes no mail: neither do the accounts that share it."""
+        people = self.at(address)
+        return [who for who in people if self._halt(db, (who.name, who.created), REFUSED, made, now)]
+
+    def refused(self, letter: Letter, address: str, now: float) -> list[Person]:
+        """A server refused the address of a message for good. The accounts this stops."""
+        with self._write() as db:
+            return self._refused(db, address, letter.made, now)
+
+    def returned(
+        self, event: str, ident: str, address: str, *, why: str, stops: str, now: float
+    ) -> list[Person] | None:
+        """The service tells, in an event it numbers, that a message came back. The accounts this stops. None for an
+        event heard before, or about a message that is not, or no longer, here: it does nothing."""
+        with self._write() as db:
+            if not db.execute("INSERT OR IGNORE INTO heard VALUES (?, ?)", (event, now)).rowcount:
+                return None
+            row = db.execute("SELECT name, created, made FROM letters WHERE id = ?", (ident,)).fetchone()
+            if row is None:
+                return None
+            name, created, made = row
+            # one that is spam to its reader did arrive
+            state = SENT if stops == COMPLAINT else FAILED
+            db.execute(
+                "UPDATE letters SET state = ?, why = ?, last_at = ?, content = NULL WHERE id = ?",
+                (state, why, now, ident),
+            )
+            if stops == REFUSED:
+                return self._refused(db, address, made, now)
+            if stops == COMPLAINT:
+                same = db.execute(
+                    "SELECT 1 FROM people WHERE name = ? AND created = ? AND lower(address) = lower(?)",
+                    (name, created, address),
+                ).fetchone()
+                if same is not None and self._halt(db, (name, created), COMPLAINT, made, now):
+                    return [Person(name, created)]
+            return []
+
+    def resume(self, person: Person, now: float) -> bool:
+        """Lets messages leave again. The moment is kept, so that what is still said of older messages stops nothing."""
+        with self._write() as db:
+            return bool(
+                db.execute(
+                    "UPDATE stopped SET why = '', at = ? WHERE name = ? AND created = ? AND why != ''",
+                    (now, person.name, person.created),
+                ).rowcount
+            )
+
+    def stopped(self) -> dict[Person, str]:
+        """Every account whose messages are stopped, and why."""
+        rows = self._read("SELECT name, created, why FROM stopped WHERE why != ''")
+        return {Person(str(name), str(created)): str(why) for name, created, why in rows}
+
+    def last_heard(self) -> float | None:
+        rows = self._read("SELECT max(at) FROM heard")
+        return float(str(rows[0][0])) if rows and rows[0][0] is not None else None
+
+    def last(self, person: Person, kind: str) -> Letter | None:
+        """The last message of a kind made for an account."""
+        where = "WHERE name = ? AND created = ? AND kind = ? ORDER BY seq DESC LIMIT 1"
+        return next(iter(self._letters(where, (person.name, person.created, kind))), None)
 
     def forget(self, name: str) -> None:
         """Erases all there is of an account."""
@@ -414,10 +525,12 @@ class Store:
             )
 
     def later(self, letter: Letter, at: float, why: str, *, counts: bool) -> None:
-        """It goes again at `at`. `counts`: this was one of its tries, not a trouble of the service."""
+        """It goes again at `at`. `counts`: this was one of its tries, not a trouble of the service. One that came back
+        meanwhile (`returned`) did leave: it stays as it is."""
         with self._write() as db:
             db.execute(
-                "UPDATE letters SET state = ?, next_at = ?, why = ?, attempts = attempts + ? WHERE id = ?",
+                "UPDATE letters SET state = ?, next_at = ?, why = ?, attempts = attempts + ? "
+                "WHERE id = ? AND content IS NOT NULL",
                 (WAITING, at, why, int(counts), letter.id),
             )
 
@@ -440,11 +553,11 @@ class Store:
             ).rowcount
 
     def over(self, letter: Letter, state: str, why: str, now: float) -> None:
-        """It left, or was given up: what it held is erased."""
+        """It left, or was given up: what it held is erased. One that came back meanwhile stays as it is."""
         with self._write() as db:
             db.execute(
                 "UPDATE letters SET state = ?, why = ?, last_at = ?, attempts = attempts + 1, content = NULL "
-                "WHERE id = ?",
+                "WHERE id = ? AND content IS NOT NULL",
                 (state, why, now, letter.id),
             )
 
@@ -453,6 +566,10 @@ class Store:
             db.execute("DELETE FROM codes WHERE expires <= ?", (now,))
             db.execute(
                 "DELETE FROM letters WHERE state IN (?, ?) AND made < ?", (SENT, FAILED, now - KEEP_DAYS * 86400)
+            )
+            # but the last one, which says that Resend does call
+            db.execute(
+                "DELETE FROM heard WHERE at < ? AND at < (SELECT max(at) FROM heard)", (now - HEARD_DAYS * 86400,)
             )
 
     # -- what opens the service ----------------------------------------------------------------------------------
@@ -463,9 +580,15 @@ class Store:
         return str(rows[0][0]) if rows else None
 
     def keep_secret(self, about: str, sealed: str | None) -> None:
-        """Keeps one secret, and no other: that of a service the bridge no longer uses goes."""
+        """Keeps the secret of one service, with the one its events are signed with (`EVENTS`), and no other: those of a
+        service the bridge no longer uses go. None forgets them all."""
+        service = about.removesuffix(EVENTS)
         with self._write() as db:
-            db.execute("DELETE FROM secrets")
+            if sealed is None:
+                db.execute("DELETE FROM secrets")
+            else:
+                db.execute("DELETE FROM secrets WHERE about NOT IN (?, ?)", (service, service + EVENTS))
+                db.execute("DELETE FROM secrets WHERE about = ?", (about,))
             if sealed is not None:
                 db.execute("INSERT INTO secrets VALUES (?, ?)", (about, sealed))
 
