@@ -172,6 +172,14 @@ def _check_name(name: str) -> str:
     return tidy
 
 
+def check(name: str, url: str | None, types: Collection[str]) -> None:
+    """HookError for what a destination cannot have; `url` is None when it keeps its own."""
+    _check_name(name)
+    if url is not None:
+        check_url(url)
+    _check_types(types)
+
+
 def _destination(row: tuple[object, ...]) -> Destination:
     texts = [frozenset(str(t) for t in json.loads(str(row[i]))) for i in (6, 7)]
     return Destination(
@@ -506,15 +514,25 @@ class Store:
         )
         return [_delivery(row) for row in rows]
 
-    def again(self, delivery: int) -> bool:
-        """Sends one again, as if for the first time (the same event, so the same id). False when it is not kept any
-        more, still waits, or when its destination is off."""
+    def last(self, ident: str) -> Delivery | None:
+        """The delivery of this destination that was tried last, whatever came of it."""
+        rows = self._read(
+            "SELECT d.id, d.destination, e.id, e.type, e.ts, d.state, d.attempts, d.next_at, d.last_at, d.code, d.ms, "
+            "d.why FROM deliveries d JOIN events e ON e.seq = d.event "
+            "WHERE d.destination = ? AND d.last_at IS NOT NULL ORDER BY d.last_at DESC, d.id DESC LIMIT 1",
+            (ident,),
+        )
+        return _delivery(rows[0]) if rows else None
+
+    def again(self, delivery: int, ident: str) -> bool:
+        """Sends one of this destination again, as if for the first time (the same event, so the same id). False when it
+        is not kept any more, still waits, or when its destination is off."""
         with self._write() as db:
             return (
                 db.execute(
                     "UPDATE deliveries SET state = ?, attempts = 0, next_at = ? WHERE id = ? AND state != ? AND "
-                    "destination IN (SELECT id FROM destinations WHERE enabled = 1)",
-                    (WAITING, time.time(), delivery, WAITING),
+                    "destination IN (SELECT id FROM destinations WHERE enabled = 1 AND id = ?)",
+                    (WAITING, time.time(), delivery, WAITING, ident),
                 ).rowcount
                 > 0
             )

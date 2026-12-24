@@ -1142,6 +1142,739 @@
           }
         ]
       }
+    },
+    "/sources/read": {
+      "post": {
+        "summary": "Reads every source again now",
+        "description": "Asked for again within ten seconds, it is the same reading.\n\nRight: `status.run`.",
+        "operationId": "read_sources",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Queued"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "status.run"
+            ]
+          }
+        ]
+      }
+    },
+    "/sources/{source_id}/read": {
+      "post": {
+        "summary": "Reads a source again now",
+        "description": "Asked for again within ten seconds, it is the same reading.\n\nRight: `status.run`.",
+        "operationId": "read_source",
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Source Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Queued"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "status.run"
+            ]
+          }
+        ]
+      }
+    },
+    "/sources/{source_id}/test": {
+      "post": {
+        "summary": "Tries whether a source can be read",
+        "description": "A folder is looked at; a shop is asked for its files, which may take a while. Nothing is changed. One trial of a source at a time.\n\nRight: `status.run`.",
+        "operationId": "test_source",
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Source Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Trial"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "status.run"
+            ]
+          }
+        ]
+      }
+    },
+    "/sources/{source_id}/rehash": {
+      "post": {
+        "summary": "Hashes every file of a source again",
+        "description": "They leave the library until it is done, which takes hours for a big one: `confirm` is the id of the source.\n\nRight: `status.run`.",
+        "operationId": "rehash_source",
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Source Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RehashSource"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Queued"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "status.run"
+            ]
+          }
+        ]
+      }
+    },
+    "/library/rehash": {
+      "post": {
+        "summary": "Hashes files again, first in line",
+        "description": "Up to 500 titles and files at once. They leave the library until they are hashed. Each line has its result: one that is not found stops none of the others.\n\nRight: `status.run`.",
+        "operationId": "rehash_files",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Rehash"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rehashed"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "status.run"
+            ]
+          }
+        ]
+      }
+    },
+    "/library/files/{file_id}": {
+      "delete": {
+        "summary": "Deletes a file from the disk, for good",
+        "description": "Only in a folder the settings open to changes. Asked for again, there is no such file.\n\nRight: `files.delete`.",
+        "operationId": "delete_file",
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "File Id"
+            }
+          },
+          {
+            "name": "confirm",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 1000,
+              "description": "The name of the file, as its title gives it.",
+              "title": "Confirm"
+            },
+            "description": "The name of the file, as its title gives it."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Deleted"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "files.delete"
+            ]
+          }
+        ]
+      }
+    },
+    "/library/files/{file_id}/convert": {
+      "post": {
+        "summary": "Compresses a file, or decompresses it",
+        "description": "NSP to NSZ and XCI to XCZ, or back, in a folder the settings open to changes. The answer is the task, and `Location` its address. Asked for again before it is done, it is the same task.\n\nRight: `library.write`.",
+        "operationId": "convert_file",
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "File Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Conversion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "library.write"
+            ]
+          }
+        ]
+      }
+    },
+    "/tasks/{task_id}/cancel": {
+      "post": {
+        "summary": "Stops a task",
+        "description": "The folder is left as it was. One that runs takes a moment to stop: read it again. Stopped already, nothing happens; finished, it is too late (409).\n\nRight: `library.write`.",
+        "operationId": "cancel_task",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "library.write"
+            ]
+          }
+        ]
+      }
+    },
+    "/library/files/{ident}/game": {
+      "put": {
+        "summary": "Says which game an ignored file is",
+        "description": "For a file the list of the ignored ones calls `assignable`, or one whose game was said before. It joins the library once it is hashed. What the file says itself wins: a game its header contradicts is refused (409).\n\nRight: `library.write`.",
+        "operationId": "choose_game",
+        "parameters": [
+          {
+            "name": "ident",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ident"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Game"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Chosen"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "library.write"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Forgets which game a file was said to be",
+        "description": "It goes back to the ignored files. Asked for again, there is nothing to forget (404).\n\nRight: `library.write`.",
+        "operationId": "forget_game",
+        "parameters": [
+          {
+            "name": "ident",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ident"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Forgotten"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "library.write"
+            ]
+          }
+        ]
+      }
+    },
+    "/library/homebrew/repositories": {
+      "get": {
+        "summary": "The repositories of GitHub whose releases are served as homebrew, by name",
+        "description": "Right: `library.read`.",
+        "operationId": "list_repositories",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `next` of the page before. It lasts an hour.",
+              "title": "Cursor"
+            },
+            "description": "The `next` of the page before. It lasts an hour."
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many lines a page holds: 100, and 500 at most.",
+              "title": "Page Size"
+            },
+            "description": "How many lines a page holds: 100, and 500 at most."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Repositories"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "library.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/library/homebrew/repositories/{owner}/{name}": {
+      "put": {
+        "summary": "Follows a repository of GitHub",
+        "description": "Its last release is served as homebrew once it is read. Followed already in the same way, nothing happens; in another way, stop following it first (409). It is a change of the settings: the streams of events start again.\n\nRight: `library.write`.",
+        "operationId": "follow_repository",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 39,
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 104,
+              "title": "Name"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Follow"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Repository"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "library.write"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Stops following a repository of GitHub",
+        "description": "Its homebrew leaves the library. Asked for again, it is not there (404).\n\nRight: `library.write`.",
+        "operationId": "unfollow_repository",
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 39,
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 104,
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unfollowed"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "library.write"
+            ]
+          }
+        ]
+      }
+    },
+    "/library/homebrew/check": {
+      "post": {
+        "summary": "Asks GitHub again for the last releases",
+        "description": "Asked for again within ten seconds, it is the same check. Without a token of GitHub in the settings, GitHub answers 60 times an hour.\n\nRight: `status.run`.",
+        "operationId": "check_homebrew",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Queued"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "status.run"
+            ]
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -1293,6 +2026,108 @@
           "status"
         ],
         "title": "Check"
+      },
+      "Chosen": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The file's."
+          },
+          "title_id": {
+            "type": "string",
+            "title": "Title Id"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "base",
+              "update",
+              "dlc"
+            ],
+            "title": "Type"
+          },
+          "app_id": {
+            "type": "string",
+            "title": "App Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title_id",
+          "type",
+          "app_id",
+          "version"
+        ],
+        "title": "Chosen",
+        "description": "The game a file is served as."
+      },
+      "Conversion": {
+        "properties": {
+          "level": {
+            "type": "integer",
+            "maximum": 22.0,
+            "minimum": 3.0,
+            "title": "Level",
+            "description": "How hard to compress; of no use the other way.",
+            "default": 18
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "solid",
+              "block"
+            ],
+            "title": "Mode",
+            "description": "`solid` is the smallest, `block` can be read without decompressing.",
+            "default": "solid"
+          },
+          "delete_original": {
+            "type": "boolean",
+            "title": "Delete Original",
+            "description": "Delete the file once the new one is there and was checked. Asks for the right `files.delete` too.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Conversion"
+      },
+      "Deleted": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title_id": {
+            "type": "string",
+            "title": "Title Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title_id"
+        ],
+        "title": "Deleted",
+        "description": "A file that is no longer on the disk."
       },
       "Event": {
         "properties": {
@@ -1482,6 +2317,120 @@
           "size"
         ],
         "title": "FileLine"
+      },
+      "Follow": {
+        "properties": {
+          "asset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset",
+            "description": "Which file, when a release has several."
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "app",
+                  "game",
+                  "port",
+                  "emulator",
+                  "tool",
+                  "overlay",
+                  "sysmodule",
+                  "theme"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "prerelease": {
+            "type": "boolean",
+            "title": "Prerelease",
+            "description": "Whether a pre-release counts.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Follow"
+      },
+      "Forgotten": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "Forgotten",
+        "description": "A file that nobody says the game of any more."
+      },
+      "Game": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "base",
+              "update",
+              "dlc"
+            ],
+            "title": "Kind",
+            "description": "What the file is."
+          },
+          "game": {
+            "type": "string",
+            "maxLength": 32,
+            "title": "Game",
+            "description": "The id of the game, or that of the file itself."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Version",
+            "description": "Its version, as 65536. Needed for an update.",
+            "default": 0
+          },
+          "dlc": {
+            "type": "string",
+            "maxLength": 32,
+            "title": "Dlc",
+            "description": "Which add-on of the game: its number, or its id.",
+            "default": ""
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size",
+            "description": "The size of the file as the list gave it: another one was put in its place if not."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "game",
+          "size"
+        ],
+        "title": "Game"
       },
       "Happened": {
         "properties": {
@@ -2008,6 +2957,365 @@
         ],
         "title": "Problem",
         "description": "An error, as RFC 9457 writes it. `code` is the one to test."
+      },
+      "Queued": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source",
+            "description": "The source it is about; absent for all of them."
+          },
+          "files": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Files",
+            "description": "How many files it is about, when that is known."
+          }
+        },
+        "type": "object",
+        "title": "Queued",
+        "description": "What was asked for is noted: the bridge does it as soon as it can."
+      },
+      "Rehash": {
+        "properties": {
+          "titles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Titles",
+            "description": "Ids of titles: all their files.",
+            "default": []
+          },
+          "files": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Files",
+            "description": "Ids of files, as the sheet of a title gives them.",
+            "default": []
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "description": "Say what it would do, and do nothing.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Rehash"
+      },
+      "RehashLine": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "As it was given."
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "not_found"
+            ],
+            "title": "Result"
+          },
+          "files": {
+            "type": "integer",
+            "title": "Files",
+            "description": "How many files it stands for."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "result",
+          "files"
+        ],
+        "title": "RehashLine"
+      },
+      "RehashSource": {
+        "properties": {
+          "confirm": {
+            "type": "string",
+            "title": "Confirm",
+            "description": "The id of the source again: its files leave the library until they are hashed."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "confirm"
+        ],
+        "title": "RehashSource"
+      },
+      "Rehashed": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RehashLine"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "files": {
+            "type": "integer",
+            "title": "Files",
+            "description": "How many files are to be hashed, each counted once."
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "files",
+          "dry_run"
+        ],
+        "title": "Rehashed",
+        "description": "What becomes of each line that was given, in the same order."
+      },
+      "Repositories": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "How many there are on all the pages."
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next",
+            "description": "Give it back as `cursor` for the next page; absent on the last one."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RepositoryLine"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "Repositories"
+      },
+      "Repository": {
+        "properties": {
+          "repository": {
+            "type": "string",
+            "title": "Repository",
+            "description": "`owner/name` on GitHub."
+          },
+          "asset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset",
+            "description": "The file of the release to serve, or a pattern."
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "prerelease": {
+            "type": "boolean",
+            "title": "Prerelease"
+          },
+          "release": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release",
+            "description": "The release served."
+          },
+          "served": {
+            "type": "boolean",
+            "title": "Served"
+          },
+          "checked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked",
+            "description": "When GitHub was last asked."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Why it is not served or not read, in English."
+          },
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "repository",
+          "prerelease",
+          "served"
+        ],
+        "title": "Repository",
+        "description": "A repository of GitHub whose releases are served as homebrew."
+      },
+      "RepositoryLine": {
+        "properties": {
+          "repository": {
+            "type": "string",
+            "title": "Repository",
+            "description": "`owner/name` on GitHub."
+          },
+          "asset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset",
+            "description": "The file of the release to serve, or a pattern."
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "prerelease": {
+            "type": "boolean",
+            "title": "Prerelease"
+          },
+          "release": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release",
+            "description": "The release served."
+          },
+          "served": {
+            "type": "boolean",
+            "title": "Served"
+          },
+          "checked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked",
+            "description": "When GitHub was last asked."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Why it is not served or not read, in English."
+          }
+        },
+        "type": "object",
+        "required": [
+          "repository",
+          "prerelease",
+          "served"
+        ],
+        "title": "RepositoryLine"
       },
       "Share": {
         "properties": {
@@ -3253,6 +4561,75 @@
         ],
         "title": "TrafficTotals",
         "description": "What the bridge gave out, all machines together."
+      },
+      "Trial": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "`unreadable` (a folder), `unreachable`, `certificate` or `outdated`."
+          },
+          "lists": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lists",
+            "description": "For a shop that answers: whether it lists any file."
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "ok"
+        ],
+        "title": "Trial",
+        "description": "What came of trying a source."
+      },
+      "Unfollowed": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "repository": {
+            "type": "string",
+            "title": "Repository"
+          }
+        },
+        "type": "object",
+        "required": [
+          "repository"
+        ],
+        "title": "Unfollowed",
+        "description": "A repository that is no longer followed."
       }
     },
     "securitySchemes": {

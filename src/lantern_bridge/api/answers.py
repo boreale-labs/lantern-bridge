@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 JigSawFr
 # SPDX-License-Identifier: MIT
-"""The documents of what the API reads (reading.py). A field without a value is left out; one that is "not for a member"
-is absent from the answer to a member's token."""
+"""The documents of what the API reads (reading.py) and of what it does (writing.py). A field without a value is left
+out; one that is "not for a member" is absent from the answer to a member's token."""
 
 from __future__ import annotations
 
@@ -9,7 +9,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from lantern_bridge.api.routes import Document
+from lantern_bridge.api.routes import Asked, Document
+from lantern_bridge.compress import LEVEL
 
 
 class Listed(Document):
@@ -248,3 +249,121 @@ class StatisticsDays(Listed):
 
     minimum: int
     items: list[StatisticsDay]
+
+
+# -- what is asked, and what comes of it -----------------------------------------------------------------
+
+
+class Queued(Document):
+    """What was asked for is noted: the bridge does it as soon as it can."""
+
+    source: str | None = Field(default=None, description="The source it is about; absent for all of them.")
+    files: int | None = Field(default=None, description="How many files it is about, when that is known.")
+
+
+class RehashSource(Asked):
+    confirm: str = Field(description="The id of the source again: its files leave the library until they are hashed.")
+
+
+class Rehash(Asked):
+    titles: list[str] = Field(default=[], description="Ids of titles: all their files.")
+    files: list[str] = Field(default=[], description="Ids of files, as the sheet of a title gives them.")
+    dry_run: bool = Field(default=False, description="Say what it would do, and do nothing.")
+
+
+class RehashLine(BaseModel):
+    id: str = Field(description="As it was given.")
+    result: Literal["queued", "not_found"]
+    files: int = Field(description="How many files it stands for.")
+
+
+class Rehashed(Document):
+    """What becomes of each line that was given, in the same order."""
+
+    items: list[RehashLine]
+    files: int = Field(description="How many files are to be hashed, each counted once.")
+    dry_run: bool
+
+
+class Trial(Document):
+    """What came of trying a source."""
+
+    source: str
+    ok: bool
+    problem: str | None = Field(
+        default=None, description="`unreadable` (a folder), `unreachable`, `certificate` or `outdated`."
+    )
+    lists: bool | None = Field(default=None, description="For a shop that answers: whether it lists any file.")
+
+
+class Conversion(Asked):
+    level: int = Field(default=LEVEL, ge=3, le=22, description="How hard to compress; of no use the other way.")
+    mode: Literal["solid", "block"] = Field(
+        default="solid", description="`solid` is the smallest, `block` can be read without decompressing."
+    )
+    delete_original: bool = Field(
+        default=False,
+        description="Delete the file once the new one is there and was checked. Asks for the right `files.delete` too.",
+    )
+
+
+class Deleted(Document):
+    """A file that is no longer on the disk."""
+
+    id: str
+    title_id: str
+
+
+class Game(Asked):
+    kind: Literal["base", "update", "dlc"] = Field(description="What the file is.")
+    game: str = Field(max_length=32, description="The id of the game, or that of the file itself.")
+    version: int = Field(default=0, ge=0, description="Its version, as 65536. Needed for an update.")
+    dlc: str = Field(default="", max_length=32, description="Which add-on of the game: its number, or its id.")
+    size: int = Field(description="The size of the file as the list gave it: another one was put in its place if not.")
+
+
+class Chosen(Document):
+    """The game a file is served as."""
+
+    id: str = Field(description="The file's.")
+    title_id: str
+    type: Literal["base", "update", "dlc"]
+    app_id: str
+    version: int
+
+
+class Forgotten(Document):
+    """A file that nobody says the game of any more."""
+
+    id: str
+
+
+class RepositoryLine(BaseModel):
+    repository: str = Field(description="`owner/name` on GitHub.")
+    asset: str | None = Field(default=None, description="The file of the release to serve, or a pattern.")
+    kind: str | None = None
+    prerelease: bool
+    release: str | None = Field(default=None, description="The release served.")
+    served: bool
+    checked: str | None = Field(default=None, description="When GitHub was last asked.")
+    problem: str | None = Field(default=None, description="Why it is not served or not read, in English.")
+
+
+class Repositories(Listed):
+    items: list[RepositoryLine]
+
+
+class Repository(Document, RepositoryLine):
+    """A repository of GitHub whose releases are served as homebrew."""
+
+
+class Follow(Asked):
+    asset: str | None = Field(default=None, max_length=200, description="Which file, when a release has several.")
+    kind: Literal["app", "game", "port", "emulator", "tool", "overlay", "sysmodule", "theme"] | None = None
+    prerelease: bool = Field(default=False, description="Whether a pre-release counts.")
+
+
+class Unfollowed(Document):
+    """A repository that is no longer followed."""
+
+    repository: str

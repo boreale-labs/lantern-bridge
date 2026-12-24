@@ -35,6 +35,7 @@ from lantern_bridge.config import (
     ConfigError,
     parse_about,
     parse_account_pages,
+    parse_address,
     parse_api,
     parse_app_backups,
     parse_backup,
@@ -43,7 +44,6 @@ from lantern_bridge.config import (
     parse_mqtt,
     parse_requests,
     parse_telemetry,
-    parse_webhook,
 )
 
 ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -274,7 +274,7 @@ GROUPS: tuple[tuple[str, tuple[Topic, ...]], ...] = (
                 "notifications",
                 "Notifications",
                 "bell",
-                "On this device, on your phone, or to another program",
+                "On this device and on your phone",
                 (
                     Field(
                         "notify",
@@ -282,16 +282,6 @@ GROUPS: tuple[tuple[str, tuple[Topic, ...]], ...] = (
                         "notify",
                         "The address of your ntfy topic: you get a message when a source stops answering or a "
                         "new version of the bridge is out. No path and no title of your library is in it.",
-                        0,
-                        512,
-                    ),
-                    Field(
-                        "webhook",
-                        "Webhook, for another program",
-                        "webhook",
-                        "Called when scans find changes, at most every ten seconds: a POST of JSON with how many "
-                        "files were added, changed or removed per source (no path, no title). A failed call is "
-                        "not repeated.",
                         0,
                         512,
                     ),
@@ -364,6 +354,13 @@ GROUPS: tuple[tuple[str, tuple[Topic, ...]], ...] = (
                         "token never does more than its account. Nothing ticked: they have none.",
                     ),
                 ),
+            ),
+            Topic(
+                "webhooks",
+                "Webhooks",
+                "hook",
+                "Tells Home Assistant, n8n or a script when something happens",
+                path="config/webhooks",
             ),
         ),
     ),
@@ -641,7 +638,7 @@ def number(f: Mapping[str, str], name: str, now: int) -> int:
 
 def _address(f: Mapping[str, str], name: str) -> str | None:
     try:
-        return parse_webhook(f.get(name, "").strip(), name)
+        return parse_address(f.get(name, "").strip(), name)
     except ConfigError as error:
         raise Refused(name, ADDRESS) from error
 
@@ -688,7 +685,7 @@ def _atlas(config: Config, f: Mapping[str, str]) -> None:
 
 
 def _notifications(config: Config, f: Mapping[str, str]) -> None:
-    config.notify, config.webhook = _address(f, "notify"), _address(f, "webhook")
+    config.notify = _address(f, "notify")
 
 
 def _integrations(config: Config, f: Mapping[str, str]) -> None:
@@ -872,9 +869,18 @@ EDITS: dict[str, Callable[[Config, Mapping[str, str]], None]] = {
 
 
 def states(
-    config: Config, *, operators: int, sessions: int, failed: bool, t: Callable[..., str], n: Callable[..., str]
+    config: Config,
+    *,
+    operators: int,
+    sessions: int,
+    failed: bool,
+    t: Callable[..., str],
+    n: Callable[..., str],
+    webhooks: int = 0,
+    stuck: bool = False,
 ) -> dict[str, tuple[str, str]]:
-    """How each topic stands, in a few words, and `wait` when it needs a look. `failed`: the last backup did."""
+    """How each topic stands, in a few words, and `wait` when it needs a look. `failed`: the last backup did; `stuck`:
+    one of the webhooks waits for somebody."""
 
     def switch(on: bool) -> tuple[str, str]:
         return (t("on") if on else t("off"), "")
@@ -890,7 +896,8 @@ def states(
         "speed": (n("{count} file at once", "{count} files at once", threads) if threads else t("Automatic"), ""),
         "cache": (room, "") if config.cache.enabled else switch(False),
         "atlas": switch(config.atlas),
-        "notifications": switch(bool(config.notify or config.webhook)),
+        "notifications": switch(bool(config.notify)),
+        "webhooks": (n("{count} webhook", "{count} webhooks", webhooks), "") if webhooks else switch(False),
         "integrations": (", ".join(linked), "") if linked else switch(False),
         "api": switch(config.api.enabled),
         "access": (t("public, without pairing"), "wait") if config.public else (t("paired consoles only"), ""),
@@ -905,6 +912,8 @@ def states(
     }
     if failed:
         said["backup"] = (t("the last one failed"), "wait")
+    if stuck:
+        said["webhooks"] = (t("to check"), "wait")
     return said
 
 
