@@ -13,6 +13,7 @@ without it nothing changes: links and codes are handed over by hand, and nobody 
 | *Choose a new password* | The confirmed address of the account |
 | New sign-in from an unknown browser, password changed, two-factor sign-in turned on, off or reset, address no longer used, account closed | The confirmed address of the account |
 | What a person chose on *My notifications*: a message from the server, the answer to a request, new games, at once or in a daily or weekly summary | The confirmed address of the account |
+| A message you write to everyone or to consoles you choose, with its text, when you tick *By e-mail too* | Those of its readers who chose messages from the server *At once* |
 
 Each is written in the language of its reader, among the fifteen of the pages, with a text version. A message holds no
 tracking pixel and no rewritten link, and reads without its picture.
@@ -70,7 +71,8 @@ at first, and an operator cannot turn it on for them.
 - **The summary** leaves every day, or every Monday, at the hour the person picks, in their time zone. It says what
   they have not seen yet on the page; when there is nothing, nothing leaves.
 - **What it says.** The names of the games (twelve at most, never one the age limit of the account hides), and that
-  there is a message, never its text.
+  there is a message, not its text, but for [a message to many](#a-message-to-many) that its operator also sends by
+  e-mail: it comes whole, instead of the word that says it is there. The summary only counts it.
 - **Quiet hours** hold what is sent at once, as on a device.
 - **To stop them**, each carries a link to a page with one button, which works without signing in, and the headers that
   let a mail program show its own *Unsubscribe* (`List-Unsubscribe` and `List-Unsubscribe-Post`, RFC 8058). Both stop
@@ -81,6 +83,29 @@ at first, and an operator cannot turn it on for them.
 The address of that page is a secret of the account. It only stops these messages: it opens nothing. It is in no log of
 the bridge, and serves no more once the address changes. The log of a reverse proxy may keep it: leave
 `/account/unsubscribe/` out of it, as [for the feeds](feeds.md).
+
+## A message to many
+
+*Messages › New message*, to everyone or to consoles you choose, has a box *By e-mail too*. The message goes to the
+consoles and to the accounts' pages as ever, and its text, its image and its signature also leave by e-mail.
+
+- **To whom.** Those who receive the message, chose messages from the server *At once* by e-mail, and have a confirmed
+  address that takes mail. Nobody else: you cannot choose for them. The page says how many they are before you send,
+  how many are told in their summary instead, and how many addresses take no more mail. It never says who.
+- **How long it takes.** Such e-mails share `chosen_a_day` with the rest of what people chose, and leave after it. With
+  80 a day, 200 people take three days; the page says so beforehand, and warns you when the message ends before
+  everyone has its e-mail. Security and links never wait behind them.
+- **When their turn comes**, the bridge looks again: who no longer wants these e-mails, removed their address, lost the
+  right or the message, or whose message is over or erased, is left out. Quiet hours are waited for.
+- **What becomes of it.** *Messages sent* shows how many e-mails left, wait, did not arrive or were left out, and the
+  days that remain. *Stop* ends the rest: what left stays, and so does the message.
+- **Once each.** A restart, a second press of *Send* or a message that goes on to later consoles never writes twice to
+  the same account.
+- **See the e-mail** opens it as a mailbox shows it; nothing leaves. A message whose priority is *Quiet* tells nobody it
+  is there, so it cannot go by e-mail, and neither can one to a single person: they are told that it is there if they
+  chose so.
+
+The text waits sealed in `mail.sqlite3`, once for everybody, and is erased as soon as nobody waits for it.
 
 ## When an address refuses
 
@@ -159,6 +184,8 @@ read, and it never learns of a complaint: look at that mailbox now and then.
 - The account's last message, *Your account is closed*, waits sealed for a day at most, then its address is erased too.
 - For an address that stopped: why and since when, next to the address, and gone with it. Of a call from Resend, only its
   identifier, for three days, so that it counts once. No log holds the address it is about.
+- Of a message to many: its text, sealed, until the last one left; then only who it was for and what became of each, for
+  30 days, or until the account goes. The pages show the counts alone.
 - What each one chose is with their other notifications, in `notices.sqlite3`; the secret of the page that stops them is
   in `mail.sqlite3`. Neither is in the backup.
 - Your mail service sees the address and the text of what it delivers, names of games included, as any does: its own

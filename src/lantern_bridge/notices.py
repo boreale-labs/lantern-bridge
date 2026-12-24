@@ -482,9 +482,12 @@ class NoticeStore:
                     (*_key(who), subject, channel),
                 )
 
-    def readers(self, kind: str, subject: str) -> list[Reader]:
-        """Who wants to be told of it, wherever that is."""
-        rows = self._read("SELECT DISTINCT name, created FROM choices WHERE kind = ? AND subject = ?", (kind, subject))
+    def readers(self, kind: str, subject: str, channel: str | None = None) -> list[Reader]:
+        """Who wants to be told of it: there, or wherever that is."""
+        rows = self._read(
+            "SELECT DISTINCT name, created FROM choices WHERE kind = ? AND subject = ? AND (? IS NULL OR channel = ?)",
+            (kind, subject, channel, channel),
+        )
         return [Reader(kind, str(name), str(created)) for name, created in rows]
 
     def everyone(self) -> list[Reader]:
