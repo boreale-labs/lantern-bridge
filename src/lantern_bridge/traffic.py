@@ -20,6 +20,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any, NamedTuple
 
 from lantern_bridge.history import MAX_ADDRESSES, MAX_DEVICES, Delta, History
+from lantern_bridge.logs import hide_feeds
 from lantern_bridge.pulse import Pulse
 
 Scope = MutableMapping[str, Any]
@@ -31,7 +32,7 @@ App = Callable[[Scope, Receive, Send], Awaitable[None]]
 #: The requests of the administration pages, and of the accounts' own, are not the library's traffic.
 #: Held open for as long as its reader stays: no transfer to show as going on.
 _STREAM = "/api/bridge/v1/events"
-_OWN = ("/admin", "/account", "/healthz", "/metrics")
+_OWN = ("/admin", "/account", "/feeds/", "/healthz", "/metrics")
 #: What a browser, a scanner or a health check asks for: it moves no library data and says who asks nobody.
 _SIMPLE = ("/", "/favicon.ico", "/robots.txt", "/apple-touch-icon.png", "/apple-touch-icon-precomposed.png")
 _PART = re.compile(rb"bytes (\d+)-\d+/(\d+)")  # Content-Range
@@ -443,6 +444,7 @@ class TrafficMiddleware:
         if scope["type"] != "http" or path.startswith(_OWN):
             await self.app(scope, receive, send)
             return
+        path = hide_feeds(path)  # one typed wrong still holds its secret
         headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers", [])}
         client = (scope.get("client") or ("-", 0))[0]
         if self.traffic.simple(path, headers.get("authorization")):

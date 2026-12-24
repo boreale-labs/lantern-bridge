@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "shared/_icons.html" import icon %}
+{% block title %}{{ _("My RSS feeds") }}{% endblock %}
+{% macro called(f) %}{% if f.kind == "library" %}{{ _("New in the library") }}{% else %}{{ _("Answers to my requests") }}{% endif %}{% endmacro %}
+{% block body %}
+<p class="lede">{{ _("What comes to the library and the answers to your requests, in the feed reader you use.") }}</p>
+{% if made %}
+<section class="card give" aria-labelledby="made">
+  <h2 id="made">{{ _("The address of your feed") }}</h2>
+  <div>
+    <p>{{ _("Copy it into your feed reader now: it is not shown again.") }}</p>
+    <p class="given"><code>{{ address }}</code> <button type="button" class="ghost small" data-copy-text="{{ address }}">{{ icon("copy", 16) }}{{ _("Copy") }}</button></p>
+  </div>
+</section>
+{% endif %}
+{% if not on %}<p class="note" role="status">{{ _("This server gives no feed any more. You can still delete yours.") }}</p>
+{% elif account.state != "active" %}<p class="note" role="status">{{ _("Your account is frozen: your feeds answer again once the person who runs the server thaws it.") }}</p>{% endif %}
+{% if feeds %}
+<div class="scroll"><table class="list feeds">
+  <thead><tr><th scope="col">{{ _("Feed") }}</th><th scope="col">{{ _("Address made") }}</th><th scope="col">{{ _("Last read") }}</th><td></td></tr></thead>
+  <tbody>
+  {% for f in feeds %}<tr><td class="lead">{{ called(f) }}{% if f.kind == "library" %} <span class="under">{% for p in f.parts %}{{ _(parts[p]) }}{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif %}{% if on and account.state == "active" and f.kind not in kinds %} <span class="pill wait">{{ _("closed: your account no longer has this right") }}</span>{% endif %}</td><td data-label="{{ _('Address made') }}">{{ f.renewed | when }}</td><td data-label="{{ _('Last read') }}">{% if f.used %}{{ read[f.id] | date }}{% else %}{{ _("never") }}{% endif %}</td><td class="deed"><div class="deeds">{% if f.kind in kinds %}<form method="post" action="/account/feeds/{{ f.id }}/renew"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost small" data-confirm="{{ _('Give this feed a new address? The old one stops at once, and your feed reader needs the new one.') }}">{{ _("New address") }}</button></form>{% endif %}<form method="post" action="/account/feeds/{{ f.id }}/delete"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost small" aria-label="{{ _('Delete the feed {name}', name=called(f)) }}" data-confirm="{{ _('Delete this feed? Its address stops at once.') }}">{{ _("Delete") }}</button></form></div></td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% elif kinds %}<p class="empty card">{{ _("You have no feed yet.") }}</p>{% endif %}
+{% if kinds %}
+<h2>{{ _("Add a feed") }}</h2>
+{% if "library" in kinds %}
+<form method="post" action="/account/feeds" class="card">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="kind" value="library">
+  <fieldset class="group"><legend>{{ _("New in the library") }}</legend>
+    <p class="hint">{{ _("Only the games your consoles show you, age limit included.") }}</p>
+    <div class="ticks">{% for key, label in parts.items() %}<label class="check"><input type="checkbox" name="{{ key }}" checked> {{ _(label) }}</label>{% endfor %}</div>
+  </fieldset>
+  <button>{{ _("Create the feed") }}</button>
+</form>
+{% endif %}
+{% if "requests" in kinds and feeds | selectattr("kind", "equalto", "requests") | list | length == 0 %}
+<form method="post" action="/account/feeds" class="card">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="kind" value="requests">
+  <fieldset class="group"><legend>{{ _("Answers to my requests") }}</legend>
+    <p class="hint">{{ _("One entry when a game you asked for is added, or when your request is declined.") }}</p>
+  </fieldset>
+  <button>{{ _("Create the feed") }}</button>
+</form>
+{% endif %}
+{% endif %}
+<h2>{{ _("Good to know") }}</h2>
+<ul class="tips">
+  <li>{{ _("Whoever has the address of a feed reads it, without signing in. It opens nothing else. If it got out, give the feed a new one.") }}</li>
+  <li>{{ _("An online feed reader sees the names of the games, and reaches this server only if it answers from the internet.") }}</li>
+  <li>{{ _("The feeds are written in the language this page had when their address was made.") }}</li>
+</ul>
+{% endblock %}
