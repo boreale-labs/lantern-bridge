@@ -174,7 +174,7 @@
     };
   })();
   // One server-sent stream per followed address: the server sends the body when it changes. Without
-  // EventSource (or when the stream cannot open) the same address is asked again every two seconds.
+  // EventSource (or when the stream cannot open) the same address is asked again every two seconds, as a person's own is.
   // What it returns stops it.
   const follow = (url, apply) => {
     let timer = 0, source = null;
@@ -184,12 +184,12 @@
       timer = setInterval(() => {
         if (document.hidden) return;
         fetch(url, { credentials: "same-origin" })
-          .then((r) => (r.ok ? r.text() : Promise.reject(r.status)))
+          .then((r) => (r.ok && !r.redirected ? r.text() : Promise.reject(r.status))) // redirected: to the sign-in page
           .then((text) => { status(url, true); apply(text); })
           .catch(() => status(url, false));
       }, 2000);
     };
-    if (!window.EventSource) { poll(); return stop; }
+    if (!window.EventSource || !url.startsWith("/admin/")) { poll(); return stop; } // a person's own pages have no stream
     source = new EventSource(`/admin/live?u=${encodeURIComponent(url)}`);
     source.onopen = () => status(url, true);
     source.onmessage = (e) => { status(url, true); try { apply(JSON.parse(e.data)); } catch (_) { /* a broken line is skipped */ } };
@@ -552,8 +552,11 @@
     const row = here.parentElement;
     row.scrollLeft = here.offsetLeft - row.offsetLeft - (row.clientWidth - here.offsetWidth) / 2;
   }
-  for (const row of document.querySelectorAll(".tabs")) {  // it fades on the right while there is more to see
-    const fade = () => row.toggleAttribute("data-more", row.scrollLeft + row.clientWidth < row.scrollWidth - 2);
+  for (const row of document.querySelectorAll(".tabs")) {  // it fades on the side where there is more to see
+    const fade = () => {
+      row.toggleAttribute("data-more", row.scrollLeft + row.clientWidth < row.scrollWidth - 2);
+      row.toggleAttribute("data-before", row.scrollLeft > 2);
+    };
     row.addEventListener("scroll", fade, { passive: true });
     addEventListener("resize", fade);
     fade();

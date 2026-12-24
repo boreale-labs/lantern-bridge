@@ -47,7 +47,7 @@ p{margin:.5rem 0}
 code,.code,pre{font-family:var(--mono)}
 code{background:rgb(255 255 255 / .06);border-radius:6px;padding:.05em .4em;font-size:.9em}
 
-.top{position:sticky;top:0;z-index:5;backdrop-filter:blur(14px);background:rgb(var(--veil) / .72);border-bottom:1px solid var(--line)}
+.top{position:relative;z-index:5}  /* on the sky itself, and gone with it: what one came for is under it */
 .bar{max-width:72rem;margin:0 auto;padding:.6rem 1rem;display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center}
 .brand{display:flex;align-items:center;gap:.65rem;font:600 1.05rem var(--display);color:var(--snow);text-decoration:none}
 .brand img{width:34px;height:34px;flex:none}
@@ -56,13 +56,13 @@ code{background:rgb(255 255 255 / .06);border-radius:6px;padding:.05em .4em;font
 .brand small{display:block;font:500 .7rem var(--mono);color:var(--dusk);letter-spacing:.04em}
 .tools{display:flex;gap:.5rem;align-items:center;margin-inline-start:auto}
 .tools form{margin:0}
-.icon,.out{background:none;border:1px solid var(--line);color:var(--mist);border-radius:999px;min-height:36px;cursor:pointer;font:500 .85rem var(--body)}
+.icon,.out{background:var(--surface);border:1px solid var(--line);color:var(--mist);border-radius:999px;min-height:36px;cursor:pointer;font:500 .85rem var(--body)}
 .icon{width:36px;display:inline-grid;place-items:center;padding:0}
 .out{padding:0 .8rem}
 .icon:hover,.out:hover{color:var(--snow);border-color:var(--dusk)}
 .flag{font:16px/1 "Twemoji Flags","Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;flex:none}
 .langmenu{position:relative}
-.langmenu summary{list-style:none;display:inline-flex;align-items:center;gap:.4rem;min-height:36px;padding:0 .7rem;border:1px solid var(--line);border-radius:999px;color:var(--mist);cursor:pointer;font:500 .85rem var(--body)}
+.langmenu summary{list-style:none;display:inline-flex;align-items:center;gap:.4rem;min-height:36px;padding:0 .7rem;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--mist);cursor:pointer;font:500 .85rem var(--body)}
 .langmenu summary::-webkit-details-marker{display:none}
 .langmenu summary:hover,.langmenu[open] summary{color:var(--snow);border-color:var(--dusk)}
 .langs{position:absolute;right:0;top:calc(100% + .4rem);z-index:20;display:grid;min-width:15rem;max-height:70vh;overflow:auto;padding:.35rem;background:var(--night);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 40px -16px rgb(0 0 0 / .6)}
@@ -146,8 +146,7 @@ dt{color:var(--dusk)}dd{margin:0}
 .inline{display:inline}
 .pairing .compare{grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));margin:0}
 .pairing .compare dd{margin:.2rem 0 0}.pairing .compare .code{font-size:clamp(1rem,4.6vw,1.5rem);letter-spacing:.06em;white-space:normal}
-.auth{max-width:26rem;margin:6vh auto 0}
-.auth .mark{width:72px;height:72px;margin-bottom:1rem}
+.auth{max-width:26rem;margin:0 auto}
 :focus-visible{outline:2px solid var(--aurora);outline-offset:2px}
 @media (prefers-reduced-motion:no-preference){.tile,.card,button{transition:border-color .2s,box-shadow .2s}.tile:hover{border-color:rgb(var(--aurora-rgb) / .4)}}
 /* the header of the people's own pages and of the sign-in, on a phone: one row of buttons a finger can hit, one row for the pages */
@@ -774,7 +773,8 @@ div.level{flex-wrap:wrap}.level>label{flex:1 1 9rem;min-width:0;display:flex;gap
 .do{display:flex;flex-wrap:wrap;gap:.6rem}.do:empty{display:none}
 .tabs{display:flex;gap:.35rem;margin:0 0 1.25rem;overflow-x:auto;scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
-.tabs[data-more]{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 3rem),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 3rem),transparent)}
+.tabs{--before:0rem;--more:0rem}.tabs[data-before]{--before:3rem}.tabs[data-more]{--more:3rem}
+.tabs:is([data-more],[data-before]){-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--before) calc(100% - var(--more)),transparent);mask-image:linear-gradient(90deg,transparent,#000 var(--before) calc(100% - var(--more)),transparent)}
 .tabs a{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 1.1rem;border-radius:999px;color:var(--snow);text-decoration:none;font-weight:600}
 .tabs a:hover{background:var(--hover)}
 .tabs a[aria-current]{background:var(--snow);color:var(--abyss)}
@@ -1133,15 +1133,38 @@ html:not(.js) [data-copy-text]{display:none}
 
 /* -- the people's own pages (account/templates): the bar of the bridge, the pages as tabs, then the page ------------- */
 .signed main{padding-top:1.5rem;overflow-wrap:break-word}
-.signed .pages-nav{max-width:72rem;width:100%;margin:0 auto;padding:.4rem 1rem 0}.signed .pages-nav .tabs{margin:0}
-.own-device{margin:0 0 .8rem}.own-device h3{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .7rem;margin:0;font-size:1.1rem;overflow-wrap:anywhere}
+.signed .pages-nav{position:relative;z-index:1;max-width:72rem;width:100%;margin:0 auto;padding:.4rem 1rem 0}.signed .pages-nav .tabs{margin:0}
+@media (min-width:60rem){.signed .pages-nav .tabs{gap:.1rem}.signed .pages-nav .tabs a{padding:0 .8rem}}
+.own-device h3{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .7rem;margin:0;font-size:1.1rem;overflow-wrap:anywhere}
 .own-device>p{margin:.3rem 0}.own-device .ends{display:flex;flex-wrap:wrap;align-items:flex-start;gap:0 1.5rem;margin-top:.4rem}
 .own-device .ends form.apart{margin:.3rem 0 0;margin-inline-start:auto}.own-device details[open]{flex:1 1 100%}
+fieldset.group{min-width:0;margin:1.2rem 0;padding:0;border:0}fieldset.group legend{padding:0;margin-bottom:.4rem;font-weight:600}
 .own-device details form{margin:.3rem 0 .6rem}.own-device details ul{margin:.2rem 0 .6rem}
 .rights{margin:.2rem 0 1rem;padding-inline-start:1.2rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:.3rem 2rem}
 .stops{min-width:0;margin:1rem 0 0;padding:.9rem 0 0;border:0;border-top:1px solid var(--line)}.stops legend{float:left;width:100%;margin-bottom:.6rem;padding:0;color:var(--mist)}
 .stops .row{clear:both;align-items:center;gap:.5rem}.stops .danger{margin-inline-start:auto}
 @media (max-width:40rem){.stops button,.own-device .ends :is(form.apart,form.apart button){min-height:44px}.stops .danger{margin-inline-start:0}}
+
+/* -- the landscape in the flow of a page: at the door of the pages (_still.html), over the form; on a person's own first page
+   (_own_opening.html), under their name. .rise is the room it takes, --air over its horizon and --water under it; the
+   picture and the bridge stand on that line however tall the words before it are, and go up behind them. ------------- */
+.door,.signed{overflow-x:clip}:is(.door,.signed) .brand small{color:var(--snow)}
+.rise{--air:7.5rem;--water:4rem;--up:46rem;position:relative;height:calc(var(--air) + var(--water));pointer-events:none}
+.rise .land{position:absolute;z-index:-1;top:calc(var(--air) - var(--up));left:calc(50% - 50vw);width:100vw;height:calc(var(--up) + 9rem)}
+.rise .sky{--horizon:var(--up);--sky-height:100%;background-color:#081020}
+:root[data-theme="light"] .rise .sky{background-color:#bcd5f2}
+.rise .sky::before{inset:auto 0 9rem;height:26rem;background:radial-gradient(34rem 13rem at 50% 14rem,rgb(var(--veil) / .55),transparent)}
+.rise .sky::after{height:7.5rem}
+.rise .place{--home-horizon:var(--up);z-index:auto;inset:0;height:auto}
+.door main{padding-top:0}
+.own .say{margin:0;max-width:44rem;font-size:1.1rem;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.own .pagehead{margin-bottom:.2rem}
+@media (min-width:72rem){
+  .rise{--air:14rem;--water:5rem}.door .rise{--air:13rem}
+  .rise .place .wide{left:50%;width:min(72rem,100vw - 5rem);transform:translate(-50%,-68.966%)}
+}
+@media (max-width:30rem){.door .rise{--air:6.6rem;--water:3.4rem}}
+@media (prefers-contrast:more),(forced-colors:active),print{.rise{height:1.5rem}}
 
 /* -- the sources: one box each, in the order they are asked ---------------------------------------------------------- */
 .sources{list-style:none;margin:0;padding:0}.source{margin:0 0 .8rem}
@@ -1239,8 +1262,8 @@ td.deed .deeds{justify-content:flex-end}
 .work .scroll th{color:var(--mist)}
 .work :is(.topics,.people,.asks,.offers,.assoc li,.filerow,.timeline .ev,.quiet,.game,.hero,dl){background:none;border:0;border-radius:0}
 .work dl{padding:0}
-.work .card:not(.give,.cert,.leaving,.fatebox,.seeing *){margin:0;padding:1.5rem 0;background:none;border:0;border-top:1px solid var(--line);border-radius:0;overflow:visible}
-.work :is(.lede,.toolbar,.sky,.savebar)+.card:not(.give,.cert,.leaving,.fatebox),.work :is(.pane,.writing,.sources,#results,.lede+[data-live])>.card:first-child,.work .card.empty{border-top:0;padding-top:.6rem}
+.work .card:not(.give,.cert,.leaving,.fatebox,.pairing,.seeing *){margin:0;padding:1.5rem 0;background:none;border:0;border-top:1px solid var(--line);border-radius:0;overflow:visible}
+.work :is(.lede,.toolbar,.sky,.savebar)+.card:not(.give,.cert,.leaving,.fatebox,.pairing),.work :is(.pane,.writing,.sources,#results,.lede+[data-live])>.card:first-child,.work .card.empty{border-top:0;padding-top:.6rem}
 .work :is(.lede+.card,.lede+[data-live]>.card:first-child){padding-top:0}
 .work :is(.shares,.ranked){column-gap:2rem}
 .work .card.dirty .savebar{margin:1.2rem 0 0;padding-inline:1.1rem;border:1px solid var(--aurora);border-radius:var(--radius)}

@@ -1,24 +1,23 @@
 {% extends "alone.html" %}
+{% block brand %}{% if invitation %}<span>Lantern</span>{% else %}{{ name }}{% endif %}{% endblock %}
+{% macro told(label, value, small=false) %}<div><dt>{{ label }}</dt><dd><code{% if small %} class="key"{% endif %}>{{ value }}</code></dd></div>{% endmacro %}
 {% block body %}
-<h1>{{ name }}</h1>
+<h1>{{ name if invitation else _("Pair a device") }}</h1>
 {% if invitation %}
 <p>{{ _("This is an invitation to this server. In a Lantern app on your device, add this server and type this code:") }}</p>
-{% if address %}<p>{{ _("Address of the server") }}</p>
-<p><code class="key">{{ address }}</code></p>
-<p>{{ _("Invitation code") }}</p>
-{% endif %}<p><code>{{ code }}</code></p>
-<p>{{ _("If the code is refused, ask for a new one.") }}</p>
 {% elif onward or account %}
 <p>{{ _("A device asks to use this server. Sign in to see it, then approve or refuse it.") }}</p>
-{% if code %}<p><code>{{ code }}</code></p>{% endif %}
 {% else %}
 <p>{{ _("A device is approved from the administration pages, which do not answer here.") }}</p>
 <p>{{ _("Open this address from the server's own network, or give the code to the person who runs the server.") }}</p>
-{% if code %}<p><code>{{ code }}</code></p>{% endif %}
 {% endif %}
-{% if server_key %}<p>{{ _("This server's key") }}</p>
-<p><code class="key">{{ server_key }}</code></p>
-<p>{{ _("Your device must show the same key. If it does not, stop there.") }}</p>{% endif %}
-{% if account and not invitation %}<p><a class="go" href="{{ account }}">{{ _("Sign in with my account") }}</a></p>{% if onward %}<p><a class="other" href="{{ onward }}">{{ _("I run this server") }}</a></p>{% endif %}
-{% elif onward and not invitation %}<p><a class="go" href="{{ onward }}">{{ _("Continue") }}</a></p>{% endif %}
+{% if code or server_key or invitation and address %}<dl>
+{% if invitation and address %}{{ told(_("Address of the server"), address, true) }}{% endif %}
+{% if code %}{{ told(_("Invitation code") if invitation else _("Code"), code) }}{% endif %}
+{% if server_key %}{{ told(_("This server's key"), server_key, true) }}{% endif %}
+</dl>{% endif %}
+{% if server_key %}<p>{{ _("Your device must show the same key. If it does not, stop there.") }}</p>{% endif %}
+{% if invitation %}<p>{{ _("If the code is refused, ask for a new one.") }}</p>
+{% elif account %}<p class="do"><a class="go" href="{{ account }}">{{ _("Sign in with my account") }}</a>{% if onward %}<a class="other" href="{{ onward }}">{{ _("I run this server") }}</a>{% endif %}</p>
+{% elif onward %}<p class="do"><a class="go" href="{{ onward }}">{{ _("Continue") }}</a></p>{% endif %}
 {% endblock %}

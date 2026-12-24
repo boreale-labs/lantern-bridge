@@ -1,9 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Sign in") }}{% endblock %}
-{% block head %}{% endblock %}{% block notices %}{% endblock %}
+{% block head %}{% include "shared/_still.html" %}{% endblock %}{% block notices %}{% endblock %}
 {% block body %}
 <div class="auth">
-<img class="mark" src="/account/static/bridge.svg" alt="" width="72" height="72">
 <h1>{{ _("Not over this address") }}</h1>
 <p class="error" role="alert">{{ _("This address is not encrypted (http): a password typed here could be read on the network.") }}</p>
 <p>{{ _("Open the server's https address. Without one, ask the person who runs the server for an invitation code, or to approve your device: neither needs a password.") }}</p>

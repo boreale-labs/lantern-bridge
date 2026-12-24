@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="same-origin">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#081020">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="{{ "#bcd5f2" if theme == "light" else "#081020" }}">
 <script src="/admin/static/theme.js"></script>
 <title>{% block title %}{{ name }}{% endblock %} · lantern-bridge</title>
 <link rel="icon" type="image/svg+xml" href="/admin/static/bridge.svg">
@@ -14,13 +14,13 @@
 <link rel="stylesheet" href="/admin/static/app.css">
 {% block styles %}{% endblock %}
 </head>
-<body{% if session %} class="app{% block look %} work{% endblock %}"{% endif %} data-cancel="{{ _('Cancel') }}" data-confirm-label="{{ _('Confirm') }}" data-unsaved="{{ _('Your changes are not saved yet. Leave without them?') }}" data-leave="{{ _('Leave') }}" data-stay="{{ _('Stay') }}" data-save-anyway="{{ _('Save anyway') }}" data-copy="{{ _('Copy') }}" data-copied="{{ _('Copied') }}" data-show="{{ _('Show') }}" data-hide="{{ _('Hide') }}" data-working="{{ _('Working…') }}" data-search="{{ _('Search') }}" data-open="{{ _('Open') }}" data-shortcuts="{{ _('Keyboard shortcuts') }}" data-next="{{ _('Next') }}" data-previous="{{ _('Previous') }}" data-scan="{{ _('Scan now') }}"{% if session and can("/admin/scan", "POST") %} data-csrf="{{ session.csrf }}"{% endif %}{% if session %} data-pages='{{ menu.pages | tojson }}'{% endif %} data-t-overview="{{ _('Something needs a look.') }}" data-t-pairings="{{ _('A device is waiting to pair.') }}" data-t-messages="{{ _('A person wrote to you.') }}" data-t-sources="{{ _('A source does not answer.') }}" data-t-tasks="{{ _('A conversion failed.') }}">
+<body class="{% if session %}app{% block look %} work{% endblock %}{% else %}door{% endif %}" data-cancel="{{ _('Cancel') }}" data-confirm-label="{{ _('Confirm') }}" data-unsaved="{{ _('Your changes are not saved yet. Leave without them?') }}" data-leave="{{ _('Leave') }}" data-stay="{{ _('Stay') }}" data-save-anyway="{{ _('Save anyway') }}" data-copy="{{ _('Copy') }}" data-copied="{{ _('Copied') }}" data-show="{{ _('Show') }}" data-hide="{{ _('Hide') }}" data-working="{{ _('Working…') }}" data-search="{{ _('Search') }}" data-open="{{ _('Open') }}" data-shortcuts="{{ _('Keyboard shortcuts') }}" data-next="{{ _('Next') }}" data-previous="{{ _('Previous') }}" data-scan="{{ _('Scan now') }}"{% if session and can("/admin/scan", "POST") %} data-csrf="{{ session.csrf }}"{% endif %}{% if session %} data-pages='{{ menu.pages | tojson }}'{% endif %} data-t-overview="{{ _('Something needs a look.') }}" data-t-pairings="{{ _('A device is waiting to pair.') }}" data-t-messages="{{ _('A person wrote to you.') }}" data-t-sources="{{ _('A source does not answer.') }}" data-t-tasks="{{ _('A conversion failed.') }}">
 {% import "_parts.html" as parts with context %}
 {% from "_icons.html" import icon %}
 {% set place = menu.at(active or "") %}
 {% set grouped = place and not parent and place.tabs | length > 1 %}
 <a class="skip" href="#content">{{ _("Skip to content") }}</a>
-{% block sky %}<div class="sky" aria-hidden="true"></div>{% endblock %}
+{% block sky %}{% if session %}<div class="sky" aria-hidden="true"></div>{% endif %}{% endblock %}
 {% if session %}
 {# A signed-in operator: the menu at the side, or on a phone a bar at the bottom whose Menu opens that same menu.
    The menu and the operator's box are popovers: they open, close with Escape and give the focus back without script. #}
@@ -61,7 +61,7 @@
   <a class="brand" href="/admin/"><img src="/admin/static/bridge.svg" alt="" width="34" height="34"><span>{{ name }}<small>lantern-bridge</small></span></a>
   <div class="tools">
     <details class="langmenu" data-menu>
-      <summary aria-label="{{ _('Language') }}" title="{{ _('Language') }}"><span class="flag" aria-hidden="true">{{ lang_flag }}</span><span class="lc">{{ lang_code }}</span></summary>
+      <summary title="{{ _('Language') }}"><span class="unseen">{{ _('Language') }} </span><span class="flag" aria-hidden="true">{{ lang_flag }}</span><span class="lc">{{ lang_code }}</span></summary>
       {{ parts.languages_list() }}
     </details>
     {% set next_theme = {"auto": "light", "light": "dark", "dark": "auto"}[mode] %}

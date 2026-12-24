@@ -28,6 +28,7 @@ from lantern_bridge.account.pages import RIGHTS
 from lantern_bridge.admin import i18n, presets, signin
 from lantern_bridge.app import make_app
 from lantern_bridge.config import AccountPages, Config, ConfigError, FolderSource, load, parse_sign_in, parse_text
+from lantern_bridge.runtime import SourceState
 from test_admin import PASSWORD, _csrf
 from test_signin import OIDC, Provider
 
@@ -770,3 +771,63 @@ def test_every_text_of_the_pages_has_its_french() -> None:
     texts |= set(re.findall(r"""\bt\(\s*"([^"]+)"\s*\)""", source))
     assert len(texts) > 80
     assert sorted(t for t in texts if t not in i18n.FR) == []
+
+
+# -- the top of the page: the person's consoles on the shore --------------------------------------------
+
+
+def _device(app: Any, user: str, name: str) -> Any:
+    _pair(app, user, name, presets.PRESETS["full"])
+    return next(d for d in app.state.accounts.devices(user) if d.device == name)
+
+
+def _crossing(app: Any, device: Any, file: str = "/files/abc", sent: int = 40) -> None:
+    traffic = app.state.runtime.traffic
+    transfer = traffic.begin("192.0.2.4", "GET", file, None)
+    transfer.key = f"device:{device.id}"
+    traffic.cross(transfer, 0, 100)
+    traffic.sent(transfer, sent)
+
+
+def test_a_person_sees_their_consoles_cross_the_bridge_and_nobody_elses(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    browser = _signed(app)
+    assert "No device is paired with your account yet." in browser.get("/account").text
+    den, theirs = _device(app, "lea", "Den"), _device(app, "zoe", "Attic")
+    calm = browser.get("/account").text
+    assert "Nothing is crossing the bridge right now" in calm and 'href="#wide-house-0" class="out"' in calm
+    _crossing(app, theirs)
+    assert browser.get("/account").text.count("data-load=") == 0
+    _crossing(app, den)
+    block = browser.get("/account?fragment=opening").text
+    assert "<html" not in block and "1 console is downloading" in block and "Unknown file, to Den: 40%" in block
+    assert block.count("data-load=") == 2 and "Attic" not in block  # one, in each of the two drawings
+    assert "online" in browser.get("/account").text
+
+
+def test_the_bridge_goes_dark_for_a_person_without_a_word_of_the_sources(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    browser, runtime = _signed(app), app.state.runtime
+    runtime.cycle(batch=1)
+    _device(app, "lea", "Den")
+    runtime.stats.sources["games"] = SourceState(reachable=False, error="gone")
+    block = browser.get("/account?fragment=opening").text
+    assert "No game can be downloaded for now" in block and 'href="#wide-library" class="out"' in block
+    assert "gone" not in block and ">games<" not in block
+
+
+def test_a_title_the_age_limit_hides_crosses_without_its_name(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    browser, admin = _signed(app), app.state.admin_pages
+    app.state.runtime.cycle(batch=1)
+    _crossing(app, _device(app, "lea", "Den"), "/files/moss")
+    admin.behind = lambda path: ("0100ABCD00020000", "base")
+    assert "Moss Garden, to Den" in browser.get("/account?fragment=opening").text
+    app.state.accounts.update_user("lea", rating_cap=RatingCap(age=12, unrated="hide"))
+    block = browser.get("/account?fragment=opening").text
+    assert "Moss" not in block and "0100ABCD00020000" not in block and "Unknown file, to Den" in block
+
+
+def test_a_wrong_password_keeps_the_name_that_was_typed(tmp_path: Path) -> None:
+    page = _browser(_bridge(tmp_path)).post("/account/login", data={"name": 'le"a', "password": WORD}).text
+    assert 'value="le&#34;a"' in page and WORD not in page and 'aria-describedby="wrong"' in page

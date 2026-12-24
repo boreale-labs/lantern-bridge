@@ -108,22 +108,20 @@ def test_its_parts_are_tabs_and_a_strange_one_is_the_first(tmp_path: Path) -> No
     assert QUEST not in boss.get(f"{where}?view=homebrew").text
 
 
-def test_the_older_address_leads_to_the_console_and_to_its_history(tmp_path: Path) -> None:
+def test_a_device_in_another_console_keeps_the_page_of_the_first(tmp_path: Path) -> None:
     app = _bridge(tmp_path)
     console, boss = _full(app), _operator(app)
     _send(console, apps=APPS)
-    old, where = f"/admin/telemetry/lea/{CONSOLE}", f"/admin/devices/{_device(app).id}"
-    assert boss.get(old).status_code == 303 and boss.get(old).headers["location"] == where
-    assert boss.get(f"{old}?history=all").headers["location"] == f"{where}?history=all"
-    # the same device in another console, later: each address still shows its own
+    where = f"/admin/devices/{_device(app).id}"
+    first = f"{where}?console={CONSOLE}"
+    assert f'href="{first}"' in boss.get("/admin/telemetry").text
     other = "B7rT2mXv9KpLw4ZsB1nYcE"
     app.state.admin_pages.lantern.telemetry.now = lambda: datetime.now(UTC) + timedelta(minutes=1)
     kart = [{"title_id": KART, "app_id": KART, "type": "base", "version_code": 0}]
     sent = _document(apps=kart, consent=new_uid())
     assert console.put(f"{API}/{other}/{SHELF}?platform=switch", json=sent).status_code == 201
-    assert boss.get(f"/admin/telemetry/lea/{other}").headers["location"] == where
-    first = boss.get(old).headers["location"]
-    assert first == f"{where}?console={CONSOLE}"
+    listed = boss.get("/admin/telemetry").text
+    assert f'href="{first}"' in listed and f'href="{where}?console={other}"' in listed
     assert QUEST in boss.get(first).text and KART not in boss.get(first).text.split('class="heard"', 1)[1]
     page = boss.get(where).text
     assert KART in page and f"?console={CONSOLE}" in page

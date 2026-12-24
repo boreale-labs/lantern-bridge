@@ -36,7 +36,7 @@ def test_the_pages_stand_in_the_landscape_and_serve_their_own_fonts_and_pictures
     client = _admin(_client(tmp_path))
     page = client.get("/admin/")
     assert page.status_code == 200 and 'href="/admin/static/app.css"' in page.text
-    assert "bridge.svg" in page.text and 'content="dark"' in page.text
+    assert "bridge.svg" in page.text and '<meta name="color-scheme" content="dark light">' in page.text
     assert "font-src 'self'" in page.headers["content-security-policy"]
     css = client.get("/admin/static/app.css")
     assert css.status_code == 200 and '<div class="sky" aria-hidden="true"></div>' in page.text
