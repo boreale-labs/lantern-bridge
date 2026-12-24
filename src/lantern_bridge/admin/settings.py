@@ -15,12 +15,14 @@ import unicodedata
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
+from pathlib import Path
 
 from lantern_bridge import rankings
 from lantern_bridge.api.rights import MEMBER_RIGHTS
 from lantern_bridge.config import (
     ACTIVITY_DAYS,
     APP_BACKUP_LIMITS,
+    CACHE_GIB,
     CHOSEN_A_DAY,
     HISTORY_DAYS,
     MESSAGE_LIMITS,
@@ -32,6 +34,7 @@ from lantern_bridge.config import (
     TELEMETRY_SECTIONS,
     About,
     BackupPlan,
+    CachePlan,
     Config,
     ConfigError,
     parse_about,
@@ -100,9 +103,10 @@ OLDER = "What is older is erased at once."
 OLD_ACTIVITY = "The activity of the accounts older than that is erased."
 KEEPS = "Every event of the bridge is then kept for seven days, and some name an account or a console."
 OUTSIDE = "A token then works from anywhere this server is reached, over HTTPS only."
+CACHE_GOES = "The games kept here are deleted. The shops still have them."
 OLD_TELEMETRY = "What consoles without news for longer said is erased."
 #: The pages whose changes may erase something.
-ERASING = ("access", "messages", "telemetry")
+ERASING = ("access", "cache", "messages", "telemetry")
 
 #: Who must use two-factor sign-in, in words.
 SECOND_SAID = {
@@ -219,6 +223,37 @@ GROUPS: tuple[tuple[str, tuple[Topic, ...]], ...] = (
                         "On the disk where the bridge keeps its index: Home says when less than this is left.",
                         20,
                         10_000_000,
+                    ),
+                ),
+            ),
+            Topic(
+                "cache",
+                "Kept games",
+                "library",
+                "What the consoles take from your shops: read there once, then sent from here",
+                (
+                    Field(
+                        "cache",
+                        "Keep the games of the shops here",
+                        "cache.enabled",
+                        "A game a console asks for is read once at its shop, checked, then sent from here to "
+                        "everybody, even while it is arriving. The files of your folders are here already.",
+                    ),
+                    Field(
+                        "cache_gib",
+                        "The most room they take (GiB)",
+                        "cache.gib",
+                        "0 lets the bridge choose: a fifth of what is free. A tenth of the disk always stays free. "
+                        "When there is no room left, the games the fewest consoles asked for lately go first.",
+                        0,
+                        CACHE_GIB,
+                    ),
+                    Field(
+                        "cache_directory",
+                        "Folder (empty: next to the settings)",
+                        "cache.directory",
+                        "The whole path of a folder of this machine, on a fast disk. The bridge makes its own folder "
+                        "in it, and touches nothing else.",
                     ),
                 ),
             ),
@@ -956,6 +991,13 @@ def _rankings(config: Config, f: Mapping[str, str]) -> None:
     )
 
 
+def _cache(config: Config, f: Mapping[str, str]) -> None:
+    now, where = config.cache, f.get("cache_directory", config.cache.directory or "").strip()
+    if where and ("\0" in where or not Path(where).is_absolute()):
+        raise Refused("cache_directory", "Write the whole path of a folder, such as /data/games.")
+    config.cache = CachePlan("cache" in f, number(f, "cache_gib", now.gib), where or None, now.extra)
+
+
 def _backup(config: Config, f: Mapping[str, str]) -> None:
     now = config.backup
     config.backup = parse_backup(
@@ -975,6 +1017,7 @@ EDITS: dict[str, Callable[[Config, Mapping[str, str]], None]] = {
     "general": _general,
     "about": _about,
     "speed": _speed,
+    "cache": _cache,
     "atlas": _atlas,
     "notifications": _notifications,
     "mail": _mail,
@@ -1014,12 +1057,14 @@ def states(
 
     threads = config.hash_threads
     days = config.account_pages.activity_days if config.account_pages.enabled else 0
+    room = t("{count} GiB at most", count=config.cache.gib) if config.cache.gib else t("Automatic")
     linked = [name for name, on in (("MQTT", config.mqtt is not None), ("Prometheus", config.metrics)) if on]
     every = t("Every day") if config.backup.every == "daily" else t("Every week (Monday)")
     said = {
         "general": (config.name, ""),
         "about": (t("Nothing published") if config.about == About() else config.about.provider or t("Published"), ""),
         "speed": (n("{count} file at once", "{count} files at once", threads) if threads else t("Automatic"), ""),
+        "cache": (room, "") if config.cache.enabled else switch(False),
         "atlas": switch(config.atlas),
         "notifications": switch(bool(config.notify)),
         "mail": switch(config.mail.enabled),
@@ -1109,6 +1154,10 @@ def losses(before: Config, after: Config, histories: int) -> list[str]:
         (histories and now.enabled and now.history and shorter, OLDER),
         (after.account_pages.activity_days < before.account_pages.activity_days, OLD_ACTIVITY),
         (now.days < was.days, OLD_TELEMETRY),
+        (
+            before.cache.enabled and (not after.cache.enabled or after.cache.directory != before.cache.directory),
+            CACHE_GOES,
+        ),
     )
     return [text for lost, text in told if lost]
 

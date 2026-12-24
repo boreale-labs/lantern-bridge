@@ -239,6 +239,36 @@ geaccepteerd. Elke keuze kun je op dezelfde pagina wijzigen. Een shop met een
 erkend certificaat werkt zoals voorheen, zonder dat je iets hoeft te beslissen.
 Deze regels zijn van de bridge zelf; de Lantern-specificatie behandelt ze niet.
 
+### De games van de shops, bewaard op de bridge
+
+Een game die een console uit een shop haalt, wordt daar maar één keer gelezen.
+Elk deel dat binnenkomt wordt gecontroleerd, op de schijf van de bridge bewaard
+en van daaruit naar elke console gestuurd die erom vraagt, ook terwijl de rest
+nog binnenkomt. Een bewaarde game blijft beschikbaar als zijn shop uit staat. De
+bestanden van uw mappen worden nooit gekopieerd.
+
+- **Ruimte.** Een vijfde van wat vrij is op de schijf, tenzij u een grootte
+  opgeeft in *Instellingen › Bewaarde games*. Een tiende van de schijf blijft
+  altijd vrij, welke grootte u ook opgeeft.
+- **Als er geen ruimte meer is.** De games waar de laatste tijd de minste
+  consoles om vroegen gaan eerst weg, nooit een game die wordt gedownload. Een
+  game waar minder vraag naar is dan naar alle bewaarde, wordt doorgegeven
+  zonder te worden bewaard.
+- **Waar.** In `cache/`, in de statusmap. Downloaden veel consoles bij u, geef
+  dan een map op een snelle schijf (koppel die in een container eerst aan) en
+  geen netwerkshare.
+- **Back-ups.** De bewaarde games zitten er niet in: de shops hebben ze nog.
+  Laat `cache/` weg als u de statusmap zelf kopieert.
+
+```toml
+[cache]
+enabled = true
+gib = 0                      # 0: een vijfde van wat vrij is
+directory = "/data/games"    # optioneel
+```
+
+Dit uitzetten, of een andere map kiezen, verwijdert wat bewaard was.
+
 ### Een RomM-server
 
 Als de bridge de bibliotheek van RomM alleen-lezen kan aankoppelen, voeg dan de

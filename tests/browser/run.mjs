@@ -78,7 +78,7 @@ const left = async (page) => {
   await page.locator("#toasts").getByText("Message sent.").waitFor();
 };
 
-const topics = ["general", "about", "speed", "atlas", "notifications", "mail", "integrations", "api", "webhooks", "webhooks/new", "feeds", "access", "two-factor", "messages", "requests", "app-backups", "telemetry", "rankings", "backup", "transfer"].map((key) => `config/${key}`);
+const topics = ["general", "about", "speed", "cache", "atlas", "notifications", "mail", "integrations", "api", "webhooks", "webhooks/new", "feeds", "access", "two-factor", "messages", "requests", "app-backups", "telemetry", "rankings", "backup", "transfer"].map((key) => `config/${key}`);
 const since = ["statistics", "statistics/play", "statistics/games"].map((path) => `${path}?since=0100AAAA00000000%3A0`);
 
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
@@ -467,7 +467,7 @@ await test("the journal follows the server: a new line slides in by itself", { w
 
 await test("settings: a box finds a setting on any page, and leads to it", { width: 1280, height: 800 }, async (page) => {
   await page.goto(`${BASE}/config`);
-  assert.equal(await page.locator(".topics li").count(), 21, "a page a topic, the operators and the sessions");
+  assert.equal(await page.locator(".topics li").count(), 22, "a page a topic, the operators and the sessions");
   await page.fill("#q", "webhook");
   await page.waitForFunction(() => document.querySelectorAll("#results .topics li").length === 1);
   await page.locator("#results a").click();
@@ -542,6 +542,12 @@ await test("settings: what erases or opens something is asked first, by its name
   assert.ok(said.includes("Erased at once, for every console") && said.includes("Save anyway"), said);
   await page.getByRole("button", { name: "Cancel" }).click();
   assert.ok(page.url().endsWith("/config/telemetry"));
+  await page.goto("about:blank").catch(() => {});
+  await page.goto(`${BASE}/config/cache`);
+  await page.fill("[name=cache_directory]", "/somewhere/else"); // another folder: what is kept in this one goes
+  await save(page).click();
+  assert.ok((await page.locator("dialog[open]").innerText()).includes("The games kept here are deleted"));
+  await page.getByRole("button", { name: "Cancel" }).click();
 });
 
 await test("settings: the presentation comes filled in and is published in one press", { width: 390, height: 844 }, async (page) => {

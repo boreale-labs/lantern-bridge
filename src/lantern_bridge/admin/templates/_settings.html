@@ -17,9 +17,10 @@
   <input type="number" inputmode="{{ 'decimal' if step != 1 else 'numeric' }}" {{ attrs(name) }} min="{{ fields[name].least | int }}" max="{{ fields[name].most | int }}" step="{{ step }}" value="{{ typing(name, now) }}" required{% if loses %} data-loses="{{ loses }}"{% endif %}>
   {{ about(name) }}
 </div>{% endmacro %}
-{% macro text(name, now, type="text", placeholder="", hint="", required=false, loses="") %}<div class="setting wide">
+{# `moves`: what any change of it erases. #}
+{% macro text(name, now, type="text", placeholder="", hint="", required=false, loses="", moves="") %}<div class="setting wide">
   <label for="f-{{ name }}">{{ _(fields[name].label) }}</label>
-  <input type="{{ type }}" {{ attrs(name, hint) }} value="{{ typing(name, now) }}"{% if fields[name].most %} maxlength="{{ fields[name].most }}"{% endif %}{% if placeholder %} placeholder="{{ placeholder }}"{% endif %}{% if required %} required{% endif %}{% if loses %} data-loses="{{ loses }}"{% endif %} spellcheck="false">
+  <input type="{{ type }}" {{ attrs(name, hint) }} value="{{ typing(name, now) }}"{% if fields[name].most %} maxlength="{{ fields[name].most }}"{% endif %}{% if placeholder %} placeholder="{{ placeholder }}"{% endif %}{% if required %} required{% endif %}{% if loses %} data-loses="{{ loses }}"{% endif %}{% if moves %} data-moves="{{ moves }}"{% endif %} spellcheck="false">
   {{ about(name, hint) }}
 </div>{% endmacro %}
 {# A key or a password: what is kept is never given back, nor what was just typed. `kept`: there is one. #}

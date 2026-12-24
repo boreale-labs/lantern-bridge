@@ -230,6 +230,36 @@ page. Une boutique dont le certificat est reconnu fonctionne comme avant, sans
 rien à décider. Ces règles sont propres au pont ; la spécification Lantern n'en
 parle pas.
 
+### Les jeux des boutiques, gardés sur le pont
+
+Un jeu qu'une console prend dans une boutique n'y est lu qu'une fois. Chaque
+partie qui arrive est vérifiée, gardée sur le disque du pont, puis envoyée de là
+à toutes les consoles qui la demandent, même pendant que la suite arrive encore.
+Un jeu gardé reste servi quand sa boutique est éteinte. Les fichiers de vos
+dossiers ne sont jamais copiés.
+
+- **Place.** Un cinquième de ce qui est libre sur le disque, sauf si vous donnez
+  une taille dans *Réglages › Jeux gardés*. Un dixième du disque reste toujours
+  libre, quelle que soit la taille donnée.
+- **Quand il n'y a plus de place.** Les jeux demandés par le moins de consoles
+  ces derniers temps partent d'abord, jamais un jeu en cours de téléchargement.
+  Un jeu moins demandé que tous ceux qui sont gardés est transmis sans être
+  gardé.
+- **Où.** Dans `cache/`, dans le dossier d'état. Si beaucoup de consoles
+  téléchargent chez vous, donnez un dossier sur un disque rapide (dans un
+  conteneur, montez-le d'abord) plutôt qu'un partage réseau.
+- **Sauvegardes.** Les jeux gardés n'y sont pas : les boutiques les ont
+  toujours. Laissez `cache/` de côté si vous copiez vous-même le dossier d'état.
+
+```toml
+[cache]
+enabled = true
+gib = 0                      # 0 : un cinquième de ce qui est libre
+directory = "/data/games"    # facultatif
+```
+
+Couper ce réglage, ou choisir un autre dossier, supprime ce qui était gardé.
+
 ### Un serveur RomM
 
 Si le pont peut monter la bibliothèque de RomM en lecture seule, ajoutez son
