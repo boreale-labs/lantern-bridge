@@ -9,6 +9,7 @@ here: it is a line of the state of the bridge (``home.py``).
 
 from __future__ import annotations
 
+import sqlite3
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -19,6 +20,8 @@ from lantern.server.accounts import parse_time, utc
 
 from lantern_bridge import health
 from lantern_bridge.admin.outgoing import headline
+from lantern_bridge.admin.tokens import SOON
+from lantern_bridge.api.tokens import TokensOff
 from lantern_bridge.config import ShopSource
 from lantern_bridge.game_requests import OPEN, gather
 
@@ -233,6 +236,34 @@ def _missed(runtime: Runtime) -> list[Item]:
     return items
 
 
+def _tokens(runtime: Runtime) -> list[Item]:
+    """The tokens of the bridge that end soon: whatever uses one stops that day, without a word."""
+    try:
+        ending = runtime.tokens.ending(SOON) if runtime.tokens is not None else []
+    except (TokensOff, sqlite3.Error):
+        return []  # its page says that the file cannot be used
+    href = "/admin/config/api?kind=ending#tokens"
+    items = [
+        Item(
+            WAIT,
+            "The API token {name} ends soon",
+            {"name": one.name},
+            note="What uses it stops then: make another one.",
+            at=float(one.expires or 0),
+            href=href,
+            link="See the tokens",
+            icon="code",
+            private=True,
+        )
+        for one in ending[:EACH]
+    ]
+    if len(ending) > EACH:
+        left = {"count": len(ending) - EACH}
+        text = "Other API tokens that end soon: {count}"
+        items.append(Item(WAIT, text, left, href=href, link="See the tokens", icon="code", private=True))
+    return items
+
+
 def collect(runtime: Runtime, pairings: Sequence[Pending], restart: bool, paired: int | None = None) -> list[Item]:
     items: list[Item] = []
     if not runtime.config.sources:
@@ -243,6 +274,7 @@ def collect(runtime: Runtime, pairings: Sequence[Pending], restart: bool, paired
         items.append(Item(INFO, text, href="/admin/start", link="Setup guide", icon="consoles"))
     items += _checks(runtime)
     items += _missed(runtime)
+    items += _tokens(runtime)
     if restart:
         text = "The settings file changed but was not applied: the bridge keeps running with the settings it has."
         items.append(Item(WAIT, text, href="/admin/config", link="Settings"))
