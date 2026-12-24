@@ -754,7 +754,8 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
 - *Attività › Rete* dice che cosa frena i download: uno shop, il disco, il
   bridge, la connessione o le console ([dettagli](network.md), in inglese). Le
   misure sono in `network.sqlite3`: 48 ore per console, poi solo somme, mai un
-  gioco né un indirizzo intero. Il backup non le contiene.
+  gioco né un indirizzo intero. Il backup non le contiene. I nomi delle reti, come
+  *Club* per `192.168.20.0/24`, sono in *Impostazioni › Reti*.
 - `lantern-bridge status` stampa dall'interno del container l'avanzamento del
   calcolo degli hash e lo stato delle sorgenti: `docker exec bridge lantern-bridge status`.
 - *Diagnostica* (amministratore) produce un testo da incollare in una richiesta

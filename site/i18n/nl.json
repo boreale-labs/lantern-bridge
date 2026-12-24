@@ -67,7 +67,7 @@
   "faq_10_q": "Kan ik een winkel met een zelfondertekend certificaat gebruiken?",
   "faq_10_a": "Ja, zodra je hebt beslist. De bridge toont de vingerafdruk van de sleutel van de winkel en stuurt niets, zelfs niet de aanmeldgegevens, tot je de sleutel tot de volgende herstart vertrouwt, vastzet of weigert. Verandert een vastgezette sleutel, dan wordt de winkel geblokkeerd en vraagt de bridge het opnieuw. De gebruikelijke controle van certificaten wordt voor de andere winkels nooit uitgeschakeld.",
   "faq_11_q": "Waarom is een download traag?",
-  "faq_11_a": "De bridge vertelt het. De pagina Netwerk volgt elke download van de shop tot de console en noemt wat hem tegenhoudt: een trage shop, de schijf, de processor van de bridge, de verbinding of de wifi van de console. Er worden alleen cijfers bewaard: nooit welke game, en geen volledig adres.",
+  "faq_11_a": "De bridge vertelt het. De pagina Netwerk volgt elke download van de shop tot de console en noemt wat hem tegenhoudt: een trage shop, de schijf, de processor van de bridge, de verbinding of de wifi van de console. Er worden alleen cijfers bewaard: nooit welke game, en geen volledig adres. Geef je netwerken een naam, en de pagina zegt op welke plek.",
   "ops_description": "Hoe je de bridge in productie draait: een geharde installatie, back-ups en herstel, de index, bronnen die niet meer antwoorden, updates en toegang tot de pagina's.",
   "nav_does": "Wat hij doet",
   "nav_start": "Aan de slag",

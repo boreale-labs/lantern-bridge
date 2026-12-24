@@ -91,6 +91,7 @@ def build(root: Path):  # type: ignore[no-untyped-def]
         tls_spki="3f9a1c07b2e455d0" + "ab" * 24,
         sources=[FolderSource("games", games)],
         telemetry=TelemetryPlan(rankings_accounts=3),
+        networks={"192.168.20.0/24": "Club"} if "DEMO_NETWORK" in os.environ else {},
     )
     app = make_app(config, root / "state", run=False)
     store = app.state.admin
@@ -722,6 +723,7 @@ def network(app, state: str) -> None:  # type: ignore[no-untyped-def]
         """`load`: how much of the line is taken."""
         sent = int(net.line * load * seconds)
         waits = {"line": (0.02, 0.01, 0.05, 0.02), "shop": (0.02, 0.01, 0.05, 0.66), "bridge": (0.38, 0.12, 0.12, 0)}
+        waits["cold"] = waits["shop"]
         wait, decide, disk, shop = waits.get(what, (0.02, 0.01, 0.06, 0.03))
         spent = consoles * seconds * 0.8
         first, asked = Times(), Times()
@@ -731,9 +733,11 @@ def network(app, state: str) -> None:  # type: ignore[no-untyped-def]
         return Span(
             seconds=seconds, requests=max(1, sent // (400 * MB)), sent=sent, busy=0.0, peak=net.line * load,
             consoles=consoles, wait=spent * wait, decide=spent * decide, disk=spent * disk, shop=spent * shop,
-            send=spent * (1 - wait - decide - disk - shop), cut=consoles // 6, source=int(what == "shop"),
+            send=spent * (1 - wait - decide - disk - shop), cut=consoles // 6,
+            source=int(what in ("shop", "cold")),
             cpu=seconds * (0.97 if what == "bridge" else 0.06 + 0.35 * load), remote=int(sent * 0.62),
-            read=int(sent * 0.11), reading=seconds * 0.2, again=int(sent * 0.018), first=first, asked=asked,
+            read=int(sent * (0.71 if what == "cold" else 0.11)), reading=seconds * 0.2,
+            again=int(sent * (0.4 if what == "cold" else 0.018)), first=first, asked=asked,
             states={what if sent > 8 * MB else "quiet": max(1, seconds // 60)},
         )  # fmt: skip
 
@@ -763,10 +767,10 @@ def network(app, state: str) -> None:  # type: ignore[no-untyped-def]
         net._usual[key] = Usual(speeds[n], 40, end)
         one = Span(sent=int(speeds[n] * busy), busy=busy, requests=3)
         rows.append((60, end - 7200, "console", key, *one.row()))
-    load = {"line": 0.96, "bridge": 0.7, "shop": 0.3, "quiet": 0.0}.get(state, 0.55)
+    load = {"line": 0.96, "bridge": 0.7, "shop": 0.3, "cold": 0.45, "quiet": 0.0}.get(state, 0.55)
     part = min(1.0, net.line * load / sum(speeds[: len(taking)]))
     for back in range(12, 0, -1):
-        minute = Minute(end - back * 60, 0.0, 0.0, state=state)
+        minute = Minute(end - back * 60, 0.0, 0.0, state=state, where="Club" if state == "shared" else "")
         minute.spans[ALL] = span(60, load, state, len(taking))
         if load:
             minute.spans["source", "shop"] = Span(shop=60.0)

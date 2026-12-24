@@ -2,16 +2,30 @@
 
 *Activity › Network* says in one sentence what holds the downloads back, if anything does, and draws it on the way the bytes go: your shops, the disk, the bridge, your connection, the consoles. It needs no setting to work, and one to be complete: *Settings › Speed and disk › What your connection can send* (`line_mbps`, in megabits a second; 0, the default, means you do not know). It is the upload speed of the server's line, or of its network port when everybody is at home. It limits nothing: it only lets the page say when the line is full.
 
+## Give your networks a name
+
+*Settings › Networks* lists the networks the consoles downloaded from, and takes a name for each: a home, a club, a town. The page then says "Club" instead of `192.168.20.0/24`, for the past too. Two ranges with the same name count as one place, which is what you want when one site has several. In `config.toml`:
+
+```toml
+[[networks]]
+name = "Club"
+ranges = ["192.168.20.0/24", "2001:db8:20::/48"]
+```
+
+A range may be wider than what the bridge measures (`/24`, `/64` in IPv6), never narrower; when two ranges hold the same network, the narrower one names it.
+
 ## What the page says
 
 | It says | It saw | What helps |
 |---|---|---|
-| The bridge has too much to do | a processor core busy at 85 % or more, and another request waiting 150 ms or more | a faster processor |
-| A shop gives its games slowly | more than half of the time spent waiting for it | [keeping its games here](sources.md), with more room |
-| The disk is too slow | more than half of the time spent reading it | an SSD for the kept games |
-| The bridge takes long to answer | more than a third of the time spent on who asks, and for what | its state folder on an SSD |
+| The bridge has too much to do | a processor core busy at 85 % or more, and another request waiting 150 ms or more, or half of the time of the downloads | a faster processor |
+| Too much is read at the shops | more than half of the time spent waiting for them, more than half of what leaves just read there, and three consoles or more, or games that had been here | [keeping the games here](sources.md), then more room for them |
+| A shop gives its games slowly | more than half of the time spent waiting for it, otherwise | [keeping its games here](sources.md), with more room |
+| The disk is too slow | more than half of the time spent reading it, or waiting for a turn at it | an SSD for the kept games |
+| The bridge takes long to answer | more than a third of the time spent on who asks, and for what, with a processor that has time | its state folder on an SSD |
 | Your connection is full | 85 % of `line_mbps` leaving, for three consoles or more | a faster line, or fewer at once |
 | The consoles share a network that is full | most of them well under their usual speed, with nothing here in the way | the line, then the Wi-Fi: a second access point, or a cable |
+| *Club*: the consoles share a network that is full | the same, for three consoles or more of that network only | the line of that place, then its Wi-Fi |
 | One console is slower than usual | the others at their usual speed | its Wi-Fi, then its memory card |
 | As fast as the consoles can | each at its usual speed | nothing here |
 
@@ -49,7 +63,7 @@ A Wi-Fi access point is shared too: fifteen consoles behind one do not get fifte
 
 ## What is kept
 
-In `network.sqlite3`, in the state folder: one line a minute for 48 hours, one an hour for 90 days, one a day for 400 days, with sums and no detail of who took what. A console has lines of its own for 48 hours only, and one number that stays, its usual speed, dropped after 90 days without a download. Networks are cut to their `/24` (`/64` in IPv6). No game, no file and no whole address is written. Revoking a console erases what is known of it. It takes a few megabytes at home, and about 150 for a thousand consoles that never stop. The file is not in the bridge's backup, and the bridge starts a new one when it is gone.
+The names of the networks are in the settings. The measurements are in `network.sqlite3`, in the state folder: one line a minute for 48 hours, one an hour for 90 days, one a day for 400 days, with sums and no detail of who took what. A console has lines of its own for 48 hours only, and one number that stays, its usual speed, dropped after 90 days without a download. Networks are cut to their `/24` (`/64` in IPv6). No game, no file and no whole address is written. Revoking a console erases what is known of it. It takes a few megabytes at home, and about 150 for a thousand consoles that never stop. The file is not in the bridge's backup, and the bridge starts a new one when it is gone.
 
 ## Metrics
 

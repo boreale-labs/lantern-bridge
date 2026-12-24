@@ -778,7 +778,8 @@ source, sa première lecture et son premier jumelage. Ensuite :
   le disque, le pont, votre connexion ou les consoles ([détails](network.md), en
   anglais). Les mesures sont dans `network.sqlite3` : 48 heures par console, puis
   des sommes, jamais un jeu ni une adresse complète. La sauvegarde ne les
-  contient pas.
+  contient pas. Les noms de vos réseaux, comme *Club* pour `192.168.20.0/24`,
+  sont dans *Réglages › Réseaux*.
 - `lantern-bridge status` affiche la progression du calcul des empreintes et
   l'état des sources à partir de l'intérieur du conteneur : `docker exec bridge lantern-bridge status`.
 - *Diagnostic* (administrateur) produit un texte à coller dans une demande de

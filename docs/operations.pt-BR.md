@@ -731,7 +731,8 @@ primeira leitura e pelo primeiro pareamento. Depois:
 - *Atividade › Rede* diz o que trava os downloads: uma loja, o disco, a ponte,
   sua conexão ou os consoles ([mais](network.md), em inglês). As medições ficam
   em `network.sqlite3`: 48 horas por console, depois apenas somas, nunca um jogo
-  nem um endereço completo. O backup não as contém.
+  nem um endereço completo. O backup não as contém. Os nomes das suas
+  redes, como *Club* para `192.168.20.0/24`, ficam em *Configurações › Redes*.
 - `lantern-bridge status` mostra o progresso do cálculo dos hashes e o estado das
   fontes de dentro do contêiner: `docker exec bridge lantern-bridge status`.
 - *Diagnóstico* (administrador) gera um texto para colar em um pedido de suporte,

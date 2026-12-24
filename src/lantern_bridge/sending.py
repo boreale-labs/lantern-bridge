@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import AsyncIterator, Callable, Generator
+from functools import lru_cache
 
 from fastapi import FastAPI, Request
 from fastapi.responses import Response, StreamingResponse
@@ -36,10 +37,12 @@ _REFUSED = (401, 403, 429)
 
 
 class _Disk:
-    """The bytes of a file of a folder, read by a thread. The same shape as `game_cache.Sending`."""
+    """The bytes of a file of a folder, read by a thread. The same shape as `game_cache.Sending`.
+
+    Going to a thread and back costs as much as reading a piece: none is asked to say that there is nothing left."""
 
     def __init__(self, body: FileBody) -> None:
-        self._pieces = iter(body)
+        self._pieces, self._left = iter(body), body.length
         self.disk = self.shop = 0.0
 
     def _next(self) -> bytes | None:
@@ -50,7 +53,8 @@ class _Disk:
             self.disk += time.perf_counter() - began
 
     async def __aiter__(self) -> AsyncIterator[bytes]:
-        while (data := await run_in_threadpool(self._next)) is not None:
+        while self._left > 0 and (data := await run_in_threadpool(self._next)) is not None:
+            self._left -= len(data)
             yield data
 
     def close(self) -> None:
@@ -113,6 +117,8 @@ def include_files(
     """Serve the files of `lantern` from `app`; to be called before the SDK's own `include`, which has the rest.
     `source_of`: the source a file of this machine belongs to, by its path."""
 
+    owner = lru_cache(maxsize=4096)(source_of)  # asked for each piece of a file, of which a console takes thousands
+
     async def files(request: Request) -> Response:
         client = request.client.host if request.client else ""
         flow = network.flow(str(request.scope.get(MACHINE, "")), client)
@@ -144,7 +150,7 @@ def include_files(
             return to_response(answer)
         remote = body.source if isinstance(body.source, Remote) else None
         flow.decided(
-            remote.source if remote is not None else source_of(body.path),
+            remote.source if remote is not None else owner(body.path),
             body.length,
             remote=remote is not None,
             waited=time.perf_counter() - asked - took,

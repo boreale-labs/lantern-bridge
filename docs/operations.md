@@ -703,7 +703,9 @@ and its first pairing. Then:
 - *Activity › Network* says what holds the downloads back: a shop, the disk,
   the bridge, your connection or the consoles ([more](network.md)). Its
   measurements are in `network.sqlite3`: 48 hours for each console, sums after
-  that, never a game nor a whole address. The backup does not hold them.
+  that, never a game nor a whole address. The backup does not hold them. Names
+  for your networks, such as *Club* for `192.168.20.0/24`, are in *Settings ›
+  Networks*.
 - `lantern-bridge status` prints the hashing progress and the state of the
   sources from inside the container: `docker exec bridge lantern-bridge status`.
 - *Diagnostic* (administrator) produces a text to paste into a support

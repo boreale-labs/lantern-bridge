@@ -787,7 +787,8 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   die Bridge, Ihre Verbindung oder die Konsolen ([mehr](network.md), auf
   Englisch). Die Messungen liegen in `network.sqlite3`: 48 Stunden je Konsole,
   danach nur Summen, nie ein Spiel oder eine vollständige Adresse. Die Sicherung
-  enthält sie nicht.
+  enthält sie nicht. Namen für Ihre Netzwerke,
+  etwa *Club* für `192.168.20.0/24`, stehen unter *Einstellungen › Netzwerke*.
 - `lantern-bridge status` gibt aus dem Container heraus den Fortschritt des
   Hashens und den Zustand der Quellen aus: `docker exec bridge lantern-bridge status`.
 - *Diagnose* (Administrator) erzeugt einen Text zum Einfügen in eine

@@ -756,6 +756,8 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   de bridge, je verbinding of de consoles ([meer](network.md), in het Engels).
   De metingen staan in `network.sqlite3`: 48 uur per console, daarna alleen
   sommen, nooit een game of een volledig adres. De back-up bevat ze niet.
+  Namen voor je netwerken, zoals *Club* voor `192.168.20.0/24`, staan in
+  *Instellingen › Netwerken*.
 - `lantern-bridge status` toont vanuit de container de voortgang van het hashen
   en de toestand van de bronnen: `docker exec bridge lantern-bridge status`.
 - *Diagnose* (beheerder) maakt een tekst om in een supportverzoek te plakken,

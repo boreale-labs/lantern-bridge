@@ -756,7 +756,8 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   puente, su conexión o las consolas ([más](network.md), en inglés). Las
   mediciones están en `network.sqlite3`: 48 horas por consola, después solo
   sumas, nunca un juego ni una dirección completa. La copia de seguridad no las
-  incluye.
+  incluye. Los nombres de sus redes, como
+  *Club* para `192.168.20.0/24`, están en *Ajustes › Redes*.
 - `lantern-bridge status` muestra el avance del cálculo de hashes y el estado de
   las fuentes desde dentro del contenedor: `docker exec bridge lantern-bridge status`.
 - *Diagnóstico* (administrador) genera un texto para pegar en una petición de

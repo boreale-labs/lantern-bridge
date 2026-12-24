@@ -1,0 +1,18 @@
+{% extends "settings_base.html" %}
+{% import "_settings.html" as ui with context %}
+{# One line a range of addresses (`range-<n>`, `name-<n>`): those with a name, those a console downloaded from lately, then empty
+   ones. `rows`: network_page.Row. #}
+{% block pane %}
+{{ ui.open() }}
+  <div class="setting wide" id="f-networks" role="group" aria-label="{{ _(fields.networks.label) }}" aria-describedby="{{ 'e-networks ' if wrong and wrong[0] == 'networks' }}h-networks">
+    {{ ui.about("networks") }}
+    <table class="list naming">
+      <thead><tr><th scope="col">{{ _("Name") }}</th><th scope="col">{{ _("Addresses") }}</th><th scope="col" class="num">{{ _("Sent in 90 days") }}</th></tr></thead>
+      <tbody>{% for row in rows %}{% set n = loop.index0 %}
+      <tr><td><input name="name-{{ n }}" value="{{ row.name }}" maxlength="{{ longest }}" aria-label="{{ _('Name of {range}', range=row.range) if row.range else _('Name') }}" placeholder="{{ _('No name') }}"{% if locked %} disabled{% endif %}></td><td><input name="range-{{ n }}" value="{{ row.range }}" maxlength="64" spellcheck="false" aria-label="{{ _('Addresses') }}"{% if row.seen %} readonly{% else %} placeholder="192.168.20.0/24"{% endif %}{% if locked %} disabled{% endif %}></td><td class="num{{ '' if row.sent else ' none' }}" data-label="{{ _('Sent in 90 days') }}">{% if row.sent %}{{ row.sent | size }}{% else %}–{% endif %}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    <p class="hint">{{ _("Empty a name to take it away. The bridge keeps only the start of an address, 192.168.20.0/24 for 192.168.20.14: never the whole of one.") }}</p>
+  </div>
+{{ ui.close() }}
+{% endblock %}

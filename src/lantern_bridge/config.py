@@ -769,6 +769,8 @@ class CachePlan:
 
 #: The fastest line one may declare, in Mb/s.
 LINE_MBPS = 1_000_000
+#: The longest name of a network, in characters, and how many ranges of addresses may have one.
+NETWORK_NAME, NETWORK_RANGES = 40, 200
 #: The most room the games of the shops may be given, in GiB.
 CACHE_GIB = 1_000_000
 
@@ -907,6 +909,8 @@ class Config:
     low_disk_mb: int = 500
     # What the server's own connection can send, in Mb/s, for the page of the network; 0: unknown. It limits nothing.
     line_mbps: int = 0
+    # What the operator calls the networks the consoles download from, by range (`192.168.20.0/24` -> `Club`).
+    networks: dict[str, str] = field(default_factory=dict)
     # Files hashed at once, from the folders (0: the machine decides, see `hashing.workers`). Hashing is the SHA-256
     # of OpenSSL, which already uses the processor's own instructions; more files at once use more cores.
     hash_threads: int = 0
@@ -959,6 +963,9 @@ class Config:
         data["low_disk_mb"] = self.low_disk_mb
         if self.line_mbps:
             data["line_mbps"] = self.line_mbps
+        if self.networks:
+            names = dict.fromkeys(self.networks.values())
+            data["networks"] = [{"name": n, "ranges": [r for r, of in self.networks.items() if of == n]} for n in names]
         if self.hash_threads:
             data["hash_threads"] = self.hash_threads
         if self.compress_threads:
@@ -1057,6 +1064,36 @@ def parse_list(raw: object, key: str, *, networks: bool = False) -> list[str]:
             except ValueError as error:
                 raise ConfigError(f"`{key}`: {item!r} is not an address or a network (like 192.168.1.0/24)") from error
     return items
+
+
+def network_range(text: str) -> str:
+    """A range of addresses as the measurements see it: an address, or less than a /24 (/64 in IPv6), stands for the
+    whole of it. ValueError when it is none."""
+    from ipaddress import ip_network
+
+    wide = ip_network(text.strip(), strict=False)
+    least = 24 if wide.version == 4 else 64
+    return str(wide if wide.prefixlen <= least else wide.supernet(new_prefix=least))
+
+
+def parse_named_networks(raw: object) -> dict[str, str]:
+    """`[[networks]]`: a `name` and its `ranges` -> the name of each range."""
+    if raw is None:
+        return {}
+    if not isinstance(raw, list) or not all(isinstance(one, dict) for one in raw):
+        raise ConfigError("`networks` must be a list of tables, each with a `name` and its `ranges`")
+    names: dict[str, str] = {}
+    for one in raw:
+        name = one.get("name")
+        if not isinstance(name, str) or not name.strip().isprintable() or not 0 < len(name.strip()) <= NETWORK_NAME:
+            raise ConfigError(f"`networks`: a `name` must be a plain text of 1 to {NETWORK_NAME} characters")
+        for item in parse_list(one.get("ranges"), "networks.ranges", networks=True):
+            if (wide := network_range(item)) in names and names[wide] != name.strip():
+                raise ConfigError(f"`networks`: {wide} has two names")
+            names[wide] = name.strip()
+    if len(names) > NETWORK_RANGES:
+        raise ConfigError(f"`networks` holds {NETWORK_RANGES} ranges at most")
+    return names
 
 
 def parse_motd(raw: object) -> str | None:
@@ -1296,6 +1333,7 @@ def _parse(data: dict[str, Any]) -> Config:
         "announce_port",
         "low_disk_mb",
         "line_mbps",
+        "networks",
         "hash_threads",
         "compress_threads",
         "homebrew",
@@ -1524,6 +1562,7 @@ def _parse(data: dict[str, Any]) -> Config:
         announce_port=announce_port,
         low_disk_mb=low_disk,
         line_mbps=line,
+        networks=parse_named_networks(data.get("networks")),
         homebrew=homebrew,
         github_token_env=token_env.strip() if isinstance(token_env, str) else None,
         hash_threads=threads["hash_threads"],
