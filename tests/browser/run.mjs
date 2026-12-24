@@ -439,6 +439,32 @@ await test("light theme: the text of every page has an AA contrast", { width: 12
 
 const save = (page) => page.locator("form[data-dirty] .savebar button");
 
+// before the tests of the settings, each a line of the journal: its page holds 30, and a full one counts no new line
+await test("the journal follows the server: a new line slides in by itself", { width: 1200, height: 800 }, async (page) => {
+  await page.goto(`${BASE}/activity`);
+  await page.waitForFunction(() => document.querySelector("#live").dataset.html !== undefined, null, { timeout: 4000 });
+  const before = await page.locator(".timeline .ev").count();
+  const other = await page.context().newPage();
+  await other.goto(`${BASE}/config/notifications`);
+  await other.fill("input[name=notify]", `https://example.org/hook-${Date.now()}`);
+  await save(other).click();
+  await landed(other, /notifications\?m=/);
+  await page.waitForFunction((n) => document.querySelectorAll(".timeline .ev").length > n, before, { timeout: 8000 });
+  assert.ok((await page.locator(".timeline .ev").first().innerText()).includes("Settings saved"));
+  // a line opened to read its files stays open when another one comes
+  const files = page.locator(".timeline details summary").first();
+  await files.click();
+  await page.evaluate(() => document.activeElement.blur());
+  const lines = await page.locator(".timeline .ev").count();
+  await other.goto(`${BASE}/config/notifications`);
+  await other.fill("input[name=notify]", `https://example.org/again-${Date.now()}`);
+  await save(other).click();
+  await landed(other, /notifications\?m=/);
+  await page.waitForFunction((n) => document.querySelectorAll(".timeline .ev").length > n, lines, { timeout: 8000 });
+  assert.ok(await page.locator(".timeline details[open] li").first().isVisible(), "the files are still read");
+  await other.close();
+});
+
 await test("settings: a box finds a setting on any page, and leads to it", { width: 1280, height: 800 }, async (page) => {
   await page.goto(`${BASE}/config`);
   assert.equal(await page.locator(".topics li").count(), 21, "a page a topic, the operators and the sessions");
@@ -737,31 +763,6 @@ await test("the library: j and k walk the shelf, Space looks at a title, the arr
   assert.equal(await page.locator("dialog.helpbox[open]").count(), 0);
   await page.fill("#q", "j"); // typing is left alone
   assert.equal(await page.inputValue("#q"), "j");
-});
-
-await test("the journal follows the server: a new line slides in by itself", { width: 1200, height: 800 }, async (page) => {
-  await page.goto(`${BASE}/activity`);
-  await page.waitForFunction(() => document.querySelector("#live").dataset.html !== undefined, null, { timeout: 4000 });
-  const before = await page.locator(".timeline .ev").count();
-  const other = await page.context().newPage();
-  await other.goto(`${BASE}/config/notifications`);
-  await other.fill("input[name=notify]", `https://example.org/hook-${Date.now()}`);
-  await save(other).click();
-  await landed(other, /notifications\?m=/);
-  await page.waitForFunction((n) => document.querySelectorAll(".timeline .ev").length > n, before, { timeout: 8000 });
-  assert.ok((await page.locator(".timeline .ev").first().innerText()).includes("Settings saved"));
-  // a line opened to read its files stays open when another one comes
-  const files = page.locator(".timeline details summary").first();
-  await files.click();
-  await page.evaluate(() => document.activeElement.blur());
-  const lines = await page.locator(".timeline .ev").count();
-  await other.goto(`${BASE}/config/notifications`);
-  await other.fill("input[name=notify]", `https://example.org/again-${Date.now()}`);
-  await save(other).click();
-  await landed(other, /notifications\?m=/);
-  await page.waitForFunction((n) => document.querySelectorAll(".timeline .ev").length > n, lines, { timeout: 8000 });
-  assert.ok(await page.locator(".timeline details[open] li").first().isVisible(), "the files are still read");
-  await other.close();
 });
 
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
