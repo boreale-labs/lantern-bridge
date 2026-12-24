@@ -24,7 +24,7 @@ The bridge can call other programs (Home Assistant, n8n, a script of yours) when
 | `backup` | `backup.done`, `backup.failed` | nothing more |
 | `bridge` | `bridge.started`, `bridge.update_available`, `bridge.health_changed`, `bridge.settings_changed`, `bridge.signin_blocked`, `bridge.token_created`, `bridge.token_revoked` | `version`, `status` and `before`, or `token` (its name) |
 
-Never in a call: a path, the address of a source, a secret, a pairing code, the text of a message, what a console says of itself (telemetry), or what a person downloads. The events of `request`, `pairing`, `device`, `account` and `message` name an account or a device. Nothing is written down for an event that no destination chose, and an account that is deleted is taken out of the events still kept.
+Never in a call: a path, the address of a source, a secret, a pairing code, the text of a message, what a console says of itself (telemetry), or what a person downloads. The events of `request`, `pairing`, `device`, `account` and `message` name an account or a device. Nothing is written down for an event that no destination chose, unless [the API](api.md#follow-what-happens) is on, and an account that is deleted is taken out of the events still kept.
 
 `library` counts the files a scan found. A file whose name does not carry its id is in `count` and not in `items`, and a new game can be downloaded only once it is hashed.
 
@@ -43,6 +43,8 @@ A `POST` of JSON, under 20 KB:
 ```
 
 Events of the same type are gathered for ten seconds, so a big import is one call. `count` is how many there were, and `items` holds the first 50 at most.
+
+A program that cannot be called follows the same events in [a stream of the API](api.md#follow-what-happens).
 
 A receiver ignores the fields and the types it does not know: new ones come without a change of `schema`.
 

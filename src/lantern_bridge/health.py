@@ -31,7 +31,8 @@ OLD_ATLAS = 21 * 86400.0
 
 @dataclass(frozen=True, slots=True)
 class Check:
-    name: str  # "source:<id>", "scan:<id>", "disk", "index", "atlas"
+    #: "source:<id>", "scan:<id>", "disk", "index", "atlas", "backup", "homebrew", "mqtt", "alerts", "store-<key>"
+    name: str
     status: str
     detail: str = ""  # for the pages: it may quote a path, or what a shop answered
     code: str = ""  # why it is not ok, in a word that says nothing of either (the API); empty when it is
@@ -87,6 +88,30 @@ def run(runtime: Runtime, now: float | None = None) -> list[Check]:
     schedule = runtime.backups
     if schedule is not None:
         checks.append(_backup_check(schedule, now))
+    return checks + _links(runtime)
+
+
+def _links(runtime: Runtime) -> list[Check]:
+    """What the bridge does beside serving the games: a trouble here is worth a look and never fails the whole."""
+    checks: list[Check] = []
+    if runtime.releases is not None:
+        rows = [row for row in runtime.releases.status() if row["checked"]]
+        if rows and all(row["error"] for row in rows):  # one alone is that repository's, said on its page
+            checks.append(Check("homebrew", WARN, str(rows[0]["error"])))
+        else:
+            checks.append(Check("homebrew", OK))
+    if runtime.publisher is not None and runtime.publisher.connected is not None:  # None: no answer yet
+        up = runtime.publisher.connected
+        checks.append(Check("mqtt", OK if up else WARN, "" if up else "the broker does not answer"))
+    senders = [sender for sender in (runtime.notifier, runtime.webhook) if sender is not None]
+    hooks = runtime.webhooks.store.destinations() if runtime.webhooks is not None else []
+    stopped = any(hook.off_because is not None for hook in hooks)  # the bridge turned it off: it kept failing
+    if senders or stopped or any(hook.enabled for hook in hooks):
+        why = next(
+            (sender.error for sender in senders if sender.error), "a webhook was turned off" if stopped else None
+        )
+        checks.append(Check("alerts", WARN if why else OK, why or ""))
+    checks += [Check(f"store-{key}", WARN, file) for key, file in runtime.unusable.items()]
     return checks
 
 

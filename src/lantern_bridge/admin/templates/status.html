@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Status") }}{% endblock %}
+{% block body %}
+<p class="answer">{{ {"ok": _("Everything works."), "part": _("Something is not working well."), "down": _("The games are not available for now."), "wait": _("The bridge is starting.")}[board.state] }}</p>
+{% set operator = true %}
+{% include "_services.html" %}
+{% endblock %}

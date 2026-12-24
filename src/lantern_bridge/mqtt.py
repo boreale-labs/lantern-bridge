@@ -115,6 +115,7 @@ class Publisher:
         self._client.on_connect = self._on_connect
         self._client.on_message = self._on_message
         self._client.on_disconnect = self._on_disconnect
+        self._client.on_connect_fail = self._on_disconnect  # nobody at that address
         self.connected: bool | None = None  # None: no answer from the broker yet
         self._mqtt = mqtt
         self.event_topic = f"{self.base}/event"

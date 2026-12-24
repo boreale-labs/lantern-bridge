@@ -170,6 +170,7 @@ class Sheet:
     minutes: int | None = None  # played in `weeks`; None: not known
     weeks: int = 0
     partial: bool = False  # one of these weeks is not covered whole
+    by_week: dict[str, int] = field(default_factory=dict)  # the minutes of each week covered, `2026-W52`
     refused: list[str] = field(default_factory=list)
     unknown: list[str] = field(default_factory=list)  # neither sent nor refused
 
@@ -264,6 +265,15 @@ def _weeks(play: TelemetryPlay) -> list[str]:
     return [week_of(day) for day in days if day >= first]
 
 
+def _by_week(play: TelemetryPlay) -> dict[str, int]:
+    """The minutes of every week the document covers, a year of them at most: one without a game is a zero."""
+    first, last = week_start(play.first_week), week_start(play.last_week)
+    if first is None or last is None:
+        return {}
+    days = [last - timedelta(weeks=n) for n in range(53)]
+    return {w: sum(t.weeks.get(w, 0) for t in play.titles) for w in (week_of(day) for day in days if day >= first)}
+
+
 def _games(apps: Sequence[TelemetryApp], played: dict[str, int] | None, shelf: Shelf) -> list[Item]:
     here: dict[str, list[TelemetryApp]] = {}
     for app in apps:
@@ -328,6 +338,7 @@ def sheet(
         weeks = _weeks(found.play)
         played = {t.title_id: sum(t.weeks.get(w, 0) for w in weeks) for t in found.play.titles}
         out.minutes, out.weeks = sum(played.values()), len(weeks)
+        out.by_week = _by_week(found.play)
         out.partial = bool(set(weeks) & set(found.play.partial or ()))
     listed = last("apps")
     apps = listed.apps or [] if listed is not None else []

@@ -3,9 +3,9 @@
 For a script, an automation or another tool. It is the bridge's own, under
 `/api/bridge/v1`, beside the Lantern protocol the consoles speak
 (`/api/lantern`). Today it reads the state of the bridge, the library, the
-journal and the statistics; the accounts, the settings and everything that
-changes something come next. The form of `v1` may still change until a release
-holds it.
+journal and the statistics, and gives the events as they happen; the accounts,
+the settings and everything that changes something come next. The form of `v1`
+may still change until a release holds it.
 
 ## Turn it on
 
@@ -46,7 +46,8 @@ or `never`. Revoking works at once, and both are lines of the journal.
 The other rights are given one by one with `--right`: `journal.read`,
 `statistics.read`, `library.write`, `files.delete`, `people.read`,
 `people.write`, `requests.write`, `messages.read`, `messages.send`,
-`settings.read`, `settings.write`. Only the first two open something today.
+`settings.read`, `settings.write`. Only the first two open an address
+today, but several others open events of [the stream](#follow-what-happens).
 
 ## Tokens of members
 
@@ -71,6 +72,7 @@ curl -H "Authorization: Bearer $TOKEN" http://bridge.lan:8080/api/bridge/v1/stat
 | Address | Right | What it gives |
 | --- | --- | --- |
 | `GET /status` | `status.read` | health, what the library offers, hashing still to do, a newer release |
+| `GET /events` | by event | [what happens, as it happens](#follow-what-happens) |
 | `GET /token` | any token | what this token may do now, and when it ends |
 | `GET /library/titles` | `library.read` | the titles by name; narrow with `q`, `type`, `genre`, `console`, `source`, `state` |
 | `GET /library/titles/{id}` | `library.read` | a title and its files |
@@ -102,8 +104,9 @@ curl -H "Authorization: Bearer $TOKEN" http://bridge.lan:8080/api/bridge/v1/stat
 | 403 | `https_required` | from outside, without HTTPS |
 | 403 | `account_frozen` | the account of a member's token is frozen |
 | 404 | `not_found` | no such address, or nothing of that id for this token |
-| 429 | `slow_down` | over 120 requests a minute for a token, or 10 wrong tokens in 5 minutes from an address; `Retry-After` says when to come back |
-| 503 | `unavailable` | the file of the tokens cannot be read, or a newer bridge wrote it |
+| 410 | `gone` | the `Last-Event-ID` of a stream is too old: events may be missing |
+| 429 | `slow_down` | over 120 requests a minute for a token, 10 wrong tokens in 5 minutes from an address, or too many streams; `Retry-After` says when to come back |
+| 503 | `unavailable` | the file of the tokens or of the events cannot be read, or a newer bridge wrote it; or the settings were changed at that moment |
 
 ## Read a long list
 
@@ -158,3 +161,54 @@ With eight requests at once, each takes about ten times as long. What weighs
 is the library: with 50 000 titles and 1 500 consoles a page of titles takes
 30 ms (76 ms for a member with an age limit), and up to two seconds while the
 bridge reads its library again. The first list after a start takes six.
+
+## Follow what happens
+
+```sh
+curl -N -H "Authorization: Bearer $TOKEN" "http://bridge.lan:8080/api/bridge/v1/events?types=source,backup.failed"
+```
+
+The answer is a stream of
+[server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html)
+that does not end: the same events as the [webhooks](webhooks.md#the-events),
+for a program that cannot be called. No webhook needs to exist.
+
+```
+id: 5f0c1be2a97d-41
+event: source.down
+data: {"schema":1,"type":"source.down","timestamp":"2026-12-24T12:00:00Z","bridge":{…},"data":{"count":1,"items":[{"source":"games"}]}}
+```
+
+- `types` names events or whole families, with commas. Without it, a stream
+  has all that the token may have. Events of a type are gathered for ten
+  seconds, as for a webhook.
+- `ready` comes first, and again now and then: it gives the types of the
+  stream and an `id` to keep, nothing else. Lines that begin with `:` are signs
+  of life, every 15 seconds at most.
+- **After a cut**, send the last `id` back in `Last-Event-ID`: what came
+  since follows, nothing missing and nothing twice. Most libraries do it by
+  themselves. The bridge keeps seven days or 100,000 events. An id older than
+  that, or from before the API was last turned off, answers `410`: read again
+  what you follow, then connect without it.
+- The bridge ends a stream when the token is revoked or expires (within a
+  second), when the settings change, or when nothing of what it sent was read
+  for 30 seconds. A last `:` line says why.
+- A token has 4 streams at once, and a fifth takes the place of the oldest.
+  There are 100 in all; one more answers `429`.
+
+| Right | Events it opens |
+| --- | --- |
+| `status.read` | `source`, `task`, `backup`, and of `bridge`: `started`, `update_available`, `health_changed` |
+| `library.read` | `library` |
+| `requests.read` | `request` |
+| `people.read` | `pairing`, `device`, `account` |
+| `messages.read` | `message` (that there is one, never its text) |
+| `settings.read` | `bridge.settings_changed` |
+| `journal.read` | `bridge.signin_blocked`, `bridge.token_created`, `bridge.token_revoked` |
+
+A member's token opens no stream.
+
+While the API is on, every event is kept for those seven days, and some name
+an account or a device. An account that is deleted is taken out of them.
+Behind a reverse proxy, let the answer through as it comes (nginx does, told
+by a header) and allow a minute without data.
