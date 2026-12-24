@@ -12,3 +12,5 @@ consoles, which stays under ``/api/lantern``.
 
 ``docs/api.md`` is the guide, ``docs/openapi.json`` the description as a file (``tools/openapi.py`` writes it).
 """
+
+BASE = "/api/bridge/v1"

@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from lantern_bridge import rankings
+from lantern_bridge.api.rights import MEMBER_RIGHTS
 from lantern_bridge.config import (
     ACTIVITY_DAYS,
     APP_BACKUP_LIMITS,
@@ -34,6 +35,7 @@ from lantern_bridge.config import (
     ConfigError,
     parse_about,
     parse_account_pages,
+    parse_api,
     parse_app_backups,
     parse_backup,
     parse_messages,
@@ -92,6 +94,8 @@ VIEWS = "Who saw your messages is erased at once."
 HISTORIES = "Every history of the consoles is erased at once."
 OLDER = "What is older is erased at once."
 OLD_ACTIVITY = "The activity of the accounts older than that is erased."
+KEEPS = "Every event of the bridge is then kept for seven days, and some name an account or a console."
+OUTSIDE = "A token then works from anywhere this server is reached, over HTTPS only."
 OLD_TELEMETRY = "What consoles without news for longer said is erased."
 #: The pages whose changes may erase something.
 ERASING = ("access", "messages", "telemetry")
@@ -307,6 +311,33 @@ GROUPS: tuple[tuple[str, tuple[Topic, ...]], ...] = (
                         "Metrics for Prometheus",
                         "metrics",
                         "The address /metrics answers to the local network, in the Prometheus format.",
+                    ),
+                ),
+            ),
+            Topic(
+                "api",
+                "API",
+                "code",
+                "For scripts and other tools, with tokens of limited rights",
+                (
+                    Field(
+                        "api",
+                        "API",
+                        "api.enabled",
+                        "Scripts and other tools ask the bridge how it is and follow what happens, each with a token.",
+                    ),
+                    Field(
+                        "api_lan_only",
+                        "The API answers on the local network only",
+                        "api.lan_only",
+                        "Turned off, it also answers from outside, over HTTPS only.",
+                    ),
+                    Field(
+                        "api_member_rights",
+                        "What the tokens of the accounts may do",
+                        "api.member_rights",
+                        "Tick something, and whoever has an account makes tokens of their own, from their page. That "
+                        "token never does more than its account. Nothing ticked: they have none.",
                     ),
                 ),
             ),
@@ -690,6 +721,17 @@ def _integrations(config: Config, f: Mapping[str, str]) -> None:
         raise Refused("prefix", "Write a topic without + or #, and without a / at either end.") from error
 
 
+def _api(config: Config, f: Mapping[str, str]) -> None:
+    config.api = parse_api(
+        {
+            **config.api.extra,
+            "enabled": "api" in f,
+            "lan_only": "api_lan_only" in f,
+            "member_rights": [right for right in MEMBER_RIGHTS if f"api_member.{right}" in f],
+        }
+    )
+
+
 def _access(config: Config, f: Mapping[str, str]) -> None:
     config.public, config.admin_lan_only = "public" in f, "admin_lan_only" in f
     config.account_pages = parse_account_pages(
@@ -820,6 +862,7 @@ EDITS: dict[str, Callable[[Config, Mapping[str, str]], None]] = {
     "atlas": _atlas,
     "notifications": _notifications,
     "integrations": _integrations,
+    "api": _api,
     "access": _access,
     "two-factor": _two_factor,
     "messages": _messages,
@@ -853,6 +896,7 @@ def states(
         "atlas": switch(config.atlas),
         "notifications": switch(bool(config.notify or config.webhook)),
         "integrations": (", ".join(linked), "") if linked else switch(False),
+        "api": switch(config.api.enabled),
         "access": (t("public, without pairing"), "wait") if config.public else (t("paired consoles only"), ""),
         "two-factor": (t(SECOND_SAID[config.two_factor.required]), ""),
         "operators": (n("{count} operator", "{count} operators", operators), ""),

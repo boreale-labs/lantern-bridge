@@ -25,6 +25,10 @@ _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
         # Who may reach the library and these pages: an admin reads it, only the owner changes it.
         (r"/admin/config/(access|two-factor)", "admin", True),
         (r"/admin/config/(access|two-factor)", "owner", False),
+        # The tokens of the API are the owner's to make; an admin reads the page, and ends one that leaked
+        (r"/admin/config/api", "admin", True),
+        (r"/admin/config/api/revoke", "admin", False),
+        (r"/admin/config/api(/.*)?", "owner", False),
         # An admin's: tying an account to a user of an AeroFoil, which holds the name of a secret
         (r"/admin/accounts/[^/]+/login(/remove)?", "admin", False),
         # An admin's: erasing what every console sent, as turning telemetry off is
