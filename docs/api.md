@@ -2,13 +2,15 @@
 
 For a script, an automation or another tool. It is the bridge's own, under
 `/api/bridge/v1`, beside the Lantern protocol the consoles speak
-(`/api/lantern`). Today it gives the state of the bridge and the events as
-they happen; the library, the accounts and the settings come next. The form of `v1` may still change until a
-release holds it.
+(`/api/lantern`). Today it reads the state of the bridge, the library, the
+journal and the statistics, and gives the events as they happen; the accounts,
+the settings and everything that changes something come next. The form of `v1`
+may still change until a release holds it.
 
 ## Turn it on
 
-It is off by default, and its address then answers `404`. In `config.toml`:
+It is off by default, and its address then answers `404`. The owner turns it
+on in *Settings › API*, which writes this in `config.toml`:
 
 ```toml
 [api]
@@ -24,6 +26,18 @@ the address of the caller, and that it came over HTTPS.
 
 ## Make a token
 
+On the pages: *Settings › API*, then *Create a token* (the owner). Give it a
+name, what it may do (*Read only*, *Automation*, or *Custom*, right by right,
+each with what it opens) and a lifetime. A right that can do harm (deleting
+files, managing the accounts, the messages, changing the settings) and a token
+without an end are asked twice. The token is then shown, that once: copy it
+before you leave the page. The list says what each token opens, who made it,
+when and from where it was last used and when it ends; an administrator can
+revoke any of them, those of the accounts included. The home page tells the
+owner and the administrators a week before a token of the bridge ends.
+
+In a terminal:
+
 ```sh
 lantern-bridge token create "Status screen"                      # the template read, 90 days
 lantern-bridge token create "Nightly job" --template automation --days 365
@@ -32,7 +46,7 @@ lantern-bridge token list
 lantern-bridge token revoke t_0123456789abcdef
 ```
 
-The token (`lbr_…`) is printed once, alone on the standard output. The bridge
+The command prints the token (`lbr_…`) once, alone on the standard output. The bridge
 keeps only its SHA-256, in `api-tokens.sqlite3`, which is not in the backup:
 after a restore on another machine, make new ones. `--days` takes 30, 90, 365
 or `never`. Revoking works at once, and both are lines of the journal.
@@ -42,19 +56,21 @@ or `never`. Revoking works at once, and both are lines of the journal.
 | `read` | `status.read`, `library.read`, `requests.read` |
 | `automation` | the same, and `status.run` |
 
-The other rights are given one by one with `--right`: `library.write`,
-`files.delete`, `people.read`, `people.write`, `requests.write`,
-`messages.read`, `messages.send`, `journal.read`, `statistics.read`,
-`settings.read`, `settings.write`. No route asks for them yet, but several
-open events of [the stream](#follow-what-happens).
+The other rights are given one by one with `--right`: `journal.read`,
+`statistics.read`, `library.write`, `files.delete`, `people.read`,
+`people.write`, `requests.write`, `messages.read`, `messages.send`,
+`settings.read`, `settings.write`. Only the first two open an address
+today, but several others open events of [the stream](#follow-what-happens).
 
 ## Tokens of members
 
 A member is the holder of an account. They have no token unless
 `member_rights` names what theirs may do: `library.read`, `requests.read`,
-`requests.write`, and nothing else is possible. Then
+`requests.write`, and nothing else is possible (*What the tokens of the
+accounts may do*, in *Settings › API*). Each person then makes and revokes
+their own on the *Security* page of `/account`, ten in an hour at most;
 `lantern-bridge token create "My script" --account lea --right library.read`
-makes one for the account `lea`.
+makes one for the account `lea` from a terminal.
 
 Such a token never does more than the account itself, nor more than
 `member_rights`; both are looked at on every request, so taking a right away
@@ -73,6 +89,18 @@ curl -H "Authorization: Bearer $TOKEN" http://bridge.lan:8080/api/bridge/v1/stat
 | `GET /status` | `status.read` | health, what the library offers, hashing still to do, a newer release |
 | `GET /events` | by event | [what happens, as it happens](#follow-what-happens) |
 | `GET /token` | any token | what this token may do now, and when it ends |
+| `GET /library/titles` | `library.read` | the titles by name; narrow with `q`, `type`, `genre`, `console`, `source`, `state` |
+| `GET /library/titles/{id}` | `library.read` | a title and its files |
+| `GET /library/arrivals` | `library.read` | the versions by the date they came, the last first; `since` |
+| `GET /library/homebrew` | `library.read` | the homebrew the bridge follows |
+| `GET /library/issues` | `library.read` | doubles, an add-on without its game, a name that says another game |
+| `GET /library/ignored` | `library.read` | the files left out, and why |
+| `GET /sources` | `status.read` | how each source is, and what it holds |
+| `GET /traffic` | `status.read` | what goes out now and day by day, all machines together; `days`, 90 at most |
+| `GET /tasks`, `GET /tasks/{id}` | `status.read` | the conversions, and how far they are |
+| `GET /journal` | `journal.read` | what happened, the last first; narrow with `family`, `kind`, `subject`, `since`, `until` |
+| `GET /statistics` | `statistics.read` | the consoles added up, on one `day` |
+| `GET /statistics/days` | `statistics.read` | the same totals day by day; `days`, 400 at most |
 | `GET /openapi.json` | none | this API in OpenAPI 3.1, also in [`openapi.json`](openapi.json) |
 
 - A token goes in the `Authorization` header only, never in an address. No
@@ -85,14 +113,69 @@ curl -H "Authorization: Bearer $TOKEN" http://bridge.lan:8080/api/bridge/v1/stat
 
 | Status | `code` | Why |
 | --- | --- | --- |
+| 400 | `bad_request` | a filter, a date or a cursor the address does not know |
 | 401 | `unauthorized` | no token, or one that is wrong, expired or revoked |
 | 403 | `forbidden` | the token lacks the right, or the caller is not on the local network |
 | 403 | `https_required` | from outside, without HTTPS |
 | 403 | `account_frozen` | the account of a member's token is frozen |
-| 404 | `not_found` | no such address |
+| 404 | `not_found` | no such address, or nothing of that id for this token |
 | 410 | `gone` | the `Last-Event-ID` of a stream is too old: events may be missing |
 | 429 | `slow_down` | over 120 requests a minute for a token, 10 wrong tokens in 5 minutes from an address, or too many streams; `Retry-After` says when to come back |
 | 503 | `unavailable` | the file of the tokens or of the events cannot be read, or a newer bridge wrote it; or the settings were changed at that moment |
+
+## Read a long list
+
+A list comes by pages of 100 lines, or `page_size` up to 500. `total` counts
+them all; `next`, absent on the last page, goes back as `cursor`:
+
+```sh
+curl -H "Authorization: Bearer $TOKEN" "$BRIDGE/library/titles?type=update&page_size=500"
+curl -H "Authorization: Bearer $TOKEN" "$BRIDGE/library/titles?type=update&page_size=500&cursor=$NEXT"
+```
+
+A cursor lasts an hour, and serves the same list, with the same filters, for
+the same reader. To follow what is new, ask `/library/arrivals` or `/journal`
+again with `since`.
+
+The library is as it was two minutes ago at most; a file renamed, deleted or
+hashed again in the pages shows at once.
+
+## What an answer never says
+
+- **No path and no address**: a file has its name, its source and an id, and a
+  source its id, its kind and what is wrong with it in a word (`problem`).
+- **Nobody's downloads**: the traffic is totals, without a machine.
+- **The journal** names accounts, consoles and operators. The `detail` of a
+  line is there only for the kinds whose detail the bridge writes itself; an
+  error or a change of the settings has none.
+- **The statistics** count the consoles whose user agreed to it, and nothing
+  else. Under five consoles there is only `minimum`; a version, a model or an
+  app that fewer than five have is counted in `others`, without its name.
+
+**A member's token** reads the titles, the arrivals and the homebrew, as their
+console would: what the bridge offers, under the age limit of the account. It
+gets no source, no file name and nothing of what waits or is left out, and the
+filters `source` and `state` are refused. An age limit set on one console only
+is not looked at: the token is the account's.
+
+## On a big bridge
+
+The time of one request over HTTP, on a machine with four cores, with 5 000
+titles and 50 journal lines per console (`tools/bench_api.py`, 2026-12-24;
+pages of 500, middle of twelve requests):
+
+| Consoles | 100 | 200 | 500 | 1 000 | 2 000 |
+| --- | --- | --- | --- | --- | --- |
+| `/library/titles` | 9 ms | 10 ms | 10 ms | 10 ms | 12 ms |
+| `/journal` | 5 ms | 5 ms | 5 ms | 6 ms | 6 ms |
+| `/statistics` | 2 ms | 2 ms | 2 ms | 3 ms | 5 ms |
+| `/statistics/days`, 400 days | 10 ms | 10 ms | 10 ms | 10 ms | 11 ms |
+| `/traffic`, 90 days | 4 ms | 6 ms | 14 ms | 26 ms | 53 ms |
+
+With eight requests at once, each takes about ten times as long. What weighs
+is the library: with 50 000 titles and 1 500 consoles a page of titles takes
+30 ms (76 ms for a member with an age limit), and up to two seconds while the
+bridge reads its library again. The first list after a start takes six.
 
 ## Follow what happens
 

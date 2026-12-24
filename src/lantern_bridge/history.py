@@ -32,7 +32,8 @@ SCHEMA = 2
 KEEP_DAYS = 90
 MAX_ADDRESSES = 200  # machines known by their address alone
 MAX_DEVICES = 10_000  # paired devices, beside them
-MAX_EVENTS = 1000
+MAX_EVENTS = 50_000
+PRUNE_EVERY = 1000  # lines written between two looks at the size of the journal
 _MOST = (("key LIKE 'device:%'", MAX_DEVICES), ("key NOT LIKE 'device:%'", MAX_ADDRESSES))
 
 
@@ -94,6 +95,7 @@ def drop_tables(db: sqlite3.Connection) -> None:
 class History:
     def __init__(self, path: Path) -> None:
         self._lock = threading.Lock()
+        self._written = 0
         #: Called with each line written to the journal (MQTT, the notifier); one that fails never reaches the caller.
         self.listeners: list[Callable[[Event], None]] = []
         self._db: sqlite3.Connection | None = None
@@ -230,6 +232,12 @@ class History:
         except sqlite3.Error as error:
             log.warning("the journal could not be written: %s", error)
             return
+        self._written += 1
+        if self._written % PRUNE_EVERY == 0:  # a busy bridge that never restarts
+            try:
+                self._prune()
+            except sqlite3.Error as error:
+                log.warning("the old lines of the journal could not be dropped: %s", error)
         line = Event(time.time() if now is None else now, kind[:32], subject[:64], detail[:300], actor[:64])
         for listener in list(self.listeners):
             try:
@@ -256,8 +264,62 @@ class History:
 
     def about(self, subject: str, kinds: Iterable[str]) -> list[Event]:
         """The events of these kinds about one subject, newest first."""
-        wanted = set(kinds)
-        return [e for e in self.events(MAX_EVENTS) if e.subject == subject[:64] and e.kind in wanted]
+        return [e for _, e in self.lines(kinds=kinds, subject=subject, limit=MAX_EVENTS)]
+
+    @staticmethod
+    def _where(
+        kinds: Iterable[str] | None, subject: str, since: float | None, until: float | None
+    ) -> tuple[str, list[str | float]]:
+        parts, args = ["1"], list[str | float]()
+        if kinds is not None:
+            parts.append(f"kind IN ({','.join('?' * len(some := list(kinds)))})")
+            args += some
+        for part, value in (("subject = ?", subject[:64] or None), ("ts >= ?", since), ("ts < ?", until)):
+            if value is not None:
+                parts.append(part)
+                args.append(value)
+        return " AND ".join(parts), args
+
+    def lines(
+        self,
+        *,
+        kinds: Iterable[str] | None = None,
+        subject: str = "",
+        since: float | None = None,
+        until: float | None = None,
+        before: int | None = None,
+        limit: int = 200,
+    ) -> list[tuple[int, Event]]:
+        """The lines that fit, the last written first, each with its number: `before` one, to go on from there. A number
+        only serves to go on; it is not a name for the line."""
+        if self._db is None:
+            return []
+        where, args = self._where(kinds, subject, since, until)
+        if before is not None:
+            where, args = f"{where} AND rowid < ?", [*args, before]
+        with self._lock:
+            rows = self._db.execute(
+                f"SELECT rowid, ts, kind, subject, detail, actor FROM events WHERE {where} "  # noqa: S608
+                "ORDER BY rowid DESC LIMIT ?",
+                (*args, limit),
+            ).fetchall()
+        return [(row[0], Event(*row[1:])) for row in rows]
+
+    def count_events(
+        self,
+        *,
+        kinds: Iterable[str] | None = None,
+        subject: str = "",
+        since: float | None = None,
+        until: float | None = None,
+    ) -> int:
+        """How many lines fit."""
+        if self._db is None:
+            return 0
+        where, args = self._where(kinds, subject, since, until)
+        with self._lock:
+            (count,) = self._db.execute(f"SELECT COUNT(*) FROM events WHERE {where}", args).fetchone()  # noqa: S608
+        return int(count)
 
     def start_arrivals(self, there: Callable[[], Iterable[tuple[str, int]]]) -> None:
         """Before the first scan: the versions `there` already when the dates begin have none (NULL), once."""
@@ -315,6 +377,16 @@ class History:
                 "ORDER BY time DESC, app_id, version_code LIMIT ?",
                 (count,),
             ).fetchall()
+
+    def arrivals(self) -> dict[tuple[str, int], float]:
+        """When each version that has a date came here: (application id, version code) -> time."""
+        if self._db is None:
+            return {}
+        with self._lock:
+            if not self._dated():
+                return {}
+            rows = self._db.execute("SELECT app_id, version_code, time FROM arrivals WHERE time IS NOT NULL").fetchall()
+        return {(app_id, code): at for app_id, code, at in rows}
 
     def _dated(self) -> bool:
         """Whether the dates have begun: the table is made with the first scan."""

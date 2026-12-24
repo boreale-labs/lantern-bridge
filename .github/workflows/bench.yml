@@ -15,7 +15,7 @@ on:
   schedule:
     - cron: "23 3 * * *"
   pull_request:
-    paths: [ "tools/bench.py", "tools/bench-budget.json", "tools/fleet*", ".github/workflows/bench.yml" ]
+    paths: [ "tools/bench.py", "tools/bench_api.py", "tools/bench-budget.json", "tools/fleet*", ".github/workflows/bench.yml" ]
   workflow_dispatch:
     inputs:
       titles:
