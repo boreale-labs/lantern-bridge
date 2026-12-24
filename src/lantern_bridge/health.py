@@ -91,6 +91,10 @@ def run(runtime: Runtime, now: float | None = None) -> list[Check]:
     return checks + _links(runtime)
 
 
+#: Why the alerts need a look when it is only a webhook the bridge turned off: the home page then says which.
+HOOK_OFF = "a webhook was turned off"
+
+
 def _links(runtime: Runtime) -> list[Check]:
     """What the bridge does beside serving the games: a trouble here is worth a look and never fails the whole."""
     checks: list[Check] = []
@@ -103,13 +107,11 @@ def _links(runtime: Runtime) -> list[Check]:
     if runtime.publisher is not None and runtime.publisher.connected is not None:  # None: no answer yet
         up = runtime.publisher.connected
         checks.append(Check("mqtt", OK if up else WARN, "" if up else "the broker does not answer"))
-    senders = [sender for sender in (runtime.notifier, runtime.webhook) if sender is not None]
     hooks = runtime.webhooks.store.destinations() if runtime.webhooks is not None else []
     stopped = any(hook.off_because is not None for hook in hooks)  # the bridge turned it off: it kept failing
-    if senders or stopped or any(hook.enabled for hook in hooks):
-        why = next(
-            (sender.error for sender in senders if sender.error), "a webhook was turned off" if stopped else None
-        )
+    notifier = runtime.notifier
+    if notifier is not None or stopped or any(hook.enabled for hook in hooks):
+        why = (notifier.error if notifier is not None else None) or (HOOK_OFF if stopped else None)
         checks.append(Check("alerts", WARN if why else OK, why or ""))
     checks += [Check(f"store-{key}", WARN, file) for key, file in runtime.unusable.items()]
     return checks

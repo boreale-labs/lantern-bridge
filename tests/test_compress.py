@@ -89,7 +89,7 @@ def test_the_tool_and_the_keys_are_what_makes_it_ready(tmp_path: Path, monkeypat
     (tmp_path / "prod.keys").write_text("x")
     assert compressor.status() == "ready"
     with pytest.raises(ValueError, match="cannot be converted"):
-        compressor.submit("games", "notes.txt", "0100AAAA00000000")
+        compressor.ask("games", "notes.txt", "0100AAAA00000000")
 
 
 def test_the_title_page_offers_a_conversion_only_when_it_can_be_done(tmp_path: Path, tool: Path) -> None:
@@ -149,8 +149,8 @@ def test_a_failed_conversion_leaves_the_folder_as_it_was(
     assert sorted(p.name for p in games.iterdir()) == sorted([BASE, UPDATE, OTHER])  # nothing new, no work folder
     monkeypatch.delenv("FAKE_NSZ")
     (games / UPDATE.replace(".nsp", ".nsz")).write_bytes(b"already")
-    _convert(client, UPDATE)
-    assert _wait(runtime.compressor, "failed").message.startswith("A file of that name is already there")
+    refused = _convert(client, UPDATE)
+    assert refused.status_code == 409 and refused.text.startswith("A file of that name is already there")  # type: ignore[attr-defined]
     assert (games / UPDATE.replace(".nsp", ".nsz")).read_bytes() == b"already"  # never replaced
 
 

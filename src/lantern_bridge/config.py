@@ -699,8 +699,6 @@ class Config:
     announce: bool = True
     # The HTTPS port clients are told to use: the reverse proxy's, not the one the bridge listens on.
     announce_port: int = 443
-    # An address that gets a POST when scans found changes (a Home Assistant webhook, ntfy, any tool). None: no call.
-    webhook: str | None = None
     # An address that gets a short text when something needs a person (a source down or back, a newer release): an
     # ntfy topic, a Gotify or Home Assistant notify hook, any tool that takes a POST. None: no call.
     notify: str | None = None
@@ -712,6 +710,14 @@ class Config:
     # Everything this version does not know, kept to be written back.
     _extra: dict[str, Any] = field(default_factory=dict, repr=False)
     _extra_sources: dict[str, dict[str, Any]] = field(default_factory=dict, repr=False)
+
+    def left(self, key: str) -> Any:
+        """What the file holds under a key this version no longer has, for what replaces it; None when it does not."""
+        return self._extra.get(key)
+
+    def drop(self, key: str) -> None:
+        """That key leaves the file the next time it is written."""
+        self._extra.pop(key, None)
 
     def to_toml(self) -> str:
         data = deepcopy(self._extra)
@@ -758,8 +764,6 @@ class Config:
         data["telemetry"] = self.telemetry.table()
         if self.sign_in is not None:
             data["sign_in"] = deepcopy(self.sign_in.table)
-        if self.webhook is not None:
-            data["webhook"] = self.webhook
         if self.notify is not None:
             data["notify"] = self.notify
         if self.github_token_env is not None:
@@ -870,7 +874,7 @@ def _certificate_keys(sid: str, raw: dict[str, Any]) -> tuple[str | None, str | 
     return pin, refuse
 
 
-def parse_webhook(raw: object, key: str = "webhook") -> str | None:
+def parse_address(raw: object, key: str) -> str | None:
     """The address that gets a POST, or None (an empty text is none)."""
     if raw is None or raw == "":
         return None
@@ -1084,7 +1088,6 @@ def _parse(data: dict[str, Any]) -> Config:
         "requests",
         "telemetry",
         "sign_in",
-        "webhook",
         "notify",
         "sources",
     }
@@ -1162,8 +1165,7 @@ def _parse(data: dict[str, Any]) -> Config:
     requests = parse_requests(data.get("requests"))
     telemetry = parse_telemetry(data.get("telemetry"))
     sign_in = parse_sign_in(data.get("sign_in"), trusted_proxies)
-    webhook = parse_webhook(data.get("webhook"))
-    notify = parse_webhook(data.get("notify"), "notify")
+    notify = parse_address(data.get("notify"), "notify")
     sources: list[Source] = []
     extra_sources: dict[str, dict[str, Any]] = {}
     raw_sources = data.get("sources", [])
@@ -1288,7 +1290,6 @@ def _parse(data: dict[str, Any]) -> Config:
         tls_spki=tls_spki,
         motd=motd,
         about=about,
-        webhook=webhook,
         notify=notify,
         sources=sources,
         _extra=extra,
