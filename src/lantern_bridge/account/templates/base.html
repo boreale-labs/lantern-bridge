@@ -43,7 +43,7 @@
 <main id="content" tabindex="-1">
 {% block head %}<div class="pagehead"><h1>{% block heading %}{{ self.title() }}{% endblock %}</h1><div class="do">{% block action %}{% endblock %}</div></div>{% endblock %}
 {% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
-{% block notices %}{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}{% endblock %}
+{% block notices %}{% if session %}{% include "shared/_told.html" %}{% endif %}{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}{% endblock %}
 {% block body %}{% endblock %}
 </main>
 <div id="toasts" role="region" aria-live="polite" aria-label="{{ _('Notifications') }}"></div>

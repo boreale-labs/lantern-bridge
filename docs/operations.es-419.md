@@ -328,6 +328,24 @@ fuente, su primera lectura y su primera vinculación. Después:
   desde una dirección, o treinta en quince minutos para un mismo nombre,
   bloquean los intentos siguientes por un rato; el historial registra el bloqueo
   sin la dirección.
+- **Verificación en dos pasos.** Cada persona puede activarla para sí, en *Mi
+  cuenta* o *Seguridad*: después de la contraseña, las páginas piden un código
+  de seis dígitos de una aplicación de autenticación o de un gestor de
+  contraseñas como 1Password. Diez códigos de recuperación, mostrados una sola
+  vez, sustituyen a un teléfono perdido. *Ajustes › Verificación en dos pasos*
+  la hace obligatoria para los operadores, o para todos, pasados los días
+  indicados (`[two_factor]`). Las consolas y los tokens de la API no se ven
+  afectados. Un cambio importante (operadores, acceso, tokens, copia de
+  seguridad) vuelve a pedir la contraseña o el código diez minutos después de
+  iniciar sesión. Para quien lo ha perdido todo, el propietario restablece a
+  un operador en *Operadores* y un administrador restablece una cuenta en su
+  pestaña *Acceso*; desde la máquina, `lantern-bridge operator
+  reset-two-factor <nombre>` y `lantern-bridge account reset-two-factor
+  <nombre>`. El reloj de la máquina debe estar en hora. Los secretos se sellan
+  con `seal.key`, junto a los ajustes y en ninguna copia de seguridad;
+  `LANTERN_BRIDGE_SEAL_KEY` indica otro archivo (32 bytes aleatorios en
+  base64) para guardar la clave en otro lugar. Sin ella los códigos dejan de
+  funcionar, y los de recuperación siguen sirviendo.
 - **Inicio de sesión mediante un proveedor.** Con un proxy de autenticación,
   configura `[sign_in.proxy]` y `trusted_proxies` (el modo se niega a arrancar
   sin él). Con OpenID Connect, configura `[sign_in.oidc]` con `issuer`,

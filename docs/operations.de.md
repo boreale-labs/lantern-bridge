@@ -344,6 +344,24 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
 - **Anmeldebeschränkungen.** Fünf falsche Passwörter in fünf Minuten von einer
   Adresse, oder dreißig in fünfzehn Minuten für einen Namen, sperren weitere
   Versuche für eine Weile; das Journal vermerkt die Sperre ohne die Adresse.
+- **Zwei-Faktor-Anmeldung.** Jede Person kann sie für sich einschalten, unter
+  *Mein Konto* oder *Sicherheit*: Nach dem Passwort fragen die Seiten nach
+  einem sechsstelligen Code aus einer Authenticator-App oder einem
+  Passwortmanager wie 1Password. Zehn Wiederherstellungscodes, einmal
+  angezeigt, ersetzen ein verlorenes Telefon. *Einstellungen ›
+  Zwei-Faktor-Anmeldung* macht sie für die Operatoren oder für alle zur
+  Pflicht, nach der Frist, die Sie setzen (`[two_factor]`). Konsolen und
+  API-Token sind nicht betroffen. Eine wichtige Änderung (Operatoren, Zugriff,
+  Token, Sicherung) fragt zehn Minuten nach der Anmeldung erneut nach dem
+  Passwort oder dem Code. Wer alles verloren hat: Der Eigentümer setzt einen
+  Operator unter *Operatoren* zurück, ein Administrator ein Konto auf dessen
+  Reiter *Zugriff*; auf dem Rechner `lantern-bridge operator reset-two-factor
+  <Name>` und `lantern-bridge account reset-two-factor <Name>`. Die Uhr des
+  Rechners muss stimmen. Die Geheimnisse sind mit `seal.key` versiegelt, neben
+  den Einstellungen und in keiner Sicherung; `LANTERN_BRIDGE_SEAL_KEY` nennt
+  eine andere Datei (32 zufällige Bytes in Base64), um den Schlüssel anderswo
+  aufzubewahren. Ohne ihn funktionieren die Codes nicht mehr, die
+  Wiederherstellungscodes schon.
 - **Anmeldung über einen Anbieter.** Mit einem Authentifizierungs-Proxy setzen
   Sie `[sign_in.proxy]` und `trusted_proxies` (ohne diese Angabe startet der
   Modus nicht). Mit OpenID Connect setzen Sie `[sign_in.oidc]` mit `issuer`,

@@ -136,6 +136,30 @@ The first account, made with the setup code, is the owner. *Operators* (the owne
 
 A role is checked on the server for every request, not only hidden in the menu, and a page that nothing names needs an administrator. Changing a role, setting a password or removing an operator acts on the sessions already open, at once. Everybody changes their own password from *My account* (a link in the footer), which ends their other sessions; too many wrong guesses of the current password are slowed down like a wrong sign-in. An owner who lost the password runs `lantern-bridge operator reset <name>` on the machine that runs the bridge (it asks for the new password twice, without showing it, or reads one line on the standard input; `lantern-bridge operator list` lists the operators). The last owner cannot be demoted or removed.
 
+## Two-factor sign-in
+
+After the password, a six-digit code from an authenticator app or a password manager (TOTP, RFC 6238: SHA-1, six digits, 30 seconds, what every app reads). It is the same for an operator (*My account*) and for the holder of an account (*Security*, on their own pages): scan the QR code, or open its address in an app of the same device, type the first code, and keep the ten recovery codes, shown once. A code serves once, and so does a recovery code. Turning it on ends the person's other sessions.
+
+- **Who must have it.** *Settings › Two-factor sign-in*, the owner's: whoever wants to (the default), the operators, or the operators and the accounts, with the days they have to set it up. Until then their pages say from when; after that, nothing else opens before it is done, and nobody turns it off.
+- **Whichever way in.** An account's code is asked after its password, its single sign-on and its first-access link alike. An operator who comes from a proxy or a provider has no password here: that service checks them, and its own second factor counts.
+- **Not concerned.** Consoles, their pairing, the invitations, the API's tokens and the feeds: none of them signs in with a password.
+- **A fresh check.** Ten minutes after the sign-in, a change that opens doors asks for the code again, or for the password without a second factor: the operators, the access and two-factor settings, the API and its tokens, the webhooks, an import, a restore or an undo, an account's access, its removal, and one's own second factor. What was filled in waits in memory for five minutes and goes on once.
+- **A lost phone.** A recovery code opens the account, and the pages then say that one did. Without any, the owner resets an operator in *Operators*, and an administrator resets an account on its *Access* tab: the sessions end, the journal has a line, and the person is told at their next sign-in. On the machine, `lantern-bridge operator reset-two-factor <name>` and `lantern-bridge account reset-two-factor <name>` do the same. A new first-access link sets a password, and never takes the second factor away.
+- **Too many tries.** Five wrong codes end a sign-in, and ten in fifteen minutes stop that person's codes for a while.
+- **On the disk.** The secrets are sealed (AES-256-GCM) with a key of the bridge, `seal.key`, in the folder of the settings and readable by its user only; the recovery codes are kept as hashes. None of it is in a backup or an export. `LANTERN_BRIDGE_SEAL_KEY` names another file to read the key from (32 random bytes in base64: `openssl rand -base64 32`), such as a secret of your container. If the key is lost, codes are refused, never waved through; the recovery codes still work, and so do the commands above.
+- **The clock.** Codes follow the time: keep the machine's clock right (NTP). At the first code, the page says by how much the two clocks differ.
+
+```toml
+[two_factor]
+required = "operators"   # nobody (the default) | operators | everyone
+days = 14                # what the pages counted `starts` from
+starts = 2027-01-31      # from this day, nothing else opens before it is set up
+```
+
+### With a password manager
+
+The forms follow what password managers look for (1Password's guidance for websites, and the `autocomplete` values of HTML): each sign-in fills its name, its password, then its code; a change of password carries the name it is for and the rules of a new one, so that the manager updates the right entry and makes a password that is accepted; pasting works everywhere. `/.well-known/change-password` leads to the page that changes it. With 1Password in the browser, *Scan QR code* reads the code on the page and keeps it with the sign-in, under the name of your server.
+
 ## Signing in through a proxy or a provider
 
 Besides the operators' own passwords, the pages can let in the people of an authentication proxy (Authelia, Authentik, oauth2-proxy…) or of an OpenID Connect provider. Both are set in `config.toml` (the pages do not edit them), and both turn a person's **groups** into a role; someone none of whose groups is listed does not get in (the journal says *Sign-in refused*, with their name):
@@ -201,7 +225,7 @@ enabled = true       # false: /account does not answer
 activity_days = 30   # 0 to 90; 0 keeps nothing
 ```
 
-The access of each account (a hashed password or the provider's identifier) is in `people.json`. Neither file is in the backup: after a restore, give new links.
+The access of each account (a hashed password or the provider's identifier) is in `people.json`, with its second factor. Neither file is in the backup: after a restore, give new links.
 
 ## The status page
 

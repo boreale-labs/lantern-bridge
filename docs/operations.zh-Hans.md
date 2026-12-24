@@ -236,6 +236,7 @@ openssl x509 -in cert.pem -noout -pubkey | openssl pkey -pubin -outform der | op
   空闲 30 分钟后自动结束（最长 8 小时）。
 - **登录限制。** 同一地址五分钟内输错五次密码，或同一名称十五分钟内输错三十次，会在
   一段时间内阻止后续尝试；事件日志记录该阻止，但不记录地址。
+- **双重验证。** 每个人都可以在*我的账户*或*安全*中为自己开启：输入密码后，页面会要求输入身份验证应用或 1Password 等密码管理器中的六位代码。十个只显示一次的恢复代码可代替丢失的手机。*设置 › 双重验证*可在您给定的天数后，对操作员或所有人强制启用（`[two_factor]`）。游戏机和 API 令牌不受影响。重要更改（操作员、访问、令牌、备份）在登录十分钟后会再次要求输入密码或代码。如果有人全部丢失，所有者可在*操作员*中重置操作员，管理员可在账户的*访问*选项卡中重置账户；在机器上则使用 `lantern-bridge operator reset-two-factor <名称>` 和 `lantern-bridge account reset-two-factor <名称>`。机器的时钟必须准确。机密用 `seal.key` 密封，它与设置放在一起，不包含在任何备份中；`LANTERN_BRIDGE_SEAL_KEY` 可指定另一个文件（base64 编码的 32 个随机字节），以便将密钥存放在别处。没有密钥，代码将失效，恢复代码仍然有效。
 - **通过身份提供方登录。** 使用认证代理时，设置 `[sign_in.proxy]` 和
   `trusted_proxies`（缺少后者时该模式拒绝启动）。使用 OpenID Connect 时，在
   `[sign_in.oidc]` 中设置 `issuer`、`client_id`、`secret_env` 和 `public_url`；

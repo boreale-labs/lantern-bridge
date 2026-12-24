@@ -341,6 +341,24 @@ source, sa première lecture et son premier jumelage. Ensuite :
   d'une même adresse, ou trente en quinze minutes pour un même nom, bloquent les
   tentatives suivantes pendant un certain temps; le journal consigne le blocage
   sans l'adresse.
+- **Double authentification.** Chacun peut l'activer pour soi, dans *Mon
+  compte* ou *Sécurité* : après le mot de passe, les pages demandent un code à
+  six chiffres d'une application d'authentification ou d'un gestionnaire de
+  mots de passe comme 1Password. Dix codes de secours, montrés une fois,
+  remplacent un téléphone perdu. *Réglages › Double authentification* la rend
+  obligatoire pour les opérateurs, ou pour tout le monde, après le délai que
+  vous donnez (`[two_factor]`). Les consoles et les jetons de l'API ne sont
+  pas concernés. Un changement important (opérateurs, accès, jetons,
+  sauvegarde) redemande le mot de passe ou le code dix minutes après la
+  connexion. Pour qui a tout perdu, le propriétaire réinitialise un opérateur
+  dans *Opérateurs*, un administrateur réinitialise un compte dans son onglet
+  *Accès* ; depuis la machine, `lantern-bridge operator reset-two-factor
+  <nom>` et `lantern-bridge account reset-two-factor <nom>`. L'horloge de la
+  machine doit être à l'heure. Les secrets sont scellés avec `seal.key`, à
+  côté des réglages et dans aucune sauvegarde ; `LANTERN_BRIDGE_SEAL_KEY`
+  nomme un autre fichier (32 octets aléatoires en base64) pour la garder
+  ailleurs. Sans sa clé, les codes ne marchent plus, et les codes de secours
+  marchent encore.
 - **Connexion par un fournisseur.** Avec un mandataire d'authentification,
   configurez `[sign_in.proxy]` et `trusted_proxies` (le mode refuse de démarrer
   sans ce dernier). Avec OpenID Connect, configurez `[sign_in.oidc]` avec

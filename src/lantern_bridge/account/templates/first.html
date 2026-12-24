@@ -8,11 +8,11 @@
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 <p class="note">{{ _("Did your browser warn you about this address? Then do not type a password: ask the person who runs the server for an invitation code, or to approve your device.") }}</p>
 <form method="post" action="/account/first" class="stack">
-  <label>{{ _("Code of the link") }} <input name="code" value="{{ code }}" maxlength="64" autocomplete="off" autocapitalize="characters" spellcheck="false" required data-from-hash></label>
+  <label>{{ _("Code of the link") }} <input id="link-code" name="code" data-1p-ignore value="{{ code }}" maxlength="64" autocomplete="off" autocapitalize="characters" spellcheck="false" required data-from-hash></label>
   {% if oidc %}<button name="how" value="sso" formnovalidate>{% if oidc_label %}{{ _("Sign in with {name}", name=oidc_label) }}{% else %}{{ _("Sign in with your single sign-on") }}{% endif %}</button>
   <p class="dim small">{{ _("Or choose a password:") }}</p>{% endif %}
-  <label>{{ _("New password") }} <input name="password" type="password" minlength="10" autocomplete="new-password" required></label>
-  <label>{{ _("New password again") }} <input name="again" type="password" minlength="10" autocomplete="new-password" required></label>
+  <label>{{ _("New password") }} <input id="new-password" name="password" type="password" minlength="10" passwordrules="minlength: 10; allowed: ascii-printable;" autocomplete="new-password" required></label>
+  <label>{{ _("New password again") }} <input id="confirm-password" name="again" type="password" minlength="10" passwordrules="minlength: 10; allowed: ascii-printable;" autocomplete="new-password" required></label>
   <button name="how" value="password">{{ _("Save") }}</button>
 </form>
 </div>

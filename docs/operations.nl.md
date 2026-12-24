@@ -328,6 +328,23 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
 - **Aanmeldlimieten.** Vijf foute wachtwoorden in vijf minuten vanaf één adres,
   of dertig in vijftien minuten voor één naam, blokkeren verdere pogingen een
   tijdje; het logboek noteert de blokkering zonder het adres.
+- **Tweestapsverificatie.** Iedereen kan ze voor zichzelf inschakelen, via
+  *Mijn account* of *Beveiliging*: na het wachtwoord vragen de pagina's om een
+  code van zes cijfers uit een authenticator-app of een wachtwoordmanager
+  zoals 1Password. Tien herstelcodes, één keer getoond, vervangen een verloren
+  telefoon. *Instellingen › Tweestapsverificatie* maakt ze verplicht voor de
+  operators, of voor iedereen, na het opgegeven aantal dagen (`[two_factor]`).
+  Consoles en API-tokens vallen erbuiten. Een belangrijke wijziging
+  (operators, toegang, tokens, back-up) vraagt tien minuten na het aanmelden
+  opnieuw om het wachtwoord of de code. Voor wie alles kwijt is, reset de
+  eigenaar een operator onder *Operators* en een beheerder een account op het
+  tabblad *Toegang*; vanaf de machine `lantern-bridge operator
+  reset-two-factor <naam>` en `lantern-bridge account reset-two-factor
+  <naam>`. De klok van de machine moet juist staan. De geheimen zijn verzegeld
+  met `seal.key`, naast de instellingen en in geen enkele back-up;
+  `LANTERN_BRIDGE_SEAL_KEY` noemt een ander bestand (32 willekeurige bytes in
+  base64) om de sleutel elders te bewaren. Zonder die sleutel werken de codes
+  niet meer, de herstelcodes nog wel.
 - **Aanmelden via een provider.** Met een authenticatieproxy stel je
   `[sign_in.proxy]` en `trusted_proxies` in (zonder dat weigert de modus te
   starten). Met OpenID Connect stel je `[sign_in.oidc]` in met `issuer`,

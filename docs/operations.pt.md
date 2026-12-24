@@ -323,6 +323,24 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   a partir de um endereço, ou trinta em quinze minutos para um nome, bloqueiam
   novas tentativas durante algum tempo; o diário regista o bloqueio sem o
   endereço.
+- **Autenticação de dois fatores.** Cada pessoa pode ativá-la para si, em *A
+  minha conta* ou *Segurança*: depois da palavra-passe, as páginas pedem um
+  código de seis dígitos de uma aplicação de autenticação ou de um gestor de
+  palavras-passe como o 1Password. Dez códigos de recuperação, mostrados uma
+  só vez, substituem um telemóvel perdido. *Definições › Autenticação de dois
+  fatores* torna-a obrigatória para os operadores, ou para todos, passados os
+  dias indicados (`[two_factor]`). As consolas e os tokens da API não são
+  afetados. Uma alteração importante (operadores, acesso, tokens, cópia de
+  segurança) volta a pedir a palavra-passe ou o código dez minutos depois do
+  início de sessão. Para quem perdeu tudo, o proprietário repõe um operador em
+  *Operadores* e um administrador repõe uma conta no separador *Acesso*; a
+  partir da máquina, `lantern-bridge operator reset-two-factor <nome>` e
+  `lantern-bridge account reset-two-factor <nome>`. O relógio da máquina tem
+  de estar certo. Os segredos são selados com `seal.key`, ao lado das
+  definições e em nenhuma cópia de segurança; `LANTERN_BRIDGE_SEAL_KEY` indica
+  outro ficheiro (32 bytes aleatórios em base64) para guardar a chave noutro
+  local. Sem ela os códigos deixam de funcionar, e os de recuperação continuam
+  a servir.
 - **Início de sessão através de um fornecedor.** Com um proxy de autenticação,
   defina `[sign_in.proxy]` e `trusted_proxies` (sem isso, o modo recusa-se a
   arrancar). Com OpenID Connect, defina `[sign_in.oidc]` com `issuer`,
