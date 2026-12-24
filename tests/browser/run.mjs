@@ -410,7 +410,7 @@ const save = (page) => page.locator("form[data-dirty] .savebar button");
 
 await test("settings: a box finds a setting on any page, and leads to it", { width: 1280, height: 800 }, async (page) => {
   await page.goto(`${BASE}/config`);
-  assert.equal(await page.locator(".topics li").count(), 16, "a page a topic, the operators and the sessions");
+  assert.equal(await page.locator(".topics li").count(), 17, "a page a topic, the operators and the sessions");
   await page.fill("#q", "webhook");
   await page.waitForFunction(() => document.querySelectorAll("#results .topics li").length === 1);
   await page.locator("#results a").click();
