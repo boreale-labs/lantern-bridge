@@ -27,6 +27,8 @@ from lantern_bridge.config import (
     HISTORY_DAYS,
     LINE_MBPS,
     MESSAGE_LIMITS,
+    NETWORK_NAME,
+    NETWORK_RANGES,
     RANKING_ACCOUNTS,
     RANKINGS,
     SECOND_DAYS,
@@ -38,6 +40,7 @@ from lantern_bridge.config import (
     CachePlan,
     Config,
     ConfigError,
+    network_range,
     parse_about,
     parse_account_pages,
     parse_address,
@@ -233,6 +236,21 @@ GROUPS: tuple[tuple[str, tuple[Topic, ...]], ...] = (
                         "page Network then says when it is full. It limits nothing; 0 means you do not know.",
                         0,
                         LINE_MBPS,
+                    ),
+                ),
+            ),
+            Topic(
+                "networks",
+                "Networks",
+                "wifi",
+                "What you call the places the consoles download from",
+                (
+                    Field(
+                        "networks",
+                        "Names of the networks",
+                        "networks",
+                        "A home, a club, a town: the page Network then says it instead of the addresses. Two ranges "
+                        "with the same name count as one network.",
                     ),
                 ),
             ),
@@ -807,6 +825,30 @@ def _speed(config: Config, f: Mapping[str, str]) -> None:
         config.remote_rate = float(said)
 
 
+def _networks(config: Config, f: Mapping[str, str]) -> None:
+    """A line of the form is a range (`range-<n>`) and its name (`name-<n>`): without a name, it is left out."""
+    if "range-0" not in f:
+        return
+    names: dict[str, str] = {}
+    for key in (key for key in f if re.fullmatch(r"range-[0-9]{1,4}", key)):
+        said, name = f[key].strip(), " ".join(f.get("name-" + key[6:], "").split())
+        if not name:
+            continue
+        if len(name) > NETWORK_NAME or not name.isprintable():
+            raise Refused("networks", "Write a name of {most} characters at most.", most=NETWORK_NAME)
+        try:
+            wide = network_range(said)
+        except ValueError as error:
+            raise Refused(
+                "networks", "{name}: write addresses such as 192.168.20.0/24, or the address of a console.", name=name
+            ) from error
+        if names.setdefault(wide, name) != name:
+            raise Refused("networks", "{range} has two names: keep one.", range=wide)
+    if len(names) > NETWORK_RANGES:
+        raise Refused("networks", "{most} networks can have a name at most.", most=NETWORK_RANGES)
+    config.networks = names
+
+
 def _atlas(config: Config, f: Mapping[str, str]) -> None:
     config.atlas, config.atlas_images = "atlas" in f, "atlas_images" in f
     config.atlas_images_mib = number(f, "atlas_images_mib", config.atlas_images_mib)
@@ -1028,6 +1070,7 @@ EDITS: dict[str, Callable[[Config, Mapping[str, str]], None]] = {
     "general": _general,
     "about": _about,
     "speed": _speed,
+    "networks": _networks,
     "cache": _cache,
     "atlas": _atlas,
     "notifications": _notifications,
@@ -1075,6 +1118,9 @@ def states(
         "general": (config.name, ""),
         "about": (t("Nothing published") if config.about == About() else config.about.provider or t("Published"), ""),
         "speed": (n("{count} file at once", "{count} files at once", threads) if threads else t("Automatic"), ""),
+        "networks": (n("{count} name", "{count} names", len(set(config.networks.values()))), "")
+        if config.networks
+        else (t("No name yet"), ""),
         "cache": (room, "") if config.cache.enabled else switch(False),
         "atlas": switch(config.atlas),
         "notifications": switch(bool(config.notify)),

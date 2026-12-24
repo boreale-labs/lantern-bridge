@@ -851,6 +851,7 @@ table.list .lead a:hover{color:var(--ice)}
 table.list .lead.file code{overflow-wrap:anywhere}
 table.list .deed{text-align:right;white-space:nowrap}table.list .deed form{margin:0}
 table.list td.none{color:var(--dusk)}
+table.naming input[readonly]{padding-inline:0;border-color:transparent;background:none;color:var(--mist)}
 table.list .under{color:var(--mist);font-size:.88rem;font-weight:400}table.list .line{white-space:nowrap}
 @media (min-width:40.01rem){table.list :is(.under,.line){display:block}}
 table.full .sortlink{white-space:normal}
@@ -888,6 +889,7 @@ table.facts th{width:14rem}
   table.list td.none{display:none}
   table.list td[data-label]::before{content:attr(data-label) " ";color:var(--dusk);font-weight:400}
   table.list td.wide{flex:1 1 100%}
+  table.naming td:not(.num){flex:1 1 100%}table.naming td+td{margin-top:.3rem}table.naming input[readonly]{min-height:0;padding-block:0}
   table.list td.lead{order:-2;flex:1 1 100%;min-width:0;color:var(--snow);font-size:1rem}
   table.list td.deed{order:-1;flex:1 1 7rem;text-align:right}
   table.list tr:has(>.deed) td.lead{flex-basis:calc(100% - 8.5rem)}

@@ -118,6 +118,7 @@ from lantern_bridge.compress import CONVERSIONS
 from lantern_bridge.conditions import RuleError, dumps, version_key
 from lantern_bridge.config import KINDS as SOURCE_KINDS
 from lantern_bridge.config import (
+    NETWORK_NAME,
     About,
     AerofoilSource,
     Config,
@@ -2609,7 +2610,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             past=past,
             period=period,
             lasted=max(60.0, time.time() - now.since) if now.since else 0,
-            place=network_page.PLACES.get(now.state, ""),
+            spot="consoles" if now.where else network_page.PLACES.get(now.state, ""),  # at one place, not here
             consoles=consoles,
             downloading=network.downloading(),
             rate=admin.runtime.traffic.rates()["bytes"] if now.sending else 0,
@@ -3404,6 +3405,12 @@ def mount(app: FastAPI, admin: Admin) -> None:
             }
         elif key == "rankings":
             extra = {"levels": settings.LEVELS, "ranked": ranked_accounts(), "activity_days": rankings.ACTIVITY_DAYS}
+        elif key == "networks":
+            network = admin.runtime.network
+            extra = {
+                "rows": network_page.naming(network, file.networks, typed, time.time()) if network is not None else [],
+                "longest": NETWORK_NAME,
+            }
         elif key == "cache":
             cache = admin.runtime.cache
             extra = {
@@ -3812,6 +3819,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         @router.get(f"/config/{key}", name=f"settings {key}")
         async def topic_get(request: Request) -> Response:
             session, _, refused = await authed(request)
+            if refused is None and key == "networks":  # it reads three months of measurements
+                return await run_in_threadpool(topic_page, request, session, key)
             return refused if refused is not None else topic_page(request, session, key)
 
         if key not in settings.EDITS or key == "backup":  # its form is /config/backup/schedule

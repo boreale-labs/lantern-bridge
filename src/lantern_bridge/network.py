@@ -14,9 +14,10 @@ A console asks for a game piece by piece, and the system keeps a few megabytes o
 piece long before the console is. So each time is compared with how long the console was downloading (`Span.busy`), the
 moments between two pieces included, and what is left of it is the way out's.
 
-`Network` adds them up by minute, for the whole bridge (``all``), each source, each network (/24 or /64) and each paired
-console, and says in one word what holds things back (`judge`). A console is compared with its own usual speed: the
-best it keeps when nothing here is in its way. Nobody can tell from here whether that is its Wi-Fi, its bus or its card.
+`Network` adds them up by minute, for the whole bridge (``all``), each source, each network (/24 or /64, which the
+operator may name: `Names`) and each paired console, and says in one word what holds things back (`judge`). A console
+is compared with its own usual speed: the best it keeps when nothing here is in its way. Nobody can tell from here
+whether that is its Wi-Fi, its bus or its card.
 
 Kept in ``network.sqlite3`` (``schema`` 1; a newer one is left alone): minutes for 48 hours, hours for 90 days, days for
 400 days, the consoles for 48 hours only, and one number for each, its usual speed. A minute without a line is one the
@@ -37,9 +38,11 @@ import os
 import sqlite3
 import threading
 import time
-from collections import deque
-from collections.abc import Iterable, Mapping, Sequence
+from collections import Counter, deque
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import astuple, dataclass, field, fields
+from functools import lru_cache
+from operator import attrgetter
 from pathlib import Path
 
 from starlette.concurrency import run_in_threadpool
@@ -57,7 +60,7 @@ STAGES = ("wait", "decide", "disk", "shop", "send")
 #: How a download ends badly: the console left, was refused, a shop did not give the file, the bridge failed.
 ERRORS = ("cut", "refused", "source", "server")
 #: What holds the downloads back, as `judge` says it. `fine`: nothing here; `quiet`: nothing is sent.
-TIGHT = ("bridge", "shop", "disk", "decide", "line", "shared")
+TIGHT = ("bridge", "cold", "shop", "disk", "decide", "line", "shared")
 STATES = (*TIGHT, "console", "consoles", "fine", "quiet")
 
 SETTLE = 1.0  # seconds between two times a flow is added up
@@ -73,7 +76,9 @@ LEAST = 8 << 20  # bytes in a minute under which there is nothing to judge
 BUSY_CPU, BUSY_WAIT = 0.85, 0.150  # of one core, and seconds another request waits (95 %)
 CALM_CPU = 0.70
 FULL = 0.85  # of the line
-HALF, DECIDING = 0.50, 0.35  # parts of the time of the downloads
+# Parts of the time of the downloads. Measured with tools/fleet_bench.py: a disk slower than the consoles takes all of it,
+# and an SSD 1 %; the checks take 1 to 3 % by Wi-Fi, and up to a quarter for a few consoles faster than any Switch.
+HALF, DECIDING = 0.50, 0.35
 FIT, SLOW = 0.80, 0.50  # of a console's usual speed
 CROWD = 3  # consoles under which a line is not said to be shared
 #: What a minute needs to say something of a console: seconds of download, and bytes.
@@ -163,11 +168,14 @@ class Span:
     states: dict[str, int] = field(default_factory=dict)  # minutes by verdict
 
     def add(self, other: Span) -> None:
-        for name in _SUMS:
-            setattr(self, name, getattr(self, name) + getattr(other, name))
+        for name, value in zip(_SUMS, _READ(other), strict=True):  # most are nothing: a piece says little
+            if value:
+                setattr(self, name, getattr(self, name) + value)
         self.peak, self.consoles = max(self.peak, other.peak), max(self.consoles, other.consoles)
-        self.first.add(other.first)
-        self.asked.add(other.asked)
+        if other.first.counts:
+            self.first.add(other.first)
+        if other.asked.counts:
+            self.asked.add(other.asked)
         for state, count in other.states.items():
             self.states[state] = self.states.get(state, 0) + count
 
@@ -177,9 +185,16 @@ class Span:
         return self.wait + self.decide + self.disk + self.shop + self.send
 
     def share(self, stage: str) -> float:
-        """The part of the time of the downloads; that of `send` has what the bridge does not see of the way out."""
+        """The part of the time of the downloads; that of `send` has what the bridge does not see of the way out.
+
+        With a processor that has time, what waits for its turn waits for those who hold the threads: measured with a
+        disk of 120 MB/s, 20 downloads spend half of their time in that queue. It is time of the disk, not of the bridge.
+        """
         whole = max(self.spent, self.busy)
         spent = whole - self.spent + self.send if stage == "send" else float(getattr(self, stage))
+        held = self.decide + self.disk + self.shop
+        if held and stage != "send" and self.load < CALM_CPU:
+            spent = 0.0 if stage == "wait" else spent * (1 + self.wait / held)
         return spent / whole if whole else 0.0
 
     @property
@@ -228,6 +243,7 @@ class Span:
 
 COLUMNS = tuple(f.name for f in fields(Span))
 _SUMS = tuple(n for n in COLUMNS if n not in ("peak", "consoles", "first", "asked", "states"))
+_READ = attrgetter(*_SUMS)
 _TABLES = f"""
 CREATE TABLE IF NOT EXISTS spans (step INTEGER NOT NULL, at INTEGER NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL,
     {", ".join(f'"{name}" NOT NULL' for name in COLUMNS)}, PRIMARY KEY (step, at, kind, key)) WITHOUT ROWID;
@@ -258,6 +274,7 @@ class Minute:
     spans: dict[Key, Span] = field(default_factory=dict)
     who: dict[Key, set[str]] = field(default_factory=dict)  # the machines seen, never kept
     state: str = "quiet"
+    where: str = ""  # as in `Now`
 
 
 @dataclass(frozen=True, slots=True)
@@ -265,7 +282,7 @@ class Taking:
     """A console over the last minutes, for the pages."""
 
     key: str
-    net: str
+    net: str  # the name of its network, or the network itself
     sent: int
     rate: float
     usual: float | None
@@ -281,7 +298,8 @@ class Now:
     line: int  # bytes a second, 0 when nobody said
     sending: bool
     consoles: list[Taking]
-    source: str = ""  # the shop waited for the most, when `state` is "shop"
+    source: str = ""  # the shop waited for the most, when `state` is "shop" or "cold"
+    where: str = ""  # the one network whose consoles are slow, when `state` is "shared" and the others go well
 
     @property
     def full_at(self) -> int | None:
@@ -290,6 +308,7 @@ class Now:
         return max(1, math.ceil(self.line / known[len(known) // 2])) if known and self.line else None
 
 
+@lru_cache(maxsize=4096)  # asked for each piece of a file
 def network_of(address: str) -> str:
     """The network of an address, as it is kept: its /24, or its /64; empty when it is not an address."""
     try:
@@ -301,35 +320,93 @@ def network_of(address: str) -> str:
     return str(ipaddress.ip_network((ip, 24 if ip.version == 4 else 64), strict=False))
 
 
-def judge(whole: Span, consoles: Mapping[str, Span], usual: Mapping[str, Usual], line: int) -> str:
+class Names:
+    """What the operator calls the networks: `ranges` says the name of each range, and the narrowest one that holds a
+    network wins. Only the pages say the names: the file keeps the networks, so a new name is that of the past too."""
+
+    def __init__(self, ranges: Mapping[str, str] | None = None) -> None:
+        self.ranges = dict(ranges or {})
+        self._known = sorted(map(ipaddress.ip_network, self.ranges), key=lambda wide: -wide.prefixlen)
+        self._found: dict[str, str | None] = {}
+
+    @property
+    def by_name(self) -> dict[str, list[str]]:
+        """name -> its ranges."""
+        found: dict[str, list[str]] = {}
+        for wide, name in self.ranges.items():
+            found.setdefault(name, []).append(wide)
+        return found
+
+    def of(self, network: str) -> str:
+        """The name of a network as `network_of` writes it; the network itself when it has none."""
+        wide = self.range_of(network)
+        return network if wide is None else self.ranges[wide]
+
+    def range_of(self, network: str) -> str | None:
+        """The range that gives this network its name."""
+        if not self._known or not network:
+            return None
+        if network not in self._found:
+            if len(self._found) >= MOST:
+                self._found.clear()
+            here = ipaddress.ip_network(network).network_address
+            self._found[network] = next((str(wide) for wide in self._known if here in wide), None)
+        return self._found.get(network)
+
+
+def fits(consoles: Mapping[str, Span], usual: Mapping[str, Usual]) -> dict[str, float]:
+    """The part of its usual speed each console had, for those of which the minute says something."""
+    return {
+        key: span.pace / usual[key].rate
+        for key, span in consoles.items()
+        if key in usual and spoke(span) and usual[key].rate
+    }
+
+
+def crowded(parts: Mapping[str, float], nets: Mapping[str, str]) -> set[str]:
+    """The networks where half of the consoles or more are slow together. `nets`: console -> its network."""
+    by: dict[str, list[float]] = {}
+    for key, part in parts.items():
+        if net := nets.get(key):
+            by.setdefault(net, []).append(part)
+    return {net for net, of in by.items() if len(of) >= CROWD and sum(p >= FIT for p in of) <= len(of) / 2}
+
+
+def judge(
+    whole: Span,
+    consoles: Mapping[str, Span],
+    usual: Mapping[str, Usual],
+    line: int,
+    nets: Mapping[str, str] | None = None,
+) -> str:
     """What held the downloads back in a minute, in one of `STATES`: along the way of the bytes, from the bridge itself
-    to the consoles. `line` is in bytes a second, 0 when nobody said what it can do."""
+    to the consoles. `line` is in bytes a second, 0 when nobody said what it can do; `nets`: console -> its network."""
     if whole.sent < LEAST:
         return "quiet"
-    if whole.load >= BUSY_CPU and (whole.asked.within(0.95) or 0.0) >= BUSY_WAIT:
+    if whole.load >= BUSY_CPU and (
+        (whole.asked.within(0.95) or 0.0) >= BUSY_WAIT or whole.share("wait") + whole.share("decide") > HALF
+    ):
         return "bridge"
     if whole.share("shop") > HALF:
-        return "shop"
+        # For one or two consoles the speed of the shop counts; for more, or for games that were here, how much is read
+        much = whole.read > HALF * whole.sent and (whole.consoles >= CROWD or whole.again > HALF * whole.read)
+        return "cold" if much else "shop"
     if whole.share("disk") > HALF and whole.load < CALM_CPU:
         return "disk"
-    if whole.share("decide") > DECIDING:
+    if whole.share("decide") > DECIDING and whole.load < CALM_CPU:
         return "decide"
     if line and whole.rate >= FULL * line and whole.consoles >= CROWD:
         return "line"
-    parts = [
-        span.pace / usual[key].rate
-        for key, span in consoles.items()
-        if key in usual and spoke(span) and usual[key].rate
-    ]
+    parts = fits(consoles, usual)
     if not parts:
         return "fine"
-    fit = sum(part >= FIT for part in parts)
+    fit = sum(part >= FIT for part in parts.values())
     if fit == len(parts):
         return "consoles"
     if len(parts) >= CROWD:
-        if fit == len(parts) - 1 and min(parts) < SLOW:
+        if fit == len(parts) - 1 and min(parts.values()) < SLOW:
             return "console"
-        if fit <= len(parts) / 2:
+        if fit <= len(parts) / 2 or crowded(parts, nets or {}):
             return "shared"
     return "fine"
 
@@ -417,6 +494,7 @@ class Network:
 
     def __init__(self, state_dir: Path) -> None:
         self.line = 0  # bytes a second the server's own connection can send; 0: nobody said
+        self.names = Names()
         self.total = Span()  # since the start, for /metrics
         self.sources: dict[str, Span] = {}  # likewise, by source
         self._lock = threading.Lock()
@@ -649,16 +727,29 @@ class Network:
     def _judge(self, minute: Minute) -> None:
         whole = minute.spans[ALL]
         consoles = {key: span for (kind, key), span in minute.spans.items() if kind == "console"}
-        minute.state = judge(whole, consoles, self._usual, self.line)
+        nets = self._nets(minute)
+        minute.state = judge(whole, consoles, self._usual, self.line, nets)
         whole.states = {minute.state: 1}
-        if minute.state in TIGHT:  # what they get now says nothing of what they can take
+        slow: set[str] = set()
+        if minute.state == "shared":
+            parts = fits(consoles, self._usual)
+            slow = crowded(parts, nets)
+            if len(slow) == 1 and any(nets.get(key) not in slow for key in parts):
+                (minute.where,) = slow
+        if minute.state in TIGHT and not minute.where:  # what they get now says nothing of what they can take
             return
         now = minute.at + MINUTE
         for key, span in consoles.items():
-            if spoke(span) and span.share("send") >= HALF:
+            if spoke(span) and span.share("send") >= HALF and nets.get(key, "") not in slow:
                 with self._lock:
                     self._usual[key] = learn(self._usual.get(key), span.pace, now)
                     self._learned.add(key)
+
+    def _nets(self, minute: Minute) -> dict[str, str]:
+        """machine -> its network in that minute, by its name if it has one."""
+        return {
+            machine: self.names.of(key) for (kind, key), who in minute.who.items() if kind == "net" for machine in who
+        }
 
     def tidy(self, now: float) -> None:
         """Adds the hours and the days that are over up, and drops what is too old."""
@@ -729,9 +820,7 @@ class Network:
                         consoles.setdefault(key, Span()).add(span)
                     elif kind == "source":
                         shops[key] = shops.get(key, 0.0) + span.shop
-                    else:
-                        for machine in minute.who.get((kind, key), ()):
-                            nets[machine] = key
+                nets |= self._nets(minute)
             began, cpu = self._minute.began, self._minute.cpu
             whole.seconds += time.monotonic() - began
             whole.cpu += time.process_time() - cpu
@@ -749,8 +838,10 @@ class Network:
             Taking(key, nets.get(key, ""), s.sent, s.pace, usual[key].rate if key in usual else None)
             for key, s in consoles.items()
         ]
-        worst = max(shops, key=lambda k: shops[k], default="") if state == "shop" else ""
-        return Now(state, since, whole, self.line, sending, sorted(rows, key=lambda c: -c.rate), worst)
+        worst = max(shops, key=lambda k: shops[k], default="") if state in ("shop", "cold") else ""
+        places = Counter(minute.where for minute in over if minute.state == state == "shared")
+        where = places.most_common(1)[0][0] if places else ""
+        return Now(state, since, whole, self.line, sending, sorted(rows, key=lambda c: -c.rate), worst, where)
 
     def downloading(self) -> int:
         """How many machines a file is being sent to."""
@@ -800,14 +891,19 @@ class Network:
             )
         }
 
-    def by_key(self, kind: str, step: int, since: float) -> dict[str, Span]:
-        """What each key of a kind did since then, the time not added up yet included."""
+    def by_key(self, kind: str, step: int, since: float, named: Callable[[str], str] = str) -> dict[str, Span]:
+        """What each key of a kind did since then, the time not added up yet included. Keys that `named` calls the same
+        are one: what was there at once is then that of both."""
         sums: dict[str, Span] = {}
         for below in (s for s in (DAY, HOUR, MINUTE) if s <= step):
-            last = int(since)
+            last, together = int(since), Counter[tuple[int, str]]()
             for (at, key), span in self.past(below, since, kind).items():
-                sums.setdefault(key, Span()).add(span)
+                name = named(key)
+                together[at, name] += span.consoles
+                sums.setdefault(name, Span()).add(span)
                 last = max(last, at + below)
+            for (_, name), count in together.items():
+                sums[name].consoles = max(sums[name].consoles, count)
             since = last
         return sums
 
