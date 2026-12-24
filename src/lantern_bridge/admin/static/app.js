@@ -595,24 +595,44 @@
     });
   }
 
-  // -- the library's list: tick titles, then hash them again or export them -----------------------------------
-  const bulk = document.querySelector("[data-bulk]");
-  if (bulk) {
+  // -- a list whose rows can be ticked: the bar says how many, and does something to them (`_list.html`, `group`) --------
+  // The bar is looked for each time: a search changes the list in place, and the bar with it.
+  {
+    const bar = () => document.querySelector("[data-bulk]");
     const picks = () => [...document.querySelectorAll("input[data-pick]")];
-    const all = document.querySelector("[data-pick-all]");
-    const sync = () => {
+    const sync = (every = false) => {
+      const [bulk, all] = [bar(), document.querySelector("[data-pick-all]")];
+      if (!bulk) return;
       const ids = picks().filter((b) => b.checked).map((b) => b.value);
+      const [fields, more, take] = [bulk.elements, bulk.querySelector("[data-everything]"), bulk.querySelector("[data-export]")];
+      const total = Number(bulk.dataset.total || 0);
+      every = every && total > ids.length; // the rows of the other pages too: the server finds them again
       bulk.hidden = ids.length === 0;
-      bulk.querySelector("[data-n]").textContent = String(ids.length);
-      bulk.querySelector("input[name=ids]").value = ids.join(",");
-      bulk.querySelector("[data-export]").href = "/admin/library/export?format=csv&ids=" + encodeURIComponent(ids.join(","));
+      const n = new Intl.NumberFormat(document.documentElement.lang).format(every ? total : ids.length);
+      bulk.querySelector("[data-n]").textContent = n;
+      fields.ids.value = ids.join(",");
+      if (fields.all) fields.all.value = every ? "1" : "";
+      if (more) more.hidden = every || ids.length >= total;
+      if (take) take.href = "/admin/library/export?format=csv&ids=" + encodeURIComponent(ids.join(","));
+      for (const button of bulk.querySelectorAll("[data-asks]")) button.dataset.confirm = button.dataset.asks.replace("{n}", n);
       if (all) { all.checked = ids.length > 0 && ids.length === picks().length; all.indeterminate = ids.length > 0 && !all.checked; }
     };
+    const tick = (yes) => { for (const b of picks()) b.checked = yes; };
     document.addEventListener("change", (e) => {
-      if (e.target === all) for (const b of picks()) b.checked = all.checked;
-      if (e.target === all || (e.target.matches && e.target.matches("input[data-pick]"))) sync();
+      if (!e.target.matches || !e.target.matches("input[data-pick], [data-pick-all]")) return;
+      if (e.target.matches("[data-pick-all]")) tick(e.target.checked);
+      sync();
     });
-    bulk.querySelector("[data-clear]").addEventListener("click", () => { for (const b of picks()) b.checked = false; sync(); });
+    document.addEventListener("click", (e) => {
+      const button = e.target.closest && e.target.closest("[data-bulk] :is([data-everything], [data-clear])");
+      if (!button) return;
+      const every = button.hasAttribute("data-everything");
+      tick(every);
+      sync(every);
+      const next = every ? bar().querySelector("button:not([hidden])") : picks()[0]; // the button pressed is gone
+      if (next) next.focus({ preventScroll: true });
+    });
+    sync(); // a page the browser gives back keeps its ticks
   }
 
   // -- the language menu closes on a click elsewhere and on Escape ---------------------------------------------

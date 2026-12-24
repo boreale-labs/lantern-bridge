@@ -39,5 +39,12 @@ def test_the_budget_passes_what_was_measured_and_names_what_is_out(bench: Any) -
     assert "100/15 mb_s: 100 < 160" in bench.outside(measured, budget)
 
 
+def test_the_budget_names_the_page_that_is_too_slow(bench: Any) -> None:
+    budget = json.loads((TOOLS / "fleet-budget.json").read_text(encoding="utf-8"))
+    tiers = {tier: {**budget["measured"][tier], "errors": 0} for tier in budget["tiers"]}
+    pages = {"/devices": {"ms": 160.0, "console_waits_ms": 30.0}, "/": {"ms": 4259.0, "console_waits_ms": 1500.0}}
+    assert bench.outside(tiers, budget, pages) == ["page / ms: 4259 > 2000", "page / console_waits_ms: 1500 > 1000"]
+
+
 def test_the_signatures_are_checked_by_compiled_code() -> None:
     assert backend() == "cryptography"

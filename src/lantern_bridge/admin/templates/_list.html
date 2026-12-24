@@ -15,5 +15,17 @@
 {% macro pager(list) %}<div class="listfoot"><p class="dim small" role="status">{% if list.pages > 1 %}{{ _("{first} to {last} of {total}", first=list.first | number, last=list.last | number, total=list.total | number) }}{% elif list.q or (list.narrowed and not list.usual) %}{{ _("{n} of {total}", n=list.total | number, total=list.every | number) }}{% endif %}</p>
 {{ steps(list.page, list.pages, list.href(page=list.page - 1), list.href(page=list.page + 1)) }}</div>{% endmacro %}
 {% macro steps(page, pages, before, after) %}{% if pages > 1 %}<nav class="steps-nav" aria-label="{{ _('Pages of the list') }}">{% if page > 1 %}<a class="button ghost small" rel="prev" href="{{ before }}">{{ _("Previous") }}</a>{% endif %}<span class="dim small">{{ page }} / {{ pages }}</span>{% if page < pages %}<a class="button ghost small" rel="next" href="{{ after }}">{{ _("Next") }}</a>{% endif %}</nav>{% endif %}{% endmacro %}
+{# Rows to tick, and what is done to those ticked (`data-bulk`, app.js): `tick_all` is the first header, `tick` the first
+   cell of a row, `group` the bar, whose buttons (`do`) are the caller's; a question with `{n}` in its `data-asks` says how
+   many. Within `results`, so that a search takes the ticks with the rows; `all` stands for every row the search finds. #}
+{% macro tick_all() %}<th scope="col" class="tick"><input type="checkbox" name="pickall" data-pick-all aria-label="{{ _('Select all on this page') }}"></th>{% endmacro %}
+{% macro tick(value, name) %}<td class="tick"><input type="checkbox" name="pick" data-pick value="{{ value }}" aria-label="{{ _('Select {name}', name=name) }}"></td>{% endmacro %}
+{% macro group(list, mark) %}<form method="post" action="{{ list.path }}/group" class="bulkbar" data-bulk data-total="{{ list.total }}" hidden>
+  <input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="ids" value=""><input type="hidden" name="all" value=""><input type="hidden" name="mark" value="{{ mark }}"><input type="hidden" name="q" value="{{ list.q }}"><input type="hidden" name="kind" value="{{ list.kind }}"><input type="hidden" name="next" value="{{ list.query() }}">
+  <span><b data-n>0</b> {{ _("selected") }}</span>
+  {% if list.total > 1 %}<button type="button" class="link" data-everything>{{ _("Select all {count}", count=list.total | number) }}</button>{% endif %}
+  {{ caller() }}
+  <button type="button" class="link" data-clear>{{ _("Clear the selection") }}</button>
+</form>{% endmacro %}
 {# Nothing answers the search or the kind: the list itself is not empty. #}
 {% macro nothing(list) %}<div class="empty card" role="status"><p>{{ _("Nothing matches “{text}”.", text=list.q) if list.q else _("Nothing of this kind.") }}</p><p><a class="button ghost small" href="{{ list.href(q='', kind='') }}">{{ _("Show everything") }}</a>{% if list.q and list.kind %} <a class="button ghost small" href="{{ list.href(kind='') }}">{{ _("Search without the filter") }}</a>{% endif %}</p></div>{% endmacro %}

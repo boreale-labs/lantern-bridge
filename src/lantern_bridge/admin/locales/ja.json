@@ -2548,5 +2548,13 @@
  "At /status, it says which services work and since when, without any address, file, version or name. The operators always see it here, with the details.": "/status で、どのサービスがいつから動作しているかを表示します。アドレス、ファイル、バージョン、名前は表示しません。オペレーターはいつでもここで詳細と合わせて確認できます。",
  "The homebrew repositories cannot be read": "homebrew のリポジトリを読み取れません",
  "The last alert did not leave": "前回のアラートを送信できませんでした",
- "A file of the bridge cannot be used: what it holds is off": "ブリッジのファイルを使えません。その中の機能は無効になっています"
+ "A file of the bridge cannot be used: what it holds is off": "ブリッジのファイルを使えません。その中の機能は無効になっています",
+ "Select all {count}": "すべて選択（{count}）",
+ "Suspend the selected consoles ({count})? They can do nothing until you lift the suspension.": "選択したコンソール（{count}）を一時停止しますか？ 解除するまで何もできません。",
+ "Revoke the selected consoles ({count})? They have to pair again.": "選択したコンソール（{count}）を取り消しますか？再度ペアリングが必要になります。",
+ "Freeze the selected accounts ({count})? Their devices can do nothing until you thaw them.": "選択したアカウント（{count}）を凍結しますか？ 解凍するまで、そのデバイスは何もできません。",
+ "The selected consoles were changed.": "選択したコンソールを変更しました。",
+ "The selected consoles were revoked.": "選択したコンソールを取り消しました。",
+ "The selected accounts were changed.": "選択したアカウントを変更しました。",
+ "The list has changed since: nothing was done. Look at it again, then choose.": "一覧が変わったため、何も行いませんでした。もう一度確認してから選択してください。"
 }

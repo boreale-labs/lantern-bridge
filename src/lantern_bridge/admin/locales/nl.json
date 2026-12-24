@@ -2548,5 +2548,13 @@
  "At /status, it says which services work and since when, without any address, file, version or name. The operators always see it here, with the details.": "Op /status staat welke diensten werken en sinds wanneer, zonder adres, bestand, versie of naam. De operators zien de pagina altijd hier, met de details.",
  "The homebrew repositories cannot be read": "De homebrew-repository's kunnen niet worden gelezen",
  "The last alert did not leave": "De laatste melding is niet verstuurd",
- "A file of the bridge cannot be used: what it holds is off": "Een bestand van de bridge is onbruikbaar: wat erin staat, is uit"
+ "A file of the bridge cannot be used: what it holds is off": "Een bestand van de bridge is onbruikbaar: wat erin staat, is uit",
+ "Select all {count}": "Alles selecteren ({count})",
+ "Suspend the selected consoles ({count})? They can do nothing until you lift the suspension.": "De geselecteerde consoles schorsen ({count})? Ze kunnen niets doen tot u de schorsing opheft.",
+ "Revoke the selected consoles ({count})? They have to pair again.": "De geselecteerde consoles intrekken ({count})? Ze moeten opnieuw koppelen.",
+ "Freeze the selected accounts ({count})? Their devices can do nothing until you thaw them.": "De geselecteerde accounts bevriezen ({count})? Hun apparaten kunnen niets doen tot u ze ontdooit.",
+ "The selected consoles were changed.": "De geselecteerde consoles zijn gewijzigd.",
+ "The selected consoles were revoked.": "De geselecteerde consoles zijn ingetrokken.",
+ "The selected accounts were changed.": "De geselecteerde accounts zijn gewijzigd.",
+ "The list has changed since: nothing was done. Look at it again, then choose.": "De lijst is intussen gewijzigd: er is niets gedaan. Bekijk haar opnieuw en kies dan."
 }

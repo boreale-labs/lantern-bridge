@@ -18,5 +18,10 @@
     "100/15": { "errors": 0, "wait_p95_ms": 500, "memory_mib": 400 },
     "2000/150": { "errors": 0, "wait_p95_ms": 4500, "memory_mib": 1000 }
   },
-  "keeps": [{ "tier": "2000/150", "of": "100/15", "part": 0.6 }]
+  "keeps": [{ "tier": "2000/150", "of": "100/15", "part": 0.6 }],
+  "pages": {
+    "consoles": 2000,
+    "measured": { "slowest_ms": 573, "longest_console_wait_ms": 180 },
+    "at_most": { "ms": 2000, "console_waits_ms": 1000 }
+  }
 }

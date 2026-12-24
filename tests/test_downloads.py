@@ -97,6 +97,20 @@ def test_a_console_with_an_app_that_did_not_agree_never_did_not_download(diary: 
     assert _did(taken, 3) is True and _did(taken, 1) is None
 
 
+def test_many_consoles_are_read_at_once_as_one_by_one(diary: Diary) -> None:
+    _line(diary, 5, (OLD, 4.9))
+    _line(diary, 2, device="d_2", what="0100ABCD00010000")
+    devices = [SimpleNamespace(id=name, created=_text(90)) for name in ("d_1", "d_2")]
+    accounts: Any = SimpleNamespace(devices=lambda: devices)
+    reader = Downloads(diary, accounts)
+    consoles = [[_entry("d_1")], [_entry("d_2")], [_entry("d_1", "statistics")], [_entry("d_1"), _entry("d_2")]]
+    together = reader.of_each(consoles)
+    assert together == [reader.of(entries) for entries in consoles]
+    assert together[2] is None and [titles([one]) for one in together[:2]] == [{GAME}, {"0100ABCD00010000"}]
+    diary.born = lambda _: None  # the account is gone: nothing is said of it
+    assert reader.of_each(consoles[:1]) == [Taken((), None)]
+
+
 # -- when ------------------------------------------------------------------------------------
 
 

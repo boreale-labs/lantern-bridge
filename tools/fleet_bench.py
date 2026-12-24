@@ -373,9 +373,12 @@ def measure_pages(consoles: int) -> dict[str, dict[str, float]]:
     return figures
 
 
-def outside(tiers: dict[str, dict[str, Any]], budget: dict[str, Any]) -> list[str]:
+def outside(
+    tiers: dict[str, dict[str, Any]], budget: dict[str, Any], pages: dict[str, dict[str, float]] | None = None
+) -> list[str]:
     """What is out of the budget, in words; empty when all is well. `at_least` and `at_most` hold limits by tier;
-    `keeps` is the part of one tier's speed that another must still have, whatever the machine."""
+    `keeps` is the part of one tier's speed that another must still have, whatever the machine; `pages`, the limits of
+    each administration page."""
     found = []
     for tier, limits in budget["at_least"].items():
         found += [
@@ -393,6 +396,12 @@ def outside(tiers: dict[str, dict[str, Any]], budget: dict[str, Any]) -> list[st
         part = tiers[one["tier"]]["mb_s"] / max(tiers[one["of"]]["mb_s"], 0.001)
         if part < one["part"]:
             found.append(f"{one['tier']} sends {part:.0%} of what {one['of']} does, less than {one['part']:.0%}")
+    for path, figures in (pages or {}).items():
+        found += [
+            f"page {path} {name}: {figures[name]:.0f} > {limit}"
+            for name, limit in budget["pages"]["at_most"].items()
+            if figures[name] > limit
+        ]
     return found
 
 
@@ -409,7 +418,9 @@ def main() -> int:
     parser.add_argument("--shop-line", type=float, default=0, metavar="GBITS", help="that shop's line, in Gb/s")
     parser.add_argument("--pages", type=int, metavar="CONSOLES", help="time the administration pages too")
     parser.add_argument("--json", type=Path, help="write the figures to this file")
-    parser.add_argument("--budget", type=Path, help="run the tiers of this file and fail when one is out of its limits")
+    parser.add_argument(
+        "--budget", type=Path, help="run the tiers and the pages of this file and fail when one is out of its limits"
+    )
     args = parser.parse_args()
     budget = json.loads(args.budget.read_text(encoding="utf-8")) if args.budget else None
     speed = CONSOLES[args.console] if args.console in CONSOLES else float(args.console)
@@ -427,11 +438,13 @@ def main() -> int:
                 flush=True,
             )
     figures: dict[str, Any] = {"tiers": tiers}
-    if args.pages:
-        figures["pages"] = {"consoles": args.pages, "of": measure_pages(args.pages)}
+    pages = None
+    if consoles := args.pages or (budget["pages"]["consoles"] if budget else 0):
+        pages = measure_pages(consoles)
+        figures["pages"] = {"consoles": consoles, "of": pages}
     if args.json:
         args.json.write_text(json.dumps(figures, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    wrong = outside(tiers, budget) if budget else []
+    wrong = outside(tiers, budget, pages) if budget else []
     for line in wrong:
         print(f"OUT OF BUDGET {line}")
     return 1 if wrong else 0

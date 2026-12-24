@@ -16,6 +16,7 @@ from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 
 from lantern._generated.models import App, AppIncludes, Image, MinSystem, Players, Rating, Title
+from lantern.server.events import LibraryChange
 from lantern.server.file_index import Row, SqliteIndex
 from lantern.server.files import FileRef
 from lantern.server.library import MemoryLibrary
@@ -101,6 +102,18 @@ class Projection:
         self._swept = False  # what an earlier run left there is gone
         self.atlas_images: AtlasImages | None = None  # the covers and artworks Atlas names, when the setting is on
         self._atlas_pictures: dict[tuple[str, str], Image] = {}  # (kind, IGDB id) -> the image as the library serves it
+
+        self.shelf: tuple[tuple[object, ...], object] | None = None  # what telemetry.py keeps of it, and its mark
+        self._change: object = object()  # another one after each change of the library
+        library.subscribe(self._changed)
+
+    def _changed(self, _: LibraryChange) -> None:
+        self._change = object()
+
+    def mark(self) -> tuple[object, ...]:
+        """Of the versions and the names the library and Atlas give now: the same objects until one of them changes."""
+        sides = self.atlas.sides.values() if self.atlas is not None else ()
+        return (self._change, *(side.data for side in sides))
 
     def served(self) -> tuple[int, int]:
         """How many apps and how many titles the library offers now."""

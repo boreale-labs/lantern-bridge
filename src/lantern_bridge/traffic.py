@@ -221,6 +221,13 @@ class Traffic:
             seen = self.clients.get(key)
         return seen is not None and seen.last > time.time() - ONLINE
 
+    def here(self) -> set[str]:
+        """The ids of every paired device that is here now, as `online` says for one."""
+        since = time.time() - ONLINE
+        with self._lock:
+            keys = {t.key for t in self.active.values()} | {k for k, c in self.clients.items() if c.last > since}
+        return {key.removeprefix("device:") for key in keys if key.startswith("device:")}
+
     @staticmethod
     def simple(path: str, authorization: str | None) -> bool:
         """Whether a request is noise: the discovery document (the container's health check asks for it every

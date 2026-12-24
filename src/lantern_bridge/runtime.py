@@ -973,12 +973,10 @@ class Runtime:
 
     def forget_file(self, source: str, path: str) -> None:
         """A file of a folder was deleted from the pages: the index drops that row now, not at the next pass."""
-        rows = [r for r in self.index.rows(source) if r.path != path]
-        entries = []
-        for row in rows:
-            identity = identify_row(self.roots.get(source), row.path, row.size, row.mtime_ns, shop=source)
-            entries.append(Entry(row.path, row.size, row.mtime_ns, identity.priority if identity else 0))
-        self.index.sync(source, entries)
+        # the priority only counts for a new row, and none of these is
+        self.index.sync(
+            source, [Entry(r.path, r.size, r.mtime_ns, 0) for r in self.index.rows(source) if r.path != path]
+        )
         self.browser.forget()
         self.wake()
 

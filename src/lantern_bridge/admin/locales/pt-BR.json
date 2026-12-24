@@ -1092,5 +1092,10 @@
  "Who sees the status page": "Quem vê a página de status",
  "Your apps can keep their backups here.": "Os seus apps podem guardar os backups aqui.",
  "A file of the bridge cannot be used: what it holds is off": "Um arquivo da ponte não pode ser usado: o que ele contém está desativado",
- "At /status, it says which services work and since when, without any address, file, version or name. The operators always see it here, with the details.": "Em /status, ela diz quais serviços funcionam e desde quando, sem endereço, arquivo, versão nem nome. Os operadores sempre a veem aqui, com os detalhes."
+ "At /status, it says which services work and since when, without any address, file, version or name. The operators always see it here, with the details.": "Em /status, ela diz quais serviços funcionam e desde quando, sem endereço, arquivo, versão nem nome. Os operadores sempre a veem aqui, com os detalhes.",
+ "Suspend the selected consoles ({count})? They can do nothing until you lift the suspension.": "Suspender os consoles selecionados ({count})? Eles não poderão fazer nada até você retirar a suspensão.",
+ "Revoke the selected consoles ({count})? They have to pair again.": "Revogar os consoles selecionados ({count})? Eles precisarão parear de novo.",
+ "The selected consoles were changed.": "Consoles selecionados alterados.",
+ "The selected consoles were revoked.": "Consoles selecionados revogados.",
+ "The list has changed since: nothing was done. Look at it again, then choose.": "A lista mudou nesse meio-tempo: nada foi feito. Veja-a de novo e depois escolha."
 }

@@ -29,6 +29,7 @@ import threading
 import time
 import unicodedata
 from collections.abc import AsyncIterator, Callable, Iterable, Iterator, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
@@ -69,6 +70,7 @@ from lantern_bridge import (
     health,
     notice_pages,
     outbox,
+    people,
     play_time,
     qr,
     rankings,
@@ -250,6 +252,9 @@ _DONE = {
     "account_deleted": "Account deleted.",
     "invitation_revoked": "Invitation revoked: its code no longer works.",
     "device_changed": "Device changed.",
+    "devices_changed": "The selected consoles were changed.",
+    "devices_revoked": "The selected consoles were revoked.",
+    "accounts_changed": "The selected accounts were changed.",
     "done": "Done.",
     "paired": "Approved: the device connects by itself in a few seconds.",
     "refused": "Refused: the device was told.",
@@ -301,6 +306,10 @@ def _in_family(kinds: frozenset[str], event: Event) -> bool:
 _FAMILIES = {key: (label, frozenset(kinds)) for key, label, kinds in words.FAMILIES}
 
 
+#: Makes the pages that read every console (`apart`).
+_PAGES = ThreadPoolExecutor(1, thread_name_prefix="pages")
+
+
 def _attachment(extension: str) -> dict[str, str]:
     return {"Content-Disposition": f'attachment; filename="lantern-bridge-journal.{extension}"'}
 
@@ -322,6 +331,8 @@ def _csv_safe(value: str) -> str:
 #: What the live stream may follow: the pages' fragments and the state. Each is asked again as the same session.
 #: Live streams one session may keep open at once (a page opens one per block it follows).
 _STREAMS_PER_SESSION = 8
+#: What a list says when what was ticked "all of them" is not the same any more.
+_MOVED = "The list has changed since: nothing was done. Look at it again, then choose."
 _BULK = 200  # titles one bulk action or one selection export takes
 _BUSY, _IDLE, _SETTLE, _BEAT = (
     1.0,
@@ -377,6 +388,12 @@ async def _ask(request: Request, target: str) -> str | None:
 
     await request.app(scope, receive, send)
     return answer["body"].decode("utf-8", "replace") if answer["status"] == 200 else None
+
+
+async def apart[T](make: Callable[[], T]) -> T:
+    """Makes what takes longer the more consoles there are, out of the loop that serves these consoles. One at a time:
+    several at once would not be ready sooner, and would leave the consoles less of the processor."""
+    return await asyncio.get_running_loop().run_in_executor(_PAGES, make)
 
 
 def is_local(host: str | None) -> bool:
@@ -1640,6 +1657,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
         session, _, refused = await authed(request)
         if refused is not None:
             return refused
+        return await apart(partial(overview_page, request, session))
+
+    def overview_page(request: Request, session: Session | None) -> Response:
         role = session.role if session is not None else None
         state, now = admin.state(), datetime.now(UTC)
         shown: dict[str, Any] = {}
@@ -1668,8 +1688,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             taken: list[home.Pick] = []
             sharing = 0
             if records is not None and may(role, "GET", "/admin/statistics/games"):
-                shelf = telemetry.Shelf(admin.runtime.projection)
-                units = fleet.units(records, "statistics", now, None, shared_downloads())
+                shelf = telemetry.Shelf.of(admin.runtime.projection)
+                units = fleet.units(records, "statistics", now, shelf, shared_downloads())
                 taken, sharing = home.most_taken(units, shelf, now)
             came = home.lately(admin.runtime, now)
             shown |= {"taken": taken, "sharing": sharing, "came": came, "sources": admin.config.sources}
@@ -2058,15 +2078,15 @@ def mount(app: FastAPI, admin: Admin) -> None:
         ids = [i.strip().upper() for i in fields.get("ids", "").split(",") if i.strip()][:_BULK]
         files = {(f.source, f.path) for i in ids if i in catalog.titles for f in catalog.titles[i].files}
         actions.rehash_files(admin.runtime, files, ids[0] if len(ids) == 1 else "", actor=session.name)
+        return back_to_list(fields, "/admin/library", "queued" if files else "")
+
+    def back_to_list(fields: dict[str, str], path: str, done: str) -> Response:
+        """The list a gesture came from, with its search and its page (`next`), and what was done."""
         back = fields.get("next", "")
-        stay = back.startswith("/admin/library?") and "//" not in back and "\\" not in back and "\n" not in back
-        target = (back if stay else "/admin/library").partition("?")
-        query = "&".join(p for p in target[2].split("&") if p and not p.startswith("m="))
-        return RedirectResponse(
-            f"{target[0]}?{query + '&' if query else ''}m=queued" if files else target[0],
-            status_code=303,
-            headers=_HEADERS,
-        )
+        stay = back.startswith(f"{path}?") and "//" not in back and "\\" not in back and "\n" not in back
+        said = [p for p in (back if stay else "").partition("?")[2].split("&") if p and not p.startswith("m=")]
+        query = "&".join([*said, f"m={done}"] if done else said)
+        return RedirectResponse(f"{path}?{query}" if query else path, status_code=303, headers=_HEADERS)
 
     def convert_hints(title: TitleInfo, lang: str) -> dict[str, dict[str, Any]]:
         """For each file that can be converted, what the result should weigh for each level and mode (or for the
@@ -2598,8 +2618,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
         session, _, refused = await authed(request)
         if refused is not None:
             return refused
-        accounts, t = admin.lantern.accounts, admin.tr(request)
-        online = admin.runtime.traffic.online
+        return await apart(partial(devices_page, request, session))
+
+    def devices_listed(
+        request: Request, asked: Mapping[str, str]
+    ) -> tuple[Listing[Device], set[str], dict[str, telemetry.Sheet]]:
+        """The consoles this search and this filter find, those that are here now, and what each says of itself."""
+        accounts, t, here = admin.lantern.accounts, admin.tr(request), admin.runtime.traffic.here()
         sheets = {e.device_id: s for s in told() for e in s.entries}
 
         def late(device: Device) -> int | None:
@@ -2610,7 +2635,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
         listed: Listing[Device] = arrange(
             accounts.devices() if accounts else [],
-            request.query_params,
+            asked,
             "/admin/devices",
             {
                 "name": Column(t("Console"), lambda d: d.device),
@@ -2623,23 +2648,71 @@ def mount(app: FastAPI, admin: Admin) -> None:
             default="account",
             text=lambda d: f"{d.device} {d.user}",
             kinds=[
-                ("online", t("Online"), lambda d: online(d.id)),
+                ("online", t("Online"), lambda d: d.id in here),
                 ("late", t("Outdated games"), lambda d: bool(late(d))),
                 ("used", t("Used this week"), lambda d: used_since(d, 7)),
                 ("quiet", t("Not used for 30 days"), lambda d: not used_since(d, 30)),
                 ("suspended", t("Suspended"), lambda d: d.suspended),
             ],
         )
+        return listed, here, sheets
+
+    def devices_page(
+        request: Request, session: Session | None, status: int = 200, error: str | None = None
+    ) -> Response:
+        listed, here, sheets = devices_listed(request, request.query_params)
+        done = _DONE.get(request.query_params.get("m", ""))
         return admin.page(
             request,
             "devices.html",
             session,
+            status=status,
             active="devices",
             list=listed,
+            every=rows_mark(d.id for d in listed.found),
             used=last_used,
-            online=online,
+            online=here,
             sheets=sheets,
+            message=admin.tr(request)(done) if done else None,
+            error=error,
         )
+
+    def rows_mark(ids: Iterable[str]) -> str:
+        """What tells one set of rows from another: "all of them" is only done to those the page counted."""
+        return hashlib.sha256("\n".join(sorted(ids)).encode()).hexdigest()[:32]
+
+    def ticked(fields: dict[str, str], found: Callable[[], Iterable[str]]) -> list[str] | None:
+        """The rows a gesture is for: those ticked (`ids`), or every one the search finds (`all`); None when these are
+        not those the page showed any more."""
+        if not fields.get("all"):
+            return [i.strip() for i in fields.get("ids", "").split(",") if i.strip()][:_BULK]
+        every = list(found())
+        return every if secrets.compare_digest(rows_mark(every).encode(), fields.get("mark", "").encode()) else None
+
+    @router.post("/devices/group")
+    async def devices_group(request: Request) -> Response:
+        """Suspends, resumes or revokes the consoles ticked on the list, or all those it finds."""
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        gesture = fields.get("do", "")
+        if gesture not in ("suspend", "resume", "revoke"):
+            return Response("Choose suspend, resume or revoke.", 400, headers=_HEADERS)
+
+        def act() -> Response:
+            ids = ticked(fields, lambda: (d.id for d in devices_listed(request, fields)[0].found))
+            if ids is None:
+                return devices_page(request, session, 409, admin.tr(request)(_MOVED))
+            if gesture == "revoke":
+                done = people.revoke_devices(admin.lantern, admin.runtime, ids, actor=session.name)
+            else:
+                done = people.suspend_devices(
+                    admin.lantern, admin.runtime, ids, gesture == "suspend", actor=session.name
+                )
+            said = "devices_revoked" if gesture == "revoke" else "devices_changed"
+            return back_to_list(fields, "/admin/devices", said if done else "")
+
+        return await asyncio.to_thread(act)  # not `apart`: a thousand of them must not hold every page back
 
     def kept_for(user: str, device_id: str | None = None) -> list[AppBackup]:
         """What the apps of an account, or of one device, keep: which app, when and how large, all there is to know."""
@@ -2715,7 +2788,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
     ) -> Response:
         """The page of a console, or the one its access is changed on (`device_access.html`)."""
         accounts = admin.lantern.accounts
-        found = next((d for d in accounts.devices() if d.id == device_id), None) if accounts is not None else None
+        found = people.device(accounts, device_id)
         if accounts is None or found is None:
             return Response("No such device.", 404, headers=_HEADERS)
         owner = accounts.user(found.user)
@@ -2764,7 +2837,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         session, _, refused = await authed(request)
         if refused is not None or session is None:
             return refused or redirect("/login", request)
-        return device_view(request, session, device_id)
+        return await apart(partial(device_view, request, session, device_id))
 
     @router.get("/devices/{device_id}/access")
     async def device_access(device_id: str, request: Request) -> Response:
@@ -2774,8 +2847,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         return device_view(request, session, device_id, "device_access.html")
 
     def device_known(device_id: str) -> Any:
-        accounts = admin.lantern.accounts
-        return next((d for d in accounts.devices() if d.id == device_id), None) if accounts is not None else None
+        return people.device(admin.lantern.accounts, device_id)
 
     @router.post("/devices/{device_id}/rename")
     async def device_rename(device_id: str, request: Request) -> Response:
@@ -2832,9 +2904,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         state = fields.get("state", "")
         if state not in ("suspended", "active"):
             return Response("Choose suspended or active.", 400, headers=_HEADERS)
-        admin.lantern.accounts.update_device(device_id, suspended=state == "suspended")  # type: ignore[union-attr]
-        log.info("device %s is now %s", _log_safe(device_id), _log_safe(state))
-        admin.runtime.history.event("device_changed", found.user, f"{found.device[:48]}: {state}", actor=session.name)
+        people.suspend_devices(admin.lantern, admin.runtime, [device_id], state == "suspended", actor=session.name)
         return redirect(f"/devices/{device_id}?m=device_changed", request)
 
     @router.post("/devices/{device_id}/revoke")
@@ -2842,12 +2912,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         session, _, refused = await authed(request)
         if refused is not None or session is None:
             return refused or redirect("/login", request)
-        known = device_known(device_id)
-        if admin.lantern.accounts is not None and admin.lantern.revoke_device(device_id):
-            log.info("device %s revoked", _log_safe(device_id))
-            admin.runtime.history.event(
-                "revoked", known.user if known else "", known.device[:64] if known else "", actor=session.name
-            )
+        people.revoke_devices(admin.lantern, admin.runtime, [device_id], actor=session.name)
         return redirect("/devices", request)
 
     @router.get("/logs")
@@ -3912,12 +3977,11 @@ def mount(app: FastAPI, admin: Admin) -> None:
     def shown_login(login: Login) -> dict[str, Any]:
         return {"user": login.user, "password_env": login.password_env, "set": login.password_env in os.environ}
 
-    def accounts_page(
-        request: Request, session: Session | None, status: int = 200, error: str | None = None
-    ) -> Response:
+    def accounts_listed(
+        request: Request, asked: Mapping[str, str], aero: AerofoilSource | None
+    ) -> Listing[dict[str, Any]]:
         t = admin.tr(request)
         accounts = admin.lantern.accounts
-        aero = shop_logins(session)
         logins = {x.account: x for x in aero.logins} if aero else {}
         rows: list[dict[str, Any]] = []
         every = accounts.users() if accounts is not None else []
@@ -3939,9 +4003,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
                     "login": shown_login(login) if login else None,
                 }
             )
-        listed: Listing[dict[str, Any]] = arrange(
+        return arrange(
             rows,
-            request.query_params,
+            asked,
             "/admin/accounts",
             {
                 "name": Column(t("Account"), lambda a: a["name"]),
@@ -3958,6 +4022,12 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 ("frozen", t("Frozen"), lambda a: a["state"] != "active"),
             ],
         )
+
+    def accounts_page(
+        request: Request, session: Session | None, status: int = 200, error: str | None = None
+    ) -> Response:
+        t, aero = admin.tr(request), shop_logins(session)
+        listed = accounts_listed(request, request.query_params, aero)
         done = _DONE.get(request.query_params.get("m", ""))
         return admin.page(
             request,
@@ -3966,6 +4036,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             status=status,
             active="accounts",
             list=listed,
+            every=rows_mark(a["name"] for a in listed.found),
             aero={"id": aero.id, "user": aero.user} if aero else None,
             restart=admin.restart_needed(),
             message=t(done) if done else None,
@@ -3975,7 +4046,26 @@ def mount(app: FastAPI, admin: Admin) -> None:
     @router.get("/accounts")
     async def accounts_get(request: Request) -> Response:
         session, _, refused = await authed(request)
-        return refused if refused is not None else accounts_page(request, session)
+        return refused if refused is not None else await apart(partial(accounts_page, request, session))
+
+    @router.post("/accounts/group")
+    async def accounts_group(request: Request) -> Response:
+        """Freezes or thaws the accounts ticked on the list, or all those it finds."""
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        state = {"freeze": "frozen", "thaw": "active"}.get(fields.get("do", ""))
+        if state is None:
+            return Response("Choose freeze or thaw.", 400, headers=_HEADERS)
+
+        def act() -> Response:
+            names = ticked(fields, lambda: (a["name"] for a in accounts_listed(request, fields, None).found))
+            if names is None:
+                return accounts_page(request, session, 409, admin.tr(request)(_MOVED))
+            done = people.set_accounts_state(admin.lantern, admin.runtime, names, state, actor=session.name)
+            return back_to_list(fields, "/admin/accounts", "accounts_changed" if done else "")
+
+        return await asyncio.to_thread(act)
 
     # -- the accounts of the players -----------------------------------------------
 
@@ -4138,9 +4228,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return Response("No such account.", 404, headers=_HEADERS)
         if state not in ("active", "frozen"):
             return Response("Choose active or frozen.", 400, headers=_HEADERS)
-        accounts.update_user(account, state=state)
-        log.info("account %s is now %s", _log_safe(account), _log_safe(state))
-        admin.runtime.history.event("account_changed", account, state, actor=session.name)
+        people.set_accounts_state(admin.lantern, admin.runtime, [account], state, actor=session.name)
         return redirect(f"/accounts/{account}/access?m=account_changed", request)
 
     @router.post("/accounts/{account}/access")
@@ -4455,7 +4543,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         records, now = admin.lantern.telemetry, datetime.now(UTC)
         if records is None or not chooses():
             return admin.page(request, "messages_consoles.html", session, status=status, active="messages", on=False)
-        shelf = telemetry.Shelf(admin.runtime.projection)
+        shelf = telemetry.Shelf.of(admin.runtime.projection)
         every, held = echoes(aim)
         found = targeting.pick(records, readers(), aim, now, shelf=shelf, downloads=shared_downloads(), echoes=held)
         arrivals = Arrivals(admin.runtime.history, admin.runtime.projection)
@@ -4924,6 +5012,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
         session, _, refused = await authed(request)
         if refused is not None or session is None:
             return refused or redirect("/login", request)
+        return await apart(partial(sent_page, request, session))
+
+    def sent_page(request: Request, session: Session) -> Response:
         store, q = admin.runtime.messages, request.query_params
         said, of = said_by(store) if store is not None else ([], {})
         listed: Listing[list[StoredMessage]] = arrange(
@@ -4948,7 +5039,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         names: dict[str, str] = {}
         going = [one for one in kept.values() if one.goes_on]
         if store is not None and records is not None and (going or ours):
-            now, shelf = datetime.now(UTC), telemetry.Shelf(admin.runtime.projection)
+            now, shelf = datetime.now(UTC), telemetry.Shelf.of(admin.runtime.projection)
             consoles = fleet.units(records, targeting.USE, now, shelf, shared_downloads())
             by_key, targets = {u.key: u for u in consoles}, store.targets()
             for g in [*shown_rows, group or []]:
@@ -4987,11 +5078,14 @@ def mount(app: FastAPI, admin: Admin) -> None:
         session, _, refused = await authed(request)
         if refused is not None or session is None:
             return refused or redirect("/login", request)
+        return await apart(partial(choosing_page, request, session))
+
+    def choosing_page(request: Request, session: Session) -> Response:
         asked = request.query_params
         aim, problem = targeting.read_aim(asked, datetime.now(UTC).date()), ""
         if "field" in asked or "message" in asked:
             try:
-                shelf = telemetry.Shelf(admin.runtime.projection)
+                shelf = telemetry.Shelf.of(admin.runtime.projection)
                 newest = fleet.newest_here(shelf, Arrivals(admin.runtime.history, admin.runtime.projection))
                 row = reminders.condition(asked) or fleet.typed(asked, newest)
                 rule = fleet.with_condition(aim.rule, row, either=asked.get("join") == "or", fields=aim.fields)
@@ -5028,7 +5122,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 raise composer.ComposeError(_NOT_THE_SAME)
             waits = (one := store.outbox.get(ident)) is not None and one.waits
             if fields.get("leaves") != "later" and not waits:
-                found = admin.delivery.chosen(aim, now)
+                found = await apart(partial(admin.delivery.chosen, aim, now))
                 if fields.get("mark") != found.mark or not (found.chosen or go_on):
                     raise composer.ComposeError(_NOT_THE_SAME)
                 approved = frozenset(mark_of(ident, name) for name in found.users)
@@ -5037,7 +5131,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 admin.delivery.goes_on(aim, fields, ident)
             return redirect(dispatch(session, fields, approved), request)
         except composer.ComposeError as error:
-            return consoles_page(request, session, aim, writing=True, status=status, wrong=error, form=fields)
+            again = partial(consoles_page, request, session, aim, writing=True, status=status, wrong=error, form=fields)
+            return await apart(again)
 
     @router.post("/messages/sent/stop")
     async def messages_stop(request: Request) -> Response:
@@ -5292,6 +5387,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
         session, _, refused = await authed(request)
         if refused is not None or session is None:
             return refused or redirect("/login", request)
+        return await apart(partial(telemetry_page, request, session))
+
+    def telemetry_page(request: Request, session: Session) -> Response:
         records, plan, t = admin.lantern.telemetry, admin.config.telemetry, admin.tr(request)
         done = _DONE.get(request.query_params.get("m", ""))
         return admin.page(
@@ -5353,7 +5451,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if "field" not in asked:
             return view, "", arrivals
         try:
-            shelf = telemetry.Shelf(admin.runtime.projection)
+            shelf = telemetry.Shelf.of(admin.runtime.projection)
             rule = fleet.with_condition(view.rule, fleet.typed(asked, fleet.newest_here(shelf, arrivals)))
         except RuleError as error:
             return view, refused_filter(error), arrivals
@@ -5374,13 +5472,16 @@ def mount(app: FastAPI, admin: Admin) -> None:
         session, _, refused = await authed(request)
         if refused is not None or session is None:
             return refused or redirect("/login", request)
+        return await apart(partial(statistics_page, request, session))
+
+    def statistics_page(request: Request, session: Session) -> Response:
         now = datetime.now(UTC)
         read = statistics_view(request, "/statistics", now)
         if isinstance(read, Response):
             return read
         view, error, arrivals = read
         records = admin.lantern.telemetry if admin.config.telemetry.enabled else None
-        shelf = telemetry.Shelf(admin.runtime.projection)
+        shelf = telemetry.Shelf.of(admin.runtime.projection)
         narrow = view.rule is not None
         units = (
             fleet.units(records, "statistics", now, shelf, shared_downloads(), histories=narrow)
@@ -5421,13 +5522,16 @@ def mount(app: FastAPI, admin: Admin) -> None:
         session, _, refused = await authed(request)
         if refused is not None or session is None:
             return refused or redirect("/login", request)
+        return await apart(partial(games_page, request, session))
+
+    def games_page(request: Request, session: Session) -> Response:
         now = datetime.now(UTC)
         read = statistics_view(request, "/statistics/games", now)
         if isinstance(read, Response):
             return read
         view, error, arrivals = read
         records = admin.lantern.telemetry if admin.config.telemetry.enabled else None
-        shelf = telemetry.Shelf(admin.runtime.projection)
+        shelf = telemetry.Shelf.of(admin.runtime.projection)
         units = fleet.units(records, "statistics", now, shelf, shared_downloads()) if records is not None else []
         chosen, unknown = fleet.choose(view.rule, units, now)
         if view.rule is not None:
@@ -5467,13 +5571,16 @@ def mount(app: FastAPI, admin: Admin) -> None:
         session, _, refused = await authed(request)
         if refused is not None or session is None:
             return refused or redirect("/login", request)
+        return await apart(partial(play_page, request, session))
+
+    def play_page(request: Request, session: Session) -> Response:
         now = datetime.now(UTC)
         read = statistics_view(request, "/statistics/play", now)
         if isinstance(read, Response):
             return read
         view, error, arrivals = read
         records = admin.lantern.telemetry if admin.config.telemetry.enabled else None
-        shelf = telemetry.Shelf(admin.runtime.projection)
+        shelf = telemetry.Shelf.of(admin.runtime.projection)
         downloads = shared_downloads()
         counted, seen = (
             fleet.units(records, use, now, shelf, downloads, histories=True) if records is not None else []
@@ -5508,13 +5615,16 @@ def mount(app: FastAPI, admin: Admin) -> None:
         session, _, refused = await authed(request)
         if refused is not None or session is None:
             return refused or redirect("/login", request)
+        return await apart(partial(counted_page, request, session))
+
+    def counted_page(request: Request, session: Session) -> Response:
         now = datetime.now(UTC)
         read = statistics_view(request, "/statistics/consoles", now)
         if isinstance(read, Response):
             return read
         view, error, arrivals = read
         records = admin.lantern.telemetry if admin.config.telemetry.enabled else None
-        shelf = telemetry.Shelf(admin.runtime.projection)
+        shelf = telemetry.Shelf.of(admin.runtime.projection)
         units = fleet.units(records, "statistics", now, shelf, shared_downloads()) if records is not None else []
         weeks = play_time.span(view, now.date())
 
@@ -5534,7 +5644,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             choices=fleet.choices(view.rule, units, shelf, arrivals),
             counted=len(units),
             write_to=write_to(view, now.date()),
-            list=fleet.listing(records, view, now, shelf, played=minutes, downloads=shared_downloads())
+            list=fleet.listing(records, view, now, shelf, played=minutes, downloads=shared_downloads(), counted=units)
             if records is not None
             else None,
             minutes=minutes,
@@ -5548,7 +5658,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         plan, records = admin.config.telemetry, admin.lantern.telemetry
         on = records is not None and plan.enabled
         today = datetime.now(UTC).date()
-        shelf = telemetry.Shelf(admin.runtime.projection)
+        shelf = telemetry.Shelf.of(admin.runtime.projection)
         found = (
             rankings.board(records, admin.lantern.rankings(), today, admin.runtime.diary.whole_since())
             if records is not None and on and rankings.USE in records.settings.uses
@@ -5583,7 +5693,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         session, _, refused = await authed(request)
         if refused is not None or session is None:
             return refused or redirect("/login", request)
-        return rankings_page(request, session, done=_DONE.get(request.query_params.get("m", "")))
+        done = _DONE.get(request.query_params.get("m", ""))
+        return await apart(partial(rankings_page, request, session, done=done))
 
     @router.post("/statistics/rankings/{what}")
     async def statistics_rankings_change(what: str, request: Request) -> Response:

@@ -2583,5 +2583,13 @@
  "At /status, it says which services work and since when, without any address, file, version or name. The operators always see it here, with the details.": "По адресу /status видно, какие службы работают и с какого времени, без адресов, файлов, версий и имён. Операторы всегда видят её здесь, с подробностями.",
  "The homebrew repositories cannot be read": "Не удаётся прочитать репозитории homebrew",
  "The last alert did not leave": "Последнее оповещение не отправлено",
- "A file of the bridge cannot be used: what it holds is off": "Файл шлюза нельзя использовать: то, что в нём хранится, отключено"
+ "A file of the bridge cannot be used: what it holds is off": "Файл шлюза нельзя использовать: то, что в нём хранится, отключено",
+ "Select all {count}": "Выбрать все ({count})",
+ "Suspend the selected consoles ({count})? They can do nothing until you lift the suspension.": "Приостановить выбранные консоли ({count})? Они ничего не смогут, пока вы не снимете приостановку.",
+ "Revoke the selected consoles ({count})? They have to pair again.": "Отозвать выбранные консоли ({count})? Их придётся сопрягать заново.",
+ "Freeze the selected accounts ({count})? Their devices can do nothing until you thaw them.": "Заморозить выбранные учётные записи ({count})? Их устройства ничего не смогут, пока вы их не разморозите.",
+ "The selected consoles were changed.": "Выбранные консоли изменены.",
+ "The selected consoles were revoked.": "Выбранные консоли отозваны.",
+ "The selected accounts were changed.": "Выбранные учётные записи изменены.",
+ "The list has changed since: nothing was done. Look at it again, then choose.": "Список за это время изменился: ничего не сделано. Посмотрите его ещё раз и выберите."
 }

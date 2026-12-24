@@ -2548,5 +2548,13 @@
  "At /status, it says which services work and since when, without any address, file, version or name. The operators always see it here, with the details.": "在 /status 顯示哪些服務正常以及從何時起，不含位址、檔案、版本或名稱。操作員隨時可以在此查看，並附有詳細資訊。",
  "The homebrew repositories cannot be read": "無法讀取 homebrew 儲存庫",
  "The last alert did not leave": "上一則警示未能送出",
- "A file of the bridge cannot be used: what it holds is off": "橋接器的一個檔案無法使用：其中的功能已關閉"
+ "A file of the bridge cannot be used: what it holds is off": "橋接器的一個檔案無法使用：其中的功能已關閉",
+ "Select all {count}": "選取全部（{count}）",
+ "Suspend the selected consoles ({count})? They can do nothing until you lift the suspension.": "暫停所選的遊戲機（{count}）？在解除暫停之前它們什麼都做不了。",
+ "Revoke the selected consoles ({count})? They have to pair again.": "撤銷所選的遊戲機（{count}）？它們需要重新配對。",
+ "Freeze the selected accounts ({count})? Their devices can do nothing until you thaw them.": "凍結所選帳號（{count}）？在解凍之前，其裝置什麼都做不了。",
+ "The selected consoles were changed.": "已變更所選的遊戲機。",
+ "The selected consoles were revoked.": "已撤銷所選的遊戲機。",
+ "The selected accounts were changed.": "已變更所選帳號。",
+ "The list has changed since: nothing was done. Look at it again, then choose.": "清單已有變動：未執行任何動作。請重新查看後再選擇。"
 }

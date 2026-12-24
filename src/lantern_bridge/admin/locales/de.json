@@ -2548,5 +2548,13 @@
  "At /status, it says which services work and since when, without any address, file, version or name. The operators always see it here, with the details.": "Unter /status steht, welche Dienste funktionieren und seit wann, ohne Adresse, Datei, Version oder Namen. Die Operatoren sehen sie immer hier, mit den Details.",
  "The homebrew repositories cannot be read": "Die Homebrew-Repositorys können nicht gelesen werden",
  "The last alert did not leave": "Die letzte Warnmeldung wurde nicht gesendet",
- "A file of the bridge cannot be used: what it holds is off": "Eine Datei der Bridge ist nicht nutzbar: Was sie enthält, ist aus"
+ "A file of the bridge cannot be used: what it holds is off": "Eine Datei der Bridge ist nicht nutzbar: Was sie enthält, ist aus",
+ "Select all {count}": "Alle auswählen ({count})",
+ "Suspend the selected consoles ({count})? They can do nothing until you lift the suspension.": "Die ausgewählten Konsolen aussetzen ({count})? Sie können nichts tun, bis Sie die Aussetzung aufheben.",
+ "Revoke the selected consoles ({count})? They have to pair again.": "Die ausgewählten Konsolen widerrufen ({count})? Sie müssen erneut koppeln.",
+ "Freeze the selected accounts ({count})? Their devices can do nothing until you thaw them.": "Die ausgewählten Konten sperren ({count})? Ihre Geräte können nichts tun, bis Sie sie freigeben.",
+ "The selected consoles were changed.": "Die ausgewählten Konsolen wurden geändert.",
+ "The selected consoles were revoked.": "Die ausgewählten Konsolen wurden widerrufen.",
+ "The selected accounts were changed.": "Die ausgewählten Konten wurden geändert.",
+ "The list has changed since: nothing was done. Look at it again, then choose.": "Die Liste hat sich inzwischen geändert: Es wurde nichts getan. Sehen Sie sie noch einmal an und wählen Sie dann."
 }

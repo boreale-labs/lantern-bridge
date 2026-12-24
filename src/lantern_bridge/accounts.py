@@ -143,8 +143,14 @@ class BridgeAccounts(SqliteAccounts):
             self.paired(record)
         return token, record
 
+    def device(self, device_id: str) -> Device | None:
+        """The device of this id, from the few of its account: the SDK's store only reads them all, or an account's."""
+        with self._lock:
+            row = self._db.execute("SELECT user FROM devices WHERE id = ?", (device_id,)).fetchone()
+        return next((d for d in self.devices(row[0]) if d.id == device_id), None) if row is not None else None
+
     def revoke(self, device_id: str) -> bool:
-        known = next((d for d in self.devices() if d.id == device_id), None) if self.webhooks is not None else None
+        known = self.device(device_id) if self.webhooks is not None else None
         done = super().revoke(device_id)
         if done and known is not None:
             self._tell("device.revoked", known.user, known.device)
