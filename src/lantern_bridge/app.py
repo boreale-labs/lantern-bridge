@@ -314,7 +314,7 @@ def _build(
     mount(app, pages)
     pages.space = own_pages.Space(pages, people, accounts)
     own_pages.mount(app, pages.space)
-    app.state.api = api.mount(app, config, runtime, pages, accounts)
+    app.state.api = api.mount(app, config, runtime, pages, accounts, webhooks=webhooks)
 
     async def refused(request: Request, error: Exception) -> Response:
         """A page that cannot be shown says so as a page; the protocol's own routes keep their plain answers."""

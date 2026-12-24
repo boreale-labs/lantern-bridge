@@ -12,9 +12,9 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Callable, Coroutine
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Annotated, Any, Literal
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Header, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse, Response
@@ -28,12 +28,14 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from lantern_bridge import build as this_build
 from lantern_bridge import health
 from lantern_bridge.api.door import Caller, Door, Gate, problem
+from lantern_bridge.api.live import EventStream, Live
 
 if TYPE_CHECKING:
     from lantern_bridge.accounts import BridgeAccounts
     from lantern_bridge.admin import Admin
     from lantern_bridge.config import Config
     from lantern_bridge.runtime import Runtime
+    from lantern_bridge.webhooks import Webhooks
 
 BASE = "/api/bridge/v1"
 DESCRIPTION = "/openapi.json"
@@ -100,6 +102,26 @@ class Status(Document):
     library: Library
 
 
+class Origin(BaseModel):
+    uid: str
+    name: str
+    version: str
+
+
+class Happened(BaseModel):
+    count: int = Field(description="How many there were: events of a type are gathered for ten seconds.")
+    items: list[dict[str, str | int]] = Field(description="The first 50 at most; `docs/webhooks.md` says the fields.")
+
+
+class Event(Document):
+    """What the `data` of an event holds: the same as a webhook is sent."""
+
+    type: str
+    timestamp: str
+    bridge: Origin
+    data: Happened
+
+
 # -- the routes --------------------------------------------------------------------------------------
 
 
@@ -118,6 +140,8 @@ class _Route(APIRoute):
                 raise RuntimeError(f"{self.path} asks for no right")
             request.state.caller = await run_in_threadpool(self.check, request)
             answer = await handler(request)
+            if isinstance(answer, EventStream):
+                return answer  # it says its own, and has no end to be known by
             answer.headers.setdefault("Cache-Control", "private, no-cache")
             answer.headers.setdefault("Vary", "Authorization")
             if request.method != "GET" or answer.status_code != 200:
@@ -139,10 +163,18 @@ class Routes:
         self.app, self.door = app, door
 
     def add(
-        self, method: str, path: str, right: str | None, model: type[Document], *, members: bool = False
+        self,
+        method: str,
+        path: str,
+        right: str | None,
+        model: type[Document],
+        *,
+        members: bool = False,
+        stream: bool = False,
     ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
         """A route. `right`: the one it asks for, or None for one any good token opens. `members`: see
-        `Door.needs`. The function's name is the operation's, the first line of its text the summary."""
+        `Door.needs`. `stream`: it answers events, whose data are of this model. The function's name is the
+        operation's, the first line of its text the summary."""
 
         def added(function: Callable[..., Any]) -> Callable[..., Any]:
             summary, _, more = (function.__doc__ or "").strip().partition("\n")
@@ -156,9 +188,12 @@ class Routes:
                 description="\n\n".join(
                     x for x in (" ".join(more.split()), asks, "Open to members' tokens." if members else "") if x
                 ),
-                response_model=model,
+                response_model=None if stream else model,
+                status_code=200,
+                response_class=EventStream if stream else JSONResponse,
                 response_model_exclude_none=True,
-                responses={"default": {"model": Problem, "description": "An error."}},
+                responses={"default": {"model": Problem, "description": "An error."}}
+                | ({200: {"model": model, "description": "The events, as they happen."}} if stream else {}),
                 openapi_extra={"security": [{"token": [right] if right is not None else []}]},
             )
             route = self.app.router.routes[-1]
@@ -188,7 +223,7 @@ def _status(runtime: Runtime) -> Status:
     )
 
 
-def _add_routes(routes: Routes, runtime: Runtime) -> None:
+def _add_routes(routes: Routes, runtime: Runtime, live: Live) -> None:
     @routes.add("GET", "/status", "status.read", Status)
     def get_status() -> Status:
         """The state of the bridge.
@@ -214,6 +249,24 @@ def _add_routes(routes: Routes, runtime: Runtime) -> None:
             expires=stamp(token.expires) if token.expires is not None else None,
         )
 
+    @routes.add("GET", "/events", None, Event, stream=True)
+    async def get_events(
+        request: Request,
+        types: Annotated[
+            str | None, Query(description="Types of events or families, with commas. Absent: all the token may have.")
+        ] = None,
+        last_event_id: Annotated[
+            str | None, Header(description="The id of the last event received, to have those that came since.")
+        ] = None,
+    ) -> EventStream:
+        """The events as they happen.
+
+        A stream of server-sent events that does not end: `event` is the type, `data` the document a webhook is sent.
+        `ready` comes first, and again now and then; it only gives an id to keep. A token is sent the events that the
+        rights it has let it read elsewhere. An id too old to miss nothing answers 410.
+        """
+        return await live.open(request.state.caller, types, last_event_id)
+
 
 # -- the application -------------------------------------------------------------------------------
 
@@ -236,7 +289,10 @@ def _describe(app: FastAPI) -> dict[str, Any]:
         for item in document["paths"].values():
             for operation in item.values():  # the framework writes every answer as plain JSON
                 content = operation["responses"]["default"]["content"]
-                content["application/problem+json"] = content.pop("application/json")
+                _, schema = content.popitem()
+                content["application/problem+json"] = schema
+                if (events := operation["responses"]["200"]["content"].get(EventStream.media_type)) is not None:
+                    events["schema"].pop("type")  # "string", which the framework writes beside the document's own
         app.openapi_schema = document
     return app.openapi_schema
 
@@ -254,13 +310,14 @@ async def _known(_: Request, error: Exception) -> Response:
     return problem(ProblemError(500, "internal_error"))
 
 
-def build(runtime: Runtime, door: Door) -> FastAPI:
+def build(runtime: Runtime, door: Door, live: Live) -> FastAPI:
     """The API without its gate."""
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
     app.router.route_class = _Route
     for error in (ProblemError, RequestValidationError, StarletteHTTPException, Exception):
         app.add_exception_handler(error, _known)
-    _add_routes(Routes(app, door), runtime)
+    _add_routes(Routes(app, door), runtime, live)
+    app.state.live = live
 
     async def description(_: Request) -> Response:
         return JSONResponse(_describe(app), headers={"Cache-Control": "no-cache"})
@@ -270,10 +327,14 @@ def build(runtime: Runtime, door: Door) -> FastAPI:
     return app
 
 
-def mount(app: FastAPI, config: Config, runtime: Runtime, admin: Admin, accounts: BridgeAccounts) -> FastAPI | None:
+def mount(
+    app: FastAPI, config: Config, runtime: Runtime, admin: Admin, accounts: BridgeAccounts, *, webhooks: Webhooks
+) -> FastAPI | None:
     """Puts the API in the bridge when the settings turn it on. Off, there is nothing at its address."""
+    webhooks.keep(config.api.enabled)
     if not config.api.enabled:
         return None
-    api = build(runtime, Door(accounts.tokens, accounts, config.api.member_rights, admin.client))
+    door = Door(accounts.tokens, accounts, config.api.member_rights, admin.client)
+    api = build(runtime, door, Live(webhooks, door))
     app.mount(BASE, Gate(api, config, admin))
     return api

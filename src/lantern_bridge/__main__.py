@@ -291,6 +291,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         ),
         host=args.host,
         port=args.port,
+        # A page or a script that follows what happens never ends by itself. Under the ten seconds Docker gives, for
+        # the stores to be closed properly.
+        timeout_graceful_shutdown=7,
     )
     return 0
 
