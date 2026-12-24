@@ -33,6 +33,7 @@ from lantern_bridge.config import (
     parse_account_pages,
     parse_app_backups,
     parse_backup,
+    parse_feeds,
     parse_messages,
     parse_motd,
     parse_mqtt,
@@ -296,6 +297,21 @@ GROUPS: tuple[tuple[str, tuple[Topic, ...]], ...] = (
                         "Metrics for Prometheus",
                         "metrics",
                         "The address /metrics answers to the local network, in the Prometheus format.",
+                    ),
+                ),
+            ),
+            Topic(
+                "feeds",
+                "RSS feeds",
+                "feed",
+                "What people follow in a feed reader",
+                (
+                    Field(
+                        "feeds",
+                        "RSS feeds",
+                        "feeds.enabled",
+                        "On their own page, people make feeds of what comes to the library and of the answers to their "
+                        "requests, for the feed reader they use.",
                     ),
                 ),
             ),
@@ -656,6 +672,10 @@ def _integrations(config: Config, f: Mapping[str, str]) -> None:
         raise Refused("prefix", "Write a topic without + or #, and without a / at either end.") from error
 
 
+def _feeds(config: Config, f: Mapping[str, str]) -> None:
+    config.feeds = parse_feeds({**config.feeds.table(), "enabled": "feeds" in f})
+
+
 def _access(config: Config, f: Mapping[str, str]) -> None:
     config.public, config.admin_lan_only = "public" in f, "admin_lan_only" in f
     config.account_pages = parse_account_pages(
@@ -772,6 +792,7 @@ EDITS: dict[str, Callable[[Config, Mapping[str, str]], None]] = {
     "atlas": _atlas,
     "notifications": _notifications,
     "integrations": _integrations,
+    "feeds": _feeds,
     "access": _access,
     "messages": _messages,
     "requests": _requests,
@@ -804,6 +825,7 @@ def states(
         "atlas": switch(config.atlas),
         "notifications": switch(bool(config.notify or config.webhook)),
         "integrations": (", ".join(linked), "") if linked else switch(False),
+        "feeds": switch(config.feeds.enabled),
         "access": (t("public, without pairing"), "wait") if config.public else (t("paired consoles only"), ""),
         "operators": (n("{count} operator", "{count} operators", operators), ""),
         "sessions": (n("{count} open", "{count} open", sessions), ""),

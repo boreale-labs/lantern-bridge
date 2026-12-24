@@ -89,6 +89,7 @@ class Projection:
         self._shown: dict[str, tuple[Row, Identity]] = {}  # app id -> the row that serves it
         self._refused: dict[str, tuple[Row, Identity]] = {}  # what the library refused, so that it is said once
         self._titles: dict[str, Title] = {}
+        self.edition = 0  # one more each time what the library offers, or says of a title, changes
         self.provenance: dict[str, dict[str, str]] = {}  # title id -> field -> where the value comes from
         self.arrived: Callable[[list[tuple[str, int]]], None] = lambda _: None  # told of the versions just listed
         self.atlas: Atlas | None = None  # what Atlas says of a game, when the setting is on
@@ -203,7 +204,8 @@ class Projection:
             added += 1
         if listed:
             self.arrived(listed)
-        self._refresh_titles()
+        if self._refresh_titles() or added or removed:
+            self.edition += 1
         return added, removed
 
     def dates(self) -> dict[tuple[str, int], float]:
@@ -484,8 +486,10 @@ class Projection:
             for name in names:
                 self.library._media.pop(name, None)
 
-    def _refresh_titles(self) -> None:
-        """One title sheet for each title id an app belongs to (SPEC.md § 7.1): the base game names it."""
+    def _refresh_titles(self) -> bool:
+        """One title sheet for each title id an app belongs to (SPEC.md § 7.1): the base game names it. Whether a sheet
+        changed."""
+        changed = False
         wanted: dict[str, str] = {}
         for _, identity in sorted(self._shown.values(), key=lambda v: v[1].priority, reverse=True):
             wanted[identity.title_id] = identity.name  # the base comes last, and wins
@@ -493,6 +497,7 @@ class Projection:
             self.library.remove_title("switch", title_id)
             del self._titles[title_id]
             self.provenance.pop(title_id, None)
+            changed = True
         for title_id, name in wanted.items():
             title, origin = self._title(title_id, name)
             self.provenance[title_id] = origin
@@ -508,3 +513,5 @@ class Projection:
                     except ValueError:
                         continue
                 self._titles[title_id] = title
+                changed = True
+        return changed

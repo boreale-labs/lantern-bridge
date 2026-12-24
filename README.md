@@ -52,7 +52,7 @@ The files of a source are not modified, unless a folder is opened to changes (`w
 
 - **Accounts and devices**: pairing by code, QR code or invitation; rights and an age limit per account; each token bound to the device's key.
 - **Administration** at `/admin/`: library, sources, activity, logs, settings, four operator roles, OpenID Connect or proxy sign-in. By default it answers the local network only.
-- **People's pages** at `/account`: their devices, activity and messages, and a status page that says which services work.
+- **People's pages** at `/account`: their devices, activity and messages, and a status page that says which services work. RSS feeds, if you turn them on.
 - **Messages** to and from the people who use the server, with buttons and answers.
 - **Statistics and rankings**, only from the consoles whose user agreed.
 - **Integrations**: MQTT, webhook, ntfy, web push, metadata from [Atlas](https://github.com/boreale-labs/Atlas).
@@ -114,6 +114,7 @@ The conformance suite of the specification runs in CI against the bridge, over f
 - [Sources](docs/sources.md): each kind of source, and how a file is identified.
 - [Administration pages](docs/administration.md): what each does, and its settings in `config.toml`.
 - [API](docs/api.md): for scripts and other tools, off by default.
+- [RSS feeds](docs/feeds.md): new games and answers to requests, in a feed reader.
 - [In a container](docs/container.md): images, compose file, pairing from the command line.
 
 The [Lantern Bridge site](https://bridge.lantern.boreale.dev/?utm_source=github&utm_medium=readme) (15 languages) walks through the sources, pairing and the administration pages. To run the bridge in production (hardened install, backups and restores, the index, sources that stop answering, updates, access to the pages), read [docs/operations.md](docs/operations.md) (English; [français](docs/operations.fr.md), [Deutsch](docs/operations.de.md), [Español](docs/operations.es.md), [Español (Latinoamérica)](docs/operations.es-419.md), [Italiano](docs/operations.it.md), [Nederlands](docs/operations.nl.md), [Português](docs/operations.pt.md), [Português (Brasil)](docs/operations.pt-BR.md), [Русский](docs/operations.ru.md), [日本語](docs/operations.ja.md), [한국어](docs/operations.ko.md), [简体中文](docs/operations.zh-Hans.md), [繁體中文](docs/operations.zh-Hant.md), [Français (Canada)](docs/operations.fr-CA.md)). The protocol is on [lantern.boreale.dev](https://lantern.boreale.dev/?utm_source=github&utm_medium=readme).

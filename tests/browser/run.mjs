@@ -77,7 +77,7 @@ const left = async (page) => {
   await page.locator("#toasts").getByText("Message sent.").waitFor();
 };
 
-const topics = ["general", "about", "speed", "atlas", "notifications", "integrations", "access", "messages", "requests", "app-backups", "telemetry", "rankings", "backup", "transfer"].map((key) => `config/${key}`);
+const topics = ["general", "about", "speed", "atlas", "notifications", "integrations", "feeds", "access", "messages", "requests", "app-backups", "telemetry", "rankings", "backup", "transfer"].map((key) => `config/${key}`);
 const since = ["statistics", "statistics/play", "statistics/games"].map((path) => `${path}?since=0100AAAA00000000%3A0`);
 
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
@@ -1020,6 +1020,24 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
         assert.notEqual(await own.evaluate(() => getComputedStyle(document.querySelector(".pages-nav")).zIndex), "auto", "the pages' tabs stand over the landscape");
         assert.ok(await noSideScroll(own), `/account${path} scrolls sideways`);
       }
+      await own.goto(`${origin}/account`);
+      await own.getByRole("link", { name: "See my feeds" }).click();
+      await own.waitForURL(/\/account\/feeds$/);
+      const given = async () => { await own.locator("#made").waitFor(); return own.locator("[data-copy-text]").getAttribute("data-copy-text"); };
+      const sure = (name) => own.locator("dialog[open]").getByRole("button", { name }).click();
+      await own.getByRole("button", { name: "Create the feed" }).first().click();
+      const old = await given();
+      assert.equal(await own.locator(".give code").innerText(), old, "the address is shown whole");
+      assert.ok(await noSideScroll(own), "the address of a feed scrolls sideways");
+      assert.match(await (await fetch(old)).text(), /^<\?xml .*<feed xmlns=/s);
+      await own.locator("table.feeds").getByRole("button", { name: "New address" }).click();
+      await sure("New address");
+      await own.waitForFunction((was) => document.readyState === "complete" && document.querySelector("[data-copy-text]")?.dataset.copyText !== was, old);
+      assert.deepEqual([(await fetch(old)).status, (await fetch(await given())).status], [404, 200], "the old address stopped");
+      await own.getByRole("button", { name: "Delete the feed New in the library" }).click();
+      await sure("Delete");
+      await landed(own, /\/account\/feeds\?m=feed_deleted$/);
+      await own.getByText("You have no feed yet.").waitFor();
       const long = `Kite${"o".repeat(200)} does not start`;
       await own.goto(`${origin}/account/messages`);
       await own.getByLabel("Message").fill(long);

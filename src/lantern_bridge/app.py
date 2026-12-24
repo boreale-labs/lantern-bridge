@@ -48,6 +48,9 @@ from lantern_bridge.compress import Compressor
 from lantern_bridge.config import Config
 from lantern_bridge.delivery import Delivery
 from lantern_bridge.downloads import Downloads
+from lantern_bridge.feeds import routes as feeds
+from lantern_bridge.feeds.store import FILE as FEEDS_FILE
+from lantern_bridge.feeds.store import FeedStore
 from lantern_bridge.fleet import counter
 from lantern_bridge.game_requests import FILE as REQUESTS_FILE
 from lantern_bridge.hook_events import Item
@@ -193,6 +196,7 @@ def _build(
         backups,
         telemetry=telemetry,
         tokens=TokenStore(state_dir / TOKENS_FILE),
+        feeds=FeedStore(state_dir / FEEDS_FILE),
         requests=runtime.requests,
     )
     kept = config.messages
@@ -327,6 +331,7 @@ def _build(
     mount(app, pages)
     pages.space = own_pages.Space(pages, people, accounts)
     own_pages.mount(app, pages.space)
+    feeds.mount(app, pages.space)
     app.state.api = api.mount(app, config, runtime, pages, accounts, webhooks=webhooks)
 
     async def refused(request: Request, error: Exception) -> Response:

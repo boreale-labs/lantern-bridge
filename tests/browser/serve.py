@@ -21,7 +21,7 @@ from lantern.uid import new_uid
 from lantern_bridge import compress, outbox
 from lantern_bridge.admin import presets
 from lantern_bridge.app import make_app
-from lantern_bridge.config import AccountPages, Config, FolderSource, TelemetryPlan
+from lantern_bridge.config import AccountPages, Config, FeedsPlan, FolderSource, TelemetryPlan
 
 PASSWORD = "correct horse battery staple"
 TITLES = {"Aurora Quest": "0100AAAA00000000", "Night Harbor": "0100BBBB00000000", "Kite Race": "0100CCCC00000000"}
@@ -47,6 +47,7 @@ def build(root: Path):  # type: ignore[no-untyped-def]
         sources=[FolderSource("games", games, writable=True)],
         telemetry=TelemetryPlan(rankings_accounts=1),
         account_pages=AccountPages(activity_days=60),  # four whole weeks whatever the day
+        feeds=FeedsPlan(enabled=True),
     )
     outbox.HOLD = 3.0  # the tests wait for it
     app = make_app(config, root / "state", run=False)

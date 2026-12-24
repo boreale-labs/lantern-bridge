@@ -17,9 +17,11 @@ import dataclasses
 import ipaddress
 import logging
 import secrets
+import sqlite3
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from functools import partial
 from importlib import resources
 from typing import Any
@@ -28,7 +30,7 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response, StreamingResponse
 from jinja2 import ChoiceLoader, Environment, PackageLoader, PrefixLoader, select_autoescape
 from lantern import ratings
-from lantern.server.accounts import Device, User
+from lantern.server.accounts import Device, User, utc
 from lantern.server.http import ProblemError, ServerRequest
 from lantern.server.library import Account
 from lantern.server.pairing import Limiter, Pending
@@ -53,6 +55,8 @@ from lantern_bridge.admin import (
 from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
 from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, counter, flag, marked
 from lantern_bridge.app_backups import app_names
+from lantern_bridge.feeds import routes as feeds
+from lantern_bridge.feeds.store import LIBRARY, Feed, FeedError, FeedsOff
 from lantern_bridge.fleet import KEEP_DAYS
 from lantern_bridge.game_requests import OPEN
 from lantern_bridge.messages import PER_PAGE, Desk, refusal, typed
@@ -92,12 +96,15 @@ KINDS = {
     "save": "Save backup",
     "request": "Game request",
 }
+#: What a feed of the library may tell of, as the page says it.
+FEED_PARTS = {"base": "Games", "update": "Updates", "dlc": "DLC"}
 PARTS = {"base": "Game", "update": "Update", "dlc": "DLC", "homebrew": "Homebrew"}
 _DONE = {
     "renamed": "Device changed.",
     "signed_out": "The device is signed out: it has to pair again.",
     "paired": "Approved: the device connects by itself in a few seconds.",
     "refused": "Refused: the device was told.",
+    "feed_deleted": "The feed is deleted: nothing answers at its address any more.",
     "message_sent": "Message sent.",
     "message_answered": "Your answer is sent.",
     "views_on": "From now on, they know which messages you saw.",
@@ -271,6 +278,18 @@ class Space:
         """Whether the pages speak of the games asked for: this account may ask, or did."""
         store = self.runtime.asks
         return store is not None and ("requests" in user.scopes or bool(store.requests(user.name)))
+
+    def feeds(self, user: User) -> list[Feed]:
+        """The feeds of this account; none when they cannot be read."""
+        try:
+            return self.accounts.feeds.of(user)
+        except (FeedsOff, sqlite3.Error):
+            return []
+
+    def here(self, request: Request) -> str:
+        """The address people reach this server by, or the one of this machine for a browser or a reader on it."""
+        scheme = "https" if self.admin.secure(request) else "http"
+        return self.admin.address(request) or f"{scheme}://{request.url.netloc}"
 
     def shares(self, user: User) -> bool:
         """Whether the pages speak of telemetry: the server takes it, or still has some of this account."""
@@ -618,6 +637,7 @@ def mount(app: FastAPI, space: Space) -> None:
             words=RIGHTS,
             age=cap.age if cap is not None else None,
             motd=space.config.motd,
+            follows=bool(feeds.available(space, who[1]) or space.feeds(who[1])),
             error=error,
         )
 
@@ -785,6 +805,80 @@ def mount(app: FastAPI, space: Space) -> None:
                 space.lantern.h_request_delete(ServerRequest("DELETE", "/", {}), caller, (ident,))
         done = "request_removed" if one is not None and one.status != OPEN else "request_withdrawn"
         return redirect(f"/requests?m={done}#content")
+
+    # -- the feeds --------------------------------------------------------------------------------
+
+    def feeds_page(
+        request: Request,
+        who: tuple[PersonSession, User],
+        status: int = 200,
+        error: str | None = None,
+        made: tuple[str, Feed] | None = None,
+    ) -> Response:
+        """`made`: the feed that was just given an address, which this answer alone shows."""
+        mine, kinds = space.feeds(who[1]), feeds.available(space, who[1])
+        if not mine and not kinds and not feeds.offered(space):
+            raise HTTPException(404)
+        return space.page(
+            request,
+            "feeds.html",
+            who,
+            status=status,
+            active="account",
+            on=feeds.offered(space),
+            kinds=kinds,
+            feeds=mine,
+            read={f.id: utc(datetime.fromtimestamp(f.used, UTC))[:10] for f in mine if f.used is not None},
+            address=f"{space.here(request)}/feeds/{made[0]}.atom" if made is not None else "",
+            made=made[1] if made is not None else None,
+            parts=FEED_PARTS,
+            error=error,
+        )
+
+    @router.get("/feeds")
+    async def feeds_home(request: Request) -> Response:
+        who, _, refused = await authed(request)
+        return refused or redirect("/login") if who is None else feeds_page(request, who)
+
+    @router.post("/feeds")
+    async def make_feed(request: Request) -> Response:
+        who, fields, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        t, kind = admin.tr(request), fields.get("kind", "")
+        if kind not in feeds.available(space, who[1]):
+            return feeds_page(request, who, 403, t("Your account may not have this feed."))
+        chosen = [part for part in FEED_PARTS if part in fields] if kind == LIBRARY else []
+        try:
+            made = accounts.feeds.create(who[1], kind, chosen, lang=admin.lang(request))
+        except FeedError as error:
+            return feeds_page(request, who, 400, t(str(error)))
+        except (FeedsOff, sqlite3.Error):
+            return feeds_page(request, who, 503, t("The feeds cannot be read or written for now."))
+        return feeds_page(request, who, made=made)
+
+    @router.post("/feeds/{ident}/renew")
+    async def renew_feed(ident: str, request: Request) -> Response:
+        who, _, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        try:
+            made = accounts.feeds.renew(who[1], ident, lang=admin.lang(request))
+        except (FeedsOff, sqlite3.Error):
+            return feeds_page(request, who, 503, admin.tr(request)("The feeds cannot be read or written for now."))
+        return feeds_page(request, who, made=made) if made is not None else redirect("/feeds")
+
+    @router.post("/feeds/{ident}/delete")
+    async def delete_feed(ident: str, request: Request) -> Response:
+        who, _, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        try:
+            accounts.feeds.delete(who[1], ident)
+        except (FeedsOff, sqlite3.Error):
+            return feeds_page(request, who, 503, admin.tr(request)("The feeds cannot be read or written for now."))
+        left = space.feeds(who[1]) or feeds.offered(space)
+        return redirect("/feeds?m=feed_deleted" if left else "?m=feed_deleted")
 
     # -- what the consoles say of themselves -------------------------------------------------------
 

@@ -203,6 +203,10 @@ activity_days = 30   # 0 to 90; 0 keeps nothing
 
 The access of each account (a hashed password or the provider's identifier) is in `people.json`. Neither file is in the backup: after a restore, give new links.
 
+## RSS feeds
+
+*Settings › RSS feeds* (`[feeds]`, `enabled`, off by default) lets people follow the new games and the answers to their requests in a feed reader. Each feed has a private address, made on *My account › My RSS feeds*. [Its guide](feeds.md) says who can read one, and what to leave out of the log of a reverse proxy.
+
 ## The status page
 
 `/status` answers one question for the people who use your bridge: does it work? It opens `/account/status`, a line for each service (the web pages, the access of the consoles, the downloads, the library and each source, the accounts, messages and requests, Atlas, homebrew, the database, the disk…), with its state in words, since when, and the incidents of the last 30 days. By default, whoever signed in to an account sees it, as a tab of their pages. *Settings › Access* opens it to everyone (no account asked, and over `http://` too) or keeps it for the operators:
