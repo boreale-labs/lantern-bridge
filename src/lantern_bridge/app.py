@@ -59,7 +59,7 @@ from lantern_bridge.sources.certificates import Guard
 from lantern_bridge.targeting import USE as CHOSEN
 from lantern_bridge.targeting import follow_up
 from lantern_bridge.telemetry import Shelf, open_telemetry, settings_of, sweeper
-from lantern_bridge.traffic import TrafficMiddleware
+from lantern_bridge.traffic import Paired, TrafficMiddleware
 from lantern_bridge.upstream import BridgeLibrary
 from lantern_bridge.webhooks import Webhooks
 
@@ -244,9 +244,9 @@ def _build(
         _tell_of_pairings(lantern.desk, webhooks)
     include(app, lantern)
 
-    def identify(token: str) -> tuple[str, str] | None:
+    def identify(token: str) -> Paired | None:
         device = accounts.device_of(token)
-        return (device.id, f"{device.device} · {device.user}") if device is not None else None
+        return Paired(device.id, f"{device.device} · {device.user}", device.user) if device is not None else None
 
     runtime.traffic.identify = identify
     accounts.listen(runtime)

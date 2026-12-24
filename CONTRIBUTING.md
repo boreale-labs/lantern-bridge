@@ -47,6 +47,15 @@ Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 Every night the `bench` workflow (`.github/workflows/bench.yml`) runs it on 50 000 titles and compares the figures with the limits of `tools/bench-budget.json` (`--json` writes the figures, `--budget` checks them): a figure over its limit fails the run, which is the alarm. The limits are about 2.5 times the first measurement (2026-12-21, kept in the same file) to leave room for a slow runner, except `atlas_mib`, fixed at +50 MiB for 15 000 games by the metadata plan; lower them when a change makes the bridge faster, raise one only with the reason in the pull request. The figures of each run stay as the `bench` artifact for 90 days. It is not part of `all green`.
 
+The network side has its own: `uv run python tools/fleet_bench.py` (it needs Go, 1.22 or newer) pairs up to 5 000 consoles, lets up to 400 of them download at once, and prints how much the bridge sends, how long another request waits, the processor and the memory. Run the same tiers before and after a change to what every request goes through (`traffic.py`, `accounts.py`, the diary, a dependency of the web server), on the same quiet machine: two runs differ by about 20 %, and the figures compare versions, they promise no speed.
+
+- `--tiers 100/15 2000/150`: consoles paired, and downloading at once.
+- `--console switch-wifi`: how fast a console takes the bytes (`switch-wired`, `switch2-wifi`, `switch2-wired`, a number of MB/s, or `full` for no limit); `--line 1`: the server's own line, in Gb/s.
+- `--cold`: the game comes from a remote shop, and the bench says how many times the shop sent each byte.
+- `--pages 1000`: how long the administration pages take with that many consoles that share their telemetry, and how long a console waits meanwhile.
+
+The same workflow runs three tiers every night against `tools/fleet-budget.json`. Its limits leave a slow runner about three times the first measurement; `keeps` compares two tiers of the same run, so it holds on any machine: 2 000 consoles must get at least 60 % of what 100 do (41 % before the devices stopped being read again at the end of every piece).
+
 ## A real RomM
 
 The tests use a fake RomM (`tests/fake_romm.py`). `tests/test_real_romm.py` tries the same source against RomM's own image, with a MariaDB, on a library of made-up files; it needs Docker and about three minutes:

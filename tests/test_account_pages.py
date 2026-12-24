@@ -21,7 +21,7 @@ import pytest
 from fastapi.testclient import TestClient
 from lantern import signatures as sig
 from lantern.models import RatingCap
-from lantern.server.accounts import utc
+from lantern.server.accounts import Device, utc
 from lantern.uid import new_uid
 
 from lantern_bridge.account.pages import RIGHTS
@@ -422,6 +422,26 @@ def test_the_activity_has_what_the_accounts_devices_did_and_nobody_elses(tmp_pat
     accounts.update_user("lea", rating_cap=None)
     assert _post(browser, "/account/activity/erase").status_code == 303
     assert "Nothing yet." in browser.get("/account/activity").text
+
+
+def test_the_end_of_a_download_does_not_read_every_device(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A game is thousands of pieces: reading thousands of consoles at the end of each one stops the bridge."""
+    app = _bridge(tmp_path)
+    app.state.runtime.cycle()
+    console = _console(app, _pair(app, "lea", "Switch", presets.PRESETS["full"]))
+    file = console.get("/api/lantern/v1/apps?platform=switch").json()["items"][0]["file"]
+    asked: list[str | None] = []
+
+    def devices(user: str | None = None) -> list[Device]:
+        asked.append(user)
+        return []
+
+    monkeypatch.setattr(app.state.accounts, "devices", devices)
+    assert console.get(file, headers={"range": "bytes=0-99"}).status_code == 206
+    assert not asked
+    app.state.runtime.diary.flush()
+    with contextlib.closing(sqlite3.connect(tmp_path / "state" / "diary.sqlite3")) as db:
+        assert db.execute("SELECT sent FROM sent").fetchall() == [(100,)]
 
 
 def test_a_download_is_kept_with_the_versions_of_the_file(tmp_path: Path) -> None:
