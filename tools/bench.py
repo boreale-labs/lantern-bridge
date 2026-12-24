@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """A load test on a big fake library: how long a first scan, the hashing, the catalog and a search take.
 
-    uv run python tools/bench.py [--titles 50000] [--keep] [--json FILE] [--budget FILE]
+    uv run python tools/bench.py [--titles 50000] [--consoles 1500] [--keep] [--json FILE] [--budget FILE]
 
 `--json` writes the figures to a file; `--budget` compares them to a budget file (tools/bench-budget.json) and exits
 with 1 when one is over, naming it. The nightly workflow (bench.yml) runs both.
@@ -14,6 +14,10 @@ temporary folder that is removed afterwards. The files are tiny on purpose: the 
 Two more figures come from the readers: `packages_s` reads one tiny NSP per title as the bridge indexes it (the facts reader:
 ticket, `cnmt.xml` and `nacp.xml`, without a key), and `atlas_s` / `atlas_mib` load a copy of Atlas of 15 000 games and read each one through the lazy
 accessor (time, then traced peak memory).
+
+The last ones are those of the API, on the same library and with 1 500 consoles of 1 000 accounts (tools/bench_api.py):
+`api_first_ms` is the first list after a start, `api_list_ms` the slowest address, `api_crowded_ms` the slowest one with
+eight requests at once, and `api_page_ms` the slowest page of the titles and of the journal read to their end.
 """
 
 from __future__ import annotations
@@ -28,6 +32,8 @@ import tempfile
 import time
 import tracemalloc
 from pathlib import Path
+
+from bench_api import measure, settings
 
 from lantern_bridge.atlas import CACHE_SCHEMA, Atlas
 from lantern_bridge.catalog import search
@@ -142,6 +148,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--titles", type=int, default=50_000)
     parser.add_argument("--batch", type=int, default=500, help="files hashed per pass")
+    parser.add_argument("--consoles", type=int, default=1_500, help="consoles the lists of the API are read with")
     parser.add_argument("--keep", action="store_true", help="keep the temporary folder")
     parser.add_argument("--json", type=Path, help="write the figures to this file")
     parser.add_argument("--budget", type=Path, help="fail when a figure is over the limits of this file")
@@ -214,6 +221,7 @@ def main() -> int:
         figures["peak_memory_mib"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
         print(f"peak memory: {figures['peak_memory_mib']:.0f} MiB")
         runtime.stop()
+        figures.update(measure(settings(UID, work / "games"), state, [args.consoles])[args.consoles])
         figures["titles"] = float(args.titles)
         if args.json:
             args.json.write_text(json.dumps(figures, indent=2, sort_keys=True) + "\n", encoding="utf-8")

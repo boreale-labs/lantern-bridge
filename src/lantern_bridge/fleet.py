@@ -29,6 +29,7 @@ Nothing of it is counted day by day.
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
@@ -273,15 +274,21 @@ class Counts:
                 "INSERT INTO counts VALUES (?, ?, ?, ?, ?)", [(day.isoformat(), *key, n) for key, n in counts.items()]
             )
 
-    def read(self, first: date, last: date) -> dict[date, Census]:
-        """The days counted from `first` to `last`, both included; the others are not there."""
+    def read(self, first: date, last: date, fields: Sequence[str] = ()) -> dict[date, Census]:
+        """The days counted from `first` to `last`, both included; the others are not there. With `fields`, only these
+        figures: many consoles make many versions of apps, a year of them takes long to read."""
         if self._db is None:
             return {}
+        query, values = "SELECT day, field, name, version, count FROM counts WHERE ", [first.isoformat()]
+        if fields:  # each day by its name: the key of the table then leads straight to the figures
+            days = [(first + timedelta(days=n)).isoformat() for n in range((last - first).days + 1)]
+            query += "day IN (SELECT value FROM json_each(?)) AND field IN (SELECT value FROM json_each(?))"
+            values = [json.dumps(days), json.dumps(list(fields))]
+        else:
+            query += "day BETWEEN ? AND ?"
+            values.append(last.isoformat())
         with self._lock:
-            rows = self._db.execute(
-                "SELECT day, field, name, version, count FROM counts WHERE day BETWEEN ? AND ?",
-                (first.isoformat(), last.isoformat()),
-            ).fetchall()
+            rows = self._db.execute(query, values).fetchall()
         out: dict[date, dict[tuple[str, str, str], int]] = {}
         for day, what, name, version, count in rows:
             out.setdefault(date.fromisoformat(day), {})[(what, name, version)] = count
@@ -293,6 +300,14 @@ class Counts:
             return None
         with self._lock:
             (day,) = self._db.execute("SELECT MIN(day) FROM counts WHERE field = ?", (what,)).fetchone()
+        return date.fromisoformat(day) if day else None
+
+    def last(self) -> date | None:
+        """The last day counted."""
+        if self._db is None:
+            return None
+        with self._lock:
+            (day,) = self._db.execute("SELECT MAX(day) FROM counts").fetchone()
         return date.fromisoformat(day) if day else None
 
     def close(self) -> None:

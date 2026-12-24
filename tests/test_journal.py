@@ -6,11 +6,13 @@ import sqlite3
 import time
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
+from lantern_bridge import history as history_file
 from lantern_bridge.admin import _FOLLOWED, words
 from lantern_bridge.admin.i18n import FR, counter, translator
-from lantern_bridge.history import KEEP_DAYS, MAX_EVENTS, History
+from lantern_bridge.history import KEEP_DAYS, History
 from lantern_bridge.outbox import Postman
 from lantern_bridge.runtime import Runtime, SourceState
 from lantern_bridge.updates import Updates
@@ -36,7 +38,10 @@ def test_events_are_kept_newest_first_and_cut_by_kind(tmp_path: Path) -> None:
     assert [e.kind for e in History(tmp_path / "a.sqlite3").events()] == ["scan", "settings", "scan"]  # across restarts
 
 
-def test_old_and_surplus_events_are_dropped_and_a_long_detail_is_cut(tmp_path: Path) -> None:
+def test_old_and_surplus_events_are_dropped_and_a_long_detail_is_cut(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(history_file, "MAX_EVENTS", 1000)
     path = tmp_path / "a.sqlite3"
     history = History(path)
     history.event("scan", "x" * 200, "y" * 500, now=time.time() - (KEEP_DAYS + 1) * 86400)
@@ -45,10 +50,10 @@ def test_old_and_surplus_events_are_dropped_and_a_long_detail_is_cut(tmp_path: P
     again = History(path)  # opening prunes
     kept = again.events()
     assert len(kept) == 1 and len(kept[0].subject) == 64 and len(kept[0].detail) == 300
-    for n in range(MAX_EVENTS + 5):
+    for n in range(1005):
         again.event("scan", detail=str(n), now=time.time() - 1 + n * 1e-6)
     again.close()
-    assert len(History(path).events(limit=5000)) <= MAX_EVENTS
+    assert len(History(path).events(limit=5000)) == 1000
 
 
 def test_a_file_of_a_newer_schema_is_left_alone(tmp_path: Path) -> None:
