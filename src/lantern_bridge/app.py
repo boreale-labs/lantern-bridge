@@ -222,6 +222,7 @@ def _build(
     app.state.mail = mail
     runtime.mail = accounts.mail = mail
     mail.configure(config.mail, config.name, accounts)
+    runtime.tokens = accounts.tokens if config.api.enabled else None
     lantern = _Server(
         runtime,
         library,

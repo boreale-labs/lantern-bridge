@@ -10,10 +10,11 @@ but a few seconds of cache.
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import threading
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
 from lantern.server.file_index import SqliteIndex
@@ -29,6 +30,11 @@ TYPES = ("base", "update", "dlc")
 CONSOLES = (SWITCH_1, SWITCH_2)
 #: What else the library can be narrowed to: the titles that have cheats (they come from an AeroFoil).
 CHEATS = "cheats"
+
+
+def file_id(source: str, path: str) -> str:
+    """What the API calls a file of the index: the same while it stays in its place, and nothing of that place."""
+    return "f_" + hashlib.sha256(f"{source}\0{path}".encode()).hexdigest()[:16]
 
 
 @dataclass(frozen=True, slots=True)
@@ -318,8 +324,10 @@ class Browser:
         self._lock = threading.Lock()
         self._built = 0.0
         self._catalog: Catalog | None = None
+        self.forgotten = 0  # how many times it was: who keeps something made of it looks here
 
     def catalog(self) -> Catalog:
+        """The catalogue, at most a few seconds old."""
         with self._lock:
             now = time.monotonic()
             if self._catalog is None or now - self._built > self.ttl:
@@ -330,6 +338,7 @@ class Browser:
     def forget(self) -> None:
         with self._lock:
             self._catalog = None
+            self.forgotten += 1
 
 
 SORTS = ("name", "size", "version")
@@ -352,8 +361,7 @@ def _by_name(title: TitleInfo) -> tuple[str, str]:
 FIRST_DOWN = {"name": False, "size": True, "version": True}
 
 
-def search(
-    catalog: Catalog,
+def chooser(
     *,
     q: str = "",
     kind: str = "",
@@ -361,14 +369,10 @@ def search(
     state: str = "",
     genre: str = "",
     console: str = "",
-    sort: str = "name",
-    descending: bool | None = None,
-    page: int = 1,
-    per_page: int = PAGE,
     flagged: Iterable[str] = (),
     with_cheats: Iterable[str] = (),
-) -> Page:
-    """Filter, sort and cut the titles; an unknown value of a filter is no filter."""
+) -> Callable[[TitleInfo], bool]:
+    """Whether a title is one of those asked for, for the pages and the API alike."""
     needle = q.strip().lower()
     to_check = frozenset(flagged)
     cheated = frozenset(with_cheats)
@@ -391,6 +395,37 @@ def search(
         if state == "check" and title.title_id not in to_check:
             return False
         return not (state == "hashed" and title.pending)
+
+    return keep
+
+
+def search(
+    catalog: Catalog,
+    *,
+    q: str = "",
+    kind: str = "",
+    source: str = "",
+    state: str = "",
+    genre: str = "",
+    console: str = "",
+    sort: str = "name",
+    descending: bool | None = None,
+    page: int = 1,
+    per_page: int = PAGE,
+    flagged: Iterable[str] = (),
+    with_cheats: Iterable[str] = (),
+) -> Page:
+    """Filter, sort and cut the titles; an unknown value of a filter is no filter."""
+    keep = chooser(
+        q=q,
+        kind=kind,
+        source=source,
+        state=state,
+        genre=genre,
+        console=console,
+        flagged=flagged,
+        with_cheats=with_cheats,
+    )
 
     found: Iterable[TitleInfo] = (t for t in catalog.titles.values() if keep(t))
     sort = sort if sort in SORTS else "name"

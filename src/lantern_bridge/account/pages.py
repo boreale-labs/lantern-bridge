@@ -17,6 +17,7 @@ import dataclasses
 import ipaddress
 import logging
 import secrets
+import sqlite3
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -49,10 +50,13 @@ from lantern_bridge.admin import (
     pair_code,
     picture,
     signin,
+    tokens,
     words,
 )
 from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
 from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, counter, flag, marked
+from lantern_bridge.api import BASE as API_BASE
+from lantern_bridge.api.tokens import LIFETIMES, MAX_MEMBER, TokenError, TokensOff
 from lantern_bridge.app_backups import app_names
 from lantern_bridge.config import parse_mailbox
 from lantern_bridge.fleet import KEEP_DAYS
@@ -122,6 +126,7 @@ _DONE = {
     "address_asked": "A message is on its way to this address: open its link to confirm it.",
     "address_confirmed": "Your address is confirmed.",
     "address_removed": "Your address is erased.",
+    "token_revoked": "The token is revoked: it opens nothing any more.",
     "ended": "Your other sessions were ended.",
     "welcome": "You are signed in. Next time, sign in the same way.",
 }
@@ -175,6 +180,7 @@ class Space:
         self.codes = Limiter(10, 600.0)  # pairing codes that name no device, per address (spec § 5.2)
         self.forgotten = Limiter(5, 900.0)  # new passwords asked for, per address
         self.starts = Limiter(20, 300.0)  # single sign-ons begun, per address
+        self.making = Limiter(10, 3600.0)  # tokens of the API made, per account: each is a line of the journal
         self.copies = Limiter(6, 3600.0)  # copies of an account's data, per account: each reads all its backups
         self.mail = self.runtime.mail
         self.hashing = asyncio.Semaphore(2)  # each hash takes 64 MiB: a crowd waits instead of filling the memory
@@ -1126,8 +1132,35 @@ def mount(app: FastAPI, space: Space) -> None:
 
     # -- the password ------------------------------------------------------------------------
 
+    def own_tokens(request: Request, user: User) -> dict[str, Any] | None:
+        """The tokens of the API this account made, and what it may give to a new one; None when there is nothing to
+        say: the API is off, or lets the accounts have none and this one has none left."""
+        plan, store = space.config.api, accounts.tokens
+        if not plan.enabled:
+            return None
+        try:
+            held = [x for x in store.page(user.name) if x.account_created == user.created]
+        except (TokensOff, sqlite3.Error):
+            return None
+        may = tokens.member_choices(user.scopes, plan.member_rights) if user.state == "active" else ()
+        if not held and not may:
+            return None
+        return {
+            "held": sorted(held, key=lambda x: x.name.casefold()),
+            "now": {x.id: tokens.standing(x, user, plan.member_rights) for x in held},
+            "may": may,
+            "full": len(held) >= MAX_MEMBER,
+            "most": MAX_MEMBER,
+            "lan_only": plan.lan_only,
+            "address": (admin.address(request) or str(request.base_url).rstrip("/")) + API_BASE,
+        }
+
     def security_page(
-        request: Request, who: tuple[PersonSession, User], status: int = 200, error: str | None = None
+        request: Request,
+        who: tuple[PersonSession, User],
+        status: int = 200,
+        error: str | None = None,
+        **more: Any,
     ) -> Response:
         return space.page(
             request,
@@ -1140,6 +1173,10 @@ def mount(app: FastAPI, space: Space) -> None:
             mailbox=space.mail.mailbox(who[1]) if space.mail is not None else None,
             writes=space.writes,
             error=error,
+            api=own_tokens(request, who[1]),
+            words=tokens,
+            days=[days for days in LIFETIMES if days is not None],
+            **{"wanted": tokens.Draft(), "wrong": "", **more},
         )
 
     @router.get("/security")
@@ -1221,6 +1258,56 @@ def mount(app: FastAPI, space: Space) -> None:
             return refused or redirect("/login")
         people.end_others(who[1], request.cookies.get(COOKIE))
         return redirect("/security?m=ended")
+
+    # -- the tokens of the API ---------------------------------------------------------------
+
+    @router.post("/security/tokens")
+    async def token_create(request: Request) -> Response:
+        who, fields, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        t, user, plan = admin.tr(request), who[1], space.config.api
+        if not plan.enabled:
+            return redirect("/security")
+        draft = tokens.read(fields, own=True)
+        try:
+            accounts.tokens.check(draft.name, draft.rights, days=draft.days)
+            if wait := space.making.hit(user.name):
+                return security_page(request, who, 429, too_many(request, wait), wanted=draft)
+            secret, made = accounts.tokens.create(
+                draft.name,
+                draft.rights,
+                made_by=user.name,
+                days=draft.days,
+                owner=user,
+                member_rights=plan.member_rights,
+            )
+        except TokenError as problem:
+            said = t(problem.text, **problem.values)
+            return security_page(request, who, 400, said, wanted=draft, wrong=problem.field or "name")
+        except (TokensOff, sqlite3.Error):
+            return redirect("/security")
+        log.info("an account made a token of the API")
+        space.runtime.history.event("token_created", made.name, user.name, actor=user.name)
+        return security_page(request, who, made=made, secret=secret)
+
+    @router.post("/security/tokens/revoke")
+    async def token_revoke(request: Request) -> Response:
+        who, fields, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        user, store = who[1], accounts.tokens
+        try:
+            found = store.get(fields.get("id", ""))
+            if found is None or (found.account, found.account_created) != (user.name, user.created):
+                return redirect("/security?m=token_revoked")  # revoked already, or none of theirs: nothing is said
+            gone = store.revoke(found.id)
+        except (TokensOff, sqlite3.Error):
+            return redirect("/security")
+        if gone is not None:
+            log.info("an account revoked a token of the API")
+            space.runtime.history.event("token_revoked", gone.name, user.name, actor=user.name)
+        return redirect("/security?m=token_revoked")
 
     # -- a device that waits --------------------------------------------------------------------
 

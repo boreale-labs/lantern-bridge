@@ -40,6 +40,15 @@ TEMPLATES: dict[str, tuple[str, ...]] = {
 #: What a member's token may hold at most, and the scope the account needs for each.
 MEMBER_RIGHTS = {"library.read": "library", "requests.read": "requests", "requests.write": "requests"}
 
+#: The rights a route asks for today, those only the events of ``GET /events`` do, and those of a route a member's
+#: token opens: the pages say of any other that nothing uses it yet. A lot that adds a route adds its right here; a
+#: test compares them with the routes and the events.
+ROUTED = frozenset({"status.read"})
+OF_EVENTS = frozenset(
+    {"library.read", "requests.read", "people.read", "messages.read", "settings.read", "journal.read"}
+)
+MEMBER_ROUTED: frozenset[str] = frozenset()
+
 
 def ordered(rights: Collection[str]) -> tuple[str, ...]:
     """These rights in the usual order, without those this version does not know."""
