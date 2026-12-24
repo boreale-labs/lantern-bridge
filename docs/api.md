@@ -3,8 +3,9 @@
 For a script, an automation or another tool. It is the bridge's own, under
 `/api/bridge/v1`, beside the Lantern protocol the consoles speak
 (`/api/lantern`). Today it reads the state of the bridge, the library, the
-journal and the statistics, and gives the events as they happen; the accounts,
-the settings and everything that changes something come next. The form of `v1`
+journal and the statistics, gives the events as they happen, and
+[acts on the library](#act-on-the-library); the accounts and the settings come
+next. The form of `v1`
 may still change until a release holds it.
 
 ## Turn it on
@@ -46,7 +47,7 @@ or `never`. Revoking works at once, and both are lines of the journal.
 The other rights are given one by one with `--right`: `journal.read`,
 `statistics.read`, `library.write`, `files.delete`, `people.read`,
 `people.write`, `requests.write`, `messages.read`, `messages.send`,
-`settings.read`, `settings.write`. Only the first two open an address
+`settings.read`, `settings.write`. Only the first four open an address
 today, but several others open events of [the stream](#follow-what-happens).
 
 ## Tokens of members
@@ -86,6 +87,7 @@ curl -H "Authorization: Bearer $TOKEN" http://bridge.lan:8080/api/bridge/v1/stat
 | `GET /journal` | `journal.read` | what happened, the last first; narrow with `family`, `kind`, `subject`, `since`, `until` |
 | `GET /statistics` | `statistics.read` | the consoles added up, on one `day` |
 | `GET /statistics/days` | `statistics.read` | the same totals day by day; `days`, 400 at most |
+| `GET /library/homebrew/repositories` | `library.read` | the repositories of GitHub the bridge follows, and how each is |
 | `GET /openapi.json` | none | this API in OpenAPI 3.1, also in [`openapi.json`](openapi.json) |
 
 - A token goes in the `Authorization` header only, never in an address. No
@@ -98,14 +100,19 @@ curl -H "Authorization: Bearer $TOKEN" http://bridge.lan:8080/api/bridge/v1/stat
 
 | Status | `code` | Why |
 | --- | --- | --- |
-| 400 | `bad_request` | a filter, a date or a cursor the address does not know |
+| 400 | `bad_request` | a filter, a date, a cursor or a field the address does not know, or a `confirm` that is not the right one |
 | 401 | `unauthorized` | no token, or one that is wrong, expired or revoked |
 | 403 | `forbidden` | the token lacks the right, or the caller is not on the local network |
 | 403 | `https_required` | from outside, without HTTPS |
 | 403 | `account_frozen` | the account of a member's token is frozen |
+| 403 | `read_only` | the settings do not open this folder to changes |
 | 404 | `not_found` | no such address, or nothing of that id for this token |
+| 409 | `conflict` | what is there now does not allow it; `detail` says why |
+| 409 | `not_ready` | nothing can be converted now: no tool, no keys, or 50 conversions already waiting |
 | 410 | `gone` | the `Last-Event-ID` of a stream is too old: events may be missing |
-| 429 | `slow_down` | over 120 requests a minute for a token, 10 wrong tokens in 5 minutes from an address, or too many streams; `Retry-After` says when to come back |
+| 413 | `too_large` | the body of a request is over 64 KiB |
+| 429 | `slow_down` | over 120 requests a minute for a token, 10 wrong tokens in 5 minutes from an address, too many streams, or a source that is already being tried; `Retry-After` says when to come back |
+| 500 | `not_done` | the disk or the settings refused the change |
 | 503 | `unavailable` | the file of the tokens or of the events cannot be read, or a newer bridge wrote it; or the settings were changed at that moment |
 
 ## Read a long list
@@ -123,7 +130,56 @@ the same reader. To follow what is new, ask `/library/arrivals` or `/journal`
 again with `since`.
 
 The library is as it was two minutes ago at most; a file renamed, deleted or
-hashed again in the pages shows at once.
+hashed again in the pages or by a token shows at once.
+
+## Act on the library
+
+| Address | Right | What it does |
+| --- | --- | --- |
+| `POST /sources/read` | `status.run` | reads every source again now |
+| `POST /sources/{id}/read` | `status.run` | reads one again |
+| `POST /sources/{id}/test` | `status.run` | tries whether a source can be read, and says what is wrong in a word |
+| `POST /sources/{id}/rehash` | `status.run` | hashes every file of a source again; `confirm`: the id of the source |
+| `POST /library/rehash` | `status.run` | hashes files again, first in line: `titles`, `files`, 500 in all; `dry_run` |
+| `POST /library/files/{id}/convert` | `library.write` | compresses a file, or decompresses it: `level` (3 to 22), `mode` (`solid`, `block`), `delete_original` |
+| `POST /tasks/{id}/cancel` | `library.write` | stops a conversion |
+| `DELETE /library/files/{id}` | `files.delete` | deletes a file from the disk, for good; `?confirm=`: its name |
+| `PUT /library/files/{id}/game` | `library.write` | says which game an ignored file is: `kind`, `game`, `version`, `dlc`, and the `size` it was listed with |
+| `DELETE /library/files/{id}/game` | `library.write` | forgets it |
+| `PUT /library/homebrew/repositories/{owner}/{name}` | `library.write` | follows a repository of GitHub: `asset`, `kind`, `prerelease` |
+| `DELETE /library/homebrew/repositories/{owner}/{name}` | `library.write` | stops following it |
+| `POST /library/homebrew/check` | `status.run` | asks GitHub again for the last releases |
+
+```sh
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"titles": ["0100ABCD00020000"], "dry_run": true}' "$BRIDGE/library/rehash"
+```
+
+- **The rules are the pages'.** A file is deleted or converted only in a folder
+  the settings open to changes (`writable = true`), never through a link, and
+  never over a file of the same name. A token can do no more than an
+  administrator there.
+- **What a page asks to confirm, say again** in `confirm`: the name of the
+  file, or the id of the source. Files to hash again leave the library until
+  that is done, which takes hours for a big source.
+- **`delete_original` deletes a file**: it asks for `files.delete` as well as
+  `library.write`.
+- **Several files at once**: `/library/rehash` gives the result of each line,
+  `queued` or `not_found`, and one that is not found stops none of the others.
+  With `dry_run`, it says the same and does nothing.
+- **What goes on after the answer** is a `202`. That of a conversion is its
+  task, with its address in `Location`: read it again, or follow `task` in
+  [the stream](#follow-what-happens). One runs at a time.
+- **Asking again is safe.** The same conversion is the same task while it waits
+  or runs, and a `409` once its result is there. A source asked for again within
+  ten seconds is read once. The game of a file or a repository given again the
+  same way changes nothing. What is already deleted answers `404`.
+- **The journal** has a line for each, with `API: ` and the name of the token
+  as its author, as it has for the pages. Trying a source leaves none.
+- Following a repository, or no longer, changes the settings: the streams of
+  events start again, as after any change of the settings.
+
+No member's token opens any of these.
 
 ## What an answer never says
 

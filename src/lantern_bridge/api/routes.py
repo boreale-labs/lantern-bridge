@@ -24,6 +24,7 @@ from lantern.server.http import ProblemError
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.types import Message
 
 from lantern_bridge import build as this_build
 from lantern_bridge import health
@@ -40,6 +41,8 @@ if TYPE_CHECKING:
 
 BASE = "/api/bridge/v1"
 DESCRIPTION = "/openapi.json"
+#: The most bytes the body of a request may hold.
+MOST_BODY = 64 << 10
 
 
 def stamp(seconds: float) -> str:
@@ -55,6 +58,12 @@ class Document(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
     schema_: int = Field(default=1, alias="schema", description="The version of this document's form.")
+
+
+class Asked(BaseModel):
+    """What a request says in its body. A field nobody knows is refused: it may be one of these, misspelt."""
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class Problem(Document):
@@ -131,6 +140,25 @@ class Event(Document):
 # -- the routes --------------------------------------------------------------------------------------
 
 
+async def _bounded(request: Request) -> Request:
+    """The request with its body read, never past `MOST_BODY`."""
+    body = b""
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > MOST_BODY:
+            raise ProblemError(413, "too_large", f"The body of a request is {MOST_BODY} bytes at most.")
+    given = False
+
+    async def receive() -> Message:
+        nonlocal given
+        if given:
+            return await request.receive()
+        given = True
+        return {"type": "http.request", "body": body, "more_body": False}
+
+    return Request(request.scope, receive)
+
+
 class _Route(APIRoute):
     """A route of the API. The door comes before anything of the request is read, its body included; a route that was
     given no check opens to nobody. Its documents carry an ETag: asked again with it, one that did not change costs a
@@ -145,7 +173,7 @@ class _Route(APIRoute):
             if self.check is None:
                 raise RuntimeError(f"{self.path} asks for no right")
             request.state.caller = await run_in_threadpool(self.check, request)
-            answer = await handler(request)
+            answer = await handler(request if request.method == "GET" else await _bounded(request))
             if isinstance(answer, EventStream):
                 return answer  # it says its own, and has no end to be known by
             answer.headers.setdefault("Cache-Control", "private, no-cache")
@@ -177,10 +205,11 @@ class Routes:
         *,
         members: bool = False,
         stream: bool = False,
+        status: int = 200,
     ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
         """A route. `right`: the one it asks for, or None for one any good token opens. `members`: see
-        `Door.needs`. `stream`: it answers events, whose data are of this model. The function's name is the
-        operation's, the first line of its text the summary."""
+        `Door.needs`. `stream`: it answers events, whose data are of this model. `status`: 202 for what
+        goes on after the answer. The function's name is the operation's, the first line of its text the summary."""
 
         def added(function: Callable[..., Any]) -> Callable[..., Any]:
             summary, _, more = (function.__doc__ or "").strip().partition("\n")
@@ -195,7 +224,7 @@ class Routes:
                     x for x in (" ".join(more.split()), asks, "Open to members' tokens." if members else "") if x
                 ),
                 response_model=None if stream else model,
-                status_code=200,
+                status_code=status,
                 response_class=EventStream if stream else JSONResponse,
                 response_model_exclude_none=True,
                 responses={"default": {"model": Problem, "description": "An error."}}
@@ -297,7 +326,8 @@ def _describe(app: FastAPI) -> dict[str, Any]:
                 content = operation["responses"]["default"]["content"]
                 _, schema = content.popitem()
                 content["application/problem+json"] = schema
-                if (events := operation["responses"]["200"]["content"].get(EventStream.media_type)) is not None:
+                done = next(answer for status, answer in operation["responses"].items() if status != "default")
+                if (events := done["content"].get(EventStream.media_type)) is not None:
                     events["schema"].pop("type")  # "string", which the framework writes beside the document's own
         app.openapi_schema = document
     return app.openapi_schema
@@ -316,9 +346,9 @@ async def _known(_: Request, error: Exception) -> Response:
     return problem(ProblemError(500, "internal_error"))
 
 
-def build(runtime: Runtime, door: Door, live: Live) -> FastAPI:
+def build(runtime: Runtime, door: Door, live: Live, admin: Admin) -> FastAPI:
     """The API without its gate."""
-    from lantern_bridge.api import reading  # it is written with what is above
+    from lantern_bridge.api import reading, writing  # they are written with what is above
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
     app.router.route_class = _Route
@@ -326,7 +356,8 @@ def build(runtime: Runtime, door: Door, live: Live) -> FastAPI:
         app.add_exception_handler(error, _known)
     routes = Routes(app, door)
     _add_routes(routes, runtime, live)
-    reading.add_routes(routes, runtime, lambda: Pages(door.tokens.cursor_key))
+    reader = reading.add_routes(routes, runtime, lambda: Pages(door.tokens.cursor_key))
+    writing.add_routes(routes, reader, admin)
     app.state.live = live
 
     async def description(_: Request) -> Response:
@@ -345,6 +376,6 @@ def mount(
     if not config.api.enabled:
         return None
     door = Door(accounts.tokens, accounts, config.api.member_rights, admin.client)
-    api = build(runtime, door, Live(webhooks, door))
+    api = build(runtime, door, Live(webhooks, door), admin)
     app.mount(BASE, Gate(api, config, admin))
     return api

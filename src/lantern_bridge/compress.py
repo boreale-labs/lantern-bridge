@@ -86,6 +86,10 @@ def find_tool() -> str | None:
     return shutil.which("nsz") or shutil.which("nsz", path=str(Path(sys.executable).parent))
 
 
+class QueueFull(Exception):
+    """As many conversions wait as are remembered."""
+
+
 @dataclass(slots=True)
 class Job:
     id: int
@@ -110,6 +114,7 @@ class Job:
     started: float = 0.0
     finished: float = 0.0
     cancel: bool = False
+    actor: str = ""  # who asked for it, for the journal
 
     def eta(self, now: float) -> float | None:
         """Seconds left, from how far it got and how long that took; None until there is something to go by."""
@@ -129,7 +134,7 @@ class Compressor:
     def __init__(self, state_dir: Path) -> None:
         self.state_dir = state_dir
         self.runtime: Runtime | None = None
-        self._jobs: deque[Job] = deque(maxlen=KEEP)
+        self._jobs: deque[Job] = deque()
         self._queue: deque[Job] = deque()
         self._ids = 0
         self._lock = threading.Lock()
@@ -216,7 +221,7 @@ class Compressor:
         with self._lock:
             return any(j.state in ("queued", "running") for j in self._jobs)
 
-    def submit(
+    def ask(
         self,
         source: str,
         path: str,
@@ -226,13 +231,26 @@ class Compressor:
         block: bool = False,
         delete_original: bool = False,
         size: int = 0,
-    ) -> Job:
-        """Queues a job for a package; ValueError for a format that cannot be converted."""
+        actor: str = "",
+    ) -> tuple[Job | None, bool]:
+        """Queues a job for a package: the job, and whether it is a new one. A package has one job at a time: asked
+        for again the same way, it is the one that waits or runs, and another way, None. ValueError for a format that
+        cannot be converted, `QueueFull` when too many wait."""
         suffix = path.rsplit(".", 1)[-1].lower()
         if suffix not in CONVERSIONS:
             raise ValueError("This format cannot be converted.")
         target, action = CONVERSIONS[suffix]
+        level, block = min(max(int(level), 1), 22), block and action == "compress"
         with self._lock:
+            live = [j for j in self._jobs if j.state in ("queued", "running")]
+            for job in live:
+                if (job.source, job.path) == (source, path) and not job.cancel:
+                    asked = (level if action == "compress" else job.level, block, delete_original)
+                    return (job if (job.level, job.block, job.delete_original) == asked else None), False
+            if len(live) >= KEEP:
+                raise QueueFull
+            if len(self._jobs) >= KEEP:  # one that is over is forgotten, never one that waits
+                self._jobs.remove(next(j for j in self._jobs if j not in live))
             self._ids += 1
             job = Job(
                 self._ids,
@@ -242,11 +260,12 @@ class Compressor:
                 path.rsplit("/", 1)[-1],
                 action,
                 target,
-                level=min(max(int(level), 1), 22),
-                block=block and action == "compress",
+                level=level,
+                block=block,
                 delete_original=delete_original,
                 size_in=size,
                 format=suffix,
+                actor=actor,
             )
             self._jobs.append(job)
             self._queue.append(job)
@@ -257,7 +276,7 @@ class Compressor:
                 self._thread.start()
             self._wake.notify()
         self._changed()
-        return job
+        return job, True
 
     def cancel(self, job_id: int) -> bool:
         with self._lock:
@@ -372,7 +391,8 @@ class Compressor:
         if job.size_in > 0 and job.size_out > 0:
             self._remember(ratio_key(job.format, job.target, job.level, job.block), job.size_out / job.size_in)
         job.progress = 1.0
-        runtime.history.event("converted", subject=job.title_id, detail=f"{source.suffix[1:].lower()}→{job.target}")
+        detail = f"{source.suffix[1:].lower()}→{job.target}"
+        runtime.history.event("converted", subject=job.title_id, detail=detail, actor=job.actor)
         if removed:
             runtime.forget_file(job.source, job.path)
         runtime.rescan()
