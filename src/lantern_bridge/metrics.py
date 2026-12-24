@@ -162,7 +162,7 @@ def _network(network: Network, metric: Callable[..., None]) -> None:
         "download_seconds_total",
         "counter",
         "Where the time of the downloads went since the start: waiting for the bridge, deciding, the disk, a shop, "
-        "sending. Two downloads at once make two seconds in one.",
+        "sending, until the system took the last byte. Two downloads at once make two seconds in one.",
         *[(f'{{stage="{stage}"}}', getattr(total, stage)) for stage in STAGES],
     )
     metric(

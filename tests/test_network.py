@@ -230,7 +230,28 @@ def test_a_console_is_busy_once_whatever_the_number_of_its_connections(network: 
 
     asyncio.run(go())
     (console,) = network.now().consoles
-    assert console.rate == 40 * MB and network.downloading() == 0 and network.total.cut == 0
+    assert console.rate == 40 * MB and network.downloading() == 1 and network.total.cut == 0
+
+
+def test_the_moments_between_two_pieces_are_the_way_out_s(network: Network, clock: Clock) -> None:
+    """The system takes a piece at once, the console asks for the next one when it has it: the bridge only waited."""
+
+    async def go() -> None:
+        for _ in range(100):
+            flow = network.flow("device:d_1", "192.168.1.20")
+            clock.at += 0.004
+            flow.decided("games", 2 * MB, remote=False, waited=0.0, took=0.004)
+            flow.gave(2 * MB, 0.0)
+            flow.end()
+            clock.at += 0.196
+
+    asyncio.run(go())
+    now = network.now()
+    assert now.state != "decide" and now.whole.share("decide") == pytest.approx(0.02, rel=0.05)
+    assert now.whole.share("send") > 0.9
+    assert now.consoles[0].rate == pytest.approx(10 * MB, rel=0.05)
+    clock.at += 60
+    assert network.downloading() == 0  # nothing was asked for since: it has stopped
 
 
 def test_how_a_download_ends_badly(network: Network) -> None:

@@ -15,6 +15,8 @@
 | One console is slower than usual | the others at their usual speed | its Wi-Fi, then its memory card |
 | As fast as the consoles can | each at its usual speed | nothing here |
 
+The time is that of the consoles' downloads, the moments between two pieces of a game included: a console asks for a game piece by piece, and the system takes each one from the bridge well before the console has it.
+
 A verdict is said once it held for four of the last five minutes. A console's **usual speed** is learnt: the best it keeps when nothing here is in its way. The bridge cannot tell whether that is its Wi-Fi, its bus or its card, and does not pretend to.
 
 *Kept games* that made room for others and were asked for again are counted: a lot of them means more room would spare the shops.
@@ -59,7 +61,7 @@ With `metrics = true`, `/metrics` has the same measurements, as totals: never a 
 | `source_sent_bytes_total{source}` | the same bytes, by source |
 | `source_read_bytes_total{source}`, `source_reading_seconds_total{source}` | what was read at the shops, and for how long |
 | `kept_read_again_bytes_total` | what was read again after it had made room |
-| `download_seconds_total{stage}` | where the time went: `wait`, `decide`, `disk`, `shop`, `send` |
+| `download_seconds_total{stage}` | where the time went in the bridge: `wait`, `decide`, `disk`, `shop`, `send` (until the system took the last byte, not until the console had it) |
 | `download_errors_total{kind}` | `cut` (by the console), `refused`, `source`, `server` |
 | `first_byte_seconds`, `request_wait_seconds` | histograms: until a file starts, and how long another request waits meanwhile |
 | `consoles_downloading`, `line_bytes_per_second`, `cpu_seconds_total` | now, what you said of the line, the processor |

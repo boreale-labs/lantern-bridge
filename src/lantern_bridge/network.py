@@ -10,6 +10,10 @@ Each answer that sends a file is a `Flow`. It says where its time went, in five 
 - ``shop``: waiting for the bytes of a remote source;
 - ``send``: handing the bytes over, which waits for the server's line, the way there and the console itself.
 
+A console asks for a game piece by piece, and the system keeps a few megabytes on their way: the bridge is done with a
+piece long before the console is. So each time is compared with how long the console was downloading (`Span.busy`), the
+moments between two pieces included, and what is left of it is the way out's.
+
 `Network` adds them up by minute, for the whole bridge (``all``), each source, each network (/24 or /64) and each paired
 console, and says in one word what holds things back (`judge`). A console is compared with its own usual speed: the
 best it keeps when nothing here is in its way. Nobody can tell from here whether that is its Wi-Fi, its bus or its card.
@@ -58,6 +62,7 @@ STATES = (*TIGHT, "console", "consoles", "fine", "quiet")
 
 SETTLE = 1.0  # seconds between two times a flow is added up
 FLUSH = 15.0  # seconds between two writes
+PAUSE = 10.0  # seconds without a file on its way after which a console is not downloading any more
 PROBE = 0.5  # seconds between two questions asked to see how long one waits
 RECENT = 60  # minutes kept in memory, for the pages
 HELD, HELD_IN = 4, 5  # a verdict is said once it held 4 of the last 5 minutes
@@ -136,7 +141,7 @@ class Span:
     seconds: float = 0.0  # how much of it the bridge was there
     requests: int = 0
     sent: int = 0
-    busy: float = 0.0  # of a console: seconds with at least one file on its way
+    busy: float = 0.0  # seconds a console was downloading; for the whole bridge, those of each added up
     peak: float = 0.0  # the most bytes a second, over a minute
     consoles: int = 0  # the most at once, over a minute
     wait: float = 0.0
@@ -172,13 +177,20 @@ class Span:
         return self.wait + self.decide + self.disk + self.shop + self.send
 
     def share(self, stage: str) -> float:
-        return float(getattr(self, stage)) / self.spent if self.spent else 0.0
+        """The part of the time of the downloads; that of `send` has what the bridge does not see of the way out."""
+        whole = max(self.spent, self.busy)
+        spent = whole - self.spent + self.send if stage == "send" else float(getattr(self, stage))
+        return spent / whole if whole else 0.0
 
     @property
     def rate(self) -> float:
-        """Bytes a second: of a console while it downloads, of the rest over the whole time."""
-        over = self.busy or self.seconds
-        return self.sent / over if over else 0.0
+        """Bytes a second, over the whole time."""
+        return self.sent / self.seconds if self.seconds else 0.0
+
+    @property
+    def pace(self) -> float:
+        """Bytes a second of a console, while it downloads."""
+        return self.sent / self.busy if self.busy else 0.0
 
     @property
     def load(self) -> float:
@@ -305,7 +317,7 @@ def judge(whole: Span, consoles: Mapping[str, Span], usual: Mapping[str, Usual],
     if line and whole.rate >= FULL * line and whole.consoles >= CROWD:
         return "line"
     parts = [
-        span.rate / usual[key].rate
+        span.pace / usual[key].rate
         for key, span in consoles.items()
         if key in usual and spoke(span) and usual[key].rate
     ]
@@ -408,7 +420,7 @@ class Network:
         self.total = Span()  # since the start, for /metrics
         self.sources: dict[str, Span] = {}  # likewise, by source
         self._lock = threading.Lock()
-        self._open: dict[str, list[float]] = {}  # machine -> [its files on their way, since when]
+        self._open: dict[str, list[float]] = {}  # machine -> [its files on their way, counted until when]
         self._minute = self._new_minute()
         self._over: deque[Minute] = deque()  # ended, to be judged and written
         self._recent: deque[Minute] = deque(maxlen=RECENT)
@@ -488,20 +500,32 @@ class Network:
 
     def _opened(self, flow: Flow) -> None:
         with self._lock:
-            there = self._open.setdefault(flow.machine, [0, time.monotonic()])
+            now = time.monotonic()
+            there = self._open.setdefault(flow.machine, [0, now])
+            if not there[0] and now - there[1] >= PAUSE:
+                there[1] = now
             there[0] += 1
 
     def _closed(self, flow: Flow) -> None:
         with self._lock:
             there = self._open[flow.machine]
             there[0] -= 1
-            if not there[0]:
+            if not there[0]:  # it stays there for a moment: the next piece is about to be asked for
                 self._was_busy(flow.machine, there, time.monotonic())
-                del self._open[flow.machine]
 
     def _was_busy(self, machine: str, there: list[float], now: float) -> None:
-        if (span := self._minute.spans.get(("console", machine))) is not None:
-            span.busy += now - max(there[1], self._minute.began)
+        """Counts the time of a machine up to now, once whatever the number of its files."""
+        took, there[1] = max(0.0, now - max(there[1], self._minute.began)), now
+        for key in (ALL, ("console", machine)):
+            if (span := self._minute.spans.get(key)) is not None:
+                span.busy += took
+
+    def _taking(self) -> int:
+        """How many machines are downloading (`_lock` is held); the others are forgotten."""
+        now = time.monotonic()
+        for machine in [m for m, there in self._open.items() if not there[0] and now - there[1] >= PAUSE]:
+            del self._open[machine]
+        return len(self._open)
 
     def _span(self, key: Key) -> Span:
         spans = self._minute.spans
@@ -538,7 +562,8 @@ class Network:
             return
         old, now = self._minute, time.monotonic()
         for machine, there in self._open.items():
-            self._was_busy(machine, there, now)
+            if there[0]:
+                self._was_busy(machine, there, now)
         new = self._new_minute()
         self._round(old, new.began, new.cpu)
         self._over.append(old)
@@ -578,7 +603,7 @@ class Network:
         """How long does another request wait? One that does nothing is sent the same way, while files are on theirs."""
         loop = self._loop
         with self._lock:
-            if loop is None or not self._open or self._asking is not None or loop.is_closed():
+            if loop is None or not self._taking() or self._asking is not None or loop.is_closed():
                 return
             self._asking = began = time.perf_counter()
 
@@ -632,7 +657,7 @@ class Network:
         for key, span in consoles.items():
             if spoke(span) and span.share("send") >= HALF:
                 with self._lock:
-                    self._usual[key] = learn(self._usual.get(key), span.rate, now)
+                    self._usual[key] = learn(self._usual.get(key), span.pace, now)
                     self._learned.add(key)
 
     def tidy(self, now: float) -> None:
@@ -712,14 +737,16 @@ class Network:
             whole.cpu += time.process_time() - cpu
             moving = time.monotonic()
             for machine, there in self._open.items():
+                took = max(0.0, moving - max(there[1], began)) if there[0] else 0.0
+                whole.busy += took
                 if machine in consoles:
-                    consoles[machine].busy += moving - max(there[1], began)
+                    consoles[machine].busy += took
             usual = dict(self._usual)
-            sending = bool(self._open)
+            sending = self._taking() > 0
             history = [(m.at, m.state) for m in self._recent]
         state, since = held(history, sending=sending)
         rows = [
-            Taking(key, nets.get(key, ""), s.sent, s.rate, usual[key].rate if key in usual else None)
+            Taking(key, nets.get(key, ""), s.sent, s.pace, usual[key].rate if key in usual else None)
             for key, s in consoles.items()
         ]
         worst = max(shops, key=lambda k: shops[k], default="") if state == "shop" else ""
@@ -728,7 +755,7 @@ class Network:
     def downloading(self) -> int:
         """How many machines a file is being sent to."""
         with self._lock:
-            return len(self._open)
+            return self._taking()
 
     def usual(self, key: str) -> Usual | None:
         with self._lock:
