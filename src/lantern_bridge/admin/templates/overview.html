@@ -1,43 +1,40 @@
 {% extends "base.html" %}
 {% block look %}{% endblock %}
 {% block title %}{{ _("Home") }}{% endblock %}
-{% block action %}{% if sources and can("/admin/scan", "POST") %}<form method="post" action="/admin/scan"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost" name="action" value="scan">{{ _("Scan now") }}</button></form>{% endif %}{% endblock %}
+{% block head %}{% include "_place.html" %}<div data-live="/admin/?fragment=opening" data-parts>{% include "_opening.html" %}</div>{% endblock %}
 {% macro cover(pick) %}{% set t = titles.get(pick.id) %}<span class="cover tone-{{ t.tone if t else 4 }}" aria-hidden="true"><span>{{ t.initials if t else pick.name[:1] | upper }}</span>{% if pick.id in icons %}<img src="/admin/library/{{ pick.id }}/image/icon" alt="" loading="lazy">{% endif %}</span>{% endmacro %}
 {% macro called(pick) %}{% if pick.id in titles %}<a href="/admin/library/{{ pick.id }}" dir="auto">{{ pick.name }}</a>{% else %}<span dir="auto">{{ pick.name }}</span>{% endif %}{% endmacro %}
 {% block body %}
-<div data-live="/admin/?fragment=todo">{% include "_todo.html" %}</div>
 <div class="home">
-  <section class="now" aria-labelledby="state-title">
-    <h2 id="state-title">{{ _("State of the bridge") }}</h2>
-    <div data-live="/admin/?fragment=state">{% include "_state.html" %}</div>
-  </section>
-  {% if sharing or came %}
-  <div class="content">
+  <div class="first" data-live="/admin/?fragment=todo">{% include "_todo.html" %}</div>
+  <div class="beside">
+    <section class="now" aria-labelledby="state-title">
+      <div class="heading"><h2 id="state-title">{{ _("State of the bridge") }}</h2>{% if sources and can("/admin/scan", "POST") %}<form method="post" action="/admin/scan" class="scan"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="link" name="action" value="scan">{{ _("Scan now") }}</button></form>{% endif %}</div>
+      <div data-live="/admin/?fragment=state">{% include "_state.html" %}</div>
+    </section>
     {% if sharing %}
     <section aria-labelledby="taken-title">
-      <h2 id="taken-title">{{ _("Most downloaded this week") }}</h2>
+      <div class="heading"><h2 id="taken-title">{{ _("Most downloaded this week") }}</h2><a href="/admin/statistics/games?days=7">{{ _("Statistics") }}</a></div>
       <div class="picks">
         {% if taken %}<ol>
           {% for pick in taken %}<li>{{ cover(pick) }}<span class="what">{{ called(pick) }}<span class="more">{{ _("Consoles: {count}", count=pick.count) }}</span></span><progress max="{{ sharing }}" value="{{ pick.count }}" aria-hidden="true"></progress></li>
           {% endfor %}
         </ol>{% else %}<p class="none">{{ _("Nothing was downloaded this week.") }}</p>{% endif %}
-        <p class="foot"><span>{{ _("Counted on the consoles that share their downloads: {count}", count=sharing) }}</span> <a href="/admin/statistics/games?days=7">{{ _("See the statistics") }}</a></p>
-      </div>
-    </section>
-    {% endif %}
-    {% if came %}
-    <section aria-labelledby="came-title">
-      <h2 id="came-title">{{ _("New in the library") }}</h2>
-      <div class="picks">
-        <ul>
-          {% for pick in came %}<li>{{ cover(pick) }}<span class="what">{{ called(pick) }}<span class="more">{{ {"game": _("Game"), "update": _("Update"), "homebrew": _("Homebrew")}[pick.kind] }}{% if pick.version %} {{ pick.version | version }}{% endif %}</span></span><span class="value">{{ pick.at.timestamp() | when }}</span></li>
-          {% endfor %}
-        </ul>
-        <p class="foot"><a href="/admin/library">{{ _("Open the library") }}</a></p>
+        <p class="foot"><span>{{ _("Counted on the consoles that share their downloads: {count}", count=sharing) }}</span></p>
       </div>
     </section>
     {% endif %}
   </div>
+  {% if came %}
+  <section aria-labelledby="came-title">
+    <div class="heading"><h2 id="came-title">{{ _("New in the library") }}</h2><a href="/admin/library">{{ _("Open the library") }}</a></div>
+    <div class="picks">
+      <ul>
+        {% for pick in came %}<li>{{ cover(pick) }}<span class="what">{{ called(pick) }}<span class="more">{{ {"game": _("Game"), "update": _("Update"), "homebrew": _("Homebrew")}[pick.kind] }}{% if pick.version %} {{ pick.version | version }}{% endif %}</span></span><span class="value">{{ pick.at.timestamp() | when }}</span></li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
   {% endif %}
 </div>
 {% endblock %}
