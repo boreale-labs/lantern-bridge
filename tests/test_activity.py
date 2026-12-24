@@ -5,12 +5,14 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 from lantern.uid import new_uid
 
 from lantern_bridge.app import make_app
 from lantern_bridge.config import Config, FolderSource, load
-from lantern_bridge.traffic import Traffic
+from lantern_bridge.history import History
+from lantern_bridge.traffic import Paired, Traffic
 from test_admin import _admin, _client
 
 
@@ -50,6 +52,36 @@ def test_the_table_of_machines_does_not_grow_without_end() -> None:
     for n in range(250):
         traffic.end(traffic.begin(f"10.0.{n // 250}.{n % 250}", "GET", "/x", None), "")
     assert len(traffic.clients) == 200 and traffic.totals.requests == 250
+
+
+def test_a_big_fleet_stays_in_the_table_whatever_addresses_call(tmp_path: Path) -> None:
+    history = History(tmp_path / "activity.sqlite3")
+    traffic = Traffic(history=history, identify=lambda token: Paired(token, f"Switch {token}", "ana"))
+    for n in range(500):
+        traffic.end(traffic.begin("10.0.0.1", "GET", "/x", None, f"Bearer d{n}"), "")
+    assert len(traffic._who) == 500  # nobody's token is looked up again for the next piece
+    for n in range(300):
+        traffic.end(traffic.begin(f"10.1.{n // 250}.{n % 250}", "GET", "/x", None), "")
+    devices = [key for key in traffic.clients if key.startswith("device:")]
+    assert len(devices) == 500 and len(traffic.clients) == 700
+    traffic.close()
+    history.close()
+    again = Traffic(history=History(tmp_path / "activity.sqlite3"))
+    assert len([key for key in again.clients if key.startswith("device:")]) == 500 and len(again.clients) == 700
+
+
+def test_the_tokens_remembered_are_bounded_and_the_oldest_goes(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("lantern_bridge.traffic.TOKENS", 3)
+    asked: list[str] = []
+
+    def identify(token: str) -> Paired:
+        asked.append(token)
+        return Paired(token, token, "ana")
+
+    traffic = Traffic(identify=identify)
+    for token in ("a", "b", "c", "d", "d", "c", "a"):
+        traffic.who("10.0.0.1", f"Bearer {token}")
+    assert asked == ["a", "b", "c", "d", "a"]
 
 
 def test_the_activity_page_and_its_live_block(tmp_path: Path) -> None:
@@ -135,10 +167,10 @@ def test_a_paired_device_is_told_by_its_token_not_by_its_address(tmp_path: Path)
     config = Config(uid=new_uid(), name="Test shelf", sources=[FolderSource("games", games)])
     app = make_app(config, tmp_path / "state", run=False)
     traffic: Traffic = app.state.runtime.traffic
-    traffic.identify = lambda token: ("dev1", "Switch of Ana · ana") if token == "good" else None
-    assert traffic.who("10.0.0.7", "Bearer good") == ("device:dev1", "Switch of Ana · ana")
-    assert traffic.who("10.0.0.7", "Bearer other") == ("addr:10.0.0.7", "")
-    assert traffic.who("10.0.0.7", None) == ("addr:10.0.0.7", "")
+    traffic.identify = lambda token: Paired("dev1", "Switch of Ana · ana", "ana") if token == "good" else None
+    assert traffic.who("10.0.0.7", "Bearer good") == ("device:dev1", "Switch of Ana · ana", "ana")
+    assert traffic.who("10.0.0.7", "Bearer other") == ("addr:10.0.0.7", "", "")
+    assert traffic.who("10.0.0.7", None) == ("addr:10.0.0.7", "", "")
     assert "good" not in repr(traffic._who)  # the token itself is never kept
 
 

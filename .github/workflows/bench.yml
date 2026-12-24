@@ -5,6 +5,9 @@
 # summary. Not part of `all green`: a slow runner must not block a pull
 # request. A pull request that changes the bench or its budget runs a small
 # library (2 000 titles) to check that the script still works, with no limits.
+# A second job, `fleet`, does the same for the network side: how much the bridge
+# sends and how long the others wait with up to 2 000 consoles, 150 of them
+# downloading (tools/fleet_bench.py, tools/fleet-budget.json).
 # Linux only (no macOS, suspended; no Windows: the figures are those of the code).
 name: bench
 
@@ -12,7 +15,7 @@ on:
   schedule:
     - cron: "23 3 * * *"
   pull_request:
-    paths: [ "tools/bench.py", "tools/bench_api.py", "tools/bench-budget.json", ".github/workflows/bench.yml" ]
+    paths: [ "tools/bench.py", "tools/bench_api.py", "tools/bench-budget.json", "tools/fleet*", ".github/workflows/bench.yml" ]
   workflow_dispatch:
     inputs:
       titles:
@@ -84,5 +87,58 @@ jobs:
           path: |
             ${{ runner.temp }}/bench.json
             ${{ runner.temp }}/bench.txt
+          if-no-files-found: ignore
+          retention-days: 90
+
+  fleet:
+    name: fleet (${{ github.event_name == 'pull_request' && 'small' || 'budget' }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: "3.15"
+      # The consoles are a Go program: they must not be what gives in first
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - name: Install
+        run: uv sync
+      # A pull request: a small tier from a folder, then from a remote shop, no limits
+      - name: tools/fleet_bench.py
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -o pipefail
+          {
+            if [ "$EVENT" = pull_request ]; then
+              uv run python tools/fleet_bench.py --tiers 5/2 --json "$RUNNER_TEMP/fleet.json"
+              uv run python tools/fleet_bench.py --tiers 5/2 --cold
+            else
+              uv run python tools/fleet_bench.py --budget tools/fleet-budget.json --json "$RUNNER_TEMP/fleet.json"
+            fi
+          } | tee "$RUNNER_TEMP/fleet.txt"
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo '### tools/fleet_bench.py'
+            echo '```'
+            cat "$RUNNER_TEMP/fleet.txt" 2>/dev/null || echo 'no output'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: fleet
+          path: |
+            ${{ runner.temp }}/fleet.json
+            ${{ runner.temp }}/fleet.txt
           if-no-files-found: ignore
           retention-days: 90
