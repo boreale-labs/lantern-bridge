@@ -261,6 +261,9 @@ class AccountPages:
 
 ACTIVITY_DAYS = 90  # at most
 
+#: Who reads the status page, from the widest: whoever reaches the server, who signed in to an account, the operators.
+STATUS_READERS = ("everyone", "accounts", "admins")
+
 
 @dataclass(slots=True)
 class ApiPlan:
@@ -647,6 +650,8 @@ class Config:
     backup: BackupPlan = field(default_factory=BackupPlan)
     # The accounts' own pages.
     account_pages: AccountPages = field(default_factory=AccountPages)
+    # Who reads the status page of the services (one of STATUS_READERS). The operators always do.
+    status_page: str = "accounts"
     # The API for scripts and other tools: off by default.
     api: ApiPlan = field(default_factory=ApiPlan)
     messages: Messages = field(default_factory=Messages)
@@ -697,6 +702,7 @@ class Config:
         data["atlas_images"] = self.atlas_images
         data["atlas_images_mib"] = self.atlas_images_mib
         data["metrics"] = self.metrics
+        data["status_page"] = self.status_page
         data["update_check"] = self.update_check
         data["announce"] = self.announce
         data["announce_port"] = self.announce_port
@@ -1044,6 +1050,7 @@ def _parse(data: dict[str, Any]) -> Config:
         "mqtt",
         "backup",
         "account_pages",
+        "status_page",
         "api",
         "messages",
         "app_backups",
@@ -1118,6 +1125,9 @@ def _parse(data: dict[str, Any]) -> Config:
     mqtt = parse_mqtt(data.get("mqtt"))
     backup = parse_backup(data.get("backup"))
     account_pages = parse_account_pages(data.get("account_pages"))
+    status_page = data.get("status_page", "accounts")
+    if status_page not in STATUS_READERS:
+        raise ConfigError('`status_page` must be "everyone", "accounts" or "admins"')
     api = parse_api(data.get("api"))
     messages = parse_messages(data.get("messages"))
     app_backups = parse_app_backups(data.get("app_backups"))
@@ -1227,6 +1237,7 @@ def _parse(data: dict[str, Any]) -> Config:
         mqtt=mqtt,
         backup=backup,
         account_pages=account_pages,
+        status_page=status_page,
         api=api,
         messages=messages,
         app_backups=app_backups,

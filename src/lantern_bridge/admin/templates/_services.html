@@ -1,0 +1,35 @@
+{# The status page's body, the same for the accounts and for the operators (service_status.py). `operator` adds what only they
+   may read: the id of a source, the services behind the scenes that are off, and the way to the details. #}
+{% set words = {"ok": _("works"), "part": _("has a problem"), "down": _("does not work"), "wait": _("being checked")} %}
+{% macro called(s) %}{{ _(s.name, n=s.n) }}{% if operator and s.source %} <code>{{ s.source }}</code>{% endif %}{% endmacro %}
+<p class="lede">{{ _h("Checked {when}. It is looked at every 30 seconds: load the page again to see it change.", when=board.at | when) }}</p>
+<div class="services">
+{% for group, services in board.grouped() %}
+<section aria-labelledby="services-{{ loop.index }}">
+  <h2 id="services-{{ loop.index }}">{{ _(group) }}</h2>
+  <ul>
+    {% for s in services %}<li class="{{ s.state }}">
+      <span class="lamp" aria-hidden="true"></span>
+      <span class="what"><span class="name">{% if operator and s.href and can(s.href) %}<a href="{{ s.href }}">{{ called(s) }}</a>{% else %}{{ called(s) }}{% endif %}</span><span class="text">{{ _(s.text) }}</span></span>
+      <span class="says"><strong>{{ words[s.state] }}</strong>{% if s.since %}<span class="text">{{ _("for {time}", time=(board.at - s.since) | duration) }}</span>{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endfor %}
+</div>
+{% set off = board.off(operator) %}
+{% if off %}<p class="muted">{{ _("Not used here:") }} {% for s in off %}{{ _(s.name) }}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+<section class="services" aria-labelledby="services-past">
+  <h2 id="services-past">{{ _("Recent incidents") }}</h2>
+  {% set told = board.told() %}
+  {% if told %}<ul>
+    {% for i, s in told %}<li class="{{ i.worst if i.ended is none else "past" }}">
+      <span class="lamp" aria-hidden="true"></span>
+      <span class="what"><span class="name">{% if s %}{{ called(s) }}{% else %}{{ _("The whole bridge") }}{% endif %}</span><span class="text">{% if not s %}{{ _("It was stopped.") }}{% elif i.worst == "down" %}{{ _("It did not work.") }}{% else %}{{ _("It had a problem.") }}{% endif %}</span></span>
+      <span class="says"><strong>{{ i.began | when }}</strong><span class="text">{% if i.ended is none %}{{ _("goes on") }}{% else %}{{ _("lasted {time}", time=(i.ended - i.began) | duration) }}{% endif %}</span></span>
+    </li>
+    {% endfor %}
+  </ul>{% else %}<p>{{ _h("None since {day}.", day=board.followed | day) }}</p>{% endif %}
+  <p class="muted small">{{ _("The last 30 days at most. What lasted less than five minutes is left out.") }}</p>
+</section>

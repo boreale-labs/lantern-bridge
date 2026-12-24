@@ -672,6 +672,7 @@ class Admin:
             admin=self.reachable(request),
             _=translator(lang),
             account=self.space is not None and self.space.offered(request),
+            services=self.space is not None and self.space.open_status,
             address=self.address(request),
         )
         return self.alone(html)
@@ -5844,6 +5845,15 @@ def mount(app: FastAPI, admin: Admin) -> None:
         return redirect("/invitations?m=invitation_revoked", request)
 
     # -- diagnostic ------------------------------------------------------------
+
+    @router.get("/status")
+    async def status_page(request: Request) -> Response:
+        """The services as the accounts read them, with the names of the sources and the way to each one's details."""
+        session, _, refused = await authed(request)
+        if refused is not None:
+            return refused
+        board = await asyncio.to_thread(admin.runtime.services.look)
+        return admin.page(request, "status.html", session, active="status", board=board)
 
     @router.get("/diagnostic")
     async def diagnostic_page(request: Request) -> Response:

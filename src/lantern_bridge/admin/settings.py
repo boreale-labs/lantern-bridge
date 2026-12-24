@@ -23,6 +23,7 @@ from lantern_bridge.config import (
     MESSAGE_LIMITS,
     RANKING_ACCOUNTS,
     RANKINGS,
+    STATUS_READERS,
     TELEMETRY_SECTIONS,
     About,
     BackupPlan,
@@ -335,6 +336,13 @@ GROUPS: tuple[tuple[str, tuple[Topic, ...]], ...] = (
                         "",
                         0,
                         ACTIVITY_DAYS,
+                    ),
+                    Field(
+                        "status_page",
+                        "Who sees the status page",
+                        "status_page",
+                        "At /status, it says which services work and since when, without any address, file, version "
+                        "or name. The operators always see it here, with the details.",
                     ),
                 ),
             ),
@@ -657,6 +665,8 @@ def _access(config: Config, f: Mapping[str, str]) -> None:
             "activity_days": number(f, "activity_days", config.account_pages.activity_days),
         }
     )
+    if f.get("status_page") in STATUS_READERS:
+        config.status_page = f["status_page"]
 
 
 def _messages(config: Config, f: Mapping[str, str]) -> None:
