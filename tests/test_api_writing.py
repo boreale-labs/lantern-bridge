@@ -12,9 +12,9 @@ import httpx
 import pytest
 
 from lantern_bridge import actions
-from lantern_bridge.api import writing
+from lantern_bridge.api import BASE, writing
 from lantern_bridge.api.rights import MEMBER_RIGHTS, RIGHTS
-from lantern_bridge.api.routes import BASE, MOST_BODY
+from lantern_bridge.api.routes import MOST_BODY
 from lantern_bridge.compress import KEEP, Compressor, QueueFull
 from lantern_bridge.config import ApiPlan, FolderSource, HomebrewRepo, TinfoilSource, load, save
 from lantern_bridge.sources.tinfoil import CertificateBlocked, Outdated, UpstreamError

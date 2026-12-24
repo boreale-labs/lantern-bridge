@@ -24,6 +24,7 @@ from lantern.server.pairing import slow_down
 
 from lantern_bridge import actions, associations, releases
 from lantern_bridge.actions import Refused
+from lantern_bridge.api import BASE
 from lantern_bridge.api.answers import (
     Chosen,
     Conversion,
@@ -45,7 +46,7 @@ from lantern_bridge.api.answers import (
 )
 from lantern_bridge.api.door import Caller
 from lantern_bridge.api.reading import Cursor, Reader, Size, task
-from lantern_bridge.api.routes import BASE, Routes, stamp
+from lantern_bridge.api.routes import Routes, stamp
 from lantern_bridge.catalog import FileInfo, TitleInfo, file_id
 from lantern_bridge.config import Config, ConfigError, HomebrewRepo, Source
 

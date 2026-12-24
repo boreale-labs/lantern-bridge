@@ -233,6 +233,12 @@ is the library: with 50 000 titles and 1 500 consoles a page of titles takes
 30 ms (76 ms for a member with an age limit), and up to two seconds while the
 bridge reads its library again. The first list after a start takes six.
 
+The writes answer without waiting for the work they start: asking for the hashes
+of 500 titles again, or of a whole source, takes 20 ms, and 300 ms just after the
+library changed. Deleting a file reads the folder again before it answers: 240 to
+290 ms. Both with 3 000 titles (5 000 files) and 1 500 consoles, and more as the
+folder grows.
+
 ## Follow what happens
 
 ```sh

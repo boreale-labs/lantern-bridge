@@ -33,8 +33,8 @@ import uvicorn
 from lantern.models import RatingCap
 
 from lantern_bridge.admin import presets
+from lantern_bridge.api import BASE
 from lantern_bridge.api.rights import MEMBER_RIGHTS
-from lantern_bridge.api.routes import BASE
 from lantern_bridge.app import make_app
 from lantern_bridge.config import ApiPlan, Config, FolderSource
 from lantern_bridge.fleet import KEEP_DAYS as COUNTED_DAYS
