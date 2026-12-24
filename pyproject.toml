@@ -45,6 +45,7 @@ dependencies = [
     "tzdata>=2025.2",
     "uvicorn>=0.30",
     "uvloop>=0.21; sys_platform != 'win32'",
+    "webauthn>=3.0",
     "websockets>=13",
     "zstandard>=0.22",
 ]

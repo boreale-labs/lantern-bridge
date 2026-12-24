@@ -17,7 +17,7 @@ from lantern_bridge.admin.auth import rank
 _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
     (re.compile(pattern), role, reads)
     for pattern, role, reads in (
-        # Everybody: signing out, one's own password, second factor and notifications.
+        # Everybody: signing out, one's own password, second factor, passkeys and notifications.
         (r"/admin/(logout|me(/.+)?|notifications(/.*)?)", "observer", False),
         # The owner's: the operators, and what takes the whole bridge out or puts one in.
         (r"/admin/operators(/.*)?", "owner", False),
@@ -61,6 +61,7 @@ _CONFIRMED = tuple(
     re.compile(pattern)
     for pattern in (
         r"/admin/me/two-factor/(start|codes|off)",
+        r"/admin/me/passkeys/(start|remove)",
         r"/admin/operators(/.*)?",
         r"/admin/config/(access|two-factor|import|backup|undo)",
         # The tokens of the API, and where the webhooks send

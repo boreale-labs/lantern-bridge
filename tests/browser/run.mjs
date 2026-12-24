@@ -1752,6 +1752,88 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
   });
 }
 
+// passkeys, kept by a password manager that is Chrome's own virtual authenticator; `localhost` is a name, where a
+// browser takes them without https. All are removed at the end.
+for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
+  await test(`${label}: a passkey is made, offered in the field of the name, used from the button, renamed and removed`, size, async (page) => {
+    const near = `http://localhost:${PORT}/admin`;
+    const chrome = await page.context().newCDPSession(page);
+    await chrome.send("WebAuthn.enable");
+    const { authenticatorId } = await chrome.send("WebAuthn.addVirtualAuthenticator", {
+      options: { protocol: "ctap2", ctap2Version: "ctap2_1", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true, defaultBackupEligibility: true, defaultBackupState: true },
+    });
+    const touches = (enabled) => chrome.send("WebAuthn.setAutomaticPresenceSimulation", { authenticatorId, enabled });
+    const verified = (isUserVerified) => chrome.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified });
+    const held = async () => (await chrome.send("WebAuthn.getCredentials", { authenticatorId })).credentials;
+    const fits = async (what) => {
+      assert.ok(await noSideScroll(page), `${what} scrolls sideways`);
+      if (label !== "phone") return;
+      const small = await page.evaluate(() => [...document.querySelectorAll("main :is(.passkey, #passkeys, #passkey-form) :is(button, a.button, summary)")].filter((el) => el.checkVisibility()).map((el) => [el.textContent.trim(), Math.round(el.getBoundingClientRect().height)]).filter(([, height]) => height < 44));
+      assert.deepEqual(small, [], `${what}: under 44 px`);
+    };
+    const signedOut = async () => { await page.context().clearCookies(); await page.goto(`${near}/login`); };
+
+    await page.goto(`${near}/login`);
+    assert.equal(await page.locator("[data-passkey]").count(), 0, "a passkey is asked for and nobody has one");
+    await page.fill("input[name=name]", "boss");
+    await page.fill("input[name=password]", PASSWORD);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page.waitForURL(`${near}/`);
+    await page.goto(`${near}/me`);
+    const card = page.getByRole("region", { name: "Passkeys" });
+    await card.getByRole("button", { name: "Add a passkey" }).click();
+    const create = page.getByRole("button", { name: "Create the passkey" });
+    assert.ok(await create.evaluate((el) => el === document.activeElement), "the keyboard is not on the button");
+    await fits("the page that makes a passkey");
+    await verified(false); // as when the person closes the window of the browser
+    await page.keyboard.press("Enter");
+    await page.getByRole("alert").getByText("No passkey was made.").waitFor();
+    assert.ok(await create.evaluate((el) => el === document.activeElement), "the keyboard is lost after a refusal");
+    await verified(true);
+    await page.keyboard.press("Enter");
+    await page.getByText("Passkey added. Next time, sign in with it.").waitFor();
+    await fits("the list of passkeys");
+    const [made] = await held();
+    assert.ok(made.isResidentCredential && made.rpId === "localhost", "a manager could not offer it by itself");
+    await card.getByRole("button", { name: "Add a passkey" }).click();
+    await create.click();
+    await page.getByRole("alert").getByText("already holds a passkey for you here").waitFor();
+
+    await touches(false);
+    await signedOut();
+    const field = page.locator("input[name=name]");
+    assert.equal(await field.getAttribute("autocomplete"), "username webauthn");
+    await page.getByRole("button", { name: "Sign in with a passkey" }).waitFor();
+    await fits("the sign-in");
+    await touches(true);
+    const other = page.getByRole("button", { name: "Sign in with a passkey" });
+    await other.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForURL(`${near}/`);
+    await signedOut(); // offered in the field of the name, and picked there at once: nothing is pressed on the page
+    await page.waitForURL(`${near}/`);
+    assert.ok((await held())[0].signCount >= 2);
+
+    await page.goto(`${near}/me`);
+    await card.getByText("last used on").waitFor();
+    await card.locator("summary").click();
+    await fits("the new name of a passkey");
+    await card.getByRole("textbox", { name: "Name" }).fill("Pocket");
+    await card.getByRole("button", { name: "Save" }).click();
+    await page.getByText("Passkey renamed.").waitFor();
+    await card.getByRole("button", { name: "Remove Pocket" }).click();
+    await page.locator("dialog[open]").getByText("Remove the passkey Pocket?").waitFor();
+    await page.locator("dialog[open] button").filter({ hasText: "Remove" }).click();
+    await page.getByText("Passkey removed: it opens nothing any more.").waitFor();
+    assert.equal(await card.locator(".keys li").count(), 0);
+    // the manager is told which are left: Chrome's own forgets the one that opens nothing
+    for (let tries = 0; tries < 20 && (await held()).length; tries++) await page.waitForTimeout(100);
+    assert.equal((await held()).length, 0, "the manager still offers a passkey that opens nothing");
+    await signedOut();
+    assert.equal(await page.locator("[data-passkey]").count(), 0);
+  });
+}
+
 // last: a change of settings swaps the server, and this one does not read its library again (run=False)
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
   await test(`${label}: a game is removed from the rankings and put back`, size, async (page) => {

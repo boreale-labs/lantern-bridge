@@ -341,6 +341,16 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   outro ficheiro (32 bytes aleatórios em base64) para guardar a chave noutro
   local. Sem ela os códigos deixam de funcionar, e os de recuperação continuam
   a servir.
+- **Chaves de acesso (passkeys).** Nas mesmas páginas, cada pessoa pode
+  adicionar chaves de acesso: iniciam sessão com a impressão digital, o rosto
+  ou um PIN, sem palavra-passe nem código, e um gestor de palavras-passe como
+  o 1Password guarda-as em todos os dispositivos. As páginas precisam de um
+  endereço https com um nome e de um certificado que o navegador aceite sem
+  avisos: um endereço IP ou http simples não serve. Uma chave de acesso
+  pertence a esse nome: se o servidor mudar de nome, inicie sessão com a
+  palavra-passe e adicione uma nova. Atrás de um proxy, defina
+  `trusted_proxies`, para que o servidor conheça o nome aberto. Os comandos
+  acima e a reposição nas páginas também removem as chaves de acesso.
 - **Início de sessão através de um fornecedor.** Com um proxy de autenticação,
   defina `[sign_in.proxy]` e `trusted_proxies` (sem isso, o modo recusa-se a
   arrancar). Com OpenID Connect, defina `[sign_in.oidc]` com `issuer`,

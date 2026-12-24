@@ -345,6 +345,16 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   `LANTERN_BRIDGE_SEAL_KEY` noemt een ander bestand (32 willekeurige bytes in
   base64) om de sleutel elders te bewaren. Zonder die sleutel werken de codes
   niet meer, de herstelcodes nog wel.
+- **Passkeys.** Op dezelfde pagina's kan iedereen passkeys toevoegen: daarmee
+  meld je je aan met een vingerafdruk, een gezicht of een pincode, zonder
+  wachtwoord of code, en een wachtwoordmanager zoals 1Password bewaart ze op
+  al je apparaten. De pagina's hebben een https-adres met een naam nodig, en
+  een certificaat dat de browser zonder waarschuwing vertrouwt: een IP-adres
+  of gewoon http volstaat niet. Een passkey hoort bij die naam: verandert de
+  naam van de server, meld je dan aan met het wachtwoord en voeg een nieuwe
+  toe. Achter een proxy moet `trusted_proxies` ingesteld zijn, zodat de server
+  de geopende naam kent. De opdrachten hierboven en het resetten via de
+  pagina's verwijderen ook de passkeys.
 - **Aanmelden via een provider.** Met een authenticatieproxy stel je
   `[sign_in.proxy]` en `trusted_proxies` in (zonder dat weigert de modus te
   starten). Met OpenID Connect stel je `[sign_in.oidc]` in met `issuer`,

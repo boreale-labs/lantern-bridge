@@ -17,6 +17,7 @@
   <p class="dim small">{{ _("Your other sessions end when the password changes.") }} {{ _("Your devices stay paired: a password only opens these pages.") }}</p>
   <button>{{ _("Save") }}</button>
 </form>
+{% include "shared/_passkeys.html" %}
 {% include "shared/_second.html" %}
 {% else %}
 <p class="dim">{{ _("To sign in with a password too, ask the person who runs the server for a new link.") }}</p>
@@ -52,3 +53,4 @@
 </section>
 {% endif %}
 {% endblock %}
+{% block scripts %}{% if passkeys is not none %}<script src="/account/static/passkeys.js" defer></script>{% endif %}{% endblock %}

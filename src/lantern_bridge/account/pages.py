@@ -64,6 +64,8 @@ from lantern_bridge.game_requests import OPEN
 from lantern_bridge.messages import PER_PAGE, Desk, refusal, typed
 from lantern_bridge.notice_events import network, reader_of
 from lantern_bridge.notices import Notices
+from lantern_bridge.passkey_pages import card as passkey_card
+from lantern_bridge.passkey_pages import mount as mount_passkeys
 from lantern_bridge.rankings import DOWNLOADED
 from lantern_bridge.second import STEP_SECONDS
 from lantern_bridge.second_pages import COOKIE as STEP_COOKIE
@@ -126,6 +128,9 @@ _DONE = {
     "telemetry_stopped": "Stopped, and what this server had of it was erased.",
     "password_changed": "Password changed.",
     "second_off": "Two-factor sign-in is off.",
+    "passkey_added": "Passkey added. Next time, sign in with it.",
+    "passkey_renamed": "Passkey renamed.",
+    "passkey_removed": "Passkey removed: it opens nothing any more.",
     "token_revoked": "The token is revoked: it opens nothing any more.",
     "ended": "Your other sessions were ended.",
     "welcome": "You are signed in. Next time, sign in the same way.",
@@ -134,7 +139,7 @@ _DONE = {
 
 
 #: The changes a person confirms with their password or their code when the last check is old (see `Side.checked`).
-_CONFIRMED = re.compile(r"/account/security/(two-factor/(start|codes|off)|tokens)")
+_CONFIRMED = re.compile(r"/account/security/(two-factor/(start|codes|off)|passkeys/(start|remove)|tokens)")
 
 
 @dataclass(slots=True)
@@ -411,7 +416,9 @@ def mount(app: FastAPI, space: Space) -> None:
             if not secrets.compare_digest(fields.get("csrf", "").encode(), who[0].csrf.encode()):
                 return None, {}, old_form(request)
         path = request.url.path
-        if side.must(side.person(who)) and not path.startswith(("/account/security/two-factor", "/account/logout")):
+        if side.must(side.person(who)) and not path.startswith(
+            ("/account/security/two-factor", "/account/security/passkeys", "/account/logout")
+        ):
             return None, {}, redirect("/security/two-factor")  # nothing else opens before
         if request.method == "POST" and _CONFIRMED.fullmatch(path):
             fields, held = await side.checked(request, who, fields)
@@ -466,6 +473,7 @@ def mount(app: FastAPI, space: Space) -> None:
             note=admin.tr(request)("You are signed out.") if request.query_params.get("out") else None,
             changing=request.query_params.get("to") == "password",
             pairing=bool(pair_code(request.cookies.get(_PAIR_COOKIE))),
+            passkey=side.passkey_sign_in(request),
             oidc=space.oidc is not None,
             oidc_label=label,
         )
@@ -482,7 +490,7 @@ def mount(app: FastAPI, space: Space) -> None:
         """After the password, the link or the single sign-on: the code first when the account has a second factor,
         whichever way the person came in, else the session."""
         ahead = landing(request, welcome)
-        if not people.second(user).on:
+        if not side.asks_more(user, outside=source == "sso"):
             return open_session(request, user, source, ahead)
         response = admin.onward(request, "/account/login/code")
         side.cookie(response, request, STEP_COOKIE, side.ask_code(request, user, user.name, source, ahead=ahead))
@@ -572,6 +580,7 @@ def mount(app: FastAPI, space: Space) -> None:
         kind="account",
         root="/account",
         base="/account/security/two-factor",
+        keys="/account/security/passkeys",
         home="/account/security",
         session_cookie=COOKIE,
         store=people,
@@ -597,8 +606,15 @@ def mount(app: FastAPI, space: Space) -> None:
         event=space.runtime.history.event,
         changed=lambda user, what: admin.events.way_in(reader_of(user), what),
         again=lambda: "/account/login/oidc" if space.oidc is not None else None,
+        site=admin.site,
+        local=lambda: True,
+        address=space.key,
+        ahead=lambda request: landing(request, False),
+        sign_in_page=login_page,
+        home_page=lambda request, who, status, error: security_page(request, who, status, error),  # noqa: PLW0108 (defined below)
     )
     mount_second(router, side)
+    mount_passkeys(router, side)
 
     async def to_provider(request: Request, code: str | None) -> tuple[str, str] | Response:
         """The provider's address and the cookie of the attempt; `code` is the first-access code it will use up."""
@@ -1152,6 +1168,7 @@ def mount(app: FastAPI, space: Space) -> None:
             active="security",
             access=people.access(who[1]),
             others=people.others(request.cookies.get(COOKIE)),
+            **passkey_card(side, request, who),
             error=error,
             api=own_tokens(request, who[1]),
             words=tokens,

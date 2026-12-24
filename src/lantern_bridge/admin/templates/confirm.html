@@ -1,6 +1,7 @@
 {# Before a sensitive change, when the last check is old: the password or the code again. The form that was sent waits in the
    bridge's memory (`held`) and goes on by itself. #}
 {% extends "base.html" %}
+{% import "_passkey.html" as keys with context %}
 {% block title %}{{ _("Confirm that it is you") }}{% endblock %}
 {% block notices %}{% endblock %}
 {% block body %}
@@ -23,8 +24,10 @@
   {% endif %}
   <div class="row"><button data-again>{{ _("Confirm") }}</button><a class="button ghost" href="{{ back }}">{{ _("Cancel") }}</a></div>
 </form>
+{% if passkey %}{{ keys.use(passkey, action, _("Confirm with a passkey"), hidden={"csrf": session.csrf, "held": held}) }}{% endif %}
 {% elif sign_in_again %}
 <p>{{ _("Sign in again with your single sign-on, then make the change once more.") }}</p>
 <p class="row"><a class="button" href="{{ sign_in_again }}">{{ _("Sign in again") }}</a><a class="button ghost" href="{{ back }}">{{ _("Cancel") }}</a></p>
 {% endif %}
 {% endblock %}
+{% block scripts %}{% if passkey %}<script src="{{ "/admin" if back == "/admin/me" else "/account" }}/static/passkeys.js" defer></script>{% endif %}{% endblock %}

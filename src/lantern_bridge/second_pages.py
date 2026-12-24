@@ -4,28 +4,33 @@
 (`/account/security`): the code asked after the password, turning it on and off, the recovery codes, and the fresh
 check before a sensitive change.
 
-`Side` is what differs between the two: how a page is drawn, who is signed in, and what counts the tries. The templates
-(`two_factor.html`, `login_code.html`, `confirm.html`) extend the `base.html` of whichever side shows them.
+`Side` is what differs between the two: how a page is drawn, who is signed in, and what counts the tries. The passkeys
+stand beside it (`passkey_pages.py`). The templates (`two_factor.html`, `login_code.html`, `confirm.html`) extend the
+`base.html` of whichever side shows them.
 """
 
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Any
+from typing import Any, ClassVar
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from lantern.server.pairing import Limiter
 
 from lantern_bridge import qr, second
-from lantern_bridge.second import Gate, Kept, Step, Steps
+from lantern_bridge.passkeys import Keyring, PasskeyError, Site, read
+from lantern_bridge.second import STEP_SECONDS, Gate, Step, Steps
 
 log = logging.getLogger("lantern_bridge.second")
 
 COOKIE = "lb_step"
+#: What a passkey is asked for on the pages where nobody is signed in yet.
+SIGN_IN = "sign-in"
 #: Why the pages say that a sign-in has to start again.
 LATE = "This sign-in took too long or was tried too often: type your password again."
 
@@ -48,9 +53,10 @@ class Side:
     kind: str  # "operator" or "account"
     root: str  # "/admin" or "/account"
     base: str  # where the pages of the second factor are
+    keys: str  # and those of the passkeys
     home: str  # the page that leads to them
     session_cookie: str
-    store: Kept[Any]
+    store: Keyring[Any]
     server: Callable[[], str]
     plan: Callable[[], Any]
     #: The session, the form and the refusal of a request, as the side checks them, and the person of that session.
@@ -73,14 +79,29 @@ class Side:
     event: Callable[..., None]
     changed: Callable[[Any, str], None]  # tells the person, on their devices, that their way in changed
     again: Callable[[], str | None]  # where one signs in again with the single sign-on
+    #: Passkeys: where the request is, whether the bridge's own ways in are open, who sends it, where its sign-in leads,
+    #: and the two pages that say what went wrong.
+    site: Callable[[Request], Site | None]
+    local: Callable[[], bool]
+    address: Callable[[Request], str]
+    ahead: Callable[[Request], str]
+    sign_in_page: Callable[..., Response]  # (request, status, error, **context)
+    home_page: Callable[[Request, Any, int, str], Response]
     steps: Steps = field(default_factory=Steps)
     #: Wrong codes, per person. Only who has the password, or an open session, gets to try one.
     codes: Limiter = field(default_factory=lambda: Limiter(10, 900.0))
+    #: Passkeys that opened nothing, per address: nothing is guessed there, but each costs a look at the file.
+    passkeys: Limiter = field(default_factory=lambda: Limiter(20, 300.0))
+
+    PASSKEY_REFUSED: ClassVar[str] = "The passkey was not accepted. Try again, or sign in another way."
 
     def due(self, person: Person) -> date | None:
-        """From when this person must have a second factor; None when they do not, or have one."""
+        """From when this person must have a second factor; None when they do not, or have one. A passkey is one: it is
+        something they hold, and it checks who holds it."""
         day = None if person.outside or not person.password else second.due(self.plan(), self.kind)
-        return day if day is not None and not self.store.second(person.who).on else None
+        if day is None or self.store.second(person.who).on or self.store.passkeys(person.who):
+            return None
+        return day
 
     def must(self, person: Person) -> bool:
         """Whether nothing else opens before they set one up."""
@@ -99,6 +120,7 @@ class Side:
             "second": found,
             "second_since": date.fromtimestamp(found.since).isoformat() if found.since is not None else None,
             "second_base": self.base,
+            "keys_base": self.keys,
             "second_required": second.due(self.plan(), self.kind) is not None,
             "second_due": due.isoformat() if due is not None and due > date.today() else None,
         }
@@ -122,6 +144,33 @@ class Side:
             self.event("recovery_used", name)
         return None
 
+    # -- the passkeys (their own pages: `passkey_pages.py`) ----------------------------------------------------------
+
+    def passkey_stands(self, who: Any) -> bool:
+        """Whether a passkey is all this person has where a second factor is compulsory: their password alone must not
+        open anything then."""
+        return second.must(self.plan(), self.kind) and not self.store.second(who).on and bool(self.store.passkeys(who))
+
+    def asks_more(self, who: Any, outside: bool = False) -> bool:
+        """Whether a sign-in goes on with a second step. `outside`: it came by the single sign-on."""
+        return self.store.second(who).on or (not outside and self.passkey_stands(who))
+
+    def passkey_sign_in(self, request: Request) -> str | None:
+        """What a sign-in page asks the browser for; None where no passkey opens anything."""
+        at = self.site(request) if self.local() else None
+        return self.store.ask(at, SIGN_IN) if at is not None and self.store.any_passkey(at.rp) else None
+
+    def passkey_of(self, request: Request, who: Any, purpose: str) -> str | None:
+        """The same for one person, whose passkeys are named to the browser; None when none of them serves here."""
+        at = self.site(request)
+        here = at is not None and any(one.rp == at.rp for one in self.store.passkeys(who))
+        return self.store.ask(at, purpose, who) if at is not None and here else None
+
+    @staticmethod
+    def step(who: str, ahead: str) -> Step:
+        """A sign-in that has nothing left to prove."""
+        return Step(who, "", "passkey", time.monotonic() + STEP_SECONDS, ahead)
+
     # -- after the password ----------------------------------------------------------------------------------------
 
     def ask_code(self, request: Request, who: Any, name: str, source: str, **how: Any) -> str:
@@ -143,7 +192,16 @@ class Side:
             return {}, self.confirm(request, session, person.gate.hold(path, fields))
         if not person.gate.waiting(held, path):
             return {}, self.old_form(request)
-        if self.store.second(person.who).on:
+        if "credential" in fields:
+            at = self.site(request)
+            try:
+                if at is None:
+                    raise PasskeyError("no passkey serves at this address")
+                self.store.try_passkey(person.who, at, read(fields["credential"]), self._confirming(person))
+            except PasskeyError as error:
+                log.warning("a passkey did not confirm a change: %s", error)
+                return {}, self.confirm(request, session, held, 400, self.tr(request)(self.PASSKEY_REFUSED))
+        elif self.store.second(person.who).on:
             problem = self.try_code(request, person.who, person.name, fields.get("code", ""))
             if problem is not None:
                 return {}, self.confirm(request, session, held, 400, problem)
@@ -161,6 +219,9 @@ class Side:
             return {}, self.old_form(request)
         return person.gate.release(held), None
 
+    def _confirming(self, person: Person) -> str:
+        return f"confirm:{self.kind}:{person.csrf}"
+
     def confirm(
         self, request: Request, session: Any, held: str, status: int = 200, error: str | None = None
     ) -> Response:
@@ -176,6 +237,7 @@ class Side:
             person=person.name,
             by_code=self.store.second(person.who).on,
             by_password=person.password,
+            passkey=self.passkey_of(request, person.who, self._confirming(person)) if person.password else None,
             sign_in_again=self.again(),
             back=self.home,
         )
@@ -197,8 +259,19 @@ def mount(router: APIRouter, side: Side) -> None:
         return token, step, who
 
     def code_page(request: Request, step: Step, status: int = 200, error: str | None = None, **more: Any) -> Response:
+        who = side.find(step.who)
         return side.show(
-            request, None, "login_code.html", status, error=error, person=step.who, login=f"{side.root}/login", **more
+            request,
+            None,
+            "login_code.html",
+            status,
+            error=error,
+            person=step.who,
+            login=f"{side.root}/login",
+            by_code=side.store.second(who).on,
+            passkey=side.passkey_of(request, who, SIGN_IN),
+            sites=sorted({one.rp for one in side.store.passkeys(who)}),
+            **more,
         )
 
     @router.get("/login/code")
@@ -253,6 +326,7 @@ def mount(router: APIRouter, side: Side) -> None:
             home=side.home,
             setup=setup,
             forced=side.must(person),
+            passkey_too=side.site(request) is not None,
             **more,
         )
 

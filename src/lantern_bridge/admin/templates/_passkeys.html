@@ -1,0 +1,25 @@
+{# The card of one's own passkeys, on My account and on Security. #}
+{% from "_icons.html" import icon %}
+<section class="card" id="passkeys" aria-labelledby="passkeys-title"{% if passkeys_known %} data-passkeys-known="{{ passkeys_known }}"{% endif %}>
+  <h2 id="passkeys-title">{{ _("Passkeys") }}</h2>
+  <p>{{ _("Sign in with your fingerprint, your face or your PIN: nothing to type, nothing a false page can steal. A password manager such as 1Password keeps it on all your devices.") }}</p>
+  {% if passkeys %}
+  <ul class="keys">
+    {% for key in passkeys %}<li>
+      {{ icon("key", 22) }}
+      <div class="what"><strong>{{ key.name }}</strong>
+        <span class="muted">{{ _h("added on {day}", day=key.added | date) }} · {% if key.used %}{{ _h("last used on {day}", day=key.used | date) }}{% else %}{{ _("never used yet") }}{% endif %}{% if not key.synced %} · {{ _("on one device only") }}{% endif %}</span>
+        {% if key.elsewhere %}<span class="pill wait">{{ _("only at {site}", site=key.elsewhere) }}</span>{% endif %}
+      </div>
+      <details class="rename"><summary aria-label="{{ _("Rename {name}", name=key.name) }}">{{ _("Rename") }}</summary>
+        <form method="post" action="{{ keys_base }}/rename" class="row"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="passkey" value="{{ key.form }}">
+          <label>{{ _("Name") }} <input name="name" value="{{ key.name }}" maxlength="60" autocomplete="off" required data-1p-ignore></label><button class="ghost">{{ _("Save") }}</button></form></details>
+      <form method="post" action="{{ keys_base }}/remove"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="passkey" value="{{ key.form }}"><button class="danger" aria-label="{{ _("Remove {name}", name=key.name) }}" data-confirm="{{ _("Remove the passkey {name}? It will not sign you in any more. Delete it from your password manager too.", name=key.name) }}">{{ _("Remove") }}</button></form>
+    </li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% if not passkeys_here %}<p class="note">{{ _("A passkey belongs to a name and needs https. You are at {address}: open these pages at an address such as https://bridge.example.org to add one.", address=passkeys_address) }}</p>
+  {% elif passkeys | length >= 10 %}<p class="muted">{{ _("There are {limit} passkeys already: remove one first.", limit=10) }}</p>
+  {% else %}<form method="post" action="{{ keys_base }}/start"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button{% if passkeys %} class="ghost"{% endif %}>{{ _("Add a passkey") }}</button></form>{% endif %}
+  {% if passkeys and not second.on %}<p class="dim small">{{ _("Your password still opens these pages. Turn two-factor sign-in on, so that a stolen password is not enough.") }}</p>{% endif %}
+</section>
