@@ -608,7 +608,7 @@ def test_the_same_settings_read_again_change_nothing(make: Callable[..., GameCac
 
 
 def test_the_settings_are_read_and_written(tmp_path: Path) -> None:
-    config = Config(uid=new_uid(), cache=CachePlan(True, 200, "/data/games", {"later": 1}))
+    config = Config(uid=new_uid(), cache=CachePlan(True, 200, str(tmp_path / "games"), {"later": 1}))
     save(tmp_path / "config.toml", config)
     assert load(tmp_path / "config.toml").cache == config.cache
     assert parse_cache(None) == CachePlan()

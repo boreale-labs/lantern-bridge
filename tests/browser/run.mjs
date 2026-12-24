@@ -974,6 +974,38 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
   });
 }
 
+for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
+  await test(`${label}: every account a search finds is frozen, then thawed, from one bar`, size, async (page) => {
+    const bar = page.locator("[data-bulk]");
+    const count = () => page.locator("[data-n]").innerText();
+    await page.goto(`${BASE}/accounts`);
+    await page.locator("input[data-pick]").first().check();
+    assert.equal(await count(), "1");
+    await page.fill("#q", "guest"); // the list changes in place: the ticks go with its rows, and the new bar works
+    await page.waitForURL(`${BASE}/accounts?q=guest`);
+    await bar.waitFor({ state: "hidden" });
+    await page.locator("input[data-pick]").first().check();
+    await page.getByRole("button", { name: "Select all 30" }).click();
+    assert.equal(await count(), "30", "those of the next page too");
+    assert.equal(await page.locator("[data-everything]").isVisible(), false);
+    assert.ok(await noSideScroll(page), "the bar fits the screen");
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/accounts-${label}.png` });
+    await page.locator("input[data-pick]").nth(1).uncheck();
+    assert.equal(await count(), "24", "one taken away: only those ticked on this page");
+    await page.getByRole("button", { name: "Select all 30" }).click();
+    await bar.getByRole("button", { name: "Freeze" }).click();
+    assert.match(await page.locator("dialog[open]").innerText(), /\(30\)/);
+    await page.getByRole("dialog").getByRole("button", { name: "Freeze" }).click();
+    await landed(page, /accounts\?q=guest&m=accounts_changed/);
+    assert.equal(await page.locator("table .pill", { hasText: "frozen" }).count(), 25);
+    await page.locator("input[data-pick]").first().check();
+    await page.getByRole("button", { name: "Select all 30" }).click();
+    await bar.getByRole("button", { name: "Thaw" }).click();
+    await landed(page, /accounts\?q=guest&m=accounts_changed/);
+    assert.equal(await page.locator("table .pill", { hasText: "frozen" }).count(), 0);
+  });
+}
+
 await test("signed out, the header's buttons are the same size", { width: 1280, height: 800 }, async (page) => {
   await page.context().clearCookies();
   await page.goto(`${BASE}/login`);

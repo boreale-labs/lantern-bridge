@@ -23,12 +23,13 @@ everybody (`whole`, an empty account), and for an account since it was last eras
 from __future__ import annotations
 
 import contextlib
+import json
 import logging
 import os
 import sqlite3
 import threading
 import time
-from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -78,6 +79,14 @@ class Download:
     what: str  # the title's id, or the homebrew's
     time: str  # when it began
     went: tuple[tuple[Content, str | None], ...]  # the versions, and when each was last read; None: not known
+
+
+@dataclass(frozen=True, slots=True)
+class Downloaded:
+    """What the devices of an account downloaded."""
+
+    lines: dict[str, list[tuple[int, Download]]]  # by device, each with its number, the newest first
+    since: str | None  # from when on that is all of it
 
 
 @dataclass(frozen=True, slots=True)
@@ -297,29 +306,32 @@ class Diary:
             for kind, at, device, title_id, homebrew, name, parts, sent in rows
         ]
 
-    def downloads(self, user: str, devices: Collection[str]) -> tuple[list[Download], str | None]:
-        """What these devices of an account downloaded, the newest first, and from when on that is all of it; None when
-        nothing is kept. The caller asks only for the devices whose user agreed to it."""
-        born = self.born(user)
+    def downloads(self, asked: Mapping[str, Collection[str]]) -> dict[str, Downloaded]:
+        """What devices downloaded, by account; an account that is not there, or while nothing is kept, is left out.
+        `asked`: the devices of each account. The caller asks only for those whose user agreed to it."""
+        born = {user: at for user in asked if (at := self.born(user)) is not None}
         with self._lock:
-            if not self.on or self._db is None or born is None or not devices:
-                return [], None
+            if not self.on or self._db is None:
+                return {}
             self.flush()
-            some = ",".join("?" * len(devices))
-            rows = self._db.execute(
-                "SELECT seq, COALESCE(title_id, homebrew), time FROM activity WHERE account = ? AND born = ? "  # noqa: S608
-                f"AND kind = 'download' AND time > ? AND device_id IN ({some}) ORDER BY seq DESC",
-                (user, born, _at(time.time() - self.days * DAY), *devices),
-            ).fetchall()
+            devices = json.dumps(sorted({id_ for user in born for id_ in asked[user]}))
             went: dict[int, list[tuple[Content, str | None]]] = {}
             for seq, content, code, version, last in self._db.execute(
-                "SELECT seq, content, code, version, last FROM sent JOIN activity USING (seq) "  # noqa: S608
-                f"WHERE account = ? AND born = ? AND device_id IN ({some})",
-                (user, born, *devices),
+                "SELECT seq, content, code, version, last FROM sent WHERE seq IN (SELECT seq FROM activity "
+                "WHERE kind = 'download' AND device_id IN (SELECT value FROM json_each(?)))",
+                (devices,),
             ):
                 went.setdefault(seq, []).append((Content(content, code, version), last))
-            whole = self.whole_since(user)
-        return [Download(what, at, tuple(went.get(seq, ()))) for seq, what, at in rows if what], whole
+            out = {user: Downloaded({}, self.whole_since(user)) for user in born}
+            for seq, user, made, device, what, at in self._db.execute(
+                "SELECT seq, account, born, device_id, COALESCE(title_id, homebrew), time FROM activity "
+                "WHERE kind = 'download' AND time > ? AND device_id IN (SELECT value FROM json_each(?)) "
+                "ORDER BY seq DESC",
+                (_at(time.time() - self.days * DAY), devices),
+            ):
+                if what and made == born.get(user) and device in asked[user]:
+                    out[user].lines.setdefault(device, []).append((seq, Download(what, at, tuple(went.get(seq, ())))))
+        return out
 
     def whole_since(self, user: str = "") -> str | None:
         """From when on the list is whole, for everybody or for an account."""

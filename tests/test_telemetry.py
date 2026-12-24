@@ -407,7 +407,7 @@ def test_the_consoles_list_says_who_is_online_and_what_is_outdated(
     shares, silent = _full(app, name="Switch"), _full(app, "zoe", "Bedroom")
     assert _send(shares, system=SYSTEM, apps=APPS).status_code < 300
     app.state.runtime.projection.atlas = SimpleNamespace(
-        latest=lambda _: SimpleNamespace(version=196608), title_name=lambda _: None
+        sides={}, latest=lambda _: SimpleNamespace(version=196608), title_name=lambda _: None
     )
     boss = _operator(app)
     page = boss.get("/admin/devices").text

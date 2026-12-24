@@ -54,7 +54,7 @@ The network side has its own: `uv run python tools/fleet_bench.py` (it needs Go,
 - `--cold`: the game comes from a remote shop, and the bench says how many times the shop sent each byte.
 - `--pages 1000`: how long the administration pages take with that many consoles that share their telemetry, and how long a console waits meanwhile.
 
-The same workflow runs three tiers every night against `tools/fleet-budget.json`. Its limits leave a slow runner about three times the first measurement; `keeps` compares two tiers of the same run, so it holds on any machine: 2 000 consoles must get at least 60 % of what 100 do (41 % before the devices stopped being read again at the end of every piece).
+The same workflow runs three tiers every night against `tools/fleet-budget.json`. Its limits leave a slow runner about three times the first measurement; `keeps` compares two tiers of the same run, so it holds on any machine: 2 000 consoles must get at least 60 % of what 100 do (41 % before the devices stopped being read again at the end of every piece). `pages` opens every administration page with 2 000 consoles that share their telemetry: none may take over 2 s, nor make a console wait over 1 s (they took up to 4.3 s and 10 s when they were made in the loop that answers the consoles). A page that reads every console is made apart from that loop (`apart` in `admin/__init__.py`), and what it works out of a console is kept until that console says something else (`BridgeTelemetry.made`).
 
 ## A real RomM
 

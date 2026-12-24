@@ -31,7 +31,7 @@ The pages stand in Boréale's drawn landscape, at night or at dawn with the them
 
 ## Reading a list
 
-Accounts, consoles, messages, the activity and the library are the same list everywhere: a search box (*/* goes to it) that answers while you type and keeps what you asked in the address, so a list can be bookmarked or sent; columns that sort; pages of 25; and, when nothing matches, a way back to everything. On a phone a row is a few lines that open wherever they are touched. Moments are written in the time of whoever reads (*5 minutes ago*, *yesterday, 21:04*, then the date and the time), sizes, versions and rights in words. Without script the search has its button, and the moments say the server's zone.
+Accounts, consoles, messages, the activity and the library are the same list everywhere: a search box (*/* goes to it) that answers while you type and keeps what you asked in the address, so a list can be bookmarked or sent; columns that sort; pages of 25; and, when nothing matches, a way back to everything. In the accounts and the consoles, ticking rows opens a bar that acts on all of them: suspend, lift the suspension or revoke for the consoles, freeze or thaw for the accounts. *Select all* takes every row the search and the filter find, those of the other pages too; if the list has changed since it was shown, nothing is done and the list is shown again. Each console and each account has its own line in the journal. On a phone a row is a few lines that open wherever they are touched. Moments are written in the time of whoever reads (*5 minutes ago*, *yesterday, 21:04*, then the date and the time), sizes, versions and rights in words. Without script the search has its button, and the moments say the server's zone.
 
 ## Finding one's way
 
