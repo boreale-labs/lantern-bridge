@@ -2217,5 +2217,9 @@
  "The most downloaded games are counted from the accounts' activity, which has to be kept for at least {days} days, and only for the people who also agreed to have their downloads read. They are counted on a Monday: after a change of these settings, their list may be missing until the next one.": "下载最多的游戏根据账户活动记录统计：记录必须至少保留 {days} 天，并且只统计同时同意读取其下载记录的用户。统计在星期一进行：更改这些设置后，该榜单可能要到下个星期一才会出现。",
  "If you also agreed to have your downloads read, they count in the list of the most downloaded games.": "如果您也同意读取您的下载记录，它们会计入“下载最多”榜单。",
  "If you agreed to the rankings as well, your downloads also count in the list of the most downloaded games, which every account of this server sees: an order, never a name nor a number.": "如果您也同意了排行榜，您的下载还会计入“下载最多”榜单，此服务器的每个账户都能看到它：只显示顺序，不显示任何姓名或数字。",
- "New: the apps can show everybody which games are the most played, rising, most installed and most downloaded here, counted from the people who agree. It is on, and a game needs 10 accounts to be in a list. If you want fewer, choose now: lowering the number later asks everybody again.": "新功能：应用可以向所有人显示这里玩得最多、上升中、安装最多和下载最多的游戏，数据来自同意的用户。此功能已开启，游戏需要 10 个账户才能上榜。如果想要更低的数字，请现在选择：以后再调低会重新询问所有人。"
+ "New: the apps can show everybody which games are the most played, rising, most installed and most downloaded here, counted from the people who agree. It is on, and a game needs 10 accounts to be in a list. If you want fewer, choose now: lowering the number later asks everybody again.": "新功能：应用可以向所有人显示这里玩得最多、上升中、安装最多和下载最多的游戏，数据来自同意的用户。此功能已开启，游戏需要 10 个账户才能上榜。如果想要更低的数字，请现在选择：以后再调低会重新询问所有人。",
+ "Online": "在线",
+ "{count} outdated game": "{count} 款游戏非最新",
+ "{count} outdated games": "{count} 款游戏非最新",
+ "not shared": "未共享"
 }

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block look %}{% endblock %}
 {% block title %}{{ _("Home") }}{% endblock %}
 {% block action %}{% if sources and can("/admin/scan", "POST") %}<form method="post" action="/admin/scan"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost" name="action" value="scan">{{ _("Scan now") }}</button></form>{% endif %}{% endblock %}
 {% macro cover(pick) %}{% set t = titles.get(pick.id) %}<span class="cover tone-{{ t.tone if t else 4 }}" aria-hidden="true"><span>{{ t.initials if t else pick.name[:1] | upper }}</span>{% if pick.id in icons %}<img src="/admin/library/{{ pick.id }}/image/icon" alt="" loading="lazy">{% endif %}</span>{% endmacro %}

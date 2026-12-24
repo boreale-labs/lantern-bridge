@@ -2543,6 +2543,15 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if refused is not None:
             return refused
         accounts, t = admin.lantern.accounts, admin.tr(request)
+        online = admin.runtime.traffic.online
+        sheets = {e.device_id: s for s in told() for e in s.entries}
+
+        def late(device: Device) -> int | None:
+            return sheet.late if (sheet := sheets.get(device.id)) is not None else None
+
+        def firmware(device: Device) -> tuple[Any, ...] | None:
+            return version_key(sheet.version) if (sheet := sheets.get(device.id)) is not None else None
+
         listed: Listing[Device] = arrange(
             accounts.devices() if accounts else [],
             request.query_params,
@@ -2550,18 +2559,31 @@ def mount(app: FastAPI, admin: Admin) -> None:
             {
                 "name": Column(t("Console"), lambda d: d.device),
                 "account": Column(t("Account"), lambda d: (d.user.casefold(), d.device.casefold())),
+                "firmware": Column(t("Firmware"), firmware),
+                "late": Column(t("Games"), late, down=True),
                 "paired": Column(t("Paired"), lambda d: parse_time(d.created), down=True),
                 "used": Column(t("Last used"), last_used, down=True),
             },
             default="account",
             text=lambda d: f"{d.device} {d.user}",
             kinds=[
+                ("online", t("Online"), lambda d: online(d.id)),
+                ("late", t("Outdated games"), lambda d: bool(late(d))),
                 ("used", t("Used this week"), lambda d: used_since(d, 7)),
                 ("quiet", t("Not used for 30 days"), lambda d: not used_since(d, 30)),
                 ("suspended", t("Suspended"), lambda d: d.suspended),
             ],
         )
-        return admin.page(request, "devices.html", session, active="devices", list=listed, used=last_used)
+        return admin.page(
+            request,
+            "devices.html",
+            session,
+            active="devices",
+            list=listed,
+            used=last_used,
+            online=online,
+            sheets=sheets,
+        )
 
     def kept_for(user: str, device_id: str | None = None) -> list[AppBackup]:
         """What the apps of an account, or of one device, keep: which app, when and how large, all there is to know."""
