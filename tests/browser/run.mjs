@@ -82,7 +82,7 @@ const since = ["statistics", "statistics/play", "statistics/games"].map((path) =
 
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
   await test(`${label}: every page fits the width`, size, async (page) => {
-    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", ...topics, "operators", "sessions", "diagnostic", "messages", "messages/new", "messages/with/noah", "messages/consoles", "messages/sent", "messages/outbox", "requests", "requests?kind=declined", "accounts", "accounts/noah", "accounts/noah/requests", "accounts/noah/access", "devices", "activity/traffic", "activity?kind=bridge", "invitations", "invitations/new", "invitations/new?user=noah", "sources", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since]) {
+    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", ...topics, "operators", "sessions", "status", "diagnostic", "messages", "messages/new", "messages/with/noah", "messages/consoles", "messages/sent", "messages/outbox", "requests", "requests?kind=declined", "accounts", "accounts/noah", "accounts/noah/requests", "accounts/noah/access", "devices", "activity/traffic", "activity?kind=bridge", "invitations", "invitations/new", "invitations/new?user=noah", "sources", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since]) {
       await page.goto(`${BASE}/${path}`);
       assert.ok(await noSideScroll(page), `${path || "overview"} scrolls sideways`);
       const wide = await page.evaluate(() => [...document.querySelectorAll(".scroll:has(>table.list)")].filter((el) => el.scrollWidth > el.clientWidth + 1).length);
@@ -1015,7 +1015,7 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       await new Promise((resolve) => setTimeout(resolve, asked.interval * 1000));
       const token = await (await fetch(new URL(asked.poll, origin))).json();
       assert.deepEqual(token.scopes, ["library"]);
-      for (const path of ["", "/activity", "/messages", "/app-backups", "/telemetry", "/security", "/pair"]) {
+      for (const path of ["", "/activity", "/messages", "/app-backups", "/telemetry", "/security", "/pair", "/status"]) {
         await own.goto(`${origin}/account${path}`);
         assert.ok(await noSideScroll(own), `/account${path} scrolls sideways`);
       }

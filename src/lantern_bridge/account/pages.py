@@ -183,6 +183,13 @@ class Space:
         """Whether a page may lead here: the pages are on, somebody can sign in, and this address is a safe one."""
         return self.config.account_pages.enabled and self.people.anyone and self.safe(request)
 
+    @property
+    def open_status(self) -> bool:
+        """Whether anybody reads the status page, without signing in."""
+        return (
+            self.config.status_page == "everyone" and self.config.account_pages.enabled and self.people.locked is None
+        )
+
     def key(self, request: Request) -> str:
         return _by(self.admin.client(request))
 
@@ -227,6 +234,7 @@ class Space:
             app_backups=self.keeps(who[1]) if who else False,
             wishes=self.asks(who[1]) if who else False,
             telemetry=self.shares(who[1]) if who else False,
+            services=self.config.status_page != "admins",
             message=t(_DONE[request.query_params["m"]]) if request.query_params.get("m") in _DONE else None,
             _=t,
             _n=counter(lang),
@@ -747,6 +755,18 @@ def mount(app: FastAPI, space: Space) -> None:
         ]
         rows.sort(key=lambda r: (r["status"] == OPEN, r["at"]), reverse=True)  # what waits first, then the newest
         return space.page(request, "requests.html", who, active="requests", rows=rows, on=store is not None)
+
+    @router.get("/status")
+    async def status_page(request: Request) -> Response:
+        """Which services work. Nothing is asked here, so where everybody may read it, plain HTTP will do."""
+        if space.config.status_page == "admins":
+            raise HTTPException(404)
+        who = space.signed(request) if space.safe(request) else None
+        if who is None and not space.open_status:
+            _, _, refused = await authed(request)
+            return refused or redirect("/login")
+        board = await asyncio.to_thread(space.runtime.services.look)
+        return space.page(request, "status.html", who, active="status", board=board)
 
     @router.post("/requests/withdraw")
     async def withdraw(request: Request) -> Response:

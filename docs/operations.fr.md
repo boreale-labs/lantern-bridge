@@ -365,6 +365,12 @@ son premier appairage. Ensuite :
   vous-même l'appareil, ou donnez un code d'invitation.
 - **Fournisseur.** Avec OpenID Connect, déclarez aussi
   `<public_url>/account/login/oidc/callback` comme adresse de retour.
+- **Page de statut.** `/status` dit aux personnes si le pont fonctionne : chaque
+  service, depuis quand, et les incidents récents, sans adresse, fichier,
+  version ni nom. Toute personne connectée à un compte la voit ; *Réglages ›
+  Accès* (`status_page` : `accounts`, `everyone` ou `admins`) l'ouvre à tout le
+  monde ou la garde pour les opérateurs, qui l'ont avec les détails dans *Santé
+  et journaux*.
 - **Activité.** `[account_pages]` contient `activity_days` (30 par défaut, de 0
   à 90 ; 0 ne garde rien) et `enabled` (`false` ferme les pages). Pour chaque
   téléchargement, la liste contient aussi les versions et la date du dernier

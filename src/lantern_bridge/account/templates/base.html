@@ -12,9 +12,11 @@
 <link rel="icon" type="image/svg+xml" href="/account/static/bridge.svg">
 <link rel="stylesheet" href="/account/static/app.css">
 </head>
-<body class="{{ "signed work" if session else "door" }}" data-cancel="{{ _('Cancel') }}" data-confirm-label="{{ _('Confirm') }}" data-copy="{{ _('Copy') }}" data-copied="{{ _('Copied') }}" data-show="{{ _('Show') }}" data-hide="{{ _('Hide') }}" data-working="{{ _('Working…') }}">
+{# The page of the services is a page like the others, also for who is not signed in. #}
+{% set within = session or active == "status" %}
+<body class="{{ "signed work" if within else "door" }}" data-cancel="{{ _('Cancel') }}" data-confirm-label="{{ _('Confirm') }}" data-copy="{{ _('Copy') }}" data-copied="{{ _('Copied') }}" data-show="{{ _('Show') }}" data-hide="{{ _('Hide') }}" data-working="{{ _('Working…') }}">
 <a class="skip" href="#content">{{ _("Skip to content") }}</a>
-{% block sky %}{% if session %}<div class="sky" aria-hidden="true"></div>{% endif %}{% endblock %}
+{% block sky %}{% if within %}<div class="sky" aria-hidden="true"></div>{% endif %}{% endblock %}
 <header class="top"><div class="bar">
   <a class="brand" href="/account"><img src="/account/static/bridge.svg" alt="" width="34" height="34"><span>{{ name }}<small>{{ account.name if account else "Lantern" }}</small></span></a>
   <div class="tools">
@@ -35,7 +37,7 @@
   </div>
 </div></header>
 {% if session %}
-<div class="pages-nav"><nav class="tabs" aria-label="{{ _('Pages') }}">{% for key, href, label in [("account", "/account", _("My account")), ("activity", "/account/activity", _("Activity")), ("messages", "/account/messages", _("Messages")), ("requests", "/account/requests", _("Game requests")), ("app-backups", "/account/app-backups", _("App backups")), ("telemetry", "/account/telemetry", _("Telemetry")), ("pair", "/account/pair", _("Pair a device")), ("security", "/account/security", _("Security"))] if (key != "messages" or unread is not none) and (key != "requests" or wishes) and (key != "app-backups" or app_backups) and (key != "telemetry" or telemetry) %}<a href="{{ href }}"{% if active == key %} aria-current="page"{% endif %}>{{ label }}{% if key == "messages" and unread %}<span class="dot info">{{ unread }}</span>{% endif %}</a>{% endfor %}</nav></div>
+<div class="pages-nav"><nav class="tabs" aria-label="{{ _('Pages') }}">{% for key, href, label in [("account", "/account", _("My account")), ("activity", "/account/activity", _("Activity")), ("messages", "/account/messages", _("Messages")), ("requests", "/account/requests", _("Game requests")), ("app-backups", "/account/app-backups", _("App backups")), ("telemetry", "/account/telemetry", _("Telemetry")), ("pair", "/account/pair", _("Pair a device")), ("security", "/account/security", _("Security")), ("status", "/account/status", _("Status"))] if (key != "messages" or unread is not none) and (key != "requests" or wishes) and (key != "app-backups" or app_backups) and (key != "telemetry" or telemetry) and (key != "status" or services) %}<a href="{{ href }}"{% if active == key %} aria-current="page"{% endif %}>{{ label }}{% if key == "messages" and unread %}<span class="dot info">{{ unread }}</span>{% endif %}</a>{% endfor %}</nav></div>
 {% endif %}
 {# As in the administration: `heading` when the title is not enough, `action` for the one thing people come here to do. #}
 <main id="content" tabindex="-1">

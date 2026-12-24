@@ -352,6 +352,11 @@ and its first pairing. Then:
   approve their device yourself, or give an invitation code.
 - **Provider.** With OpenID Connect, also register
   `<public_url>/account/login/oidc/callback` as a redirect address.
+- **Status page.** `/status` tells people whether the bridge works: each
+  service, since when, and the recent incidents, with no address, file, version
+  or name. Those who signed in to an account see it; *Settings › Access*
+  (`status_page`: `accounts`, `everyone` or `admins`) opens it to everyone or
+  keeps it for the operators, who have it with the details in *Health and logs*.
 - **Activity.** `[account_pages]` holds `activity_days` (30 by default, 0 to 90;
   0 keeps nothing) and `enabled` (`false` closes the pages). For each download,
   the list also holds the versions and when each was last downloaded; the page

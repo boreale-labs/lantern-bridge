@@ -182,6 +182,7 @@ def build(role: str | None, developer: bool, _: Callable[..., str]) -> Menu:
                     "health",
                     _("Health and logs"),
                     "health",
+                    ("status", _("Status"), "status"),
                     ("diagnostic", _("Diagnostic"), "diagnostic"),
                     ("logs", _("Logs"), "logs"),
                     *([("developer", _("Developer"), "developer")] if developer else []),

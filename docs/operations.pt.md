@@ -371,6 +371,11 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   código de convite.
 - **Fornecedor.** Com OpenID Connect, registe também
   `<public_url>/account/login/oidc/callback` como endereço de redirecionamento.
+- **Página de estado.** `/status` diz às pessoas se a ponte funciona: cada
+  serviço, desde quando, e os incidentes recentes, sem endereço, ficheiro,
+  versão nem nome. Vê-a quem iniciou sessão numa conta; *Definições › Acesso*
+  (`status_page`: `accounts`, `everyone` ou `admins`) abre-a a toda a gente ou
+  reserva-a aos operadores, que a têm com os detalhes em *Estado e registos*.
 - **Atividade.** `[account_pages]` contém `activity_days` (30 por predefinição,
   de 0 a 90; 0 não guarda nada) e `enabled` (`false` fecha as páginas). De cada
   transferência, a lista contém também as versões e quando cada uma foi

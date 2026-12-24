@@ -117,6 +117,18 @@ def _checks(runtime: Runtime) -> list[Item]:
             at = runtime.atlas.fetched if runtime.atlas is not None else None
             why = detail if at is None else ""
             items.append(Item(level, text, detail=why, at=at, href="/admin/config/atlas", link="Settings"))
+        elif kind == "homebrew":
+            text = "The homebrew repositories cannot be read"
+            items.append(Item(level, text, detail=detail, href="/admin/homebrew", link="Homebrew"))
+        elif kind == "mqtt":
+            text = "The broker does not answer, or refuses the bridge"
+            items.append(Item(level, text, detail="MQTT", href="/admin/config/integrations", link="Settings"))
+        elif kind == "alerts":
+            text = "The last alert did not leave"
+            items.append(Item(level, text, detail=detail, href="/admin/config/notifications", link="Settings"))
+        elif kind.startswith("store-"):
+            text = "A file of the bridge cannot be used: what it holds is off"
+            items.append(Item(level, text, detail=detail, href="/admin/logs", link="Logs"))
         else:  # a check the page does not know yet is still shown
             items.append(Item(level, "A check needs a look", detail=f"{check.name}: {detail}".strip(": ")))
     return items

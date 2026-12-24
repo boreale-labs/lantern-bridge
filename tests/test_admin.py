@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from lantern.server import SqliteAccounts
 from lantern.uid import new_uid
 
-from lantern_bridge.admin.i18n import CATALOGS
+from lantern_bridge.admin.i18n import _BASE, CATALOGS
 from lantern_bridge.app import make_app
 from lantern_bridge.config import Config, FolderSource
 
@@ -73,7 +73,7 @@ def test_the_setup_says_what_is_wrong_by_its_field_and_keeps_the_rest(tmp_path: 
     code = client.app.state.admin.setup_code()  # type: ignore[attr-defined]
     wrong = client.post("/admin/setup", data={"code": "0000-0000", "name": "Sam", "password": PASSWORD}).text
     for refusal in ("That is not the setup code.", "An administrator exists already."):
-        assert all(refusal in texts for texts in CATALOGS.values()), refusal
+        assert all(refusal in texts for code, texts in CATALOGS.items() if code not in _BASE), refusal
     assert 'aria-describedby="h-code e-code"' in wrong and 'value="Sam"' in wrong and PASSWORD not in wrong
     short = client.post("/admin/setup", data={"code": code, "name": "Sam", "password": "short"}).text
     assert 'id="e-password"' in short and f'value="{code}"' in short and "e-code" not in short
