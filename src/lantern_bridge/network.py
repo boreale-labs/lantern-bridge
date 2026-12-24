@@ -77,7 +77,8 @@ BUSY_CPU, BUSY_WAIT = 0.85, 0.150  # of one core, and seconds another request wa
 CALM_CPU = 0.70
 FULL = 0.85  # of the line
 # Parts of the time of the downloads. Measured with tools/fleet_bench.py: a disk slower than the consoles takes all
-# of it, and an SSD 1 %; the checks take 1 to 3 % by Wi-Fi, and up to a quarter for a few consoles faster than any Switch.
+# of it, and an SSD 1 %; the checks take 1 to 3 % by Wi-Fi, and up to a quarter
+# for a few consoles faster than any Switch.
 HALF, DECIDING = 0.50, 0.35
 FIT, SLOW = 0.80, 0.50  # of a console's usual speed
 CROWD = 3  # consoles under which a line is not said to be shared

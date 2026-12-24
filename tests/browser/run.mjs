@@ -467,7 +467,7 @@ await test("the journal follows the server: a new line slides in by itself", { w
 
 await test("settings: a box finds a setting on any page, and leads to it", { width: 1280, height: 800 }, async (page) => {
   await page.goto(`${BASE}/config`);
-  assert.equal(await page.locator(".topics li").count(), 22, "a page a topic, the operators and the sessions");
+  assert.equal(await page.locator(".topics li").count(), 23, "a page a topic, the operators and the sessions");
   await page.fill("#q", "webhook");
   await page.waitForFunction(() => document.querySelectorAll("#results .topics li").length === 2); // the page, and the secret of Resend's
   assert.ok(await page.locator("#results a[href*='/config/mail']").isVisible(), "a setting of another page is found by its name");
