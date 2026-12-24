@@ -403,9 +403,10 @@ def test_an_age_limit_holds_for_new_games(tmp_path: Path) -> None:
 def _device(browser: TestClient, base: str = "/account", endpoint: str = ENDPOINT, **more: str) -> httpx.Response:
     _, public, auth = _keys()
     form = {"csrf": _csrf(browser.get(f"{base}/notifications").text), "endpoint": endpoint}
-    return browser.post(
+    reply: httpx.Response = browser.post(
         f"{base}/notifications/devices", data={**form, "p256dh": b64e(public), "auth": b64e(auth), **more}
     )
+    return reply
 
 
 def test_a_person_turns_them_on_chooses_renames_and_removes(tmp_path: Path) -> None:
