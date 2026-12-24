@@ -4,6 +4,7 @@
 {% set now = file.mail %}
 {% if unusable %}<p class="error" role="alert">{{ _("The file of the e-mails cannot be used: nothing is sent. The logs say why.") }}</p>{% endif %}
 {% if mailing and trouble %}<p class="error" role="alert">{{ _("The messages wait.") }} {{ _(trouble) }}</p>{% endif %}
+{% if held %}<p class="note" role="status">{{ _n("{count} chosen message waits: the day's share is used up. It starts again at midnight UTC.", "{count} chosen messages wait: the day's share is used up. It starts again at midnight UTC.", held) }}</p>{% endif %}
 <p class="muted">{{ _("The server writes to the people who give it an address: to invite them, when they forget their password, when something changes in their account. Off, nothing leaves and nobody is asked for an address.") }}</p>
 {{ ui.open() }}
   {{ ui.toggle("mail_enabled", now.enabled) }}
@@ -27,6 +28,9 @@
   {{ ui.text("mail_name", now.name, placeholder=file.name) }}
   {{ ui.text("mail_reply_to", now.reply_to, "email") }}
   {{ ui.text("mail_site", site, "url", "https://") }}
+  <h2>{{ _("What people choose to get") }}</h2>
+  <p class="muted">{{ _("On the page of their notifications, each person says what comes by e-mail: messages, answers, new games, at once or in a summary. Nothing is on at first, and each message has a link that stops them.") }}</p>
+  {{ ui.number("mail_chosen_a_day", now.chosen_a_day) }}
   </div>
 {{ ui.close() }}
 {% if now.sender %}

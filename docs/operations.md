@@ -713,6 +713,10 @@ and its first pairing. Then:
   and turn notifications on there. The page shows these steps.
 - **Quiet hours.** What happens then waits and arrives as one notification;
   what is urgent can come through.
+- **By e-mail.** Once e-mail is set and their address is confirmed, the people
+  you host may also get messages, answers and new games by e-mail, at once or in
+  a daily or weekly summary. Each e-mail has a link that stops them. *Settings ›
+  E-mail* limits how many leave a day.
 - **What leaves the bridge.** The notification goes, encrypted, through the push
   service of the browser (Google, Mozilla, Apple or Microsoft): the bridge must
   reach it over the Internet. The devices are in `push.sqlite3`, the choices in

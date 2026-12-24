@@ -1124,6 +1124,23 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
         assert.notEqual(await own.evaluate(() => getComputedStyle(document.querySelector(".pages-nav")).zIndex), "auto", "the pages' tabs stand over the landscape");
         assert.ok(await noSideScroll(own), `/account${path} scrolls sideways`);
       }
+      await own.goto(`${origin}/account/notifications`);
+      const rhythm = own.getByLabel("The summary leaves");
+      assert.ok(!(await rhythm.isVisible()), "nothing is asked of a summary nobody wants");
+      await own.getByLabel("Messages from this server").last().selectOption("At once");
+      await own.getByLabel("New games in the library").last().selectOption("In the summary");
+      await rhythm.selectOption("Every day");
+      await own.getByLabel("At what time").fill("18:30");
+      assert.ok(await noSideScroll(own), "the choices of the e-mails scroll sideways");
+      await own.locator(".wants").getByRole("button", { name: "Save" }).click();
+      await landed(own, /m=notices_saved$/);
+      assert.equal(await own.getByLabel("At what time").inputValue(), "18:30");
+      await own.goto(`${origin}/account/unsubscribe/stop-${name}`);
+      assert.ok(await noSideScroll(own), "the page that stops the e-mails scrolls sideways");
+      await own.getByRole("button", { name: "Stop them all" }).click();
+      await own.getByRole("heading", { name: "These messages are stopped" }).waitFor();
+      await own.getByRole("link", { name: "Choose again" }).click();
+      assert.equal(await own.locator("select[name='mail:message']").inputValue(), "", "it is off on the page too");
       await own.goto(`${origin}/account`);
       await own.getByRole("link", { name: "See my feeds" }).click();
       await own.waitForURL(/\/account\/feeds$/);

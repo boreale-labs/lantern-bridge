@@ -121,7 +121,7 @@
   "more_alerts_t": "Meldungen, wo Sie sind",
   "more_alerts_x": "Auf Telefon oder Computer, per ntfy, Webhook oder Home Assistant: eine Quelle, die nicht mehr antwortet, eine Antwort, ein neues Spiel.",
   "more_mail_t": "E-Mails an Ihre Leute",
-  "more_mail_x": "Eine Einladung, ein vergessenes Passwort, eine neue Anmeldung: per E-Mail, über Resend oder Ihren eigenen Mailserver.",
+  "more_mail_x": "Eine Einladung, ein vergessenes Passwort, eine neue Anmeldung und die Übersicht neuer Spiele, die jeder selbst wählt: per E-Mail, über Resend oder Ihren eigenen Mailserver.",
   "more_signin_t": "Ihre eigene Anmeldung",
   "more_signin_x": "Authelia, Authentik oder jeder Anbieter mit OpenID Connect.",
   "more_self_t": "Die eigene Sicherung",
