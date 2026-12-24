@@ -2235,5 +2235,9 @@
  "{game}, to {console}: {share}": "{game}，发往 {console}：{share}",
  "online": "在线",
  "Unknown file": "未知文件",
- "{count} of {total} games": "{total} 个游戏中的 {count} 个"
+ "{count} of {total} games": "{total} 个游戏中的 {count} 个",
+ "Online": "在线",
+ "{count} outdated game": "{count} 款游戏非最新",
+ "{count} outdated games": "{count} 款游戏非最新",
+ "not shared": "未共享"
 }

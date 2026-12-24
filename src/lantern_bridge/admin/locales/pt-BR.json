@@ -995,5 +995,6 @@
  "Last download {when}, to {console}": "Último download {when}, para {console}",
  "Others on their way: {count}": "Outros a caminho: {count}",
  "online": "on-line",
- "Unknown file": "Arquivo desconhecido"
+ "Unknown file": "Arquivo desconhecido",
+ "not shared": "não compartilhado"
 }

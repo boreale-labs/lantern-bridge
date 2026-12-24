@@ -2266,5 +2266,10 @@
  "online": "в сети",
  "Unknown file": "Неизвестный файл",
  "{count} of {total} games": "Игр: {count} из {total}",
- "{count} consoles are downloading|few": "{count} консоли загружают"
+ "{count} consoles are downloading|few": "{count} консоли загружают",
+ "Online": "В сети",
+ "{count} outdated game": "{count} устаревшая игра",
+ "{count} outdated games": "{count} устаревших игр",
+ "{count} outdated games|few": "{count} устаревшие игры",
+ "not shared": "не передаётся"
 }

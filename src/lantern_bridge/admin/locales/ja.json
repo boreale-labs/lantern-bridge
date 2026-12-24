@@ -2235,5 +2235,9 @@
  "{game}, to {console}: {share}": "{game}、{console}へ：{share}",
  "online": "オンライン",
  "Unknown file": "不明なファイル",
- "{count} of {total} games": "{total}本中{count}本"
+ "{count} of {total} games": "{total}本中{count}本",
+ "Online": "オンライン",
+ "{count} outdated game": "古いゲーム {count} 本",
+ "{count} outdated games": "古いゲーム {count} 本",
+ "not shared": "共有なし"
 }

@@ -2235,5 +2235,9 @@
  "{game}, to {console}: {share}": "{game}, naar {console}: {share}",
  "online": "online",
  "Unknown file": "Onbekend bestand",
- "{count} of {total} games": "{count} van {total} spellen"
+ "{count} of {total} games": "{count} van {total} spellen",
+ "Online": "Online",
+ "{count} outdated game": "{count} verouderde game",
+ "{count} outdated games": "{count} verouderde games",
+ "not shared": "niet gedeeld"
 }

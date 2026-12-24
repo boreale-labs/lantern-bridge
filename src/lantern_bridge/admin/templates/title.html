@@ -21,15 +21,6 @@
 </section>
 {% endif %}
 
-{% if provenance %}
-<section class="card provenance">
-  <h2>{{ _("Where the sheet comes from") }}</h2>
-  <dl>
-    {% for field, origin in provenance.items() | sort %}<dt>{{ field_labels.get(field, field) }}</dt><dd>{% if origin == "atlas" %}Atlas{% elif origin == "titledb" %}Atlas · titledb{% elif origin == "filename" %}{{ _("File name") }}{% else %}{{ origin.removeprefix("source:") }}{% endif %}</dd>{% endfor %}
-  </dl>
-</section>
-{% endif %}
-
 {% if title.known %}
 <section class="card versions">
   <h2>{{ _("Newest version known") }}</h2>
@@ -158,4 +149,13 @@
 </table></div>
 
 </details>
+
+{% if provenance %}
+<section class="card provenance">
+  <h2>{{ _("Where the sheet comes from") }}</h2>
+  <dl>
+    {% for field, origin in provenance.items() | sort %}<dt>{{ field_labels.get(field, field) }}</dt><dd>{% if origin == "atlas" %}Atlas{% elif origin == "titledb" %}Atlas · titledb{% elif origin == "filename" %}{{ _("File name") }}{% else %}{{ origin.removeprefix("source:") }}{% endif %}</dd>{% endfor %}
+  </dl>
+</section>
+{% endif %}
 {% endblock %}

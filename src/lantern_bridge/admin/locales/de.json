@@ -2235,5 +2235,9 @@
  "{game}, to {console}: {share}": "{game}, an {console}: {share}",
  "online": "online",
  "Unknown file": "Unbekannte Datei",
- "{count} of {total} games": "{count} von {total} Spielen"
+ "{count} of {total} games": "{count} von {total} Spielen",
+ "Online": "Online",
+ "{count} outdated game": "{count} veraltetes Spiel",
+ "{count} outdated games": "{count} veraltete Spiele",
+ "not shared": "nicht geteilt"
 }

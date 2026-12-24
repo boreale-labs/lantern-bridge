@@ -2235,5 +2235,9 @@
  "{game}, to {console}: {share}": "{game}, vers {console} : {share}",
  "online": "en ligne",
  "Unknown file": "Fichier inconnu",
- "{count} of {total} games": "{count} jeux sur {total}"
+ "{count} of {total} games": "{count} jeux sur {total}",
+ "Online": "En ligne",
+ "{count} outdated game": "{count} jeu en retard",
+ "{count} outdated games": "{count} jeux en retard",
+ "not shared": "non partagé"
 }

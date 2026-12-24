@@ -2235,5 +2235,9 @@
  "{game}, to {console}: {share}": "{game}, {console}(으)로: {share}",
  "online": "온라인",
  "Unknown file": "알 수 없는 파일",
- "{count} of {total} games": "게임 {total}개 중 {count}개"
+ "{count} of {total} games": "게임 {total}개 중 {count}개",
+ "Online": "온라인",
+ "{count} outdated game": "오래된 게임 {count}개",
+ "{count} outdated games": "오래된 게임 {count}개",
+ "not shared": "공유 안 함"
 }

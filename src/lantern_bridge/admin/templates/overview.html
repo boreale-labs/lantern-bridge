@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block look %}{% endblock %}
 {% block title %}{{ _("Home") }}{% endblock %}
 {% block head %}{% include "_place.html" %}<div data-live="/admin/?fragment=opening" data-parts>{% include "_opening.html" %}</div>{% endblock %}
 {% macro cover(pick) %}{% set t = titles.get(pick.id) %}<span class="cover tone-{{ t.tone if t else 4 }}" aria-hidden="true"><span>{{ t.initials if t else pick.name[:1] | upper }}</span>{% if pick.id in icons %}<img src="/admin/library/{{ pick.id }}/image/icon" alt="" loading="lazy">{% endif %}</span>{% endmacro %}

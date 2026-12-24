@@ -2235,5 +2235,9 @@
  "{game}, to {console}: {share}": "{game}，傳往 {console}：{share}",
  "online": "線上",
  "Unknown file": "未知的檔案",
- "{count} of {total} games": "{total} 款遊戲中的 {count} 款"
+ "{count} of {total} games": "{total} 款遊戲中的 {count} 款",
+ "Online": "線上",
+ "{count} outdated game": "{count} 款遊戲非最新",
+ "{count} outdated games": "{count} 款遊戲非最新",
+ "not shared": "未分享"
 }

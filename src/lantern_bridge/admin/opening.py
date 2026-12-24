@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 from lantern.server.accounts import parse_time
 
 from lantern_bridge.admin.attention import BAD, WAIT, Item
+from lantern_bridge.traffic import ONLINE
 
 if TYPE_CHECKING:
     from lantern.server.accounts import Device
@@ -27,7 +28,6 @@ if TYPE_CHECKING:
     from lantern_bridge.traffic import Client, Crossing
 
 SHOWN = 3  # covers on the bridge, and houses on the shore
-THERE = 300.0  # seconds after its last request during which a console is still said to be there
 LONG = 20  # characters of a title past which a phone needs a second line for it
 
 
@@ -128,7 +128,7 @@ def houses(
     found.sort(key=lambda one: (-one[0], one[1].id))
     kept = sorted(found[:SHOWN], key=lambda one: (one[1].device.casefold(), one[1].id))
     return [
-        House(device.device if named else "", now - last < THERE, datetime.fromtimestamp(last, UTC) if last else None)
+        House(device.device if named else "", now - last < ONLINE, datetime.fromtimestamp(last, UTC) if last else None)
         for last, device in kept
     ]
 
