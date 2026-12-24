@@ -111,8 +111,9 @@ def test_the_menu_depends_on_the_role_and_marks_where_you_are(tmp_path: Path) ->
 
     assert nav.build(None, False, tr).entries == []
     observer = nav.build("observer", True, tr)
-    assert [e.key for e in observer.entries] == ["home", "library", "activity"] == [e.key for e in observer.bar]
-    assert [g.label for g in observer.groups] == ["", "Content", "Monitoring"]  # an empty group is not drawn
+    assert [e.key for e in observer.entries] == ["home", "library", "activity", "health"]
+    assert [e.key for e in observer.bar] == ["home", "library", "activity", "health"]
+    assert [g.label for g in observer.groups] == ["", "Content", "Monitoring", "Bridge"]  # an empty group is not drawn
     owner = nav.build("owner", True, tr)
     assert len(owner.entries) == 12 and [e.key for e in owner.bar] == ["home", "library", "messages", "consoles"]
     health, off = owner.at("developer"), nav.build("owner", False, tr)

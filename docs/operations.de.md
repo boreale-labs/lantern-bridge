@@ -393,6 +393,12 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   Einladungscode.
 - **Anbieter.** Mit OpenID Connect registrieren Sie auch
   `<public_url>/account/login/oidc/callback` als Weiterleitungsadresse.
+- **Statusseite.** `/status` sagt den Personen, ob die Bridge funktioniert:
+  jeder Dienst, seit wann, und die letzten Störungen, ohne Adresse, Datei,
+  Version oder Namen. Wer bei einem Konto angemeldet ist, sieht sie;
+  *Einstellungen › Zugriff* (`status_page`: `accounts`, `everyone` oder
+  `admins`) öffnet sie für alle oder behält sie den Operatoren vor, die sie mit
+  den Einzelheiten unter *Zustand und Logs* haben.
 - **Aktivität.** `[account_pages]` enthält `activity_days` (standardmäßig 30,
   von 0 bis 90; 0 behält nichts) und `enabled` (`false` schließt die Seiten). Zu
   jedem Download enthält die Liste auch die Versionen und wann jede zuletzt

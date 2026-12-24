@@ -380,6 +380,11 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
 - **Provider.** Con OpenID Connect, registra anche
   `<public_url>/account/login/oidc/callback` come indirizzo di
   reindirizzamento.
+- **Pagina di stato.** `/status` dice alle persone se il bridge funziona: ogni
+  servizio, da quando, e gli incidenti recenti, senza indirizzo, file, versione
+  o nome. La vede chi ha effettuato l'accesso a un account; *Impostazioni ›
+  Accesso* (`status_page`: `accounts`, `everyone` o `admins`) la apre a tutti o
+  la riserva agli operatori, che la hanno con i dettagli in *Stato e log*.
 - **Attività.** `[account_pages]` contiene `activity_days` (30 per impostazione
   predefinita, da 0 a 90; 0 non conserva nulla) ed `enabled` (`false` chiude le
   pagine). Per ogni download l'elenco contiene anche le versioni e quando

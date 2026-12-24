@@ -49,6 +49,7 @@ from lantern_bridge.pulse import Pulse
 from lantern_bridge.push import Push
 from lantern_bridge.releases import Releases
 from lantern_bridge.rows import identify_row, known_facts, own_identity
+from lantern_bridge.service_status import Board
 from lantern_bridge.shop_images import ShopImages
 from lantern_bridge.sources import shopkey
 from lantern_bridge.sources.aerofoil import AeroFoil
@@ -245,6 +246,10 @@ class Runtime:
         self.tidy: list[Callable[[], None]] = []
         self.listed = False  # whether the library was filled once: until then, it says nothing of what is here
         self.stats = Stats(sources={source.id: SourceState() for source in config.sources})
+        #: Set by the application: a service that is on and whose file cannot be used -> that file.
+        self.unusable: dict[str, str] = {}
+        self.services = Board(self)  # what the status page says
+        self._services_thread: threading.Thread | None = None
         # The first AeroFoil of the configuration keeps the saves and cheats, and is told of the requests.
         self.ledger: Ledger | None = None
         self.saves: AeroSaves | None = None
@@ -957,6 +962,10 @@ class Runtime:
         self.history.event("started", detail=__version__)
         if self.announcer is not None:
             self.announcer.start()
+        self._services_thread = threading.Thread(
+            target=self.services.run, args=(self._stop,), name="lantern-bridge-status", daemon=True
+        )
+        self._services_thread.start()
         if self.updates is not None:
             self._updates_thread = threading.Thread(
                 target=self.updates.run, args=(self._stop,), name="lantern-bridge-updates", daemon=True
@@ -1032,6 +1041,7 @@ class Runtime:
             self._backup_thread,
             self._updates_thread,
             self._releases_thread,
+            self._services_thread,
             *self._watchers,
         ):
             if thread is not None:
@@ -1046,6 +1056,7 @@ class Runtime:
             self.atlas.close()
         if self.releases is not None:
             self.releases.close()
+        self.services.close()
         self.push.close()
         self.traffic.close()
         self.history.close()
