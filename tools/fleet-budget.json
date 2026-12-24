@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "tiers": ["5/2", "100/15", "2000/150"],
+  "measured": {
+    "date": "2026-12-24",
+    "where": "4-core container shared with the client, tools/fleet_bench.py, consoles of 40 MB/s",
+    "5/2": { "mb_s": 80, "wait_p95_ms": 3, "memory_mib": 107 },
+    "100/15": { "mb_s": 478, "wait_p95_ms": 119, "memory_mib": 158 },
+    "2000/150": { "mb_s": 442, "wait_p95_ms": 1483, "memory_mib": 575 }
+  },
+  "at_least": {
+    "5/2": { "mb_s": 60 },
+    "100/15": { "mb_s": 160 },
+    "2000/150": { "mb_s": 150 }
+  },
+  "at_most": {
+    "5/2": { "errors": 0, "wait_p95_ms": 50, "memory_mib": 250 },
+    "100/15": { "errors": 0, "wait_p95_ms": 500, "memory_mib": 400 },
+    "2000/150": { "errors": 0, "wait_p95_ms": 4500, "memory_mib": 1000 }
+  },
+  "keeps": [{ "tier": "2000/150", "of": "100/15", "part": 0.6 }]
+}
