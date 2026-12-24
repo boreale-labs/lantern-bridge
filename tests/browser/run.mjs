@@ -1229,6 +1229,7 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
   });
 }
 
+// First of those that send to everyone: Messages sent may keep an older message open beside the one just sent
 for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
   await test(`${label}: a message is written with its image and its buttons, previewed, and sent`, size, async (page) => {
     const refused = [];
