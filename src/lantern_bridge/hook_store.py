@@ -61,6 +61,7 @@ CREATE TABLE IF NOT EXISTS deliveries (id INTEGER PRIMARY KEY AUTOINCREMENT,
     ms INTEGER, why TEXT);
 CREATE INDEX IF NOT EXISTS deliveries_due ON deliveries (destination, state, next_at);
 CREATE INDEX IF NOT EXISTS deliveries_event ON deliveries (event);
+CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY);
 """
 _DESTINATION = (
     "id, name, url, secret, old_secret, old_until, types, agreed, enabled, off_because, created, failures, "
@@ -374,6 +375,44 @@ class Store:
         """The events written down after this one, the oldest first."""
         rows = self._read("SELECT seq, id, type, body FROM events WHERE seq > ? ORDER BY seq LIMIT ?", (seq, limit))
         return [Kept(int(str(r[0])), str(r[1]), str(r[2]), str(r[3])) for r in rows]
+
+    def run(self, on: bool) -> None:
+        """A run is a time during which every event is written down, chosen by a destination or not. It begins, unless
+        one goes on already, or ends: what a stream left in it can then no longer be taken up without a hole."""
+        if self._db is not None and bool(self._read("SELECT 1 FROM runs")) != on:
+            with self._write() as db:
+                db.execute("DELETE FROM runs")
+                if on:
+                    db.execute("INSERT INTO runs VALUES (?)", (secrets.token_hex(6),))
+
+    def span(self) -> tuple[str, int, int]:
+        """The run going on, and the first and last events kept (the first is one more than the last when none is)."""
+        with self._lock:
+            run = self._read("SELECT id FROM runs")
+            if not run:
+                raise HookError("off")
+            first, last = self._read("SELECT MIN(seq), MAX(seq) FROM events")[0]
+            if last is None:
+                erased = self._read("SELECT seq FROM sqlite_sequence WHERE name = 'events'")
+                last = int(str(erased[0][0])) if erased else 0
+                first = last + 1
+            return str(run[0][0]), int(str(first)), int(str(last))
+
+    def follow(self, run: str, seq: int, kinds: Collection[str], limit: int) -> tuple[list[Kept], int] | None:
+        """The next events of these types after `seq`, `limit` at most, and the place reached: what is before it was
+        given or is of another type. None when some of what follows `seq` is erased."""
+        marks = ",".join("?" * len(kinds))
+        with self._lock:
+            now, first, last = self.span()
+            if now != run or seq < first - 1:
+                return None
+            rows = self._read(
+                f"SELECT seq, id, type, body FROM events WHERE seq > ? AND type IN ({marks}) "  # noqa: S608
+                "ORDER BY seq LIMIT ?",
+                (seq, *sorted(kinds), limit),
+            )
+        found = [Kept(int(str(r[0])), str(r[1]), str(r[2]), str(r[3])) for r in rows]
+        return found, found[-1].seq if len(found) == limit else last
 
     def prune(self, now: float | None = None) -> int:
         """Erases the events that are too old, or too many, and their deliveries; returns how many."""
