@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import shutil
 import sqlite3
 import ssl
@@ -261,7 +262,7 @@ def test_a_message_leaves_once_and_nothing_of_it_stays(tmp_path: Path) -> None:
     assert _add(mail) and mail.store.next() is not None
     raw = (tmp_path / FILE).read_bytes()
     assert b"mia@example.org" not in raw and b"re_key" not in raw  # sealed as long as it waits
-    assert (tmp_path / FILE).stat().st_mode & 0o777 == 0o600
+    assert os.name == "nt" or (tmp_path / FILE).stat().st_mode & 0o777 == 0o600  # Windows has no such modes
     mail.turn(), mail.turn()
     assert [m.to for m in way.got] == ["mia@example.org"] and way.got[0].subject == translator("en")(way.got[0].subject)
     (row,) = mail.store.recent(5)

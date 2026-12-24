@@ -8,6 +8,7 @@ import base64
 import html
 import json
 import logging
+import os
 import re
 import time
 from datetime import date, timedelta
@@ -96,7 +97,7 @@ def test_a_sealed_secret_opens_only_where_it_was_sealed(tmp_path: Path, monkeypa
     assert sealer.open(kept, "for zoe") is None and sealer.open(kept[:-4] + "AAAA", "for lea") is None
     assert sealer.open("", "for lea") is None and sealer.open("nonsense", "for lea") is None
     key = tmp_path / "seal.key"
-    assert key.stat().st_mode & 0o777 == 0o600
+    assert os.name == "nt" or key.stat().st_mode & 0o777 == 0o600  # Windows has no such modes
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
     monkeypatch.setenv("LANTERN_BRIDGE_SEAL_KEY", str(elsewhere / "my.key"))
