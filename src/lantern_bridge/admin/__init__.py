@@ -87,6 +87,7 @@ from lantern_bridge import (
 from lantern_bridge.admin import (
     attention,
     console,
+    feeds,
     home,
     hooks,
     nav,
@@ -273,6 +274,7 @@ _DONE = {
     "converting": "Queued: the conversion starts when the ones before it are done.",
     "ended": "The session was ended.",
     "token_revoked": "The token is revoked: it opens nothing any more.",
+    "feed_deleted": "The feed is deleted: nothing answers at its address any more.",
     "operator_added": "Operator added.",
     "operator_changed": "Operator changed.",
     "operator_removed": "Operator removed.",
@@ -1775,7 +1777,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         request: Request, session: Session, status: int = 200, error: str | None = None, message: str | None = None
     ) -> Response:
         own = passkey_card(side, request, session)
-        return admin.page(request, "me.html", session, status=status, active="", error=error, message=message, **own)
+        shown = {"error": error, "message": message, "feeds_on": admin.config.feeds.enabled, **own}
+        return admin.page(request, "me.html", session, status=status, active="", **shown)
 
     @router.get("/me")
     async def me_get(request: Request) -> Response:
@@ -3460,6 +3463,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             }
         elif key == "api":
             extra = tokens_of(request, session)
+        elif key == "feeds":
+            extra = {"feeds_on": admin.config.feeds.enabled, **feeds.everyone(admin, request)}
         return admin.page(
             request,
             f"settings_{key.replace('-', '_')}.html",
@@ -3964,6 +3969,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         return await change(request, edit, "mail_forgotten", "mail")
 
     hooks.routes(router, admin, authed=authed, redirect=redirect, frame=frame)
+    feeds.mount(router, admin, authed=authed, redirect=redirect, done=_DONE)
 
     @router.post("/config/notifications/test")
     async def config_notify_test(request: Request) -> Response:

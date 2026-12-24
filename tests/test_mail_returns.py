@@ -513,10 +513,10 @@ def test_two_thousand_accounts_do_not_slow_it(tmp_path: Path) -> None:
             "VALUES (?, 'signin', ?, ?, ?, 2, 2, 2)",
             [(p.name, p.name, p.created, SENT) for p in people],
         )
-    began = time.perf_counter()
+    began = time.process_time()  # its own work: a slow disk may take 70 ms to flush each
     for n, p in enumerate(people[:200]):
         found = store.returned(f"msg_{n}", p.name, f"{p.name}@example.org", why="back", stops=REFUSED, now=now)
         assert found == [p]
-    assert time.perf_counter() - began < 10  # some 5 ms each on a slow disk
+    assert time.process_time() - began < 5
     assert len(store.stopped()) == 200
     store.close()

@@ -94,58 +94,59 @@ def _source(runtime: Runtime, name: str, level: str, detail: str) -> Item:
     return Item(level, "The source {name} does not answer", fields, detail=detail, scan=name)
 
 
-def _checks(runtime: Runtime) -> list[Item]:
-    items: list[Item] = []
-    for check in health.run(runtime):
-        if check.status == health.OK:
-            continue
-        level = BAD if check.status == health.FAIL else WAIT
-        kind, _, name = check.name.partition(":")
-        detail = check.detail
-        if kind == "source":
-            items.append(_source(runtime, name, level, detail))
-        elif kind == "scan":
-            seen = runtime.stats.sources.get(name)
-            text = "The source {name} has not been read for a while"
-            items.append(Item(level, text, {"name": name}, at=seen.scanned if seen else None, scan=name))
-        elif kind == "disk":
-            text = "The disk of the bridge is nearly full"
-            items.append(Item(level, text, href="/admin/config/speed", link="Settings"))  # the state says how full
-        elif kind == "index":
-            text = "The index of hashes is broken" if check.status == health.FAIL else "The index of hashes was rebuilt"
-            items.append(Item(level, text, detail=detail, href="/admin/logs", link="Logs"))
-        elif kind == "cache":
-            text = "The games of the shops are not kept: their folder cannot be written"
-            if check.code == "newer":
-                text = "The games of the shops are not kept: a newer version of the bridge left them here"
-            items.append(Item(level, text, href="/admin/config/cache", link="Settings"))
-        elif kind == "backup":
-            items.append(_backup(runtime, level, detail))
-        elif kind == "atlas":
-            text = "Atlas data is missing or old"
-            at = runtime.atlas.fetched if runtime.atlas is not None else None
-            why = detail if at is None else ""
-            items.append(Item(level, text, detail=why, at=at, href="/admin/config/atlas", link="Settings"))
-        elif kind == "homebrew":
-            text = "The homebrew repositories cannot be read"
-            items.append(Item(level, text, detail=detail, href="/admin/homebrew", link="Homebrew"))
-        elif kind == "mqtt":
-            text = "The broker does not answer, or refuses the bridge"
-            items.append(Item(level, text, detail="MQTT", href="/admin/config/integrations", link="Settings"))
-        elif kind == "alerts" and detail == health.HOOK_OFF:
-            continue  # `_hooks` says which
-        elif kind == "alerts":
-            text = "The last alert did not leave"
-            items.append(Item(level, text, detail=detail, href="/admin/config/notifications", link="Settings"))
-        elif kind == "mail":
-            text = "The e-mails do not leave"
-            items.append(Item(level, text, detail=detail, href="/admin/config/mail", link="Settings"))
-        elif kind.startswith("store-"):
-            text = "A file of the bridge cannot be used: what it holds is off"
-            items.append(Item(level, text, detail=detail, href="/admin/logs", link="Logs"))
-        else:  # a check the page does not know yet is still shown
-            items.append(Item(level, "A check needs a look", detail=f"{check.name}: {detail}".strip(": ")))
-    return items
+def checks(runtime: Runtime) -> list[tuple[health.Check, Item]]:
+    """The checks that are not right, each with what it asks for (`problems.py` reads them too)."""
+    wrong = [check for check in health.run(runtime) if check.status != health.OK]
+    return [(check, item) for check in wrong if (item := _asked(runtime, check)) is not None]
+
+
+def _asked(runtime: Runtime, check: health.Check) -> Item | None:
+    level = BAD if check.status == health.FAIL else WAIT
+    kind, _, name = check.name.partition(":")
+    detail = check.detail
+    if kind == "source":
+        return _source(runtime, name, level, detail)
+    if kind == "scan":
+        seen = runtime.stats.sources.get(name)
+        text = "The source {name} has not been read for a while"
+        return Item(level, text, {"name": name}, at=seen.scanned if seen else None, scan=name)
+    if kind == "disk":
+        text = "The disk of the bridge is nearly full"
+        return Item(level, text, href="/admin/config/speed", link="Settings")  # the state says how full
+    if kind == "index":
+        text = "The index of hashes is broken" if check.status == health.FAIL else "The index of hashes was rebuilt"
+        return Item(level, text, detail=detail, href="/admin/logs", link="Logs")
+    if kind == "cache":
+        text = "The games of the shops are not kept: their folder cannot be written"
+        if check.code == "newer":
+            text = "The games of the shops are not kept: a newer version of the bridge left them here"
+        return Item(level, text, href="/admin/config/cache", link="Settings")
+    if kind == "backup":
+        return _backup(runtime, level, detail)
+    if kind == "atlas":
+        text = "Atlas data is missing or old"
+        at = runtime.atlas.fetched if runtime.atlas is not None else None
+        why = detail if at is None else ""
+        return Item(level, text, detail=why, at=at, href="/admin/config/atlas", link="Settings")
+    if kind == "homebrew":
+        text = "The homebrew repositories cannot be read"
+        return Item(level, text, detail=detail, href="/admin/homebrew", link="Homebrew")
+    if kind == "mqtt":
+        text = "The broker does not answer, or refuses the bridge"
+        return Item(level, text, detail="MQTT", href="/admin/config/integrations", link="Settings")
+    if kind == "alerts" and detail == health.HOOK_OFF:
+        return None  # `_hooks` says which
+    if kind == "alerts":
+        text = "The last alert did not leave"
+        return Item(level, text, detail=detail, href="/admin/config/notifications", link="Settings")
+    if kind == "mail":
+        text = "The e-mails do not leave"
+        return Item(level, text, detail=detail, href="/admin/config/mail", link="Settings")
+    if kind.startswith("store-"):
+        text = "A file of the bridge cannot be used: what it holds is off"
+        return Item(level, text, detail=detail, href="/admin/logs", link="Logs")
+    # a check the page does not know yet is still shown
+    return Item(level, "A check needs a look", detail=f"{check.name}: {detail}".strip(": "))
 
 
 def _people(runtime: Runtime, pairings: Sequence[Pending]) -> list[Item]:
@@ -293,7 +294,7 @@ def collect(runtime: Runtime, pairings: Sequence[Pending], restart: bool, paired
     elif paired == 0 and not runtime.config.public and not pairings:
         text = "No device is paired yet"
         items.append(Item(INFO, text, href="/admin/start", link="Setup guide", icon="consoles"))
-    items += _checks(runtime)
+    items += [item for _, item in checks(runtime)]
     items += _missed(runtime)
     items += _hooks(runtime)
     items += _tokens(runtime)

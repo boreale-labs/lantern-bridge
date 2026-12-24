@@ -27,6 +27,7 @@ from lantern_bridge.accounts import BridgeAccounts
 from lantern_bridge.admin.auth import AdminSchemaError, AdminStore, Session
 from lantern_bridge.admin.i18n import counter
 from lantern_bridge.admin.permissions import may
+from lantern_bridge.feeds.store import WATCH
 from lantern_bridge.group_mail import GroupMail
 from lantern_bridge.history import Event
 from lantern_bridge.mail import Mail
@@ -105,7 +106,7 @@ class Events:
         found = next((o for o in self.operators.operators() if o.name == session.name), None)
         return Reader(OPERATOR, session.name, str(found.created) if found is not None else "")
 
-    def _role(self, who: Reader) -> str | None:
+    def role(self, who: Reader) -> str | None:
         if who.created in ("proxy", "oidc"):
             return self.notices.store.vouched(who.name, who.created, time.time())
         found = next((o for o in self.operators.operators() if o.name == who.name), None)
@@ -115,7 +116,7 @@ class Events:
         """Whether they may know of it now: a right taken back silences it at once. None: whether they are there."""
         if who.kind == OPERATOR:
             try:
-                role = self._role(who)
+                role = self.role(who)
             except AdminSchemaError:  # the operators cannot be read: nobody is told, and nothing is erased
                 return key is None
             found = subject(OPERATOR, key) if key is not None else None
@@ -237,6 +238,9 @@ class Events:
         for who in self.push.store.everyone():
             if not self.may(who, None):
                 self.push.store.forget(who)
+        for feed in self.accounts.feeds.everyone() if self.accounts.feeds.locked is None else ():
+            if feed.kind == WATCH and not self.may(Reader(OPERATOR, feed.account, feed.account_created), None):
+                self.accounts.feeds.remove(feed.id)
 
 
 def wire(events: Events) -> None:

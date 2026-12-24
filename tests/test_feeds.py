@@ -26,7 +26,7 @@ from uvicorn.logging import AccessFormatter
 
 from lantern_bridge import logs, second
 from lantern_bridge.admin import presets
-from lantern_bridge.config import AccountPages, ConfigError, FeedsPlan, parse_feeds
+from lantern_bridge.config import AccountPages, ApiPlan, ConfigError, FeedsPlan, parse_feeds
 from lantern_bridge.feeds import atom, routes
 from lantern_bridge.feeds.content import title_of
 from lantern_bridge.feeds.store import FILE, MAX_FEEDS, SCHEMA, FeedError, FeedsOff, FeedStore
@@ -277,17 +277,33 @@ def test_a_feed_shows_what_the_consoles_show_with_the_age_limit(tmp_path: Path, 
     assert ("Moss Garden" in seen) == (cap is None or cap.unrated != "hide")
 
 
-def test_a_limit_every_console_has_holds_for_the_feed_too(tmp_path: Path) -> None:
-    app = _app(tmp_path)
+def test_the_strictest_limit_holds_for_a_feed_and_for_a_token_alike(tmp_path: Path) -> None:
+    """Neither says which console it stands for: what one of them hides, both hide."""
+    app = _app(tmp_path, api=ApiPlan(enabled=True, lan_only=False, member_rights=("library.read",)))
     projection = app.state.runtime.projection
     projection.sheets["games"] = {MOSS: Sheet(MOSS, ratings=(("PEGI", "16"),))}
     projection.refresh()
     path, accounts = _made(app), app.state.accounts
-    child = RatingCap(age=7)
-    accounts.issue("lea", "Kids", ("library",), rating_cap=child)
-    assert _titles(app, path) == []
+    lea = accounts.user("lea")
+    secret, _ = accounts.tokens.create(
+        "script", ("library.read",), made_by="lea", days=30, owner=lea, member_rights=("library.read",)
+    )
+
+    def both() -> tuple[int, int]:
+        answer = _browser(app).get("/api/bridge/v1/library/titles", headers={"authorization": f"Bearer {secret}"})
+        assert answer.status_code == 200, answer.text
+        return len(_titles(app, path)), answer.json()["total"]
+
+    assert both() == (1, 1)
     accounts.issue("lea", "Big one", ("library",), rating_cap=RatingCap(age=16))
-    assert _titles(app, path) == ["Moss Garden: new game"]
+    assert both() == (1, 1)
+    _, small = accounts.issue("lea", "Kids", ("library",), rating_cap=RatingCap(age=7))
+    accounts.issue("lea", "Living room", ("library",))
+    assert both() == (0, 0)
+    accounts.revoke(small.id)
+    assert both() == (1, 1)
+    accounts.update_user("lea", rating_cap=RatingCap(age=12))
+    assert both() == (0, 0)
 
 
 def test_the_two_lists_for_two_limits_are_not_mixed(tmp_path: Path) -> None:

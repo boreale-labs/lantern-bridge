@@ -20,5 +20,10 @@
 {% include "_passkeys.html" %}
 {% include "_second.html" %}
 {% endif %}
+{% if feeds_on %}<section class="card" aria-labelledby="feed-title">
+  <h2 id="feed-title">{{ _("My RSS feed") }}</h2>
+  <p>{{ _("What needs attention on the bridge, in the feed reader you use.") }}</p>
+  <p><a class="button ghost" href="/admin/me/feed">{{ _("Open") }}</a></p>
+</section>{% endif %}
 {% endblock %}
 {% block scripts %}{% if passkeys is not none %}<script src="/admin/static/passkeys.js" defer></script>{% endif %}{% endblock %}
