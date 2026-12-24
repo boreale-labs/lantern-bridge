@@ -14,5 +14,5 @@
   </tr>{% endfor %}
   </tbody>
 </table></div>
-<div class="listfoot"><p class="dim small">{{ _("Kept for seven days.") }}</p>{% if before or older %}<nav class="steps-nav" aria-label="{{ _('Pages of the list') }}">{% if before %}<a class="button ghost small" href="{{ path }}/{{ one.id }}#sent">{{ _("The latest") }}</a>{% endif %}{% if older %}<a class="button ghost small" rel="next" href="{{ path }}/{{ one.id }}?before={{ older }}#sent">{{ _("Older ones") }}</a>{% endif %}</nav>{% endif %}</div>
+<div class="listfoot"><p class="dim small">{{ _("Kept for seven days.") }}</p>{% if before or older %}<nav class="steps-nav" aria-label="{{ _('Pages of the list') }}">{% if before %}<a class="button ghost small" href="{{ path }}/{{ one.id }}#sent">{{ _("The latest") }}</a>{% endif %}{% if older %}<a class="button ghost small" rel="next" href="{{ path }}/{{ one.id }}?before={{ older }}#sent">{{ _("Older deliveries") }}</a>{% endif %}</nav>{% endif %}</div>
 {% else %}<p class="muted">{{ _("Nothing yet. Send a test to see what it answers.") if one.enabled else _("Nothing yet.") }}</p>{% endif %}

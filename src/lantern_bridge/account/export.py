@@ -19,7 +19,7 @@ import json
 import re
 import sqlite3
 import zipfile
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import partial
@@ -34,6 +34,7 @@ from lantern_bridge import console_history
 from lantern_bridge.account.store import PeopleStore
 from lantern_bridge.accounts import BridgeAccounts
 from lantern_bridge.api.tokens import TokensOff
+from lantern_bridge.notices import ACCOUNT, Reader
 from lantern_bridge.runtime import Runtime
 from lantern_bridge.telemetry import without_hidden
 
@@ -265,6 +266,38 @@ class Export:
             out.append(item)
         return out
 
+    def _notifications(self, user: User) -> dict[str, Any]:
+        """What it chose to be told of, on which devices, and what it was told; never the address of a device."""
+        notices, who = self.accounts.notices, Reader(ACCOUNT, user.name, user.created)
+        quiet = notices.quiet(who)
+        return {
+            "choices": [{"subject": s, "to": channel} for s, channel in sorted(notices.choices(who))],
+            **_known(
+                quiet_hours={
+                    "from": f"{quiet.start // 60:02d}:{quiet.start % 60:02d}",
+                    "to": f"{quiet.end // 60:02d}:{quiet.end % 60:02d}",
+                    "zone": quiet.zone,
+                    "urgent": quiet.urgent,
+                }
+                if quiet.on
+                else None
+            ),
+            "devices": [
+                {"name": d.name, "added": _at(d.added), "last_used": _at(d.used), "language": d.lang}
+                for d in self.accounts.push.of(who)
+            ],
+            "told": [
+                {"subject": x.subject, "count": x.count, "time": _at(x.at), **self._facts(user, x.facts)}
+                for x in notices.lines(who)
+            ],
+        }
+
+    def _facts(self, user: User, facts: Mapping[str, str]) -> dict[str, Any]:
+        """What a notice was about, without the titles the age limit hides now."""
+        games = [i for i in facts.get("games", "").split("\n") if i and not self.hides(user, i)]
+        names = [n for n in facts.get("name", "").split("\n") if n]
+        return _known(title_ids=games or None, names=names or None, browser=facts.get("agent"))
+
     # -- the archive -------------------------------------------------------------------
 
     def _backups(self, user: User) -> Iterator[tuple[dict[str, Any], FileRef | None]]:
@@ -323,6 +356,7 @@ class Export:
             **_known(activity_since=self.runtime.diary.whole_since(user.name)),
             "journal": self._journal(user),
             "messages": self._messages(user),
+            "notifications": self._notifications(user),
             "requests": [r.to_json() for r in requests.requests(user.name)] if requests is not None else [],
             "saves": saves,
             "app_backups": app_backups,

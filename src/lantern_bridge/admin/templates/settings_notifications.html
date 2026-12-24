@@ -1,18 +1,9 @@
 {% extends "settings_base.html" %}
 {% import "_settings.html" as ui with context %}
 {% block pane %}
-<section class="card" id="alerts" data-notify
-  data-title="{{ _('Lantern Bridge') }}"
-  data-overview="{{ _('Something needs a look.') }}" data-pairings="{{ _('A device is waiting to pair.') }}"
-  data-messages="{{ _('A person wrote to you.') }}" data-sources="{{ _('A source does not answer.') }}" data-tasks="{{ _('A conversion failed.') }}"
-  data-turn-off="{{ _('Turn alerts off') }}"
-  data-pushed="{{ _('Alerts also arrive when no page is open.') }}" data-csrf="{{ session.csrf }}"
-  data-on="{{ _('Alerts are on for this browser.') }}" data-off="{{ _('Alerts are off for this browser.') }}"
-  data-blocked="{{ _('This browser refuses alerts from this page: allow them in its site settings.') }}"
-  data-unsupported="{{ _('This browser cannot show alerts.') }}">
-  <h2>{{ _("Alerts on this device") }}</h2>
-  <p class="muted">{{ _("The pages can be installed as an app (from the browser's menu), and show an alert when something needs a look: a source that does not answer, a device waiting to pair, a failed conversion. Alerts come while the pages are open, in a tab or in the app.") }} <span data-push-note hidden>{{ _("To reach this device when no page is open, the bridge sends an encrypted message through the push service of the browser (Google, Mozilla, Apple or Microsoft), which sees that a message goes by but not what it says.") }}</span></p>
-  <p class="who-row scripted"><button type="button" class="ghost" data-notify-toggle>{{ _("Turn alerts on") }}</button> <span class="dim small" data-notify-state role="status"></span></p>
+<section class="card aside">
+  <p>{{ _("Each operator chooses what they are told, and on which devices, on a page of their own.") }}</p>
+  <a class="button ghost" href="/admin/notifications">{{ _("My notifications") }}</a>
 </section>
 {{ ui.open() }}
   <h2>{{ _("To your phone") }}</h2>

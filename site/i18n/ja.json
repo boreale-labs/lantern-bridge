@@ -119,7 +119,7 @@
   "more_stats_t": "同意した人だけの統計",
   "more_stats_x": "システム、入っているゲーム、プレイ時間。数えるのは、プレイヤーが同意した本体だけです。",
   "more_alerts_t": "どこにいても通知",
-  "more_alerts_x": "ソースが応答しなくなると、ブラウザー、ntfy、Webhook、Home Assistant に知らせます。",
+  "more_alerts_x": "スマートフォンやパソコン、ntfy、Webhook、Home Assistant に、ソースの停止、返答、新しいゲームを知らせます。",
   "more_signin_t": "使い慣れたサインイン",
   "more_signin_x": "Authelia、Authentik、そのほかの OpenID Connect プロバイダー。",
   "more_self_t": "ブリッジ自身のバックアップ",

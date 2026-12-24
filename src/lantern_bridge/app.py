@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import dataclasses
 import logging
-from collections.abc import Collection, Sequence
+from collections.abc import Callable, Collection, Sequence
 from datetime import date
 from functools import partial
 from importlib import resources
@@ -38,6 +38,7 @@ from lantern_bridge.accounts import BridgeAccounts
 from lantern_bridge.admin import Admin, mount, netguard
 from lantern_bridge.admin.auth import AdminStore
 from lantern_bridge.admin.i18n import LANGUAGES, translator
+from lantern_bridge.admin.i18n import counter as plural
 from lantern_bridge.announce import Announcer
 from lantern_bridge.api import routes as api
 from lantern_bridge.api.tokens import FILE as TOKENS_FILE
@@ -55,9 +56,15 @@ from lantern_bridge.logs import LogRing, install
 from lantern_bridge.messages import FILE as MESSAGES_FILE
 from lantern_bridge.messages import open_messages
 from lantern_bridge.metrics import render
+from lantern_bridge.notice_events import Events, wire
+from lantern_bridge.notices import FILE as NOTICES_FILE
+from lantern_bridge.notices import Notices, NoticeStore
 from lantern_bridge.outbox import Postman
+from lantern_bridge.push import FILE as DEVICES_FILE
+from lantern_bridge.push import DeviceStore, Push
 from lantern_bridge.reload import Reloadable
 from lantern_bridge.runtime import Runtime
+from lantern_bridge.sealing import Sealer
 from lantern_bridge.sendings import Follower, stop_all
 from lantern_bridge.sources.certificates import Guard
 from lantern_bridge.targeting import USE as CHOSEN
@@ -101,8 +108,15 @@ def make_app(
     compressor = Compressor(state_dir)  # shared: a job goes on through a settings reload
     guard = Guard()  # shared: a certificate trusted until the bridge stops stays so through a settings reload
     webhooks = Webhooks(state_dir, port=port)  # shared: what waits to be sent goes on through a settings reload
+    # The subscriptions of before had no owner, and told every operator of everything: they are dropped, and each
+    # browser is turned on again by its person. This line goes with the first release after 0.1.0.
+    (state_dir / "push.json").unlink(missing_ok=True)
+    # shared: the browsers' subscriptions, and what waits to be told
+    notices = Notices(NoticeStore(state_dir / NOTICES_FILE))
+    push = Push(DeviceStore(state_dir / DEVICES_FILE, Sealer(state_dir)), config.name, counter=plural)
+    kept = (store, people, ring, compressor, guard, webhooks, notices, push)
     return Reloadable(
-        lambda cfg, shell: _build(cfg, state_dir, path, (store, people, ring, compressor, guard, webhooks), shell),
+        lambda cfg, shell: _build(cfg, state_dir, path, kept, shell),
         config,
         path,
         run=run,
@@ -148,6 +162,7 @@ class _Server(LanternApp):
     def __init__(self, runtime: Runtime, library: Library, **how: Any) -> None:
         super().__init__(library, **how)
         self.runtime, self.history = runtime, runtime.history
+        self.told: Callable[[StoredRequest], None] | None = None  # of each answer, by the notices
 
     def _ranked(self) -> tuple[Rankings | None, dict[tuple[str, str], App]]:
         """Before the library is read, those already counted: the lists of the week would be counted on an empty one,
@@ -176,6 +191,8 @@ class _Server(LanternApp):
         if answered is not None and self.runtime.webhooks is not None:
             item: Item = {"account": answered.user, "answer": "declined" if status == "declined" else "added"}
             self.runtime.webhooks.tell("request.answered", item)
+        if answered is not None and self.told is not None:
+            self.told(answered)
         return answered
 
     def offered(self, family: str) -> bool:
@@ -189,13 +206,13 @@ def _build(
     config: Config,
     state_dir: Path,
     config_path: Path,
-    shared: tuple[AdminStore, PeopleStore, LogRing, Compressor, Guard, Webhooks],
+    shared: tuple[AdminStore, PeopleStore, LogRing, Compressor, Guard, Webhooks, Notices, Push],
     shell: Reloadable,
 ) -> FastAPI:
     """One Lantern server for `config`: what a reload makes again. What outlives it is `shared`: the operators'
-    and the accounts' sessions, the recent log, the compression jobs, the webhooks and what was seen of the shops'
-    certificates."""
-    store, people, ring, compressor, guard, webhooks = shared
+    and the accounts' sessions, the recent log, the compression jobs, the webhooks, the notices with their
+    devices and what was seen of the shops' certificates."""
+    store, people, ring, compressor, guard, webhooks, notices, push = shared
     library = BridgeLibrary(base="/api/lantern")
     runtime = Runtime(config, state_dir, library, config_path=config_path, certificates=guard)
     backups = open_app_backups(state_dir, config.app_backups)
@@ -209,6 +226,8 @@ def _build(
         telemetry=telemetry,
         tokens=TokenStore(state_dir / TOKENS_FILE),
         requests=runtime.requests,
+        notices=notices.store,
+        push=push.store,
     )
     kept = config.messages
     messages = accounts.messages if kept.enabled else None
@@ -231,6 +250,7 @@ def _build(
     webhooks.attach(runtime)
     _move_webhook(config, config_path, webhooks)
     accounts.webhooks = webhooks
+    app.state.notices, app.state.push = notices, push
     runtime.tokens = accounts.tokens if config.api.enabled else None
     lantern = _Server(
         runtime,
@@ -269,7 +289,6 @@ def _build(
         runtime.asks.asked = lambda user: runtime.history.event("requested", user)
     if config.announce:
         runtime.announcer = Announcer(lantern, config.announce_port)
-    runtime.push.translate = lambda lang, text: translator(lang)(text)  # a push speaks the language of its device
     if lantern.desk is not None:
         _tell_of_pairings(lantern.desk, webhooks)
     include(app, lantern)
@@ -341,8 +360,20 @@ def _build(
     if runtime.messages is not None:
         pages.delivery = delivery
     app.state.admin_pages = pages
-    mount(app, pages)
     pages.space = own_pages.Space(pages, people, accounts)
+    events = Events(
+        notices,
+        push,
+        runtime=runtime,
+        lantern=lantern,
+        accounts=accounts,
+        operators=store,
+        hides=pages.space.hides,
+    )
+    wire(events)
+    lantern.told = events.answered
+    pages.events = events
+    mount(app, pages)
     own_pages.mount(app, pages.space)
     app.state.api = api.mount(app, config, runtime, pages, accounts, webhooks=webhooks)
 

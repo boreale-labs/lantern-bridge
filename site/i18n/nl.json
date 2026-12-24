@@ -119,7 +119,7 @@
   "more_stats_t": "Statistieken, als ze akkoord zijn",
   "more_stats_x": "Systemen, geïnstalleerde spellen, speeltijd: alleen consoles waarvan de speler ja heeft gezegd tellen mee.",
   "more_alerts_t": "Meldingen waar je bent",
-  "more_alerts_x": "In je browser, via ntfy, een webhook of Home Assistant, als een bron niet meer antwoordt.",
+  "more_alerts_x": "Op je telefoon of computer, via ntfy, een webhook of Home Assistant: een bron die niet meer antwoordt, een antwoord, een nieuw spel.",
   "more_signin_t": "Je eigen aanmelding",
   "more_signin_x": "Authelia, Authentik of elke OpenID Connect-provider.",
   "more_self_t": "Zijn eigen back-up",

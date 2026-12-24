@@ -686,6 +686,34 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   ayuda, sin contraseñas, tokens ni rutas salvo que marque la casilla. Léalo
   antes de compartirlo.
 
+### Notificaciones en un teléfono o un ordenador
+
+- **Dónde.** *Mis notificaciones*, bajo su nombre en la administración, y la
+  pestaña *Notificaciones* de `/account` para las personas que aloja. Cada una
+  elige qué se le comunica, y si llega a sus dispositivos o se queda en esa
+  página. Nada está activado hasta que lo activa.
+- **Qué se puede comunicar.** A las personas: un mensaje, la respuesta a una
+  petición, juegos nuevos, un dispositivo o navegador nuevo en su cuenta. A los
+  operadores, según su rol: una fuente caída o recuperada, un disco que se llena,
+  una copia de seguridad fallida, un índice dañado, inicios de sesión bloqueados,
+  un inicio de sesión nuevo, un dispositivo por emparejar, mensajes, peticiones,
+  conversiones, una versión más reciente del puente. El texto en pantalla no
+  nombra a nadie ni ningún juego; los nombres están en la página, 30 días.
+- **Hace falta HTTPS.** Los navegadores solo aceptan notificaciones de una
+  dirección `https://` con un certificado en el que confían. En `http://` o en
+  una dirección IP, la página lo dice en lugar de ofrecer un botón que falla.
+- **iPhone y iPad.** iOS 16.4 o posterior, y solo desde la pantalla de inicio: en
+  Safari, *Compartir*, luego *Añadir a pantalla de inicio*; después abra el puente
+  desde su icono y active allí las notificaciones. La página muestra estos pasos.
+- **Horas de silencio.** Lo que ocurre entonces espera y llega en una sola
+  notificación; lo urgente puede pasar.
+- **Qué sale del puente.** La notificación pasa, cifrada, por el servicio de envío
+  del navegador (Google, Mozilla, Apple o Microsoft): el puente debe poder
+  alcanzarlo por Internet. Los dispositivos están en `push.sqlite3`, las
+  elecciones en `notices.sqlite3` y la clave que sella los dispositivos en
+  `seal.key`. Nada de esto está en la copia de seguridad: tras una restauración
+  en otra máquina, cada persona vuelve a activar sus notificaciones.
+
 ## 8. Cuando algo falla
 
 | Lo que ve | Qué comprobar primero |
