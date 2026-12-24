@@ -136,7 +136,9 @@ def test_every_page_of_the_menu_opens_and_says_which_one_it_is(tmp_path: Path) -
             page = client.get(tab.href)
             assert page.status_code == 200 and page.text.count("<h1") == 1, tab.href
             name = tab.label if entry.key == "settings" else entry.label
-            assert f"<h1>{name}</h1>" in page.text, tab.href
+            # the title of the home page is how the bridge is
+            shown = '<h1 data-part="title">' if entry.key == "home" else f"<h1>{name}</h1>"
+            assert shown in page.text, tab.href
             assert page.text.count(f'href="{tab.href}" aria-current="page"') >= 1, tab.href
 
 
