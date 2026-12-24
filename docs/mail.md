@@ -29,6 +29,9 @@ tracking pixel and no rewritten link, and reads without its picture.
 5. In *Settings › E-mail*, write the key, the address of the sender and the address of this server, in `https://`; turn
    the e-mails on and save. *Check the domain* reads the three lines, and *Try it* sends you a message.
 
+6. Tell the bridge what comes back: see [the webhook](#the-webhook-of-resend) below. It is optional, and needs a server
+   that answers from the Internet.
+
 ## With an SMTP server
 
 Choose *Another service (SMTP)*, then the name of the server, its port and its encryption (587 with STARTTLS, or 465
@@ -54,7 +57,7 @@ user = "bridge"
 chosen_a_day = 80                      # notifications and summaries, a day; 0: no limit
 ```
 
-The key and the password are not in it. The page takes them, seals them on the machine (`mail.sqlite3`, with the key in
+The key and the password are not in it. The page takes them, with the signing secret of the webhook, seals them on the machine (`mail.sqlite3`, with the key in
 `seal.key`) and never shows them again; the export of the settings and the backup do not hold them. After a restore on
 another machine, write the key again, and people confirm their address again.
 
@@ -79,6 +82,59 @@ The address of that page is a secret of the account. It only stops these message
 the bridge, and serves no more once the address changes. The log of a reverse proxy may keep it: leave
 `/account/unsubscribe/` out of it, as [for the feeds](feeds.md).
 
+## When an address refuses
+
+An address may not exist any more, or its reader may call a message spam. Writing there again harms the domain that
+sends, and Resend closes accounts for it. So the bridge stops by itself:
+
+| What happened | What stops | What still leaves |
+| --- | --- | --- |
+| **The address refused for good**: it does not exist, it is closed, or Resend has it on its suppression list | Everything, the security messages and the link of a forgotten password included | The link that confirms an address, when its person asks for one |
+| **Its reader called a message spam** | What the person chose: notifications and summaries, those that wait included | What concerns the security of the account and the link of a forgotten password: otherwise whoever holds the mailbox could silence them |
+| A full mailbox, a server that is down, a message refused for its content | Nothing | Everything. The list of the last messages says that this one came back |
+
+- **Its person** sees it on their *Security* page and on *My notifications*. They start it again by confirming the
+  address once more, which proves that it works, or by giving another one.
+- **An operator** never sees the address. *Settings › E-mail* says how many accounts are concerned, the list of the
+  accounts can show them alone (*E-mails stopped*), and the *Access* tab of the account says since when and why, with
+  *Write there again*. The journal keeps both moments, with the name of the account.
+- **Resend keeps its own list.** An address that refused, or whose reader called a message spam, is also on the
+  [suppression list](https://resend.com/docs/dashboard/emails/email-suppressions) of your Resend account, which then
+  delivers nothing there, security messages and confirmation links included: after a complaint, the next one makes the
+  address count as refused. Take it off that list before you write there again.
+
+### The webhook of Resend
+
+Resend knows the fate of a message after it left, and tells it to a webhook:
+
+1. In *Settings › E-mail*, save the address of this server (`https://`). *What comes back* then shows the address of the
+   webhook: `https://bridge.example.org/webhooks/resend`.
+2. On the [webhooks page](https://resend.com/webhooks) of Resend, add this address with the three events
+   `email.bounced`, `email.complained` and `email.suppressed`. The others are ignored.
+3. Copy the *signing secret* Resend shows there (it starts with `whsec_`) to *Signing secret of the webhook*, and save.
+4. To check it, write with *Try it* to one of the [test addresses](https://resend.com/docs/dashboard/emails/send-test-emails)
+   of Resend: the one that bounces. Within a minute the list of the last messages says *came back*, and the page says
+   when Resend last called.
+
+This address must be reachable from the Internet, without a sign-in in front of it; it is the only one Resend needs.
+Without a secret it answers 404, as a page that does not exist. With one:
+
+- each call must be signed over its exact bytes, less than five minutes ago (so keep the clock of the machine right);
+  the same event counts once;
+- nothing is written before the signature is checked; a body over 64 KiB, or too many calls at once, is turned away;
+- a call only acts on a message this bridge sent, to the address the account still has. The webhook of a Resend account
+  hears of everything the account sends: what other programs sent is ignored.
+
+A refusal shows on the page: the secret is not the one of this webhook, or the clock is wrong. When the bridge is off,
+Resend calls again later, for more than a day.
+
+### With SMTP
+
+The bridge only knows what the server answers when it takes the message: when it says that the address does not exist or
+is closed (`5.1.1`, `5.2.1` and the like), the address stops as above. A refusal about you, such as a sender or a relay
+that is not allowed, stops nobody. What comes back later goes to the mailbox of the sender, which the bridge does not
+read, and it never learns of a complaint: look at that mailbox now and then.
+
 ## How it leaves
 
 - A message is written on the disk, sealed, before it is sent, so a restart loses none. It goes out by itself, one at a
@@ -101,6 +157,8 @@ the bridge, and serves no more once the address changes. The log of a reverse pr
 - The list of the last messages says their kind, their account and what became of them, for 30 days: never the address,
   nor a word of what they said.
 - The account's last message, *Your account is closed*, waits sealed for a day at most, then its address is erased too.
+- For an address that stopped: why and since when, next to the address, and gone with it. Of a call from Resend, only its
+  identifier, for three days, so that it counts once. No log holds the address it is about.
 - What each one chose is with their other notifications, in `notices.sqlite3`; the secret of the page that stops them is
   in `mail.sqlite3`. Neither is in the backup.
 - Your mail service sees the address and the text of what it delivers, names of games included, as any does: its own

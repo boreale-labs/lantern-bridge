@@ -57,7 +57,7 @@ from lantern_bridge.game_cache import GameCache
 from lantern_bridge.game_requests import FILE as REQUESTS_FILE
 from lantern_bridge.hook_events import Item
 from lantern_bridge.logs import LogRing, install
-from lantern_bridge.mail import Mail
+from lantern_bridge.mail import Mail, returns
 from lantern_bridge.messages import FILE as MESSAGES_FILE
 from lantern_bridge.messages import open_messages
 from lantern_bridge.metrics import render
@@ -271,6 +271,8 @@ def _build(
     app.state.mail = mail
     runtime.mail = accounts.mail = mail
     mail.configure(config.mail, config.name, accounts)
+    mail.told = runtime.history.event
+    returns.mount(app, mail.door)
     app.state.notices, app.state.push = notices, push
     runtime.tokens = accounts.tokens if config.api.enabled else None
     lantern = _Server(

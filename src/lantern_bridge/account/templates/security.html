@@ -26,6 +26,8 @@
 <section class="card" aria-labelledby="mail">
   <h2 id="mail">{{ _("E-mail address") }}</h2>
   {% if mailbox %}<p>{{ _("The messages about this account go to {address}.", address=mailbox.address) }}</p>{% endif %}
+  {% if mailbox and mailbox.stopped %}<p class="note" role="status">{% if mailbox.stopped == "refused" %}{{ _h("This address refused a message on {day}: nothing is sent there any more, not even the link that replaces a forgotten password.", day=mailbox.stopped_day | date) }}{% else %}{{ _h("On {day}, a message was reported as spam from this address: your notifications and summaries no longer go there. What concerns the security of your account still does.", day=mailbox.stopped_day | date) }}{% endif %} {{ _("To use it again, ask below for a link to this address, or give another one.") }}</p>{% endif %}
+  {% if lost %}<p class="note" role="status">{{ _("The last link could not be delivered: check the address you typed, then ask for another.") }}</p>{% endif %}
   <p class="dim small">{{ _("Optional. It gets what matters for your account: a new sign-in, a changed password, and the link that replaces a forgotten one. Nobody else sees it, and it goes with your account.") }}</p>
   {% if writes %}
   <form method="post" action="/account/security/email">
