@@ -11,11 +11,12 @@ from __future__ import annotations
 
 import hashlib
 import itertools
+import re
 import threading
 import time
-from collections import deque
+from collections import OrderedDict, deque
 from collections.abc import Awaitable, Callable, MutableMapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from lantern_bridge.history import Delta, History
@@ -31,9 +32,12 @@ App = Callable[[Scope, Receive, Send], Awaitable[None]]
 _OWN = ("/admin", "/account", "/healthz", "/metrics")
 #: What a browser, a scanner or a health check asks for: it moves no library data and says who asks nobody.
 _SIMPLE = ("/", "/favicon.ico", "/robots.txt", "/apple-touch-icon.png", "/apple-touch-icon-precomposed.png")
+_PART = re.compile(rb"bytes (\d+)-\d+/(\d+)")  # Content-Range
 WINDOW = 60  # seconds of history for the rates
 LONG = 24 * 60  # minutes kept for the curve of the last day (memory only: it starts again with the bridge)
 FLUSH = 15.0  # seconds between two writes to the history
+CROSSINGS = 200  # files on their way remembered at once
+STOPPED = 3600.0  # seconds a file that stopped on the way is remembered, to go on from where it was
 WHO_TTL = 60.0  # seconds a token's device is remembered (a revoked device is forgotten within a minute)
 
 
@@ -52,11 +56,48 @@ class Transfer:
     key: str = ""  # who asked: "device:<id>" or "addr:<address>"
     label: str = ""  # the paired device's name and account, when the token is one
     total: int = 0  # bytes the response announced (Content-Length), 0 when unknown
+    offset: int = 0  # where in the file the response starts
 
     @property
     def rate(self) -> float:
         elapsed = time.monotonic() - self.started
         return self.sent / elapsed if elapsed > 0 else 0.0
+
+
+@dataclass(slots=True)
+class Crossing:
+    """A file on its way to a machine. A console may ask for it in pieces, one after the other or several at once: how
+    far it is counts them all, each byte once, so that it never goes back from one piece to the next."""
+
+    id: int
+    key: str  # who asked, as in `Transfer`
+    label: str
+    client: str
+    path: str
+    size: int  # of the whole file
+    began: float  # unix time, as `last`
+    last: float
+    spans: list[tuple[int, int]] = field(default_factory=list)  # what went, sorted, without overlap
+    going: dict[int, Transfer] = field(default_factory=dict)
+
+    @property
+    def sent(self) -> int:
+        moving = ((t.offset, t.offset + t.sent) for t in self.going.values())
+        return sum(stop - start for start, stop in _joined([*self.spans, *moving]))
+
+    @property
+    def done(self) -> bool:
+        return self.sent >= self.size
+
+
+def _joined(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    out: list[tuple[int, int]] = []
+    for start, stop in sorted(spans):
+        if out and start <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], stop))
+        elif stop > start:
+            out.append((start, stop))
+    return out
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,6 +157,8 @@ class Traffic:
     ended: Callable[[Transfer], object] | None = None
     #: Bumped when a transfer starts or ends, so the pages' live blocks look again at once.
     pulse: Pulse | None = None
+    #: The files on their way or just gone, by who asked and address, the latest last (memory only).
+    _crossings: OrderedDict[tuple[str, str], Crossing] = field(default_factory=OrderedDict)
     _pending: dict[str, list[Any]] = field(default_factory=dict)
     _who: dict[str, tuple[float, tuple[str, str] | None]] = field(default_factory=dict)
     _flushed: float = field(default_factory=time.monotonic)
@@ -185,6 +228,33 @@ class Traffic:
             self._bucket()[1] += count
             self._minute()[1] += count
 
+    def cross(self, transfer: Transfer, start: int, size: int) -> None:
+        """The answer to `transfer` is a file of `size` bytes, from the byte `start` on."""
+        if size <= 0 or transfer.method != "GET" or "/files/" not in transfer.path:
+            return
+        now, key = time.time(), (transfer.key, transfer.path)
+        transfer.offset = start
+        with self._lock:
+            one = self._crossings.pop(key, None)
+            if one is None or one.size != size or now - one.last > STOPPED or (one.done and not one.going):
+                one = Crossing(
+                    transfer.id, transfer.key, transfer.label, transfer.client, transfer.path, size, now, now
+                )
+                # Asked from a byte on, to the end: the machine has what comes before, from an earlier try
+                if start and (transfer.range or "").strip().endswith("-"):
+                    one.spans.append((0, start))
+            one.going[transfer.id] = transfer
+            one.last = now
+            self._crossings[key] = one
+            while len(self._crossings) > CROSSINGS:
+                self._crossings.popitem(last=False)
+
+    def _crossed(self, transfer: Transfer, now: float) -> None:
+        one = self._crossings.get((transfer.key, transfer.path))
+        if one is not None and one.going.pop(transfer.id, None) is not None:
+            one.spans = _joined([*one.spans, (transfer.offset, transfer.offset + transfer.sent)])
+            one.last = now
+
     def _bucket(self) -> list[int]:
         now = int(time.time())
         for old in [s for s in self._buckets if s < now - WINDOW]:
@@ -202,6 +272,7 @@ class Traffic:
         now = time.time()
         with self._lock:
             self.active.pop(transfer.id, None)
+            self._crossed(transfer, now)
             self._bucket()[0] += 1
             self._minute()[0] += 1
             self.totals.requests += 1
@@ -269,6 +340,27 @@ class Traffic:
             window = [b for s, b in self._buckets.items() if now - 10 <= s <= now]
         return {"requests": sum(b[0] for b in window) / 10, "bytes": sum(b[1] for b in window) / 10}
 
+    def crossings(self, pause: float = 10.0) -> list[Crossing]:
+        """The files on their way, the first to leave first. One whose last piece ended less than `pause` seconds ago is
+        still there: the next piece is about to be asked for. One that went whole leaves a moment after it arrived."""
+        now = time.time()
+        with self._lock:
+            kept = [c for c in self._crossings.values() if c.going or now - c.last < (3.0 if c.done else pause)]
+            copies = [replace(c, spans=list(c.spans), going=dict(c.going)) for c in kept]
+        return sorted(copies, key=lambda c: c.id)
+
+    def last_crossing(self) -> Crossing | None:
+        """The last file that went whole since the bridge started."""
+        with self._lock:
+            return max((c for c in self._crossings.values() if c.done), key=lambda c: c.last, default=None)
+
+    def sent_today(self) -> int:
+        """The bytes sent since midnight, UTC, those still on their way included."""
+        kept = sum(day.sent for day in self.history.days(1)) if self.history is not None else 0
+        with self._lock:
+            pending = sum(int(values[6]) for values in self._pending.values())
+            return kept + pending + sum(t.sent for t in self.active.values())
+
     def day(self, step: int = 10) -> list[tuple[int, int, int]]:
         """The last twenty-four hours in slices of `step` minutes, oldest first: (start of the slice, requests,
         bytes sent). A slice nothing went through is a zero: the curve has no holes."""
@@ -332,9 +424,16 @@ class TrafficMiddleware:
         async def counting(message: Message) -> None:
             if message["type"] == "http.response.start":
                 transfer.status = int(message.get("status", 0))
+                part = b""
                 for name, value in message.get("headers") or ():
                     if name.lower() == b"content-length" and value.isdigit():
                         transfer.total = int(value)
+                    elif name.lower() == b"content-range":
+                        part = value
+                if transfer.status == 200:
+                    self.traffic.cross(transfer, 0, transfer.total)
+                elif transfer.status == 206 and (found := _PART.fullmatch(part)) is not None:
+                    self.traffic.cross(transfer, int(found[1]), int(found[2]))
             elif message["type"] == "http.response.body":
                 self.traffic.sent(transfer, len(message.get("body", b"")))
             await send(message)

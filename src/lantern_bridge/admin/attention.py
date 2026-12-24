@@ -179,7 +179,7 @@ def _wishes(runtime: Runtime) -> list[Item]:
             detail=", ".join(one.people) if len(one.people) > 1 else "",
             at=_since(one.last),
             href=HREF + "?" + urlencode({"q": name[:100]}),
-            link="See the request",
+            link="Open",
             icon="requests",
             private=True,
         )
