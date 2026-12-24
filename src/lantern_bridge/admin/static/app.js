@@ -477,6 +477,35 @@
       for (const tr of live.querySelectorAll(ROWS)) if (!rows.has(tr.textContent.trim())) flash(tr, "enter");
     }
   };
+  // A block in parts (the top of the home page): only those that changed are, and a cover on the bridge goes on from where
+  // it was, at a steady pace, until the next word of the server. Nothing glides for who asked for less motion.
+  const written = new WeakMap(); // a part, as the server wrote it: the moments in it are then read by the clock
+  const parts = (live, html) => {
+    const next = document.createElement("div");
+    next.innerHTML = html;
+    const fresh = [...next.querySelectorAll("[data-part]")];
+    for (const el of fresh) written.set(el, el.outerHTML);
+    moments(next);
+    const old = new Map([...live.querySelectorAll("[data-part]")].map((el) => [el.dataset.part, el]));
+    let last = null;
+    for (const el of fresh) {
+      const was = old.get(el.dataset.part);
+      old.delete(el.dataset.part);
+      if (el.dataset.part === "frame") { if (was.className !== el.className) was.className = el.className; continue; }
+      if (!was) { last.after(el); last = el; continue; }
+      last = was;
+      if (written.get(was) === written.get(el)) continue;
+      if (el.dataset.load === undefined) { was.replaceWith(el); last = el; continue; }
+      const by = (Number(was.dataset.load) - Number(el.dataset.load)) * was.clientWidth / was.viewBox.baseVal.width;
+      was.dataset.load = el.dataset.load;
+      was.firstElementChild.setAttribute("transform", el.firstElementChild.getAttribute("transform"));
+      const texts = [...was.querySelectorAll(".b-text")];
+      el.querySelectorAll(".b-text").forEach((text, i) => { if (texts[i]) texts[i].replaceWith(text); });
+      written.set(was, written.get(el));
+      if (by && !calm) was.animate([{ translate: `${by}px` }, { translate: "0px" }], { duration: 1200, easing: "linear" });
+    }
+    for (const gone of old.values()) gone.remove();
+  };
   // Every block under `root` that follows the server; what is returned lets go of them, before they leave the page.
   // A block is not changed under a click or a keyboard: what came meanwhile is shown when they leave. A heading or a line
   // the reader was taken to, or a button that only copies, holds nothing back; a box open in it does, wherever the keyboard is.
@@ -485,7 +514,7 @@
   const put = (live, html) => {
     if (document.querySelector("dialog[open]")) return; // nor while a question about one of its buttons is open
     const asked = live.querySelectorAll(".pairing").length;
-    swap(live, html);
+    if (live.dataset.parts === undefined) swap(live, html); else parts(live, html);
     live.dataset.html = html;
     labelTables(live);
     const now = live.querySelector("[data-said]"), says = live.parentElement.querySelector("[data-says]");

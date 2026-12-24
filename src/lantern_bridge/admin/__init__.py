@@ -28,7 +28,7 @@ import tempfile
 import threading
 import time
 import unicodedata
-from collections.abc import AsyncIterator, Callable, Iterable, Iterator, Mapping
+from collections.abc import AsyncIterator, Callable, Iterable, Iterator, Mapping, Sequence
 from copy import deepcopy
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
@@ -85,6 +85,7 @@ from lantern_bridge.admin import (
     home,
     nav,
     netguard,
+    opening,
     outgoing,
     presets,
     settings,
@@ -1514,6 +1515,57 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return response
         return redirect("/login?out=1" if session.source != "local" else "/login", request, None)
 
+    def opening_of(items: Sequence[attention.Item], *, named: bool) -> dict[str, Any]:
+        """The title of the home page and what its drawing shows. `named`: this role may know the consoles."""
+        runtime, accounts = admin.runtime, admin.lantern.accounts
+        traffic, catalog = runtime.traffic, runtime.browser.catalog()
+        sources = [s.id for s in admin.config.sources]
+        down = [s for s in sources if (seen := runtime.stats.sources.get(s)) is not None and seen.reachable is False]
+        mood, cause = opening.mood(items, sources, down)
+        crossings = traffic.crossings()
+        devices = [d for d in accounts.devices() if not d.suspended] if accounts is not None else []
+        names = {f"device:{d.id}": d.device for d in devices}
+        going = [c for c in crossings if not c.done]
+        loads = []
+        for one in crossings[: opening.SHOWN]:
+            behind = _behind(one.path)
+            title = catalog.titles.get(behind[0]) if behind is not None else None
+            to = names.get(one.key) or one.client
+            share = min(one.sent / one.size, 1.0)
+            ident, name = (title.title_id, title.name) if title is not None else ("", "")
+            if behind is not None and behind[1] == "homebrew":
+                brews = runtime.projection.library.homebrew(())
+                name = next((entry.name for entry in brews if entry.id == behind[0]), "")
+            loads.append(opening.Load(str(one.id), ident, name, to if named else "", share))
+        here, games = opening.reachable(catalog.titles, down)
+        rate = traffic.rates()["bytes"]
+        _, clients, _ = traffic.snapshot()
+        whole = traffic.last_crossing()
+        return {
+            "top": opening.Opening(
+                mood,
+                dark=bool(down) or not sources,
+                source=down[0] if mood == "down" and len(down) == 1 else "",
+                cause=cause,
+                since=opening.down_since(runtime.history, down[0]) if mood == "down" and len(down) == 1 else None,
+                here=here,
+                games=games,
+                loads=loads,
+                more=max(len(crossings) - opening.SHOWN, 0),
+                consoles=len({c.key for c in going}),
+                left=opening.time_left(going, rate),
+                houses=opening.houses(devices, clients, [c.key for c in crossings], named),
+            ),
+            "looks": [(look, opening.places([load.share for load in loads], look)) for look in opening.LOOKS],
+            "short": opening.short,
+            "long_title": opening.LONG,
+            "rate": rate,
+            "today": traffic.sent_today(),
+            "whole": (whole.last, names.get(whole.key, "") if named else "") if whole is not None else None,
+            "titles": catalog.titles,
+            "covers": icons_of(load.id for load in loads if load.id),
+        }
+
     @router.get("")
     @router.get("/")
     async def overview(request: Request) -> Response:
@@ -1523,7 +1575,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         role = session.role if session is not None else None
         state, now = admin.state(), datetime.now(UTC)
         shown: dict[str, Any] = {}
-        part = {"todo": "_todo.html", "state": "_state.html"}.get(request.query_params.get("fragment", ""))
+        parts = {"opening": "_opening.html", "todo": "_todo.html", "state": "_state.html"}
+        part = parts.get(request.query_params.get("fragment", ""))
         if part != "_state.html":
             desk, accounts = admin.lantern.desk, admin.lantern.accounts
             items = attention.collect(
@@ -1537,6 +1590,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 for i in items
                 if (not i.private or may(role, "GET", i.href)) and (not i.news or may(role, "POST", "/admin/news"))
             ]
+            shown |= opening_of(shown["todo"], named=may(role, "GET", "/admin/devices"))
+            if shown["top"].mood == "new":  # the title says it, with the same button
+                shown["todo"] = [i for i in shown["todo"] if i.href != "/admin/start"]
         if part != "_todo.html":
             shown["lines"] = admin.lines(state, admin.lang(request))
         if part is None:
@@ -2167,17 +2223,23 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return Response("No such running task.", 404, headers=_HEADERS)
         return RedirectResponse("/admin/tasks", status_code=303, headers=_HEADERS)
 
-    def now_data() -> dict[str, Any]:
-        """What the bridge is doing at this moment."""
+    def _behind(path: str) -> tuple[str, str] | None:
+        """The title (or homebrew) and the part of it a transfer's address leads to, when it is a file's."""
         from lantern_bridge.accounts import BridgeAccounts  # here: that module reads this package
 
+        accounts = admin.lantern.accounts
+        _, address, ident = path.rpartition("/files/")
+        found = accounts.behind(admin.runtime, ident) if address and isinstance(accounts, BridgeAccounts) else None
+        return found[:2] if found is not None else None
+
+    def now_data() -> dict[str, Any]:
+        """What the bridge is doing at this moment."""
         traffic, compressor = admin.runtime.traffic, admin.runtime.compressor
         transfers, clients, _ = traffic.snapshot()
-        sent, accounts = {}, admin.lantern.accounts
+        sent = {}
         titles = admin.runtime.browser.catalog().titles if transfers else {}
         for one in transfers:  # a file is read by the name of its title, when its address says which
-            _, address, ident = one.path.rpartition("/files/")
-            behind = accounts.behind(admin.runtime, ident) if address and isinstance(accounts, BridgeAccounts) else None
+            behind = _behind(one.path)
             if behind is not None and (title := titles.get(behind[0])) is not None and title.name:
                 sent[one.id] = (title.name, behind[1])
         return {
