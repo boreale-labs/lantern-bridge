@@ -13,7 +13,7 @@ import ipaddress
 import logging
 import sqlite3
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 
 from lantern.server import LanternApp
@@ -156,15 +156,16 @@ class Events:
         key = event.detail if event.kind == "update" else f"{event.ts}:{event.subject}"
         self.notices.tell(event.kind, facts, key=key)
 
-    def answered(self, request: StoredRequest) -> None:
-        user = self.accounts.user(request.user)
-        if user is not None:
-            self.notices.tell(
-                "request_answered",
-                {"games": request.title_id},
-                to=reader_of(user),
-                key=f"{request.id}:{request.status}:{request.updated}",
-            )
+    def answered(self, requests: Sequence[StoredRequest]) -> None:
+        users = {name: self.accounts.user(name) for name in {r.user for r in requests}}
+        self.notices.tell_each(
+            "request_answered",
+            [
+                (reader_of(user), {"games": r.title_id}, f"{r.id}:{r.status}:{r.updated}")
+                for r in requests
+                if (user := users[r.user]) is not None
+            ],
+        )
 
     def sent(self, message: StoredMessage) -> None:
         """The operators sent a message: told to whoever sees it, but for one sent quietly."""

@@ -21,7 +21,7 @@ import logging
 import sqlite3
 import threading
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -221,29 +221,37 @@ class History:
         self, kind: str, subject: str = "", detail: str = "", now: float | None = None, *, actor: str = ""
     ) -> None:
         """Adds a line to the journal (nothing happens when the file is off)."""
+        self.event_each(kind, (subject,), detail, now, actor=actor)
+
+    def event_each(
+        self, kind: str, subjects: Sequence[str], detail: str = "", now: float | None = None, *, actor: str = ""
+    ) -> None:
+        """The same line for each of many, in one write to the disk."""
         if self._db is None:
             return
+        at = time.time() if now is None else now
+        lines = [Event(at, kind[:32], subject[:64], detail[:300], actor[:64]) for subject in subjects]
         try:
             with self._lock, self._db:
-                self._db.execute(
+                self._db.executemany(
                     "INSERT INTO events (ts, kind, subject, detail, actor) VALUES (?,?,?,?,?)",
-                    (time.time() if now is None else now, kind[:32], subject[:64], detail[:300], actor[:64]),
+                    [(x.ts, x.kind, x.subject, x.detail, x.actor) for x in lines],
                 )
         except sqlite3.Error as error:
             log.warning("the journal could not be written: %s", error)
             return
-        self._written += 1
-        if self._written % PRUNE_EVERY == 0:  # a busy bridge that never restarts
+        before, self._written = self._written, self._written + len(lines)
+        if before // PRUNE_EVERY != self._written // PRUNE_EVERY:  # a busy bridge that never restarts
             try:
                 self._prune()
             except sqlite3.Error as error:
                 log.warning("the old lines of the journal could not be dropped: %s", error)
-        line = Event(time.time() if now is None else now, kind[:32], subject[:64], detail[:300], actor[:64])
-        for listener in list(self.listeners):
-            try:
-                listener(line)
-            except Exception:
-                log.exception("a journal listener failed")
+        for line in lines:
+            for listener in list(self.listeners):
+                try:
+                    listener(line)
+                except Exception:
+                    log.exception("a journal listener failed")
 
     def events(self, limit: int = 200, kind: str = "") -> list[Event]:
         """The latest events, newest first."""

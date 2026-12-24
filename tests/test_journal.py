@@ -38,6 +38,20 @@ def test_events_are_kept_newest_first_and_cut_by_kind(tmp_path: Path) -> None:
     assert [e.kind for e in History(tmp_path / "a.sqlite3").events()] == ["scan", "settings", "scan"]  # across restarts
 
 
+def test_the_same_line_for_many_is_written_at_once_and_heard_one_by_one(tmp_path: Path) -> None:
+    history = History(tmp_path / "a.sqlite3")
+    heard: list[str] = []
+    history.listeners.append(lambda line: heard.append(line.subject))
+    history.event_each("request_answered", ["lea", "zoe"], "declined", actor="boss")
+    history.event_each("request_answered", [])
+    assert heard == ["lea", "zoe"]
+    assert sorted((e.subject, e.detail, e.actor) for e in history.events()) == [
+        ("lea", "declined", "boss"),
+        ("zoe", "declined", "boss"),
+    ]
+    history.close()
+
+
 def test_old_and_surplus_events_are_dropped_and_a_long_detail_is_cut(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

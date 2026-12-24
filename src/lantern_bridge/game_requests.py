@@ -96,6 +96,14 @@ class GameRequests(SqliteRequests):
         self.changed()
         return done
 
+    def decide(
+        self, request_ids: Iterable[str], status: str, *, reason: str | None = None, updated: str | None = None
+    ) -> tuple[list[StoredRequest], list[StoredRequest]]:
+        decided, final = super().decide(request_ids, status, reason=reason, updated=updated)
+        if decided:
+            self.changed()
+        return decided, final
+
     def remove(self, user: str, request_id: str) -> StoredRequest | None:
         gone = super().remove(user, request_id)
         self.changed()

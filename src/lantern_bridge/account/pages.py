@@ -36,7 +36,6 @@ from lantern.server.accounts import Device, User, typed_code, utc
 from lantern.server.http import ProblemError, ServerRequest
 from lantern.server.library import Account
 from lantern.server.pairing import Limiter, Pending
-from lantern.telemetry import SECTIONS
 
 from lantern_bridge import composer, console_history, notice_pages, tls
 from lantern_bridge.account import export
@@ -61,7 +60,7 @@ from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, counter, flag
 from lantern_bridge.api import BASE as API_BASE
 from lantern_bridge.api.tokens import LIFETIMES, MAX_MEMBER, TokenError, TokensOff
 from lantern_bridge.app_backups import app_names
-from lantern_bridge.config import parse_mailbox
+from lantern_bridge.config import TELEMETRY_SECTIONS, parse_mailbox
 from lantern_bridge.feeds import routes as feeds
 from lantern_bridge.feeds.store import LIBRARY, Feed, FeedError, FeedsOff
 from lantern_bridge.fleet import KEEP_DAYS
@@ -1221,7 +1220,7 @@ def mount(app: FastAPI, space: Space) -> None:
         records, name = space.lantern.telemetry, who[1].name
         console, homebrew, section = (fields.get(k, "") for k in ("console", "homebrew", "section"))
         if records is not None:
-            if section in (*SECTIONS, "downloads", "history", "messages", "rankings"):
+            if section in (*TELEMETRY_SECTIONS, "downloads", "history", "messages", "rankings"):
                 records.stop_choice(name, console, homebrew, section)
                 if section == "messages" and records.entry(name, console, homebrew) is not None:
                     return redirect("/telemetry?m=telemetry_unchosen")

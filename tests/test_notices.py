@@ -367,6 +367,31 @@ def test_the_answer_to_a_request_is_told_to_who_asked(tmp_path: Path) -> None:
     assert _told(app, lea) == [("request_answered", 1)]
 
 
+def test_things_told_together_are_one_write_that_a_full_disk_takes_whole(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = _bridge(tmp_path)
+    app.state.accounts.create_user("tom", presets.PRESETS["full"])
+    notices, lea, tom, zoe = app.state.notices, *(_person(app, n) for n in ("lea", "tom", "zoe"))
+    for who in (lea, zoe):  # Tom did not choose it, and a guest may not ask for games
+        _want(app, who, "request_answered")
+    things = [(who, {"games": "0100ABCD00020000"}, f"{who.name}:{n}") for who in (lea, tom, zoe) for n in range(2)]
+    whole, calls = NoticeStore.add, list[int]()
+
+    def fails(*args: Any, **how: Any) -> bool:
+        calls.append(1)
+        if len(calls) == 2:
+            raise sqlite3.OperationalError("database or disk is full")
+        return whole(*args, **how)
+
+    monkeypatch.setattr(NoticeStore, "add", fails)
+    notices.tell_each("request_answered", things)
+    assert _told(app, lea) == []
+    notices.tell_each("request_answered", things)
+    notices.tell_each("request_answered", things)  # the same things are told once
+    assert (_told(app, lea), _told(app, tom), _told(app, zoe)) == ([("request_answered", 2)], [], [])
+
+
 def test_new_games_are_told_together_but_not_the_library_as_it_was_found(tmp_path: Path) -> None:
     app = _bridge(tmp_path)
     runtime, lea = app.state.runtime, _person(app)

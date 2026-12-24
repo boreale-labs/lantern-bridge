@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import dataclasses
 import logging
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Iterable, Sequence
 from datetime import date
 from functools import partial
 from importlib import resources
@@ -27,7 +27,7 @@ from lantern.server.message_parts import MessageParts
 from lantern.server.messages import MessageLimits
 from lantern.server.pairing import PairingDesk, Pending
 from lantern.server.rankings import Download, Rankings
-from lantern.server.title_requests import StoredRequest
+from lantern.server.title_requests import RequestAnswers, StoredRequest
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from lantern_bridge import health, rankings
@@ -176,7 +176,7 @@ class _Server(LanternApp):
     def __init__(self, runtime: Runtime, library: Library, **how: Any) -> None:
         super().__init__(library, **how)
         self.runtime, self.history = runtime, runtime.history
-        self.told: Callable[[StoredRequest], None] | None = None  # of each answer, by the notices
+        self.told: Callable[[Sequence[StoredRequest]], None] | None = None  # of the answers, by the notices
 
     def _ranked(self) -> tuple[Rankings | None, dict[tuple[str, str], App]]:
         """Before the library is read, those already counted: the lists of the week would be counted on an empty one,
@@ -199,15 +199,16 @@ class _Server(LanternApp):
         self.history.event("revoked", name, (account.device_name or "")[:64], actor=name)
         return answer
 
-    def answer_request(self, request_id: str, status: str, reason: str | None = None) -> StoredRequest | None:
+    def answer_requests(self, request_ids: Iterable[str], status: str, reason: str | None = None) -> RequestAnswers:
         """Every answer goes through here: a person's, the AeroFoil's, and the game that comes."""
-        answered = super().answer_request(request_id, status, reason)
-        if answered is not None and self.runtime.webhooks is not None:
-            item: Item = {"account": answered.user, "answer": "declined" if status == "declined" else "added"}
-            self.runtime.webhooks.tell("request.answered", item)
-        if answered is not None and self.told is not None:
-            self.told(answered)
-        return answered
+        said = super().answer_requests(request_ids, status, reason)
+        if said.answered and self.runtime.webhooks is not None:
+            answer = "declined" if status == "declined" else "added"
+            items: list[Item] = [{"account": r.user, "answer": answer} for r in said.answered]
+            self.runtime.webhooks.tell("request.answered", *items)
+        if said.answered and self.told is not None:
+            self.told(said.answered)
+        return said
 
     def offered(self, family: str) -> bool:
         """The apps' backups, once closed to new ones, stay as long as somebody has some to take back or erase."""
