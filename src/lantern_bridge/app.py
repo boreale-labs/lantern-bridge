@@ -328,7 +328,7 @@ def _build(
     if lantern.telemetry is not None:
         runtime.tidy.append(sweeper(lantern.telemetry))
         runtime.tidy.append(rankings.ranker(lantern.rankings))
-        runtime.tidy.append(counter(lantern.telemetry, runtime.counts, lambda: Shelf(runtime.projection)))
+        runtime.tidy.append(counter(lantern.telemetry, runtime.counts, lambda: Shelf.of(runtime.projection)))
     if (kept_messages := accounts.messages) is not None:
         records, sendings = lantern.telemetry, kept_messages.sendings
         if messages is None or records is None or CHOSEN not in records.settings.uses:
@@ -342,7 +342,7 @@ def _build(
                         sendings,
                         one,
                         now,
-                        shelf=Shelf(runtime.projection),
+                        shelf=Shelf.of(runtime.projection),
                         downloads=Downloads(runtime.diary, accounts) if runtime.diary.on else None,
                     ),
                     news=lambda: max((e.seq for e in records.entries(use=CHOSEN)), default=0),
@@ -386,6 +386,7 @@ def _build(
     events = Events(
         notices,
         push,
+        mail,
         runtime=runtime,
         lantern=lantern,
         accounts=accounts,

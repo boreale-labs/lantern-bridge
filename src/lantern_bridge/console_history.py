@@ -25,7 +25,7 @@ from lantern.server.telemetry import StoredTelemetry, TelemetryHistory, Telemetr
 from lantern.telemetry import week_of, week_start
 
 from lantern_bridge.library import Projection
-from lantern_bridge.telemetry import CUSTOM, MODELS, SILENCE, SILENT_DAYS, Shelf, days_between
+from lantern_bridge.telemetry import CUSTOM, MODELS, SILENCE, SILENT_DAYS, Shelf, days_between, made
 
 _PARTS = ("app", "system", "homebrew", "apps")
 #: The durations the settings offer, in days, and the months they are said in; 0 is without an end.
@@ -341,7 +341,7 @@ def read(
             kept.append((entry, document, without_hidden(history, hides)))
     if not kept:
         return None
-    shelf = Shelf(projection, ())  # for the names alone
+    shelf = Shelf.of(projection)
     console = _Console([_App(e, _shown(d, hides), h, shelf) for e, d, h in reversed(kept)])
     days = sorted({day for app in console.apps for day in app.days})
     for day in days:
@@ -433,8 +433,14 @@ def _together(apps: Sequence[Sequence[_Spell]]) -> tuple[_Spell, ...]:
     return tuple(out)
 
 
-def past(records: TelemetryRecords, entries: Iterable[StoredTelemetry], use: str, today: date) -> Past | None:
-    """The past of one console, from the histories this use is in effect for; None without any."""
+def past(records: TelemetryRecords, entries: Sequence[StoredTelemetry], use: str, today: date) -> Past | None:
+    """The past of one console, from the histories this use, a main one, is in effect for; None without any."""
+    if not any(entry.since is not None for entry in entries):
+        return None
+    return made(records, "past", entries, (today,), lambda: _past(records, entries, use, today))
+
+
+def _past(records: TelemetryRecords, entries: Sequence[StoredTelemetry], use: str, today: date) -> Past | None:
     kept = []
     for entry in entries:
         history, document = records.history(*entry.key, use=use), records.document(*entry.key, use=use)

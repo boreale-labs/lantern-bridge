@@ -768,6 +768,11 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   dalla sua icona e attiva lì le notifiche. La pagina mostra questi passaggi.
 - **Ore di silenzio.** Ciò che accade allora aspetta e arriva in un'unica
   notifica; ciò che è urgente può passare.
+- **Per e-mail.** Con l'e-mail configurata e il loro indirizzo confermato, le
+  persone che ospiti possono ricevere anche per e-mail i messaggi, le risposte e
+  i nuovi giochi, subito o in un riepilogo giornaliero o settimanale. Ogni
+  e-mail contiene un link che le ferma. Le impostazioni dell'e-mail limitano
+  quante ne partono al giorno.
 - **Che cosa esce dal bridge.** La notifica passa, cifrata, per il servizio di
   invio del browser (Google, Mozilla, Apple o Microsoft): il bridge deve poterlo
   raggiungere via Internet. I dispositivi sono in `push.sqlite3`, le scelte in

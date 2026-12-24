@@ -1,6 +1,17 @@
 {{ title }}
+{% if line %}
 
 {{ line }}
+{% endif %}
+{% for said, names in items %}
+
+{% if said %}
+{{ said }}
+{% endif %}
+{% if names %}
+{{ names }}
+{% endif %}
+{% endfor %}
 {% if facts %}
 
 {% for name, value in facts %}
@@ -19,3 +30,6 @@
 
 -- 
 {{ footer }}
+{% if stop %}
+{{ stop_it }}: {{ stop }}
+{% endif %}

@@ -413,6 +413,10 @@ def parse_mailbox(raw: str) -> str | None:
     return address if len(address) <= 254 and len(local) <= 64 and _MAILBOX.fullmatch(address) else None
 
 
+#: The most `mail.chosen_a_day` may be.
+CHOSEN_A_DAY = 100_000
+
+
 @dataclass
 class MailPlan:
     """E-mail (see the package `mail`). Off by default. The key of Resend and the password of an SMTP server are not
@@ -430,6 +434,9 @@ class MailPlan:
     port: int = 587
     security: str = "starttls"
     user: str = ""
+    # How many of the messages people choose to get may leave a day; 0: all. Resend's free plan takes 100 a day: the
+    # rest is for the links and what concerns security.
+    chosen_a_day: int = 80
     # Everything this version does not know, kept to be written back.
     extra: dict[str, Any] = field(default_factory=dict, repr=False)
 
@@ -437,7 +444,7 @@ class MailPlan:
         return {
             **self.extra,
             **{k: getattr(self, k) for k in ("enabled", "way", "sender", "name", "reply_to", "site")},
-            **{k: getattr(self, k) for k in ("host", "port", "security", "user")},
+            **{k: getattr(self, k) for k in ("host", "port", "security", "user", "chosen_a_day")},
         }
 
 
@@ -447,7 +454,19 @@ def parse_mail(raw: object) -> MailPlan:
     if not isinstance(raw, dict):
         raise ConfigError("`mail` must be a table")
     plan = MailPlan()
-    for key in ("enabled", "way", "sender", "name", "reply_to", "site", "host", "port", "security", "user"):
+    for key in (
+        "enabled",
+        "way",
+        "sender",
+        "name",
+        "reply_to",
+        "site",
+        "host",
+        "port",
+        "security",
+        "user",
+        "chosen_a_day",
+    ):
         value = raw.get(key, getattr(plan, key))
         if type(value) is not type(getattr(plan, key)):
             raise ConfigError(f"`mail.{key}` is not of the right kind")
@@ -459,6 +478,8 @@ def parse_mail(raw: object) -> MailPlan:
         raise ConfigError('`mail.security` must be "tls", "starttls" or "none"')
     if not 1 <= plan.port <= 65535:
         raise ConfigError("`mail.port` must be a port number (1 to 65535)")
+    if not 0 <= plan.chosen_a_day <= CHOSEN_A_DAY:
+        raise ConfigError(f"`mail.chosen_a_day` must be between 0 and {CHOSEN_A_DAY}")
     if len(plan.name) > 64 or not (plan.name.isprintable() or not plan.name):
         raise ConfigError("`mail.name` must be a line of 64 characters at most")
     if len(plan.user) > 254 or not (plan.user.isprintable() or not plan.user):

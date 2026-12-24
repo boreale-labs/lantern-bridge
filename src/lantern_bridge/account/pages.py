@@ -892,6 +892,27 @@ def mount(app: FastAPI, space: Space) -> None:
         same = who is not None and who[1].name == user.name
         return redirect("/security?m=address_confirmed" if same else "/login?confirmed=1")
 
+    @router.get("/unsubscribe/{code}")
+    async def stop_form(request: Request, code: str) -> Response:
+        """Where the link under a chosen message leads. Opening it stops nothing: a mail server may look at links."""
+        user = space.mail.stopped_by(code) if space.mail is not None else None
+        return space.page(request, "unsubscribe.html", status=200 if user else 404, whose=user, done=False)
+
+    @router.post("/unsubscribe/{code}")
+    async def stop_post(request: Request, code: str) -> Response:
+        """The button of that page, or the one of a mailbox, which posts here by itself with no cookie, no page before
+        and no form of ours (RFC 8058): the code is all it takes, and stopping these messages all it does."""
+        user = space.mail.stopped_by(code) if space.mail is not None else None
+        if user is None:
+            return space.page(request, "unsubscribe.html", status=404, whose=None, done=False)
+        try:
+            admin.events.stop_mail(user)
+        except MAIL_FAILS:
+            error = admin.tr(request)(_NOT_NOW)
+            return space.page(request, "unsubscribe.html", status=503, whose=user, done=False, error=error)
+        log.info("an account stopped the e-mails it had chosen")
+        return space.page(request, "unsubscribe.html", whose=user, done=True)
+
     # -- the account ------------------------------------------------------------------------
 
     def account_page(
@@ -1462,8 +1483,9 @@ def mount(app: FastAPI, space: Space) -> None:
             lang=admin.lang,
             tr=admin.tr,
             secure=admin.secure,
-            game=lambda who, ident: None if space.hides(who[1], ident) else space.runtime.game_name(ident),
+            game=lambda who, ident: admin.events.game(who[1], ident),
             headers=_HEADERS,
+            address=lambda who: box.address if space.mail and (box := space.mail.mailbox(who[1])) else None,
         ),
     )
 

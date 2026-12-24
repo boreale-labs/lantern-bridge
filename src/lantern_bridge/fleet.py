@@ -47,9 +47,9 @@ from typing import Any, ClassVar
 from urllib.parse import urlencode
 
 from lantern.homebrew import packages_of
-from lantern.models import TelemetryApp, TelemetryHomebrew, TelemetryPlay
+from lantern.models import Telemetry, TelemetryApp, TelemetryHomebrew, TelemetryPlay
 from lantern.server.accounts import parse_time
-from lantern.server.telemetry import TelemetryRecords
+from lantern.server.telemetry import StoredTelemetry, TelemetryRecords
 from lantern.telemetry import week_of, week_start
 
 from lantern_bridge.arrivals import Arrival, Arrivals
@@ -60,6 +60,7 @@ from lantern_bridge.conditions import (
     Condition,
     Group,
     Kind,
+    Log,
     Match,
     Operator,
     Rule,
@@ -75,7 +76,7 @@ from lantern_bridge.conditions import (
 )
 from lantern_bridge.console_history import Past, past
 from lantern_bridge.downloads import Downloads, Taken, titles
-from lantern_bridge.telemetry import SILENT_DAYS, Sheet, Shelf, gathered, sheet
+from lantern_bridge.telemetry import SILENT_DAYS, Sheet, Shelf, gathered, made, sheet
 
 log = logging.getLogger("lantern_bridge.fleet")
 
@@ -190,27 +191,36 @@ def units(
     """The consoles this use is in effect for, the last heard first. Without a `shelf`, nothing is said to be behind;
     without `downloads`, nor of what was downloaded. `histories`: with the past of those that have one."""
     out = []
-    for kept in gathered(records, use):
-        apps = next((doc.apps for _, doc in kept if doc.apps is not None), None)
-        homebrew = next((doc.homebrew for _, doc in kept if doc.homebrew is not None), None)
-        received = parse_time(kept[0][0].received)
-        out.append(
-            Unit(
-                sheet(kept, None, records.settings.sections),
-                _titles(apps, shelf) if apps is not None else None,
-                _homebrew(homebrew, shelf) if homebrew is not None else None,
-                received is None or received < now - STALE,
-                {
-                    (a.title_id, a.version_code): a.version_name
-                    for a in apps or ()
-                    if a.version_name and a.type != "dlc"
-                },
-                next((doc.play for _, doc in kept if doc.play is not None), None),
-                downloads.of([entry for entry, _ in kept]) if downloads is not None else None,
-                past(records, [entry for entry, _ in kept], use, now.date()) if histories else None,
-            )
+    found, sections = gathered(records, use), records.settings.sections
+    consoles = [[entry for entry, _ in kept] for kept in found]
+    taken = downloads.of_each(consoles) if downloads is not None else [None] * len(found)
+    for kept, entries, went in zip(found, consoles, taken, strict=True):
+        unit = made(
+            records,
+            "unit" if shelf is not None else "unit alone",
+            entries,
+            (shelf, sections),
+            partial(_unit, kept, sections, shelf),
         )
+        received = parse_time(entries[0].received)
+        stale = received is None or received < now - STALE
+        before = past(records, entries, use, now.date()) if histories else None
+        out.append(replace(unit, stale=stale, taken=went, past=before))
     return out
+
+
+def _unit(kept: Sequence[tuple[StoredTelemetry, Telemetry]], sections: Sequence[str], shelf: Shelf | None) -> Unit:
+    """One console, for what neither the hour nor the use changes."""
+    apps = next((doc.apps for _, doc in kept if doc.apps is not None), None)
+    homebrew = next((doc.homebrew for _, doc in kept if doc.homebrew is not None), None)
+    return Unit(
+        sheet(kept, None, sections),
+        _titles(apps, shelf) if apps is not None else None,
+        _homebrew(homebrew, shelf) if homebrew is not None else None,
+        False,
+        {(a.title_id, a.version_code): a.version_name for a in apps or () if a.version_name and a.type != "dlc"},
+        next((doc.play for _, doc in kept if doc.play is not None), None),
+    )
 
 
 def census(fleet: Iterable[Unit]) -> Census:
@@ -1204,10 +1214,20 @@ def shelves(view: View, chosen: Sequence[Unit], shelf: Shelf) -> Shelves:
     start, end = view.window
     sharing = [u.taken for u in chosen if u.taken is not None]
 
+    took: dict[str, list[Taken]] = {}
+    for one in sharing:
+        for what in {line.what for line in one.lines}:
+            took.setdefault(what, []).append(one)
+    # Those that have no line of a thing did not download it, or cannot tell: the same for every thing
+    mute = {id(one) for one in sharing if happened(Log((), (), one.since), start, end) is None}
+
     def downloaded(key: str) -> int | None:
         """How many downloaded it; none is only said when it is known of each of them."""
-        found = [happened(one.log(key), start, end) for one in sharing]
-        return sum(1 for did in found if did) or (0 if found and None not in found else None)
+        by = took.get(key, [])
+        found = [happened(one.log(key), start, end) for one in by]
+        if yes := sum(1 for did in found if did):
+            return yes
+        return 0 if sharing and None not in found and mute <= {id(one) for one in by} else None
 
     games = []
     for id_, verdicts in tally(played).items():
@@ -1228,8 +1248,8 @@ def shelves(view: View, chosen: Sequence[Unit], shelf: Shelf) -> Shelves:
     for key, verdicts in tally(brewed).items():
         ours = shelf.homebrew.get(key)
         version = ours.version if ours is not None and packages_of(ours) else None
-        late, took = behind(verdicts), downloaded(key)
-        homebrew.append(Thing(f"homebrew:{key}", names[key], version, False, len(verdicts), late, took))
+        late, taken = behind(verdicts), downloaded(key)
+        homebrew.append(Thing(f"homebrew:{key}", names[key], version, False, len(verdicts), late, taken))
     return Shelves(cut(games, len(played), view.page), cut(homebrew, len(brewed), view.more), sort, down, len(sharing))
 
 
@@ -1283,11 +1303,13 @@ def listing(
     *,
     played: Callable[[Unit], int | None] = lambda _: None,
     downloads: Downloads | None = None,
+    counted: Sequence[Unit] | None = None,
 ) -> Listing:
     """The consoles behind the figures, one by one: those that are counted and whose user also agreed to be seen.
     A filter names a console only for what it shows: it is judged on what may be seen, not on what is only counted.
-    `played`: the minutes of a console over the weeks of the view."""
-    counted = units(records, "statistics", now, shelf, downloads)
+    `played`: the minutes of a console over the weeks of the view. `counted`: those of the statistics, read already."""
+    if counted is None:
+        counted = units(records, "statistics", now, shelf, downloads)
     keys = {u.key for u in counted}
     seen = [u for u in units(records, "view", now, shelf, downloads, histories=True) if u.key in keys]
     found, unknown = choose(view.rule, seen, now)

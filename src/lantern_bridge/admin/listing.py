@@ -32,6 +32,7 @@ class Column[T]:
 class Listing[T]:
     path: str
     rows: list[T]  # those of the page shown
+    found: list[T]  # every one that matches the search and the kind, in order: what a gesture on all of them takes
     total: int  # that match the search and the kind
     every: int  # before either
     page: int
@@ -144,6 +145,7 @@ def arrange[T](
     page = min(int(said), pages) if said.isascii() and said.isdigit() and len(said) < 6 and int(said) else 1
     return Listing(
         path=path,
+        found=kept_rows,
         rows=kept_rows[(page - 1) * per_page : page * per_page],
         total=len(kept_rows),
         every=len(rows),

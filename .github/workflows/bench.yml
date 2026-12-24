@@ -7,7 +7,8 @@
 # library (2 000 titles) to check that the script still works, with no limits.
 # A second job, `fleet`, does the same for the network side: how much the bridge
 # sends and how long the others wait with up to 2 000 consoles, 150 of them
-# downloading (tools/fleet_bench.py, tools/fleet-budget.json).
+# downloading, and how long the administration pages take with as many
+# (tools/fleet_bench.py, tools/fleet-budget.json).
 # Linux only (no macOS, suspended; no Windows: the figures are those of the code).
 name: bench
 
@@ -118,7 +119,7 @@ jobs:
           set -o pipefail
           {
             if [ "$EVENT" = pull_request ]; then
-              uv run python tools/fleet_bench.py --tiers 5/2 --json "$RUNNER_TEMP/fleet.json"
+              uv run python tools/fleet_bench.py --tiers 5/2 --pages 20 --json "$RUNNER_TEMP/fleet.json"
               uv run python tools/fleet_bench.py --tiers 5/2 --cold
             else
               uv run python tools/fleet_bench.py --budget tools/fleet-budget.json --json "$RUNNER_TEMP/fleet.json"

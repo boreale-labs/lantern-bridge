@@ -123,7 +123,7 @@
   "more_alerts_t": "Avvisi dove sei",
   "more_alerts_x": "Sul telefono o sul computer, con ntfy, un webhook o Home Assistant: una sorgente che non risponde più, una risposta, un nuovo gioco.",
   "more_mail_t": "E-mail alle tue persone",
-  "more_mail_x": "Un invito, una password dimenticata, un nuovo accesso: via e-mail, con Resend o il tuo server di posta.",
+  "more_mail_x": "Un invito, una password dimenticata, un nuovo accesso e il riepilogo dei nuovi giochi che ognuno sceglie: via e-mail, con Resend o il tuo server di posta.",
   "more_signin_t": "Il tuo accesso",
   "more_signin_x": "Authelia, Authentik o qualsiasi provider OpenID Connect.",
   "more_self_t": "Il suo backup",

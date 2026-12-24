@@ -127,5 +127,7 @@
  "This server asks for two-factor sign-in, and this passkey stands for it: add another one, or turn two-factor sign-in on, then remove it.": "Este servidor exige la verificación en dos pasos, y esta llave de acceso la sustituye: agregue otra o active la verificación en dos pasos, y después quítela.",
  "The verdict comes once the same thing was seen for four minutes out of five.": "El veredicto llega cuando se vio lo mismo en cuatro de cada cinco minutos.",
  "How it went": "Cómo fue",
- "No paired console downloaded anything in the last 24 hours.": "Ninguna consola vinculada descargó nada en las últimas 24 horas."
+ "No paired console downloaded anything in the last 24 hours.": "Ninguna consola vinculada descargó nada en las últimas 24 horas.",
+ "Your account has no confirmed address yet.": "Su cuenta todavía no tiene una dirección confirmada.",
+ "Add my address": "Agregar mi dirección"
 }

@@ -10,7 +10,7 @@ nothing tells who read it.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import cache
@@ -18,6 +18,7 @@ from importlib import resources
 
 from jinja2 import Environment, PackageLoader, StrictUndefined, select_autoescape
 
+from lantern_bridge.mail.store import DAY, NOTICE, WEEK
 from lantern_bridge.mail.ways import Mail
 
 Translate = Callable[..., str]
@@ -46,6 +47,10 @@ class Kind:
 
 _NOT_YOU = "If it was not you, change your password and tell the person who runs the server."
 _ABOUT = "This is about the account {account} on {server}."
+#: What a person chose to get (notice_mail.py): the message lists what happened.
+_CHOSEN = "You get this message because you chose it on {server}, for the account {account}."
+_UNSEEN = "What you have not seen yet on {server}, for the account {account}:"
+_SEE = "See it on the server"
 _STRANGER = "This message comes from {server}. You get it because somebody typed this address there."
 
 KINDS = {
@@ -113,6 +118,11 @@ KINDS = {
         label="Invitation",
         footer=_STRANGER,
     ),
+    NOTICE: Kind(
+        "What is new on {server}", "", _SEE, "/account/notifications", label="Chosen notification", footer=_CHOSEN
+    ),
+    DAY: Kind("Your summary of the day", _UNSEEN, _SEE, "/account/notifications", footer=_CHOSEN),
+    WEEK: Kind("Your summary of the week", _UNSEEN, _SEE, "/account/notifications", footer=_CHOSEN),
     "test": Kind(
         "The e-mails of {server} work",
         "This is the test message you asked for. The bridge can write to the people who use it.",
@@ -163,8 +173,15 @@ def write(
     tr: Translate,
     code: str = "",
     facts: Mapping[str, str] | None = None,
+    items: Sequence[Sequence[str]] = (),
+    page: str = "",
+    stop: str = "",
 ) -> Mail:
-    """The whole message. The same words come out of the same facts: one that is sent again is the same."""
+    """The whole message. The same words come out of the same facts: one that is sent again is the same.
+
+    `items`: what happened, each a sentence and the names under it, in the language of the message; alone, it is the
+    title. `page`: where the button leads instead of the page of the kind. `stop`: the code of the link that stops
+    these messages."""
     what, facts = KINDS[kind], facts or {}
     said = {"server": server, "account": account, "days": facts.get("days", "")}
 
@@ -172,14 +189,20 @@ def write(
         return tr(key, **said) if key else ""
 
     mark = "#" if code and not what.path.endswith("?") else ""
-    link = f"{site}{what.path}{mark}{code}" if what.path else ""
+    link = f"{site}{page or what.path}{mark}{code}" if what.path else ""
     title = " ".join(text(what.subject).split())
+    if kind == NOTICE and len(items) == 1:
+        title, items = items[0][0].rstrip(".。"), [("", items[0][1])] if items[0][1] else []
+    leave = f"{site}/account/unsubscribe/{stop}" if stop else ""
     shown = {
         "lang": lang,
         "server": server,
         "title": title,
         "line": text(what.line),
         "facts": [(tr(name), facts[key]) for key, name in FACTS.items() if facts.get(key)],
+        "items": items,
+        "stop": leave,
+        "stop_it": tr("Stop these messages"),
         "button": text(what.button),
         "link": link,
         "after": text(what.after),
@@ -194,4 +217,5 @@ def write(
         text=env.get_template("letter.txt").render(shown),
         html=env.get_template("letter.html").render(shown),
         images=pictures(),
+        stop=leave,
     )

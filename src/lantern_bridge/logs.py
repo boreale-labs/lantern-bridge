@@ -16,11 +16,17 @@ LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
 _ROOT = "lantern_bridge"
 #: The address of a feed is a secret (feeds/store.py), wherever it stands in a path, even one typed wrong or whose
 #: characters are written `%66`.
-_FEED = re.compile("(" + "".join(f"(?:{c}|%{ord(c):x})" for c in "/feeds/") + r"+)[^/?#\s\"']+", re.IGNORECASE)
+#: So does the link that stops the e-mails of a person.
+_FEED = re.compile(
+    "("
+    + "|".join("".join(f"(?:{c}|%{ord(c):x})" for c in part) + "+" for part in ("/feeds/", "/unsubscribe/"))
+    + r")[^/?#\s\"']+",
+    re.IGNORECASE,
+)
 
 
 def hide_feeds(text: str) -> str:
-    """`text`, a path or a line of a log, without the secret of a feed's address."""
+    """`text`, a path or a line of a log, without the secret of a feed's address, nor of a link that stops e-mails."""
     return _FEED.sub(r"\1…", text)
 
 

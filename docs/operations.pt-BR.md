@@ -745,6 +745,11 @@ primeira leitura e pelo primeiro pareamento. Depois:
   ícone e ative as notificações ali. A página mostra estes passos.
 - **Horas de silêncio.** O que acontece nesse período espera e chega em uma única
   notificação; o que é urgente pode passar.
+- **Por e-mail.** Com o e-mail configurado e o endereço confirmado, as pessoas
+  que você hospeda também podem receber por e-mail as mensagens, as respostas e
+  os jogos novos, na hora ou em um resumo diário ou semanal. Cada e-mail tem um
+  link que interrompe os envios. As configurações do e-mail limitam quantos saem
+  por dia.
 - **O que sai da ponte.** A notificação passa, criptografada, pelo serviço de envio
   do navegador (Google, Mozilla, Apple ou Microsoft): a ponte precisa alcançá-lo
   pela Internet. Os dispositivos ficam em `push.sqlite3`, as escolhas em

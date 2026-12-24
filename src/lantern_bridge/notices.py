@@ -13,8 +13,13 @@ are one notification.
 A channel gets a `Notice` with little in it. What a locked screen may show is `words()`: a sentence that names nobody
 and no game; the names are only in the list.
 
-`notices.sqlite3` (0600, `schema` 1 as its `user_version`, in no backup) holds the choices, the quiet hours and the
-lines of the last `KEEP_DAYS` days. A file of a newer schema is left alone and nobody is told anything.
+E-mail is chosen subject by subject, at once (`MAIL`) or in a summary (`DIGEST`): one message a day or a week, at the
+hour the person gave, with what they have not seen in the list. Such a channel is a `Writer`: it gets the lines
+themselves, for a mailbox is no locked screen.
+
+`notices.sqlite3` (0600, `schema` 1 as its `user_version`, in no backup) holds the choices, the quiet hours, when the
+summaries leave and the lines of the last `KEEP_DAYS` days. A file of a newer schema is left alone and nobody is told
+anything.
 """
 
 from __future__ import annotations
@@ -32,7 +37,7 @@ from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 from zoneinfo import ZoneInfo
 
 log = logging.getLogger("lantern_bridge.notices")
@@ -47,10 +52,14 @@ GATHER_URGENT = 5.0
 KNOWN = 90 * 86400.0
 VOUCHED = 30 * 86400.0
 _TIDY = 3600.0
+#: Summaries written in one go: everybody's may be due at the same minute.
+DIGESTS = 200
 
 ACCOUNT, OPERATOR = "account", "operator"
 #: The list on the bridge, which is no channel: it is always there.
 APP = "app"
+#: E-mail, one message each time or in the summary. Both go through the channel of the first key.
+MAIL, DIGEST = "mail", "digest"
 #: What a channel is given when several subjects leave together.
 SEVERAL = "several"
 
@@ -290,6 +299,23 @@ class Channel(Protocol):
         happened; `key` is this notice's own."""
 
 
+@runtime_checkable
+class Writer(Protocol):
+    """A channel that says more than a locked screen may: it is given the lines, and takes some subjects only."""
+
+    key: str
+    label: str
+
+    def offers(self, subject: Subject) -> bool:
+        """Whether this subject may go there."""
+
+    def ready(self, who: Reader) -> bool: ...
+
+    def write(self, who: Reader, lines: list[Line], summary: str) -> None:
+        """Takes the lines to carry in one message; never blocks. `summary`: "day" or "week" for a summary, else
+        empty."""
+
+
 @dataclass(frozen=True, slots=True)
 class Quiet:
     """The hours nothing buzzes, in minutes of the day of `zone`. Off when both are the same."""
@@ -318,6 +344,26 @@ class Quiet:
         return max(end.timestamp(), now + 1)
 
 
+@dataclass(frozen=True, slots=True)
+class Digest:
+    """When the summary of a person leaves: every day, or every Monday, at a minute of the day in their zone."""
+
+    every: str = "week"  # or "day"
+    minute: int = 8 * 60
+
+    def after(self, now: float, name: str) -> float:
+        """The next time it leaves, by the clock on the wall of the zone `name`."""
+        here = datetime.fromtimestamp(now, zone(name))
+        for n in range(9):
+            day = here.date() + timedelta(days=n)
+            if self.every == "week" and day.weekday():
+                continue
+            at = datetime(day.year, day.month, day.day, self.minute // 60, self.minute % 60, tzinfo=here.tzinfo)
+            if at.timestamp() > now:
+                return at.timestamp()
+        return now + 86400.0  # never: nine days hold a Monday to come
+
+
 def zone(name: str) -> ZoneInfo:
     """The zone of that name, UTC when there is none."""
     try:
@@ -344,6 +390,9 @@ CREATE TABLE IF NOT EXISTS choices (kind TEXT, name TEXT, created TEXT, subject 
 CREATE INDEX IF NOT EXISTS choices_subject ON choices (kind, subject);
 CREATE TABLE IF NOT EXISTS quiet (kind TEXT, name TEXT, created TEXT, start INTEGER NOT NULL, end INTEGER NOT NULL,
     zone TEXT NOT NULL, urgent INTEGER NOT NULL, PRIMARY KEY (kind, name, created)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS digests (kind TEXT, name TEXT, created TEXT, every TEXT NOT NULL, minute INTEGER NOT NULL,
+    since REAL NOT NULL, due REAL NOT NULL, PRIMARY KEY (kind, name, created)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS digests_due ON digests (due);
 CREATE TABLE IF NOT EXISTS lines (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, name TEXT NOT NULL,
     created TEXT NOT NULL, subject TEXT NOT NULL, count INTEGER NOT NULL, facts TEXT NOT NULL, at REAL NOT NULL,
     due REAL NOT NULL, sent INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL DEFAULT 0);
@@ -356,7 +405,7 @@ CREATE TABLE IF NOT EXISTS browsers (kind TEXT, name TEXT, created TEXT, mark TE
 CREATE TABLE IF NOT EXISTS vouched (name TEXT, source TEXT, role TEXT NOT NULL, at REAL NOT NULL,
     PRIMARY KEY (name, source)) WITHOUT ROWID;
 """
-_OWNED = ("choices", "quiet", "lines", "told", "browsers")
+_OWNED = ("choices", "quiet", "digests", "lines", "told", "browsers")
 _WHO = "kind = ? AND name = ? AND created = ?"
 
 
@@ -445,6 +494,50 @@ class NoticeStore:
                 (*_key(who), quiet.start, quiet.end, quiet.zone, int(quiet.urgent)),
             )
 
+    def digest(self, who: Reader) -> Digest | None:
+        """When their summary leaves; None for who has none."""
+        rows = self._read(f"SELECT every, minute FROM digests WHERE {_WHO}", _key(who))  # noqa: S608
+        return Digest(str(rows[0][0]), _int(rows[0][1])) if rows else None
+
+    def set_digest(self, who: Reader, digest: Digest | None, now: float) -> None:
+        """What was not told yet stays for the next one; the first one tells what happens from now on."""
+        with self._write() as db:
+            if digest is None:
+                db.execute(f"DELETE FROM digests WHERE {_WHO}", _key(who))  # noqa: S608
+                return
+            due = digest.after(now, self.quiet(who).zone)
+            db.execute(
+                "INSERT INTO digests VALUES (?,?,?,?,?,?,?) ON CONFLICT DO UPDATE SET every = excluded.every, "
+                "minute = excluded.minute, due = excluded.due",
+                (*_key(who), digest.every, digest.minute, now, due),
+            )
+
+    def digests_due(self, now: float) -> list[tuple[Reader, Digest, float]]:
+        """The summaries to write now, each with the moment since which it tells."""
+        rows = self._read(
+            "SELECT kind, name, created, every, minute, since FROM digests WHERE due <= ? ORDER BY due LIMIT ?",
+            (now, DIGESTS),
+        )
+        return [
+            (Reader(str(k), str(n), str(c)), Digest(str(every), _int(minute)), float(str(since)))
+            for k, n, c, every, minute, since in rows
+        ]
+
+    def digest_left(self, who: Reader, digest: Digest, now: float) -> None:
+        with self._write() as db:
+            db.execute(
+                f"UPDATE digests SET since = ?, due = ? WHERE {_WHO}",  # noqa: S608
+                (now, digest.after(now, self.quiet(who).zone), *_key(who)),
+            )
+
+    def mute(self, who: Reader, channels: tuple[str, ...]) -> None:
+        """Takes away every choice of these channels, and the summary."""
+        with self._write() as db:
+            for channel in channels:
+                db.execute(f"DELETE FROM choices WHERE {_WHO} AND channel = ?", (*_key(who), channel))  # noqa: S608
+            if DIGEST in channels:
+                db.execute(f"DELETE FROM digests WHERE {_WHO}", _key(who))  # noqa: S608
+
     # -- the lines -------------------------------------------------------------------------------------------------
 
     def add(
@@ -513,7 +606,10 @@ class NoticeStore:
         return found
 
     def next_due(self) -> float | None:
-        rows = self._read("SELECT MIN(due) FROM lines WHERE sent = 0")
+        rows = self._read(
+            "SELECT MIN(due) FROM (SELECT MIN(due) AS due FROM lines WHERE sent = 0 "
+            "UNION ALL SELECT MIN(due) FROM digests)"
+        )
         return float(str(rows[0][0])) if rows and rows[0][0] is not None else None
 
     def left(self, lines: list[Line]) -> None:
@@ -614,7 +710,7 @@ class Notices:
     def __init__(self, store: NoticeStore, *, gather: float = GATHER, urgent: float = GATHER_URGENT) -> None:
         self.store = store
         self.gather, self.gather_urgent = gather, urgent
-        self.channels: dict[str, Channel] = {}
+        self.channels: dict[str, Channel | Writer] = {}
         #: Whether this person is still there and may know of this subject (None: whether they are
         #: still there); the application gives it.
         self.may: Callable[[Reader, str | None], bool] = lambda _who, _subject: True
@@ -629,7 +725,7 @@ class Notices:
 
     # -- the choices -----------------------------------------------------------------------------------------------
 
-    def register(self, channel: Channel) -> None:
+    def register(self, channel: Channel | Writer) -> None:
         """Adds a channel, or puts it in the place of the one of its key."""
         self.channels[channel.key] = channel
 
@@ -637,25 +733,35 @@ class Notices:
         """What this person may be told of."""
         return [s for s in SUBJECTS if s.kind == who.kind and self.may(who, s.key)]
 
-    @staticmethod
-    def carries(subject: Subject, channel: str) -> bool:
-        return subject.channels is None or channel in subject.channels
+    @property
+    def places(self) -> tuple[str, ...]:
+        """Where a subject may go: the list, the channels, and the summary where there is e-mail."""
+        return (APP, *self.channels, *((DIGEST,) if MAIL in self.channels else ()))
+
+    def carries(self, subject: Subject, channel: str) -> bool:
+        if subject.channels is not None and channel not in subject.channels:
+            return False
+        found = self.channels.get(MAIL if channel == DIGEST else channel)
+        return not isinstance(found, Writer) or found.offers(subject)
+
+    def writes(self, who: Reader) -> bool:
+        """Whether e-mail would reach them now."""
+        found = self.channels.get(MAIL)
+        return found is not None and found.ready(who)
 
     def choices(self, who: Reader) -> dict[tuple[str, str], bool]:
         on = self.store.choices(who)
         return {
             (s.key, channel): (s.key, channel) in on
             for s in self.subjects(who)
-            for channel in (APP, *self.channels)
+            for channel in self.places
             if self.carries(s, channel)
         }
 
     def set(self, who: Reader, subject: str, channel: str, on: bool) -> None:
         """Turning off always works, for what a channel offers from outside the pages (the link of an e-mail)."""
         found = next((s for s in SUBJECTS if s.kind == who.kind and s.key == subject), None)
-        if on and (
-            found is None or not self.carries(found, channel) or (channel != APP and channel not in self.channels)
-        ):
+        if on and (found is None or channel not in self.places or not self.carries(found, channel)):
             raise ValueError("this subject does not go there")
         self.store.set(who, subject, channel, on)
 
@@ -723,6 +829,25 @@ class Notices:
                     ready
                 )  # first: a crash loses a notification, which is still in the list, and sends none twice
                 self._carry(who, ready)
+        for who, digest, since in self.store.digests_due(now):
+            self.store.digest_left(who, digest, now)  # first, as above
+            self._sum_up(who, digest, since)
+
+    def _sum_up(self, who: Reader, digest: Digest, since: float) -> None:
+        """What a person chose for their summary, happened since the last one, and they have not seen in the list."""
+        writer, on = self.channels.get(MAIL), self.store.choices(who)
+        if not isinstance(writer, Writer):
+            return
+        lines = [
+            x
+            for x in self.store.lines(who)
+            if x.at >= since and not x.seen and (x.subject, DIGEST) in on and self.may(who, x.subject)
+        ]
+        try:
+            if lines and writer.ready(who):
+                writer.write(who, lines, digest.every)
+        except Exception:
+            log.exception("a summary could not be written")
 
     def _carry(self, who: Reader, lines: list[Line]) -> None:
         on = self.store.choices(who)
@@ -733,7 +858,9 @@ class Notices:
             try:
                 if not channel.ready(who):
                     continue
-                if len(mine) == 1:
+                if isinstance(channel, Writer):
+                    channel.write(who, mine, "")
+                elif len(mine) == 1:
                     line = mine[0]
                     channel.send(who, line.subject, {**line.facts, "count": str(line.count)}, f"line:{line.id}")
                 else:
@@ -772,6 +899,10 @@ class Notices:
                 log.exception("the notices could not be sent")
                 due = time.time() + 60
             self._wake.wait(None if due is None else min(max(due - time.time(), 0.1), 3600.0))
+
+    def wake(self) -> None:
+        """A summary may be due sooner than what the thread waits for."""
+        self._wake.set()
 
     def close(self) -> None:
         """Ends; what was not sent leaves at the next start."""

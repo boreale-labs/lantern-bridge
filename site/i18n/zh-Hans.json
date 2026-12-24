@@ -123,7 +123,7 @@
   "more_alerts_t": "在您常用的地方提醒",
   "more_alerts_x": "通过手机或电脑、ntfy、webhook 或 Home Assistant 通知您：来源停止响应、有答复、有新游戏。",
   "more_mail_t": "给用户的邮件",
-  "more_mail_x": "邀请、忘记密码、新的登录：通过 Resend 或您自己的邮件服务器发送。",
+  "more_mail_x": "邀请、忘记密码、新的登录，以及每个人自选的新游戏摘要：通过 Resend 或您自己的邮件服务器发送。",
   "more_signin_t": "使用您自己的登录方式",
   "more_signin_x": "Authelia、Authentik 或任何 OpenID Connect 提供方。",
   "more_self_t": "自身的备份",

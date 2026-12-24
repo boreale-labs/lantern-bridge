@@ -61,16 +61,35 @@
     </tbody>
   </table>
   {% if pushes and not devices %}<p class="muted small">{{ _("No device takes notifications yet: turn them on above, on each device you want.") }}</p>{% endif %}
+  {% if mailed %}
+  <h3 id="by-mail">{{ _("By e-mail") }}</h3>
+  {% if not address %}<p>{{ _("Your account has no confirmed address yet.") }} <a href="{{ base }}/security#mail">{{ _("Add my address") }}</a></p>
+  {% else %}
+  <p class="muted small">{{ _("To {address}. A message names the games, and has a link that stops them all. What concerns the security of your account comes by itself, whatever you choose here.", address=address) }}</p>
+  <div class="by-mail">
+    {% for s in mailed %}
+    <div class="setting"><label for="m-{{ s.key }}">{{ _(s.label) }}</label><select id="m-{{ s.key }}" name="mail:{{ s.key }}"><option value="">{{ _("No") }}</option><option value="mail"{% if on[(s.key, "mail")] %} selected{% endif %}>{{ _("At once") }}</option><option value="digest"{% if on[(s.key, "digest")] %} selected{% endif %}>{{ _("In the summary") }}</option></select></div>
+    {% endfor %}
+    <div class="rhythm">
+      <div class="form-grid">
+        <label>{{ _("The summary leaves") }} <select name="every"><option value="day"{% if digest.every == "day" %} selected{% endif %}>{{ _("Every day") }}</option><option value="week"{% if digest.every == "week" %} selected{% endif %}>{{ _("Every week (Monday)") }}</option></select></label>
+        <label>{{ _("At what time") }} <input type="time" name="at" value="{{ clock(digest.minute) }}" required></label>
+      </div>
+      <p class="hint muted small">{{ _("It tells what you have not seen on this page yet. When there is nothing, nothing leaves.") }}</p>
+    </div>
+  </div>
+  {% endif %}
+  {% endif %}
   <h3>{{ _("Quiet hours") }}</h3>
   <div class="setting toggle"><input type="checkbox" role="switch" id="f-quiet" name="quiet" aria-describedby="h-quiet"{% if quiet.on %} checked{% endif %}><label for="f-quiet">{{ _("Do not disturb me every day between two times") }}</label><p class="hint" id="h-quiet">{{ _("What happens then waits for the end, and comes as one notification.") }}</p></div>
   <div class="depends">
     <div class="form-grid">
       <label>{{ _("From") }} <input type="time" name="start" value="{{ clock(hours.start) }}" required></label>
       <label>{{ _("To") }} <input type="time" name="end" value="{{ clock(hours.end) }}" required></label>
-      <label>{{ _("Time zone") }} <input name="zone" value="{{ hours.zone }}" maxlength="64" spellcheck="false" required{% if not quiet.on %} data-zone{% endif %}></label>
     </div>
     <div class="setting toggle"><input type="checkbox" role="switch" id="f-urgent" name="urgent"{% if hours.urgent %} checked{% endif %}><label for="f-urgent">{{ _("Let what is urgent through") }}</label></div>
   </div>
+  <div class="form-grid"><label>{{ _("Time zone") }} <input name="zone" value="{{ quiet.zone }}" maxlength="64" spellcheck="false" required{% if quiet.zone == "UTC" %} data-zone{% endif %}></label></div>
   <div class="savebar"><p class="dim small" data-dirty-note role="status" hidden>{{ _("Unsaved changes.") }}</p><a class="button ghost" href="{{ base }}/notifications" data-discard hidden>{{ _("Discard") }}</a><button>{{ _("Save") }}</button></div>
 </form>
 

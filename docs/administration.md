@@ -31,7 +31,7 @@ The pages stand in Boréale's drawn landscape, at night or at dawn with the them
 
 ## Reading a list
 
-Accounts, consoles, messages, the activity and the library are the same list everywhere: a search box (*/* goes to it) that answers while you type and keeps what you asked in the address, so a list can be bookmarked or sent; columns that sort; pages of 25; and, when nothing matches, a way back to everything. On a phone a row is a few lines that open wherever they are touched. Moments are written in the time of whoever reads (*5 minutes ago*, *yesterday, 21:04*, then the date and the time), sizes, versions and rights in words. Without script the search has its button, and the moments say the server's zone.
+Accounts, consoles, messages, the activity and the library are the same list everywhere: a search box (*/* goes to it) that answers while you type and keeps what you asked in the address, so a list can be bookmarked or sent; columns that sort; pages of 25; and, when nothing matches, a way back to everything. In the accounts and the consoles, ticking rows opens a bar that acts on all of them: suspend, lift the suspension or revoke for the consoles, freeze or thaw for the accounts. *Select all* takes every row the search and the filter find, those of the other pages too; if the list has changed since it was shown, nothing is done and the list is shown again. Each console and each account has its own line in the journal. On a phone a row is a few lines that open wherever they are touched. Moments are written in the time of whoever reads (*5 minutes ago*, *yesterday, 21:04*, then the date and the time), sizes, versions and rights in words. Without script the search has its button, and the moments say the server's zone.
 
 ## Finding one's way
 
@@ -71,7 +71,7 @@ Set an address in *Settings › Notifications*, where *Send a test* checks that 
 
 ## E-mail
 
-*Settings › E-mail* lets the server write to people: an invitation, the link of a new account, a forgotten password, a sign-in from an unknown browser and what changes on an account. It is off until an administrator sets it, with [Resend](https://resend.com) or any SMTP server; the page checks the domain of the sender, sends a test and says what became of the last messages. [mail.md](mail.md) walks through it.
+*Settings › E-mail* lets the server write to people: an invitation, the link of a new account, a forgotten password, a sign-in from an unknown browser and what changes on an account. It is off until an administrator sets it, with [Resend](https://resend.com) or any SMTP server; each person may also choose to get their messages, answers and new games that way, at once or in a summary (*Chosen messages a day, at most* keeps the rest of your service's allowance for links and security); the page checks the domain of the sender, sends a test and says what became of the last messages. [mail.md](mail.md) walks through it.
 
 ## Notifications on a device
 
@@ -81,6 +81,7 @@ Set an address in *Settings › Notifications*, where *Send a test* checks that 
 - **On the screen**, a sentence that names nobody and no game ("A game request was answered."); the names are on the page the notification opens, and in the list, for 30 days.
 - **Grouping and quiet hours.** What repeats within a minute is one notification with a count (five seconds for what is urgent). In the quiet hours of a person, in their time zone, everything waits for the end and leaves as one; what is urgent comes through when they allow it.
 - **Devices.** Ten at most for each person, with a name, the last use, a test and a way to remove each. One the push service says is gone is removed by itself.
+- **By e-mail.** With [e-mail](mail.md#what-each-one-chooses) set and a confirmed address, the holder of an account may also get messages, answers and new games by e-mail, at once or in a daily or weekly summary, with a link in each that stops them. An operator has no such choice.
 - **HTTPS.** A browser gives notifications only to a page of an `https://` address whose certificate it trusts (or `localhost`): without it, somebody on the way could send false ones. On an iPhone or an iPad (iOS 16.4 or newer), only the page put on the Home Screen may; the page shows how.
 - **What goes out.** Web Push: a message encrypted for that browser (RFC 8291), signed with the bridge's own key (VAPID, RFC 8292), sent through the push service of the browser (Google, Mozilla, Apple or Microsoft), which sees that a message goes by but not what it says. No account is needed, and a subscription for any other address is refused. A send that fails for a passing reason is tried again three times, over a little more than an hour.
 - **Files**, for the bridge's user only (0600) and in no backup: `push.sqlite3` (the key and the devices, sealed with AES-256-GCM), `notices.sqlite3` (the choices, the quiet hours and the lines of the last 30 days), `seal.key` (what seals the first; `LANTERN_BRIDGE_SEAL_KEY` names another file for it, a Docker secret for instance). Without `seal.key` the devices cannot be read any more, and each one turns notifications on again.
