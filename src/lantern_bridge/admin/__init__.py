@@ -2611,7 +2611,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         session, _, refused = await authed(request)
         if refused is not None:
             return refused
-        network, t = admin.runtime.network, admin.tr(request)
+        network, pacer, t = admin.runtime.network, admin.runtime.pacer, admin.tr(request)
         if network is None:
             raise HTTPException(404)
         period = request.query_params.get("period", "")
@@ -2620,7 +2620,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         accounts = admin.lantern.accounts
         paired = {d.id: (d.device, d.user) for d in accounts.devices()} if accounts is not None else {}
         consoles: Listing[network_page.Console] = arrange(
-            network_page.consoles(network, now, past, paired.get),
+            network_page.consoles(network, now, past, paired.get, pacer.held() if pacer is not None else {}),
             request.query_params,
             "/admin/activity/network",
             {
@@ -2648,6 +2648,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             downloading=network.downloading(),
             rate=admin.runtime.traffic.rates()["bytes"] if now.sending else 0,
             keeping=admin.runtime.config.cache.enabled,
+            shops_held=pacer is not None and pacer.shops.held,
             usable=network.usable,
         )
 
@@ -3438,6 +3439,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "rows": network_page.naming(network, file.networks, typed, time.time()) if network is not None else [],
                 "longest": NETWORK_NAME,
             }
+        elif key == "limits":
+            extra = network_page.limits(file, typed)
         elif key == "cache":
             cache = admin.runtime.cache
             extra = {

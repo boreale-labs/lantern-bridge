@@ -775,6 +775,11 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   danach nur Summen, nie ein Spiel oder eine vollständige Adresse. Die Sicherung
   enthält sie nicht. Namen für Ihre Netzwerke,
   etwa *Club* für `192.168.20.0/24`, stehen unter *Einstellungen › Netzwerke*.
+- Die Konsolen, die herunterladen, teilen sich die Geschwindigkeit gerecht, ohne
+  jede Einstellung und unabhängig davon, wie viele Verbindungen jede öffnet.
+  *Einstellungen › Limits* begrenzt sie für alle, zu bestimmten Zeiten, für
+  einen Ort, ein Konto oder eine Konsole sowie für das Lesen bei den Shops
+  ([mehr](network.md#sharing-the-speed), auf Englisch).
 - `lantern-bridge status` gibt aus dem Container heraus den Fortschritt des
   Hashens und den Zustand der Quellen aus: `docker exec bridge lantern-bridge status`.
 - *Diagnose* (Administrator) erzeugt einen Text zum Einfügen in eine

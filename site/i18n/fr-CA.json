@@ -67,7 +67,7 @@
   "faq_10_q": "Puis‑je utiliser une boutique à certificat auto-signé ?",
   "faq_10_a": "Oui, une fois que vous avez décidé. Le pont affiche l'empreinte de la clé de la boutique et n'envoie rien, pas même les identifiants, tant que vous ne l'avez pas acceptée jusqu'au prochain redémarrage, épinglée ou refusée. Si une clé épinglée change, la boutique est bloquée et le pont redemande. La vérification habituelle des certificats n'est jamais coupée pour les autres boutiques.",
   "faq_11_q": "Pourquoi un téléchargement est-il lent ?",
-  "faq_11_a": "Le pont vous le dit. La page Réseau suit chaque téléchargement de la boutique à la console et nomme ce qui le retient : une boutique lente, le disque, le processeur du pont, votre connexion ou le Wi-Fi de la console. Elle ne garde que des chiffres : jamais quel jeu, ni une adresse complète. Donnez un nom à vos réseaux, et elle indique à quel endroit.",
+  "faq_11_a": "Le pont vous le dit. La page Réseau suit chaque téléchargement de la boutique à la console et nomme ce qui le retient : une boutique lente, le disque, le processeur du pont, votre connexion ou le Wi-Fi de la console. Elle ne garde que des chiffres : jamais quel jeu, ni une adresse complète. Donnez un nom à vos réseaux, et elle indique à quel endroit. Quand plusieurs consoles téléchargent, elles se partagent la vitesse équitablement, et vous pouvez fixer une limite à certaines heures, pour un lieu, un compte ou une console.",
   "ops_description": "Comment faire tourner le pont en production : installation durcie, sauvegarde et restauration, index, sources qui ne répondent plus, mises à jour et accès aux pages.",
   "nav_does": "Ce qu'il fait",
   "nav_start": "Mise en route",

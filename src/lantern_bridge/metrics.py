@@ -10,11 +10,13 @@ fixed word.
 from __future__ import annotations
 
 import time
+from collections import Counter
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from lantern_bridge import __version__, health
 from lantern_bridge.network import ERRORS, STAGES, STATES, STEPS, Network, Times, step_end
+from lantern_bridge.pacing import CAUSES
 
 if TYPE_CHECKING:
     from lantern_bridge.runtime import Runtime
@@ -109,6 +111,14 @@ def render(runtime: Runtime) -> str:
     metric("transfers_active", "gauge", "Responses being sent now.", ("", len(traffic.active)))
     if runtime.network is not None:
         _network(runtime.network, metric)
+    if runtime.pacer is not None:
+        held = Counter(one.by for one in runtime.pacer.held().values())
+        metric(
+            "consoles_held_back",
+            "gauge",
+            "Consoles held back now, by a limit (console, account, place, total) or to share with the others (share).",
+            *[(f'{{by="{cause}"}}', held[cause]) for cause in CAUSES],
+        )
     status = health.overall(health.run(runtime))
     metric(
         "health",

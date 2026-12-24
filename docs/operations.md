@@ -693,6 +693,10 @@ and its first pairing. Then:
   that, never a game nor a whole address. The backup does not hold them. Names
   for your networks, such as *Club* for `192.168.20.0/24`, are in *Settings ›
   Networks*.
+- The consoles that download share the speed fairly, without any setting,
+  whatever the number of connections each opens. *Settings › Limits* caps it for
+  all of them, at some hours, for a place, an account or a console, and for what
+  is read at the shops ([more](network.md#sharing-the-speed)).
 - `lantern-bridge status` prints the hashing progress and the state of the
   sources from inside the container: `docker exec bridge lantern-bridge status`.
 - *Diagnostic* (administrator) produces a text to paste into a support

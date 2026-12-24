@@ -167,6 +167,23 @@ def test_settings_change_together_with_one_line_in_the_journal(tmp_path: Path) -
     assert _change(app, **asked)["changed"] == [] and len(_journal(app, "settings")) == 1
 
 
+def test_the_limits_are_read_and_changed(tmp_path: Path) -> None:
+    app = _open(tmp_path)
+    assert _do(app, "GET", "/settings")["limits"] == {
+        "total_mbps": 0, "hours": [], "places": {}, "account_mbps": 0, "console_mbps": 0, "shops_mbps": 0,
+    }  # fmt: skip
+    evening = [{"start": "18:00", "end": "23:00", "mbps": 160}]
+    wanted = {"total_mbps": 400, "hours": evening, "places": {"Club": 50}}
+    assert _change(app, limits=wanted)["changed"] == ["limits.total_mbps", "limits.hours", "limits.places"]
+    assert _change(app, limits=wanted)["changed"] == []
+    held = _file(app).limits
+    assert (held.total_mbps, held.hours, held.places) == (400, evening, {"Club": 50})
+    assert app.state.pacer.limits.total == 400 * 125_000
+    for bad in ({"hours": [{"start": "6pm", "end": "23:00", "mbps": 1}]}, {"places": {"Club": 0}}, {"total_mbps": -1}):
+        assert _do(app, "PATCH", "/settings", {"limits": bad}, "settings.write", status=400)
+    assert _file(app).limits == held
+
+
 def test_what_the_pages_do_not_show_is_left_as_it_is(tmp_path: Path) -> None:
     app = _open(tmp_path)
     path = app.state.admin_pages.config_path

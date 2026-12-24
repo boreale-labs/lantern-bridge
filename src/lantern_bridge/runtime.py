@@ -50,6 +50,7 @@ from lantern_bridge.notices import Notices
 from lantern_bridge.notify import Notifier
 from lantern_bridge.nup import NupError, NupInfo, is_nup, read_nup
 from lantern_bridge.outbox import Postman
+from lantern_bridge.pacing import Pacer
 from lantern_bridge.pulse import Pulse
 from lantern_bridge.releases import Releases
 from lantern_bridge.rows import identify_row, known_facts, own_identity
@@ -243,6 +244,7 @@ class Runtime:
         self.projection.replaced = lambda source, path: self.rehash([(source, path)])
         self.cache: GameCache | None = None  # the shops' games kept here; set by the application, likewise
         self.network: Network | None = None  # where the time of the downloads goes; likewise
+        self.pacer: Pacer | None = None  # how fast each console may take its games; likewise
         self.compressor: Compressor | None = None  # set by the application: it outlives a reload
         self.webhooks: Webhooks | None = None  # likewise
         self.mail: Mail | None = None  # likewise

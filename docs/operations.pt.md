@@ -728,6 +728,11 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   nunca um jogo nem um endereço completo. A cópia de segurança não as contém.
   Os nomes das suas redes, como *Club* para `192.168.20.0/24`, estão em
   *Definições › Redes*.
+- As consolas que transferem dividem a velocidade de forma justa, sem nenhuma
+  definição, seja qual for o número de ligações que cada uma abre. *Definições ›
+  Limites* limita-a para todas, a certas horas, para um local, uma conta ou uma
+  consola, e para o que é lido nas lojas ([mais](network.md#sharing-the-speed),
+  em inglês).
 - `lantern-bridge status` mostra o progresso do cálculo dos hashes e o estado das
   fontes a partir de dentro do contentor:
   `docker exec bridge lantern-bridge status`.
