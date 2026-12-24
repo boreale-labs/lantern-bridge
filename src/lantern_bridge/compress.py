@@ -320,6 +320,8 @@ class Compressor:
         with self._lock:
             job.state, job.message, job.finished = state, message, time.time()
         self._changed()
+        if self.runtime is not None and self.runtime.webhooks is not None:
+            self.runtime.webhooks.converted(job)
 
     def _run(self, job: Job) -> None:
         runtime, tool = self.runtime, find_tool()

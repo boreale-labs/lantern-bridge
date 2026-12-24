@@ -63,6 +63,8 @@ Give the bridge a broker (*Settings › Integrations*, or a `[mqtt]` table: `hos
 
 Set an address in *Settings › Notifications* (or `webhook` in `config.toml`) and the bridge sends it one POST of JSON when scans found changes, at most every ten seconds: `schema` 1, `event` `scan`, the bridge (id, name, version) and, per source, how many files were `added`, `changed` or `removed`. No path and no title. A call that fails is logged and not repeated. A secret the receiver wants goes in the address's path (no credentials in the address).
 
+An engine for several destinations, with signed calls, more events and new tries, is there without its page yet: [webhooks.md](webhooks.md) says what it sends. It will replace this address.
+
 ## Notifications
 
 Set an address in *Settings › Notifications*, where *Send a test* checks that it reaches you (or `notify` in `config.toml`) and the bridge sends it a short text when a source stops answering (priority high), when it is back, when a newer release is out, and when a person wrote to you (who and from which device, never the text): a POST of plain text with ntfy-style `Title`, `Priority` and `Tags` headers, which ntfy reads as is (`https://ntfy.sh/your-topic`). No path and no title of your library is in it; a call that fails is logged and not repeated.
