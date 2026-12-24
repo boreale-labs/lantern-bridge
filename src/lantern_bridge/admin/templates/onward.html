@@ -1,0 +1,10 @@
+{# Between the sign-in at another service and the pages: it goes on by itself, and has a link for who waits. #}
+{% extends "alone.html" %}
+{% block referrer %}no-referrer{% endblock %}
+{% block head %}<meta http-equiv="refresh" content="0;url={{ target }}">
+{% endblock %}
+{% block title %}{{ _("Sign in") }} · {{ name }}{% endblock %}
+{% block body %}
+<h1>{{ _("Sign in") }}</h1>
+<p class="do"><a class="go" href="{{ target }}">{{ _("Continue") }}</a></p>
+{% endblock %}

@@ -51,7 +51,6 @@ from lantern.server.messages import StoredMessage
 from lantern.server.pairing import Limiter
 from lantern.spki import short
 from lantern.telemetry import week_of
-from markupsafe import Markup
 from starlette.background import BackgroundTask
 
 from lantern_bridge import (
@@ -98,6 +97,7 @@ from lantern_bridge.admin.auth import ROLES, AdminStore, Session
 from lantern_bridge.admin.i18n import COOKIE as LANG_COOKIE
 from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, counter, flag, marked, pick, translator
 from lantern_bridge.admin.listing import Column, Listing, arrange
+from lantern_bridge.admin.opening import Load
 from lantern_bridge.admin.permissions import may
 from lantern_bridge.admin.settings import ENV_NAME
 from lantern_bridge.app_backups import app_names
@@ -141,7 +141,7 @@ from lantern_bridge.runtime import Ignored, Runtime
 from lantern_bridge.sendings import MOST, SPANS, mark_of
 from lantern_bridge.sources.certificates import Guard, Standing
 from lantern_bridge.sources.romm import Romm
-from lantern_bridge.traffic import Client
+from lantern_bridge.traffic import Client, Crossing
 
 if TYPE_CHECKING:
     from lantern_bridge.account.pages import Space
@@ -465,6 +465,7 @@ class Admin:
             loader=PackageLoader("lantern_bridge.admin", "templates"), autoescape=select_autoescape(["html"])
         )
         words.install(self.env)
+        self.env.globals["still"] = {"top": opening.STILL, "looks": opening.looks()}
 
     # -- state ---------------------------------------------------------------
 
@@ -654,6 +655,30 @@ class Admin:
         )
         return HTMLResponse(html, status_code=status, headers=_HEADERS)
 
+    def behind(self, path: str) -> tuple[str, str] | None:
+        """The title (or homebrew) and the part of it a transfer's address leads to, when it is a file's."""
+        from lantern_bridge.accounts import BridgeAccounts  # here: that module reads this package
+
+        accounts = self.lantern.accounts
+        _, address, ident = path.rpartition("/files/")
+        found = accounts.behind(self.runtime, ident) if address and isinstance(accounts, BridgeAccounts) else None
+        return found[:2] if found is not None else None
+
+    def loads(self, crossings: Sequence[Crossing], names: Mapping[str, str], *, named: bool = True) -> list[Load]:
+        """The first files on their way, as the drawing of the bridge shows them. `names`: the consoles, by key."""
+        titles, out = self.runtime.browser.catalog().titles, []
+        for one in crossings[: opening.SHOWN]:
+            behind = self.behind(one.path)
+            title = titles.get(behind[0]) if behind is not None else None
+            ident, name = (title.title_id, title.name) if title is not None else ("", "")
+            if behind is not None and behind[1] == "homebrew":
+                brews = self.runtime.projection.library.homebrew(())
+                name = next((entry.name for entry in brews if entry.id == behind[0]), "")
+            to = names.get(one.key) or one.client
+            share = min(one.sent / one.size, 1.0)
+            out.append(Load(str(one.id), ident, name, to if named else "", share))
+        return out
+
     def leaving(self, session: Session | None, tr: Callable[..., str]) -> list[outgoing.Row]:
         """What this operator just sent and can still stop: every page says so."""
         store = self.runtime.messages
@@ -665,6 +690,7 @@ class Admin:
         guard would refuse to a stranger; its one style block is allowed by its hash."""
         lang = self.lang(request)
         html = self.env.get_template("home.html").render(
+            scene=dataclasses.replace(opening.STILL, dark=status == "fail"),
             lang=HTML_LANG[lang],
             name=self.config.name,
             status=status,
@@ -702,6 +728,14 @@ class Admin:
             _=t,
         )
         return self.alone(html, status)
+
+    def onward(self, request: Request, target: str) -> HTMLResponse:
+        """A page that leads on by itself, for where a redirect would lose a strict cookie."""
+        lang = self.lang(request)
+        html = self.env.get_template("onward.html").render(
+            lang=HTML_LANG[lang], name=self.config.name, target=target, _=translator(lang)
+        )
+        return self.alone(html)
 
     @staticmethod
     def alone(html: str, status: int = 200) -> HTMLResponse:
@@ -1190,16 +1224,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
     def signed_in(request: Request, token: str) -> Response:
         """A page that leads to the overview, not a redirect: a session cookie is strict, and a redirect that follows
         a visit from another site would be sent without it, to the sign-in page, for ever."""
-        t = admin.tr(request)
-        target = "/admin" + after_sign_in(request)
-        link = Markup('<a href="{}">{}</a>').format(target, t("Sign in"))
-        response = HTMLResponse(
-            Markup('<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer">')
-            + Markup('<meta http-equiv="refresh" content="0;url={}"><title>{}</title><p>{}</p>').format(
-                target, t("Sign in"), link
-            ),
-            headers=_HEADERS,
-        )
+        response = admin.onward(request, "/admin" + after_sign_in(request))
         admin.cookie(response, request, token)
         response.delete_cookie(_OIDC_COOKIE, path="/admin/login/oidc")
         response.delete_cookie(_PAIR_COOKIE, path="/admin")
@@ -1289,7 +1314,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if not admin.own_form(request):
             return admin.refusal(request, 403, OLD_FORM)
         if admin.sign_in is not None and not admin.sign_in.local:
-            return Response("Signing in with a password is turned off.", 403, headers=_HEADERS)
+            return login_page(request, 403, admin.tr(request)("Signing in with a password is turned off."))
         fields = await admin.form(request)
         key = admin.client(request)
         who = "name:" + fields.get("name", "").strip().lower()
@@ -1526,17 +1551,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         devices = [d for d in accounts.devices() if not d.suspended] if accounts is not None else []
         names = {f"device:{d.id}": d.device for d in devices}
         going = [c for c in crossings if not c.done]
-        loads = []
-        for one in crossings[: opening.SHOWN]:
-            behind = _behind(one.path)
-            title = catalog.titles.get(behind[0]) if behind is not None else None
-            to = names.get(one.key) or one.client
-            share = min(one.sent / one.size, 1.0)
-            ident, name = (title.title_id, title.name) if title is not None else ("", "")
-            if behind is not None and behind[1] == "homebrew":
-                brews = runtime.projection.library.homebrew(())
-                name = next((entry.name for entry in brews if entry.id == behind[0]), "")
-            loads.append(opening.Load(str(one.id), ident, name, to if named else "", share))
+        loads = admin.loads(crossings, names, named=named)
         here, games = opening.reachable(catalog.titles, down)
         rate = traffic.rates()["bytes"]
         _, clients, _ = traffic.snapshot()
@@ -1556,7 +1571,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 left=opening.time_left(going, rate),
                 houses=opening.houses(devices, clients, [c.key for c in crossings], named),
             ),
-            "looks": [(look, opening.places([load.share for load in loads], look)) for look in opening.LOOKS],
+            "looks": opening.looks(loads),
             "short": opening.short,
             "long_title": opening.LONG,
             "rate": rate,
@@ -2204,15 +2219,6 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return Response("No such running task.", 404, headers=_HEADERS)
         return RedirectResponse("/admin/tasks", status_code=303, headers=_HEADERS)
 
-    def _behind(path: str) -> tuple[str, str] | None:
-        """The title (or homebrew) and the part of it a transfer's address leads to, when it is a file's."""
-        from lantern_bridge.accounts import BridgeAccounts  # here: that module reads this package
-
-        accounts = admin.lantern.accounts
-        _, address, ident = path.rpartition("/files/")
-        found = accounts.behind(admin.runtime, ident) if address and isinstance(accounts, BridgeAccounts) else None
-        return found[:2] if found is not None else None
-
     def now_data() -> dict[str, Any]:
         """What the bridge is doing at this moment."""
         traffic, compressor = admin.runtime.traffic, admin.runtime.compressor
@@ -2220,7 +2226,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         sent = {}
         titles = admin.runtime.browser.catalog().titles if transfers else {}
         for one in transfers:  # a file is read by the name of its title, when its address says which
-            behind = _behind(one.path)
+            behind = admin.behind(one.path)
             if behind is not None and (title := titles.get(behind[0])) is not None and title.name:
                 sent[one.id] = (title.name, behind[1])
         return {
@@ -3975,7 +3981,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "invitations": [i for i in accounts.invitations() if i.user == name],
                 "app_backups": kept_for(name),
                 "app_names": app_names(admin.runtime.projection.library),
-                "says": {e.device_id: f"{s.user}/{s.console}" for s in told(name) for e in s.entries},
+                "says": {e.device_id: s.page for s in told(name) for e in s.entries},
             }
         else:
             aero = shop_logins(session)
@@ -5287,21 +5293,6 @@ def mount(app: FastAPI, admin: Admin) -> None:
         count = telemetry.erase_all(records)
         log.info("the telemetry of the consoles was erased by %s (%d entries)", _log_safe(session.name), count)
         return redirect("/telemetry?m=telemetry_erased", request)
-
-    @router.get("/telemetry/{account}/{console}")
-    async def telemetry_console(account: str, console: str, request: Request) -> Response:
-        """Where the lists send, which know a console and not its devices: the page of the one heard last."""
-        session, _, refused = await authed(request)
-        if refused is not None or session is None:
-            return refused or redirect("/login", request)
-        found = told(account, console=console)
-        if not found:
-            return Response("No such console.", 404, headers=_HEADERS)
-        device = found[0].entries[0].device_id
-        query = {"history": "all"} if request.query_params.get("history") == "all" else {}
-        if told(account, device_id=device)[0].console != console:
-            query["console"] = console
-        return redirect(f"/devices/{device}" + (f"?{urlencode(query)}" if query else ""), request)
 
     # -- the consoles as a whole ----------------------------------------------------------
 

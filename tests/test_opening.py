@@ -188,3 +188,11 @@ def test_a_role_that_may_not_open_the_consoles_is_told_no_name(tmp_path: Path) -
     assert "to Attic console" in boss.get("/admin/?fragment=opening").text
     block = eye.get("/admin/?fragment=opening").text
     assert "Attic" not in block and "192.0.2.4" not in block and "40%" in block
+
+
+def test_the_bridge_of_the_signed_out_pages_is_lit_and_still(tmp_path: Path) -> None:
+    client = _client(tmp_path, sources=True)
+    for path, headers in (("/admin/setup", {}), ("/", {"accept": "text/html"})):
+        page = client.get(path, headers=headers).text
+        assert page.count('<svg class="narrow"') == 1, path
+        assert 'class="out"' not in page and "data-load" not in page and "<h1" in page, path

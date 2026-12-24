@@ -12,7 +12,7 @@
 <div class="scroll"><table class="list">
   <thead><tr><th scope="col">{{ _("Console") }}</th><th scope="col">{{ _("Rights") }}</th><th scope="col">{{ _("Paired") }}</th><th scope="col">{{ _("Last used") }}</th>{% if says %}<td></td>{% endif %}</tr></thead>
   <tbody>
-  {% for d in devices %}{% set used = last_used(d) %}<tr><td class="lead"><a href="/admin/devices/{{ d.id }}">{{ d.device }}</a>{% if d.suspended %} <span class="pill wait">{{ _("suspended") }}</span>{% endif %}</td><td class="wide">{{ rights(d.scopes) }}</td><td data-label="{{ _('Paired') }}">{{ d.created | stamp }}</td><td{% if used %} data-label="{{ _('Last used') }}"{% else %} class="none"{% endif %}>{% if used %}{{ used | when }}{% else %}<span class="dim">{{ _("not yet") }}</span>{% endif %}</td>{% if says %}<td>{% if d.id in says %}<a href="/admin/telemetry/{{ says[d.id] }}" aria-label="{{ _('Telemetry') }}: {{ d.device }}">{{ _("Telemetry") }}</a>{% endif %}</td>{% endif %}</tr>
+  {% for d in devices %}{% set used = last_used(d) %}<tr><td class="lead"><a href="/admin/devices/{{ d.id }}">{{ d.device }}</a>{% if d.suspended %} <span class="pill wait">{{ _("suspended") }}</span>{% endif %}</td><td class="wide">{{ rights(d.scopes) }}</td><td data-label="{{ _('Paired') }}">{{ d.created | stamp }}</td><td{% if used %} data-label="{{ _('Last used') }}"{% else %} class="none"{% endif %}>{% if used %}{{ used | when }}{% else %}<span class="dim">{{ _("not yet") }}</span>{% endif %}</td>{% if says %}<td>{% if d.id in says %}<a href="{{ says[d.id] }}" aria-label="{{ _('Telemetry') }}: {{ d.device }}">{{ _("Telemetry") }}</a>{% endif %}</td>{% endif %}</tr>
   {% endfor %}
   </tbody>
 </table></div>

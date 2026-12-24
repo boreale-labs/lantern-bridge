@@ -118,6 +118,7 @@
  "Search the logs": "Pesquisar nos logs",
  "reconnecting…": "reconectando…",
  "Wrong name or password.": "Nome ou senha incorretos.",
+ "Signing in with a password is turned off.": "O acesso com senha está desativado.",
  "An account name is letters, digits, - _ and . (64 at most).": "O nome de uma conta consiste em letras, algarismos, - _ e . (64 no máximo).",
  "Saved.": "Salvo.",
  "Login tied.": "Login associado.",

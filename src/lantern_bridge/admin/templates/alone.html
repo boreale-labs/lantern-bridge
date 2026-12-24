@@ -5,34 +5,58 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="same-origin">
+<meta name="referrer" content="{% block referrer %}same-origin{% endblock %}">
 <meta name="robots" content="noindex, nofollow">
-<title>{% block title %}{{ name }}{% endblock %}</title>
+{% block head %}{% endblock %}<title>{% block title %}{{ name }}{% endblock %}</title>
 <style>
-:root{color-scheme:dark light;--bg:#0b1020;--fg:#e8eefc;--mute:#9aa7c7;--card:#121a33;--line:#243056;--ok:#00ffcc;--warn:#ffcc33;--bad:#ff6677;--link:#33bbff}
-@media (prefers-color-scheme:light){:root:not([data-theme=dark]){--bg:#f5f7fc;--fg:#10182e;--mute:#4a5878;--card:#fff;--line:#d3dbee;--ok:#00725a;--warn:#8a5a00;--bad:#b4233a;--link:#0a5bb5}}
-:root[data-theme=light]{color-scheme:light;--bg:#f5f7fc;--fg:#10182e;--mute:#4a5878;--card:#fff;--line:#d3dbee;--ok:#00725a;--warn:#8a5a00;--bad:#b4233a;--link:#0a5bb5}
+:root{color-scheme:dark light;--bg:#081020;--fg:#eef3fa;--mute:#b3c0d6;--edge:#62759b;--ok:#41e0bd;--warn:#ffc266;--bad:#ff9d94;--link:#41e0bd;--field:rgb(14 26 49 / .82);--line:rgb(232 238 247 / .14);
+--sky:linear-gradient(#081020 32%,#0c1e3d 55%,#12345a 80%,#1f5a72);--water:#12344d;--r0:#1d4d66;--r1:#173d58;--r2:#112b46;--r3:#0a1930;
+--land:#040916;--wall:#050b18;--roof:#14264a;--lit:#ffc983;--steel:#e8eef7;--glow:#ffb45e;--unlit:#1b2c4d}
+@media (prefers-color-scheme:light){:root:not([data-theme=dark]){--bg:#f3f7fc;--fg:#0e1a33;--mute:#3d4d6a;--edge:#7787a1;--ok:#006b56;--warn:#8a4b00;--bad:#a82a20;--link:#006b56;--field:rgb(255 255 255 / .88);--line:rgb(14 26 51 / .15);--sky:linear-gradient(#bcd5f2 12%,#d9dff5 42%,#f4dfe9 66%,#ffdccb 84%,#ffeedb);--water:#c9cbe0;--r0:#d3c9e0;--r1:#b6b8d7;--r2:#95a4c7;--r3:#7389b4;--land:#2c4470;--wall:#22375f;--roof:#3a5688;--lit:#ffe0a3;--steel:#fff;--glow:#ffd79a;--unlit:#5470a0}}
+:root[data-theme=light]{color-scheme:light;--bg:#f3f7fc;--fg:#0e1a33;--mute:#3d4d6a;--edge:#7787a1;--ok:#006b56;--warn:#8a4b00;--bad:#a82a20;--link:#006b56;--field:rgb(255 255 255 / .88);--line:rgb(14 26 51 / .15);--sky:linear-gradient(#bcd5f2 12%,#d9dff5 42%,#f4dfe9 66%,#ffdccb 84%,#ffeedb);--water:#c9cbe0;--r0:#d3c9e0;--r1:#b6b8d7;--r2:#95a4c7;--r3:#7389b4;--land:#2c4470;--wall:#22375f;--roof:#3a5688;--lit:#ffe0a3;--steel:#fff;--glow:#ffd79a;--unlit:#5470a0}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--bg);color:var(--fg);font:1rem/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{width:100%;max-width:30rem;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:32px 24px;text-align:center;overflow-wrap:anywhere}
-svg{width:72px;height:72px}
-h1{margin:16px 0 4px;font-size:1.5rem;line-height:1.25}
-p{margin:8px 0;color:var(--mute)}
+body{position:relative;isolation:isolate;margin:0;min-height:100vh;overflow-x:hidden;background:var(--bg);color:var(--fg);font:1rem/1.55 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;--h:max(11rem,min(34vh,17rem))}
+header{display:flex;align-items:center;gap:.65rem;min-height:3.6rem;padding:.6rem 1rem;font-weight:600;overflow-wrap:anywhere}
+header svg{flex:none;width:34px;height:34px}
+.land{position:absolute;z-index:-1;inset:0 0 auto;height:calc(var(--h) + 9rem);overflow:hidden;background:linear-gradient(var(--water),var(--bg)) 0 var(--h)/100% 9rem no-repeat,var(--sky) 0 0/100% var(--h) no-repeat}
+.land svg{position:absolute;overflow:visible}
+.ridges{--w:1690px;width:var(--w);height:calc(.421875*var(--w));top:calc(var(--h) - .35703*var(--w));left:calc(50% - .5*var(--w))}
+.r0{fill:var(--r0)}.r1{fill:var(--r1)}.r2{fill:var(--r2)}.r3{fill:var(--r3)}.low{opacity:.3}
+.place .narrow{top:var(--h);left:50%;width:min(100vw,30rem);transform:translate(-50%,-72.22%)}
+.b-land{fill:var(--land)}.b-wall{fill:var(--wall)}.b-roof{fill:var(--roof)}.b-light{fill:var(--lit)}.b-steel{fill:var(--steel)}
+.b-line{fill:none;stroke:var(--steel);stroke-linecap:round}
+.b-glow{fill:url(#b-glow);opacity:var(--glows,1)}.b-glow-in{stop-color:var(--glow);stop-opacity:.5}.b-glow-out{stop-color:var(--glow);stop-opacity:0}
+.out{--lit:var(--unlit);--glows:0}.b-mirror{opacity:.5}.b-parts{position:absolute}
+main{width:100%;max-width:32rem;margin:0 auto;padding:calc(var(--h) - .4rem) 1rem 3rem;overflow-wrap:anywhere}
+h1{margin:0 0 .5rem;font:600 clamp(1.75rem,1.4rem + 1.9vw,2.3rem)/1.15 Sora,"Avenir Next","Segoe UI",system-ui,sans-serif;letter-spacing:-.03em}
+p{margin:.6rem 0;color:var(--mute)}
 code{font:600 1.35rem ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;color:var(--fg);overflow-wrap:anywhere;user-select:all}
 code.key{font-size:1rem;letter-spacing:.02em}
-.pill{display:inline-block;margin:16px 0 8px;padding:4px 14px;border:1px solid currentColor;border-radius:999px;font-size:.9rem;font-weight:600}
-.ok{color:var(--ok)}.warn{color:var(--warn)}.fail{color:var(--bad)}
-a{color:var(--link)}
-.go{display:inline-flex;align-items:center;min-height:44px;margin-top:12px;padding:8px 20px;border-radius:10px;background:var(--link);color:var(--bg);font-weight:600;text-decoration:none}
-.go+.go{margin-inline-start:4px}
-.other{display:inline-block;padding:10px 0}
+dl{margin:1.2rem 0;border-top:1px solid var(--line)}dl div{padding:.8rem 0;border-bottom:1px solid var(--line)}
+dt{color:var(--mute);font-size:.9rem}dd{margin:.15rem 0 0}
+.pill{display:inline-flex;align-items:center;gap:.5rem;color:var(--fg);font-weight:600}
+.pill::before{content:"";flex:none;width:.6rem;height:.6rem;border-radius:50%;background:currentColor}
+.ok::before{color:var(--ok)}.warn::before{color:var(--warn)}.fail::before{color:var(--bad)}
+a{color:var(--link);text-underline-offset:3px}
+.do{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin-top:1.4rem}
+.go{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:.55rem 1.3rem;border:1px solid var(--fg);border-radius:999px;background:var(--fg);color:var(--bg);font-weight:600;text-decoration:none}
+.go+.go,.other{display:inline-flex;align-items:center;min-height:44px;padding:.55rem 1.3rem;border:1px solid var(--edge);border-radius:999px;background:var(--field);color:var(--fg);font-weight:600;text-decoration:none}
 :focus-visible{outline:2px solid var(--link);outline-offset:3px}
+@media (min-width:48rem){.ridges{--w:max(1946px,110vw)}header{padding-inline:2rem}}
+@media (prefers-contrast:more),(forced-colors:active),print{.land{display:none}main{padding-top:2rem}}
+@media (forced-colors:active){.pill::before{background:CanvasText}}
 </style>
 </head>
 <body>
+<div class="land" aria-hidden="true">
+{# the mountains, and the lake that gives them back #}
+<svg class="ridges" viewBox="-560 -420 2560 1080"><g id="ridges">{% include "_alone_scene.html" %}</g><use href="#ridges" class="low" transform="matrix(1 0 0 -.5 0 741)"/></svg>
+{% set small = true %}{% include "_place.html" %}
+{% with top = scene | default(still.top), looks = still.looks[1:] %}{% include "_crossing.html" %}{% endwith %}
+</div>
+<header><svg viewBox="0 0 256 256" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#00FFCC"/><stop offset=".65" stop-color="#33BBFF"/><stop offset="1" stop-color="#8A5CFF"/></linearGradient></defs><rect x="50" y="48" width="156" height="160" rx="22" fill="#0E1A33" stroke="url(#g)" stroke-width="16"/><path d="M78 168 Q128 96 178 168" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round"/><path d="M74 172 H182" stroke="#fff" stroke-width="12" stroke-linecap="round"/></svg>{% block brand %}{{ name }}{% endblock %}</header>
 <main>
-<svg viewBox="0 0 256 256" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#00FFCC"/><stop offset=".65" stop-color="#33BBFF"/><stop offset="1" stop-color="#8A5CFF"/></linearGradient></defs><rect x="50" y="48" width="156" height="160" rx="22" fill="#0E1A33" stroke="url(#g)" stroke-width="16"/><path d="M78 168 Q128 96 178 168" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round"/><path d="M74 172 H182" stroke="#fff" stroke-width="12" stroke-linecap="round"/></svg>
 {% block body %}{% endblock %}
 </main>
 </body>

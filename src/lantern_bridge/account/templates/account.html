@@ -1,15 +1,14 @@
 {% extends "base.html" %}
 {% block title %}{{ _("My account") }}{% endblock %}
-{% block heading %}{{ account.name }}{% if account.state != "active" %} <span class="pill wait">{{ _("frozen") }}</span>{% endif %}{% endblock %}
-{% block action %}{% if devices and account.state == "active" %}<a class="button" href="/account/pair">{{ _("Pair a device") }}</a>{% endif %}{% endblock %}
+{% block sky %}{% endblock %}
+{% block head %}{% include "shared/_place.html" %}<div data-live="/account?fragment=opening" data-parts>{% include "_own_opening.html" %}</div>{% endblock %}
 {% block body %}
-{% if account.state != "active" %}<p class="note" role="status">{{ _("Your account is frozen: your devices stay paired and work again once the person who runs the server thaws it.") }}</p>{% endif %}
 {% if motd %}<p class="note plain">{{ motd }}</p>{% endif %}
-<h2>{{ _("My devices") }}</h2>
+{% if devices %}<h2>{{ _("My devices") }}</h2>{% endif %}
 {% for row in devices %}{% set d = row.device %}
 <article class="card own-device">
-  <h3>{{ d.device }}{% if d.suspended %} <span class="pill wait">{{ _("suspended") }}</span>{% elif row.active %} <span class="pill ok">{{ _("active now") }}</span>{% endif %}</h3>
-  <p class="muted small">{{ _("Paired") }} {{ d.created | stamp }} · {% if d.last_used %}{{ _("Last used") }} {{ d.last_used | stamp }}{% else %}{{ _("not used yet") }}{% endif %}{% if row.seen %} · {{ _("Sent") }} {{ row.seen.sent | size }}{% endif %}{% if d.app %} · {{ d.app.name }}{% if d.app.version %} {{ d.app.version }}{% endif %}{% endif %}</p>
+  <h3><span class="lit{% if not row.online or d.suspended %} no{% endif %}" aria-hidden="true"></span>{{ d.device }}{% if d.suspended %} <span class="pill wait">{{ _("suspended") }}</span>{% endif %}</h3>
+  <p class="muted small">{{ _("Paired") }} {{ d.created | stamp }} · {% if row.online and not d.suspended %}{{ _("online") }}{% elif d.last_used %}{{ _("Last used") }} {{ d.last_used | stamp }}{% else %}{{ _("not used yet") }}{% endif %}{% if row.seen %} · {{ _("Sent") }} {{ row.seen.sent | size }}{% endif %}{% if d.app %} · {{ d.app.name }}{% if d.app.version %} {{ d.app.version }}{% endif %}{% endif %}</p>
   {% if unread is not none and "messages" in account.scopes and "messages" not in d.scopes %}<p class="dim small">{{ _("This device does not show your messages: sign it out, then pair it again, to add them.") }}</p>{% endif %}
   {% if app_backups and "app_backups" in account.scopes and "app_backups" not in d.scopes %}<p class="dim small">{{ _("The apps of this device cannot keep backups here yet: sign it out, then pair it again, to let them.") }}</p>{% endif %}
   {% if d.suspended %}<p class="dim small">{{ _("This device was suspended by the person who runs the server: only they can remove it.") }}</p>{% endif %}
@@ -31,7 +30,6 @@
   </form>{% endif %}
   </div>
 </article>
-{% else %}<div class="empty card"><p>{{ _("No device is paired with your account yet.") }}</p>{% if account.state == "active" %}<p><a class="button" href="/account/pair">{{ _("Pair a device") }}</a></p>{% endif %}</div>
 {% endfor %}
 <h2>{{ _("My rights") }}</h2>
 <div class="card">

@@ -94,9 +94,9 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
 
   await test(`${label}: a console's page has its landscape, its lists and its access, within the width`, size, async (page) => {
     await page.goto(`${BASE}/telemetry`);
-    await page.locator("a[href^='/admin/telemetry/noah/']").first().click(); // the address the lists still give
+    await page.locator("main a[href^='/admin/devices/'][href*='?console=']").first().click();
     await page.waitForURL(/\/admin\/devices\/[^/]+$/);
-    const where = page.url();
+    const where = page.url().split("?")[0];
     assert.equal(await page.locator(".shore svg:visible").count(), 1, "one drawing of the landscape at a time");
     const list = await page.locator(".played").boundingBox();
     assert.ok(list && list.width > 200 && list.height > 40, "the games of the console are not on the page");
@@ -1017,6 +1017,7 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       assert.deepEqual(token.scopes, ["library"]);
       for (const path of ["", "/activity", "/messages", "/app-backups", "/telemetry", "/security", "/pair", "/status"]) {
         await own.goto(`${origin}/account${path}`);
+        assert.notEqual(await own.evaluate(() => getComputedStyle(document.querySelector(".pages-nav")).zIndex), "auto", "the pages' tabs stand over the landscape");
         assert.ok(await noSideScroll(own), `/account${path} scrolls sideways`);
       }
       const long = `Kite${"o".repeat(200)} does not start`;

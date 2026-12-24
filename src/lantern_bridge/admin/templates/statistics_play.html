@@ -76,7 +76,7 @@
   <section class="card share">
     <h2>{{ _("By console") }}</h2>
     {% if all.consoles %}<ul>
-      {% for c in all.consoles[:shown] %}{% set s = c.unit.sheet %}{{ share(s.user ~ " · " ~ s.device, c.minutes, all.consoles[0].minutes, "/admin/telemetry/" ~ s.user ~ "/" ~ s.console, _("{count} of {total} weeks", count=c.weeks, total=length) if c.weeks < length else "") }}
+      {% for c in all.consoles[:shown] %}{% set s = c.unit.sheet %}{{ share(s.user ~ " · " ~ s.device, c.minutes, all.consoles[0].minutes, s.page, _("{count} of {total} weeks", count=c.weeks, total=length) if c.weeks < length else "") }}
       {% endfor %}
     </ul>
     {% if all.consoles | length > shown %}<p class="dim small">{{ _("The first {count} of {total}.", count=shown, total=all.consoles | length) }} <a href="/admin/statistics/consoles{{ view.query(sort='played', down=true) }}">{{ _("See every console") }}</a></p>{% endif %}{% endif %}

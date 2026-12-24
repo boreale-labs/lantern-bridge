@@ -8,6 +8,7 @@ import io
 import json
 import logging
 import os
+import re
 import sqlite3
 import time
 import zipfile
@@ -27,7 +28,7 @@ from lantern_bridge.admin import presets
 from lantern_bridge.admin.permissions import may
 from lantern_bridge.app import make_app
 from lantern_bridge.config import Config, ConfigError, TelemetryPlan, load, parse_telemetry, parse_text
-from lantern_bridge.telemetry import FILE, sheet
+from lantern_bridge.telemetry import FILE, Sheet, sheet
 from lantern_bridge.traffic import ONLINE
 from test_account_pages import _bridge, _console, _operator, _pair, _post, _signed
 
@@ -160,8 +161,8 @@ def test_two_apps_of_a_console_are_one_sheet(tmp_path: Path, caplog: pytest.LogC
     assert _send(guard, GUARD, system=SYSTEM, play=PLAY).status_code == 201
     boss = _operator(app)
     listed = boss.get("/admin/telemetry").text
-    assert listed.count(f"/admin/telemetry/lea/{CONSOLE}") == 1 and "Switch OLED" in listed and "23.0.1" in listed
-    where = boss.get(f"/admin/telemetry/lea/{CONSOLE}").headers["location"]
+    (where,) = re.findall(rf'href="(/admin/devices/[^"]+\?console={CONSOLE})"', listed)
+    assert "Switch OLED" in listed and "23.0.1" in listed
     page = boss.get(where).text
     for said in (
         "1.12.0",
@@ -174,15 +175,15 @@ def test_two_apps_of_a_console_are_one_sheet(tmp_path: Path, caplog: pytest.LogC
     ):
         assert said in page, said
     assert "counted so far" in page and "Pocket Radio" not in page
-    brewed = boss.get(f"{where}?view=homebrew").text
+    brewed = boss.get(f"{where}&view=homebrew").text
     assert "Pocket Radio &lt;b&gt;" in brewed and "copied by hand" in brewed and QUEST not in brewed
     assert "Zk3vQ0s1T9bXhR7mWc2LpA" not in page
     for device in app.state.accounts.devices("lea"):
         assert (
             "7\u00a0h 45\u00a0min" in boss.get(f"/admin/devices/{device.id}").text
         )  # the page of each is the console's
-    assert f"/admin/telemetry/lea/{CONSOLE}" in boss.get("/admin/accounts/lea").text
-    assert boss.get(f"/admin/telemetry/zoe/{CONSOLE}").status_code == 404
+    assert f'href="{where}"' in boss.get("/admin/accounts/lea").text
+    assert boss.get(f"/admin/telemetry/lea/{CONSOLE}").status_code == 404  # nothing answers where it was
     assert "Pocket Radio" not in caplog.text and QUEST not in caplog.text
     if os.name == "posix":
         assert (tmp_path / "state" / FILE).stat().st_mode & 0o077 == 0
@@ -224,7 +225,7 @@ def test_the_age_limit_hides_a_game_from_the_account_not_from_the_operator(tmp_p
     assert QUEST not in browser.get("/account/telemetry").text
     copy = zipfile.ZipFile(io.BytesIO(browser.get("/account/export").content)).read("account.json").decode()
     assert QUEST not in copy
-    assert QUEST in _operator(app).get(f"/admin/telemetry/lea/{CONSOLE}", follow_redirects=True).text
+    assert QUEST in _operator(app).get(Sheet(app.state.accounts.telemetry.entries("lea")).page).text
 
 
 def test_the_copy_of_an_account_holds_its_own(tmp_path: Path) -> None:
@@ -250,7 +251,6 @@ def test_turned_off_nothing_is_taken_or_shown_and_it_can_still_be_erased(tmp_pat
     boss = _operator(app)
     page = boss.get("/admin/telemetry").text
     assert "Telemetry is off" in page and "Erase it all now" in page and "23.0.1" not in page
-    assert boss.get(f"/admin/telemetry/lea/{CONSOLE}").status_code == 404
     assert "takes no telemetry any more" in _signed(app).get("/account/telemetry").text
     done = _post(boss, "/admin/telemetry/erase", "/admin/telemetry")
     assert done.headers["location"].endswith("m=telemetry_erased")
@@ -332,8 +332,7 @@ def test_the_command_line_erases_it_too(tmp_path: Path) -> None:
 
 
 def test_who_may_see_and_erase() -> None:
-    for path in ("/admin/telemetry", f"/admin/telemetry/lea/{CONSOLE}"):
-        assert may("manager", "GET", path) and not may("observer", "GET", path)
+    assert may("manager", "GET", "/admin/telemetry") and not may("observer", "GET", "/admin/telemetry")
     assert may("admin", "POST", "/admin/telemetry/erase") and not may("manager", "POST", "/admin/telemetry/erase")
 
 
