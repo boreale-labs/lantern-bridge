@@ -1,6 +1,6 @@
 {# One webhook: its secret when it was just made, the question about its address, how it does, and what one can do with it. #}
 {% extends "settings_base.html" %}
-{% set parent = (path, _("Webhooks")) %}
+{% set back = (path, _("Webhooks")) %}
 {% block title %}{{ one.name }}{% endblock %}
 {% macro act(what) %}<form method="post" action="{{ path }}/{{ one.id }}/{{ what }}"><input type="hidden" name="csrf" value="{{ session.csrf }}">{{ caller() }}</form>{% endmacro %}
 {% block pane %}

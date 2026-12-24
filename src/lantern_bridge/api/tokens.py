@@ -49,7 +49,12 @@ _COLUMNS = "id, name, account, account_created, rights, made_by, created, expire
 
 
 class TokenError(ValueError):
-    """A token that cannot be made; the text says why."""
+    """A token that cannot be made; the text says why. `text` has places for `values`, so that a page can translate
+    it; `field` is what is wrong: ``name``, ``rights``, ``days``, or nothing."""
+
+    def __init__(self, text: str, field: str = "", **values: object) -> None:
+        super().__init__(text.format(**values))
+        self.text, self.field, self.values = text, field, values
 
 
 class TokensOff(RuntimeError):
@@ -151,6 +156,17 @@ class TokenStore:
 
     # -- making and ending them ------------------------------------------------------------------
 
+    def check(self, name: str, rights: Collection[str], *, days: int | None) -> None:
+        """Whether a token may be made so, but for what the store holds already and whose it is; TokenError if not."""
+        if not name or len(name) > NAME_LENGTH or not name.isprintable():  # it goes in the journal
+            raise TokenError("A name has 1 to {most} characters.", "name", most=NAME_LENGTH)
+        if unknown := sorted(set(rights) - set(RIGHTS)):
+            raise TokenError("No such right: {rights}.", "rights", rights=", ".join(unknown))
+        if not rights:
+            raise TokenError("A token needs at least one right.", "rights")
+        if days not in LIFETIMES:
+            raise TokenError("A token lives 30, 90 or 365 days, or has no end.", "days")
+
     def create(
         self,
         name: str,
@@ -164,21 +180,14 @@ class TokenStore:
         """A new token: its secret, which is not kept, and what is. With `owner`, it is that member's, and
         `member_rights` are those the settings let members have."""
         name = name.strip()
-        if not name or len(name) > NAME_LENGTH or not name.isprintable():  # it goes in the journal
-            raise TokenError(f"A name has 1 to {NAME_LENGTH} characters.")
-        if unknown := sorted(set(rights) - set(RIGHTS)):
-            raise TokenError(f"No such right: {', '.join(unknown)}.")
-        if not rights:
-            raise TokenError("A token needs at least one right.")
-        if days not in LIFETIMES:
-            raise TokenError("A token lives 30, 90 or 365 days, or has no end.")
+        self.check(name, rights, days=days)
         if owner is not None:
             if owner.state != "active":
                 raise TokenError("This account is frozen.")
             if past := sorted(set(rights) - set(for_member(owner.scopes, member_rights))):
-                raise TokenError(f"This account's tokens may not have: {', '.join(past)}.")
+                raise TokenError("This account's tokens may not have: {rights}.", "rights", rights=", ".join(past))
             if days is None:
-                raise TokenError("A member's token has an end.")
+                raise TokenError("A member's token has an end.", "days")
         secret, now = PREFIX + secrets.token_urlsafe(32), int(time.time())
         made = Token(
             id="t_" + secrets.token_hex(8),
@@ -199,11 +208,11 @@ class TokenStore:
                 "DELETE FROM tokens WHERE account = ? AND account_created <> ?", (made.account, made.account_created)
             )
             if db.execute("SELECT COUNT(*) FROM tokens WHERE account = ?", (made.account,)).fetchone()[0] >= limit:
-                raise TokenError(f"There are {limit} tokens already: revoke one first.")
+                raise TokenError("There are {limit} tokens already: revoke one first.", limit=limit)
             if db.execute(
                 "SELECT 1 FROM tokens WHERE account = ? AND name = ? COLLATE NOCASE", (made.account, name)
             ).fetchone():
-                raise TokenError("A token has that name already.")
+                raise TokenError("A token has that name already.", "name")
             db.execute(
                 f"INSERT INTO tokens (hash, {_COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?)",  # noqa: S608  (our own names)
                 (
@@ -272,6 +281,27 @@ class TokenStore:
                     f"SELECT {_COLUMNS} FROM tokens WHERE {' AND '.join(clauses)} "  # noqa: S608  (our own names)
                     "ORDER BY account, id LIMIT ?",
                     (*values, limit),
+                )
+                .fetchall()
+            )
+        return [_token(row) for row in rows]
+
+    def everyone(self) -> list[Token]:
+        """All of them, for the page of the operators, which searches and sorts them."""
+        with self._lock:
+            rows = self._ready().execute(f"SELECT {_COLUMNS} FROM tokens").fetchall()  # noqa: S608  (our own names)
+        return [_token(row) for row in rows]
+
+    def ending(self, within: float) -> list[Token]:
+        """The bridge's own tokens that end in less than `within` seconds, the first to end first."""
+        now = time.time()
+        with self._lock:
+            rows = (
+                self._ready()
+                .execute(
+                    f"SELECT {_COLUMNS} FROM tokens WHERE account = '' AND expires > ? AND expires <= ? "  # noqa: S608
+                    "ORDER BY expires",
+                    (now, now + within),
                 )
                 .fetchall()
             )

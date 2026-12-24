@@ -231,6 +231,7 @@ def _build(
     webhooks.attach(runtime)
     _move_webhook(config, config_path, webhooks)
     accounts.webhooks = webhooks
+    runtime.tokens = accounts.tokens if config.api.enabled else None
     lantern = _Server(
         runtime,
         library,

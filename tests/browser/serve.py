@@ -20,8 +20,9 @@ from lantern.uid import new_uid
 
 from lantern_bridge import compress, outbox
 from lantern_bridge.admin import presets
+from lantern_bridge.api.rights import MEMBER_RIGHTS
 from lantern_bridge.app import make_app
-from lantern_bridge.config import AccountPages, Config, FolderSource, TelemetryPlan
+from lantern_bridge.config import AccountPages, ApiPlan, Config, FolderSource, TelemetryPlan
 
 PASSWORD = "correct horse battery staple"
 TITLES = {"Aurora Quest": "0100AAAA00000000", "Night Harbor": "0100BBBB00000000", "Kite Race": "0100CCCC00000000"}
@@ -47,6 +48,7 @@ def build(root: Path):  # type: ignore[no-untyped-def]
         sources=[FolderSource("games", games, writable=True)],
         telemetry=TelemetryPlan(rankings_accounts=1),
         account_pages=AccountPages(activity_days=60),  # four whole weeks whatever the day
+        api=ApiPlan(enabled=True, lan_only=False, member_rights=tuple(MEMBER_RIGHTS)),
     )
     outbox.HOLD = 3.0  # the tests wait for it
     app = make_app(config, root / "state", run=False)
@@ -57,6 +59,13 @@ def build(root: Path):  # type: ignore[no-untyped-def]
         app.state.accounts.create_user(name, presets.PRESETS["full"])
     for n in range(30):  # enough of them for a second page
         app.state.accounts.create_user(f"guest{n:02d}", presets.PRESETS["guest"])
+    tokens = app.state.accounts.tokens  # one of the bridge, one that never ends, one of an account
+    tokens.create("Status screen", ["status.read", "library.read"], made_by="boss")
+    endless, _ = tokens.create("Nightly job", ["status.read", "files.delete"], made_by="boss", days=None)
+    if (one := tokens.find(endless)) is not None:
+        tokens.note(one, "192.168.1.9")
+    owner = app.state.accounts.user("guest07")
+    tokens.create("Shelf", ["library.read"], made_by="guest07", owner=owner, member_rights=tuple(MEMBER_RIGHTS))
     app.state.accounts.issue("guest07", "Travel console", presets.PRESETS["guest"])
     history = app.state.runtime.history
     for n in range(4):  # enough lines for a search, of several families

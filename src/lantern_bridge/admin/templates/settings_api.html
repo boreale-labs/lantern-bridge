@@ -1,0 +1,42 @@
+{% extends "settings_base.html" %}
+{% import "_settings.html" as ui with context %}
+{% import "_list.html" as lists with context %}
+{% import "_tokens.html" as keys with context %}
+{% block action %}{% if api_on and list is not none and can("/admin/config/api/new", "POST") %}<a class="button" href="/admin/config/api/new">{{ icon("plus", 18) }}{{ _("Create a token") }}</a>{% endif %}{% endblock %}
+{% block pane %}
+{{ ui.open() }}
+  {{ ui.toggle("api", file.api.enabled, opens=_(erases.KEEPS)) }}
+  <div class="depends">
+    <p class="dim small now">{{ _("While it is on, every event is kept for seven days for the tools that follow them, and some name an account or a console.") }}</p>
+    {{ ui.toggle("api_lan_only", file.api.lan_only, loses=_(erases.OUTSIDE)) }}
+    {% set name = "api_member_rights" %}
+    <fieldset class="setting ticks-of" id="f-{{ name }}" aria-describedby="h-{{ name }}">
+      <legend>{{ _(fields[name].label) }}</legend>
+      <div class="ticks wide">{% for right, text in words.OWN.items() %}{% set note = words.serves(right, own=true) %}<label class="check"><input type="checkbox" name="api_member.{{ right }}"{% if ((("api_member." ~ right) in typed) if typed is not none else (right in file.api.member_rights)) %} checked{% endif %}{% if locked %} disabled{% endif %}><span>{{ _(text.label) }}<small>{{ _(text.what) }}{% if note %} <em>{{ _(note) }}</em>{% endif %}</small></span></label>{% endfor %}</div>
+      {{ ui.about(name) }}
+    </fieldset>
+  </div>
+{{ ui.close() }}
+{% if api_on or list is none or list.every %}
+<section class="card" id="tokens" aria-labelledby="tokens-title">
+  <h2 id="tokens-title">{{ _("Tokens") }}</h2>
+  {% if api_on %}<p class="muted">{{ _("Address of the API") }} <code>{{ address }}</code> · <a href="https://github.com/boreale-labs/lantern-bridge/blob/main/docs/api.md">{{ _("Guide of the API (in English)") }}</a></p>{% endif %}
+  {% if list is none %}<p class="error">{{ _("The file of the tokens cannot be used: it is damaged, or a newer version of the bridge wrote it. The API opens to nobody.") }}</p>
+  {% else %}
+  {% if not api_on %}<p class="note">{{ _("The API is off: no token opens anything.") }}</p>{% endif %}
+  {{ lists.kinds(list, _("Tokens")) }}
+  {{ lists.bar(list, _("A token, an account")) }}
+  <div id="results">
+  {% if list.rows %}
+  <div class="scroll"><table class="list tokens">
+    <thead><tr>{{ lists.th(list, "name") }}{{ lists.th(list, "used") }}{{ lists.th(list, "ends") }}<td></td></tr></thead>
+    <tbody>{% for token in list.rows %}{{ keys.row(token, now[token.id], "/admin/config/api/revoke") }}{% endfor %}</tbody>
+  </table></div>
+  {{ lists.pager(list) }}
+  {% elif list.narrowed %}{{ lists.nothing(list) }}
+  {% else %}<p class="muted">{{ _("No token yet: each script or tool gets its own, with only the rights it needs.") }}</p>{% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

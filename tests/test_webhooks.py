@@ -404,13 +404,13 @@ def test_the_tries_are_spread_over_eighteen_hours(engine: Made) -> None:
     one = engine(steps=webhooks.STEPS)
     to = one.store.add("Home", "http://receiver.test/", ["backup.done"], [HERE])
     one.store.record("backup.done", time.time(), "{}")
-    waits, rests = [], []
-    for _ in webhooks.STEPS:
+    rests = []
+    for step in webhooks.STEPS:
+        began = time.time()
         left = _failed(one, to.id)
         assert left.state == WAITING
-        waits.append(left.next_at - time.time())
+        assert began + step * 0.79 <= left.next_at <= time.time() + step * 1.21
         rests.append((one.store.destination(to.id) or to).resume_at - time.time())
-    assert all(step * 0.79 <= wait <= step * 1.21 for step, wait in zip(webhooks.STEPS, waits, strict=True))
     assert 17 * 3600 < sum(webhooks.STEPS) < 18 * 3600
     assert rests[0] < 7 and max(rests) <= webhooks.REST_MAX * 1.21  # an event that comes later never waits for hours
     assert _failed(one, to.id).state == FAILED

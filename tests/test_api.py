@@ -21,11 +21,12 @@ from lantern.server.http import ProblemError
 from lantern.uid import new_uid
 
 from lantern_bridge.__main__ import main
+from lantern_bridge.api import BASE
 from lantern_bridge.api import tokens as kept
 from lantern_bridge.api.door import RATE, WRONG
 from lantern_bridge.api.paging import MOST, Pages
 from lantern_bridge.api.rights import MEMBER_RIGHTS, RIGHTS, TEMPLATES, for_member
-from lantern_bridge.api.routes import BASE, _Route
+from lantern_bridge.api.routes import _Route
 from lantern_bridge.api.tokens import MAX_MEMBER, TokenError, TokensOff, TokenStore
 from lantern_bridge.app import make_app
 from lantern_bridge.config import ApiPlan, Config, ConfigError, FolderSource, load, parse_text, save

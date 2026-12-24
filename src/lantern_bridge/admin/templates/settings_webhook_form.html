@@ -1,7 +1,7 @@
 {# A new webhook, or the name, the address and the events of `one`. What is wrong is said under its field; an address of the
    house brings the form back with the question (`asks`). #}
 {% extends "settings_base.html" %}
-{% set parent = (path ~ "/" ~ one.id, one.name) if one else (path, _("Webhooks")) %}
+{% set back = (path ~ "/" ~ one.id, one.name) if one else (path, _("Webhooks")) %}
 {% set beside = false %}
 {% block title %}{{ _("Edit the webhook") if one else _("Add a webhook") }}{% endblock %}
 {% macro fault(name) %}{% if wrong and wrong[0] == name %}<p class="error small" id="e-{{ name }}">{{ wrong[1] }}</p>{% endif %}{% endmacro %}
@@ -36,7 +36,7 @@
     </fieldset>{% endfor %}
     </div>
   </fieldset>
-  <div class="savebar"><p class="dim small" data-dirty-note role="status" hidden>{{ _("Unsaved changes.") }}</p><a class="button ghost" href="{{ parent[0] }}" data-discard hidden>{{ _("Discard") }}</a><button>{{ _("Save") if one else _("Add") }}</button></div>
+  <div class="savebar"><p class="dim small" data-dirty-note role="status" hidden>{{ _("Unsaved changes.") }}</p><a class="button ghost" href="{{ back[0] }}" data-discard hidden>{{ _("Discard") }}</a><button>{{ _("Save") if one else _("Add") }}</button></div>
 </form>
 {% include "_webhook_help.html" %}
 {% endblock %}

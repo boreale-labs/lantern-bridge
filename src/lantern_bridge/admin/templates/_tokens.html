@@ -1,0 +1,48 @@
+{# The tokens of the API, for the operators and for a person (admin/tokens.py, given as `words`):
+   {% raw %}{% import "_tokens.html" as keys with context %}{% endraw %}. `own`: whether the words are those of a person's page. #}
+{% from "_icons.html" import icon %}
+{# Each right with what it opens, as a list. #}
+{% macro opens(rights, own=false) %}<ul class="opens">{% for right in rights %}{% set w = words.OWN[right] if own else words.WORDS[right] %}{% set note = words.serves(right, own=own) %}
+  <li><strong>{{ _(w.label) }}</strong> <span>{{ _(w.what) }}{% if note %} <em>{{ _(note) }}</em>{% endif %}</span></li>{% endfor %}</ul>{% endmacro %}
+{# A right to tick. #}
+{% macro tick(right, own=false) %}{% set w = words.OWN[right] if own else words.WORDS[right] %}{% set note = words.serves(right, own=own) %}
+<label class="check{% if w.risk %} risky{% endif %}"><input type="checkbox" name="right.{{ right }}"{% if right in wanted.rights %} checked{% endif %}><span>{{ _(w.label) }}{% if w.risk %} <span class="pill wait">{{ _("sensitive") }}</span>{% endif %}<small>{{ _(w.what) }}{% if note %} <em>{{ _(note) }}</em>{% endif %}</small></span></label>{% endmacro %}
+{# How long it lives. `offered`: days, None for one without an end. #}
+{% macro lasts(offered) %}<div class="setting">
+  <label for="t-days">{{ _("Lifetime") }}</label>
+  <select id="t-days" name="days" aria-describedby="h-days">{% for n in offered %}<option value="{{ n if n is not none else 'never' }}"{% if n == wanted.days %} selected{% endif %}>{{ _n("{count} day", "{count} days", n) if n is not none else _("No end") }}</option>{% endfor %}</select>
+  <p class="hint" id="h-days">{{ _("What uses it stops that day. A short life limits the harm of a token that leaks.") }}</p>
+</div>{% endmacro %}
+{% macro name(wrong, said) %}<div class="setting wide">
+  <label for="t-name">{{ _("Name") }}</label>
+  <input id="t-name" name="name" maxlength="40" required autocomplete="off" value="{{ wanted.name }}" aria-describedby="{{ "e-name " if wrong == "name" }}h-name"{% if wrong == "name" %} aria-invalid="true" autofocus{% endif %}>
+  <p class="hint" id="h-name">{{ _("What it is for: you find it again by this name.") }}</p>
+  {% if wrong == "name" and said %}<p class="error small" role="alert" id="e-name">{{ said }}</p>{% endif %}
+</div>{% endmacro %}
+{# The token itself, the only time it is shown, and how to use it. #}
+{% macro given(made, secret, address, own=false) %}<section class="card give token" aria-labelledby="token-made">
+  <h2 id="token-made" tabindex="-1" autofocus>{{ _("The token {name} is ready", name=made.name) }}</h2>
+  <ol>
+    <li><p>{{ _("Copy it now, to where your script reads it. It is shown only this once: the bridge does not keep it.") }}</p>
+      <p class="given"><code class="secret">{{ secret }}</code> <button type="button" class="small" data-copy-text="{{ secret }}">{{ icon("copy", 16) }}{{ _("Copy") }}</button></p></li>
+    <li><p>{{ _("Send it with each call, in this header:") }}</p>
+      <p class="given"><code>Authorization: Bearer lbr_…</code></p></li>
+    <li><p>{{ _("Ask what it may do, to try it:") }}</p>
+      {% set call = 'curl -H "Authorization: Bearer $TOKEN" ' ~ address ~ "/token" %}
+      <p class="given"><code>{{ call }}</code> <button type="button" class="ghost small" data-copy-text="{{ call }}">{{ icon("copy", 16) }}{{ _("Copy") }}</button></p></li>
+  </ol>
+</section>
+<h2>{{ _("What it opens") }}</h2>
+{{ opens(made.rights, own) }}
+<p class="dim small">{% if made.expires is not none %}{{ (_("It ends on {day}.") | escape).format(day=words.on(made.expires) | date) }}{% else %}{{ _(words.ENDLESS) }}{% endif %}</p>{% endmacro %}
+{# How a token stands now: `why` is a word of admin/tokens.py. #}
+{% macro state(token, why) %}{% if why == "ended" %}<span class="pill bad">{{ _("ended") }}</span>{% elif why %}<span class="pill bad">{{ _(why) }}</span>{% elif words.soon(token) %}<span class="pill wait">{{ _("ends soon") }}</span>{% endif %}{% endmacro %}
+{# A line of a list: its name and its rights, its last use, its end, and the way to revoke it. `now`: `standing()`. #}
+{% macro row(token, now, action, own=false, who=true) %}{% set why, rights = now %}<tr>
+  <td class="lead"><span id="n-{{ token.id }}" dir="auto">{{ token.name }}</span> {{ state(token, why) }}
+    {% if not own %}<span class="under">{% if token.member %}{{ _("Account") }} {% if can("/admin/accounts/" ~ token.account) %}<a href="/admin/accounts/{{ token.account }}">{{ token.account }}</a>{% else %}{{ token.account }}{% endif %}{% else %}{{ _("Made by {name}", name=token.made_by) }}{% endif %}</span>{% endif %}
+    <details class="more"><summary>{{ _n("{count} right", "{count} rights", rights | length) }}</summary>{{ opens(rights, own) }}</details></td>
+  <td data-label="{{ _('Last used') }}">{% if token.used %}{{ words.on(token.used) | date }}{% if token.address %} <span class="under">{{ token.address }}</span>{% endif %}{% else %}{{ _("Never") }}{% endif %}</td>
+  <td data-label="{{ _('Ends') }}">{% if token.expires is not none %}{{ words.on(token.expires) | date }}{% else %}{{ _("Never") }}{% endif %}</td>
+  <td class="deed">{% if own or can(action, "POST") %}<form method="post" action="{{ action }}"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="id" value="{{ token.id }}"><button class="danger small" id="r-{{ token.id }}" aria-labelledby="r-{{ token.id }} n-{{ token.id }}" data-confirm="{{ _('Revoke the token {name}? What uses it stops at once.', name=token.name) }}">{{ _("Revoke") }}</button></form>{% endif %}</td>
+</tr>{% endmacro %}
