@@ -72,6 +72,11 @@ def _digest(code: str) -> str:
     return hashlib.sha256(typed_code(code).encode("utf-8", "surrogatepass")).hexdigest()
 
 
+def too_short(password: str) -> str | None:
+    """Why this cannot be a password, or None."""
+    return f"Pick a password of at least {MIN_LENGTH} characters." if len(password) < MIN_LENGTH else None
+
+
 class PeopleStore:
     def __init__(self, path: Path) -> None:
         self.path = path
@@ -163,6 +168,14 @@ class PeopleStore:
             else None,
         }
 
+    def stamp(self, user: User) -> str:
+        """What changes whenever the way in of an account does: a link to a new password serves as long as it stays."""
+        try:
+            entry = self._of(self._entries(self._read()), user) or {}
+        except PeopleSchemaError:
+            entry = {}
+        return str(entry.get("stamp", ""))
+
     def make_link(self, user: User) -> str:
         """The code of a new first-access link for an account (the one it had serves no more). A password or a tie
         it has stays until the link is used."""
@@ -214,8 +227,8 @@ class PeopleStore:
     ) -> str | None:
         """Sets the password, or ties the account to `sso` (issuer, subject, name), and uses the link up. The text of
         what is wrong, or None when it is done. The sessions the account had end."""
-        if password is not None and len(password) < MIN_LENGTH:
-            return f"Pick a password of at least {MIN_LENGTH} characters."
+        if password is not None and (short := too_short(password)) is not None:
+            return short
         hashed = hash_password(password) if password is not None else None
         with self._lock:
             data = self._read()
@@ -259,8 +272,8 @@ class PeopleStore:
 
     def set_password(self, user: User, password: str, keep: str | None) -> str | None:
         """A new password; the sessions of the account end, but for the one of the cookie `keep`."""
-        if len(password) < MIN_LENGTH:
-            return f"Pick a password of at least {MIN_LENGTH} characters."
+        if (short := too_short(password)) is not None:
+            return short
         hashed = hash_password(password)
         return None if self._restamp(user, keep, kdf="argon2id", hash=hashed) else "No such account."
 

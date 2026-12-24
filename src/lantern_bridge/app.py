@@ -52,6 +52,7 @@ from lantern_bridge.fleet import counter
 from lantern_bridge.game_requests import FILE as REQUESTS_FILE
 from lantern_bridge.hook_events import Item
 from lantern_bridge.logs import LogRing, install
+from lantern_bridge.mail import Mail
 from lantern_bridge.messages import FILE as MESSAGES_FILE
 from lantern_bridge.messages import open_messages
 from lantern_bridge.metrics import render
@@ -101,8 +102,11 @@ def make_app(
     compressor = Compressor(state_dir)  # shared: a job goes on through a settings reload
     guard = Guard()  # shared: a certificate trusted until the bridge stops stays so through a settings reload
     webhooks = Webhooks(state_dir, port=port)  # shared: what waits to be sent goes on through a settings reload
+    mail = Mail(state_dir)  # shared likewise
+    mail.translate = translator  # a message speaks the language of its person
+    shared = (store, people, ring, compressor, guard, webhooks, mail)
     return Reloadable(
-        lambda cfg, shell: _build(cfg, state_dir, path, (store, people, ring, compressor, guard, webhooks), shell),
+        lambda cfg, shell: _build(cfg, state_dir, path, shared, shell),
         config,
         path,
         run=run,
@@ -174,13 +178,13 @@ def _build(
     config: Config,
     state_dir: Path,
     config_path: Path,
-    shared: tuple[AdminStore, PeopleStore, LogRing, Compressor, Guard, Webhooks],
+    shared: tuple[AdminStore, PeopleStore, LogRing, Compressor, Guard, Webhooks, Mail],
     shell: Reloadable,
 ) -> FastAPI:
     """One Lantern server for `config`: what a reload makes again. What outlives it is `shared`: the operators'
-    and the accounts' sessions, the recent log, the compression jobs, the webhooks and what was seen of the shops'
-    certificates."""
-    store, people, ring, compressor, guard, webhooks = shared
+    and the accounts' sessions, the recent log, the compression jobs, the webhooks, the e-mail and what was seen of the
+    shops' certificates."""
+    store, people, ring, compressor, guard, webhooks, mail = shared
     library = BridgeLibrary(base="/api/lantern")
     runtime = Runtime(config, state_dir, library, config_path=config_path, certificates=guard)
     backups = open_app_backups(state_dir, config.app_backups)
@@ -215,6 +219,9 @@ def _build(
     app.state.webhooks = webhooks
     webhooks.attach(runtime)
     accounts.webhooks = webhooks
+    app.state.mail = mail
+    runtime.mail = accounts.mail = mail
+    mail.configure(config.mail, config.name, accounts)
     lantern = _Server(
         runtime,
         library,

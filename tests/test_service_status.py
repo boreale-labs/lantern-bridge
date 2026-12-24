@@ -48,7 +48,7 @@ def test_a_bridge_that_works_has_every_service_working_or_off(tmp_path: Path) ->
     app = _two(tmp_path)
     states = _states(app)
     assert set(states.values()) == {"ok", "off"}
-    assert {k for k, v in states.items() if v == "off"} == {"atlas", "homebrew", "backup", "mqtt", "alerts"}
+    assert {k for k, v in states.items() if v == "off"} == {"atlas", "homebrew", "backup", "mqtt", "alerts", "mail"}
     board = app.state.runtime.services.refresh()
     assert board.state == "ok" and [name for name, _ in board.grouped()] == list(status.GROUPS)
 
@@ -86,7 +86,7 @@ def test_a_service_that_is_off_is_not_down_and_what_is_behind_is_for_the_operato
     board = app.state.runtime.services.refresh()
     assert board.state == "ok"
     assert [s.key for s in board.off(False)] == ["requests", "atlas", "homebrew"]
-    assert {"mqtt", "backup", "alerts"} <= {s.key for s in board.off(True)}
+    assert {"mqtt", "backup", "alerts", "mail"} <= {s.key for s in board.off(True)}
 
 
 def test_the_links_of_the_bridge_are_checks_of_its_health_that_never_fail_it(tmp_path: Path) -> None:

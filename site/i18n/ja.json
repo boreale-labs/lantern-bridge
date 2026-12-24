@@ -120,6 +120,8 @@
   "more_stats_x": "システム、入っているゲーム、プレイ時間。数えるのは、プレイヤーが同意した本体だけです。",
   "more_alerts_t": "どこにいても通知",
   "more_alerts_x": "ソースが応答しなくなると、ブラウザー、ntfy、Webhook、Home Assistant に知らせます。",
+  "more_mail_t": "利用者へのメール",
+  "more_mail_x": "招待、忘れたパスワード、新しいサインインをメールで。Resend でも、自前のメールサーバーでも。",
   "more_signin_t": "使い慣れたサインイン",
   "more_signin_x": "Authelia、Authentik、そのほかの OpenID Connect プロバイダー。",
   "more_self_t": "ブリッジ自身のバックアップ",

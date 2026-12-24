@@ -136,6 +136,12 @@ class Export:
             if i.user == user.name
         ]
 
+    def _email(self, user: User) -> dict[str, Any] | None:
+        try:
+            return self.runtime.mail.document(user) if self.runtime.mail is not None else None
+        except sqlite3.Error:
+            return None
+
     def _tokens(self, user: User) -> list[dict[str, Any]]:
         """The tokens of the API it made, never what opens anything."""
         try:
@@ -327,6 +333,7 @@ class Export:
             "saves": saves,
             "app_backups": app_backups,
             "telemetry": self._telemetry(user),
+            **_known(email=self._email(user)),
         }
 
     def stream(self, user: User) -> Iterator[bytes]:

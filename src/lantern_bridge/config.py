@@ -354,6 +354,95 @@ class GameRequestsPlan:
         return {**self.extra, "enabled": self.enabled}
 
 
+#: How the e-mail leaves: Resend's API, or any server that speaks SMTP.
+MAIL_WAYS = ("resend", "smtp")
+#: How the connection to an SMTP server is protected: from its first byte, by STARTTLS, or not at all.
+MAIL_SECURITY = ("tls", "starttls", "none")
+#: An address as the bridge writes to it: ASCII, the domain of another alphabet in its `xn--` form.
+_MAILBOX = re.compile(
+    r"[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*"
+    r"@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z][A-Za-z0-9-]{0,61}[A-Za-z0-9]"
+)
+_HOST_NAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9._-]{0,251}[A-Za-z0-9])?|\[?[0-9A-Fa-f:]{2,45}\]?")
+
+
+def parse_mailbox(raw: str) -> str | None:
+    """An e-mail address, tidied; None for what is not one the bridge writes to."""
+    local, at, domain = raw.strip().rpartition("@")
+    try:
+        domain = domain.encode("idna").decode() if at and not domain.isascii() else domain
+    except UnicodeError:
+        return None
+    address = f"{local}@{domain.lower()}"
+    return address if len(address) <= 254 and len(local) <= 64 and _MAILBOX.fullmatch(address) else None
+
+
+@dataclass
+class MailPlan:
+    """E-mail (see the package `mail`). Off by default. The key of Resend and the password of an SMTP server are not
+    here: the pages take them, and they are kept sealed."""
+
+    enabled: bool = False
+    way: str = "resend"
+    sender: str = ""  # the address the messages come from
+    name: str = ""  # the name beside it; empty: the bridge's
+    reply_to: str = ""
+    # Where people reach the bridge, for the links of the messages: never taken from a request, whose sender could
+    # then make a link lead elsewhere.
+    site: str = ""
+    host: str = ""
+    port: int = 587
+    security: str = "starttls"
+    user: str = ""
+    # Everything this version does not know, kept to be written back.
+    extra: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def table(self) -> dict[str, Any]:
+        return {
+            **self.extra,
+            **{k: getattr(self, k) for k in ("enabled", "way", "sender", "name", "reply_to", "site")},
+            **{k: getattr(self, k) for k in ("host", "port", "security", "user")},
+        }
+
+
+def parse_mail(raw: object) -> MailPlan:
+    if raw is None:
+        return MailPlan()
+    if not isinstance(raw, dict):
+        raise ConfigError("`mail` must be a table")
+    plan = MailPlan()
+    for key in ("enabled", "way", "sender", "name", "reply_to", "site", "host", "port", "security", "user"):
+        value = raw.get(key, getattr(plan, key))
+        if type(value) is not type(getattr(plan, key)):
+            raise ConfigError(f"`mail.{key}` is not of the right kind")
+        setattr(plan, key, value.strip() if isinstance(value, str) else value)
+    plan.extra = {k: v for k, v in raw.items() if not hasattr(plan, k)}
+    if plan.way not in MAIL_WAYS:
+        raise ConfigError('`mail.way` must be "resend" or "smtp"')
+    if plan.security not in MAIL_SECURITY:
+        raise ConfigError('`mail.security` must be "tls", "starttls" or "none"')
+    if not 1 <= plan.port <= 65535:
+        raise ConfigError("`mail.port` must be a port number (1 to 65535)")
+    if len(plan.name) > 64 or not (plan.name.isprintable() or not plan.name):
+        raise ConfigError("`mail.name` must be a line of 64 characters at most")
+    if len(plan.user) > 254 or not (plan.user.isprintable() or not plan.user):
+        raise ConfigError("`mail.user` must be a line of 254 characters at most")
+    for key in ("sender", "reply_to"):
+        if said := getattr(plan, key):
+            if (address := parse_mailbox(said)) is None:
+                raise ConfigError(f"`mail.{key}` must be an e-mail address")
+            setattr(plan, key, address)
+    if plan.site:
+        plan.site = _https_url(plan.site, "mail.site", path_ok=False)
+    if plan.host and not _HOST_NAME.fullmatch(plan.host):
+        raise ConfigError("`mail.host` must be the name or the address of a server")
+    if plan.user and plan.security == "none":
+        raise ConfigError('`mail.security` cannot be "none" with a user: the password would travel in clear')
+    if plan.enabled and not (plan.sender and plan.site and (plan.way == "resend" or plan.host)):
+        raise ConfigError("`mail` needs `sender`, `site` and, for SMTP, `host`")
+    return plan
+
+
 #: What a console may say of itself (Lantern spec § 5.10); the bridge asks for all of it unless told otherwise.
 TELEMETRY_SECTIONS = ("system", "apps", "homebrew", "play")
 #: How long a console's history may be kept, in days; 0 keeps it without an end.
@@ -659,6 +748,8 @@ class Config:
     # What people may ask for.
     requests: GameRequestsPlan = field(default_factory=GameRequestsPlan)
     telemetry: TelemetryPlan = field(default_factory=TelemetryPlan)
+    # E-mail: off by default.
+    mail: MailPlan = field(default_factory=MailPlan)
     # Sign-in through a trusted proxy or an OpenID Connect provider; None: the operators' passwords only.
     sign_in: SignIn | None = None
     # Megabytes free on the volume of the state below which the health says to look (it fails below 20).
@@ -730,6 +821,8 @@ class Config:
         data["app_backups"] = self.app_backups.table()
         data["requests"] = self.requests.table()
         data["telemetry"] = self.telemetry.table()
+        if self.mail != MailPlan():
+            data["mail"] = self.mail.table()
         if self.sign_in is not None:
             data["sign_in"] = deepcopy(self.sign_in.table)
         if self.webhook is not None:
@@ -1056,6 +1149,7 @@ def _parse(data: dict[str, Any]) -> Config:
         "app_backups",
         "requests",
         "telemetry",
+        "mail",
         "sign_in",
         "webhook",
         "notify",
@@ -1133,6 +1227,7 @@ def _parse(data: dict[str, Any]) -> Config:
     app_backups = parse_app_backups(data.get("app_backups"))
     requests = parse_requests(data.get("requests"))
     telemetry = parse_telemetry(data.get("telemetry"))
+    mail = parse_mail(data.get("mail"))
     sign_in = parse_sign_in(data.get("sign_in"), trusted_proxies)
     webhook = parse_webhook(data.get("webhook"))
     notify = parse_webhook(data.get("notify"), "notify")
@@ -1243,6 +1338,7 @@ def _parse(data: dict[str, Any]) -> Config:
         app_backups=app_backups,
         requests=requests,
         telemetry=telemetry,
+        mail=mail,
         sign_in=sign_in,
         update_check=update_check,
         announce=announce,

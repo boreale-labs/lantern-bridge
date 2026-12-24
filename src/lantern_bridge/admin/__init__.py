@@ -121,6 +121,7 @@ from lantern_bridge.config import (
     check,
     kind_of,
     load,
+    parse_mailbox,
     parse_telemetry,
     parse_text,
     save,
@@ -133,6 +134,10 @@ from lantern_bridge.history import MAX_EVENTS, Event
 from lantern_bridge.identify import build as build_identity
 from lantern_bridge.identify import console_of
 from lantern_bridge.logs import LEVELS, LogRing
+from lantern_bridge.mail import FAILS as MAIL_FAILS
+from lantern_bridge.mail import domain as mail_domain
+from lantern_bridge.mail import texts as mail_texts
+from lantern_bridge.mail import ways as mail_ways
 from lantern_bridge.message_templates import PLACE
 from lantern_bridge.messages import BridgeMessages, Conversation, Desk, refusal
 from lantern_bridge.outbox import Item, OutboxError
@@ -241,6 +246,9 @@ _DONE = {
     "account_added": "Account added.",
     "account_changed": "Account changed.",
     "account_deleted": "Account deleted.",
+    "mailed": "The message is on its way.",
+    "mail_tested": "The service took the test message: look at where it arrives.",
+    "mail_forgotten": "The e-mails are off, and the key is forgotten.",
     "invitation_revoked": "Invitation revoked: its code no longer works.",
     "device_changed": "Device changed.",
     "done": "Done.",
@@ -455,6 +463,7 @@ class Admin:
                 log.warning("single sign-on: the variable the settings name for the client's key is not set")
             self.oidc = signin.OidcSignIn(oidc, client_key)
         self.attempts = Limiter(5, 300.0)  # wrong passwords, per address
+        self.mails = Limiter(10, 3600.0)  # messages an operator sends to one person, and test ones
         self.codes = Limiter(10, 600.0)  # pairing codes that name no device, per address (spec § 5.2)
         self.starts = Limiter(
             20, 300.0
@@ -3114,6 +3123,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             extra = {"levels": settings.LEVELS, "ranked": ranked_accounts(), "activity_days": rankings.ACTIVITY_DAYS}
         elif key == "atlas":
             extra = {"atlas_info": admin.runtime.atlas, "images_info": admin.runtime.atlas_images}
+        elif key == "mail":
+            extra = mailing(request, file)
         elif key == "integrations":
             variable = file.mqtt.password_env if file.mqtt is not None else None
             extra = {
@@ -3139,6 +3150,27 @@ def mount(app: FastAPI, admin: Admin) -> None:
             **extra,
             **more,
         )
+
+    def mailing(request: Request, file: Config) -> dict[str, Any]:
+        """What the page of the e-mail shows around its form: whether a key is kept, and what became of the messages."""
+        mail, page = admin.runtime.mail, file.about.account_url or ""
+        guess = page.removesuffix("/account") if page.endswith("/account") else ""
+        here = admin.address(request) if admin.secure(request) else ""
+        shown: dict[str, Any] = {"site": file.mail.site or guess or here}
+        if mail is None:
+            return shown
+        try:
+            letters = mail.store.recent(20)
+            shown |= {"kept": mail.has_secret(file.mail), "letters": letters, "counts": mail.store.counts()}
+        except sqlite3.Error:
+            shown["unusable"] = True
+        return shown | {
+            "mailing": mail.on,
+            "unusable": not mail.store.usable or shown.get("unusable", False),
+            "trouble": mail_ways.WHY.get(mail.trouble, ""),
+            "why": mail_ways.WHY,
+            "kind_label": mail_texts.label,
+        }
 
     def kept_histories() -> list[int]:
         """The size of each history of a console the bridge keeps."""
@@ -3415,6 +3447,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 settings.EDITS[key](config, f)
                 if key == "about":
                     logo(config, f)
+                if key == "mail":
+                    mail_secret(config, f)
                 if config.admin_lan_only and not was and not admin.reachable(request):
                     raise settings.Refused(
                         "admin_lan_only", "You are not on the local network: this would close these pages to you."
@@ -3438,8 +3472,75 @@ def mount(app: FastAPI, admin: Admin) -> None:
         except ConfigError as error:
             raise settings.Refused("icon", str(error)) from error
 
+    def mail_secret(config: Config, f: dict[str, str]) -> None:
+        """Keeps the key or the password that was typed, sealed and never in the settings; without one, the one that is
+        kept serves on. The last thing read, as the logo."""
+        plan, mail = config.mail, admin.runtime.mail
+        name = "mail_key" if plan.way == "resend" else "mail_password"
+        typed = f.pop(name, "").strip()
+        f.pop("mail_key", None), f.pop("mail_password", None)  # a form that is refused never gives one back
+        if mail is None or not (plan.way == "resend" or plan.user):
+            return
+        if len(typed) > 512 or not ((typed.isascii() and typed.isprintable()) or plan.way == "smtp"):
+            raise settings.Refused(name, "This is not a key.")
+        try:
+            if typed:
+                mail.keep_secret(plan, typed)
+            elif plan.enabled and not mail.has_secret(plan):
+                raise settings.Refused(name, "Write it here: the bridge has none for this service yet.")
+        except MAIL_FAILS as error:
+            log.error("the key of the e-mail could not be kept: %s", type(error).__name__)
+            raise settings.Refused(name, "The bridge could not keep it: its logs say why.") from error
+
     for key in settings.PAGES:
         settings_routes(key)
+
+    @router.post("/config/mail/test")
+    async def config_mail_test(request: Request) -> Response:
+        """Sends the test message to the address typed, and says what the service answered."""
+        session, fields, refused = await authed(request)
+        if refused is not None:
+            return refused
+        t, mail = admin.tr(request), admin.runtime.mail
+        if mail is None or not mail.on:
+            return redirect("/config/mail", request)
+        to = parse_mailbox(fields.get("to", ""))
+        if to is None:
+            return topic_page(request, session, "mail", 400, error=t(settings.MAILBOX))
+        if wait := admin.mails.hit("test"):
+            error = t("Too many tries: wait {wait} s.", wait=f"{wait:.0f}")
+            return topic_page(request, session, "mail", 429, error=error)
+        answer = await asyncio.to_thread(mail.test, to, admin.lang(request))
+        if answer.what != mail_ways.SENT:
+            return topic_page(request, session, "mail", 502, error=t(mail_ways.WHY[answer.why]))
+        return redirect("/config/mail?m=mail_tested", request)
+
+    @router.post("/config/mail/domain")
+    async def config_mail_domain(request: Request) -> Response:
+        """Reads what the DNS says of the sender's domain."""
+        session, _, refused = await authed(request)
+        if refused is not None:
+            return refused
+        plan = admin.config.mail
+        if not plan.sender:
+            return redirect("/config/mail", request)
+        domain = plan.sender.rpartition("@")[2]
+        records = await asyncio.to_thread(mail_domain.check, domain, plan.way)
+        return topic_page(request, session, "mail", records=records, domain=domain)
+
+    @router.post("/config/mail/forget")
+    async def config_mail_forget(request: Request) -> Response:
+        """Turns the e-mails off and forgets what opens the service."""
+
+        def edit(config: Config, _: dict[str, str]) -> None:
+            config.mail.enabled = False
+            if admin.runtime.mail is not None:
+                try:
+                    admin.runtime.mail.keep_secret(config.mail, None)
+                except MAIL_FAILS as error:
+                    raise ConfigError("The bridge could not keep it: its logs say why.") from error
+
+        return await change(request, edit, "mail_forgotten", "mail")
 
     @router.post("/config/notifications/test")
     async def config_notify_test(request: Request) -> Response:
@@ -4010,6 +4111,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "choices": presets.grantable(session.role),
                 "access": admin.space.people.access(user) if admin.space is not None else None,
                 "link": link,
+                "mails": admin.runtime.mail is not None and admin.runtime.mail.on,
+                "mailbox": admin.runtime.mail is not None and admin.runtime.mail.mailbox(user) is not None,
                 "aero": aero,
                 "login": next((shown_login(x) for x in aero.logins if x.account == name), None) if aero else None,
             }
@@ -4144,12 +4247,37 @@ def mount(app: FastAPI, admin: Admin) -> None:
             )
         if fields.get("do") == "remove":
             space.people.remove(account)
+            if admin.runtime.mail is not None:  # nobody could change it any more
+                with contextlib.suppress(*MAIL_FAILS):
+                    admin.runtime.mail.remove(user)
             log.info("the way in of account %s to its pages was removed", _log_safe(account))
             admin.runtime.history.event("account_changed", account, "own pages: no access", actor=session.name)
             return redirect(f"/accounts/{account}/access?m=account_changed", request)
+        from lantern_bridge.account.store import LINK_DAYS  # here: that module reads this package
+
+        mail, to = admin.runtime.mail, None
+        if fields.get("do") == "mail":
+            if mail is None or not mail.on:
+                return account_view(request, session, account, status=409, error=t("The e-mails are off."))
+            to = parse_mailbox(fields.get("to", ""))
+            if to is None:
+                return account_view(request, session, account, status=400, error=t(settings.MAILBOX))
+            if wait := admin.mails.hit(account):
+                error = t("Too many tries: wait {wait} s.", wait=f"{wait:.0f}")
+                return account_view(request, session, account, status=429, error=error)
         code = space.people.make_link(user)
         log.info("a first-access link was made for account %s", _log_safe(account))
         admin.runtime.history.event("account_changed", account, "own pages: first-access link", actor=session.name)
+        if mail is not None and to is not None:
+            lang = fields.get("lang", "")
+            try:
+                sent = mail.send_first(user, to, lang if lang in LANGUAGES else "en", typed_code(code), LINK_DAYS)
+            except MAIL_FAILS:
+                sent = False
+            if not sent:
+                error = t("The message could not be written: the logs say why.")
+                return account_view(request, session, account, status=503, error=error)
+            return redirect(f"/accounts/{account}/access?m=mailed", request)
         base = admin.address(request)
         if not base.startswith("https://"):  # a password is typed there
             base = ""
@@ -5803,18 +5931,30 @@ def mount(app: FastAPI, admin: Admin) -> None:
         accounts = admin.lantern.accounts
         found = next((i for i in accounts.invitations() if i.id == invitation_id), None) if accounts else None
         came = [d for d in accounts.devices() if d.invitation == invitation_id] if accounts else []
+        done = _DONE.get(request.query_params.get("m", ""))
+        return invitation_view(request, session, invitation_id, found, came, message=done)
+
+    def invitation_view(
+        request: Request,
+        session: Session | None,
+        invitation_id: str,
+        found: Invitation | None,
+        came: Sequence[Device],
+        *,
+        message: str | None = None,
+        error: str | None = None,
+        status: int = 200,
+    ) -> Response:
+        t = admin.tr(request)
         fragment = bool(request.query_params.get("fragment"))
         base, link = admin.address(request), ""
         if found is not None and base:
-            asked = {"invitation": found.code}
-            if (spki := tls.server_spki(admin.config)) is not None:
-                asked["spki"] = spki
-            link = f"{base}/pair?{urlencode(asked)}"
+            link = f"{base}/pair?{asked_of(found)}"
         return admin.page(
             request,
             "_invitation.html" if fragment else "invitation.html",
             session,
-            status=200 if fragment or found is not None or came else 404,
+            status=status if fragment or found is not None or came else 404,
             active="invitations",
             id=invitation_id,
             invitation=found,
@@ -5823,7 +5963,50 @@ def mount(app: FastAPI, admin: Admin) -> None:
             address=base,
             link=link,
             code=qr.draw(link) if link and not fragment else None,
+            mails=admin.runtime.mail is not None and admin.runtime.mail.on,
+            message=t(message) if message else None,
+            error=error,
         )
+
+    def asked_of(invitation: Invitation) -> str:
+        """What the link of an invitation asks `/pair` for."""
+        asked = {"invitation": invitation.code}
+        if (spki := tls.server_spki(admin.config)) is not None:
+            asked["spki"] = spki
+        return urlencode(asked)
+
+    @router.post("/invitations/{invitation_id}/mail")
+    async def invitation_mail(invitation_id: str, request: Request) -> Response:
+        """Sends an invitation to the address typed, which is kept no longer than it takes."""
+        session, fields, refused = await authed(request)
+        if refused is not None:
+            return refused
+        accounts, mail, t = admin.lantern.accounts, admin.runtime.mail, admin.tr(request)
+        found = next((i for i in accounts.invitations() if i.id == invitation_id), None) if accounts else None
+        if found is None or mail is None or not mail.on:
+            return redirect(f"/invitations/{invitation_id}", request)
+        to, lang = parse_mailbox(fields.get("to", "")), fields.get("lang", "")
+        if to is None:
+            return invitation_view(request, session, invitation_id, found, (), error=t(settings.MAILBOX), status=400)
+        if wait := admin.mails.hit(found.user):
+            error = t("Too many tries: wait {wait} s.", wait=f"{wait:.0f}")
+            return invitation_view(request, session, invitation_id, found, (), error=error, status=429)
+        until = parse_time(found.expires)
+        try:
+            sent = mail.send_invitation(
+                to,
+                lang if lang in LANGUAGES else "en",
+                code=asked_of(found),
+                shown=found.code,
+                until=until.timestamp() if until is not None else time.time(),
+                server=admin.config.mail.site,
+            )
+        except MAIL_FAILS:
+            sent = False
+        if not sent:
+            error = t("The message could not be written: the logs say why.")
+            return invitation_view(request, session, invitation_id, found, (), error=error, status=503)
+        return redirect(f"/invitations/{invitation_id}?m=mailed", request)
 
     @router.post("/invitations/{invitation_id}/revoke")
     async def invitation_revoke(invitation_id: str, request: Request) -> Response:
