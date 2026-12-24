@@ -224,11 +224,11 @@ class Runtime:
         self.diary = Diary(
             state_dir / "diary.sqlite3", config.account_pages.activity_days if config.account_pages.enabled else 0
         )
-        self.backups = (
-            Scheduled(config.backup, state_dir, config_path or state_dir / "config.toml", self.history.event)
-            if config.backup.enabled
-            else None
+        #: Makes the backups, those the API asks for included; `backups` is the same one, when there is a schedule.
+        self.archiver = Scheduled(
+            config.backup, state_dir, config_path or state_dir / "config.toml", self.history.event
         )
+        self.backups = self.archiver if config.backup.enabled else None
         if self.index_aside is not None:
             log.error("the index was damaged: set aside as %s, rebuilding it", self.index_aside.name)
             self.history.event("index_rebuilt", detail=f"set aside as {self.index_aside.name}")
