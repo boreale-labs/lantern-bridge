@@ -31,7 +31,7 @@ from test_admin import _csrf
 from test_composer import _png
 from test_mail import _smtp
 from test_mail_pages import Box, _leave, _on
-from test_messages import _events
+from test_messages import _events, _until
 from test_notices import LATER, _person
 from test_outbox import _at, _pass, _typed
 from test_sendings import _go_on, _later, _says, _words
@@ -114,6 +114,8 @@ def test_nobody_is_told_twice_and_the_summary_still_counts_it(tmp_path: Path) ->
     app.state.notices.store.set_digest(_person(app, "sam"), Digest("day", 0), time.time())
     _write(boss)
     _write(boss, title="Without", mail="")
+    people = [_person(app, name) for name in ("lea", "sam")]  # both messages are told of beside the request
+    _until(lambda: all(sum(x.count for x in app.state.notices.store.lines(who)) == 2 for who in people))
     app.state.notices.turn(LATER)
     got = _leave(app, box)
     told = sorted((m.to.split("@")[0], m.subject) for m in got)

@@ -15,13 +15,17 @@ import pytest
 from lantern.models import RatingCap
 from lantern.server.accounts import utc
 from lantern.server.messages import StoredMessage
+from lantern.server.sqlite_requests import SqliteRequests
 from lantern.server.title_requests import StoredRequest
 
 from lantern_bridge import people
 from lantern_bridge.admin import presets
 from lantern_bridge.api import BASE
+from lantern_bridge.api.people_answers import MOST_ANSWERED
 from lantern_bridge.api.rights import MEMBER_RIGHTS, RIGHTS
 from lantern_bridge.config import ApiPlan, GameRequestsPlan, Messages
+from lantern_bridge.notice_events import reader_of
+from lantern_bridge.notices import APP
 from test_account_pages import WORD, _bridge, _pair, _signed
 from test_api_reading import LONE, MOSS, TIDE, _bearer, _client, _rate, _shelf
 from test_api_settings import WRITES as OF_THE_SETTINGS
@@ -400,6 +404,22 @@ def test_requests_are_answered_together_and_once(tmp_path: Path) -> None:
     assert _do(app, "GET", "/requests?status=open")["total"] == 1
     for wrong in ({**body, "answer": "done"}, {**body, "reason": "é" * 300}):
         _do(app, "POST", "/requests/answers", wrong, status=400)
+
+
+def test_a_thousand_requests_are_answered_in_one_call(tmp_path: Path) -> None:
+    app = _open(tmp_path)
+    store, notices = app.state.runtime.asks, app.state.notices
+    lea = reader_of(app.state.accounts.user("lea"))
+    notices.set(lea, "request_answered", APP, True)
+    ids = [f"r_{n:012d}" for n in range(MOST_ANSWERED)]
+    for n, ident in enumerate(ids):
+        SqliteRequests.add(store, _asked(ident, "lea" if n % 2 else "zoe", f"01{n:09X}0000A"))
+    body = {"requests": ids, "answer": "declined", "reason": "Not this year"}
+    _do(app, "POST", "/requests/answers", {**body, "requests": [*ids, "r_more"]}, status=400)
+    assert set(_results(_do(app, "POST", "/requests/answers", body)).values()) == {"answered"}
+    assert {r.status for r in store.requests()} == {"declined"}
+    assert [(x.subject, x.count) for x in notices.store.lines(lea)] == [("request_answered", len(ids) // 2)]
+    assert sorted(_journal(app, "request_answered")) == [("lea", "declined", True), ("zoe", "declined", True)]
 
 
 # -- the messages --------------------------------------------------------------------------------------

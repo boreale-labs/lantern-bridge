@@ -33,7 +33,7 @@ import re
 import sqlite3
 import threading
 import time
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -440,10 +440,13 @@ class NoticeStore:
 
     @contextlib.contextmanager
     def _write(self) -> Iterator[sqlite3.Connection]:
-        """Everything it does, or nothing."""
+        """Everything it does, or nothing. Inside another one of this thread, it is a part of it."""
         with self._lock:
             if self._db is None:
                 raise sqlite3.OperationalError("the file is not usable")
+            if self._db.in_transaction:
+                yield self._db
+                return
             self._db.execute("BEGIN IMMEDIATE")
             try:
                 yield self._db
@@ -451,6 +454,12 @@ class NoticeStore:
                 self._db.execute("ROLLBACK")
                 raise
             self._db.execute("COMMIT")
+
+    @contextlib.contextmanager
+    def together(self) -> Iterator[None]:
+        """What is written meanwhile is one write to the disk, all of it or nothing."""
+        with self._write():
+            yield
 
     def _read(self, sql: str, values: tuple[object, ...] = ()) -> list[tuple[object, ...]]:
         with self._lock:
@@ -796,12 +805,34 @@ class Notices:
         except sqlite3.Error as error:
             log.error("a notice could not be written down: %s", type(error).__name__)
 
+    def tell_each(self, subject: str, things: Iterable[tuple[Reader, Mapping[str, str], str]]) -> None:
+        """Many things happened at once, each for one person: who it is for, the facts and the key, as `tell()` takes
+        them. One write to the disk, whatever their number."""
+        try:
+            # who may know is asked before the write: the accounts have a lock of their own
+            things = list(things)
+            wants = {who: self._wants(who, subject) for who in {who for who, *_ in things}}
+            kept = [t for t in things if wants[t[0]]]
+            with self.store.together():
+                for who, facts, key in kept:
+                    self._write_down(who, subject, facts, key, 1)
+        except sqlite3.Error as error:
+            log.error("notices could not be written down: %s", type(error).__name__)
+
     def _note(self, who: Reader, key: str, facts: Mapping[str, str], event: str, count: int) -> None:
-        found = subject(who.kind, key)
-        if found is None or not any(s == key for s, _ in self.store.choices(who)) or not self.may(who, key):
-            return
-        now = time.time()
-        due = now + (self.gather_urgent if found.urgent else self.gather)
+        if self._wants(who, key):
+            self._write_down(who, key, facts, event, count)
+
+    def _wants(self, who: Reader, key: str) -> bool:
+        return (
+            subject(who.kind, key) is not None
+            and any(s == key for s, _ in self.store.choices(who))
+            and self.may(who, key)
+        )
+
+    def _write_down(self, who: Reader, key: str, facts: Mapping[str, str], event: str, count: int) -> None:
+        found, now = subject(who.kind, key), time.time()
+        due = now + (self.gather_urgent if found is not None and found.urgent else self.gather)
         if self.store.add(who, key, facts, event, count=count, when=(now, due)):
             self._wake.set()
 

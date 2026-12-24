@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from lantern.server.sqlite_requests import SqliteRequests
 from lantern.server.title_requests import StoredRequest
 from lantern.uid import new_uid
 
@@ -19,6 +20,7 @@ from lantern_bridge.app import make_app
 from lantern_bridge.atlas import Entry
 from lantern_bridge.config import Config, GameRequestsPlan, parse_requests
 from lantern_bridge.game_requests import FILE, GameRequests, gather, open_requests
+from lantern_bridge.notices import ACCOUNT, APP, Reader
 from lantern_bridge.upstream import Ledger
 from test_account_pages import _bridge, _console, _pair, _post, _signed
 from test_admin import _admin, _client
@@ -80,6 +82,49 @@ def test_several_games_in_a_row_are_told_of_once(tmp_path: Path) -> None:
     store.add(_ask("r4", "lea", "0100ABCD00070000", "2026-12-20T11:00:00Z"))
     assert told == ["lea", "zoe", "lea"] and len(drawn) == 4
     store.close()
+
+
+def test_answers_draw_the_pages_again_once_and_only_when_there_are_some(tmp_path: Path) -> None:
+    store = GameRequests(tmp_path / FILE, lambda _: None)
+    for n in range(3):
+        store.add(_ask(f"r{n}", f"person-{n}"))
+    drawn: list[int] = []
+    store.changed = lambda: drawn.append(1)
+    assert [r.id for r in store.decide(["r0", "r2", "r9"], "done")[0]] == ["r0", "r2"] and drawn == [1]
+    assert [r.id for r in store.decide(["r0", "r2"], "declined")[1]] == ["r0", "r2"] and drawn == [1]
+    store.close()
+
+
+def test_a_game_that_arrives_tells_everybody_who_asked_for_it(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    runtime, notices, webhooks = app.state.runtime, app.state.notices, app.state.webhooks
+    runtime.cycle(batch=50)
+    webhooks.keep(True)  # every event is noted, whether a destination chose it or not
+    people = [Reader(ACCOUNT, name, app.state.accounts.user(name).created) for name in ("lea", "zoe")]
+    for who in people:
+        app.state.accounts.update_user(who.name, scopes=("library", "requests"))
+        notices.set(who, "request_answered", APP, True)
+        runtime.asks.add(_ask(f"{who.name}-1", who.name))
+        runtime.asks.add(_ask(f"{who.name}-2", who.name, OTHER))
+    runtime.asks.set_status("zoe-1", "declined")  # has its answer already, and hears nothing more
+    drawn: list[int] = []
+    runtime.asks.changed = lambda: drawn.append(1)
+    (tmp_path / "games" / f"Harbor Days [{GAME}][v0].nsp").write_bytes(b"harbor" * 50)
+    (tmp_path / "games" / f"Orchard Knights [{OTHER}][v0].nsp").write_bytes(b"orchard" * 50)
+    runtime.cycle(batch=50)
+    runtime.cycle(batch=50)
+    assert {r.id: r.status for r in runtime.asks.requests()} == {
+        "lea-1": "done",
+        "lea-2": "done",
+        "zoe-1": "declined",
+        "zoe-2": "done",
+    }
+    said = [[(x.subject, x.count) for x in notices.store.lines(who)] for who in people]
+    assert said == [[("request_answered", 2)], [("request_answered", 1)]]
+    (group,) = [g for g in webhooks._gathered.take(everything=True) if g.kind == "request.answered"]
+    assert group.count == 3 and sorted(i["account"] for i in group.items) == ["lea", "lea", "zoe"]
+    assert {i["answer"] for i in group.items} == {"added"}
+    assert drawn, "the pages show it"
 
 
 def test_the_requests_of_an_older_bridge_move_from_its_ledger_once(tmp_path: Path) -> None:
@@ -252,6 +297,15 @@ def test_an_answer_is_final_and_a_second_press_says_so(tmp_path: Path) -> None:
     assert _answer(client, "nothing,", "done").headers["location"] == "/admin/requests?m=request_gone#content"
     assert [r.status for r in store.requests()] == ["done"]
     assert _answer(client, "r1", "maybe").status_code == 404 and _answer(client, "r1", user="nobody").status_code == 404
+
+
+def test_a_game_a_thousand_people_ask_for_is_answered_from_the_page(tmp_path: Path) -> None:
+    client, store = _people(tmp_path, "lea")
+    for n in range(1000):  # added below the bridge's own store, which looks at the others at each one
+        SqliteRequests.add(store, _ask(f"r_{n:012d}", "lea", f"01{n:09X}0000A"))
+    ids = ",".join(r.id for r in store.requests())
+    assert "m=request_declined" in _answer(client, ids, "declined").headers["location"]
+    assert {r.status for r in store.requests()} == {"declined"}
 
 
 def test_a_word_that_is_too_long_comes_back_as_it_was_typed(tmp_path: Path) -> None:
