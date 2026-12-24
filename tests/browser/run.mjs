@@ -1182,7 +1182,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
       return image?.naturalWidth ? [image.naturalWidth, image.naturalHeight] : null;
     });
     assert.deepEqual(await drawn.jsonValue(), [1280, 640]);
-    assert.ok((await page.locator("main").innerText()).includes(words));
+    await page.waitForFunction((said) => document.querySelector("main").innerText.includes(said), words); // likewise
     assert.ok(await noSideScroll(page), "the page scrolls sideways once it is sent");
     assert.deepEqual(refused, []);
   });
