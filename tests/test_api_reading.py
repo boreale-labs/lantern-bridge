@@ -18,10 +18,9 @@ from lantern.models import Rating, RatingCap
 
 from lantern_bridge import health
 from lantern_bridge.admin import presets, words
-from lantern_bridge.api import reading
+from lantern_bridge.api import BASE, reading
 from lantern_bridge.api.reading import AT_LEAST, TOLD
 from lantern_bridge.api.rights import MEMBER_RIGHTS, RIGHTS
-from lantern_bridge.api.routes import BASE
 from lantern_bridge.compress import Job
 from lantern_bridge.config import ApiPlan, FolderSource
 from lantern_bridge.fleet import Census, Counts
