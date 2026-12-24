@@ -5,16 +5,18 @@
 {% if session.source != "local" %}
 <div class="card"><p>{{ _("Your password is managed by your single sign-on.") }}</p></div>
 {% else %}
-<form method="post" action="/admin/me" class="card">
+<form method="post" action="/admin/me" class="card" id="change-password">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   <h2>{{ _("Change my password") }}</h2>
+  <input class="unseen" id="username" name="username" type="text" autocomplete="username" value="{{ session.name }}" readonly tabindex="-1" aria-hidden="true">
   <div class="form-grid">
-    <label>{{ _("Current password") }} <input name="current" type="password" autocomplete="current-password" required></label>
-    <label>{{ _("New password") }} <input name="password" type="password" minlength="10" autocomplete="new-password" required></label>
-    <label>{{ _("New password again") }} <input name="again" type="password" minlength="10" autocomplete="new-password" required></label>
+    <label>{{ _("Current password") }} <input id="current-password" name="current" type="password" autocomplete="current-password" required></label>
+    <label>{{ _("New password") }} <input id="new-password" name="password" type="password" minlength="10" passwordrules="minlength: 10; allowed: ascii-printable;" autocomplete="new-password" required></label>
+    <label>{{ _("New password again") }} <input id="confirm-password" name="again" type="password" minlength="10" passwordrules="minlength: 10; allowed: ascii-printable;" autocomplete="new-password" required></label>
   </div>
   <p class="dim small">{{ _("Your other sessions end when the password changes.") }}</p>
   <button>{{ _("Save") }}</button>
 </form>
+{% include "_second.html" %}
 {% endif %}
 {% endblock %}

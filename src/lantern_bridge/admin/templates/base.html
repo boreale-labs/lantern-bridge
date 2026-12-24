@@ -90,6 +90,7 @@
   <p role="status"><strong>{{ row.words }}</strong> <span>{{ _("It leaves in a few seconds for: {name}", name=row.to) }}</span></p>
   <form method="post" action="/admin/messages/outbox/stop"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="id" value="{{ row.item.id }}"><button class="ghost">{{ _("Cancel the sending") }}<span class="left" data-left aria-hidden="true"></span></button></form>
 </div>{% endfor %}
+{% if session %}{% include "_told.html" %}{% endif %}
 {% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% endblock %}

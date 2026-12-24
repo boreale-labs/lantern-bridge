@@ -52,14 +52,18 @@ def build_parser() -> argparse.ArgumentParser:
     )
     inspect.add_argument("file", type=Path, help="the package (the first part of a cut one)")
     inspect.add_argument("--json", action="store_true", help="print the facts as JSON")
-    operator = commands.add_parser("operator", help="list the operators of the pages, or give one a new password")
+    operator = commands.add_parser("operator", help="list the operators of the pages, or get one back in")
     actions = operator.add_subparsers(dest="action", required=True)
     listing = actions.add_parser("list", help="the operators and their roles")
     reset = actions.add_parser(
         "reset", help="set an operator's password, typed twice (or one line on the standard input; the bridge may run)"
     )
     reset.add_argument("name", help="the operator's name")
-    for command in (status, rehash, invite, backup, restore, listing, reset):
+    second = actions.add_parser(
+        "reset-two-factor", help="turn an operator's two-factor sign-in off: their phone and their codes are lost"
+    )
+    second.add_argument("name", help="the operator's name")
+    for command in (status, rehash, invite, backup, restore, listing, reset, second):
         command.add_argument("--config", type=Path, default=_DEFAULT_CONFIG, help=_CONFIG_HELP)
     from lantern_bridge import cli_accounts, cli_tokens
 
@@ -203,11 +207,15 @@ def _operator(args: argparse.Namespace) -> int:
         store = AdminStore(file)
         if args.action == "list":
             for found in store.operators():
-                print(f"{found.name}\t{found.role}")
+                print(f"{found.name}\t{found.role}" + ("\ttwo-factor" if store.second(found.name).on else ""))
             return 0
         if args.name not in {found.name for found in store.operators()}:
             print("lantern-bridge: no such operator", file=sys.stderr)
             return 1
+        if args.action == "reset-two-factor":
+            from lantern_bridge import cli_accounts
+
+            return cli_accounts.reset_second(store, args.name, args.name, file.parent)
         if (typed := _typed_password()) is None:
             return 1
         if len(typed) < MIN_LENGTH:
