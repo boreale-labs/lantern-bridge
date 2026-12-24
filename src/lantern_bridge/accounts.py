@@ -17,7 +17,9 @@ from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
+from lantern import ratings
 from lantern.homebrew import packages_of
+from lantern.models import RatingCap
 from lantern.server import SqliteAccounts
 from lantern.server.accounts import Device, User, utc
 from lantern.server.activity import StoredActivity, new_activity_id
@@ -167,6 +169,15 @@ class BridgeAccounts(SqliteAccounts):
         with self._lock:
             row = self._db.execute("SELECT user FROM devices WHERE id = ?", (device_id,)).fetchone()
         return next((d for d in self.devices(row[0]) if d.id == device_id), None) if row is not None else None
+
+    def strictest_cap(self, user: User) -> RatingCap | None:
+        """The strictest age limit there is on this person: the account's, or one put on any of their consoles. For
+        what is read away from a console, a feed or a token of the API: it does not say which one it stands for, so it
+        never shows what one of them hides."""
+        cap = user.rating_cap
+        for device in self.devices(user.name):
+            cap = ratings.stricter(cap, device.rating_cap)
+        return cap
 
     def revoke(self, device_id: str) -> bool:
         known = self.device(device_id) if self.webhooks is not None else None

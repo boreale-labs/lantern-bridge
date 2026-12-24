@@ -39,6 +39,7 @@ from lantern_bridge.admin import Admin, mount, netguard
 from lantern_bridge.admin.auth import AdminStore
 from lantern_bridge.admin.i18n import LANGUAGES, translator
 from lantern_bridge.admin.i18n import counter as plural
+from lantern_bridge.admin.watching import watcher
 from lantern_bridge.announce import Announcer
 from lantern_bridge.api import routes as api
 from lantern_bridge.api.tokens import FILE as TOKENS_FILE
@@ -399,6 +400,8 @@ def _build(
     wire(events)
     lantern.told = events.answered
     pages.events = events
+    desk = lantern.desk
+    runtime.tidy.append(watcher(runtime, desk.waiting if desk is not None else list, pages.restart_needed))
     mount(app, pages)
     own_pages.mount(app, pages.space)
     feeds.mount(app, pages.space)

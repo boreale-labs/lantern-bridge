@@ -465,14 +465,14 @@ GROUPS: tuple[tuple[str, tuple[Topic, ...]], ...] = (
                 "feeds",
                 "RSS feeds",
                 "feed",
-                "What people follow in a feed reader",
+                "What people and operators follow in a feed reader",
                 (
                     Field(
                         "feeds",
                         "RSS feeds",
                         "feeds.enabled",
                         "On their own page, people make feeds of what comes to the library and of the answers to their "
-                        "requests, for the feed reader they use.",
+                        "requests, for the feed reader they use. Operators make one of what needs attention.",
                     ),
                 ),
             ),

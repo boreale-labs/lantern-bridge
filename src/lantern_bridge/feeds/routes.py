@@ -3,8 +3,9 @@
 """``/feeds/<secret>.atom``: who reads a feed, and how little a reader that comes back costs.
 
 The address is all a reader has. What it opens is looked at again each time: the account as it is now (its state, its
-rights, its age limit), and the settings. A wrong address, a feed that was given a new one, an account that is frozen
-or gone, and feeds that are off all answer the same 404.
+rights, its age limit) or the operator (their role, and where the administration answers from), and the settings. A
+wrong address, a feed that was given a new one, an account that is frozen or gone, and feeds that are off all answer the
+same 404.
 
 The address never leaves here: not in a log (``logs.hide_feeds``), not in the traffic of the pages, not in the document.
 """
@@ -14,6 +15,8 @@ from __future__ import annotations
 import hashlib
 import logging
 import sqlite3
+from collections.abc import Callable
+from functools import partial
 from typing import TYPE_CHECKING
 
 from fastapi import FastAPI, Request
@@ -21,13 +24,19 @@ from fastapi.responses import PlainTextResponse, Response
 from lantern.server.accounts import User
 from lantern.server.pairing import Limiter
 
+from lantern_bridge.admin.auth import AdminSchemaError
 from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, translator
+from lantern_bridge.admin.permissions import may
 from lantern_bridge.feeds import atom
 from lantern_bridge.feeds.content import Contents
-from lantern_bridge.feeds.store import LIBRARY, SCOPES, Feed, FeedsOff
+from lantern_bridge.feeds.store import LIBRARY, REQUESTS, SCOPES, WATCH, Feed, FeedsOff
+from lantern_bridge.notices import OPERATOR, Reader
+from lantern_bridge.problems import ProblemsOff
 
 if TYPE_CHECKING:
     from lantern_bridge.account.pages import Space
+
+Making = Callable[[], list[atom.Entry]]
 
 log = logging.getLogger("lantern_bridge.feeds")
 
@@ -36,6 +45,8 @@ RATE = (60, 600.0)
 #: Wrong addresses from one client.
 WRONG = (20, 300.0)
 FRESH = 900  # seconds a reader may keep what it has without asking
+#: Where a feed leads, by its kind.
+PAGES = {LIBRARY: "/account", REQUESTS: "/account/requests", WATCH: "/admin"}
 _HEADERS = {
     "Referrer-Policy": "no-referrer",
     "X-Robots-Tag": "noindex, nofollow",
@@ -63,6 +74,8 @@ def available(space: Space, user: User) -> list[str]:
 def title(name: str, feed: Feed) -> str:
     """The name a reader gives the feed."""
     t = translator(feed.lang)
+    if feed.kind == WATCH:
+        return t("Needs attention on {server}", server=name)
     return t("New on {server}", server=name) if feed.kind == LIBRARY else t("My requests on {server}", server=name)
 
 
@@ -82,6 +95,22 @@ def mount(app: FastAPI, space: Space) -> None:
             headers["Retry-After"] = str(int(wait) + 1)
         return PlainTextResponse(text, status, headers=headers)
 
+    def followed(feed: Feed) -> Making | None:
+        """The feed of an account; None when it may not have it now."""
+        user = space.accounts.user(feed.account)
+        if user is None or user.created != feed.account_created or feed.kind not in available(space, user):
+            return None
+        return partial(contents.entries, feed, user)
+
+    def watched(feed: Feed, request: Request) -> Making | None:
+        """The feed of an operator, for as long as they may open the home page, and from where they may."""
+        if space.runtime.problems.locked is not None:
+            raise ProblemsOff(space.runtime.problems.locked)
+        role = space.admin.events.role(Reader(OPERATOR, feed.account, feed.account_created))
+        if role is None or not may(role, "GET", "/admin") or not space.admin.allowed(request):
+            return None
+        return partial(contents.watched, role, feed.lang)
+
     @app.api_route("/feeds/{name}", methods=["GET", "HEAD"], include_in_schema=False)
     def read(name: str, request: Request) -> Response:
         """In a thread: it reads the disk."""
@@ -95,22 +124,25 @@ def mount(app: FastAPI, space: Space) -> None:
         if feed is None:
             wait = wrong.hit(space.key(request))
             return refuse(429, "Too many wrong addresses.", wait) if wait else refuse(404, missing)
-        user = space.accounts.user(feed.account)
-        if user is None or user.created != feed.account_created or feed.kind not in available(space, user):
+        try:
+            made = watched(feed, request) if feed.kind == WATCH else followed(feed)
+        except (AdminSchemaError, ProblemsOff, sqlite3.Error):
+            return refuse(503, "The feeds cannot be read.")
+        if made is None:
             return refuse(404, missing)
         if wait := rate.hit(feed.id):
             return refuse(429, "This feed is read too often.", wait)
         space.accounts.feeds.note(feed)
         lang = feed.lang if feed.lang in LANGUAGES else "en"
         body = atom.document(
-            contents.entries(feed, user),
+            made(),
             server=space.config.uid,
             ident=feed.id,
             title=title(space.config.name, feed),
             author=space.config.name,
             lang=HTML_LANG[lang],
             base=space.here(request),
-            page="/account" if feed.kind == LIBRARY else "/account/requests",
+            page=PAGES[feed.kind],
             since=feed.created,
         ).encode()
         tag = f'"{hashlib.sha256(body).hexdigest()[:32]}"'

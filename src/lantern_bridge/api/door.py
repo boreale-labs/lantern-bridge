@@ -18,7 +18,6 @@ from typing import TYPE_CHECKING, Any
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
-from lantern import ratings
 from lantern.server.accounts import User
 from lantern.server.http import ProblemError
 from lantern.server.pairing import Limiter, slow_down
@@ -172,9 +171,5 @@ class Door:
         return Caller(token, self._capped(user), tuple(r for r in token.rights if r in most))
 
     def _capped(self, user: User) -> User:
-        """This member under the strictest age limit there is on them: the account's, or one put on any of their
-        consoles. A token does not say which console it stands for, so it never shows what one of them hides."""
-        cap = user.rating_cap
-        for device in self.accounts.devices(user.name):
-            cap = ratings.stricter(cap, device.rating_cap)
-        return replace(user, rating_cap=cap)
+        """This member under the strictest age limit there is on them, as their feeds are."""
+        return replace(user, rating_cap=self.accounts.strictest_cap(user))

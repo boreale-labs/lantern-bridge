@@ -355,7 +355,7 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
 **A member's token** reads the titles, the arrivals and the homebrew, as their
 console would: what the bridge offers, under the strictest age limit there is on
 the account or on any of its consoles, as a token does not say which console it
-stands for. It gets no source, no file name and nothing of what waits or is left
+stands for ([the feeds](feeds.md) follow the same rule). It gets no source, no file name and nothing of what waits or is left
 out, and the filters `source` and `state` are refused. It also reads, makes and
 withdraws the game requests of its account, and nothing else of the people.
 

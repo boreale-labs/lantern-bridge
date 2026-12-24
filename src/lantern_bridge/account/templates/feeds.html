@@ -30,7 +30,7 @@
 <form method="post" action="/account/feeds" class="card">
   <input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="kind" value="library">
   <fieldset class="group"><legend>{{ _("New in the library") }}</legend>
-    <p class="hint">{{ _("Only the games your consoles show you, age limit included.") }}</p>
+    <p class="hint">{{ _("Only the games you may see. The strictest age limit counts: the one of your account, or of any of your consoles.") }}</p>
     <div class="ticks">{% for key, label in parts.items() %}<label class="check"><input type="checkbox" name="{{ key }}" checked> {{ _(label) }}</label>{% endfor %}</div>
   </fieldset>
   <button>{{ _("Create the feed") }}</button>

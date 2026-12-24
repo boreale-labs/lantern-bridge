@@ -50,6 +50,8 @@ from lantern_bridge.notices import Notices
 from lantern_bridge.notify import Notifier
 from lantern_bridge.nup import NupError, NupInfo, is_nup, read_nup
 from lantern_bridge.outbox import Postman
+from lantern_bridge.problems import FILE as PROBLEMS
+from lantern_bridge.problems import Watch
 from lantern_bridge.pulse import Pulse
 from lantern_bridge.releases import Releases
 from lantern_bridge.rows import identify_row, known_facts, own_identity
@@ -261,6 +263,7 @@ class Runtime:
         self.unusable: dict[str, str] = {}
         self.services = Board(self)  # what the status page says
         self._services_thread: threading.Thread | None = None
+        self.problems = Watch(state_dir / PROBLEMS)  # what needs attention, over time; looked at with each pass
         # The first AeroFoil of the configuration keeps the saves and cheats, and is told of the requests.
         self.ledger: Ledger | None = None
         self.saves: AeroSaves | None = None
@@ -1112,6 +1115,7 @@ class Runtime:
         if self.releases is not None:
             self.releases.close()
         self.services.close()
+        self.problems.close()
         self.traffic.close()
         self.history.close()
         self.counts.close()

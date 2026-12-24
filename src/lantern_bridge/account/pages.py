@@ -1148,6 +1148,7 @@ def mount(app: FastAPI, space: Space) -> None:
             return feeds_page(request, who, 400, t(str(error)))
         except (FeedsOff, sqlite3.Error):
             return feeds_page(request, who, 503, t("The feeds cannot be read or written for now."))
+        space.runtime.history.event("feed_created", who[1].name, actor=who[1].name)
         return feeds_page(request, who, made=made)
 
     @router.post("/feeds/{ident}/renew")
@@ -1167,7 +1168,8 @@ def mount(app: FastAPI, space: Space) -> None:
         if refused is not None or who is None:
             return refused or redirect("/login")
         try:
-            accounts.feeds.delete(who[1], ident)
+            if accounts.feeds.delete(who[1], ident):
+                space.runtime.history.event("feed_deleted", who[1].name, actor=who[1].name)
         except (FeedsOff, sqlite3.Error):
             return feeds_page(request, who, 503, admin.tr(request)("The feeds cannot be read or written for now."))
         left = space.feeds(who[1]) or feeds.offered(space)
