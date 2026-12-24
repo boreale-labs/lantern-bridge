@@ -73,7 +73,7 @@ jobs:
       - name: pytest, with coverage
         env:
           # On Windows the system's disk is the slow one, and every test writes its databases
-          TMPDIR: ${{ runner.os == 'Windows' && runner.temp || '' }}
+          TMPDIR: ${{ runner.os == 'Windows' && runner.temp || '/tmp' }}
         run: uv run pytest -n auto --cov --cov-report=term
 
   conformance:

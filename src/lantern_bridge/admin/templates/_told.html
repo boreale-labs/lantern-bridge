@@ -1,0 +1,10 @@
+{# At the top of every page of who is signed in: what happened to their way in, and what they will have to set up. #}
+{% if told %}<div class="note way-in" role="status">
+  {% for one in told %}<p>{% if one.what == "reset" and not one.by %}{{ _h("Your two-factor sign-in was reset on {day}, from the machine that runs the server. You sign in with your password alone until you turn it on again.", day=one.day | date) }}{% elif one.what == "reset" %}{{ _h("{name} reset your two-factor sign-in on {day}. You sign in with your password alone until you turn it on again.", name=one.by, day=one.day | date) }}{% elif one.what == "recovery" %}{{ _h("A recovery code opened your account on {day}. If it was not you, change your password and make new codes.", day=one.day | date) }}{% endif %}</p>
+  {% endfor %}
+  <form method="post" action="{{ second_base }}/read"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="next" value="{{ here }}"><button class="ghost small">{{ _("I have read it") }}</button></form>
+</div>{% endif %}
+{% if second_due and second is defined and not setup is defined %}<div class="note plain way-in" role="status">
+  <p>{{ _h("From {day}, you will need two-factor sign-in to open these pages.", day=second_due | date) }}</p>
+  <p><a href="{{ second_base }}">{{ _("Set it up now") }}</a></p>
+</div>{% endif %}

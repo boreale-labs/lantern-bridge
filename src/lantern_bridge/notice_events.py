@@ -160,6 +160,15 @@ class Events:
                 "security", {"what": "device", "name": device.device}, to=reader_of(user), key=f"device:{device.id}"
             )
 
+    def way_in(self, who: Reader, what: str) -> None:
+        """The second factor of a person was turned on, off, or reset by somebody else (`notices.WAY_IN`)."""
+        self.notices.tell("security", {"what": what}, to=who, key=f"{what}:{time.time()}")
+
+    def operator_named(self, name: str) -> Reader | None:
+        """An operator of the bridge's own, by name."""
+        found = next((o for o in self.operators.operators() if o.name == name), None)
+        return Reader(OPERATOR, name, str(found.created)) if found is not None else None
+
     def signed_in(self, session: Session) -> None:
         """An operator opened a session. What a provider says of them is kept: they are told of nothing without it."""
         who = self.operator(session)

@@ -104,7 +104,7 @@ def add(router: APIRouter, side: Side) -> None:
 
     def told(request: Request, person: Person, line: Line) -> dict[str, Any]:
         """A line of the list, with the names no locked screen shows."""
-        said = words(person.who, line.subject, {"count": str(line.count)}, counter(side.lang(request)))
+        said = words(person.who, line.subject, {**line.facts, "count": str(line.count)}, counter(side.lang(request)))
         games = line.facts.get("games", "").split("\n")
         names = [n for n in (side.game(person.signed, i) for i in games if i) if n] if games != [""] else []
         names += [n for n in line.facts.get("name", "").split("\n") if n]

@@ -13,19 +13,23 @@ Four roles, each able to everything the one before can: ``observer`` (looks at a
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
 import secrets
 import threading
 import time
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
+
+from lantern_bridge.sealing import Sealer
+from lantern_bridge.second import Gate, Kept
 
 SCHEMA = 2
 SESSION_SECONDS = 8 * 3600
@@ -70,7 +74,7 @@ def password_matches(hashed: str, password: str) -> bool:
         return False
 
 
-def _entry(name: str, role: str, password: str) -> dict[str, Any]:
+def _made(name: str, role: str, password: str) -> dict[str, Any]:
     # ``kdf`` names how ``hash`` was made; an entry without it is scrypt (``salt`` and ``scrypt`` beside ``hash``).
     return {"name": name, "role": role, "kdf": "argon2id", "hash": _ARGON2.hash(password), "created": time.time()}
 
@@ -98,6 +102,8 @@ class Session:
     #: "local" (an operator of the bridge, with a password), "proxy" or "oidc" (a name and a role given from outside:
     #: it says nothing about the operators, whose names it may share).
     source: str = "local"
+    #: When this person last proved who they are, for the changes that ask it again.
+    gate: Gate = field(default_factory=Gate, repr=False)
 
 
 def short(token: str) -> str:
@@ -105,9 +111,12 @@ def short(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()[:12]
 
 
-class AdminStore:
+class AdminStore(Kept[str]):
+    kind = "operator"
+
     def __init__(self, path: Path) -> None:
         self.path = path
+        self.sealer = Sealer(path.parent)
         self._lock = threading.RLock()
         self._sessions: dict[str, Session] = {}
         self._setup_code: str | None = None
@@ -154,6 +163,26 @@ class AdminStore:
         found = data.get("operators")
         return [e for e in found if isinstance(e, dict) and e.get("name")] if isinstance(found, list) else []
 
+    # -- the second factor (see `Kept`) ----------------------------------------
+
+    def _entry(self, who: str) -> dict[str, Any] | None:
+        return next((e for e in self._entries(self._read()) if e["name"] == who), None)
+
+    @contextlib.contextmanager
+    def _editing(self, who: str) -> Iterator[dict[str, Any] | None]:
+        with self._lock:
+            data = self._read()
+            entries = self._entries(data)
+            found = next((e for e in entries if e["name"] == who), None)
+            before = json.dumps(found)
+            yield found
+            if found is not None and json.dumps(found) != before:
+                data["operators"] = entries
+                self._write(data)
+
+    def _end_sessions(self, who: str, entry: dict[str, Any], keep: str | None) -> None:
+        self._drop(who, keep)
+
     @property
     def configured(self) -> bool:
         return any(e.get("role") == "owner" for e in self._entries(self._read()))
@@ -190,7 +219,7 @@ class AdminStore:
             if problem := self._problem(name, password):
                 return "name" if self._problem(name, "." * MIN_LENGTH) else "password", problem
             data = self._read()
-            data["operators"] = [*self._entries(data), _entry(name, "owner", password)]
+            data["operators"] = [*self._entries(data), _made(name, "owner", password)]
             self._write(data)
             self._setup_code = None
             return None
@@ -220,7 +249,7 @@ class AdminStore:
                     return
                 for key in ("salt", "scrypt"):
                     found.pop(key, None)
-                found.update({k: v for k, v in _entry(name, "", password).items() if k in ("kdf", "hash")})
+                found.update({k: v for k, v in _made(name, "", password).items() if k in ("kdf", "hash")})
                 data["operators"] = entries
                 self._write(data)
             except (OSError, AdminSchemaError):
@@ -266,7 +295,7 @@ class AdminStore:
                 return problem
             if any(str(e["name"]).casefold() == name.casefold() for e in entries):
                 return "An operator has that name already."
-            data["operators"] = [*entries, _entry(name, role, password)]
+            data["operators"] = [*entries, _made(name, role, password)]
             self._write(data)
             return None
 
@@ -301,7 +330,7 @@ class AdminStore:
                 return f"Pick a password of at least {MIN_LENGTH} characters."
             for key in ("salt", "scrypt"):
                 found.pop(key, None)
-            found.update({k: v for k, v in _entry(name, "", password).items() if k in ("kdf", "hash")})
+            found.update({k: v for k, v in _made(name, "", password).items() if k in ("kdf", "hash")})
             data["operators"] = entries
             self._write(data)
             self._drop(name, keep)

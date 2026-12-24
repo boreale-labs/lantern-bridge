@@ -239,6 +239,7 @@ openssl x509 -in cert.pem -noout -pubkey | openssl pkey -pubin -outform der | op
   工作階段閒置 30 分鐘後自動結束（最長 8 小時）。
 - **登入限制。** 同一位址五分鐘內輸錯五次密碼，或同一名稱十五分鐘內輸錯三十次，會在
   一段時間內阻擋後續嘗試；事件紀錄會記下阻擋事件，但不記錄位址。
+- **雙重驗證。** 每個人都可以在*我的帳號*或*安全性*中為自己開啟：輸入密碼後，頁面會要求輸入驗證應用程式或 1Password 等密碼管理工具中的六位代碼。十個只顯示一次的復原代碼可代替遺失的手機。*設定 › 雙重驗證*可在您給定的天數後，對操作員或所有人強制啟用（`[two_factor]`）。遊戲機和 API 權杖不受影響。重要變更（操作員、存取、權杖、備份）在登入十分鐘後會再次要求輸入密碼或代碼。如果有人全部遺失，擁有者可在*操作員*中重設操作員，管理員可在帳號的*存取*分頁中重設帳號；在機器上則使用 `lantern-bridge operator reset-two-factor <名稱>` 和 `lantern-bridge account reset-two-factor <名稱>`。機器的時鐘必須準確。機密用 `seal.key` 密封，它與設定放在一起，不包含在任何備份中；`LANTERN_BRIDGE_SEAL_KEY` 可指定另一個檔案（base64 編碼的 32 個隨機位元組），以便將金鑰存放在別處。沒有金鑰，代碼將失效，復原代碼仍然有效。
 - **透過身分提供者登入。** 使用驗證代理時，設定 `[sign_in.proxy]` 與
   `trusted_proxies`（缺少後者時該模式拒絕啟動）。使用 OpenID Connect 時，在
   `[sign_in.oidc]` 中設定 `issuer`、`client_id`、`secret_env` 與 `public_url`；
