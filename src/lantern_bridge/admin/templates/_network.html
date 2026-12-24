@@ -31,7 +31,7 @@
   {{ stop("shop", _("Your shops"), "406 366 120 120", library, _("{rate}/s read", rate=(whole.read / whole.seconds) | size) if whole.read and whole.seconds else _("nothing to read")) }}
   {{ stop("disk", _("The disk"), "0 4 120 120", disk, _("{part} sent from here", part=([0, 1 - whole.read / whole.sent] | max) | part) if whole.sent else "–") }}
   {{ stop("bridge", _("The bridge"), "490 246 384 240", arch, _("processor at {part}", part=whole.load | part)) }}
-  {{ stop("line", _("Your connection"), "0 4 120 120", wires, _("{part} of {line}/s", part=(rate / line) | part, line=line | size) if line else _("its speed is not known")) }}
+  {{ stop("line", _("Your connection"), "0 4 120 120", wires, _("{part} of {line}/s", part=([rate / line, 1] | min) | part, line=line | size) if line else _("its speed is not known")) }}
   {{ stop("consoles", _("The consoles"), "866 366 140 120", houses, _n("{count} is downloading", "{count} are downloading", downloading)) }}
 </ol>
 {% if not line and can("/admin/config/speed", "GET") %}<p class="muted">{{ _("Say what your connection can send, and this page tells you when it is full.") }} <a href="/admin/config/speed#f-line_mbps">{{ _("Say what your connection can send") }}</a></p>
