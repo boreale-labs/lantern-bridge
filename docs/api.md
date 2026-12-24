@@ -225,7 +225,7 @@ No member's token opens any of these.
 | `DELETE /invitations/{id}` | `people.write` | ends an invitation |
 | `POST /requests` | `requests.write`, a member's | asks for a game: `title_id` |
 | `DELETE /requests/{id}` | `requests.write`, a member's | withdraws one of its account |
-| `POST /requests/answers` | `requests.write` | answers 200 requests: `done`, or `declined` with a `reason`; `dry_run` |
+| `POST /requests/answers` | `requests.write` | answers 1,000 requests: `done`, or `declined` with a `reason`; `dry_run` |
 | `POST /messages` | `messages.send` | writes to an `account`, or to `everyone`: `client_id`, `body` |
 | `POST /conversations/{account}/settle` | `messages.send` | says that nothing is left to answer, `up_to` a message |
 
@@ -387,8 +387,13 @@ of 500 titles again, or of a whole source, takes 20 ms, and 300 ms just after th
 library changed. Deleting a file reads the folder again before it answers: 240 to
 290 ms. Both with 3 000 titles (5 000 files) and 1 500 consoles, and more as the
 folder grows. With 2 000 consoles, a gesture on 500 accounts or consoles takes 1
-to 2 seconds, 200 invitations half a second, and 200 answers to requests about 3
-seconds when 4 000 are kept.
+to 2 seconds, and 200 invitations half a second.
+
+1 000 answers to game requests, of 1 000 accounts whose consoles are all
+connected, take 1.3 seconds with 4 000 requests kept, and 500 take 0.6; the last
+console has heard of its own by then, and another request waits 80 ms at most
+(`tools/bench_answers.py`, 2026-12-24). A webhook gets them as one event, whose
+`count` is right and whose `items` are the first 50.
 
 ## Follow what happens
 

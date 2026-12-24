@@ -173,6 +173,8 @@ if TYPE_CHECKING:
 log = logging.getLogger("lantern_bridge.admin")
 
 _BODY_LIMIT = 8192
+#: The answer to a game names the request of each person who asked for it: some 17 bytes each, so more than 7,000.
+_ANSWER_LIMIT = 128 << 10
 #: The forms that may bring an image for a message.
 _COMPOSER = re.compile(r"/admin/messages/(new|preview|draft|consoles|outbox/erase|with/[^/]+)")
 _COOKIE = "lb_session"
@@ -1168,6 +1170,8 @@ class Admin:
         limit, path = _BODY_LIMIT, request.url.path
         if path == "/admin/config/about":
             limit = about.FORM_LIMIT
+        elif path == "/admin/requests":
+            limit = _ANSWER_LIMIT
         elif _COMPOSER.fullmatch(path) is not None:
             limit = composer.FORM_LIMIT
         body = b""

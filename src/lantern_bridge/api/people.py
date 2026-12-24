@@ -719,7 +719,7 @@ def _add_requests(routes: Routes, reader: Reader, admin: Admin) -> None:
 
     @routes.add("POST", "/requests/answers", "requests.write", Answered)
     def answer_requests(request: Request, asked: Answers) -> Answered:
-        """Answers up to 200 requests: the game was added, or no.
+        """Answers up to 1,000 requests: the game was added, or no.
 
         Who asked is told. An answer is final. A game that comes to the library answers its requests by itself.
         """

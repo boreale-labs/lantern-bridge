@@ -13,9 +13,8 @@ from lantern_bridge.api.answers import Listed
 from lantern_bridge.api.routes import Asked, Document
 
 Name = Annotated[str, Field(max_length=64)]
-#: The most accounts or consoles one request may name, the most accounts it may invite, and the most games it answers
-#: (each answer reads every request again: the store has no other way to find one).
-MOST, MOST_INVITED, MOST_ANSWERED = 500, 200, 200
+#: The most accounts or consoles one request may name, the most accounts it may invite, and the most games it answers.
+MOST, MOST_INVITED, MOST_ANSWERED = 500, 200, 1000
 
 
 class AgeLimit(BaseModel):
