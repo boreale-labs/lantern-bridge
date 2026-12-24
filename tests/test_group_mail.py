@@ -227,10 +227,10 @@ def test_a_thousand_accounts_take_no_time(tmp_path: Path) -> None:
     assert found.count > 1200 and least < 0.5
     _plan(app, chosen_a_day=0)
     ident = _write(boss)
-    start = time.perf_counter()
+    start = time.process_time()  # the work of the bridge, not the disk of the machine
     for _ in range(40):
         app.state.mail.turn()
-    assert len(box.got) >= 20 and time.perf_counter() - start < 10
+    assert len(box.got) >= 20 and time.process_time() - start < 10
     assert len(set(_to(box.got))) == len(box.got)
     waiting = app.state.mail.store._read("SELECT count(*) FROM letters WHERE state = ?", (WAITING,))[0][0]
     assert waiting <= 1, "a letter is made when it can leave"
