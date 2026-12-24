@@ -24,6 +24,7 @@ from fastapi.responses import Response
 from lantern.server.pairing import Limiter
 
 from lantern_bridge.admin.i18n import counter
+from lantern_bridge.mail.store import Mailbox
 from lantern_bridge.notices import (
     APP,
     DIGEST,
@@ -87,7 +88,7 @@ class Side:
     secure: Callable[[Request], bool]
     game: Callable[[Any, str], str | None]  # the name of a game this person may see
     headers: Mapping[str, str]
-    address: Callable[[Any], str | None] = lambda _signed: None  # where their e-mail goes, once confirmed
+    address: Callable[[Any], Mailbox | None] = lambda _signed: None  # where their e-mail goes, once confirmed
 
 
 def _clock(minutes: int) -> str:

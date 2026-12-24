@@ -47,6 +47,8 @@ JOURNAL = (
     "account_added",
     "account_changed",
     "device_changed",
+    "mail_resumed",
+    "mail_stopped",
     "message",
     "message_sent",
     "message_answered",

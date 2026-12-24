@@ -129,5 +129,7 @@
  "How it went": "Cómo fue",
  "No paired console downloaded anything in the last 24 hours.": "Ninguna consola vinculada descargó nada en las últimas 24 horas.",
  "Your account has no confirmed address yet.": "Su cuenta todavía no tiene una dirección confirmada.",
- "Add my address": "Agregar mi dirección"
+ "Add my address": "Agregar mi dirección",
+ "When an address refuses a message, or its reader calls it spam, Resend can tell this server, which then stops writing there. At Resend, add a webhook with this address and these three events, then copy its signing secret here. This server must be reachable from the Internet.": "Cuando una dirección rechaza un mensaje, o su destinatario lo marca como no deseado, Resend puede decírselo a este servidor, que deja entonces de escribir allí. En Resend, agregue un webhook con esta dirección y estos tres eventos, y copie aquí su secreto de firma. Este servidor debe ser accesible desde Internet.",
+ "A call was refused ({when}): the secret is not the one of this webhook, or the clock of this machine is wrong.": "Se rechazó una llamada ({when}): el secreto no es el de este webhook, o el reloj de este equipo está mal."
 }

@@ -772,7 +772,10 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   persone che ospiti possono ricevere anche per e-mail i messaggi, le risposte e
   i nuovi giochi, subito o in un riepilogo giornaliero o settimanale. Ogni
   e-mail contiene un link che le ferma. Le impostazioni dell'e-mail limitano
-  quante ne partono al giorno.
+  quante ne partono al giorno. Un indirizzo che rifiuta un messaggio, o il cui
+  destinatario ne segnala uno come spam, non ne riceve più finché la persona non
+  lo conferma di nuovo o tu non lo consenti nella pagina di accesso
+  dell'account.
 - **Che cosa esce dal bridge.** La notifica passa, cifrata, per il servizio di
   invio del browser (Google, Mozilla, Apple o Microsoft): il bridge deve poterlo
   raggiungere via Internet. I dispositivi sono in `push.sqlite3`, le scelte in

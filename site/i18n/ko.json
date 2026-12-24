@@ -123,7 +123,7 @@
   "more_alerts_t": "어디서나 받는 알림",
   "more_alerts_x": "휴대전화나 컴퓨터, ntfy, 웹훅, Home Assistant로 소스 중단, 답변, 새 게임을 알립니다.",
   "more_mail_t": "사용자에게 보내는 메일",
-  "more_mail_x": "초대, 잊은 비밀번호, 새 로그인, 그리고 각자 선택하는 새 게임 요약을 메일로 알립니다. Resend나 직접 운영하는 메일 서버로 보냅니다.",
+  "more_mail_x": "초대, 잊은 비밀번호, 새 로그인, 그리고 각자 선택하는 새 게임 요약을 메일로 알립니다. Resend나 직접 운영하는 메일 서버로 보냅니다. 주소가 거부하면 더 이상 보내지 않습니다.",
   "more_signin_t": "쓰던 로그인 그대로",
   "more_signin_x": "Authelia, Authentik 또는 모든 OpenID Connect 공급자.",
   "more_self_t": "브리지 자체 백업",

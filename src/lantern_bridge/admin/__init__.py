@@ -147,6 +147,7 @@ from lantern_bridge.identify import console_of
 from lantern_bridge.logs import LEVELS, LogRing
 from lantern_bridge.mail import FAILS as MAIL_FAILS
 from lantern_bridge.mail import domain as mail_domain
+from lantern_bridge.mail import returns as mail_returns
 from lantern_bridge.mail import texts as mail_texts
 from lantern_bridge.mail import ways as mail_ways
 from lantern_bridge.message_templates import PLACE
@@ -275,6 +276,7 @@ _DONE = {
     "account_changed": "Account changed.",
     "account_deleted": "Account deleted.",
     "mailed": "The message is on its way.",
+    "mail_resumed": "Messages go to this address again.",
     "mail_tested": "The service took the test message: look at where it arrives.",
     "mail_forgotten": "The e-mails are off, and the key is forgotten.",
     "invitation_revoked": "Invitation revoked: its code no longer works.",
@@ -3476,10 +3478,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
             letters = mail.store.recent(20)
             shown |= {"kept": mail.has_secret(file.mail), "letters": letters, "counts": mail.store.counts()}
             shown["held"] = mail.store.chosen_waiting() if mail.on and mail.share_used else 0
+            shown |= {"listens": mail.listens, "stopped": len(mail.store.stopped()), **mail.door.standing()}
         except sqlite3.Error:
             shown["unusable"] = True
         return shown | {
             "mailing": mail.on,
+            "events_path": mail_returns.PATH,
+            "events": mail_returns.EVENTS,
             "unusable": not mail.store.usable or shown.get("unusable", False),
             "trouble": mail_ways.WHY.get(mail.trouble, ""),
             "why": mail_ways.WHY,
@@ -3872,17 +3877,21 @@ def mount(app: FastAPI, admin: Admin) -> None:
         kept serves on. The last thing read, as the logo."""
         plan, mail = config.mail, admin.runtime.mail
         name = "mail_key" if plan.way == "resend" else "mail_password"
-        typed = f.pop(name, "").strip()
+        typed, signing = f.pop(name, "").strip(), f.pop("mail_events", "").strip()
         f.pop("mail_key", None), f.pop("mail_password", None)  # a form that is refused never gives one back
         if mail is None or not (plan.way == "resend" or plan.user):
             return
         if len(typed) > 512 or not ((typed.isascii() and typed.isprintable()) or plan.way == "smtp"):
             raise settings.Refused(name, "This is not a key.")
+        if signing and plan.way == "resend" and mail_returns.signing_key(signing) is None:
+            raise settings.Refused("mail_events", "This is not a signing secret: it starts with whsec_.")
         try:
             if typed:
                 mail.keep_secret(plan, typed)
             elif plan.enabled and not mail.has_secret(plan):
                 raise settings.Refused(name, "Write it here: the bridge has none for this service yet.")
+            if signing and plan.way == "resend":
+                mail.keep_signing(signing)
         except MAIL_FAILS as error:
             log.error("the key of the e-mail could not be kept: %s", type(error).__name__)
             raise settings.Refused(name, "The bridge could not keep it: its logs say why.") from error
@@ -4378,6 +4387,10 @@ def mount(app: FastAPI, admin: Admin) -> None:
         logins = {x.account: x for x in aero.logins} if aero else {}
         rows: list[dict[str, Any]] = []
         every = accounts.users() if accounts is not None else []
+        mail, stopped = admin.runtime.mail, {}
+        if mail is not None and mail.on:
+            with contextlib.suppress(sqlite3.Error):
+                stopped = {(who.name, who.created): why for who, why in mail.store.stopped().items()}
         theirs: dict[str, list[Device]] = {}
         for device in accounts.devices() if accounts is not None else []:
             theirs.setdefault(device.user, []).append(device)
@@ -4394,6 +4407,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                     "devices": [d.device for d in held],
                     "last": max((at for d in held if (at := last_used(d)) is not None), default=None),
                     "login": shown_login(login) if login else None,
+                    "mail": stopped.get((user.name, user.created), ""),
                 }
             )
         return arrange(
@@ -4413,6 +4427,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                     for key, name in (("full", "Full"), ("child", "Child"), ("guest", "Guest"), ("custom", "Custom"))
                 ),
                 ("frozen", t("Frozen"), lambda a: a["state"] != "active"),
+                *([("mail", t("E-mails stopped"), lambda a: bool(a["mail"]))] if stopped else []),
             ],
         )
 
@@ -4515,7 +4530,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "access": admin.space.people.access(user) if admin.space is not None else None,
                 "link": link,
                 "mails": admin.runtime.mail is not None and admin.runtime.mail.on,
-                "mailbox": admin.runtime.mail is not None and admin.runtime.mail.mailbox(user) is not None,
+                "mailbox": admin.runtime.mail.mailbox(user) if admin.runtime.mail is not None else None,
                 "aero": aero,
                 "login": next((shown_login(x) for x in aero.logins if x.account == name), None) if aero else None,
             }
@@ -4682,6 +4697,26 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if not base.startswith("https://"):  # a password is typed there
             base = ""
         return account_view(request, session, account, link=(f"{base}/account/first#{code}" if base else "", code))
+
+    @router.post("/accounts/{account}/mail")
+    async def account_mail(account: str, request: Request) -> Response:
+        """Lets the messages leave again for an address that was refused, or whose reader called one spam."""
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        accounts, mail = admin.lantern.accounts, admin.runtime.mail
+        user = accounts.user(account) if accounts is not None else None
+        if user is None or mail is None:
+            return Response("No such account.", 404, headers=_HEADERS)
+        try:
+            resumed = mail.resume(user)
+        except MAIL_FAILS:
+            error = admin.tr(request)("The bridge could not keep it: its logs say why.")
+            return account_view(request, session, account, status=503, error=error)
+        if resumed:
+            log.info("the messages to account %s leave again", _log_safe(account))
+            admin.runtime.history.event("mail_resumed", account, actor=session.name)
+        return redirect(f"/accounts/{account}/access?m=mail_resumed", request)
 
     @router.post("/accounts/{account}/two-factor")
     async def account_second(account: str, request: Request) -> Response:
