@@ -2229,5 +2229,9 @@
  "Its play time is not known": "プレイ時間は不明です",
  "Change the access": "アクセスを変更",
  "{version} is on its way": "{version} をダウンロード中",
- "Last news": "最終受信"
+ "Last news": "最終受信",
+ "Online": "オンライン",
+ "{count} outdated game": "古いゲーム {count} 本",
+ "{count} outdated games": "古いゲーム {count} 本",
+ "not shared": "共有なし"
 }

@@ -2,6 +2,6 @@
 {% block title %}{{ _("Not found") }}{% endblock %}
 {% block body %}
 <p class="lede">{% if file %}{{ _("This file is not among the ignored ones (any more).") }}{% else %}{{ _("The bridge does not know this title (any more).") }}{% endif %}</p>
-{% if title_id %}<p class="muted">{{ _("It may have been renamed or removed from its folder.") }} <a href="/admin/library?q={{ title_id | urlencode }}">{{ _("Search the library for") }} <code>{{ title_id }}</code></a></p>{% endif %}
+{% if title_id %}<p class="lede">{{ _("It may have been renamed or removed from its folder.") }} <a href="/admin/library?q={{ title_id | urlencode }}">{{ _("Search the library for") }} <code>{{ title_id }}</code></a></p>{% endif %}
 <p>{% if file %}<a class="button ghost" href="/admin/library/ignored">← {{ _("Ignored files") }}</a>{% else %}<a class="button ghost" href="/admin/library">← {{ _("Library") }}</a>{% endif %}</p>
 {% endblock %}

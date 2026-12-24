@@ -2229,5 +2229,9 @@
  "Its play time is not known": "遊戲時間未知",
  "Change the access": "變更存取權限",
  "{version} is on its way": "{version} 正在下載",
- "Last news": "最近收到"
+ "Last news": "最近收到",
+ "Online": "線上",
+ "{count} outdated game": "{count} 款遊戲非最新",
+ "{count} outdated games": "{count} 款遊戲非最新",
+ "not shared": "未分享"
 }

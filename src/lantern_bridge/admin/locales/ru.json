@@ -2260,5 +2260,10 @@
  "Change the access": "Изменить доступ",
  "{version} is on its way": "{version} в пути",
  "{time} played in {count} weeks|few": "{time} игры за {count} недели",
- "Last news": "Последние данные"
+ "Last news": "Последние данные",
+ "Online": "В сети",
+ "{count} outdated game": "{count} устаревшая игра",
+ "{count} outdated games": "{count} устаревших игр",
+ "{count} outdated games|few": "{count} устаревшие игры",
+ "not shared": "не передаётся"
 }

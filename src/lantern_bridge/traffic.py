@@ -31,6 +31,7 @@ App = Callable[[Scope, Receive, Send], Awaitable[None]]
 _OWN = ("/admin", "/account", "/healthz", "/metrics")
 #: What a browser, a scanner or a health check asks for: it moves no library data and says who asks nobody.
 _SIMPLE = ("/", "/favicon.ico", "/robots.txt", "/apple-touch-icon.png", "/apple-touch-icon-precomposed.png")
+ONLINE = 300.0  # seconds after its last call that a console still counts as here
 WINDOW = 60  # seconds of history for the rates
 LONG = 24 * 60  # minutes kept for the curve of the last day (memory only: it starts again with the bridge)
 FLUSH = 15.0  # seconds between two writes to the history
@@ -149,6 +150,15 @@ class Traffic:
         return f"addr:{address}", ""
 
     # -- recording -------------------------------------------------------------------------------
+
+    def online(self, device_id: str) -> bool:
+        """Whether a paired device is here now: it is being sent something, or it called within `ONLINE` seconds."""
+        key = f"device:{device_id}"
+        with self._lock:
+            if any(t.key == key for t in self.active.values()):
+                return True
+            seen = self.clients.get(key)
+        return seen is not None and seen.last > time.time() - ONLINE
 
     @staticmethod
     def simple(path: str, authorization: str | None) -> bool:

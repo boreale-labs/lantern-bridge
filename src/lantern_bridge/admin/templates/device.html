@@ -1,5 +1,6 @@
 {# A console: what it says of itself, over the weeks it was played, and its access. `sheet` is None when it shares nothing here. #}
 {% extends "base.html" %}
+{% block look %}{% endblock %}
 {% set parent = ("/admin/devices", _("Consoles")) %}
 {% block title %}{{ device.device }}{% endblock %}
 {% block sky %}<div class="sky high" aria-hidden="true"></div>{% endblock %}

@@ -2229,5 +2229,9 @@
  "Its play time is not known": "Su tiempo de juego no se conoce",
  "Change the access": "Cambiar el acceso",
  "{version} is on its way": "{version} está en camino",
- "Last news": "Últimas noticias"
+ "Last news": "Últimas noticias",
+ "Online": "En línea",
+ "{count} outdated game": "{count} juego desactualizado",
+ "{count} outdated games": "{count} juegos desactualizados",
+ "not shared": "no compartido"
 }

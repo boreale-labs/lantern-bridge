@@ -194,6 +194,11 @@ class Sheet:
     def installed(self) -> int | None:
         return sum(1 for g in self.games or () if g.version is not None) if self.listed else None
 
+    @property
+    def late(self) -> int | None:
+        """How many of its games have a newer version; None when no app says which are installed."""
+        return sum(1 for g in self.games or () if g.newer is not None) if self.listed else None
+
 
 def _is_update(app_id: str, title_id: str) -> bool:
     """Whether what is merged into a game's file is its update, and not one of its add-ons."""

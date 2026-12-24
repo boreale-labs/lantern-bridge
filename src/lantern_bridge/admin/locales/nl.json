@@ -2229,5 +2229,9 @@
  "Its play time is not known": "De speeltijd is niet bekend",
  "Change the access": "Toegang wijzigen",
  "{version} is on its way": "{version} is onderweg",
- "Last news": "Laatste bericht"
+ "Last news": "Laatste bericht",
+ "Online": "Online",
+ "{count} outdated game": "{count} verouderde game",
+ "{count} outdated games": "{count} verouderde games",
+ "not shared": "niet gedeeld"
 }
