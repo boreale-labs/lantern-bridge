@@ -25,6 +25,7 @@ from lantern.server.file_index import Entry, Row, SyncResult
 from lantern_bridge import __version__, associations, package_facts, shop_headers
 from lantern_bridge.account.diary import Diary
 from lantern_bridge.announce import Announcer
+from lantern_bridge.api.tokens import TokenStore
 from lantern_bridge.atlas import Atlas
 from lantern_bridge.atlas_images import AtlasImages
 from lantern_bridge.backup import Scheduled
@@ -239,6 +240,7 @@ class Runtime:
         self._releases_thread: threading.Thread | None = None
         self.compressor: Compressor | None = None  # set by the application: it outlives a reload
         self.webhooks: Webhooks | None = None  # likewise
+        self.tokens: TokenStore | None = None  # those of the API, while the settings have it on; likewise
         self.pulse = Pulse()  # what the pages' live blocks wait on
         self.history.listeners.append(lambda _event: self.pulse.bump())
         self.traffic = Traffic(history=self.history, pulse=self.pulse)

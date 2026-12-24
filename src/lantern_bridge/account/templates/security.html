@@ -1,6 +1,8 @@
 {% extends "base.html" %}
+{% import "shared/_tokens.html" as keys with context %}
 {% block title %}{{ _("Security") }}{% endblock %}
 {% block body %}
+{% if made %}{{ keys.given(made, secret, api.address, own=true) }}{% endif %}
 {% if access.sso is not none %}<div class="card"><h2>{{ _("Single sign-on") }}</h2><p>{{ _("This account is tied to {name}.", name=access.sso) }}</p></div>{% endif %}
 {% if access.password %}
 <form method="post" action="/account/security/password" class="card">
@@ -23,4 +25,28 @@
   <p>{{ _("Signed in to these pages elsewhere: {n}.", n=others) }}</p>
   <button class="ghost"{% if not others %} disabled{% endif %}>{{ _("Sign them out") }}</button>
 </form>
+{% if api %}
+<section class="card" id="tokens" aria-labelledby="tokens-title">
+  <h2 id="tokens-title">{{ _("My API tokens") }}</h2>
+  <p>{{ _("A token lets a script or another tool ask this server for what your account may see, without your password. Give each one its own.") }}{% if api.lan_only %} {{ _("The API answers on the local network of the server only.") }}{% endif %}</p>
+  {% if api.held %}
+  <div class="scroll"><table class="list tokens">
+    <thead><tr><th scope="col">{{ _("Name") }}</th><th scope="col">{{ _("Last used") }}</th><th scope="col">{{ _("Ends") }}</th><td></td></tr></thead>
+    <tbody>{% for token in api.held %}{{ keys.row(token, api.now[token.id], "/account/security/tokens/revoke", own=true) }}{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+  {% if api.may and api.full %}<p class="muted">{{ _("There are {limit} tokens already: revoke one first.", limit=api.most) }}</p>
+  {% elif api.may %}
+  <details class="more"{% if not api.held or wrong or wanted.name %} open{% endif %}><summary>{{ _("Create a token") }}</summary>
+    <form method="post" action="/account/security/tokens" autocomplete="off">
+      <input type="hidden" name="csrf" value="{{ session.csrf }}">
+      {{ keys.name(wrong, "") }}
+      <fieldset class="setting"{% if wrong == "rights" %} aria-invalid="true"{% endif %}><legend>{{ _("What it may do") }}</legend><div class="ticks wide">{% for right in api.may %}{{ keys.tick(right, own=true) }}{% endfor %}</div></fieldset>
+      {{ keys.lasts(days) }}
+      <button>{{ _("Create the token") }}</button>
+    </form>
+  </details>
+  {% endif %}
+</section>
+{% endif %}
 {% endblock %}
