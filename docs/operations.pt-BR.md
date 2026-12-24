@@ -753,6 +753,10 @@ primeira leitura e pelo primeiro pareamento. Depois:
   por dia. Um endereço que recusa uma mensagem, ou cujo destinatário marca uma
   como spam, não recebe mais nenhuma até a pessoa confirmá-lo de novo ou você
   permitir na página de acesso da conta.
+  Quando escrever a todos ou a consoles escolhidos, marque *Também por e-mail*:
+  quem escolheu as mensagens na hora recebe então o texto. A página diz antes
+  quantos são e quantos dias leva; *Mensagens enviadas* mostra em que ponto está
+  o envio e o interrompe.
 - **O que sai da ponte.** A notificação passa, criptografada, pelo serviço de envio
   do navegador (Google, Mozilla, Apple ou Microsoft): a ponte precisa alcançá-lo
   pela Internet. Os dispositivos ficam em `push.sqlite3`, as escolhas em

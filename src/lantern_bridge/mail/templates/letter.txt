@@ -1,7 +1,22 @@
+{% macro runs(all) %}{% for r in all %}{{ r.text }}{% endfor %}{% endmacro %}
 {{ title }}
 {% if line %}
 
 {{ line }}
+{% endif %}
+{% for b in blocks %}
+
+{% if b.kind == "list" %}
+{% for i in b["items"] %}
+- {{ runs(i.runs) }}
+{% endfor %}
+{% else %}
+{{ runs(b.runs) }}
+{% endif %}
+{% endfor %}
+{% if signed %}
+
+{{ signed }}
 {% endif %}
 {% for said, names in items %}
 

@@ -72,7 +72,7 @@ class Mail:
     subject: str = field(repr=False)
     text: str = field(repr=False)
     html: str = field(repr=False)
-    images: Mapping[str, bytes] = field(default_factory=dict, repr=False)  # PNG files the page shows, by `cid:` name
+    images: Mapping[str, bytes] = field(default_factory=dict, repr=False)  # what the page shows, by `cid:` name
     #: The address that stops the messages of this kind, for those a person chose to get (RFC 8058).
     stop: str = field(default="", repr=False)
 
@@ -116,6 +116,11 @@ def _gone(code: int, said: bytes, *, bare: bool) -> bool:
     return bare and code in (550, 551, 553) and b"relay" not in said.lower()
 
 
+def picture_kind(data: bytes) -> str:
+    """`png` or `jpeg`, the two a message may hold."""
+    return "jpeg" if data.startswith(b"\xff\xd8\xff") else "png"
+
+
 def _seconds(value: str | None) -> float | None:
     said = (value or "").strip()
     return min(float(said), 86400.0) if said.isascii() and said.isdigit() and len(said) < 9 else None
@@ -149,9 +154,9 @@ class Resend:
             "tags": [{"name": TAG, "value": mail.id}],
             "attachments": [
                 {
-                    "filename": f"{cid}.png",
+                    "filename": f"{cid}.{(kind := picture_kind(data))}",
                     "content": b64encode(data).decode(),
-                    "content_type": "image/png",
+                    "content_type": f"image/{kind}",
                     "content_id": cid,
                 }
                 for cid, data in mail.images.items()
@@ -220,7 +225,8 @@ class Smtp:
         page = out.get_payload(1)
         assert isinstance(page, EmailMessage)  # noqa: S101  (what was just added)
         for cid, data in mail.images.items():
-            page.add_related(data, "image", "png", cid=f"<{cid}>", filename=f"{cid}.png", disposition="inline")
+            kind = picture_kind(data)
+            page.add_related(data, "image", kind, cid=f"<{cid}>", filename=f"{cid}.{kind}", disposition="inline")
         return out
 
     def _open(self) -> smtplib.SMTP:

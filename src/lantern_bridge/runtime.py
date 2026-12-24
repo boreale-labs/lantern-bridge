@@ -18,6 +18,7 @@ from dataclasses import dataclass, field, replace
 from functools import partial
 from itertools import islice
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from lantern.server import MemoryLibrary
 from lantern.server.file_index import Entry, Row, SyncResult
@@ -67,6 +68,9 @@ from lantern_bridge.traffic import Traffic
 from lantern_bridge.updates import Updates
 from lantern_bridge.upstream import AeroSaves, BridgeLibrary, Cheats, Ledger, Logins
 from lantern_bridge.webhooks import Webhooks
+
+if TYPE_CHECKING:  # it reads the accounts, which know the runtime
+    from lantern_bridge.group_mail import GroupMail
 
 log = logging.getLogger("lantern_bridge.runtime")
 
@@ -247,6 +251,7 @@ class Runtime:
         self.webhooks: Webhooks | None = None  # likewise
         self.mail: Mail | None = None  # likewise
         self.notices: Notices | None = None  # likewise: what people chose to be told of
+        self.group_mail: GroupMail | None = None  # likewise: the messages to many that go by e-mail too
         self.tokens: TokenStore | None = None  # those of the API, while the settings have it on; likewise
         self.pulse = Pulse()  # what the pages' live blocks wait on
         self.history.listeners.append(lambda _event: self.pulse.bump())
