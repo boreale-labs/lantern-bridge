@@ -39,6 +39,7 @@ from lantern_bridge.config import (
     parse_api,
     parse_app_backups,
     parse_backup,
+    parse_feeds,
     parse_messages,
     parse_motd,
     parse_mqtt,
@@ -337,6 +338,21 @@ GROUPS: tuple[tuple[str, tuple[Topic, ...]], ...] = (
                 "hook",
                 "Tells Home Assistant, n8n or a script when something happens",
                 path="config/webhooks",
+            ),
+            Topic(
+                "feeds",
+                "RSS feeds",
+                "feed",
+                "What people follow in a feed reader",
+                (
+                    Field(
+                        "feeds",
+                        "RSS feeds",
+                        "feeds.enabled",
+                        "On their own page, people make feeds of what comes to the library and of the answers to their "
+                        "requests, for the feed reader they use.",
+                    ),
+                ),
             ),
         ),
     ),
@@ -729,6 +745,10 @@ def _api(config: Config, f: Mapping[str, str]) -> None:
     )
 
 
+def _feeds(config: Config, f: Mapping[str, str]) -> None:
+    config.feeds = parse_feeds({**config.feeds.table(), "enabled": "feeds" in f})
+
+
 def _access(config: Config, f: Mapping[str, str]) -> None:
     config.public, config.admin_lan_only = "public" in f, "admin_lan_only" in f
     config.account_pages = parse_account_pages(
@@ -860,6 +880,7 @@ EDITS: dict[str, Callable[[Config, Mapping[str, str]], None]] = {
     "notifications": _notifications,
     "integrations": _integrations,
     "api": _api,
+    "feeds": _feeds,
     "access": _access,
     "two-factor": _two_factor,
     "messages": _messages,
@@ -904,6 +925,7 @@ def states(
         "webhooks": (n("{count} webhook", "{count} webhooks", webhooks), "") if webhooks else switch(False),
         "integrations": (", ".join(linked), "") if linked else switch(False),
         "api": switch(config.api.enabled),
+        "feeds": switch(config.feeds.enabled),
         "access": (t("public, without pairing"), "wait") if config.public else (t("paired consoles only"), ""),
         "two-factor": (t(SECOND_SAID[config.two_factor.required]), ""),
         "operators": (n("{count} operator", "{count} operators", operators), ""),

@@ -1,0 +1,191 @@
+# SPDX-FileCopyrightText: 2026 JigSawFr
+# SPDX-License-Identifier: MIT
+"""What a feed holds: what its person's consoles show, and nothing more.
+
+The rule for a title is the one of the library (spec § 5.6): the account's age limit hides it, and so does the limit
+of the consoles when every one of them has one that does. What left the library leaves the feed.
+
+What came for one game within an hour is one entry: a game often comes with its update and its DLC, in several passes.
+Its id is made of the game and of when the first of them came, dates the journal keeps for good: an entry that changes
+(another DLC, a better name) stays the same one, and a reader does not show it twice.
+"""
+
+from __future__ import annotations
+
+import json
+import threading
+from collections import OrderedDict
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from lantern import ratings
+from lantern.models import Rating, RatingCap
+from lantern.server.accounts import User, parse_time
+
+from lantern_bridge.admin.i18n import counter, translator
+from lantern_bridge.feeds.atom import Entry
+from lantern_bridge.feeds.store import LIBRARY, Feed
+from lantern_bridge.game_requests import DECLINED, OPEN
+
+if TYPE_CHECKING:
+    from lantern_bridge.accounts import BridgeAccounts
+    from lantern_bridge.runtime import Runtime
+
+ENTRIES = 50
+TOGETHER = 3600.0  # seconds between the first and the last thing of one entry
+_DATED = 2000  # the last versions that came, looked at to find fifty entries
+_KEPT = 64  # lists of the library kept ready: one for each choice, language and age limit
+
+
+@dataclass(frozen=True, slots=True)
+class Limits:
+    """The age limits a person's consoles live under."""
+
+    account: RatingCap | None
+    consoles: tuple[RatingCap, ...]  # empty: one of them has none, or there is no console
+
+    @classmethod
+    def of(cls, accounts: BridgeAccounts, user: User) -> Limits:
+        caps = [d.rating_cap for d in accounts.devices(user.name) if not d.suspended]
+        own = [cap for cap in caps if cap is not None]
+        return cls(user.rating_cap, tuple(own) if len(own) == len(caps) else ())
+
+    @property
+    def key(self) -> str:
+        """The same for two people who may see the same games."""
+        return json.dumps(
+            [
+                self.account.to_json() if self.account is not None else None,
+                sorted({json.dumps(cap.to_json(), sort_keys=True) for cap in self.consoles}),
+            ],
+            sort_keys=True,
+        )
+
+    def hide(self, rated: list[Rating] | None) -> bool:
+        if ratings.hidden(rated, self.account):
+            return True
+        return bool(self.consoles) and all(ratings.hidden(rated, cap) for cap in self.consoles)
+
+
+@dataclass(slots=True)
+class _Came:
+    """What came for one game within an hour."""
+
+    title_id: str
+    first: float
+    versions: list[tuple[str, int, float]]
+
+
+class Contents:
+    """The entries of the feeds of one server."""
+
+    def __init__(self, runtime: Runtime, accounts: BridgeAccounts) -> None:
+        self.runtime, self.accounts = runtime, accounts
+        self._lists: OrderedDict[tuple[str, ...], tuple[int, list[Entry]]] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def entries(self, feed: Feed, user: User) -> list[Entry]:
+        """What the feed of this account says now, the newest first."""
+        limits = Limits.of(self.accounts, user)
+        return self.library(feed.parts, feed.lang, limits) if feed.kind == LIBRARY else self.answers(feed, limits)
+
+    # -- what came to the library ----------------------------------------------------------------
+
+    def library(self, parts: tuple[str, ...], lang: str, limits: Limits) -> list[Entry]:
+        """Made once for all the people who chose the same, read the same language and have the same limits, until the
+        library changes."""
+        key, edition = (" ".join(parts), lang, limits.key), self.runtime.projection.edition
+        with self._lock:  # a thousand readers after a change wait for one list, instead of making a thousand
+            kept = self._lists.pop(key, None)
+            if kept is None or kept[0] != edition:
+                kept = (edition, self._library(parts, lang, limits))
+            self._lists[key] = kept
+            while len(self._lists) > _KEPT:
+                self._lists.popitem(last=False)
+        return kept[1]
+
+    def _library(self, parts: tuple[str, ...], lang: str, limits: Limits) -> list[Entry]:
+        projection = self.runtime.projection
+        there: dict[tuple[str, int], tuple[str, str, str]] = {}  # a version -> its title, part and name
+        for app in projection.library.apps():
+            for other in app.includes or ():  # an update or a DLC merged into the game
+                part = "update" if int(other.app_id, 16) & 0xFFF == 0x800 else "dlc"
+                there.setdefault((other.app_id, other.version_code), (app.title_id, part, ""))
+            there[(app.app_id, app.version_code)] = (app.title_id, app.type, app.version_name or "")
+        out = []
+        for came in self._gathered(there):
+            sheet = projection.title(came.title_id)
+            if sheet is None or limits.hide(list(sheet.ratings or ())):
+                continue
+            kept = [(*there[(i, code)][1:], at) for i, code, at in came.versions if (i, code) in there]
+            kept = [one for one in kept if one[0] in parts]
+            if kept:
+                out.append(_told(came, sheet.name or came.title_id, kept, parts, lang))
+            if len(out) == ENTRIES:
+                break
+        return sorted(out, key=lambda e: (-e.updated, e.key))
+
+    def _gathered(self, there: dict[tuple[str, int], tuple[str, str, str]]) -> list[_Came]:
+        """The versions that came, by game and by hour, the newest first. Those that left count for the hour, so that
+        an entry keeps its id when a part of it goes."""
+        found: dict[str, list[_Came]] = {}
+        for app_id, code, at in reversed(self.runtime.history.latest_arrivals(_DATED)):
+            title_id = there[(app_id, code)][0] if (app_id, code) in there else title_of(app_id)
+            hours = found.setdefault(title_id, [])
+            if not hours or at - hours[-1].first > TOGETHER:
+                hours.append(_Came(title_id, at, []))
+            hours[-1].versions.append((app_id, code, at))
+        return sorted((c for hours in found.values() for c in hours), key=lambda c: (-c.first, c.title_id))
+
+    # -- the answers to the requests -------------------------------------------------------------
+
+    def answers(self, feed: Feed, limits: Limits) -> list[Entry]:
+        store, t = self.runtime.asks, translator(feed.lang)
+        out = []
+        for r in store.requests(feed.account) if store is not None else ():
+            when = parse_time(r.updated or r.created)
+            if r.status == OPEN or when is None:
+                continue
+            sheet = self.runtime.projection.title(r.title_id)
+            if sheet is not None and limits.hide(list(sheet.ratings or ())):
+                continue
+            name, at = self.runtime.game_name(r.title_id) or r.name or r.title_id, when.timestamp()
+            if r.status == DECLINED:
+                why = t(r.reason) if r.reason == "Declined on the AeroFoil." else r.reason
+                title, text = t("{game}: request declined", game=name), why or t("No reason was given.")
+            else:
+                title, text = t("{game}: added", game=name), t("The game you asked for is in the library.")
+            out.append(Entry(f"request {r.id}", title, text, at, at, "/account/requests"))
+        return sorted(out, key=lambda e: (-e.updated, e.key))[:ENTRIES]
+
+
+def title_of(app_id: str) -> str:
+    """The title a version belongs to, once it left the library."""
+    try:
+        number = int(app_id, 16)
+    except ValueError:
+        return app_id
+    if number & 0x1000:  # a DLC: its ids follow those of the game
+        number -= 0x1000
+    return f"{number & ~0xFFF:016X}"
+
+
+def _told(came: _Came, name: str, kept: list[tuple[str, str, float]], parts: tuple[str, ...], lang: str) -> Entry:
+    """The entry of what came for a game: its title says the most important of it, its text all of it."""
+    t, n = translator(lang), counter(lang)
+    game = any(part == "base" for part, _, _ in kept)
+    updates = [v for part, v, _ in kept if part == "update"]
+    extras = sum(part == "dlc" for part, _, _ in kept)
+    version = next((v for v in reversed(updates) if v), "")
+    said = []
+    if game:
+        said.append(t("game"))
+    if updates:
+        said.append(t("update {number}", number=version) if version else t("update"))
+    if extras:
+        said.append(n("{count} DLC", "{count} DLCs", extras))
+    title = t("{game}: new game", game=name) if game else t("{game}: {what}", game=name, what=", ".join(said))
+    when = [at for _, _, at in kept]
+    # the choice is in the id: two feeds of one person may tell of the same game in different words
+    key = f"library {came.title_id} {int(came.first)} {' '.join(parts)}"
+    return Entry(key, title, t("New in the library: {what}.", what=", ".join(said)), min(when), max(when), "/account")

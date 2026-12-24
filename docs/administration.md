@@ -153,7 +153,7 @@ After the password, a six-digit code from an authenticator app or a password man
 - **Who must have it.** *Settings › Two-factor sign-in*, the owner's: whoever wants to (the default), the operators, or the operators and the accounts, with the days they have to set it up. Until then their pages say from when; after that, nothing else opens before it is done, and nobody turns it off.
 - **Whichever way in.** An account's code is asked after its password, its single sign-on and its first-access link alike. An operator who comes from a proxy or a provider has no password here: that service checks them, and its own second factor counts.
 - **Not concerned.** Consoles, their pairing, the invitations, the API's tokens and the feeds: none of them signs in with a password.
-- **A fresh check.** Ten minutes after the sign-in, a change that opens doors asks for the code again, or for the password without a second factor, or a passkey: the operators, the access and two-factor settings, the API and its tokens, the webhooks, an import, a restore or an undo, an account's access, its removal, and one's own second factor. What was filled in waits in memory for five minutes and goes on once.
+- **A fresh check.** Ten minutes after the sign-in, a change that opens doors asks for the code again, or for the password without a second factor, or a passkey: the operators, the access and two-factor settings, the API and its tokens, the webhooks, an import, a restore or an undo, an account's access, its removal, a feed's address on an account's own page, and one's own second factor. What was filled in waits in memory for five minutes and goes on once.
 - **A lost phone.** A recovery code opens the account, and the pages then say that one did. Without any, the owner resets an operator in *Operators*, and an administrator resets an account on its *Access* tab: the passkeys go too, the sessions end, the journal has a line, and the person is told at their next sign-in. On the machine, `lantern-bridge operator reset-two-factor <name>` and `lantern-bridge account reset-two-factor <name>` do the same. A new first-access link sets a password, and never takes the second factor away.
 - **Too many tries.** Five wrong codes end a sign-in, and ten in fifteen minutes stop that person's codes for a while.
 - **On the disk.** The secrets are sealed (AES-256-GCM) with a key of the bridge, `seal.key`, in the folder of the settings and readable by its user only; the recovery codes are kept as hashes. None of it is in a backup or an export. `LANTERN_BRIDGE_SEAL_KEY` names another file to read the key from (32 random bytes in base64: `openssl rand -base64 32`), such as a secret of your container. If the key is lost, codes are refused, never waved through; the recovery codes still work, and so do the commands above.
@@ -251,6 +251,10 @@ activity_days = 30   # 0 to 90; 0 keeps nothing
 ```
 
 The access of each account (a hashed password or the provider's identifier) is in `people.json`, with its second factor. Neither file is in the backup: after a restore, give new links.
+
+## RSS feeds
+
+*Settings › RSS feeds* (`[feeds]`, `enabled`, off by default) lets people follow the new games and the answers to their requests in a feed reader. Each feed has a private address, made on *My account › My RSS feeds*. [Its guide](feeds.md) says who can read one, and what to leave out of the log of a reverse proxy.
 
 ## The status page
 
