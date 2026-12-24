@@ -55,7 +55,7 @@ def test_the_copy_holds_the_account_its_devices_and_what_they_did(tmp_path: Path
     assert doc["schema"] == export.SCHEMA == 1 and doc["server"]["name"] == "Test shelf"
     account = doc["account"]
     assert account["name"] == "lea" and account["state"] == "active" and "saves" in account["scopes"]
-    assert account["sign_in"] == {"password": True, "two_factor": None, "single_sign_on": None}
+    assert account["sign_in"] == {"password": True, "two_factor": None, "passkeys": [], "single_sign_on": None}
     (device,) = doc["devices"]
     assert device["name"] == "Switch" and "library" in device["scopes"] and device["last_used"]
     assert device["traffic"]["address"] == "203.0.113.50" and device["traffic"]["sent"] >= 400

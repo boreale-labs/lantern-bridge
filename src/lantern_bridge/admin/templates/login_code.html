@@ -1,12 +1,14 @@
 {# The second step of a sign-in: the code of the app, or a recovery code. #}
 {% extends "base.html" %}
-{% block title %}{{ _("Your code") }}{% endblock %}
+{% import "_passkey.html" as keys with context %}
+{% block title %}{{ _("Your code") if by_code else _("Your passkey") }}{% endblock %}
 {% block head %}{% include "_still.html" %}{% endblock %}
 {% block notices %}{% endblock %}
 {% block body %}
 {% set recovering = recovering | default(false) %}
 <div class="auth">
-<h1>{{ _("Your code") }}</h1>
+<h1>{{ _("Your code") if by_code else _("Your passkey") }}</h1>
+{% if by_code %}
 <p class="lede">{{ _("Type the six digits your authenticator app or your password manager shows for {name}.", name=person) }}</p>
 {% if error and not recovering %}<p class="error" role="alert" id="wrong">{{ error }}</p>{% endif %}
 <form method="post" action="{{ login }}/code" class="stack" id="code-form">
@@ -16,6 +18,7 @@
   </div>
   <button>{{ _("Sign in") }}</button>
 </form>
+{% if passkey %}{{ keys.use(passkey, login ~ "/passkey", _("Use a passkey instead")) }}{% endif %}
 <details class="other"{% if recovering %} open{% endif %}>
   <summary>{{ _("I do not have my phone") }}</summary>
   {% if error and recovering %}<p class="error" role="alert" id="wrong">{{ error }}</p>{% endif %}
@@ -30,6 +33,14 @@
   </form>
   <p class="dim small">{{ _("No code left? The person who runs the server can reset your two-factor sign-in.") }}{% if login == "/admin/login" %} {{ _("If that is you, run this on the machine that runs the bridge:") }} <code>lantern-bridge operator reset-two-factor {{ person }}</code>{% endif %}</p>
 </details>
+{% else %}
+{# This server asks for more than a password, and a passkey is all this person has. #}
+<p class="lede">{{ _("This server asks for more than the password of {name}: use your passkey.", name=person) }}</p>
+{% if passkey %}{{ keys.use(passkey, login ~ "/passkey", _("Sign in with a passkey"), first=true) }}
+{% else %}<p class="note">{{ _("Your passkey serves at {site} only: open these pages there.", site=sites | join(", ")) }}</p>{% endif %}
+<p class="dim small">{{ _("Passkey lost? The person who runs the server can reset how you sign in.") }}{% if login == "/admin/login" %} {{ _("If that is you, run this on the machine that runs the bridge:") }} <code>lantern-bridge operator reset-two-factor {{ person }}</code>{% endif %}</p>
+{% endif %}
 <p class="dim small"><a href="{{ login }}">{{ _("Sign in as somebody else") }}</a></p>
 </div>
 {% endblock %}
+{% block scripts %}{% if passkey %}<script src="{{ login.removesuffix("/login") }}/static/passkeys.js" defer></script>{% endif %}{% endblock %}

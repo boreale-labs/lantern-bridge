@@ -60,7 +60,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     reset.add_argument("name", help="the operator's name")
     second = actions.add_parser(
-        "reset-two-factor", help="turn an operator's two-factor sign-in off: their phone and their codes are lost"
+        "reset-two-factor",
+        help="turn an operator's two-factor sign-in off and remove their passkeys, when these are lost",
     )
     second.add_argument("name", help="the operator's name")
     for command in (status, rehash, invite, backup, restore, listing, reset, second):
@@ -207,7 +208,11 @@ def _operator(args: argparse.Namespace) -> int:
         store = AdminStore(file)
         if args.action == "list":
             for found in store.operators():
-                print(f"{found.name}\t{found.role}" + ("\ttwo-factor" if store.second(found.name).on else ""))
+                print(
+                    f"{found.name}\t{found.role}"
+                    + ("\ttwo-factor" if store.second(found.name).on else "")
+                    + ("\tpasskeys" if store.passkeys(found.name) else "")
+                )
             return 0
         if args.name not in {found.name for found in store.operators()}:
             print("lantern-bridge: no such operator", file=sys.stderr)

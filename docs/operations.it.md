@@ -348,6 +348,15 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   backup; `LANTERN_BRIDGE_SEAL_KEY` indica un altro file (32 byte casuali in
   base64) per tenere la chiave altrove. Senza di essa i codici non funzionano
   più, quelli di recupero sì.
+- **Passkey.** Nelle stesse pagine ognuno può aggiungere delle passkey: fanno
+  accedere con l'impronta, il volto o un PIN, senza password né codice, e un
+  gestore di password come 1Password le conserva su tutti i dispositivi. Le
+  pagine richiedono un indirizzo https con un nome e un certificato che il
+  browser accetta senza avvisi: un indirizzo IP o il semplice http non
+  bastano. Una passkey appartiene a quel nome: se il server cambia nome,
+  accedi con la password e aggiungine una nuova. Dietro un proxy, imposta
+  `trusted_proxies`, così il server conosce il nome aperto. I comandi qui
+  sopra e la reimpostazione dalle pagine rimuovono anche le passkey.
 - **Accesso tramite un provider.** Con un proxy di autenticazione, imposta
   `[sign_in.proxy]` e `trusted_proxies` (senza, la modalità si rifiuta di
   avviarsi). Con OpenID Connect, imposta `[sign_in.oidc]` con `issuer`,

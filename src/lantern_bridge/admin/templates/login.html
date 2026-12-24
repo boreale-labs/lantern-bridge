@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_passkey.html" as keys with context %}
 {% block title %}{{ _("Sign in") }}{% endblock %}
 {% block head %}{% include "_still.html" %}{% endblock %}
 {% block notices %}{% endblock %}
@@ -12,10 +13,12 @@
 {% if oidc %}<p><a class="button" href="/admin/login/oidc">{% if oidc_label %}{{ _("Sign in with {name}", name=oidc_label) }}{% else %}{{ _("Sign in with your single sign-on") }}{% endif %}</a></p>{% endif %}
 {% if local %}
 <form method="post" class="stack" id="sign-in">
-  <label>{{ _("Name") }} <input id="username" name="name" value="{{ typed }}" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required{% if not typed %} autofocus{% endif %}></label>
+  <label>{{ _("Name") }} <input id="username" name="name" value="{{ typed }}" autocomplete="username{{ " webauthn" if passkey }}" autocapitalize="none" spellcheck="false" maxlength="64" required{% if not typed %} autofocus{% endif %}></label>
   <label>{{ _("Password") }} <span class="reveal"><input id="current-password" name="password" type="password" autocomplete="current-password" required{% if error %} aria-describedby="wrong"{% endif %}{% if typed %} autofocus{% endif %}><button type="button" class="link" data-reveal>{{ _("Show") }}</button></span></label>
   <button>{{ _("Sign in") }}</button>
 </form>
+{% if passkey %}{{ keys.use(passkey, "/admin/login/passkey" ~ ("?to=" ~ ahead if ahead else ""), _("Sign in with a passkey"), renew="/admin/login/passkey") }}{% endif %}
 {% endif %}
 </div>
 {% endblock %}
+{% block scripts %}{% if passkey %}<script src="/admin/static/passkeys.js" defer></script>{% endif %}{% endblock %}

@@ -333,6 +333,16 @@ primeira leitura e pelo primeiro pareamento. Depois:
   `LANTERN_BRIDGE_SEAL_KEY` indica outro arquivo (32 bytes aleatórios em
   base64) para guardar a chave em outro lugar. Sem ela os códigos deixam de
   funcionar, e os de recuperação continuam valendo.
+- **Chaves de acesso (passkeys).** Nas mesmas páginas, cada pessoa pode
+  adicionar chaves de acesso: elas fazem o login com a digital, o rosto ou um
+  PIN, sem senha nem código, e um gerenciador de senhas como o 1Password as
+  guarda em todos os dispositivos. As páginas precisam de um endereço https
+  com um nome e de um certificado que o navegador aceite sem avisos: um
+  endereço IP ou http simples não serve. Uma chave de acesso pertence a esse
+  nome: se o servidor mudar de nome, entre com a senha e adicione uma nova.
+  Atrás de um proxy, defina `trusted_proxies`, para que o servidor conheça o
+  nome aberto. Os comandos acima e a redefinição nas páginas também removem as
+  chaves de acesso.
 - **Login por um provedor.** Com um proxy de autenticação, defina
   `[sign_in.proxy]` e `trusted_proxies` (sem isso, o modo se recusa a iniciar).
   Com OpenID Connect, defina `[sign_in.oidc]` com `issuer`, `client_id`,
