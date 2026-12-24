@@ -32,14 +32,20 @@ def _settings(tmp_path: Path, **kw: object) -> tuple[TestClient, Path]:
 # -- the look and the languages -----------------------------------------------------------------------
 
 
-def test_the_pages_wear_boreales_night_and_serve_their_own_fonts(tmp_path: Path) -> None:
+def test_the_pages_stand_in_the_landscape_and_serve_their_own_fonts_and_pictures(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path))
     page = client.get("/admin/")
     assert page.status_code == 200 and 'href="/admin/static/app.css"' in page.text
     assert "bridge.svg" in page.text and 'content="dark"' in page.text
     assert "font-src 'self'" in page.headers["content-security-policy"]
     css = client.get("/admin/static/app.css")
-    assert css.status_code == 200 and "--aurora:#00ffcc" in css.text
+    assert css.status_code == 200 and '<div class="sky" aria-hidden="true"></div>' in page.text
+    pictures = set(re.findall(r'url\("([^"]+\.webp)"\)', css.text))
+    assert pictures == {"night.webp", "night-phone.webp", "dawn.webp", "dawn-phone.webp"}
+    for picture in pictures:
+        for pages in ("admin", "account"):  # the people's own pages wear the same sheet
+            reply = client.get(f"/{pages}/static/{picture}")
+            assert reply.status_code == 200 and reply.headers["content-type"] == "image/webp", (pages, picture)
     for font in ("sora", "figtree", "jetbrains-mono"):
         reply = client.get(f"/admin/static/{font}.woff2")
         assert (
