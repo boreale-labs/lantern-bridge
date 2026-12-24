@@ -15,6 +15,7 @@ import asyncio
 import contextlib
 import dataclasses
 import ipaddress
+import json
 import logging
 import secrets
 import time
@@ -34,7 +35,7 @@ from lantern.server.library import Account
 from lantern.server.pairing import Limiter, Pending
 from lantern.telemetry import SECTIONS
 
-from lantern_bridge import composer, console_history, tls
+from lantern_bridge import composer, console_history, notice_pages, tls
 from lantern_bridge.account import export
 from lantern_bridge.account.diary import Line
 from lantern_bridge.account.store import SESSION_SECONDS, PeopleStore, PersonSession
@@ -56,6 +57,8 @@ from lantern_bridge.app_backups import app_names
 from lantern_bridge.fleet import KEEP_DAYS
 from lantern_bridge.game_requests import OPEN
 from lantern_bridge.messages import PER_PAGE, Desk, refusal, typed
+from lantern_bridge.notice_events import network, reader_of
+from lantern_bridge.notices import Notices
 from lantern_bridge.rankings import DOWNLOADED
 from lantern_bridge.telemetry import SECTION_NAMES, own
 
@@ -115,6 +118,7 @@ _DONE = {
     "password_changed": "Password changed.",
     "ended": "Your other sessions were ended.",
     "welcome": "You are signed in. Next time, sign in the same way.",
+    **notice_pages.DONE,
 }
 
 
@@ -231,6 +235,8 @@ class Space:
             # a form answered with a page is not an address to come back to
             here=path if request.method == "GET" and path.startswith("/account/") else "/account",
             unread=self.unread(who[1]) if who else 0,
+            untold=self.untold(who[1]) if who else 0,
+            silent=lambda key: who is not None and notice_pages.silent(self.notices, reader_of(who[1]), key),
             app_backups=self.keeps(who[1]) if who else False,
             wishes=self.asks(who[1]) if who else False,
             telemetry=self.shares(who[1]) if who else False,
@@ -261,6 +267,14 @@ class Space:
             m.sender == "server" and m.seq > read and not (quiet and m.level == "quiet")
             for m in self.lantern.messages_of(user.name)
         )
+
+    @property
+    def notices(self) -> Notices:
+        return self.admin.events.notices
+
+    def untold(self, user: User) -> int:
+        """How many notices of the list the account has not seen."""
+        return self.notices.store.unseen(reader_of(user))
 
     def keeps(self, user: User) -> bool:
         """Whether the pages speak of the apps' backups: the server takes them, or this account still has some."""
@@ -438,6 +452,7 @@ def mount(app: FastAPI, space: Space) -> None:
         """Opens the session, on a page that leads on by itself: the cookie is strict, and a redirect that follows a
         visit from another site (the provider) would be sent without it."""
         people.close(request.cookies.get(COOKIE))
+        space.notices.signed_in(reader_of(user), request.headers.get("user-agent", ""), network(admin.client(request)))
         response = admin.onward(request, landing(request, welcome))
         space.cookie(response, request, COOKIE, people.open(user, source), max_age=SESSION_SECONDS, samesite="strict")
         space.cookie(response, request, _PAIR_COOKIE, None)
@@ -1009,6 +1024,62 @@ def mount(app: FastAPI, space: Space) -> None:
             others=people.others(request.cookies.get(COOKIE)),
             error=error,
         )
+
+    # -- what they are told, and where (notice_pages.py) ---------------------------------------
+
+    @router.get("/sw.js")
+    async def worker() -> Response:
+        """The service worker, at the root of the pages so that it covers them all (it caches nothing)."""
+        return Response(
+            (static / "sw.js").read_bytes(),
+            media_type="text/javascript",
+            headers={**_HEADERS, "Cache-Control": "no-cache"},
+        )
+
+    @router.get("/manifest.webmanifest")
+    async def manifest() -> Response:
+        """What a phone puts on its Home Screen: these pages, under the name of the server."""
+        icons = [
+            {"src": f"/account/static/icon-{n}.png", "sizes": f"{n}x{n}", "type": "image/png", "purpose": "any"}
+            for n in (192, 512)
+        ]
+        body = {
+            "name": space.config.name,
+            "short_name": space.config.name[:24],
+            "id": "/account",
+            "start_url": "/account",
+            "scope": "/account",
+            "display": "standalone",
+            "background_color": "#081020",
+            "theme_color": "#081020",
+            "icons": icons,
+        }
+        return Response(json.dumps(body), media_type="application/manifest+json", headers=_HEADERS)
+
+    async def person(request: Request) -> notice_pages.Person | Response:
+        who, fields, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        return notice_pages.Person(reader_of(who[1]), fields, who)
+
+    notice_pages.add(
+        router,
+        notice_pages.Side(
+            base="/account",
+            notices=space.notices,
+            push=admin.events.push,
+            person=person,
+            page=lambda request, template, who, status, **shown: space.page(
+                request, f"shared/{template}", who, status, active="notifications", **shown
+            ),
+            redirect=lambda _request, path: redirect(path),
+            lang=admin.lang,
+            tr=admin.tr,
+            secure=admin.secure,
+            game=lambda who, ident: None if space.hides(who[1], ident) else space.runtime.game_name(ident),
+            headers=_HEADERS,
+        ),
+    )
 
     @router.get("/security")
     async def security(request: Request) -> Response:

@@ -11,6 +11,7 @@
   {% endfor %}
   </tbody>
 </table></div>
+{% if rows | selectattr("status", "equalto", "open") | list and silent("request_answered") %}<p class="muted">{{ _("Do you want to be told when an answer comes?") }} <a href="/account/notifications">{{ _("Choose how") }}</a></p>{% endif %}
 {% elif "requests" in account.scopes %}<p class="empty card">{{ _("You have no game request.") }}</p>
 {% else %}<p class="note" role="status">{{ _("Your account may not ask for games. Ask the person who runs the server for this right.") }}</p>{% endif %}
 {% endblock %}
