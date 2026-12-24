@@ -15,7 +15,8 @@ default), a number of MB/s, or `full`, no limit, to find the bridge's own. `--li
 Gb/s, shared by all of them (none by default).
 
 `--cold` takes the big game from a remote shop instead of a folder: every console asks for it at once, and the script
-prints how many times the shop had to send each byte (1 is the best there is). `--shop-line` is the shop's connection,
+prints how many times the shop had to send each byte (1 is the best there is, and what was still on its way at the end
+adds a little). A tier written `150/150 cold` is measured that way alone. `--shop-line` is the shop's connection,
 in Gb/s.
 
 `--pages N` pairs N consoles that share their telemetry, opens the administration pages one by one, and prints how long
@@ -44,7 +45,7 @@ import urllib.parse
 import urllib.request
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -181,6 +182,7 @@ def prepare(work: Path, consoles: int, *, telemetry: bool, shop: str | None) -> 
     runtime.stop()
     accounts.close()
     app.state.webhooks.close()
+    app.state.cache.close()
 
 
 def free_port() -> int:
@@ -307,7 +309,9 @@ def tier_bridge(client: Path, consoles: int, load: Load) -> Iterator[tuple[Bridg
 
 
 def measure(client: Path, tier: str, load: Load) -> dict[str, Any]:
-    consoles, downloads = (int(part) for part in tier.split("/"))
+    size, _, cold = tier.partition(" ")
+    consoles, downloads = (int(part) for part in size.split("/"))
+    load = replace(load, cold=load.cold or cold == "cold")
     with tier_bridge(client, consoles, load) as (running, work, shop):
         # Long enough for every connection to end several pieces, or the figure is that of a moment
         warm, seconds = (4, load.seconds) if downloads < 40 else (10, load.seconds * 4)
@@ -379,13 +383,13 @@ def outside(tiers: dict[str, dict[str, Any]], budget: dict[str, Any]) -> list[st
     found = []
     for tier, limits in budget["at_least"].items():
         found += [
-            f"{tier} {name}: {tiers[tier][name]:.0f} < {limit}"
+            f"{tier} {name}: {tiers[tier][name]:.4g} < {limit}"
             for name, limit in limits.items()
             if tiers[tier][name] < limit
         ]
     for tier, limits in budget["at_most"].items():
         found += [
-            f"{tier} {name}: {tiers[tier][name]:.0f} > {limit}"
+            f"{tier} {name}: {tiers[tier][name]:.4g} > {limit}"
             for name, limit in limits.items()
             if tiers[tier][name] > limit
         ]
@@ -398,7 +402,7 @@ def outside(tiers: dict[str, dict[str, Any]], budget: dict[str, Any]) -> list[st
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--tiers", nargs="*", default=TIERS, metavar="CONSOLES/DOWNLOADS")
+    parser.add_argument("--tiers", nargs="*", default=TIERS, metavar="CONSOLES/DOWNLOADS[ cold]")
     parser.add_argument(
         "--seconds", type=int, default=7, help="how long a tier is measured; four times that from 40 downloads on"
     )
@@ -420,10 +424,10 @@ def main() -> int:
         for tier in budget["tiers"] if budget else args.tiers:
             one = tiers[tier] = measure(client, tier, load)
             print(
-                f"{tier:9} {one['mb_s']:6.0f} MB/s, {one['pieces_s']:4.0f} pieces/s, another request waits "
+                f"{tier:12} {one['mb_s']:6.0f} MB/s, {one['pieces_s']:4.0f} pieces/s, another request waits "
                 f"{one['wait_ms']:5.0f} ms (95 %: {one['wait_p95_ms']:5.0f}), processor {one['cpu_pct']:3.0f} %, "
                 f"{one['memory_mib']} MiB, {one['errors']} errors {one['what'] or ''}"
-                + (f", each byte fetched {one['fetched_times']:.1f} times" if load.cold else ""),
+                + (f", each byte fetched {one['fetched_times']:.1f} times" if "fetched_times" in one else ""),
                 flush=True,
             )
     figures: dict[str, Any] = {"tiers": tiers}

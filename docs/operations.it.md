@@ -242,6 +242,35 @@ cambiare nella stessa pagina. Un negozio con un certificato riconosciuto
 funziona come prima, senza nulla da decidere. Queste regole sono proprie del
 bridge; la specifica Lantern non ne tratta.
 
+### I giochi degli shop, conservati sul bridge
+
+Un gioco che una console prende da uno shop viene letto lì una sola volta. Ogni
+parte che arriva viene verificata, conservata sul disco del bridge e inviata da
+lì a tutte le console che la chiedono, anche mentre il resto sta ancora
+arrivando. Un gioco conservato resta disponibile quando il suo shop è spento. I
+file delle cartelle non vengono mai copiati.
+
+- **Spazio.** Un quinto di ciò che è libero sul disco, a meno che non si indichi
+  una dimensione in *Impostazioni › Giochi conservati*. Un decimo del disco
+  resta sempre libero, qualunque sia la dimensione indicata.
+- **Quando non c'è più spazio.** Escono per primi i giochi chiesti di recente da
+  meno console, mai uno in corso di download. Un gioco meno richiesto di tutti
+  quelli conservati viene trasmesso senza essere conservato.
+- **Dove.** In `cache/`, nella cartella di stato. Se molte console scaricano da
+  questo server, meglio una cartella su un disco veloce (in un container, va
+  prima montata) che una condivisione di rete.
+- **Backup.** I giochi conservati non ci sono: gli shop li hanno ancora. Se si
+  copia a mano la cartella di stato, si può lasciare fuori `cache/`.
+
+```toml
+[cache]
+enabled = true
+gib = 0                      # 0: un quinto di ciò che è libero
+directory = "/data/games"    # facoltativo
+```
+
+Disattivarlo, o scegliere un'altra cartella, elimina ciò che era conservato.
+
 ### Un server RomM
 
 Se il bridge può montare la libreria di RomM in sola lettura, aggiungi la sua

@@ -36,7 +36,7 @@ user = "me"                 # optional; the password is read from this variable,
 password_env = "SHOP_PASSWORD"
 ```
 
-The bridge reads the shop's JSON index (and the directories it names), then reads each file **once**, in the background and at `remote_rate` megabytes per second (10 by default, `0` for no limit, shared by the shops being hashed at the same time), to compute its SHA-256, and relays the shop's bytes afterwards, ranges included. The first pass therefore moves the whole library through the bridge: **mounting the games read-only in the bridge and using a `folder` source is faster and recommended**. The shop is treated as untrusted: the bridge follows nothing outside its origin, caps what it reads and ignores names that would leave a folder. A file present in a folder and in a shop is one app, served by the folder.
+The bridge reads the shop's JSON index (and the directories it names), then reads each file **once**, in the background and at `remote_rate` megabytes per second (10 by default, `0` for no limit, shared by the shops being hashed at the same time), to compute its SHA-256, and serves the shop's bytes afterwards, ranges included, [kept on its disk](#the-games-of-the-shops-kept-on-the-bridge) once a console asked for them. The first pass therefore moves the whole library through the bridge: **mounting the games read-only in the bridge and using a `folder` source is faster and recommended**. The shop is treated as untrusted: the bridge follows nothing outside its origin, caps what it reads and ignores names that would leave a folder. A file present in a folder and in a shop is one app, served by the folder.
 
 ### A shop with a self-signed certificate
 
@@ -147,6 +147,26 @@ The images are read from RomM's own address only, never from the addresses it no
 **Only the sheets.** When RomM's folder is already a `folder` source, add RomM with `files = false` (*Take only the sheets and the covers* on the page, which can be changed later): the files are read on the disk, once, and RomM is only asked for the sheets.
 
 If you cannot make a token, RomM's own Tinfoil feed can be added as a `tinfoil` source instead (`url = "http://nas.lan:8080/api/feeds/tinfoil"`, with the user and the password of that account); it gives no date, so a file replaced at the same size is not seen, and one platform per address.
+
+## The games of the shops, kept on the bridge
+
+A shop is far and slow, and the bridge is near the consoles: what a console takes from a shop (`tinfoil`, `ownfoil`, `aerofoil`, `romm`) is read there once, kept on the bridge's disk, and sent from there to everybody. The files of a `folder` source are here already and are never copied.
+
+```toml
+[cache]
+enabled = true               # false: every download is read at its shop again
+gib = 0                      # the most room, in GiB; 0: a fifth of what is free
+directory = "/data/games"    # optional, a whole path; the bridge makes `lantern-bridge-cache` in it
+```
+
+- **Read once, even by many at the same time.** A game is taken in parts of 4 MiB. Thirty consoles that ask for the same part wait for the same reading, and one that comes later starts on what is already here while the rest arrives. At most 16 parts are read from one shop at once, and a few ahead of each game. An app that only looks at the start of a file (its header) makes nothing be kept.
+- **Checked before it is sent.** When the bridge hashes a shop's file, it also works out the SHA-256 of each part. A part that arrives is compared with it before anybody gets it, read again once when it differs, and compared again the first time it is read after a restart. A file hashed before this existed has no such list: its parts are passed on as before, and the whole is checked once it is here. One exception: a part that takes more than ten seconds is given as it arrives, except its end, so that the console does not give up; if it proves wrong, the download is cut there.
+- **When the shop's file is not the same any more,** the download stops, and the file is hashed again: the library then lists the new one.
+- **When the shop goes away,** a game that is here whole is still served, and one that is here in part goes as far as it can. A shop that does not answer for a game that is not here gives a `502`, not a download that never moves.
+- **The room.** `gib`, or a fifth of what is free; whatever it says, a tenth of the disk stays free. Each console that takes a game counts for one, once a day, and that count loses half its weight every two weeks: the games with the lowest count go first, never one being downloaded. A game asked for less than all those that are kept, or larger than the room, is passed on without being kept. A game that left the library goes a day later.
+- **On the disk.** One file for each game, named by its SHA-256, in `cache/` of the state folder or in the folder you give; what is known of them is in `cache.sqlite3` (0600, `schema` 1), beside the settings. Any of it can be lost: it is read again. Turning the cache off, or choosing another folder, deletes the files. None of it is in the backup.
+
+Its state is on *Settings › Kept games* and *Home*, in `/healthz` (a `cache` warning when nothing can be kept) and in `/metrics` (`lantern_bridge_kept_*`).
 
 ## Slow or unstable shops
 

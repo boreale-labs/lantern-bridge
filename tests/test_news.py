@@ -45,7 +45,9 @@ def test_an_updated_bridge_says_it_until_somebody_settles_it(tmp_path: Path) -> 
     assert _post(boss, "/admin/news", "/admin/", id="app_backups").status_code == 303
     assert TEXT not in boss.get("/admin/").text
     assert app.state.admin_pages.badges() == dots  # it was for information: it put no dot on the menu
-    assert _again(tmp_path, config).state.runtime.news.waiting(config) == list(NEWS[1:])  # nor after a restart
+    assert _again(tmp_path, config).state.runtime.news.waiting(config) == [
+        one for one in NEWS[1:] if one.on(config)
+    ]  # nor after a restart
 
 
 def test_what_is_turned_off_is_not_news(tmp_path: Path) -> None:

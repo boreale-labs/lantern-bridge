@@ -295,13 +295,15 @@ class Shop:
                         raise UpstreamError("the shop sent another part of the file than the one asked for")
                     self.check(path, reply)
                     left = length
+                    # an answer read to its end leaves its connection for the next piece of the file
+                    exact = length is not None and reply.headers.get("content-length") == str(length)
                     for piece in reply.iter_bytes(step):
                         chunk = piece if left is None else piece[:left]
                         if left is not None:
                             left -= len(chunk)
                         if chunk:
                             yield chunk
-                        if left == 0:
+                        if left == 0 and not exact:
                             return
                     if left:
                         raise UpstreamError("the shop closed the file early")

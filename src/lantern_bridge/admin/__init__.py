@@ -3234,6 +3234,17 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return None
         return rankings.agreed(records)
 
+    def usable(field: str, where: Callable[[], Path]) -> None:
+        """Refuses a folder the bridge cannot write to, now rather than the day it needs it."""
+        try:
+            folder = where()
+            folder.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryFile(dir=folder):
+                pass
+        except (OSError, ValueError) as error:
+            why = getattr(error, "strerror", None) or str(error)
+            raise settings.Refused(field, "The bridge cannot write in this folder ({why}).", why=why) from error
+
     def topic_page(
         request: Request,
         session: Session | None,
@@ -3279,6 +3290,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
             }
         elif key == "rankings":
             extra = {"levels": settings.LEVELS, "ranked": ranked_accounts(), "activity_days": rankings.ACTIVITY_DAYS}
+        elif key == "cache":
+            cache = admin.runtime.cache
+            extra = {
+                "erases": settings,
+                "kept": cache.standing() if cache is not None else None,
+                "shops": bool(admin.runtime.shops),
+            }
         elif key == "atlas":
             extra = {"atlas_info": admin.runtime.atlas, "images_info": admin.runtime.atlas_images}
         elif key == "mail":
@@ -3691,6 +3709,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 settings.EDITS[key](config, f)
                 if key == "about":
                     logo(config, f)
+                if key == "cache" and config.cache.enabled and (chosen := config.cache.directory) is not None:
+                    usable("cache_directory", lambda: Path(chosen))
                 if key == "mail":
                     mail_secret(config, f)
                 if config.admin_lan_only and not was and not admin.reachable(request):
@@ -3893,15 +3913,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             if (
                 config.backup.enabled
             ):  # a folder that cannot be written to is said now, not the night of the first backup
-                try:
-                    where = backup.folder(config.backup, admin.config_path)
-                    where.mkdir(parents=True, exist_ok=True)
-                    with tempfile.TemporaryFile(dir=where):
-                        pass
-                except (OSError, ValueError) as error:
-                    why = getattr(error, "strerror", None) or str(error)
-                    text = "The bridge cannot write in this folder ({why})."
-                    raise settings.Refused("directory", text, why=why) from error
+                usable("directory", lambda: backup.folder(config.backup, admin.config_path))
 
         return await change(request, edit, "saved", "backup")
 

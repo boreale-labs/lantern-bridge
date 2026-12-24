@@ -98,7 +98,7 @@
   "path_text": "Pulka 같은 앱은 개방형 프로토콜인 Lantern을 읽습니다. 서버가 지원하지 않나요? 브리지가 번역합니다.",
   "path_library": "내 라이브러리",
   "path_library_text": "내 컴퓨터에 있는 Ownfoil, AeroFoil, RomM 또는 일반 폴더.",
-  "path_bridge_text": "있는 그대로 보여 주고 아무것도 바꾸지 않습니다.",
+  "path_bridge_text": "있는 그대로 보여 주고 아무것도 바꾸지 않습니다. 다른 서버에서 읽은 게임은 브리지에 보관했다가 거기서 모든 콘솔로 보냅니다.",
   "path_lantern_text": "게임을 나열하고, 파일이 온전함을 증명하는 체크섬을 붙입니다.",
   "path_pulka_text": "Switch에서 둘러보고, 내려받고, 설치합니다.",
   "lib_title": "읽기만 하고 건드리지 않습니다",

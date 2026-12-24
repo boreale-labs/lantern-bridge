@@ -113,6 +113,7 @@
  "You opened this page over http://: it works for you, but the apps of a console refuse it.": "Abrió esta página por http://: a usted le funciona, pero las aplicaciones de una consola lo rechazan.",
  "The administration pages do not answer to this name. Use the server's usual address, or add this name to admin_hosts in the settings file.": "Las páginas de administración no responden a este nombre. Use la dirección habitual del servidor o agregue este nombre a admin_hosts en el archivo de ajustes.",
  "Something went wrong": "Algo falló",
+ "The whole path of a folder of this machine, on a fast disk. The bridge makes its own folder in it, and touches nothing else.": "La ruta completa de una carpeta de esta computadora, en un disco rápido. El puente crea dentro su propia carpeta y no toca nada más.",
  "Passkey added. Next time, sign in with it.": "Llave de acceso agregada. La próxima vez, inicie sesión con ella.",
  "Your passkeys were removed on {day}, from the machine that runs the server. Sign in with your password, then add a new one.": "Sus llaves de acceso se quitaron el {day}, desde la máquina donde funciona el servidor. Inicie sesión con su contraseña y agregue una nueva.",
  "{name} removed your passkeys on {day}. Sign in with your password, then add a new one.": "{name} quitó sus llaves de acceso el {day}. Inicie sesión con su contraseña y agregue una nueva.",
