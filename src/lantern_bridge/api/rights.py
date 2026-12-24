@@ -43,11 +43,11 @@ MEMBER_RIGHTS = {"library.read": "library", "requests.read": "requests", "reques
 #: The rights a route asks for today, those only the events of ``GET /events`` do, and those of a route a member's
 #: token opens: the pages say of any other that nothing uses it yet. A lot that adds a route adds its right here; a
 #: test compares them with the routes and the events.
-ROUTED = frozenset({"status.read"})
+ROUTED = frozenset({"status.read", "library.read", "journal.read", "statistics.read"})
 OF_EVENTS = frozenset(
     {"library.read", "requests.read", "people.read", "messages.read", "settings.read", "journal.read"}
 )
-MEMBER_ROUTED: frozenset[str] = frozenset()
+MEMBER_ROUTED = frozenset({"library.read"})
 
 
 def ordered(rights: Collection[str]) -> tuple[str, ...]:
