@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="same-origin">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#0b1424">
+<meta name="theme-color" content="#081020">
 <script src="/admin/static/theme.js"></script>
 <title>{% block title %}{{ name }}{% endblock %} · lantern-bridge</title>
 <link rel="icon" type="image/svg+xml" href="/admin/static/bridge.svg">
@@ -20,6 +20,7 @@
 {% set place = menu.at(active or "") %}
 {% set grouped = place and not parent and place.tabs | length > 1 %}
 <a class="skip" href="#content">{{ _("Skip to content") }}</a>
+{% block sky %}<div class="sky" aria-hidden="true"></div>{% endblock %}
 {% if session %}
 {# A signed-in operator: the menu at the side, or on a phone a bar at the bottom whose Menu opens that same menu.
    The menu and the operator's box are popovers: they open, close with Escape and give the focus back without script. #}

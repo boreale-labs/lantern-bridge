@@ -31,8 +31,7 @@
 .compose:has([name=to][value=one]:checked) .for-everyone,.compose:not(:has([name=to][value=one]:checked)) .for-one{display:none}
 
 /* the text, written as it will look */
-.editor{border:1px solid var(--line);border-radius:14px;background:rgb(11 20 36 / .8);overflow:clip}
-:root[data-theme="light"] .editor{background:#fff}
+.editor{border:1px solid var(--line);border-radius:14px;background:var(--field);overflow:clip}
 .editor:focus-within{border-color:var(--aurora)}
 .format{display:flex;flex-wrap:wrap;gap:.15rem;padding:.3rem;border-bottom:1px solid var(--line)}
 .format button,.tool{gap:.45rem;min-width:44px;min-height:44px;padding:0 .7rem;border:1px solid transparent;border-radius:10px;background:none;color:var(--mist);font-weight:500}
@@ -59,7 +58,7 @@
 .tally{display:flex;justify-content:flex-end;min-height:1.4rem}.tally .under{margin:.3rem 0 0;font-variant-numeric:tabular-nums}
 .tally .near{color:var(--warn)}.tally .over{color:var(--danger);font-weight:600}
 
-.drop{width:100%;justify-content:flex-start;gap:.9rem;padding:.9rem 1.1rem;border:1.5px dashed var(--line);background:none;color:var(--snow);text-align:start}
+.drop{width:100%;border-radius:14px;justify-content:flex-start;gap:.9rem;padding:.9rem 1.1rem;border:1.5px dashed var(--line);background:none;color:var(--snow);text-align:start}
 .drop .i{margin:0;color:var(--aurora)}.drop small{display:block;font-weight:400;font-size:.875rem;color:var(--mist)}
 .drop:hover,.over-it .drop{border-color:var(--aurora);box-shadow:none;background:var(--tint)}
 .picked{display:grid;gap:.6rem}
