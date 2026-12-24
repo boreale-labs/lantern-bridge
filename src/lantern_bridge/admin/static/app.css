@@ -15,6 +15,7 @@
   --display:"Sora","Avenir Next","Segoe UI",system-ui,sans-serif;
   --body:"Figtree","Segoe UI",system-ui,sans-serif;
   --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --land:#040916;--wall:#050b18;--roof:#14264a;--lit:#ffc983;--steel:#e8eef7;--glow:#ffb45e;--unlit:#1b2c4d;  /* what is drawn on the landscape */
   --lamp:#ffc983;--lamp-rgb:255 201 131;  /* a console that is here now */
   --above:0px;--below:0px;  /* what stays on the screen above and below the page: a bar that sticks starts after it */
   color-scheme:dark}
@@ -244,51 +245,95 @@ a.tile:hover{border-color:rgb(var(--aurora-rgb) / .5);box-shadow:0 0 0 3px rgb(v
 
 .shots{display:flex;gap:.6rem;overflow-x:auto;margin:1rem 0;padding-bottom:.4rem}.shots img{height:9rem;border-radius:10px;border:1px solid var(--line);flex:none}
 
-/* -- home: one sentence, what waits with its button, then the state of the bridge beside what moves in the library --
-   .todo, .state and .picks are lists in one frame, a line between two rows; an icon has its row's colour and a word. */
+/* -- home: the title is the answer, what goes on is drawn under it, then come lines on the bare page, a rule between two.
+   The opening (_opening.html) stands on the lake of .sky: its words above --horizon, its drawing (.place) on it. ------ */
 .sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.whole{display:flex;gap:.55rem;align-items:flex-start}.whole .i{margin-top:.18rem}
-:is(.whole,.todo li,.state li)>.i{color:var(--aurora)}
-:is(.whole,.todo li,.state li).wait>.i{color:var(--warn)}:is(.whole,.todo li,.state li).bad>.i{color:var(--danger)}
-.state li:is(.info,.off)>.i{color:var(--dusk)}
-.todo{margin:0 0 2.2rem}
-:is(.todo,.home) h2{margin:0 0 .7rem}
-.todo .count{margin-left:.3rem;background:var(--surface);font:600 .8rem/1 var(--body);vertical-align:.1em;padding:.2rem .5rem;border-radius:999px;border:1px solid var(--line);color:var(--mist);letter-spacing:0}
-.todo ul,.state,.picks{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
-.todo li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.3rem 1rem;align-items:center;padding:.85rem 1.1rem}
+:root:has(.opening){--home-horizon:24.5rem;--home-below:5rem}
+:root:has(.opening) .sky{--horizon:var(--home-horizon);--sky-height:calc(var(--home-horizon) + 9rem)}
+:root:has(.opening) .sky::after{height:7.5rem}
+.app main:has(.opening){padding-top:0}
+.opening{--pad:2.5rem;position:relative;min-height:calc(var(--home-horizon) + var(--home-below) - var(--above));padding-top:2.1rem}
+.opening>:is(h1,p,.do){position:relative;z-index:1}
+.app .opening h1{font-size:clamp(2.2rem,1.5rem + 3vw,3.25rem);letter-spacing:-.045em;max-width:20ch}
+.opening p{margin:0;max-width:44rem;overflow-wrap:anywhere}
+.opening .say{margin-top:.6rem;font-size:1.1rem;font-weight:600;line-height:1.4}.opening p a{color:inherit;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent)}
+.opening .do{position:absolute;inset:2.4rem 0 auto auto}.opening .do:empty{display:none}.opening form{margin:0}
+.told{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.place{position:absolute;z-index:-1;inset:calc(-1*var(--above)) calc(-1*var(--pad)) auto;height:calc(var(--home-horizon) + 9rem);overflow:hidden;pointer-events:none}
+.place svg{position:absolute;top:var(--home-horizon);left:50%;overflow:visible}
+.place .narrow{width:min(100vw,30rem);transform:translate(-50%,-72.22%)}.place .wide{display:none}
+.b-parts{position:absolute}
+.b-land{fill:var(--land)}.b-wall{fill:var(--wall)}.b-roof{fill:var(--roof)}.b-light{fill:var(--lit)}.b-steel{fill:var(--steel)}
+.b-line{fill:none;stroke:var(--steel);stroke-linecap:round}
+.b-glow{fill:url(#b-glow);opacity:var(--glows,1)}.b-glow-in{stop-color:var(--glow);stop-opacity:.5}.b-glow-out{stop-color:var(--glow);stop-opacity:0}
+.place .out{--lit:var(--unlit);--glows:0}
+.b-mirror{opacity:.5}
+.wide .b-text{font-size:18.5px}.b-text{fill:var(--snow);font:600 20px var(--body);text-anchor:middle;paint-order:stroke;stroke:rgb(var(--veil) / .88);stroke-width:8px;stroke-linejoin:round}
+.b-text.b-quiet{font-weight:500}.b-text.b-few{fill:var(--warn)}
+.b-tile{fill:hsl(var(--h) 55% 38%)}.b-letters{fill:#fff;font:700 17px var(--display);text-anchor:middle}
+.b-edge{fill:none;stroke:var(--steel);stroke-width:2.6}
+.wide .b-cover{clip-path:inset(0 round 9px)}.narrow .b-cover{clip-path:inset(0 round 7px)}
+.home{display:grid;grid-template-columns:minmax(0,1fr);gap:2.2rem 3.5rem}
+.home :is(.first,.beside,section){min-width:0}.beside{display:grid;grid-template-columns:minmax(0,1fr);gap:2.2rem;align-content:start}
+.home h2{margin:0;font-size:1.3rem;letter-spacing:-.03em}
+.heading{display:flex;align-items:center;justify-content:space-between;gap:0 1rem}
+.heading :is(a,.link){display:inline-flex;align-items:center;flex:none;min-height:44px;padding:0;color:var(--aurora);font:500 .95rem var(--body);text-decoration:none}.heading :is(a,.link):hover{text-decoration:underline;box-shadow:none}
+.heading form{margin:0}
+.todo h2{margin:0 0 .3rem}.todo .count{margin-left:.3rem;color:var(--mist);font:500 .95rem/1 var(--body);letter-spacing:0}
+.clear{display:flex;gap:.6rem;align-items:center;margin:0;color:var(--mist)}.clear .i{color:var(--aurora)}
+:is(.todo li,.state li)>.i{color:var(--aurora)}
+:is(.todo li,.state li).wait>.i{color:var(--warn)}:is(.todo li,.state li).bad>.i{color:var(--danger)}
+.state li:is(.info,.off)>.i{color:var(--dusk)}.state li.bad .value{color:var(--danger)}
+.todo ul,.state{list-style:none;margin:0;padding:0}
+.todo li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.3rem .9rem;align-items:center;min-height:4.25rem;padding:.65rem 0}
 :is(.todo,.picks) li+li,.state li+li{border-top:1px solid var(--line)}
 .todo p{margin:0;overflow-wrap:anywhere}.todo .what>p:first-child{font-weight:600}
 .home .more,.todo .more{color:var(--mist);font-size:.9rem;font-weight:400}
 .todo .more>span+span::before{content:"·";margin:0 .4rem;color:var(--dusk)}
 .todo .id{white-space:nowrap}.todo li.new .what>p:first-child{font-weight:400}
 .todo .act{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:flex-end}.todo .act:not(:has(*)){display:none}.todo form,.do form{margin:0}
-.home{display:grid;grid-template-columns:minmax(0,1fr);gap:2rem 1.75rem}
-.home .content{display:grid;grid-template-columns:minmax(0,1fr);gap:2rem;align-content:start;min-width:0}
-.state li{position:relative;display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:.2rem .8rem;align-items:center;min-height:48px;padding:.55rem 1.1rem}
+.state li{position:relative;display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:.2rem .7rem;align-items:center;min-height:46px;padding:.45rem 0}
 .state .name{font-weight:500}.state .name a{color:inherit;text-decoration:none}
 .state .name a::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .state li:has(a):hover{background:var(--hover)}.state li:hover .name a{text-decoration:underline}
-.state .name a:focus-visible{outline:none}.state li:has(a:focus-visible){outline:2px solid var(--aurora);outline-offset:-2px;border-radius:var(--radius)}
+.state .name a:focus-visible{outline:none}.state li:has(a:focus-visible){outline:2px solid var(--aurora);outline-offset:2px;border-radius:8px}
 .home .value{color:var(--mist);font-size:.95rem;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .state progress,.state .more{grid-column:2/-1}.state progress{height:.45rem}
 .state .more{text-align:right}
+.picks{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+.home .picks{background:none;border:0;border-radius:0}
 .picks :is(ol,ul){list-style:none;margin:0;padding:0}
 .picks li{display:grid;grid-template-columns:auto minmax(0,1fr) fit-content(45%);gap:.9rem;align-items:center;padding:.6rem 1.1rem}
+.home .picks li{padding-inline:0}
 .picks .cover{width:2.6rem;border-radius:8px}.picks .cover span{font-size:.85rem}
 .picks .what{display:grid;min-width:0}.picks .what>:first-child{color:var(--snow);font-weight:600;text-decoration:none;overflow-wrap:anywhere}
 .picks a:hover{text-decoration:underline!important}
 .picks progress{width:min(clamp(4.5rem,16vw,9rem),20vw);height:.45rem}
-.picks progress::-webkit-progress-value{background:var(--band-same)}.picks progress::-moz-progress-bar{background:var(--band-same)}
 .home time,.todo time{white-space:nowrap}.picks .value time{white-space:normal}.picks .more{overflow-wrap:anywhere}
-.picks .none{margin:0;padding:1.1rem;color:var(--mist)}
-.picks .foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.2rem 1rem;margin:0;padding:.7rem 1.1rem;border-top:1px solid var(--line);color:var(--mist);font-size:.9rem}
-.picks .foot a{margin-inline-start:auto}
+.home .none{margin:0;padding:.6rem 0;color:var(--mist)}
+.home .foot{margin:0;padding:.7rem 0 0;border-top:1px solid var(--line);color:var(--mist);font-size:.9rem}
+@media (min-width:60rem){
+  .home .scan{display:none}
+}
 @media (min-width:72rem){
-  .home:has(.content){grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:start}
+  .place .narrow{display:none}.place .wide{display:block;left:2.5rem;width:calc(100% - 5rem);transform:translateY(-68.966%)}
+  .home{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);grid-template-rows:auto 1fr;align-items:start}
+  .beside{grid-area:1/2/3/3}
+}
+@media (max-width:59.99rem){
+  :root:has(.opening){--home-horizon:23rem;--home-below:3.6rem}
+  :root:has(.opening.long){--home-horizon:25.5rem}
+  .opening{--pad:1rem;padding-top:.85rem}
+  .opening .say{font-size:1.05rem}.opening .do{position:relative;inset:auto;margin-top:.8rem}.opening .calm{display:none}
 }
 @media (max-width:40rem){
-  .todo li{align-items:start;padding:.85rem .9rem}.todo .act{grid-column:2/-1;justify-content:flex-start;margin-top:.35rem}
-  .state li,.picks li{padding-inline:.9rem}.picks .foot{padding-inline:.9rem}
+  .todo li{align-items:start}.todo .act{align-self:center;max-width:9.5rem}
+}
+@media (max-width:59.99rem) and (min-width:40rem){.opening{--pad:1.75rem}}
+@media (min-width:110rem){.place{overflow:visible}}
+@media (prefers-contrast:more),(forced-colors:active),print{
+  .place{display:none}.opening{min-height:0;padding-bottom:2rem}
+  .told{position:static;width:auto;height:auto;clip-path:none}.told h2{margin:1.2rem 0 .3rem}.told ul{margin:0;padding-left:1.2rem}
 }
 
 /* -- contrast and colour modes: the secondary text clears 4.5:1 on every surface (tests/test_a11y.py checks it);
@@ -300,6 +345,7 @@ a.tile:hover{border-color:rgb(var(--aurora-rgb) / .5);box-shadow:0 0 0 3px rgb(v
   --abyss:#f3f7fc;--night:#ffffff;--line:rgb(14 26 51 / .15);--snow:#0e1a33;--mist:#3d4d6a;--dusk:#55647f;
   --aurora:#006b56;--ice:#005f9c;--violet:#6a3fd6;--danger:#a82a20;--warn:#8a4b00;--edge:#7787a1;--hover:rgb(14 26 51 / .05);
   --aurora-rgb:0 107 86;--danger-rgb:168 42 32;--warn-rgb:138 75 0;--veil:243 247 252;--side-veil:.7;
+  --land:#2c4470;--wall:#22375f;--roof:#3a5688;--lit:#ffe0a3;--steel:#fff;--glow:#ffd79a;--unlit:#5470a0;
   --lamp:#c56a00;--lamp-rgb:197 106 0;--field:#fff;--fill:#008566;--track:#cdd6e3;
   --surface:rgb(255 255 255 / .88);color-scheme:light}
 :root[data-theme="light"] code,:root[data-theme="light"] .kind,:root[data-theme="light"] #log .ln:hover,:root[data-theme="light"] tbody tr:hover td{background:rgb(15 27 48 / .06)}
@@ -310,7 +356,7 @@ a.tile:hover{border-color:rgb(var(--aurora-rgb) / .5);box-shadow:0 0 0 3px rgb(v
 :root[data-theme="light"] #log .error,:root[data-theme="light"] #log .critical{background:rgb(179 38 30 / .07)}
 @media (prefers-contrast:more){:root{--dusk:var(--mist);--line:#5a729b;--snow:#fff}:root[data-theme="light"]{--dusk:var(--mist);--line:#7787a1;--snow:#000}}
 @media (forced-colors:active){
-  .tile,.card,.todo ul,.state,.picks,.assoc li,input,select,textarea,button,.button,.pill,.badge{border:1px solid CanvasText}
+  .tile,.card,.picks,.assoc li,input,select,textarea,button,.button,.pill,.badge{border:1px solid CanvasText}
   input:is([type=checkbox],[type=radio]):not([role=switch]){appearance:auto}input:is([type=checkbox],[type=radio]):not([role=switch])::before{display:none!important}
   .pill::before{background:CanvasText}
   a{color:LinkText}

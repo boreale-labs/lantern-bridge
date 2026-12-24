@@ -1,14 +1,11 @@
-{# The first words of the home page and what waits for the administrator: one block, so that they never disagree. #}
+{# What waits for the administrator. The title above it (_opening.html) is made of the same list. #}
 {% from "_icons.html" import icon %}
-{% set levels = todo | map(attribute="level") | list %}
-{% set whole = "bad" if "bad" in levels else "wait" if "wait" in levels else "ok" %}
 {% set words = {"bad": _("failing"), "wait": _("to check")} %}
-<p class="lede whole {{ whole }}">{{ icon(whole) }}<span>{% if whole == "bad" %}{{ _("Something is not working.") }}{% elif whole == "wait" %}{{ _("The bridge works, but something needs a look.") }}{% else %}{{ _("Everything works.") }}{% endif %}{% if not todo %} {{ _("Nothing is waiting for you.") }}{% endif %}</span></p>
 {% if todo %}
 <section class="todo" aria-labelledby="todo-title">
   <h2 id="todo-title">{{ _("Needs your attention") }} <span class="count">{{ todo | length }}</span></h2>
   <ul>
-    {% for t in todo %}{% set main = "" if loop.first else "ghost" %}{% set code %}<span class="id">{{ t.fields.code }}</span>{% endset %}
+    {% for t in todo %}{% set main = "" if loop.first and top.mood not in ("down", "new") else "ghost" %}{% set code %}<span class="id">{{ t.fields.code }}</span>{% endset %}
     <li class="{{ t.level }}{% if t.news %} new{% endif %}">
       {{ icon(t.level if t.level != "info" else t.icon or "info", 22) }}
       <div class="what">
@@ -24,4 +21,6 @@
     {% endfor %}
   </ul>
 </section>
+{% else %}
+<p class="clear">{{ icon("ok") }}<span>{{ _("Nothing is waiting for you.") }}</span></p>
 {% endif %}

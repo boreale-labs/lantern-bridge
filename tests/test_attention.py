@@ -171,7 +171,7 @@ def test_a_console_that_waits_is_named_only_to_who_may_let_it_in(tmp_path: Path)
     assert boss.post("/api/lantern/v1/pairing", json=asked).status_code < 300
     page = boss.get("/admin/").text
     assert "Kitchen &lt;b&gt;Switch&lt;/b&gt; asks to connect" in page and "Check the code" in page
-    assert "Everything works." in page and "Nothing is waiting for you." not in page
+    assert "Everything works" in page and "Nothing is waiting for you." not in page
     for path in ("/admin/", "/admin/?fragment=todo"):
         page = eye.get(path).text
         assert "Kitchen" not in page and "Nothing is waiting for you." in page

@@ -94,7 +94,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
 
   await test(`${label}: the home page counts what the consoles that share it downloaded`, size, async (page) => {
     await page.locator("ol li", { hasText: "Kite Race" }).waitFor();
-    await page.getByRole("link", { name: "See the statistics" }).click();
+    await page.locator("a[href='/admin/statistics/games?days=7']").click();
     await page.waitForURL(/\/statistics\/games\?days=7$/);
   });
 
