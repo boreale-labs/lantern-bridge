@@ -392,6 +392,16 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   eine andere Datei (32 zufällige Bytes in Base64), um den Schlüssel anderswo
   aufzubewahren. Ohne ihn funktionieren die Codes nicht mehr, die
   Wiederherstellungscodes schon.
+- **Passkeys.** Auf denselben Seiten kann jede Person Passkeys hinzufügen: Sie
+  melden mit Fingerabdruck, Gesicht oder PIN an, ohne Passwort und ohne Code,
+  und ein Passwortmanager wie 1Password hält sie auf allen Geräten bereit. Die
+  Seiten brauchen eine https-Adresse mit einem Namen und ein Zertifikat, dem
+  der Browser ohne Warnung vertraut: Eine IP-Adresse oder einfaches http
+  genügt nicht. Ein Passkey gehört zu diesem Namen: Ändert sich der Name des
+  Servers, melden Sie sich mit dem Passwort an und fügen einen neuen hinzu.
+  Hinter einem Proxy muss `trusted_proxies` gesetzt sein, damit der Server den
+  geöffneten Namen kennt. Die Befehle oben und das Zurücksetzen auf den Seiten
+  entfernen auch die Passkeys.
 - **Anmeldung über einen Anbieter.** Mit einem Authentifizierungs-Proxy setzen
   Sie `[sign_in.proxy]` und `trusted_proxies` (ohne diese Angabe startet der
   Modus nicht). Mit OpenID Connect setzen Sie `[sign_in.oidc]` mit `issuer`,

@@ -28,8 +28,9 @@ from typing import Any
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 
+from lantern_bridge.passkeys import Keyring
 from lantern_bridge.sealing import Sealer
-from lantern_bridge.second import Gate, Kept
+from lantern_bridge.second import Gate
 
 SCHEMA = 2
 SESSION_SECONDS = 8 * 3600
@@ -111,7 +112,7 @@ def short(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()[:12]
 
 
-class AdminStore(Kept[str]):
+class AdminStore(Keyring[str]):
     kind = "operator"
 
     def __init__(self, path: Path) -> None:
@@ -163,7 +164,10 @@ class AdminStore(Kept[str]):
         found = data.get("operators")
         return [e for e in found if isinstance(e, dict) and e.get("name")] if isinstance(found, list) else []
 
-    # -- the second factor (see `Kept`) ----------------------------------------
+    # -- the second factor and the passkeys (see `Kept`, `Keyring`) ------------
+
+    def _people(self) -> list[dict[str, Any]]:
+        return self._entries(self._read())
 
     def _entry(self, who: str) -> dict[str, Any] | None:
         return next((e for e in self._entries(self._read()) if e["name"] == who), None)

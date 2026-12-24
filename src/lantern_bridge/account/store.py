@@ -29,8 +29,9 @@ from typing import Any
 from lantern.server.accounts import User, new_code, typed_code
 
 from lantern_bridge.admin.auth import MIN_LENGTH, hash_password, password_matches
+from lantern_bridge.passkeys import Keyring, Passkey
 from lantern_bridge.sealing import Sealer
-from lantern_bridge.second import Gate, Kept, Second
+from lantern_bridge.second import Gate, Second
 
 SCHEMA = 1
 SESSION_SECONDS = 24 * 3600
@@ -56,6 +57,7 @@ class Access:
     sso: str | None = None  # the name the provider gave, None when the account is not tied to it
     link: float | None = None  # until when its first-access link serves, by the clock on the wall
     second: Second = field(default_factory=Second)
+    passkeys: tuple[Passkey, ...] = ()
 
     @property
     def any(self) -> bool:
@@ -70,7 +72,7 @@ class PersonSession:
     csrf: str
     expires: float
     seen: float
-    source: str  # "password" or "sso"
+    source: str  # "password", "passkey" or "sso"
     #: When this person last proved who they are, for the changes that ask it again.
     gate: Gate = field(default_factory=Gate, repr=False)
 
@@ -84,7 +86,7 @@ def too_short(password: str) -> str | None:
     return f"Pick a password of at least {MIN_LENGTH} characters." if len(password) < MIN_LENGTH else None
 
 
-class PeopleStore(Kept[User]):
+class PeopleStore(Keyring[User]):
     kind = "account"
 
     def __init__(self, path: Path) -> None:
@@ -139,7 +141,10 @@ class PeopleStore(Kept[User]):
             return None
         return next((e for e in entries if e["name"] == user.name and e.get("created") == user.created), None)
 
-    # -- the second factor (see `Kept`) ----------------------------------------
+    # -- the second factor and the passkeys (see `Kept`, `Keyring`) ------------
+
+    def _people(self) -> list[dict[str, Any]]:
+        return self._entries(self._read())
 
     def _entry(self, who: User) -> dict[str, Any] | None:
         return self._of(self._entries(self._read()), who)
@@ -186,6 +191,7 @@ class PeopleStore(Kept[User]):
             sso=str(sso.get("name", "")) if isinstance(sso, dict) else None,
             link=until if until > time.time() else None,
             second=self.second(user),
+            passkeys=tuple(self.passkeys(user)),
         )
 
     def sign_in(self, user: User) -> dict[str, Any]:
@@ -198,6 +204,10 @@ class PeopleStore(Kept[User]):
         return {
             "password": bool(entry.get("hash")),
             "two_factor": {"since": second.since, "recovery_codes_left": second.codes} if second.on else None,
+            "passkeys": [
+                {"name": one.name, "site": one.rp, "added": one.added, "last_used": one.used}
+                for one in (self.passkeys(user) if entry else ())
+            ],
             "single_sign_on": {k: str(sso.get(k, "")) for k in ("issuer", "subject", "name")}
             if isinstance(sso, dict)
             else None,

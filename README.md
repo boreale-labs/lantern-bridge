@@ -51,7 +51,7 @@ The files of a source are not modified, unless a folder is opened to changes (`w
 ## Features
 
 - **Accounts and devices**: pairing by code, QR code or invitation; rights and an age limit per account; each token bound to the device's key.
-- **Administration** at `/admin/`: library, sources, activity, logs, settings, four operator roles, two-factor sign-in, OpenID Connect or proxy sign-in. By default it answers the local network only.
+- **Administration** at `/admin/`: library, sources, activity, logs, settings, four operator roles, two-factor sign-in, passkeys, OpenID Connect or proxy sign-in. By default it answers the local network only.
 - **People's pages** at `/account`: their devices, activity and messages, and a status page that says which services work. RSS feeds, if you turn them on.
 - **Messages** to and from the people who use the server, with buttons and answers.
 - **Statistics and rankings**, only from the consoles whose user agreed.

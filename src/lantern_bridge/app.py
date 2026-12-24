@@ -432,6 +432,11 @@ def _build(
         Passwords): their own page, the operators', or the choice when both are there."""
         return pages.change_password(request)
 
+    @app.get("/.well-known/passkey-endpoints", include_in_schema=False)
+    async def passkey_endpoints(request: Request) -> Response:
+        """The same for passkeys (W3C, A Well-Known URL for Relying Party Passkey Endpoints)."""
+        return pages.passkey_endpoints(request)
+
     @app.get("/status", include_in_schema=False)
     async def status_page() -> Response:
         """The address to give to people; the page is among the accounts' own, which sign in who has to."""

@@ -1,0 +1,12 @@
+{# The button that signs in, or confirms, with a passkey (static/passkeys.js, which shows it where the browser can). #}
+{% from "_icons.html" import icon %}
+{% macro use(ask, action, label, renew="", hidden={}, first=false) %}
+<div class="passkey{{ " first" if first }}" data-passkey-part hidden>
+  {% if not first %}<p class="or" aria-hidden="true"><span>{{ _("or") }}</span></p>{% endif %}
+  <form method="post" action="{{ action }}" data-passkey="get" data-ask="{{ ask }}"{% if renew %} data-renew="{{ renew }}"{% endif %} data-cancelled="{{ _("No passkey was used. Try again, or sign in another way.") }}" data-refused="{{ _("This browser refuses passkeys here. Its certificate warning has to be gone, and the address has to be the one the passkey was made at.") }}">
+    {% for name, value in hidden.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}<input type="hidden" name="credential">
+    <button type="button" class="{{ "" if first else "ghost" }}" data-passkey-go>{{ icon("key", 18) }}{{ label }}</button>
+    <p class="error small" role="alert" data-passkey-error hidden></p>
+  </form>
+</div>
+{% endmacro %}

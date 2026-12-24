@@ -51,5 +51,6 @@
 <div id="toasts" role="region" aria-live="polite" aria-label="{{ _('Notifications') }}"></div>
 <footer>{{ name }}{% if server_key %} · {{ _("This server's key") }} <code>{{ server_key }}</code>{% endif %}</footer>
 <script src="/account/static/app.js" defer></script>
+{% block scripts %}{% endblock %}
 </body>
 </html>
