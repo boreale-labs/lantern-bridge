@@ -25,9 +25,13 @@ from lantern.server.title_requests import StoredRequest
 from lantern_bridge import health
 from lantern_bridge.accounts import BridgeAccounts
 from lantern_bridge.admin.auth import AdminSchemaError, AdminStore, Session
+from lantern_bridge.admin.i18n import counter
 from lantern_bridge.admin.permissions import may
 from lantern_bridge.history import Event
-from lantern_bridge.notices import ACCOUNT, OPERATOR, Notices, Reader, subject
+from lantern_bridge.mail import Mail
+from lantern_bridge.mail import person_of as mail_person
+from lantern_bridge.notice_mail import MailChannel
+from lantern_bridge.notices import ACCOUNT, DIGEST, MAIL, OPERATOR, Notices, Reader, subject
 from lantern_bridge.push import Push
 from lantern_bridge.runtime import Runtime
 
@@ -76,6 +80,7 @@ class Events:
         self,
         notices: Notices,
         push: Push,
+        mail: Mail,
         *,
         runtime: Runtime,
         lantern: LanternApp,
@@ -85,6 +90,8 @@ class Events:
     ) -> None:
         self.notices, self.push, self.runtime = notices, push, runtime
         self.lantern, self.accounts, self.operators, self.hides = lantern, accounts, operators, hides
+        self.mail = mail
+        self.letters = MailChannel(mail, user=self.account, game=self.game, counter=counter)
         self._swept = 0.0
 
     # -- who ------------------------------------------------------------------------------------------------------
@@ -123,6 +130,20 @@ class Events:
         if key == "request_answered":
             return self.runtime.asks is not None and "requests" in user.scopes
         return key != "games" or "library" in user.scopes
+
+    def account(self, who: Reader) -> User | None:
+        """The account of a reader; None once it is gone, or another one of its name."""
+        user = self.accounts.user(who.name) if who.kind == ACCOUNT else None
+        return user if user is not None and user.created == who.created else None
+
+    def game(self, user: User, title_id: str) -> str | None:
+        """The name of a game an account may see."""
+        return None if self.hides(user, title_id) else self.runtime.game_name(title_id)
+
+    def stop_mail(self, user: User) -> None:
+        """No e-mail this account chose leaves any more, those that wait included."""
+        self.notices.store.mute(reader_of(user), (MAIL, DIGEST))
+        self.mail.store.drop_chosen(mail_person(user))
 
     # -- what happens ---------------------------------------------------------------------------------------------
 
@@ -214,6 +235,7 @@ def wire(events: Events) -> None:
     notices, runtime, accounts = events.notices, events.runtime, events.accounts
     notices.may = events.may
     notices.register(events.push)
+    notices.register(events.letters)
     events.push.name = runtime.config.name
     runtime.notices = notices
     runtime.history.listeners.append(events.on_line)

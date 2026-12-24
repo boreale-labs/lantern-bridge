@@ -16,8 +16,10 @@ import contextlib
 import hashlib
 import logging
 import os
+import secrets
 import sqlite3
 import threading
+import time
 from collections.abc import Collection, Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -36,6 +38,14 @@ MAX_BROWSERS = 20
 #: The states of a message: to be sent (again), on its way now, taken by the service, given up.
 WAITING, SENDING, SENT, FAILED = "waiting", "sending", "sent", "failed"
 
+#: The kinds a person chose to get (notice_mail.py), one each time or in the summary of a day or a week. They leave
+#: after all the others, and never take the place of a link or of a word about security.
+NOTICE, DAY, WEEK = "notice", "digest_day", "digest_week"
+CHOSEN = (NOTICE, DAY, WEEK)
+_CHOSEN = "('" + "', '".join(CHOSEN) + "')"
+#: How many of them may wait at once.
+MAX_CHOSEN = 5000
+
 _TABLES = """
 CREATE TABLE IF NOT EXISTS people (name TEXT NOT NULL, created TEXT NOT NULL, address TEXT NOT NULL,
     lang TEXT NOT NULL, since REAL NOT NULL, PRIMARY KEY (name, created));
@@ -48,8 +58,13 @@ CREATE TABLE IF NOT EXISTS letters (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TE
     attempts INTEGER NOT NULL DEFAULT 0, made REAL NOT NULL, next_at REAL NOT NULL, until REAL NOT NULL,
     way TEXT NOT NULL DEFAULT '', last_at REAL, why TEXT NOT NULL DEFAULT '', content TEXT);
 CREATE INDEX IF NOT EXISTS letters_due ON letters (state, next_at);
+CREATE INDEX IF NOT EXISTS letters_person ON letters (name, created, made);
+CREATE INDEX IF NOT EXISTS letters_last ON letters (last_at);
+CREATE TABLE IF NOT EXISTS stops (code TEXT PRIMARY KEY, name TEXT NOT NULL, created TEXT NOT NULL,
+    UNIQUE (name, created));
 CREATE TABLE IF NOT EXISTS secrets (about TEXT PRIMARY KEY, sealed TEXT NOT NULL);
 """
+_OWNED = ("people", "codes", "browsers", "letters", "stops")
 _LETTER = "id, kind, name, created, state, attempts, made, next_at, until, way, last_at, why, content"
 
 
@@ -176,7 +191,23 @@ class Store:
         who = (person.name, person.created)
         # what was on its way to the old address opens nothing any more
         db.execute("DELETE FROM codes WHERE name = ? AND created = ?", who)
+        was = db.execute("SELECT address FROM people WHERE name = ? AND created = ?", who).fetchone()
+        if was is not None and str(was[0]).lower() != address.lower():
+            Store._stop(db, who)
         db.execute("INSERT OR REPLACE INTO people VALUES (?, ?, ?, ?, ?)", (*who, address, lang, now))
+
+    @staticmethod
+    def _stop(db: sqlite3.Connection, who: tuple[str, str]) -> None:
+        """An address is left: what was chosen no longer leaves for it, and it stops nothing for the next one."""
+        db.execute("DELETE FROM stops WHERE name = ? AND created = ?", who)
+        Store._drop_chosen(db, who)
+
+    @staticmethod
+    def _drop_chosen(db: sqlite3.Connection, who: tuple[str, str]) -> None:
+        db.execute(
+            f"DELETE FROM letters WHERE name = ? AND created = ? AND state = ? AND kind IN {_CHOSEN}",  # noqa: S608
+            (*who, WAITING),
+        )
 
     def untie(self, person: Person) -> Mailbox | None:
         """Removes an address, and every link on its way; what it was."""
@@ -187,19 +218,40 @@ class Store:
                     f"DELETE FROM {table} WHERE name = ? AND created = ?",  # noqa: S608
                     (person.name, person.created),
                 )
+            self._stop(db, (person.name, person.created))
         return was
+
+    # -- the link that stops what a person chose -----------------------------------------------------------------
+
+    def stop_code(self, person: Person) -> str:
+        """What the link to stop these messages holds: the same in all of them, as long as the address stays. It is
+        kept as it is, for it opens nothing."""
+        who = (person.name, person.created)
+        with self._write() as db:
+            db.execute("INSERT OR IGNORE INTO stops VALUES (?, ?, ?)", (secrets.token_hex(16), *who))
+            return str(db.execute("SELECT code FROM stops WHERE name = ? AND created = ?", who).fetchone()[0])
+
+    def stops(self, code: str) -> Person | None:
+        """Whose messages a link stops."""
+        rows = self._read("SELECT name, created FROM stops WHERE code = ?", (code,))
+        return Person(str(rows[0][0]), str(rows[0][1])) if rows else None
+
+    def drop_chosen(self, person: Person) -> None:
+        """Those that wait do not leave."""
+        with self._write() as db:
+            self._drop_chosen(db, (person.name, person.created))
 
     def forget(self, name: str) -> None:
         """Erases all there is of an account."""
         with self._write() as db:
-            for table in ("people", "codes", "browsers", "letters"):
+            for table in _OWNED:
                 db.execute(f"DELETE FROM {table} WHERE name = ?", (name,))  # noqa: S608
 
     def keep(self, people: Collection[Person]) -> None:
         """Erases what is kept of accounts that are no longer there."""
         held = {(p.name, p.created) for p in people}
         with self._write() as db:
-            for table in ("people", "codes", "browsers", "letters"):
+            for table in _OWNED:
                 rows = db.execute(f"SELECT DISTINCT name, created FROM {table} WHERE name != ''")  # noqa: S608
                 for who in [row for row in rows.fetchall() if tuple(row) not in held]:
                     db.execute(f"DELETE FROM {table} WHERE name = ? AND created = ?", who)  # noqa: S608
@@ -272,8 +324,12 @@ class Store:
     ) -> bool:
         """Puts a message in the queue. False when one of the same `key` is or was there, or when too many wait."""
         with self._write() as db:
-            waiting = db.execute("SELECT count(*) FROM letters WHERE state = ?", (WAITING,)).fetchone()[0]
-            if waiting >= MAX_WAITING:
+            chosen = kind in CHOSEN
+            waiting = db.execute(
+                f"SELECT count(*) FROM letters WHERE state = ? AND (kind IN {_CHOSEN}) = ?",  # noqa: S608
+                (WAITING, chosen),
+            ).fetchone()[0]
+            if waiting >= (MAX_CHOSEN if chosen else MAX_WAITING):
                 log.error("a message was not queued: %d wait already", waiting)
                 return False
             return bool(
@@ -304,9 +360,25 @@ class Store:
             for r in rows
         ]
 
-    def next(self) -> Letter | None:
-        """The next message to send, due or not."""
-        return next(iter(self._letters("WHERE state = ? ORDER BY next_at, seq LIMIT 1", (WAITING,))), None)
+    def next(self, now: float | None = None, *, chosen: bool = True) -> Letter | None:
+        """The next message to send, due or not. Of those that are due, what a person chose to get comes last; without
+        `chosen`, it stays."""
+        where = f"WHERE state = ? AND (? OR kind NOT IN {_CHOSEN})"
+        order = f"ORDER BY next_at > ?, CASE WHEN next_at > ? THEN 0 ELSE kind IN {_CHOSEN} END, next_at, seq LIMIT 1"
+        at = time.time() if now is None else now
+        return next(iter(self._letters(f"{where} {order}", (WAITING, chosen, at, at))), None)
+
+    def chosen_since(self, since: float) -> int:
+        """How many messages that people chose were handed over since then."""
+        rows = self._read(
+            f"SELECT count(*) FROM letters WHERE last_at >= ? AND way != '' AND kind IN {_CHOSEN}",  # noqa: S608
+            (since,),
+        )
+        return int(str(rows[0][0])) if rows else 0
+
+    def chosen_waiting(self) -> int:
+        rows = self._read(f"SELECT count(*) FROM letters WHERE state = ? AND kind IN {_CHOSEN}", (WAITING,))  # noqa: S608
+        return int(str(rows[0][0])) if rows else 0
 
     def interrupted(self) -> list[Letter]:
         """Those that were on their way when the bridge stopped."""
@@ -320,10 +392,11 @@ class Store:
         return self._letters(where, (person.name, person.created, count))
 
     def made_since(self, person: Person, since: float, kind: str | None = None) -> int:
-        """How many messages were made for an account since then."""
+        """How many messages were made for an account since then: of a kind, or of all but those it chose to get."""
+        what, more = (f"kind NOT IN {_CHOSEN}", ()) if kind is None else ("kind = ?", (kind,))
         rows = self._read(
-            "SELECT count(*) FROM letters WHERE name = ? AND created = ? AND made > ? AND (? IS NULL OR kind = ?)",
-            (person.name, person.created, since, kind, kind),
+            f"SELECT count(*) FROM letters WHERE name = ? AND created = ? AND made > ? AND {what}",  # noqa: S608
+            (person.name, person.created, since, *more),
         )
         return int(str(rows[0][0])) if rows else 0
 

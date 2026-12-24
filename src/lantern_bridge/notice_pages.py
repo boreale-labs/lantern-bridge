@@ -12,6 +12,7 @@ import json
 import logging
 import re
 import sqlite3
+import time
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -23,7 +24,20 @@ from fastapi.responses import Response
 from lantern.server.pairing import Limiter
 
 from lantern_bridge.admin.i18n import counter
-from lantern_bridge.notices import APP, SEVERAL, Line, Notices, Quiet, Reader, iso, subject, words
+from lantern_bridge.notices import (
+    APP,
+    DIGEST,
+    MAIL,
+    SEVERAL,
+    Digest,
+    Line,
+    Notices,
+    Quiet,
+    Reader,
+    iso,
+    subject,
+    words,
+)
 from lantern_bridge.push import MAX_NAME, Push
 
 log = logging.getLogger("lantern_bridge.notices")
@@ -73,6 +87,7 @@ class Side:
     secure: Callable[[Request], bool]
     game: Callable[[Any, str], str | None]  # the name of a game this person may see
     headers: Mapping[str, str]
+    address: Callable[[Any], str | None] = lambda _signed: None  # where their e-mail goes, once confirmed
 
 
 def _clock(minutes: int) -> str:
@@ -85,17 +100,32 @@ def _minutes(text: str) -> int | None:
 
 
 def quiet_of(fields: Mapping[str, str]) -> Quiet | str:
-    """The quiet hours of a form, or what is wrong with them."""
-    if "quiet" not in fields:
-        return Quiet()
-    start, end, name = _minutes(fields.get("start", "")), _minutes(fields.get("end", "")), fields.get("zone", "")
-    if start is None or end is None or start == end:
+    """The quiet hours of a form, or what is wrong with them. Off, they still hold the zone, which the summary uses."""
+    start, end, name = _minutes(fields.get("start", "")), _minutes(fields.get("end", "")), fields.get("zone", "UTC")
+    if "quiet" in fields and (start is None or end is None or start == end):
         return "Give two different times for the quiet hours."
     try:
         ZoneInfo(name)
     except (KeyError, OSError, ValueError):
         return "This time zone is not known. Write one like Europe/Paris."
+    if "quiet" not in fields or start is None or end is None:
+        return Quiet(zone=name)
     return Quiet(start, end, name, "urgent" in fields)
+
+
+def digest_of(fields: Mapping[str, str]) -> Digest | str:
+    """When the summary of a form leaves, or what is wrong with it."""
+    usual = Digest()
+    every, minute = fields.get("every", usual.every), _minutes(fields.get("at", _clock(usual.minute)))
+    if every not in ("day", "week") or minute is None:
+        return "Give a time for the summary."
+    return Digest(every, minute)
+
+
+def _wanted(fields: Mapping[str, str], key: str, channel: str) -> bool:
+    if channel in (MAIL, DIGEST):  # one list for the two: at once, in the summary, or neither
+        return fields.get(f"{MAIL}:{key}") == channel
+    return f"{channel}:{key}" in fields
 
 
 def add(router: APIRouter, side: Side) -> None:
@@ -120,7 +150,7 @@ def add(router: APIRouter, side: Side) -> None:
     def show(request: Request, person: Person, status: int = 200, error: str | None = None) -> Response:
         who, usable = person.who, notices.usable
         lines = notices.store.lines(who)
-        quiet = notices.store.quiet(who)
+        quiet, subjects = notices.store.quiet(who), notices.subjects(who)
         answer = side.page(
             request,
             "notifications.html",
@@ -132,8 +162,11 @@ def add(router: APIRouter, side: Side) -> None:
             pushes=push.on,
             secure=side.secure(request),
             lines=[told(request, person, line) for line in lines],
-            subjects=notices.subjects(who),
-            columns=[(APP, "On this page"), *((c.key, c.label) for c in notices.channels.values())],
+            subjects=subjects,
+            columns=[(APP, "On this page"), *((c.key, c.label) for c in notices.channels.values() if c.key != MAIL)],
+            mailed=[s for s in subjects if MAIL in notices.channels and notices.carries(s, MAIL)],
+            address=side.address(person.signed),
+            digest=notices.store.digest(who) or Digest(),
             carries=notices.carries,
             on=notices.choices(who),
             quiet=quiet,
@@ -169,11 +202,21 @@ def add(router: APIRouter, side: Side) -> None:
         quiet = quiet_of(person.fields)
         if isinstance(quiet, str):
             return show(request, person, 400, t(quiet))
+        digest = digest_of(person.fields)
+        if isinstance(digest, str):
+            return show(request, person, 400, t(digest))
+        mailed = notices.writes(person.who)  # without an address the page asks nothing of e-mail
         try:
             for (key, channel), was in notices.choices(person.who).items():
-                if (wanted := f"{channel}:{key}" in person.fields) != was:
+                if channel in (MAIL, DIGEST) and not mailed:
+                    continue
+                if (wanted := _wanted(person.fields, key, channel)) != was:
                     notices.set(person.who, key, channel, wanted)
             notices.store.set_quiet(person.who, quiet)
+            if mailed:
+                summed = any(on for (_, channel), on in notices.choices(person.who).items() if channel == DIGEST)
+                notices.store.set_digest(person.who, digest if summed else None, time.time())
+                notices.wake()
         except sqlite3.Error:
             return show(request, person, 503, t("This could not be saved: the disk of the server does not take it."))
         return done(request, "notices_saved")

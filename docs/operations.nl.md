@@ -725,6 +725,11 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   pictogram en zet de meldingen daar aan. De pagina toont deze stappen.
 - **Stille uren.** Wat dan gebeurt, wacht en komt als één melding; wat dringend is,
   kan worden doorgelaten.
+- **Per e-mail.** Als e-mail is ingesteld en hun adres is bevestigd, kunnen de
+  mensen die je host berichten, antwoorden en nieuwe games ook per e-mail
+  krijgen, meteen of in een dagelijks of wekelijks overzicht. Elke e-mail heeft
+  een link die ze stopt. De e-mailinstellingen beperken hoeveel er per dag
+  vertrekken.
 - **Wat de bridge verlaat.** De melding gaat versleuteld via de pushdienst van de
   browser (Google, Mozilla, Apple of Microsoft): de bridge moet die via internet
   kunnen bereiken. De apparaten staan in `push.sqlite3`, de keuzes in

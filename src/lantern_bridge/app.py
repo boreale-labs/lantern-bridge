@@ -374,6 +374,7 @@ def _build(
     events = Events(
         notices,
         push,
+        mail,
         runtime=runtime,
         lantern=lantern,
         accounts=accounts,

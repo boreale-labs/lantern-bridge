@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import sys
 import tempfile
+import time
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -23,6 +24,7 @@ from lantern_bridge.admin import presets
 from lantern_bridge.api.rights import MEMBER_RIGHTS
 from lantern_bridge.app import make_app
 from lantern_bridge.config import AccountPages, ApiPlan, Config, FeedsPlan, FolderSource, MailPlan, TelemetryPlan
+from lantern_bridge.mail import person_of
 
 PASSWORD = "correct horse battery staple"
 TITLES = {"Aurora Quest": "0100AAAA00000000", "Night Harbor": "0100BBBB00000000", "Kite Race": "0100CCCC00000000"}
@@ -59,7 +61,10 @@ def build(root: Path):  # type: ignore[no-untyped-def]
     assert store.create(store.setup_code() or "", "boss", PASSWORD) is None
     app.state.runtime.cycle(batch=50)
     for name in ("noah", "mia"):  # one for each width of the accounts' own pages
-        app.state.accounts.create_user(name, presets.PRESETS["full"])
+        person = person_of(app.state.accounts.create_user(name, presets.PRESETS["full"]))
+        app.state.mail.store.tie(person, f"{name}@example.org", "en", time.time())
+        with app.state.mail.store._write() as db:  # a link known beforehand, as under a message
+            db.execute("INSERT INTO stops VALUES (?, ?, ?)", (f"stop-{name}", person.name, person.created))
     for n in range(30):  # enough of them for a second page
         app.state.accounts.create_user(f"guest{n:02d}", presets.PRESETS["guest"])
     tokens = app.state.accounts.tokens  # one of the bridge, one that never ends, one of an account

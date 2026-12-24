@@ -719,6 +719,11 @@ son premier appairage. Ensuite :
   icône et activez les notifications là. La page montre ces étapes.
 - **Heures calmes.** Ce qui se passe pendant ce temps attend et arrive en une seule
   notification ; ce qui est urgent peut passer.
+- **Par e-mail.** Une fois l'e-mail réglé et leur adresse confirmée, les
+  personnes que vous hébergez peuvent aussi recevoir par e-mail les messages,
+  les réponses et les nouveaux jeux, tout de suite ou dans un résumé du jour ou
+  de la semaine. Chaque e-mail porte un lien qui les arrête. *Réglages › E-mail*
+  limite combien partent par jour.
 - **Ce qui sort du pont.** La notification part, chiffrée, par le service d'envoi du
   navigateur (Google, Mozilla, Apple ou Microsoft) : le pont doit pouvoir le joindre par
   Internet. Les appareils sont dans `push.sqlite3`, les choix dans `notices.sqlite3`, la

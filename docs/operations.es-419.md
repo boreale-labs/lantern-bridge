@@ -724,6 +724,11 @@ fuente, su primera lectura y su primera vinculación. Después:
   ícono y activa ahí las notificaciones. La página muestra estos pasos.
 - **Horas de silencio.** Lo que ocurre entonces espera y llega en una sola
   notificación; lo urgente puede pasar.
+- **Por correo.** Con el correo configurado y su dirección confirmada, las
+  personas que alojas también pueden recibir por correo los mensajes, las
+  respuestas y los juegos nuevos, al momento o en un resumen diario o semanal.
+  Cada correo lleva un enlace que los detiene. La configuración del correo
+  limita cuántos salen por día.
 - **Qué sale del puente.** La notificación pasa, cifrada, por el servicio de envío
   del navegador (Google, Mozilla, Apple o Microsoft): el puente debe poder
   alcanzarlo por Internet. Los dispositivos están en `push.sqlite3`, las

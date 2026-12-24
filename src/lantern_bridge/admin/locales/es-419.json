@@ -112,5 +112,7 @@
  "You opened this page at an address that only this computer understands. Open it at the one your consoles use: it then shows what to type on them.": "Abrió esta página en una dirección que solo entiende esta computadora. Ábrala en la que usan sus consolas: entonces muestra qué escribir en ellas.",
  "You opened this page over http://: it works for you, but the apps of a console refuse it.": "Abrió esta página por http://: a usted le funciona, pero las aplicaciones de una consola lo rechazan.",
  "The administration pages do not answer to this name. Use the server's usual address, or add this name to admin_hosts in the settings file.": "Las páginas de administración no responden a este nombre. Use la dirección habitual del servidor o agregue este nombre a admin_hosts en el archivo de ajustes.",
- "Something went wrong": "Algo falló"
+ "Something went wrong": "Algo falló",
+ "Your account has no confirmed address yet.": "Su cuenta todavía no tiene una dirección confirmada.",
+ "Add my address": "Agregar mi dirección"
 }

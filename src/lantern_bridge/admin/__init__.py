@@ -3267,6 +3267,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         try:
             letters = mail.store.recent(20)
             shown |= {"kept": mail.has_secret(file.mail), "letters": letters, "counts": mail.store.counts()}
+            shown["held"] = mail.store.chosen_waiting() if mail.on and mail.share_used else 0
         except sqlite3.Error:
             shown["unusable"] = True
         return shown | {
