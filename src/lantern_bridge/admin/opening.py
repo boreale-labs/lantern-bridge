@@ -1,8 +1,9 @@
 # SPDX-FileCopyrightText: 2026 JigSawFr
 # SPDX-License-Identifier: MIT
-"""The top of the home page: its title, which is the answer to "does it work?", and the drawing under it, which shows
-what goes on. A cover on the bridge is a download, as far along as it is; a lit house is a console that is there; the
-library and the lamps go dark when a source does not answer. All of it is said in words on the page too.
+"""The top of the home page, and of a person's own (``/account``): its title, which is the answer to "does it work?",
+and the drawing under it, which shows what goes on. A cover on the bridge is a download, as far along as it is; a lit
+house is a console that is there; the library and the lamps go dark when a source does not answer. All of it is said in
+words on the page too.
 
 Where things stand is here, in the units of the drawing (``templates/_place.html``); its colours are in ``app.css``.
 """
@@ -92,6 +93,16 @@ class Opening:
     def lit(self) -> float:
         """How far the lamps are lit: behind the first of the covers, all along when nothing crosses."""
         return 0.0 if self.dark else max((load.share for load in self.loads), default=1.0)
+
+
+#: The same bridge with nothing on it, its windows lit: the drawing of the pages one signs in on, which says nothing of
+#: how this bridge is.
+STILL = Opening("fine", houses=(House("", True, None),) * SHOWN)
+
+
+def looks(loads: Sequence[Load] = ()) -> list[tuple[Look, list[float]]]:
+    """The two drawings, each with where its covers stand."""
+    return [(look, places([load.share for load in loads], look)) for look in LOOKS]
 
 
 def places(shares: Iterable[float], look: Look) -> list[float]:

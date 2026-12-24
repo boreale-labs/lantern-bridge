@@ -1,10 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Sign in") }}{% endblock %}
-{% block head %}{% endblock %}
+{% block head %}{% include "_still.html" %}{% endblock %}
 {% block notices %}{% endblock %}
 {% block body %}
 <div class="auth">
-<img class="mark" src="/admin/static/bridge.svg" alt="" width="72" height="72">
 <h1>{{ _("Sign in") }}</h1>
 <p class="lede">{{ _("The administration pages of this bridge.") }}</p>
 {% if error %}<p class="error" role="alert" id="wrong">{{ error }}</p>{% endif %}

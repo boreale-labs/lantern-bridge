@@ -1,13 +1,12 @@
 {% extends "base.html" %}
 {% block look %}{% endblock %}
 {% block title %}{{ _("Create the administrator") }}{% endblock %}
-{% block head %}{% endblock %}
+{% block head %}{% include "_still.html" %}{% endblock %}
 {% block notices %}{% endblock %}
 {% macro said(field, hint="") %}{% if hint %}<span class="hint" id="h-{{ field }}">{{ hint }}</span>{% endif %}{% if wrong == field %}<span class="error" id="e-{{ field }}" role="alert">{{ error }}</span>{% endif %}{% endmacro %}
 {% macro about(field, hint=true) %}{% if wrong == field %} aria-invalid="true" autofocus{% endif %}{% if hint or wrong == field %} aria-describedby="{{ "h-" ~ field if hint }}{{ " " if hint and wrong == field }}{{ "e-" ~ field if wrong == field }}"{% endif %}{% endmacro %}
 {% block body %}
 <div class="auth">
-<img class="mark" src="/admin/static/bridge.svg" alt="" width="72" height="72">
 <h1>{{ _("Create the administrator") }}</h1>
 <p class="lede">{{ _("The bridge is new: the first person who comes in runs it. A code proves that the server is yours.") }}</p>
 {% if error and not wrong %}<p class="error" role="alert">{{ error }}</p>{% endif %}

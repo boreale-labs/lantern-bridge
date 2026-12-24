@@ -17,12 +17,12 @@ from lantern.models import RatingCap
 
 from lantern_bridge.config import ConfigError, TelemetryPlan, load, parse_telemetry
 from lantern_bridge.console_history import History, Row, read
+from lantern_bridge.telemetry import Sheet
 from test_account_pages import _bridge, _operator, _post, _signed
 from test_telemetry import API, APPS, CONSOLE, GUARD, KART, PLAY, QUEST, SHELF, SYSTEM, _again, _full
 
 START = datetime(2026, 10, 5, 9, 30, tzinfo=UTC)
 BASE, UPDATE, ADDON = APPS
-WHERE = f"/admin/telemetry/lea/{CONSOLE}"
 
 
 class Bridge:
@@ -79,6 +79,11 @@ def _system(version: str, custom: str = "1.12.0") -> dict[str, Any]:
 
 
 # -- the settings ----------------------------------------------------------------------
+
+
+def _where(bridge: Bridge) -> str:
+    """The page of the console, as the lists give it."""
+    return Sheet(bridge.records.entries("lea")).page
 
 
 @pytest.mark.parametrize("raw", [{"history": 1}, {"history_days": 89}, {"history_days": 731}, {"history_days": True}])
@@ -148,7 +153,7 @@ def test_it_says_what_changed_and_when_the_server_learned_of_it(bridge: Bridge) 
         ("10-14", "changed", QUEST, "1.2.0", "v0"),  # its update alone was removed
         ("10-14", "removed", KART, "v0", None),
     ]
-    page = _operator(bridge.app).get(f"{WHERE}?history=all", follow_redirects=True).text
+    page = _operator(bridge.app).get(f"{_where(bridge)}&history=all").text
     assert "2026-10-08" in page and "23.2.0" in page and "First state" in page and "Kept for 12 months" in page
 
 
@@ -230,10 +235,10 @@ def test_the_weeks_outlive_the_twelve_of_a_document_and_a_gap_is_not_zero(bridge
 
 def test_without_the_choice_there_is_none(bridge: Bridge) -> None:
     bridge.send(0, system=SYSTEM)
-    assert "History" in _operator(bridge.app).get(WHERE, follow_redirects=True).text
+    assert "History" in _operator(bridge.app).get(_where(bridge)).text
     bridge.send(1, system=SYSTEM, uses=["view"], history_days="-")  # the choice was taken back on the console
     assert read(bridge.records, bridge.app.state.runtime.projection, bridge.records.entries("lea")) is None
-    assert 'id="history"' not in _operator(bridge.app).get(WHERE, follow_redirects=True).text
+    assert 'id="history"' not in _operator(bridge.app).get(_where(bridge)).text
     assert "No history of this console is kept" in _signed(bridge.app).get("/account/telemetry").text
 
 
@@ -265,8 +270,7 @@ def test_the_copy_of_an_account_holds_it_without_what_the_age_limit_hides(bridge
     bridge.app.state.accounts.update_user("lea", rating_cap=RatingCap(age=12, unrated="hide"))
     assert QUEST not in json.dumps(copy()) and copy()["play"]["2026-W51"] == {}
     assert (
-        QUEST not in browser.get("/account/telemetry").text
-        and QUEST in _operator(bridge.app).get(WHERE, follow_redirects=True).text
+        QUEST not in browser.get("/account/telemetry").text and QUEST in _operator(bridge.app).get(_where(bridge)).text
     )
 
 
@@ -289,7 +293,7 @@ def test_without_an_end_a_silent_console_stays(tmp_path: Path) -> None:
     bridge.at(900)
     bridge.app.state.runtime.cycle()
     assert bridge.history().days is None and bridge.history().since == "2026-10-05"
-    page = _operator(bridge.app).get(WHERE, follow_redirects=True).text
+    page = _operator(bridge.app).get(_where(bridge)).text
     assert "Kept without an end" in page and "days pass without news" not in page
     assert "until you stop it" in _signed(bridge.app).get("/account/telemetry").text
 
@@ -308,7 +312,7 @@ def test_a_long_history_is_cut_until_all_of_it_is_asked_for(bridge: Bridge) -> N
     for day in range(60):
         bridge.send(day, system=_system(f"23.0.{day}"))
     boss = _operator(bridge.app)
-    page = boss.get(WHERE, follow_redirects=True).text
-    assert "First state" not in page and "?history=all" in page
-    whole = boss.get(f"{WHERE}?history=all", follow_redirects=True).text
+    page = boss.get(_where(bridge)).text
+    assert "First state" not in page and "history=all" in page
+    whole = boss.get(f"{_where(bridge)}&history=all").text
     assert "First state" in whole and "?history=all" not in whole
