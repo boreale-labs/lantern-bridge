@@ -56,6 +56,7 @@ from lantern_bridge.fleet import counter
 from lantern_bridge.game_requests import FILE as REQUESTS_FILE
 from lantern_bridge.hook_events import Item
 from lantern_bridge.logs import LogRing, install
+from lantern_bridge.mail import Mail
 from lantern_bridge.messages import FILE as MESSAGES_FILE
 from lantern_bridge.messages import open_messages
 from lantern_bridge.metrics import render
@@ -117,7 +118,9 @@ def make_app(
     # shared: the browsers' subscriptions, and what waits to be told
     notices = Notices(NoticeStore(state_dir / NOTICES_FILE))
     push = Push(DeviceStore(state_dir / DEVICES_FILE, Sealer(state_dir)), config.name, counter=plural)
-    kept = (store, people, ring, compressor, guard, webhooks, notices, push)
+    mail = Mail(state_dir)  # shared likewise
+    mail.translate = translator  # a message speaks the language of its person
+    kept = (store, people, ring, compressor, guard, webhooks, notices, push, mail)
     return Reloadable(
         lambda cfg, shell: _build(cfg, state_dir, path, kept, shell),
         config,
@@ -209,13 +212,13 @@ def _build(
     config: Config,
     state_dir: Path,
     config_path: Path,
-    shared: tuple[AdminStore, PeopleStore, LogRing, Compressor, Guard, Webhooks, Notices, Push],
+    shared: tuple[AdminStore, PeopleStore, LogRing, Compressor, Guard, Webhooks, Notices, Push, Mail],
     shell: Reloadable,
 ) -> FastAPI:
     """One Lantern server for `config`: what a reload makes again. What outlives it is `shared`: the operators'
     and the accounts' sessions, the recent log, the compression jobs, the webhooks, the notices with their
-    devices and what was seen of the shops' certificates."""
-    store, people, ring, compressor, guard, webhooks, notices, push = shared
+    devices, the e-mail and what was seen of the shops' certificates."""
+    store, people, ring, compressor, guard, webhooks, notices, push, mail = shared
     library = BridgeLibrary(base="/api/lantern")
     runtime = Runtime(config, state_dir, library, config_path=config_path, certificates=guard)
     backups = open_app_backups(state_dir, config.app_backups)
@@ -254,6 +257,9 @@ def _build(
     webhooks.attach(runtime)
     _move_webhook(config, config_path, webhooks)
     accounts.webhooks = webhooks
+    app.state.mail = mail
+    runtime.mail = accounts.mail = mail
+    mail.configure(config.mail, config.name, accounts)
     app.state.notices, app.state.push = notices, push
     runtime.tokens = accounts.tokens if config.api.enabled else None
     lantern = _Server(

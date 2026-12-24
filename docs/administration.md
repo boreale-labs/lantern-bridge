@@ -68,6 +68,10 @@ In *Settings › Webhooks* the bridge calls Home Assistant, n8n or a script of y
 
 Set an address in *Settings › Notifications*, where *Send a test* checks that it reaches you (or `notify` in `config.toml`) and the bridge sends it a short text when a source stops answering (priority high), when it is back, when a newer release is out, and when a person wrote to you (who and from which device, never the text): a POST of plain text with ntfy-style `Title`, `Priority` and `Tags` headers, which ntfy reads as is (`https://ntfy.sh/your-topic`). No path and no title of your library is in it; a call that fails is logged and not repeated.
 
+## E-mail
+
+*Settings › E-mail* lets the server write to people: an invitation, the link of a new account, a forgotten password, a sign-in from an unknown browser and what changes on an account. It is off until an administrator sets it, with [Resend](https://resend.com) or any SMTP server; the page checks the domain of the sender, sends a test and says what became of the last messages. [mail.md](mail.md) walks through it.
+
 ## Notifications on a device
 
 *My notifications* (`/admin/notifications` for an operator, `/account/notifications` for the holder of an account) is where each one chooses what they are told: a line per subject, a box for *On this page* and one for *On my devices*. Everything is off at first. An operator sees only the subjects their role can open, and an account only those of what it has (requests when they are on, messages when it may read them).
@@ -224,6 +228,7 @@ On the *Access* tab of an account's page, *Make a link* gives a link that works 
 
 - An account never opens `/admin/`: its sessions (24 hours, 2 hours idle), cookies, form tokens and sign-in limits are its own.
 - The pages answer wherever the library does, over HTTPS; `http://` only from the machine itself. Serve a certificate browsers accept: [the operating guide](operations.md#the-accounts-own-pages) says how. After a browser's warning, nobody should type a password: use an invitation code, or approve the device yourself.
+- With [e-mail](mail.md) set, a person may give an address on their *Security* page. It is optional, only they see it, and it lets them choose a new password by themselves when they forget theirs.
 - With OpenID Connect, register `<public_url>/account/login/oidc/callback` as well at the provider. The person is linked by the provider's own identifier when they use the link, so a name given again to somebody else does not open the account.
 - A Lantern app shows the same on the console: the account, its devices and its activity, which it can erase (Lantern spec § 5.8). It needs the right `account`, in the presets *Full* and *Child*, not in *Guest*; a device paired before its app asked for it pairs again. A device that signs itself out loses its access on the server at once, whatever its rights.
 - The activity holds the devices paired and signed out, the downloads (with their titles), the save backups and the requests, for 30 days. For each download it also keeps the versions and when each was last downloaded, which goes with it. It holds no address. The person can erase it, everybody who shares the account sees the same list, and deleting the account erases it. The administration pages do not show it. When a person agreed to it in an app, they count what that console downloaded and can choose it by that (see *Statistics*). It is a file on your machine (`diary.sqlite3`), and the page tells people so.

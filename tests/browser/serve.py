@@ -22,7 +22,7 @@ from lantern_bridge import compress, outbox
 from lantern_bridge.admin import presets
 from lantern_bridge.api.rights import MEMBER_RIGHTS
 from lantern_bridge.app import make_app
-from lantern_bridge.config import AccountPages, ApiPlan, Config, FeedsPlan, FolderSource, TelemetryPlan
+from lantern_bridge.config import AccountPages, ApiPlan, Config, FeedsPlan, FolderSource, MailPlan, TelemetryPlan
 
 PASSWORD = "correct horse battery staple"
 TITLES = {"Aurora Quest": "0100AAAA00000000", "Night Harbor": "0100BBBB00000000", "Kite Race": "0100CCCC00000000"}
@@ -48,6 +48,8 @@ def build(root: Path):  # type: ignore[no-untyped-def]
         sources=[FolderSource("games", games, writable=True)],
         telemetry=TelemetryPlan(rankings_accounts=1),
         account_pages=AccountPages(activity_days=60),  # four whole weeks whatever the day
+        # on, for its pages; nobody listens there, and no message can leave this machine
+        mail=MailPlan(True, "smtp", "bridge@example.org", site="https://bridge.example.org", host="127.0.0.1", port=9),
         api=ApiPlan(enabled=True, lan_only=False, member_rights=tuple(MEMBER_RIGHTS)),
         feeds=FeedsPlan(enabled=True),
     )

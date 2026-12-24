@@ -8,6 +8,7 @@ import base64
 import html
 import json
 import logging
+import os
 import re
 import time
 from datetime import date, timedelta
@@ -30,6 +31,7 @@ from lantern_bridge.notice_events import reader_of
 from lantern_bridge.notices import APP
 from test_account_pages import WORD, _back, _bridge, _browser, _link, _operator, _pair, _post, _signed, _sso
 from test_admin import PASSWORD, _csrf
+from test_mail_pages import _confirmed, _leave, _on
 from test_signin import PROXY, _app, _via_proxy
 
 ME, SECURITY = "/admin/me/two-factor", "/account/security/two-factor"
@@ -95,7 +97,7 @@ def test_a_sealed_secret_opens_only_where_it_was_sealed(tmp_path: Path, monkeypa
     assert sealer.open(kept, "for zoe") is None and sealer.open(kept[:-4] + "AAAA", "for lea") is None
     assert sealer.open("", "for lea") is None and sealer.open("nonsense", "for lea") is None
     key = tmp_path / "seal.key"
-    assert key.stat().st_mode & 0o777 == 0o600
+    assert os.name == "nt" or key.stat().st_mode & 0o777 == 0o600  # Windows has no such modes
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
     monkeypatch.setenv("LANTERN_BRIDGE_SEAL_KEY", str(elsewhere / "my.key"))
@@ -387,6 +389,48 @@ def test_a_change_of_the_way_in_is_told_on_the_persons_devices(tmp_path: Path, c
     assert _post(boss, "/admin/operators/two-factor", "/admin/operators", name="mia").status_code == 303
     assert told("mia").split("\n") == ["second_reset", "second_on"]
     assert secret not in json.dumps([x.facts for who in readers.values() for x in notices.store.lines(who)])
+
+
+def test_a_change_of_the_way_in_is_told_by_e_mail(tmp_path: Path, clock: Clock) -> None:
+    app, box = _on(tmp_path)
+    boss, lea = _operator(app), _signed(app)
+    _confirmed(app, box, lea)
+    _turn_on(lea, SECURITY, clock, "/account/security")
+    (told,) = _leave(app, box)
+    assert told.to == "lea@example.org" and "Two-factor sign-in turned on" in told.subject
+    assert _post(lea, f"{SECURITY}/off", "/account/security").status_code == 303
+    assert ["turned off" in m.subject for m in _leave(app, box)] == [True]
+    _turn_on(lea, SECURITY, clock, "/account/security")
+    _leave(app, box)
+    assert _post(boss, "/admin/accounts/lea/two-factor", "/admin/accounts/lea/access").status_code == 303
+    assert ["sign-in reset" in m.subject for m in _leave(app, box)] == [True]
+    assert not app.state.mail.tell_account(app.state.accounts.user("lea"), "a word of later") and not _leave(app, box)
+    # an operator has no address: nothing leaves for their own
+    _turn_on(boss, ME, clock, "/admin/me")
+    assert not _leave(app, box)
+
+
+def test_the_address_of_an_account_asks_for_its_code_too(tmp_path: Path, clock: Clock) -> None:
+    app, box = _on(tmp_path)
+    lea, user = _signed(app), app.state.accounts.user("lea")
+    path = "/account/security/email"
+    # without a second factor the password of the form is enough, however old the sign-in is
+    clock.ahead += second.FRESH_SECONDS
+    _confirmed(app, box, lea)
+    clock.ahead -= second.FRESH_SECONDS
+    secret, _ = _turn_on(lea, SECURITY, clock, "/account/security")
+    _leave(app, box)
+    clock.ahead += second.FRESH_SECONDS
+    for to, form in ((path, {"address": "new@example.org"}), (f"{path}/remove", {})):
+        asked = _post(lea, to, "/account/security", **form, current=WORD)
+        assert asked.status_code == 200 and 'autocomplete="one-time-code"' in asked.text and WORD not in asked.text
+        assert not _leave(app, box) and app.state.mail.mailbox(user).address == "lea@example.org"
+        held = {"csrf": _csrf(asked.text), "held": re.findall(r'name="held" value="([^"]+)"', asked.text)[0]}
+        assert lea.post(to, data={**held, "code": "000000"}).status_code == 400
+        assert lea.post(to, data={**held, "code": _code(secret, clock)}).status_code == 303
+        assert len(_leave(app, box)) == 1
+        clock.ahead += second.FRESH_SECONDS
+    assert app.state.mail.mailbox(user) is None
 
 
 def test_a_browser_is_noted_once_the_code_is_right(

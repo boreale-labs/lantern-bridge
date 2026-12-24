@@ -1,0 +1,21 @@
+{{ title }}
+
+{{ line }}
+{% if facts %}
+
+{% for name, value in facts %}
+{{ name }}: {{ value }}
+{% endfor %}
+{% endif %}
+{% if link %}
+
+{{ button }}:
+{{ link }}
+{% endif %}
+{% if after %}
+
+{{ after }}
+{% endif %}
+
+-- 
+{{ footer }}
