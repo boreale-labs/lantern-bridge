@@ -42,5 +42,10 @@
   <p>{{ _("You need an authenticator app, or a password manager such as 1Password.") }}</p>
   <button>{{ _("Set it up") }}</button>
 </form>
+{% if forced and passkey_too %}<form method="post" action="{{ keys_base }}/start" class="card">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <p>{{ _("Or add a passkey: it signs you in on its own, without a password nor a code.") }}</p>
+  <button class="ghost">{{ _("Add a passkey") }}</button>
+</form>{% endif %}
 {% endif %}
 {% endblock %}

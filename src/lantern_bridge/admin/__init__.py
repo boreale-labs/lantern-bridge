@@ -38,7 +38,7 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from jinja2 import Environment, PackageLoader, select_autoescape
 from lantern import ratings
 from lantern import signatures as sig
@@ -69,6 +69,7 @@ from lantern_bridge import (
     health,
     notice_pages,
     outbox,
+    passkeys,
     play_time,
     qr,
     rankings,
@@ -147,6 +148,8 @@ from lantern_bridge.mail import ways as mail_ways
 from lantern_bridge.message_templates import PLACE
 from lantern_bridge.messages import BridgeMessages, Conversation, Desk, refusal
 from lantern_bridge.outbox import Item, OutboxError
+from lantern_bridge.passkey_pages import card as passkey_card
+from lantern_bridge.passkey_pages import mount as mount_passkeys
 from lantern_bridge.rows import known_facts
 from lantern_bridge.runtime import Ignored, Runtime
 from lantern_bridge.second import STEP_SECONDS, Step
@@ -222,6 +225,7 @@ _STATIC = {
     "console.css": "text/css",
     "editor.css": "text/css",
     "editor.js": "text/javascript",
+    "passkeys.js": "text/javascript",
     "push.js": "text/javascript",
     "theme.js": "text/javascript",
     "bridge.svg": "image/svg+xml",
@@ -244,6 +248,10 @@ _AHEAD = {"start": "/start", "password": "/me"}
 _DONE = {
     "second_off": "Two-factor sign-in is off.",
     "second_reset": "Two-factor sign-in is reset: they sign in with their password alone, and are told so.",
+    "passkeys_reset": "Done: they sign in with their password alone, and are told so.",
+    "passkey_added": "Passkey added. Next time, sign in with it.",
+    "passkey_renamed": "Passkey renamed.",
+    "passkey_removed": "Passkey removed: it opens nothing any more.",
     "saved": "Saved.",
     "added": "Source added.",
     "removed": "Source removed.",
@@ -813,6 +821,21 @@ class Admin:
         )
         return self.alone(html)
 
+    def passkey_endpoints(self, request: Request) -> Response:
+        """Where a password manager sends a person who adds or looks after their passkeys: the page that changes a
+        password shows them too."""
+        at = self.site(request)
+        if self.space is not None and self.space.offered(request):
+            root = "/account"
+        elif (self.sign_in is None or self.sign_in.local) and self.reachable(request) and self.welcome(request):
+            root = "/admin"
+        else:
+            raise HTTPException(404)
+        if at is None:
+            raise HTTPException(404)
+        page = f"{at.origin}{root}/login?to=password"
+        return JSONResponse({"enroll": page, "manage": page}, headers={"Cache-Control": "no-store"})
+
     def pair(self, request: Request) -> Response:
         """`/pair`, where a device's QR code leads: the code and the server's key, to compare with the device before
         any password is typed, and the ways on: the person's own account, which approves for itself, and the
@@ -1053,6 +1076,17 @@ class Admin:
             return ""
         return f"{'https' if self.secure(request) else 'http'}://{host}"
 
+    def site(self, request: Request) -> passkeys.Site | None:
+        """Where a passkey made or used on this page serves; None where no browser takes one. The names are those the
+        request came by; the address the single sign-on comes back to is the server's too, whatever a proxy calls it."""
+        trusted = netguard.within(self.peer(request), self.proxies)
+        names = [request.headers.get("x-forwarded-host", "").split(",")[0] if trusted else ""]
+        names.append(request.headers.get("host", ""))
+        known = [(self.secure(request), name) for name in names if name]
+        if self.oidc is not None:
+            known.append((True, urlsplit(self.oidc.oidc.public_url).netloc))
+        return passkeys.site(known, request.headers.get("origin"))
+
     def own_form(self, request: Request) -> bool:
         """Whether a form without a session (sign-in, preferences) comes from one of our own pages."""
         trusted = netguard.within(self.peer(request), self.proxies)
@@ -1276,6 +1310,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             typed=name[:64],
             pairing=bool(pair_code(request.cookies.get(_PAIR_COOKIE))),
             local=config is None or config.local,
+            passkey=side.passkey_sign_in(request),
+            ahead=to if (to := request.query_params.get("to", "")) in _AHEAD else "",
             oidc=admin.oidc is not None,
             oidc_label=config.oidc.label if config is not None and config.oidc is not None else "",
         )
@@ -1398,7 +1434,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             text = admin.tr(request)("Wrong name or password.")
             return login_page(request, 401, text, name=fields.get("name", ""))
         name = fields["name"].strip()
-        if admin.store.second(name).on:
+        if side.asks_more(name):
             step = side.ask_code(request, name, name, "local", ahead=after_sign_in(request))
             response = redirect("/login/code", request)
             side.cookie(response, request, STEP_COOKIE, step)
@@ -1465,7 +1501,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
             if not secrets.compare_digest(fields.get("csrf", "").encode(), session.csrf.encode()):
                 return None, {}, admin.refusal(request, 403, OLD_FORM)
         path = request.url.path
-        if side.must(side.person(session)) and not path.startswith(("/admin/me/two-factor", "/admin/logout")):
+        if side.must(side.person(session)) and not path.startswith(
+            ("/admin/me/two-factor", "/admin/me/passkeys", "/admin/logout")
+        ):
             return None, {}, redirect("/me/two-factor", request)  # nothing else opens before
         if request.method == "POST" and confirmed(path):
             fields, held = await side.checked(request, session, fields)
@@ -1481,6 +1519,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         kind="operator",
         root="/admin",
         base="/admin/me/two-factor",
+        keys="/admin/me/passkeys",
         home="/admin/me",
         session_cookie=_COOKIE,
         store=admin.store,
@@ -1506,8 +1545,15 @@ def mount(app: FastAPI, admin: Admin) -> None:
         event=admin.runtime.history.event,
         changed=way_in_changed,
         again=lambda: "/admin/login/oidc" if admin.oidc is not None else None,
+        site=admin.site,
+        local=lambda: admin.sign_in is None or admin.sign_in.local,
+        address=admin.client,
+        ahead=after_sign_in,
+        sign_in_page=login_page,
+        home_page=lambda request, session, status, error: me_page(request, session, status, error),  # noqa: PLW0108 (defined below)
     )
     mount_second(router, side)
+    mount_passkeys(router, side)
 
     @router.get("/sessions")
     async def sessions_page(request: Request) -> Response:
@@ -1573,6 +1619,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             operators=admin.store.operators(),
             open_sessions=open_sessions,
             seconds={o.name: admin.store.second(o.name).on for o in admin.store.operators()},
+            passkeys={o.name: len(admin.store.passkeys(o.name)) for o in admin.store.operators()},
             role_names=ROLES,
             typed=typed or {},
             error=error,
@@ -1630,7 +1677,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     @router.post("/operators/two-factor")
     async def operators_second(request: Request) -> Response:
-        """Takes the second factor of an operator who lost their device away: their sessions end, and they are told."""
+        """Takes the second factor and the passkeys of an operator who lost their device away: their sessions end,
+        and they are told."""
         session, fields, refused = await authed(request)
         if refused is not None or session is None:
             return refused or redirect("/login", request)
@@ -1638,13 +1686,15 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if name == session.name and session.source == "local":
             text = "Turn your own two-factor sign-in off from My account."
             return operators_page(request, session, 400, error=admin.tr(request)(text), typed={**fields, "of": name})
-        if not admin.store.turn_off(name, by=session.name):
-            text = "This person has no two-factor sign-in."
+        had, keys = admin.store.reset(name, session.name)
+        if not had and not keys:
+            text = "This person has no two-factor sign-in and no passkey."
             return operators_page(request, session, 400, error=admin.tr(request)(text), typed={**fields, "of": name})
-        log.info("the two-factor sign-in of operator %s was reset by the owner", _log_safe(name))
-        admin.runtime.history.event("second_reset", name, actor=session.name)
-        way_in_changed(name, "second_reset")
-        return redirect("/operators?m=second_reset", request)
+        log.info("the two-factor sign-in and the passkeys of operator %s were reset by the owner", _log_safe(name))
+        for kind in (*(("second_reset",) if had else ()), *(("passkey_removed",) if keys else ())):
+            admin.runtime.history.event(kind, name, actor=session.name)
+            way_in_changed(name, kind)
+        return redirect(f"/operators?m={'passkeys_reset' if keys else 'second_reset'}", request)
 
     @router.post("/operators/remove")
     async def operators_remove(request: Request) -> Response:
@@ -1666,7 +1716,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
     def me_page(
         request: Request, session: Session, status: int = 200, error: str | None = None, message: str | None = None
     ) -> Response:
-        return admin.page(request, "me.html", session, status=status, active="", error=error, message=message)
+        own = passkey_card(side, request, session)
+        return admin.page(request, "me.html", session, status=status, active="", error=error, message=message, **own)
 
     @router.get("/me")
     async def me_get(request: Request) -> Response:
@@ -3213,7 +3264,11 @@ def mount(app: FastAPI, admin: Admin) -> None:
             extra = {
                 "second_said": settings.SECOND_SAID,
                 "starts": file.two_factor.starts,
-                "missing": [o.name for o in admin.store.operators() if not admin.store.second(o.name).on],
+                "missing": [
+                    o.name
+                    for o in admin.store.operators()
+                    if not admin.store.second(o.name).on and not admin.store.passkeys(o.name)
+                ],
             }
         elif key == "telemetry":
             kept = kept_histories()
@@ -4466,8 +4521,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     @router.post("/accounts/{account}/two-factor")
     async def account_second(account: str, request: Request) -> Response:
-        """Takes the second factor of a person who lost their device away: they sign in with their password alone, their
-        sessions end, and their pages tell them who did it."""
+        """Takes the second factor and the passkeys of a person who lost their device away: they sign in with their
+        password alone, their sessions end, and their pages tell them who did it."""
         session, _, refused = await authed(request)
         if refused is not None or session is None:
             return refused or redirect("/login", request)
@@ -4485,14 +4540,16 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 status=403,
                 error=t("This account holds a scope that only an administrator may change."),
             )
-        if not space.people.turn_off(user, by=session.name):
-            return account_view(
-                request, session, account, status=400, error=t("This person has no two-factor sign-in.")
-            )
-        log.info("the two-factor sign-in of account %s was reset", _log_safe(account))
-        admin.runtime.history.event("account_changed", account, "own pages: two-factor reset", actor=session.name)
-        space.second.changed(user, "second_reset")
-        return redirect(f"/accounts/{account}/access?m=second_reset", request)
+        had, keys = space.people.reset(user, session.name)
+        if not had and not keys:
+            text = "This person has no two-factor sign-in and no passkey."
+            return account_view(request, session, account, status=400, error=t(text))
+        log.info("the two-factor sign-in and the passkeys of account %s were reset", _log_safe(account))
+        what = "two-factor and passkeys" if had and keys else "passkeys" if keys else "two-factor"
+        admin.runtime.history.event("account_changed", account, f"own pages: {what} reset", actor=session.name)
+        for kind in (*(("second_reset",) if had else ()), *(("passkey_removed",) if keys else ())):
+            space.second.changed(user, kind)
+        return redirect(f"/accounts/{account}/access?m={'passkeys_reset' if keys else 'second_reset'}", request)
 
     @router.post("/accounts/{account}/delete")
     async def account_delete(account: str, request: Request) -> Response:

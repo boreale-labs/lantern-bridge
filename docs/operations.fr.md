@@ -334,6 +334,17 @@ son premier appairage. Ensuite :
   `LANTERN_BRIDGE_SEAL_KEY` nomme un autre fichier (32 octets aléatoires en base64) pour
   la garder ailleurs. Sans sa clé, les codes ne marchent plus, et les codes de secours
   marchent encore.
+- **Clés d'accès (passkeys).** Dans les mêmes pages, chacun peut ajouter des
+  clés d'accès : elles connectent avec une empreinte, un visage ou un code
+  PIN, sans mot de passe ni code, et un gestionnaire de mots de passe comme
+  1Password les garde sur tous vos appareils. Il faut ouvrir les pages en
+  https et par un nom, avec un certificat que le navigateur accepte sans
+  avertissement : une adresse IP ou du http ne conviennent pas. Une clé
+  d'accès est liée à ce nom : si le serveur en change, connectez-vous avec le
+  mot de passe et ajoutez-en une nouvelle. Derrière un proxy, réglez
+  `trusted_proxies`, pour que le serveur connaisse le nom ouvert. Les
+  commandes ci-dessus et la réinitialisation dans les pages retirent aussi les
+  clés d'accès.
 - **Connexion par un fournisseur.** Avec un proxy d'authentification, réglez
   `[sign_in.proxy]` et `trusted_proxies` (le mode refuse de démarrer sans). Avec
   OpenID Connect, réglez `[sign_in.oidc]` avec `issuer`, `client_id`, `secret_env` et

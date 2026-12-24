@@ -113,6 +113,17 @@
  "You opened this page over http://: it works for you, but the apps of a console refuse it.": "Abrió esta página por http://: a usted le funciona, pero las aplicaciones de una consola lo rechazan.",
  "The administration pages do not answer to this name. Use the server's usual address, or add this name to admin_hosts in the settings file.": "Las páginas de administración no responden a este nombre. Use la dirección habitual del servidor o agregue este nombre a admin_hosts en el archivo de ajustes.",
  "Something went wrong": "Algo falló",
+ "Passkey added. Next time, sign in with it.": "Llave de acceso agregada. La próxima vez, inicie sesión con ella.",
+ "Your passkeys were removed on {day}, from the machine that runs the server. Sign in with your password, then add a new one.": "Sus llaves de acceso se quitaron el {day}, desde la máquina donde funciona el servidor. Inicie sesión con su contraseña y agregue una nueva.",
+ "{name} removed your passkeys on {day}. Sign in with your password, then add a new one.": "{name} quitó sus llaves de acceso el {day}. Inicie sesión con su contraseña y agregue una nueva.",
+ "Add a passkey": "Agregar una llave de acceso",
+ "Or add a passkey: it signs you in on its own, without a password nor a code.": "O agregue una llave de acceso: inicia sesión por sí sola, sin contraseña ni código.",
+ "Passkey added": "Llave de acceso agregada",
+ "A passkey belongs to a name and needs https. You are at {address}: open these pages at an address such as https://bridge.example.org to add one.": "Una llave de acceso pertenece a un nombre y necesita https. Está en {address}: abra estas páginas en una dirección como https://bridge.example.org para agregar una.",
+ "added on {day}": "agregada el {day}",
+ "It serves at {site} only. If the server changes its name one day, sign in with your password and add a new one.": "Solo sirve en {site}. Si algún día el servidor cambia de nombre, inicie sesión con su contraseña y agregue una nueva.",
+ "On a security key or on this device alone, add a second one in case you lose it.": "En una llave de seguridad o solo en este dispositivo, agregue una segunda por si la pierde.",
+ "This server asks for two-factor sign-in, and this passkey stands for it: add another one, or turn two-factor sign-in on, then remove it.": "Este servidor exige la verificación en dos pasos, y esta llave de acceso la sustituye: agregue otra o active la verificación en dos pasos, y después quítela.",
  "Your account has no confirmed address yet.": "Su cuenta todavía no tiene una dirección confirmada.",
  "Add my address": "Agregar mi dirección"
 }

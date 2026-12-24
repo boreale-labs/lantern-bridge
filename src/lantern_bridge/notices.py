@@ -282,7 +282,7 @@ def words(who: Reader, key: str, facts: Mapping[str, str], count: Callable[..., 
 
 
 #: What `facts["what"]` says when the way in to an account changed, under the subject `security`; its own sentence.
-WAY_IN = ("second_on", "second_off", "second_reset")
+WAY_IN = ("second_on", "second_off", "second_reset", "passkey_added", "passkey_removed")
 _WAY_IN = "How you sign in to your account changed."
 _WAY_IN_PAGES = {ACCOUNT: "/account/security", OPERATOR: "/admin/me"}
 

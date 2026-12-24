@@ -182,7 +182,7 @@ class Events:
             )
 
     def way_in(self, who: Reader, what: str) -> None:
-        """The second factor of a person was turned on, off, or reset by somebody else (`notices.WAY_IN`)."""
+        """The second factor or a passkey of a person changed, by their hand or another's (`notices.WAY_IN`)."""
         self.notices.tell("security", {"what": what}, to=who, key=f"{what}:{time.time()}")
 
     def operator_named(self, name: str) -> Reader | None:

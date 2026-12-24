@@ -322,6 +322,15 @@ and its first pairing. Then:
   backup; `LANTERN_BRIDGE_SEAL_KEY` names another file (32 random bytes in
   base64) to keep it elsewhere. Without its key the codes no longer work, and
   the recovery codes still do.
+- **Passkeys.** On the same pages, everybody can add passkeys: they sign in
+  with a fingerprint, a face or a PIN, without a password nor a code, and a
+  password manager such as 1Password keeps them on all their devices. The
+  pages need an https address by name, with a certificate the browser trusts
+  without a warning: an IP address or plain http does not do. A passkey
+  belongs to that name: if the name of the server changes, sign in with the
+  password and add a new one. Behind a proxy, `trusted_proxies` has to be set,
+  so that the server knows the name you opened. The commands above and the
+  reset in the pages remove the passkeys too.
 - **Sign in through a provider.** With an authentication proxy, set
   `[sign_in.proxy]`, and `trusted_proxies` (the mode refuses to start
   without it). With OpenID Connect, set `[sign_in.oidc]` with `issuer`,

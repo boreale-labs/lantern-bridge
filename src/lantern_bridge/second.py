@@ -310,6 +310,8 @@ class Gate:
     held: dict[str, _Held] = field(default_factory=dict, repr=False)
     #: The secret being set up, until its first code is right.
     enrolling: str | None = field(default=None, repr=False)
+    #: Until when a passkey may be added, once the check was made.
+    adding: float = 0.0
 
     @property
     def fresh(self) -> bool:
