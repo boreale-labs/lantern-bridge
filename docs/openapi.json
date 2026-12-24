@@ -1,0 +1,348 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Lantern bridge",
+    "description": "The bridge's own API, for scripts and other tools. Off until the settings turn it on.",
+    "license": {
+      "name": "MIT",
+      "identifier": "MIT"
+    },
+    "version": "1"
+  },
+  "servers": [
+    {
+      "url": "/api/bridge/v1"
+    }
+  ],
+  "paths": {
+    "/status": {
+      "get": {
+        "summary": "The state of the bridge",
+        "description": "Its health, what it offers and the hashing still to do. It names no path and no address of a source.\n\nRight: `status.read`.",
+        "operationId": "get_status",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "status.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/token": {
+      "get": {
+        "summary": "The token of this request",
+        "description": "What it may do now and when it ends: enough for a program to check what it was given.\n\nAny token.\n\nOpen to members' tokens.",
+        "operationId": "get_token",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenSheet"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Check": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "What was looked at: `source`, `scan`, `index`, `disk`, `atlas`, `backup`…"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source",
+            "description": "The source it is about, by its id."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "warn",
+              "fail"
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "status"
+        ],
+        "title": "Check"
+      },
+      "Library": {
+        "properties": {
+          "titles": {
+            "type": "integer",
+            "title": "Titles",
+            "description": "Games offered now."
+          },
+          "apps": {
+            "type": "integer",
+            "title": "Apps",
+            "description": "Games, updates and add-ons offered now."
+          },
+          "hashed": {
+            "type": "integer",
+            "title": "Hashed",
+            "description": "Files whose hash is known."
+          },
+          "pending": {
+            "type": "integer",
+            "title": "Pending",
+            "description": "Files still to be hashed: they are not offered yet."
+          }
+        },
+        "type": "object",
+        "required": [
+          "titles",
+          "apps",
+          "hashed",
+          "pending"
+        ],
+        "title": "Library"
+      },
+      "Problem": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "status": {
+            "type": "integer",
+            "title": "Status"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code"
+        ],
+        "title": "Problem",
+        "description": "An error, as RFC 9457 writes it. `code` is the one to test."
+      },
+      "Status": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "update": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Update",
+            "description": "A newer release, when there is one."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "warn",
+              "fail"
+            ],
+            "title": "Status",
+            "description": "The worst of the checks."
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/Check"
+            },
+            "type": "array",
+            "title": "Checks"
+          },
+          "library": {
+            "$ref": "#/components/schemas/Library"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "version",
+          "status",
+          "checks",
+          "library"
+        ],
+        "title": "Status",
+        "description": "The state of the bridge."
+      },
+      "TokenSheet": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account",
+            "description": "The member whose token it is; absent for a token of the bridge."
+          },
+          "rights": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Rights",
+            "description": "What it may do now."
+          },
+          "created": {
+            "type": "string",
+            "title": "Created"
+          },
+          "expires": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires",
+            "description": "Absent: it has no end."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "rights",
+          "created"
+        ],
+        "title": "TokenSheet",
+        "description": "The token the request was made with."
+      }
+    },
+    "securitySchemes": {
+      "token": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "A token of the bridge (`lbr_…`)."
+      }
+    }
+  }
+}

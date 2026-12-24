@@ -1,0 +1,161 @@
+# SPDX-FileCopyrightText: 2026 JigSawFr
+# SPDX-License-Identifier: MIT
+"""Who gets in the API. Two steps, and no way around them:
+
+- ``Gate``, before anything is read: the address of the client, the name it calls the bridge by, and HTTPS;
+- ``Door``, on every route: the token, how often it calls, whose it is, and the right the route asks for.
+
+A cookie opens nothing here, and no answer lets a page of another site read it (no CORS). A token is taken from the
+``Authorization`` header only, never from an address, which ends up in logs.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Awaitable, Callable, Collection
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
+
+from fastapi import Request
+from fastapi.responses import JSONResponse
+from lantern.server.accounts import User
+from lantern.server.http import ProblemError
+from lantern.server.pairing import Limiter, slow_down
+
+from lantern_bridge.admin import netguard
+from lantern_bridge.api.rights import MEMBER_RIGHTS, RIGHTS, for_member
+from lantern_bridge.api.tokens import Token, TokensOff, TokenStore
+
+if TYPE_CHECKING:
+    from lantern_bridge.accounts import BridgeAccounts
+    from lantern_bridge.admin import Admin
+    from lantern_bridge.config import Config
+
+#: Requests a minute for one token.
+RATE = (120, 60.0)
+#: Wrong tokens from one address.
+WRONG = (10, 300.0)
+REALM = 'Bearer realm="lantern-bridge"'
+
+
+def problem(error: ProblemError) -> JSONResponse:
+    return JSONResponse(
+        error.document(),
+        error.status,
+        headers={"Cache-Control": "no-store", **error.headers},
+        media_type="application/problem+json",
+    )
+
+
+class Gate:
+    """The ASGI layer around the API."""
+
+    def __init__(self, app: Any, config: Config, admin: Admin) -> None:
+        self.app, self.config, self.admin = app, config, admin
+
+    def refusal(self, request: Request) -> ProblemError | None:
+        # as for the pages: a proxy the settings do not name makes the whole internet look local by its address, but
+        # not by the name it is called by
+        local = self.admin.reachable(request) and netguard.host_ok(request.headers.get("host"), self.config.admin_hosts)
+        if local:
+            return None
+        if self.config.api.lan_only:
+            return ProblemError(403, "forbidden", "This API answers on the local network only.")
+        if request.url.scheme != "https":
+            return ProblemError(403, "https_required", "Outside the local network, this API answers over HTTPS only.")
+        return None
+
+    async def __call__(
+        self, scope: Any, receive: Callable[[], Awaitable[Any]], send: Callable[[Any], Awaitable[None]]
+    ) -> None:
+        if scope["type"] == "http" and (refused := self.refusal(Request(scope))) is not None:
+            await problem(refused)(scope, receive, send)
+            return
+        await self.app(scope, receive, send)
+
+
+@dataclass(frozen=True, slots=True)
+class Caller:
+    """Who makes a request, once let in."""
+
+    token: Token
+    #: The member whose token it is: a route shows them what their own console would, and nothing else. None: the
+    #: bridge's own.
+    account: User | None
+    rights: tuple[str, ...]
+
+    @property
+    def actor(self) -> str:
+        """Who did it, for the journal."""
+        return f"API: {self.token.name}"
+
+
+def _refused(detail: str) -> ProblemError:
+    return ProblemError(401, "unauthorized", detail, headers={"WWW-Authenticate": f'{REALM}, error="invalid_token"'})
+
+
+class Door:
+    def __init__(
+        self, tokens: TokenStore, accounts: BridgeAccounts, member_rights: Collection[str], address: Callable[..., str]
+    ) -> None:
+        self.tokens, self.accounts, self.member_rights, self.address = tokens, accounts, member_rights, address
+        self.rate, self.wrong = Limiter(*RATE), Limiter(*WRONG)
+
+    def needs(self, right: str | None, *, members: bool = False) -> Callable[[Request], Caller]:
+        """The check of a route: the right it asks for (None: any token that is good). `members`: whether a member's
+        token is let in too; the route then keeps to what is that member's (`Caller.account`)."""
+        if right is not None and right not in RIGHTS:
+            raise ValueError(f"no such right: {right}")
+        if members and right is not None and right not in MEMBER_RIGHTS:
+            raise ValueError(f"no member may have the right {right}")
+
+        def check(request: Request) -> Caller:
+            caller = self.enter(request)
+            if caller.account is not None and not members:
+                raise ProblemError(403, "forbidden", "A member's token does not open this.")
+            if right is not None and right not in caller.rights:
+                raise ProblemError(
+                    403,
+                    "forbidden",
+                    f"This token lacks the right {right}.",
+                    headers={"WWW-Authenticate": f'{REALM}, error="insufficient_scope", scope="{right}"'},
+                )
+            return caller
+
+        return check
+
+    def enter(self, request: Request) -> Caller:
+        given = request.headers.getlist("authorization")
+        scheme, _, secret = (given[0] if len(given) == 1 else "").partition(" ")
+        if scheme.lower() != "bearer" or not (secret := secret.strip()):
+            raise ProblemError(
+                401, "unauthorized", "Send a token: Authorization: Bearer …", headers={"WWW-Authenticate": REALM}
+            )
+        try:
+            token = self.tokens.find(secret)
+        except (TokensOff, sqlite3.Error):
+            raise ProblemError(503, "unavailable", "The tokens cannot be read.") from None
+        address = self.address(request)
+        if token is None:
+            if wait := self.wrong.hit(address):
+                raise slow_down(wait, "Too many wrong tokens from this address.")
+            raise _refused("No such token: it is wrong, or it was revoked.")
+        if wait := self.rate.hit(token.id):
+            raise slow_down(wait, f"A token makes {RATE[0]} requests a minute at most.")
+        if token.expired():
+            raise _refused("This token has expired.")
+        caller = self._member(token) if token.member else Caller(token, None, token.rights)
+        self.tokens.note(token, address)
+        return caller
+
+    def _member(self, token: Token) -> Caller:
+        """A member's token, at what the account and the settings allow right now."""
+        user = self.accounts.user(token.account)
+        if user is None or user.created != token.account_created:
+            raise _refused("The account of this token is gone.")
+        if user.state != "active":
+            raise ProblemError(403, "account_frozen", "This account may do nothing for now.", title="Account frozen")
+        if not self.member_rights:
+            raise ProblemError(403, "forbidden", "This server takes no token of its members.")
+        most = for_member(user.scopes, self.member_rights)
+        return Caller(token, user, tuple(r for r in token.rights if r in most))

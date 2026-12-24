@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import re
+import sqlite3
 import zipfile
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -32,6 +33,7 @@ from lantern.server.files import FileRef
 from lantern_bridge import console_history
 from lantern_bridge.account.store import PeopleStore
 from lantern_bridge.accounts import BridgeAccounts
+from lantern_bridge.api.tokens import TokensOff
 from lantern_bridge.runtime import Runtime
 from lantern_bridge.telemetry import without_hidden
 
@@ -132,6 +134,28 @@ class Export:
             }
             for i in self.accounts.invitations()
             if i.user == user.name
+        ]
+
+    def _tokens(self, user: User) -> list[dict[str, Any]]:
+        """The tokens of the API it made, never what opens anything."""
+        try:
+            kept = self.accounts.tokens.page(user.name)
+        except (sqlite3.Error, TokensOff):
+            return []
+        return [
+            {
+                "id": t.id,
+                "name": t.name,
+                "rights": list(t.rights),
+                "created": _at(t.created),
+                **_known(
+                    expires=_at(t.expires) if t.expires is not None else None,
+                    last_used=_at(t.used)[:10] if t.used is not None else None,
+                    address=t.address or None,
+                ),
+            }
+            for t in kept
+            if t.account_created == user.created
         ]
 
     def _activity(self, user: User) -> list[dict[str, Any]]:
@@ -294,6 +318,7 @@ class Export:
             "account": self._account(user),
             "devices": [self._device(d) for d in self.accounts.devices(user.name)],
             "invitations": self._invitations(user),
+            "api_tokens": self._tokens(user),
             "activity": self._activity(user),
             **_known(activity_since=self.runtime.diary.whole_since(user.name)),
             "journal": self._journal(user),

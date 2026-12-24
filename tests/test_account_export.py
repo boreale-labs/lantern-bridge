@@ -78,6 +78,10 @@ def test_no_secret_and_nobody_else_is_in_the_copy(tmp_path: Path) -> None:
     until = (datetime.now(UTC) + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
     mine = accounts.create_invitation("lea", ("library",), until, 1, note="a word between operators")
     accounts.create_invitation("zoe", ("library",), until, 1)
+    how: dict[str, Any] = {"made_by": "boss-of-the-server", "member_rights": ("library.read",)}
+    opens, _ = accounts.tokens.create("Mine", ["library.read"], owner=accounts.user("lea"), **how)
+    accounts.tokens.create("Of zoe", ["library.read"], owner=accounts.user("zoe"), **how)
+    accounts.tokens.create("Of the bridge", ["status.read"], made_by="boss-of-the-server")
     messages = accounts.messages
     messages.add(_message("m1", "lea", "Hello Lea"))
     messages.add(_message("m2", "zoe", "Only for Zoe"))
@@ -92,7 +96,17 @@ def test_no_secret_and_nobody_else_is_in_the_copy(tmp_path: Path) -> None:
     doc, _, whole = _taken(browser)
     entry = next(e for e in json.loads(app.state.people.path.read_text())["people"] if e["name"] == "lea")
     device = accounts.devices("lea")[0]
-    secrets = [token, device.token_hash, mine.code, entry["hash"], entry["stamp"], entry["link"]["hash"], waiting, WORD]
+    secrets = [
+        token,
+        opens,
+        device.token_hash,
+        mine.code,
+        entry["hash"],
+        entry["stamp"],
+        entry["link"]["hash"],
+        waiting,
+        WORD,
+    ]
     for secret in [*secrets, browser.cookies["lb_account"]]:
         assert secret and str(secret).encode() not in whole
     for other in (b"zoe", b"Zoe alone", b"boss-of-the-server", b"between operators", b"same name", b"of that name"):
@@ -100,6 +114,8 @@ def test_no_secret_and_nobody_else_is_in_the_copy(tmp_path: Path) -> None:
     assert [m["body"] for m in doc["messages"]] == ["Hello Lea", "To those of today"]
     (invitation,) = doc["invitations"]
     assert invitation["id"] == mine.id and invitation["devices"] == 1 and invitation["used"] == 0
+    (made,) = doc["api_tokens"]
+    assert made["name"] == "Mine" and made["rights"] == ["library.read"] and made["expires"] > made["created"]
     assert doc["journal"] == []
 
 

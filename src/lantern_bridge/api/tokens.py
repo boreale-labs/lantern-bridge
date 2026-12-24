@@ -1,0 +1,302 @@
+# SPDX-FileCopyrightText: 2026 JigSawFr
+# SPDX-License-Identifier: MIT
+"""The tokens of the API: ``api-tokens.sqlite3`` (0600, ``user_version`` is its schema), beside the settings.
+
+A token is ``lbr_`` and 256 random bits. It is shown once, when it is made; only its SHA-256 is kept, which is enough
+for a secret nobody chose. It belongs to the bridge, or to a member: the holder of an account, named with the moment
+that account was made, so that another account of the same name later takes nothing over.
+
+The file is not in the bridge's backup. One of a newer schema is left alone, and the API then opens to nobody.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import logging
+import os
+import re
+import secrets
+import sqlite3
+import threading
+import time
+from collections.abc import Collection, Iterator
+from dataclasses import dataclass
+from pathlib import Path
+
+from lantern.server.accounts import User
+
+from lantern_bridge.api.rights import RIGHTS, for_member, ordered
+
+log = logging.getLogger("lantern_bridge.api")
+
+FILE = "api-tokens.sqlite3"
+SCHEMA = 1
+PREFIX = "lbr_"
+#: Days a token may live; None: without an end, for a token of the bridge only.
+LIFETIMES = (30, 90, 365, None)
+DEFAULT_DAYS = 90
+MAX_BRIDGE = 100
+MAX_MEMBER = 5  # for one account
+NAME_LENGTH = 40
+#: An expired token stays in the lists this long, to be told from one that never was.
+KEEP_EXPIRED = 30 * 86400
+#: The address of the last use is written at most this often (the day of it, when it changes).
+NOTE_EVERY = 60.0
+
+_FORM = re.compile(r"lbr_[A-Za-z0-9_-]{43}")
+_COLUMNS = "id, name, account, account_created, rights, made_by, created, expires, used, address"
+
+
+class TokenError(ValueError):
+    """A token that cannot be made; the text says why."""
+
+
+class TokensOff(RuntimeError):
+    """The file cannot be used: written by a newer version, or not readable."""
+
+
+@dataclass(frozen=True, slots=True)
+class Token:
+    """A token as it is kept, without its hash."""
+
+    id: str
+    name: str
+    account: str  # empty: the bridge's own
+    account_created: str
+    rights: tuple[str, ...]
+    made_by: str
+    created: int
+    expires: int | None
+    used: int | None
+    address: str
+
+    @property
+    def member(self) -> bool:
+        return bool(self.account)
+
+    def expired(self, now: float | None = None) -> bool:
+        return self.expires is not None and self.expires <= (time.time() if now is None else now)
+
+
+def _token(row: tuple[str, str, str, str, str, str, int, int | None, int | None, str]) -> Token:
+    return Token(row[0], row[1], row[2], row[3], ordered(row[4].split()), *row[5:])
+
+
+def _digest(secret: str) -> str:
+    return hashlib.sha256(secret.encode()).hexdigest()
+
+
+class TokenStore:
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self._lock = threading.RLock()
+        self._noted: dict[str, tuple[int, str, float]] = {}  # token id -> day, address, when it was written
+        self._db: sqlite3.Connection | None = None
+        self.locked: str | None = None  # why the file cannot be used
+        try:
+            self._db = self._open()
+        except (OSError, sqlite3.Error, TokensOff) as error:
+            self.locked = str(error) if isinstance(error, TokensOff) else f"{path.name}: {type(error).__name__}"
+            log.warning("the API opens to nobody: %s", self.locked)
+
+    def _open(self) -> sqlite3.Connection:
+        os.close(os.open(self.path, os.O_RDWR | os.O_CREAT, 0o600))  # SQLite gives its journal the same mode
+        db = sqlite3.connect(self.path, check_same_thread=False, isolation_level=None, timeout=10)
+        try:
+            db.execute("BEGIN IMMEDIATE")  # the server and the command line may both be the first
+            version = db.execute("PRAGMA user_version").fetchone()[0]
+            if version > SCHEMA:
+                raise TokensOff(f"{self.path.name} is of schema {version}, this version reads up to {SCHEMA}")
+            if version == 0:
+                db.execute(
+                    "CREATE TABLE tokens (id TEXT PRIMARY KEY, hash TEXT NOT NULL UNIQUE, name TEXT NOT NULL, "
+                    "account TEXT NOT NULL, account_created TEXT NOT NULL, rights TEXT NOT NULL, "
+                    "made_by TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER, used INTEGER, "
+                    "address TEXT NOT NULL DEFAULT '')"
+                )
+                db.execute("CREATE UNIQUE INDEX tokens_name ON tokens (account, name COLLATE NOCASE)")
+                db.execute("CREATE TABLE secrets (name TEXT PRIMARY KEY, value BLOB NOT NULL)")
+                db.execute("INSERT INTO secrets VALUES ('cursor', ?)", (secrets.token_bytes(32),))
+                db.execute(f"PRAGMA user_version = {SCHEMA}")
+            db.execute("COMMIT")
+        except BaseException:
+            db.close()
+            raise
+        return db
+
+    @contextlib.contextmanager
+    def _write(self) -> Iterator[sqlite3.Connection]:
+        """One change, whole or not at all, alone even beside another process."""
+        with self._lock:
+            db = self._ready()
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                yield db
+            except BaseException:
+                db.execute("ROLLBACK")
+                raise
+            db.execute("COMMIT")
+
+    def _ready(self) -> sqlite3.Connection:
+        if self._db is None:
+            raise TokensOff(self.locked or f"{self.path.name} is closed")
+        return self._db
+
+    @property
+    def cursor_key(self) -> bytes:
+        """What seals the cursors of the lists, so that one still serves after a restart."""
+        with self._lock:
+            return bytes(self._ready().execute("SELECT value FROM secrets WHERE name = 'cursor'").fetchone()[0])
+
+    # -- making and ending them ------------------------------------------------------------------
+
+    def create(
+        self,
+        name: str,
+        rights: Collection[str],
+        *,
+        made_by: str,
+        days: int | None = DEFAULT_DAYS,
+        owner: User | None = None,
+        member_rights: Collection[str] = (),
+    ) -> tuple[str, Token]:
+        """A new token: its secret, which is not kept, and what is. With `owner`, it is that member's, and
+        `member_rights` are those the settings let members have."""
+        name = name.strip()
+        if not name or len(name) > NAME_LENGTH or not name.isprintable():  # it goes in the journal
+            raise TokenError(f"A name has 1 to {NAME_LENGTH} characters.")
+        if unknown := sorted(set(rights) - set(RIGHTS)):
+            raise TokenError(f"No such right: {', '.join(unknown)}.")
+        if not rights:
+            raise TokenError("A token needs at least one right.")
+        if days not in LIFETIMES:
+            raise TokenError("A token lives 30, 90 or 365 days, or has no end.")
+        if owner is not None:
+            if owner.state != "active":
+                raise TokenError("This account is frozen.")
+            if past := sorted(set(rights) - set(for_member(owner.scopes, member_rights))):
+                raise TokenError(f"This account's tokens may not have: {', '.join(past)}.")
+            if days is None:
+                raise TokenError("A member's token has an end.")
+        secret, now = PREFIX + secrets.token_urlsafe(32), int(time.time())
+        made = Token(
+            id="t_" + secrets.token_hex(8),
+            name=name,
+            account=owner.name if owner is not None else "",
+            account_created=owner.created if owner is not None else "",
+            rights=ordered(rights),
+            made_by=made_by,
+            created=now,
+            expires=None if days is None else now + days * 86400,
+            used=None,
+            address="",
+        )
+        limit = MAX_BRIDGE if owner is None else MAX_MEMBER
+        with self._write() as db:
+            db.execute("DELETE FROM tokens WHERE expires < ?", (now - KEEP_EXPIRED,))
+            db.execute(  # those of an older account of that name
+                "DELETE FROM tokens WHERE account = ? AND account_created <> ?", (made.account, made.account_created)
+            )
+            if db.execute("SELECT COUNT(*) FROM tokens WHERE account = ?", (made.account,)).fetchone()[0] >= limit:
+                raise TokenError(f"There are {limit} tokens already: revoke one first.")
+            if db.execute(
+                "SELECT 1 FROM tokens WHERE account = ? AND name = ? COLLATE NOCASE", (made.account, name)
+            ).fetchone():
+                raise TokenError("A token has that name already.")
+            db.execute(
+                f"INSERT INTO tokens (hash, {_COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?)",  # noqa: S608  (our own names)
+                (
+                    _digest(secret),
+                    made.id,
+                    made.name,
+                    made.account,
+                    made.account_created,
+                    " ".join(made.rights),
+                    made.made_by,
+                    made.created,
+                    made.expires,
+                    None,
+                    "",
+                ),
+            )
+        return secret, made
+
+    def revoke(self, ident: str) -> Token | None:
+        """Ends a token at once: what it was, or None when there is none."""
+        with self._write() as db:
+            found = self._one("id", ident)
+            db.execute("DELETE FROM tokens WHERE id = ?", (ident,))
+            self._noted.pop(ident, None)
+        return found
+
+    def forget(self, account: str) -> None:
+        """Ends every token of a deleted account."""
+        if self._db is not None and account:
+            with self._write() as db:
+                db.execute("DELETE FROM tokens WHERE account = ?", (account,))
+
+    # -- reading them ----------------------------------------------------------------------------
+
+    def _one(self, column: str, value: str) -> Token | None:
+        with self._lock:
+            row = (
+                self._ready()
+                .execute(f"SELECT {_COLUMNS} FROM tokens WHERE {column} = ?", (value,))  # noqa: S608  (our own names)
+                .fetchone()
+            )
+        return _token(row) if row is not None else None
+
+    def find(self, secret: str) -> Token | None:
+        """The token of this secret, expired ones included."""
+        if _FORM.fullmatch(secret) is None:
+            return None
+        return self._one("hash", _digest(secret))
+
+    def get(self, ident: str) -> Token | None:
+        return self._one("id", ident)
+
+    def page(
+        self, account: str | None = None, *, after: tuple[str, str] | None = None, limit: int = 100
+    ) -> list[Token]:
+        """`limit` tokens at most, by account then id, those `after` this (account, id). `account`: only that one's;
+        empty, the bridge's own."""
+        clauses, values = ["(account, id) > (?, ?)"], [*(after or ("", ""))]
+        if account is not None:
+            clauses.append("account = ?")
+            values.append(account)
+        with self._lock:
+            rows = (
+                self._ready()
+                .execute(
+                    f"SELECT {_COLUMNS} FROM tokens WHERE {' AND '.join(clauses)} "  # noqa: S608  (our own names)
+                    "ORDER BY account, id LIMIT ?",
+                    (*values, limit),
+                )
+                .fetchall()
+            )
+        return [_token(row) for row in rows]
+
+    def note(self, token: Token, address: str) -> None:
+        """Keeps the day of the last use and the address it came from, without a write for each request."""
+        now = time.time()
+        day, address = int(now // 86400), address[:64]
+        with self._lock:
+            last = self._noted.get(token.id)
+            if last is None and token.used is not None:
+                last = (token.used // 86400, token.address, 0.0)
+            if last is not None and last[0] == day and (last[1] == address or now - last[2] < NOTE_EVERY):
+                return
+            try:
+                self._ready().execute(
+                    "UPDATE tokens SET used = ?, address = ? WHERE id = ?", (day * 86400, address, token.id)
+                )
+            except (sqlite3.Error, TokensOff) as error:  # a full disk is no reason to refuse the request
+                log.warning("the last use of a token could not be kept: %s", type(error).__name__)
+            self._noted[token.id] = (day, address, now)
+
+    def close(self) -> None:
+        with self._lock:
+            if self._db is not None:
+                self._db.close()
+                self._db = None

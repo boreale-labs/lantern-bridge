@@ -25,6 +25,7 @@ from lantern.server.sqlite_telemetry import SqliteTelemetry
 
 from lantern_bridge.account.diary import Content, Diary
 from lantern_bridge.account.store import PeopleStore
+from lantern_bridge.api.tokens import FILE, TokenStore
 from lantern_bridge.app_backups import BridgeAppBackups, open_app_backups
 from lantern_bridge.config import ConfigError, load
 from lantern_bridge.game_requests import GameRequests
@@ -49,6 +50,7 @@ class BridgeAccounts(SqliteAccounts):
         app_backups: BridgeAppBackups | None,
         *,
         telemetry: SqliteTelemetry | None,
+        tokens: TokenStore,
         requests: GameRequests | None = None,
     ) -> None:
         super().__init__(path)
@@ -56,6 +58,7 @@ class BridgeAccounts(SqliteAccounts):
         self.messages = messages  # there even when messages are off: a deleted account's go all the same
         self.app_backups = app_backups  # likewise
         self.telemetry = telemetry  # likewise
+        self.tokens = tokens  # those of the API; likewise
         self.requests = requests  # likewise
         self.webhooks: Webhooks | None = None  # told of the accounts and devices, whoever changes them
         self._files: dict[str, tuple[str, str, tuple[Content, ...]]] = {}  # file id -> title id, part, versions
@@ -83,6 +86,10 @@ class BridgeAccounts(SqliteAccounts):
     def delete_user(self, name: str) -> None:
         super().delete_user(name)
         self.people.remove(name)
+        try:
+            self.tokens.forget(name)
+        except sqlite3.Error as error:  # they open nothing without their account
+            log.error("the API tokens of a deleted account are still kept: %s", type(error).__name__)
         if self.messages is not None:
             self.messages.forget(name)
         if self.app_backups is not None:
@@ -131,6 +138,7 @@ class BridgeAccounts(SqliteAccounts):
             self.messages.close()
         if self.telemetry is not None:
             self.telemetry.close()
+        self.tokens.close()
         super().close()
 
     # -- what the devices do, for the account's own page -----------------------------
@@ -199,6 +207,7 @@ def opened(state: Path, config_path: Path) -> Iterator[BridgeAccounts]:
         open_messages(state),
         open_app_backups(state),
         telemetry=open_telemetry(state),
+        tokens=TokenStore(state / FILE),
     )
     try:
         yield accounts

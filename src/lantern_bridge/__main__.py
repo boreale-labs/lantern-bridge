@@ -61,9 +61,10 @@ def build_parser() -> argparse.ArgumentParser:
     reset.add_argument("name", help="the operator's name")
     for command in (status, rehash, invite, backup, restore, listing, reset):
         command.add_argument("--config", type=Path, default=_DEFAULT_CONFIG, help=_CONFIG_HELP)
-    from lantern_bridge import cli_accounts
+    from lantern_bridge import cli_accounts, cli_tokens
 
     cli_accounts.add_parsers(commands, _DEFAULT_CONFIG, _CONFIG_HELP)
+    cli_tokens.add_parsers(commands, _DEFAULT_CONFIG, _CONFIG_HELP)
     return parser
 
 
@@ -264,6 +265,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         from lantern_bridge import cli_accounts
 
         return cli_accounts.run(args)
+    if args.command == "token":
+        from lantern_bridge import cli_tokens
+
+        return cli_tokens.run(args)
     if args.command != "serve":
         build_parser().print_help()
         return 0
