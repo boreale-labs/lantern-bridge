@@ -17,9 +17,9 @@ import time
 from collections import OrderedDict, deque
 from collections.abc import Awaitable, Callable, MutableMapping
 from dataclasses import dataclass, field, replace
-from typing import Any
+from typing import Any, NamedTuple
 
-from lantern_bridge.history import Delta, History
+from lantern_bridge.history import MAX_ADDRESSES, MAX_DEVICES, Delta, History
 from lantern_bridge.logs import hide_feeds
 from lantern_bridge.pulse import Pulse
 
@@ -40,9 +40,18 @@ ONLINE = 300.0  # seconds after its last call that a console still counts as her
 WINDOW = 60  # seconds of history for the rates
 LONG = 24 * 60  # minutes kept for the curve of the last day (memory only: it starts again with the bridge)
 FLUSH = 15.0  # seconds between two writes to the history
-CROSSINGS = 200  # files on their way remembered at once
+CROSSINGS = 2000  # files on their way remembered at once
 STOPPED = 3600.0  # seconds a file that stopped on the way is remembered, to go on from where it was
 WHO_TTL = 60.0  # seconds a token's device is remembered (a revoked device is forgotten within a minute)
+TOKENS = 20_000  # tokens whose device is remembered at once
+
+
+class Paired(NamedTuple):
+    """The paired device behind a token."""
+
+    id: str
+    label: str  # its name and its account, for the pages
+    account: str
 
 
 @dataclass(slots=True)
@@ -59,6 +68,7 @@ class Transfer:
     range: str | None = None
     key: str = ""  # who asked: "device:<id>" or "addr:<address>"
     label: str = ""  # the paired device's name and account, when the token is one
+    account: str = ""  # its account alone
     total: int = 0  # bytes the response announced (Content-Length), 0 when unknown
     offset: int = 0  # where in the file the response starts
 
@@ -155,8 +165,8 @@ class Traffic:
     clients: dict[str, Client] = field(default_factory=dict)
     #: Where the days and the machines are kept across restarts (None: memory only).
     history: History | None = None
-    #: Maps a bearer token to (device id, label) for a paired device; set by the application.
-    identify: Callable[[str], tuple[str, str] | None] | None = None
+    #: Finds the paired device behind a bearer token; set by the application.
+    identify: Callable[[str], Paired | None] | None = None
     #: Told of each request a paired device made, once it is over (the account's own activity).
     ended: Callable[[Transfer], object] | None = None
     #: Bumped when a transfer starts or ends, so the pages' live blocks look again at once.
@@ -164,7 +174,7 @@ class Traffic:
     #: The files on their way or just gone, by who asked and address, the latest last (memory only).
     _crossings: OrderedDict[tuple[str, str], Crossing] = field(default_factory=OrderedDict)
     _pending: dict[str, list[Any]] = field(default_factory=dict)
-    _who: dict[str, tuple[float, tuple[str, str] | None]] = field(default_factory=dict)
+    _who: dict[str, tuple[float, Paired | None]] = field(default_factory=dict)
     _flushed: float = field(default_factory=time.monotonic)
     _buckets: dict[int, list[int]] = field(default_factory=dict)  # second -> [requests, bytes]
     _minutes: dict[int, list[int]] = field(default_factory=dict)  # minute -> [requests, bytes], the last day
@@ -177,8 +187,8 @@ class Traffic:
             for m in self.history.machines():
                 self.clients[m.key] = Client(m.key, m.address, m.agent, m.first, m.last, m.requests, m.sent, m.label)
 
-    def who(self, address: str, authorization: str | None) -> tuple[str, str]:
-        """(key, label) of the machine: the paired device behind a bearer token, else its address."""
+    def who(self, address: str, authorization: str | None) -> tuple[str, str, str]:
+        """(key, label, account) of the machine: the paired device behind a bearer token, else its address."""
         parts = (authorization or "").split(None, 1)
         if self.identify is not None and len(parts) == 2 and parts[0].lower() == "bearer":
             digest = hashlib.sha256(parts[1].encode()).hexdigest()  # the token itself is never kept
@@ -188,12 +198,13 @@ class Traffic:
             if cached is None or cached[0] < now:
                 found = self.identify(parts[1])
                 with self._lock:
-                    if len(self._who) > 256:
-                        self._who.clear()
+                    self._who.pop(digest, None)  # it goes back in last: the first is the oldest
+                    if len(self._who) >= TOKENS:
+                        del self._who[next(iter(self._who))]
                     self._who[digest] = cached = (now + WHO_TTL, found)
             if cached[1] is not None:
-                return f"device:{cached[1][0]}", cached[1][1]
-        return f"addr:{address}", ""
+                return f"device:{cached[1].id}", cached[1].label, cached[1].account
+        return f"addr:{address}", "", ""
 
     def sending(self) -> int:
         """How many files are being sent now."""
@@ -234,8 +245,10 @@ class Traffic:
     def begin(
         self, client: str, method: str, path: str, range_: str | None, authorization: str | None = None
     ) -> Transfer:
-        key, label = self.who(client, authorization)
-        transfer = Transfer(next(self._ids), client, method, path, time.monotonic(), range=range_, key=key, label=label)
+        key, label, account = self.who(client, authorization)
+        transfer = Transfer(
+            next(self._ids), client, method, path, time.monotonic(), range=range_, key=key, label=label, account=account
+        )
         with self._lock:
             self.active[transfer.id] = transfer
         if self.pulse is not None:
@@ -315,9 +328,7 @@ class Traffic:
             )
             seen = self.clients.get(transfer.key)
             if seen is None:
-                if len(self.clients) >= 200:  # a scan of addresses must not grow the table without end
-                    oldest = min(self.clients.values(), key=lambda c: c.last)
-                    del self.clients[oldest.key]
+                self._make_room(transfer.key)
                 seen = self.clients[transfer.key] = Client(transfer.key, transfer.client, agent, now, now)
             seen.agent, seen.last, seen.address = agent or seen.agent, now, transfer.client
             seen.label = transfer.label or seen.label
@@ -336,6 +347,13 @@ class Traffic:
             self.ended(transfer)
         if self.pulse is not None:
             self.pulse.bump()
+
+    def _make_room(self, key: str) -> None:
+        """A scan of addresses must not grow the table without end, nor push the paired devices out of it."""
+        device = key.startswith("device:")
+        same = [c for c in self.clients.values() if c.key.startswith("device:") == device]
+        if len(same) >= (MAX_DEVICES if device else MAX_ADDRESSES):
+            del self.clients[min(same, key=lambda c: c.last).key]
 
     def flush(self, *, force: bool = False) -> None:
         """Writes what happened since the last write (at most every `FLUSH` seconds, or when forced)."""

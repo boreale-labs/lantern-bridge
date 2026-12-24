@@ -30,9 +30,11 @@ log = logging.getLogger(__name__)
 
 SCHEMA = 2
 KEEP_DAYS = 90
-MAX_MACHINES = 200
+MAX_ADDRESSES = 200  # machines known by their address alone
+MAX_DEVICES = 10_000  # paired devices, beside them
 MAX_EVENTS = 50_000
 PRUNE_EVERY = 1000  # lines written between two looks at the size of the journal
+_MOST = (("key LIKE 'device:%'", MAX_DEVICES), ("key NOT LIKE 'device:%'", MAX_ADDRESSES))
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,10 +135,12 @@ class History:
         cutoff = today(time.time() - KEEP_DAYS * 86400)
         with self._lock, self._db:
             self._db.execute("DELETE FROM days WHERE day < ?", (cutoff,))
-            self._db.execute(
-                "DELETE FROM machines WHERE key NOT IN (SELECT key FROM machines ORDER BY last DESC LIMIT ?)",
-                (MAX_MACHINES,),
-            )
+            for kind, most in _MOST:
+                self._db.execute(
+                    f"DELETE FROM machines WHERE {kind} AND key NOT IN "  # noqa: S608  (one of the two constants)
+                    f"(SELECT key FROM machines WHERE {kind} ORDER BY last DESC LIMIT ?)",
+                    (most,),
+                )
             self._db.execute("DELETE FROM events WHERE ts < ?", (time.time() - KEEP_DAYS * 86400,))
             self._db.execute(
                 "DELETE FROM events WHERE rowid NOT IN (SELECT rowid FROM events ORDER BY ts DESC LIMIT ?)",
@@ -189,12 +193,16 @@ class History:
         if self._db is None:
             return []
         with self._lock:
-            rows = self._db.execute(
-                "SELECT key, label, address, agent, first, last, requests, sent "
-                "FROM machines ORDER BY last DESC LIMIT ?",
-                (MAX_MACHINES,),
-            ).fetchall()
-        return [Seen(*r) for r in rows]
+            rows = [
+                row
+                for kind, most in _MOST
+                for row in self._db.execute(
+                    "SELECT key, label, address, agent, first, last, requests, sent "  # noqa: S608  (likewise)
+                    f"FROM machines WHERE {kind} ORDER BY last DESC LIMIT ?",
+                    (most,),
+                )
+            ]
+        return sorted((Seen(*r) for r in rows), key=lambda m: -m.last)
 
     def machine(self, key: str) -> tuple[Seen | None, list[Day]]:
         """What is kept of one machine: itself, and its days, oldest first."""

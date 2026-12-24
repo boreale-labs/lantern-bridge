@@ -1,0 +1,441 @@
+# SPDX-FileCopyrightText: 2026 JigSawFr
+# SPDX-License-Identifier: MIT
+"""A load test of the network side: how much the bridge sends, and how long the others wait, when many consoles download.
+
+    uv run python tools/fleet_bench.py [--tiers 5/2 100/15 2000/150] [--pages 1000] [--json FILE] [--budget FILE]
+
+A tier is `consoles/downloads`: how many consoles are paired, and how many of them download at once. For each one the
+script pairs them in a temporary folder, starts the bridge as an operator does (`lantern-bridge serve`), and lets
+tools/fleet_client.go (Go 1.22 or newer) play the consoles: signed requests, pieces of 2 MiB over 4 connections. It
+prints what went out (MB/s), how long another request waited meanwhile (half of them, 95 % of them), the processor
+(100 % is one core) and the memory of the bridge.
+
+`--console` says how fast a console takes the bytes: `switch-wifi`, `switch-wired`, `switch2-wifi`, `switch2-wired` (the
+default), a number of MB/s, or `full`, no limit, to find the bridge's own. `--line` is the server's own connection, in
+Gb/s, shared by all of them (none by default).
+
+`--cold` takes the big game from a remote shop instead of a folder: every console asks for it at once, and the script
+prints how many times the shop had to send each byte (1 is the best there is). `--shop-line` is the shop's connection,
+in Gb/s.
+
+`--pages N` pairs N consoles that share their telemetry, opens the administration pages one by one, and prints how long
+each takes and the longest a console waited for an answer meanwhile.
+
+`--json` writes the figures to a file. `--budget` compares them to a budget file (tools/fleet-budget.json) and exits
+with 1 when one is out of its limits, naming it: the nightly workflow (bench.yml) does. The client, the bridge and the
+file share the machine: the figures compare two versions of the code, they do not promise a speed.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import http.cookiejar
+import json
+import random
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.parse
+import urllib.request
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from lantern.ed25519 import generate_seed, public_key
+from lantern.server.telemetry import TelemetryRecords
+from lantern.telemetry import week_of
+from lantern.uid import new_uid
+
+from lantern_bridge.admin.presets import PRESETS
+from lantern_bridge.app import make_app
+from lantern_bridge.config import Config, FolderSource, Source, TinfoilSource
+
+HERE = Path(__file__).resolve().parent
+TIERS = ("5/2", "25/5", "100/15", "500/50", "2000/150", "5000/400")
+#: MB/s of each console: the slowest of its network, its storage and its processor. None was measured by us: they are
+#: assumptions inside the ranges people publish (3 to 15 for a Switch on Wi-Fi, 23 to 45 wired; 10 to 50 for a Switch 2
+#: on Wi-Fi, 15 to 106 wired). A recent microSD card writes faster than all of them.
+CONSOLES = {"switch-wifi": 10.0, "switch-wired": 35.0, "switch2-wifi": 30.0, "switch2-wired": 40.0, "full": 0.0}
+GAMES = 300
+BIG, BIG_NAME = 512, "Big Game [0199999999990000][v0].nsp"  # MiB of the file every console downloads
+OPERATOR, PASSWORD = "bench", "correct horse battery staple"
+PAGES = (
+    "",
+    "/accounts",
+    "/devices",
+    "/devices?page=2",
+    "/telemetry",
+    "/statistics",
+    "/statistics/games",
+    "/statistics/play",
+    "/statistics/consoles",
+    "/activity",
+    "/activity/traffic",
+    "/messages/consoles",
+    "/library",
+)
+
+
+def make_games(folder: Path) -> list[str]:
+    """Small made-up games; their title ids."""
+    folder.mkdir(parents=True)
+    ids = [f"01{n:08X}000000"[:13] + "000" for n in range(GAMES)]
+    for n, title_id in enumerate(ids):
+        (folder / f"Game {n} [{title_id}][v0].nsp").write_bytes(b"g%d" % n)
+    return ids
+
+
+def make_big(path: Path) -> None:
+    """The game every console downloads; it differs at each MiB, like a real file."""
+    block = random.Random(1).randbytes(1 << 20)
+    with path.open("wb") as big:
+        for n in range(BIG):
+            big.write(n.to_bytes(4, "big") + block[4:])
+
+
+def share(
+    records: TelemetryRecords, user: str, device: str, device_id: str, *, ids: list[str], rnd: random.Random
+) -> None:
+    """The telemetry of one console: 30 games installed, ten of them played for twelve weeks."""
+    today = datetime.now(UTC).date()
+    weeks = [week_of(today - timedelta(weeks=back)) for back in range(11, -1, -1)]
+    mine = rnd.sample(ids, 30)
+    records.put(
+        user,
+        f"{device}-0123456789abcdef",
+        "org.example.shelf",
+        {
+            "schema": 1,
+            "consent": new_uid(),
+            "uses": ["view", "statistics", "messages", "rankings", "downloads", "history"],
+            "rankings_accounts": 10,
+            "history_days": 365,
+            "refused": [],
+            "app": {"name": "Shelf", "version": rnd.choice(["1.0.0", "1.1.0"])},
+            "system": {
+                "model": "switch-oled",
+                "version": rnd.choice(["22.1.0", "23.0.1"]),
+                "custom": {"name": "atmosphere", "version": "1.12.0"},
+            },
+            "apps": [{"title_id": t, "app_id": t, "type": "base", "version_code": 0} for t in mine],
+            "play": {
+                "first_week": weeks[0],
+                "last_week": weeks[-1],
+                "partial": [weeks[-1]],
+                "titles": [{"title_id": t, "weeks": dict.fromkeys(weeks, 60)} for t in mine[:10]],
+            },
+        },
+        platform="switch",
+        device=device,
+        device_id=device_id,
+    )
+
+
+def prepare(work: Path, consoles: int, *, telemetry: bool, shop: str | None) -> None:
+    """A bridge's folder, as if it had been running: the games hashed, an operator, the consoles paired. What the
+    client needs goes to `fleet.json`. `shop`: the address of the remote shop that has the big game instead."""
+    ids = make_games(work / "games")
+    sources: list[Source] = [FolderSource("games", work / "games")]
+    if shop is None:
+        make_big(work / "games" / BIG_NAME)
+    else:
+        sources.append(TinfoilSource("shop", shop + "/index.json"))
+    config = Config(
+        uid=new_uid(),
+        name="Bench",
+        atlas=False,
+        announce=False,
+        update_check=False,
+        sources=sources,
+        remote_rate=0,
+    )
+    (work / "config.toml").write_text(config.to_toml(), encoding="utf-8")
+    app = make_app(config, work, run=False)
+    runtime, accounts, store = app.state.runtime, app.state.accounts, app.state.admin
+    while runtime.cycle(batch=5000):
+        pass
+    if store.create(store.setup_code() or "", OPERATOR, PASSWORD) is not None:
+        raise RuntimeError("the operator could not be made")
+    accounts.create_user("probe", PRESETS["full"])
+    devices, rnd = [], random.Random(2)
+    for n in range(consoles):
+        user, name, seed = f"user{n:05d}", f"console{n:05d}", generate_seed()
+        accounts.create_user(user, PRESETS["full"])
+        token, device = accounts.issue(user, name, PRESETS["full"], key=public_key(seed))
+        devices.append({"token": token, "seed": base64.b64encode(seed).decode()})
+        if telemetry:
+            share(app.state.admin_pages.lantern.telemetry, user, name, device.id, ids=ids, rnd=rnd)
+    fleet = {
+        "probe": accounts.issue("probe", "Probe", PRESETS["full"])[0],
+        "devices": devices,
+    }
+    (work / "fleet.json").write_text(json.dumps(fleet), encoding="utf-8")
+    runtime.stop()
+    accounts.close()
+    app.state.webhooks.close()
+
+
+def free_port() -> int:
+    with socket.socket() as free:
+        free.bind(("127.0.0.1", 0))
+        return int(free.getsockname()[1])
+
+
+class Bridge:
+    """The bridge under test, in its own process."""
+
+    def __init__(self, work: Path) -> None:
+        port = free_port()
+        self.base = f"http://127.0.0.1:{port}"
+        self.log = (work / "bridge.log").open("wb")
+        command = ["-m", "lantern_bridge", "serve", "--config", str(work / "config.toml"), "--port", str(port)]
+        self.process = subprocess.Popen([sys.executable, *command], stdout=self.log, stderr=subprocess.STDOUT)
+        fleet = json.loads((work / "fleet.json").read_text(encoding="utf-8"))
+        until = time.monotonic() + 60
+        try:
+            while (big := self.big_file(fleet["probe"])) is None:  # it starts, then reads its library
+                if self.process.poll() is not None or time.monotonic() > until:
+                    raise RuntimeError((work / "bridge.log").read_text(encoding="utf-8")[-2000:])
+                time.sleep(0.1)
+        except BaseException:
+            self.close()
+            raise
+        fleet["file"], fleet["size"] = big["file"], big["size"]  # the address is a new one at each start
+        (work / "fleet.json").write_text(json.dumps(fleet), encoding="utf-8")
+
+    def big_file(self, token: str) -> dict[str, Any] | None:
+        """The file every console downloads, once the bridge offers it."""
+        address = f"{self.base}/api/lantern/v1/apps?q=Big+Game"
+        try:
+            with urllib.request.urlopen(
+                urllib.request.Request(address, headers={"Authorization": "Bearer " + token}), timeout=10
+            ) as answer:
+                found: list[dict[str, Any]] = json.load(answer)["items"]
+                return found[0] if found else None
+        except OSError:
+            return None
+
+    def ask(self) -> float:
+        """How long a console waits for the discovery document, in milliseconds."""
+        began = time.perf_counter()
+        with urllib.request.urlopen(self.base + "/.well-known/lantern", timeout=60) as answer:
+            answer.read()
+        return (time.perf_counter() - began) * 1000
+
+    def seconds(self) -> float:
+        """The processor time used so far (Linux)."""
+        fields = Path(f"/proc/{self.process.pid}/stat").read_text(encoding="ascii").rpartition(")")[2].split()
+        return (int(fields[11]) + int(fields[12])) / 100
+
+    def memory(self) -> int:
+        """MiB in use now (Linux)."""
+        for line in Path(f"/proc/{self.process.pid}/status").read_text(encoding="ascii").splitlines():
+            if line.startswith("VmRSS"):
+                return int(line.split()[1]) // 1024
+        return 0
+
+    def close(self) -> None:
+        self.process.kill()
+        self.process.wait()
+        self.log.close()
+
+
+@contextmanager
+def bridge(consoles: int, *, telemetry: bool = False, shop: str | None = None) -> Iterator[tuple[Bridge, Path]]:
+    work = Path(tempfile.mkdtemp(prefix="lantern-fleet-"))
+    try:
+        prepare(work, consoles, telemetry=telemetry, shop=shop)
+        running = Bridge(work)
+        try:
+            yield running, work
+        finally:
+            running.close()
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def build_client(folder: Path) -> Path:
+    out = folder / "fleet_client"
+    subprocess.run(["go", "build", "-o", str(out), str(HERE / "fleet_client.go")], check=True)
+    return out
+
+
+@dataclass(frozen=True, slots=True)
+class Load:
+    """What the consoles and the lines are like, for every tier of a run."""
+
+    seconds: int
+    piece: int  # MiB
+    speed: float  # MB/s of a console, 0 for no limit
+    line: float  # MB/s of the server, likewise
+    cold: bool
+    shop_line: float
+
+
+def sent_by(shop: str) -> int:
+    with urllib.request.urlopen(shop + "/sent", timeout=10) as answer:
+        return int(answer.read())
+
+
+@contextmanager
+def tier_bridge(client: Path, consoles: int, load: Load) -> Iterator[tuple[Bridge, Path, str | None]]:
+    """The bridge of a tier and, for a cold game, the remote shop it is in: its process outlives the bridge's."""
+    if not load.cold:
+        with bridge(consoles) as (running, work):
+            yield running, work, None
+        return
+    with tempfile.TemporaryDirectory(prefix="lantern-fleet-shop-") as folder:
+        address = f"127.0.0.1:{free_port()}"
+        make_big(Path(folder) / BIG_NAME)
+        shop = subprocess.Popen(
+            [str(client), f"-shop={address}", f"-shop-file={Path(folder) / BIG_NAME}", f"-speed={load.shop_line}"]
+        )
+        try:
+            with bridge(consoles, shop=f"http://{address}") as (running, work):
+                yield running, work, f"http://{address}"
+        finally:
+            shop.kill()
+            shop.wait()
+
+
+def measure(client: Path, tier: str, load: Load) -> dict[str, Any]:
+    consoles, downloads = (int(part) for part in tier.split("/"))
+    with tier_bridge(client, consoles, load) as (running, work, shop):
+        # Long enough for every connection to end several pieces, or the figure is that of a moment
+        warm, seconds = (4, load.seconds) if downloads < 40 else (10, load.seconds * 4)
+        before, began = running.seconds(), time.perf_counter()
+        given = sent_by(shop) if shop else 0  # it was read once already, to be hashed
+        done = subprocess.run(
+            [
+                str(client),
+                f"-fleet={work / 'fleet.json'}",
+                f"-base={running.base}",
+                f"-downloads={downloads}",
+                f"-piece={load.piece << 20}",
+                f"-speed={load.speed}",
+                f"-line={load.line}",
+                f"-warm={warm}s",
+                f"-measure={seconds}s",
+            ],
+            check=True,
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+        used, took = running.seconds() - before, time.perf_counter() - began
+        figures: dict[str, Any] = json.loads(done.stdout)
+        figures |= {"cpu_pct": 100 * used / took, "memory_mib": running.memory()}
+        if shop:
+            figures["fetched_times"] = (sent_by(shop) - given) / 1e6 / max(figures["different_mb"], 0.001)
+        return figures
+
+
+def measure_pages(consoles: int) -> dict[str, dict[str, float]]:
+    """Milliseconds to make each page (the best of three), and the longest a console waited while it was made."""
+    figures: dict[str, dict[str, float]] = {}
+    with bridge(consoles, telemetry=True) as (running, _):
+        browser = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        form = urllib.parse.urlencode({"name": OPERATOR, "password": PASSWORD}).encode()
+        with browser.open(running.base + "/admin/login", form) as answer:
+            if "login" in answer.url:
+                raise RuntimeError("the operator could not sign in")
+        waits: list[float] = []
+        over = threading.Event()
+
+        def probe() -> None:
+            while not over.wait(0.03):
+                waits.append(running.ask())
+
+        asking = threading.Thread(target=probe)
+        asking.start()
+        try:
+            for path in PAGES:
+                times = []
+                waits.clear()
+                for _ in range(3):
+                    began = time.perf_counter()
+                    with browser.open(running.base + "/admin" + path, timeout=300) as answer:
+                        answer.read()
+                    times.append((time.perf_counter() - began) * 1000)
+                time.sleep(0.1)  # the probe that waited for the last one
+                figures[path or "/"] = {"ms": min(times), "console_waits_ms": max(waits, default=0.0)}
+                print(f"{path or '/':24} {min(times):7.0f} ms, a console waits {max(waits, default=0.0):7.0f} ms")
+        finally:
+            over.set()
+            asking.join()
+    return figures
+
+
+def outside(tiers: dict[str, dict[str, Any]], budget: dict[str, Any]) -> list[str]:
+    """What is out of the budget, in words; empty when all is well. `at_least` and `at_most` hold limits by tier;
+    `keeps` is the part of one tier's speed that another must still have, whatever the machine."""
+    found = []
+    for tier, limits in budget["at_least"].items():
+        found += [
+            f"{tier} {name}: {tiers[tier][name]:.0f} < {limit}"
+            for name, limit in limits.items()
+            if tiers[tier][name] < limit
+        ]
+    for tier, limits in budget["at_most"].items():
+        found += [
+            f"{tier} {name}: {tiers[tier][name]:.0f} > {limit}"
+            for name, limit in limits.items()
+            if tiers[tier][name] > limit
+        ]
+    for one in budget["keeps"]:
+        part = tiers[one["tier"]]["mb_s"] / max(tiers[one["of"]]["mb_s"], 0.001)
+        if part < one["part"]:
+            found.append(f"{one['tier']} sends {part:.0%} of what {one['of']} does, less than {one['part']:.0%}")
+    return found
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--tiers", nargs="*", default=TIERS, metavar="CONSOLES/DOWNLOADS")
+    parser.add_argument(
+        "--seconds", type=int, default=7, help="how long a tier is measured; four times that from 40 downloads on"
+    )
+    parser.add_argument("--piece", type=int, default=2, help="MiB a console asks for at a time")
+    parser.add_argument("--console", default="switch2-wired", help=f"{', '.join(CONSOLES)}, or MB/s")
+    parser.add_argument("--line", type=float, default=0, metavar="GBITS", help="the server's line, in Gb/s")
+    parser.add_argument("--cold", action="store_true", help="the game comes from a remote shop")
+    parser.add_argument("--shop-line", type=float, default=0, metavar="GBITS", help="that shop's line, in Gb/s")
+    parser.add_argument("--pages", type=int, metavar="CONSOLES", help="time the administration pages too")
+    parser.add_argument("--json", type=Path, help="write the figures to this file")
+    parser.add_argument("--budget", type=Path, help="run the tiers of this file and fail when one is out of its limits")
+    args = parser.parse_args()
+    budget = json.loads(args.budget.read_text(encoding="utf-8")) if args.budget else None
+    speed = CONSOLES[args.console] if args.console in CONSOLES else float(args.console)
+    load = Load(args.seconds, args.piece, speed, args.line * 125, args.cold, args.shop_line * 125)
+    tiers: dict[str, dict[str, Any]] = {}
+    with tempfile.TemporaryDirectory(prefix="lantern-fleet-client-") as folder:
+        client = build_client(Path(folder))
+        for tier in budget["tiers"] if budget else args.tiers:
+            one = tiers[tier] = measure(client, tier, load)
+            print(
+                f"{tier:9} {one['mb_s']:6.0f} MB/s, {one['pieces_s']:4.0f} pieces/s, another request waits "
+                f"{one['wait_ms']:5.0f} ms (95 %: {one['wait_p95_ms']:5.0f}), processor {one['cpu_pct']:3.0f} %, "
+                f"{one['memory_mib']} MiB, {one['errors']} errors {one['what'] or ''}"
+                + (f", each byte fetched {one['fetched_times']:.1f} times" if load.cold else ""),
+                flush=True,
+            )
+    figures: dict[str, Any] = {"tiers": tiers}
+    if args.pages:
+        figures["pages"] = {"consoles": args.pages, "of": measure_pages(args.pages)}
+    if args.json:
+        args.json.write_text(json.dumps(figures, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    wrong = outside(tiers, budget) if budget else []
+    for line in wrong:
+        print(f"OUT OF BUDGET {line}")
+    return 1 if wrong else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
