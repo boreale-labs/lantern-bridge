@@ -7,7 +7,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from lantern_bridge.config import Config, ConfigError, load, parse_webhook, save
+from lantern_bridge.config import Config, ConfigError, load, parse_address, save
 from lantern_bridge.history import Event
 from lantern_bridge.notify import Notifier
 from test_admin import _admin, _client
@@ -68,9 +68,9 @@ def test_the_address_is_a_setting_and_is_checked(tmp_path: Path) -> None:
     save(path, Config(uid=UID))
     assert "notify" not in path.read_text() and load(path).notify is None
     with pytest.raises(ConfigError, match="`notify`"):
-        parse_webhook("ftp://nope", "notify")
+        parse_address("ftp://nope", "notify")
     with pytest.raises(ConfigError, match="`notify`"):
-        parse_webhook("https://user:pw@example.org/", "notify")
+        parse_address("https://user:pw@example.org/", "notify")
 
 
 def test_the_settings_page_sets_it_and_the_runtime_listens(tmp_path: Path) -> None:

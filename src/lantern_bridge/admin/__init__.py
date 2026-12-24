@@ -86,6 +86,7 @@ from lantern_bridge.admin import (
     attention,
     console,
     home,
+    hooks,
     nav,
     netguard,
     opening,
@@ -354,9 +355,10 @@ _FOLLOWED = (
     "/admin/messages",
     "/admin/messages/sent",
     "/admin/messages/outbox",
+    hooks.PATH,
 )
-#: What became of an invitation, followed on its own page.
-_INVITATION = re.compile(r"/admin/invitations/i_[A-Za-z0-9_-]{1,64}")
+#: What becomes of an invitation, or of a webhook, followed on its own page.
+_ONE = re.compile(r"/admin/(invitations/i_|config/webhooks/wh_)[A-Za-z0-9_-]{1,64}")
 
 
 def picture(found: ServerResponse | None) -> Response:
@@ -949,6 +951,7 @@ class Admin:
                 out[-1] += f" · {shop.version}{' (older than the bridge reads)' if shop.outdated else ''}"
             if row.get("error") and full:
                 out.append(f"    last error: {row['error']}")
+        sent = self.runtime.webhooks.store.destinations() if self.runtime.webhooks is not None else []
         out += ["", "Integrations:"]
         out.append(
             "- MQTT: "
@@ -960,9 +963,7 @@ class Admin:
                 else "off"
             )
         )
-        out.append(
-            f"- webhook: {'set' if config.webhook else 'off'} · notifications: {'set' if config.notify else 'off'}"
-        )
+        out.append(f"- webhooks: {len(sent) or 'off'} · notifications: {'set' if config.notify else 'off'}")
         out.append(
             f"- Atlas: {'on' if config.atlas else 'off'} · update check: {'on' if config.update_check else 'off'}"
             f" · metrics: {'on' if config.metrics else 'off'}"
@@ -2972,7 +2973,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return Response(status_code=401, headers=_HEADERS)
         target = request.query_params.get("u", "")
         path = target.partition("?")[0]
-        if (path not in _FOLLOWED and not _INVITATION.fullmatch(path)) or "\n" in target or "\r" in target:
+        if (path not in _FOLLOWED and not _ONE.fullmatch(path)) or "\n" in target or "\r" in target:
             raise HTTPException(404)
 
         holder = request.cookies.get(_COOKIE, "")
@@ -3074,6 +3075,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 operators=len(admin.store.operators()),
                 sessions=len(admin.store.listing()),
                 failed=admin.runtime.backups is not None and bool(admin.runtime.backups.error),
+                webhooks=len(admin.runtime.webhooks.store.destinations()) if admin.runtime.webhooks is not None else 0,
+                stuck=bool(hooks.stuck(admin.runtime)),
                 t=t,
                 n=counter(admin.lang(request)),
             ),
@@ -3540,6 +3543,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     for key in settings.PAGES:
         settings_routes(key)
+
+    hooks.routes(router, admin, authed=authed, redirect=redirect, frame=frame)
 
     @router.post("/config/notifications/test")
     async def config_notify_test(request: Request) -> Response:

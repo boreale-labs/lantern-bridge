@@ -1,0 +1,6 @@
+{# The address leads to machines of the house (`asks`): what allowing them means, before it is done. The form around it
+   holds what is ticked or pressed. #}
+{% set shown = asks | join(", ") %}
+<h3 id="ask-title">{{ _("This address is on your network: {address}", address=shown) }}</h3>
+<p>{{ _("The bridge refuses to call a machine of your network until you allow its exact address: otherwise, a name that starts to lead elsewhere could make it knock at your router or at another device.") }}</p>
+<p>{{ _("Allowing it opens this address and no other, for this webhook alone. If the machine changes address, the calls stop and the bridge asks you again: give it a fixed address in your router.") }}</p>
