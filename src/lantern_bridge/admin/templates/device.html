@@ -21,7 +21,7 @@
 {% for key in views %}{% set _x = items.append((names[key], here_ ~ "view=" ~ key, key == view, "")) %}{% endfor %}{{ parts.tabs(items, _("What this console says of itself")) }}{% endif %}{% endblock %}
 {% block body %}
 <div class="console-page">
-<div class="told">
+<div class="heard">
 {% if not sheet %}
   <section>
     {% if asks %}<h2>{{ _("Its games stay with it") }}</h2>

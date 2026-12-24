@@ -98,6 +98,8 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     await page.waitForURL(/\/admin\/devices\/[^/]+$/);
     const where = page.url();
     assert.equal(await page.locator(".shore svg:visible").count(), 1, "one drawing of the landscape at a time");
+    const list = await page.locator(".played").boundingBox();
+    assert.ok(list && list.width > 200 && list.height > 40, "the games of the console are not on the page");
     for (const path of ["", "?view=homebrew", "?view=history", "?history=all", "/access"]) {
       await page.goto(`${where}${path}`);
       const folded = page.locator("main details:not([open]) > summary:visible");
