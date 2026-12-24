@@ -253,7 +253,7 @@ def _build(
     devices, the e-mail, the kept games, the measurements of the network, the turns of the consoles, and
     what was seen of the shops' certificates."""
     store, people, ring, compressor, guard, webhooks, notices, push, mail, cache, network, pacer = shared
-    library = BridgeLibrary(base="/api/lantern")
+    library = BridgeLibrary(base="/api/lantern", cache=cache)
     runtime = Runtime(config, state_dir, library, config_path=config_path, certificates=guard)
     backups = open_app_backups(state_dir, config.app_backups)
     telemetry = open_telemetry(state_dir)

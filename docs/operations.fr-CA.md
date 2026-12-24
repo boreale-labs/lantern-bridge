@@ -190,6 +190,13 @@ respecter.
 - Après toute restauration ou reconstruction, `lantern-bridge status` indique la
   progression du calcul des empreintes et `lantern-bridge rehash` les recalcule,
   pour tous les titres ou pour un seul (`rehash --title <id>`).
+- **Les fichiers relus une fois.** Avec l'empreinte de chaque nouveau fichier,
+  le pont calcule aussi celles de ses morceaux de 4 Mio, pour qu'une application
+  vérifie un téléchargement au fur et à mesure. Les fichiers dont l'empreinte
+  est plus ancienne sont relus une fois, automatiquement : doucement, plus
+  doucement encore pendant un téléchargement, et jamais dans une boutique ni
+  dans un dossier lent. Après un redémarrage, le pont reprend au fichier
+  suivant. *Diagnostic* indique ce qu'il reste.
 
 ## 4. Sources qui cessent de répondre
 

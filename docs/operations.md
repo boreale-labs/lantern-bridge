@@ -173,6 +173,12 @@ hash again. The bridge checks it on start and then once a day with SQLite's
 - After any restore or rebuild, `lantern-bridge status` shows the hashing
   progress and `lantern-bridge rehash` computes the hashes again, for every
   title or for one (`rehash --title <id>`).
+- **The files read once more.** With each new file's hash, the bridge also works
+  out the hashes of its 4 MiB parts, so that an app can check a download as it
+  comes. The files hashed before it did are read again once, by itself: slowly,
+  slower still while something is being downloaded, and never at a shop or in a
+  slow folder. A restart goes on with the next file. *Diagnostic* says how much
+  is left.
 
 ## 4. Sources that stop answering
 
