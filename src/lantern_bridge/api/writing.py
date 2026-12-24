@@ -326,6 +326,19 @@ class Who:
     address: str
 
 
+def not_written(error: Exception) -> NoReturn:
+    text = "The settings cannot be written." if isinstance(error, OSError) else "The settings refuse it."
+    raise ProblemError(500 if isinstance(error, OSError) else 409, "not_done", text) from None
+
+
+def settings_file(admin: Admin) -> Config:
+    """The settings as their file has them."""
+    try:
+        return admin.file()
+    except (ConfigError, OSError) as error:
+        not_written(error)
+
+
 def _repository(repo: HomebrewRepo, runtime: Runtime) -> dict[str, object]:
     rows = runtime.releases.status() if runtime.releases is not None else []
     row = next((r for r in rows if r["repo"] == repo.repo), {})
@@ -361,16 +374,6 @@ def _add_homebrew(routes: Routes, reader: Reader, admin: Admin) -> None:
     def find(config: Config, repo: str) -> HomebrewRepo | None:
         return next((r for r in config.homebrew if r.repo.lower() == repo.lower()), None)
 
-    def settings() -> Config:
-        try:
-            return admin.file()
-        except (ConfigError, OSError) as error:
-            not_written(error)
-
-    def not_written(error: Exception) -> NoReturn:
-        text = "The settings cannot be written." if isinstance(error, OSError) else "The settings refuse it."
-        raise ProblemError(500 if isinstance(error, OSError) else 409, "not_done", text) from None
-
     def who(request: Request) -> Who:
         return Who(actor_of(request), "token", admin.client(request))
 
@@ -392,7 +395,7 @@ def _add_homebrew(routes: Routes, reader: Reader, admin: Admin) -> None:
         """
         repo = named(owner, name)
         wanted = HomebrewRepo(repo, (asked.asset or "").strip() or None, asked.kind, asked.prerelease)
-        before = find(settings(), repo)
+        before = find(settings_file(admin), repo)
         if before is not None:
             if (before.asset, before.kind, before.prerelease) != (wanted.asset, wanted.kind, wanted.prerelease):
                 raise ProblemError(409, "conflict", "This repository is followed in another way.")
@@ -409,7 +412,7 @@ def _add_homebrew(routes: Routes, reader: Reader, admin: Admin) -> None:
 
         Its homebrew leaves the library. Asked for again, it is not there (404).
         """
-        before = find(settings(), named(owner, name))
+        before = find(settings_file(admin), named(owner, name))
         if before is None:
             raise not_found("This repository is not followed.")
         try:

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import os
+import tempfile
 import threading
 import time
 from collections.abc import Collection
@@ -33,6 +34,8 @@ log = logging.getLogger("lantern_bridge.actions")
 
 #: Asked for again within these seconds, the same reading is the one already asked for.
 AGAIN = 10.0
+#: Seconds between two backups that are asked for: each one deletes the oldest.
+BACKUP_AGAIN = 600.0
 NOT_READY = {
     "no_tool": "The nsz tool is not installed.",
     "no_keys": "No prod.keys in the configuration folder.",
@@ -48,6 +51,33 @@ class Refused(Exception):
     def __init__(self, code: str, text: str, **values: str) -> None:
         super().__init__(text.format(**values) if values else text)
         self.code, self.text, self.values = code, text, values
+
+
+# -- the settings and the backups -----------------------------------------------------------------------
+
+
+def unwritable(folder: str | Path) -> str:
+    """Why the bridge cannot write in a folder, which is made if it is not there; empty when it can."""
+    try:
+        where = Path(folder)
+        where.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryFile(dir=where):
+            pass
+    except (OSError, ValueError) as error:
+        return getattr(error, "strerror", None) or str(error) or type(error).__name__
+    return ""
+
+
+def make_backup(runtime: Runtime, *, actor: str = "") -> int:
+    """Makes a backup now, in the folder of the scheduled ones, unless one is being made. Too soon after the last, the
+    seconds to wait."""
+    held = runtime.archiver
+    last = held.last()
+    if not held.running and last is not None and 0 <= (since := time.time() - last) < BACKUP_AGAIN:
+        return max(1, round(BACKUP_AGAIN - since))
+    if held.start(actor) is not None:
+        log.info("a backup was asked for")
+    return 0
 
 
 # -- reading and hashing -------------------------------------------------------------------------------

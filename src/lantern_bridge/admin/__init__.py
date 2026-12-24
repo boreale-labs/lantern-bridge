@@ -584,6 +584,11 @@ class Admin:
         """Where a source stands with its certificate: None for a folder, and for a shop the usual check accepts."""
         return self.runtime.certificate(source) if isinstance(source, ShopSource) else None
 
+    def kept_histories(self) -> list[int]:
+        """The size of each history of a console the bridge keeps."""
+        records = self.lantern.telemetry
+        return [e.history_size for e in records.entries() if e.since is not None] if records is not None else []
+
     # -- settings file -------------------------------------------------------
 
     def file(self) -> Config:
@@ -3377,14 +3382,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     def usable(field: str, where: Callable[[], Path]) -> None:
         """Refuses a folder the bridge cannot write to, now rather than the day it needs it."""
-        try:
-            folder = where()
-            folder.mkdir(parents=True, exist_ok=True)
-            with tempfile.TemporaryFile(dir=folder):
-                pass
-        except (OSError, ValueError) as error:
-            why = getattr(error, "strerror", None) or str(error)
-            raise settings.Refused(field, "The bridge cannot write in this folder ({why}).", why=why) from error
+        if why := actions.unwritable(where()):
+            raise settings.Refused(field, "The bridge cannot write in this folder ({why}).", why=why)
 
     def topic_page(
         request: Request,
@@ -3423,7 +3422,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 ],
             }
         elif key == "telemetry":
-            kept = kept_histories()
+            kept = admin.kept_histories()
             extra = {
                 "erases": settings,
                 "history_spans": console_history.MONTHS,
@@ -3584,11 +3583,6 @@ def mount(app: FastAPI, admin: Admin) -> None:
             log.info("a token of the API was revoked from the pages")
             admin.runtime.history.event("token_revoked", gone.name, gone.account, actor=session.name)
         return redirect("/config/api?m=token_revoked", request)
-
-    def kept_histories() -> list[int]:
-        """The size of each history of a console the bridge keeps."""
-        records = admin.lantern.telemetry
-        return [e.history_size for e in records.entries() if e.since is not None] if records is not None else []
 
     def presenting(request: Request, file: Config, typed: dict[str, str] | None) -> dict[str, Any]:
         """What the page of the presentation shows: the logos, and a suggestion as long as nothing is published."""
@@ -4020,7 +4014,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 session,
                 "transfer",
                 preview=settings.readable(lines, t),
-                warnings=settings.losses(current, incoming, len(kept_histories())),
+                warnings=settings.losses(current, incoming, len(admin.kept_histories())),
                 imported=text,
             )
         try:
