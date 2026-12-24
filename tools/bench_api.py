@@ -98,6 +98,8 @@ def fill(app: Any, state: Path, before: int, consoles: int) -> None:
     """From `before` consoles to `consoles`."""
     accounts, now = app.state.accounts, time.time()
     today = datetime.now(UTC).date()
+    # A thread would still be writing hundreds of lines to the journal when it is filled below, and could keep it locked
+    app.state.runtime.messages.wrote = None
     devices = []
     for n in range(before, consoles):
         name = f"person-{n * 2 // 3}"
