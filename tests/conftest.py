@@ -2,9 +2,83 @@
 # SPDX-License-Identifier: MIT
 from __future__ import annotations
 
+import contextlib
+import os
+import sqlite3
+from typing import Any
+
+import jinja2
 import pytest
+from argon2 import PasswordHasher
+from jinja2.bccache import Bucket, BytecodeCache
 
 from lantern_bridge import outbox
+from lantern_bridge.admin import auth
+
+# Tests of what a page says or of what is counted, the same on every system. With SKIP_PORTABLE=1 (Windows on a pull
+# request: python.yml) they are left to Linux; the nightly run has them on Windows too. A new file runs everywhere
+# until it is named here: never one about files, paths, permissions, processes, clocks or the network.
+PORTABLE = """
+    a11y api_reading composer conditions console_history console_page consoles_page empty_states homebrew_page
+    languages lists md_page opening play_time pwa qr rankings refusals reminders since targeting ux views
+"""
+collect_ignore = [f"test_{name}.py" for name in PORTABLE.split()] if os.environ.get("SKIP_PORTABLE") == "1" else []
+
+# What costs time in every test and proves nothing there, most of all on Windows. Installed once per process, before
+# the tests make their bridges; a bridge that a test starts as a program of its own keeps the real ones.
+
+# A power cut is not among the tests: nothing waits for the disk.
+_connect = sqlite3.connect
+
+
+class _Unhurried(sqlite3.Connection):
+    """A database that leaves its writes to the system, whatever the code asks for."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        with contextlib.suppress(sqlite3.Error):  # a damaged file: the test is about what the bridge says of it
+            super().execute("PRAGMA synchronous = OFF")
+
+    def execute(self, sql: str, *args: Any) -> sqlite3.Cursor:
+        return super().execute("PRAGMA synchronous = OFF" if sql.startswith("PRAGMA synchronous =") else sql, *args)
+
+
+def _connect_unhurried(*args: Any, **kwargs: Any) -> sqlite3.Connection:
+    db: sqlite3.Connection = _connect(*args, **{"factory": _Unhurried, **kwargs})
+    return db
+
+
+sqlite3.connect = _connect_unhurried  # type: ignore[assignment]
+os.fsync = lambda fd: None
+
+# Argon2id with the smallest settings, instead of 64 MiB and three passes for each password.
+auth._ARGON2 = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1)
+auth._NO_ONE["hash"] = auth._ARGON2.hash("nobody")
+
+
+class _Compiled(BytecodeCache):
+    """The templates, compiled once per process and not once per bridge (jinja2 checks their source each time)."""
+
+    def __init__(self) -> None:
+        self.held: dict[str, bytes] = {}
+
+    def load_bytecode(self, bucket: Bucket) -> None:
+        if bucket.key in self.held:
+            bucket.bytecode_from_string(self.held[bucket.key])
+
+    def dump_bytecode(self, bucket: Bucket) -> None:
+        self.held[bucket.key] = bucket.bytecode_to_string()
+
+
+_compiled = _Compiled()
+_environment = jinja2.Environment.__init__
+
+
+def _environment_with_cache(self: jinja2.Environment, *args: Any, **kwargs: Any) -> None:
+    _environment(self, *args, **{"bytecode_cache": _compiled, **kwargs})
+
+
+jinja2.Environment.__init__ = _environment_with_cache  # type: ignore[method-assign]
 
 
 @pytest.fixture(autouse=True)
