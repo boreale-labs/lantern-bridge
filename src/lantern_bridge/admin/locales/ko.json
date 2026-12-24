@@ -2256,6 +2256,7 @@
  "lasted {time}": "지속 시간: {time}",
  "None since {day}.": "{day} 이후 없음.",
  "The last 30 days at most. What lasted less than five minutes is left out.": "최대 최근 30일입니다. 5분 미만은 표시하지 않습니다.",
+ "Everything works.": "모두 정상입니다.",
  "Something is not working well.": "일부에 문제가 있습니다.",
  "The games are not available for now.": "현재 게임을 이용할 수 없습니다.",
  "The bridge is starting.": "브리지를 시작하는 중입니다.",

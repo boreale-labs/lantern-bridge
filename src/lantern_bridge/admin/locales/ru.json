@@ -2288,6 +2288,7 @@
  "lasted {time}": "длительность: {time}",
  "None since {day}.": "Сбоев не было с {day}.",
  "The last 30 days at most. What lasted less than five minutes is left out.": "Не более чем за последние 30 дней. То, что длилось меньше пяти минут, не показано.",
+ "Everything works.": "Всё работает.",
  "Something is not working well.": "Что-то работает неправильно.",
  "The games are not available for now.": "Игры сейчас недоступны.",
  "The bridge is starting.": "Шлюз запускается.",

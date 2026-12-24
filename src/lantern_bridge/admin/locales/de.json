@@ -2256,6 +2256,7 @@
  "lasted {time}": "dauerte {time}",
  "None since {day}.": "Keine seit dem {day}.",
  "The last 30 days at most. What lasted less than five minutes is left out.": "Höchstens die letzten 30 Tage. Was kürzer als fünf Minuten dauerte, steht nicht hier.",
+ "Everything works.": "Alles funktioniert.",
  "Something is not working well.": "Etwas funktioniert nicht richtig.",
  "The games are not available for now.": "Die Spiele sind im Moment nicht verfügbar.",
  "The bridge is starting.": "Die Bridge startet.",

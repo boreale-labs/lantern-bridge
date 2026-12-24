@@ -996,7 +996,7 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       await new Promise((resolve) => setTimeout(resolve, asked.interval * 1000));
       const token = await (await fetch(new URL(asked.poll, origin))).json();
       assert.deepEqual(token.scopes, ["library"]);
-      for (const path of ["", "/activity", "/messages", "/app-backups", "/telemetry", "/security", "/pair"]) {
+      for (const path of ["", "/activity", "/messages", "/app-backups", "/telemetry", "/security", "/pair", "/status"]) {
         await own.goto(`${origin}/account${path}`);
         assert.ok(await noSideScroll(own), `/account${path} scrolls sideways`);
       }

@@ -2256,6 +2256,7 @@
  "lasted {time}": "持續了 {time}",
  "None since {day}.": "自 {day} 起無故障。",
  "The last 30 days at most. What lasted less than five minutes is left out.": "最多顯示最近 30 天。持續不到五分鐘的不列出。",
+ "Everything works.": "一切正常。",
  "Something is not working well.": "部分服務有問題。",
  "The games are not available for now.": "遊戲暫時無法使用。",
  "The bridge is starting.": "橋接器正在啟動。",

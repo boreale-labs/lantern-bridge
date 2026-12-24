@@ -2256,6 +2256,7 @@
  "lasted {time}": "継続時間: {time}",
  "None since {day}.": "{day} 以降はありません。",
  "The last 30 days at most. What lasted less than five minutes is left out.": "最大で直近 30 日分です。5 分未満のものは含みません。",
+ "Everything works.": "すべて正常に動作しています。",
  "Something is not working well.": "一部に問題があります。",
  "The games are not available for now.": "現在、ゲームを利用できません。",
  "The bridge is starting.": "ブリッジを起動しています。",
