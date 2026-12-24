@@ -183,13 +183,14 @@ class BridgeAccounts(SqliteAccounts):
             return
         try:
             known = self.behind(runtime, transfer.path.rpartition(_FILES)[2])
-            device = next((d for d in self.devices() if f"device:{d.id}" == transfer.key), None)
         except Exception as error:  # noqa: BLE001  (the answer is already sent: a line is not worth an error)
             log.warning("a download could not be noted: %s", type(error).__name__)
             return
-        if known is not None and device is not None:
+        if known is not None:
             what, part, held = known
-            self.diary.sent(device.user, device.id, what, part, transfer.sent, held=held)
+            # Its account comes with it: this runs at the end of every piece, where the devices are not read again
+            device = transfer.key.removeprefix("device:")
+            self.diary.sent(transfer.account, device, what, part, transfer.sent, held=held)
 
     def behind(self, runtime: Runtime, file_id: str) -> tuple[str, str, tuple[Content, ...]] | None:
         """What is behind a file's address: a title's or a homebrew's id, the part of it, and the versions the file

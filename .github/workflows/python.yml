@@ -52,8 +52,8 @@ jobs:
   test:
     name: tests (${{ matrix.os }}, ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
-    # Windows takes four to five times as long as Linux: more than 15 minutes
-    timeout-minutes: 30
+    # Windows takes four to five times as long as Linux, or more: 15 to 30 minutes, by the runner
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -71,6 +71,9 @@ jobs:
       - name: Install
         run: uv sync
       - name: pytest, with coverage
+        env:
+          # On Windows the system's disk is the slow one, and every test writes its databases
+          TMPDIR: ${{ runner.os == 'Windows' && runner.temp || '' }}
         run: uv run pytest -n auto --cov --cov-report=term
 
   conformance:

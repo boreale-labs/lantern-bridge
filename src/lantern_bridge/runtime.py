@@ -196,6 +196,7 @@ class Runtime:
         self._read_lock = threading.Lock()
         self._jitter = random.SystemRandom()
         self._scanned_at: float | None = None  # None: read the sources on the next pass
+        self.asked: dict[str, float] = {}  # what was asked for by hand, and when (actions.py)
         self._changed: set[str] = set()  # shops that said something changed
         self._watchers: list[threading.Thread] = []
         self._remote_failed: dict[tuple[str, str], float] = {}
@@ -348,7 +349,9 @@ class Runtime:
         return standing(self.certificates, source.server, source.pin_spki, source.refuse_spki)
 
     def read_now(self, source: str) -> None:
-        """Read a shop again at once, failed reads and files put off included: what kept it away was settled."""
+        """Read a source again at once, a shop's failed reads and files put off included."""
+        if source in self.roots:
+            self._scanned_at = None
         self._shop_scanned.pop(source, None)
         self._shop_delay.pop(source, None)
         for key in [k for k in self._remote_failed if k[0] == source]:

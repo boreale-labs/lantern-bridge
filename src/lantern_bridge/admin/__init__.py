@@ -57,6 +57,7 @@ from lantern_bridge import (
     SPEC_DRAFT,
     __version__,
     about,
+    actions,
     associations,
     backup,
     build,
@@ -330,10 +331,6 @@ def _csv_safe(value: str) -> str:
 #: Live streams one session may keep open at once (a page opens one per block it follows).
 _STREAMS_PER_SESSION = 8
 _BULK = 200  # titles one bulk action or one selection export takes
-_NOT_READY = {
-    "no_tool": "The nsz tool is not installed.",
-    "no_keys": "No prod.keys in the configuration folder.",
-}
 _BUSY, _IDLE, _SETTLE, _BEAT = (
     1.0,
     5.0,
@@ -592,6 +589,18 @@ class Admin:
         if not self.previous_path.exists():
             raise ConfigError("There is nothing to undo.")
         return self.write(load(self.previous_path))
+
+    async def change(self, edit: Callable[[Config], str | None], who: Any, how: str) -> None:
+        """Changes the settings with `edit` (it says what is wrong, if anything), notes it in the journal and puts them
+        into effect. `who` has a name, a role and an address. ConfigError or OSError when nothing was changed. Only
+        from the server's own loop: nothing comes between reading the file and writing it."""
+        config = self.file()
+        if (text := edit(config)) is not None:
+            raise ConfigError(text)
+        done = self.write(config)
+        log.info("settings changed: %s", how)
+        self.audit(who, done, how)
+        await self.apply()
 
     async def apply(self) -> None:
         """Puts the settings file just written into effect, without a restart (see reload.py)."""
@@ -1705,19 +1714,16 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     @router.post("/scan")
     async def scan(request: Request) -> Response:
-        _, fields, refused = await authed(request)
-        if refused is not None:
-            return refused
-        source = fields.get("source")
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        source = fields.get("source") or None
+        if source is not None and source not in {s.id for s in admin.config.sources}:
+            return Response("No such source.", 404, headers=_HEADERS)
         if fields.get("action") == "rehash":
-            known = {s.id for s in admin.config.sources}
-            if source and source not in known:
-                return Response("No such source.", 404, headers=_HEADERS)
-            count = admin.runtime.index.rehash(source or None)
-            log.info("rehash requested from the pages: %d hashes forgotten (%s)", count, source or "all sources")
+            actions.rehash_source(admin.runtime, source, actor=session.name)
         else:
-            log.info("a new pass was requested from the pages")
-        admin.runtime.wake()
+            actions.read_again(admin.runtime, source, actor=session.name)
         there = "/start" if fields.get("back") == "start" else "/"
         return redirect(f"{there}?m=" + ("queued" if fields.get("action") == "rehash" else "scan"), request)
 
@@ -1927,22 +1933,10 @@ def mount(app: FastAPI, admin: Admin) -> None:
             )
         except associations.ChoiceError as error:
             return await associate_view(request, session, file, fields, t(str(error)))
-        if said := runtime.says(file, app_id, version):
-            return await associate_view(
-                request,
-                session,
-                file,
-                fields,
-                t("The header of this file says it is {id}: it cannot be served as {chosen}.", id=said, chosen=app_id),
-            )
-        name = admin.runtime.game_name(build_identity(app_id, 0, "", "nsp").title_id) or ""
         try:
-            runtime.associate(file, app_id, version, name, session.name)
-        except OSError as error:
-            log.warning("a choice could not be kept: %s", error.strerror or error)
-            return await associate_view(
-                request, session, file, fields, t("The choice could not be written: see the logs.")
-            )
+            actions.choose_game(runtime, file, app_id, version, actor=session.name)
+        except actions.Refused as error:
+            return await associate_view(request, session, file, fields, t(error.text, **error.values))
         return redirect("/library/ignored?m=associated", request)
 
     @router.post("/library/ignored/forget")
@@ -1952,10 +1946,10 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if refused is not None or session is None:
             return refused or redirect("/login", request)
         try:
-            known = admin.runtime.dissociate(fields.get("source", ""), fields.get("path", ""), session.name)
-        except OSError as error:
-            log.warning("a choice could not be removed: %s", error.strerror or error)
-            return Response(admin.tr(request)("The choice could not be written: see the logs."), 500, headers=_HEADERS)
+            source, path = fields.get("source", ""), fields.get("path", "")
+            known = actions.forget_game(admin.runtime, source, path, actor=session.name)
+        except actions.Refused as error:
+            return Response(admin.tr(request)(error.text), 500, headers=_HEADERS)
         if not known:
             return admin.page(request, "missing.html", session, status=404, active="library", file=True)
         return redirect("/library/ignored?m=dissociated", request)
@@ -2066,14 +2060,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
     @router.post("/library/rehash")
     async def library_rehash(request: Request) -> Response:
         """Hash again every file of the titles ticked on the library page (`ids`, comma separated)."""
-        _, fields, refused = await authed(request)
-        if refused is not None:
-            return refused
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
         catalog = admin.runtime.browser.catalog()
         ids = [i.strip().upper() for i in fields.get("ids", "").split(",") if i.strip()][:_BULK]
-        files = sorted({(f.source, f.path) for i in ids if i in catalog.titles for f in catalog.titles[i].files})
-        count = admin.runtime.rehash(files) if files else 0
-        log.info("rehash of %d title(s) requested from the pages: %d file(s)", len(ids), count)
+        files = {(f.source, f.path) for i in ids if i in catalog.titles for f in catalog.titles[i].files}
+        actions.rehash_files(admin.runtime, files, ids[0] if len(ids) == 1 else "", actor=session.name)
         back = fields.get("next", "")
         stay = back.startswith("/admin/library?") and "//" not in back and "\\" not in back and "\n" not in back
         target = (back if stay else "/admin/library").partition("?")
@@ -2149,8 +2142,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
     @router.post("/library/{title_id}/rehash")
     async def title_rehash(title_id: str, request: Request) -> Response:
         session, fields, refused = await authed(request)
-        if refused is not None:
-            return refused
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
         title = admin.runtime.browser.catalog().titles.get(title_id.upper())
         if title is None:
             return admin.page(request, "missing.html", session, status=404, active="library")
@@ -2161,28 +2154,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 return Response("No such file in this title.", 404, headers=_HEADERS)
         else:
             wanted = sorted(mine)
-        count = admin.runtime.rehash(wanted)
-        log.info("rehash of %s requested from the pages: %d file(s)", title.title_id, count)
+        actions.rehash_files(admin.runtime, wanted, title.title_id, actor=session.name)
         return title_view(request, session, title.title_id, "queued")
-
-    def writable_file(title: TitleInfo, source: str, path: str) -> tuple[Path | None, str | None]:
-        """The file on disk behind one file of a title, if the pages may change it; else why not.
-
-        It has to be a file of that title, in a folder the settings allow changes in (the running settings: an
-        allowance saved but not applied does not count), and it has to be a regular file inside that folder."""
-        if (source, path) not in {(f.source, f.path) for f in title.files}:
-            return None, "No such file in this title."
-        allowed = next(
-            (x for x in admin.config.sources if x.id == source and isinstance(x, FolderSource) and x.writable), None
-        )
-        root = admin.runtime.roots.get(source)
-        if allowed is None or root is None:
-            return None, "This folder is not open to changes: allow it in the sources."
-        real_root = root.resolve()
-        target = root.joinpath(*path.split("/"))
-        if target.is_symlink() or not target.is_file() or not target.resolve().is_relative_to(real_root):
-            return None, "The file is not there any more, or is not a plain file of the folder."
-        return target, None
 
     @router.post("/library/{title_id}/delete")
     async def title_delete(title_id: str, request: Request) -> Response:
@@ -2193,21 +2166,14 @@ def mount(app: FastAPI, admin: Admin) -> None:
         title = admin.runtime.browser.catalog().titles.get(title_id.upper())
         if title is None:
             return admin.page(request, "missing.html", session, status=404, active="library")
-        target, why = writable_file(title, fields.get("source", ""), fields.get("path", ""))
-        if target is None:
-            return Response(admin.tr(request)(why or ""), 403, headers=_HEADERS)
+        source, path = fields.get("source", ""), fields.get("path", "")
+        if (source, path) not in {(f.source, f.path) for f in title.files}:
+            return Response(admin.tr(request)("No such file in this title."), 403, headers=_HEADERS)
         try:
-            target.unlink()
-        except OSError as error:
-            log.warning("a file of %s could not be deleted: %s", title.title_id, error.strerror or error)
-            return Response(
-                admin.tr(request)("The file could not be deleted: the folder may be mounted read-only."),
-                500,
-                headers=_HEADERS,
-            )
-        log.info("a file of %s was deleted from the pages (source %s)", title.title_id, fields.get("source", ""))
-        admin.runtime.history.event("deleted", subject=title.title_id, detail="1 file", actor=session.name)
-        admin.runtime.forget_file(fields.get("source", ""), fields.get("path", ""))
+            actions.delete_file(admin.runtime, title.title_id, source, path, actor=session.name)
+        except actions.Refused as error:
+            status = 500 if error.code == "failed" else 403
+            return Response(admin.tr(request)(error.text), status, headers=_HEADERS)
         last = len(title.files) == 1  # nothing of the title is left: back to the library
         where = "/admin/library?m=deleted" if last else f"/admin/library/{title.title_id}?m=deleted"
         return RedirectResponse(where, status_code=303, headers=_HEADERS)
@@ -2216,32 +2182,29 @@ def mount(app: FastAPI, admin: Admin) -> None:
     async def title_convert(title_id: str, request: Request) -> Response:
         """Queues the compression (or the decompression) of one file of a title, in a folder open to changes."""
         session, fields, refused = await authed(request)
-        if refused is not None:
-            return refused
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
         t = admin.tr(request)
         title = admin.runtime.browser.catalog().titles.get(title_id.upper())
         if title is None:
             return admin.page(request, "missing.html", session, status=404, active="library")
-        target, why = writable_file(title, fields.get("source", ""), fields.get("path", ""))
-        if target is None:
-            return Response(t(why or ""), 403, headers=_HEADERS)
-        compressor = admin.runtime.compressor
-        if compressor is None or compressor.status() != "ready":
-            return Response(t(_NOT_READY[compressor.status() if compressor else "no_tool"]), 409, headers=_HEADERS)
-        level = fields.get("level", "")
+        source, path, level = fields.get("source", ""), fields.get("path", ""), fields.get("level", "")
+        if (source, path) not in {(f.source, f.path) for f in title.files}:
+            return Response(t("No such file in this title."), 403, headers=_HEADERS)
         try:
-            job = compressor.submit(
-                fields["source"],
-                fields["path"],
+            actions.convert_file(
+                admin.runtime,
                 title.title_id,
+                source,
+                path,
                 level=int(level) if level.isdigit() else 18,
                 block=fields.get("mode") == "block",
                 delete_original=fields.get("delete") == "on",
-                size=target.stat().st_size,
+                actor=session.name,
             )
-        except ValueError as error:
-            return Response(t(str(error)), 400, headers=_HEADERS)
-        log.info("a conversion of %s was queued from the pages (job %d, %s)", title.title_id, job.id, job.action)
+        except actions.Refused as error:
+            status = {"read_only": 403, "gone": 403, "unsupported": 400}.get(error.code, 409)
+            return Response(t(error.text), status, headers=_HEADERS)
         return RedirectResponse("/admin/tasks?m=converting", status_code=303, headers=_HEADERS)
 
     def tasks_data(request: Request) -> dict[str, Any]:
@@ -2264,11 +2227,10 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     @router.post("/tasks/{job_id}/cancel")
     async def task_cancel(job_id: int, request: Request) -> Response:
-        _, _, refused = await authed(request)
-        if refused is not None:
-            return refused
-        compressor = admin.runtime.compressor
-        if compressor is None or not compressor.cancel(job_id):
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        if not actions.cancel_conversion(admin.runtime, job_id, actor=session.name):
             return Response("No such running task.", 404, headers=_HEADERS)
         return RedirectResponse("/admin/tasks", status_code=303, headers=_HEADERS)
 
@@ -3351,10 +3313,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             typed = {k: v for k, v in fields.items() if k != "csrf"}
             return await asyncio.to_thread(sources_view, request, session, 400, error=wrong, draft=typed)
         try:
-            config = admin.file()
-            if (text := edit(config, fields)) is not None:
-                raise ConfigError(text)
-            done_keys = admin.write(config)
+            await admin.change(lambda config: edit(config, fields), session, done)
         except (ConfigError, OSError) as error:
             status, typed = 500 if isinstance(error, OSError) else 400, {k: v for k, v in fields.items() if k != "csrf"}
             if topic is not None:
@@ -3363,9 +3322,6 @@ def mount(app: FastAPI, admin: Admin) -> None:
             if fields.get("back") == "homebrew":
                 return homebrew_view(request, session, status, error=told)
             return sources_view(request, session, status, error=told, draft=typed)
-        log.info("settings changed from the pages: %s", done)
-        admin.audit(session, done_keys, done)
-        await admin.apply()
         if topic is not None:
             return redirect(f"/config/{topic}?m={done}", request)
         named = fields.get("back")
@@ -3934,11 +3890,10 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     @router.post("/homebrew/check")
     async def homebrew_check(request: Request) -> Response:
-        _, fields, refused = await authed(request)
-        if refused is not None:
-            return refused
-        if admin.runtime.releases is not None:
-            admin.runtime.releases.recheck(fields.get("repo") or None)
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        actions.check_homebrew(admin.runtime, fields.get("repo") or None, actor=session.name)
         return redirect("/homebrew?m=homebrew_checking", request)
 
     @router.post("/config/sources/{sid}/remove")
@@ -4019,43 +3974,30 @@ def mount(app: FastAPI, admin: Admin) -> None:
     async def probe_source(source: Source, t: Any, guard: Guard | None = None) -> tuple[bool, str]:
         """Whether a source can be read: a folder is looked at, a shop is asked for its listing. `guard`: what
         remembers its certificate, for a source that is not in the settings."""
+        found = await asyncio.to_thread(actions.try_source, admin.runtime, source, guard)
         if isinstance(source, FolderSource):
-            ok = source.path.is_dir() and os.access(source.path, os.R_OK | os.X_OK)
-            return ok, t("The folder is there and can be read.") if ok else t("The folder cannot be read.")
-        shop = admin.runtime.open_shop(source, guard)
-
-        def probe() -> tuple[bool, str]:
-            from lantern_bridge.sources.tinfoil import CertificateBlocked, Outdated, UpstreamError
-
-            try:
-                first = next(iter(shop.listing()), None)
-            except CertificateBlocked:
-                if guard is None:  # the page shows the certificate, with what can be done
-                    admin.runtime.read_now(source.id)  # the source is down: the overview says so without waiting
-                    return False, t("The shop's certificate is not accepted: nothing was sent to it.")
-                told = t("The shop's certificate is not recognised. Add the source: this page then lets you decide.")
-                seen = guard.seen(source.server)
-                return False, f"{told} {short(seen.spki)}" if seen is not None else told
-            except Outdated:
-                return False, t(
-                    "This RomM is version {found}, and the bridge needs {version} or later: update RomM. "
-                    "Until then, nothing is read from it.",
-                    found=shop.version,
-                    version=Romm.oldest,
-                )
-            except UpstreamError as error:
-                return False, f"{t('The shop did not answer')}: {error}"
-            finally:
-                shop.close()
-            if isinstance(source, RommSource) and not source.files:
-                text = t("The shop answers; only its sheets and covers are taken.")
-            else:
-                text = t("The shop answers; it lists files.") if first else t("The shop answers; it lists no file.")
-            if isinstance(shop, Romm):
-                text += f" (RomM {shop.version})"
-            return True, text
-
-        return await asyncio.to_thread(probe)
+            return found.ok, t("The folder is there and can be read.") if found.ok else t("The folder cannot be read.")
+        if found.code == "certificate":
+            if guard is None:  # the page shows the certificate, with what can be done
+                return False, t("The shop's certificate is not accepted: nothing was sent to it.")
+            told = t("The shop's certificate is not recognised. Add the source: this page then lets you decide.")
+            seen = guard.seen(source.server)
+            return False, f"{told} {short(seen.spki)}" if seen is not None else told
+        if found.code == "outdated":
+            return False, t(
+                "This RomM is version {found}, and the bridge needs {version} or later: update RomM. "
+                "Until then, nothing is read from it.",
+                found=found.version,
+                version=Romm.oldest,
+            )
+        if found.code == "unreachable":
+            return False, f"{t('The shop did not answer')}: {found.error}"
+        text = {
+            "sheets": "The shop answers; only its sheets and covers are taken.",
+            "files": "The shop answers; it lists files.",
+            "empty": "The shop answers; it lists no file.",
+        }[found.code]
+        return True, t(text) + (f" (RomM {found.version})" if found.version else "")
 
     # -- accounts --------------------------------------------------------------
 
