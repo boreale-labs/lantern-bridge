@@ -17,8 +17,8 @@ from lantern_bridge.admin.auth import rank
 _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
     (re.compile(pattern), role, reads)
     for pattern, role, reads in (
-        # Everybody: signing out, one's own password and second factor.
-        (r"/admin/(logout|me(/.+)?)", "observer", False),
+        # Everybody: signing out, one's own password, second factor and notifications.
+        (r"/admin/(logout|me(/.+)?|notifications(/.*)?)", "observer", False),
         # The owner's: the operators, and what takes the whole bridge out or puts one in.
         (r"/admin/operators(/.*)?", "owner", False),
         (r"/admin/config/(export|import|transfer|backup(/schedule)?)", "owner", False),

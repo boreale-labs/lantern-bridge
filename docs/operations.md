@@ -413,7 +413,7 @@ and its first pairing. Then:
   erased when nobody touches them for `days` days.
 - **Try it first.** *Send it to me first* gives the message to the account you
   choose, and to nobody else. When somebody answers a question, the
-  notifications and *Alerts on this device* say so, never what was answered.
+  notifications say so, never what was answered.
 - **Later.** *When it leaves* takes a day and a time, in your own time zone. Who
   receives the message is worked out when it leaves. If the bridge is off then,
   it sends the message when it is back, up to an hour late; after that the
@@ -654,6 +654,33 @@ and its first pairing. Then:
 - *Diagnostic* (administrator) produces a text to paste into a support
   request, with no password, token or path unless you tick the box. Read it
   before you share it.
+
+### Notifications on a phone or a computer
+
+- **Where.** *My notifications*, under your name in the administration, and the
+  *Notifications* tab of `/account` for the people you host. Each one chooses for
+  themselves what they are told, and whether it goes to their devices or stays
+  on that page. Nothing is on until they turn it on.
+- **What they can be told.** People: a message, the answer to a request, new
+  games, a new device or browser on their account. Operators, by their role: a
+  source down or back, a disk that fills up, a failed backup, a damaged index,
+  blocked sign-ins, a new sign-in, a device to pair, messages, requests,
+  conversions, a newer bridge. The message on the screen names nobody and no
+  game; the names are on the page, for 30 days.
+- **HTTPS is needed.** Browsers accept notifications only from an `https://`
+  address whose certificate they trust. On `http://` or on an IP address the
+  page says so instead of offering a button that fails.
+- **iPhone and iPad.** iOS 16.4 or newer, and only from the Home Screen: in
+  Safari, *Share*, then *Add to Home Screen*, then open the bridge from its icon
+  and turn notifications on there. The page shows these steps.
+- **Quiet hours.** What happens then waits and arrives as one notification;
+  what is urgent can come through.
+- **What leaves the bridge.** The notification goes, encrypted, through the push
+  service of the browser (Google, Mozilla, Apple or Microsoft): the bridge must
+  reach it over the Internet. The devices are in `push.sqlite3`, the choices in
+  `notices.sqlite3`, the key that seals the devices in `seal.key`. None is in the
+  backup: after a restoration on another machine, each one turns notifications
+  on again.
 
 ## 8. When something is wrong
 

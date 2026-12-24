@@ -71,6 +71,7 @@ class Side:
     miss: Callable[[Request, str], None]
     tr: Callable[[Request], Callable[..., str]]
     event: Callable[..., None]
+    changed: Callable[[Any, str], None]  # tells the person, on their devices, that their way in changed
     again: Callable[[], str | None]  # where one signs in again with the single sign-on
     steps: Steps = field(default_factory=Steps)
     #: Wrong codes, per person. Only who has the password, or an open session, gets to try one.
@@ -300,6 +301,7 @@ def mount(router: APIRouter, side: Side) -> None:
         person.gate.enrolling = None
         log.info("an %s turned two-factor sign-in on", side.kind)
         side.event("second_on", person.name, actor=person.name)
+        side.changed(person.who, "second_on")
         return own_page(request, session, codes=codes, fresh=True)
 
     @router.post(f"{here}/codes")
@@ -327,6 +329,7 @@ def mount(router: APIRouter, side: Side) -> None:
         if side.store.turn_off(person.who, request.cookies.get(side.session_cookie)):
             log.info("an %s turned two-factor sign-in off", side.kind)
             side.event("second_off", person.name, actor=person.name)
+            side.changed(person.who, "second_off")
         return side.redirect(f"{home}?m=second_off")
 
     @router.post(f"{here}/read")

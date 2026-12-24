@@ -26,6 +26,8 @@ from lantern_bridge.account.store import PeopleStore
 from lantern_bridge.admin.auth import AdminStore
 from lantern_bridge.admin.permissions import confirmed
 from lantern_bridge.config import Config, ConfigError, TwoFactor, load, parse_text, parse_two_factor
+from lantern_bridge.notice_events import reader_of
+from lantern_bridge.notices import APP
 from test_account_pages import WORD, _back, _bridge, _browser, _link, _operator, _pair, _post, _signed, _sso
 from test_admin import PASSWORD, _csrf
 from test_signin import PROXY, _app, _via_proxy
@@ -355,6 +357,54 @@ def test_an_accounts_reset_is_told_and_ends_its_sessions(tmp_path: Path, clock: 
     assert "boss reset your two-factor sign-in" in page
     assert _post(lea, f"{SECURITY}/read", next="//evil.example.org").headers["location"].startswith("/account")
     assert "reset your two-factor" not in lea.get("/account").text
+
+
+def test_a_change_of_the_way_in_is_told_on_the_persons_devices(tmp_path: Path, clock: Clock) -> None:
+    app = _bridge(tmp_path)
+    boss, lea = _operator(app), _signed(app)
+    assert app.state.admin.add("mia", "manager", PASSWORD) is None
+    events, notices = app.state.admin_pages.events, app.state.notices
+    readers = {"lea": reader_of(app.state.accounts.user("lea"))}
+    readers |= {name: events.operator_named(name) for name in ("boss", "mia")}
+    for who in readers.values():
+        notices.set(who, "security", APP, True)
+
+    def told(name: str) -> str:
+        return "\n".join(x.facts["what"] for x in notices.store.lines(readers[name]))
+
+    secret, _ = _turn_on(lea, SECURITY, clock, "/account/security")
+    assert told("lea") == "second_on"
+    assert "How you sign in to your account changed." in lea.get("/account/notifications").text
+    assert _post(boss, "/admin/accounts/lea/two-factor", "/admin/accounts/lea/access").status_code == 303
+    assert told("lea").split("\n") == ["second_reset", "second_on"]
+    _turn_on(boss, ME, clock, "/admin/me")
+    _post(boss, f"{ME}/off", "/admin/me")
+    assert told("boss").split("\n") == ["second_off", "second_on"]
+    assert "How you sign in to your account changed." in boss.get("/admin/notifications").text
+    mia = _browser(app, "http://bridge.lan", "192.168.1.11")
+    mia.post("/admin/login", data={"name": "mia", "password": PASSWORD})
+    _turn_on(mia, ME, clock, "/admin/me")
+    assert _post(boss, "/admin/operators/two-factor", "/admin/operators", name="mia").status_code == 303
+    assert told("mia").split("\n") == ["second_reset", "second_on"]
+    assert secret not in json.dumps([x.facts for who in readers.values() for x in notices.store.lines(who)])
+
+
+def test_a_browser_is_noted_once_the_code_is_right(
+    tmp_path: Path, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = _bridge(tmp_path)
+    boss, lea = _operator(app), _signed(app)
+    codes = {
+        "/admin": _turn_on(boss, ME, clock, "/admin/me")[0],
+        "/account": _turn_on(lea, SECURITY, clock, "/account/security")[0],
+    }
+    noted: list[str] = []
+    monkeypatch.setattr(app.state.notices, "signed_in", lambda who, agent, network: noted.append(who.name))
+    for client, name, word, root in ((boss, "boss", PASSWORD, "/admin"), (lea, "lea", WORD, "/account")):
+        _step(client, name, word, root)
+        assert name not in noted
+        client.post(f"{root}/login/code", data={"code": _code(codes[root], clock)})
+        assert noted[-1] == name
 
 
 def test_consoles_and_the_api_do_not_change(tmp_path: Path, clock: Clock) -> None:

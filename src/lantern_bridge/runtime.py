@@ -43,11 +43,11 @@ from lantern_bridge.library import Projection
 from lantern_bridge.messages import BridgeMessages
 from lantern_bridge.mqtt import Publisher
 from lantern_bridge.news import News
+from lantern_bridge.notices import Notices
 from lantern_bridge.notify import Notifier
 from lantern_bridge.nup import NupError, NupInfo, is_nup, read_nup
 from lantern_bridge.outbox import Postman
 from lantern_bridge.pulse import Pulse
-from lantern_bridge.push import Push
 from lantern_bridge.releases import Releases
 from lantern_bridge.rows import identify_row, known_facts, own_identity
 from lantern_bridge.service_status import Board
@@ -215,7 +215,9 @@ class Runtime:
         self.projection.atlas_images = self.atlas_images
         self.history = History(state_dir / "activity.sqlite3")
         self.counts = Counts(state_dir / COUNTS)  # the consoles, counted day by day
-        self.projection.arrived = self.history.arrived
+        #: The games that came for the first time, until the notices tell of them (notice_events.py).
+        self.new_games: list[str] = []
+        self.projection.arrived = self._arrived
         self._dating = False  # the first pass starts the versions' dates, before it reads any source
         self.diary = Diary(
             state_dir / "diary.sqlite3", config.account_pages.activity_days if config.account_pages.enabled else 0
@@ -231,8 +233,6 @@ class Runtime:
         self.notifier = Notifier(config.notify, config.name) if config.notify else None
         if self.notifier is not None:
             self.history.listeners.append(self.notifier.on_event)
-        self.push = Push(state_dir / "push.json", config.name)  # the application gives it the pages' languages
-        self.history.listeners.append(self.push.on_event)
         self.releases: Releases | None = None
         if config.homebrew:
             token = os.environ.get(config.github_token_env or "") if config.github_token_env else None
@@ -240,6 +240,7 @@ class Runtime:
         self._releases_thread: threading.Thread | None = None
         self.compressor: Compressor | None = None  # set by the application: it outlives a reload
         self.webhooks: Webhooks | None = None  # likewise
+        self.notices: Notices | None = None  # likewise: what people chose to be told of
         self.tokens: TokenStore | None = None  # those of the API, while the settings have it on; likewise
         self.pulse = Pulse()  # what the pages' live blocks wait on
         self.history.listeners.append(lambda _event: self.pulse.bump())
@@ -284,6 +285,11 @@ class Runtime:
     def asks(self) -> GameRequests | None:
         """The requests for games, when they are on."""
         return self.requests if self.config.requests.enabled else None
+
+    def _arrived(self, versions: list[tuple[str, int]]) -> None:
+        first = self.history.arrived(versions)
+        if self.listed:  # before, it is the library as it was found
+            self.new_games += [app_id for app_id in first if int(app_id, 16) & 0x1FFF == 0]  # neither update nor DLC
 
     def game_name(self, title_id: str) -> str | None:
         """The name the bridge has for a game: its sheet's, else Atlas's."""
@@ -989,6 +995,8 @@ class Runtime:
         self.history.event("started", detail=__version__)
         if self.webhooks is not None:
             self.webhooks.start()
+        if self.notices is not None:
+            self.notices.start()
         if self.announcer is not None:
             self.announcer.start()
         self._services_thread = threading.Thread(
@@ -1086,7 +1094,6 @@ class Runtime:
         if self.releases is not None:
             self.releases.close()
         self.services.close()
-        self.push.close()
         self.traffic.close()
         self.history.close()
         self.counts.close()

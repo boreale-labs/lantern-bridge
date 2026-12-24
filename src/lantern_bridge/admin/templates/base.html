@@ -46,6 +46,7 @@
 <div class="mebox" id="me" role="dialog" aria-label="{{ _('My account') }}" popover>
   <p class="who">{{ session.name }}<small>{{ roles[session.role] if session.role in roles else session.role }}</small></p>
   <a href="/admin/me">{{ icon("key") }}{{ _("My account") }}</a>
+  <a href="/admin/notifications">{{ icon("bell") }}{{ _("My notifications") }}{% if untold %}<span class="dot info">{{ untold }}</span>{% endif %}</a>
   <form method="post" action="/admin/theme">
     <input type="hidden" name="next" value="{{ here }}">
     <div class="modes" role="group" aria-label="{{ _('Theme') }}">{% for value, label in (("auto", _("Automatic")), ("light", _("Light")), ("dark", _("Dark"))) %}<button name="theme" value="{{ value }}" aria-pressed="{{ 'true' if mode == value else 'false' }}">{{ icon(value, 18) }}{{ label }}</button>{% endfor %}</div>

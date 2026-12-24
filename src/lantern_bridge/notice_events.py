@@ -1,0 +1,233 @@
+# SPDX-FileCopyrightText: 2026 JigSawFr
+# SPDX-License-Identifier: MIT
+"""Where the notices come from: what happens on the bridge, given to `notices.py` under the subject people chose.
+
+`wire()` is called for each server that is built: a settings reload changes who listens, not what people chose. The
+facts of a notice name a console, a source or an account, or hold the ids of games (one per line). The names of games
+are read when a list is shown, so that an account's age limit holds there as everywhere.
+"""
+
+from __future__ import annotations
+
+import ipaddress
+import logging
+import sqlite3
+import time
+from collections.abc import Callable
+from datetime import UTC, datetime
+
+from lantern.server import LanternApp
+from lantern.server.accounts import Device, User
+from lantern.server.messages import StoredMessage
+from lantern.server.pairing import Pending
+from lantern.server.title_requests import StoredRequest
+
+from lantern_bridge import health
+from lantern_bridge.accounts import BridgeAccounts
+from lantern_bridge.admin.auth import AdminSchemaError, AdminStore, Session
+from lantern_bridge.admin.permissions import may
+from lantern_bridge.history import Event
+from lantern_bridge.notices import ACCOUNT, OPERATOR, Notices, Reader, subject
+from lantern_bridge.push import Push
+from lantern_bridge.runtime import Runtime
+
+log = logging.getLogger("lantern_bridge.notices")
+
+#: The lines of the journal the operators may be told of, each under the subject of its name.
+JOURNAL = (
+    "source_down",
+    "source_up",
+    "backup_failed",
+    "index_corrupt",
+    "signin_blocked",
+    "requested",
+    "message",
+    "message_answered",
+    "message_missed",
+    "converted",
+    "update",
+)
+#: Those whose line is about a game; the others name a source or an account.
+_GAMES = ("converted",)
+MAX_GAMES = 200  # named in one notice
+
+
+def reader_of(user: User) -> Reader:
+    return Reader(ACCOUNT, user.name, user.created)
+
+
+def network(address: str) -> str:
+    """The part of an address that stays the same for a browser: a phone changes the rest of it every day."""
+    try:
+        found = ipaddress.ip_address(address.partition("%")[0])
+    except ValueError:
+        return ""
+    if isinstance(found, ipaddress.IPv6Address) and found.ipv4_mapped is not None:
+        found = found.ipv4_mapped
+    if found.is_private or found.is_loopback:
+        return "home"
+    return str(ipaddress.ip_network((found, 16 if found.version == 4 else 32), strict=False))
+
+
+class Events:
+    """What tells the notices, for one server."""
+
+    def __init__(
+        self,
+        notices: Notices,
+        push: Push,
+        *,
+        runtime: Runtime,
+        lantern: LanternApp,
+        accounts: BridgeAccounts,
+        operators: AdminStore,
+        hides: Callable[[User, str], bool],
+    ) -> None:
+        self.notices, self.push, self.runtime = notices, push, runtime
+        self.lantern, self.accounts, self.operators, self.hides = lantern, accounts, operators, hides
+        self._swept = 0.0
+
+    # -- who ------------------------------------------------------------------------------------------------------
+
+    def operator(self, session: Session) -> Reader:
+        """The person of a session of the administration. A name given from outside is not the operator of that name."""
+        if session.source != "local":
+            return Reader(OPERATOR, session.name, session.source)
+        found = next((o for o in self.operators.operators() if o.name == session.name), None)
+        return Reader(OPERATOR, session.name, str(found.created) if found is not None else "")
+
+    def _role(self, who: Reader) -> str | None:
+        if who.created in ("proxy", "oidc"):
+            return self.notices.store.vouched(who.name, who.created, time.time())
+        found = next((o for o in self.operators.operators() if o.name == who.name), None)
+        return found.role if found is not None and str(found.created) == who.created else None
+
+    def may(self, who: Reader, key: str | None) -> bool:
+        """Whether they may know of it now: a right taken back silences it at once. None: whether they are there."""
+        if who.kind == OPERATOR:
+            try:
+                role = self._role(who)
+            except AdminSchemaError:  # the operators cannot be read: nobody is told, and nothing is erased
+                return key is None
+            found = subject(OPERATOR, key) if key is not None else None
+            return role is not None and (key is None or (found is not None and may(role, "GET", found.page)))
+        user = self.accounts.user(who.name)
+        if user is None or user.created != who.created:
+            return False
+        if key is None:
+            return True
+        if not self.runtime.config.account_pages.enabled or user.state != "active":
+            return False
+        if key == "message":
+            return self.runtime.messages is not None and "messages" in user.scopes
+        if key == "request_answered":
+            return self.runtime.asks is not None and "requests" in user.scopes
+        return key != "games" or "library" in user.scopes
+
+    # -- what happens ---------------------------------------------------------------------------------------------
+
+    def on_line(self, event: Event) -> None:
+        """A line of the journal."""
+        if event.kind not in JOURNAL:
+            return
+        name = event.subject or (event.detail if event.kind == "update" else "")
+        facts = {"games" if event.kind in _GAMES else "name": name} if name else {}
+        key = event.detail if event.kind == "update" else f"{event.ts}:{event.subject}"
+        self.notices.tell(event.kind, facts, key=key)
+
+    def answered(self, request: StoredRequest) -> None:
+        user = self.accounts.user(request.user)
+        if user is not None:
+            self.notices.tell(
+                "request_answered",
+                {"games": request.title_id},
+                to=reader_of(user),
+                key=f"{request.id}:{request.status}:{request.updated}",
+            )
+
+    def sent(self, message: StoredMessage) -> None:
+        """The operators sent a message: told to whoever sees it, but for one sent quietly."""
+        if message.level == "quiet" and self.lantern.message_parts.quiet:
+            return
+        for who in self.notices.store.readers(ACCOUNT, "message"):
+            if message.user in (None, who.name) and any(m.id == message.id for m in self.lantern.messages_of(who.name)):
+                self.notices.tell("message", {}, to=who, key=message.id)
+
+    def paired(self, device: Device) -> None:
+        user = self.accounts.user(device.user)
+        if user is not None:
+            self.notices.tell(
+                "security", {"what": "device", "name": device.device}, to=reader_of(user), key=f"device:{device.id}"
+            )
+
+    def way_in(self, who: Reader, what: str) -> None:
+        """The second factor of a person was turned on, off, or reset by somebody else (`notices.WAY_IN`)."""
+        self.notices.tell("security", {"what": what}, to=who, key=f"{what}:{time.time()}")
+
+    def operator_named(self, name: str) -> Reader | None:
+        """An operator of the bridge's own, by name."""
+        found = next((o for o in self.operators.operators() if o.name == name), None)
+        return Reader(OPERATOR, name, str(found.created)) if found is not None else None
+
+    def signed_in(self, session: Session) -> None:
+        """An operator opened a session. What a provider says of them is kept: they are told of nothing without it."""
+        who = self.operator(session)
+        if session.source != "local" and self.notices.usable:
+            try:
+                self.notices.store.vouch(session.name, session.source, session.role, time.time())
+            except sqlite3.Error as error:
+                log.warning("the role of an operator could not be kept: %s", type(error).__name__)
+        self.notices.signed_in(who, session.agent, network(session.address))
+
+    def games(self) -> None:
+        """The games that came since the last pass, in one notice for each person."""
+        new, self.runtime.new_games = self.runtime.new_games, []
+        if not new or not self.notices.usable:
+            return
+        titles = self.runtime.browser.catalog().titles
+        came = [i for i in dict.fromkeys(f"{int(app_id, 16):016X}" for app_id in new) if i in titles]
+        for who in self.notices.store.readers(ACCOUNT, "games") if came else ():
+            user = self.accounts.user(who.name)
+            mine = [i for i in came if not self.hides(user, i)] if user is not None else []
+            if mine:
+                self.notices.tell(
+                    "games", {"games": "\n".join(mine[:MAX_GAMES])}, to=who, key=f"{time.time()}", count=len(mine)
+                )
+
+    def tidy(self) -> None:
+        """At each pass: what no line of the journal says, and what is left of people who are gone."""
+        self.games()
+        if any(c.name == "disk" and c.status != health.OK for c in health.run(self.runtime)):
+            self.notices.tell("disk_full", {}, key=datetime.now(UTC).date().isoformat())  # once a day while it lasts
+        now = time.time()
+        if now - self._swept < 3600:
+            return
+        self._swept = now
+        self.notices.tidy()
+        for who in self.push.store.everyone():
+            if not self.may(who, None):
+                self.push.store.forget(who)
+
+
+def wire(events: Events) -> None:
+    """Puts a server's events in the place of those of the one before."""
+    notices, runtime, accounts = events.notices, events.runtime, events.accounts
+    notices.may = events.may
+    notices.register(events.push)
+    events.push.name = runtime.config.name
+    runtime.notices = notices
+    runtime.history.listeners.append(events.on_line)
+    runtime.tidy.append(events.tidy)
+    accounts.paired = events.paired
+    events.operators.opened = events.signed_in
+    if runtime.messages is not None:
+        runtime.messages.sent = events.sent
+    if (desk := events.lantern.desk) is not None:
+        before = desk.announce
+
+        def waiting(entry: Pending) -> None:
+            if before is not None:
+                before(entry)
+            notices.tell("pairing", {"name": entry.device}, key=entry.id)
+
+        desk.announce = waiting

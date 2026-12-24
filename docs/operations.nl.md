@@ -704,6 +704,34 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   zonder wachtwoord, token of pad, tenzij je het vakje aanvinkt. Lees hem
   voordat je hem deelt.
 
+### Meldingen op een telefoon of computer
+
+- **Waar.** *Mijn meldingen*, onder je naam in het beheer, en het tabblad
+  *Meldingen* van `/account` voor de mensen die je host. Iedereen kiest zelf wat
+  er gemeld wordt, en of het naar de eigen apparaten gaat of op die pagina
+  blijft. Niets staat aan totdat iemand het aanzet.
+- **Wat er gemeld kan worden.** Mensen: een bericht, het antwoord op een verzoek,
+  nieuwe spellen, een nieuw apparaat of een nieuwe browser op hun account.
+  Operators, naargelang hun rol: een bron die uitvalt of terug is, een schijf die
+  volloopt, een mislukte back-up, een beschadigde index, geblokkeerde
+  aanmeldingen, een nieuwe aanmelding, een te koppelen apparaat, berichten,
+  verzoeken, conversies, een nieuwere bridge. De tekst op het scherm noemt niemand
+  en geen spel; de namen staan 30 dagen op de pagina.
+- **HTTPS is nodig.** Browsers aanvaarden meldingen alleen van een
+  `https://`-adres met een certificaat dat ze vertrouwen. Op `http://` of een
+  IP-adres zegt de pagina dat, in plaats van een knop te tonen die mislukt.
+- **iPhone en iPad.** iOS 16.4 of nieuwer, en alleen vanaf het beginscherm: in
+  Safari *Deel*, dan *Zet op beginscherm*, open daarna de bridge via het
+  pictogram en zet de meldingen daar aan. De pagina toont deze stappen.
+- **Stille uren.** Wat dan gebeurt, wacht en komt als één melding; wat dringend is,
+  kan worden doorgelaten.
+- **Wat de bridge verlaat.** De melding gaat versleuteld via de pushdienst van de
+  browser (Google, Mozilla, Apple of Microsoft): de bridge moet die via internet
+  kunnen bereiken. De apparaten staan in `push.sqlite3`, de keuzes in
+  `notices.sqlite3`, de sleutel die de apparaten verzegelt in `seal.key`. Niets
+  daarvan zit in de back-up: na een herstel op een andere machine zet iedereen de
+  meldingen opnieuw aan.
+
 ## 8. Als er iets mis is
 
 | Wat je ziet | Eerst controleren |

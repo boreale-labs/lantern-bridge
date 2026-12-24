@@ -735,6 +735,34 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   Supportanfrage, ohne Passwort, Token oder Pfad, sofern Sie nicht das
   Kästchen ankreuzen. Lesen Sie ihn, bevor Sie ihn weitergeben.
 
+### Benachrichtigungen auf einem Telefon oder Computer
+
+- **Wo.** *Meine Benachrichtigungen* unter Ihrem Namen in der Verwaltung und der
+  Reiter *Benachrichtigungen* von `/account` für die Personen auf Ihrem Server.
+  Alle wählen selbst, was ihnen mitgeteilt wird und ob es auf ihre Geräte geht
+  oder auf dieser Seite bleibt. Nichts ist aktiv, bis sie es einschalten.
+- **Was mitgeteilt werden kann.** Personen: eine Nachricht, die Antwort auf einen
+  Spielwunsch, neue Spiele, ein neues Gerät oder ein neuer Browser im eigenen
+  Konto. Operatoren, je nach Rolle: eine Quelle, die ausfällt oder zurückkehrt,
+  eine volle Festplatte, eine fehlgeschlagene Sicherung, ein beschädigter Index,
+  gesperrte Anmeldungen, eine neue Anmeldung, ein Gerät zum Koppeln, Nachrichten,
+  Spielwünsche, Konvertierungen, eine neuere Bridge. Der Text auf dem Bildschirm
+  nennt weder Personen noch Spiele; die Namen stehen 30 Tage auf der Seite.
+- **HTTPS ist nötig.** Browser nehmen Benachrichtigungen nur von einer
+  `https://`-Adresse an, deren Zertifikat sie vertrauen. Bei `http://` oder einer
+  IP-Adresse sagt die Seite das, statt eine Schaltfläche zu zeigen, die scheitert.
+- **iPhone und iPad.** iOS 16.4 oder neuer, und nur vom Home-Bildschirm aus: in
+  Safari *Teilen*, dann *Zum Home-Bildschirm*, dann die Bridge über ihr Symbol
+  öffnen und die Benachrichtigungen dort einschalten. Die Seite zeigt die Schritte.
+- **Ruhezeiten.** Was dann geschieht, wartet und kommt als eine einzige
+  Benachrichtigung; Dringendes kann durchkommen.
+- **Was die Bridge verlässt.** Die Benachrichtigung geht verschlüsselt über den
+  Push-Dienst des Browsers (Google, Mozilla, Apple oder Microsoft): Die Bridge
+  muss ihn über das Internet erreichen. Die Geräte stehen in `push.sqlite3`, die
+  Auswahl in `notices.sqlite3`, der Schlüssel, der die Geräte versiegelt, in
+  `seal.key`. Nichts davon ist in der Sicherung: Nach einer Wiederherstellung auf
+  einem anderen Rechner schalten alle ihre Benachrichtigungen wieder ein.
+
 ## 8. Wenn etwas nicht stimmt
 
 | Was Sie sehen | Zuerst prüfen |

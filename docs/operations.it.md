@@ -705,6 +705,34 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   di supporto, senza password, token o percorsi a meno che tu non spunti la
   casella. Leggilo prima di condividerlo.
 
+### Notifiche su un telefono o un computer
+
+- **Dove.** *Le mie notifiche*, sotto il tuo nome nell'amministrazione, e la
+  scheda *Notifiche* di `/account` per le persone che ospiti. Ognuno sceglie per
+  sé che cosa gli viene comunicato, e se arriva sui suoi dispositivi o resta su
+  quella pagina. Nulla è attivo finché non lo attiva.
+- **Che cosa può essere comunicato.** Alle persone: un messaggio, la risposta a
+  una richiesta, nuovi giochi, un nuovo dispositivo o browser sul loro account.
+  Agli operatori, secondo il ruolo: una sorgente ferma o tornata, un disco che si
+  riempie, un backup non riuscito, un indice danneggiato, accessi bloccati, un
+  nuovo accesso, un dispositivo da associare, messaggi, richieste, conversioni,
+  una versione più recente del bridge. Il testo sullo schermo non nomina nessuno
+  e nessun gioco; i nomi sono sulla pagina, per 30 giorni.
+- **Serve HTTPS.** I browser accettano notifiche solo da un indirizzo `https://`
+  con un certificato di cui si fidano. Su `http://` o su un indirizzo IP la pagina
+  lo dice, invece di offrire un pulsante che non funziona.
+- **iPhone e iPad.** iOS 16.4 o successivo, e solo dalla schermata Home: in
+  Safari, *Condividi*, poi *Aggiungi alla schermata Home*, quindi apri il bridge
+  dalla sua icona e attiva lì le notifiche. La pagina mostra questi passaggi.
+- **Ore di silenzio.** Ciò che accade allora aspetta e arriva in un'unica
+  notifica; ciò che è urgente può passare.
+- **Che cosa esce dal bridge.** La notifica passa, cifrata, per il servizio di
+  invio del browser (Google, Mozilla, Apple o Microsoft): il bridge deve poterlo
+  raggiungere via Internet. I dispositivi sono in `push.sqlite3`, le scelte in
+  `notices.sqlite3`, la chiave che sigilla i dispositivi in `seal.key`. Nessuno è
+  nel backup: dopo un ripristino su un'altra macchina, ognuno riattiva le proprie
+  notifiche.
+
 ## 8. Quando qualcosa non va
 
 | Che cosa vedi | Primo controllo |

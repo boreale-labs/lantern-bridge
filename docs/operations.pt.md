@@ -690,6 +690,34 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   sem palavra-passe, token ou caminho, a menos que assinale a caixa. Leia-o antes
   de o partilhar.
 
+### Notificações num telemóvel ou computador
+
+- **Onde.** *As minhas notificações*, sob o seu nome na administração, e o
+  separador *Notificações* de `/account` para as pessoas que aloja. Cada uma
+  escolhe o que lhe é comunicado, e se chega aos seus dispositivos ou fica nessa
+  página. Nada está ativo até que o ative.
+- **O que pode ser comunicado.** Às pessoas: uma mensagem, a resposta a um pedido,
+  jogos novos, um novo dispositivo ou navegador na sua conta. Aos operadores,
+  conforme a função: uma fonte em baixo ou de volta, um disco que se enche, uma
+  cópia de segurança falhada, um índice danificado, inícios de sessão bloqueados,
+  um novo início de sessão, um dispositivo por emparelhar, mensagens, pedidos,
+  conversões, uma versão mais recente da ponte. O texto no ecrã não nomeia
+  ninguém nem nenhum jogo; os nomes ficam na página, durante 30 dias.
+- **É preciso HTTPS.** Os navegadores só aceitam notificações de um endereço
+  `https://` com um certificado em que confiam. Em `http://` ou num endereço IP, a
+  página di-lo em vez de mostrar um botão que falha.
+- **iPhone e iPad.** iOS 16.4 ou posterior, e só a partir do ecrã principal: no
+  Safari, *Partilhar*, depois *Adicionar ao ecrã principal*; abra então a ponte
+  pelo ícone e ative aí as notificações. A página mostra estes passos.
+- **Horas de silêncio.** O que acontece nesse período espera e chega numa única
+  notificação; o que é urgente pode passar.
+- **O que sai da ponte.** A notificação passa, cifrada, pelo serviço de envio do
+  navegador (Google, Mozilla, Apple ou Microsoft): a ponte tem de o conseguir
+  alcançar pela Internet. Os dispositivos estão em `push.sqlite3`, as escolhas em
+  `notices.sqlite3`, a chave que sela os dispositivos em `seal.key`. Nada disto
+  está na cópia de segurança: depois de um restauro noutra máquina, cada pessoa
+  volta a ativar as suas notificações.
+
 ## 8. Quando algo corre mal
 
 | O que vê | Primeira coisa a verificar |

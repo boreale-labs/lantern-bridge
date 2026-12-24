@@ -119,7 +119,7 @@
   "more_stats_t": "統計，須經同意",
   "more_stats_x": "系統、已安裝的遊戲、遊玩時間：只統計玩家已同意的主機。",
   "more_alerts_t": "在您常用的地方提醒",
-  "more_alerts_x": "當某個來源不再回應時，透過瀏覽器、ntfy、webhook 或 Home Assistant 通知您。",
+  "more_alerts_x": "透過手機或電腦、ntfy、webhook 或 Home Assistant 通知您：來源停止回應、有回覆、有新遊戲。",
   "more_signin_t": "使用您自己的登入方式",
   "more_signin_x": "Authelia、Authentik 或任何 OpenID Connect 提供者。",
   "more_self_t": "自身的備份",

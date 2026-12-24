@@ -698,6 +698,33 @@ son premier appairage. Ensuite :
   mot de passe, jeton ni chemin, sauf si vous cochez la case. Relisez-le avant de le
   partager.
 
+### Notifications sur un téléphone ou un ordinateur
+
+- **Où.** *Mes notifications*, sous votre nom dans l'administration, et l'onglet
+  *Notifications* de `/account` pour les personnes que vous hébergez. Chacun choisit
+  pour soi ce qui lui est dit, et si cela va sur ses appareils ou reste sur cette page.
+  Rien n'est activé avant qu'il l'active.
+- **Ce qui peut être dit.** Aux personnes : un message, la réponse à une demande, de
+  nouveaux jeux, un nouvel appareil ou navigateur sur leur compte. Aux opérateurs, selon
+  leur rôle : une source en panne ou revenue, un disque qui se remplit, une sauvegarde
+  ratée, un index abîmé, des connexions bloquées, une nouvelle connexion, un appareil à
+  associer, les messages, les demandes, les conversions, une version plus récente du
+  pont. Le message à l'écran ne nomme personne ni aucun jeu ; les noms sont sur la page,
+  pendant 30 jours.
+- **HTTPS est nécessaire.** Les navigateurs n'acceptent les notifications que d'une
+  adresse `https://` dont ils reconnaissent le certificat. En `http://` ou sur une adresse
+  IP, la page le dit au lieu de proposer un bouton qui échoue.
+- **iPhone et iPad.** iOS 16.4 ou plus récent, et seulement depuis l'écran d'accueil :
+  dans Safari, *Partager*, puis *Sur l'écran d'accueil*, puis ouvrez le pont depuis son
+  icône et activez les notifications là. La page montre ces étapes.
+- **Heures calmes.** Ce qui se passe pendant ce temps attend et arrive en une seule
+  notification ; ce qui est urgent peut passer.
+- **Ce qui sort du pont.** La notification part, chiffrée, par le service d'envoi du
+  navigateur (Google, Mozilla, Apple ou Microsoft) : le pont doit pouvoir le joindre par
+  Internet. Les appareils sont dans `push.sqlite3`, les choix dans `notices.sqlite3`, la
+  clé qui scelle les appareils dans `seal.key`. Aucun n'est dans la sauvegarde : après une
+  restauration sur une autre machine, chacun réactive ses notifications.
+
 ## 8. Quand quelque chose ne va pas
 
 | Ce que vous voyez | Premier contrôle |

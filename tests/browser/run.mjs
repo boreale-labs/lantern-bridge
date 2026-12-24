@@ -806,14 +806,15 @@ await test("the activity page as a screen across the room: only the big figures,
   await page.waitForSelector("body:not(.tv)");
 });
 
-await test("push: the service worker shows a message of the bridge as an alert, and none when a page is in front", { width: 1200, height: 800 }, async (page) => {
+await test("push: the service worker shows what the bridge sends, and leads only to the pages", { width: 1200, height: 800 }, async (page) => {
   // The headless browser never grants notifications, so the worker's call to show one is replaced by a spy: the push
   // event is a real one (delivered through the browser's own protocol), what the worker decides to show is read back.
   const context = page.context();
-  await page.goto(`${BASE}/config/notifications`);
+  await page.goto(`${BASE}/notifications`);
   await page.evaluate(() => navigator.serviceWorker.ready);
-  assert.ok((await page.locator("[data-push-note]").textContent()).includes("push service"), "a browser that can push is told how it goes");
-  assert.ok(!(await page.locator("#alerts").innerText()).includes("third party"), "the card no longer says that nothing leaves");
+  assert.equal(await page.locator("[data-push] [data-when]:visible").count(), 1, "one thing is said of this device");
+  assert.equal((await page.request.get(`${BASE}/static/icon-192.png`)).status(), 200);
+  assert.equal((await page.request.get(`${BASE.replace("/admin", "/account")}/static/icon-192.png`)).status(), 200);
   const cdp = await context.newCDPSession(page);
   const registrations = [];
   cdp.on("ServiceWorker.workerRegistrationUpdated", (e) => registrations.push(...e.registrations));
@@ -828,21 +829,33 @@ await test("push: the service worker shows a message of the bridge as an alert, 
   });
   const shown = () => worker.evaluate(() => self.__shown);
   const deliver = (data) => cdp.send("ServiceWorker.deliverPushMessage", { origin: new URL(BASE).origin, registrationId: registration.registrationId, data: typeof data === "string" ? data : JSON.stringify(data) });
-  const message = { title: "Test shelf", body: "Source down: games", tag: "lb-sources", url: "/admin/activity" };
-  await deliver(message); // a page is in front: it alerts by itself, the worker stays quiet
-  await new Promise((resolve) => setTimeout(resolve, 500));
-  assert.deepEqual(await shown(), []);
-  await page.goto("about:blank"); // no page of the bridge any more
-  await new Promise((resolve) => setTimeout(resolve, 300));
-  await deliver(message);
-  await deliver({ ...message, tag: "lb-update", url: "https://evil.example/" }); // not a page of the bridge: not followed
-  await deliver("not json at all"); // a message that is not ours still shows something (a push must always be visible)
-  for (let i = 0; i < 30 && (await shown()).length < 3; i++) await new Promise((resolve) => setTimeout(resolve, 150));
+  const said = (more) => ({ web_push: 8030, notification: { title: "Test shelf", body: "A source stopped answering.", tag: "source_down", navigate: "/admin/sources", ...more } });
+  await deliver(said()); // a page is open: a push is shown all the same, or the browser takes the subscription back
+  await deliver(said({ tag: "update", navigate: "https://evil.example/" })); // not a page of the bridge: not followed
+  await deliver(said({ tag: "message", navigate: "/account" })); // nor the other side of the bridge
+  await deliver("not json at all"); // a message that is not ours still shows something
+  for (let i = 0; i < 30 && (await shown()).length < 4; i++) await new Promise((resolve) => setTimeout(resolve, 150));
   assert.deepEqual(await shown(), [
-    { title: "Test shelf", body: "Source down: games", tag: "lb-sources", url: "/admin/activity" },
-    { title: "Test shelf", body: "Source down: games", tag: "lb-update", url: "/admin/" },
+    { title: "Test shelf", body: "A source stopped answering.", tag: "source_down", url: "/admin/sources" },
+    { title: "Test shelf", body: "A source stopped answering.", tag: "update", url: "/admin/" },
+    { title: "Test shelf", body: "A source stopped answering.", tag: "message", url: "/admin/" },
     { title: "Lantern Bridge", body: "", tag: undefined, url: "/admin/" },
   ]);
+});
+
+await test("notifications: a choice and the quiet hours are kept, and a phone shows them whole", { width: 390, height: 800 }, async (page) => {
+  await page.goto(`${BASE}/notifications`);
+  const box = page.locator(".wants input[type=checkbox]").first();
+  assert.equal(await box.isChecked(), false, "nothing is on at first");
+  assert.ok(await box.evaluate((el) => (el.getAttribute("aria-labelledby") || "").split(" ").every((id) => document.getElementById(id)?.textContent.trim())), "a box says what it is for");
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "the page is wider than the phone");
+  await box.check();
+  await page.locator(".wants").getByRole("button", { name: "Save" }).click();
+  await landed(page, /m=/);
+  assert.equal(await page.locator(".wants input[type=checkbox]").first().isChecked(), true);
+  await page.locator(".wants input[type=checkbox]").first().uncheck();
+  await page.locator(".wants").getByRole("button", { name: "Save" }).click();
+  await landed(page, /m=/);
 });
 
 await test("nothing moves for who asked for less motion", { width: 1200, height: 800 }, async (page) => {

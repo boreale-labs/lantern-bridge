@@ -681,6 +681,34 @@ primeira leitura e pelo primeiro pareamento. Depois:
   sem senha, token ou caminho, a menos que você marque a caixa. Leia antes de
   compartilhar.
 
+### Notificações no celular ou no computador
+
+- **Onde.** *Minhas notificações*, sob o seu nome na administração, e a aba
+  *Notificações* de `/account` para as pessoas que você hospeda. Cada uma escolhe
+  o que lhe é comunicado, e se chega aos seus dispositivos ou fica nessa página.
+  Nada está ativo até que a pessoa ative.
+- **O que pode ser comunicado.** Às pessoas: uma mensagem, a resposta a um pedido,
+  jogos novos, um novo dispositivo ou navegador na conta. Aos operadores, conforme
+  a função: uma fonte fora do ar ou de volta, um disco que enche, um backup que
+  falhou, um índice danificado, logins bloqueados, um novo login, um dispositivo
+  para parear, mensagens, pedidos, conversões, uma versão mais recente da ponte. O
+  texto na tela não nomeia ninguém nem nenhum jogo; os nomes ficam na página, por
+  30 dias.
+- **É preciso HTTPS.** Os navegadores só aceitam notificações de um endereço
+  `https://` com um certificado em que confiam. Em `http://` ou em um endereço IP,
+  a página diz isso em vez de mostrar um botão que falha.
+- **iPhone e iPad.** iOS 16.4 ou posterior, e só pela Tela de Início: no Safari,
+  *Compartilhar*, depois *Adicionar à Tela de Início*; então abra a ponte pelo
+  ícone e ative as notificações ali. A página mostra estes passos.
+- **Horas de silêncio.** O que acontece nesse período espera e chega em uma única
+  notificação; o que é urgente pode passar.
+- **O que sai da ponte.** A notificação passa, criptografada, pelo serviço de envio
+  do navegador (Google, Mozilla, Apple ou Microsoft): a ponte precisa alcançá-lo
+  pela Internet. Os dispositivos ficam em `push.sqlite3`, as escolhas em
+  `notices.sqlite3`, a chave que sela os dispositivos em `seal.key`. Nada disso
+  está no backup: depois de uma restauração em outra máquina, cada pessoa ativa as
+  notificações de novo.
+
 ## 8. Quando algo dá errado
 
 | O que você vê | Primeira coisa a verificar |
