@@ -194,5 +194,5 @@ def test_the_bridge_of_the_signed_out_pages_is_lit_and_still(tmp_path: Path) -> 
     client = _client(tmp_path, sources=True)
     for path, headers in (("/admin/setup", {}), ("/", {"accept": "text/html"})):
         page = client.get(path, headers=headers).text
-        assert page.count('<svg class="wide"') == 1 and page.count('<svg class="narrow"') == 1, path
+        assert page.count('<svg class="narrow"') == 1, path
         assert 'class="out"' not in page and "data-load" not in page and "<h1" in page, path

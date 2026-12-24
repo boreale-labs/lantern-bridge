@@ -1017,6 +1017,7 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       assert.deepEqual(token.scopes, ["library"]);
       for (const path of ["", "/activity", "/messages", "/app-backups", "/telemetry", "/security", "/pair", "/status"]) {
         await own.goto(`${origin}/account${path}`);
+        assert.notEqual(await own.evaluate(() => getComputedStyle(document.querySelector(".pages-nav")).zIndex), "auto", "the pages' tabs stand over the landscape");
         assert.ok(await noSideScroll(own), `/account${path} scrolls sideways`);
       }
       const long = `Kite${"o".repeat(200)} does not start`;

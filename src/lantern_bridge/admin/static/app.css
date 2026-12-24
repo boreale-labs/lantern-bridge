@@ -773,7 +773,8 @@ div.level{flex-wrap:wrap}.level>label{flex:1 1 9rem;min-width:0;display:flex;gap
 .do{display:flex;flex-wrap:wrap;gap:.6rem}.do:empty{display:none}
 .tabs{display:flex;gap:.35rem;margin:0 0 1.25rem;overflow-x:auto;scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
-.tabs[data-more]{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 3rem),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 3rem),transparent)}
+.tabs{--before:0rem;--more:0rem}.tabs[data-before]{--before:3rem}.tabs[data-more]{--more:3rem}
+.tabs:is([data-more],[data-before]){-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--before) calc(100% - var(--more)),transparent);mask-image:linear-gradient(90deg,transparent,#000 var(--before) calc(100% - var(--more)),transparent)}
 .tabs a{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 1.1rem;border-radius:999px;color:var(--snow);text-decoration:none;font-weight:600}
 .tabs a:hover{background:var(--hover)}
 .tabs a[aria-current]{background:var(--snow);color:var(--abyss)}
@@ -1132,7 +1133,8 @@ html:not(.js) [data-copy-text]{display:none}
 
 /* -- the people's own pages (account/templates): the bar of the bridge, the pages as tabs, then the page ------------- */
 .signed main{padding-top:1.5rem;overflow-wrap:break-word}
-.signed .pages-nav{max-width:72rem;width:100%;margin:0 auto;padding:.4rem 1rem 0}.signed .pages-nav .tabs{margin:0}
+.signed .pages-nav{position:relative;z-index:1;max-width:72rem;width:100%;margin:0 auto;padding:.4rem 1rem 0}.signed .pages-nav .tabs{margin:0}
+@media (min-width:60rem){.signed .pages-nav .tabs{gap:.1rem}.signed .pages-nav .tabs a{padding:0 .8rem}}
 .own-device h3{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .7rem;margin:0;font-size:1.1rem;overflow-wrap:anywhere}
 .own-device>p{margin:.3rem 0}.own-device .ends{display:flex;flex-wrap:wrap;align-items:flex-start;gap:0 1.5rem;margin-top:.4rem}
 .own-device .ends form.apart{margin:.3rem 0 0;margin-inline-start:auto}.own-device details[open]{flex:1 1 100%}
@@ -1146,12 +1148,12 @@ fieldset.group{min-width:0;margin:1.2rem 0;padding:0;border:0}fieldset.group leg
 /* -- the landscape in the flow of a page: at the door of the pages (_still.html), over the form; on a person's own first page
    (_own_opening.html), under their name. .rise is the room it takes, --air over its horizon and --water under it; the
    picture and the bridge stand on that line however tall the words before it are, and go up behind them. ------------- */
-.door,.signed{overflow-x:clip}
+.door,.signed{overflow-x:clip}:is(.door,.signed) .brand small{color:var(--snow)}
 .rise{--air:7.5rem;--water:4rem;--up:46rem;position:relative;height:calc(var(--air) + var(--water));pointer-events:none}
 .rise .land{position:absolute;z-index:-1;top:calc(var(--air) - var(--up));left:calc(50% - 50vw);width:100vw;height:calc(var(--up) + 9rem)}
 .rise .sky{--horizon:var(--up);--sky-height:100%;background-color:#081020}
 :root[data-theme="light"] .rise .sky{background-color:#bcd5f2}
-.rise .sky::before{inset:auto 0 9rem;height:14rem;background:radial-gradient(34rem 13rem at 50% 2rem,rgb(var(--veil) / .4),transparent)}
+.rise .sky::before{inset:auto 0 9rem;height:14rem;background:radial-gradient(34rem 13rem at 50% 2rem,rgb(var(--veil) / .55),transparent)}
 .rise .sky::after{height:7.5rem}
 .rise .place{--home-horizon:var(--up);z-index:auto;inset:0;height:auto}
 .door main{padding-top:0}

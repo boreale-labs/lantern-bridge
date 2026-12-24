@@ -61,7 +61,7 @@
   <a class="brand" href="/admin/"><img src="/admin/static/bridge.svg" alt="" width="34" height="34"><span>{{ name }}<small>lantern-bridge</small></span></a>
   <div class="tools">
     <details class="langmenu" data-menu>
-      <summary aria-label="{{ _('Language') }}" title="{{ _('Language') }}"><span class="flag" aria-hidden="true">{{ lang_flag }}</span><span class="lc">{{ lang_code }}</span></summary>
+      <summary title="{{ _('Language') }}"><span class="unseen">{{ _('Language') }} </span><span class="flag" aria-hidden="true">{{ lang_flag }}</span><span class="lc">{{ lang_code }}</span></summary>
       {{ parts.languages_list() }}
     </details>
     {% set next_theme = {"auto": "light", "light": "dark", "dark": "auto"}[mode] %}

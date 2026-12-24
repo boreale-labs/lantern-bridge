@@ -552,8 +552,11 @@
     const row = here.parentElement;
     row.scrollLeft = here.offsetLeft - row.offsetLeft - (row.clientWidth - here.offsetWidth) / 2;
   }
-  for (const row of document.querySelectorAll(".tabs")) {  // it fades on the right while there is more to see
-    const fade = () => row.toggleAttribute("data-more", row.scrollLeft + row.clientWidth < row.scrollWidth - 2);
+  for (const row of document.querySelectorAll(".tabs")) {  // it fades on the side where there is more to see
+    const fade = () => {
+      row.toggleAttribute("data-more", row.scrollLeft + row.clientWidth < row.scrollWidth - 2);
+      row.toggleAttribute("data-before", row.scrollLeft > 2);
+    };
     row.addEventListener("scroll", fade, { passive: true });
     addEventListener("resize", fade);
     fade();
