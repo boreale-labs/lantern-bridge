@@ -248,6 +248,9 @@
       if (now && now.level !== "info" && text && (!was[key] || now.n > was[key].n || was[key].level === "info")) toast(text, now.level === "bad" ? "bad" : "wait", `/admin/${key === "overview" ? "" : key === "tasks" ? "tasks" : key}`);
     }
   };
+  const store = (key, value) => { try { if (value === null) localStorage.removeItem(key); else if (value !== undefined) localStorage.setItem(key, value); return localStorage.getItem(key); } catch (_) { return null; } };
+  // What the alerts of before "My notifications" kept in the browser. This line goes with the first release after 0.1.0.
+  for (const key of ["lb-alerts", "lb-alert-texts"]) store(key, null);
   let before = null;
   const notify = (badges) => {
     if (before !== null) announce(badges, before);

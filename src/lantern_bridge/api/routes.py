@@ -29,6 +29,7 @@ from lantern_bridge import build as this_build
 from lantern_bridge import health
 from lantern_bridge.api.door import Caller, Door, Gate, problem
 from lantern_bridge.api.live import EventStream, Live
+from lantern_bridge.api.paging import Pages
 
 if TYPE_CHECKING:
     from lantern_bridge.accounts import BridgeAccounts
@@ -82,6 +83,11 @@ class Check(BaseModel):
     kind: str = Field(description="What was looked at: `source`, `scan`, `index`, `disk`, `atlas`, `backup`…")
     source: str | None = Field(None, description="The source it is about, by its id.")
     status: Literal["ok", "warn", "fail"]
+    problem: str | None = Field(
+        None,
+        description="Why it is not ok: `unread`, `unreachable`, `certificate`, `failing`, `slow`, `stale`, `damaged`, "
+        "`rebuilt`, `unreadable`, `low`, `full` or `none`. More may come.",
+    )
 
 
 class Library(BaseModel):
@@ -208,14 +214,14 @@ def _status(runtime: Runtime) -> Status:
     counts, (apps, titles) = runtime.index.counts(), runtime.projection.served()
     checks = health.run(runtime)
     updates = runtime.updates
-    # A check's detail stays out: it may quote a path, or what a shop answered.
+    # A check's detail stays out, its code says why: the detail may quote a path, or what a shop answered.
     return Status(
         name=runtime.config.name,
         version=this_build.label(),
         update=updates.latest if updates is not None and updates.available else None,
         status=health.overall(checks),  # type: ignore[arg-type]
         checks=[
-            Check(kind=kind, source=source or None, status=check.status)  # type: ignore[arg-type]
+            Check(kind=kind, source=source or None, status=check.status, problem=check.code or None)  # type: ignore[arg-type]
             for check in checks
             for kind, _, source in (check.name.partition(":"),)
         ],
@@ -312,11 +318,15 @@ async def _known(_: Request, error: Exception) -> Response:
 
 def build(runtime: Runtime, door: Door, live: Live) -> FastAPI:
     """The API without its gate."""
+    from lantern_bridge.api import reading  # it is written with what is above
+
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
     app.router.route_class = _Route
     for error in (ProblemError, RequestValidationError, StarletteHTTPException, Exception):
         app.add_exception_handler(error, _known)
-    _add_routes(Routes(app, door), runtime, live)
+    routes = Routes(app, door)
+    _add_routes(routes, runtime, live)
+    reading.add_routes(routes, runtime, lambda: Pages(door.tokens.cursor_key))
     app.state.live = live
 
     async def description(_: Request) -> Response:

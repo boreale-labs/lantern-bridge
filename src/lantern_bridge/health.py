@@ -15,6 +15,8 @@ import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from lantern_bridge.config import ShopSource
+
 if TYPE_CHECKING:
     from lantern_bridge.backup import Scheduled
     from lantern_bridge.runtime import Runtime
@@ -32,7 +34,8 @@ class Check:
     #: "source:<id>", "scan:<id>", "disk", "index", "atlas", "backup", "homebrew", "mqtt", "alerts", "store-<key>"
     name: str
     status: str
-    detail: str = ""
+    detail: str = ""  # for the pages: it may quote a path, or what a shop answered
+    code: str = ""  # why it is not ok, in a word that says nothing of either (the API); empty when it is
 
 
 def run(runtime: Runtime, now: float | None = None) -> list[Check]:
@@ -42,37 +45,44 @@ def run(runtime: Runtime, now: float | None = None) -> list[Check]:
         seen = runtime.stats.sources.get(source.id)
         if seen is not None and seen.degraded:
             why = seen.error or (f"read took {seen.latency:.0f} s" if seen.latency is not None else "slow")
-            checks.append(Check(f"source:{source.id}", WARN, f"degraded: {why}"))
+            checks.append(Check(f"source:{source.id}", WARN, f"degraded: {why}", "failing" if seen.error else "slow"))
         elif seen is None or seen.reachable is None:
-            checks.append(Check(f"source:{source.id}", WARN, "not read yet"))
+            checks.append(Check(f"source:{source.id}", WARN, "not read yet", "unread"))
         elif not seen.reachable:
-            checks.append(Check(f"source:{source.id}", FAIL, seen.error or "unreachable"))
+            found = runtime.certificate(source) if isinstance(source, ShopSource) else None
+            code = "certificate" if found is not None and found.blocked else "unreachable"
+            checks.append(Check(f"source:{source.id}", FAIL, seen.error or "unreachable", code))
         else:
             checks.append(Check(f"source:{source.id}", OK))
             if seen.scanned is not None and now - seen.scanned > STALE_SCAN:
-                checks.append(Check(f"scan:{source.id}", WARN, f"last read {int((now - seen.scanned) // 60)} min ago"))
+                late = f"last read {int((now - seen.scanned) // 60)} min ago"
+                checks.append(Check(f"scan:{source.id}", WARN, late, "stale"))
     try:
         runtime.index.counts()
         if runtime.index_problems:
-            checks.append(Check("index", FAIL, f"{runtime.index_problems[0]}; restart the bridge to rebuild it"))
+            why = f"{runtime.index_problems[0]}; restart the bridge to rebuild it"
+            checks.append(Check("index", FAIL, why, "damaged"))
         elif runtime.index_aside is not None:
-            checks.append(Check("index", WARN, f"rebuilt after a damage, the old file is {runtime.index_aside.name}"))
+            why = f"rebuilt after a damage, the old file is {runtime.index_aside.name}"
+            checks.append(Check("index", WARN, why, "rebuilt"))
         else:
             checks.append(Check("index", OK))
     except sqlite3.Error as error:  # a broken database is the one thing to say loudly
-        checks.append(Check("index", FAIL, str(error)))
+        checks.append(Check("index", FAIL, str(error), "unreadable"))
     try:
         free = shutil.disk_usage(runtime.state_dir).free
         status = FAIL if free < EMPTY_DISK else WARN if free < runtime.config.low_disk_mb << 20 else OK
-        checks.append(Check("disk", status, f"{free >> 20} MB free"))
+        code = {FAIL: "full", WARN: "low"}.get(status, "")
+        checks.append(Check("disk", status, f"{free >> 20} MB free", code))
     except OSError as error:
-        checks.append(Check("disk", WARN, str(error)))
+        checks.append(Check("disk", WARN, str(error), "unreadable"))
     atlas = runtime.atlas
     if atlas is not None:
         if atlas.error and atlas.fetched is None:
-            checks.append(Check("atlas", WARN, atlas.error))
+            checks.append(Check("atlas", WARN, atlas.error, "failing"))
         elif atlas.fetched is not None and now - atlas.fetched > OLD_ATLAS:
-            checks.append(Check("atlas", WARN, f"the copy is {int((now - atlas.fetched) // 86400)} days old"))
+            why = f"the copy is {int((now - atlas.fetched) // 86400)} days old"
+            checks.append(Check("atlas", WARN, why, "stale"))
         else:
             checks.append(Check("atlas", OK))
     schedule = runtime.backups
@@ -107,14 +117,14 @@ def _links(runtime: Runtime) -> list[Check]:
 
 def _backup_check(schedule: Scheduled, now: float) -> Check:
     if schedule.error:
-        return Check("backup", WARN, f"the last one failed: {schedule.error}")
+        return Check("backup", WARN, f"the last one failed: {schedule.error}", "failing")
     last = schedule.last()
     if last is None:
-        return Check("backup", WARN, "none made yet")
+        return Check("backup", WARN, "none made yet", "none")
     # Late when two intervals have passed (a weekly one is allowed two weeks).
     allowed = (14 if schedule.plan.every == "weekly" else 2) * 86400.0
     if now - last > allowed:
-        return Check("backup", WARN, f"the last one is {int((now - last) // 86400)} days old")
+        return Check("backup", WARN, f"the last one is {int((now - last) // 86400)} days old", "stale")
     return Check("backup", OK)
 
 

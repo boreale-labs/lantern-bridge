@@ -156,10 +156,1096 @@
           }
         ]
       }
+    },
+    "/library/titles": {
+      "get": {
+        "summary": "The titles, by name",
+        "description": "The library as it was two minutes ago at most; a file changed in the pages shows at once. A member gets those their console would show.\n\nRight: `library.read`.\n\nOpen to members' tokens.",
+        "operationId": "list_titles",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "Part of a name or of an id.",
+              "default": "",
+              "title": "Q"
+            },
+            "description": "Part of a name or of an id."
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "base",
+                    "update",
+                    "dlc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Type"
+            }
+          },
+          {
+            "name": "genre",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "default": "",
+              "title": "Genre"
+            }
+          },
+          {
+            "name": "console",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "switch1",
+                    "switch2"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Console"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "Not for a member.",
+              "default": "",
+              "title": "Source"
+            },
+            "description": "Not for a member."
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "pending",
+                    "hashed",
+                    "check"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`check`: something is to be looked at, see the issues. Not for a member.",
+              "title": "State"
+            },
+            "description": "`check`: something is to be looked at, see the issues. Not for a member."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `next` of the page before. It lasts an hour.",
+              "title": "Cursor"
+            },
+            "description": "The `next` of the page before. It lasts an hour."
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many lines a page holds: 100, and 500 at most.",
+              "title": "Page Size"
+            },
+            "description": "How many lines a page holds: 100, and 500 at most."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Titles"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "library.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/library/titles/{title_id}": {
+      "get": {
+        "summary": "A title and its files",
+        "description": "A member gets the files this server gives out, without where they are.\n\nRight: `library.read`.\n\nOpen to members' tokens.",
+        "operationId": "get_title",
+        "parameters": [
+          {
+            "name": "title_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Title Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TitleSheet"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "library.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/library/arrivals": {
+      "get": {
+        "summary": "The versions by the date they came, the last first",
+        "description": "Those that were there before the bridge noted dates have none, and are not listed. Ask again with `since` to read only what came meanwhile.\n\nRight: `library.read`.\n\nOpen to members' tokens.",
+        "operationId": "list_arrivals",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A time, as `2026-12-24T12:00:00Z`.",
+              "title": "Since"
+            },
+            "description": "A time, as `2026-12-24T12:00:00Z`."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `next` of the page before. It lasts an hour.",
+              "title": "Cursor"
+            },
+            "description": "The `next` of the page before. It lasts an hour."
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many lines a page holds: 100, and 500 at most.",
+              "title": "Page Size"
+            },
+            "description": "How many lines a page holds: 100, and 500 at most."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArrivalList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "library.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/library/homebrew": {
+      "get": {
+        "summary": "The homebrew this server follows, by name",
+        "description": "A member gets those their console would show.\n\nRight: `library.read`.\n\nOpen to members' tokens.",
+        "operationId": "list_homebrew",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `next` of the page before. It lasts an hour.",
+              "title": "Cursor"
+            },
+            "description": "The `next` of the page before. It lasts an hour."
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many lines a page holds: 100, and 500 at most.",
+              "title": "Page Size"
+            },
+            "description": "How many lines a page holds: 100, and 500 at most."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomebrewList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "library.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/library/issues": {
+      "get": {
+        "summary": "What there is to look at in the library",
+        "description": "The same file twice, two files for one version, an add-on without its game, a name that says another game than its content. The files are in the sheet of the title.\n\nRight: `library.read`.",
+        "operationId": "list_issues",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `next` of the page before. It lasts an hour.",
+              "title": "Cursor"
+            },
+            "description": "The `next` of the page before. It lasts an hour."
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many lines a page holds: 100, and 500 at most.",
+              "title": "Page Size"
+            },
+            "description": "How many lines a page holds: 100, and 500 at most."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Issues"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "library.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/library/ignored": {
+      "get": {
+        "summary": "The files the library leaves out, and why",
+        "description": "Right: `library.read`.",
+        "operationId": "list_ignored",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `next` of the page before. It lasts an hour.",
+              "title": "Cursor"
+            },
+            "description": "The `next` of the page before. It lasts an hour."
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many lines a page holds: 100, and 500 at most.",
+              "title": "Page Size"
+            },
+            "description": "How many lines a page holds: 100, and 500 at most."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IgnoredList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "library.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/sources": {
+      "get": {
+        "summary": "The sources, in the order of the settings",
+        "description": "How each is and what it holds. It names no path and no address.\n\nRight: `status.read`.",
+        "operationId": "list_sources",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sources"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "status.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/traffic": {
+      "get": {
+        "summary": "What the bridge gives out, all machines together",
+        "description": "The day under way is up to a few seconds late.\n\nRight: `status.read`.",
+        "operationId": "get_traffic",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 90,
+              "minimum": 1,
+              "description": "How many days.",
+              "default": 14,
+              "title": "Days"
+            },
+            "description": "How many days."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrafficTotals"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "status.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/tasks": {
+      "get": {
+        "summary": "The conversions, the last asked for first",
+        "description": "The fifty last ones since the bridge started. The hashing still to do is in the status and the sources.\n\nRight: `status.read`.",
+        "operationId": "list_tasks",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tasks"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "status.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/tasks/{task_id}": {
+      "get": {
+        "summary": "A task",
+        "description": "Right: `status.read`.",
+        "operationId": "get_task",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "status.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/journal": {
+      "get": {
+        "summary": "What happened, the last first",
+        "description": "It names accounts, consoles and operators, never a file: 90 days or 50 000 lines are kept.\n\nRight: `journal.read`.",
+        "operationId": "list_journal",
+        "parameters": [
+          {
+            "name": "family",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "files",
+                    "consoles",
+                    "accounts",
+                    "messages",
+                    "sign-ins",
+                    "bridge"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Family"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 32
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "subject",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "description": "A source, an account or a title, whole.",
+              "default": "",
+              "title": "Subject"
+            },
+            "description": "A source, an account or a title, whole."
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A time, as `2026-12-24T12:00:00Z`.",
+              "title": "Since"
+            },
+            "description": "A time, as `2026-12-24T12:00:00Z`."
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A time, as `2026-12-24T12:00:00Z`.",
+              "title": "Until"
+            },
+            "description": "A time, as `2026-12-24T12:00:00Z`."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `next` of the page before. It lasts an hour.",
+              "title": "Cursor"
+            },
+            "description": "The `next` of the page before. It lasts an hour."
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many lines a page holds: 100, and 500 at most.",
+              "title": "Page Size"
+            },
+            "description": "How many lines a page holds: 100, and 500 at most."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Journal"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "journal.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/statistics": {
+      "get": {
+        "summary": "The consoles added up, on one day",
+        "description": "Those whose user agreed to be counted. Under five of them there is nothing, and a value fewer than five have is not named. The day under way is counted again every hour.\n\nRight: `statistics.read`.",
+        "operationId": "get_statistics",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A day, UTC; without it, the last one counted.",
+              "title": "Day"
+            },
+            "description": "A day, UTC; without it, the last one counted."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Statistics"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "statistics.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/statistics/days": {
+      "get": {
+        "summary": "The consoles added up, day by day",
+        "description": "Right: `statistics.read`.",
+        "operationId": "list_statistics_days",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 400,
+              "minimum": 1,
+              "description": "How far back.",
+              "default": 30,
+              "title": "Days"
+            },
+            "description": "How far back."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatisticsDays"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "statistics.read"
+            ]
+          }
+        ]
+      }
     }
   },
   "components": {
     "schemas": {
+      "ArrivalLine": {
+        "properties": {
+          "title_id": {
+            "type": "string",
+            "title": "Title Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "The name of the title."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "base",
+              "update",
+              "dlc"
+            ],
+            "title": "Type"
+          },
+          "app_id": {
+            "type": "string",
+            "title": "App Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "version_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Name"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "arrived": {
+            "type": "string",
+            "title": "Arrived"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title_id",
+          "name",
+          "type",
+          "app_id",
+          "version",
+          "size",
+          "arrived"
+        ],
+        "title": "ArrivalLine"
+      },
+      "ArrivalList": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "How many there are on all the pages."
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next",
+            "description": "Give it back as `cursor` for the next page; absent on the last one."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ArrivalLine"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "ArrivalList"
+      },
       "Check": {
         "properties": {
           "kind": {
@@ -187,6 +1273,18 @@
               "fail"
             ],
             "title": "Status"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Why it is not ok: `unread`, `unreachable`, `certificate`, `failing`, `slow`, `stale`, `damaged`, `rebuilt`, `unreadable`, `low`, `full` or `none`. More may come."
           }
         },
         "type": "object",
@@ -229,6 +1327,162 @@
         "title": "Event",
         "description": "What the `data` of an event holds: the same as a webhook is sent."
       },
+      "FileLine": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "base",
+              "update",
+              "dlc"
+            ],
+            "title": "Type"
+          },
+          "app_id": {
+            "type": "string",
+            "title": "App Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "version_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Name"
+          },
+          "format": {
+            "type": "string",
+            "title": "Format"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sha256",
+            "description": "Absent until the file is hashed."
+          },
+          "system": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "System",
+            "description": "The oldest system it asks for, when that is known."
+          },
+          "arrived": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arrived"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id",
+            "description": "The file's own, as long as it is not moved. Not for a member."
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source",
+            "description": "Not for a member."
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "The name of the file, without its folder. Not for a member."
+          },
+          "served": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Served",
+            "description": "Whether it is the one given out: of two copies, one is."
+          },
+          "by_hand": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By Hand",
+            "description": "Somebody said which game it is."
+          },
+          "conflict": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conflict",
+            "description": "Its name says something else than its content."
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "app_id",
+          "version",
+          "format",
+          "size"
+        ],
+        "title": "FileLine"
+      },
       "Happened": {
         "properties": {
           "count": {
@@ -262,6 +1516,363 @@
         ],
         "title": "Happened"
       },
+      "HomebrewLine": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "build": {
+            "type": "integer",
+            "title": "Build"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "updated": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "version",
+          "build"
+        ],
+        "title": "HomebrewLine"
+      },
+      "HomebrewList": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "How many there are on all the pages."
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next",
+            "description": "Give it back as `cursor` for the next page; absent on the last one."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/HomebrewLine"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "HomebrewList"
+      },
+      "IgnoredLine": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The file's own, as long as it is not moved."
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "Why it is left out, in a word: `id` when nothing says which game it is."
+          },
+          "assignable": {
+            "type": "boolean",
+            "title": "Assignable",
+            "description": "Whether a person may say which game it is."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "source",
+          "name",
+          "size",
+          "reason",
+          "assignable"
+        ],
+        "title": "IgnoredLine"
+      },
+      "IgnoredList": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "How many there are on all the pages."
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next",
+            "description": "Give it back as `cursor` for the next page; absent on the last one."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/IgnoredLine"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "IgnoredList"
+      },
+      "IssueLine": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "`name_conflict`, `same_content`, `same_version` or `no_base`."
+          },
+          "title_id": {
+            "type": "string",
+            "title": "Title Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "title_id",
+          "name"
+        ],
+        "title": "IssueLine"
+      },
+      "Issues": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "How many there are on all the pages."
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next",
+            "description": "Give it back as `cursor` for the next page; absent on the last one."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/IssueLine"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "Issues"
+      },
+      "Journal": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "How many there are on all the pages."
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next",
+            "description": "Give it back as `cursor` for the next page; absent on the last one."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/JournalLine"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "Journal"
+      },
+      "JournalLine": {
+        "properties": {
+          "time": {
+            "type": "string",
+            "title": "Time"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "family": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Family",
+            "description": "Absent for a kind that has none yet."
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject",
+            "description": "A source, an account, a title: it depends on the kind."
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail",
+            "description": "Absent for the kinds where it may quote a path or an address."
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who did it; absent when the bridge did."
+          }
+        },
+        "type": "object",
+        "required": [
+          "time",
+          "kind"
+        ],
+        "title": "JournalLine"
+      },
       "Library": {
         "properties": {
           "titles": {
@@ -293,6 +1904,30 @@
           "pending"
         ],
         "title": "Library"
+      },
+      "Newer": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "released": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Released"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "title": "Newer"
       },
       "Origin": {
         "properties": {
@@ -374,6 +2009,435 @@
         "title": "Problem",
         "description": "An error, as RFC 9457 writes it. `code` is the one to test."
       },
+      "Share": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "consoles": {
+            "type": "integer",
+            "title": "Consoles"
+          }
+        },
+        "type": "object",
+        "required": [
+          "consoles"
+        ],
+        "title": "Share"
+      },
+      "Shares": {
+        "properties": {
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/Share"
+            },
+            "type": "array",
+            "title": "Values",
+            "description": "The most common first. Without a name nor a version: not said."
+          },
+          "others": {
+            "type": "integer",
+            "title": "Others",
+            "description": "Those of the values too rare to be named, added up."
+          }
+        },
+        "type": "object",
+        "required": [
+          "values",
+          "others"
+        ],
+        "title": "Shares"
+      },
+      "SourceLine": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "`folder`, `tinfoil`, `ownfoil`, `aerofoil` or `romm`."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "warn",
+              "fail"
+            ],
+            "title": "Status"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Why it is not ok, as in the checks of the status."
+          },
+          "read": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read",
+            "description": "When it was last read whole."
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds",
+            "description": "How long the last read of a shop took."
+          },
+          "free": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free",
+            "description": "Bytes free where a folder is."
+          },
+          "hashed": {
+            "type": "integer",
+            "title": "Hashed"
+          },
+          "pending": {
+            "type": "integer",
+            "title": "Pending"
+          },
+          "ignored": {
+            "type": "integer",
+            "title": "Ignored",
+            "description": "Files left out; 500 at most are kept for each source."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "hashed",
+          "pending",
+          "ignored"
+        ],
+        "title": "SourceLine"
+      },
+      "Sources": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "How many there are on all the pages."
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next",
+            "description": "Give it back as `cursor` for the next page; absent on the last one."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SourceLine"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "Sources"
+      },
+      "States": {
+        "properties": {
+          "late": {
+            "type": "integer",
+            "title": "Late",
+            "description": "Consoles with one behind at least."
+          },
+          "current": {
+            "type": "integer",
+            "title": "Current"
+          },
+          "unknown": {
+            "type": "integer",
+            "title": "Unknown"
+          }
+        },
+        "type": "object",
+        "required": [
+          "late",
+          "current",
+          "unknown"
+        ],
+        "title": "States"
+      },
+      "Statistics": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "minimum": {
+            "type": "integer",
+            "title": "Minimum",
+            "description": "The fewest consoles a figure may speak of."
+          },
+          "day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day"
+          },
+          "consoles": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consoles"
+          },
+          "stale": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stale",
+            "description": "Those without news for a month, counted all the same."
+          },
+          "firmware": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Shares"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "custom": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Shares"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "models": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Shares"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "apps": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Shares"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "modules": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Shares"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "games": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/States"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "homebrew": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/States"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "minimum"
+        ],
+        "title": "Statistics",
+        "description": "The consoles whose user agreed to be counted, added up, on one day. Only `minimum` when there are too few."
+      },
+      "StatisticsDay": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "title": "Day"
+          },
+          "consoles": {
+            "type": "integer",
+            "title": "Consoles"
+          },
+          "stale": {
+            "type": "integer",
+            "title": "Stale"
+          },
+          "games": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/States"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "homebrew": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/States"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "consoles",
+          "stale"
+        ],
+        "title": "StatisticsDay"
+      },
+      "StatisticsDays": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "How many there are on all the pages."
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next",
+            "description": "Give it back as `cursor` for the next page; absent on the last one."
+          },
+          "minimum": {
+            "type": "integer",
+            "title": "Minimum"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StatisticsDay"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "minimum",
+          "items"
+        ],
+        "title": "StatisticsDays",
+        "description": "Day by day, the oldest first. A day that was not counted, or with too few consoles, is absent."
+      },
       "Status": {
         "properties": {
           "schema": {
@@ -433,6 +2497,630 @@
         ],
         "title": "Status",
         "description": "The state of the bridge."
+      },
+      "Task": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Good until the bridge restarts."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "compress",
+              "decompress"
+            ],
+            "title": "Kind"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "failed",
+              "cancelled"
+            ],
+            "title": "State"
+          },
+          "title_id": {
+            "type": "string",
+            "title": "Title Id"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "format": {
+            "type": "string",
+            "title": "Format",
+            "description": "What the file becomes."
+          },
+          "progress": {
+            "type": "number",
+            "title": "Progress",
+            "description": "From 0 to 1."
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result",
+            "description": "The size of what came out, once done."
+          },
+          "created": {
+            "type": "string",
+            "title": "Created"
+          },
+          "started": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started"
+          },
+          "finished": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished"
+          },
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "state",
+          "title_id",
+          "source",
+          "format",
+          "progress",
+          "size",
+          "created"
+        ],
+        "title": "Task",
+        "description": "A task."
+      },
+      "TaskLine": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Good until the bridge restarts."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "compress",
+              "decompress"
+            ],
+            "title": "Kind"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "failed",
+              "cancelled"
+            ],
+            "title": "State"
+          },
+          "title_id": {
+            "type": "string",
+            "title": "Title Id"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "format": {
+            "type": "string",
+            "title": "Format",
+            "description": "What the file becomes."
+          },
+          "progress": {
+            "type": "number",
+            "title": "Progress",
+            "description": "From 0 to 1."
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result",
+            "description": "The size of what came out, once done."
+          },
+          "created": {
+            "type": "string",
+            "title": "Created"
+          },
+          "started": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started"
+          },
+          "finished": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "state",
+          "title_id",
+          "source",
+          "format",
+          "progress",
+          "size",
+          "created"
+        ],
+        "title": "TaskLine"
+      },
+      "Tasks": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "How many there are on all the pages."
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next",
+            "description": "Give it back as `cursor` for the next page; absent on the last one."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TaskLine"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "Tasks"
+      },
+      "TitleLine": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The id of the title."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "console": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Console"
+          },
+          "genres": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Genres"
+          },
+          "types": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "base",
+                "update",
+                "dlc"
+              ]
+            },
+            "type": "array",
+            "title": "Types",
+            "description": "What is here of it."
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "The newest version here, by its code."
+          },
+          "version_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Name",
+            "description": "The same, as the game writes it."
+          },
+          "newer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Newer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A version known to exist and not here."
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "arrived": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arrived",
+            "description": "When the last of its versions could first be taken here."
+          },
+          "sources": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sources",
+            "description": "Where its files are. Not for a member."
+          },
+          "pending": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending",
+            "description": "Files still to be hashed. Not for a member."
+          },
+          "files": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Files",
+            "description": "How many files it has. Not for a member."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "genres",
+          "types",
+          "version",
+          "size"
+        ],
+        "title": "TitleLine"
+      },
+      "TitleSheet": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The id of the title."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "console": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Console"
+          },
+          "genres": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Genres"
+          },
+          "types": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "base",
+                "update",
+                "dlc"
+              ]
+            },
+            "type": "array",
+            "title": "Types",
+            "description": "What is here of it."
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "The newest version here, by its code."
+          },
+          "version_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Name",
+            "description": "The same, as the game writes it."
+          },
+          "newer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Newer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A version known to exist and not here."
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "arrived": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arrived",
+            "description": "When the last of its versions could first be taken here."
+          },
+          "sources": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sources",
+            "description": "Where its files are. Not for a member."
+          },
+          "pending": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending",
+            "description": "Files still to be hashed. Not for a member."
+          },
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher"
+          },
+          "developer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Developer"
+          },
+          "release": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release"
+          },
+          "languages": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Languages"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/FileLine"
+            },
+            "type": "array",
+            "title": "Files"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "genres",
+          "types",
+          "version",
+          "size",
+          "files"
+        ],
+        "title": "TitleSheet",
+        "description": "A title and its files."
+      },
+      "Titles": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "How many there are on all the pages."
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next",
+            "description": "Give it back as `cursor` for the next page; absent on the last one."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TitleLine"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "Titles"
       },
       "TokenSheet": {
         "properties": {
@@ -496,6 +3184,75 @@
         ],
         "title": "TokenSheet",
         "description": "The token the request was made with."
+      },
+      "TrafficDay": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "title": "Day"
+          },
+          "requests": {
+            "type": "integer",
+            "title": "Requests"
+          },
+          "sent": {
+            "type": "integer",
+            "title": "Sent",
+            "description": "Bytes."
+          },
+          "errors": {
+            "type": "integer",
+            "title": "Errors"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "requests",
+          "sent",
+          "errors"
+        ],
+        "title": "TrafficDay"
+      },
+      "TrafficTotals": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "transfers": {
+            "type": "integer",
+            "title": "Transfers",
+            "description": "Files on their way now."
+          },
+          "requests_per_second": {
+            "type": "number",
+            "title": "Requests Per Second"
+          },
+          "bytes_per_second": {
+            "type": "number",
+            "title": "Bytes Per Second"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/TrafficDay"
+            },
+            "type": "array",
+            "title": "Days",
+            "description": "The last days, UTC, the oldest first."
+          }
+        },
+        "type": "object",
+        "required": [
+          "transfers",
+          "requests_per_second",
+          "bytes_per_second",
+          "days"
+        ],
+        "title": "TrafficTotals",
+        "description": "What the bridge gave out, all machines together."
       }
     },
     "securitySchemes": {
