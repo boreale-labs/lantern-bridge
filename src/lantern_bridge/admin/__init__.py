@@ -89,6 +89,7 @@ from lantern_bridge.admin import (
     outgoing,
     presets,
     settings,
+    shore,
     signin,
     wishes,
     words,
@@ -2662,15 +2663,64 @@ def mount(app: FastAPI, admin: Admin) -> None:
         found = telemetry.consoles(records, admin.runtime.projection, "view", user=user, console=console)
         return [s for s in found if device_id is None or any(e.device_id == device_id for e in s.entries)]
 
+    def on_their_way(devices: Iterable[Device]) -> set[str]:
+        """The titles whose game or update these devices are downloading at this moment."""
+        from lantern_bridge.accounts import BridgeAccounts  # here: that module reads this package
+
+        keys, accounts = {f"device:{d.id}" for d in devices}, admin.lantern.accounts
+        out = set()
+        for one in admin.runtime.traffic.snapshot()[0]:
+            _, address, ident = one.path.rpartition("/files/")
+            if one.key in keys and one.method == "GET" and address and isinstance(accounts, BridgeAccounts):
+                behind = accounts.behind(admin.runtime, ident)
+                if behind is not None and behind[1] in ("base", "update"):
+                    out.add(behind[0])
+        return out
+
+    def sheet_view(request: Request, found: Device) -> dict[str, Any]:
+        """What the page of a console shows of it: its last sheet, or the one of the console its address names (a
+        device whose card went from a console to another has two), the weeks it was played and its history."""
+        records, asked = admin.lantern.telemetry, request.query_params
+        sheets = told(found.user, device_id=found.id) if records is not None else []
+        if records is None or not sheets:
+            return {"sheet": None, "weeks": [], "views": [], "devices": [found]}
+        sheet = next((s for s in sheets if s.console == asked.get("console")), sheets[0])
+        history = console_history.read(records, admin.runtime.projection, sheet.entries, use="view")
+        whole = asked.get("history") == "all"
+        held = {"games": sheet.games is not None, "homebrew": sheet.homebrew is not None, "history": history}
+        views = [key for key, there in held.items() if there]
+        wanted = "history" if whole else asked.get("view")
+        ids = {e.device_id for e in sheet.entries}
+        devices = [d for d in admin.lantern.accounts.devices() if d.id in ids] if admin.lantern.accounts else []
+        games = sorted(sheet.games or (), key=lambda g: g.newer is None)  # what is behind comes first
+        shown = {g.id for g in games}
+        return {
+            "sheet": dataclasses.replace(sheet, games=games) if sheet.games is not None else sheet,
+            "others": [s for s in sheets if s is not sheet],
+            "late": sum(g.newer is not None for g in games),
+            "weeks": shore.weeks(sheet, datetime.now(UTC).date()),
+            "views": views,
+            "view": wanted if wanted in views else next(iter(views), None),
+            "history": history,
+            "whole": whole,
+            "endless": console_history.endless(records, sheet.entries),
+            "devices": devices,
+            "moving": on_their_way(devices),
+            "titles": admin.runtime.browser.catalog().titles,
+            "icons": icons_of(shown),
+        }
+
     def device_view(
         request: Request,
         session: Session,
         device_id: str,
+        template: str = "device.html",
         *,
         status: int = 200,
         error: str | None = None,
         values: dict[str, Any] | None = None,
     ) -> Response:
+        """The page of a console, or the one its access is changed on (`device_access.html`)."""
         accounts = admin.lantern.accounts
         found = next((d for d in accounts.devices() if d.id == device_id), None) if accounts is not None else None
         if accounts is None or found is None:
@@ -2679,9 +2729,22 @@ def mount(app: FastAPI, admin: Admin) -> None:
         cap = found.rating_cap
         in_force = ratings.stricter(cap, owner.rating_cap if owner is not None else None)
         done = _DONE.get(request.query_params.get("m", ""))
+        about: dict[str, Any] = {}
+        if template == "device.html":
+            about = sheet_view(request, found)
+            lately = max((at for d in about["devices"] if (at := last_used(d)) is not None), default=None)
+            here = any(admin.runtime.traffic.online(d.id) for d in about["devices"])
+            about |= {
+                "lately": lately,
+                "drawn": shore.draw(about["weeks"], admin.lang(request), here=here),
+                "words": telemetry.SECTION_NAMES,
+                "asks": admin.lantern.telemetry is not None and admin.config.telemetry.enabled,
+                "days": admin.config.telemetry.days,
+                "writes": admin.runtime.messages is not None,
+            }
         return admin.page(
             request,
-            "device.html",
+            template,
             session,
             status=status,
             active="devices",
@@ -2691,8 +2754,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             seen=admin.runtime.traffic.clients.get(f"device:{device_id}"),
             app_backups=kept_for(found.user, device_id),
             app_names=app_names(admin.runtime.projection.library),
-            telemetry=told(found.user, device_id=device_id),
             in_force=in_force.age if in_force is not None else None,
+            **about,
             values=values
             or {
                 "scopes": found.scopes,
@@ -2710,6 +2773,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return refused or redirect("/login", request)
         return device_view(request, session, device_id)
 
+    @router.get("/devices/{device_id}/access")
+    async def device_access(device_id: str, request: Request) -> Response:
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        return device_view(request, session, device_id, "device_access.html")
+
     def device_known(device_id: str) -> Any:
         accounts = admin.lantern.accounts
         return next((d for d in accounts.devices() if d.id == device_id), None) if accounts is not None else None
@@ -2724,9 +2794,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return Response("No such device.", 404, headers=_HEADERS)
         name = " ".join(fields.get("name", "").split())
         if not name or len(name) > 64:
-            return device_view(
-                request, session, device_id, status=400, error=admin.tr(request)("A device name is 1 to 64 characters.")
-            )
+            problem = admin.tr(request)("A device name is 1 to 64 characters.")
+            return device_view(request, session, device_id, "device_access.html", status=400, error=problem)
         admin.lantern.accounts.update_device(device_id, device=name)  # type: ignore[union-attr]
         log.info("device %s renamed from the pages", _log_safe(device_id))
         admin.runtime.history.event("device_changed", found.user, name, actor=session.name)
@@ -2751,7 +2820,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "age": fields.get("age", ""),
                 "hide_unrated": bool(fields.get("hide_unrated")),
             }
-            return device_view(request, session, device_id, status=400, error=t(problem), values=typed)
+            return device_view(
+                request, session, device_id, "device_access.html", status=400, error=t(problem), values=typed
+            )
         admin.lantern.accounts.update_device(device_id, scopes=kept, rating_cap=cap)  # type: ignore[union-attr]
         log.info("the rights of device %s were reduced from the pages", _log_safe(device_id))
         admin.runtime.history.event("device_changed", found.user, found.device[:64], actor=session.name)
@@ -5238,25 +5309,18 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     @router.get("/telemetry/{account}/{console}")
     async def telemetry_console(account: str, console: str, request: Request) -> Response:
+        """Where the lists send, which know a console and not its devices: the page of the one heard last."""
         session, _, refused = await authed(request)
         if refused is not None or session is None:
             return refused or redirect("/login", request)
-        found, records = told(account, console=console), admin.lantern.telemetry
-        if not found or records is None:
+        found = told(account, console=console)
+        if not found:
             return Response("No such console.", 404, headers=_HEADERS)
-        return admin.page(
-            request,
-            "telemetry_console.html",
-            session,
-            active="telemetry",
-            sheet=found[0],
-            words=telemetry.SECTION_NAMES,
-            history=console_history.read(records, admin.runtime.projection, found[0].entries, use="view"),
-            whole=request.query_params.get("history") == "all",
-            endless=console_history.endless(records, found[0].entries),
-            days=admin.config.telemetry.days,
-            writes=admin.runtime.messages is not None,
-        )
+        device = found[0].entries[0].device_id
+        query = {"history": "all"} if request.query_params.get("history") == "all" else {}
+        if told(account, device_id=device)[0].console != console:
+            query["console"] = console
+        return redirect(f"/devices/{device}" + (f"?{urlencode(query)}" if query else ""), request)
 
     # -- the consoles as a whole ----------------------------------------------------------
 

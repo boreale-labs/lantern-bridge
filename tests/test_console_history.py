@@ -148,7 +148,7 @@ def test_it_says_what_changed_and_when_the_server_learned_of_it(bridge: Bridge) 
         ("10-14", "changed", QUEST, "1.2.0", "v0"),  # its update alone was removed
         ("10-14", "removed", KART, "v0", None),
     ]
-    page = _operator(bridge.app).get(WHERE).text
+    page = _operator(bridge.app).get(f"{WHERE}?history=all", follow_redirects=True).text
     assert "2026-10-08" in page and "23.2.0" in page and "First state" in page and "Kept for 12 months" in page
 
 
@@ -230,10 +230,10 @@ def test_the_weeks_outlive_the_twelve_of_a_document_and_a_gap_is_not_zero(bridge
 
 def test_without_the_choice_there_is_none(bridge: Bridge) -> None:
     bridge.send(0, system=SYSTEM)
-    assert "History" in _operator(bridge.app).get(WHERE).text
+    assert "History" in _operator(bridge.app).get(WHERE, follow_redirects=True).text
     bridge.send(1, system=SYSTEM, uses=["view"], history_days="-")  # the choice was taken back on the console
     assert read(bridge.records, bridge.app.state.runtime.projection, bridge.records.entries("lea")) is None
-    assert 'id="history"' not in _operator(bridge.app).get(WHERE).text
+    assert 'id="history"' not in _operator(bridge.app).get(WHERE, follow_redirects=True).text
     assert "No history of this console is kept" in _signed(bridge.app).get("/account/telemetry").text
 
 
@@ -264,7 +264,10 @@ def test_the_copy_of_an_account_holds_it_without_what_the_age_limit_hides(bridge
     assert held["changes"][0]["part"] == "app" and held["play"]["2026-W51"] == {QUEST: 340}
     bridge.app.state.accounts.update_user("lea", rating_cap=RatingCap(age=12, unrated="hide"))
     assert QUEST not in json.dumps(copy()) and copy()["play"]["2026-W51"] == {}
-    assert QUEST not in browser.get("/account/telemetry").text and QUEST in _operator(bridge.app).get(WHERE).text
+    assert (
+        QUEST not in browser.get("/account/telemetry").text
+        and QUEST in _operator(bridge.app).get(WHERE, follow_redirects=True).text
+    )
 
 
 def test_a_shorter_duration_erases_at_once_and_a_longer_one_waits_for_the_person(bridge: Bridge) -> None:
@@ -286,7 +289,7 @@ def test_without_an_end_a_silent_console_stays(tmp_path: Path) -> None:
     bridge.at(900)
     bridge.app.state.runtime.cycle()
     assert bridge.history().days is None and bridge.history().since == "2026-10-05"
-    page = _operator(bridge.app).get(WHERE).text
+    page = _operator(bridge.app).get(WHERE, follow_redirects=True).text
     assert "Kept without an end" in page and "days pass without news" not in page
     assert "until you stop it" in _signed(bridge.app).get("/account/telemetry").text
 
@@ -305,7 +308,7 @@ def test_a_long_history_is_cut_until_all_of_it_is_asked_for(bridge: Bridge) -> N
     for day in range(60):
         bridge.send(day, system=_system(f"23.0.{day}"))
     boss = _operator(bridge.app)
-    page = boss.get(WHERE).text
+    page = boss.get(WHERE, follow_redirects=True).text
     assert "First state" not in page and "?history=all" in page
-    whole = boss.get(f"{WHERE}?history=all").text
+    whole = boss.get(f"{WHERE}?history=all", follow_redirects=True).text
     assert "First state" in whole and "?history=all" not in whole
