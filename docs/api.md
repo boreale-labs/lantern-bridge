@@ -4,9 +4,9 @@ For a script, an automation or another tool. It is the bridge's own, under
 `/api/bridge/v1`, beside the Lantern protocol the consoles speak
 (`/api/lantern`). Today it reads the state of the bridge, the library, the
 journal and the statistics, gives the events as they happen,
-[acts on the library](#act-on-the-library), and [manages the accounts, the
-consoles, the game requests and the messages](#manage-the-people); the settings
-come next. The form of `v1` may still change until a release holds it.
+[acts on the library](#act-on-the-library), [manages the accounts, the
+consoles, the game requests and the messages](#manage-the-people), and
+[changes the settings and makes backups](#change-the-settings). The form of `v1` may still change until a release holds it.
 
 ## Turn it on
 
@@ -60,8 +60,7 @@ or `never`. Revoking works at once, and both are lines of the journal.
 The other rights are given one by one with `--right`: `journal.read`,
 `statistics.read`, `library.write`, `files.delete`, `people.read`,
 `people.write`, `people.delete`, `requests.write`, `messages.read`,
-`messages.send`, `settings.read`, `settings.write`. The last two open no
-address yet; `settings.read` opens events of [the stream](#follow-what-happens).
+`messages.send`, `settings.read`, `settings.write`.
 
 ## Tokens of members
 
@@ -111,6 +110,8 @@ curl -H "Authorization: Bearer $TOKEN" http://bridge.lan:8080/api/bridge/v1/stat
 | `GET /messages` | `messages.read` | the messages and the announcements, the newest first; `account`, `from`, `since` |
 | `GET /messages/{id}/recipients` | `messages.read` | whom a message of the server was sent to, who saw it, who answered what |
 | `GET /conversations` | `messages.read` | the accounts that wrote or were written to; `waiting` |
+| `GET /settings` | `settings.read` | [the settings](#change-the-settings), by topic |
+| `GET /backup` | `status.read` | the backups kept on the bridge's machine: the last one, how many, whether one is being made |
 | `GET /openapi.json` | none | this API in OpenAPI 3.1, also in [`openapi.json`](openapi.json) |
 
 - A token goes in the `Authorization` header only, never in an address. No
@@ -132,11 +133,12 @@ curl -H "Authorization: Bearer $TOKEN" http://bridge.lan:8080/api/bridge/v1/stat
 | 403 | `read_only` | the settings do not open this folder to changes |
 | 404 | `not_found` | no such address, or nothing of that id for this token |
 | 409 | `conflict` | what is there now does not allow it; `detail` says why |
+| 409 | `to_confirm` | a change of the settings erases something that `confirm` does not name |
 | 409 | `turned_off` | the settings turn the requests or the messages off |
 | 409 | `not_ready` | nothing can be converted now: no tool, no keys, or 50 conversions already waiting |
 | 410 | `gone` | the `Last-Event-ID` of a stream is too old: events may be missing |
 | 413 | `too_large` | the body of a request is over 64 KiB |
-| 429 | `slow_down` | over 120 requests a minute for a token, 10 wrong tokens in 5 minutes from an address, too many streams, or a source that is already being tried; `Retry-After` says when to come back |
+| 429 | `slow_down` | over 120 requests a minute for a token, 10 wrong tokens in 5 minutes from an address, too many streams, a source that is already being tried, or a backup less than ten minutes after the last; `Retry-After` says when to come back |
 | 500 | `not_done` | the disk or the settings refused the change |
 | 503 | `unavailable` | the file of the tokens or of the events cannot be read, or a newer bridge wrote it; or the settings were changed at that moment |
 
@@ -265,10 +267,78 @@ password or a code again, which a script cannot give. An account that is
 more than a text: a picture, a question, a template, a date to leave at, and
 the consoles chosen by what they say of themselves.
 
+## Change the settings
+
+| Address | Right | What it does |
+| --- | --- | --- |
+| `PATCH /settings` | `settings.write` | changes the settings given, by topic: all of them or none; `confirm`, `dry_run` |
+| `POST /backup` | `settings.write` | makes a backup now, on the bridge's machine |
+
+```sh
+curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"messages": {"days": 30}, "speed": {"line_mbps": 500}, "dry_run": true}' "$BRIDGE/settings"
+```
+
+```json
+{"schema": 1, "changed": ["speed.line_mbps", "messages.days"], "erases": ["messages"], "dry_run": true, "applied": false}
+```
+
+| Topic | What a token reads and changes |
+| --- | --- |
+| `general` | `name`, `motd`, `announce`, `update_check`, `developer` |
+| `about` | `provider`, `text` |
+| `speed` | `hash_threads`, `remote_rate`, `compress_threads`, `low_disk_mb`, `line_mbps` |
+| `cache` | `enabled`, `gib` |
+| `atlas` | `enabled`, `images`, `images_mib` |
+| `mail` | `chosen_a_day`; `enabled` is only read |
+| `integrations` | `metrics`; `mqtt` and `ntfy`, whether they are on, are only read |
+| `feeds`, `requests` | `enabled` |
+| `messages` | `enabled`, `rich`, `views`, `days` |
+| `app_backups` | `enabled`, `size_mib`, `kept`, `device_mib`, `account_mib`, `account_kept` |
+| `telemetry` | `enabled`, `sections`, `days`, `messages`, `history`, `history_days` |
+| `rankings` | `enabled`, `lists`, `accounts`, `without` |
+| `backup` | `enabled`, `every`, `hour`, `keep` |
+
+- **Only what is given changes.** `null` empties `motd`, `provider` or `text`,
+  and nothing else takes it. The bounds are those of the pages; one value that is
+  refused leaves everything as it was.
+- **What erases something has to be named.** The change is refused
+  (`to_confirm`) until `confirm` lists what `erases` says: `messages` (the older
+  ones), `views` (who saw them), `telemetry`, `telemetry_sections`, `histories`,
+  `older_histories`, `cache` (the games kept from the shops) or `archives` (the
+  oldest backups). Ask with `dry_run` first: it says so and does nothing.
+- **The bridge takes the change at once**, without a restart, and the streams of
+  events start again. `applied` is false when it could not start with it: the
+  change is saved, the bridge runs with the former settings, and the pages say why.
+- **The pages can take it back**, as the last change made there. The journal has
+  a line for it, with the name of the token. The same settings given again change
+  nothing and leave no line.
+- **A backup** goes in the folder of the scheduled ones, with or without a
+  schedule, and is read back before it is kept. The answer is a `202`; `GET
+  /backup` says when it is done, and so does `backup` in
+  [the stream](#follow-what-happens). It counts among the `keep` archives, and the
+  oldest beyond that are deleted: there is one every ten minutes at most.
+
+**What stays on the pages, and why.**
+
+- **Who gets in, and how**: the open library, the local network, the pages of the
+  accounts and the status page, the second factor, the operators, the sign-in, the
+  API and its tokens. A token would open the door wider for whoever stole it, or
+  shut you out; the pages ask for a password or a code again there, which a script
+  cannot give. An answer does not even say how they are set.
+- **Where the bridge writes, calls or sends people**: the folders, the sources, the
+  webhooks, the broker of MQTT, the address of the alerts, the service of the
+  e-mails and what their links start with, the logo and the addresses of the
+  presentation. A link to reset a password must not be made to lead elsewhere.
+- **Secrets**: no key, no password, and not the name of the variable that holds one.
+- **The archive of a backup**, and going back to one: it holds the settings whole.
+  Download it from the pages. So do the export, the import and *Undo*.
+
 ## What an answer never says
 
 - **No path and no address**: a file has its name, its source and an id, and a
-  source its id, its kind and what is wrong with it in a word (`problem`).
+  source its id, its kind and what is wrong with it in a word (`problem`). The
+  settings and the backups say no folder either.
 - **Nobody's downloads**: the traffic is totals, without a machine.
 - **The journal** names accounts, consoles and operators. The `detail` of a
   line is there only for the kinds whose detail the bridge writes itself; an

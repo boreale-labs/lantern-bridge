@@ -3622,10 +3622,193 @@
           }
         ]
       }
+    },
+    "/settings": {
+      "get": {
+        "summary": "The settings",
+        "description": "By topic, as on the pages. Who gets in and how is not there, nor any address, folder, key or password.\n\nRight: `settings.read`.",
+        "operationId": "get_settings",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "settings.read"
+            ]
+          }
+        ]
+      },
+      "patch": {
+        "summary": "Changes settings",
+        "description": "Only those given, all of them or none. What erases something is refused (409, `to_confirm`) until `confirm` names it; `dry_run` says what that would be. The bridge takes the change at once, and the streams of events start again. The same settings given again change nothing.\n\nRight: `settings.write`.",
+        "operationId": "change_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsChanged"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "settings.write"
+            ]
+          }
+        ]
+      }
+    },
+    "/backup": {
+      "get": {
+        "summary": "The backups kept on the machine of the bridge",
+        "description": "Those of the schedule and those asked for here. An archive is downloaded from the pages, and nowhere else.\n\nRight: `status.read`.",
+        "operationId": "get_backup",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Backup"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "status.read"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "summary": "Makes a backup now",
+        "description": "In the folder of the scheduled ones, whether or not there is a schedule. It is read back before it is kept, then the oldest beyond `backup.keep` are deleted: one every ten minutes at most (429). `GET /backup` says when it is done. Asked for again while it is being made, it is the same one.\n\nRight: `settings.write`.",
+        "operationId": "make_backup",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Backup"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "settings.write"
+            ]
+          }
+        ]
+      }
     }
   },
   "components": {
     "schemas": {
+      "AboutSettings": {
+        "properties": {
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider",
+            "description": "Who runs the server; null for nothing."
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text",
+            "description": "What it is; null for nothing."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AboutSettings"
+      },
       "Account": {
         "properties": {
           "name": {
@@ -4115,6 +4298,95 @@
         ],
         "title": "App"
       },
+      "AppBackupsSettings": {
+        "properties": {
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled",
+            "description": "Whether the consoles' apps may keep new backups here."
+          },
+          "size_mib": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 64.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Mib",
+            "description": "The largest one."
+          },
+          "kept": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kept",
+            "description": "Of one app on one console."
+          },
+          "device_mib": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 102400.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Mib",
+            "description": "For one console."
+          },
+          "account_mib": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 102400.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Mib",
+            "description": "For one account."
+          },
+          "account_kept": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Kept",
+            "description": "For one account."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AppBackupsSettings"
+      },
       "Approval": {
         "properties": {
           "account": {
@@ -4295,6 +4567,204 @@
           "age"
         ],
         "title": "AskedLimit"
+      },
+      "AtlasSettings": {
+        "properties": {
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled",
+            "description": "Whether Atlas completes the games."
+          },
+          "images": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Images",
+            "description": "Whether its covers and artworks are served from here."
+          },
+          "images_mib": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10240.0,
+                "minimum": 16.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Images Mib",
+            "description": "The most room these images take."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AtlasSettings"
+      },
+      "Backup": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "scheduled": {
+            "type": "boolean",
+            "title": "Scheduled",
+            "description": "Whether one is made by itself."
+          },
+          "running": {
+            "type": "boolean",
+            "title": "Running",
+            "description": "Whether one is being made now."
+          },
+          "last": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last",
+            "description": "When the newest was made. Absent: there is none."
+          },
+          "kept": {
+            "type": "integer",
+            "title": "Kept",
+            "description": "How many there are."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "`failed`: the last try did. The logs of the bridge say why."
+          }
+        },
+        "type": "object",
+        "required": [
+          "scheduled",
+          "running",
+          "kept"
+        ],
+        "title": "Backup",
+        "description": "The backups the bridge keeps on its machine."
+      },
+      "BackupSettings": {
+        "properties": {
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled",
+            "description": "Whether a backup is made by itself."
+          },
+          "every": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "daily",
+                  "weekly"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Every",
+            "description": "Every day, or every Monday."
+          },
+          "hour": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 23.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hour",
+            "description": "By the clock of the machine."
+          },
+          "keep": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 365.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keep",
+            "description": "Archives kept; the oldest ones are deleted."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "BackupSettings"
+      },
+      "CacheSettings": {
+        "properties": {
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled",
+            "description": "Whether the games of the shops are kept here."
+          },
+          "gib": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gib",
+            "description": "The most room they take; 0 lets the bridge choose."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "CacheSettings"
       },
       "Check": {
         "properties": {
@@ -4935,6 +5405,25 @@
         "title": "Event",
         "description": "What the `data` of an event holds: the same as a webhook is sent."
       },
+      "FeedsSettings": {
+        "properties": {
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled",
+            "description": "Whether people may make RSS feeds."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "FeedsSettings"
+      },
       "FileLine": {
         "properties": {
           "type": {
@@ -5422,6 +5911,76 @@
         ],
         "title": "GameRequests"
       },
+      "GeneralSettings": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "The name shown to devices."
+          },
+          "motd": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motd",
+            "description": "The message the apps show; null for none."
+          },
+          "announce": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Announce",
+            "description": "Whether the bridge says it is there on the local network."
+          },
+          "update_check": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Update Check",
+            "description": "Whether it looks for a newer release once a day."
+          },
+          "developer": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Developer",
+            "description": "Whether the pages have the one for developers."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "GeneralSettings"
+      },
       "GroupLine": {
         "properties": {
           "id": {
@@ -5701,6 +6260,58 @@
           "items"
         ],
         "title": "IgnoredList"
+      },
+      "IntegrationsChange": {
+        "properties": {
+          "metrics": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metrics",
+            "description": "Whether /metrics answers to the local network."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "IntegrationsChange"
+      },
+      "IntegrationsSettings": {
+        "properties": {
+          "metrics": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metrics",
+            "description": "Whether /metrics answers to the local network."
+          },
+          "mqtt": {
+            "type": "boolean",
+            "title": "Mqtt",
+            "description": "Whether a broker is told of the bridge. Only the pages change it."
+          },
+          "ntfy": {
+            "type": "boolean",
+            "title": "Ntfy",
+            "description": "Whether alerts go to a phone. Only the pages change it."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "mqtt",
+          "ntfy"
+        ],
+        "title": "IntegrationsSettings"
       },
       "Invitation": {
         "properties": {
@@ -6156,6 +6767,56 @@
         ],
         "title": "Library"
       },
+      "MailChange": {
+        "properties": {
+          "chosen_a_day": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chosen A Day",
+            "description": "The most messages people chose to get that leave in a day; 0: no limit."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "MailChange"
+      },
+      "MailSettings": {
+        "properties": {
+          "chosen_a_day": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chosen A Day",
+            "description": "The most messages people chose to get that leave in a day; 0: no limit."
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "description": "Whether the bridge writes to people. Only the pages change it."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "MailSettings"
+      },
       "Message": {
         "properties": {
           "id": {
@@ -6438,6 +7099,63 @@
           "items"
         ],
         "title": "Messages"
+      },
+      "MessagesSettings": {
+        "properties": {
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled",
+            "description": "Whether people and the administrators write to each other."
+          },
+          "rich": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rich",
+            "description": "Whether a message may have formatting, an image, buttons."
+          },
+          "views": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Views",
+            "description": "Whether people may say which messages they saw."
+          },
+          "days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 365.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days",
+            "description": "A message is erased after."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "MessagesSettings"
       },
       "NewAccount": {
         "properties": {
@@ -6956,6 +7674,76 @@
         "title": "Queued",
         "description": "What was asked for is noted: the bridge does it as soon as it can."
       },
+      "RankingsSettings": {
+        "properties": {
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled",
+            "description": "Whether the apps show the popular games of this server."
+          },
+          "lists": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "most-played",
+                    "rising",
+                    "most-installed",
+                    "most-downloaded"
+                  ]
+                },
+                "type": "array",
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lists",
+            "description": "The lists that are made."
+          },
+          "accounts": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accounts",
+            "description": "How many accounts a game needs to be in one. Lowered, everybody is asked again."
+          },
+          "without": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Without",
+            "description": "The title ids no list shows."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RankingsSettings"
+      },
       "Receipt": {
         "properties": {
           "account": {
@@ -7429,6 +8217,303 @@
         "title": "RequestGone",
         "description": "A request that was withdrawn."
       },
+      "RequestsSettings": {
+        "properties": {
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled",
+            "description": "Whether people may ask for games."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RequestsSettings"
+      },
+      "Settings": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "general": {
+            "$ref": "#/components/schemas/GeneralSettings"
+          },
+          "about": {
+            "$ref": "#/components/schemas/AboutSettings"
+          },
+          "speed": {
+            "$ref": "#/components/schemas/SpeedSettings"
+          },
+          "cache": {
+            "$ref": "#/components/schemas/CacheSettings"
+          },
+          "atlas": {
+            "$ref": "#/components/schemas/AtlasSettings"
+          },
+          "mail": {
+            "$ref": "#/components/schemas/MailSettings"
+          },
+          "integrations": {
+            "$ref": "#/components/schemas/IntegrationsSettings"
+          },
+          "feeds": {
+            "$ref": "#/components/schemas/FeedsSettings"
+          },
+          "messages": {
+            "$ref": "#/components/schemas/MessagesSettings"
+          },
+          "requests": {
+            "$ref": "#/components/schemas/RequestsSettings"
+          },
+          "app_backups": {
+            "$ref": "#/components/schemas/AppBackupsSettings"
+          },
+          "telemetry": {
+            "$ref": "#/components/schemas/TelemetrySettings"
+          },
+          "rankings": {
+            "$ref": "#/components/schemas/RankingsSettings"
+          },
+          "backup": {
+            "$ref": "#/components/schemas/BackupSettings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "general",
+          "about",
+          "speed",
+          "cache",
+          "atlas",
+          "mail",
+          "integrations",
+          "feeds",
+          "messages",
+          "requests",
+          "app_backups",
+          "telemetry",
+          "rankings",
+          "backup"
+        ],
+        "title": "Settings",
+        "description": "The settings a token may read: what the file of the bridge holds."
+      },
+      "SettingsChange": {
+        "properties": {
+          "general": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GeneralSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "about": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AboutSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "speed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpeedSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cache": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CacheSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "atlas": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AtlasSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MailChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "integrations": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IntegrationsChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "feeds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FeedsSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "messages": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessagesSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requests": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestsSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "app_backups": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AppBackupsSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "telemetry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TelemetrySettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rankings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RankingsSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "backup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackupSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confirm": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Confirm",
+            "description": "What may be erased, as `erases` says it.",
+            "default": []
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "description": "Says what would change and be erased, and does nothing.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SettingsChange",
+        "description": "The settings to change, by topic. What is not said stays as it is."
+      },
+      "SettingsChanged": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "changed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Changed",
+            "description": "The settings that change, such as `messages.days`."
+          },
+          "erases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Erases",
+            "description": "What it erases: `messages`, `views`, `telemetry`, `telemetry_sections`, `histories`, `older_histories`, `cache` or `archives`. More may come."
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run"
+          },
+          "applied": {
+            "type": "boolean",
+            "title": "Applied",
+            "description": "Whether the bridge runs with them. False for a `dry_run`, and when it could not start with them: they are saved, it runs with the former ones, and the pages say why."
+          }
+        },
+        "type": "object",
+        "required": [
+          "changed",
+          "erases",
+          "dry_run",
+          "applied"
+        ],
+        "title": "SettingsChanged"
+      },
       "Settle": {
         "properties": {
           "up_to": {
@@ -7661,6 +8746,83 @@
           "items"
         ],
         "title": "Sources"
+      },
+      "SpeedSettings": {
+        "properties": {
+          "hash_threads": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 64.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hash Threads",
+            "description": "Files hashed at once; 0 lets the bridge choose."
+          },
+          "remote_rate": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remote Rate",
+            "description": "MiB a second read over the network to hash; 0: no limit."
+          },
+          "compress_threads": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 64.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compress Threads",
+            "description": "For a conversion; 0: every core."
+          },
+          "low_disk_mb": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "minimum": 20.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low Disk Mb",
+            "description": "Free MiB under which the health says to look."
+          },
+          "line_mbps": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Mbps",
+            "description": "What the connection can send, in Mb/s; 0: unknown."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SpeedSettings"
       },
       "States": {
         "properties": {
@@ -8208,6 +9370,99 @@
           "items"
         ],
         "title": "Tasks"
+      },
+      "TelemetrySettings": {
+        "properties": {
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled",
+            "description": "Whether people may be asked to share what their console says."
+          },
+          "sections": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "system",
+                    "apps",
+                    "homebrew",
+                    "play"
+                  ]
+                },
+                "type": "array",
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sections",
+            "description": "What they are asked for."
+          },
+          "days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 366.0,
+                "minimum": 30.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days",
+            "description": "Without news of a console, before it is erased."
+          },
+          "messages": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Messages",
+            "description": "Whether it helps to choose who gets a message."
+          },
+          "history": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "History",
+            "description": "Whether people may have the history of their console kept."
+          },
+          "history_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 730.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "History Days",
+            "description": "From 90 to 730, or 0 for no end."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "TelemetrySettings"
       },
       "TitleLine": {
         "properties": {

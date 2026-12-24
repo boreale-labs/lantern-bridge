@@ -60,9 +60,11 @@ ROUTED = frozenset(
         "requests.write",
         "messages.read",
         "messages.send",
+        "settings.read",
+        "settings.write",
     }
 )
-OF_EVENTS = frozenset({"settings.read"})
+OF_EVENTS: frozenset[str] = frozenset()
 MEMBER_ROUTED = frozenset(MEMBER_RIGHTS)
 
 

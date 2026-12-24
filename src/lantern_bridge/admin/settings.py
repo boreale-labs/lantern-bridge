@@ -105,6 +105,7 @@ OLD_ACTIVITY = "The activity of the accounts older than that is erased."
 KEEPS = "Every event of the bridge is then kept for seven days, and some name an account or a console."
 OUTSIDE = "A token then works from anywhere this server is reached, over HTTPS only."
 CACHE_GOES = "The games kept here are deleted. The shops still have them."
+OLD_ARCHIVES = "The oldest archives are deleted at the next backup."
 OLD_TELEMETRY = "What consoles without news for longer said is erased."
 #: The pages whose changes may erase something.
 ERASING = ("access", "cache", "messages", "telemetry")
@@ -1145,32 +1146,47 @@ def search(asked: str, topics: Sequence[Topic], t: Callable[..., str]) -> list[F
     return [found for _, found in sorted(every(), key=lambda pair: pair[0])]
 
 
-def losses(before: Config, after: Config, histories: int) -> list[str]:
-    """What an import erases at once, or opens to everyone. `histories`: how many are kept."""
+#: What a change of the settings may erase at once, or open to everyone, in words.
+LOSSES = {
+    "opens": OPENS,
+    "messages": OLD_MESSAGES,
+    "views": VIEWS,
+    "telemetry_sections": "Part of what the consoles said is erased at once.",
+    "histories": HISTORIES,
+    "older_histories": OLDER,
+    "activity": OLD_ACTIVITY,
+    "telemetry": OLD_TELEMETRY,
+    "cache": CACHE_GOES,
+    "archives": OLD_ARCHIVES,
+}
+
+
+def lost(before: Config, after: Config, histories: int) -> list[str]:
+    """What going from these settings to those erases, or opens: keys of `LOSSES`. `histories`: how many are kept."""
 
     def seen(config: Config) -> bool:
         return config.messages.enabled and config.messages.views
 
     was, now = before.telemetry, after.telemetry
     shorter = 0 < now.history_days < (was.history_days or now.history_days + 1)
-    told = (
-        (after.public and not before.public, OPENS),
-        (after.messages.days < before.messages.days, OLD_MESSAGES),
-        (
-            before.messages.enabled and before.messages.views and not (after.messages.enabled and after.messages.views),
-            VIEWS,
-        ),
-        (set(was.sections) > set(now.sections), "Part of what the consoles said is erased at once."),
-        (histories and was.enabled and was.history and not (now.enabled and now.history), HISTORIES),
-        (histories and now.enabled and now.history and shorter, OLDER),
-        (after.account_pages.activity_days < before.account_pages.activity_days, OLD_ACTIVITY),
-        (now.days < was.days, OLD_TELEMETRY),
-        (
-            before.cache.enabled and (not after.cache.enabled or after.cache.directory != before.cache.directory),
-            CACHE_GOES,
-        ),
-    )
-    return [text for lost, text in told if lost]
+    told = {
+        "opens": after.public and not before.public,
+        "messages": after.messages.days < before.messages.days,
+        "views": seen(before) and not seen(after),
+        "telemetry_sections": set(was.sections) > set(now.sections),
+        "histories": histories and was.enabled and was.history and not (now.enabled and now.history),
+        "older_histories": histories and now.enabled and now.history and shorter,
+        "activity": after.account_pages.activity_days < before.account_pages.activity_days,
+        "telemetry": now.days < was.days,
+        "cache": before.cache.enabled and (not after.cache.enabled or after.cache.directory != before.cache.directory),
+        "archives": after.backup.keep < before.backup.keep,
+    }
+    return [key for key in LOSSES if told[key]]
+
+
+def losses(before: Config, after: Config, histories: int) -> list[str]:
+    """What an import erases at once, or opens to everyone, in words."""
+    return [LOSSES[key] for key in lost(before, after, histories)]
 
 
 @dataclass(frozen=True, slots=True)
