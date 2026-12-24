@@ -341,6 +341,9 @@ directory = "/data/games"    # 可选
 - `/healthz` 返回各项健康检查中最差的结果，供负载均衡器或容器检查使用。
 - `/metrics`（Prometheus 文本）仅在 `metrics = true` 时响应，且只响应本地网络地址，
   无论 `admin_lan_only` 如何设置。
+- *活动 › 网络* 会说明是什么拖慢了下载：商店、磁盘、桥接器、您的连接还是游戏机
+  （[详情](network.md)，英文）。测量结果保存在 `network.sqlite3` 中：每台游戏机的
+  记录保留 48 小时，之后只留总和，绝不记录游戏或完整地址。备份不包含这些数据。
 - `lantern-bridge status` 在容器内打印哈希计算进度和各来源的状态：
   `docker exec bridge lantern-bridge status`。
 - *诊断*（管理员）生成一段可粘贴到支持请求中的文本，除非勾选复选框，否则不含密码、

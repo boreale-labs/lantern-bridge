@@ -1,0 +1,803 @@
+# SPDX-FileCopyrightText: 2026 JigSawFr
+# SPDX-License-Identifier: MIT
+"""Where the time of the downloads goes, and what holds the consoles back.
+
+Each answer that sends a file is a `Flow`. It says where its time went, in five `STAGES`:
+
+- ``wait``: for a thread, and for the loop that serves everybody. High when the bridge has too much to do;
+- ``decide``: who asks, may they, which file (the signature and the database);
+- ``disk``: reading a folder, or a game kept here;
+- ``shop``: waiting for the bytes of a remote source;
+- ``send``: handing the bytes over, which waits for the server's line, the way there and the console itself.
+
+`Network` adds them up by minute, for the whole bridge (``all``), each source, each network (/24 or /64) and each paired
+console, and says in one word what holds things back (`judge`). A console is compared with its own usual speed: the
+best it keeps when nothing here is in its way. Nobody can tell from here whether that is its Wi-Fi, its bus or its card.
+
+Kept in ``network.sqlite3`` (``schema`` 1; a newer one is left alone): minutes for 48 hours, hours for 90 days, days for
+400 days, the consoles for 48 hours only, and one number for each, its usual speed. A minute without a line is one the
+bridge was not running; a quiet one is a line of zeros. Never a game, a file or a whole address.
+
+Threads: the loop settles a flow once a second at most, under `_lock`, held for a moment. Everything slow (the verdict,
+the file) is done by a thread of its own.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import ipaddress
+import json
+import logging
+import math
+import os
+import sqlite3
+import threading
+import time
+from collections import deque
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import astuple, dataclass, field, fields
+from pathlib import Path
+
+from starlette.concurrency import run_in_threadpool
+
+log = logging.getLogger("lantern_bridge.network")
+
+FILE = "network.sqlite3"
+SCHEMA = 1
+MINUTE, HOUR, DAY = 60, 3600, 86400
+#: How long the lines of each step are kept, in seconds; those of a console go with the minutes.
+KEPT = {MINUTE: 48 * HOUR, HOUR: 90 * DAY, DAY: 400 * DAY}
+#: A console's usual speed is forgotten when it took nothing for that long.
+USUAL_KEPT = 90 * DAY
+STAGES = ("wait", "decide", "disk", "shop", "send")
+#: How a download ends badly: the console left, was refused, a shop did not give the file, the bridge failed.
+ERRORS = ("cut", "refused", "source", "server")
+#: What holds the downloads back, as `judge` says it. `fine`: nothing here; `quiet`: nothing is sent.
+TIGHT = ("bridge", "shop", "disk", "decide", "line", "shared")
+STATES = (*TIGHT, "console", "consoles", "fine", "quiet")
+
+SETTLE = 1.0  # seconds between two times a flow is added up
+FLUSH = 15.0  # seconds between two writes
+PROBE = 0.5  # seconds between two questions asked to see how long one waits
+RECENT = 60  # minutes kept in memory, for the pages
+HELD, HELD_IN = 4, 5  # a verdict is said once it held 4 of the last 5 minutes
+#: Networks, or machines without a pairing, told apart in one minute; the others are counted together.
+MOST = 1000
+
+LEAST = 8 << 20  # bytes in a minute under which there is nothing to judge
+BUSY_CPU, BUSY_WAIT = 0.85, 0.150  # of one core, and seconds another request waits (95 %)
+CALM_CPU = 0.70
+FULL = 0.85  # of the line
+HALF, DECIDING = 0.50, 0.35  # parts of the time of the downloads
+FIT, SLOW = 0.80, 0.50  # of a console's usual speed
+CROWD = 3  # consoles under which a line is not said to be shared
+#: What a minute needs to say something of a console: seconds of download, and bytes.
+SPOKE, SPOKE_BYTES = 15.0, 8 << 20
+
+#: Times are counted in steps of √2 from 1 ms, to about three minutes.
+STEPS = 36
+
+
+def step_of(seconds: float) -> int:
+    return 0 if seconds <= 0.001 else min(STEPS - 1, math.ceil(2 * math.log2(seconds * 1000)))
+
+
+def step_end(step: int) -> float:
+    """The longest time of a step, in seconds."""
+    return float(2 ** (step / 2) / 1000)
+
+
+@dataclass(slots=True)
+class Times:
+    """How long things took, as counts by step: small, and added up without loss."""
+
+    counts: dict[int, int] = field(default_factory=dict)
+    total: float = 0.0
+
+    def note(self, seconds: float) -> None:
+        step = step_of(seconds)
+        self.counts[step] = self.counts.get(step, 0) + 1
+        self.total += seconds
+
+    def add(self, other: Times) -> None:
+        for step, count in other.counts.items():
+            self.counts[step] = self.counts.get(step, 0) + count
+        self.total += other.total
+
+    def __len__(self) -> int:
+        return sum(self.counts.values())
+
+    def within(self, part: float) -> float | None:
+        """The time this part of them (0.5, 0.95) did not go over; None when there are none."""
+        left = part * len(self)
+        if not self.counts:
+            return None
+        for step in sorted(self.counts):
+            left -= self.counts[step]
+            if left <= 0:
+                break
+        return step_end(step)
+
+    def text(self) -> str:
+        return json.dumps([self.counts, round(self.total, 4)], separators=(",", ":")) if self.counts else ""
+
+    @classmethod
+    def read(cls, text: str) -> Times:
+        if not text:
+            return cls()
+        counts, total = json.loads(text)
+        return cls({int(k): v for k, v in counts.items()}, total)
+
+
+@dataclass(slots=True)
+class Span:
+    """What happened in a stretch of time, for one key. The names of the columns too."""
+
+    seconds: float = 0.0  # how much of it the bridge was there
+    requests: int = 0
+    sent: int = 0
+    busy: float = 0.0  # of a console: seconds with at least one file on its way
+    peak: float = 0.0  # the most bytes a second, over a minute
+    consoles: int = 0  # the most at once, over a minute
+    wait: float = 0.0
+    decide: float = 0.0
+    disk: float = 0.0
+    shop: float = 0.0
+    send: float = 0.0
+    cut: int = 0
+    refused: int = 0
+    source: int = 0
+    server: int = 0
+    cpu: float = 0.0  # seconds of processor
+    remote: int = 0  # of `sent`, the bytes of the shops' games
+    read: int = 0  # bytes read at the shops for them
+    reading: float = 0.0  # seconds these reads took, one by one
+    again: int = 0  # of `read`, what had been here and made room
+    first: Times = field(default_factory=Times)  # until the first byte
+    asked: Times = field(default_factory=Times)  # how long another request waits
+    states: dict[str, int] = field(default_factory=dict)  # minutes by verdict
+
+    def add(self, other: Span) -> None:
+        for name in _SUMS:
+            setattr(self, name, getattr(self, name) + getattr(other, name))
+        self.peak, self.consoles = max(self.peak, other.peak), max(self.consoles, other.consoles)
+        self.first.add(other.first)
+        self.asked.add(other.asked)
+        for state, count in other.states.items():
+            self.states[state] = self.states.get(state, 0) + count
+
+    @property
+    def spent(self) -> float:
+        """The seconds of all the stages: many downloads at once make many seconds in one."""
+        return self.wait + self.decide + self.disk + self.shop + self.send
+
+    def share(self, stage: str) -> float:
+        return float(getattr(self, stage)) / self.spent if self.spent else 0.0
+
+    @property
+    def rate(self) -> float:
+        """Bytes a second: of a console while it downloads, of the rest over the whole time."""
+        over = self.busy or self.seconds
+        return self.sent / over if over else 0.0
+
+    @property
+    def load(self) -> float:
+        """The part of one processor core in use."""
+        return self.cpu / self.seconds if self.seconds else 0.0
+
+    @property
+    def tight(self) -> int:
+        """Minutes something held the downloads back."""
+        return sum(count for state, count in self.states.items() if state in TIGHT)
+
+    def row(self) -> tuple[object, ...]:
+        return tuple(self._cell(getattr(self, name)) for name in COLUMNS)
+
+    @staticmethod
+    def _cell(value: object) -> object:
+        if isinstance(value, Times):
+            return value.text()
+        if isinstance(value, dict):
+            return json.dumps(value, separators=(",", ":")) if value else ""
+        return round(value, 4) if isinstance(value, float) else value
+
+    @classmethod
+    def of(cls, row: Sequence[object]) -> Span:
+        span = cls()
+        for name, value in zip(COLUMNS, row, strict=True):
+            if name in ("first", "asked"):
+                setattr(span, name, Times.read(str(value)))
+            elif name == "states":
+                span.states = json.loads(str(value)) if value else {}
+            else:
+                setattr(span, name, value)
+        return span
+
+
+COLUMNS = tuple(f.name for f in fields(Span))
+_SUMS = tuple(n for n in COLUMNS if n not in ("peak", "consoles", "first", "asked", "states"))
+_TABLES = f"""
+CREATE TABLE IF NOT EXISTS spans (step INTEGER NOT NULL, at INTEGER NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL,
+    {", ".join(f'"{name}" NOT NULL' for name in COLUMNS)}, PRIMARY KEY (step, at, kind, key)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS usual (key TEXT PRIMARY KEY, rate REAL NOT NULL, minutes INTEGER NOT NULL,
+    at REAL NOT NULL) WITHOUT ROWID;
+"""
+_NAMES = ", ".join(f'"{name}"' for name in COLUMNS)
+_PUT = f"INSERT OR REPLACE INTO spans VALUES ({', '.join('?' * (4 + len(COLUMNS)))})"  # noqa: S608  (question marks)
+
+type Key = tuple[str, str]  # (kind, key): ("all", ""), ("source", id), ("net", network), ("console", "device:<id>")
+ALL: Key = ("all", "")
+
+
+@dataclass(frozen=True, slots=True)
+class Usual:
+    """A console's usual speed, in bytes a second, and how many minutes said so."""
+
+    rate: float
+    minutes: int
+    at: float
+
+
+@dataclass(slots=True)
+class Minute:
+    at: int
+    began: float  # monotonic
+    cpu: float  # processor seconds of the process when it began
+    spans: dict[Key, Span] = field(default_factory=dict)
+    who: dict[Key, set[str]] = field(default_factory=dict)  # the machines seen, never kept
+    state: str = "quiet"
+
+
+@dataclass(frozen=True, slots=True)
+class Taking:
+    """A console over the last minutes, for the pages."""
+
+    key: str
+    net: str
+    sent: int
+    rate: float
+    usual: float | None
+
+
+@dataclass(frozen=True, slots=True)
+class Now:
+    """The last minutes, added up, and what holds the downloads back."""
+
+    state: str  # one of STATES, or "measuring" while there are not enough minutes to say
+    since: float | None  # unix time
+    whole: Span
+    line: int  # bytes a second, 0 when nobody said
+    sending: bool
+    consoles: list[Taking]
+    source: str = ""  # the shop waited for the most, when `state` is "shop"
+
+    @property
+    def full_at(self) -> int | None:
+        """How many consoles like those seen here fill the line, at the usual speed of the one in the middle."""
+        known = sorted(c.usual for c in self.consoles if c.usual)
+        return max(1, math.ceil(self.line / known[len(known) // 2])) if known and self.line else None
+
+
+def network_of(address: str) -> str:
+    """The network of an address, as it is kept: its /24, or its /64; empty when it is not an address."""
+    try:
+        ip = ipaddress.ip_address(address.partition("%")[0])
+    except ValueError:
+        return ""
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    return str(ipaddress.ip_network((ip, 24 if ip.version == 4 else 64), strict=False))
+
+
+def judge(whole: Span, consoles: Mapping[str, Span], usual: Mapping[str, Usual], line: int) -> str:
+    """What held the downloads back in a minute, in one of `STATES`: along the way of the bytes, from the bridge itself
+    to the consoles. `line` is in bytes a second, 0 when nobody said what it can do."""
+    if whole.sent < LEAST:
+        return "quiet"
+    if whole.load >= BUSY_CPU and (whole.asked.within(0.95) or 0.0) >= BUSY_WAIT:
+        return "bridge"
+    if whole.share("shop") > HALF:
+        return "shop"
+    if whole.share("disk") > HALF and whole.load < CALM_CPU:
+        return "disk"
+    if whole.share("decide") > DECIDING:
+        return "decide"
+    if line and whole.rate >= FULL * line and whole.consoles >= CROWD:
+        return "line"
+    parts = [
+        span.rate / usual[key].rate
+        for key, span in consoles.items()
+        if key in usual and spoke(span) and usual[key].rate
+    ]
+    if not parts:
+        return "fine"
+    fit = sum(part >= FIT for part in parts)
+    if fit == len(parts):
+        return "consoles"
+    if len(parts) >= CROWD:
+        if fit == len(parts) - 1 and min(parts) < SLOW:
+            return "console"
+        if fit <= len(parts) / 2:
+            return "shared"
+    return "fine"
+
+
+def spoke(span: Span) -> bool:
+    return span.busy >= SPOKE and span.sent >= SPOKE_BYTES
+
+
+def learn(known: Usual | None, rate: float, now: float) -> Usual:
+    """Quick to follow a better speed, slow to believe a worse one."""
+    if known is None:
+        return Usual(rate, 1, now)
+    part = 0.5 if rate > known.rate else 0.02
+    return Usual(known.rate + (rate - known.rate) * part, known.minutes + 1, now)
+
+
+class Flow:
+    """One answer that sends a file. Only the loop touches it; `end` may be called twice."""
+
+    __slots__ = ("_counts", "_ended", "_keys", "_network", "_settled", "_span", "began", "length", "machine", "remote")
+
+    def __init__(self, network: Network, machine: str, address: str) -> None:
+        self._network, self.machine = network, machine
+        self._keys: list[Key] = [ALL, ("net", network_of(address))]
+        if machine.startswith("device:"):
+            self._keys.append(("console", machine))
+        self._span, self.remote, self.length = Span(), False, 0
+        self.began = self._settled = time.perf_counter()
+        self._ended = self._counts = False  # what sends no file, and was not refused one, leaves no trace
+        network._opened(self)
+
+    def decided(self, source: str, length: int, *, remote: bool, waited: float, took: float) -> None:
+        """The file is known, and may be sent: `length` bytes of it, of this source."""
+        self._keys.append(("source", source))
+        self.length, self.remote = length, remote
+        self._counts, self._span.requests = True, 1
+        self._span.wait += waited
+        self._span.decide += took
+
+    def got(self, took: float, *, disk: float = 0.0, shop: float = 0.0) -> None:
+        """The next bytes are here, `took` seconds after they were asked for, of which these for the disk or a shop."""
+        span = self._span
+        span.disk += disk
+        span.shop += shop
+        span.wait += max(0.0, took - disk - shop)
+
+    def first(self) -> None:
+        self._span.first.note(time.perf_counter() - self.began)
+
+    def gave(self, count: int, took: float) -> None:
+        """These bytes left."""
+        span = self._span
+        span.sent += count
+        span.send += took
+        self.length -= count
+        if self.remote:
+            span.remote += count
+        if time.perf_counter() - self._settled >= SETTLE:
+            self._settle()
+
+    def failed(self, how: str) -> None:
+        """One of `ERRORS`."""
+        setattr(self._span, how, getattr(self._span, how) + 1)
+        self._counts = True
+        self.length = 0  # said already: it is not cut besides
+
+    def end(self) -> None:
+        if self._ended:
+            return
+        self._ended = True
+        if self.length > 0:
+            self._span.cut += 1
+        self._settle()
+        self._network._closed(self)
+
+    def _settle(self) -> None:
+        span, self._span = self._span, Span()
+        self._settled = time.perf_counter()
+        if self._counts:
+            self._network._add(self._keys, span, self.machine)
+
+
+class Network:
+    """The measurements. It outlives a settings reload."""
+
+    def __init__(self, state_dir: Path) -> None:
+        self.line = 0  # bytes a second the server's own connection can send; 0: nobody said
+        self.total = Span()  # since the start, for /metrics
+        self.sources: dict[str, Span] = {}  # likewise, by source
+        self._lock = threading.Lock()
+        self._open: dict[str, list[float]] = {}  # machine -> [its files on their way, since when]
+        self._minute = self._new_minute()
+        self._over: deque[Minute] = deque()  # ended, to be judged and written
+        self._recent: deque[Minute] = deque(maxlen=RECENT)
+        self._usual: dict[str, Usual] = {}
+        self._learned: set[str] = set()
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._asking: float | None = None  # since when a question waits for its answer
+        self._thread: threading.Thread | None = None
+        self._stop = threading.Event()
+        self._db_lock = threading.Lock()
+        self._db = self._start(state_dir / FILE)
+
+    # -- the file --------------------------------------------------------------------------------
+
+    def _start(self, path: Path) -> sqlite3.Connection | None:
+        """Without it the last hour is still measured, in memory: one of a newer bridge is left as it is."""
+        try:
+            os.close(os.open(path, os.O_RDWR | os.O_CREAT, 0o600))
+            db = sqlite3.connect(path, check_same_thread=False)
+            if db.execute("PRAGMA user_version").fetchone()[0] > SCHEMA:
+                log.warning("%s is of a newer version: the measurements are not kept", path.name)
+                db.close()
+                return None
+            db.executescript(_TABLES)
+            db.execute(f"PRAGMA user_version = {SCHEMA}")
+            db.commit()
+            self._usual = {
+                str(key): Usual(rate, minutes, at)
+                for key, rate, minutes, at in db.execute("SELECT key, rate, minutes, at FROM usual")
+            }
+            # Started again within a minute: what this one had already
+            for kind, key, *cells in db.execute(
+                f"SELECT kind, key, {_NAMES} FROM spans WHERE step = ? AND at = ?",  # noqa: S608  (our own names)
+                (MINUTE, self._minute.at),
+            ):
+                self._minute.spans[str(kind), str(key)] = Span.of(cells)
+            return db
+        except (OSError, sqlite3.Error, ValueError) as error:
+            log.warning("the measurements are not kept: %s cannot be used (%s)", path.name, type(error).__name__)
+            return None
+
+    @property
+    def usable(self) -> bool:
+        return self._db is not None
+
+    def _rows(self, sql: str, *args: object) -> list[tuple[object, ...]]:
+        with self._db_lock:
+            if self._db is None:
+                return []
+            try:
+                return self._db.execute(sql, args).fetchall()
+            except sqlite3.Error as error:
+                log.warning("%s cannot be read: %s", FILE, error)
+                return []
+
+    def _write(self, *statements: tuple[str, Iterable[tuple[object, ...]]]) -> None:
+        with self._db_lock:
+            if self._db is None:
+                return
+            try:
+                with self._db:
+                    for sql, rows in statements:
+                        self._db.executemany(sql, rows)
+            except sqlite3.Error as error:
+                log.warning("%s cannot be written: %s", FILE, error)
+
+    # -- measuring --------------------------------------------------------------------------------
+
+    @staticmethod
+    def _new_minute() -> Minute:
+        return Minute(int(time.time() // MINUTE) * MINUTE, time.monotonic(), time.process_time())
+
+    def flow(self, machine: str, address: str) -> Flow:
+        """An answer that may send a file begins; to be called by the loop that serves it."""
+        self._loop = asyncio.get_running_loop()
+        return Flow(self, machine or f"addr:{address}", address)
+
+    def _opened(self, flow: Flow) -> None:
+        with self._lock:
+            there = self._open.setdefault(flow.machine, [0, time.monotonic()])
+            there[0] += 1
+
+    def _closed(self, flow: Flow) -> None:
+        with self._lock:
+            there = self._open[flow.machine]
+            there[0] -= 1
+            if not there[0]:
+                self._was_busy(flow.machine, there, time.monotonic())
+                del self._open[flow.machine]
+
+    def _was_busy(self, machine: str, there: list[float], now: float) -> None:
+        if (span := self._minute.spans.get(("console", machine))) is not None:
+            span.busy += now - max(there[1], self._minute.began)
+
+    def _span(self, key: Key) -> Span:
+        spans = self._minute.spans
+        found = spans.get(key)
+        if found is None:
+            if key[0] == "net" and len(spans) >= MOST and sum(kind == "net" for kind, _ in spans) >= MOST:
+                key = ("net", "")
+            found = spans.setdefault(key, Span())
+        return found
+
+    def _add(self, keys: Iterable[Key], span: Span, machine: str) -> None:
+        with self._lock:
+            self._turn()
+            for key in keys:
+                self._span(key).add(span)
+                self._minute.who.setdefault(key, set()).add(machine)
+                if key[0] == "source":
+                    self.sources.setdefault(key[1], Span()).add(span)
+            self.total.add(span)
+
+    def read(self, source: str, count: int, took: float, *, again: bool) -> None:
+        """A shop gave `count` bytes in `took` seconds; `again`: they had been here already."""
+        span = Span(read=count, reading=took, again=count if again else 0)
+        with self._lock:
+            self._turn()
+            for key in (ALL, ("source", source)):
+                self._span(key).add(span)
+            self.sources.setdefault(source, Span()).add(span)
+            self.total.add(span)
+
+    def _turn(self) -> None:
+        """Another minute begins (`_lock` is held); a clock put back does not begin one."""
+        if time.time() // MINUTE * MINUTE <= self._minute.at:
+            return
+        old, now = self._minute, time.monotonic()
+        for machine, there in self._open.items():
+            self._was_busy(machine, there, now)
+        new = self._new_minute()
+        self._round(old, new.began, new.cpu)
+        self._over.append(old)
+        self._minute = new
+
+    @staticmethod
+    def _round(minute: Minute, now: float, cpu: float) -> None:
+        whole = minute.spans.setdefault(ALL, Span())
+        whole.cpu += cpu - minute.cpu
+        seconds = now - minute.began
+        minute.began, minute.cpu = now, cpu
+        for key, span in minute.spans.items():
+            span.seconds += seconds
+            span.consoles = max(span.consoles, len(minute.who.get(key, ())))
+            span.peak = max(span.peak, span.sent / max(span.seconds, 1.0))
+
+    # -- by itself ----------------------------------------------------------------------------------
+
+    def start(self) -> None:
+        """Runs what is done beside the downloads; once, whatever the number of settings reloads."""
+        if self._thread is None:
+            self._thread = threading.Thread(target=self._run, name="lantern-bridge-network", daemon=True)
+            self._thread.start()
+
+    def _run(self) -> None:
+        flushed = 0.0
+        while not self._stop.wait(PROBE):
+            try:
+                self._ask()
+                if time.monotonic() - flushed >= FLUSH or self._over:
+                    flushed = time.monotonic()
+                    self.flush()
+            except Exception:
+                log.exception("the measurements could not be looked after; trying again")
+
+    def _ask(self) -> None:
+        """How long does another request wait? One that does nothing is sent the same way, while files are on theirs."""
+        loop = self._loop
+        with self._lock:
+            if loop is None or not self._open or self._asking is not None or loop.is_closed():
+                return
+            self._asking = began = time.perf_counter()
+
+        async def nothing() -> None:
+            try:
+                await run_in_threadpool(int)
+            finally:
+                took = time.perf_counter() - began
+                with self._lock:
+                    self._asking = None
+                    self._span(ALL).asked.note(took)
+                    self.total.asked.note(took)
+
+        question = nothing()
+        try:
+            asyncio.run_coroutine_threadsafe(question, loop)
+        except RuntimeError:  # the loop just closed
+            question.close()
+            self._asking = None
+
+    def flush(self) -> None:
+        """Judges the minutes that ended, and writes them with the one going on."""
+        with self._lock:
+            self._turn()
+            over = list(self._over)
+            self._over.clear()
+        for minute in over:
+            self._judge(minute)
+        rows: list[tuple[object, ...]] = [
+            (MINUTE, m.at, kind, key, *span.row()) for m in over for (kind, key), span in m.spans.items()
+        ]
+        with self._lock:
+            self._recent.extend(over)
+            rows += [
+                (MINUTE, self._minute.at, kind, key, *span.row()) for (kind, key), span in self._minute.spans.items()
+            ]
+            learned = [(key, *astuple(self._usual[key])) for key in self._learned if key in self._usual]
+            self._learned.clear()
+        self._write((_PUT, rows), ("INSERT OR REPLACE INTO usual VALUES (?, ?, ?, ?)", learned))
+        if over:
+            self.tidy(float(self._minute.at))  # not the time it is: the minute going on is not whole
+
+    def _judge(self, minute: Minute) -> None:
+        whole = minute.spans[ALL]
+        consoles = {key: span for (kind, key), span in minute.spans.items() if kind == "console"}
+        minute.state = judge(whole, consoles, self._usual, self.line)
+        whole.states = {minute.state: 1}
+        if minute.state in TIGHT:  # what they get now says nothing of what they can take
+            return
+        now = minute.at + MINUTE
+        for key, span in consoles.items():
+            if spoke(span) and span.share("send") >= HALF:
+                with self._lock:
+                    self._usual[key] = learn(self._usual.get(key), span.rate, now)
+                    self._learned.add(key)
+
+    def tidy(self, now: float) -> None:
+        """Adds the hours and the days that are over up, and drops what is too old."""
+        for step, below in ((HOUR, MINUTE), (DAY, HOUR)):
+            until = int(now // step) * step
+            done = self._rows("SELECT MAX(at) FROM spans WHERE step = ?", step)[:1]
+            since = int(str(done[0][0])) + step if done and done[0][0] is not None else 0
+            if since >= until:
+                continue
+            sums: dict[tuple[int, str, str], Span] = {}
+            for at, kind, key, *cells in self._rows(
+                f"SELECT at, kind, key, {_NAMES} FROM spans WHERE step = ? AND at >= ? AND at < ? "  # noqa: S608
+                "AND kind != 'console'",
+                below,
+                since,
+                until,
+            ):
+                place = (int(str(at)) // step * step, str(kind), str(key))
+                sums.setdefault(place, Span()).add(Span.of(cells))
+            self._write((_PUT, [(step, *place, *span.row()) for place, span in sums.items()]))
+        self._write(
+            ("DELETE FROM spans WHERE step = ? AND at < ?", [(step, now - kept) for step, kept in KEPT.items()]),
+            ("DELETE FROM usual WHERE at < ?", [(now - USUAL_KEPT,)]),
+        )
+        with self._lock:
+            for key in [k for k, usual in self._usual.items() if usual.at < now - USUAL_KEPT]:
+                del self._usual[key]
+
+    def forget(self, device_id: str) -> None:
+        """A console is not paired any more: nothing is left of it."""
+        key = f"device:{device_id}"
+        with self._lock:
+            self._usual.pop(key, None)
+            self._learned.discard(key)
+            for minute in (self._minute, *self._recent, *self._over):
+                minute.spans.pop(("console", key), None)
+        self._write(
+            ("DELETE FROM spans WHERE kind = 'console' AND key = ?", [(key,)]),
+            ("DELETE FROM usual WHERE key = ?", [(key,)]),
+        )
+
+    def close(self) -> None:
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=10)
+        with self._lock:
+            self._round(self._minute, time.monotonic(), time.process_time())
+        self.flush()
+        with self._db_lock:
+            if self._db is not None:
+                self._db.close()
+                self._db = None
+
+    # -- reading --------------------------------------------------------------------------------------
+
+    def now(self) -> Now:
+        """The last five minutes and the one going on."""
+        with self._lock:
+            self._turn()
+            over = [*self._recent, *self._over][-HELD_IN:]
+            whole, consoles, nets = Span(), dict[str, Span](), dict[str, str]()
+            shops: dict[str, float] = {}
+            for minute in (*over, self._minute):
+                for (kind, key), span in minute.spans.items():
+                    if kind == "all":
+                        whole.add(span)
+                    elif kind == "console":
+                        consoles.setdefault(key, Span()).add(span)
+                    elif kind == "source":
+                        shops[key] = shops.get(key, 0.0) + span.shop
+                    else:
+                        for machine in minute.who.get((kind, key), ()):
+                            nets[machine] = key
+            began, cpu = self._minute.began, self._minute.cpu
+            whole.seconds += time.monotonic() - began
+            whole.cpu += time.process_time() - cpu
+            moving = time.monotonic()
+            for machine, there in self._open.items():
+                if machine in consoles:
+                    consoles[machine].busy += moving - max(there[1], began)
+            usual = dict(self._usual)
+            sending = bool(self._open)
+            history = [(m.at, m.state) for m in self._recent]
+        state, since = held(history, sending=sending)
+        rows = [
+            Taking(key, nets.get(key, ""), s.sent, s.rate, usual[key].rate if key in usual else None)
+            for key, s in consoles.items()
+        ]
+        worst = max(shops, key=lambda k: shops[k], default="") if state == "shop" else ""
+        return Now(state, since, whole, self.line, sending, sorted(rows, key=lambda c: -c.rate), worst)
+
+    def downloading(self) -> int:
+        """How many machines a file is being sent to."""
+        with self._lock:
+            return len(self._open)
+
+    def usual(self, key: str) -> Usual | None:
+        with self._lock:
+            return self._usual.get(key)
+
+    def past(self, step: int, since: float, kind: str = "all") -> dict[tuple[int, str], Span]:
+        """The lines of a kind since then: (when it began, key) -> what happened."""
+        found = {}
+        for at, key, *cells in self._rows(
+            f"SELECT at, key, {_NAMES} FROM spans WHERE step = ? AND at >= ? AND kind = ? ORDER BY at",  # noqa: S608
+            step,
+            int(since),
+            kind,
+        ):
+            found[int(str(at)), str(key)] = Span.of(cells)
+        return found
+
+    def bars(self, step: int, count: int, now: float | None = None) -> list[tuple[int, Span | None]]:
+        """The last `count` stretches of `step` seconds, oldest first; None for one the bridge was not there for."""
+        now = time.time() if now is None else now
+        first = int(now // step) * step - (count - 1) * step
+        sums: dict[int, Span] = {}
+        # From the longest lines that fit, then the shorter ones for what is not added up yet
+        since = first
+        for below in (s for s in (DAY, HOUR, MINUTE) if step % s == 0):
+            last = since
+            for (at, _), span in self.past(below, since).items():
+                sums.setdefault(at // step * step, Span()).add(span)
+                last = max(last, at + below)
+            since = last
+        return [(at, sums.get(at)) for at in range(first, first + count * step, step)]
+
+    def consoles(self, since: float) -> dict[str, tuple[int, float]]:
+        """What each paired console took since then: bytes, and the seconds it had a file on its way."""
+        return {
+            str(key): (int(str(sent)), float(str(busy)))
+            for key, sent, busy in self._rows(
+                "SELECT key, SUM(sent), SUM(busy) FROM spans WHERE step = ? AND at >= ? AND kind = 'console' "
+                "GROUP BY key",
+                MINUTE,
+                int(since),
+            )
+        }
+
+    def by_key(self, kind: str, step: int, since: float) -> dict[str, Span]:
+        """What each key of a kind did since then, the time not added up yet included."""
+        sums: dict[str, Span] = {}
+        for below in (s for s in (DAY, HOUR, MINUTE) if s <= step):
+            last = int(since)
+            for (at, key), span in self.past(below, since, kind).items():
+                sums.setdefault(key, Span()).add(span)
+                last = max(last, at + below)
+            since = last
+        return sums
+
+
+def held(history: Sequence[tuple[int, str]], *, sending: bool) -> tuple[str, float | None]:
+    """The verdict to say, and since when: one that held, `HELD` of the last `HELD_IN` minutes."""
+    last = [state for _, state in history[-HELD_IN:]]
+    for state in STATES:
+        if state != "quiet" and last.count(state) >= HELD:
+            since, missed = float(history[-1][0]), 0
+            for at, one in reversed(history):
+                if one == state:
+                    since, missed = float(at), 0
+                elif (missed := missed + 1) > 1:
+                    break
+            return state, since
+    if not sending and (not last or last[-1] == "quiet"):
+        return "quiet", None
+    active = sum(state != "quiet" for state in last)
+    return ("fine" if active >= HELD else "measuring"), None

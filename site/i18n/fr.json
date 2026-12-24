@@ -66,6 +66,8 @@
   "faq_9_a": "Il lit la liste des fichiers au début du paquet, son ticket, et les petits fichiers XML que certains outils ajoutent. Il n'a jamais besoin d'une clé de console et ne lit jamais le contenu chiffré. C'est ainsi qu'il sait quel jeu un fichier contient vraiment : si le nom et le paquet se contredisent, le paquet l'emporte et le fichier vous est signalé.",
   "faq_10_q": "Puis‑je utiliser une boutique à certificat auto-signé ?",
   "faq_10_a": "Oui, une fois que vous avez décidé. Le pont affiche l'empreinte de la clé de la boutique et n'envoie rien, pas même les identifiants, tant que vous ne l'avez pas acceptée jusqu'au prochain redémarrage, épinglée ou refusée. Si une clé épinglée change, la boutique est bloquée et le pont redemande. La vérification habituelle des certificats n'est jamais coupée pour les autres boutiques.",
+  "faq_11_q": "Pourquoi un téléchargement est-il lent ?",
+  "faq_11_a": "Le pont vous le dit. La page Réseau suit chaque téléchargement de la boutique à la console et nomme ce qui le retient : une boutique lente, le disque, le processeur du pont, votre connexion ou le Wi-Fi de la console. Elle ne garde que des chiffres : jamais quel jeu, ni une adresse entière.",
   "ops_description": "Comment faire tourner le pont en production : installation durcie, sauvegarde et restauration, index, sources qui ne répondent plus, mises à jour et accès aux pages.",
   "nav_does": "Ce qu'il fait",
   "nav_start": "Mise en route",

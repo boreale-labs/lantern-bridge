@@ -647,7 +647,7 @@ form[role=search]{max-width:46rem}form[role=search] .grow{flex:1 1 14rem}
 #became{margin:1.4rem 0}
 .nobr{white-space:nowrap}#whole .shares{gap:1.2rem}
 .split{display:block;width:100%;height:1.1rem;margin:1rem 0 .7rem;border-radius:5px}
-.split .newest{fill:var(--band-newest)}.split .older{fill:var(--band-older)}.split .unknown{fill:var(--band-unknown)}
+.split .newest{fill:var(--band-newest)}.split .same{fill:var(--band-same)}.split .older{fill:var(--band-older)}.split .unknown{fill:var(--band-unknown)}
 
 /* -- the statistics: the period, the consoles by firmware over it, the shares ------------------------------------ */
 :root{--band-newest:#7ff5dc;--band-same:#1fb596;--band-older:#2f7f79;--band-unknown:#5b6b8a;--band-late:#ffd166}
@@ -1381,3 +1381,30 @@ table.tokens .more>summary{font-size:.88rem;min-height:36px}table.tokens .lead{m
 .recipes{margin-top:1.2rem}
 @media (max-width:40rem){.families label.check{min-height:44px}}
 @media (forced-colors:active){.hooks .lit:not(.no){background:CanvasText}}
+
+/* -- the network: what holds the downloads back, the way they go, and how it went (_network.html) ------------------ */
+.verdict{margin:0 0 1.2rem;padding-inline-start:1.1rem;border-inline-start:4px solid var(--aurora)}.verdict.tight{border-color:var(--warn)}
+.verdict h2{margin:0;font-size:clamp(1.35rem,3vw,1.8rem)}.verdict p{max-width:62ch;margin:.4rem 0 0}.verdict p+p{margin-top:.8rem}
+.way{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0 .6rem;list-style:none;margin:1.6rem 0 1rem;padding:0;text-align:center}
+.way li{position:relative;display:flex;flex-direction:column;align-items:center;gap:.1rem;color:var(--mist)}
+.way svg{display:block;width:100%;height:6.5rem;margin-bottom:.9rem;overflow:visible}
+.way li::before{content:"";position:absolute;top:6.5rem;left:-.3rem;right:-.3rem;height:4px;background:var(--steel);opacity:.75}
+.way li:first-child::before{left:12%;border-radius:2px 0 0 2px}.way li:last-child::before{right:12%;border-radius:0 2px 2px 0}
+.way strong{color:var(--snow);font-weight:600}.way span{font-size:.93rem;font-variant-numeric:tabular-nums}
+.way em{margin-top:.35rem;padding:.1rem .7rem;border-radius:999px;background:var(--warn);color:var(--abyss);font:600 .85rem/1.5 var(--body)}
+.way .tight::before{background:var(--warn);height:8px;margin-top:-2px;opacity:1}.way .here::before{background:var(--aurora);opacity:1}
+.way .tight strong{color:var(--warn)}
+.way.still{--lit:var(--unlit);--glows:0}
+:root:not([data-theme="light"]) .way{--wall:#1a2c50;--roof:#2c4474}:root[data-theme="light"] .way{--steel:var(--roof)}  /* read on the page itself, not on the lake */
+.daychart.network svg{height:9rem}
+.daychart.network rect.tight{fill:var(--warn)}.daychart.network rect.off{fill:var(--dusk);opacity:.28}
+.swatch.sent{background:var(--aurora)}.swatch.tight{background:var(--warn)}.swatch.off{background:var(--dusk);opacity:.45}
+@media (max-width:40rem){
+  .way{grid-template-columns:1fr;gap:0;text-align:start}
+  .way li{display:grid;grid-template-columns:4.6rem 1fr;column-gap:1.4rem;align-content:center;align-items:center;justify-items:start;padding:.5rem 0;min-height:4.6rem}
+  .way svg{grid-row:1/span 3;height:3.7rem;margin:0}
+  .way li::before,.way li:first-child::before,.way li:last-child::before{top:0;bottom:0;left:5.2rem;right:auto;width:4px;height:auto;border-radius:0}
+  .way .tight.tight::before{width:8px;height:auto;margin:0 0 0 -2px}
+  .way em{margin:.2rem 0 0}
+}
+@media (forced-colors:active){.way .tight::before,.daychart.network rect,.swatch{forced-color-adjust:none}}

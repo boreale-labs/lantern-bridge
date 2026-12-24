@@ -161,6 +161,7 @@ def build(role: str | None, developer: bool, _: Callable[..., str]) -> Menu:
                     "activity",
                     ("activity", _("Activity"), "activity"),
                     ("traffic", _("Traffic"), "activity/traffic"),
+                    ("network", _("Network"), "activity/network"),
                 ),
                 entry("statistics", _("Statistics"), "statistics", ("statistics", _("Statistics"), "statistics")),
             ],

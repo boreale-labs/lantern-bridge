@@ -34,6 +34,7 @@ from lantern_bridge.game_requests import GameRequests
 from lantern_bridge.mail import Mail
 from lantern_bridge.mail.store import FILE as MAIL_FILE
 from lantern_bridge.messages import BridgeMessages, open_messages
+from lantern_bridge.network import Network
 from lantern_bridge.notices import ACCOUNT, NoticeStore
 from lantern_bridge.notices import FILE as NOTICES
 from lantern_bridge.push import FILE as DEVICES
@@ -75,6 +76,7 @@ class BridgeAccounts(SqliteAccounts):
         self.requests = requests  # likewise
         self.notices, self.push = notices, push  # what they chose to be told of, and on which devices; likewise
         self.webhooks: Webhooks | None = None  # told of the accounts and devices, whoever changes them
+        self.network: Network | None = None  # what it measured of a device goes with it
         self.mail: Mail | None = None  # keeps their addresses, and tells them they are deleted
         self.paired: Callable[[Device], None] | None = None  # told of each new device, by the notices
         self._files: dict[str, tuple[str, str, tuple[Content, ...]]] = {}  # file id -> title id, part, versions
@@ -100,8 +102,11 @@ class BridgeAccounts(SqliteAccounts):
         return done
 
     def delete_user(self, name: str) -> None:
-        user = self.user(name)
+        user, paired = self.user(name), [d.id for d in self.devices(name)]
         super().delete_user(name)
+        for device_id in paired:
+            if self.network is not None:
+                self.network.forget(device_id)
         if self.mail is not None and user is not None:
             self.mail.farewell(user)
         self.people.remove(name)
@@ -160,6 +165,8 @@ class BridgeAccounts(SqliteAccounts):
     def revoke(self, device_id: str) -> bool:
         known = next((d for d in self.devices() if d.id == device_id), None) if self.webhooks is not None else None
         done = super().revoke(device_id)
+        if done and self.network is not None:
+            self.network.forget(device_id)
         if done and known is not None:
             self._tell("device.revoked", known.user, known.device)
         return done

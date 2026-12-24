@@ -44,6 +44,7 @@ from lantern_bridge.library import Projection
 from lantern_bridge.mail import Mail
 from lantern_bridge.messages import BridgeMessages
 from lantern_bridge.mqtt import Publisher
+from lantern_bridge.network import Network
 from lantern_bridge.news import News
 from lantern_bridge.notices import Notices
 from lantern_bridge.notify import Notifier
@@ -241,6 +242,7 @@ class Runtime:
         self._releases_thread: threading.Thread | None = None
         self.projection.replaced = lambda source, path: self.rehash([(source, path)])
         self.cache: GameCache | None = None  # the shops' games kept here; set by the application, likewise
+        self.network: Network | None = None  # where the time of the downloads goes; likewise
         self.compressor: Compressor | None = None  # set by the application: it outlives a reload
         self.webhooks: Webhooks | None = None  # likewise
         self.mail: Mail | None = None  # likewise
@@ -988,6 +990,11 @@ class Runtime:
         self.browser.forget()
         self.wake()
 
+    def source_of(self, path: str) -> str:
+        """The source of a file of this machine; `homebrew` for those the bridge fetches itself."""
+        inside = [(len(str(root)), source) for source, root in self.roots.items() if Path(path).is_relative_to(root)]
+        return max(inside)[1] if inside else "homebrew"
+
     def rescan(self) -> None:
         """Read every source again now: the shops too, which are otherwise read every few minutes."""
         self._shop_scanned.clear()
@@ -1010,6 +1017,8 @@ class Runtime:
             self.notices.start()
         if self.cache is not None:
             self.cache.start()
+        if self.network is not None:
+            self.network.start()
         if self.announcer is not None:
             self.announcer.start()
         self._services_thread = threading.Thread(

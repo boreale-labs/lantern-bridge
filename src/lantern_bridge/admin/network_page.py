@@ -1,0 +1,147 @@
+# SPDX-FileCopyrightText: 2026 JigSawFr
+# SPDX-License-Identifier: MIT
+"""What the page of the network shows: the measurements of `lantern_bridge.network`, ready to be drawn.
+
+The last minutes are read from the memory each time. What is read from the file is kept for `KEPT` seconds, so that a
+page that follows the bridge every second, on several screens, does not add the same day up each time.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from lantern_bridge.network import DAY, HOUR, TIGHT, Network, Now, Span
+
+KEPT = 20.0
+#: The periods of the page: its name in the address -> how long a bar is, in seconds, and how many there are.
+PERIODS = {"day": (900, 96), "week": (HOUR, 168), "quarter": (DAY, 90)}
+MOST = 10  # networks, and sources, listed
+#: Which place of the way each verdict points at, from the shops to the consoles.
+PLACES = {
+    "shop": "shop",
+    "disk": "disk",
+    "bridge": "bridge",
+    "decide": "bridge",
+    "line": "line",
+    "shared": "line",
+    "console": "consoles",
+    "consoles": "consoles",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class Bar:
+    at: int
+    span: Span | None  # None: the bridge was not running
+    rate: float = 0.0
+    tight: bool = False  # something held the downloads back most of the time something was sent
+
+
+@dataclass(frozen=True, slots=True)
+class Past:
+    bars: list[Bar]
+    peak: float  # the highest bar, bytes a second
+    whole: Span
+    held: list[tuple[str, int]]  # what held the downloads back, and for how many seconds, the longest first
+    sources: list[tuple[str, Span]]
+    networks: list[tuple[str, Span]]
+    took: dict[str, tuple[int, float]]  # console -> bytes over 24 hours, seconds of download
+
+    @property
+    def errors(self) -> int:
+        return self.whole.refused + self.whole.source + self.whole.server
+
+    @property
+    def folders(self) -> int:
+        return self.whole.sent - self.whole.remote
+
+    @property
+    def kept(self) -> int:
+        """Of the shops' games, what did not have to be read there this time."""
+        return max(0, self.whole.remote - self.whole.read)
+
+    @property
+    def fetched(self) -> int:
+        return self.whole.remote - self.kept
+
+
+@dataclass(frozen=True, slots=True)
+class Console:
+    id: str
+    name: str
+    account: str
+    net: str
+    now: float  # bytes a second over the last minutes; 0 when it takes nothing
+    usual: float | None
+    sent: int  # over 24 hours
+
+
+def most(spans: dict[str, Span]) -> list[tuple[str, Span]]:
+    rows = [(key, span) for key, span in spans.items() if span.sent or span.source]
+    return sorted(rows, key=lambda row: -row[1].sent)[:MOST]
+
+
+def read(network: Network, period: str, now: float) -> Past:
+    """Reads the file: not for the loop."""
+    step, count = PERIODS[period]
+    bars, whole = [], Span()
+    for at, span in network.bars(step, count, now):
+        if span is None:
+            bars.append(Bar(at, None))
+            continue
+        whole.add(span)
+        active = sum(minutes for state, minutes in span.states.items() if state != "quiet")
+        bars.append(Bar(at, span, span.rate, bool(active) and span.tight * 2 >= active))
+    since, by = bars[0].at, DAY if period == "quarter" else HOUR
+    return Past(
+        bars=bars,
+        peak=max(bar.rate for bar in bars),
+        whole=whole,
+        held=sorted(((s, m * 60) for s, m in whole.states.items() if s in TIGHT), key=lambda row: -row[1]),
+        sources=most(network.by_key("source", by, since)),
+        networks=most(network.by_key("net", by, since)),
+        took=network.consoles(now - DAY),
+    )
+
+
+class Reader:
+    """The past of each period, read again once it is `KEPT` seconds old."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()  # held while it is read: the second page waits, and reads nothing
+        self._past: dict[str, tuple[float, Network, Past]] = {}
+
+    def past(self, network: Network, period: str) -> Past:
+        with self._lock:
+            found = self._past.get(period)
+            if found is None or found[1] is not network or time.monotonic() - found[0] >= KEPT:
+                found = self._past[period] = (time.monotonic(), network, read(network, period, time.time()))
+            return found[2]
+
+
+def consoles(network: Network, now: Now, past: Past, named: Callable[[str], tuple[str, str] | None]) -> list[Console]:
+    """Each paired console that took something in the last 24 hours. `named`: the name of a device and its account."""
+    taking = {one.key: one for one in now.consoles}
+    rows = []
+    for key in past.took.keys() | taking.keys():
+        device = key.removeprefix("device:")
+        who = named(device)
+        if who is None:  # not paired any more
+            continue
+        here, usual = taking.get(key), network.usual(key)
+        sent, _ = past.took.get(key, (0, 0.0))
+        rows.append(
+            Console(
+                id=device,
+                name=who[0],
+                account=who[1],
+                net=here.net if here else "",
+                now=here.rate if here and now.sending else 0.0,
+                usual=usual.rate if usual else None,
+                sent=max(sent, here.sent if here else 0),
+            )
+        )
+    return rows

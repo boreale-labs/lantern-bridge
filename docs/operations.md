@@ -687,6 +687,10 @@ and its first pairing. Then:
   a container check.
 - `/metrics` (Prometheus text) answers only if `metrics = true`, and only to
   addresses of the local network, whatever `admin_lan_only` says.
+- *Activity › Network* says what holds the downloads back: a shop, the disk,
+  the bridge, your connection or the consoles ([more](network.md)). Its
+  measurements are in `network.sqlite3`: 48 hours for each console, sums after
+  that, never a game nor a whole address. The backup does not hold them.
 - `lantern-bridge status` prints the hashing progress and the state of the
   sources from inside the container: `docker exec bridge lantern-bridge status`.
 - *Diagnostic* (administrator) produces a text to paste into a support

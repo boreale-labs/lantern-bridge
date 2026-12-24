@@ -61,6 +61,7 @@ from lantern_bridge.mail import Mail
 from lantern_bridge.messages import FILE as MESSAGES_FILE
 from lantern_bridge.messages import open_messages
 from lantern_bridge.metrics import render
+from lantern_bridge.network import Network
 from lantern_bridge.notice_events import Events, wire
 from lantern_bridge.notices import FILE as NOTICES_FILE
 from lantern_bridge.notices import Notices, NoticeStore
@@ -113,6 +114,8 @@ def make_app(
         logging.getLogger("lantern_bridge.account").warning("the accounts' own pages are off: %s", locked)
     compressor = Compressor(state_dir)  # shared: a job goes on through a settings reload
     cache = GameCache(state_dir)  # shared: the games of the shops kept here, and what is being read of them
+    network = Network(state_dir)  # shared: a minute being measured does not end with a settings reload
+    cache.meter = network.read
     guard = Guard()  # shared: a certificate trusted until the bridge stops stays so through a settings reload
     webhooks = Webhooks(state_dir, port=port)  # shared: what waits to be sent goes on through a settings reload
     # The subscriptions of before had no owner, and told every operator of everything: they are dropped, and each
@@ -123,7 +126,7 @@ def make_app(
     push = Push(DeviceStore(state_dir / DEVICES_FILE, Sealer(state_dir)), config.name, counter=plural)
     mail = Mail(state_dir)  # shared likewise
     mail.translate = translator  # a message speaks the language of its person
-    kept = (store, people, ring, compressor, guard, webhooks, notices, push, mail, cache)
+    kept = (store, people, ring, compressor, guard, webhooks, notices, push, mail, cache, network)
     return Reloadable(
         lambda cfg, shell: _build(cfg, state_dir, path, kept, shell),
         config,
@@ -215,13 +218,16 @@ def _build(
     config: Config,
     state_dir: Path,
     config_path: Path,
-    shared: tuple[AdminStore, PeopleStore, LogRing, Compressor, Guard, Webhooks, Notices, Push, Mail, GameCache],
+    shared: tuple[
+        AdminStore, PeopleStore, LogRing, Compressor, Guard, Webhooks, Notices, Push, Mail, GameCache, Network
+    ],
     shell: Reloadable,
 ) -> FastAPI:
     """One Lantern server for `config`: what a reload makes again. What outlives it is `shared`: the operators'
     and the accounts' sessions, the recent log, the compression jobs, the webhooks, the notices with their
-    devices, the e-mail, the kept games and what was seen of the shops' certificates."""
-    store, people, ring, compressor, guard, webhooks, notices, push, mail, cache = shared
+    devices, the e-mail, the kept games, the measurements of the network, and what was seen of the shops'
+    certificates."""
+    store, people, ring, compressor, guard, webhooks, notices, push, mail, cache, network = shared
     library = BridgeLibrary(base="/api/lantern")
     runtime = Runtime(config, state_dir, library, config_path=config_path, certificates=guard)
     backups = open_app_backups(state_dir, config.app_backups)
@@ -257,6 +263,7 @@ def _build(
     runtime.compressor = compressor
     compressor.attach(runtime)
     app.state.cache = runtime.cache = cache
+    app.state.network = runtime.network = accounts.network = network
     app.state.webhooks = webhooks
     webhooks.attach(runtime)
     _move_webhook(config, config_path, webhooks)
@@ -305,7 +312,7 @@ def _build(
         runtime.announcer = Announcer(lantern, config.announce_port)
     if lantern.desk is not None:
         _tell_of_pairings(lantern.desk, webhooks)
-    include_files(app, lantern, cache)
+    include_files(app, lantern, cache, network, runtime.source_of)
     include(app, lantern)
 
     def identify(token: str) -> Paired | None:
@@ -453,5 +460,7 @@ def _build(
             raise HTTPException(403)
         return PlainTextResponse(render(runtime), media_type="text/plain; version=0.0.4; charset=utf-8")
 
-    cache.configure(config.cache)  # last: a server that cannot be built changes nothing of what is kept
+    # last: a server that cannot be built changes nothing of what is kept
+    cache.configure(config.cache)
+    network.line = config.line_mbps * 125_000
     return app
