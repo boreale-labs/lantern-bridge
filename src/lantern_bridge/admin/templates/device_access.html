@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% set parent = ("/admin/devices/" ~ device.id, device.device) %}
+{% block title %}{{ _("Access") }}{% endblock %}
+{% block body %}
+<p class="lede">{{ _("A console paired with this bridge. What it may do is what its account allows, less what you take away here.") }}</p>
+<form method="post" action="/admin/devices/{{ device.id }}/rename" class="card" data-dirty>
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <h2>{{ _("Name") }}</h2>
+  <div class="form-grid"><label>{{ _("Name") }} <input name="name" value="{{ device.device }}" maxlength="64" required></label></div>
+  <button>{{ _("Save") }}</button>
+</form>
+
+<form method="post" action="/admin/devices/{{ device.id }}/rights" class="card" data-dirty>
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <h2>{{ _("Take rights away") }}</h2>
+  <p class="muted">{{ _("Untick a right to take it from this console, or give it an age limit of its own. To give it more, pair it again.") }}</p>
+  <p class="ticks">{% for s in device.scopes %}<label class="check"><input type="checkbox" name="scope.{{ s }}"{% if s in values.scopes %} checked{% endif %}> {{ _(right_names[s]) if s in right_names else s }}</label> {% endfor %}</p>
+  <div class="form-grid">
+    <label>{{ _("Age limit") }} <input name="age" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" value="{{ values.age }}" placeholder="{{ _('none') }}"></label>
+    <label class="check"><input type="checkbox" name="hide_unrated"{% if values.hide_unrated %} checked{% endif %}> {{ _("Hide what has no rating") }}</label>
+  </div>
+  <button>{{ _("Save") }}</button>
+</form>
+
+<form method="post" action="/admin/devices/{{ device.id }}/suspend" class="card">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <h2>{{ _("Suspend") }}</h2>
+  <p class="muted">{{ _("A suspended console stays paired but can do nothing until you lift the suspension: it is answered as a frozen account. Revoking it, instead, makes it pair again.") }}</p>
+  {% if device.suspended %}<button name="state" value="active">{{ _("Lift the suspension") }}</button>{% else %}<button name="state" value="suspended" class="ghost" data-confirm="{{ _('Suspend this console? It can do nothing until you lift the suspension.') }}">{{ _("Suspend") }}</button>{% endif %}
+</form>
+
+<form method="post" action="/admin/devices/{{ device.id }}/revoke" class="card">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <h2>{{ _("Revoke") }}</h2>
+  <button class="danger" data-confirm="{{ _('Revoke this device? It has to pair again.') }}">{{ _("Revoke") }}</button>
+</form>
+{% endblock %}

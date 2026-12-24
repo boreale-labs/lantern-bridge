@@ -1,0 +1,11 @@
+{# The games of a console: `sheet`. The administration adds their covers (`titles`, `icons`) and what is being downloaded (`moving`). #}
+{% if sheet.games %}
+<div class="scroll"><table class="list played">
+  <thead><tr><th scope="col">{{ _("Game") }}</th><th scope="col">{{ _("Version") }}</th><th scope="col">{{ _("Update") }}</th>{% if sheet.minutes is not none %}<th scope="col" class="num">{{ _("Played") }}</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for g in sheet.games %}<tr><td class="lead">{% if icons is defined %}{% set t = titles.get(g.id) %}<span class="cover tone-{{ t.tone if t else 4 }}" aria-hidden="true"><span>{{ t.initials if t else (g.name or "?")[:1] | upper }}</span>{% if g.id in icons %}<img src="/admin/library/{{ g.id }}/image/icon" alt="" loading="lazy">{% endif %}</span>{% if t %}<a href="/admin/library/{{ g.id }}" dir="auto">{{ g.name or g.id }}</a>{% else %}<span dir="auto">{{ g.name or g.id }}</span>{% endif %}{% else %}{{ g.name or g.id }}{% endif %}{% if g.addons %} <span class="dim small">+ {{ g.addons | number }} {{ _("DLC") }}</span>{% endif %}</td><td class="{{ '' if g.version else 'none' }}">{{ g.version | version or "–" }}</td><td class="{{ '' if g.newer or g.known else 'none' }}">{% if g.newer and moving is defined and g.id in moving %}<span class="onway">{{ _("{version} is on its way", version=g.newer | version) }}</span>{% elif g.newer %}<span class="badge wait">{{ _("{version} is out", version=g.newer | version) if g.elsewhere else _("{version} is here", version=g.newer | version) }}</span>{% elif g.known %}<span class="dim">{{ _("up to date") }}</span>{% else %}–{% endif %}</td>{% if sheet.minutes is not none %}<td class="num" data-label="{{ _('Played') }}">{{ (g.minutes * 60) | playtime }}</td>{% endif %}</tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% if sheet.minutes is not none and sheet.partial %}<p class="dim small">{{ _("The week under way is counted so far.") }}</p>{% endif %}
+{% else %}<p class="dim">{{ _("None.") }}</p>{% endif %}
