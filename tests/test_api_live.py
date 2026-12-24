@@ -368,6 +368,13 @@ def _stuck(bridge: Bridge, secret: str) -> socket.socket:
     return plug
 
 
+def _crowd(bridge: Bridge, body: str) -> None:
+    """More events than the buffers of the system take, in one write: one by one, a slow disk lets a stream stall."""
+    events = [(f"evt_crowd_{n}", "source.down", time.time(), body) for n in range(600)]
+    with bridge.engine.store._write() as db:
+        db.executemany("INSERT INTO events (id, type, ts, body) VALUES (?,?,?,?)", events)
+
+
 def test_a_client_that_does_not_read_holds_nobody_back_and_is_cut(
     bridge: Bridge, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -377,10 +384,7 @@ def test_a_client_that_does_not_read_holds_nobody_back_and_is_cut(
     _until(lambda: bridge.live.streams)
     stuck: EventStream = bridge.live.streams[0]
     with bridge.follow(bridge.token(name="Reads")) as reader:
-        store = bridge.engine.store
-        body = json.dumps({"data": [big] * 80})
-        for _ in range(600):  # more than the buffers of the system take
-            store.record("source.down", time.time(), body)
+        _crowd(bridge, json.dumps({"data": [big] * 80}))
         bridge.tell("backup.done")
         began = time.monotonic()
         while reader.next()["event"] != "backup.done":
@@ -398,8 +402,7 @@ def test_a_stuck_client_whose_token_is_revoked_is_sent_nothing_more(bridge: Brid
     plug = _stuck(bridge, bridge.token())
     _until(lambda: bridge.live.streams)
     stuck = bridge.live.streams[0]
-    for _ in range(600):
-        bridge.engine.store.record("source.down", time.time(), json.dumps({"data": "x" * 16000}))
+    _crowd(bridge, json.dumps({"data": "x" * 16000}))
     bridge.tell("backup.done")
     _until(lambda: stuck.seq > 0)
     bridge.tokens.revoke(stuck.caller.token.id)

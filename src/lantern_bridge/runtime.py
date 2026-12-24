@@ -58,7 +58,7 @@ from lantern_bridge.sources.ownfoil import Ownfoil
 from lantern_bridge.sources.romm import Romm
 from lantern_bridge.sources.sheets import Live, SheetShop
 from lantern_bridge.sources.tinfoil import CertificateBlocked, LeftOut, Outdated, Shop, UpstreamError
-from lantern_bridge.split import classify, is_head, stat_of
+from lantern_bridge.split import classify, is_head, parts_of, stat_of
 from lantern_bridge.traffic import Traffic
 from lantern_bridge.updates import Updates
 from lantern_bridge.upstream import AeroSaves, BridgeLibrary, Cheats, Ledger, Logins
@@ -533,6 +533,27 @@ class Runtime:
         if chosen is not None and source in self.shops and (source, path) not in self.away:
             return Ignored(source, path, chosen.size, chosen.mtime_ns, "id")
         return None
+
+    def left_out(self) -> list[tuple[str, str, int, str, str, str]]:
+        """Every package the library leaves out: its source, its name there, its size, why (a word), what is wrong when
+        more is known, and its key when a person may say which game it is (else empty). It looks at the disk for the
+        parts of a cut package."""
+
+        def gap(source: str, path: str) -> bool:
+            root = self.roots.get(source)
+            return classify(path) is not None and (not is_head(path) or root is None or parts_of(root, path) is None)
+
+        files = [
+            (source, path, size, "gap", "", "") if gap(source, path) else (source, path, size, "id", "", path)
+            for source, found in list(self.stats.ignored.items())
+            for path, size in found
+        ]
+        files += [
+            (source, x.path, x.size, x.why, x.detail, x.key if x.why in associations.SETTLED else "")
+            for source, some in list(self.stats.left_out.items())
+            for x in some
+        ]
+        return sorted(files)
 
     def chosen_files(self) -> list[tuple[associations.Association, str]]:
         """The games chosen by hand, each with where it stands: `against` (the file says another), `away` (its source
