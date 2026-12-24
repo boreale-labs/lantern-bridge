@@ -29,6 +29,8 @@ Send = Callable[[Message], Awaitable[None]]
 App = Callable[[Scope, Receive, Send], Awaitable[None]]
 
 #: The requests of the administration pages, and of the accounts' own, are not the library's traffic.
+#: Held open for as long as its reader stays: no transfer to show as going on.
+_STREAM = "/api/bridge/v1/events"
 _OWN = ("/admin", "/account", "/healthz", "/metrics")
 #: What a browser, a scanner or a health check asks for: it moves no library data and says who asks nobody.
 _SIMPLE = ("/", "/favicon.ico", "/robots.txt", "/apple-touch-icon.png", "/apple-touch-icon-precomposed.png")
@@ -219,7 +221,9 @@ class Traffic:
         """Whether a request is noise: the discovery document (the container's health check asks for it every
         thirty seconds), the root page and a favicon (a browser), a scanner's guesses. A request with a token is
         always the library's, whatever it asks for; so is any other path, from wherever it comes (behind a
-        proxy on the same machine, everybody is 127.0.0.1)."""
+        proxy on the same machine, everybody is 127.0.0.1). The stream of the API is the exception."""
+        if path == _STREAM:
+            return True
         if authorization:
             return False
         return path in _SIMPLE or path.startswith("/.well-known/")

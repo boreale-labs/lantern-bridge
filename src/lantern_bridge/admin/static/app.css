@@ -1157,6 +1157,20 @@ td.deed .deeds{justify-content:flex-end}
 @media (max-width:40rem){.countbar .views{margin-inline-start:auto}.countbar .exports{order:1;flex:1 1 100%;margin:0}
   .source .deeds button,.exports a,.views a{min-height:44px}.source .deeds .last{margin-inline-start:0}main :is(button,a.button):is(.small,.link){min-height:44px}}
 
+/* -- the status page (_services.html): the lamps of the bridge, one for each service, lit while it works ------------- */
+.answer{font-size:1.3rem;font-weight:600;margin:0 0 .3rem}.services{max-width:52rem}.services h2{margin:1.8rem 0 .3rem}
+.services ul{list-style:none;margin:0;padding:0}
+.services li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.2rem 1rem;align-items:baseline;padding:.8rem .25rem;border-top:1px solid var(--line)}
+.services li:first-child{border-top:0}
+.services :is(.what,.says){display:grid;gap:.1rem;overflow-wrap:anywhere}.services .says{text-align:end;justify-items:end}
+.services .name{font-weight:600}.services .name a{color:inherit}.services .text{color:var(--mist);font-size:.9rem}
+.services strong{font-weight:600}.services :is(.part,.wait) strong{color:var(--warn)}.services .down strong{color:var(--danger)}
+.lamp{width:.7rem;height:.7rem;border-radius:50%;background:var(--lamp);box-shadow:0 0 0 .25rem rgb(var(--lamp-rgb) / .2)}
+.lamp:is(.part>*,.wait>*){background:linear-gradient(90deg,var(--lamp) 50%,transparent 0);border:2px solid var(--lamp);box-shadow:none}
+.lamp:is(.down>*,.past>*){background:none;border:2px solid var(--danger);box-shadow:none}.lamp:is(.past>*){border-color:var(--dusk)}
+@media (max-width:30rem){.services .says{max-width:9.5rem}}
+@media (forced-colors:active){.lamp{background:Highlight;forced-color-adjust:none}.lamp:is(.down>*,.past>*){background:none;border-color:CanvasText}}
+
 /* -- a console's page (device.html, shore.py): the landscape at its full height, and on its shore a bar for each week
    the console was played, beside its house, lit while it is here. The drawing stands in the page, its foot where the
    picture's lake starts; without the picture (more contrast asked for, print) it is still a chart. --------------- */

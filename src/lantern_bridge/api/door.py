@@ -148,6 +148,16 @@ class Door:
         self.tokens.note(token, address)
         return caller
 
+    def again(self, caller: Caller) -> Caller | None:
+        """What a caller let in a while ago may do now, for an answer that lasts; None when it would not get in."""
+        try:
+            token = self.tokens.get(caller.token.id)
+            if token is None or token.expired():
+                return None
+            return self._member(token) if token.member else Caller(token, None, token.rights)
+        except (TokensOff, sqlite3.Error, ProblemError):
+            return None
+
     def _member(self, token: Token) -> Caller:
         """A member's token, at what the account and the settings allow right now."""
         user = self.accounts.user(token.account)

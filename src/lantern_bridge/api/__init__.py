@@ -7,6 +7,7 @@ consoles, which stays under ``/api/lantern``.
 - ``tokens.py``: the tokens, kept as hashes in ``api-tokens.sqlite3``;
 - ``door.py``: who gets in. Every route goes through it and says which right it asks for;
 - ``paging.py``: the pages of a list;
+- ``live.py``: the events as they happen, in a stream;
 - ``routes.py``: the application, its routes and its OpenAPI description.
 
 ``docs/api.md`` is the guide, ``docs/openapi.json`` the description as a file (``tools/openapi.py`` writes it).

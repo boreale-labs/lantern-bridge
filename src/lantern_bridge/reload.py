@@ -165,6 +165,8 @@ class Reloadable:
             found, before = new.state.runtime.stats.changes, old.state.runtime.stats.changes
             found.extend(islice(before, found.maxlen - len(found)))
             self.current = new
+            if old.state.api is not None:
+                old.state.api.state.live.end()  # a stream never ends by itself: its client comes back to the new one
             task = asyncio.create_task(self._retire(old))
             self._tasks.add(task)
             task.add_done_callback(self._tasks.discard)

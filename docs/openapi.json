@@ -84,6 +84,78 @@
           }
         ]
       }
+    },
+    "/events": {
+      "get": {
+        "summary": "The events as they happen",
+        "description": "A stream of server-sent events that does not end: `event` is the type, `data` the document a webhook is sent. `ready` comes first, and again now and then; it only gives an id to keep. A token is sent the events that the rights it has let it read elsewhere. An id too old to miss nothing answers 410.\n\nAny token.",
+        "operationId": "get_events",
+        "parameters": [
+          {
+            "name": "types",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Types of events or families, with commas. Absent: all the token may have.",
+              "title": "Types"
+            },
+            "description": "Types of events or families, with commas. Absent: all the token may have."
+          },
+          {
+            "name": "last-event-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The id of the last event received, to have those that came since.",
+              "title": "Last-Event-Id"
+            },
+            "description": "The id of the last event received, to have those that came since."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The events, as they happen.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -124,6 +196,72 @@
         ],
         "title": "Check"
       },
+      "Event": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "timestamp": {
+            "type": "string",
+            "title": "Timestamp"
+          },
+          "bridge": {
+            "$ref": "#/components/schemas/Origin"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Happened"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "timestamp",
+          "bridge",
+          "data"
+        ],
+        "title": "Event",
+        "description": "What the `data` of an event holds: the same as a webhook is sent."
+      },
+      "Happened": {
+        "properties": {
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "description": "How many there were: events of a type are gathered for ten seconds."
+          },
+          "items": {
+            "items": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "The first 50 at most; `docs/webhooks.md` says the fields."
+          }
+        },
+        "type": "object",
+        "required": [
+          "count",
+          "items"
+        ],
+        "title": "Happened"
+      },
       "Library": {
         "properties": {
           "titles": {
@@ -155,6 +293,29 @@
           "pending"
         ],
         "title": "Library"
+      },
+      "Origin": {
+        "properties": {
+          "uid": {
+            "type": "string",
+            "title": "Uid"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "uid",
+          "name",
+          "version"
+        ],
+        "title": "Origin"
       },
       "Problem": {
         "properties": {

@@ -18,7 +18,7 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exception_handlers import http_exception_handler
-from fastapi.responses import JSONResponse, PlainTextResponse, Response
+from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse, Response
 from lantern.models import App
 from lantern.server import LanternApp, ServerRequest, ServerResponse
 from lantern.server.fastapi import include
@@ -40,15 +40,19 @@ from lantern_bridge.admin.auth import AdminStore
 from lantern_bridge.admin.i18n import LANGUAGES, translator
 from lantern_bridge.announce import Announcer
 from lantern_bridge.api import routes as api
-from lantern_bridge.api.tokens import FILE, TokenStore
+from lantern_bridge.api.tokens import FILE as TOKENS_FILE
+from lantern_bridge.api.tokens import TokenStore
+from lantern_bridge.app_backups import FOLDER as BACKUPS_FOLDER
 from lantern_bridge.app_backups import BridgeAppBackups, limits_of, open_app_backups
 from lantern_bridge.compress import Compressor
 from lantern_bridge.config import Config
 from lantern_bridge.delivery import Delivery
 from lantern_bridge.downloads import Downloads
 from lantern_bridge.fleet import counter
+from lantern_bridge.game_requests import FILE as REQUESTS_FILE
 from lantern_bridge.hook_events import Item
 from lantern_bridge.logs import LogRing, install
+from lantern_bridge.messages import FILE as MESSAGES_FILE
 from lantern_bridge.messages import open_messages
 from lantern_bridge.metrics import render
 from lantern_bridge.outbox import Postman
@@ -188,11 +192,20 @@ def _build(
         open_messages(state_dir),
         backups,
         telemetry=telemetry,
-        tokens=TokenStore(state_dir / FILE),
+        tokens=TokenStore(state_dir / TOKENS_FILE),
         requests=runtime.requests,
     )
     kept = config.messages
     messages = accounts.messages if kept.enabled else None
+    runtime.unusable = {
+        key: file
+        for key, on, store, file in (
+            ("messages", kept.enabled, accounts.messages, MESSAGES_FILE),
+            ("requests", config.requests.enabled, runtime.requests, REQUESTS_FILE),
+            ("app-backups", config.app_backups.enabled, backups, BACKUPS_FOLDER),
+        )
+        if on and store is None
+    }
     app = FastAPI(title="lantern-bridge", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.runtime = runtime
     app.state.accounts = accounts
@@ -314,7 +327,7 @@ def _build(
     mount(app, pages)
     pages.space = own_pages.Space(pages, people, accounts)
     own_pages.mount(app, pages.space)
-    app.state.api = api.mount(app, config, runtime, pages, accounts)
+    app.state.api = api.mount(app, config, runtime, pages, accounts, webhooks=webhooks)
 
     async def refused(request: Request, error: Exception) -> Response:
         """A page that cannot be shown says so as a page; the protocol's own routes keep their plain answers."""
@@ -348,6 +361,13 @@ def _build(
     async def pair(request: Request) -> Response:
         """Where a device's QR code leads (`verify` and `verify_complete`, spec § 5.2)."""
         return pages.pair(request)
+
+    @app.get("/status", include_in_schema=False)
+    async def status_page() -> Response:
+        """The address to give to people; the page is among the accounts' own, which sign in who has to."""
+        if config.status_page == "admins" or not config.account_pages.enabled:
+            raise HTTPException(404)
+        return RedirectResponse("/account/status", status_code=303, headers={"Cache-Control": "no-store"})
 
     @app.get("/metrics", include_in_schema=False)
     async def metrics_page(request: Request) -> Response:

@@ -139,7 +139,8 @@ class Webhooks:
         self.store = Store(state_dir / FILE)
         self.port = port  # the one the bridge itself listens on
         self.timeout, self.steps = timeout, tuple(steps)
-        self.keep_all = False  # True: every event is written down, chosen by a destination or not
+        self.keep_all = False  # True: every event is written down, chosen by a destination or not (`keep`)
+        self.heard: list[Callable[[], None]] = []  # told, from the thread, that events were written down
         self._resolve, self._tls = resolve, tls
         self._gathered = Gatherer() if gather is None else Gatherer(gather)
         self._runtime: Runtime | None = None
@@ -178,6 +179,14 @@ class Webhooks:
         runtime.webhooks = self
         runtime.history.listeners.append(self._on_line)
         runtime.tidy.append(lambda: self._check_health(runtime))
+
+    def keep(self, everything: bool) -> None:
+        """Whether every event is written down: while the API is on, for those who follow them in a stream."""
+        self.keep_all = everything
+        try:
+            self.store.run(everything)
+        except (sqlite3.Error, HookError) as error:  # the streams answer that they are not available
+            log.error("the events cannot be followed: %s", type(error).__name__)
 
     def _on_line(self, line: Event) -> None:
         found = of_line(line)
@@ -343,6 +352,9 @@ class Webhooks:
             except (sqlite3.Error, HookError) as error:
                 log.error("an event could not be written down: %s", type(error).__name__)
                 self._gathered.give_back(group)
+                continue
+            for told in list(self.heard):
+                told()
 
     def _turn(self, client: httpx.AsyncClient) -> float:
         """Writes down what is gathered, starts the calls that are due, and says how long to wait."""

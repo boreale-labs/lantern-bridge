@@ -377,6 +377,12 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   uitnodigingscode.
 - **Provider.** Registreer met OpenID Connect ook
   `<public_url>/account/login/oidc/callback` als omleidingsadres.
+- **Statuspagina.** `/status` zegt mensen of de bridge werkt: elke dienst, sinds
+  wanneer, en de recente storingen, zonder adres, bestand, versie of naam. Wie
+  bij een account is ingelogd, ziet haar; *Instellingen › Toegang*
+  (`status_page`: `accounts`, `everyone` of `admins`) opent haar voor iedereen
+  of houdt haar voor de operators, die haar met de details onder *Status en
+  logs* hebben.
 - **Activiteit.** `[account_pages]` bevat `activity_days` (standaard 30, van 0
   tot 90; 0 bewaart niets) en `enabled` (`false` sluit de pagina's). Van elke
   download bevat de lijst ook de versies en wanneer elke versie voor het laatst
