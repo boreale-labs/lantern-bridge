@@ -360,6 +360,8 @@ _SAID = {
     "own pages: first-access link": "link given to open their own pages",
     "its address takes no mail": "its address takes no mail",
     "a message was called spam": "a message was called spam",
+    "invitation made": "invitation made",
+    "invitation revoked": "invitation revoked",
     "the folder cannot be read": "the folder cannot be read",
     "stopped": "stopped",
     "its day came": "its day came",

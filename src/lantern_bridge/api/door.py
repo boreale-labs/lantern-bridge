@@ -13,11 +13,12 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Awaitable, Callable, Collection
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
+from lantern import ratings
 from lantern.server.accounts import User
 from lantern.server.http import ProblemError
 from lantern.server.pairing import Limiter, slow_down
@@ -168,4 +169,12 @@ class Door:
         if not self.member_rights:
             raise ProblemError(403, "forbidden", "This server takes no token of its members.")
         most = for_member(user.scopes, self.member_rights)
-        return Caller(token, user, tuple(r for r in token.rights if r in most))
+        return Caller(token, self._capped(user), tuple(r for r in token.rights if r in most))
+
+    def _capped(self, user: User) -> User:
+        """This member under the strictest age limit there is on them: the account's, or one put on any of their
+        consoles. A token does not say which console it stands for, so it never shows what one of them hides."""
+        cap = user.rating_cap
+        for device in self.accounts.devices(user.name):
+            cap = ratings.stricter(cap, device.rating_cap)
+        return replace(user, rating_cap=cap)

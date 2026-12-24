@@ -21,6 +21,7 @@ RIGHTS = (
     "files.delete",
     "people.read",
     "people.write",
+    "people.delete",
     "requests.read",
     "requests.write",
     "messages.read",
@@ -44,10 +45,25 @@ MEMBER_RIGHTS = {"library.read": "library", "requests.read": "requests", "reques
 #: token opens: the pages say of any other that nothing uses it yet. A lot that adds a route adds its right here; a
 #: test compares them with the routes and the events.
 ROUTED = frozenset(
-    {"status.read", "status.run", "journal.read", "statistics.read", "library.read", "library.write", "files.delete"}
+    {
+        "status.read",
+        "status.run",
+        "journal.read",
+        "statistics.read",
+        "library.read",
+        "library.write",
+        "files.delete",
+        "people.read",
+        "people.write",
+        "people.delete",
+        "requests.read",
+        "requests.write",
+        "messages.read",
+        "messages.send",
+    }
 )
-OF_EVENTS = frozenset({"requests.read", "people.read", "messages.read", "settings.read"})
-MEMBER_ROUTED = frozenset({"library.read"})
+OF_EVENTS = frozenset({"settings.read"})
+MEMBER_ROUTED = frozenset(MEMBER_RIGHTS)
 
 
 def ordered(rights: Collection[str]) -> tuple[str, ...]:

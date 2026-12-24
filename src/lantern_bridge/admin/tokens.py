@@ -45,8 +45,13 @@ WORDS: dict[str, Right] = {
     "people.read": Right("See the accounts and the consoles", "Their names and rights, the pairings, the invitations."),
     "people.write": Right(
         "Manage the accounts and the consoles",
-        "Create, freeze or delete an account, let a console in or remove it.",
-        "It can delete accounts and let consoles in.",
+        "Create or freeze an account, change its rights, let a console in or remove it.",
+        "It can let consoles in, and shut people out.",
+    ),
+    "people.delete": Right(
+        "Delete accounts",
+        "An account goes with its saves, its messages and its consoles.",
+        "It can delete accounts and all their saves, for good.",
     ),
     "requests.read": Right("See the game requests", "Which games are asked for, by whom, and your answers."),
     "requests.write": Right("Answer the game requests", "Say that a game was added, or decline it."),
@@ -67,7 +72,15 @@ GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Library", ("library.read", "library.write", "files.delete")),
     (
         "People",
-        ("people.read", "people.write", "requests.read", "requests.write", "messages.read", "messages.send"),
+        (
+            "people.read",
+            "people.write",
+            "people.delete",
+            "requests.read",
+            "requests.write",
+            "messages.read",
+            "messages.send",
+        ),
     ),
     ("Settings", ("settings.read", "settings.write")),
 )
