@@ -140,6 +140,10 @@ class SourceLine(BaseModel):
     read: str | None = Field(default=None, description="When it was last read whole.")
     seconds: float | None = Field(default=None, description="How long the last read of a shop took.")
     free: int | None = Field(default=None, description="Bytes free where a folder is.")
+    slow: bool = Field(
+        default=False,
+        description="A folder said to be slow: its games are kept on the bridge's own disk, like a shop's.",
+    )
     hashed: int
     pending: int
     ignored: int = Field(description="Files left out; 500 at most are kept for each source.")

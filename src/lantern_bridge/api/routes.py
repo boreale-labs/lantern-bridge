@@ -351,7 +351,7 @@ async def _known(_: Request, error: Exception) -> Response:
 
 def build(runtime: Runtime, door: Door, live: Live, admin: Admin, accounts: BridgeAccounts) -> FastAPI:
     """The API without its gate."""
-    from lantern_bridge.api import people, reading, settings, writing  # they are written with what is above
+    from lantern_bridge.api import kept, people, reading, settings, writing  # they are written with what is above
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
     app.router.route_class = _Route
@@ -361,6 +361,7 @@ def build(runtime: Runtime, door: Door, live: Live, admin: Admin, accounts: Brid
     _add_routes(routes, runtime, live)
     reader = reading.add_routes(routes, runtime, lambda: Pages(door.tokens.cursor_key))
     writing.add_routes(routes, reader, admin)
+    kept.add_routes(routes, reader)
     people.add_routes(routes, reader, admin, accounts)
     settings.add_routes(routes, runtime, admin)
     app.state.live = live

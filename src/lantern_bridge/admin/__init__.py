@@ -69,6 +69,7 @@ from lantern_bridge import (
     fleet,
     folders,
     health,
+    keeping,
     notice_pages,
     outbox,
     passkeys,
@@ -328,6 +329,9 @@ _DONE = {
     "message_rights": "Right given. The devices already paired have to pair again to get it.",
     "associated": "Associated: the file joins the library once it is hashed.",
     "dissociated": "Removed: the file goes back to the ignored files at the next read of its source.",
+    "pinned": "Pinned: it stays here, and what is missing of it is read in the hours of the settings.",
+    "unpinned": "No longer pinned: it stays while consoles ask for it.",
+    "read_ahead": "What is missing is being read now.",
     "certificate_once": "Trusted until the bridge restarts: the shop is being read.",
     "certificate_pin": "This key is pinned: the shop is being read.",
     "certificate_refuse": "Refused: the bridge sends nothing to this shop.",
@@ -383,6 +387,7 @@ _FOLLOWED = (
     "/admin/activity",
     "/admin/activity/traffic",
     "/admin/activity/network",
+    "/admin/library/kept",
     "/admin/start",
     "/admin/api/state",
     "/admin/api/badges",
@@ -2387,9 +2392,78 @@ def mount(app: FastAPI, admin: Admin) -> None:
             hints=convert_hints(title, admin.lang(request)),
             compress_status=admin.runtime.compressor.status() if admin.runtime.compressor is not None else "no_tool",
             atlas=admin.runtime.atlas.get(title.title_id) if admin.runtime.atlas is not None else None,
+            far=admin.runtime.cache is not None
+            and admin.runtime.config.cache.enabled
+            and admin.runtime.keeper.holds(title.title_id),
+            pinned=title.title_id in admin.runtime.keeper.pins.all(),
             edition_of=admin.runtime.atlas.edition_of(title.title_id) if admin.runtime.atlas is not None else None,
             message=admin.tr(request)(_DONE[done]) if done else None,
         )
+
+    @router.get("/library/kept")
+    async def library_kept(request: Request) -> Response:
+        """The games of the far sources that are on the bridge's own disk, and why each is."""
+        session, _, refused = await authed(request)
+        if refused is not None:
+            return refused
+        t, cache, keeper = admin.tr(request), admin.runtime.cache, admin.runtime.keeper
+        rows = await run_in_threadpool(keeper.rows)
+        listed: Listing[keeping.Row] = arrange(
+            rows,
+            request.query_params,
+            "/admin/library/kept",
+            {
+                "name": Column(t("Game"), lambda r: r.name or None),
+                "wanted": Column(t("Why it is here"), lambda r: max(r.kept.worth, r.kept.asked), down=True),
+                "size": Column(t("On the disk"), lambda r: r.kept.held or None, down=True),
+                "used": Column(t("Last taken"), lambda r: r.kept.used, down=True),
+            },
+            default="-wanted",
+            text=lambda r: f"{r.name} {r.title_id} {r.version}",
+            kinds=(
+                ("pinned", t("Pinned"), lambda r: r.why == "pinned"),
+                ("ahead", t("Read ahead"), lambda r: r.why == "update"),
+                ("coming", t("Not here yet"), lambda r: r.state not in ("whole", "local")),
+            ),
+        )
+        plan = admin.runtime.config.cache
+        done = _DONE.get(request.query_params.get("m", ""))
+        return admin.page(
+            request,
+            "_kept.html" if request.query_params.get("fragment") else "kept.html",
+            session,
+            active="kept",
+            list=listed,
+            kept=cache.standing() if cache is not None else None,
+            far=admin.runtime.far,
+            hours=(f"{plan.ahead_from:02}:00", f"{plan.ahead_to:02}:00"),
+            message=t(done) if done else None,
+        )
+
+    @router.post("/library/kept/now")
+    async def library_kept_now(request: Request) -> Response:
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        await run_in_threadpool(partial(actions.fill, admin.runtime, actor=session.name))
+        return redirect("/library/kept?m=read_ahead", request)
+
+    @router.post("/library/{title_id}/keep")
+    async def title_keep(title_id: str, request: Request) -> Response:
+        """Pins a game, or lets go of it."""
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        on, ident = fields.get("keep") == "1", title_id.upper()
+        try:
+            await run_in_threadpool(partial(actions.pin, admin.runtime, ident, on, actor=session.name))
+        except actions.Refused as error:
+            status = {"failed": 500, "full": 409}.get(error.code, 404)
+            return Response(admin.tr(request)(error.text), status, headers=_HEADERS)
+        done = "pinned" if on else "unpinned"
+        if fields.get("back") == "kept":
+            return back_to_list(fields, "/admin/library/kept", done)
+        return RedirectResponse(f"/admin/library/{ident}?m={done}", status_code=303, headers=_HEADERS)
 
     @router.get("/library/{title_id}")
     async def title_page(title_id: str, request: Request) -> Response:
@@ -3449,7 +3523,6 @@ def mount(app: FastAPI, admin: Admin) -> None:
             extra = {
                 "erases": settings,
                 "kept": cache.standing() if cache is not None else None,
-                "shops": bool(admin.runtime.shops),
             }
         elif key == "atlas":
             extra = {"atlas_info": admin.runtime.atlas, "images_info": admin.runtime.atlas_images}
@@ -3650,6 +3723,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "kind": kind_of(x),
                 "location": x.location,
                 "writable": getattr(x, "writable", None),
+                "slow": getattr(x, "slow", None),
                 "user": getattr(x, "user", None),
                 "password_env": getattr(x, "password_env", None),
                 "password_set": bool(getattr(x, "password_env", None)) and getattr(x, "password_env", "") in os.environ,
@@ -4087,7 +4161,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if cls is None:
             raise ConfigError("this kind of source is not supported")
         if kind == "folder":
-            return FolderSource(id=sid, path=Path(where), writable=f.get("writable") == "on")
+            return FolderSource(
+                id=sid, path=Path(where), writable=f.get("writable") == "on", slow=f.get("slow") == "on"
+            )
         if cls is RommSource:
             token = f.get("token_env", "").strip() or None
             if token is not None and not ENV_NAME.match(token):
@@ -4306,6 +4382,20 @@ def mount(app: FastAPI, admin: Admin) -> None:
             if at is None or not isinstance(folder, FolderSource):
                 return "No such source."
             config.sources[at] = dataclasses.replace(folder, writable=f.get("allow") == "1")
+            return None
+
+        return await change(request, edit, "saved")
+
+    @router.post("/config/sources/{sid}/slow")
+    async def config_slow(sid: str, request: Request) -> Response:
+        """Says that a folder is far, so that its games are kept here, or that it is not."""
+
+        def edit(config: Config, f: dict[str, str]) -> str | None:
+            at = find(config, sid)
+            folder = config.sources[at] if at is not None else None
+            if at is None or not isinstance(folder, FolderSource):
+                return "No such source."
+            config.sources[at] = dataclasses.replace(folder, slow=f.get("slow") == "1")
             return None
 
         return await change(request, edit, "saved")

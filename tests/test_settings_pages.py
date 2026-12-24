@@ -155,21 +155,20 @@ def test_the_kept_games_take_the_room_and_the_folder_they_are_given(tmp_path: Pa
     client = _admin(_client(tmp_path, sources=True))
     cache = client.app.state.cache  # type: ignore[attr-defined]
     page = client.get("/admin/config/cache").text
-    assert "0 whole games" in page and "None of your sources is a shop" in page
-    assert "Since the bridge started" not in page  # nothing was sent yet
+    assert 'href="/admin/library/kept"' in page and 'name="cache_ahead_from"' in page
+    hours = _post(client, "cache", cache="on", cache_ahead="on", cache_ahead_from="25", cache_ahead_to="7")
+    assert hours.status_code == 400
     (tmp_path / "file").write_text("x")
     refused = _post(client, "cache", cache="on", cache_gib="3", cache_directory=str(tmp_path / "file" / "in"))
     assert refused.status_code == 400 and "The bridge cannot write in this folder" in refused.text
     disk = tmp_path / "disk"
-    assert _post(client, "cache", cache="on", cache_gib="3", cache_directory=str(disk)).status_code == 303
+    form = {"cache_ahead_from": "22", "cache_ahead_to": "5", "cache_directory": str(disk)}
+    assert _post(client, "cache", cache="on", cache_gib="3", **form).status_code == 303
+    assert (cache.plan.ahead, cache.plan.ahead_from, cache.plan.ahead_to) == (False, 22, 5)
     assert cache.plan.gib == 3 and cache.folder == disk / "lantern-bridge-cache"
     assert "data-moves=" in client.get("/admin/config/cache").text  # another folder: what is kept goes
-    cache.trouble = "unwritable"
-    assert f"cannot write in {disk}" in client.get("/admin/config/cache").text
-    cache.trouble = "full"
-    assert "The disk is nearly full" in client.get("/admin/config/cache").text
     assert _post(client, "cache").status_code == 303 and not cache.plan.enabled
-    assert "whole games" not in client.get("/admin/config/cache").text
+    assert "Nothing is kept: each game is read at its shop, every time." in client.get("/admin/library/kept").text
 
 
 def test_nobody_closes_the_pages_to_themselves(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

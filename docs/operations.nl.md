@@ -254,6 +254,17 @@ bestanden van uw mappen worden nooit gekopieerd.
   consoles om vroegen gaan eerst weg, nooit een game die wordt gedownload. Een
   game waar minder vraag naar is dan naar alle bewaarde, wordt doorgegeven
   zonder te worden bewaard.
+- **Altijd hier.** Zet een game vast op zijn pagina in *Bibliotheek*: de game,
+  de nieuwste update en de DLC worden gelezen voordat iemand erom vraagt en
+  maken nooit plaats voor andere. *Bibliotheek › Bewaarde games* laat zien wat
+  hier is, en waarom.
+- **Nieuwe updates.** Een update voor een game die drie of meer consoles hebben,
+  wordt hier 's nachts tussen 1 en 7 uur gelezen, zodat niemand op de shop
+  wacht. Geef andere uren op met `ahead_from` en `ahead_to` (twee keer
+  hetzelfde: op elk moment), of `ahead = false`.
+- **Een trage map.** Een map op een NAS achter een traag netwerk kan als een
+  shop worden behandeld: *Deze map is traag* bij *Bronnen*, of `slow = true` in
+  zijn `[[sources]]`.
 - **Waar.** In `cache/`, in de statusmap. Downloaden veel consoles bij u, geef
   dan een map op een snelle schijf (koppel die in een container eerst aan) en
   geen netwerkshare.
@@ -264,6 +275,9 @@ bestanden van uw mappen worden nooit gekopieerd.
 [cache]
 enabled = true
 gib = 0                      # 0: een vijfde van wat vrij is
+ahead = true                 # de nieuwe updates, voordat iemand erom vraagt
+ahead_from = 1               # tussen deze uren
+ahead_to = 7
 directory = "/data/games"    # optioneel
 ```
 

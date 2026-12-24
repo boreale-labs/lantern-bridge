@@ -17,7 +17,7 @@ Gb/s, shared by all of them (none by default).
 `--cold` takes the big game from a remote shop instead of a folder: every console asks for it at once, and the script
 prints how many times the shop had to send each byte (1 is the best there is, and what was still on its way at the end
 adds a little). A tier written `150/150 cold` is measured that way alone. `--shop-line` is the shop's connection,
-in Gb/s.
+in Gb/s. `--unkept` turns the kept games off: what the shop sends then is what the bridge shares between consoles.
 
 `--disk` slows the disk of the folders down, in MB/s for all the reads together, as a hard disk or a network share does.
 
@@ -62,7 +62,7 @@ from lantern.uid import new_uid
 
 from lantern_bridge.admin.presets import PRESETS
 from lantern_bridge.app import make_app
-from lantern_bridge.config import Config, FolderSource, Source, TinfoilSource
+from lantern_bridge.config import CachePlan, Config, FolderSource, Source, TinfoilSource
 from lantern_bridge.network import MINUTE, STAGES, Network, Span, judge
 
 HERE = Path(__file__).resolve().parent
@@ -89,6 +89,7 @@ PAGES = (
     "/activity/network",
     "/messages/consoles",
     "/library",
+    "/library/kept",
 )
 
 
@@ -147,7 +148,7 @@ def share(
     )
 
 
-def prepare(work: Path, consoles: int, *, telemetry: bool, shop: str | None) -> None:
+def prepare(work: Path, consoles: int, *, telemetry: bool, shop: str | None, kept: bool = True) -> None:
     """A bridge's folder, as if it had been running: the games hashed, an operator, the consoles paired. What the
     client needs goes to `fleet.json`. `shop`: the address of the remote shop that has the big game instead."""
     ids = make_games(work / "games")
@@ -164,6 +165,7 @@ def prepare(work: Path, consoles: int, *, telemetry: bool, shop: str | None) -> 
         update_check=False,
         sources=sources,
         remote_rate=0,
+        cache=CachePlan(enabled=kept),
     )
     (work / "config.toml").write_text(config.to_toml(), encoding="utf-8")
     app = make_app(config, work, run=False)
@@ -279,11 +281,11 @@ class Bridge:
 
 @contextmanager
 def bridge(
-    consoles: int, *, telemetry: bool = False, shop: str | None = None, disk: float = 0
+    consoles: int, *, telemetry: bool = False, shop: str | None = None, disk: float = 0, kept: bool = True
 ) -> Iterator[tuple[Bridge, Path]]:
     work = Path(tempfile.mkdtemp(prefix="lantern-fleet-"))
     try:
-        prepare(work, consoles, telemetry=telemetry, shop=shop)
+        prepare(work, consoles, telemetry=telemetry, shop=shop, kept=kept)
         running = Bridge(work, disk)
         try:
             yield running, work
@@ -310,6 +312,7 @@ class Load:
     cold: bool
     shop_line: float
     disk: float  # MB/s of all the reads of the folders together, likewise
+    kept: bool = True  # the bridge keeps the games of the shop
 
 
 def sent_by(shop: str) -> int:
@@ -331,7 +334,7 @@ def tier_bridge(client: Path, consoles: int, load: Load) -> Iterator[tuple[Bridg
             [str(client), f"-shop={address}", f"-shop-file={Path(folder) / BIG_NAME}", f"-speed={load.shop_line}"]
         )
         try:
-            with bridge(consoles, shop=f"http://{address}") as (running, work):
+            with bridge(consoles, shop=f"http://{address}", kept=load.kept) as (running, work):
                 yield running, work, f"http://{address}"
         finally:
             shop.kill()
@@ -470,6 +473,7 @@ def main() -> int:
     parser.add_argument("--console", default="switch2-wired", help=f"{', '.join(CONSOLES)}, or MB/s")
     parser.add_argument("--line", type=float, default=0, metavar="GBITS", help="the server's line, in Gb/s")
     parser.add_argument("--cold", action="store_true", help="the game comes from a remote shop")
+    parser.add_argument("--unkept", action="store_true", help="the bridge does not keep the games of that shop")
     parser.add_argument("--shop-line", type=float, default=0, metavar="GBITS", help="that shop's line, in Gb/s")
     parser.add_argument("--disk", type=float, default=0, metavar="MB/S", help="slow the disk of the folders down")
     parser.add_argument("--pages", type=int, metavar="CONSOLES", help="time the administration pages too")
@@ -480,7 +484,8 @@ def main() -> int:
     args = parser.parse_args()
     budget = json.loads(args.budget.read_text(encoding="utf-8")) if args.budget else None
     speed = CONSOLES[args.console] if args.console in CONSOLES else float(args.console)
-    load = Load(args.seconds, args.piece, speed, args.line * 125, args.cold, args.shop_line * 125, args.disk)
+    shop_line = args.shop_line * 125
+    load = Load(args.seconds, args.piece, speed, args.line * 125, args.cold, shop_line, args.disk, not args.unkept)
     tiers: dict[str, dict[str, Any]] = {}
     with tempfile.TemporaryDirectory(prefix="lantern-fleet-client-") as folder:
         client = build_client(Path(folder))

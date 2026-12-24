@@ -38,6 +38,8 @@ READS = {
     "/library/issues": "library.read",
     "/library/ignored": "library.read",
     "/sources": "status.read",
+    "/cache": "status.read",
+    "/cache/files": "library.read",
     "/traffic": "status.read",
     "/tasks": "status.read",
     "/tasks/1": "status.read",

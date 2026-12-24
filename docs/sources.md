@@ -150,12 +150,15 @@ If you cannot make a token, RomM's own Tinfoil feed can be added as a `tinfoil` 
 
 ## The games of the shops, kept on the bridge
 
-A shop is far and slow, and the bridge is near the consoles: what a console takes from a shop (`tinfoil`, `ownfoil`, `aerofoil`, `romm`) is read there once, kept on the bridge's disk, and sent from there to everybody. The files of a `folder` source are here already and are never copied.
+A shop is far and slow, and the bridge is near the consoles: what a console takes from a shop (`tinfoil`, `ownfoil`, `aerofoil`, `romm`) is read there once, kept on the bridge's disk, and sent from there to everybody. The files of a `folder` source are here already and are never copied, unless the folder is [slow](#a-slow-folder).
 
 ```toml
 [cache]
 enabled = true               # false: every download is read at its shop again
 gib = 0                      # the most room, in GiB; 0: a fifth of what is free
+ahead = true                 # the new updates are read before the consoles ask for them
+ahead_from = 1               # what is read ahead is between these two hours, on the
+ahead_to = 7                 # clock of the machine; the same one twice: at any time
 directory = "/data/games"    # optional, a whole path; the bridge makes `lantern-bridge-cache` in it
 ```
 
@@ -164,9 +167,28 @@ directory = "/data/games"    # optional, a whole path; the bridge makes `lantern
 - **When the shop's file is not the same any more,** the download stops, and the file is hashed again: the library then lists the new one.
 - **When the shop goes away,** a game that is here whole is still served, and one that is here in part goes as far as it can. A shop that does not answer for a game that is not here gives a `502`, not a download that never moves.
 - **The room.** `gib`, or a fifth of what is free; whatever it says, a tenth of the disk stays free. Each console that takes a game counts for one, once a day, and that count loses half its weight every two weeks: the games with the lowest count go first, never one being downloaded. A game asked for less than all those that are kept, or larger than the room, is passed on without being kept. A game that left the library goes a day later.
+- **What cannot be kept is still read once** by those that take it together: a game larger than the room, a full disk, the cache turned off. They share the parts in memory (32 at most, for all the games); a console alone gets its bytes straight from the shop.
+- **What is here never waits.** Waiting for a shop, or for room to be made, happens apart from what sends the kept games and answers everything else, however many consoles wait.
+- **Read ahead: the pinned games.** A game pinned on its page in the library is read before anybody asks (the game, its newest update and its add-ons) and never makes room. The pins are in `pinned-games.json` (0600, `schema` 1), and in the backup. After a restart, nothing makes room before the bridge knows again what is pinned.
+- **Read ahead: the new updates.** An update is read when three consoles or more should ask for it: those that say they have the game in an older version (telemetry, for the people who agreed to be counted), or those that took the game itself lately. It is worth as many consoles, a number that halves every two weeks after the update came, and it takes the place only of games asked for less.
+- **At night, slowly, and after everybody.** What is read ahead is read between `ahead_from` and `ahead_to`, two parts at a time from a shop, at `remote_rate`, and only while no console waits for that shop. *Read them now* does not wait for the hours. A shop that fails is left alone for a quarter of an hour. What has arrived is kept through a restart, and the rest goes on.
 - **On the disk.** One file for each game, named by its SHA-256, in `cache/` of the state folder or in the folder you give; what is known of them is in `cache.sqlite3` (0600, `schema` 1), beside the settings. Any of it can be lost: it is read again. Turning the cache off, or choosing another folder, deletes the files. None of it is in the backup.
 
-Its state is on *Settings › Kept games* and *Home*, in `/healthz` (a `cache` warning when nothing can be kept) and in `/metrics` (`lantern_bridge_kept_*`). *Activity › Network* says how much of what is sent came from there, and what was [read again](network.md) for want of room.
+### A slow folder
+
+A folder on a NAS over a slow network (Wi-Fi, a VPN, another site) is as far as a shop. Say so, and its games go through the bridge's own disk like a shop's: read there once, served while the NAS is off, pinned, read ahead.
+
+```toml
+[[sources]]
+id = "nas"
+kind = "folder"
+path = "/mnt/nas/switch"
+slow = true
+```
+
+Or *This folder is slow* on the Sources page. The same file in a fast folder is still served from there, and one in a slow folder before a shop's. The state folder, or `directory`, has to be on a disk of the bridge's own machine for this to help. A folder has no list of the SHA-256 of its parts: they are passed on as they are, and the whole is checked once it is here. Turned back to fast, its files are served from it again, and what was kept of them goes a day later.
+
+The list of what is kept, with why each is and what is still to come, is on *Library › Kept games*, and in the [API](api.md) (`/cache`). The state of the whole is there and on *Home*, in `/healthz` (a `cache` warning when nothing can be kept) and in `/metrics` (`lantern_bridge_kept_*`). *Activity › Network* says how much of what is sent came from there, and what was [read again](network.md) for want of room.
 
 ## Slow or unstable shops
 

@@ -106,9 +106,10 @@ NEWS = (
     ),
     New(
         "kept_games",
-        "New: a game the consoles take from a shop is now kept here, so it is read only once there. The kept games "
-        "take a fifth of what is free on the disk at most. You can change that or turn it off in the settings.",
-        "/admin/config/cache",
+        "New: a game the consoles take from a shop is now kept here, so it is read only once there; new updates are "
+        "read at night, before anybody asks. All this takes a fifth of what is free on the disk at most. You can "
+        "change that or turn it off in the settings.",
+        "/admin/library/kept",
         "Kept games",
         lambda config: config.cache.enabled and any(isinstance(source, ShopSource) for source in config.sources),
     ),

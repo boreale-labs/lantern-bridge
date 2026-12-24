@@ -56,6 +56,12 @@
   <div class="tile"><span class="n small">{{ title.size | size }}</span><span class="what">{{ title.sources | join(", ") }}</span></div>
 </section>
 
+{% if far %}<section class="card pinning">
+  <h2>{{ _("Kept here") }}</h2>
+  <p class="muted">{% if pinned %}{{ _("Pinned: this game, its newest update and its DLC stay on the disk of the bridge, and a new update is read before anybody asks.") }}{% else %}{{ _("This game comes from far. It is kept here while consoles ask for it. Pinned, it stays whatever happens, with its newest update and its DLC.") }}{% endif %} <a href="/admin/library/kept">{{ _("Kept games") }}</a></p>
+  {% if can("/admin/library/" ~ title.title_id ~ "/keep", "POST") %}<form method="post" action="/admin/library/{{ title.title_id }}/keep"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="keep" value="{{ '0' if pinned else '1' }}"><button class="ghost">{{ _("Unpin") if pinned else _("Pin") }}</button></form>{% endif %}
+</section>{% endif %}
+
 <form method="post" action="/admin/library/{{ title.title_id }}/rehash" class="row actions"{% if title.pending %} data-watch-pending{% endif %}>
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   <button class="ghost" data-confirm="{{ _('The title leaves the library until its files are hashed.') }}">{{ _("Hash all again") }}</button>
