@@ -2,7 +2,7 @@
 
 Back to the [README](../README.md). A hardened install, backups and updates are in [the operating guide](operations.md).
 
-Mount the folders read-only: the hashes are then computed in place, which is the recommended way. The configuration and the state (index, pairings) live in `/config`.
+Mount the folders read-only: the hashes are then computed in place, which is the recommended way. The configuration and the state (index, pairings) live in `/config`, and so do the games kept from your shops, in `/config/cache`: to keep them on another disk, mount it (`-v /fast/disk:/data`) and give its folder in *Settings › Kept games*.
 
 ```sh
 mkdir -p config && sudo chown 10001:10001 config && chmod 0700 config

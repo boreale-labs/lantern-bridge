@@ -114,6 +114,11 @@ def _checks(runtime: Runtime) -> list[Item]:
         elif kind == "index":
             text = "The index of hashes is broken" if check.status == health.FAIL else "The index of hashes was rebuilt"
             items.append(Item(level, text, detail=detail, href="/admin/logs", link="Logs"))
+        elif kind == "cache":
+            text = "The games of the shops are not kept: their folder cannot be written"
+            if check.code == "newer":
+                text = "The games of the shops are not kept: a newer version of the bridge left them here"
+            items.append(Item(level, text, href="/admin/config/cache", link="Settings"))
         elif kind == "backup":
             items.append(_backup(runtime, level, detail))
         elif kind == "atlas":
@@ -132,6 +137,9 @@ def _checks(runtime: Runtime) -> list[Item]:
         elif kind == "alerts":
             text = "The last alert did not leave"
             items.append(Item(level, text, detail=detail, href="/admin/config/notifications", link="Settings"))
+        elif kind == "mail":
+            text = "The e-mails do not leave"
+            items.append(Item(level, text, detail=detail, href="/admin/config/mail", link="Settings"))
         elif kind.startswith("store-"):
             text = "A file of the bridge cannot be used: what it holds is off"
             items.append(Item(level, text, detail=detail, href="/admin/logs", link="Logs"))

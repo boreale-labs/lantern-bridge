@@ -675,10 +675,11 @@
     if ([...form.querySelectorAll("fieldset[data-some]")].some((set) => set.offsetParent && !set.querySelector(":checked"))) return []; // it will be refused
     const span = (one, value) => (one.options && Number(value) === 0 ? Infinity : Number(value)); // of the choices, 0 has no end
     const texts = new Map(); // what is said -> of which (`data-name`)
-    for (const one of form.querySelectorAll("[data-loses], [data-opens]")) {
-      const { loses, opens, name } = one.dataset;
+    for (const one of form.querySelectorAll("[data-loses], [data-opens], [data-moves]")) {
+      const { loses, opens, moves, name } = one.dataset;
       let text = "";
       if (one.type === "checkbox") text = one.defaultChecked === one.checked ? "" : one.checked ? opens : loses;
+      else if (moves) text = one.value.trim() === one.defaultValue ? "" : moves;
       else if (one.type === "text") text = one.defaultValue && !one.value.trim() ? loses : "";
       else {
         const was = one.options ? [...one.options].find((o) => o.defaultSelected) : { value: one.defaultValue };

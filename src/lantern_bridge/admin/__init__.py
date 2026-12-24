@@ -39,7 +39,7 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from jinja2 import Environment, PackageLoader, select_autoescape
 from lantern import ratings
 from lantern import signatures as sig
@@ -70,6 +70,7 @@ from lantern_bridge import (
     health,
     notice_pages,
     outbox,
+    passkeys,
     people,
     play_time,
     qr,
@@ -129,6 +130,7 @@ from lantern_bridge.config import (
     check,
     kind_of,
     load,
+    parse_mailbox,
     parse_telemetry,
     parse_text,
     save,
@@ -141,9 +143,15 @@ from lantern_bridge.history import MAX_EVENTS, Event
 from lantern_bridge.identify import build as build_identity
 from lantern_bridge.identify import console_of
 from lantern_bridge.logs import LEVELS, LogRing
+from lantern_bridge.mail import FAILS as MAIL_FAILS
+from lantern_bridge.mail import domain as mail_domain
+from lantern_bridge.mail import texts as mail_texts
+from lantern_bridge.mail import ways as mail_ways
 from lantern_bridge.message_templates import PLACE
 from lantern_bridge.messages import BridgeMessages, Conversation, Desk, refusal
 from lantern_bridge.outbox import Item, OutboxError
+from lantern_bridge.passkey_pages import card as passkey_card
+from lantern_bridge.passkey_pages import mount as mount_passkeys
 from lantern_bridge.rows import known_facts
 from lantern_bridge.runtime import Ignored, Runtime
 from lantern_bridge.second import STEP_SECONDS, Step
@@ -219,6 +227,7 @@ _STATIC = {
     "console.css": "text/css",
     "editor.css": "text/css",
     "editor.js": "text/javascript",
+    "passkeys.js": "text/javascript",
     "push.js": "text/javascript",
     "theme.js": "text/javascript",
     "bridge.svg": "image/svg+xml",
@@ -241,6 +250,10 @@ _AHEAD = {"start": "/start", "password": "/me"}
 _DONE = {
     "second_off": "Two-factor sign-in is off.",
     "second_reset": "Two-factor sign-in is reset: they sign in with their password alone, and are told so.",
+    "passkeys_reset": "Done: they sign in with their password alone, and are told so.",
+    "passkey_added": "Passkey added. Next time, sign in with it.",
+    "passkey_renamed": "Passkey renamed.",
+    "passkey_removed": "Passkey removed: it opens nothing any more.",
     "saved": "Saved.",
     "added": "Source added.",
     "removed": "Source removed.",
@@ -259,6 +272,9 @@ _DONE = {
     "account_added": "Account added.",
     "account_changed": "Account changed.",
     "account_deleted": "Account deleted.",
+    "mailed": "The message is on its way.",
+    "mail_tested": "The service took the test message: look at where it arrives.",
+    "mail_forgotten": "The e-mails are off, and the key is forgotten.",
     "invitation_revoked": "Invitation revoked: its code no longer works.",
     "device_changed": "Device changed.",
     "devices_changed": "The selected consoles were changed.",
@@ -495,6 +511,7 @@ class Admin:
                 log.warning("single sign-on: the variable the settings name for the client's key is not set")
             self.oidc = signin.OidcSignIn(oidc, client_key)
         self.attempts = Limiter(5, 300.0)  # wrong passwords, per address
+        self.mails = Limiter(10, 3600.0)  # messages an operator sends to one person, and test ones
         self.codes = Limiter(10, 600.0)  # pairing codes that name no device, per address (spec § 5.2)
         self.starts = Limiter(
             20, 300.0
@@ -821,6 +838,21 @@ class Admin:
         )
         return self.alone(html)
 
+    def passkey_endpoints(self, request: Request) -> Response:
+        """Where a password manager sends a person who adds or looks after their passkeys: the page that changes a
+        password shows them too."""
+        at = self.site(request)
+        if self.space is not None and self.space.offered(request):
+            root = "/account"
+        elif (self.sign_in is None or self.sign_in.local) and self.reachable(request) and self.welcome(request):
+            root = "/admin"
+        else:
+            raise HTTPException(404)
+        if at is None:
+            raise HTTPException(404)
+        page = f"{at.origin}{root}/login?to=password"
+        return JSONResponse({"enroll": page, "manage": page}, headers={"Cache-Control": "no-store"})
+
     def pair(self, request: Request) -> Response:
         """`/pair`, where a device's QR code leads: the code and the server's key, to compare with the device before
         any password is typed, and the ways on: the person's own account, which approves for itself, and the
@@ -1061,6 +1093,17 @@ class Admin:
             return ""
         return f"{'https' if self.secure(request) else 'http'}://{host}"
 
+    def site(self, request: Request) -> passkeys.Site | None:
+        """Where a passkey made or used on this page serves; None where no browser takes one. The names are those the
+        request came by; the address the single sign-on comes back to is the server's too, whatever a proxy calls it."""
+        trusted = netguard.within(self.peer(request), self.proxies)
+        names = [request.headers.get("x-forwarded-host", "").split(",")[0] if trusted else ""]
+        names.append(request.headers.get("host", ""))
+        known = [(self.secure(request), name) for name in names if name]
+        if self.oidc is not None:
+            known.append((True, urlsplit(self.oidc.oidc.public_url).netloc))
+        return passkeys.site(known, request.headers.get("origin"))
+
     def own_form(self, request: Request) -> bool:
         """Whether a form without a session (sign-in, preferences) comes from one of our own pages."""
         trusted = netguard.within(self.peer(request), self.proxies)
@@ -1284,6 +1327,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             typed=name[:64],
             pairing=bool(pair_code(request.cookies.get(_PAIR_COOKIE))),
             local=config is None or config.local,
+            passkey=side.passkey_sign_in(request),
+            ahead=to if (to := request.query_params.get("to", "")) in _AHEAD else "",
             oidc=admin.oidc is not None,
             oidc_label=config.oidc.label if config is not None and config.oidc is not None else "",
         )
@@ -1406,7 +1451,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             text = admin.tr(request)("Wrong name or password.")
             return login_page(request, 401, text, name=fields.get("name", ""))
         name = fields["name"].strip()
-        if admin.store.second(name).on:
+        if side.asks_more(name):
             step = side.ask_code(request, name, name, "local", ahead=after_sign_in(request))
             response = redirect("/login/code", request)
             side.cookie(response, request, STEP_COOKIE, step)
@@ -1473,7 +1518,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
             if not secrets.compare_digest(fields.get("csrf", "").encode(), session.csrf.encode()):
                 return None, {}, admin.refusal(request, 403, OLD_FORM)
         path = request.url.path
-        if side.must(side.person(session)) and not path.startswith(("/admin/me/two-factor", "/admin/logout")):
+        if side.must(side.person(session)) and not path.startswith(
+            ("/admin/me/two-factor", "/admin/me/passkeys", "/admin/logout")
+        ):
             return None, {}, redirect("/me/two-factor", request)  # nothing else opens before
         if request.method == "POST" and confirmed(path):
             fields, held = await side.checked(request, session, fields)
@@ -1489,6 +1536,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         kind="operator",
         root="/admin",
         base="/admin/me/two-factor",
+        keys="/admin/me/passkeys",
         home="/admin/me",
         session_cookie=_COOKIE,
         store=admin.store,
@@ -1514,8 +1562,15 @@ def mount(app: FastAPI, admin: Admin) -> None:
         event=admin.runtime.history.event,
         changed=way_in_changed,
         again=lambda: "/admin/login/oidc" if admin.oidc is not None else None,
+        site=admin.site,
+        local=lambda: admin.sign_in is None or admin.sign_in.local,
+        address=admin.client,
+        ahead=after_sign_in,
+        sign_in_page=login_page,
+        home_page=lambda request, session, status, error: me_page(request, session, status, error),  # noqa: PLW0108 (defined below)
     )
     mount_second(router, side)
+    mount_passkeys(router, side)
 
     @router.get("/sessions")
     async def sessions_page(request: Request) -> Response:
@@ -1581,6 +1636,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             operators=admin.store.operators(),
             open_sessions=open_sessions,
             seconds={o.name: admin.store.second(o.name).on for o in admin.store.operators()},
+            passkeys={o.name: len(admin.store.passkeys(o.name)) for o in admin.store.operators()},
             role_names=ROLES,
             typed=typed or {},
             error=error,
@@ -1638,7 +1694,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     @router.post("/operators/two-factor")
     async def operators_second(request: Request) -> Response:
-        """Takes the second factor of an operator who lost their device away: their sessions end, and they are told."""
+        """Takes the second factor and the passkeys of an operator who lost their device away: their sessions end,
+        and they are told."""
         session, fields, refused = await authed(request)
         if refused is not None or session is None:
             return refused or redirect("/login", request)
@@ -1646,13 +1703,15 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if name == session.name and session.source == "local":
             text = "Turn your own two-factor sign-in off from My account."
             return operators_page(request, session, 400, error=admin.tr(request)(text), typed={**fields, "of": name})
-        if not admin.store.turn_off(name, by=session.name):
-            text = "This person has no two-factor sign-in."
+        had, keys = admin.store.reset(name, session.name)
+        if not had and not keys:
+            text = "This person has no two-factor sign-in and no passkey."
             return operators_page(request, session, 400, error=admin.tr(request)(text), typed={**fields, "of": name})
-        log.info("the two-factor sign-in of operator %s was reset by the owner", _log_safe(name))
-        admin.runtime.history.event("second_reset", name, actor=session.name)
-        way_in_changed(name, "second_reset")
-        return redirect("/operators?m=second_reset", request)
+        log.info("the two-factor sign-in and the passkeys of operator %s were reset by the owner", _log_safe(name))
+        for kind in (*(("second_reset",) if had else ()), *(("passkey_removed",) if keys else ())):
+            admin.runtime.history.event(kind, name, actor=session.name)
+            way_in_changed(name, kind)
+        return redirect(f"/operators?m={'passkeys_reset' if keys else 'second_reset'}", request)
 
     @router.post("/operators/remove")
     async def operators_remove(request: Request) -> Response:
@@ -1674,7 +1733,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
     def me_page(
         request: Request, session: Session, status: int = 200, error: str | None = None, message: str | None = None
     ) -> Response:
-        return admin.page(request, "me.html", session, status=status, active="", error=error, message=message)
+        own = passkey_card(side, request, session)
+        return admin.page(request, "me.html", session, status=status, active="", error=error, message=message, **own)
 
     @router.get("/me")
     async def me_get(request: Request) -> Response:
@@ -3239,6 +3299,17 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return None
         return rankings.agreed(records)
 
+    def usable(field: str, where: Callable[[], Path]) -> None:
+        """Refuses a folder the bridge cannot write to, now rather than the day it needs it."""
+        try:
+            folder = where()
+            folder.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryFile(dir=folder):
+                pass
+        except (OSError, ValueError) as error:
+            why = getattr(error, "strerror", None) or str(error)
+            raise settings.Refused(field, "The bridge cannot write in this folder ({why}).", why=why) from error
+
     def topic_page(
         request: Request,
         session: Session | None,
@@ -3269,7 +3340,11 @@ def mount(app: FastAPI, admin: Admin) -> None:
             extra = {
                 "second_said": settings.SECOND_SAID,
                 "starts": file.two_factor.starts,
-                "missing": [o.name for o in admin.store.operators() if not admin.store.second(o.name).on],
+                "missing": [
+                    o.name
+                    for o in admin.store.operators()
+                    if not admin.store.second(o.name).on and not admin.store.passkeys(o.name)
+                ],
             }
         elif key == "telemetry":
             kept = kept_histories()
@@ -3280,8 +3355,17 @@ def mount(app: FastAPI, admin: Admin) -> None:
             }
         elif key == "rankings":
             extra = {"levels": settings.LEVELS, "ranked": ranked_accounts(), "activity_days": rankings.ACTIVITY_DAYS}
+        elif key == "cache":
+            cache = admin.runtime.cache
+            extra = {
+                "erases": settings,
+                "kept": cache.standing() if cache is not None else None,
+                "shops": bool(admin.runtime.shops),
+            }
         elif key == "atlas":
             extra = {"atlas_info": admin.runtime.atlas, "images_info": admin.runtime.atlas_images}
+        elif key == "mail":
+            extra = mailing(request, file)
         elif key == "integrations":
             variable = file.mqtt.password_env if file.mqtt is not None else None
             extra = {
@@ -3309,6 +3393,27 @@ def mount(app: FastAPI, admin: Admin) -> None:
             **extra,
             **more,
         )
+
+    def mailing(request: Request, file: Config) -> dict[str, Any]:
+        """What the page of the e-mail shows around its form: whether a key is kept, and what became of the messages."""
+        mail, page = admin.runtime.mail, file.about.account_url or ""
+        guess = page.removesuffix("/account") if page.endswith("/account") else ""
+        here = admin.address(request) if admin.secure(request) else ""
+        shown: dict[str, Any] = {"site": file.mail.site or guess or here}
+        if mail is None:
+            return shown
+        try:
+            letters = mail.store.recent(20)
+            shown |= {"kept": mail.has_secret(file.mail), "letters": letters, "counts": mail.store.counts()}
+        except sqlite3.Error:
+            shown["unusable"] = True
+        return shown | {
+            "mailing": mail.on,
+            "unusable": not mail.store.usable or shown.get("unusable", False),
+            "trouble": mail_ways.WHY.get(mail.trouble, ""),
+            "why": mail_ways.WHY,
+            "kind_label": mail_texts.label,
+        }
 
     def api_address(request: Request) -> str:
         """Where a script calls the API: as the reader reaches these pages."""
@@ -3669,6 +3774,10 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 settings.EDITS[key](config, f)
                 if key == "about":
                     logo(config, f)
+                if key == "cache" and config.cache.enabled and (chosen := config.cache.directory) is not None:
+                    usable("cache_directory", lambda: Path(chosen))
+                if key == "mail":
+                    mail_secret(config, f)
                 if config.admin_lan_only and not was and not admin.reachable(request):
                     raise settings.Refused(
                         "admin_lan_only", "You are not on the local network: this would close these pages to you."
@@ -3692,8 +3801,75 @@ def mount(app: FastAPI, admin: Admin) -> None:
         except ConfigError as error:
             raise settings.Refused("icon", str(error)) from error
 
+    def mail_secret(config: Config, f: dict[str, str]) -> None:
+        """Keeps the key or the password that was typed, sealed and never in the settings; without one, the one that is
+        kept serves on. The last thing read, as the logo."""
+        plan, mail = config.mail, admin.runtime.mail
+        name = "mail_key" if plan.way == "resend" else "mail_password"
+        typed = f.pop(name, "").strip()
+        f.pop("mail_key", None), f.pop("mail_password", None)  # a form that is refused never gives one back
+        if mail is None or not (plan.way == "resend" or plan.user):
+            return
+        if len(typed) > 512 or not ((typed.isascii() and typed.isprintable()) or plan.way == "smtp"):
+            raise settings.Refused(name, "This is not a key.")
+        try:
+            if typed:
+                mail.keep_secret(plan, typed)
+            elif plan.enabled and not mail.has_secret(plan):
+                raise settings.Refused(name, "Write it here: the bridge has none for this service yet.")
+        except MAIL_FAILS as error:
+            log.error("the key of the e-mail could not be kept: %s", type(error).__name__)
+            raise settings.Refused(name, "The bridge could not keep it: its logs say why.") from error
+
     for key in settings.PAGES:
         settings_routes(key)
+
+    @router.post("/config/mail/test")
+    async def config_mail_test(request: Request) -> Response:
+        """Sends the test message to the address typed, and says what the service answered."""
+        session, fields, refused = await authed(request)
+        if refused is not None:
+            return refused
+        t, mail = admin.tr(request), admin.runtime.mail
+        if mail is None or not mail.on:
+            return redirect("/config/mail", request)
+        to = parse_mailbox(fields.get("to", ""))
+        if to is None:
+            return topic_page(request, session, "mail", 400, error=t(settings.MAILBOX))
+        if wait := admin.mails.hit("test"):
+            error = t("Too many tries: wait {wait} s.", wait=f"{wait:.0f}")
+            return topic_page(request, session, "mail", 429, error=error)
+        answer = await asyncio.to_thread(mail.test, to, admin.lang(request))
+        if answer.what != mail_ways.SENT:
+            return topic_page(request, session, "mail", 502, error=t(mail_ways.WHY[answer.why]))
+        return redirect("/config/mail?m=mail_tested", request)
+
+    @router.post("/config/mail/domain")
+    async def config_mail_domain(request: Request) -> Response:
+        """Reads what the DNS says of the sender's domain."""
+        session, _, refused = await authed(request)
+        if refused is not None:
+            return refused
+        plan = admin.config.mail
+        if not plan.sender:
+            return redirect("/config/mail", request)
+        domain = plan.sender.rpartition("@")[2]
+        records = await asyncio.to_thread(mail_domain.check, domain, plan.way)
+        return topic_page(request, session, "mail", records=records, domain=domain)
+
+    @router.post("/config/mail/forget")
+    async def config_mail_forget(request: Request) -> Response:
+        """Turns the e-mails off and forgets what opens the service."""
+
+        def edit(config: Config, _: dict[str, str]) -> None:
+            config.mail.enabled = False
+            if admin.runtime.mail is not None:
+                try:
+                    admin.runtime.mail.keep_secret(config.mail, None)
+                except MAIL_FAILS as error:
+                    raise ConfigError("The bridge could not keep it: its logs say why.") from error
+
+        return await change(request, edit, "mail_forgotten", "mail")
 
     hooks.routes(router, admin, authed=authed, redirect=redirect, frame=frame)
 
@@ -3802,15 +3978,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             if (
                 config.backup.enabled
             ):  # a folder that cannot be written to is said now, not the night of the first backup
-                try:
-                    where = backup.folder(config.backup, admin.config_path)
-                    where.mkdir(parents=True, exist_ok=True)
-                    with tempfile.TemporaryFile(dir=where):
-                        pass
-                except (OSError, ValueError) as error:
-                    why = getattr(error, "strerror", None) or str(error)
-                    text = "The bridge cannot write in this folder ({why})."
-                    raise settings.Refused("directory", text, why=why) from error
+                usable("directory", lambda: backup.folder(config.backup, admin.config_path))
 
         return await change(request, edit, "saved", "backup")
 
@@ -4280,6 +4448,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "choices": presets.grantable(session.role),
                 "access": admin.space.people.access(user) if admin.space is not None else None,
                 "link": link,
+                "mails": admin.runtime.mail is not None and admin.runtime.mail.on,
+                "mailbox": admin.runtime.mail is not None and admin.runtime.mail.mailbox(user) is not None,
                 "aero": aero,
                 "login": next((shown_login(x) for x in aero.logins if x.account == name), None) if aero else None,
             }
@@ -4412,12 +4582,37 @@ def mount(app: FastAPI, admin: Admin) -> None:
             )
         if fields.get("do") == "remove":
             space.people.remove(account)
+            if admin.runtime.mail is not None:  # nobody could change it any more
+                with contextlib.suppress(*MAIL_FAILS):
+                    admin.runtime.mail.remove(user)
             log.info("the way in of account %s to its pages was removed", _log_safe(account))
             admin.runtime.history.event("account_changed", account, "own pages: no access", actor=session.name)
             return redirect(f"/accounts/{account}/access?m=account_changed", request)
+        from lantern_bridge.account.store import LINK_DAYS  # here: that module reads this package
+
+        mail, to = admin.runtime.mail, None
+        if fields.get("do") == "mail":
+            if mail is None or not mail.on:
+                return account_view(request, session, account, status=409, error=t("The e-mails are off."))
+            to = parse_mailbox(fields.get("to", ""))
+            if to is None:
+                return account_view(request, session, account, status=400, error=t(settings.MAILBOX))
+            if wait := admin.mails.hit(account):
+                error = t("Too many tries: wait {wait} s.", wait=f"{wait:.0f}")
+                return account_view(request, session, account, status=429, error=error)
         code = space.people.make_link(user)
         log.info("a first-access link was made for account %s", _log_safe(account))
         admin.runtime.history.event("account_changed", account, "own pages: first-access link", actor=session.name)
+        if mail is not None and to is not None:
+            lang = fields.get("lang", "")
+            try:
+                sent = mail.send_first(user, to, lang if lang in LANGUAGES else "en", typed_code(code), LINK_DAYS)
+            except MAIL_FAILS:
+                sent = False
+            if not sent:
+                error = t("The message could not be written: the logs say why.")
+                return account_view(request, session, account, status=503, error=error)
+            return redirect(f"/accounts/{account}/access?m=mailed", request)
         base = admin.address(request)
         if not base.startswith("https://"):  # a password is typed there
             base = ""
@@ -4425,8 +4620,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     @router.post("/accounts/{account}/two-factor")
     async def account_second(account: str, request: Request) -> Response:
-        """Takes the second factor of a person who lost their device away: they sign in with their password alone, their
-        sessions end, and their pages tell them who did it."""
+        """Takes the second factor and the passkeys of a person who lost their device away: they sign in with their
+        password alone, their sessions end, and their pages tell them who did it."""
         session, _, refused = await authed(request)
         if refused is not None or session is None:
             return refused or redirect("/login", request)
@@ -4444,14 +4639,16 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 status=403,
                 error=t("This account holds a scope that only an administrator may change."),
             )
-        if not space.people.turn_off(user, by=session.name):
-            return account_view(
-                request, session, account, status=400, error=t("This person has no two-factor sign-in.")
-            )
-        log.info("the two-factor sign-in of account %s was reset", _log_safe(account))
-        admin.runtime.history.event("account_changed", account, "own pages: two-factor reset", actor=session.name)
-        space.second.changed(user, "second_reset")
-        return redirect(f"/accounts/{account}/access?m=second_reset", request)
+        had, keys = space.people.reset(user, session.name)
+        if not had and not keys:
+            text = "This person has no two-factor sign-in and no passkey."
+            return account_view(request, session, account, status=400, error=t(text))
+        log.info("the two-factor sign-in and the passkeys of account %s were reset", _log_safe(account))
+        what = "two-factor and passkeys" if had and keys else "passkeys" if keys else "two-factor"
+        admin.runtime.history.event("account_changed", account, f"own pages: {what} reset", actor=session.name)
+        for kind in (*(("second_reset",) if had else ()), *(("passkey_removed",) if keys else ())):
+            space.second.changed(user, kind)
+        return redirect(f"/accounts/{account}/access?m={'passkeys_reset' if keys else 'second_reset'}", request)
 
     @router.post("/accounts/{account}/delete")
     async def account_delete(account: str, request: Request) -> Response:
@@ -6124,18 +6321,30 @@ def mount(app: FastAPI, admin: Admin) -> None:
         accounts = admin.lantern.accounts
         found = next((i for i in accounts.invitations() if i.id == invitation_id), None) if accounts else None
         came = [d for d in accounts.devices() if d.invitation == invitation_id] if accounts else []
+        done = _DONE.get(request.query_params.get("m", ""))
+        return invitation_view(request, session, invitation_id, found, came, message=done)
+
+    def invitation_view(
+        request: Request,
+        session: Session | None,
+        invitation_id: str,
+        found: Invitation | None,
+        came: Sequence[Device],
+        *,
+        message: str | None = None,
+        error: str | None = None,
+        status: int = 200,
+    ) -> Response:
+        t = admin.tr(request)
         fragment = bool(request.query_params.get("fragment"))
         base, link = admin.address(request), ""
         if found is not None and base:
-            asked = {"invitation": found.code}
-            if (spki := tls.server_spki(admin.config)) is not None:
-                asked["spki"] = spki
-            link = f"{base}/pair?{urlencode(asked)}"
+            link = f"{base}/pair?{asked_of(found)}"
         return admin.page(
             request,
             "_invitation.html" if fragment else "invitation.html",
             session,
-            status=200 if fragment or found is not None or came else 404,
+            status=status if fragment or found is not None or came else 404,
             active="invitations",
             id=invitation_id,
             invitation=found,
@@ -6144,7 +6353,50 @@ def mount(app: FastAPI, admin: Admin) -> None:
             address=base,
             link=link,
             code=qr.draw(link) if link and not fragment else None,
+            mails=admin.runtime.mail is not None and admin.runtime.mail.on,
+            message=t(message) if message else None,
+            error=error,
         )
+
+    def asked_of(invitation: Invitation) -> str:
+        """What the link of an invitation asks `/pair` for."""
+        asked = {"invitation": invitation.code}
+        if (spki := tls.server_spki(admin.config)) is not None:
+            asked["spki"] = spki
+        return urlencode(asked)
+
+    @router.post("/invitations/{invitation_id}/mail")
+    async def invitation_mail(invitation_id: str, request: Request) -> Response:
+        """Sends an invitation to the address typed, which is kept no longer than it takes."""
+        session, fields, refused = await authed(request)
+        if refused is not None:
+            return refused
+        accounts, mail, t = admin.lantern.accounts, admin.runtime.mail, admin.tr(request)
+        found = next((i for i in accounts.invitations() if i.id == invitation_id), None) if accounts else None
+        if found is None or mail is None or not mail.on:
+            return redirect(f"/invitations/{invitation_id}", request)
+        to, lang = parse_mailbox(fields.get("to", "")), fields.get("lang", "")
+        if to is None:
+            return invitation_view(request, session, invitation_id, found, (), error=t(settings.MAILBOX), status=400)
+        if wait := admin.mails.hit(found.user):
+            error = t("Too many tries: wait {wait} s.", wait=f"{wait:.0f}")
+            return invitation_view(request, session, invitation_id, found, (), error=error, status=429)
+        until = parse_time(found.expires)
+        try:
+            sent = mail.send_invitation(
+                to,
+                lang if lang in LANGUAGES else "en",
+                code=asked_of(found),
+                shown=found.code,
+                until=until.timestamp() if until is not None else time.time(),
+                server=admin.config.mail.site,
+            )
+        except MAIL_FAILS:
+            sent = False
+        if not sent:
+            error = t("The message could not be written: the logs say why.")
+            return invitation_view(request, session, invitation_id, found, (), error=error, status=503)
+        return redirect(f"/invitations/{invitation_id}?m=mailed", request)
 
     @router.post("/invitations/{invitation_id}/revoke")
     async def invitation_revoke(invitation_id: str, request: Request) -> Response:

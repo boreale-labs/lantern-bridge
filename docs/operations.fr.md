@@ -230,6 +230,36 @@ page. Une boutique dont le certificat est reconnu fonctionne comme avant, sans
 rien à décider. Ces règles sont propres au pont ; la spécification Lantern n'en
 parle pas.
 
+### Les jeux des boutiques, gardés sur le pont
+
+Un jeu qu'une console prend dans une boutique n'y est lu qu'une fois. Chaque
+partie qui arrive est vérifiée, gardée sur le disque du pont, puis envoyée de là
+à toutes les consoles qui la demandent, même pendant que la suite arrive encore.
+Un jeu gardé reste servi quand sa boutique est éteinte. Les fichiers de vos
+dossiers ne sont jamais copiés.
+
+- **Place.** Un cinquième de ce qui est libre sur le disque, sauf si vous donnez
+  une taille dans *Réglages › Jeux gardés*. Un dixième du disque reste toujours
+  libre, quelle que soit la taille donnée.
+- **Quand il n'y a plus de place.** Les jeux demandés par le moins de consoles
+  ces derniers temps partent d'abord, jamais un jeu en cours de téléchargement.
+  Un jeu moins demandé que tous ceux qui sont gardés est transmis sans être
+  gardé.
+- **Où.** Dans `cache/`, dans le dossier d'état. Si beaucoup de consoles
+  téléchargent chez vous, donnez un dossier sur un disque rapide (dans un
+  conteneur, montez-le d'abord) plutôt qu'un partage réseau.
+- **Sauvegardes.** Les jeux gardés n'y sont pas : les boutiques les ont
+  toujours. Laissez `cache/` de côté si vous copiez vous-même le dossier d'état.
+
+```toml
+[cache]
+enabled = true
+gib = 0                      # 0 : un cinquième de ce qui est libre
+directory = "/data/games"    # facultatif
+```
+
+Couper ce réglage, ou choisir un autre dossier, supprime ce qui était gardé.
+
 ### Un serveur RomM
 
 Si le pont peut monter la bibliothèque de RomM en lecture seule, ajoutez son
@@ -334,6 +364,17 @@ son premier appairage. Ensuite :
   `LANTERN_BRIDGE_SEAL_KEY` nomme un autre fichier (32 octets aléatoires en base64) pour
   la garder ailleurs. Sans sa clé, les codes ne marchent plus, et les codes de secours
   marchent encore.
+- **Clés d'accès (passkeys).** Dans les mêmes pages, chacun peut ajouter des
+  clés d'accès : elles connectent avec une empreinte, un visage ou un code
+  PIN, sans mot de passe ni code, et un gestionnaire de mots de passe comme
+  1Password les garde sur tous vos appareils. Il faut ouvrir les pages en
+  https et par un nom, avec un certificat que le navigateur accepte sans
+  avertissement : une adresse IP ou du http ne conviennent pas. Une clé
+  d'accès est liée à ce nom : si le serveur en change, connectez-vous avec le
+  mot de passe et ajoutez-en une nouvelle. Derrière un proxy, réglez
+  `trusted_proxies`, pour que le serveur connaisse le nom ouvert. Les
+  commandes ci-dessus et la réinitialisation dans les pages retirent aussi les
+  clés d'accès.
 - **Connexion par un fournisseur.** Avec un proxy d'authentification, réglez
   `[sign_in.proxy]` et `trusted_proxies` (le mode refuse de démarrer sans). Avec
   OpenID Connect, réglez `[sign_in.oidc]` avec `issuer`, `client_id`, `secret_env` et

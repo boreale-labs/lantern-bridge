@@ -15,12 +15,14 @@ import unicodedata
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
+from pathlib import Path
 
 from lantern_bridge import rankings
 from lantern_bridge.api.rights import MEMBER_RIGHTS
 from lantern_bridge.config import (
     ACTIVITY_DAYS,
     APP_BACKUP_LIMITS,
+    CACHE_GIB,
     HISTORY_DAYS,
     MESSAGE_LIMITS,
     RANKING_ACCOUNTS,
@@ -31,6 +33,7 @@ from lantern_bridge.config import (
     TELEMETRY_SECTIONS,
     About,
     BackupPlan,
+    CachePlan,
     Config,
     ConfigError,
     parse_about,
@@ -40,6 +43,7 @@ from lantern_bridge.config import (
     parse_app_backups,
     parse_backup,
     parse_feeds,
+    parse_mail,
     parse_messages,
     parse_motd,
     parse_mqtt,
@@ -86,6 +90,7 @@ class Refused(ConfigError):
 NUMBER = "Write a whole number from {least} to {most}."
 ADDRESS = "Write an address that starts with http:// or https://, without a user or a password in it."
 SECURE = "Write an address that starts with https://."
+MAILBOX = "Write an e-mail address, such as bridge@example.org."
 VARIABLE = "Write the name of an environment variable: letters, digits and _."
 
 # What a change does at once and that taking it back does not mend: asked before it is saved.
@@ -97,9 +102,10 @@ OLDER = "What is older is erased at once."
 OLD_ACTIVITY = "The activity of the accounts older than that is erased."
 KEEPS = "Every event of the bridge is then kept for seven days, and some name an account or a console."
 OUTSIDE = "A token then works from anywhere this server is reached, over HTTPS only."
+CACHE_GOES = "The games kept here are deleted. The shops still have them."
 OLD_TELEMETRY = "What consoles without news for longer said is erased."
 #: The pages whose changes may erase something.
-ERASING = ("access", "messages", "telemetry")
+ERASING = ("access", "cache", "messages", "telemetry")
 
 #: Who must use two-factor sign-in, in words.
 SECOND_SAID = {
@@ -220,6 +226,37 @@ GROUPS: tuple[tuple[str, tuple[Topic, ...]], ...] = (
                 ),
             ),
             Topic(
+                "cache",
+                "Kept games",
+                "library",
+                "What the consoles take from your shops: read there once, then sent from here",
+                (
+                    Field(
+                        "cache",
+                        "Keep the games of the shops here",
+                        "cache.enabled",
+                        "A game a console asks for is read once at its shop, checked, then sent from here to "
+                        "everybody, even while it is arriving. The files of your folders are here already.",
+                    ),
+                    Field(
+                        "cache_gib",
+                        "The most room they take (GiB)",
+                        "cache.gib",
+                        "0 lets the bridge choose: a fifth of what is free. A tenth of the disk always stays free. "
+                        "When there is no room left, the games the fewest consoles asked for lately go first.",
+                        0,
+                        CACHE_GIB,
+                    ),
+                    Field(
+                        "cache_directory",
+                        "Folder (empty: next to the settings)",
+                        "cache.directory",
+                        "The whole path of a folder of this machine, on a fast disk. The bridge makes its own folder "
+                        "in it, and touches nothing else.",
+                    ),
+                ),
+            ),
+            Topic(
                 "atlas",
                 "Game details",
                 "library",
@@ -261,6 +298,61 @@ GROUPS: tuple[tuple[str, tuple[Topic, ...]], ...] = (
                         "new version of the bridge is out. No path and no title of your library is in it.",
                         0,
                         512,
+                    ),
+                ),
+            ),
+            Topic(
+                "mail",
+                "E-mail",
+                "mail",
+                "What people get by e-mail: invitations, a forgotten password, a new sign-in",
+                (
+                    Field("mail_enabled", "Write to people by e-mail", "mail.enabled"),
+                    Field("mail_way", "Service", "mail.way"),
+                    Field(
+                        "mail_key",
+                        "Key of Resend",
+                        "mail.key",
+                        "A key that can only send is enough. It is kept sealed on this server and never shown again.",
+                        0,
+                        512,
+                    ),
+                    Field("mail_host", "Server", "mail.host", "Its name, such as smtp.example.org.", 0, 253),
+                    Field("mail_port", "Port of the server", "mail.port", "", 1, 65535),
+                    Field("mail_security", "Encryption", "mail.security"),
+                    Field("mail_user", "User of the server", "mail.user", "Empty when it asks for none.", 0, 254),
+                    Field(
+                        "mail_password",
+                        "Password of the server",
+                        "mail.password",
+                        "It is kept sealed on this server and never shown again.",
+                        0,
+                        512,
+                    ),
+                    Field(
+                        "mail_sender",
+                        "Sender's address",
+                        "mail.sender",
+                        "Its domain must be yours, and known to the service.",
+                        0,
+                        254,
+                    ),
+                    Field("mail_name", "Sender's name", "mail.name", "Empty: the name of the server.", 0, 64),
+                    Field(
+                        "mail_reply_to",
+                        "Address for the answers",
+                        "mail.reply_to",
+                        "Optional: where an answer goes. People see it.",
+                        0,
+                        254,
+                    ),
+                    Field(
+                        "mail_site",
+                        "Address of this server",
+                        "mail.site",
+                        "Where people open it, in https://: the links of the messages start with it.",
+                        0,
+                        256,
                     ),
                 ),
             ),
@@ -703,6 +795,37 @@ def _notifications(config: Config, f: Mapping[str, str]) -> None:
     config.notify = _address(f, "notify")
 
 
+def _mail(config: Config, f: Mapping[str, str]) -> None:
+    now = config.mail
+    raw = {
+        **now.extra,
+        "enabled": "mail_enabled" in f,
+        "way": f.get("mail_way", now.way),
+        "security": f.get("mail_security", now.security),
+        "port": number(f, "mail_port", now.port),
+    }
+    for key, wrong in (
+        ("sender", MAILBOX),
+        ("reply_to", MAILBOX),
+        ("site", SECURE),
+        ("host", "Write the name or the address of the server."),
+        ("user", ""),
+        ("name", ""),
+    ):
+        raw[key] = f.get(f"mail_{key}", "").strip()
+        try:
+            parse_mail({key: raw[key]})
+        except ConfigError as error:
+            raise Refused(f"mail_{key}", wrong or "This text is too long, or holds what cannot be shown.") from error
+    if raw["enabled"]:
+        for key in ("sender", "site", *(("host",) if raw["way"] == "smtp" else ())):
+            if not raw[key]:
+                raise Refused(f"mail_{key}", "Fill this in to turn the e-mails on.")
+    if raw["user"] and raw["security"] == "none":
+        raise Refused("mail_security", "Choose an encryption: the password would travel in clear.")
+    config.mail = parse_mail(raw)
+
+
 def _integrations(config: Config, f: Mapping[str, str]) -> None:
     config.metrics = "metrics" in f
     host = f.get("host", "").strip()
@@ -857,6 +980,13 @@ def _rankings(config: Config, f: Mapping[str, str]) -> None:
     )
 
 
+def _cache(config: Config, f: Mapping[str, str]) -> None:
+    now, where = config.cache, f.get("cache_directory", config.cache.directory or "").strip()
+    if where and ("\0" in where or not Path(where).is_absolute()):
+        raise Refused("cache_directory", "Write the whole path of a folder, such as /data/games.")
+    config.cache = CachePlan("cache" in f, number(f, "cache_gib", now.gib), where or None, now.extra)
+
+
 def _backup(config: Config, f: Mapping[str, str]) -> None:
     now = config.backup
     config.backup = parse_backup(
@@ -876,8 +1006,10 @@ EDITS: dict[str, Callable[[Config, Mapping[str, str]], None]] = {
     "general": _general,
     "about": _about,
     "speed": _speed,
+    "cache": _cache,
     "atlas": _atlas,
     "notifications": _notifications,
+    "mail": _mail,
     "integrations": _integrations,
     "api": _api,
     "feeds": _feeds,
@@ -914,14 +1046,17 @@ def states(
 
     threads = config.hash_threads
     days = config.account_pages.activity_days if config.account_pages.enabled else 0
+    room = t("{count} GiB at most", count=config.cache.gib) if config.cache.gib else t("Automatic")
     linked = [name for name, on in (("MQTT", config.mqtt is not None), ("Prometheus", config.metrics)) if on]
     every = t("Every day") if config.backup.every == "daily" else t("Every week (Monday)")
     said = {
         "general": (config.name, ""),
         "about": (t("Nothing published") if config.about == About() else config.about.provider or t("Published"), ""),
         "speed": (n("{count} file at once", "{count} files at once", threads) if threads else t("Automatic"), ""),
+        "cache": (room, "") if config.cache.enabled else switch(False),
         "atlas": switch(config.atlas),
         "notifications": switch(bool(config.notify)),
+        "mail": switch(config.mail.enabled),
         "webhooks": (n("{count} webhook", "{count} webhooks", webhooks), "") if webhooks else switch(False),
         "integrations": (", ".join(linked), "") if linked else switch(False),
         "api": switch(config.api.enabled),
@@ -1008,6 +1143,10 @@ def losses(before: Config, after: Config, histories: int) -> list[str]:
         (histories and now.enabled and now.history and shorter, OLDER),
         (after.account_pages.activity_days < before.account_pages.activity_days, OLD_ACTIVITY),
         (now.days < was.days, OLD_TELEMETRY),
+        (
+            before.cache.enabled and (not after.cache.enabled or after.cache.directory != before.cache.directory),
+            CACHE_GOES,
+        ),
     )
     return [text for lost, text in told if lost]
 

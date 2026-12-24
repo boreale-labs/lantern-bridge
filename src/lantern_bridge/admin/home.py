@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any
 from lantern_bridge import health
 from lantern_bridge.arrivals import Arrivals, game_of
 from lantern_bridge.conditions import happened
+from lantern_bridge.game_cache import WRONG
 
 if TYPE_CHECKING:
     from lantern_bridge.fleet import Unit
@@ -118,6 +119,18 @@ def _disk(runtime: Runtime, checks: Mapping[str, str], size: Callable[[float], s
     return Line("Disk", _LEVEL[checks.get("disk", health.OK)], "{size} free", {"size": size(free)})
 
 
+def _kept(runtime: Runtime, size: Callable[[float], str]) -> Line | None:
+    """The games of the shops kept here; nothing to say without a shop."""
+    if runtime.cache is None or not runtime.shops:
+        return None
+    name, href, kept = "Kept games", "/admin/config/cache", runtime.cache.standing()
+    if not kept.on:
+        return Line(name, OFF, "off", href=href)
+    if kept.trouble in WRONG:
+        return Line(name, WAIT, "nothing is kept", href=href)
+    return Line(name, OK, "{size} of {room}", {"size": size(kept.held), "room": size(kept.room)}, href=href)
+
+
 def _version(runtime: Runtime, version: str) -> Line:
     updates = runtime.updates
     if updates is not None and updates.available:
@@ -139,6 +152,8 @@ def lines(
     behind = sum(1 for t in runtime.browser.catalog().titles.values() if t.update_exists)
     if behind:
         out.append(Line("Newer versions", INFO, "missing here: {count}", {"count": behind}, href="/admin/library"))
+    if (kept := _kept(runtime, size)) is not None:
+        out.append(kept)
     out += [_disk(runtime, checks, size), _backup(runtime, checks)]
     public = runtime.config.public
     text = "public, without pairing" if public else "paired consoles only"

@@ -1,0 +1,512 @@
+# SPDX-FileCopyrightText: 2026 JigSawFr
+# SPDX-License-Identifier: MIT
+"""E-mail: the messages of the bridge to the people who use it, by Resend or any SMTP server. Off until it is set.
+
+`Mail` lives as long as the bridge; a settings reload only tells it the new settings (`configure`). Whoever has
+something to say hands it over and goes on: it is written down sealed (`store.py`), and one thread sends it, one message
+at a time and slowly, tries again what a service could not take, never twice what it may have taken, and stops for a
+while when the service refuses the bridge itself. A message that could not leave within its time is given up: a link
+that no longer serves is not worth sending.
+
+What holds everywhere:
+
+- an account's address is optional, confirmed by its person, and in no log; the lines of this module name a kind of
+  message and its id, never who gets it;
+- links start with the address of the settings, never with the one of a request;
+- asking for a new password is answered before anything is looked up, so neither the answer nor its time tells whether
+  an account exists;
+- operators get nothing here: who holds the mail service would otherwise hold their accounts.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import json
+import logging
+import queue
+import secrets
+import sqlite3
+import threading
+import time
+from collections.abc import Callable, Sequence
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from lantern.server.accounts import User
+
+from lantern_bridge.config import MailPlan
+from lantern_bridge.mail import ways
+from lantern_bridge.mail.store import FAILED, FILE, SENT, Code, Letter, Mailbox, MailOff, Person, Store
+from lantern_bridge.mail.texts import KINDS, Translate, moment, write
+from lantern_bridge.sealing import Sealer, SealError
+
+if TYPE_CHECKING:
+    from lantern_bridge.accounts import BridgeAccounts
+
+log = logging.getLogger("lantern_bridge.mail")
+
+#: Seconds before each new try of a message.
+STEPS = (30.0, 120.0, 600.0, 3600.0, 14400.0)
+#: How long a message may wait: also how long Resend knows the id of one it took.
+LIFE = 24 * 3600.0
+#: How long the links serve.
+CHECK, RESET = 24 * 3600.0, 30 * 60.0
+#: Seconds between two messages: Resend takes ten a second for a whole team, a small server far fewer.
+PACE = {"resend": 0.5, "smtp": 1.0}
+#: Seconds between two looks at the queue: the command line writes in it too.
+LOOK = 15.0
+#: Messages an account may cause: new passwords and checks an hour, of any kind a day.
+RESETS, CHECKS, DAY = 3, 5, 20
+#: Accounts of one address that get a link when it is given instead of a name.
+SHARED = 5
+
+#: What a method raises when nothing could be kept or read: a full disk, a file of a newer bridge, a key that is gone.
+FAILS = (sqlite3.Error, MailOff, SealError)
+
+
+def person_of(user: User) -> Person:
+    return Person(user.name, user.created)
+
+
+def secret_of(plan: MailPlan) -> str:
+    """What the secret of a service is sealed for: written again when the server or the user changes, so that a new
+    server is never handed the password of another."""
+    return "mail:resend" if plan.way == "resend" else f"mail:smtp:{plan.host}:{plan.user}"
+
+
+def _plain(_: str) -> Translate:
+    return lambda text, /, **fields: text.format(**fields) if fields else text
+
+
+class Mail:
+    def __init__(
+        self,
+        state_dir: Path,
+        *,
+        steps: Sequence[float] = STEPS,
+        pace: float | None = None,
+        way: Callable[[MailPlan, str, str | None], ways.Way] | None = None,
+    ) -> None:
+        # httpx says every request at INFO
+        for name in ("httpx", "httpcore"):
+            logging.getLogger(name).setLevel(logging.WARNING)
+        self.store = Store(state_dir / FILE)
+        self.sealer = Sealer(state_dir)
+        self.plan, self.name = MailPlan(), ""
+        self.translate: Callable[[str], Translate] = _plain  # the application gives the catalogs
+        self.accounts: BridgeAccounts | None = None
+        self.trouble = ""  # why nothing leaves (a word of `ways.WHY`), until something does
+        self._until = 0.0  # when to try again after such a trouble
+        self._steps, self._pace, self._make = tuple(steps), pace, way or _way
+        self._way: ways.Way | None = None
+        self._sending = threading.RLock()  # one message at a time, the test one included
+        self._asked: queue.Queue[str] = queue.Queue(maxsize=200)
+        self._thread: threading.Thread | None = None
+        self._tick, self._stop = threading.Event(), threading.Event()
+        self._pruned = 0.0
+
+    # -- the settings ------------------------------------------------------------------------------------------------
+
+    def configure(self, plan: MailPlan, name: str, accounts: BridgeAccounts | None) -> None:
+        """The settings, and the accounts, from now on."""
+        with self._sending:
+            changed = (plan.table(), name) != (self.plan.table(), self.name)
+            self.plan, self.name, self.accounts = plan, name, accounts
+            if changed:
+                self._again()
+        if accounts is not None and self.store.usable:
+            try:
+                self.store.keep([person_of(user) for user in accounts.users()])
+            except FAILS as error:
+                log.error("the addresses of deleted accounts are still kept: %s", type(error).__name__)
+        self._tick.set()
+
+    def _again(self) -> None:
+        if self._way is not None:
+            self._way.close()
+        self._way, self.trouble, self._until = None, "", 0.0
+
+    @property
+    def on(self) -> bool:
+        """Whether the bridge writes to people."""
+        return self.plan.enabled and self.store.usable
+
+    def has_secret(self, plan: MailPlan) -> bool:
+        return self.store.secret(secret_of(plan)) is not None
+
+    def keep_secret(self, plan: MailPlan, secret: str | None) -> None:
+        """Keeps the key or the password of a service, sealed; None forgets it. SealError, MailOff or sqlite3.Error when
+        it cannot be."""
+        about = secret_of(plan)
+        self.store.keep_secret(about, self.sealer.seal(secret, about) if secret else None)
+        with self._sending:
+            self._again()
+        self._tick.set()
+
+    def _open(self) -> ways.Way | None:
+        """The way out, as it is set; None when its secret is missing."""
+        if self._way is None:
+            about = secret_of(self.plan)
+            sealed = self.store.secret(about)
+            secret = self.sealer.open(sealed, about) if sealed is not None else None
+            if secret is None and (self.plan.way == "resend" or self.plan.user):
+                return None
+            self._way = self._make(self.plan, self.plan.name or self.name, secret)
+        return self._way
+
+    # -- writing -----------------------------------------------------------------------------------------------------
+
+    def _queue(
+        self,
+        kind: str,
+        person: Person,
+        account: str,
+        to: str,
+        lang: str,
+        *,
+        code: str = "",
+        facts: dict[str, str] | None = None,
+        life: float = LIFE,
+    ) -> bool:
+        ident, now = secrets.token_hex(16), time.time()
+        content = json.dumps({"to": to, "lang": lang, "account": account, "code": code, "facts": facts or {}})
+        done = self.store.add(
+            ident, kind, person, self.sealer.seal(content, f"mail:letter:{ident}"), now=now, until=now + life
+        )
+        if done:
+            log.debug("message %s (%s) waits to leave", ident[:8], kind)
+        self._tick.set()
+        return done
+
+    def _mail(self, letter: Letter) -> ways.Mail | None:
+        """A message as it leaves; None when it cannot be read any more."""
+        about = f"mail:letter:{letter.id}"
+        text = self.sealer.open(letter.content, about) if letter.content is not None else None
+        if text is None or letter.kind not in KINDS:
+            return None
+        said: dict[str, Any] = json.loads(text)
+        return self._written(letter.id, letter.kind, **said)
+
+    def _written(
+        self, ident: str, kind: str, *, to: str, lang: str, account: str, code: str = "", facts: dict[str, str]
+    ) -> ways.Mail:
+        return write(
+            ident,
+            to,
+            kind,
+            server=self.name,
+            site=self.plan.site,
+            account=account,
+            lang=lang,
+            tr=self.translate(lang),
+            code=code,
+            facts=facts,
+        )
+
+    def tell_account(self, user: User, kind: str, **facts: str) -> bool:
+        """Tells an account something about itself, at the address it confirmed; does nothing without one. Never raises
+        and never waits: whether a message was written down."""
+        try:
+            if not self.on or kind not in KINDS:
+                return False
+            person = person_of(user)
+            box = self.store.mailbox(person)
+            if box is None:
+                return False
+            now = time.time()
+            if self.store.made_since(person, now - 86400) >= DAY:
+                log.warning("a message (%s) was not written: its account got %d today", kind, DAY)
+                return False
+            return self._queue(kind, person, user.name, box.address, box.lang, facts={"when": moment(now), **facts})
+        except FAILS as error:
+            log.error("a message (%s) could not be written: %s", kind, type(error).__name__)
+            return False
+
+    def mailbox(self, user: User) -> Mailbox | None:
+        """The address an account confirmed."""
+        try:
+            return self.store.mailbox(person_of(user))
+        except sqlite3.Error:
+            return None
+
+    # -- the address of an account ------------------------------------------------------------------------------------
+
+    def ask_check(self, user: User, address: str, lang: str) -> bool:
+        """Sends the link that confirms an address. False when the account asked too often."""
+        person, now = person_of(user), time.time()
+        if self.store.made_since(person, now - 3600, "check") >= CHECKS:
+            return False
+        code = secrets.token_hex(20)
+        self.store.add_code(code, Code("check", person, address, lang, "", now + CHECK))
+        return self._queue("check", person, user.name, address, lang, code=code)
+
+    def confirm(self, code: str) -> User | None:
+        """The link was used: the address is the account's from now on, and the one it had is told."""
+        found = self.store.use_code(code, "check", time.time())
+        user = self._still(found)
+        if found is None or user is None:
+            return None
+        self._tie(user, found)
+        return user
+
+    def _tie(self, user: User, found: Code) -> None:
+        was = self.store.mailbox(found.person)
+        self.store.tie(found.person, found.address, found.lang, time.time())
+        if was is not None and was.address.lower() != found.address.lower():
+            self._queue("address", found.person, user.name, was.address, was.lang)
+
+    def remove(self, user: User) -> None:
+        """Forgets the address of an account, which is told there: somebody else may have done it."""
+        was = self.store.untie(person_of(user))
+        if was is not None and self.on:
+            self._queue("address", person_of(user), user.name, was.address, was.lang)
+
+    def farewell(self, user: User) -> None:
+        """The account is deleted: all there is of it goes. Its address gets a last word, and is kept no longer than it
+        takes to send. Never raises."""
+        try:
+            box = self.store.mailbox(person_of(user))
+            if self.store.usable:
+                self.store.forget(user.name)
+            if box is not None and self.on:
+                self._queue("closed", Person("", ""), user.name, box.address, box.lang)
+        except FAILS as error:
+            log.error("the address of a deleted account may still be kept: %s", type(error).__name__)
+
+    def _still(self, found: Code | None) -> User | None:
+        """The account a code is for, if it is still that one."""
+        user = self.accounts.user(found.person.name) if found is not None and self.accounts is not None else None
+        return user if user is not None and found is not None and user.created == found.person.created else None
+
+    # -- a new password -----------------------------------------------------------------------------------------------
+
+    def ask_reset(self, said: str) -> None:
+        """Somebody gave the name of an account or an address to get a new password. Looks nothing up: the thread does,
+        later, so the caller has nothing to tell and nothing to show for it."""
+        with contextlib.suppress(queue.Full):
+            self._asked.put_nowait(said)
+        self._tick.set()
+
+    def _reset(self, said: str) -> None:
+        accounts = self.accounts
+        if accounts is None or not self.on:
+            return
+        people = self.store.at(said)[:SHARED] if "@" in said else []
+        users = [user for p in people if (user := accounts.user(p.name)) is not None and user.created == p.created]
+        named = accounts.user(said)
+        if named is not None and all(user.name != named.name for user in users):
+            users.append(named)
+        for user in users:
+            person = person_of(user)
+            box, now = self.store.mailbox(person), time.time()
+            if box is None or not accounts.people.access(user).password:
+                continue  # who signs in elsewhere has no password here
+            if self.store.made_since(person, now - 3600, "reset") >= RESETS:
+                log.info("a new password was asked for too often: no message")
+                continue
+            code = secrets.token_hex(20)
+            what = Code("reset", person, box.address, box.lang, accounts.people.stamp(user), now + RESET)
+            self.store.add_code(code, what)
+            self._queue("reset", person, user.name, box.address, box.lang, code=code, life=RESET)
+
+    def reset_opens(self, code: str) -> User | None:
+        """The account a link still gives a new password to. Uses nothing up."""
+        return self._reset_for(self.store.code(code, "reset", time.time()))
+
+    def use_reset(self, code: str) -> User | None:
+        """The same, once."""
+        return self._reset_for(self.store.use_code(code, "reset", time.time()))
+
+    def _reset_for(self, found: Code | None) -> User | None:
+        user = self._still(found)
+        if user is None or found is None or self.accounts is None:
+            return None
+        return user if secrets.compare_digest(self.accounts.people.stamp(user), found.stamp) else None
+
+    # -- the first access ---------------------------------------------------------------------------------------------
+
+    def send_first(self, user: User, address: str, lang: str, code: str, days: int) -> bool:
+        """Sends the link of a first access; using it also confirms the address."""
+        person, life = person_of(user), days * 86400.0
+        self.store.add_code(code, Code("first", person, address, lang, "", time.time() + life))
+        return self._queue("first", person, user.name, address, lang, code=code, facts={"days": str(days)})
+
+    def first_used(self, user: User, code: str) -> None:
+        """A first-access link served: if it came by e-mail, its address is the account's. Never raises."""
+        try:
+            found = self.store.use_code(code, "first", time.time())
+            if found is not None and found.person == person_of(user):
+                self._tie(user, found)
+        except FAILS as error:
+            log.error("the address of a first access could not be kept: %s", type(error).__name__)
+
+    def send_invitation(self, address: str, lang: str, *, code: str, shown: str, until: float, server: str) -> bool:
+        """Sends the code that pairs a console. `code`: what its link asks for, `shown`: the code to type. The address
+        is not kept."""
+        facts = {"server_address": server, "code": shown, "until": moment(until)}
+        life = max(min(LIFE, until - time.time()), 1.0)
+        return self._queue("console", Person("", ""), "", address, lang, code=code, facts=facts, life=life)
+
+    # -- signing in ---------------------------------------------------------------------------------------------------
+
+    def signed_in(self, user: User, browser: str | None, agent: str) -> str | None:
+        """An account signed in from this browser (what its cookie holds): tells the account when it is a new one.
+        The new value of the cookie, or None to leave it. Never raises."""
+        try:
+            if not self.on or self.store.mailbox(person_of(user)) is None:
+                return None
+            token = browser if browser and len(browser) <= 64 else secrets.token_urlsafe(24)
+            if self.store.seen(person_of(user), token, time.time()) is False:
+                self.tell_account(user, "signin", browser=agent)
+            return token
+        except FAILS as error:
+            log.error("a browser could not be remembered: %s", type(error).__name__)
+            return None
+
+    # -- the pages ----------------------------------------------------------------------------------------------------
+
+    def test(self, to: str, lang: str) -> ways.Answer:
+        """Sends the test message now, whatever waits, and says what became of it. Waits for the network."""
+        ident = secrets.token_hex(16)
+        with self._sending:
+            way = self._open()
+            if way is None:
+                return ways.Answer(ways.STOP, "secret")
+            answer = way.send(self._written(ident, "test", to=to, lang=lang, account="", facts={}))
+            if answer.what == ways.SENT:
+                self.trouble, self._until = "", 0.0
+            with contextlib.suppress(*FAILS):
+                state = SENT if answer.what == ways.SENT else FAILED
+                self.store.note(ident, "test", state, way=self.plan.way, why=answer.why, now=time.time())
+        self._tick.set()
+        return answer
+
+    def document(self, user: User) -> dict[str, Any] | None:
+        """What is kept of an account, for the copy its person takes; None when there is nothing."""
+        person = person_of(user)
+        box, letters, browsers = (
+            self.store.mailbox(person),
+            self.store.recent(1000, person),
+            self.store.browsers(person),
+        )
+        if box is None and not letters and not browsers:
+            return None
+        return {
+            "address": box.address if box is not None else None,
+            "language": box.lang if box is not None else None,
+            "confirmed": moment(box.since) if box is not None else None,
+            "messages": [{"kind": one.kind, "made": moment(one.made), "state": one.state} for one in letters],
+            "known_browsers": [{"last_signed_in": moment(at)} for at in browsers],
+        }
+
+    # -- the thread ---------------------------------------------------------------------------------------------------
+
+    def start(self) -> None:
+        """Starts once; the reloads that follow change nothing."""
+        if self._thread is not None or self._stop.is_set() or not self.store.usable:
+            return
+        self._thread = threading.Thread(target=self._run, name="lantern-bridge-mail", daemon=True)
+        self._thread.start()
+
+    def close(self) -> None:
+        self._stop.set()
+        self._tick.set()
+        if self._thread is not None:
+            self._thread.join(timeout=2 * ways.TIMEOUT)
+            self._thread = None
+        with self._sending:
+            self._again()
+        self.store.close()
+
+    def _run(self) -> None:
+        with contextlib.suppress(*FAILS):
+            self._resume()
+        while not self._stop.is_set():
+            self._tick.clear()
+            try:
+                wait = self.turn()
+            except FAILS as error:  # a full disk, a key that cannot be read: nothing is lost, try later
+                log.error("the messages cannot be sent for now: %s", type(error).__name__)
+                wait = 30.0
+            except Exception:
+                log.exception("the messages cannot be sent for now")
+                wait = 30.0
+            self._tick.wait(wait)
+
+    def _resume(self) -> None:
+        """Those the bridge was sending when it stopped: Resend knows their id and does not send them twice; nobody can
+        tell for the others."""
+        for letter in self.store.interrupted():
+            if letter.way == "resend":
+                self.store.later(letter, time.time(), "network", counts=False)
+            else:
+                self.store.over(letter, FAILED, "unsure", time.time())
+
+    def turn(self) -> float:
+        """One step of the thread: looks up who asked for a password, sends one message at most, and says how long to
+        wait."""
+        now = time.time()
+        with contextlib.suppress(queue.Empty):
+            while True:
+                self._reset(self._asked.get_nowait())
+        if now - self._pruned > 3600:
+            self._pruned = now
+            self.store.prune(now)
+        if late := self.store.expire(now):
+            log.warning("%d messages were given up: they could not leave in time", late)
+        if not self.on:
+            return LOOK
+        with self._sending:
+            if self._until > now:
+                return min(LOOK, self._until - now)
+            letter = self.store.next()
+            if letter is None:
+                return LOOK
+            if letter.next_at > now:
+                return min(LOOK, letter.next_at - now)
+            self._send(letter)
+        pace = PACE[self.plan.way] if self._pace is None else self._pace
+        self._stop.wait(pace)
+        return 0.0
+
+    def _send(self, letter: Letter) -> None:
+        way = self._open()
+        if way is None:
+            self._settle(letter, ways.Answer(ways.STOP, "secret", ways.HOLD))
+            return
+        mail = self._mail(letter)
+        if mail is None:
+            self.store.over(letter, FAILED, "sealed", time.time())
+            return
+        if self.store.leaving(letter, self.plan.way, time.time()):
+            self._settle(letter, way.send(mail))
+
+    def _settle(self, letter: Letter, answer: ways.Answer) -> None:
+        now, what = time.time(), f"message {letter.id[:8]} ({letter.kind})"
+        if answer.what == ways.SENT:
+            self.store.over(letter, SENT, "", now)
+            self.trouble = ""
+            log.debug("%s left", what)
+        elif answer.what == ways.STOP:
+            self.store.later(letter, now, answer.why, counts=False)
+            self._until = now + (answer.after or ways.HOLD)
+            if answer.why != "rate":
+                self.trouble = answer.why
+                log.error("the messages wait: %s", ways.WHY[answer.why])
+        elif answer.what == ways.AGAIN:
+            if letter.attempts >= len(self._steps):
+                self.store.over(letter, FAILED, "tries", now)
+                log.warning("%s was given up: every try failed", what)
+            else:
+                wait = max(self._steps[letter.attempts], answer.after or 0.0)
+                self.store.later(letter, now + wait, answer.why, counts=True)
+                log.info("%s goes again in %.0f s: %s", what, wait, ways.WHY[answer.why])
+            if letter.attempts:
+                self.trouble = answer.why
+        else:
+            self.store.over(letter, FAILED, answer.why, now)
+            log.warning("%s was given up: %s", what, ways.WHY[answer.why])
+
+
+def _way(plan: MailPlan, name: str, secret: str | None) -> ways.Way:
+    return ways.Resend(plan, name, secret or "") if plan.way == "resend" else ways.Smtp(plan, name, secret)

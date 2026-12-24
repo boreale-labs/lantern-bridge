@@ -1,0 +1,79 @@
+{% extends "settings_base.html" %}
+{% import "_settings.html" as ui with context %}
+{% block pane %}
+{% set now = file.mail %}
+{% if unusable %}<p class="error" role="alert">{{ _("The file of the e-mails cannot be used: nothing is sent. The logs say why.") }}</p>{% endif %}
+{% if mailing and trouble %}<p class="error" role="alert">{{ _("The messages wait.") }} {{ _(trouble) }}</p>{% endif %}
+<p class="muted">{{ _("The server writes to the people who give it an address: to invite them, when they forget their password, when something changes in their account. Off, nothing leaves and nobody is asked for an address.") }}</p>
+{{ ui.open() }}
+  {{ ui.toggle("mail_enabled", now.enabled) }}
+  <div class="by-way">
+  <h2>{{ _("What sends the messages") }}</h2>
+  {{ ui.choice("mail_way", now.way, [("resend", "Resend"), ("smtp", _("Another service (SMTP)"))]) }}
+  <div class="only-resend">
+    <p class="muted">{{ _("Resend sends for you, for free up to 100 messages a day. Open an account there, add your domain, then make a key that can only send.") }} <a href="https://resend.com/domains" rel="noreferrer">{{ _("Domains at Resend") }}</a> · <a href="https://resend.com/api-keys" rel="noreferrer">{{ _("Keys at Resend") }}</a></p>
+    {{ ui.secret("mail_key", kept and now.way == "resend") }}
+  </div>
+  <div class="only-smtp">
+    <p class="muted">{{ _("Any mail server takes the messages this way: the one of your provider, of your domain, or your own.") }}</p>
+    {{ ui.text("mail_host", now.host) }}
+    {{ ui.number("mail_port", now.port) }}
+    {{ ui.choice("mail_security", now.security, [("starttls", "STARTTLS (587)"), ("tls", "TLS (465)"), ("none", _("None: on your own network only"))]) }}
+    {{ ui.text("mail_user", now.user) }}
+    {{ ui.secret("mail_password", kept and now.way == "smtp") }}
+  </div>
+  <h2>{{ _("Who writes") }}</h2>
+  {{ ui.text("mail_sender", now.sender, "email", "bridge@example.org") }}
+  {{ ui.text("mail_name", now.name, placeholder=file.name) }}
+  {{ ui.text("mail_reply_to", now.reply_to, "email") }}
+  {{ ui.text("mail_site", site, "url", "https://") }}
+  </div>
+{{ ui.close() }}
+{% if now.sender %}
+<section class="card" id="domain" aria-labelledby="domain-title">
+  <h2 id="domain-title">{{ _("The domain of the sender") }}</h2>
+  <p class="muted">{{ _("Three lines at the place that manages your domain tell the mailboxes that the messages really come from you. Without them, they end up among the spam or are refused.") }}</p>
+  {% if records %}
+  <ul class="topics" role="status">
+    {% for r in records %}<li><span class="said"><span class="name">{{ r.kind }} <code>{{ r.name }}</code><span class="what">{% if r.kind == "SPF" %}{{ _("Says which servers may send for this domain.") }}{% elif r.kind == "DKIM" %}{{ _("Holds the key that proves a message was not changed.") }}{% else %}{{ _("Says what to do with a message that pretends to come from you.") }}{% endif %}</span></span>
+      <span class="pill {{ {'good': 'ok', 'missing': 'bad', 'weak': 'wait'}.get(r.state, '') }}">{{ {"good": _("found"), "missing": _("missing"), "weak": _("asks for nothing"), "unknown": _("cannot be told")}[r.state] }}</span></span></li>{% endfor %}
+  </ul>
+  {% if records | selectattr("state", "ne", "good") | list %}<p>{% if now.way == "resend" %}{{ _("Copy the lines Resend shows for this domain to the place that manages it. A new line can take a few hours to be seen.") }}{% else %}{{ _("The pages of your mail service say which lines to add. A new line can take a few hours to be seen.") }}{% endif %} {{ _("For DMARC, a line that starts with v=DMARC1; p=quarantine is a good one.") }}</p>
+  {% else %}<p>{{ _("All is in order.") }}</p>{% endif %}
+  {% endif %}
+  {% if not locked %}<form method="post" action="/admin/config/mail/domain#domain">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <button class="ghost">{{ _("Check again") if records else _("Check the domain") }}</button>
+  </form>{% endif %}
+</section>
+{% endif %}
+{% if mailing and not locked %}
+<form method="post" action="/admin/config/mail/test" class="card" id="test">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <h2>{{ _("Try it") }}</h2>
+  <p class="muted">{{ _("Sends one message with the settings you saved. The address is not kept.") }}</p>
+  <div class="form-grid"><label>{{ _("Your address") }} <input name="to" type="email" maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false" required></label></div>
+  <button class="ghost">{{ _("Send a test") }}</button>
+</form>
+{% endif %}
+{% if letters %}
+<section class="card" aria-labelledby="sent-title">
+  <h2 id="sent-title">{{ _("The last messages") }}</h2>
+  <p class="muted">{{ _("What became of them, kept for 30 days: never an address nor what they said.") }}</p>
+  <div class="scroll"><table class="list">
+    <thead><tr><th scope="col">{{ _("Message") }}</th><th scope="col">{{ _("Account") }}</th><th scope="col">{{ _("State") }}</th><th scope="col">{{ _("When") }}</th></tr></thead>
+    <tbody>
+    {% for x in letters %}<tr><td class="lead">{{ _(kind_label(x.kind)) }}</td><td data-label="{{ _('Account') }}">{% if x.person.name %}<a href="/admin/accounts/{{ x.person.name }}">{{ x.person.name }}</a>{% else %}–{% endif %}</td><td class="wide"><span class="pill {{ {'sent': 'ok', 'failed': 'bad'}.get(x.state, 'wait') }}">{{ {"sent": _("sent"), "failed": _("given up"), "waiting": _("waits"), "sending": _("leaving")}[x.state] }}</span>{% if x.why and x.state != "sent" %} <span class="dim small">{{ _(why.get(x.why, x.why)) }}</span>{% endif %}</td><td>{{ (x.last_at or x.made) | when }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+{% if kept and not locked %}
+<form method="post" action="/admin/config/mail/forget" class="card aside">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <p>{{ _("Turn the e-mails off and erase the key from this server. The messages that wait are given up after a day.") }}</p>
+  <button class="danger" data-confirm="{{ _('Turn the e-mails off and erase the key?') }}">{{ _("Erase the key") }}</button>
+</form>
+{% endif %}
+{% endblock %}

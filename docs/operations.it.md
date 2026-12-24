@@ -242,6 +242,35 @@ cambiare nella stessa pagina. Un negozio con un certificato riconosciuto
 funziona come prima, senza nulla da decidere. Queste regole sono proprie del
 bridge; la specifica Lantern non ne tratta.
 
+### I giochi degli shop, conservati sul bridge
+
+Un gioco che una console prende da uno shop viene letto lì una sola volta. Ogni
+parte che arriva viene verificata, conservata sul disco del bridge e inviata da
+lì a tutte le console che la chiedono, anche mentre il resto sta ancora
+arrivando. Un gioco conservato resta disponibile quando il suo shop è spento. I
+file delle cartelle non vengono mai copiati.
+
+- **Spazio.** Un quinto di ciò che è libero sul disco, a meno che non si indichi
+  una dimensione in *Impostazioni › Giochi conservati*. Un decimo del disco
+  resta sempre libero, qualunque sia la dimensione indicata.
+- **Quando non c'è più spazio.** Escono per primi i giochi chiesti di recente da
+  meno console, mai uno in corso di download. Un gioco meno richiesto di tutti
+  quelli conservati viene trasmesso senza essere conservato.
+- **Dove.** In `cache/`, nella cartella di stato. Se molte console scaricano da
+  questo server, meglio una cartella su un disco veloce (in un container, va
+  prima montata) che una condivisione di rete.
+- **Backup.** I giochi conservati non ci sono: gli shop li hanno ancora. Se si
+  copia a mano la cartella di stato, si può lasciare fuori `cache/`.
+
+```toml
+[cache]
+enabled = true
+gib = 0                      # 0: un quinto di ciò che è libero
+directory = "/data/games"    # facoltativo
+```
+
+Disattivarlo, o scegliere un'altra cartella, elimina ciò che era conservato.
+
 ### Un server RomM
 
 Se il bridge può montare la libreria di RomM in sola lettura, aggiungi la sua
@@ -348,6 +377,15 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   backup; `LANTERN_BRIDGE_SEAL_KEY` indica un altro file (32 byte casuali in
   base64) per tenere la chiave altrove. Senza di essa i codici non funzionano
   più, quelli di recupero sì.
+- **Passkey.** Nelle stesse pagine ognuno può aggiungere delle passkey: fanno
+  accedere con l'impronta, il volto o un PIN, senza password né codice, e un
+  gestore di password come 1Password le conserva su tutti i dispositivi. Le
+  pagine richiedono un indirizzo https con un nome e un certificato che il
+  browser accetta senza avvisi: un indirizzo IP o il semplice http non
+  bastano. Una passkey appartiene a quel nome: se il server cambia nome,
+  accedi con la password e aggiungine una nuova. Dietro un proxy, imposta
+  `trusted_proxies`, così il server conosce il nome aperto. I comandi qui
+  sopra e la reimpostazione dalle pagine rimuovono anche le passkey.
 - **Accesso tramite un provider.** Con un proxy di autenticazione, imposta
   `[sign_in.proxy]` e `trusted_proxies` (senza, la modalità si rifiuta di
   avviarsi). Con OpenID Connect, imposta `[sign_in.oidc]` con `issuer`,

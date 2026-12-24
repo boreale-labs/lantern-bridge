@@ -53,9 +53,11 @@ from lantern_bridge.feeds import routes as feeds
 from lantern_bridge.feeds.store import FILE as FEEDS_FILE
 from lantern_bridge.feeds.store import FeedStore
 from lantern_bridge.fleet import counter
+from lantern_bridge.game_cache import GameCache
 from lantern_bridge.game_requests import FILE as REQUESTS_FILE
 from lantern_bridge.hook_events import Item
 from lantern_bridge.logs import LogRing, install
+from lantern_bridge.mail import Mail
 from lantern_bridge.messages import FILE as MESSAGES_FILE
 from lantern_bridge.messages import open_messages
 from lantern_bridge.metrics import render
@@ -68,6 +70,7 @@ from lantern_bridge.push import DeviceStore, Push
 from lantern_bridge.reload import Reloadable
 from lantern_bridge.runtime import Runtime
 from lantern_bridge.sealing import Sealer
+from lantern_bridge.sending import include_files
 from lantern_bridge.sendings import Follower, stop_all
 from lantern_bridge.sources.certificates import Guard
 from lantern_bridge.targeting import USE as CHOSEN
@@ -109,6 +112,7 @@ def make_app(
     if (locked := people.locked) is not None:
         logging.getLogger("lantern_bridge.account").warning("the accounts' own pages are off: %s", locked)
     compressor = Compressor(state_dir)  # shared: a job goes on through a settings reload
+    cache = GameCache(state_dir)  # shared: the games of the shops kept here, and what is being read of them
     guard = Guard()  # shared: a certificate trusted until the bridge stops stays so through a settings reload
     webhooks = Webhooks(state_dir, port=port)  # shared: what waits to be sent goes on through a settings reload
     # The subscriptions of before had no owner, and told every operator of everything: they are dropped, and each
@@ -117,7 +121,9 @@ def make_app(
     # shared: the browsers' subscriptions, and what waits to be told
     notices = Notices(NoticeStore(state_dir / NOTICES_FILE))
     push = Push(DeviceStore(state_dir / DEVICES_FILE, Sealer(state_dir)), config.name, counter=plural)
-    kept = (store, people, ring, compressor, guard, webhooks, notices, push)
+    mail = Mail(state_dir)  # shared likewise
+    mail.translate = translator  # a message speaks the language of its person
+    kept = (store, people, ring, compressor, guard, webhooks, notices, push, mail, cache)
     return Reloadable(
         lambda cfg, shell: _build(cfg, state_dir, path, kept, shell),
         config,
@@ -209,13 +215,13 @@ def _build(
     config: Config,
     state_dir: Path,
     config_path: Path,
-    shared: tuple[AdminStore, PeopleStore, LogRing, Compressor, Guard, Webhooks, Notices, Push],
+    shared: tuple[AdminStore, PeopleStore, LogRing, Compressor, Guard, Webhooks, Notices, Push, Mail, GameCache],
     shell: Reloadable,
 ) -> FastAPI:
     """One Lantern server for `config`: what a reload makes again. What outlives it is `shared`: the operators'
     and the accounts' sessions, the recent log, the compression jobs, the webhooks, the notices with their
-    devices and what was seen of the shops' certificates."""
-    store, people, ring, compressor, guard, webhooks, notices, push = shared
+    devices, the e-mail, the kept games and what was seen of the shops' certificates."""
+    store, people, ring, compressor, guard, webhooks, notices, push, mail, cache = shared
     library = BridgeLibrary(base="/api/lantern")
     runtime = Runtime(config, state_dir, library, config_path=config_path, certificates=guard)
     backups = open_app_backups(state_dir, config.app_backups)
@@ -250,10 +256,14 @@ def _build(
     app.state.compressor = compressor
     runtime.compressor = compressor
     compressor.attach(runtime)
+    app.state.cache = runtime.cache = cache
     app.state.webhooks = webhooks
     webhooks.attach(runtime)
     _move_webhook(config, config_path, webhooks)
     accounts.webhooks = webhooks
+    app.state.mail = mail
+    runtime.mail = accounts.mail = mail
+    mail.configure(config.mail, config.name, accounts)
     app.state.notices, app.state.push = notices, push
     runtime.tokens = accounts.tokens if config.api.enabled else None
     lantern = _Server(
@@ -295,6 +305,7 @@ def _build(
         runtime.announcer = Announcer(lantern, config.announce_port)
     if lantern.desk is not None:
         _tell_of_pairings(lantern.desk, webhooks)
+    include_files(app, lantern, cache)
     include(app, lantern)
 
     def identify(token: str) -> Paired | None:
@@ -421,6 +432,11 @@ def _build(
         Passwords): their own page, the operators', or the choice when both are there."""
         return pages.change_password(request)
 
+    @app.get("/.well-known/passkey-endpoints", include_in_schema=False)
+    async def passkey_endpoints(request: Request) -> Response:
+        """The same for passkeys (W3C, A Well-Known URL for Relying Party Passkey Endpoints)."""
+        return pages.passkey_endpoints(request)
+
     @app.get("/status", include_in_schema=False)
     async def status_page() -> Response:
         """The address to give to people; the page is among the accounts' own, which sign in who has to."""
@@ -437,4 +453,5 @@ def _build(
             raise HTTPException(403)
         return PlainTextResponse(render(runtime), media_type="text/plain; version=0.0.4; charset=utf-8")
 
+    cache.configure(config.cache)  # last: a server that cannot be built changes nothing of what is kept
     return app

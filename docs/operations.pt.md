@@ -232,6 +232,35 @@ mesma chave continua aceite. Cada escolha pode ser alterada na mesma página. Um
 loja com um certificado reconhecido funciona como antes, sem nada para decidir.
 Estas regras são próprias da ponte; a especificação Lantern não as aborda.
 
+### Os jogos das lojas, guardados na ponte
+
+Um jogo que uma consola tira de uma loja é lido lá uma só vez. Cada parte que
+chega é verificada, guardada no disco da ponte e enviada daí a todas as consolas
+que a pedem, mesmo enquanto o resto ainda está a chegar. Um jogo guardado
+continua a ser servido quando a sua loja está desligada. Os ficheiros das suas
+pastas nunca são copiados.
+
+- **Espaço.** Um quinto do que está livre no disco, a não ser que indique um
+  tamanho em *Definições › Jogos guardados*. Um décimo do disco fica sempre
+  livre, seja qual for o tamanho indicado.
+- **Quando não há mais espaço.** Saem primeiro os jogos que menos consolas
+  pediram ultimamente, nunca um que esteja a ser descarregado. Um jogo menos
+  pedido do que todos os guardados é transmitido sem ser guardado.
+- **Onde.** Em `cache/`, na pasta de estado. Se muitas consolas descarregam do
+  seu servidor, indique uma pasta num disco rápido (num contentor, monte-a
+  primeiro) e não uma partilha de rede.
+- **Cópias de segurança.** Os jogos guardados não estão nelas: as lojas
+  continuam a tê-los. Deixe `cache/` de fora se copiar a pasta de estado à mão.
+
+```toml
+[cache]
+enabled = true
+gib = 0                      # 0: um quinto do que está livre
+directory = "/data/games"    # opcional
+```
+
+Desligar isto, ou escolher outra pasta, elimina o que estava guardado.
+
 ### Um servidor RomM
 
 Se a ponte puder montar a biblioteca do RomM só para leitura, adicione a pasta
@@ -341,6 +370,16 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   outro ficheiro (32 bytes aleatórios em base64) para guardar a chave noutro
   local. Sem ela os códigos deixam de funcionar, e os de recuperação continuam
   a servir.
+- **Chaves de acesso (passkeys).** Nas mesmas páginas, cada pessoa pode
+  adicionar chaves de acesso: iniciam sessão com a impressão digital, o rosto
+  ou um PIN, sem palavra-passe nem código, e um gestor de palavras-passe como
+  o 1Password guarda-as em todos os dispositivos. As páginas precisam de um
+  endereço https com um nome e de um certificado que o navegador aceite sem
+  avisos: um endereço IP ou http simples não serve. Uma chave de acesso
+  pertence a esse nome: se o servidor mudar de nome, inicie sessão com a
+  palavra-passe e adicione uma nova. Atrás de um proxy, defina
+  `trusted_proxies`, para que o servidor conheça o nome aberto. Os comandos
+  acima e a reposição nas páginas também removem as chaves de acesso.
 - **Início de sessão através de um fornecedor.** Com um proxy de autenticação,
   defina `[sign_in.proxy]` e `trusted_proxies` (sem isso, o modo recusa-se a
   arrancar). Com OpenID Connect, defina `[sign_in.oidc]` com `issuer`,

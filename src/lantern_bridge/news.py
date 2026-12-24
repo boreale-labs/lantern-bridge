@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from lantern_bridge.config import Config
+from lantern_bridge.config import Config, ShopSource
 
 log = logging.getLogger("lantern_bridge.news")
 
@@ -103,6 +103,14 @@ NEWS = (
         "/admin/messages/sent",
         "Messages sent",
         lambda config: config.messages.enabled and config.messages.views,
+    ),
+    New(
+        "kept_games",
+        "New: a game the consoles take from a shop is now kept here, so it is read only once there. The kept games "
+        "take a fifth of what is free on the disk at most. You can change that or turn it off in the settings.",
+        "/admin/config/cache",
+        "Kept games",
+        lambda config: config.cache.enabled and any(isinstance(source, ShopSource) for source in config.sources),
     ),
 )
 

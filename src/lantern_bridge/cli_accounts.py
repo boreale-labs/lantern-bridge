@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from lantern_bridge.second import Kept
+    from lantern_bridge.passkeys import Keyring
 
 #: What the journal shows as the actor of a line made here; an operator's name cannot look like it.
 ACTOR = "(command line)"
@@ -47,7 +47,9 @@ def add_parsers(commands: Any, default_config: Path, config_help: str) -> list[a
     for action, text in (("freeze", "refuse every console of an account, for now"), ("unfreeze", "lift the freeze")):
         leaf(actions, action, text).add_argument("name")
     leaf(
-        actions, "reset-two-factor", "turn the two-factor sign-in of an account off: the phone and the codes are lost"
+        actions,
+        "reset-two-factor",
+        "turn the two-factor sign-in of an account off and remove its passkeys, when they are lost",
     ).add_argument("name")
     delete = leaf(actions, "delete", "delete an account with its consoles, invitations and what is kept for it")
     delete.add_argument("name")
@@ -93,17 +95,24 @@ def _note(state: Path, kind: str, subject: str = "", detail: str = "") -> None:
     history.close()
 
 
-def reset_second(store: Kept[Any], who: Any, name: str, state: Path) -> int:
-    """Turns the second factor of an operator or of an account off. They are told at the top of their pages."""
-    if not store.turn_off(who, by=""):
-        print(f"lantern-bridge: {name} has no two-factor sign-in", file=sys.stderr)
+def reset_second(store: Keyring[Any], who: Any, name: str, state: Path) -> int:
+    """Takes the second factor and the passkeys of an operator or of an account away. They are told at the top of their
+    pages."""
+    second, passkeys = store.reset(who, "")
+    if not second and not passkeys:
+        print(f"lantern-bridge: {name} has no two-factor sign-in and no passkey", file=sys.stderr)
         return 1
-    print(f"The two-factor sign-in of {name} is off: the password alone opens the pages.")
+    if second:
+        print(f"The two-factor sign-in of {name} is off: the password alone opens the pages.")
+    if passkeys:
+        print(f"The passkeys of {name} are removed ({passkeys}).")
     if store.kind == "operator":
-        _note(state, "second_reset", name)
+        for kind in (*(("second_reset",) if second else ()), *(("passkey_removed",) if passkeys else ())):
+            _note(state, kind, name)
         print("Sessions already open stay open until they end; restart the bridge to close them now.")
     else:
-        _note(state, "account_changed", name, "own pages: two-factor reset")
+        what = " and ".join((*(("two-factor",) if second else ()), *(("passkeys",) if passkeys else ())))
+        _note(state, "account_changed", name, f"own pages: {what} reset")
     return 0
 
 

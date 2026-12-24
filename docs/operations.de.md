@@ -249,6 +249,36 @@ anerkanntem Zertifikat funktioniert wie bisher, ohne dass Sie etwas entscheiden
 müssen. Diese Regeln gehören zur Bridge; die Lantern-Spezifikation behandelt sie
 nicht.
 
+### Die Spiele der Shops, auf der Bridge behalten
+
+Ein Spiel, das eine Konsole aus einem Shop holt, wird dort nur einmal gelesen.
+Jeder ankommende Teil wird geprüft, auf dem Datenträger der Bridge behalten und
+von dort an alle Konsolen gesendet, die ihn anfordern, auch während der Rest
+noch ankommt. Ein behaltenes Spiel wird weiter angeboten, wenn sein Shop aus
+ist. Die Dateien Ihrer Ordner werden nie kopiert.
+
+- **Platz.** Ein Fünftel des freien Platzes, sofern Sie unter *Einstellungen ›
+  Behaltene Spiele* keine Größe angeben. Ein Zehntel des Datenträgers bleibt
+  immer frei, egal welche Größe Sie angeben.
+- **Wenn kein Platz mehr da ist.** Zuerst gehen die Spiele, die in letzter Zeit
+  die wenigsten Konsolen angefordert haben, nie eines, das gerade
+  heruntergeladen wird. Ein Spiel, das weniger gefragt ist als alle behaltenen,
+  wird weitergereicht, ohne behalten zu werden.
+- **Wo.** In `cache/` im Zustandsordner. Wenn viele Konsolen bei Ihnen
+  herunterladen, geben Sie einen Ordner auf einem schnellen Datenträger an (im
+  Container zuerst einhängen), keine Netzwerkfreigabe.
+- **Backups.** Die behaltenen Spiele sind nicht darin: Die Shops haben sie noch.
+  Lassen Sie `cache/` aus, wenn Sie den Zustandsordner selbst kopieren.
+
+```toml
+[cache]
+enabled = true
+gib = 0                      # 0: ein Fünftel des freien Platzes
+directory = "/data/games"    # optional
+```
+
+Wer dies ausschaltet oder einen anderen Ordner wählt, löscht das Behaltene.
+
 ### Ein RomM-Server
 
 Wenn die Bridge die Bibliothek von RomM schreibgeschützt einbinden kann, fügen
@@ -362,6 +392,16 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   eine andere Datei (32 zufällige Bytes in Base64), um den Schlüssel anderswo
   aufzubewahren. Ohne ihn funktionieren die Codes nicht mehr, die
   Wiederherstellungscodes schon.
+- **Passkeys.** Auf denselben Seiten kann jede Person Passkeys hinzufügen: Sie
+  melden mit Fingerabdruck, Gesicht oder PIN an, ohne Passwort und ohne Code,
+  und ein Passwortmanager wie 1Password hält sie auf allen Geräten bereit. Die
+  Seiten brauchen eine https-Adresse mit einem Namen und ein Zertifikat, dem
+  der Browser ohne Warnung vertraut: Eine IP-Adresse oder einfaches http
+  genügt nicht. Ein Passkey gehört zu diesem Namen: Ändert sich der Name des
+  Servers, melden Sie sich mit dem Passwort an und fügen einen neuen hinzu.
+  Hinter einem Proxy muss `trusted_proxies` gesetzt sein, damit der Server den
+  geöffneten Namen kennt. Die Befehle oben und das Zurücksetzen auf den Seiten
+  entfernen auch die Passkeys.
 - **Anmeldung über einen Anbieter.** Mit einem Authentifizierungs-Proxy setzen
   Sie `[sign_in.proxy]` und `trusted_proxies` (ohne diese Angabe startet der
   Modus nicht). Mit OpenID Connect setzen Sie `[sign_in.oidc]` mit `issuer`,

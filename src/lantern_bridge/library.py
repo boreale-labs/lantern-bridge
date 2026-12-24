@@ -23,6 +23,7 @@ from lantern.server.library import MemoryLibrary
 
 from lantern_bridge.atlas import Atlas, Entry, genres_of
 from lantern_bridge.atlas_images import AtlasImages
+from lantern_bridge.game_cache import Remote
 from lantern_bridge.identify import Identity
 from lantern_bridge.nup import is_first_part, part_files, read_parts
 from lantern_bridge.rows import identify_row
@@ -93,6 +94,8 @@ class Projection:
         self.edition = 0  # one more each time what the library offers, or says of a title, changes
         self.provenance: dict[str, dict[str, str]] = {}  # title id -> field -> where the value comes from
         self.arrived: Callable[[list[tuple[str, int]]], object] = lambda _: None  # told of the versions just listed
+        #: Told of a shop's file that is not the one that was hashed any more (source, path).
+        self.replaced: Callable[[str, str], object] = lambda _source, _path: None
         self.atlas: Atlas | None = None  # what Atlas says of a game, when the setting is on
         self.sheets: dict[str, dict[str, Sheet]] = {}  # source -> title id -> what the source says of the game
         self._pictures: dict[tuple[str, str], Image] = {}  # (source, address) -> the image as the library serves it
@@ -127,6 +130,10 @@ class Projection:
         shown = self._shown.get("a_" + row.sha256[:12])
         return shown is not None and shown[0] == row
 
+    def relayed(self) -> set[str]:
+        """The hashes of the files served from a shop."""
+        return {row.sha256 for row, _ in list(self._shown.values()) if row.sha256 and row.source in self.shops}
+
     def title(self, title_id: str) -> Title | None:
         """The sheet the library gives a title now."""
         return self._titles.get(title_id)
@@ -157,12 +164,15 @@ class Projection:
                 return FileRef("", row.size, sha256, read=read_split)
             return FileRef(str(file), row.size, sha256)
         if (shop := self.shops.get(row.source)) is not None:
-            path = row.path
+            path, source = row.path, row.source
 
             def read(first: int, length: int) -> Iterator[bytes]:
                 return shop.stream(path, first, length)
 
-            return FileRef("", row.size, sha256, read=read)
+            def changed() -> None:
+                self.replaced(source, path)
+
+            return FileRef("", row.size, sha256, read=Remote(sha256, row.size, source, read, changed))
         return None
 
     def refresh(self) -> tuple[int, int]:

@@ -1,0 +1,20 @@
+{# Making a passkey: what it is, then the browser's own window (static/passkeys.js). #}
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% if not forced %}{% set parent = (home, _("My account") if home == "/admin/me" else _("Security")) %}{% endif %}
+{% block title %}{{ _("Add a passkey") }}{% endblock %}
+{% block body %}
+<p class="lede">{{ _("Your browser, your password manager or your phone offers to keep it: say yes, and that is all.") }}</p>
+<form method="post" action="{{ keys_base }}" class="card" id="passkey-form" data-passkey="create" data-ask="{{ options }}" data-cancelled="{{ _("No passkey was made. Try again when you are ready.") }}" data-held="{{ _("This password manager or this device already holds a passkey for you here.") }}" data-refused="{{ _("This browser refuses passkeys here: it wants an https address whose certificate it trusts, without a warning.") }}" data-unable="{{ _("This browser does not know passkeys, or this address is not a safe one for it.") }}">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="credential">
+  <ul class="plain">
+    <li>{{ _("With 1Password or another password manager, it follows you on all your devices.") }}</li>
+    <li>{{ _("On a security key or on this device alone, add a second one in case you lose it.") }}</li>
+    <li>{{ _h("It serves at {site} only. If the server changes its name one day, sign in with your password and add a new one.", site=site) }}</li>
+  </ul>
+  <div class="row"><button type="button" data-passkey-go autofocus>{{ icon("key", 18) }}{{ _("Create the passkey") }}</button><a class="button ghost" href="{{ second_base if forced else home }}">{{ _("Cancel") }}</a></div>
+  <p class="error small" role="alert" data-passkey-error hidden></p>
+  <noscript><p class="note">{{ _("This page needs JavaScript: only the browser can make a passkey.") }}</p></noscript>
+</form>
+{% endblock %}
+{% block scripts %}{{ super() }}<script src="{{ "/admin" if home == "/admin/me" else "/account" }}/static/passkeys.js" defer></script>{% endblock %}

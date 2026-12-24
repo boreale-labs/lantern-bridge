@@ -237,6 +237,36 @@ página. Una tienda con un certificado reconocido funciona como antes, sin nada
 que decidir. Estas reglas son propias del puente; la especificación de Lantern
 no las trata.
 
+### Los juegos de las tiendas, guardados en el puente
+
+Un juego que una consola toma de una tienda se lee allí una sola vez. Cada parte
+que llega se comprueba, se guarda en el disco del puente y se envía desde ahí a
+todas las consolas que la piden, incluso mientras el resto sigue llegando. Un
+juego guardado se sigue sirviendo cuando su tienda está apagada. Los archivos de
+sus carpetas nunca se copian.
+
+- **Espacio.** Una quinta parte de lo que está libre en el disco, salvo que
+  indique un tamaño en *Ajustes › Juegos guardados*. Una décima parte del disco
+  siempre queda libre, sea cual sea el tamaño indicado.
+- **Cuando no queda espacio.** Salen primero los juegos que menos consolas han
+  pedido últimamente, nunca uno que se esté descargando. Un juego menos pedido
+  que todos los guardados se transmite sin guardarse.
+- **Dónde.** En `cache/`, en la carpeta de estado. Si muchas consolas descargan
+  de su servidor, indique una carpeta en un disco rápido (en un contenedor,
+  móntela antes) y no un recurso de red.
+- **Copias de seguridad.** Los juegos guardados no están en ellas: las tiendas
+  los siguen teniendo. Deje fuera `cache/` si copia usted mismo la carpeta de
+  estado.
+
+```toml
+[cache]
+enabled = true
+gib = 0                      # 0: una quinta parte de lo libre
+directory = "/data/games"    # opcional
+```
+
+Desactivarlo, o elegir otra carpeta, elimina lo que estaba guardado.
+
 ### Un servidor RomM
 
 Si el puente puede montar la biblioteca de RomM en solo lectura, agrega su
@@ -346,6 +376,16 @@ fuente, su primera lectura y su primera vinculación. Después:
   `LANTERN_BRIDGE_SEAL_KEY` indica otro archivo (32 bytes aleatorios en
   base64) para guardar la clave en otro lugar. Sin ella los códigos dejan de
   funcionar, y los de recuperación siguen sirviendo.
+- **Llaves de acceso (passkeys).** En las mismas páginas, cada persona puede
+  agregar llaves de acceso: inician sesión con la huella, el rostro o un PIN,
+  sin contraseña ni código, y un gestor de contraseñas como 1Password las
+  guarda en todos los dispositivos. Las páginas necesitan una dirección https
+  con un nombre y un certificado que el navegador acepte sin avisos: una
+  dirección IP o http no sirven. Una llave de acceso pertenece a ese nombre:
+  si el servidor cambia de nombre, inicia sesión con la contraseña y agrega
+  una nueva. Detrás de un proxy, configura `trusted_proxies` para que el
+  servidor conozca el nombre abierto. Los comandos anteriores y el
+  restablecimiento desde las páginas también quitan las llaves de acceso.
 - **Inicio de sesión mediante un proveedor.** Con un proxy de autenticación,
   configura `[sign_in.proxy]` y `trusted_proxies` (el modo se niega a arrancar
   sin él). Con OpenID Connect, configura `[sign_in.oidc]` con `issuer`,

@@ -78,7 +78,7 @@ const left = async (page) => {
   await page.locator("#toasts").getByText("Message sent.").waitFor();
 };
 
-const topics = ["general", "about", "speed", "atlas", "notifications", "integrations", "api", "webhooks", "webhooks/new", "feeds", "access", "two-factor", "messages", "requests", "app-backups", "telemetry", "rankings", "backup", "transfer"].map((key) => `config/${key}`);
+const topics = ["general", "about", "speed", "cache", "atlas", "notifications", "mail", "integrations", "api", "webhooks", "webhooks/new", "feeds", "access", "two-factor", "messages", "requests", "app-backups", "telemetry", "rankings", "backup", "transfer"].map((key) => `config/${key}`);
 const since = ["statistics", "statistics/play", "statistics/games"].map((path) => `${path}?since=0100AAAA00000000%3A0`);
 
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
@@ -439,9 +439,35 @@ await test("light theme: the text of every page has an AA contrast", { width: 12
 
 const save = (page) => page.locator("form[data-dirty] .savebar button");
 
+// before the tests of the settings, each a line of the journal: its page holds 30, and a full one counts no new line
+await test("the journal follows the server: a new line slides in by itself", { width: 1200, height: 800 }, async (page) => {
+  await page.goto(`${BASE}/activity`);
+  await page.waitForFunction(() => document.querySelector("#live").dataset.html !== undefined, null, { timeout: 4000 });
+  const before = await page.locator(".timeline .ev").count();
+  const other = await page.context().newPage();
+  await other.goto(`${BASE}/config/notifications`);
+  await other.fill("input[name=notify]", `https://example.org/hook-${Date.now()}`);
+  await save(other).click();
+  await landed(other, /notifications\?m=/);
+  await page.waitForFunction((n) => document.querySelectorAll(".timeline .ev").length > n, before, { timeout: 8000 });
+  assert.ok((await page.locator(".timeline .ev").first().innerText()).includes("Settings saved"));
+  // a line opened to read its files stays open when another one comes
+  const files = page.locator(".timeline details summary").first();
+  await files.click();
+  await page.evaluate(() => document.activeElement.blur());
+  const lines = await page.locator(".timeline .ev").count();
+  await other.goto(`${BASE}/config/notifications`);
+  await other.fill("input[name=notify]", `https://example.org/again-${Date.now()}`);
+  await save(other).click();
+  await landed(other, /notifications\?m=/);
+  await page.waitForFunction((n) => document.querySelectorAll(".timeline .ev").length > n, lines, { timeout: 8000 });
+  assert.ok(await page.locator(".timeline details[open] li").first().isVisible(), "the files are still read");
+  await other.close();
+});
+
 await test("settings: a box finds a setting on any page, and leads to it", { width: 1280, height: 800 }, async (page) => {
   await page.goto(`${BASE}/config`);
-  assert.equal(await page.locator(".topics li").count(), 20, "a page a topic, the operators and the sessions");
+  assert.equal(await page.locator(".topics li").count(), 22, "a page a topic, the operators and the sessions");
   await page.fill("#q", "webhook");
   await page.waitForFunction(() => document.querySelectorAll("#results .topics li").length === 1);
   await page.locator("#results a").click();
@@ -516,6 +542,12 @@ await test("settings: what erases or opens something is asked first, by its name
   assert.ok(said.includes("Erased at once, for every console") && said.includes("Save anyway"), said);
   await page.getByRole("button", { name: "Cancel" }).click();
   assert.ok(page.url().endsWith("/config/telemetry"));
+  await page.goto("about:blank").catch(() => {});
+  await page.goto(`${BASE}/config/cache`);
+  await page.fill("[name=cache_directory]", "/somewhere/else"); // another folder: what is kept in this one goes
+  await save(page).click();
+  assert.ok((await page.locator("dialog[open]").innerText()).includes("The games kept here are deleted"));
+  await page.getByRole("button", { name: "Cancel" }).click();
 });
 
 await test("settings: the presentation comes filled in and is published in one press", { width: 390, height: 844 }, async (page) => {
@@ -737,31 +769,6 @@ await test("the library: j and k walk the shelf, Space looks at a title, the arr
   assert.equal(await page.locator("dialog.helpbox[open]").count(), 0);
   await page.fill("#q", "j"); // typing is left alone
   assert.equal(await page.inputValue("#q"), "j");
-});
-
-await test("the journal follows the server: a new line slides in by itself", { width: 1200, height: 800 }, async (page) => {
-  await page.goto(`${BASE}/activity`);
-  await page.waitForFunction(() => document.querySelector("#live").dataset.html !== undefined, null, { timeout: 4000 });
-  const before = await page.locator(".timeline .ev").count();
-  const other = await page.context().newPage();
-  await other.goto(`${BASE}/config/notifications`);
-  await other.fill("input[name=notify]", `https://example.org/hook-${Date.now()}`);
-  await save(other).click();
-  await landed(other, /notifications\?m=/);
-  await page.waitForFunction((n) => document.querySelectorAll(".timeline .ev").length > n, before, { timeout: 8000 });
-  assert.ok((await page.locator(".timeline .ev").first().innerText()).includes("Settings saved"));
-  // a line opened to read its files stays open when another one comes
-  const files = page.locator(".timeline details summary").first();
-  await files.click();
-  await page.evaluate(() => document.activeElement.blur());
-  const lines = await page.locator(".timeline .ev").count();
-  await other.goto(`${BASE}/config/notifications`);
-  await other.fill("input[name=notify]", `https://example.org/again-${Date.now()}`);
-  await save(other).click();
-  await landed(other, /notifications\?m=/);
-  await page.waitForFunction((n) => document.querySelectorAll(".timeline .ev").length > n, lines, { timeout: 8000 });
-  assert.ok(await page.locator(".timeline details[open] li").first().isVisible(), "the files are still read");
-  await other.close();
 });
 
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
@@ -1051,6 +1058,27 @@ await test("a conversion that fails lights a dot in the menu, readable in both t
   }
 });
 
+for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
+  await test(`${label}: a forgotten password is asked for by e-mail, and its link asks for a new one`, size, async (page) => {
+    const origin = new URL(BASE).origin, code = "abcd-efgh-ijkl0123456789";
+    await page.context().clearCookies();
+    await page.goto(`${origin}/account/login`);
+    await page.getByRole("link", { name: "Forgotten password?" }).click();
+    await page.waitForURL(/\/account\/forgot$/);
+    assert.ok(await noSideScroll(page), "the page scrolls sideways");
+    await page.getByLabel("Account or address").fill("nobody here");
+    await page.keyboard.press("Enter");
+    await page.getByRole("status").getByText("If this account has a confirmed address").waitFor();
+    for (const [path, button] of [["reset", "Save"], ["email", "Confirm this address"]]) {
+      await page.goto(`${origin}/account/${path}#${code}`);
+      assert.equal(await page.inputValue("input[name=code]"), code, `the code of the link is in the form of ${path}`);
+      assert.ok(!page.url().includes(code), "and no longer in the address");
+      assert.ok(await page.getByRole("button", { name: button }).isVisible(), `${path} has its button`);
+      assert.ok(await noSideScroll(page), `${path} scrolls sideways`);
+    }
+  });
+}
+
 // Last: once somebody can sign in to their account, a device's QR code offers it first.
 for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "noah"], ["phone", { width: 390, height: 800 }, "mia"]]) {
   await test(`${label}: a person opens their account with a link, approves their device, and signs out`, size, async (page) => {
@@ -1286,7 +1314,8 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     await larger.click();
     await page.locator("dialog.larger[open]").waitFor();
     await press("Escape");
-    assert.ok(await larger.evaluate((el) => el === document.activeElement));
+    // the event that gives it back comes after the window is closed, not with it
+    await page.waitForFunction((el) => el === document.activeElement, await larger.elementHandle());
     // to one person: the button names them, nothing more is asked
     await page.check("[name=to][value=one]");
     await page.selectOption("[name=user]", "noah");
@@ -1799,6 +1828,88 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     await page.locator("#two-factor").getByRole("button", { name: "Turn off" }).click();
     await page.locator("dialog[open] button").filter({ hasText: "Turn off" }).click();
     await page.getByText("Two-factor sign-in is off.").waitFor();
+  });
+}
+
+// passkeys, kept by a password manager that is Chrome's own virtual authenticator; `localhost` is a name, where a
+// browser takes them without https. All are removed at the end.
+for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
+  await test(`${label}: a passkey is made, offered in the field of the name, used from the button, renamed and removed`, size, async (page) => {
+    const near = `http://localhost:${PORT}/admin`;
+    const chrome = await page.context().newCDPSession(page);
+    await chrome.send("WebAuthn.enable");
+    const { authenticatorId } = await chrome.send("WebAuthn.addVirtualAuthenticator", {
+      options: { protocol: "ctap2", ctap2Version: "ctap2_1", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true, defaultBackupEligibility: true, defaultBackupState: true },
+    });
+    const touches = (enabled) => chrome.send("WebAuthn.setAutomaticPresenceSimulation", { authenticatorId, enabled });
+    const verified = (isUserVerified) => chrome.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified });
+    const held = async () => (await chrome.send("WebAuthn.getCredentials", { authenticatorId })).credentials;
+    const fits = async (what) => {
+      assert.ok(await noSideScroll(page), `${what} scrolls sideways`);
+      if (label !== "phone") return;
+      const small = await page.evaluate(() => [...document.querySelectorAll("main :is(.passkey, #passkeys, #passkey-form) :is(button, a.button, summary)")].filter((el) => el.checkVisibility()).map((el) => [el.textContent.trim(), Math.round(el.getBoundingClientRect().height)]).filter(([, height]) => height < 44));
+      assert.deepEqual(small, [], `${what}: under 44 px`);
+    };
+    const signedOut = async () => { await page.context().clearCookies(); await page.goto(`${near}/login`); };
+
+    await page.goto(`${near}/login`);
+    assert.equal(await page.locator("[data-passkey]").count(), 0, "a passkey is asked for and nobody has one");
+    await page.fill("input[name=name]", "boss");
+    await page.fill("input[name=password]", PASSWORD);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page.waitForURL(`${near}/`);
+    await page.goto(`${near}/me`);
+    const card = page.getByRole("region", { name: "Passkeys" });
+    await card.getByRole("button", { name: "Add a passkey" }).click();
+    const create = page.getByRole("button", { name: "Create the passkey" });
+    assert.ok(await create.evaluate((el) => el === document.activeElement), "the keyboard is not on the button");
+    await fits("the page that makes a passkey");
+    await verified(false); // as when the person closes the window of the browser
+    await page.keyboard.press("Enter");
+    await page.getByRole("alert").getByText("No passkey was made.").waitFor();
+    assert.ok(await create.evaluate((el) => el === document.activeElement), "the keyboard is lost after a refusal");
+    await verified(true);
+    await page.keyboard.press("Enter");
+    await page.getByText("Passkey added. Next time, sign in with it.").waitFor();
+    await fits("the list of passkeys");
+    const [made] = await held();
+    assert.ok(made.isResidentCredential && made.rpId === "localhost", "a manager could not offer it by itself");
+    await card.getByRole("button", { name: "Add a passkey" }).click();
+    await create.click();
+    await page.getByRole("alert").getByText("already holds a passkey for you here").waitFor();
+
+    await touches(false);
+    await signedOut();
+    const field = page.locator("input[name=name]");
+    assert.equal(await field.getAttribute("autocomplete"), "username webauthn");
+    await page.getByRole("button", { name: "Sign in with a passkey" }).waitFor();
+    await fits("the sign-in");
+    await touches(true);
+    const other = page.getByRole("button", { name: "Sign in with a passkey" });
+    await other.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForURL(`${near}/`);
+    await signedOut(); // offered in the field of the name, and picked there at once: nothing is pressed on the page
+    await page.waitForURL(`${near}/`);
+    assert.ok((await held())[0].signCount >= 2);
+
+    await page.goto(`${near}/me`);
+    await card.getByText("last used on").waitFor();
+    await card.locator("summary").click();
+    await fits("the new name of a passkey");
+    await card.getByRole("textbox", { name: "Name" }).fill("Pocket");
+    await card.getByRole("button", { name: "Save" }).click();
+    await page.getByText("Passkey renamed.").waitFor();
+    await card.getByRole("button", { name: "Remove Pocket" }).click();
+    await page.locator("dialog[open]").getByText("Remove the passkey Pocket?").waitFor();
+    await page.locator("dialog[open] button").filter({ hasText: "Remove" }).click();
+    await page.getByText("Passkey removed: it opens nothing any more.").waitFor();
+    assert.equal(await card.locator(".keys li").count(), 0);
+    // the manager is told which are left: Chrome's own forgets the one that opens nothing
+    for (let tries = 0; tries < 20 && (await held()).length; tries++) await page.waitForTimeout(100);
+    assert.equal((await held()).length, 0, "the manager still offers a passkey that opens nothing");
+    await signedOut();
+    assert.equal(await page.locator("[data-passkey]").count(), 0);
   });
 }
 

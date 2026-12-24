@@ -17,9 +17,38 @@
   <p class="dim small">{{ _("Your other sessions end when the password changes.") }} {{ _("Your devices stay paired: a password only opens these pages.") }}</p>
   <button>{{ _("Save") }}</button>
 </form>
+{% include "shared/_passkeys.html" %}
 {% include "shared/_second.html" %}
 {% else %}
 <p class="dim">{{ _("To sign in with a password too, ask the person who runs the server for a new link.") }}</p>
+{% endif %}
+{% if writes or mailbox %}
+<section class="card" aria-labelledby="mail">
+  <h2 id="mail">{{ _("E-mail address") }}</h2>
+  {% if mailbox %}<p>{{ _("The messages about this account go to {address}.", address=mailbox.address) }}</p>{% endif %}
+  <p class="dim small">{{ _("Optional. It gets what matters for your account: a new sign-in, a changed password, and the link that replaces a forgotten one. Nobody else sees it, and it goes with your account.") }}</p>
+  {% if writes %}
+  <form method="post" action="/account/security/email">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <div class="form-grid">
+      <label>{{ _("New address") if mailbox else _("Your address") }} <input name="address" type="email" maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false" required></label>
+      {% if access.password %}<label>{{ _("Current password") }} <input name="current" type="password" autocomplete="current-password" required></label>{% endif %}
+    </div>
+    <button>{{ _("Send me the link to confirm it") }}</button>
+  </form>
+  {% endif %}
+  {% if mailbox %}
+  <details>
+    <summary>{{ _("Erase my address") }}</summary>
+    <form method="post" action="/account/security/email/remove">
+      <input type="hidden" name="csrf" value="{{ session.csrf }}">
+      <p>{{ _("Without it, only the person who runs the server can help you with a forgotten password.") }}</p>
+      {% if access.password %}<div class="form-grid"><label>{{ _("Current password") }} <input name="current" type="password" autocomplete="current-password" required></label></div>{% endif %}
+      <button class="danger">{{ _("Erase my address") }}</button>
+    </form>
+  </details>
+  {% endif %}
+</section>
 {% endif %}
 <form method="post" action="/account/security/others" class="card">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
@@ -52,3 +81,4 @@
 </section>
 {% endif %}
 {% endblock %}
+{% block scripts %}{% if passkeys is not none %}<script src="/account/static/passkeys.js" defer></script>{% endif %}{% endblock %}

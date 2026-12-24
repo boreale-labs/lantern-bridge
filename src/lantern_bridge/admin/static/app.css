@@ -1040,6 +1040,7 @@ input[role=switch]::before{content:"";position:absolute;top:50%;left:.25rem;widt
 input[role=switch]:checked{border-color:var(--aurora);background:var(--aurora)}input[role=switch]:checked::before{left:calc(100% - 1.25rem);background:var(--abyss)}
 :root[data-theme="light"] input[role=switch]:checked{background:var(--aurora)}:root[data-theme="light"] input[role=switch]:checked::before{background:#fff}
 input[role=switch]:disabled,.setting :disabled{cursor:not-allowed;opacity:.65}
+.by-way:has(#f-mail_way option[value=resend]:checked) .only-smtp:not(:has([aria-invalid])),.by-way:has(#f-mail_way option[value=smtp]:checked) .only-resend:not(:has([aria-invalid])){display:none}
 .good.undo{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem 1rem;padding-block:.45rem}.good.undo>*{margin:0}
 .card.aside{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6rem 1rem}.card.aside p{flex:1 1 16rem;margin:0;color:var(--mist)}
 .people{list-style:none;margin:0 0 1.5rem;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
@@ -1338,6 +1339,21 @@ input[autocomplete="one-time-code"]{font:500 1.3rem var(--mono);letter-spacing:.
 .codes{max-width:36rem}
 .codes ul{list-style:none;margin:0 0 1.2rem;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:.35rem 1.5rem}
 .codes li code{font-size:1.05rem;letter-spacing:.04em;white-space:nowrap}
+
+/* passkeys: the button that uses one, the list of one's own */
+.passkey .or{display:flex;align-items:center;gap:.8rem;margin:1.1rem 0;color:var(--mist);font-size:.9rem}
+.passkey .or::before,.passkey .or::after{content:"";flex:1;border-top:1px solid var(--line)}
+.passkey button .i,#passkey-form button .i{vertical-align:-.2em;margin-inline-end:.45em}
+.passkey button{min-height:44px}.auth .passkey button{width:100%}.passkey .error,#passkey-form .error{margin:.8rem 0 0}
+main>.passkey{max-width:28rem}
+#passkeys .keys{list-style:none;margin:1rem 0;padding:0}
+.keys>li{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .9rem;padding:.8rem 0;border-top:1px solid var(--line)}
+.keys>li:last-child{border-bottom:1px solid var(--line)}
+.keys>li>.i{flex:none;color:var(--mist)}.keys .what{flex:1 1 14rem;min-width:0;overflow-wrap:anywhere}
+.keys .what strong,.keys .what .muted{display:block}.keys .what .muted{font-size:.92rem}.keys .what .pill{margin-top:.3rem}
+.keys summary{cursor:pointer;color:var(--mist);min-height:44px;display:flex;align-items:center;padding:0 .4rem}
+.keys .rename[open]{order:1;flex:1 0 100%}
+#passkey-form .plain{margin:0 0 1.3rem;padding-inline-start:1.2rem}#passkey-form .plain li+li{margin-top:.5rem}
 
 /* -- the tokens of the API: what each right opens, the token shown once, the list (settings_api*.html, _tokens.html) -- */
 .ticks.wide{grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr))!important;gap:.3rem 1.4rem}

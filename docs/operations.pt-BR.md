@@ -228,6 +228,35 @@ página. Uma loja com um certificado reconhecido funciona como antes, sem nada
 para decidir. Estas regras são próprias da ponte; a especificação Lantern não
 trata delas.
 
+### Os jogos das lojas, guardados na ponte
+
+Um jogo que um console pega de uma loja é lido lá uma única vez. Cada parte que
+chega é verificada, guardada no disco da ponte e enviada dali a todos os
+consoles que a pedem, mesmo enquanto o resto ainda está chegando. Um jogo
+guardado continua sendo servido quando a sua loja está desligada. Os arquivos
+das suas pastas nunca são copiados.
+
+- **Espaço.** Um quinto do que está livre no disco, a menos que você informe um
+  tamanho em *Configurações › Jogos guardados*. Um décimo do disco fica sempre
+  livre, seja qual for o tamanho informado.
+- **Quando não há mais espaço.** Saem primeiro os jogos que menos consoles
+  pediram ultimamente, nunca um que esteja sendo baixado. Um jogo menos pedido
+  do que todos os guardados é transmitido sem ser guardado.
+- **Onde.** Em `cache/`, na pasta de estado. Se muitos consoles baixam do seu
+  servidor, informe uma pasta em um disco rápido (em um contêiner, monte-a
+  primeiro), e não um compartilhamento de rede.
+- **Backups.** Os jogos guardados não estão neles: as lojas continuam com eles.
+  Deixe `cache/` de fora se copiar a pasta de estado por conta própria.
+
+```toml
+[cache]
+enabled = true
+gib = 0                      # 0: um quinto do que está livre
+directory = "/data/games"    # opcional
+```
+
+Desligar isso, ou escolher outra pasta, exclui o que estava guardado.
+
 ### Um servidor RomM
 
 Se a ponte puder montar a biblioteca do RomM somente para leitura, adicione a
@@ -333,6 +362,16 @@ primeira leitura e pelo primeiro pareamento. Depois:
   `LANTERN_BRIDGE_SEAL_KEY` indica outro arquivo (32 bytes aleatórios em
   base64) para guardar a chave em outro lugar. Sem ela os códigos deixam de
   funcionar, e os de recuperação continuam valendo.
+- **Chaves de acesso (passkeys).** Nas mesmas páginas, cada pessoa pode
+  adicionar chaves de acesso: elas fazem o login com a digital, o rosto ou um
+  PIN, sem senha nem código, e um gerenciador de senhas como o 1Password as
+  guarda em todos os dispositivos. As páginas precisam de um endereço https
+  com um nome e de um certificado que o navegador aceite sem avisos: um
+  endereço IP ou http simples não serve. Uma chave de acesso pertence a esse
+  nome: se o servidor mudar de nome, entre com a senha e adicione uma nova.
+  Atrás de um proxy, defina `trusted_proxies`, para que o servidor conheça o
+  nome aberto. Os comandos acima e a redefinição nas páginas também removem as
+  chaves de acesso.
 - **Login por um provedor.** Com um proxy de autenticação, defina
   `[sign_in.proxy]` e `trusted_proxies` (sem isso, o modo se recusa a iniciar).
   Com OpenID Connect, defina `[sign_in.oidc]` com `issuer`, `client_id`,
