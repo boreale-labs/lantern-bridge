@@ -84,6 +84,7 @@ def test_the_page_offers_e_mail_once_there_is_an_address_and_nothing_is_on(tmp_p
         "sent_game",
         "followed",
         "games",
+        "maintenance",
     }
     assert "lea@example.org" in page and "/account/security#mail" not in page
     assert not any(app.state.notices.choices(who).values())

@@ -321,6 +321,15 @@ class _Server(LanternApp):
             doc["pages"] = [*links.PAGES]
         return doc
 
+    def maintenance_for(self, account: Account, languages: Sequence[str] = ()) -> tuple[JSONObject | None, str | None]:
+        """What a console is told of a maintenance, by the handshake or by a refusal: whoever has to wait is told once
+        it is over (`maintenance_notices`)."""
+        said = super().maintenance_for(account, languages)
+        keeper = self.runtime.maintenance
+        if account.name and keeper is not None and self.closes(account, "library"):
+            keeper.waited.add(account.name)
+        return said
+
     def h_file(self, request: ServerRequest, account: Account, args: Sequence[str]) -> ServerResponse:
         """A game goes through one bridge, never two (`sources.lantern`): another one does not get it from here, unless
         it is a mirror of this one, which copies what is on the disk here, and passes it on to consoles alone."""

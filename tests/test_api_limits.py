@@ -96,6 +96,8 @@ def test_every_route_that_reaches_many_or_starts_long_work_is_heavy(tmp_path: Pa
         "PUT /library/homebrew/repositories/{owner}/{name}",
         "PUT /maintenance",
         "DELETE /library/homebrew/repositories/{owner}/{name}",
+        "PUT /library/homebrew/sources/{source}/homebrew/{homebrew}",
+        "DELETE /library/homebrew/sources/{source}/homebrew/{homebrew}",
     }
 
 

@@ -21,9 +21,9 @@ What goes wrong on the bridge (``alerts.py``) is told when it begins and when it
 words for both. Its lines hold the ids of the problems, not their words: whoever shows one says how they stand now.
 
 `notices.sqlite3` (0600, `schema` 1 as `user_version`, sealed in the copies) holds the choices, quiet hours, when the
-summaries leave, the lines of the last `KEEP_DAYS` days, what each person follows (``follows.py``) and what came to the
-library and is not told yet. A file of a newer schema is left alone and nobody is told
-anything.
+summaries leave, the lines of the last `KEEP_DAYS` days, what each person follows (``follows.py``), whose consoles a
+maintenance stopped (``maintenance_notices.py``), and what came to the library and is not told yet. A file of a newer
+schema is left alone and nobody is told anything.
 """
 
 from __future__ import annotations
@@ -43,6 +43,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 from zoneinfo import ZoneInfo
+
+from lantern.server.about import in_language, language_of
 
 from lantern_bridge.follows import Follow
 
@@ -93,6 +95,7 @@ class Subject:
     channels: tuple[str, ...] | None = None  # the only ones that may carry it; None: all of them, and the list
     over_one: str = ""  # of what goes wrong, once it is over; such a subject is an alert
     over_many: str = ""
+    alone: bool = False  # it says when: it is never counted with others in one notification
 
     @property
     def alert(self) -> bool:
@@ -143,6 +146,16 @@ SUBJECTS: tuple[Subject, ...] = (
         "There is something new for {count} games you follow.",
         "/account/notifications",
         first=True,
+    ),
+    Subject(
+        "maintenance",
+        ACCOUNT,
+        "A maintenance of this server",
+        "The server will be in maintenance.",
+        "The server will be in maintenance.",
+        "/account/notifications",
+        first=True,
+        alone=True,
     ),
     Subject(
         "security",
@@ -212,6 +225,17 @@ SUBJECTS: tuple[Subject, ...] = (
         first=True,
         over_one="A problem of the bridge is over.",
         over_many="{count} problems of the bridge are over.",
+    ),
+    Subject(
+        "maintenance",
+        OPERATOR,
+        "A maintenance that is about to end",
+        "The maintenance ends by itself soon.",
+        "The maintenance ends by itself soon.",
+        "/admin/maintenance",
+        urgent=True,
+        first=True,
+        alone=True,
     ),
     Subject(
         "signin_blocked",
@@ -309,6 +333,7 @@ class Words:
     body: str
     page: str
     urgent: bool
+    span: str = ""  # from when to when, for what is about a time
 
 
 def words(who: Reader, key: str, facts: Mapping[str, str], count: Callable[..., str]) -> Words:
@@ -324,7 +349,57 @@ def words(who: Reader, key: str, facts: Mapping[str, str], count: Callable[..., 
         return Words(" ".join(said), found.page, found.urgent)
     if key == "security" and not {*facts.get("what", "").split("\n")}.isdisjoint(WAY_IN):
         return Words(count(_WAY_IN, _WAY_IN, many), _WAY_IN_PAGES[who.kind], True)
+    if key == "maintenance" and (told := _WORKS.get(facts.get("what", ""))) is not None:
+        return Words(count(told, told, 1), found.page, found.urgent, span(facts))
     return Words(count(found.one, found.many, many), found.page, found.urgent)
+
+
+#: What is told of a maintenance (maintenance_notices.py), as `facts["what"]` names it; the last three to an operator.
+PLANNED, MOVED, BEGUN, OFF, BACK, ENDING, DUE, LIMIT = (
+    "planned",
+    "moved",
+    "begun",
+    "off",
+    "back",
+    "ending",
+    "due",
+    "limit",
+)
+_WORKS = {
+    PLANNED: "The server will be in maintenance.",
+    MOVED: "The time of the maintenance changed.",
+    BEGUN: "The server is in maintenance now.",
+    OFF: "The maintenance is called off.",
+    BACK: "The maintenance is over: the server is back.",
+    ENDING: "The maintenance ends by itself soon.",
+    DUE: "The maintenance should be over soon. You end it yourself.",
+    LIMIT: "The maintenance has lasted long: it ends by itself soon.",
+}
+
+
+def span(facts: Mapping[str, str]) -> str:
+    """From when to when a maintenance lasts, on the clock of its reader, whose zone is said."""
+    if not facts.get("start"):
+        return ""
+    where = zone(facts.get("zone", "UTC"))
+    start = datetime.fromtimestamp(float(facts["start"]), where)
+    text = f"{start:%Y-%m-%d %H:%M}"
+    if facts.get("end"):
+        end = datetime.fromtimestamp(float(facts["end"]), where)
+        text += f" \N{EN DASH} {end:%H:%M}" if end.date() == start.date() else f" \N{EN DASH} {end:%Y-%m-%d %H:%M}"
+    return f"{text} ({where.key})"
+
+
+def passed(facts: Mapping[str, str]) -> bool:
+    """Whether the maintenance a line tells of is over by now, as far as the line knows."""
+    until = facts.get("end") or facts.get("start")
+    return bool(until) and float(until or 0) + (0 if facts.get("end") else 86400) < time.time()
+
+
+def told_text(facts: Mapping[str, str], lang: str) -> str:
+    """The operator's words about a maintenance, in this language or the nearest there is."""
+    text = json.loads(facts["text"]) if facts.get("text") else ""
+    return in_language(text, language_of(text, [lang], "en")) if text else ""
 
 
 #: The facts of an alert, each the ids of problems: those that began, those that are over, and those that were over
@@ -469,10 +544,12 @@ CREATE TABLE IF NOT EXISTS browsers (kind TEXT, name TEXT, created TEXT, mark TE
 CREATE TABLE IF NOT EXISTS follows (kind TEXT, name TEXT, created TEXT, what TEXT, id TEXT, title TEXT NOT NULL,
     at REAL NOT NULL, PRIMARY KEY (kind, name, created, what, id)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS came (title TEXT, part TEXT, at REAL NOT NULL, PRIMARY KEY (title, part)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS waited (kind TEXT, name TEXT, created TEXT, at REAL NOT NULL,
+    PRIMARY KEY (kind, name, created)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS vouched (name TEXT, source TEXT, role TEXT NOT NULL, at REAL NOT NULL,
     PRIMARY KEY (name, source)) WITHOUT ROWID;
 """
-_OWNED = ("choices", "quiet", "digests", "lines", "told", "browsers", "follows")
+_OWNED = ("choices", "quiet", "digests", "lines", "told", "browsers", "follows", "waited")
 _WHO = "kind = ? AND name = ? AND created = ?"
 
 
@@ -702,6 +779,81 @@ class NoticeStore:
                     (*_key(who), subject, count, text, now, due),
                 )
         return True
+
+    def retell(
+        self,
+        who: Reader,
+        subject: str,
+        event: tuple[str, int],
+        facts: Mapping[str, str],
+        *,
+        when: tuple[float, float],
+        first: str,
+    ) -> bool:
+        """Tells of something whose words change with time, in the place of what was told of it before: the list has
+        one line of it. `event`: which one it is, and how many times something was told of it. `first`: what it is
+        for who was told nothing yet, or whose notice has not left; nothing at all when it is empty."""
+        (ident, turn), (now, due) = event, when
+        with self._write() as db:
+            known = db.execute(
+                f"SELECT 1 FROM told WHERE {_WHO} AND subject = ? AND key GLOB ?",  # noqa: S608
+                (*_key(who), subject, f"{ident}:*"),
+            ).fetchone()
+            fresh = db.execute(
+                "INSERT OR IGNORE INTO told VALUES (?,?,?,?,?,?)", (*_key(who), subject, f"{ident}:{turn}", now)
+            )
+            if not fresh.rowcount:
+                return False
+            waits = self._drop(db, who, subject, ident)
+            if waits or known is None:
+                if not first:
+                    return False
+                facts = {**facts, "what": first}
+            db.execute(
+                "INSERT INTO lines (kind, name, created, subject, count, facts, at, due) VALUES (?,?,?,?,1,?,?,?)",
+                (*_key(who), subject, json.dumps({**facts, "id": ident}, ensure_ascii=False), now, due),
+            )
+        return True
+
+    @staticmethod
+    def _drop(db: sqlite3.Connection, who: Reader, subject: str, ident: str) -> bool:
+        """Takes the line of it out of the list; whether it had yet to leave."""
+        rows = db.execute(
+            f"SELECT id, facts, sent FROM lines WHERE {_WHO} AND subject = ?",  # noqa: S608
+            (*_key(who), subject),
+        ).fetchall()
+        mine = [(row[0], row[2]) for row in rows if json.loads(row[1]).get("id") == ident]
+        db.executemany("DELETE FROM lines WHERE id = ?", [(line,) for line, _ in mine])
+        return any(not sent for _, sent in mine)
+
+    def reword(self, kind: str, subject: str, ident: str, what: str) -> None:
+        """What has not left yet of it says this instead; nothing leaves when `what` is empty."""
+        with self._write() as db:
+            rows = db.execute(
+                "SELECT id, facts FROM lines WHERE kind = ? AND subject = ? AND sent = 0", (kind, subject)
+            ).fetchall()
+            for line, text in rows:
+                facts = json.loads(text)
+                if facts.get("id") != ident:
+                    continue
+                if what:
+                    new = json.dumps({**facts, "what": what}, ensure_ascii=False)
+                    db.execute("UPDATE lines SET facts = ? WHERE id = ?", (new, line))
+                else:
+                    db.execute("DELETE FROM lines WHERE id = ?", (line,))
+
+    # -- whose consoles a maintenance stopped --------------------------------------------------------------------------
+
+    def wait(self, readers: Iterable[Reader], now: float) -> None:
+        with self._write() as db:
+            db.executemany("INSERT OR IGNORE INTO waited VALUES (?,?,?,?)", [(*_key(who), now) for who in readers])
+
+    def waited(self) -> list[Reader]:
+        return [Reader(str(k), str(n), str(c)) for k, n, c in self._read("SELECT kind, name, created FROM waited")]
+
+    def wait_over(self) -> None:
+        with self._write() as db:
+            db.execute("DELETE FROM waited")
 
     def withdraw(self, who: Reader, subject: str, was: str, ident: str) -> bool:
         """Takes a problem out of a line that has not left yet, for it is not so any more. False when there is none:
@@ -982,6 +1134,22 @@ class Notices:
         except sqlite3.Error as error:
             log.error("notices could not be written down: %s", type(error).__name__)
 
+    def retell(
+        self, subject: str, readers: Iterable[Reader], event: tuple[str, int], facts: Mapping[str, str], *, first: str
+    ) -> int:
+        """Tells of a maintenance, as `NoticeStore.retell` does, those of `readers` who want to hear of it; how many
+        were told. Raises `sqlite3.Error`: whoever calls it tries again."""
+        wants = [who for who in readers if self._wants(who, subject)]
+        now, told = time.time(), 0
+        with self.store.together():
+            for who in wants:
+                mine = {**facts, "zone": self.store.quiet(who).zone}
+                when = (now, now + self.gather_urgent)
+                told += self.store.retell(who, subject, event, mine, when=when, first=first)
+        if told:
+            self._wake.set()
+        return told
+
     def _note(self, who: Reader, key: str, facts: Mapping[str, str], event: str, count: int) -> None:
         if self._wants(who, key):
             self._write_down(who, key, facts, event, count)
@@ -1060,7 +1228,7 @@ class Notices:
                     channel.write(who, mine, "")
                     continue
                 # what is wrong and urgent says so by itself, whatever leaves with it
-                alone = [x for x in mine if _alert(who, x.subject) and _urgent(who, x.subject)]
+                alone = [x for x in mine if _alone(who, x.subject)]
                 rest = [x for x in mine if x not in alone]
                 for line in [*alone, *(rest if len(rest) == 1 else ())]:
                     channel.send(who, line.subject, {**line.facts, "count": str(line.count)}, f"line:{line.id}")
@@ -1125,6 +1293,11 @@ class Notices:
 def _urgent(who: Reader, key: str) -> bool:
     found = subject(who.kind, key)
     return found is not None and found.urgent
+
+
+def _alone(who: Reader, key: str) -> bool:
+    found = subject(who.kind, key)
+    return found is not None and (found.alone or (found.alert and found.urgent))
 
 
 def _alert(who: Reader, key: str) -> bool:

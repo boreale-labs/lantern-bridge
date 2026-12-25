@@ -24,14 +24,27 @@ from lantern_bridge.follows import named
 from lantern_bridge.mail import Mail
 from lantern_bridge.mail.store import ALERT, DAY, NOTICE, WEEK, Mailbox, Person, operator_person
 from lantern_bridge.mail.texts import moment
-from lantern_bridge.notices import ACCOUNT, HOME, MAIL, OPERATOR, Line, Reader, Subject, words
+from lantern_bridge.notices import (
+    ACCOUNT,
+    BACK,
+    HOME,
+    MAIL,
+    OPERATOR,
+    Line,
+    Reader,
+    Subject,
+    passed,
+    span,
+    told_text,
+    words,
+)
 from lantern_bridge.notices import SUBJECTS as ALL
 
 if TYPE_CHECKING:
     from lantern_bridge.alerts import Alerts, Told
 
 #: What an account may have there; an operator, all that they may be told of.
-SUBJECTS = ("message", "request_answered", "sent_game", "followed", "games")
+SUBJECTS = ("message", "request_answered", "sent_game", "followed", "games", "maintenance")
 #: Games named under one sentence.
 NAMED = 12
 
@@ -88,6 +101,14 @@ class MailChannel:
         count, items, page = self.counter(box.lang), [], HOME[ACCOUNT]
         for key in SUBJECTS:
             mine = [x for x in lines if x.subject == key]
+            if key == "maintenance":
+                for line in mine:
+                    if summary and (line.facts.get("what") == BACK or passed(line.facts)):
+                        continue  # by then it is no news
+                    said = words(who, key, line.facts, count)
+                    items.append((said.body, _under(line, box.lang)))
+                    page = said.page
+                continue
             many = sum(x.count for x in mine)
             if not summary:  # those whose text goes by e-mail are not told of twice (group_mail.py)
                 many -= sum(len(ids.split("\n")) for x in mine if (ids := x.facts.get("mailed")))
@@ -118,6 +139,11 @@ class MailChannel:
                 for line in mine:
                     told |= {(one.key, one.began): one for one in self.alerts.said(who, line.facts, tr)}
                 page = subject.page
+            elif subject.key == "maintenance":  # of one that is over by the time of a summary, nothing is to be done
+                for line in mine if not summary else ():
+                    said = words(who, subject.key, line.facts, count)
+                    rest.append((said.body, said.span))
+                    page = said.page
             else:
                 said = words(who, subject.key, {**mine[0].facts, "count": str(sum(x.count for x in mine))}, count)
                 rest.append((said.body, ""))
@@ -131,6 +157,11 @@ class MailChannel:
         if items:
             kind = {"day": DAY, "week": WEEK}.get(summary, ALERT if wrong else NOTICE)
             self.mail.tell_chosen(person_of_operator(who), kind, items, page if len(items) == 1 else HOME[OPERATOR])
+
+
+def _under(line: Line, lang: str) -> str:
+    """When a maintenance is, and the words of the operator."""
+    return " · ".join(part for part in (span(line.facts), told_text(line.facts, lang)) if part)
 
 
 def _when(one: Told, tr: Callable[..., str]) -> str:

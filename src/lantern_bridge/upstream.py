@@ -34,6 +34,7 @@ from typing import Any
 
 from lantern._generated.models import CheatSet, ChunksRef, Homebrew, Save
 from lantern.digest import sha256_hex
+from lantern.homebrew import packages_of
 from lantern.server import MemoryLibrary
 from lantern.server.events import LibraryChange
 from lantern.server.files import FileRef
@@ -289,6 +290,19 @@ class BridgeLibrary(MemoryLibrary):
                 if whole.hexdigest() == file.sha256:
                     self.cache.learn(file.sha256, file.size, pieces.digests())
         return super().add_homebrew(entry, files)
+
+    def remove_homebrew(self, platform: str, homebrew_id: str) -> bool:
+        """Serves a homebrew no longer, nor its files; whether it was there."""
+        with self._lock:
+            entry = self._homebrew.pop((platform, homebrew_id), None)
+            if entry is None:
+                return False
+            named = {p.file for other in self._homebrew.values() for p in packages_of(other)}
+            for package in packages_of(entry):
+                if package.file not in named:
+                    self._files.pop(package.file.rsplit("/", 1)[-1], None)
+            self._changed(LibraryChange("homebrew", platform, ratings=tuple(entry.ratings or ())))
+        return True
 
     def _unsaid(self) -> dict[str, ChunksRef]:
         """The apps listed before their digests were known, and what is to be said of each."""

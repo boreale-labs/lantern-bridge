@@ -27,6 +27,7 @@ FIRST = "Moss Garden [0100ABCD00020000][v0].nsp"
 DLC = "Moss Garden DLC [0100ABCD00021001][v0].nsp"
 FILE = "/library/files/f_0000000000000000"
 REPO = "/library/homebrew/repositories/example/tool"
+BREW = "/library/homebrew/sources/0123456789abcdef/homebrew"
 #: Every address that acts: the right it asks for, and a body it takes.
 WRITES: dict[tuple[str, str], tuple[str, dict[str, Any] | None]] = {
     ("POST", "/sources/read"): ("status.run", None),
@@ -42,6 +43,8 @@ WRITES: dict[tuple[str, str], tuple[str, dict[str, Any] | None]] = {
     ("PUT", REPO): ("library.write", {}),
     ("DELETE", REPO): ("library.write", None),
     ("POST", "/library/homebrew/check"): ("status.run", None),
+    ("PUT", f"{BREW}/lamp"): ("library.write", {}),
+    ("DELETE", f"{BREW}/lamp"): ("library.write", None),
     ("PUT", f"/cache/pins/{MOSS}"): ("library.write", None),
     ("DELETE", f"/cache/pins/{MOSS}"): ("library.write", None),
     ("POST", "/cache/read"): ("status.run", None),

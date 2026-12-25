@@ -18,7 +18,16 @@ from pydantic import Field
 from lantern_bridge.api.reading import moment
 from lantern_bridge.api.routes import Asked, Document, Routes, stamp
 from lantern_bridge.api.writing import actor_of
-from lantern_bridge.maintenance import GRACE, MOST_GRACE, WIDEST, Keeper, MaintenanceError, MaintenanceOff
+from lantern_bridge.maintenance import (
+    FURTHEST,
+    GRACE,
+    MOST_GRACE,
+    WARN,
+    WIDEST,
+    Keeper,
+    MaintenanceError,
+    MaintenanceOff,
+)
 
 if TYPE_CHECKING:
     from lantern_bridge.runtime import Runtime
@@ -42,6 +51,10 @@ class Maintenance(Document):
     text: str | dict[str, str] | None = Field(
         default=None, description="What the consoles show: one text, or one for each language."
     )
+    warn_minutes: int | None = Field(
+        default=None,
+        description="How long before the start the people who chose to hear of it are told. Absent: they are not.",
+    )
     downloads: int = Field(description="Consoles that a file is being sent to now.")
 
 
@@ -63,6 +76,12 @@ class Plan(Asked):
     text: str | dict[str, str] | None = Field(
         default=None,
         description='A few words for the consoles, 512 bytes at most: one text, or one by language (`{"en": "…"}`).',
+    )
+    warn_minutes: int | None = Field(
+        default=WARN // 60,
+        ge=0,
+        le=int(FURTHEST // 60),
+        description="How long before the start the people who chose to hear of it are told; `null`: they are not.",
     )
 
 
@@ -94,6 +113,7 @@ def add_routes(routes: Routes, runtime: Runtime, keeper: Keeper) -> None:
             over=stamp(window.over),
             grace_minutes=window.grace // 60,
             text=window.text,
+            warn_minutes=window.warn // 60 if window.warn is not None else None,
             downloads=downloads,
         )
 
@@ -121,6 +141,7 @@ def add_routes(routes: Routes, runtime: Runtime, keeper: Keeper) -> None:
                 resume=asked.resume,
                 grace=asked.grace_minutes * 60,
                 text=asked.text,
+                warn=asked.warn_minutes * 60 if asked.warn_minutes is not None else None,
                 by=actor_of(request),
             )
         return shown()

@@ -29,7 +29,7 @@ from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, translator
 from lantern_bridge.admin.permissions import may
 from lantern_bridge.feeds import atom
 from lantern_bridge.feeds.content import Contents
-from lantern_bridge.feeds.store import LIBRARY, REQUESTS, SCOPES, WATCH, Feed, FeedsOff
+from lantern_bridge.feeds.store import LIBRARY, MAINTENANCE, REQUESTS, SCOPES, WATCH, Feed, FeedsOff
 from lantern_bridge.notices import OPERATOR, Reader
 from lantern_bridge.problems import ProblemsOff
 
@@ -46,7 +46,7 @@ RATE = (60, 600.0)
 WRONG = (20, 300.0)
 FRESH = 900  # seconds a reader may keep what it has without asking
 #: Where a feed leads, by its kind.
-PAGES = {LIBRARY: "/account", REQUESTS: "/account/requests", WATCH: "/admin"}
+PAGES = {LIBRARY: "/account", REQUESTS: "/account/requests", MAINTENANCE: "/account/notifications", WATCH: "/admin"}
 _HEADERS = {
     "Referrer-Policy": "no-referrer",
     "X-Robots-Tag": "noindex, nofollow",
@@ -67,7 +67,7 @@ def available(space: Space, user: User) -> list[str]:
     return [
         kind
         for kind, scope in SCOPES.items()
-        if scope in user.scopes and (kind == LIBRARY or space.runtime.asks is not None)
+        if scope in user.scopes and (kind != REQUESTS or space.runtime.asks is not None)
     ]
 
 
@@ -76,6 +76,8 @@ def title(name: str, feed: Feed) -> str:
     t = translator(feed.lang)
     if feed.kind == WATCH:
         return t("Needs attention on {server}", server=name)
+    if feed.kind == MAINTENANCE:
+        return t("Maintenance of {server}", server=name)
     return t("New on {server}", server=name) if feed.kind == LIBRARY else t("My requests on {server}", server=name)
 
 

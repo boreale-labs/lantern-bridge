@@ -29,7 +29,7 @@ import weakref
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 from lantern.limits import NAME, printable
 from lantern.server import Maintenance
@@ -47,6 +47,7 @@ FURTHEST = 366 * 86400.0  # how far ahead one is planned
 WIDEST = 7 * 86400.0  # the longest one with an end
 GRACE, MOST_GRACE = 15 * 60, 24 * 3600  # seconds the downloads begun before go on for
 KEEP = 90 * 86400.0  # those that are over
+WARN = 86400  # how long before its start the people who want to hear of it are told
 #: Consoles that come back in a minute; each ten more take a second more.
 CROWD = 600
 
@@ -91,6 +92,7 @@ class Window:
     grace: int
     text: Text | None
     begun: bool = False
+    warn: int | None = WARN  # seconds before its start at which people are told (maintenance_notices.py); None: never
 
     @property
     def over(self) -> float:
@@ -101,6 +103,15 @@ class Window:
 
     def active(self, now: float) -> bool:
         return self.start <= now < self.over
+
+
+@dataclass(frozen=True, slots=True)
+class Kept:
+    """A maintenance as the file has it, with what was told of it."""
+
+    window: Window
+    ended: float | None
+    state: dict[str, Any]
 
 
 def said(text: Text | None) -> Text | None:
@@ -152,14 +163,25 @@ class Store:
                     db.execute(
                         "CREATE TABLE IF NOT EXISTS windows (id INTEGER PRIMARY KEY, start REAL NOT NULL, stop REAL, "
                         "resume INTEGER NOT NULL, grace INTEGER NOT NULL, text TEXT, begun INTEGER NOT NULL, "
-                        "ended REAL)"
+                        "ended REAL, warn INTEGER, state TEXT)"
                     )
                     db.execute("CREATE UNIQUE INDEX IF NOT EXISTS one ON windows (ended IS NULL) WHERE ended IS NULL")
                     db.execute(f"PRAGMA user_version = {SCHEMA}")
+            elif len(self._columns(db)) < 2:
+                # To be removed before the first release: no released bridge wrote a file without them.
+                with db:
+                    db.execute("BEGIN IMMEDIATE")  # the command line may open it at the same time
+                    if len(self._columns(db)) < 2:
+                        db.execute(f"ALTER TABLE windows ADD COLUMN warn INTEGER DEFAULT {WARN}")
+                        db.execute("ALTER TABLE windows ADD COLUMN state TEXT")
         except BaseException:
             db.close()
             raise
         return db
+
+    @staticmethod
+    def _columns(db: sqlite3.Connection) -> set[str]:
+        return {str(row[1]) for row in db.execute("PRAGMA table_info(windows)")} & {"warn", "state"}
 
     @property
     def ready(self) -> sqlite3.Connection:
@@ -169,26 +191,37 @@ class Store:
 
     def current(self) -> Window | None:
         """The one planned or under way, or whose hour has just passed."""
-        row = self.ready.execute(
-            "SELECT id, start, stop, resume, grace, text, begun FROM windows WHERE ended IS NULL"
-        ).fetchone()
-        if row is None:
-            return None
-        ident, start, end, resume, grace, text, begun = row
-        return Window(ident, start, end, bool(resume), grace, json.loads(text) if text else None, bool(begun))
+        row = self.ready.execute(f"SELECT {_COLUMNS} FROM windows WHERE ended IS NULL").fetchone()  # noqa: S608
+        return _window(row) if row is not None else None
+
+    def told(self, since: float) -> list[Kept]:
+        """The one there is, and those that ended since then of which something was told; the latest first."""
+        rows = self.ready.execute(
+            f"SELECT {_COLUMNS}, ended, state FROM windows "  # noqa: S608
+            "WHERE ended IS NULL OR (ended >= ? AND state IS NOT NULL) ORDER BY id DESC",
+            (since,),
+        )
+        return [Kept(_window(row[:8]), row[8], json.loads(row[9]) if row[9] else {}) for row in rows]
+
+    def note(self, ident: int, state: dict[str, Any]) -> None:
+        """What was told of it."""
+        with self.ready as db:
+            db.execute("UPDATE windows SET state=? WHERE id=?", (json.dumps(state), ident))
 
     def write(self, window: Window, now: float) -> None:
         """Adds it (id 0), or changes it."""
         text = json.dumps(window.text, ensure_ascii=False) if window.text else None
-        values = (window.start, window.end, window.resume, window.grace, text, window.begun)
+        values = (window.start, window.end, window.resume, window.grace, text, window.begun, window.warn)
         with self.ready as db:
             if window.id:
                 db.execute(
-                    "UPDATE windows SET start=?, stop=?, resume=?, grace=?, text=?, begun=? WHERE id=?",
+                    "UPDATE windows SET start=?, stop=?, resume=?, grace=?, text=?, begun=?, warn=? WHERE id=?",
                     (*values, window.id),
                 )
             else:
-                db.execute("INSERT INTO windows (start, stop, resume, grace, text, begun) VALUES (?,?,?,?,?,?)", values)
+                db.execute(
+                    "INSERT INTO windows (start, stop, resume, grace, text, begun, warn) VALUES (?,?,?,?,?,?,?)", values
+                )
                 db.execute("DELETE FROM windows WHERE ended < ?", (now - KEEP,))
 
     def begin(self, ident: int) -> bool:
@@ -211,6 +244,14 @@ class Store:
         if self._db is not None:
             self._db.close()
             self._db = None
+
+
+_COLUMNS = "id, start, stop, resume, grace, text, begun, warn"
+
+
+def _window(row: tuple[Any, ...]) -> Window:
+    ident, start, end, resume, grace, text, begun, warn = row
+    return Window(ident, start, end, bool(resume), grace, json.loads(text) if text else None, bool(begun), warn)
 
 
 # -- the bridge's side -----------------------------------------------------------------------------------------------
@@ -243,6 +284,8 @@ class Keeper:
         self.door = Door(clock=clock)
         self.tell: Tell = lambda *_, **__: None  # the journal
         self.consoles: Callable[[], int] = lambda: 0  # how many are paired
+        self.herald: Callable[[], object] = lambda: None  # tells people; called at each look at the clock
+        self.waited: set[str] = set()  # the accounts a console of which was just told to wait
         self._lock = threading.RLock()
         self._now: Window | None = None  # as of the last look
         self._last: tuple[float, float] | None = None
@@ -294,11 +337,13 @@ class Keeper:
         resume: bool = True,
         grace: int = GRACE,
         text: Text | None = None,
+        warn: int | None = WARN,
         by: str = "",
         seen: int | None = None,
     ) -> Window:
         """Plans a maintenance, or changes the one there is. Without a `start`: now, or since when it is under way.
-        `lasts` stands for an `end`, from the start, or from now when it is under way. `seen`: the id of the one that
+        `lasts` stands for an `end`, from the start, or from now when it is under way. `warn`: how long before its
+        start those who want to hear of it are told, None for never. `seen`: the id of the one that
         was looked at, 0 for none; nothing is changed when there is another by now."""
         with self._lock:
             now = self.clock()
@@ -325,7 +370,9 @@ class Keeper:
                 raise MaintenanceError("a maintenance lasts seven days at most")
             if not 0 <= grace <= MOST_GRACE:
                 raise MaintenanceError("the downloads go on for 24 hours at most")
-            window = Window(was.id if was else 0, start, end, resume, grace, said(text), start <= now)
+            if warn is not None and not 0 <= warn <= FURTHEST:
+                raise MaintenanceError("people are told a year ahead at most")
+            window = Window(was.id if was else 0, start, end, resume, grace, said(text), start <= now, warn)
             if window == was:
                 return window
             self.store.write(window, now)
@@ -351,7 +398,9 @@ class Keeper:
             if window is None or window.end is None or not window.active(now):
                 raise MaintenanceMoved("no maintenance with an end is under way")
             end = max(window.end, now) + seconds
-            return self.plan(end=end, resume=window.resume, grace=window.grace, text=window.text, by=by)
+            return self.plan(
+                end=end, resume=window.resume, grace=window.grace, text=window.text, warn=window.warn, by=by
+            )
 
     def stop(self, by: str = "", *, seen: int | None = None) -> Window | None:
         """Ends the one under way, or calls off the one planned; gives it back, None when there was none."""
@@ -383,10 +432,17 @@ class Keeper:
         with self._lock:
             try:
                 self._look(self.clock())
+                self._told()
             except MaintenanceOff:
                 pass  # said once, when the file was opened
             except (sqlite3.Error, ValueError, TypeError) as error:  # what is known stands
                 log.error("the maintenance could not be followed: %s", type(error).__name__)
+
+    def _told(self) -> None:
+        try:
+            self.herald()
+        except Exception:  # the maintenance begins and ends all the same
+            log.exception("people could not be told of the maintenance")
 
     def _look(self, now: float) -> None:
         window = self._read(now)

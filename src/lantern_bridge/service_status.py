@@ -134,6 +134,12 @@ def _source_state(runtime: Runtime, checks: Checks, source: str) -> str:
     return PART if status == health.OK and f"scan:{source}" in checks else _STATE[status]
 
 
+def _chosen(runtime: Runtime) -> bool:
+    """Whether a homebrew of a source is offered."""
+    service = runtime.homebrew_sources
+    return service is not None and any(service.served[key] for key in service.shelves)
+
+
 def _library(runtime: Runtime, checks: Checks) -> list[Service]:
     sources = runtime.config.sources
     states = {s.id: _source_state(runtime, checks, s.id) for s in sources}
@@ -143,7 +149,7 @@ def _library(runtime: Runtime, checks: Checks) -> list[Service]:
     href = "/admin/library"
     if index == health.FAIL:
         library = Service("library", _GAMES, "Library", DOWN, "The list of games cannot be read.", href=href)
-    elif not sources and not runtime.config.homebrew:
+    elif not sources and not runtime.config.homebrew and not _chosen(runtime):
         library = Service("library", _GAMES, "Library", OFF, href=href)
     elif not runtime.listed:
         library = Service("library", _GAMES, "Library", WAIT, "The games are being read.", href=href)
