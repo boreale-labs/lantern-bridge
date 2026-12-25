@@ -14,6 +14,7 @@ const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODUL
 const PORT = process.env.PORT || "8765";
 const BASE = `http://127.0.0.1:${PORT}/admin`;
 const PASSWORD = "correct horse battery staple";
+const BREWS = "homebrew/source/31a81670bab36e7a"; // Bivouac: the first 16 digits of the SHA-256 of its address
 
 const server = spawn(process.env.PYTHON || "python", ["tests/browser/serve.py", PORT], { stdio: ["ignore", "pipe", "inherit"] });
 await new Promise((resolve, reject) => {
@@ -83,7 +84,7 @@ const since = ["statistics", "statistics/play", "statistics/games"].map((path) =
 
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
   await test(`${label}: every page fits the width`, size, async (page) => {
-    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", ...topics, "config/api/new", "operators", "me", "me/feed", "sessions", "status", "maintenance", "diagnostic", "messages", "messages/new", "messages/with/noah", "messages/consoles", "messages/sent", "messages/outbox", "requests", "requests?kind=declined", "accounts", "accounts/noah", "accounts/noah/requests", "accounts/noah/access", "accounts?kind=mail", "devices", "activity/traffic", "activity/network", "activity?kind=bridge", "invitations", "invitations/new", "invitations/new?user=noah", "sources", "mirrors", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since]) {
+    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", ...topics, "config/api/new", "operators", "me", "me/feed", "sessions", "status", "maintenance", "diagnostic", "messages", "messages/new", "messages/with/noah", "messages/consoles", "messages/sent", "messages/outbox", "requests", "requests?kind=declined", "accounts", "accounts/noah", "accounts/noah/requests", "accounts/noah/access", "accounts?kind=mail", "devices", "activity/traffic", "activity/network", "activity?kind=bridge", "invitations", "invitations/new", "invitations/new?user=noah", "homebrew", BREWS, `${BREWS}/amber-clock`, `${BREWS}/tidewatch`, `${BREWS}/old-lagoon`, `${BREWS}/root-kit-bag`, "sources", "mirrors", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since]) {
       await page.goto(`${BASE}/${path}`);
       assert.ok(await noSideScroll(page), `${path || "overview"} scrolls sideways`);
       const wide = await page.evaluate(() => [...document.querySelectorAll(".scroll:has(>table.list)")].filter((el) => el.scrollWidth > el.clientWidth + 1).length);
@@ -363,6 +364,27 @@ await test("phone: a bar at the bottom, whose Menu opens every page and gives th
   assert.ok(end.y + end.height <= top.y + 1, "the bar covers nothing at the end of the page");
 });
 
+await test("a homebrew that may damage a console is offered only once its risks are ticked", { width: 390, height: 800 }, async (page) => {
+  await page.goto(`${BASE}/${BREWS}/amber-clock`);
+  const [risks, offer] = [await page.locator(".risks").boundingBox(), await page.locator("#offer").boundingBox()];
+  assert.ok(risks.y < offer.y, "the risks come before the button");
+  await page.locator("#offer button.danger").click();
+  assert.ok(page.url().endsWith("/amber-clock") && await page.locator("#offer .danger").isVisible(), "the browser asks for the box");
+  await page.locator("#offer input[name=read]").check();
+  await page.locator("#offer button.danger").click();
+  await page.getByRole("button", { name: "Stop offering it" }).click();
+  await page.locator("#offer input[name=read]").waitFor();
+});
+
+await test("the catalogue of a source is searched by author, and its icons have a letter without a picture", { width: 1280, height: 800 }, async (page) => {
+  await page.goto(`${BASE}/${BREWS}`);
+  await page.locator("input[type=search]").fill("moss-lab");
+  await page.waitForFunction(() => document.querySelectorAll(".brews .game").length === 4);
+  assert.equal(await page.locator(".brews .cover").first().innerText(), "SL");
+  const [icon, words] = [await page.locator(".brews .cover").first().boundingBox(), await page.locator(".brews .meta").first().boundingBox()];
+  assert.ok(icon.width < 100 && icon.x + icon.width <= words.x, "the icon stays beside the words");
+});
+
 await test("phone: what the frame of the pages lets one touch is 44 px at least", { width: 390, height: 800 }, async (page) => {
   await page.goto(`${BASE}/accounts`);
   const small = () => page.evaluate(() => [...document.querySelectorAll(".phonebar button, .tabbar > *, .tabs a, .pagehead .do > *, .side a, .side button, .mebox a, .mebox button, .mebox summary")]
@@ -422,7 +444,7 @@ await test("desktop: the search shortcut", { width: 1280, height: 800 }, async (
 
 await test("light theme: the text of every page has an AA contrast", { width: 1200, height: 900 }, async (page) => {
   await page.context().addCookies([{ name: "lb_theme", value: "light", url: `${BASE}/` }]);
-  for (const path of ["", "library", "library?view=list", "library/0100AAAA00000000", "activity", "activity/traffic", "activity/network", "activity/network?period=quarter", "devices", "pairings", "config", ...topics, "config/api/new", "operators", "me", "me/feed", "sessions", "sources", "mirrors", "logs", "diagnostic", "statistics", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since, "statistics?field=firmware&op=ge&value=23.0.1", "statistics?field=firmware&op=ge&value=no", "statistics/messages", "requests", "messages", "messages/sent", "messages/consoles", "messages/consoles?field=firmware&op=ge&value=20.0.0"]) {
+  for (const path of ["", "library", "library?view=list", "library/0100AAAA00000000", "activity", "activity/traffic", "activity/network", "activity/network?period=quarter", "devices", "pairings", "config", ...topics, "config/api/new", "operators", "me", "me/feed", "sessions", "homebrew", BREWS, `${BREWS}/amber-clock`, `${BREWS}/tidewatch`, `${BREWS}/old-lagoon`, `${BREWS}/root-kit-bag`, "sources", "mirrors", "logs", "diagnostic", "statistics", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since, "statistics?field=firmware&op=ge&value=23.0.1", "statistics?field=firmware&op=ge&value=no", "statistics/messages", "requests", "messages", "messages/sent", "messages/consoles", "messages/consoles?field=firmware&op=ge&value=20.0.0"]) {
     await page.goto(`${BASE}/${path}`);
     const bad = await page.evaluate(() => {
       const lum = (c) => { const a = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]; };
@@ -2168,7 +2190,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
       await page.getByLabel("Name", { exact: true }).fill(name);
       await page.getByLabel("Address to call").fill(`http://127.0.0.1:${receiver.address().port}/hook/very-secret`);
       const events = page.getByRole("group", { name: "Events" });
-      assert.equal(await events.getByRole("checkbox").count(), 29, "every event can be chosen");
+      assert.equal(await events.getByRole("checkbox").count(), 34, "every event can be chosen");
       assert.ok(await events.getByRole("group", { name: "Library" }).getByLabel("Files added").isChecked());
       await fits("the form");
       await page.getByRole("button", { name: "Add", exact: true }).click();

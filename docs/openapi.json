@@ -1842,7 +1842,7 @@
     },
     "/library/homebrew/check": {
       "post": {
-        "summary": "Asks GitHub again for the last releases",
+        "summary": "Asks GitHub again for the last releases, and reads the homebrew sources again",
         "description": "Asked for again within ten seconds, it is the same check. Without a token of GitHub in the settings, GitHub answers 60 times an hour.\n\nRight: `status.run`.",
         "operationId": "check_homebrew",
         "responses": {
@@ -1871,6 +1871,292 @@
           {
             "token": [
               "status.run"
+            ]
+          }
+        ]
+      }
+    },
+    "/library/homebrew/sources": {
+      "get": {
+        "summary": "The sources of homebrew of this server, Bivouac first, and how each is",
+        "description": "Right: `library.read`.",
+        "operationId": "list_homebrew_sources",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `next` of the page before. It lasts an hour.",
+              "title": "Cursor"
+            },
+            "description": "The `next` of the page before. It lasts an hour."
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many lines a page holds: 100, and 500 at most.",
+              "title": "Page Size"
+            },
+            "description": "How many lines a page holds: 100, and 500 at most."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomebrewSources"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "library.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/library/homebrew/sources/{source}/homebrew": {
+      "get": {
+        "summary": "What a source lists for the Switch and the Switch 2, by id, offered here or not",
+        "description": "Right: `library.read`.",
+        "operationId": "list_source_homebrew",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{16}$",
+              "title": "Source"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `next` of the page before. It lasts an hour.",
+              "title": "Cursor"
+            },
+            "description": "The `next` of the page before. It lasts an hour."
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many lines a page holds: 100, and 500 at most.",
+              "title": "Page Size"
+            },
+            "description": "How many lines a page holds: 100, and 500 at most."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceCatalog"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "library.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/library/homebrew/sources/{source}/homebrew/{homebrew}": {
+      "put": {
+        "summary": "Offers a homebrew of a source to the consoles",
+        "description": "The server takes its file once from its author, checks it, and serves it from then on (`coming`, then `offered`). One that may damage a console or open it to others is offered only when `accept` names each of these risks (409, which says them).\n\nRight: `library.write`.\n\nAt most 10 of these a minute.",
+        "operationId": "offer_homebrew",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{16}$",
+              "title": "Source"
+            }
+          },
+          {
+            "name": "homebrew",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "title": "Homebrew"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Offer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferedHomebrew"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "library.write"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Stops offering a homebrew of a source, now and when everything of the source is offered",
+        "description": "Right: `library.write`.\n\nAt most 10 of these a minute.",
+        "operationId": "leave_homebrew_out",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{16}$",
+              "title": "Source"
+            }
+          },
+          {
+            "name": "homebrew",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "title": "Homebrew"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferedHomebrew"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "library.write"
             ]
           }
         ]
@@ -7252,6 +7538,126 @@
         ],
         "title": "HomebrewList"
       },
+      "HomebrewSourceLine": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The name this server gives the source: it follows its address."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "host": {
+            "type": "string",
+            "title": "Host"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "chosen",
+              "all"
+            ],
+            "title": "Mode",
+            "description": "Whether only what was chosen is offered, or everything."
+          },
+          "homebrew": {
+            "type": "integer",
+            "title": "Homebrew",
+            "description": "How many homebrew it lists for the Switch and the Switch 2."
+          },
+          "offered": {
+            "type": "integer",
+            "title": "Offered"
+          },
+          "withdrawn": {
+            "type": "integer",
+            "title": "Withdrawn",
+            "description": "Those with a grave risk that nobody accepted."
+          },
+          "checked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked",
+            "description": "When the source was last asked."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Why it could not be read, in English."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "host",
+          "enabled",
+          "mode",
+          "homebrew",
+          "offered",
+          "withdrawn"
+        ],
+        "title": "HomebrewSourceLine"
+      },
+      "HomebrewSources": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "How many there are on all the pages."
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next",
+            "description": "Give it back as `cursor` for the next page; absent on the last one."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/HomebrewSourceLine"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "HomebrewSources"
+      },
       "IgnoredLine": {
         "properties": {
           "id": {
@@ -8275,6 +8681,18 @@
             "title": "Text",
             "description": "What the consoles show: one text, or one for each language."
           },
+          "warn_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warn Minutes",
+            "description": "How long before the start the people who chose to hear of it are told. Absent: they are not."
+          },
           "downloads": {
             "type": "integer",
             "title": "Downloads",
@@ -8894,6 +9312,177 @@
         ],
         "title": "Newer"
       },
+      "Offer": {
+        "properties": {
+          "accept": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "brick",
+                "security"
+              ]
+            },
+            "type": "array",
+            "maxItems": 2,
+            "title": "Accept",
+            "description": "The grave risks somebody read and accepts."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Offer"
+      },
+      "OfferedHomebrew": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Its id in the source."
+          },
+          "homebrew": {
+            "type": "string",
+            "title": "Homebrew",
+            "description": "The id it has for the consoles."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level",
+            "description": "How well it does, from `valley` to `summit`."
+          },
+          "risk": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk",
+            "description": "The gravest risk known: `brick`, `security` or `crash`."
+          },
+          "upkeep": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upkeep"
+          },
+          "consoles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Consoles"
+          },
+          "installs": {
+            "type": "boolean",
+            "title": "Installs",
+            "description": "Whether an app may install it: the others are installed by hand."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "none",
+              "offered",
+              "coming",
+              "failed",
+              "held",
+              "followed"
+            ],
+            "title": "State",
+            "description": "`held`: a grave risk nobody accepted; `followed`: served from a repository of the settings."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Why it is not served, in English."
+          },
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "homebrew",
+          "name",
+          "consoles",
+          "installs",
+          "state"
+        ],
+        "title": "OfferedHomebrew",
+        "description": "A homebrew of a source, and whether the consoles see it."
+      },
       "Origin": {
         "properties": {
           "uid": {
@@ -9147,6 +9736,21 @@
             ],
             "title": "Text",
             "description": "A few words for the consoles, 512 bytes at most: one text, or one by language (`{\"en\": \"…\"}`)."
+          },
+          "warn_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 527040.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warn Minutes",
+            "description": "How long before the start the people who chose to hear of it are told; `null`: they are not.",
+            "default": 1440
           }
         },
         "additionalProperties": false,
@@ -10201,6 +10805,190 @@
           "others"
         ],
         "title": "Shares"
+      },
+      "SourceCatalog": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "How many there are on all the pages."
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next",
+            "description": "Give it back as `cursor` for the next page; absent on the last one."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SourceHomebrew"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "SourceCatalog"
+      },
+      "SourceHomebrew": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Its id in the source."
+          },
+          "homebrew": {
+            "type": "string",
+            "title": "Homebrew",
+            "description": "The id it has for the consoles."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level",
+            "description": "How well it does, from `valley` to `summit`."
+          },
+          "risk": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk",
+            "description": "The gravest risk known: `brick`, `security` or `crash`."
+          },
+          "upkeep": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upkeep"
+          },
+          "consoles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Consoles"
+          },
+          "installs": {
+            "type": "boolean",
+            "title": "Installs",
+            "description": "Whether an app may install it: the others are installed by hand."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "none",
+              "offered",
+              "coming",
+              "failed",
+              "held",
+              "followed"
+            ],
+            "title": "State",
+            "description": "`held`: a grave risk nobody accepted; `followed`: served from a repository of the settings."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Why it is not served, in English."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "homebrew",
+          "name",
+          "consoles",
+          "installs",
+          "state"
+        ],
+        "title": "SourceHomebrew"
       },
       "SourceLine": {
         "properties": {

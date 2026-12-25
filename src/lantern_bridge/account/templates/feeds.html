@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "shared/_icons.html" import icon %}
 {% block title %}{{ _("My RSS feeds") }}{% endblock %}
-{% macro called(f) %}{% if f.kind == "library" %}{{ _("New in the library") }}{% else %}{{ _("Answers to my requests") }}{% endif %}{% endmacro %}
+{% macro called(f) %}{% if f.kind == "library" %}{{ _("New in the library") }}{% elif f.kind == "maintenance" %}{{ _("Maintenance of the server") }}{% else %}{{ _("Answers to my requests") }}{% endif %}{% endmacro %}
 {% block body %}
 <p class="lede">{{ _("What comes to the library and the answers to your requests, in the feed reader you use.") }}</p>
 {% if made %}
@@ -41,6 +41,15 @@
   <input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="kind" value="requests">
   <fieldset class="group"><legend>{{ _("Answers to my requests") }}</legend>
     <p class="hint">{{ _("One entry when a game you asked for is added, or when your request is declined.") }}</p>
+  </fieldset>
+  <button>{{ _("Create the feed") }}</button>
+</form>
+{% endif %}
+{% if "maintenance" in kinds and feeds | selectattr("kind", "equalto", "maintenance") | list | length == 0 %}
+<form method="post" action="/account/feeds" class="card">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="kind" value="maintenance">
+  <fieldset class="group"><legend>{{ _("Maintenance of the server") }}</legend>
+    <p class="hint">{{ _("One entry for each maintenance: when it is planned, when its time changes, when it is over.") }}</p>
   </fieldset>
   <button>{{ _("Create the feed") }}</button>
 </form>

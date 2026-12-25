@@ -15,6 +15,11 @@
     input.files[0].text().then((text) => { if (box) box.value = text; }).catch(() => {});
   });
 
+  // An icon that did not come leaves the letters behind it.
+  const missing = (image) => { if (image.matches && image.matches(".cover img")) image.remove(); };
+  document.addEventListener("error", (e) => missing(e.target), true);
+  for (const image of document.querySelectorAll(".cover img")) if (image.complete && !image.naturalWidth && image.src && image.loading !== "lazy") missing(image);
+
   // The server's logo: drawn again as a square PNG of at most 512 pixels and 256 KiB, which drops what the file says of
   // its place and date, then put in the form as base64. The server checks it again.
   const logo = document.querySelector("input[data-logo]");

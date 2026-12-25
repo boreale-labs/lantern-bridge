@@ -36,6 +36,13 @@ FAMILIES: Mapping[str, tuple[str, ...]] = {
     "device": ("device.paired", "device.revoked"),
     "account": ("account.created", "account.changed", "account.deleted"),
     "message": ("message.received", "message.answered"),
+    "maintenance": (
+        "maintenance.planned",
+        "maintenance.changed",
+        "maintenance.started",
+        "maintenance.ended",
+        "maintenance.cancelled",
+    ),
     "task": ("task.finished", "task.failed"),
     "backup": ("backup.done", "backup.failed"),
     "bridge": (

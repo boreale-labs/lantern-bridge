@@ -70,6 +70,7 @@ _FAMILY_RIGHTS = {
     "device": "people.read",
     "account": "people.read",
     "message": "messages.read",
+    "maintenance": "status.read",
     "task": "status.read",
     "backup": "status.read",
     "bridge": "status.read",

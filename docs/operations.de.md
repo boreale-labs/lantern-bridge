@@ -77,6 +77,8 @@ fehlerhaft sein kann, oder aus einem Checkout (siehe README).
   täglich ein `GET` an `raw.githubusercontent.com` aus; setzen Sie
   `atlas = false`, wenn die Bridge außerhalb Ihrer Quellen nichts kontaktieren
   darf.
+  Die Bridge liest außerdem einmal täglich die Homebrew-Liste von Bivouac:
+  *Ausschalten* unter *Homebrew* beendet das.
 
 ### Ankündigung hinter Docker
 
@@ -422,6 +424,34 @@ dann *Annehmen*. Ein Rechner kann auch nur das tun. Nehmen Sie nur einen
 Rechner an, dem Sie vertrauen: Er behält ganze Spiele. [So arbeiten
 Spiegel](mirrors.md) (auf Englisch).
 
+### Homebrew von Bivouac und anderen Quellen
+
+*Homebrew* liest einmal täglich
+[Bivouac](https://boreale-labs.github.io/Bivouac/), eine öffentliche Liste von
+Homebrew. Nichts davon erreicht die Konsolen, bevor Sie es auswählen: *Homebrew
+auswählen* zeigt jedes mit seinen bekannten Risiken zuerst, dann seine Stufe,
+was es braucht und was stattdessen zu verwenden ist, wenn der Autor aufgehört
+hat. Was eine Konsole beschädigen oder für andere öffnen kann, wird erst
+angeboten, wenn Sie ankreuzen, dass Sie den Grund gelesen haben.
+
+Die Bridge holt jede Datei einmal bei ihrem Autor, prüft Größe und SHA-256,
+behält sie und stellt sie allen Konsolen von der eigenen Festplatte bereit.
+Eine Datei, die nicht der Beschreibung entspricht, wird nicht bereitgestellt.
+Wird später ein ernstes Risiko bekannt, wird das Homebrew von den Konsolen
+zurückgezogen, und *Start* meldet es: Sie entscheiden.
+
+*Was sie von selbst anbietet* kann alles ab einer Stufe anbieten; Homebrew mit
+bekanntem Risiko bleibt draußen, sofern Sie nichts anderes sagen. *Ausschalten*
+beendet das Lesen und behält Ihre Auswahl.
+
+*Quelle hinzufügen* nimmt die Adresse jeder anderen Quelle im selben offenen
+Format. Die Seite zeigt zuerst ihren Namen und ihren Host: Nur wer sie
+veröffentlicht, steht für sie ein. Eine Adresse in Ihrem eigenen Netzwerk wird
+abgelehnt, es sei denn, Sie sagen, dass sie Ihnen gehört. Manches Homebrew wird
+von Hand installiert, weil seine Dateien dorthin gehören, wo ein Server nicht
+schreiben darf: Seine Seite sagt es. Ihre Auswahl steht in
+`homebrew-choices.json`, das beide Sicherungen enthalten.
+
 ## 5. Updates
 
 Noch ist nichts veröffentlicht, ein Update ist also ein neueres
@@ -475,6 +505,9 @@ docker exec bridge lantern-bridge maintenance off
 - Eine Quelle, die währenddessen nicht antwortet, erzeugt keine Störung und
   meldet sich vor dem Ende nicht. Eine volle oder fehlerhafte Festplatte wird
   weiterhin sofort gemeldet.
+- Wer es unter *Meine Benachrichtigungen* gewählt hat, bekommt einen Tag vorher
+  Bescheid (`--warn 1h`, `--warn never`), noch einmal, wenn sich die Zeit ändert, und
+  am Ende, wenn die eigene Konsole warten musste.
 - Lassen Sie die Bridge möglichst laufen: Eine Konsole, die gar nichts findet,
   kann den Grund nicht kennen.
 

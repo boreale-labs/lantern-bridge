@@ -48,7 +48,7 @@ log = logging.getLogger("lantern_bridge.backup")
 SCHEMA = 1
 DATABASES = ("index.sqlite3", "activity.sqlite3", "statistics.sqlite3")
 #: The files the pages write in the state folder that no scan gives back.
-CHOICES = ("associations.json", "message-templates.json", "pinned-games.json")
+CHOICES = ("associations.json", "message-templates.json", "pinned-games.json", "homebrew-choices.json")
 MANIFEST = "manifest.json"
 CONFIG = "config.toml"
 #: What an archive may hold (and the logo, `about.KEPT`), nothing else is written to disk.
