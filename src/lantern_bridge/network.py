@@ -64,6 +64,9 @@ ERRORS = ("cut", "refused", "source", "server")
 #: What holds the downloads back, as `judge` says it. `fine`: nothing here; `quiet`: nothing is sent.
 TIGHT = ("limit", "bridge", "cold", "shop", "disk", "decide", "line", "shared")
 STATES = (*TIGHT, "console", "consoles", "fine", "quiet")
+#: What holds one console back, for its own person: a limit of the settings, the others that download at the same time,
+#: the network it shares, or the server (its disk, its shops, its processor).
+OWN = ("limit", "others", "place", "server")
 
 SETTLE = 1.0  # seconds between two times a flow is added up
 FLUSH = 15.0  # seconds between two writes
@@ -284,6 +287,15 @@ class Minute:
 
 
 @dataclass(frozen=True, slots=True)
+class Took:
+    """What a console took in a minute, for its own person (account/diary.py)."""
+
+    sent: int
+    busy: float
+    held: str  # as `yours` says it
+
+
+@dataclass(frozen=True, slots=True)
 class Taking:
     """A console over the last minutes, for the pages."""
 
@@ -419,6 +431,22 @@ def judge(
     return "fine"
 
 
+def yours(span: Span, state: str, *, crowded: bool) -> str:
+    """What held one console back in a minute, for its own person: `OWN`, ``free`` when nothing here did, or empty when
+    the minute says too little. `state`: the verdict of the whole bridge; `crowded`: whether its network was full."""
+    if not spoke(span):
+        return ""
+    if span.share("held") > HALF:
+        return "limit"
+    if crowded:
+        return "place"
+    if state == "line":
+        return "others"
+    if state == "bridge" or max(span.share("shop"), span.share("disk")) > HALF or span.share("decide") > DECIDING:
+        return "server"
+    return "free"
+
+
 def spoke(span: Span) -> bool:
     return span.busy >= SPOKE and span.sent >= SPOKE_BYTES
 
@@ -534,6 +562,8 @@ class Network:
         self._recent: deque[Minute] = deque(maxlen=RECENT)
         self._usual: dict[str, Usual] = {}
         self._learned: set[str] = set()
+        #: Told what each paired console (by its device's id) took in a minute that ended, and when it began.
+        self.heard: Callable[[int, Mapping[str, Took]], object] | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
         self._asking: float | None = None  # since when a question waits for its answer
         self._thread: threading.Thread | None = None
@@ -771,6 +801,7 @@ class Network:
             slow = crowded(parts, nets)
             if len(slow) == 1 and any(nets.get(key) not in slow for key in parts):
                 (minute.where,) = slow
+        self._tell(minute, consoles, nets, slow)
         if minute.state in TIGHT and not minute.where:  # what they get now says nothing of what they can take
             return
         now = minute.at + MINUTE
@@ -781,6 +812,21 @@ class Network:
                 with self._lock:
                     self._usual[key] = learn(self._usual.get(key), span.pace, now)
                     self._learned.add(key)
+
+    def _tell(self, minute: Minute, consoles: Mapping[str, Span], nets: Mapping[str, str], slow: set[str]) -> None:
+        if self.heard is None or not consoles:
+            return
+        took = {
+            key.removeprefix("device:"): Took(
+                span.sent, span.busy, yours(span, minute.state, crowded=nets.get(key) in slow)
+            )
+            for key, span in consoles.items()
+            if span.sent
+        }
+        try:
+            self.heard(minute.at, took)
+        except Exception as error:  # noqa: BLE001  (the measurements go on without it)
+            log.warning("what the consoles took could not be noted: %s", type(error).__name__)
 
     def _nets(self, minute: Minute) -> dict[str, str]:
         """machine -> its network in that minute, by its name if it has one."""

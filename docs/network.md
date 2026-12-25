@@ -58,6 +58,12 @@ A console counts from three downloads on, and the page concludes from three cons
 
 The person sees the same finding for their own console at `/account/telemetry`, and can stop it there: it is erased at once. Take `transfers` out of `[telemetry] sections` and no app asks for it.
 
+*Week by week* shows how it evolves: for each week, how many consoles each thing slowed over the four weeks up to it. The bridge keeps these counts for 400 days in `statistics.sqlite3`, without a console, an account nor the name of a place, and only when three consoles or more said enough. They stay when a person stops, as their page says. A week with too few answers is a gap.
+
+## What each person sees
+
+At `/account/activity`, under *Network*, a person sees what their own consoles took over 24 hours, 7 days or as long as the activity is kept (`activity_days`), how fast, and what of the bridge held them back for half of the time or more: a limit, others downloading at the same time (your line is full), a network that several consoles share, or the server itself (its disk, a shop, its processor). When nothing here did, the page says that the rest is their connection, its Wi-Fi and the console. Each download of the list has its speed. Nobody else sees it there; *Erase my activity* erases it, and so does deleting the account.
+
 ## What a console can take
 
 These figures were published by players and testers; none was measured by us on a console. Yours may differ: the page shows what each one really does.
@@ -110,7 +116,7 @@ The console is told: while it is held back, the answers of its files carry `Lant
 
 ## What is kept
 
-The names of the networks are in the settings. The measurements are in `network.sqlite3`, in the state folder: one line a minute for 48 hours, one an hour for 90 days, one a day for 400 days, with sums and no detail of who took what. A console has lines of its own for 48 hours only, and one number that stays, its usual speed, dropped after 90 days without a download. Networks are cut to their `/24` (`/64` in IPv6). No game, no file and no whole address is written. Revoking a console erases what is known of it. It takes a few megabytes at home, and about 150 for a thousand consoles that never stop. The file is not in the bridge's backup, and the bridge starts a new one when it is gone.
+The names of the networks are in the settings. The measurements are in `network.sqlite3`, in the state folder: one line a minute for 48 hours, one an hour for 90 days, one a day for 400 days, with sums and no detail of who took what. A console has lines of its own for 48 hours only, and one number that stays, its usual speed, dropped after 90 days without a download. What each person reads of their own consoles is kept apart, by hour, with the activity of their account (`diary.sqlite3`). Networks are cut to their `/24` (`/64` in IPv6). No game, no file and no whole address is written. Revoking a console erases what is known of it. It takes a few megabytes at home, and about 150 for a thousand consoles that never stop. The file is not in the bridge's backup, and the bridge starts a new one when it is gone.
 
 ## Metrics
 

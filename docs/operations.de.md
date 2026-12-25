@@ -479,12 +479,15 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   `admins`) öffnet sie für alle oder behält sie den Operatoren vor, die sie mit
   den Einzelheiten unter *Zustand und Logs* haben.
 - **Aktivität.** `[account_pages]` enthält `activity_days` (standardmäßig 30,
-  von 0 bis 90; 0 behält nichts) und `enabled` (`false` schließt die Seiten). Zu
-  jedem Download enthält die Liste auch die Versionen und wann jede zuletzt
+  von 0 bis 90; 0 behält nichts) und `enabled` (`false` schließt die Seiten).
+  Zu jedem Download enthält die Liste auch die Versionen und wann jede zuletzt
   heruntergeladen wurde; die Seite sagt es. Die Verwaltungsseiten zeigen diese
   Liste nicht, sie steht aber in `diary.sqlite3`, das Sie öffnen können: Sagen
   Sie es den Personen, die den Server benutzen. Mit ihrer Zustimmung liest
-  *Statistik* die Downloads darin (siehe *Telemetrie*).
+  *Statistik* die Downloads darin (siehe *Telemetrie*). Dieselbe Seite zeigt
+  jeder Person, wie viel ihre Konsolen erhielten, wie schnell und was sie auf
+  Seiten des Servers bremste, über 24 Stunden, 7 Tage oder so lange, wie die
+  Aktivität aufbewahrt wird; *Meine Aktivität löschen* löscht auch das.
 - **Eine Kopie der eigenen Daten.** *Kopie herunterladen* auf der Seite des
   Kontos liefert alles, was die Bridge zum Konto speichert, als ZIP-Datei:
   Geräte, Aktivität, Nachrichten, Anfragen, Spielstand-Sicherungen,
@@ -779,7 +782,9 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   Speicherort und was sie gebremst hat. Nie das Spiel oder den Tag. *Aktivität
   > Netzwerk* sagt dann, ob die Konsolen, ihr Ort oder dieser Server die
   meisten bremst, und was hilft; bei weniger als drei Antworten zieht die Seite
-  keinen Schluss. Die Person sieht dasselbe auf ihrer Seite.
+  keinen Schluss. Die Person sieht dasselbe auf ihrer Seite. Die Seite zeigt
+  auch die Entwicklung Woche für Woche: Die Bridge bewahrt die Zahl der
+  Konsolen je Ursache 400 Tage auf, ohne Namen und erst ab drei Konsolen.
 - **Einstellungen.** `[telemetry]` enthält `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`, `transfers`: nach mehr fragt die Bridge nicht,
   und ein entfernter Teil wird für alle Konsolen gelöscht) und `days`
