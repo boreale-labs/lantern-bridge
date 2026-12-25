@@ -10,10 +10,12 @@ are read when a list is shown, so that an account's age limit holds there as eve
 from __future__ import annotations
 
 import ipaddress
+import json
 import logging
 import sqlite3
 import time
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
+from itertools import islice
 
 from lantern import ratings
 from lantern.models import RatingCap
@@ -29,6 +31,7 @@ from lantern_bridge.admin.i18n import counter
 from lantern_bridge.admin.permissions import may
 from lantern_bridge.alerts import ALERTS, TROUBLE, Alerts
 from lantern_bridge.feeds.store import WATCH
+from lantern_bridge.follows import BASE, GAME, SERIES, Shelf, came, part_of
 from lantern_bridge.group_mail import GroupMail
 from lantern_bridge.history import Event
 from lantern_bridge.mail import Mail
@@ -39,6 +42,7 @@ from lantern_bridge.notices import ACCOUNT, DIGEST, MAIL, OPERATOR, Digest, Noti
 from lantern_bridge.problems import Problem
 from lantern_bridge.push import Push
 from lantern_bridge.runtime import Runtime
+from lantern_bridge.wish_list import wishes
 
 log = logging.getLogger("lantern_bridge.notices")
 
@@ -56,6 +60,10 @@ JOURNAL = (
 #: Those whose line is about a game; the others name a source or an account.
 _GAMES = ("converted",)
 MAX_GAMES = 200  # named in one notice
+#: Seconds after which what came is told although files still wait to be read: since the last thing that came (a file
+#: that cannot be read waits for ever), and since the first.
+SETTLED = 600.0
+HELD = 6 * 3600.0
 
 
 def reader_of(user: User) -> Reader:
@@ -95,6 +103,7 @@ class Events:
         self.letters = MailChannel(mail, user=self.account, game=self.game, counter=counter)
         self.group = GroupMail(mail, notices.store, lantern=lantern, accounts=accounts, may=self.reads)
         self.alerts = self.letters.alerts = Alerts(runtime.problems, notices, self.sees)
+        self.shelf = Shelf(runtime)
         if runtime.maintenance is not None:
             maintenance = runtime.maintenance
             self.alerts.opened = lambda: maintenance.opened
@@ -135,7 +144,7 @@ class Events:
             return False
         if key == "request_answered":
             return self.runtime.asks is not None and "requests" in user.scopes
-        return key != "games" or "library" in user.scopes
+        return key not in ("games", "followed") or "library" in user.scopes
 
     def sees(self, who: Reader, problem: Problem) -> bool:
         """Whether an operator may know of a problem, as the home page and their feed tell it."""
@@ -199,7 +208,7 @@ class Events:
         self.notices.tell_each(
             "request_answered",
             [
-                (reader_of(user), {"games": r.title_id}, f"{r.id}:{r.status}:{r.updated}")
+                (reader_of(user), {"games": r.title_id}, f"{r.id}:{r.status}:{r.updated}", 1)
                 for r in requests
                 if (user := users[r.user]) is not None
             ],
@@ -241,20 +250,74 @@ class Events:
         self.notices.signed_in(who, session.agent, network(session.address))
 
     def games(self) -> None:
-        """The games that came since the last pass, in one notice for each person."""
-        new, self.runtime.new_games = self.runtime.new_games, []
-        if not new or not self.notices.usable:
+        """What came to the library, in one notice for each person: the new games to who wants them all, and what came
+        for the games and the series they follow. A big arrival takes many passes: it is told once nothing more waits
+        to be read, or once nothing came for `SETTLED`; after `HELD` at the latest."""
+        store, now = self.notices.store, time.time()
+        arrived, self.runtime.came = self.runtime.came, {}
+        if not self.notices.usable:
             return
-        titles = self.runtime.browser.catalog().titles
-        came = [i for i in dict.fromkeys(f"{int(app_id, 16):016X}" for app_id in new) if i in titles]
-        for who in self.notices.store.readers(ACCOUNT, "games") if came else ():
-            user = self.accounts.user(who.name)
-            cap = self.accounts.strictest_cap(user) if user is not None else None
-            mine = [i for i in came if not self.hides(cap, i)] if user is not None else []
+        try:
+            if new := [part for app_id, first in arrived.items() if (part := part_of(app_id, first)) is not None]:
+                store.keep_came(new, now)
+            parts, began, last = store.came()
+            if not parts or (self.runtime.index.pending(1) and now - last < SETTLED and now - began < HELD):
+                return
+            here = {title: mine for title, mine in parts.items() if self.runtime.projection.title(title) is not None}
+            self._tell_came(here, f"came:{began}:{last}")
+            store.came_told()
+        except sqlite3.Error as error:
+            log.error("what came to the library could not be told: %s", type(error).__name__)
+
+    def _tell_came(self, parts: Mapping[str, Collection[str]], key: str) -> None:
+        store = self.notices.store
+        everything, waiting = (set(store.readers(ACCOUNT, s)) if parts else set() for s in ("games", "followed"))
+        followed = store.followers() if waiting else {}
+        fresh = [title for title, mine in parts.items() if BASE in mine]
+        same = {title: self.shelf.same(title) for title in parts}
+        atlas = self.runtime.atlas
+        series = {title: {i for i, _ in atlas.series(title)} for title in fresh} if atlas is not None else {}
+        shown: dict[str, list[str]] = {}  # an age limit -> what it lets through: many accounts share one
+        news: list[tuple[Reader, Mapping[str, str], str, int]] = []
+        found: list[tuple[Reader, Mapping[str, str], str, int]] = []
+        for who in everything | waiting:
+            if (user := self.account(who)) is None:
+                continue
+            cap = self.accounts.strictest_cap(user)
+            limit = json.dumps(cap.to_json(), sort_keys=True) if cap is not None else ""
+            if limit not in shown:
+                shown[limit] = [title for title in parts if not self.hides(cap, title)]
+            mine: dict[str, Collection[str]] = {}
+            if who in waiting:
+                asked = followed.get(who, [])
+                games = {self.shelf.same(i) for what, i in asked if what == GAME}
+                kinds = {i for what, i in asked if what == SERIES}
+                wished = self._wished(user) if fresh else set()
+                for title in shown[limit]:
+                    if same[title] in games:
+                        mine[title] = parts[title]
+                    elif BASE in parts[title] and (same[title] in wished or series.get(title, set()) & kinds):
+                        mine[title] = (BASE,)
             if mine:
-                self.notices.tell(
-                    "games", {"games": "\n".join(mine[:MAX_GAMES])}, to=who, key=f"{time.time()}", count=len(mine)
-                )
+                some = dict(islice(mine.items(), MAX_GAMES))
+                found.append((who, {"games": "\n".join(some), "came": came(some)}, key, len(mine)))
+            if who in everything:
+                # a game is told once: under what they follow, if that goes wherever the new games go
+                on = store.choices(who)
+                twice = {c for s, c in on if s == "games"} <= {c for s, c in on if s == "followed"}
+                new = [i for i in shown[limit] if BASE in parts[i] and not (twice and i in mine)]
+                if new:
+                    news.append((who, {"games": "\n".join(new[:MAX_GAMES])}, key, len(new)))
+        self.notices.tell_each("games", news)
+        self.notices.tell_each("followed", found)
+
+    def _wished(self, user: User) -> set[str]:
+        """The games of this console an account wishes for."""
+        try:
+            listed = wishes(self.accounts.sync, user.name) if self.accounts.sync is not None else []
+        except sqlite3.Error:
+            return set()
+        return {self.shelf.same(w.title_id) for w in listed if w.platform == "switch"}
 
     def tidy(self) -> None:
         """At each pass: what no line of the journal says, and what is left of people who are gone."""

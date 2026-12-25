@@ -1436,3 +1436,9 @@ table.keeps progress.mini{margin-inline-start:auto}
 .picked{margin:1rem 0}.picked .cover.big{width:min(9rem,34vw)}.picked .about{flex:1 1 auto;gap:.6rem;align-content:start}.picked :is(p,h2,form){margin:0}.picked h2{font-size:clamp(1.35rem,1.1rem + 1.2vw,1.8rem);overflow-wrap:anywhere}
 .picked .do{margin-top:.4rem}.picked~.muted{max-width:62ch}.picked button{min-width:min(100%,12rem)}
 @media (max-width:40rem){.picked{align-items:center;text-align:center;gap:1rem}.picked .about{justify-items:center;width:100%}.picked .do{width:100%}.picked .do form,.picked button{width:100%}}
+/* what a person follows: a button that is on says so by its check as well as by its colour */
+.bell{display:inline-flex;align-items:center;justify-content:center;gap:.45rem}.bell .i{flex:none;margin:0}
+button.ghost.bell[aria-pressed="true"]{border-color:var(--aurora);background:color-mix(in srgb,var(--aurora) 16%,transparent);color:var(--snow)}
+.picked .follow{margin-top:.3rem}.picked .follow .deeds{margin-top:.5rem}.picked .follow button{min-width:0;white-space:normal;text-align:start}
+.toolbar.search-follow{max-width:46rem;margin:1.2rem 0}
+@media (max-width:40rem){.picked .follow{width:100%}.picked .follow .deeds{flex-direction:column}.picked .follow button{width:100%;text-align:center}}
