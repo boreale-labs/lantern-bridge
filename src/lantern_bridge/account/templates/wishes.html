@@ -12,5 +12,5 @@
   </tbody>
 </table></div>
 {% if last > 1 %}<div class="listfoot end"><nav class="steps-nav" aria-label="{{ _('Pages') }}">{% if number > 1 %}<a class="button ghost small" href="/account/wishes?p={{ number - 1 }}">{{ _("Previous") }}</a>{% endif %}<span class="dim">{{ number }} / {{ last }}</span>{% if number < last %}<a class="button ghost small" href="/account/wishes?p={{ number + 1 }}">{{ _("Next") }}</a>{% endif %}</nav></div>{% endif %}
-{% else %}<p class="empty card">{{ _("You have no wish yet.") }}</p>{% endif %}
+{% else %}<div class="empty card"><p>{{ _("You have no wish yet.") }}</p>{% if browses %}<p><a class="button ghost small" href="/account/games">{{ _("See all the games") }}</a></p>{% endif %}</div>{% endif %}
 {% endblock %}
