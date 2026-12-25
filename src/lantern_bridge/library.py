@@ -13,7 +13,7 @@ import logging
 import os
 import re
 import time
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterator, Sequence
 from pathlib import Path
 
 from lantern._generated.models import App, AppIncludes, Image, MinSystem, Players, Rating, Title
@@ -315,6 +315,31 @@ class Projection:
         if self._refresh_titles() or added or removed:
             self.edition += 1
         return added, removed
+
+    def take_over(self, before: Projection, same: Collection[str]) -> None:
+        """Start from what another library said of the games: the sheets of its sources, and the images of those that
+        are the `same` still. Without them, the games would lose their pictures and their age ratings until each
+        source is read again."""
+        self.sheets = {source: sheets for source, sheets in list(before.sheets.items()) if source in self.shops}
+        for key, image in list(before._pictures.items()):
+            if key[0] in same and self._hold(before, image):
+                self._pictures[key] = image
+                self._picture_versions[key] = before._picture_versions[key]
+        if self.atlas_images is not None:
+            for key, image in list(before._atlas_pictures.items()):
+                if self._hold(before, image):
+                    self._atlas_pictures[key] = image
+
+    def _hold(self, before: Projection, image: Image) -> bool:
+        """Serve an image another library serves, at the same address."""
+        name = image.url.rsplit("/", 1)[-1]
+        ref = before.library.media(name)
+        if ref is None:
+            return False
+        self.library.add_media(ref, name.rsplit(".", 1)[-1])
+        if self.shop_images is not None:
+            self.shop_images.hold(name, ref)
+        return True
 
     def dates(self) -> dict[tuple[str, int], float]:
         """The date of the file of each version listed (application id, version code): the oldest, if it has several."""

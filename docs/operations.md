@@ -665,6 +665,17 @@ and its first pairing. Then:
   notifications*. Many files that arrive together are one message, and a game
   above the strictest age limit, of the account or of its consoles, is never
   told.
+- **Sending a game to a console.** On the page of a game you have, *Send to a
+  console* lets a person choose one of their own consoles, or all of them. The
+  console comes for the game the next time its Lantern app is open, and asks
+  before it downloads it unless its owner chose otherwise there. *Sent to my
+  consoles* says what waits, what is installed and what was declined or
+  failed, and a person can cancel there. The app of the console has to know
+  how; a console paired before has to pair again. A game waits 30 days at
+  most, and never goes past an age limit. *Settings › Sending games to their
+  consoles* turns it all off. What was sent is in `pickups.sqlite3`, for its
+  owner only: you do not see it. Deleting an account erases its own, and the
+  backup does not hold any of it.
 - **Coming from a web site.** A site that shows games can link to one on your
   server, at
   `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. The

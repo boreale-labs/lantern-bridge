@@ -20,6 +20,7 @@ import re
 import secrets
 import sqlite3
 import time
+from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -40,7 +41,7 @@ from lantern.server.pairing import Limiter, Pending
 from lantern.server.title_requests import StoredRequest
 
 from lantern_bridge import composer, console_history, links, notice_pages, tls, wish_list
-from lantern_bridge.account import export, own_network, places
+from lantern_bridge.account import export, own_network, places, sends
 from lantern_bridge.account import find as finding
 from lantern_bridge.account.diary import Line
 from lantern_bridge.account.shelf import NEW_DAYS, ONLY, SORTS, Asked, On, Shelves, on_consoles
@@ -82,6 +83,7 @@ from lantern_bridge.notice_events import network, reader_of
 from lantern_bridge.notices import Notices
 from lantern_bridge.passkey_pages import card as passkey_card
 from lantern_bridge.passkey_pages import mount as mount_passkeys
+from lantern_bridge.pickups import LIMITS as PICKUPS
 from lantern_bridge.rankings import DOWNLOADED
 from lantern_bridge.second import STEP_SECONDS
 from lantern_bridge.second_pages import COOKIE as STEP_COOKIE
@@ -123,6 +125,7 @@ RIGHTS = {
     "account": "See this account, its devices and its activity",
     "messages": "Write to the people who run the server, and read their messages",
     "app_backups": "Keep encrypted backups of what the console's apps hold",
+    "pickups": "Send games to your consoles, and take those sent to this one",
     "admin": "Administer the server from an app",
 }
 KINDS = {
@@ -153,6 +156,12 @@ _DONE = {
     "backups_erased": "Your apps' backups were erased.",
     "request_withdrawn": "The request is withdrawn.",
     "request_made": "The request is sent. Its answer will be on the page of your requests.",
+    "game_sent": "The game is sent.",
+    "game_sent_some": "The game is sent, but not to every console you chose: the others cannot take it now.",
+    "send_cancelled": "Cancelled: the console will not come for it.",
+    "sends_cancelled": "Cancelled: no console will come for it.",
+    "send_removed": "Removed from this page.",
+    "sends_cleared": "What is over was removed from this page.",
     "wish_added": "The game is in your wishes.",
     "wish_removed": "The game is no longer in your wishes.",
     "followed": "You follow it. What is new for it is on My notifications.",
@@ -184,6 +193,14 @@ _LOGIN_NOTES = {
     "confirmed": "Your address is confirmed.",
 }
 _NOT_NOW = "The server could not do it now: try again later."
+#: Why a game cannot be sent again, by the reason of the SDK.
+_NOT_AGAIN = {
+    "title": "This game is not on this server any more.",
+    "console": "This console takes no game for now.",
+    "rating_cap": "The age limit of this console hides this game.",
+    "waiting": "This game is already on its way to this console.",
+    "full": "Too many games already wait: cancel some first.",
+}
 #: The changes a person confirms with their password or their code when the last check is old (see `Side.checked`).
 _CONFIRMED = re.compile(
     r"/account/(security/(two-factor/(start|codes|off)|passkeys/(start|remove)|tokens)|feeds(/[^/]+/renew)?)"
@@ -222,6 +239,7 @@ class Space:
         self.making = Limiter(10, 3600.0)  # tokens of the API made, per account: each is a line of the journal
         self.copies = Limiter(6, 3600.0)  # copies of an account's data, per account: each reads all its backups
         self.mail = self.runtime.mail
+        self.sends = sends.Sends(self.lantern, accounts, self.runtime)
         self.shelves = Shelves(self.runtime)
         self.hashing = asyncio.Semaphore(2)  # each hash takes 64 MiB: a crowd waits instead of filling the memory
         self.env = Environment(
@@ -356,6 +374,7 @@ class Space:
                 ("games", self.browses(user)),
                 ("wishes", self.wants(user)),
                 ("follows", self.watches(user)),
+                ("sent", self.sends.on(user)),
                 ("requests", self.asks(user)),
                 ("messages", unread is not None),
                 ("activity", True),
@@ -480,14 +499,24 @@ class Space:
             "follow": may and self.may_follow(user),
         }
 
-    def chosen(self, user: User, platform: str, ids: Sequence[str]) -> list[dict[str, Any]]:
+    def chosen(
+        self, user: User, platform: str, ids: Sequence[str], search: tuple[str, str] = ("", "")
+    ) -> list[dict[str, Any]]:
         """What the page of a game shows for the ids a web site gave: those of the library, else one game to wish for
-        or ask for, the same whether the library lacks it or hides it."""
+        or ask for, the same whether the library lacks it or hides it. `search`: the game somebody looks for a console
+        to send to, and the name they wrote."""
         account, store = user.name, self.accounts.sync
         wished = {w.title_id for w in wish_list.wishes(store, account) if w.platform == platform} if store else set()
         asked = {r.title_id for r in self.asked(account) if r.platform == platform and r.status == OPEN}
         can = self.can(user, platform)
         followed, atlas = self.followed(user), self.runtime.atlas
+        sending = self.sends.on(user)
+
+        def sent(title_id: str) -> dict[str, Any] | None:
+            if not sending:
+                return None
+            ours = search[0] == title_id
+            return {**self.sends.choice(user, platform, title_id, search[1] if ours else ""), "opened": ours}
 
         def follows(title_id: str) -> dict[str, Any]:
             known = atlas.series(title_id) if atlas is not None and platform == "switch" else []
@@ -513,6 +542,7 @@ class Space:
                     "wished": t.title_id in wished,
                     "asked": False,
                     "can": {**can, "ask": False},
+                    "send": sent(t.title_id),
                     **follows(t.title_id),
                 }
                 for t in found
@@ -520,7 +550,7 @@ class Space:
         names = {i: self.runtime.atlas_name(i) for i in ids} if platform == "switch" else {}
         one = next((i for i in ids if i in asked), None) or next((i for i in ids if i in wished), None)
         one = one or next((i for i in ids if names.get(i)), ids[0])
-        said: dict[str, Any] = {"title": None, "icon": False, "parts": [], "size": 0, **follows(one)}
+        said: dict[str, Any] = {"title": None, "icon": False, "parts": [], "size": 0, "send": None, **follows(one)}
         return [{"id": one, "name": names.get(one), "wished": one in wished, "asked": one in asked, "can": can, **said}]
 
     def asked(self, name: str) -> list[StoredRequest]:
@@ -1413,6 +1443,8 @@ def mount(app: FastAPI, space: Space) -> None:
         asked: tuple[str, tuple[str, ...]],
         status: int = 200,
         error: str | None = None,
+        *,
+        search: tuple[str, str] = ("", ""),
     ) -> Response:
         return space.page(
             request,
@@ -1421,9 +1453,10 @@ def mount(app: FastAPI, space: Space) -> None:
             status,
             query=links.title_query(*asked),
             active="game",
+            why=sends.WHY,
             platform=asked[0],
             ids=",".join(asked[1]),
-            games=await asyncio.to_thread(space.chosen, who[1], *asked),
+            games=await asyncio.to_thread(space.chosen, who[1], *asked, search=search),
             # led here by one of these pages, and not by a link on another site
             within=request.headers.get("sec-fetch-site") == "same-origin",
             error=error,
@@ -1442,7 +1475,8 @@ def mount(app: FastAPI, space: Space) -> None:
             if space.safe(request):
                 wait_for(response, request, _GAME_COOKIE, quote(links.title_query(*asked), safe=""))
             return response
-        return await game_page(request, who, asked)
+        look = request.query_params
+        return await game_page(request, who, asked, search=(look.get("to", ""), look.get("console", "")[:64]))
 
     @router.get("/game/{title_id}/image/{kind}")
     async def game_image(title_id: str, kind: str, request: Request) -> Response:
@@ -1508,6 +1542,127 @@ def mount(app: FastAPI, space: Space) -> None:
             return await game_page(request, who, page, problem.status, full if problem.status == 413 else t(_NOT_NOW))
         return back(page, "wish_added" if wished else "wish_removed")
 
+    # -- the games sent to a console (sends.py) ----------------------------------------------------
+
+    @router.post("/game/send")
+    async def send_game(request: Request) -> Response:
+        said = await acting(request)
+        if isinstance(said, Response):
+            return said
+        who, fields, page = said
+        user, t = who[1], admin.tr(request)
+        ident, text, draw = fields.get("id", ""), fields.get("console", "")[:64], fields.get("draw", "")
+        shown = page is not None and page[0] == "switch" and ident in page[1] and space.here_for(user, ident)
+        if page is None or not shown or not space.sends.on(user) or not re.fullmatch(r"[A-Za-z0-9_-]{24}", draw):
+            return old_form(request)  # it left the library meanwhile, or the right was taken back
+        to = None if "all" in fields else {key[3:] for key in fields if key.startswith("to.")}
+        if to is not None and not to:
+            return await game_page(request, who, page, 400, t("Choose a console first."), search=(ident, text))
+        try:
+            gone, left = await asyncio.to_thread(
+                space.sends.send, user, page[0], ident, to=to, text=text if to is None else "", draw=draw
+            )
+        except ProblemError as problem:
+            return await game_page(request, who, page, problem.status, t(_NOT_NOW), search=(ident, text))
+        if not gone:
+            why = t("No console you chose can take it now.")
+            return await game_page(request, who, page, 409, why, search=(ident, text))
+        return redirect("/sent?m=" + ("game_sent_some" if left and to is not None else "game_sent") + "#content")
+
+    def sent_page(
+        request: Request, who: tuple[PersonSession, User], status: int = 200, error: str | None = None
+    ) -> Response:
+        look, on = request.query_params, space.sends.on(who[1])
+        listed = space.sends.sent(who[1], space.name_for) if on else []
+        show, one = look.get("show", ""), next((g for g in listed if g.key == look.get("game")), None)
+        many = Counter(key for g in listed for key, count in g.counts for _ in range(count))
+        games = [one] if one is not None else sends.chosen(listed, show)
+        size, total = (sends.ROWS, len(one.rows)) if one is not None else (sends.GAMES, len(games))
+        typed = look.get("p", "1")
+        last = max(1, (total + size - 1) // size)
+        number = min(last, max(1, int(typed))) if typed.isascii() and typed.isdigit() and len(typed) < 6 else 1
+        part = slice((number - 1) * size, number * size)
+        shown = [
+            {
+                "game": g,
+                "rows": g.rows[part] if one is not None else g.rows[: sends.UNDER],
+                "title": (title := space.here_for(who[1], g.title_id) if g.platform == "switch" else None),
+                "icon": title is not None
+                and (sheet := space.runtime.projection.title(g.title_id)) is not None
+                and sheet.icon is not None,
+                "link": links.title_query(g.platform, [g.title_id]) if title is not None else None,
+            }
+            for g in (games if one is not None else games[part])
+        ]
+        kept = {k: v for k, v in (("show", show if show in sends.SHOWS else ""), ("game", one and one.key)) if v}
+        fragment = look.get("fragment") == "list"
+        return space.page(
+            request,
+            "_sends.html" if fragment else "sends.html",
+            who,
+            status,
+            query=urlencode({**kept, "p": number} if number > 1 else kept),
+            active="sent",
+            on=on,
+            games=shown,
+            one=one,
+            show=kept.get("show", ""),
+            many=many,
+            days=PICKUPS.days,
+            number=number,
+            last=last,
+            kept=urlencode(kept),
+            error=error,
+        )
+
+    @router.get("/sent")
+    async def sent_games(request: Request) -> Response:
+        who, _, refused = await authed(request)
+        if who is None:
+            return refused or redirect("/login")
+        return await asyncio.to_thread(sent_page, request, who)
+
+    @router.post("/sent/withdraw")
+    async def withdraw_sent(request: Request) -> Response:
+        """Cancels a game sent, for one console (`id`) or all those that have not taken it (`game`), or takes off the
+        page one that is over, or all of them (`over`)."""
+        said = await acting(request)
+        if isinstance(said, Response):
+            return said
+        who, fields, _ = said
+        user, ident, game = who[1], fields.get("id", ""), fields.get("game", "")
+        if not space.sends.on(user):
+            return old_form(request)
+        if "over" in fields:
+            await asyncio.to_thread(space.sends.clear, user)
+            return redirect("/sent?m=sends_cleared#content")
+        if game:
+            await asyncio.to_thread(
+                space.sends.withdraw, user, lambda p: p.open and f"{p.platform}/{p.title_id}" == game
+            )
+            return redirect("/sent?m=sends_cancelled#content")
+        opened = fields.get("open") == "yes"  # as the page said it: a console may have answered meanwhile
+        gone = await asyncio.to_thread(space.sends.withdraw, user, lambda p: p.id == ident and p.open == opened)
+        if opened and not gone:
+            return sent_page(request, who, 409, admin.tr(request)("Too late: the console has answered already."))
+        return redirect("/sent?m=" + ("send_cancelled" if opened else "send_removed") + "#content")
+
+    @router.post("/sent/again")
+    async def send_again(request: Request) -> Response:
+        said = await acting(request)
+        if isinstance(said, Response):
+            return said
+        who, fields, _ = said
+        if not space.sends.on(who[1]):
+            return old_form(request)
+        try:
+            why = await asyncio.to_thread(space.sends.again, who[1], fields.get("id", ""))
+        except ProblemError as problem:
+            return sent_page(request, who, problem.status, admin.tr(request)(_NOT_NOW))
+        if why is not None:
+            return sent_page(request, who, 409, admin.tr(request)(_NOT_AGAIN.get(why, _NOT_NOW)))
+        return redirect("/sent?m=game_sent#content")
+
     # -- the list of games, for a web site that asks for it (spec § 24.2) ----------------------------
 
     @router.get("/share")
@@ -1570,7 +1725,16 @@ def mount(app: FastAPI, space: Space) -> None:
         on = store is not None
         browses = space.browses(who[1])
         return space.page(
-            request, "wishes.html", who, active="wishes", rows=rows, on=on, number=number, last=last, browses=browses
+            request,
+            "wishes.html",
+            who,
+            active="wishes",
+            rows=rows,
+            on=on,
+            number=number,
+            last=last,
+            browses=browses,
+            sending=space.sends.on(who[1]),
         )
 
     @router.post("/wishes/remove")

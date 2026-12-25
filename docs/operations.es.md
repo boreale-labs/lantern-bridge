@@ -711,6 +711,17 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   dónde en *Mis notificaciones*. Muchos archivos que llegan juntos son un solo
   mensaje, y un juego por encima del límite de edad más estricto, el de la
   cuenta o el de sus consolas, nunca se anuncia.
+- **Enviar un juego a una consola.** En la página de un juego que usted tiene,
+  *Enviar a una consola* deja elegir una de las consolas propias, o todas. La
+  consola viene a buscar el juego la próxima vez que se abre su aplicación
+  Lantern, y pregunta antes de descargarlo, salvo que su dueño haya elegido
+  otra cosa allí. *Mis envíos* dice qué espera, qué está instalado y qué se
+  rechazó o falló, y permite cancelar. La aplicación de la consola tiene que
+  saber hacerlo; una consola vinculada antes tiene que vincularse de nuevo. Un
+  juego espera 30 días como máximo y nunca pasa un límite de edad. *Ajustes ›
+  Enviar juegos a sus consolas* lo desactiva todo. Los envíos están en
+  `pickups.sqlite3` y son solo de quien los hizo: usted no los ve. Al eliminar
+  una cuenta se borran los suyos, y la copia de seguridad no contiene ninguno.
 - **Llegar desde un sitio web.** Un sitio que muestra juegos puede enlazar a
   uno en su servidor, en
   `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. La

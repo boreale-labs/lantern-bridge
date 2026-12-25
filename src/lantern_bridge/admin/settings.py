@@ -57,6 +57,7 @@ from lantern_bridge.config import (
     parse_messages,
     parse_motd,
     parse_mqtt,
+    parse_pickups,
     parse_requests,
     parse_sites,
     parse_telemetry,
@@ -693,6 +694,20 @@ GROUPS: tuple[tuple[str, tuple[Topic, ...]], ...] = (
                 ),
             ),
             Topic(
+                "pickups",
+                "Games sent to a console",
+                "transfer",
+                "What people may have their own consoles download",
+                (
+                    Field(
+                        "pickups",
+                        "Games sent to a console",
+                        "pickups.enabled",
+                        "People send a game from their pages to their consoles, which come for it at their next visit.",
+                    ),
+                ),
+            ),
+            Topic(
                 "sites",
                 "Web sites",
                 "site",
@@ -1129,6 +1144,10 @@ def _requests(config: Config, f: Mapping[str, str]) -> None:
     config.requests = parse_requests({**config.requests.table(), "enabled": "requests" in f})
 
 
+def _pickups(config: Config, f: Mapping[str, str]) -> None:
+    config.pickups = parse_pickups({**config.pickups.table(), "enabled": "pickups" in f})
+
+
 def _sites(config: Config, f: Mapping[str, str]) -> None:
     now, on = config.sites, "sites" in f
     lines = [line.strip() for line in f.get("site_origins", "\n".join(now.origins)).splitlines()]
@@ -1252,6 +1271,7 @@ EDITS: dict[str, Callable[[Config, Mapping[str, str]], None]] = {
     "two-factor": _two_factor,
     "messages": _messages,
     "requests": _requests,
+    "pickups": _pickups,
     "sites": _sites,
     "app-backups": _app_backups,
     "telemetry": _telemetry,
@@ -1308,6 +1328,7 @@ def states(
         "sessions": (n("{count} open", "{count} open", sessions), ""),
         "messages": switch(config.messages.enabled),
         "requests": switch(config.requests.enabled),
+        "pickups": switch(config.pickups.enabled),
         "sites": (n("{count} site", "{count} sites", len(config.sites.origins)), "")
         if config.shares_lists
         else switch(False),
