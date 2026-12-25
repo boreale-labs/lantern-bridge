@@ -115,7 +115,7 @@ The conformance suite of the specification runs in CI against the bridge, over f
 ## Documentation
 
 - [Sources](docs/sources.md): each kind of source, and how a file is identified.
-- [Mirrors](docs/mirrors.md): other machines that keep copies of the most wanted games, and give them to the consoles.
+- [Mirrors](docs/mirrors.md): other machines that keep copies of the most wanted games, and give them to the consoles, also while the bridge is down.
 - [Administration pages](docs/administration.md): what each does, and its settings in `config.toml`.
 - [E-mail](docs/mail.md): setting it up, what is sent, what each one chooses, and what is kept.
 - [API](docs/api.md): for scripts and other tools, off by default.

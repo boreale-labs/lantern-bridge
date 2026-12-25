@@ -79,7 +79,7 @@ const left = async (page) => {
   await page.locator("#toasts").getByText("Message sent.").waitFor();
 };
 
-const topics = ["general", "about", "speed", "networks", "limits", "cache", "atlas", "notifications", "mail", "integrations", "api", "webhooks", "webhooks/new", "feeds", "access", "sites", "two-factor", "messages", "requests", "pickups", "app-backups", "telemetry", "rankings", "backup", "transfer"].map((key) => `config/${key}`);
+const topics = ["general", "about", "speed", "networks", "limits", "cache", "atlas", "notifications", "mail", "integrations", "api", "webhooks", "webhooks/new", "feeds", "access", "sites", "two-factor", "messages", "requests", "pickups", "offline", "app-backups", "telemetry", "rankings", "backup", "transfer"].map((key) => `config/${key}`);
 const since = ["statistics", "statistics/play", "statistics/games"].map((path) => `${path}?since=0100AAAA00000000%3A0`);
 
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {

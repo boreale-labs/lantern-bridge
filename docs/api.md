@@ -100,7 +100,7 @@ curl -H "Authorization: Bearer $TOKEN" http://bridge.lan:8080/api/bridge/v1/stat
 | `GET /library/issues` | `library.read` | doubles, an add-on without its game, a name that says another game |
 | `GET /library/ignored` | `library.read` | the files left out, and why |
 | `GET /sources` | `status.read` | how each source is, and what it holds |
-| `GET /mirrors`, `GET /mirrors/{id}` | `status.read` | the [mirrors](mirrors.md) and how each does: `state`, `load`, `rate`, `line`, its copies, its networks; never its address |
+| `GET /mirrors`, `GET /mirrors/{id}` | `status.read` | the [mirrors](mirrors.md) and how each does: `state`, `load`, `rate`, `line`, its copies, its networks, whether it takes the [passes](mirrors.md#while-your-bridge-is-down); never its address. The list also says what `library` they hold: the games on no mirror (`alone`), which `GET /library/titles?state=unmirrored` names |
 | `GET /cache` | `status.read` | the games kept from the shops and the slow folders: the room they take, what is still to be read ahead |
 | `GET /cache/files` | `library.read` | each file that is kept or is to be, and why |
 | `GET /traffic` | `status.read` | what goes out now and day by day, all machines together; `days`, 90 at most |
@@ -378,6 +378,7 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
 | `general` | `name`, `motd`, `announce`, `update_check`, `developer` |
 | `about` | `provider`, `text` |
 | `speed` | `hash_threads`, `remote_rate`, `compress_threads`, `low_disk_mb`, `line_mbps` |
+| `offline` | `days` (0 to 30), `peers`: [while this bridge is down](mirrors.md#while-your-bridge-is-down) |
 | `limits` | `total_mbps`, `hours` (`start`, `end`, `mbps`), `places` (by the name of the network), `account_mbps`, `console_mbps`, `shops_mbps` |
 | `cache` | `enabled`, `gib`, `ahead`, `ahead_from`, `ahead_to` |
 | `atlas` | `enabled`, `images`, `images_mib` |

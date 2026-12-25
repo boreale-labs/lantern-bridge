@@ -22,6 +22,7 @@ from fastapi.responses import Response
 
 from lantern_bridge.config import LINE_MBPS, Config, ConfigError, LanternSource, Source, mirror_address
 from lantern_bridge.mirroring import BASE
+from lantern_bridge.mirrors import Coverage
 
 if TYPE_CHECKING:
     from lantern_bridge.admin import Admin
@@ -92,6 +93,31 @@ def all_served(runtime: Runtime) -> list[Serving]:
     return [one for source in runtime.config.sources if (one := serving(runtime, source)) is not None]
 
 
+@dataclass(frozen=True, slots=True)
+class Passes:
+    """What the consoles have for the days this bridge does not answer."""
+
+    days: int  # 0: they get no pass
+    taken: int  # the mirrors that take them
+    among: int
+    left: Coverage | None
+
+    @property
+    def packed(self) -> int:
+        """The part of the files that are compressed, in hundredths."""
+        return round(100 * self.left.packed / self.left.files) if self.left is not None and self.left.files else 0
+
+
+def passes(runtime: Runtime) -> Passes | None:
+    """None without a mirror: there is nothing to say of them yet."""
+    accepted = runtime.mirrors.accepted() if runtime.mirrors is not None else []
+    if runtime.mirrors is None or not accepted:
+        return None
+    days = 0 if "offline" in runtime.unusable else runtime.config.offline.days
+    taken = sum(m.takes_passes and m.standing == "on" for m in accepted)
+    return Passes(days, taken, len(accepted), runtime.mirrors.coverage())
+
+
 def place(url: str) -> str:
     """The address of a mirror as a person gave it: without the path that is the same for all."""
     return url.removesuffix(BASE)
@@ -132,6 +158,7 @@ def routes(
             found=[m for m in found if m.standing not in ("waiting", "moved")],
             served=all_served(runtime),
             locked=mirrors is not None and mirrors.locked is not None,
+            passes=passes(runtime),
             keeps=cache is not None and cache.standing().on,
             open_to_all=runtime.config.public,
             itself=admin.address(request) or str(request.base_url).rstrip("/"),

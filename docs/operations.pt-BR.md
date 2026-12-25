@@ -389,6 +389,14 @@ pertencem os jogos, *Fontes › Espelhos* e depois *Aceitar*. Uma máquina tamb�
 pode fazer só isso. Aceite apenas uma máquina de confiança: ela guarda jogos
 inteiros. [Como funcionam os espelhos](mirrors.md) (em inglês).
 
+Quando a sua ponte está fora do ar, um console continua pegando seus jogos nos
+seus espelhos, com um **passe** recebido na última visita, válido por 7 dias.
+Ele não pode ser chamado de volta: um console que você revoga pode continuar
+até o fim do passe, em um espelho que não alcança a sua ponte. O número de dias
+fica em *Configurações › Quando esta ponte está fora do ar*. Depois de uma
+restauração, os passes dados antes não valem mais nada. [O que os consoles
+ainda encontram](mirrors.md#while-your-bridge-is-down) (em inglês).
+
 ### Homebrew do Bivouac e de outras fontes
 
 *Homebrew* lê uma vez por dia o

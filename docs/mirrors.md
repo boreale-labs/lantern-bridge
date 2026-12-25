@@ -1,6 +1,6 @@
 # Mirrors: other machines that give your games
 
-Back to the [README](../README.md). A mirror is a machine that keeps copies of what your consoles ask for the most, and gives them in the place of your bridge: at a friend's, at a club, on a rented server with a fast line. One mirror serves many consoles. Your bridge goes on giving everything itself, so a console that finds no mirror loses nothing.
+Back to the [README](../README.md). A mirror is a machine that keeps copies of what your consoles ask for the most, and gives them in the place of your bridge: at a friend's, at a club, on a rented server with a fast line. One mirror serves many consoles. Your bridge goes on giving everything itself, so a console that finds no mirror loses nothing. And when your bridge is down, the mirrors [go on without it](#while-your-bridge-is-down).
 
 - [How it works](#how-it-works)
 - [With another bridge](#with-another-bridge)
@@ -9,6 +9,7 @@ Back to the [README](../README.md). A mirror is a machine that keeps copies of w
 - [Where a console is sent](#where-a-console-is-sent)
 - [One mirror for a network](#one-mirror-for-a-network)
 - [Whether a mirror works](#whether-a-mirror-works)
+- [While your bridge is down](#while-your-bridge-is-down)
 - [Who may have a file](#who-may-have-a-file)
 - [When something is wrong](#when-something-is-wrong)
 - [Files](#files)
@@ -82,7 +83,7 @@ services:
     restart: unless-stopped
 ```
 
-Put a reverse proxy with a certificate in front, as for a bridge. It must pass `Range` and `Lantern-Grant`, and not keep the files itself.
+Put a reverse proxy with a certificate in front, as for a bridge. It must pass `Range`, `Lantern-Grant` and [what comes with a pass](#what-the-reverse-proxies-must-pass), and not keep the files itself.
 
 ## What a mirror holds
 
@@ -130,11 +131,66 @@ A mirror that is left out does not come back by itself. *Copy everything again* 
 
 A mirror that stops is told of like any other trouble, once it has lasted ten minutes: *Something is wrong* in *My notifications* and the notification address. It is also on the home page, on the [status page](administration.md) (where it never says that the server is down: the bridge gives the games itself), in the journal, and as `mirror.down` and `mirror.up` for the [webhooks](webhooks.md) and the [API](api.md#act-on-the-mirrors). A mirror you paused is told of by nothing.
 
+## While your bridge is down
+
+A grant ends after a few minutes. For longer, each console gets a **pass** when it visits your bridge, good for 7 days: when your bridge does not answer, it goes on starting downloads at your mirrors, as many as it likes, until its pass ends. It gets a new one at each visit, a day later or more.
+
+A pass is for one console and opens nothing elsewhere:
+
+- It holds the list of the files this console could read on that day: the age limits, the hidden games and the sections are those of its account. A game added since is not on it.
+- The console signs each request with its own key. A pass that was copied is worth nothing without the console.
+- Only the mirrors of your bridge take it. Nobody of another server gets anything.
+
+The console's app has to know passes ([Lantern spec](https://lantern.boreale.dev/?utm_source=github&utm_medium=docs), § 27), and the console must have paired by itself: a token made by hand is tied to no console, and gets no pass.
+
+### What a mirror needs
+
+Nothing to turn on. It must be `https` at both ends: the address its consoles reach it at, and the one it has for your bridge. Its card then says *Passes: taken*, once it has asked your bridge what was withdrawn, which it does every minute. Behind an address of a private network without `https`, it goes on giving games for grants, and nothing on a pass. A mirror you paused takes none.
+
+A pass names up to eight mirrors: those of the console's network first, then the others, then those that are ill, each console having them in an order of its own. A console at home is told of the mirrors further away too: nobody nearer is left to give it a game.
+
+### What the consoles would still find
+
+*Sources › Mirrors*, *While this bridge is down*, says how many mirrors take the passes, and which **games are on no mirror**: the link lists them in the library. A mirror copies what is asked for the most; [pin](sources.md#the-games-of-the-shops-kept-on-the-bridge) a game for it to be copied too. It also gives the part of the files that are compressed (NSZ, XCZ): a console that installed one cannot give the same file to another, so only mirrors can.
+
+### A console, an account or a game that is taken back
+
+**A pass cannot be called back.** What you take back is written on a list that your bridge signs, and that each mirror reads every minute.
+
+| The mirror | What it does with the pass of a console you revoked |
+|---|---|
+| reaches your bridge | refuses it, within a minute |
+| does not reach it | goes on with what the pass opened, until the pass ends: 7 days at most after its last visit |
+
+It is the same for an account that is frozen or deleted, an age limit that is lowered, a game that is hidden or removed. *Settings › While this bridge is down* says it, with your number of days; there, a smaller number is a shorter risk, and 0 gives no pass at all. A number you lower counts for the next passes: those already given keep their length.
+
+```toml
+[offline]
+days = 7        # 0 to 30; 0: no pass
+peers = false   # whether consoles of this server may give each other games
+```
+
+`peers` lets the consoles **of this server**, on the same network, give each other what they installed, with an app that can do it. Each person also decides for their own console, and your bridge vouches for both. It is off by default.
+
+### After a restoration
+
+A [restored copy](operations.md#complete-copy-with-the-accounts-and-the-pairings) cannot know which passes were given or withdrawn since. Your bridge therefore signs with a new key: **every pass given before is worth nothing**, and each console gets another at its next visit. So does a bridge that lost `offline.sqlite3`.
+
+### What the reverse proxies must pass
+
+In front of a mirror **and** of your bridge: the request headers `Lantern-Permit`, `Lantern-Proof`, `Lantern-Holder`, `Signature` and `Signature-Input`, and the `Date` of the answer as it is. Caddy and Traefik do. nginx puts its own `Date`, unless told otherwise:
+
+```nginx
+proxy_pass_header Date;
+```
+
+A console whose clock is wrong goes by that `Date`. A mirror whose own clock is wrong goes by the time of your bridge.
+
 ## Who may have a file
 
-The grant is the only key. It says one file, by its SHA-256, and ends after a few minutes; the mirror checks its signature with the public key of your bridge, which it keeps. It asks nothing of your bridge for that, and so goes on while your bridge is down, and after a restart of its own. It cannot make a grant: that takes the secret of your bridge, in `secrets.json`, which never leaves it.
+While your bridge answers, the grant is the only key. It says one file, by its SHA-256, and ends after a few minutes; the mirror checks its signature with the public key of your bridge, which it keeps. It asks nothing of your bridge for that, and so goes on while your bridge is down, and after a restart of its own. It cannot make a grant: that takes the secret of your bridge, in `secrets.json`, which never leaves it.
 
-An account that is frozen, or a console that is revoked, gets no new grant. One already given lasts until it ends: ten minutes at most.
+An account that is frozen, or a console that is revoked, gets no new grant. One already given lasts until it ends: ten minutes at most. For the days your bridge is down, see [what a pass opens](#a-console-an-account-or-a-game-that-is-taken-back).
 
 **A mirror holds whole games**, in clear, on a disk that is not yours: accept only a machine you trust. It learns the address of a console and the file it takes, for as long as it sends it, and writes neither down.
 
@@ -151,11 +207,12 @@ During a [maintenance](administration.md#maintenance), the mirrors go on giving 
 | unreachable | your bridge does not get a piece of a file at its address: the port, the certificate, the reverse proxy. A bridge that cannot reach a mirror on its own network by its public address says this too |
 | silent | nothing for three minutes and a half: the machine, or its line, is off. It comes back by itself |
 | has a new address | nobody is sent there until you accept the new one |
+| passes not taken | an address without `https`, at either end; or a version of the mirror that does not know them. It gives nothing while your bridge is down |
 | its disk is full | less than a tenth is free, or `--gib` is too low |
 
 On the mirror's side, *The clock of this machine and the one of the server differ* means that grants would seem over, or not begun: set both by a time server.
 
-`tools/mirror_trial.py` tries all this with real processes: two bridges and a lone mirror, forty consoles, a bridge that is cut, a full mirror, a full disk, an access taken back and a file replaced.
+`tools/mirror_trial.py` tries all this with real processes: two bridges and a lone mirror, forty consoles, a bridge that is cut, a console that has a pass meanwhile, a full mirror, a full disk, an access taken back and a file replaced.
 
 ## Files
 
@@ -163,4 +220,6 @@ On the mirror's side, *The clock of this machine and the one of the server diffe
 |---|---|---|
 | `mirrors.json` | your bridge | the mirrors you accepted or refused, their address, what you said of their line and their networks, and which are left out (0600, `schema` 1); in the [complete copy](operations.md#complete-copy-with-the-accounts-and-the-pairings) |
 | `secrets.json` | your bridge | the secret the grants are signed with; likewise |
+| `offline.sqlite3` | your bridge | what was signed for the passes, and what was withdrawn (0600); in no copy, on purpose: see [after a restoration](#after-a-restoration) |
+| `mirroring-withdrawn.json` | the mirror | what your bridge last said was withdrawn, and when (0600, `schema` 1); without it, the mirror takes no pass until it has reached your bridge |
 | `mirroring.json` | the mirror | whose mirror it is, the public key of that bridge and the list of the copies (0600, `schema` 1); found again when it is lost |

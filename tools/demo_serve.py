@@ -147,6 +147,7 @@ def mirrors(app) -> None:  # type: ignore[no-untyped-def]
         one = next(m for m in found.all() if m.device == device.id)
         one.reached = one.proved = (name != "Old mill") if held else None
         one.checked, one.took, one.looked = time.time() - 95, 0.031, now
+        one.listens, one.asked, one.asked_at = name == "Club", now, time.time() - 25
         one.named = {f"{n}": (now, 6e6) for n in range(consoles)}
         if name == "Club" and app.state.runtime.config.networks:
             found.plan(device.id, ["Club"], 0)

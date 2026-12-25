@@ -370,8 +370,11 @@ def _add_library(routes: Routes, reader: Reader) -> None:
         console: Annotated[Literal["switch1", "switch2"] | None, Query()] = None,
         source: Annotated[str, Query(max_length=100, description="Not for a member.")] = "",
         state: Annotated[
-            Literal["pending", "hashed", "check"] | None,
-            Query(description="`check`: something is to be looked at, see the issues. Not for a member."),
+            Literal["pending", "hashed", "check", "unmirrored"] | None,
+            Query(
+                description="`check`: something is to be looked at, see the issues. `unmirrored`: no mirror has the "
+                "game. Not for a member."
+            ),
         ] = None,
         cursor: Cursor = None,
         page_size: Size = None,
@@ -387,6 +390,8 @@ def _add_library(routes: Routes, reader: Reader) -> None:
             raise ProblemError(403, "forbidden", "A member's token does not narrow by source nor by state.")
         library, allowed = reader.shelves.now(), allows(runtime, account)
         shelf = library.whole if inside else library.offered
+        mirrors = runtime.mirrors if state == "unmirrored" else None
+        left = mirrors.coverage() if mirrors is not None and mirrors.any() else None
         wanted = chooser(
             q=q,
             kind=type or "",
@@ -395,6 +400,7 @@ def _add_library(routes: Routes, reader: Reader) -> None:
             genre=genre,
             console=console or "",
             flagged=library.flagged if state == "check" else (),
+            alone=left.alone if left is not None else (),
         )
         found = [t for t in shelf.titles if wanted(t) and allowed(t.title_id)]
         items, said = reader.cut(request, found, _by_name, cursor, page_size, q, type, genre, console, source, state)

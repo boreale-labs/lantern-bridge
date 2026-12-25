@@ -403,6 +403,14 @@ que pertenecen los juegos, *Fuentes › Espejos* y luego *Aceptar*. Una máquina
 también puede hacer solo eso. Acepte solo una máquina de confianza: guarda
 juegos enteros. [Cómo funcionan los espejos](mirrors.md) (en inglés).
 
+Cuando su puente está caído, una consola sigue tomando sus juegos de sus
+espejos, con un **pase** recibido en su última visita, válido 7 días. No se
+puede anular: una consola que usted revoca puede seguir hasta que termine el
+suyo, en un espejo que no alcanza su puente. El número de días está en *Ajustes
+› Cuando este puente está caído*. Tras una restauración, los pases dados antes
+ya no valen nada. [Lo que las consolas siguen
+encontrando](mirrors.md#while-your-bridge-is-down) (en inglés).
+
 ### Homebrew de Bivouac y de otras fuentes
 
 *Homebrew* lee una vez al día

@@ -422,6 +422,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     import uvicorn
 
     from lantern_bridge.app import make_app
+    from lantern_bridge.dated import Dated
 
     try:
         config = load_or_create(args.config)
@@ -429,18 +430,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"lantern-bridge: {error}", file=sys.stderr)
         return 1
     uvicorn.run(
-        make_app(
-            config,
-            args.config.resolve().parent,
-            json_logs=args.json_logs,
-            config_path=args.config.resolve(),
-            port=args.port,
+        Dated(
+            make_app(
+                config,
+                args.config.resolve().parent,
+                json_logs=args.json_logs,
+                config_path=args.config.resolve(),
+                port=args.port,
+            )
         ),
         host=args.host,
         port=args.port,
         # A page or a script that follows what happens never ends by itself. Under the ten seconds Docker gives, for
         # the stores to be closed properly.
         timeout_graceful_shutdown=7,
+        date_header=False,
     )
     return 0
 

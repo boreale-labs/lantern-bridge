@@ -48,11 +48,28 @@ class MirrorLine(BaseModel):
     copies: int = Field(description="Files it holds.")
     size: int = Field(description="Bytes of its copies.")
     room: int = Field(description="Bytes it keeps for copies.")
+    passes: bool = Field(
+        description="Whether a console that has a pass finds its games there while this bridge is down."
+    )
+    withdrawn_asked: str | None = Field(
+        default=None, description="When it last asked which passes were withdrawn, since this bridge started."
+    )
     networks: list[str] = Field(description="The named networks whose consoles take their games there, nowhere else.")
+
+
+class LibraryCopies(BaseModel):
+    """What the consoles would still find while this bridge is down."""
+
+    games: int = Field(description="Games of the library, whatever their updates.")
+    alone: int = Field(description="Those no mirror has: `/library/titles?state=unmirrored`.")
+    size: int = Field(description="Bytes of these.")
+    files: int = Field(description="Files of the library.")
+    compressed: int = Field(description="Those in NSZ or XCZ, which a console that installed one cannot give.")
 
 
 class MirrorList(Listed):
     items: list[MirrorLine]
+    library: LibraryCopies | None = Field(default=None, description="Absent without a mirror.")
 
 
 class OneMirror(Document, MirrorLine):
@@ -78,6 +95,8 @@ def _line(one: Mirror) -> dict[str, object]:
         "copies": len(one.held),
         "size": one.size,
         "room": one.room,
+        "passes": one.takes_passes,
+        "withdrawn_asked": stamp(one.asked_at) if one.asked_at is not None else None,
         "networks": list(one.places),
     }
 
@@ -116,7 +135,16 @@ def add_routes(routes: Routes, runtime: Runtime) -> None:
         Never their address: the pages show it to whoever accepts one.
         """
         found = runtime.mirrors.all() if runtime.mirrors is not None else []
-        return MirrorList(total=len(found), items=[MirrorLine.model_validate(_line(one)) for one in found])
+        left = runtime.mirrors.coverage() if runtime.mirrors is not None and runtime.mirrors.any() else None
+        return MirrorList(
+            total=len(found),
+            items=[MirrorLine.model_validate(_line(one)) for one in found],
+            library=LibraryCopies(
+                games=left.games, alone=len(left.alone), size=left.size, files=left.files, compressed=left.packed
+            )
+            if left is not None
+            else None,
+        )
 
     @routes.add("GET", "/mirrors/{mirror}", "status.read", OneMirror)
     def get_mirror(mirror: str) -> OneMirror:
