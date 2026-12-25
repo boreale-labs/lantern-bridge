@@ -794,6 +794,14 @@ primeira leitura e pelo primeiro pareamento. Depois:
   quem escolheu as mensagens na hora recebe então o texto. A página diz antes
   quantos são e quantos dias leva; *Mensagens enviadas* mostra em que ponto está
   o envio e o interrompe.
+- **Quando algo dá errado.** Um operador é avisado uma vez quando um problema
+  começa e outra quando termina: na hora para um disco quase cheio, um backup que
+  falhou ou um índice danificado, depois de dez minutos para uma fonte que não
+  responde. Uma falha breve não avisa ninguém. Para receber por e-mail, cada
+  operador informa um endereço na página da sua conta e digita o código recebido:
+  o que é urgente chega então na hora, o resto em um resumo diário, e *Minhas
+  notificações* muda os dois. Quando é o e-mail que não funciona, os dispositivos
+  são avisados.
 - **O que sai da ponte.** A notificação passa, criptografada, pelo serviço de envio
   do navegador (Google, Mozilla, Apple ou Microsoft): a ponte precisa alcançá-lo
   pela Internet. Os dispositivos ficam em `push.sqlite3`, as escolhas em

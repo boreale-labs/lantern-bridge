@@ -1229,7 +1229,7 @@
     "/sources/{source_id}/test": {
       "post": {
         "summary": "Tries whether a source can be read",
-        "description": "A folder is looked at; a shop is asked for its files, which may take a while. Nothing is changed. One trial of a source at a time.\n\nRight: `status.run`.",
+        "description": "A folder is looked at; a shop is asked for its files, which may take a while. Nothing is changed. One trial of a source at a time.\n\nRight: `status.run`.\n\nAt most 10 of these a minute.",
         "operationId": "test_source",
         "parameters": [
           {
@@ -1276,7 +1276,7 @@
     "/sources/{source_id}/rehash": {
       "post": {
         "summary": "Hashes every file of a source again",
-        "description": "They leave the library until it is done, which takes hours for a big one: `confirm` is the id of the source.\n\nRight: `status.run`.",
+        "description": "They leave the library until it is done, which takes hours for a big one: `confirm` is the id of the source.\n\nRight: `status.run`.\n\nAt most 10 of these a minute.",
         "operationId": "rehash_source",
         "parameters": [
           {
@@ -1333,7 +1333,7 @@
     "/library/rehash": {
       "post": {
         "summary": "Hashes files again, first in line",
-        "description": "Up to 500 titles and files at once. They leave the library until they are hashed. Each line has its result: one that is not found stops none of the others.\n\nRight: `status.run`.",
+        "description": "Up to 500 titles and files at once. They leave the library until they are hashed. Each line has its result: one that is not found stops none of the others.\n\nRight: `status.run`.\n\nAt most 10 of these a minute.",
         "operationId": "rehash_files",
         "requestBody": {
           "content": {
@@ -1719,7 +1719,7 @@
     "/library/homebrew/repositories/{owner}/{name}": {
       "put": {
         "summary": "Follows a repository of GitHub",
-        "description": "Its last release is served as homebrew once it is read. Followed already in the same way, nothing happens; in another way, stop following it first (409). It is a change of the settings: the streams of events start again.\n\nRight: `library.write`.",
+        "description": "Its last release is served as homebrew once it is read. Followed already in the same way, nothing happens; in another way, stop following it first (409). It is a change of the settings: the streams of events start again.\n\nRight: `library.write`.\n\nAt most 10 of these a minute.",
         "operationId": "follow_repository",
         "parameters": [
           {
@@ -1785,7 +1785,7 @@
       },
       "delete": {
         "summary": "Stops following a repository of GitHub",
-        "description": "Its homebrew leaves the library. Asked for again, it is not there (404).\n\nRight: `library.write`.",
+        "description": "Its homebrew leaves the library. Asked for again, it is not there (404).\n\nRight: `library.write`.\n\nAt most 10 of these a minute.",
         "operationId": "unfollow_repository",
         "parameters": [
           {
@@ -2432,7 +2432,7 @@
     "/accounts/group": {
       "post": {
         "summary": "Freezes, thaws or changes the rights of up to 500 accounts",
-        "description": "Each line has its result: one that is not found stops none of the others.\n\nRight: `people.write`.",
+        "description": "Each line has its result: one that is not found stops none of the others.\n\nRight: `people.write`.\n\nAt most 10 of these a minute.",
         "operationId": "change_accounts",
         "requestBody": {
           "content": {
@@ -2771,7 +2771,7 @@
     "/devices/group": {
       "post": {
         "summary": "Suspends, resumes, revokes or takes rights away from up to 500 consoles",
-        "description": "Each line has its result: one that is not found stops none of the others.\n\nRight: `people.write`.",
+        "description": "Each line has its result: one that is not found stops none of the others.\n\nRight: `people.write`.\n\nAt most 10 of these a minute.",
         "operationId": "change_devices",
         "requestBody": {
           "content": {
@@ -3088,7 +3088,7 @@
       },
       "post": {
         "summary": "Makes an invitation for each of up to 200 accounts",
-        "description": "A console that gives the code is let in at once, with the rights of the account: the code is given this once, and is a secret. Asked for again, it makes others.\n\nRight: `people.write`.",
+        "description": "A console that gives the code is let in at once, with the rights of the account: the code is given this once, and is a secret. Asked for again, it makes others.\n\nRight: `people.write`.\n\nAt most 10 of these a minute.",
         "operationId": "invite",
         "requestBody": {
           "required": true,
@@ -3407,7 +3407,7 @@
     "/requests/answers": {
       "post": {
         "summary": "Answers up to 1,000 requests: the game was added, or no",
-        "description": "Who asked is told. An answer is final. A game that comes to the library answers its requests by itself.\n\nRight: `requests.write`.",
+        "description": "Who asked is told. An answer is final. A game that comes to the library answers its requests by itself.\n\nRight: `requests.write`.\n\nAt most 10 of these a minute.",
         "operationId": "answer_requests",
         "requestBody": {
           "content": {
@@ -3899,7 +3899,7 @@
       },
       "patch": {
         "summary": "Changes settings",
-        "description": "Only those given, all of them or none. What erases something is refused (409, `to_confirm`) until `confirm` names it; `dry_run` says what that would be. The bridge takes the change at once, and the streams of events start again. The same settings given again change nothing.\n\nRight: `settings.write`.",
+        "description": "Only those given, all of them or none. What erases something is refused (409, `to_confirm`) until `confirm` names it; `dry_run` says what that would be. The bridge takes the change at once, and the streams of events start again. The same settings given again change nothing.\n\nRight: `settings.write`.\n\nAt most 10 of these a minute.",
         "operationId": "change_settings",
         "requestBody": {
           "content": {

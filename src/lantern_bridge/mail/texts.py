@@ -19,7 +19,7 @@ from typing import Any
 
 from jinja2 import Environment, PackageLoader, StrictUndefined, select_autoescape
 
-from lantern_bridge.mail.store import DAY, MESSAGE, NOTICE, WEEK
+from lantern_bridge.mail.store import ALERT, DAY, MESSAGE, NOTICE, WEEK
 from lantern_bridge.mail.ways import Mail
 
 Translate = Callable[..., str]
@@ -61,6 +61,13 @@ KINDS = {
         "Confirm this address",
         "/account/email",
         "The link serves once, for 24 hours. If you did not ask for this, do nothing: this address will not be used.",
+        footer=_STRANGER,
+    ),
+    "code": Kind(
+        "Confirm your address",
+        "The operator {account} of {server} asks to use this address. Type this code on the page of their account.",
+        after="The code serves once, for 30 minutes. If you did not ask for this, do nothing: this address will not be "
+        "used.",
         footer=_STRANGER,
     ),
     "reset": Kind(
@@ -122,6 +129,7 @@ KINDS = {
     NOTICE: Kind(
         "What is new on {server}", "", _SEE, "/account/notifications", label="Chosen notification", footer=_CHOSEN
     ),
+    ALERT: Kind("{server} needs attention", "", "Open the administration", "/admin", label="Alert", footer=_CHOSEN),
     MESSAGE: Kind(
         "A message from {server}", "", _SEE, "/account/messages", label="Message to several people", footer=_CHOSEN
     ),
@@ -199,7 +207,7 @@ def write(
     mark = "#" if code and not what.path.endswith("?") else ""
     link = f"{site}{page or what.path}{mark}{code}" if what.path else ""
     title = " ".join(text(what.subject).split())
-    if kind == NOTICE and len(items) == 1:
+    if kind in (NOTICE, ALERT) and len(items) == 1:
         title, items = items[0][0].rstrip(".。"), [("", items[0][1])] if items[0][1] else []
     title = heading or title
     leave = f"{site}/account/unsubscribe/{stop}" if stop else ""

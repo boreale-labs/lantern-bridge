@@ -23,7 +23,8 @@ from lantern.uid import new_uid
 from lantern_bridge.__main__ import main
 from lantern_bridge.api import BASE
 from lantern_bridge.api import tokens as kept
-from lantern_bridge.api.door import RATE, WRONG
+from lantern_bridge.api.limits import TOKEN as RATE
+from lantern_bridge.api.limits import WRONG
 from lantern_bridge.api.paging import MOST, Pages
 from lantern_bridge.api.rights import MEMBER_RIGHTS, RIGHTS, TEMPLATES, for_member
 from lantern_bridge.api.routes import _Route
