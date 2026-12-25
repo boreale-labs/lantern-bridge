@@ -32,7 +32,7 @@ from mail_catcher import catching
 from test_account_pages import HERE, _browser, _operator, _post, _signed
 from test_mail import MIA, _letter, _resend, _smtp
 from test_mail_pages import PLAN, _confirmed, _leave, _on
-from test_notices import LATER, LEA, _boss, _person
+from test_notices import LATER, LEA, _person
 
 PARIS = ZoneInfo("Europe/Paris")
 STOP = f"{HERE}/account/unsubscribe/"
@@ -85,15 +85,11 @@ def test_the_page_offers_e_mail_once_there_is_an_address_and_nothing_is_on(tmp_p
     assert not _said(app, box)
 
 
-def test_without_e_mail_and_for_an_operator_the_page_says_nothing_of_it(tmp_path: Path) -> None:
+def test_without_e_mail_the_page_says_nothing_of_it(tmp_path: Path) -> None:
     app, _ = _on(tmp_path, None)
     assert 'id="by-mail"' not in _signed(app).get("/account/notifications").text
     (tmp_path / "on").mkdir()
     app, _ = _on(tmp_path / "on")
-    boss = _operator(app)
-    assert 'id="by-mail"' not in boss.get("/admin/notifications").text
-    with pytest.raises(ValueError):
-        app.state.notices.set(_boss(app), "message", MAIL, True)
     with pytest.raises(ValueError):  # it always comes, and is no choice
         app.state.notices.set(_person(app), "security", MAIL, True)
 
@@ -239,6 +235,8 @@ def test_the_summaries_of_a_crowd_leave_in_several_goes(tmp_path: Path) -> None:
 
         def ready(self, _who: Reader) -> bool:
             return True
+
+        stuck = False
 
         def write(self, who: Reader, _lines: Any, summary: str) -> None:
             assert summary == "week"

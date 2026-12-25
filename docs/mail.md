@@ -13,6 +13,8 @@ without it nothing changes: links and codes are handed over by hand, and nobody 
 | *Choose a new password* | The confirmed address of the account |
 | New sign-in from an unknown browser, password changed, two-factor sign-in turned on, off or reset, address no longer used, account closed | The confirmed address of the account |
 | What a person chose on *My notifications*: a message from the server, the answer to a request, new games, at once or in a daily or weekly summary | The confirmed address of the account |
+| *Confirm your address*, with a code to type | The address an operator types on *My account* |
+| What an operator chose on *My notifications*: a problem of the bridge that begins or is over, sign-ins blocked, requests and messages, at once or in a summary | The confirmed address of the operator |
 | A message you write to everyone or to consoles you choose, with its text, when you tick *By e-mail too* | Those of its readers who chose messages from the server *At once* |
 
 Each is written in the language of its reader, among the fifteen of the pages, with a text version. A message holds no
@@ -70,7 +72,7 @@ at first, and an operator cannot turn it on for them.
 
 - **The summary** leaves every day, or every Monday, at the hour the person picks, in their time zone. It says what
   they have not seen yet on the page; when there is nothing, nothing leaves.
-- **What it says.** The names of the games (twelve at most, never one the age limit of the account hides), and that
+- **What it says.** The names of the games (twelve at most, never one hidden by the strictest age limit, of the account or of any of its consoles), and that
   there is a message, not its text, but for [a message to many](#a-message-to-many) that its operator also sends by
   e-mail: it comes whole, instead of the word that says it is there. The summary only counts it.
 - **Quiet hours** hold what is sent at once, as on a device.
@@ -172,7 +174,8 @@ read, and it never learns of a complaint: look at that mailbox now and then.
 - An account causes 20 messages a day at most, and three requests of a new password an hour.
 - What people chose leaves after everything else, `chosen_a_day` a day at most: 80 by default, so that the 100 a day of
   a free Resend account keep room for links and security. What is over waits for the next day; with a larger allowance,
-  raise it. An account gets ten notifications sent at once a day at most: the rest stays on its page.
+  raise it. As soon as an operator has an address, ten of them (a quarter at most of a smaller limit) are kept for
+  [what goes wrong](#when-something-is-wrong), which leaves before the rest. An account gets ten notifications sent at once a day at most: the rest stays on its page.
 
 ## What is kept, and what is not
 
@@ -186,10 +189,33 @@ read, and it never learns of a complaint: look at that mailbox now and then.
   identifier, for three days, so that it counts once. No log holds the address it is about.
 - Of a message to many: its text, sealed, until the last one left; then only who it was for and what became of each, for
   30 days, or until the account goes. The pages show the counts alone.
+- The address of an operator is only on their own page and in `mail.sqlite3`; it goes when they erase it, or with them.
 - What each one chose is with their other notifications, in `notices.sqlite3`; the secret of the page that stops them is
   in `mail.sqlite3`. Neither is in the backup.
 - Your mail service sees the address and the text of what it delivers, names of games included, as any does: its own
   terms say how long it keeps them.
+
+## When something is wrong
+
+An operator may be told by e-mail of what the home page lists under *Needs attention*. Under your name, *My account ›
+E-mail address*: type an address, then the code of eight digits that arrives there (it serves for 30 minutes, with five tries in ten). There is no link
+to press, and this address never gives a new password: whoever reads the mailbox opens nothing.
+
+What is urgent is then on *At once* (a source down, a disk nearly full, a failed backup, a damaged index) and the rest in
+a daily summary. *My notifications* changes each line, for the operator alone, among what their role may open.
+
+- **One message when a problem begins, one when it is over**, never a reminder in between; the summary lists what still
+  goes on. A full disk, a failed backup and a damaged index are told at once; anything else once it has lasted ten
+  minutes, so a source that blinks tells nobody. A problem is over once it was gone for five minutes.
+- **No flood.** One that comes and goes has each new end told later than the last (one hour, six hours, a day), so it
+  makes a few messages a day at most. An operator gets twenty of them a day at most.
+- **When e-mail is what fails** (the service refuses, the day's allowance is used up, the address takes no mail), what
+  was to come by e-mail goes to the devices where the operator [turned notifications
+  on](administration.md#notifications-on-a-device), and stays on the page in any case. An alert that could not leave
+  within six hours is dropped.
+- **What it says.** The problem in the words of the home page, with the id of the source, and since when. No address,
+  path, error text, person, console or game.
+- The link that stops them stops them all, as for an account.
 
 ## A forgotten password
 

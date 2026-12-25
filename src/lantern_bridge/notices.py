@@ -17,6 +17,9 @@ E-mail is chosen subject by subject, at once (`MAIL`) or in a summary (`DIGEST`)
 hour the person gave, with what they have not seen in the list. Such a channel is a `Writer`: it gets the lines
 themselves, for a mailbox is no locked screen.
 
+What goes wrong on the bridge (``alerts.py``) is told when it begins and when it is over, under a subject that has the
+words for both. Its lines hold the ids of the problems, not their words: whoever shows one says how they stand now.
+
 `notices.sqlite3` (0600, `schema` 1 as `user_version`, sealed in the copies) holds the choices, quiet hours, when the
 summaries leave and the lines of the last `KEEP_DAYS` days. A file of a newer schema is left alone and nobody is told
 anything.
@@ -33,7 +36,7 @@ import re
 import sqlite3
 import threading
 import time
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -85,6 +88,12 @@ class Subject:
     urgent: bool = False
     first: bool = False  # chosen for whoever turns their first device on, who sees it and can change it
     channels: tuple[str, ...] | None = None  # the only ones that may carry it; None: all of them, and the list
+    over_one: str = ""  # of what goes wrong, once it is over; such a subject is an alert
+    over_many: str = ""
+
+    @property
+    def alert(self) -> bool:
+        return bool(self.over_one)
 
 
 SUBJECTS: tuple[Subject, ...] = (
@@ -129,18 +138,12 @@ SUBJECTS: tuple[Subject, ...] = (
         OPERATOR,
         "A source stops answering",
         "A source does not answer.",
-        "Sources stopped answering {count} times.",
-        "/admin/sources",
+        "{count} sources do not answer.",
+        "/admin",
         urgent=True,
         first=True,
-    ),
-    Subject(
-        "source_up",
-        OPERATOR,
-        "A source is back",
-        "A source is back.",
-        "Sources came back {count} times.",
-        "/admin/sources",
+        over_one="The trouble with a source is over.",
+        over_many="The trouble with {count} sources is over.",
     ),
     Subject(
         "disk_full",
@@ -148,19 +151,23 @@ SUBJECTS: tuple[Subject, ...] = (
         "The disk is nearly full",
         "The disk is nearly full.",
         "The disk is nearly full.",
-        "/admin/status",
+        "/admin",
         urgent=True,
         first=True,
+        over_one="The disk has room again.",
+        over_many="The disk has room again.",
     ),
     Subject(
         "backup_failed",
         OPERATOR,
-        "A backup fails",
-        "A backup failed.",
-        "{count} backups failed.",
-        "/admin/config/backup",
+        "The backups fail",
+        "The backups fail.",
+        "The backups fail.",
+        "/admin",
         urgent=True,
         first=True,
+        over_one="The trouble with the backups is over.",
+        over_many="The trouble with the backups is over.",
     ),
     Subject(
         "index_corrupt",
@@ -168,9 +175,22 @@ SUBJECTS: tuple[Subject, ...] = (
         "The index is damaged",
         "The index is damaged.",
         "The index is damaged.",
-        "/admin/status",
+        "/admin",
         urgent=True,
         first=True,
+        over_one="The trouble with the index is over.",
+        over_many="The trouble with the index is over.",
+    ),
+    Subject(
+        "trouble",
+        OPERATOR,
+        "Anything else that needs attention",
+        "Something on the bridge needs attention.",
+        "{count} things on the bridge need attention.",
+        "/admin",
+        first=True,
+        over_one="A problem of the bridge is over.",
+        over_many="{count} problems of the bridge are over.",
     ),
     Subject(
         "signin_blocked",
@@ -276,9 +296,28 @@ def words(who: Reader, key: str, facts: Mapping[str, str], count: Callable[..., 
     found = subject(who.kind, key)
     if found is None:
         return Words(count(*_SEVERAL, many), HOME[who.kind], False)
+    if found.alert:
+        began, over, past = (len(_values(facts, one)) for one in (BEGAN, OVER, PAST))
+        said = [count(found.one, found.many, began or past)] if began or not over else []
+        said += [count(found.over_one, found.over_many, over)] if over else []
+        return Words(" ".join(said), found.page, found.urgent)
     if key == "security" and not {*facts.get("what", "").split("\n")}.isdisjoint(WAY_IN):
         return Words(count(_WAY_IN, _WAY_IN, many), _WAY_IN_PAGES[who.kind], True)
     return Words(count(found.one, found.many, many), found.page, found.urgent)
+
+
+#: The facts of an alert, each the ids of problems: those that began, those that are over, and those that were over
+#: before anybody was told that they began.
+BEGAN, OVER, PAST = "began", "over", "past"
+
+
+def _values(facts: Mapping[str, str], key: str) -> list[str]:
+    return [value for value in facts.get(key, "").split("\n") if value]
+
+
+def problems_of(facts: Mapping[str, str]) -> list[str]:
+    """The ids of the problems a line tells of."""
+    return list(dict.fromkeys(value for key in (BEGAN, OVER, PAST) for value in _values(facts, key)))
 
 
 #: What `facts["what"]` says when the way in to an account changed, under the subject `security`; its own sentence.
@@ -310,6 +349,10 @@ class Writer(Protocol):
         """Whether this subject may go there."""
 
     def ready(self, who: Reader) -> bool: ...
+
+    @property
+    def stuck(self) -> bool:
+        """Whether an alert given now would not leave soon."""
 
     def write(self, who: Reader, lines: list[Line], summary: str) -> None:
         """Takes the lines to carry in one message; never blocks. `summary`: "day" or "week" for a summary, else
@@ -581,6 +624,31 @@ class NoticeStore:
                 )
         return True
 
+    def withdraw(self, who: Reader, subject: str, was: str, ident: str) -> bool:
+        """Takes a problem out of a line that has not left yet, for it is not so any more. False when there is none:
+        they were told, or never chose it. One that began (`was`) stays in the list as a thing of the past."""
+        with self._write() as db:
+            row = db.execute(
+                f"SELECT id, facts, count FROM lines WHERE {_WHO} AND subject = ? AND sent = 0",  # noqa: S608
+                (*_key(who), subject),
+            ).fetchone()
+            facts: dict[str, str] = json.loads(row[1]) if row is not None else {}
+            if ident not in (held := _values(facts, was)):
+                return False
+            facts[was] = "\n".join(x for x in held if x != ident)
+            if was == BEGAN:
+                facts[PAST] = "\n".join([ident, *_values(facts, PAST)])
+            facts = {key: value for key, value in facts.items() if value}
+            if not facts:
+                db.execute("DELETE FROM lines WHERE id = ?", (row[0],))
+                return True
+            leaves = BEGAN in facts or OVER in facts
+            db.execute(
+                "UPDATE lines SET facts = ?, count = ?, sent = ? WHERE id = ?",
+                (json.dumps(facts, ensure_ascii=False), max(row[2] - 1, 1), int(not leaves), row[0]),
+            )
+        return True
+
     def lines(self, who: Reader) -> list[Line]:
         """The newest first."""
         rows = self._read(
@@ -675,6 +743,9 @@ class NoticeStore:
             db.execute("DELETE FROM lines WHERE sent = 1 AND at < ?", (old,))
             db.execute("DELETE FROM told WHERE at < ?", (old,))
             db.execute("DELETE FROM vouched WHERE at < ?", (now - VOUCHED,))
+            kept = [f"{s.kind} {s.key}" for s in SUBJECTS]  # a choice of a subject that is no more serves nothing
+            marks = ", ".join("?" * len(kept))
+            db.execute(f"DELETE FROM choices WHERE kind || ' ' || subject NOT IN ({marks})", kept)  # noqa: S608
             db.execute(
                 "DELETE FROM lines WHERE id IN (SELECT id FROM (SELECT id, ROW_NUMBER() OVER "
                 "(PARTITION BY kind, name, created ORDER BY id DESC) AS place FROM lines) WHERE place > ?)",
@@ -886,7 +957,8 @@ class Notices:
     def _carry(self, who: Reader, lines: list[Line]) -> None:
         on = self.store.choices(who)
         for channel in list(self.channels.values()):
-            mine = [x for x in lines if (x.subject, channel.key) in on and self.may(who, x.subject)]
+            mine = [x for x in lines if (x.subject, channel.key) in on or self._instead(who, x, channel, on)]
+            mine = [x for x in mine if self.may(who, x.subject)]
             if not mine:
                 continue
             try:
@@ -894,14 +966,25 @@ class Notices:
                     continue
                 if isinstance(channel, Writer):
                     channel.write(who, mine, "")
-                elif len(mine) == 1:
-                    line = mine[0]
+                    continue
+                # what is wrong and urgent says so by itself, whatever leaves with it
+                alone = [x for x in mine if _alert(who, x.subject) and _urgent(who, x.subject)]
+                rest = [x for x in mine if x not in alone]
+                for line in [*alone, *(rest if len(rest) == 1 else ())]:
                     channel.send(who, line.subject, {**line.facts, "count": str(line.count)}, f"line:{line.id}")
-                else:
-                    total = str(sum(x.count for x in mine))
-                    channel.send(who, SEVERAL, {"count": total}, f"line:{mine[-1].id}")
+                if len(rest) > 1:
+                    total = str(sum(x.count for x in rest))
+                    channel.send(who, SEVERAL, {"count": total}, f"line:{rest[-1].id}")
             except Exception:
                 log.exception("a notice could not be given to %s", channel.key)
+
+    def _instead(self, who: Reader, line: Line, channel: Channel | Writer, on: Collection[tuple[str, str]]) -> bool:
+        """Whether an alert somebody wanted by e-mail goes to this channel, since no e-mail would reach them."""
+        writer = self.channels.get(MAIL)
+        if isinstance(channel, Writer) or not isinstance(writer, Writer) or not _alert(who, line.subject):
+            return False
+        wanted = (line.subject, MAIL) in on or (line.subject, DIGEST) in on
+        return wanted and (writer.stuck or not writer.ready(who))
 
     def tidy(self) -> None:
         """Erases what is old, and what is left of people who are gone. Once an hour at most."""
@@ -950,6 +1033,11 @@ class Notices:
 def _urgent(who: Reader, key: str) -> bool:
     found = subject(who.kind, key)
     return found is not None and found.urgent
+
+
+def _alert(who: Reader, key: str) -> bool:
+    found = subject(who.kind, key)
+    return found is not None and found.alert
 
 
 def iso(at: float) -> str:

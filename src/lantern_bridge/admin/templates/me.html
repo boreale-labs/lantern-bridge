@@ -20,6 +20,32 @@
 {% include "_passkeys.html" %}
 {% include "_second.html" %}
 {% endif %}
+{% if writes or mailbox %}
+<section class="card" aria-labelledby="mail">
+  <h2 id="mail">{{ _("E-mail address") }}</h2>
+  {% if mailbox %}<p>{{ _h("What you chose goes to {address}.", address=mailbox.address) }} <a href="/admin/notifications#by-mail">{{ _("My notifications") }}</a></p>{% endif %}
+  {% if mailbox and mailbox.stopped %}<p class="note" role="status">{{ _("Nothing you choose here comes by e-mail for now: this address refused a message.") if mailbox.stopped == "refused" else _("Nothing you choose here comes by e-mail for now: a message was reported as spam from this address.") }}</p>{% endif %}
+  <p class="dim small">{{ _("Optional: to be told when something is wrong on the bridge. It never replaces your password, and nobody else sees it.") }}</p>
+  <div class="stack">
+  {% if writes %}
+  {% if awaited %}<form method="post" action="/admin/me/email/code">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <div class="form-grid"><label>{{ _("Code sent to {address}", address=awaited) }} <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" spellcheck="false" required></label></div>
+    <button>{{ _("Confirm this address") }}</button>
+  </form>{% endif %}
+  <form method="post" action="/admin/me/email">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <div class="form-grid"><label>{{ _("New address") if mailbox or awaited else _("Your address") }} <input name="address" type="email" maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false" required></label></div>
+    <button{% if awaited %} class="ghost"{% endif %}>{{ _("Send me a code") }}</button>
+  </form>
+  {% endif %}
+  {% if mailbox %}<form method="post" action="/admin/me/email/remove">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <button class="danger" data-confirm="{{ _('Erase my address? No e-mail tells you any more when something is wrong.') }}">{{ _("Erase my address") }}</button>
+  </form>{% endif %}
+  </div>
+</section>
+{% endif %}
 {% if feeds_on %}<section class="card" aria-labelledby="feed-title">
   <h2 id="feed-title">{{ _("My RSS feed") }}</h2>
   <p>{{ _("What needs attention on the bridge, in the feed reader you use.") }}</p>

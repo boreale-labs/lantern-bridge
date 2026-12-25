@@ -19,7 +19,11 @@ What holds everywhere:
   that leaves room for the links in the allowance of the service, and stops with one press on its link;
 - an address that takes no mail gets none any more, but the link that confirms it again; one whose reader called a
   message spam gets no chosen message (`Store.stopped`). SMTP servers say so at once, Resend later (`returns.py`);
-- operators get nothing here: who holds the mail service would otherwise hold their accounts.
+- an operator may confirm an address of their own, with a code typed where they are signed in, for the notifications
+  they choose. No message to them opens anything nor changes a password: who holds the mail service would otherwise
+  hold their accounts;
+- what goes wrong on the bridge counts in the share of the day too, but leaves first of it, and `ALERTS_KEPT` of the
+  share are kept for it as long as an operator has an address.
 """
 
 from __future__ import annotations
@@ -45,6 +49,7 @@ from lantern_bridge.mail import ways
 from lantern_bridge.mail.mailings import Mailings
 from lantern_bridge.mail.returns import Door, Return, signing_key
 from lantern_bridge.mail.store import (
+    ALERT,
     COMPLAINT,
     EVENTS,
     FAILED,
@@ -83,6 +88,14 @@ LOOK = 15.0
 RESETS, CHECKS, DAY = 3, 5, 20
 #: Messages a person chose to get each time, a day: what comes on top is in their list on the bridge.
 NOTICES = 10
+#: The same for the alerts of an operator, which `alerts.py` already keeps few.
+ALERTS = 20
+#: How long an alert may wait: past it, the page and the devices have said it.
+ALERT_LIFE = 6 * 3600.0
+#: Of the messages people chose that may leave in a day, those only an alert may use; never more than a quarter.
+ALERTS_KEPT = 10
+#: How long the code that confirms the address of an operator serves.
+TYPED = 30 * 60.0
 #: Accounts of one address that get a link when it is given instead of a name.
 SHARED = 5
 
@@ -104,8 +117,8 @@ class Spread:
     days: int
 
 
-def person_of(user: User) -> Person:
-    return Person(user.name, user.created)
+def person_of(user: User | Person) -> Person:
+    return user if isinstance(user, Person) else Person(user.name, user.created)
 
 
 def secret_of(plan: MailPlan) -> str:
@@ -321,19 +334,22 @@ class Mail:
             log.error("a message (%s) could not be written: %s", kind, type(error).__name__)
             return False
 
-    def tell_chosen(self, user: User, kind: str, items: Sequence[tuple[str, str]], page: str) -> bool:
-        """Sends an account what it chose to get (a kind of `CHOSEN`): see `texts.write`. Never raises and never waits:
-        whether a message was written down."""
+    def tell_chosen(self, user: User | Person, kind: str, items: Sequence[tuple[str, str]], page: str) -> bool:
+        """Sends an account, or an operator, what they chose to get (a kind of `CHOSEN`): see `texts.write`. Never
+        raises and never waits: whether a message was written down."""
         try:
             person, now = person_of(user), time.time()
             box = self.store.mailbox(person) if self.on else None
             if box is None or box.stopped:
                 return False
-            if kind == NOTICE and self.store.made_since(person, now - 86400, NOTICE) >= NOTICES:
-                log.info("a chosen message was not written: its account got %d today", NOTICES)
+            most = {NOTICE: NOTICES, ALERT: ALERTS}.get(kind)
+            if most is not None and self.store.made_since(person, now - 86400, kind) >= most:
+                log.info("a chosen message (%s) was not written: its person got %d today", kind, most)
                 return False
             stop = self.store.stop_code(person)
-            return self._queue(kind, person, user.name, box.address, box.lang, items=items, page=page, stop=stop)
+            life = ALERT_LIFE if kind == ALERT else LIFE
+            said: dict[str, Any] = {"items": items, "page": page, "stop": stop}
+            return self._queue(kind, person, person.shown, box.address, box.lang, life=life, **said)
         except FAILS as error:
             log.error("a message (%s) could not be written: %s", kind, type(error).__name__)
             return False
@@ -347,7 +363,7 @@ class Mail:
     def spread(self, count: int, before: float | None = None) -> Spread:
         """How `count` more messages would leave, after those that wait already. `before`: only those of messages sent
         before that moment."""
-        share, now = self.plan.chosen_a_day, time.time()
+        share, now = self.share, time.time()
         if not share:
             return Spread(0, count, 1)
         left = max(share - self.store.chosen_since(now // 86400 * 86400), 0)
@@ -386,20 +402,38 @@ class Mail:
                 return True
         return True
 
-    def stopped_by(self, code: str) -> User | None:
-        """The account whose chosen messages a link stops."""
+    def stopped_by(self, code: str) -> User | Person | None:
+        """The account, or the operator, whose chosen messages a link stops."""
         person = self.store.stops(code)
+        if person is not None and person.operator:
+            return person
         user = self.accounts.user(person.name) if person is not None and self.accounts is not None else None
         return user if user is not None and person == person_of(user) else None
 
     @property
-    def share_used(self) -> bool:
-        """Whether the messages people chose wait for tomorrow (midnight UTC, as Resend counts)."""
-        share = self.plan.chosen_a_day
+    def share(self) -> int:
+        """How many of the messages people chose may leave in a day, but for the alerts; 0 without a limit."""
+        most = self.plan.chosen_a_day
+        return most - min(ALERTS_KEPT, most // 4) if most and self.store.operators() else most
+
+    def _spent(self, share: int) -> bool:
         return share > 0 and self.store.chosen_since(time.time() // 86400 * 86400) >= share
 
-    def mailbox(self, user: User) -> Mailbox | None:
-        """The address an account confirmed."""
+    @property
+    def share_used(self) -> bool:
+        """Whether the messages people chose wait for tomorrow (midnight UTC, as Resend counts)."""
+        return self._spent(self.share)
+
+    @property
+    def alerts_wait(self) -> bool:
+        """Whether an alert written now would not leave: e-mail is off or in trouble, or the day is used up."""
+        try:
+            return not self.on or bool(self.trouble) or self._spent(self.plan.chosen_a_day)
+        except sqlite3.Error:
+            return True
+
+    def mailbox(self, user: User | Person) -> Mailbox | None:
+        """The address an account, or an operator, confirmed."""
         try:
             return self.store.mailbox(person_of(user))
         except sqlite3.Error:
@@ -423,8 +457,8 @@ class Mail:
     def _stopped(self, people: Sequence[Person], why: str) -> None:
         for person in people:
             log.warning("the messages to an account stop: %s", STOPPED[why])
-            if self.told is not None:
-                self.told("mail_stopped", person.name, STOPPED[why])
+            if self.told is not None and not person.operator:  # the journal has the names of accounts
+                self.told("mail_stopped", person.shown, STOPPED[why])
 
     def resume(self, user: User) -> bool:
         """An operator lets the messages of an account leave again. Whether they were stopped."""
@@ -461,17 +495,40 @@ class Mail:
         self._tie(user, found)
         return user
 
-    def _tie(self, user: User, found: Code) -> None:
+    def ask_code(self, person: Person, address: str, lang: str) -> bool:
+        """Sends the code an operator types to confirm an address. False when they asked too often."""
+        now = time.time()
+        if self.store.made_since(person, now - 3600, "code") >= CHECKS:
+            return False
+        code = f"{secrets.randbelow(10**8):08d}"
+        self.store.add_code(_typed(person, code), Code("code", person, address, lang, "", now + TYPED))
+        said = {"code": f"{code[:4]} {code[4:]}"}
+        return self._queue("code", person, person.shown, address, lang, facts=said, life=TYPED)
+
+    def enter_code(self, person: Person, code: str) -> bool:
+        """The code was typed: the address is this operator's from now on. The caller counts the tries."""
+        digits = "".join(c for c in code if c.isdecimal())
+        found = self.store.use_code(_typed(person, digits), "code", time.time())
+        if found is None or found.person != person:
+            return False
+        self._tie(person, found)
+        return True
+
+    def _tie(self, user: User | Person, found: Code) -> None:
         was = self.store.mailbox(found.person)
         self.store.tie(found.person, found.address, found.lang, time.time())
         if was is not None and was.address.lower() != found.address.lower() and was.stopped != REFUSED:
-            self._queue("address", found.person, user.name, was.address, was.lang)
+            self._left(found.person, was)
 
-    def remove(self, user: User) -> None:
-        """Forgets the address of an account, which is told there: somebody else may have done it."""
+    def _left(self, person: Person, was: Mailbox) -> None:
+        more: dict[str, Any] = {"page": "/admin/me"} if person.operator else {}
+        self._queue("address", person, person.shown, was.address, was.lang, **more)
+
+    def remove(self, user: User | Person) -> None:
+        """Forgets the address of an account or an operator, which is told there: somebody else may have done it."""
         was = self.store.untie(person_of(user))
         if was is not None and self.on and was.stopped != REFUSED:
-            self._queue("address", person_of(user), user.name, was.address, was.lang)
+            self._left(person_of(user), was)
 
     def farewell(self, user: User) -> None:
         """The account is deleted: all there is of it goes. Its address gets a last word, and is kept no longer than it
@@ -503,7 +560,7 @@ class Mail:
         accounts = self.accounts
         if accounts is None or not self.on:
             return
-        people = self.store.at(said)[:SHARED] if "@" in said else []
+        people = [p for p in self.store.at(said) if not p.operator][:SHARED] if "@" in said else []
         users = [user for p in people if (user := accounts.user(p.name)) is not None and user.created == p.created]
         named = accounts.user(said)
         if named is not None and all(user.name != named.name for user in users):
@@ -676,7 +733,7 @@ class Mail:
             if self._until > now:
                 return min(LOOK, self._until - now)
             spent = self.share_used
-            letter = self.store.next(now, chosen=not spent)
+            letter = self.store.next(now, chosen=not spent, alerts=not self._spent(self.plan.chosen_a_day))
             if letter is not None and letter.next_at <= now:
                 self._send(letter)
             else:
@@ -732,6 +789,11 @@ class Mail:
         else:
             self.store.over(letter, FAILED, answer.why, now)
             log.warning("%s was given up: %s", what, ways.WHY[answer.why])
+
+
+def _typed(person: Person, code: str) -> str:
+    """A code short enough to be typed says whose it is: another's opens nothing here."""
+    return f"{person.name} {person.created}:{code}"
 
 
 def composed(content: dict[str, Any]) -> dict[str, Any]:

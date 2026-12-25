@@ -63,6 +63,7 @@ _CONFIRMED = tuple(
         r"/admin/me/two-factor/(start|codes|off)",
         r"/admin/me/passkeys/(start|remove)",
         r"/admin/me/feed(/renew)?",
+        r"/admin/me/email",
         r"/admin/operators(/.*)?",
         r"/admin/config/(access|two-factor|import|backup(/(key|key/new|copy|check))?|undo)",
         # The tokens of the API, and where the webhooks send

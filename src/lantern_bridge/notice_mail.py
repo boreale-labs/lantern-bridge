@@ -1,29 +1,42 @@
 # SPDX-FileCopyrightText: 2026 JigSawFr
 # SPDX-License-Identifier: MIT
-"""The channel `mail` of the notices: what the holder of an account chose to get at the address they confirmed, each
-time or in a summary.
+"""The channel `mail` of the notices: what the holder of an account, or an operator, chose to get at the address they
+confirmed, each time or in a summary.
 
 A mailbox is no locked screen: the message names the games, but for those an age limit hides. It never holds the text
 of a message of the server, which is read on its page: one the operators also send by e-mail comes with its text from
 group_mail.py, in the place of the word that says it is there. What concerns the security of an account is no choice
-and does
-not come from here: `Mail.tell_account` always sends it.
+and does not come from here: `Mail.tell_account` always sends it.
+
+An operator is told what goes wrong (alerts.py) with the words of the feed of what needs attention: the id of a source,
+never a path, an address nor the words of an error. Of the rest, a message says that it happened, and names nobody.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from lantern.server.accounts import User
 
 from lantern_bridge.mail import Mail
-from lantern_bridge.mail.store import DAY, NOTICE, WEEK
-from lantern_bridge.notices import ACCOUNT, HOME, MAIL, Line, Reader, Subject, words
+from lantern_bridge.mail.store import ALERT, DAY, NOTICE, WEEK, Mailbox, Person, operator_person
+from lantern_bridge.mail.texts import moment
+from lantern_bridge.notices import ACCOUNT, HOME, MAIL, OPERATOR, Line, Reader, Subject, words
+from lantern_bridge.notices import SUBJECTS as ALL
 
-#: What may go there.
+if TYPE_CHECKING:
+    from lantern_bridge.alerts import Alerts, Told
+
+#: What an account may have there; an operator, all that they may be told of.
 SUBJECTS = ("message", "request_answered", "games")
 #: Games named under one sentence.
 NAMED = 12
+
+
+def person_of_operator(who: Reader) -> Person:
+    """How the e-mail knows an operator."""
+    return operator_person(who.name, who.created)
 
 
 class MailChannel:
@@ -42,15 +55,30 @@ class MailChannel:
         self.user = user  # the account of a reader, if it is still that one
         self.game = game  # the name of a game this account may see
         self.counter = counter  # the texts, in the language of the address (`i18n.counter`)
+        self.alerts: Alerts | None = None  # what goes wrong, in words; the application gives it
 
     def offers(self, subject: Subject) -> bool:
-        return self.mail.on and subject.kind == ACCOUNT and subject.key in SUBJECTS
+        return self.mail.on and (subject.kind == OPERATOR or subject.key in SUBJECTS)
+
+    @property
+    def stuck(self) -> bool:
+        return self.mail.alerts_wait
+
+    def address(self, who: Reader) -> Mailbox | None:
+        """The address an operator confirmed."""
+        return self.mail.mailbox(person_of_operator(who))
 
     def ready(self, who: Reader) -> bool:
+        if who.kind == OPERATOR:
+            box = self.address(who) if self.mail.on else None
+            return box is not None and not box.stopped
         user = self.user(who) if self.mail.on and who.kind == ACCOUNT else None
         return user is not None and self.mail.mailbox(user) is not None
 
     def write(self, who: Reader, lines: list[Line], summary: str) -> None:
+        if who.kind == OPERATOR:
+            self._tell_operator(who, lines, summary)
+            return
         user = self.user(who)
         box = self.mail.mailbox(user) if user is not None else None
         if user is None or box is None:
@@ -72,3 +100,38 @@ class MailChannel:
         if items:
             kind = {"day": DAY, "week": WEEK}.get(summary, NOTICE)
             self.mail.tell_chosen(user, kind, items, page if len(items) == 1 else HOME[ACCOUNT])
+
+    def _tell_operator(self, who: Reader, lines: list[Line], summary: str) -> None:
+        box = self.address(who)
+        if box is None:
+            return
+        count, tr = self.counter(box.lang), self.mail.translate(box.lang)
+        told: dict[tuple[str, float], Told] = {}
+        rest, page = [], HOME[OPERATOR]
+        for subject in ALL:
+            mine = [x for x in lines if subject.kind == OPERATOR and x.subject == subject.key]
+            if not mine:
+                continue
+            if subject.alert and self.alerts is not None:
+                for line in mine:
+                    told |= {(one.key, one.began): one for one in self.alerts.said(who, line.facts, tr)}
+                page = subject.page
+            else:
+                said = words(who, subject.key, {**mine[0].facts, "count": str(sum(x.count for x in mine))}, count)
+                rest.append((said.body, ""))
+                page = said.page
+        if summary and (told or rest) and self.alerts is not None:  # and what they were told of before, if it lasts
+            told |= {(one.key, one.began): one for one in self.alerts.going(who, tr)}
+        # that the e-mails do not leave would arrive once they do
+        wrong = [one for one in told.values() if one.ended is not None or one.key != "mail"]
+        wrong.sort(key=lambda one: (one.ended is not None, -one.began))
+        items = [(one.text, _when(one, tr)) for one in wrong] + rest
+        if items:
+            kind = {"day": DAY, "week": WEEK}.get(summary, ALERT if wrong else NOTICE)
+            self.mail.tell_chosen(person_of_operator(who), kind, items, page if len(items) == 1 else HOME[OPERATOR])
+
+
+def _when(one: Told, tr: Callable[..., str]) -> str:
+    if one.ended is not None:
+        return tr("From {began} to {ended}", began=moment(one.began), ended=moment(one.ended))
+    return tr("Since {when}", when=moment(one.began))

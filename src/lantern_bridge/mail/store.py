@@ -47,13 +47,17 @@ LEFT_OUT = "out"
 NOTICE, DAY, WEEK = "notice", "digest_day", "digest_week"
 #: A message of the operators to many (mailings.py), for those who chose to get such messages at once.
 MESSAGE = "message"
-CHOSEN = (NOTICE, DAY, WEEK, MESSAGE)
+#: What goes wrong on the bridge, for an operator who chose to know it at once (alerts.py): the first of them to leave.
+ALERT = "alert"
+CHOSEN = (NOTICE, DAY, WEEK, MESSAGE, ALERT)
 #: What stops the messages to an address: it takes none (nothing leaves any more but the link that confirms it again),
 #: or its reader called one spam (what a person chose stops; what concerns security goes on, or whoever holds the
 #: mailbox could silence it).
 REFUSED, COMPLAINT = "refused", "complaint"
 #: What still leaves for an address that is refused: the links that confirm one, and prove that it works.
-_PROVING = ("check", "first")
+_PROVING = ("check", "first", "code")
+#: Before the name of an operator, who may have the name of an account: no account can be called so.
+_OPERATOR = "@operator/"
 #: Days the id of an event is kept, so that it is heard once: Resend tries for 28 hours.
 HEARD_DAYS = 3
 _CHOSEN = "('" + "', '".join(CHOSEN) + "')"
@@ -103,10 +107,24 @@ class MailOff(RuntimeError):
 
 @dataclass(frozen=True, slots=True)
 class Person:
-    """An account and the moment it was made, which tells it from another one of the same name."""
+    """An account and the moment it was made, which tells it from another one of the same name; or an operator
+    (`operator_person`)."""
 
     name: str
     created: str
+
+    @property
+    def operator(self) -> bool:
+        return self.name.startswith(_OPERATOR)
+
+    @property
+    def shown(self) -> str:
+        """The name as its person knows it."""
+        return self.name.removeprefix(_OPERATOR)
+
+
+def operator_person(name: str, created: str) -> Person:
+    return Person(_OPERATOR + name, created)
 
 
 @dataclass(frozen=True, slots=True)
@@ -301,7 +319,7 @@ class Store:
         db.execute("INSERT OR REPLACE INTO stopped VALUES (?, ?, ?, ?)", (*who, why, now))
         if why == REFUSED:
             db.execute(
-                "DELETE FROM letters WHERE name = ? AND created = ? AND state = ? AND kind NOT IN (?, ?)",
+                "DELETE FROM letters WHERE name = ? AND created = ? AND state = ? AND kind NOT IN (?, ?, ?)",
                 (*who, WAITING, *_PROVING),
             )
         else:
@@ -358,9 +376,19 @@ class Store:
             )
 
     def stopped(self) -> dict[Person, str]:
-        """Every account whose messages are stopped, and why."""
+        """Every account whose messages are stopped, and why. An operator sees it on their own page."""
         rows = self._read("SELECT name, created, why FROM stopped WHERE why != ''")
-        return {Person(str(name), str(created)): str(why) for name, created, why in rows}
+        people = {Person(str(name), str(created)): str(why) for name, created, why in rows}
+        return {who: why for who, why in people.items() if not who.operator}
+
+    def operators(self) -> list[Person]:
+        """The operators something is kept of."""
+        sql = " UNION ".join(
+            f"SELECT name, created FROM {table} WHERE substr(name, 1, ?) = ?"  # noqa: S608
+            for table in _OWNED
+        )
+        rows = self._read(sql, (len(_OPERATOR), _OPERATOR) * len(_OWNED))
+        return [Person(str(name), str(created)) for name, created in rows]
 
     def last_heard(self) -> float | None:
         rows = self._read("SELECT max(at) FROM heard")
@@ -383,12 +411,13 @@ class Store:
                 db.execute(f"DELETE FROM {table} WHERE name = ?", (name,))  # noqa: S608
 
     def keep(self, people: Collection[Person]) -> None:
-        """Erases what is kept of accounts that are no longer there."""
+        """Erases what is kept of accounts that are no longer there. The operators are not looked at."""
         held = {(p.name, p.created) for p in people}
         with self._write() as db:
             for table in _OWNED:
                 rows = db.execute(f"SELECT DISTINCT name, created FROM {table} WHERE name != ''")  # noqa: S608
-                for who in [row for row in rows.fetchall() if tuple(row) not in held]:
+                gone = [row for row in rows.fetchall() if tuple(row) not in held and not Person(*row).operator]
+                for who in gone:
                     db.execute(f"DELETE FROM {table} WHERE name = ? AND created = ?", who)  # noqa: S608
 
     # -- the codes of the links ----------------------------------------------------------------------------------
@@ -414,6 +443,14 @@ class Store:
             return None
         said = [str(x) for x in rows[0]]
         return Code(said[0], Person(said[1], said[2]), said[3], said[4], said[5], float(said[6]))
+
+    def awaited(self, person: Person, kind: str, now: float) -> str | None:
+        """The address a code of a kind is on its way to."""
+        rows = self._read(
+            "SELECT address FROM codes WHERE name = ? AND created = ? AND kind = ? AND expires > ?",
+            (person.name, person.created, kind, now),
+        )
+        return str(rows[0][0]) if rows else None
 
     def use_code(self, code: str, kind: str, now: float) -> Code | None:
         """The same, once: of two who come together, one gets it."""
@@ -495,13 +532,16 @@ class Store:
             for r in rows
         ]
 
-    def next(self, now: float | None = None, *, chosen: bool = True) -> Letter | None:
-        """The next message to send, due or not. Of those that are due, what a person chose to get comes last; without
-        `chosen`, it stays."""
-        where = f"WHERE state = ? AND (? OR kind NOT IN {_CHOSEN})"
-        order = f"ORDER BY next_at > ?, CASE WHEN next_at > ? THEN 0 ELSE kind IN {_CHOSEN} END, next_at, seq LIMIT 1"
+    def next(self, now: float | None = None, *, chosen: bool = True, alerts: bool = True) -> Letter | None:
+        """The next message to send, due or not. Of those that are due, what a person chose to get comes last, the
+        alerts first of it; without `chosen`, it stays, and so do the alerts without `alerts`."""
+        where = f"WHERE state = ? AND CASE WHEN kind = '{ALERT}' THEN ? ELSE ? OR kind NOT IN {_CHOSEN} END"
+        rank = f"CASE WHEN next_at > ? THEN 0 WHEN kind = '{ALERT}' THEN 1 WHEN kind IN {_CHOSEN} THEN 2 ELSE 0 END"
         at = time.time() if now is None else now
-        return next(iter(self._letters(f"{where} {order}", (WAITING, chosen, at, at))), None)
+        found = self._letters(
+            f"{where} ORDER BY next_at > ?, {rank}, next_at, seq LIMIT 1", (WAITING, alerts, chosen, at, at)
+        )
+        return next(iter(found), None)
 
     def chosen_since(self, since: float) -> int:
         """How many messages that people chose were handed over since then."""
