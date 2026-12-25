@@ -24,6 +24,7 @@ import tempfile
 import time
 import zlib
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from pathlib import Path
 
 import uvicorn
@@ -43,15 +44,16 @@ from lantern.telemetry import week_of
 from lantern.uid import new_uid
 
 from lantern_bridge import composer, targeting
+from lantern_bridge import speeds as speeds_page
 from lantern_bridge.account.diary import Content
-from lantern_bridge.admin import presets
+from lantern_bridge.admin import network_page, presets
 from lantern_bridge.app import make_app
 from lantern_bridge.atlas import Atlas
 from lantern_bridge.config import MBPS, Config, FolderSource, LimitsPlan, TelemetryPlan
 from lantern_bridge.follows import Follow
 from lantern_bridge.history import Delta
 from lantern_bridge.messages import Desk
-from lantern_bridge.network import _PUT, ALL, Minute, Span, Times, Usual
+from lantern_bridge.network import _PUT, ALL, Minute, Span, Times, Took, Usual
 from lantern_bridge.notice_events import reader_of
 from lantern_bridge.sendings import Sending, mark_of
 from lantern_bridge.sources.sheets import Picture, Sheet
@@ -199,8 +201,9 @@ def people(app) -> None:  # type: ignore[no-untyped-def]
         item = StoredActivity(new_activity_id(), "noah", kind, at, device, device, "switch" if what else None, what)
         diary.add(dataclasses.replace(item, name=name or None), utc(datetime.fromtimestamp(now - ago - 86400, UTC)))
         if size and what:
-            diary.sent("noah", device, what, part, size * MB)
+            diary.sent("noah", device, what, part, size * MB, began=time.monotonic() - size / (4 + number % 5))
             diary.flush()
+    own_network(app, "noah")
     app_backups(app)
     lantern = app.state.admin_pages.lantern
     telemetry(app)
@@ -728,6 +731,22 @@ def downloads(app) -> None:  # type: ignore[no-untyped-def]
             )
 
 
+def own_network(app, user: str) -> None:  # type: ignore[no-untyped-def]
+    """A month of evenings of downloads, for the page Activity of an account."""
+    diary, end = app.state.runtime.diary, int(time.time() // 3600) * 3600
+    for n, device in enumerate(app.state.accounts.devices(user)):
+        app.state.runtime.network._usual[f"device:{device.id}"] = Usual((11 - 4 * n) * MB, 40, end)
+        for back in range(1, 28 * 24):
+            at = end - back * 3600
+            if (at // 3600 % 24) not in (0, 1, 17, 18, 19, 20, 21, 22, 23) or (at // 3600 * 5 + n * 3) % 7 < 5:
+                continue
+            busy, slow = 60 + 60 * (at // 3600 * 7 % 5), at // 86400 % 6 == 1
+            for minute in range(max(1, busy // 60)):
+                rate = (10 - 4 * n) * MB * (0.4 if slow else 0.9)
+                held = "others" if slow else "server" if at // 3600 % 31 == 0 else "free"
+                diary.took(at + minute * 60, [(user, device.id, device.device, Took(int(rate * 60), 60.0, held))])
+
+
 def activity(app) -> None:  # type: ignore[no-untyped-def]
     """Two weeks of made-up traffic and a journal, for the Activity and Journal pages."""
     history = app.state.runtime.history
@@ -775,6 +794,17 @@ def activity(app) -> None:  # type: ignore[no-untyped-def]
         (2 * hour, "scan", "games", "+1 ~0 -0", ""),
     ):
         history.event(kind, subject, detail, now=now - ago, actor=actor)
+
+
+def slowed_weeks(app) -> None:  # type: ignore[no-untyped-def]
+    """Five months of what slowed the consoles: a club whose network got better, and cards that did not."""
+    for back in range(22, 0, -1):
+        if back == 15:
+            continue  # too few answers that week
+        causes = {"place": 5 if back > 9 else 2, "way": 1 + back % 3, "card": 2 + back % 2, "signal": 1}
+        causes |= {"line": 2 if back > 16 else 0, "fine": 3 if back > 9 else 7}
+        kept = {cause: count for cause, count in causes.items() if count}
+        app.state.runtime.counts.write_slowed(speeds_page.this_week() - timedelta(weeks=back), kept)
 
 
 def shared_speeds(app, taking) -> None:  # type: ignore[no-untyped-def]
@@ -906,6 +936,10 @@ def network(app, state: str) -> None:  # type: ignore[no-untyped-def]
             share.held, share.held_by, share.allowed = math.inf, "place" if n % 3 == 1 else "total", 20 * MBPS
     net._write((_PUT, rows))
     shared_speeds(app, taking)
+    slowed_weeks(app)
+    runtime, records = app.state.runtime, app.state.admin_pages.lantern.telemetry
+    told = partial(network_page.told, speeds_page.Reader(), records, runtime.network, runtime.traffic)
+    speeds_page.weekly(records, runtime.counts, told)()
 
 
 if __name__ == "__main__":

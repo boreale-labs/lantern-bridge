@@ -574,6 +574,9 @@ source, sa première lecture et son premier jumelage. Ensuite :
   montrent pas cette liste, mais elle est dans `diary.sqlite3`, que vous pouvez
   ouvrir : dites-le aux personnes qui utilisent le serveur. Avec leur accord,
   *Statistiques* lit les téléchargements qu'elle contient (voir *Télémétrie*).
+  La même page montre à chaque personne combien ses consoles ont reçu, à quelle
+  vitesse, et ce qui les a retenues du côté du serveur, sur 24 heures, 7 jours
+  ou toute la durée gardée ; *Effacer mon activité* l'efface aussi.
 - **Une copie de leurs données.** *Télécharger une copie*, sur leur page,
   donne tout ce que le pont garde sur le compte dans un fichier ZIP :
   appareils, activité, messages, demandes, sauvegardes de parties, sauvegardes
@@ -878,7 +881,9 @@ source, sa première lecture et son premier jumelage. Ensuite :
   *Activité › Réseau* dit alors si ce sont les consoles, leur lieu ou ce
   serveur qui ralentissent la plupart d'entre elles, et ce qui aide ; à moins
   de trois réponses, la page ne conclut pas. La personne voit la même chose sur
-  sa page.
+  sa page. La page dit aussi comment cela évolue, semaine par semaine : le pont
+  garde le nombre de consoles par cause, sans nom, pendant 400 jours, et
+  seulement à partir de trois consoles.
 - **Réglages.** `[telemetry]` contient `enabled`, `sections` (`system`, `apps`,
   `homebrew`, `play`, `transfers` : le pont ne demande rien d'autre, et une
   partie retirée est effacée pour toutes les consoles) et `days` (180 par

@@ -13,7 +13,7 @@ import contextlib
 import logging
 import sqlite3
 import time
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -38,7 +38,7 @@ from lantern_bridge.game_requests import GameRequests
 from lantern_bridge.mail import Mail
 from lantern_bridge.mail.store import FILE as MAIL_FILE
 from lantern_bridge.messages import BridgeMessages, open_messages
-from lantern_bridge.network import Network
+from lantern_bridge.network import Network, Took
 from lantern_bridge.notices import ACCOUNT, NoticeStore
 from lantern_bridge.notices import FILE as NOTICES
 from lantern_bridge.pickups import FILE as PICKUPS
@@ -224,6 +224,14 @@ class BridgeAccounts(SqliteAccounts):
     def listen(self, runtime: Runtime) -> None:
         """Hears of the bytes each device was sent. The rest of the activity is noted by the SDK."""
         runtime.traffic.ended = lambda transfer: self._sent(runtime, transfer)
+        if self.network is not None:
+            self.network.heard = self._took
+
+    def _took(self, at: int, took: Mapping[str, Took]) -> None:
+        """A minute of downloads is over (network.py)."""
+        if self.diary is not None and self.diary.on and took:
+            whose = {d.id: d for d in self.devices() if d.id in took}
+            self.diary.took(at, [(d.user, id_, d.device, took[id_]) for id_, d in whose.items()])
 
     def _sent(self, runtime: Runtime, transfer: Transfer) -> None:
         """A request of a paired device is over: a line when it read a file of the library."""
@@ -245,7 +253,7 @@ class BridgeAccounts(SqliteAccounts):
             what, part, held = known
             # Its account comes with it: this runs at the end of every piece, where the devices are not read again
             device = transfer.key.removeprefix("device:")
-            self.diary.sent(transfer.account, device, what, part, transfer.sent, held=held)
+            self.diary.sent(transfer.account, device, what, part, transfer.sent, held=held, began=transfer.started)
 
     def behind(self, runtime: Runtime, file_id: str) -> tuple[str, str, tuple[Content, ...]] | None:
         """What is behind a file's address: a title's or a homebrew's id, the part of it, and the versions the file

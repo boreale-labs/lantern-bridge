@@ -543,8 +543,11 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   transferência, a lista contém também as versões e quando cada uma foi
   transferida pela última vez; a página di-lo. As páginas de administração não
   mostram esta lista, mas ela está em `diary.sqlite3`, que pode abrir: diga-o a
-  quem usa o servidor. Com o seu acordo, *Estatísticas* lê as transferências que
-  ela contém (ver *Telemetria*).
+  quem usa o servidor. Com o seu acordo, *Estatísticas* lê as transferências
+  que ela contém (ver *Telemetria*). A mesma página mostra a cada pessoa quanto
+  as suas consolas receberam, a que velocidade e o que as travou do lado do
+  servidor, em 24 horas, 7 dias ou todo o tempo guardado; apagar a atividade
+  apaga também isto.
 - **Uma cópia dos seus dados.** *Transferir uma cópia*, na página da pessoa,
   dá tudo o que a ponte guarda sobre a conta num ficheiro ZIP: dispositivos,
   atividade, mensagens, pedidos, cópias de jogos guardados, cópias de apps e
@@ -835,7 +838,9 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   ou cabo, o armazenamento e o que as atrasou. Nunca o jogo nem o dia.
   *Atividade › Rede* diz então se são as consolas, o local delas ou este
   servidor que atrasam a maioria, e o que ajuda; com menos de três respostas,
-  não conclui nada. A pessoa vê o mesmo na sua página.
+  não conclui nada. A pessoa vê o mesmo na sua página. A página mostra também a
+  evolução semana a semana: a ponte guarda durante 400 dias o número de
+  consolas por causa, sem nomes e só a partir de três consolas.
 - **Definições.** `[telemetry]` contém `enabled`, `sections` (`system`, `apps`,
   `homebrew`, `play`, `transfers`: a ponte não pede mais nada, e uma parte
   retirada é apagada para todas as consolas) e `days` (180 por predefinição, de

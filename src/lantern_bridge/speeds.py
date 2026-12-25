@@ -13,7 +13,8 @@ how often the line of the bridge was full.
 than `CROWD` consoles, and no figure is given of fewer: it would be that of somebody. A console that says nothing is
 only not counted: whether its user refused is not told.
 
-Nothing is kept beyond the telemetry itself: no history holds it (L-5.10-64), and statistics.sqlite3 does not count it.
+No history of a console holds it (L-5.10-64). What stays is a count of each week (`weekly`): how many consoles each
+thing slowed, of `CROWD` at least, without a console, an account, a place or a day (L-5.10-40), in statistics.sqlite3.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
+from typing import Protocol
 
 from lantern.models import TelemetryTransferGroup, TelemetryTransfers
 from lantern.server.telemetry import TelemetryRecords
@@ -318,6 +320,87 @@ class Reader:
             fleet = add_up(told, line_full=line_full())
             self._held = time.monotonic(), mark, fleet
             return fleet
+
+
+# -- week by week --------------------------------------------------------------------
+
+WEEKS_SHOWN = 26
+_HOUR = 3600.0
+
+
+class Kept(Protocol):
+    """Where the weeks are counted: fleet.Counts."""
+
+    def write_slowed(self, week: date, causes: Mapping[str, int]) -> None: ...
+
+    def slowed(self, first: date) -> dict[date, dict[str, int]]: ...
+
+
+@dataclass(frozen=True, slots=True)
+class Week:
+    """What slowed the consoles over the four weeks that end with this one; `causes` is empty when too few said it."""
+
+    monday: date
+    causes: Mapping[str, int]  # by one of SIDES, or `fine`
+
+    @property
+    def consoles(self) -> int:
+        return sum(self.causes.values())
+
+    @property
+    def sides(self) -> dict[str, int]:
+        found: Counter[str] = Counter()
+        for cause, count in self.causes.items():
+            found[SIDES.get(cause, "fine")] += count
+        return dict(found)
+
+    @property
+    def main(self) -> tuple[str, int] | None:
+        """What slowed the most of them."""
+        slowed = {cause: count for cause, count in self.causes.items() if cause in SIDES}
+        return max(slowed.items(), key=lambda one: one[1]) if slowed else None
+
+
+def this_week() -> date:
+    today = datetime.now(UTC).date()
+    return today - timedelta(days=today.weekday())
+
+
+def counted(fleet: Fleet) -> dict[str, int]:
+    """What is kept of them all: nothing under `CROWD` consoles, and never the name of a place."""
+    if not fleet.enough:
+        return {}
+    causes: Counter[str] = Counter({"fine": fleet.sides.get("fine", 0)})
+    for cause in fleet.causes:
+        causes[cause.key] += cause.count
+    return {cause: count for cause, count in causes.items() if count}
+
+
+def weekly(records: TelemetryRecords, counts: Kept, fleet: Callable[[], Fleet]) -> Callable[[], None]:
+    """What counts the week under way again, once an hour, while the bridge asks for the speeds."""
+    last: float | None = None
+
+    def count() -> None:
+        nonlocal last
+        settings = records.settings
+        if SECTION not in settings.sections or "statistics" not in settings.uses:
+            return
+        if last is None or time.monotonic() - last >= _HOUR:
+            last = time.monotonic()
+            counts.write_slowed(this_week(), counted(fleet()))
+
+    return count
+
+
+def weeks(counts: Kept) -> list[Week]:
+    """The last ones, the oldest first and none left out, from the first one counted; empty until there are two."""
+    monday = this_week()
+    found = counts.slowed(monday - timedelta(weeks=WEEKS_SHOWN - 1))
+    if len(found) < 2:
+        return []
+    span = (monday - min(found)).days // 7
+    days = [monday - timedelta(weeks=back) for back in range(span, -1, -1)]
+    return [Week(day, found.get(day, {})) for day in days]
 
 
 def often_full(states: Mapping[str, int]) -> bool:

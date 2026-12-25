@@ -512,12 +512,15 @@ and its first pairing. Then:
   or name. Those who signed in to an account see it; *Settings › Access*
   (`status_page`: `accounts`, `everyone` or `admins`) opens it to everyone or
   keeps it for the operators, who have it with the details in *Health and logs*.
-- **Activity.** `[account_pages]` holds `activity_days` (30 by default, 0 to 90;
-  0 keeps nothing) and `enabled` (`false` closes the pages). For each download,
-  the list also holds the versions and when each was last downloaded; the page
-  says so. The administration pages do not show this list, but it is in
-  `diary.sqlite3`, which you can open: tell the people who use the server. With
-  their agreement, *Statistics* reads the downloads in it (see *Telemetry*).
+- **Activity.** `[account_pages]` holds `activity_days` (30 by default, 0 to
+  90; 0 keeps nothing) and `enabled` (`false` closes the pages). For each
+  download, the list also holds the versions and when each was last downloaded;
+  the page says so. The administration pages do not show this list, but it is
+  in `diary.sqlite3`, which you can open: tell the people who use the server.
+  With their agreement, *Statistics* reads the downloads in it (see
+  *Telemetry*). The same page shows each person how much their consoles took,
+  how fast, and what of the server held them back, over 24 hours, 7 days or as
+  long as the activity is kept; their *Erase my activity* erases it too.
 - **A copy of their data.** *Download a copy*, on their page, gives everything
   the bridge keeps about the account in a ZIP file: devices, activity,
   messages, requests, save backups, app backups and telemetry. It holds no
@@ -797,7 +800,9 @@ and its first pairing. Then:
   Never the game nor the day. *Activity › Network* then says whether the
   consoles, their place or this server slow most of them, and what helps; under
   three answers, it draws no conclusion. The person sees the same on their
-  page.
+  page. The page also says how it went week by week: the bridge keeps the count
+  of consoles by cause, without a name, for 400 days, only from three consoles
+  on.
 - **Settings.** `[telemetry]` holds `enabled`, `sections` (`system`, `apps`,
   `homebrew`, `play`, `transfers`: the bridge asks for nothing else, and a part
   you take out is erased for every console) and `days` (180 by default, 30 to
