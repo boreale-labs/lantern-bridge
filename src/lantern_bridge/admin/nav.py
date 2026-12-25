@@ -62,6 +62,7 @@ class Group:
 @dataclass(frozen=True)
 class Menu:
     groups: tuple[Group, ...]
+    deeds: tuple[dict[str, str], ...] = ()  # what the search box offers to do, beside the pages
 
     @property
     def entries(self) -> list[Entry]:
@@ -88,7 +89,8 @@ class Menu:
         for entry in self.entries:
             for n, tab in enumerate(entry.tabs):
                 name, hint = (tab.label, entry.label) if n else (entry.label, tab.label)
-                found.append({"label": name, "hint": hint if hint != name else "", "href": tab.href})
+                hint = hint if hint != name else ""
+                found.append({"label": name, "hint": hint, "href": tab.href, "icon": entry.icon})
         return found
 
 
@@ -101,8 +103,8 @@ def total(badges: Mapping[str, Mapping[str, Any]], marks: str) -> dict[str, Any]
     return {"n": sum(b["n"] for b in held), "level": level}
 
 
-def build(role: str | None, developer: bool, _: Callable[..., str]) -> Menu:
-    """The menu for a role; `None` (the sign-in page) has none."""
+def build(role: str | None, developer: bool, _: Callable[..., str], *, far: bool = True) -> Menu:
+    """The menu for a role; `None` (the sign-in page) has none. `far`: a source is a shop or a slow folder."""
     if role is None:
         return Menu(())
 
@@ -122,9 +124,10 @@ def build(role: str | None, developer: bool, _: Callable[..., str]) -> Menu:
                     _("Library"),
                     "library",
                     ("library", _("Library"), "library"),
-                    ("kept", _("Kept games"), "library/kept"),
+                    ("homebrew", _("Homebrew"), "homebrew"),
+                    # What a far source sent is only kept where there is one
+                    *([("kept", _("Kept games"), "library/kept")] if far else []),
                 ),
-                entry("homebrew", _("Homebrew"), "homebrew", ("homebrew", _("Homebrew"), "homebrew")),
                 entry("sources", sources, "sources", ("sources", sources, "sources"), ("tasks", _("Tasks"), "tasks")),
             ],
         ),
@@ -144,7 +147,6 @@ def build(role: str | None, developer: bool, _: Callable[..., str]) -> Menu:
                     consoles,
                     "consoles",
                     ("devices", consoles, "devices"),
-                    ("telemetry", _("Telemetry"), "telemetry"),
                     ("app-backups", _("App backups"), "app-backups"),
                 ),
                 entry("requests", _("Game requests"), "requests", ("requests", _("Game requests"), "requests")),
@@ -199,4 +201,13 @@ def build(role: str | None, developer: bool, _: Callable[..., str]) -> Menu:
         ),
     )
     drawn = ((label, tuple(e for e in entries if e is not None)) for label, entries in groups)
-    return Menu(tuple(Group(label, entries) for label, entries in drawn if entries))
+    deeds = tuple(
+        {"label": label, "href": href, "icon": "plus"}
+        for label, href in (
+            (_("Invite someone"), "/admin/invitations/new"),
+            (_("New message"), "/admin/messages/new"),
+            (_("Add a source"), "/admin/sources#add"),
+        )
+        if may(role, "GET", href)
+    )
+    return Menu(tuple(Group(label, entries) for label, entries in drawn if entries), deeds)

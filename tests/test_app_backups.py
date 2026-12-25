@@ -236,7 +236,7 @@ def test_turned_off_it_closes_while_something_is_kept_then_goes(tmp_path: Path) 
     assert "takes no new app backup" in _operator(app).get("/admin/app-backups").text
     _post(browser, "/account/app-backups/erase", "/account/app-backups", id=ident)
     assert _offer(console)[0] == 0 and console.get(f"{API}/app-backups").status_code == 404
-    assert 'href="/account/app-backups"' not in browser.get("/account").text
+    assert 'href="/account/app-backups"' not in browser.get("/account/me").text
 
 
 @pytest.mark.parametrize("text", ['{"schema": 2, "backups": [{"later": 1}]}', "not json"])

@@ -11,7 +11,7 @@
     {% for s in services %}<li class="{{ s.state }}">
       <span class="lamp" aria-hidden="true"></span>
       <span class="what"><span class="name">{% if operator and s.href and can(s.href) %}<a href="{{ s.href }}">{{ called(s) }}</a>{% else %}{{ called(s) }}{% endif %}</span><span class="text">{{ _(s.text) }}</span></span>
-      <span class="says"><strong>{{ words[s.state] }}</strong>{% if s.since %}<span class="text">{{ _("for {time}", time=(board.at - s.since) | duration) }}</span>{% endif %}</span>
+      <span class="says"><strong>{{ words[s.state] }}</strong>{% if s.since and board.at - s.since >= 60 %}<span class="text">{{ _("for {time}", time=(board.at - s.since) | duration) }}</span>{% endif %}</span>
     </li>
     {% endfor %}
   </ul>
@@ -30,6 +30,6 @@
       <span class="says"><strong>{{ i.began | when }}</strong><span class="text">{% if i.ended is none %}{{ _("goes on") }}{% else %}{{ _("lasted {time}", time=(i.ended - i.began) | duration) }}{% endif %}</span></span>
     </li>
     {% endfor %}
-  </ul>{% else %}<p>{{ _h("None since {day}.", day=board.followed | day) }}</p>{% endif %}
+  </ul>{% else %}<p>{{ _h("None since {day}.", day=board.followed | day) if board.at - board.followed > 86400 else _("None yet: this page began to follow the services today.") }}</p>{% endif %}
   <p class="muted small">{{ _("The last 30 days at most. What lasted less than five minutes is left out.") }}</p>
 </section>

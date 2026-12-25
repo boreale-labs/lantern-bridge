@@ -145,7 +145,7 @@ def test_by_default_whoever_signed_in_reads_it_and_nobody_else(tmp_path: Path) -
     app = _two(tmp_path)
     page = _signed(app).get("/account/status")
     assert page.status_code == 200 and "Everything works." in page.text
-    assert 'href="/account/status" aria-current="page"' in page.text
+    assert 'href="/account/me" aria-current="true"' in page.text  # one of the pages of My account
     stranger = _browser(app)
     assert stranger.get("/status").headers["location"] == "/account/status"
     assert stranger.get("/account/status").headers["location"] == "/account/login"
@@ -166,7 +166,7 @@ def test_kept_for_the_operators_it_does_not_exist_for_the_accounts(tmp_path: Pat
     app = _two(tmp_path, status_page="admins")
     browser = _signed(app)
     assert browser.get("/account/status").status_code == browser.get("/status").status_code == 404
-    assert "/account/status" not in browser.get("/account").text
+    assert "/account/status" not in browser.get("/account/me").text
     assert _operator(app).get("/admin/status").status_code == 200
 
 

@@ -164,7 +164,6 @@ def test_each_role_sees_its_own_menu(tmp_path: Path) -> None:
     assert menu("observer") == {
         "",
         "library",
-        "library/kept",
         "activity",
         "activity/traffic",
         "activity/network",
@@ -183,7 +182,8 @@ def test_the_tabs_of_an_entry_are_those_the_role_may_open(tmp_path: Path) -> Non
     assert 'href="/admin/sessions"' in page and "/admin/operators" not in page
     assert "/admin/sessions" in team["admin"].get("/admin/config/general").text.split('class="subnav"', 1)[1]
     assert "/admin/operators" in team["owner"].get("/admin/config").text
-    assert '<nav class="tabs"' not in team["admin"].get("/admin/homebrew").text  # a single page has no tabs
+    assert '<nav class="tabs"' in team["admin"].get("/admin/homebrew").text
+    assert '<nav class="tabs"' not in team["observer"].get("/admin/library").text  # a single page has no tabs
 
 
 def test_an_admin_does_not_see_the_backup_nor_the_transfer_of_the_settings(tmp_path: Path) -> None:

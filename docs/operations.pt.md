@@ -728,9 +728,8 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
 - **O que é.** Uma consola pode falar-lhe de si mesma: o seu sistema, os jogos
   e o homebrew instalados, e o tempo de jogo por semana. Uma aplicação que
   fala Lantern pergunta primeiro à pessoa, na consola, parte por parte, e não
-  envia nada antes do seu acordo. Está ligada por predefinição; enquanto
-  nenhuma aplicação perguntar, *Telemetria* está vazia.
-- **Quem a vê.** Os administradores e os gestores, em *Telemetria* e na página do
+  envia nada antes do seu acordo. Está ligada por predefinição.
+- **Quem a vê.** Os administradores e os gestores, em *Consolas* e na página do
   dispositivo, com o nome da conta e o do dispositivo. Cada pessoa vê em
   `/account/telemetry` o que as suas consolas enviaram, e para-o aí: uma
   parte, uma aplicação ou tudo. O que é parado é apagado aqui de imediato.
@@ -871,7 +870,7 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   históricos.
 - **Desligá-la.** Com `enabled = false`, nada é pedido às consolas e nada de
   novo é aceite. O que estava guardado deixa de lhe ser mostrado; os donos
-  ainda o podem apagar, e um administrador pode apagar tudo em *Telemetria*.
+  ainda o podem apagar, e um administrador pode apagar tudo em *Definições › Telemetria*.
 - **Apagar e cópia de segurança.** Revogar um dispositivo ou terminar a sua
   sessão apaga o que ele enviou, e eliminar uma conta apaga tudo o que é dela.
   Está em `telemetry.sqlite3`, que a cópia de segurança da ponte não contém.

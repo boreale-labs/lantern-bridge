@@ -30,7 +30,7 @@ from lantern_bridge.network import _PUT, ALL, Minute, Span
 from lantern_bridge.notices import ACCOUNT, MAIL, Reader
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
-import demo_homebrew
+import demo_homebrew  # type: ignore[import-not-found]
 
 PASSWORD = "correct horse battery staple"
 TITLES = {"Aurora Quest": "0100AAAA00000000", "Night Harbor": "0100BBBB00000000", "Kite Race": "0100CCCC00000000"}

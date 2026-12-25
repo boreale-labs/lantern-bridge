@@ -143,8 +143,8 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
   });
 
   await test(`${label}: a console's page has its landscape, its lists and its access, within the width`, size, async (page) => {
-    await page.goto(`${BASE}/telemetry`);
-    await page.locator("main a[href^='/admin/devices/'][href*='?console=']").first().click();
+    await page.goto(`${BASE}/devices`);
+    await page.locator("table.fleet tbody tr", { hasText: "The console of the big living room" }).first().locator("a[href^='/admin/devices/']").first().click();
     await page.waitForURL(/\/admin\/devices\/[^/]+$/);
     const where = page.url().split("?")[0];
     assert.equal(await page.locator(".shore svg:visible").count(), 1, "one drawing of the landscape at a time");
@@ -758,19 +758,22 @@ await test("the rates are drawn under their tiles, and the tab says when somethi
   assert.deepEqual(refused, [], "the pages' policy refuses nothing");
 });
 
-await test("Ctrl+K opens the command box: filter, go to a page, search the library", { width: 1200, height: 800 }, async (page) => {
+await test("Ctrl+K opens the command box: filter, go to a page, open a game", { width: 1200, height: 800 }, async (page) => {
   await page.goto(`${BASE}/`);
   await page.keyboard.press("Control+k");
   await page.locator("dialog.palette[open] input").waitFor();
-  assert.ok((await page.locator("dialog.palette li").count()) >= 4, "the pages are listed");
+  const box = page.locator("dialog.palette");
+  assert.ok((await box.getByRole("option").count()) >= 4, "the pages are listed");
+  assert.ok(await box.getByRole("option", { name: "Invite someone" }).count(), "and what one does often");
   await page.fill("dialog.palette input", "activ");
-  assert.match(await page.locator("dialog.palette li").first().innerText(), /^Activity\b/);
+  assert.match(await box.getByRole("option").first().innerText(), /^Activity\b/);
+  assert.equal(await box.getByRole("option", { selected: true }).count(), 1, "one answer is chosen, and said to be");
   await page.keyboard.press("Enter");
   await page.waitForURL(/\/admin\/activity/);
   await page.keyboard.press("Control+k");
   await page.fill("dialog.palette input", "harbor");
-  await page.locator("dialog.palette li").last().click();
-  await page.waitForURL(/library\?q=harbor/);
+  await box.getByRole("option", { name: "Night Harbor" }).first().click();
+  await page.waitForURL(/library\/0100BBBB00000000/);
   await page.keyboard.press("Control+k");
   await page.keyboard.press("Escape");
   assert.equal(await page.locator("dialog.palette[open]").count(), 0);
@@ -799,14 +802,14 @@ await test("the command box finds titles by name, and the live blocks look old w
   await page.goto(`${BASE}/`);
   await page.keyboard.press("Control+k");
   await page.fill("dialog.palette input", "harbor");
-  await page.waitForSelector("dialog.palette li:has-text('Night Harbor')");
-  await page.locator("dialog.palette li:has-text('Night Harbor')").click();
+  await page.waitForSelector("dialog.palette [role=option]:has-text('Night Harbor')");
+  await page.locator("dialog.palette [role=option]:has-text('Night Harbor')").click();
   await page.waitForURL(/library\/0100BBBB00000000/);
   await page.goto(`${BASE}/activity`);
   await page.waitForSelector(".side [data-livestate]:not([hidden]):not(.down)", { timeout: 4000 });
   await page.context().setOffline(true);
   await page.waitForSelector("body[data-down]", { timeout: 4000 });
-  assert.ok(Number(await page.locator("[data-live]").first().evaluate((el) => getComputedStyle(el).opacity)) < 1);
+  await page.waitForFunction(() => Number(getComputedStyle(document.querySelector("[data-live]")).opacity) < 1); // it fades
   await page.context().setOffline(false);
   await page.waitForSelector("body:not([data-down])", { timeout: 8000 });
 });
@@ -1082,7 +1085,7 @@ await test("signed out, the header's buttons are the same size", { width: 1280, 
 await test("the command box reaches the tabs, and says where they are", { width: 1200, height: 800 }, async (page) => {
   await page.locator(".side [data-palette-open]").click();
   await page.fill("dialog.palette input", "sessions");
-  const row = page.locator("dialog.palette li", { hasText: "Sessions" }).first();
+  const row = page.locator("dialog.palette [role=option]", { hasText: "Sessions" }).first();
   assert.ok((await row.innerText()).includes("Settings"), "the entry that holds it");
   await row.click();
   await page.waitForURL(/\/sessions$/);
@@ -1181,6 +1184,7 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       await own.fill("input[name=again]", word);
       await own.getByRole("button", { name: "Save" }).click();
       await landed(own, /\/account\?m=welcome$/);
+      await own.goto(`${origin}/account/me`);
       await own.getByRole("button", { name: "Sign out" }).click();
       await own.waitForURL(/\/account\/login\?out=1$/);
       const asked = await (await fetch(`${origin}/api/lantern/v1/pairing`, {
@@ -1201,9 +1205,10 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       await new Promise((resolve) => setTimeout(resolve, asked.interval * 1000));
       const token = await (await fetch(new URL(asked.poll, origin))).json();
       assert.deepEqual(token.scopes, ["library"]);
-      for (const path of ["", "/activity", "/wishes", "/follows", "/requests", "/messages", "/app-backups", "/telemetry", "/security", "/pair", "/status"]) {
+      for (const path of ["", "/games", "/games?q=harbor", "/me", "/activity", "/wishes", "/follows", "/requests", "/messages", "/app-backups", "/telemetry", "/security", "/pair", "/status"]) {
         await own.goto(`${origin}/account${path}`);
-        assert.notEqual(await own.evaluate(() => getComputedStyle(document.querySelector(".pages-nav")).zIndex), "auto", "the pages' tabs stand over the landscape");
+        assert.ok(await own.evaluate(() => Number(getComputedStyle(document.querySelector(".sky")).zIndex) < 0), `/account${path}: the page stands over the landscape`);
+        assert.equal(await own.locator("nav a[aria-current]:visible").first().count(), 1, `/account${path}: the place one is in is marked`);
         assert.ok(await noSideScroll(own), `/account${path} scrolls sideways`);
       }
       // a game chosen on another site: the visit has no session, the page of our own that leads on has it
@@ -1257,8 +1262,8 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       await own.getByRole("heading", { name: "These messages are stopped" }).waitFor();
       await own.getByRole("link", { name: "Choose again" }).click();
       assert.equal(await own.locator("select[name='mail:message']").inputValue(), "", "it is off on the page too");
-      await own.goto(`${origin}/account`);
-      await own.getByRole("link", { name: "See my feeds" }).click();
+      await own.goto(`${origin}/account/me`);
+      await own.locator("main").getByRole("link", { name: /RSS feeds/ }).click();
       await own.waitForURL(/\/account\/feeds$/);
       const given = async () => { await own.locator("#made").waitFor(); return own.locator("[data-copy-text]").getAttribute("data-copy-text"); };
       const sure = (name) => own.locator("dialog[open]").getByRole("button", { name }).click();
@@ -1290,7 +1295,7 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       await page.getByRole("button", { name: "Send" }).click();
       await landed(page, /m=message_sent$/);
       await own.goto(`${origin}/account`);
-      assert.match(await own.locator("nav a[href='/account/messages']").innerText(), /1/, "the menu says one is new");
+      assert.match(await own.locator("nav a[href='/account/messages']:visible").innerText(), /1/, "the menu says one is new");
       await own.goto(`${origin}/account/messages`);
       assert.ok((await own.locator(".talk").innerText()).includes("Update it first."));
       await page.reload();
@@ -1314,7 +1319,9 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       await page.reload();
       assert.match(await page.locator(".talk > li").first().innerText(), /· Seen/);
       await own.goto(`${origin}/account`);
-      await own.locator("article").filter({ hasText: `${name}'s console` }).getByRole("button", { name: "Sign this device out" }).click();
+      const device = own.locator("article").filter({ hasText: `${name}'s console` });
+      await device.locator("summary", { hasText: "Manage" }).click();
+      await device.getByRole("button", { name: "Sign this device out" }).click();
       await own.locator("dialog[open]").getByRole("button", { name: "Sign this device out" }).click();
       await landed(own, /\/account\?m=signed_out$/);
       assert.ok(!(await own.locator("main").innerText()).includes(`${name}'s console`));

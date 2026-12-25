@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from lantern.server.file_index import SqliteIndex
 
 from lantern_bridge.atlas import Latest
+from lantern_bridge.finding import plain, words
 from lantern_bridge.identify import SWITCH_1, SWITCH_2, console_of
 from lantern_bridge.library import Projection
 from lantern_bridge.rows import identify_row
@@ -357,6 +358,12 @@ def _by_name(title: TitleInfo) -> tuple[str, str]:
     return (title.name.lower(), title.title_id)
 
 
+def named(title: TitleInfo, asked: list[str]) -> bool:
+    """Whether the name has all these words (`finding.words`), in any order, or the id this one."""
+    name = plain(title.name)
+    return all(w in name for w in asked) or (len(asked) == 1 and asked[0] in title.title_id.lower())
+
+
 #: The way each sort goes when the pages do not say: names from A, the biggest and the newest first.
 FIRST_DOWN = {"name": False, "size": True, "version": True}
 
@@ -373,12 +380,12 @@ def chooser(
     with_cheats: Iterable[str] = (),
 ) -> Callable[[TitleInfo], bool]:
     """Whether a title is one of those asked for, for the pages and the API alike."""
-    needle = q.strip().lower()
+    asked = words(q)
     to_check = frozenset(flagged)
     cheated = frozenset(with_cheats)
 
     def keep(title: TitleInfo) -> bool:
-        if needle and needle not in title.name.lower() and needle not in title.title_id.lower():
+        if asked and not named(title, asked):
             return False
         if kind in TYPES and kind not in title.types:
             return False
@@ -435,6 +442,11 @@ def search(
     else:  # a tie goes by name, from A, whichever way the figures go
         sign = -1 if down else 1
         ordered = sorted(found, key=lambda t: (sign * (t.size if sort == "size" else t.latest), *_by_name(t)))
+    return cut(ordered, page, per_page)
+
+
+def cut(ordered: list[TitleInfo], page: int, per_page: int = PAGE) -> Page:
+    """One page of these titles: the nearest there is to the one asked for."""
     pages = max(1, -(-len(ordered) // per_page))
     page = min(max(1, page), pages)
     return Page(ordered[(page - 1) * per_page : page * per_page], len(ordered), page, pages)

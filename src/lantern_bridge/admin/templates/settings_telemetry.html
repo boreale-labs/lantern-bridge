@@ -3,9 +3,15 @@
 {% block pane %}
 {% set kept = histories_kept[0] %}
 {% set history_lost = _(erases.HISTORIES) if kept else "" %}
+{% if not usable %}<p class="error" role="alert">{{ _("What the consoles sent cannot be read, or comes from a newer version of the bridge: nothing is taken. The log says more.") }}</p>{% endif %}
+{% if left %}<form method="post" action="/admin/config/telemetry/erase" class="card">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <p class="muted">{{ _("What was sent before is still kept, and nobody but its owners sees it. It goes {days} days after a console's last sending, or now.", days=file.telemetry.days) }}</p>
+  <button class="danger" data-confirm="{{ _('Erase what every console sent? It cannot be undone.') }}">{{ _("Erase it all now") }}</button>
+</form>{% endif %}
 {{ ui.open() }}
   {{ ui.toggle("telemetry", file.telemetry.enabled, loses=history_lost) }}
-  <p class="dim small now">{{ _("Turned off, nothing new is taken and every history is erased at once. The rest can still be erased, by its owners or from the Telemetry page.") }}</p>
+  <p class="dim small now">{{ _("Turned off, nothing new is taken and every history is erased at once. The rest can still be erased, by its owners or here.") }}</p>
   <div class="depends">
     <fieldset data-some class="setting ticks-of" id="f-telemetry_sections" aria-describedby="{{ "e-telemetry_sections " if wrong and wrong[0] == "telemetry_sections" }}h-telemetry_sections">
       <legend>{{ _(fields.telemetry_sections.label) }}</legend>
@@ -24,5 +30,6 @@
       {% if kept %}<p class="dim small now">{{ _("Histories kept now: {count}, {size} in all.", count=kept, size=histories_kept[1] | size) }}</p>{% endif %}
     </div>
   </div>
+  <p class="dim small">{{ _("Kept until its owner stops it, the device is revoked, the account is deleted, or {days} days pass without news.", days=file.telemetry.days) }} {{ _("A complete copy of the bridge, which is sealed, keeps what it held until newer ones replace it.") }}</p>
 {{ ui.close() }}
 {% endblock %}
