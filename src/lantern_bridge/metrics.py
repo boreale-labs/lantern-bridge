@@ -132,6 +132,9 @@ def render(runtime: Runtime) -> str:
             "Consoles held back now, by a limit (console, account, place, total) or to share with the others (share).",
             *[(f'{{by="{cause}"}}', held[cause]) for cause in CAUSES],
         )
+    metric(
+        "maintenance", "gauge", "1 while the consoles wait for the end of a maintenance.", ("", runtime.in_maintenance)
+    )
     status = health.overall(health.run(runtime))
     metric(
         "health",

@@ -310,6 +310,28 @@ RomM의 폴더가 이미 소스라면 RomM도 추가하고 *정보 카드와 표
 브리지는 하루에 한 번 GitHub에서 새 릴리스를 확인하고 *홈*에 알려 줍니다
 (`update_check = false`로 끌 수 있습니다). 아무것도 다운로드하지 않습니다.
 
+### 서버에서 작업하는 동안
+
+디스크를 교체하거나 게임을 옮길 때는 브리지를 중지하지 말고 점검 상태로 두세요.
+콘솔은 안내를 받고, 라이브러리를 그대로 유지하며, 다운로드를 대기시켰다가 점검이
+끝나면 조금씩 나뉘어 스스로 이어서 진행합니다.
+
+```sh
+docker exec bridge lantern-bridge maintenance on --for 2h --text "오후 11시에 돌아옵니다"
+docker exec bridge lantern-bridge maintenance on --at 21:00 --until 23:00
+docker exec bridge lantern-bridge maintenance status
+docker exec bridge lantern-bridge maintenance off
+```
+
+- 진행 중이던 다운로드는 15분 동안 계속되고(`--grace`), 그 뒤에는 대기합니다.
+- 지정한 종료 시각에 저절로 끝납니다(`--stay`를 붙인 경우 제외). 종료 시각이 없으면
+  24시간 뒤에 끝납니다. 다시 시작해도 달라지지 않습니다.
+- 페이지, `/healthz`, API는 계속 열려 있으며, 계정에 `admin` 권한이 있는 콘솔은
+  라이브러리를 계속 읽을 수 있습니다.
+- 그동안 응답하지 않는 소스는 장애로 기록되지 않고, 끝날 때까지 알림도 보내지
+  않습니다. 디스크가 가득 차거나 고장 나면 평소처럼 바로 알립니다.
+- 가능하면 브리지를 켜 두세요. 아무것도 찾지 못하는 콘솔은 그 이유를 알 수 없습니다.
+
 ## 6. 관리 페이지 접근
 
 처음 시작하면 일회용 **설정 코드**가 로그에 기록됩니다(`setup code`를 찾으세요). 이

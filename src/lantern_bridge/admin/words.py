@@ -202,6 +202,11 @@ EVENTS = {
     "paired": "Device paired",
     "pairing_refused": "Pairing refused",
     "revoked": "Device revoked",
+    "maintenance_planned": "Maintenance planned",
+    "maintenance_changed": "Maintenance changed",
+    "maintenance_started": "Maintenance started",
+    "maintenance_ended": "Maintenance over",
+    "maintenance_cancelled": "Maintenance called off",
     "restored": "Backup restored",
     "backup_done": "Backup made",
     "backup_failed": "Backup failed",
@@ -336,7 +341,24 @@ FAMILIES = (
             "passkey_removed",
         ),
     ),
-    ("bridge", "Bridge", ("started", "update", "settings", "restored", "backup_done", "backup_failed", "webhook_off")),
+    (
+        "bridge",
+        "Bridge",
+        (
+            "started",
+            "update",
+            "settings",
+            "maintenance_planned",
+            "maintenance_changed",
+            "maintenance_started",
+            "maintenance_ended",
+            "maintenance_cancelled",
+            "restored",
+            "backup_done",
+            "backup_failed",
+            "webhook_off",
+        ),
+    ),
 )
 #: The kinds whose subject is the id of a title, and those whose subject is an account.
 OF_A_TITLE = frozenset(

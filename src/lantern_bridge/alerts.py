@@ -9,6 +9,8 @@ A flood is worse than silence, so:
   that failed, a full disk and a damaged index do not blink, and are told at once;
 - each time a problem was told to be over within the last day, the next end waits longer (`CALM`): one that comes and
   goes for a week is a few notices a day, whatever its rhythm;
+- during a maintenance (``maintenance.py``) a problem is likely the work itself: it is told if it still lasts `HOLD`
+  seconds after, but for those that are true from the start;
 - one that is over before its notice left (quiet hours) sends none, and stays in the list.
 
 What waits for somebody (requests, messages, consoles) and a newer version have subjects of their own, and are not
@@ -70,6 +72,7 @@ class Alerts:
     def __init__(self, watch: Watch, notices: Notices, sees: Callable[[Reader, Problem], bool]) -> None:
         self.watch, self.notices = watch, notices
         self.sees = sees  # whether an operator may know of a problem
+        self.opened: Callable[[], float] = lambda: 0.0  # when the last maintenance ended; infinity during one
         self._since: dict[tuple[str, str], float] = {}  # (key, subject) -> since when it is one to tell
 
     def turn(self, now: float | None = None) -> None:
@@ -102,7 +105,7 @@ class Alerts:
         since = self._since.setdefault((key, subject), problem.changed)
         if subject in alert.subjects or (subject == TROUBLE and alert.subjects):
             return
-        if subject not in AT_ONCE and now - since < HOLD:
+        if subject not in AT_ONCE and now - max(since, self.opened()) < HOLD:
             return
         # told first: a crash between the two tells it again under the same key, which the notices know
         stamp = alert.ends[-1] if alert.ends else 0

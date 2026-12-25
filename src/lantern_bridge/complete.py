@@ -62,6 +62,7 @@ ACCESS = "lantern-bridge-access.age"
 ACCOUNTS, TOKENS, FEEDS = "accounts.sqlite3", "api-tokens.sqlite3", "feeds.sqlite3"
 MAIL, HOOKS, OUTBOX, SENDINGS = "mail.sqlite3", "api-events.sqlite3", "outbox.sqlite3", "sendings.sqlite3"
 NOTICES, SYNC, MESSAGES, INDEX = "notices.sqlite3", "sync.sqlite3", "messages.sqlite3", "index.sqlite3"
+MAINTENANCE = "maintenance.sqlite3"
 DATABASES = (
     ACCOUNTS,
     TOKENS,
@@ -77,6 +78,7 @@ DATABASES = (
     "push.sqlite3",
     MAIL,
     HOOKS,
+    MAINTENANCE,
     "activity.sqlite3",
     "statistics.sqlite3",
     INDEX,
@@ -595,6 +597,12 @@ def _settle_sync(db: sqlite3.Connection, now: float) -> int:
     return 0
 
 
+def _settle_maintenance(db: sqlite3.Connection, now: float) -> int:
+    """Who restores the bridge wants it to work: the maintenance of then is over, one planned for later still comes."""
+    db.execute("UPDATE windows SET ended = ? WHERE ended IS NULL AND start <= ?", (now, now))
+    return 0
+
+
 _SETTLED: dict[str, tuple[str, Callable[[sqlite3.Connection, float], int]]] = {
     MAIL: ("letters", _settle_mail),
     HOOKS: ("deliveries", _settle_hooks),
@@ -602,6 +610,7 @@ _SETTLED: dict[str, tuple[str, Callable[[sqlite3.Connection, float], int]]] = {
     SENDINGS: ("sendings", _settle_sendings),
     NOTICES: ("lines", _settle_notices),
     SYNC: ("accounts", _settle_sync),
+    MAINTENANCE: ("windows", _settle_maintenance),
 }
 
 

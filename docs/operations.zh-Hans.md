@@ -276,6 +276,26 @@ directory = "/data/games"    # 可选
 网桥每天向 GitHub 查询一次是否有新版本，并在 *首页* 中提示（`update_check = false` 可
 关闭）。它不会下载任何内容。
 
+### 在服务器上进行维护时
+
+更换磁盘或移动游戏时，请让网桥进入维护状态，而不是停止它。游戏机会收到通知，保留自己的
+游戏库，让下载等待，并在结束后分批自动继续：
+
+```sh
+docker exec bridge lantern-bridge maintenance on --for 2h --text "23 点恢复"
+docker exec bridge lantern-bridge maintenance on --at 21:00 --until 23:00
+docker exec bridge lantern-bridge maintenance status
+docker exec bridge lantern-bridge maintenance off
+```
+
+- 正在进行的下载会继续 15 分钟（`--grace`），然后等待。
+- 维护会在您指定的时间自动结束，除非加上 `--stay`。未指定结束时间时，24 小时后结束。
+  重启不会改变这一点。
+- 页面、`/healthz` 和 API 保持开放；账户拥有 `admin` 权限的游戏机仍可读取游戏库。
+- 期间没有响应的来源不会产生故障记录，结束之前也不会发送提醒。磁盘已满或出现故障时，
+  仍会立即通知。
+- 如有可能，请让网桥保持运行：什么都找不到的游戏机无法知道原因。
+
 ## 6. 管理页面的访问
 
 首次启动会在日志中写入一个一次性的**设置代码**（查找 `setup code`）。将它与所有者的

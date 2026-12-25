@@ -315,6 +315,17 @@ def test_what_waited_to_leave_does_not_leave_again(tmp_path: Path) -> None:
     assert _sql(blank / "api-events.sqlite3", "SELECT max(seq) FROM events")[0][0] > top + 1000
 
 
+@pytest.mark.parametrize(("starts", "kept"), [(-60, 0), (86400, 1)])
+def test_a_maintenance_of_then_is_over_and_one_to_come_is_kept(tmp_path: Path, starts: int, kept: int) -> None:
+    app, _, config = _live(tmp_path)
+    app.state.maintenance.plan(lasts=3600)
+    _sql(config.parent / "maintenance.sqlite3", "UPDATE windows SET start = ?", time.time() + starts)
+    out, blank = tmp_path / "copy.age", tmp_path / "blank"
+    _copy(config, out)
+    complete.restore(out, blank, blank / "config.toml", KEY)
+    assert _sql(blank / "maintenance.sqlite3", "SELECT count(*) FROM windows WHERE ended IS NULL") == [(kept,)]
+
+
 def test_the_games_found_by_the_first_scan_are_no_news(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _app, _, config = _live(tmp_path)
     out, blank = tmp_path / "copy.age", tmp_path / "blank"
