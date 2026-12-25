@@ -23,7 +23,16 @@ from lantern_bridge import compress, outbox
 from lantern_bridge.admin import presets
 from lantern_bridge.api.rights import MEMBER_RIGHTS
 from lantern_bridge.app import make_app
-from lantern_bridge.config import AccountPages, ApiPlan, Config, FeedsPlan, FolderSource, MailPlan, TelemetryPlan
+from lantern_bridge.config import (
+    AccountPages,
+    ApiPlan,
+    Config,
+    FeedsPlan,
+    FolderSource,
+    MailPlan,
+    SitesPlan,
+    TelemetryPlan,
+)
 from lantern_bridge.mail import person_of
 from lantern_bridge.mail.store import COMPLAINT, REFUSED
 from lantern_bridge.network import _PUT, ALL, Minute, Span
@@ -60,6 +69,7 @@ def build(root: Path):  # type: ignore[no-untyped-def]
         mail=MailPlan(True, "smtp", "bridge@example.org", site="https://bridge.example.org", host="127.0.0.1", port=9),
         api=ApiPlan(enabled=True, lan_only=False, member_rights=tuple(MEMBER_RIGHTS)),
         feeds=FeedsPlan(enabled=True),
+        sites=SitesPlan(True, ("https://games.example.org",)),
     )
     outbox.HOLD = 3.0  # the tests wait for it
     app = make_app(config, root / "state", run=False)
@@ -201,7 +211,8 @@ if __name__ == "__main__":
         built = application._build
 
         def build_again(config, shell):  # type: ignore[no-untyped-def]
-            """The settings saved from the pages make another server, which sends what waits as this one did."""
+            """The settings saved from the pages make another server, which looks at the library and sends what waits
+            as this one did."""
             new = built(config, shell)
             new.state.runtime.cycle(batch=50)  # and has the library, as after a first pass
             new.state.runtime.postman.start()

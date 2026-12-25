@@ -718,6 +718,14 @@ son premier appairage. Ensuite :
   pour vous le demander et un autre pour l'ajouter à ses souhaits. Ouvrir le
   lien ne change rien, et le site n'en sait rien. Un jeu au-dessus de la
   limite d'âge d'un compte se présente comme un jeu que vous n'avez pas.
+- **Envoyer sa liste à un site.** Un site comme
+  [Atlas](https://atlas.boreale.dev) peut dire quels jeux sont déjà sur votre
+  serveur, une fois que la personne lui a envoyé sa liste : elle part du site,
+  se connecte, puis appuie sur un bouton qui nomme le site. Celui-ci reçoit
+  les numéros des jeux qu'elle voit, rien d'autre, et les garde dans son
+  navigateur. *Réglages › Sites web*, ou `[sites]` avec `enabled` et
+  `origins`, dit quels sites peuvent demander. C'est désactivé tant que vous
+  ne l'activez pas, sauf si votre bibliothèque est ouverte à tous.
 - **Tout désactiver.** Le lien ne répond que si les pages personnelles des
   comptes sont activées.
 - **Effacement et sauvegarde.** Les souhaits, et ce que chaque console dit

@@ -16,6 +16,8 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
 
+from lantern.links import server_address, site_origin_ok
+
 from lantern_bridge import rankings
 from lantern_bridge.api.rights import MEMBER_RIGHTS
 from lantern_bridge.config import (
@@ -34,6 +36,7 @@ from lantern_bridge.config import (
     RANKINGS,
     SECOND_DAYS,
     SECOND_FOR,
+    SITES_MOST,
     STATUS_READERS,
     TELEMETRY_SECTIONS,
     About,
@@ -56,6 +59,7 @@ from lantern_bridge.config import (
     parse_mqtt,
     parse_pickups,
     parse_requests,
+    parse_sites,
     parse_telemetry,
     parse_two_factor,
 )
@@ -704,6 +708,27 @@ GROUPS: tuple[tuple[str, tuple[Topic, ...]], ...] = (
                 ),
             ),
             Topic(
+                "sites",
+                "Web sites",
+                "site",
+                "The sites people may send their list of games to",
+                (
+                    Field(
+                        "sites",
+                        "Sharing with web sites",
+                        "sites.enabled",
+                        "A person who is signed in may send a site the list of the games they see here, for it to say "
+                        "which ones this server has. Each time, they press a button that names the site.",
+                    ),
+                    Field(
+                        "site_origins",
+                        "Sites allowed",
+                        "sites.origins",
+                        "One address a line. The list goes to these sites only.",
+                    ),
+                ),
+            ),
+            Topic(
                 "app-backups",
                 "App backups",
                 "archive",
@@ -1123,6 +1148,21 @@ def _pickups(config: Config, f: Mapping[str, str]) -> None:
     config.pickups = parse_pickups({**config.pickups.table(), "enabled": "pickups" in f})
 
 
+def _sites(config: Config, f: Mapping[str, str]) -> None:
+    now, on = config.sites, "sites" in f
+    lines = [line.strip() for line in f.get("site_origins", "\n".join(now.origins)).splitlines()]
+    # as a browser writes it, whatever way it was typed; http is only this very machine, for a test
+    found = [line if site_origin_ok(line) else server_address(line) for line in lines if line]
+    origins = [origin for origin in found if origin is not None]
+    if len(origins) < len(found) or (on and not origins):
+        raise Refused("site_origins", "Write the address of a site on each line, such as https://games.example.org.")
+    if len(origins) > SITES_MOST:
+        raise Refused("site_origins", "{most} sites at most.", most=SITES_MOST)
+    # what nobody chose stays so when the form gives it back
+    enabled = now.enabled if on == config.shares_lists else on
+    config.sites = parse_sites({**now.table(), "origins": origins, **({} if enabled is None else {"enabled": enabled})})
+
+
 def _app_backups(config: Config, f: Mapping[str, str]) -> None:
     limits = {k: number(f, f"app_backup_{k}", getattr(config.app_backups, k)) for k in APP_BACKUP_LIMITS}
     if limits["size_mib"] > limits["device_mib"]:
@@ -1232,6 +1272,7 @@ EDITS: dict[str, Callable[[Config, Mapping[str, str]], None]] = {
     "messages": _messages,
     "requests": _requests,
     "pickups": _pickups,
+    "sites": _sites,
     "app-backups": _app_backups,
     "telemetry": _telemetry,
     "rankings": _rankings,
@@ -1288,6 +1329,9 @@ def states(
         "messages": switch(config.messages.enabled),
         "requests": switch(config.requests.enabled),
         "pickups": switch(config.pickups.enabled),
+        "sites": (n("{count} site", "{count} sites", len(config.sites.origins)), "")
+        if config.shares_lists
+        else switch(False),
         "app-backups": switch(config.app_backups.enabled),
         "telemetry": switch(config.telemetry.enabled),
         "rankings": switch(config.telemetry.enabled and bool(rankings.given(config.telemetry, days))),

@@ -30,7 +30,7 @@ from typing import Any
 from urllib.parse import quote, unquote, urlencode
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, Response, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from jinja2 import ChoiceLoader, Environment, PackageLoader, PrefixLoader, select_autoescape
 from lantern import ratings
 from lantern.http import Headers
@@ -100,6 +100,10 @@ _KNOWN_COOKIE = "lb_account_known"
 _PAIR_COOKIE = "lb_account_pair"
 #: The game a web site led to, likewise.
 _GAME_COOKIE = "lb_account_game"
+#: The web site that asked for the list of games, likewise.
+_SHARE_COOKIE = "lb_account_share"
+#: What waits for a sign-in: one at a time, the last asked for.
+_WAITING = (_PAIR_COOKIE, _GAME_COOKIE, _SHARE_COOKIE)
 _HOME = ("localhost", "127.0.0.1", "::1")
 _NEW = 8  # games on the first page, under what is new
 _PAGE = 100  # lines of activity on one page
@@ -468,6 +472,14 @@ class Space:
             return None
         return self.shelves.of(user).titles.get(title_id)
 
+    def shared(self, user: User, platform: str) -> list[str]:
+        """The games this account sees, for a web site it sends them to (spec § 24.2): in no order that tells
+        anything, unless there are too many to send, when what came lately goes first."""
+        if platform != "switch" or not self.browses(user):
+            return []
+        ids = sorted(self.shelves.of(user).titles)
+        return ids if len(ids) <= links.SHARED_LIMIT else [*dict.fromkeys([*self.shelves.new(user), *ids])]
+
     def name_for(self, user: User, title_id: str) -> str | None:
         """The name this account may be told of a game: never the library's for one it hides."""
         if self.hides(user, title_id):
@@ -725,6 +737,7 @@ def mount(app: FastAPI, space: Space) -> None:
             changing=request.query_params.get("to") == "password",
             pairing=bool(pair_code(request.cookies.get(_PAIR_COOKIE))),
             choosing=game_asked(request) is not None,
+            sharing=share_asked(request) is not None,
             passkey=side.passkey_sign_in(request),
             oidc=space.oidc is not None,
             oidc_label=label,
@@ -734,12 +747,25 @@ def mount(app: FastAPI, space: Space) -> None:
         """The game a web site led this browser to before it signed in; read again, as from any address."""
         return links.read_title(unquote(request.cookies.get(_GAME_COOKIE, "")))
 
+    def share_asked(request: Request) -> links.ShareLink | None:
+        return links.read_share_link(unquote(request.cookies.get(_SHARE_COOKIE, "")))
+
+    def wait_for(response: Response, request: Request, name: str, value: str) -> None:
+        """Keeps what brought this browser here while its person signs in, in place of what did before. Lax: single
+        sign-on comes back from another site."""
+        for other in _WAITING:
+            if other != name:
+                space.cookie(response, request, other, None)
+        space.cookie(response, request, name, value, max_age=600, samesite="lax")
+
     def landing(request: Request, welcome: bool) -> str:
         code = pair_code(request.cookies.get(_PAIR_COOKIE))
         if code:
             return f"/account/pair?code={code}"
         if (game := game_asked(request)) is not None:
             return f"{links.PAGE}?{links.title_query(*game)}"
+        if (asked := share_asked(request)) is not None:
+            return f"{links.SHARE_PAGE}?{links.share_query(asked)}"
         if request.query_params.get("to") == "password":
             return "/account/security"
         return "/account?m=welcome" if welcome else "/account"
@@ -762,9 +788,8 @@ def mount(app: FastAPI, space: Space) -> None:
         space.notices.signed_in(reader_of(user), request.headers.get("user-agent", ""), network(admin.client(request)))
         response = admin.onward(request, ahead)
         space.cookie(response, request, COOKIE, people.open(user, source), max_age=SESSION_SECONDS, samesite="strict")
-        space.cookie(response, request, _PAIR_COOKIE, None)
-        space.cookie(response, request, _GAME_COOKIE, None)
-        space.cookie(response, request, _OIDC_COOKIE, None)
+        for name in (*_WAITING, _OIDC_COOKIE):
+            space.cookie(response, request, name, None)
         if space.mail is not None:
             agent = words.browser(request.headers.get("user-agent"))
             if known := space.mail.signed_in(user, request.cookies.get(_KNOWN_COOKIE), agent):
@@ -1423,10 +1448,8 @@ def mount(app: FastAPI, space: Space) -> None:
         who, _, refused = await authed(request)
         if who is None:
             response = refused or redirect("/login")
-            if space.safe(request):  # lax, as the one of a pairing: single sign-on comes back from another site
-                said = quote(links.title_query(*asked), safe="")
-                space.cookie(response, request, _GAME_COOKIE, said, max_age=600, samesite="lax")
-                space.cookie(response, request, _PAIR_COOKIE, None)
+            if space.safe(request):
+                wait_for(response, request, _GAME_COOKIE, quote(links.title_query(*asked), safe=""))
             return response
         look = request.query_params
         return await game_page(request, who, asked, search=(look.get("to", ""), look.get("console", "")[:64]))
@@ -1616,6 +1639,48 @@ def mount(app: FastAPI, space: Space) -> None:
         if why is not None:
             return sent_page(request, who, 409, admin.tr(request)(_NOT_AGAIN.get(why, _NOT_NOW)))
         return redirect("/sent?m=game_sent#content")
+
+    # -- the list of games, for a web site that asks for it (spec § 24.2) ----------------------------
+
+    @router.get("/share")
+    async def share(request: Request) -> Response:
+        """Says to which site it would send what. Nothing leaves before the button (share.js)."""
+        asked = links.read_share_link(request.url.query)
+        if asked is None:
+            return admin.refusal(request, 400)
+        if not links.shares(space.config, asked.origin):
+            return admin.refusal(request, 403, links.NOT_SHARED)
+        who, _, refused = await authed(request)
+        if who is None:
+            response = refused or redirect("/login")
+            if space.safe(request):
+                wait_for(response, request, _SHARE_COOKIE, quote(links.share_query(asked), safe=""))
+            return response
+        return space.page(
+            request,
+            "share.html",
+            who,
+            query=links.share_query(asked),
+            active="share",
+            asked=asked,
+            site=asked.origin.partition("://")[2],
+            games=len(await asyncio.to_thread(space.shared, who[1], asked.platform)),
+        )
+
+    @router.post("/share")
+    async def share_list(request: Request) -> Response:
+        """The message for the site, once its person pressed the button: this page's own script posts it."""
+        who, fields, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        said = links.ShareLink(*(fields.get(name, "") for name in ("platform", "origin", "state")))
+        asked = links.read_share_link(links.share_query(said))
+        if not admin.own_form(request) or asked is None:
+            return old_form(request)
+        if not links.shares(space.config, asked.origin):  # taken off the list meanwhile
+            return admin.refusal(request, 403, links.NOT_SHARED)
+        ids = await asyncio.to_thread(space.shared, who[1], asked.platform)
+        return JSONResponse(links.shared_titles(asked, ids), headers=_HEADERS)
 
     @router.get("/wishes")
     async def wishes_page(request: Request) -> Response:
@@ -2314,8 +2379,7 @@ def mount(app: FastAPI, space: Space) -> None:
         if who is None:
             response = refused or redirect("/login")
             if code and space.safe(request):
-                space.cookie(response, request, _PAIR_COOKIE, code, max_age=600, samesite="lax")
-                space.cookie(response, request, _GAME_COOKIE, None)
+                wait_for(response, request, _PAIR_COOKIE, code)
             return response
         if not request.query_params.get("code"):
             return pair_page(request, who)

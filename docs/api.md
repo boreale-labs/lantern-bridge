@@ -402,7 +402,7 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
 **What stays on the pages, and why.**
 
 - **Who gets in, and how**: the open library, the local network, the pages of the
-  accounts and the status page, the second factor, the operators, the sign-in, the
+  accounts and the status page, the web sites that may get a list of games, the second factor, the operators, the sign-in, the
   API and its tokens. A token would open the door wider for whoever stole it, or
   shut you out; the pages ask for a password or a code again there, which a script
   cannot give. An answer does not even say how they are set.
