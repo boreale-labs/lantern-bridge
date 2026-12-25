@@ -475,6 +475,13 @@ class Runtime:
         """Seconds the pass waits after the last read of this shop before reading it again."""
         return self._shop_delay.get(source, REMOTE_EVERY)
 
+    def next_try(self, source: str) -> float | None:
+        """When a shop that fails is read again; None for a folder, and when nothing failed."""
+        state, last = self.stats.sources.get(source), self._shop_scanned.get(source)
+        if source not in self.shops or state is None or not state.failures or last is None:
+            return None
+        return round(time.time() + max(0.0, last + self.shop_delay(source) - time.monotonic()))
+
     def _backoff(self, failures: int) -> float:
         return float(min(RETRY_FIRST * 2 ** (failures - 1), RETRY_MAX) * self._jitter.uniform(0.8, 1.2))
 
@@ -1010,7 +1017,9 @@ class Runtime:
         self._read_known(batch * 5)
         taken = self.projection.fetch_pictures() + self.projection.fetch_atlas_images()
         self.projection.refresh()
-        self.listed = True
+        if not self.listed:
+            self.listed = True
+            self.services.wake()  # nothing is "being read" any more
         if self.cache is not None:
             known = {row.sha256 for row in self.index.hashed() if row.sha256}
             known |= {p.sha256 for entry in self.projection.library.homebrew(()) for p in packages_of(entry)}
@@ -1231,6 +1240,7 @@ class Runtime:
             self.updates.close()
         self._stop.set()
         self._wake.set()
+        self.services.wake()
         for wake in self._remote_wake.values():
             wake.set()
         for thread in (

@@ -189,7 +189,7 @@ def test_the_accounts_read_no_name_address_path_nor_error_and_the_operators_have
         assert secret not in main
     theirs = _operator(app).get("/admin/status").text
     assert "<code>zoe-nas</code>" in theirs and 'href="/admin/sources"' in theirs
-    assert "no route" not in theirs
+    assert "no route" in theirs and "Check that its machine is on" in theirs  # why, and what to do about it
 
 
 def test_the_setting_is_read_written_and_changed_from_its_page(tmp_path: Path) -> None:

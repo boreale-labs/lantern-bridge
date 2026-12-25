@@ -1191,6 +1191,18 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
         assert.equal(await own.locator("nav a[aria-current]:visible").first().count(), 1, `/account${path}: the place one is in is marked`);
         assert.ok(await noSideScroll(own), `/account${path} scrolls sideways`);
       }
+      // the search box is here too: it finds their own consoles, and leads to nothing of the administration
+      await own.goto(`${origin}/account/games`);
+      await own.keyboard.press("Control+k");
+      const box = own.locator("dialog.palette");
+      await box.getByRole("option").first().waitFor();
+      assert.equal(await box.locator("a[href^='/admin']").count(), 0, "it leads where they may not go");
+      await own.fill("dialog.palette input", "console");
+      const theirs = box.getByRole("option", { name: `${name}'s console` });
+      await theirs.waitFor();
+      assert.ok(await noSideScroll(own), "the search box scrolls sideways");
+      await theirs.click();
+      await own.waitForURL(/\/account#device-/);
       // a game chosen on another site: the visit has no session, the page of our own that leads on has it
       const link = `${origin}/.well-known/lantern-title?platform=switch&title_id=0100ABCD000F0000`;
       const site = "https://games.example.org/";

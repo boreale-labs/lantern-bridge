@@ -41,6 +41,7 @@ from lantern.server.title_requests import StoredRequest
 
 from lantern_bridge import composer, console_history, links, notice_pages, tls, wish_list
 from lantern_bridge.account import export, places
+from lantern_bridge.account import find as finding
 from lantern_bridge.account.diary import Line
 from lantern_bridge.account.shelf import NEW_DAYS, ONLY, SORTS, Asked, On, Shelves, on_consoles
 from lantern_bridge.account.store import SESSION_SECONDS, PeopleStore, PersonSession, too_short
@@ -50,6 +51,7 @@ from lantern_bridge.admin import (
     _STATIC,
     OLD_FORM,
     Admin,
+    compiled,
     is_loopback,
     maintenance_page,
     netguard,
@@ -85,6 +87,7 @@ from lantern_bridge.second import STEP_SECONDS
 from lantern_bridge.second_pages import COOKIE as STEP_COOKIE
 from lantern_bridge.second_pages import LATE, Person, Side
 from lantern_bridge.second_pages import mount as mount_second
+from lantern_bridge.service_status import DOWN, PART
 from lantern_bridge.telemetry import SECTION_NAMES, own
 
 log = logging.getLogger("lantern_bridge.account")
@@ -226,6 +229,7 @@ class Space:
                 ]
             ),
             autoescape=select_autoescape(["html"]),
+            bytecode_cache=compiled.KEPT,
         )
         self.env.filters.update(admin.env.filters)
         self.env.globals["still"] = admin.env.globals["still"]
@@ -561,7 +565,14 @@ class Space:
             consoles=len({c.key for c in crossings if not c.done}),
             houses=opening.houses(devices, clients, here_now, True),
         )
-        return {"top": top, "looks": opening.looks(loads), "short": opening.short, "titles": titles, "covers": ()}
+        shown = {"top": top, "looks": opening.looks(loads), "short": opening.short, "titles": titles, "covers": ()}
+        return shown | self.trouble()
+
+    def trouble(self) -> dict[str, str]:
+        """What a person is told, wherever they look for a game, when downloading does not go as usual: the words of the
+        page of the services (service_status.py), so that both say the same, and never why."""
+        found = next((s for s in self.runtime.services.look().services if s.key == "downloads"), None)
+        return {"trouble": found.text if found is not None and found.state in (PART, DOWN) else ""}
 
     def own_device(self, user: User, device_id: str) -> Device | None:
         return next((d for d in self.accounts.devices(user.name) if d.id == device_id), None)
@@ -1137,6 +1148,16 @@ def mount(app: FastAPI, space: Space) -> None:
             age=cap.age if cap is not None else None,
         )
 
+    @router.get("/find")
+    async def find_all(request: Request) -> Response:
+        """What the search box finds beside the pages (find.py)."""
+        who, _, refused = await authed(request)
+        if refused is not None or who is None:
+            return Response(status_code=401, headers=_HEADERS)
+        asked = request.query_params.get("q", "")[:100]
+        groups = await asyncio.to_thread(finding.find, space, who[1], asked, admin.tr(request))
+        return Response(json.dumps(groups), media_type="application/json", headers=_HEADERS)
+
     @router.get("/games")
     async def games_page(request: Request) -> Response:
         """The library, as this account may see it."""
@@ -1162,7 +1183,7 @@ def mount(app: FastAPI, space: Space) -> None:
             found = space.shelves.browse(user, asked, on, page)
             wishes = wish_list.wishes(store, user.name) if store is not None else []
             offers = any(space.can(user).values()) and bool(asked.q) and found.page == 1
-            return {
+            return space.trouble() | {
                 "found": found,
                 "total": len(shelf.titles),
                 "genres": shelf.genres,
@@ -1329,6 +1350,8 @@ def mount(app: FastAPI, space: Space) -> None:
             return refused or redirect("/login")
         board = await asyncio.to_thread(space.runtime.services.look)
         # Whoever is not signed in learns that a maintenance is under way, and nothing else of it (spec § 4.4)
+        if request.query_params.get("fragment"):
+            return space.page(request, "_board.html", who, board=board)
         said = maintenance_page.bar(space.runtime.maintenance)
         if who is None and said is not None and not said.active:
             said = None
@@ -1374,6 +1397,7 @@ def mount(app: FastAPI, space: Space) -> None:
             # led here by one of these pages, and not by a link on another site
             within=request.headers.get("sec-fetch-site") == "same-origin",
             error=error,
+            **await asyncio.to_thread(space.trouble),
         )
 
     @router.get("/game")

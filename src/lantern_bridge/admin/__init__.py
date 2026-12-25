@@ -91,8 +91,10 @@ from lantern_bridge import (
 )
 from lantern_bridge.admin import (
     attention,
+    compiled,
     console,
     feeds,
+    health_page,
     home,
     hooks,
     maintenance_page,
@@ -426,6 +428,7 @@ _FOLLOWED = (
     "/admin/library/kept",
     "/admin/maintenance",
     "/admin/start",
+    "/admin/status",
     "/admin/api/state",
     "/admin/api/badges",
     "/admin/tasks",
@@ -576,7 +579,9 @@ class Admin:
         self.folders = folders.Finder(runtime.state_dir)  # those the setup guide offers
         self.streams: dict[str, int] = {}  # open /admin/live streams, per session
         self.env = Environment(
-            loader=PackageLoader("lantern_bridge.admin", "templates"), autoescape=select_autoescape(["html"])
+            loader=PackageLoader("lantern_bridge.admin", "templates"),
+            autoescape=select_autoescape(["html"]),
+            bytecode_cache=compiled.KEPT,
         )
         words.install(self.env)
         self.env.globals["still"] = {"top": opening.STILL, "looks": opening.looks()}
@@ -839,16 +844,17 @@ class Admin:
         store = self.runtime.messages
         return outgoing.rows(store.outbox.held(session.name), tr) if session is not None and store is not None else []
 
-    def home(self, request: Request, status: str) -> HTMLResponse:
+    def home(self, request: Request, state: str) -> HTMLResponse:
         """The page at the root, for a person who opens the bridge's address in a browser: no figure, no version,
-        nothing the protocol's own routes do not already say. Self-contained, so it needs no file the local-network
-        guard would refuse to a stranger; its one style block is allowed by its hash."""
+        nothing the protocol's own routes do not already say. `state`: how the services are together, in the words of
+        their page. Self-contained, so it needs no file the local-network guard would refuse to a stranger; its one
+        style block is allowed by its hash."""
         lang = self.lang(request)
         html = self.env.get_template("home.html").render(
-            scene=dataclasses.replace(opening.STILL, dark=status == "fail"),
+            scene=dataclasses.replace(opening.STILL, dark=state == "down"),
             lang=HTML_LANG[lang],
             name=self.config.name,
-            status=status,
+            state=state,
             admin=self.reachable(request),
             _=translator(lang),
             account=self.space is not None and self.space.offered(request),
@@ -2068,6 +2074,21 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return refused
         return await apart(partial(overview_page, request, session))
 
+    def waiting_for(role: str | None) -> list[attention.Item]:
+        """What needs somebody, as far as this role may know."""
+        desk, accounts = admin.lantern.desk, admin.lantern.accounts
+        items = attention.collect(
+            admin.runtime,
+            desk.waiting() if desk is not None else [],
+            admin.restart_needed(),
+            paired=len(accounts.devices()) if accounts is not None else None,
+        )
+        return [
+            i
+            for i in items
+            if (not i.private or may(role, "GET", i.href)) and (not i.news or may(role, "POST", "/admin/news"))
+        ]
+
     def overview_page(request: Request, session: Session | None) -> Response:
         role = session.role if session is not None else None
         state, now = admin.state(), datetime.now(UTC)
@@ -2075,18 +2096,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         parts = {"opening": "_opening.html", "todo": "_todo.html", "state": "_state.html"}
         part = parts.get(request.query_params.get("fragment", ""))
         if part != "_state.html":
-            desk, accounts = admin.lantern.desk, admin.lantern.accounts
-            items = attention.collect(
-                admin.runtime,
-                desk.waiting() if desk is not None else [],
-                admin.restart_needed(),
-                paired=len(accounts.devices()) if accounts is not None else None,
-            )
-            shown["todo"] = [
-                i
-                for i in items
-                if (not i.private or may(role, "GET", i.href)) and (not i.news or may(role, "POST", "/admin/news"))
-            ]
+            shown["todo"] = waiting_for(role)
             shown |= opening_of(shown["todo"], named=may(role, "GET", "/admin/devices"))
             if shown["top"].mood == "new":  # the title says it, with the same button
                 shown["todo"] = [i for i in shown["todo"] if i.href != "/admin/start"]
@@ -3443,6 +3453,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             session,
             active="logs",
             level=level,
+            sought=request.query_params.get("q", "")[:100],
             levels=LEVELS,
             lines=admin.ring.since(0, level, limit=200),
         )
@@ -6520,6 +6531,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             tab="fleet",
             where="/admin/statistics",
             on=records is not None,
+            # Nobody to count, and nothing was asked: a period and filters would only choose among nothing
+            bare=not units and not request.url.query and not any(bar.total for bar in figures.bars),
             view=view,
             error=error,
             choices=fleet.choices(view.rule, units, shelf, arrivals),
@@ -7042,17 +7055,25 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     @router.get("/status")
     async def status_page(request: Request) -> Response:
-        """The services as the accounts read them, with the names of the sources and the way to each one's details."""
+        """What is wrong and what to do about it (health_page.py), then the services as the accounts read them, with the
+        names of the sources and the way to each one's details."""
         session, _, refused = await authed(request)
         if refused is not None:
             return refused
-        board = await asyncio.to_thread(admin.runtime.services.look)
+        return await asyncio.to_thread(health_view, request, session)
+
+    def health_view(request: Request, session: Session | None) -> Response:
+        role = session.role if session is not None else None
+        around, board = health_page.Around(admin.runtime, admin.ring, role), admin.runtime.services.look()
         return admin.page(
             request,
-            "status.html",
+            "_health.html" if request.query_params.get("fragment") else "status.html",
             session,
             active="status",
             board=board,
+            troubles=health_page.troubles(admin.runtime, waiting_for(role), around),
+            around=health_page.past(board, around),
+            kinds=words.EVENTS,
         )
 
     # -- maintenance -----------------------------------------------------------
