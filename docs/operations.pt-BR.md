@@ -693,6 +693,17 @@ primeira leitura e pelo primeiro pareamento. Depois:
   *Minhas notificações*. Muitos arquivos que chegam juntos são uma só mensagem,
   e um jogo acima do limite de idade mais rigoroso, da conta ou dos seus
   consoles, nunca é anunciado.
+- **Enviar um jogo para um console.** Na página de um jogo que você tem,
+  *Enviar para um console* deixa escolher um dos próprios consoles, ou todos.
+  O console vem buscar o jogo na próxima vez que o app Lantern dele estiver
+  aberto, e pergunta antes de baixar, a não ser que o dono tenha escolhido
+  outra coisa nele. *Meus envios* diz o que espera, o que está instalado e o
+  que foi recusado ou falhou, e permite cancelar. O app do console precisa
+  saber fazer isso; um console pareado antes precisa ser pareado de novo. Um
+  jogo espera no máximo 30 dias e nunca passa de um limite de idade.
+  *Configurações › Enviar jogos para os próprios consoles* desativa tudo. Os
+  envios ficam em `pickups.sqlite3` e só dizem respeito a quem os fez: você
+  não os vê. Excluir uma conta apaga os dela, e o backup não contém nenhum.
 - **Vir de um site.** Um site que mostra jogos pode apontar para um deles no
   seu servidor, em
   `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. A

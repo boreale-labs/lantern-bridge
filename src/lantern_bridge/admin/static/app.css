@@ -1515,6 +1515,48 @@ button.ghost.bell[aria-pressed="true"]{border-color:var(--aurora);background:col
 .picked .follow{margin-top:.3rem}.picked .follow .deeds{margin-top:.5rem}.picked .follow button{min-width:0;white-space:normal;text-align:start}
 .toolbar.search-follow{max-width:46rem;margin:1.2rem 0}
 @media (max-width:40rem){.picked .follow{width:100%}.picked .follow .deeds{flex-direction:column}.picked .follow button{width:100%;text-align:center}}
+
+/* -- a game sent to a console: where to send it (_send.html), and how far it went (_sends.html) ---------------------- */
+.sender{display:inline-flex;align-items:center;justify-content:center;gap:.55rem;max-width:100%}.sender .i{flex:none;margin:0}.sender span{min-width:0;overflow-wrap:anywhere}
+.sendto{display:grid;gap:.5rem;width:100%;max-width:34rem;margin:.3rem 0}.sendto .alone{overflow-wrap:anywhere}
+.chooser>summary{list-style:none;cursor:pointer;width:fit-content}.chooser>summary::-webkit-details-marker{display:none}
+.chooser[open]>summary{margin-bottom:.9rem;background:none;border-color:var(--aurora);color:var(--snow)}
+.berths{display:grid;gap:.9rem;text-align:start}.berths .toolbar{margin:0}.berths form:not(.toolbar){display:grid;gap:.8rem}
+.berths ul{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}.berths li{border-bottom:1px solid var(--line)}
+.berths label:not(.grow){display:flex;align-items:center;gap:.9rem;min-height:56px;padding:.5rem .4rem;color:var(--snow);cursor:pointer}
+.berths li:not(.off):hover{background:var(--hover)}.berths .off label{color:var(--mist);cursor:default}
+.berths input[type=checkbox]{flex:none;width:1.35rem;height:1.35rem;margin:0}
+.berths .who{flex:1 1 auto;min-width:0;display:grid;line-height:1.35}.berths .who strong{overflow-wrap:anywhere;font-weight:600}.berths .who small,.crossings small{color:var(--mist);font-size:.88rem}
+.berths .lit{margin-inline:.4rem .3rem}.berths li:has(:checked){background:var(--tint)}
+.work .picked .berths :is(.do button){min-width:0;flex:1 1 auto}
+.sends,.crossings{list-style:none;margin:0;padding:0}
+.sends>li{padding:1.5rem 0;border-top:1px solid var(--line)}.sends>li:first-child{border-top:0;padding-top:.6rem}
+.sends .of{display:flex;align-items:center;gap:1rem}.sends .of .cover{width:3.4rem}.sends .of .cover span{font-size:1.05rem}.sends .of form{margin:0 0 0 auto}
+.sends .what{min-width:0;flex:1 1 auto}.sends h2{margin:0;font-size:1.15rem;line-height:1.3;overflow-wrap:anywhere}.sends h2 a:not(:hover){text-decoration:none}.sends h2 a{color:var(--snow)}
+.fates{display:flex;flex-wrap:wrap;gap:.1rem .9rem;margin:.25rem 0 0;color:var(--mist);font-size:.92rem}.fates b{color:var(--snow);font-weight:600;font-variant-numeric:tabular-nums}
+.crossings{margin-top:.4rem;padding-inline-start:4.4rem}.crossings>li{display:grid;grid-template-columns:minmax(0,1fr) 142px minmax(0,1.3fr) minmax(12.5rem,auto);align-items:center;gap:.4rem 1.4rem;padding:.55rem 0}
+.crossings>li+li{border-top:1px solid var(--line)}
+.crossings .who{display:grid;min-width:0;line-height:1.35}.crossings strong{overflow-wrap:anywhere;font-weight:600}
+.crossings .said{margin:0;line-height:1.4;color:var(--snow)}.crossings .said small{display:block}.crossings .said.ok{color:var(--aurora)}.crossings .said.bad{color:var(--danger)}.crossings .said.off{color:var(--mist)}
+.crossings .act{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:flex-end}.crossings .act form{margin:0}
+.sends .rest{margin:.6rem 0 0;padding-inline-start:4.4rem}
+.voyage{display:block;overflow:visible;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.voyage .arch{stroke:var(--edge);stroke-width:1.2;opacity:.7}.voyage .deck{stroke:var(--edge)}.voyage .gone{stroke:var(--aurora);stroke-width:3}
+.voyage .house{fill:var(--roof);stroke:var(--edge);stroke-width:1.2}.voyage .pane{fill:var(--unlit)}
+.voyage .lamp{fill:var(--lamp)}.voyage .halo{fill:rgb(var(--lamp-rgb) / .22)}
+.voyage.ok .pane{fill:var(--lit)}.voyage.ok .house{stroke:var(--aurora)}
+.voyage:is(.off,.bad) .gone{stroke:var(--edge)}.voyage .stop{fill:var(--abyss);stroke:var(--dusk)}.voyage .cross{stroke:var(--dusk)}.voyage.bad :is(.stop,.cross){stroke:var(--danger)}
+@media (prefers-reduced-motion:no-preference){.voyage.go .halo{animation:lb-lamp 2.4s ease-in-out infinite}}
+@keyframes lb-lamp{50%{opacity:.25}}
+@media (max-width:60rem){.crossings,.sends .rest{padding-inline-start:0}}
+@media (max-width:48rem){
+  .crossings>li{display:flex;flex-wrap:wrap;gap:.5rem 1rem;padding:.8rem 0}.crossings .who{flex:1 1 calc(100% - 11rem)}
+  .crossings .said{flex:1 1 8rem}.crossings .act{margin-inline-start:auto}
+  .sends .of{flex-wrap:wrap}.sends .of form{flex:1 1 100%}.sends .of form button{width:100%}
+  .chooser>summary,.berths .do button{width:100%}.sendto{max-width:none}
+}
+@media (forced-colors:active){.voyage *{forced-color-adjust:none}.voyage :is(.arch,.deck,.house,.cross,.stop){stroke:CanvasText}.voyage .gone{stroke:Highlight}.voyage :is(.lamp){fill:Highlight}.voyage .pane{fill:Canvas}.voyage.ok .pane{fill:Highlight}.voyage :is(.house,.stop){fill:Canvas}}
+
 /* Health: what is wrong with what to do about it, then the services with their last thirty days */
 .troubles{max-width:62rem;margin:1.2rem 0 2rem}.troubles li{align-items:start}.troubles li>.i{margin-top:.15rem}.troubles .advice{margin-top:.35rem}
 .moments{margin-top:.2rem}.moments>summary{display:inline-flex;align-items:center;gap:.5rem;min-height:36px;color:var(--mist);font-size:.9rem;cursor:pointer;list-style:none}

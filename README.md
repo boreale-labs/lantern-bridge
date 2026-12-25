@@ -54,7 +54,7 @@ The files of a source are not modified, unless a folder is opened to changes (`w
 - **Accounts and devices**: pairing by code, QR code or invitation; rights and an age limit per account; each token bound to the device's key.
 - **Administration** at `/admin/`: library, sources, activity, logs, settings, four operator roles, two-factor sign-in, passkeys, OpenID Connect or proxy sign-in. By default it answers the local network only.
 - **Homebrew**: what you choose from [Bivouac](https://boreale-labs.github.io/Bivouac/) or another list in the same open format, known risks first; each file is taken once from its author, checked, and served to every console from here. The releases of a GitHub repository too ([how](docs/administration.md#homebrew-sources)).
-- **People's pages** at `/account`: the library with their updates, their devices, activity and messages, the games and series they follow, and a status page that says which services work. RSS feeds, if you turn them on.
+- **People's pages** at `/account`: the library with their updates, their devices, activity and messages, the games and series they follow, the games they send to a console to be downloaded there, and a status page that says which services work. RSS feeds, if you turn them on.
 - **Messages** to and from the people who use the server, with buttons and answers.
 - **Statistics and rankings**, only from the consoles whose user agreed.
 - **E-mail**, off until you set it: invitations, forgotten passwords and what changes on an account, and the notifications or the summary each person chooses, what goes wrong for the operators who ask, and your messages to many when you say so, through Resend or any SMTP server; an address that refuses them gets no more ([how](docs/mail.md)).

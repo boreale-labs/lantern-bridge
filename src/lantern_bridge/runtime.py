@@ -199,6 +199,11 @@ class Stats:
     changes: deque[tuple[float, str, str, str]] = field(default_factory=lambda: deque(maxlen=100))
 
 
+def _pass_on[T](before: dict[str, T], now: dict[str, T], source: str) -> None:
+    if source in before:
+        now[source] = before[source]
+
+
 class Runtime:
     def __init__(
         self,
@@ -980,9 +985,7 @@ class Runtime:
                 tidy()
             except sqlite3.Error as error:
                 log.warning("old messages or telemetry could not be erased: %s", type(error).__name__)
-        if not self._dating:
-            self._dating = True
-            self.history.start_arrivals(self._there)
+        self._start_dates()
         self._scan_shops()
         for source, root in self.roots.items() if scan else ():
             state = self.stats.sources.setdefault(source, SourceState())
@@ -1050,6 +1053,43 @@ class Runtime:
             self.keeper.plan()
         self.pulse.bump()
         return done + taken
+
+    def _start_dates(self) -> None:
+        if not self._dating:
+            self._dating = True
+            self.history.start_arrivals(self._there)
+
+    def fill(self, before: Runtime | None = None) -> None:
+        """Fill the library from the index, before anything is served and any source is read: a slow source would leave
+        the consoles with no game until it answers. `before`: the runtime this one replaces, on a change of settings."""
+        try:
+            if before is not None and before.listed:
+                self._take_over(before)
+            elif any(isinstance(shop, SheetShop) for shop in self.shops.values()):
+                return  # the age ratings are in the sheets of these sources: no game is shown before they are asked
+            began = time.monotonic()
+            self._start_dates()
+            self.projection.refresh()
+            apps, titles = self.projection.served()
+            log.info("the library has %d files of %d games, from the index", apps, titles)
+            log.debug("the library was filled from the index in %.2f s", time.monotonic() - began)
+        except Exception:  # the first pass fills it, as it would have
+            log.exception("the library could not be filled from the index; waiting for the first pass")
+
+    def _take_over(self, before: Runtime) -> None:
+        """What was seen of the sources that stay as they were, and what was not told yet."""
+        old = {source.id: source for source in before.config.sources}
+        same = {source.id for source in self.config.sources if old.get(source.id) == source}
+        self.projection.take_over(before.projection, same)
+        for source in same:
+            if (state := before.stats.sources.get(source)) is not None:
+                self.stats.sources[source] = replace(state)
+            _pass_on(before.stats.ignored, self.stats.ignored, source)
+            _pass_on(before.stats.left_out, self.stats.left_out, source)
+            _pass_on(before.stats.nups, self.stats.nups, source)
+            _pass_on(before._unnamed_files, self._unnamed_files, source)
+        self.came = before.came
+        self.listed = True
 
     def _there(self) -> Iterator[tuple[str, int]]:
         """The versions the index knows, hashed or waiting."""

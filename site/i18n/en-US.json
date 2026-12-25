@@ -120,6 +120,8 @@
   "more_brew_x": "You choose it from Bivouac, known risks first. Each file is fetched once, checked, then served from here.",
   "more_requests_t": "Game requests",
   "more_requests_x": "Your players ask for a game. You answer, and they see it.",
+  "more_send_t": "A game sent to a console",
+  "more_send_x": "From their phone, your players choose a game and one of their consoles, or all of them. The console comes for it the next time its Lantern app is open, if that app knows how, and asks first.",
   "more_stats_t": "Statistics, if they agree",
   "more_stats_x": "Systems, installed games, play time: only the consoles whose player said yes are counted.",
   "more_alerts_t": "Alerts where you are",

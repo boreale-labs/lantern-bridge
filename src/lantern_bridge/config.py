@@ -420,6 +420,18 @@ class GameRequestsPlan:
         return {**self.extra, "enabled": self.enabled}
 
 
+@dataclass
+class PickupsPlan:
+    """The games people send to their own consoles (see pickups.py)."""
+
+    enabled: bool = True  # false: nothing can be sent nor taken, and no page speaks of it; what waits is kept
+    # Everything this version does not know, kept to be written back.
+    extra: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def table(self) -> dict[str, Any]:
+        return {**self.extra, "enabled": self.enabled}
+
+
 #: The site whose games' pages may say that this server has a game (Atlas): the one the list starts with.
 ATLAS_SITE = "https://atlas.boreale.dev"
 SITES_MOST = 20
@@ -685,6 +697,17 @@ def parse_requests(raw: object) -> GameRequestsPlan:
     if not isinstance(enabled, bool):
         raise ConfigError("`requests.enabled` must be true or false")
     return GameRequestsPlan(enabled, extra={k: v for k, v in raw.items() if k != "enabled"})
+
+
+def parse_pickups(raw: object) -> PickupsPlan:
+    if raw is None:
+        return PickupsPlan()
+    if not isinstance(raw, dict):
+        raise ConfigError("`pickups` must be a table")
+    enabled = raw.get("enabled", True)
+    if not isinstance(enabled, bool):
+        raise ConfigError("`pickups.enabled` must be true or false")
+    return PickupsPlan(enabled, extra={k: v for k, v in raw.items() if k != "enabled"})
 
 
 def parse_sites(raw: object) -> SitesPlan:
@@ -1069,6 +1092,8 @@ class Config:
     app_backups: AppBackups = field(default_factory=AppBackups)
     # What people may ask for.
     requests: GameRequestsPlan = field(default_factory=GameRequestsPlan)
+    # What people may send to their own consoles.
+    pickups: PickupsPlan = field(default_factory=PickupsPlan)
     # The web sites a person may send their list of games to.
     sites: SitesPlan = field(default_factory=SitesPlan)
     telemetry: TelemetryPlan = field(default_factory=TelemetryPlan)
@@ -1176,6 +1201,7 @@ class Config:
         data["messages"] = self.messages.table()
         data["app_backups"] = self.app_backups.table()
         data["requests"] = self.requests.table()
+        data["pickups"] = self.pickups.table()
         if self.sites != SitesPlan():
             data["sites"] = self.sites.table()
         data["telemetry"] = self.telemetry.table()
@@ -1565,6 +1591,7 @@ def _parse(data: dict[str, Any]) -> Config:
         "messages",
         "app_backups",
         "requests",
+        "pickups",
         "sites",
         "telemetry",
         "mail",
@@ -1649,6 +1676,7 @@ def _parse(data: dict[str, Any]) -> Config:
     messages = parse_messages(data.get("messages"))
     app_backups = parse_app_backups(data.get("app_backups"))
     requests = parse_requests(data.get("requests"))
+    pickups = parse_pickups(data.get("pickups"))
     sites = parse_sites(data.get("sites"))
     telemetry = parse_telemetry(data.get("telemetry"))
     mail = parse_mail(data.get("mail"))
@@ -1786,6 +1814,7 @@ def _parse(data: dict[str, Any]) -> Config:
         messages=messages,
         app_backups=app_backups,
         requests=requests,
+        pickups=pickups,
         sites=sites,
         telemetry=telemetry,
         mail=mail,

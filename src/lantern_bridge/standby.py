@@ -80,7 +80,7 @@ WRONG_KEY, OTHER_BRIDGE, GONE = "wrong_key", "other_bridge", "gone"
 FULL, DAMAGED = "full", "damaged"
 
 #: Databases whose change makes a new copy worth it; the others change all the time, and are worth less.
-_TELLING = (complete.MESSAGES, "requests.sqlite3", complete.SYNC)
+_TELLING = (complete.MESSAGES, "requests.sqlite3", complete.SYNC, complete.PICKUPS)
 
 
 @dataclass(eq=False, slots=True)

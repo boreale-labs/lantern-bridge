@@ -168,6 +168,10 @@ class RequestsSettings(Topic):
     enabled: bool | None = Field(None, description="Whether people may ask for games.")
 
 
+class PickupsSettings(Topic):
+    enabled: bool | None = Field(None, description="Whether people may send games to their own consoles.")
+
+
 class AppBackupsSettings(Topic):
     enabled: bool | None = Field(None, description="Whether the consoles' apps may keep new backups here.")
     size_mib: int | None = _within("app_backup_size_mib", description="The largest one.")
@@ -224,6 +228,7 @@ class Settings(Document):
     feeds: FeedsSettings
     messages: MessagesSettings
     requests: RequestsSettings
+    pickups: PickupsSettings
     app_backups: AppBackupsSettings
     telemetry: TelemetrySettings
     rankings: RankingsSettings
@@ -244,6 +249,7 @@ class SettingsChange(Asked):
     feeds: FeedsSettings | None = None
     messages: MessagesSettings | None = None
     requests: RequestsSettings | None = None
+    pickups: PickupsSettings | None = None
     app_backups: AppBackupsSettings | None = None
     telemetry: TelemetrySettings | None = None
     rankings: RankingsSettings | None = None
@@ -316,6 +322,7 @@ KEYS = {
     "messages.views": "messages.views",
     "messages.days": "messages.days",
     "requests.enabled": "requests.enabled",
+    "pickups.enabled": "pickups.enabled",
     "app_backups.enabled": "app_backups.enabled",
     "app_backups.size_mib": "app_backups.size_mib",
     "app_backups.kept": "app_backups.kept",

@@ -8,7 +8,8 @@ or edited by hand: the file is watched) the shell builds a new server from it an
 
 1. the new server is built (it opens its stores; nothing runs yet);
 2. the old runtime is halted: its passes, its broker and its notifications stop, its stores stay open;
-3. the new runtime starts and takes the next requests;
+3. the new library is filled from the index and from what the old one knew, then the new runtime starts and takes the
+   next requests: a console never sees an empty library, however slow the sources are;
 4. the old server finishes the requests it is answering (a download included, up to ``DRAIN`` seconds), then closes.
 
 The administrator's sessions and the recent log are shared, so nobody is signed out. A settings file that does not
@@ -127,6 +128,7 @@ class Reloadable:
         await asyncio.wait({first}, timeout=FIRST)
         self._live = state.standby.closed is None
         if self._live:
+            await asyncio.get_running_loop().run_in_executor(None, state.runtime.fill)
             state.runtime.start()
             state.standins.start()
         state.standby.start(self._live)
@@ -187,6 +189,7 @@ class Reloadable:
             await loop.run_in_executor(None, old.state.runtime.halt)
             try:
                 if self._live:
+                    await loop.run_in_executor(None, new.state.runtime.fill, old.state.runtime)
                     await loop.run_in_executor(None, new.state.runtime.start)
             except Exception as error:
                 # The old runtime is halted and cannot start again: build it afresh from what it ran with, and
@@ -196,6 +199,7 @@ class Reloadable:
                 await loop.run_in_executor(None, self._close, new)
                 new = await loop.run_in_executor(None, self._build, old.state.runtime.config, self)
                 if self._live:
+                    await loop.run_in_executor(None, new.state.runtime.fill, old.state.runtime)
                     await loop.run_in_executor(None, new.state.runtime.start)
             else:
                 self.error = None

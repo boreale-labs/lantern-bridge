@@ -707,6 +707,17 @@ son premier appairage. Ensuite :
   *Mes notifications*. Beaucoup de fichiers arrivés ensemble font un seul
   message, et un jeu au-dessus de la limite d'âge la plus stricte, celle du
   compte ou de ses consoles, n'est jamais annoncé.
+- **Envoyer un jeu à une console.** Sur la page d'un jeu que vous avez,
+  *Envoyer à une console* laisse choisir une de ses propres consoles, ou
+  toutes. La console vient chercher le jeu à la prochaine ouverture de son app
+  Lantern, et demande avant de le télécharger, sauf si son propriétaire en a
+  décidé autrement là-bas. *Mes envois* dit ce qui attend, ce qui est installé
+  et ce qui a été refusé ou a échoué, et permet d'annuler. L'app de la console
+  doit savoir le faire ; une console appairée avant doit l'être de nouveau. Un
+  jeu attend 30 jours au plus et ne passe jamais une limite d'âge. *Réglages ›
+  Envoyer des jeux à ses consoles* désactive le tout. Les envois sont dans
+  `pickups.sqlite3` et ne regardent que leur auteur : vous ne les voyez pas.
+  Supprimer un compte efface les siens, et la sauvegarde n'en contient aucun.
 - **Arriver depuis un site.** Un site qui présente des jeux peut mener à l'un
   d'eux sur votre serveur, à l'adresse
   `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. La
