@@ -169,6 +169,8 @@ url = "https://games.example.org/"
 
 **When it moves.** A bridge whose settings give its address (*Settings › E-mail*, or `public_url` of OpenID Connect) says it to those that read it. The page then offers *Use this address*; the token is sent there only once you accept and the same server answered. An address changed in the file by hand needs a new connection, since a token only goes to the address that gave it.
 
+**As its mirror.** *Serve its files as a mirror*, on its card, or `mirror = "https://…"` in the file: this bridge then gives its consoles what they ask for the most, once somebody accepted it there. See [Mirrors](mirrors.md).
+
 ## Checked as it is downloaded
 
 An app can check a game part by part while it downloads it, know at once which part is wrong, and take the parts of the same file from two servers. For that it needs the SHA-256 of each part, which the bridge gives: the `chunks` of an app or of a homebrew, and `GET /api/lantern/v1/chunks/sha256/{hash of the file}` (Lantern spec, § 22; `lantern-fixed-1`, parts of 4 MiB), for whoever may take the file. A file of 4 MiB or less has none: its own SHA-256 says as much.

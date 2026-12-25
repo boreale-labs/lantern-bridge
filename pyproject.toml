@@ -117,6 +117,7 @@ ignore = [
 "tools/**" = ["E501", "S314", "PLW0603"]
 "tools/demo_serve.py" = ["S101", "S105"]  # a made-up library and a throwaway password, for the website's screenshots
 "tools/fleet_bench.py" = ["S105", "S310", "S311", "S603", "S607"]  # it runs the bridge and its own client, on this machine
+"tools/mirror_trial.py" = ["S603", "S607"]  # likewise
 # The French texts of the pages are long sentences
 "src/lantern_bridge/admin/i18n.py" = ["E501"]
 

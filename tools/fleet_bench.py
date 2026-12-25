@@ -95,6 +95,7 @@ PAGES = (
     "/messages/consoles",
     "/library",
     "/library/kept",
+    "/mirrors",
 )
 
 

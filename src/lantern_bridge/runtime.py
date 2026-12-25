@@ -54,6 +54,8 @@ from lantern_bridge.index_check import EVERY, open_sound, problems
 from lantern_bridge.library import Projection
 from lantern_bridge.mail import Mail
 from lantern_bridge.messages import BridgeMessages
+from lantern_bridge.mirroring import Mirroring, Role
+from lantern_bridge.mirrors import Mirrors
 from lantern_bridge.mqtt import Publisher
 from lantern_bridge.neighbours import Links
 from lantern_bridge.network import Network
@@ -89,6 +91,7 @@ from lantern_bridge.sources.tinfoil import (
     Withdrawn,
 )
 from lantern_bridge.split import classify, is_head, parts_of, stat_of
+from lantern_bridge.tls import server_spki
 from lantern_bridge.traffic import Traffic
 from lantern_bridge.twins import Lookout
 from lantern_bridge.updates import Updates
@@ -289,6 +292,8 @@ class Runtime:
         self.projection.slow = {s.id for s in config.sources if isinstance(s, FolderSource) and s.slow}
         self.projection.replaced = lambda source, path: self.rehash([(source, path)])
         self.cache: GameCache | None = None  # the shops' games kept here; set by the application, likewise
+        self.mirrors: Mirrors | None = None  # the machines the consoles are sent to; set by the application, likewise
+        self.mirroring: Mirroring | None = None  # the bridges this one is a mirror of; likewise
         self.hashing = False  # files of the folders are being hashed now
         self.chunk_reader = ChunkReader(self)  # reads again the files hashed before their pieces were
         self._chunk_thread: threading.Thread | None = None
@@ -1014,7 +1019,8 @@ class Runtime:
         if self.cache is not None:
             known = {row.sha256 for row in self.index.hashed() if row.sha256}
             known |= {p.sha256 for entry in self.projection.library.homebrew(()) for p in packages_of(entry)}
-            self.cache.listed(self.projection.relayed(), known)
+            copies = self.mirroring.copies() if self.mirroring is not None else set[str]()
+            self.cache.listed(self.projection.relayed() | copies, known | copies)
             self.keeper.plan()
         self.pulse.bump()
         return done + taken
@@ -1148,6 +1154,10 @@ class Runtime:
             self.notices.start()
         if self.cache is not None:
             self.cache.start()
+        if self.mirrors is not None:
+            self.mirrors.start()
+        if self.mirroring is not None:
+            self.mirroring.configure(self.roles(), run=True)
         if self.network is not None:
             self.network.start()
         if self.maintenance is not None:
@@ -1210,6 +1220,16 @@ class Runtime:
                 )
                 watcher.start()
                 self._watchers.append(watcher)
+
+    def roles(self) -> list[Role]:
+        """The servers this bridge serves as a mirror of, as the settings say."""
+        found = []
+        for source in self.config.sources:
+            shop = self.shops.get(source.id)
+            if isinstance(source, LanternSource) and source.mirror is not None and isinstance(shop, LanternShop):
+                spki = server_spki(self.config) if source.mirror.startswith("https:") else None
+                found.append(Role(source.id, shop, source.mirror, spki))
+        return found
 
     def stop(self) -> None:
         self.halt()

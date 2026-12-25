@@ -130,7 +130,7 @@
   "more_self_x": "Op schema, met de accounts en de koppelingen, verzegeld met een sleutel die alleen u hebt.",
   "q_title": "Goed om te weten",
   "q_server_q": "Moet ik van server wisselen?",
-  "q_server_a": "Nee. Ownfoil, AeroFoil of RomM (5.3 of nieuwer) gaat door zoals voorheen: de bridge draait ernaast en leest mee. Hij leest ook elke winkel met een Tinfoil-index, en gewone mappen zonder andere server. Hij leest ook een andere Lantern Bridge, bijvoorbeeld die van een familielid.",
+  "q_server_a": "Nee. Ownfoil, AeroFoil of RomM (5.3 of nieuwer) gaat door zoals voorheen: de bridge draait ernaast en leest mee. Hij leest ook elke winkel met een Tinfoil-index, en gewone mappen zonder andere server. Hij leest ook een andere Lantern Bridge, bijvoorbeeld die van een familielid. Elk kan kopieën bewaren van de meest gevraagde games van de ander, en ze in zijn plaats versturen.",
   "q_open_q": "Moet ik hem openzetten naar internet?",
   "q_open_a": "Nee. Hij werkt op je lokale netwerk, waar je consoles hem kunnen vinden zonder een adres te typen, en standaard bereikt alleen dat netwerk de beheerpagina's. Hem naar buiten openzetten is jouw keuze: de beheergids legt uit hoe.",
   "q_apps_q": "Welke apps kunnen hem lezen?",

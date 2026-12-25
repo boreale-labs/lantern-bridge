@@ -142,5 +142,7 @@
  "Your list is sent. You can close this page.": "Su lista se envió. Puede cerrar esta página.",
  "The page that asked is no longer open. Go back to the site and start again: nothing was sent.": "La página que la pidió ya no está abierta. Vuelva al sitio y empiece de nuevo: no se envió nada.",
  "This did not work, and nothing was sent. Load this page again, then try once more.": "No funcionó, y no se envió nada. Vuelva a cargar esta página e inténtelo otra vez.",
- "This server does not share its lists of games with that site. The person who runs it chooses the sites in the settings. Nothing was sent.": "Este servidor no comparte sus listas de juegos con ese sitio. La persona que lo administra elige los sitios en los ajustes. No se envió nada."
+ "This server does not share its lists of games with that site. The person who runs it chooses the sites in the settings. Nothing was sent.": "Este servidor no comparte sus listas de juegos con ese sitio. La persona que lo administra elige los sitios en los ajustes. No se envió nada.",
+ "Add a mirror": "Agregar un espejo",
+ "Over there, add this bridge to the sources, then, on its card, ask to serve its files as a mirror. It appears here, and you accept it.": "Allí, agregue este puente a las fuentes y luego, en su ficha, pida servir sus archivos como espejo. Aparece aquí y usted lo acepta."
 }

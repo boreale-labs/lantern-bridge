@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Mirrors") }}{% endblock %}
+{% block body %}
+<p class="lede">{{ _("Other machines that keep copies of what your consoles ask for the most, and give them in the place of this bridge. Each console takes from the nearest one that is not busy. This bridge goes on giving everything.") }}</p>
+{% if locked %}<p class="error" role="alert">{{ _("The list of the mirrors cannot be read: it is left as it is, and no mirror is used. The logs say why.") }}</p>{% endif %}
+<div id="live" data-live="/admin/mirrors?fragment=1">{% include "_mirrors.html" %}</div>
+<details class="card"{% if not found and not asking and not served %} open{% endif %}><summary>{{ _("Add a mirror") }}</summary>
+  <p>{{ _("A mirror needs a disk, a line of its own and an address your consoles reach. It holds whole games: take a machine you trust.") }}</p>
+  <h3>{{ _("With another bridge") }}</h3>
+  <p>{{ _("Over there, add this bridge to the sources, then, on its card, ask to serve its files as a mirror. It appears here, and you accept it.") }}</p>
+  <h3>{{ _("With a machine that does only that") }}</h3>
+  <p>{{ _("Start this there, with the address your consoles reach it at:") }}</p>
+  <pre><code>lantern-bridge mirror --bridge {{ itself }} --url https://mirror.example.org</code></pre>
+  <p>{{ _("Its logs show a code to approve in the pairings. It then appears here, and you accept it.") }} <a href="https://github.com/boreale-labs/lantern-bridge/blob/main/docs/mirrors.md">{{ _("Guide of the mirrors (in English)") }}</a></p>
+  <p class="dim">{{ _("A console on the network of this bridge is sent to a mirror only if that mirror is on the same network.") }}</p>
+</details>
+{% endblock %}
