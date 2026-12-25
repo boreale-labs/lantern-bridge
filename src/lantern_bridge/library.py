@@ -188,6 +188,22 @@ class Projection:
         remote = Remote(sha256, row.size, source, read, lambda: self.replaced(source, path))
         return FileRef("", row.size, sha256, read=remote)
 
+    def read(self, row: Row, first: int, length: int) -> Iterator[bytes]:
+        """Bytes of a file of a folder, in one go; its file is closed at the end. Raises `OSError`."""
+        ref = self._plain(row, row.sha256 or "")
+        if ref is None:
+            raise FileNotFoundError(row.path)
+        if ref.read is not None:
+            yield from ref.read(first, length)
+            return
+        with Path(ref.path).open("rb") as handle:
+            handle.seek(first)
+            while length:
+                if not (data := handle.read(min(_READ, length))):
+                    raise OSError(f"{row.path} is shorter than it was")
+                length -= len(data)
+                yield data
+
     def _plain(self, row: Row, sha256: str) -> FileRef | None:
         if (root := self.roots.get(row.source)) is not None:
             file = root / row.path
@@ -218,9 +234,8 @@ class Projection:
             def changed() -> None:
                 self.replaced(source, path)
 
-            return FileRef(
-                "", row.size, sha256, read=Remote(sha256, row.size, source, read, changed, shop.most or READS)
-            )
+            remote = Remote(sha256, row.size, source, read, changed, shop.most or READS, lambda: shop.told(path))
+            return FileRef("", row.size, sha256, read=remote)
         return None
 
     def refresh(self) -> tuple[int, int]:

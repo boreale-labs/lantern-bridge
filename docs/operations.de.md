@@ -190,6 +190,13 @@ müssen.
 - Nach jeder Wiederherstellung oder jedem Neuaufbau zeigt `lantern-bridge status`
   den Fortschritt des Hashens, und `lantern-bridge rehash` berechnet die Hashes
   neu, für alle Titel oder für einen (`rehash --title <id>`).
+- **Dateien, die noch einmal gelesen werden.** Mit dem Hash jeder neuen Datei
+  berechnet die Bridge auch die Hashes ihrer 4-MiB-Teile, damit eine App einen
+  Download schon während der Übertragung prüfen kann. Dateien, deren Hash älter
+  ist, liest sie von selbst einmal neu: langsam, während eines Downloads noch
+  langsamer, und nie aus einem Shop oder einem langsamen Ordner. Nach einem
+  Neustart geht es mit der nächsten Datei weiter. *Diagnose* zeigt, wie viel
+  noch fehlt.
 
 ## 4. Quellen, die nicht mehr antworten
 
@@ -874,6 +881,15 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   E-Mail* an: Wer Nachrichten sofort gewählt hat, bekommt dann den Text selbst.
   Die Seite sagt vorher, wie viele das sind und wie viele Tage es dauert;
   *Gesendete Nachrichten* zeigt, wie weit der Versand ist, und beendet ihn.
+- **Wenn etwas nicht stimmt.** Operatoren werden einmal benachrichtigt, wenn ein
+  Problem beginnt, und einmal, wenn es vorbei ist: sofort bei einer fast vollen
+  Festplatte, einer fehlgeschlagenen Sicherung oder einem beschädigten Index, nach
+  zehn Minuten bei einer Quelle, die nicht antwortet. Ein kurzer Aussetzer meldet
+  nichts. Für E-Mails gibt jeder Operator unter *Mein Konto* eine Adresse an und
+  tippt den zugesandten Code ein: Dringendes kommt dann sofort, der Rest in einer
+  täglichen Übersicht; beides lässt sich unter *Meine Benachrichtigungen* ändern.
+  Funktioniert die E-Mail selbst nicht, geht die Meldung stattdessen an die
+  Geräte.
 - **Was die Bridge verlässt.** Die Benachrichtigung geht verschlüsselt über den
   Push-Dienst des Browsers (Google, Mozilla, Apple oder Microsoft): Die Bridge
   muss ihn über das Internet erreichen. Die Geräte stehen in `push.sqlite3`, die

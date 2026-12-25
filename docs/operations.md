@@ -173,6 +173,12 @@ hash again. The bridge checks it on start and then once a day with SQLite's
 - After any restore or rebuild, `lantern-bridge status` shows the hashing
   progress and `lantern-bridge rehash` computes the hashes again, for every
   title or for one (`rehash --title <id>`).
+- **The files read once more.** With each new file's hash, the bridge also works
+  out the hashes of its 4 MiB parts, so that an app can check a download as it
+  comes. The files hashed before it did are read again once, by itself: slowly,
+  slower still while something is being downloaded, and never at a shop or in a
+  slow folder. A restart goes on with the next file. *Diagnostic* says how much
+  is left.
 
 ## 4. Sources that stop answering
 
@@ -783,6 +789,13 @@ and its first pairing. Then:
   those who chose messages at once then get the text itself. The page says
   beforehand how many they are and how many days it takes, and *Messages sent*
   says how far it is and stops it.
+- **When something is wrong.** An operator is told once when a problem begins and
+  once when it is over: at once for a disk that is nearly full, a failed backup or
+  a damaged index, after ten minutes for a source that does not answer. One that
+  only blinks tells nobody. To get this by e-mail, each operator gives an address
+  under *My account* and types the code sent there: what is urgent then comes at
+  once, the rest in a daily summary, and *My notifications* changes both. When it
+  is e-mail that does not work, their devices are told instead.
 - **What leaves the bridge.** The notification goes, encrypted, through the push
   service of the browser (Google, Mozilla, Apple or Microsoft): the bridge must
   reach it over the Internet. The devices are in `push.sqlite3`, the choices in

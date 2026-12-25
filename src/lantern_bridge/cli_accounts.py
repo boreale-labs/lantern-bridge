@@ -207,7 +207,9 @@ def _delete(args: argparse.Namespace, state: Path) -> None:
     from lantern_bridge.config import AerofoilSource, load, save
     from lantern_bridge.feeds.store import FILE as FEEDS_FILE
     from lantern_bridge.feeds.store import FeedStore
+    from lantern_bridge.mail import Mail
     from lantern_bridge.messages import open_messages
+    from lantern_bridge.network import Network
     from lantern_bridge.notices import FILE as NOTICES
     from lantern_bridge.notices import NoticeStore
     from lantern_bridge.push import FILE as DEVICES
@@ -216,13 +218,17 @@ def _delete(args: argparse.Namespace, state: Path) -> None:
     from lantern_bridge.sealing import Sealer
     from lantern_bridge.telemetry import open_telemetry
     from lantern_bridge.upstream import BridgeLibrary
+    from lantern_bridge.webhooks import Webhooks
+    from lantern_bridge.wish_list import open_sync
 
     config = load(args.config)
     library = BridgeLibrary(base="/api/lantern")
     runtime = Runtime(config, state, library)
     notices, push = NoticeStore(state / NOTICES), DeviceStore(state / DEVICES, Sealer(state))
+    mail, network, webhooks = Mail(state), Network(state), Webhooks(state)
+    webhooks.attach(runtime)
     try:
-        with BridgeAccounts(
+        accounts = BridgeAccounts(
             state / "accounts.sqlite3",
             PeopleStore(state / "people.json"),
             runtime.diary,
@@ -234,7 +240,11 @@ def _delete(args: argparse.Namespace, state: Path) -> None:
             requests=runtime.requests,
             notices=notices,
             push=push,
-        ) as accounts:
+            sync=open_sync(state),
+        )
+        with accounts:
+            accounts.mail, accounts.network, accounts.webhooks = mail, network, webhooks
+            mail.configure(config.mail, config.name, accounts)
             lantern = LanternApp(
                 library,
                 uid=config.uid,
@@ -245,7 +255,11 @@ def _delete(args: argparse.Namespace, state: Path) -> None:
                 encrypted_saves=False,
             )
             lantern.delete_account(args.name)
+            runtime.traffic.forget(args.name)
     finally:
+        mail.close()
+        network.close()
+        webhooks.close()  # writes down that it is deleted: the bridge sends it
         runtime.close()
         notices.close()
         push.close()

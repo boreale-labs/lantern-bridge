@@ -254,6 +254,10 @@ class Shop:
         """The SHA-256 the shop gives for a file, for a kind whose word is taken; None: the file is read to know it."""
         return None
 
+    def told(self, path: str) -> bytes | None:
+        """The SHA-256 of each piece of a file (`game_cache.PIECE`), end to end, for a kind that says them."""
+        return None
+
     def close(self) -> None:
         if self._owns:
             self._client.close()

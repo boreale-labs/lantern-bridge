@@ -37,12 +37,17 @@ PRUNE_EVERY = 1000  # lines written between two looks at the size of the journal
 _MOST = (("key LIKE 'device:%'", MAX_DEVICES), ("key NOT LIKE 'device:%'", MAX_ADDRESSES))
 
 
+def machine_of(account: str, device: str = "") -> str:
+    """How a console is written down: its name and its account. No name of an account has a space."""
+    return f"{device} · {account}"
+
+
 @dataclass(frozen=True, slots=True)
 class Delta:
     """What one machine did since the last flush."""
 
     key: str  # "device:<id>" for a paired device, "addr:<address>" otherwise
-    label: str  # the device's name and account, or empty
+    label: str  # the device's name and account (`machine_of`), or empty
     address: str
     agent: str
     first: float
@@ -409,10 +414,19 @@ class History:
         found = self._db.execute("SELECT 1 FROM sqlite_master WHERE name = 'arrivals'") if self._db else None
         return found is not None and found.fetchone() is not None
 
-    def forget(self, key: str) -> None:
-        if self._db is not None:
+    def forget(self, account: str) -> None:
+        """An account is deleted: its consoles go, those not paired any more too, with their addresses. What was sent
+        each day still counts, and the journal keeps its lines."""
+        if self._db is None:
+            return
+        tail = machine_of(account)
+        try:
             with self._lock, self._db:
-                self._db.execute("DELETE FROM machines WHERE key = ?", (key,))
+                self._db.execute(
+                    "DELETE FROM machines WHERE key LIKE 'device:%' AND substr(label, -length(?)) = ?", (tail, tail)
+                )
+        except sqlite3.Error as error:
+            log.error("the consoles of a deleted account are still kept: %s", type(error).__name__)
 
     def close(self) -> None:
         if self._db is not None:

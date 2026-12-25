@@ -163,11 +163,21 @@ url = "https://games.example.org/"
 
 **What the account may do over there is what counts.** An age limit, a hidden game or an account that is suspended have their effect here by the next read. When the access is taken back, its games leave the library at once, those kept on the bridge included. When the server does not answer, its games stay listed and those kept here are still sent. A server that asks for time (`429`, `503` with `Retry-After`) is left alone that long, and consoles are told the same.
 
-**What is read.** The list with its hashes, so a library is shown without reading a single file; what a console takes is compared with the hash before it is kept, and a file that differs is not served any more until it was read whole and found right. *Hash again* reads every file of the source. Changes are followed: the server says when something is new. Its sheets and images fill what no other source of yours says. Four pieces at most are read at a time from one server. Saves, cheats, requests, messages and rankings are not read, and nothing is sent about your people or your consoles: the other server sees one device, your bridge.
+**What is read.** The list with its hashes, so a library is shown without reading a single file; what a console takes is compared with the hash before it is kept, and a file that differs is not served any more until it was read whole and found right. When the server gives the hash of each part (see below), a damaged part is found as it arrives and read again; the whole file is still compared with its own hash. *Hash again* reads every file of the source. Changes are followed: the server says when something is new. Its sheets and images fill what no other source of yours says. Four pieces at most are read at a time from one server. Saves, cheats, requests, messages and rankings are not read, and nothing is sent about your people or your consoles: the other server sees one device, your bridge.
 
 **A game goes through one bridge, never two.** A bridge says which of its games come from another Lantern server, and these are not taken from it; it also refuses them to a bridge that asks. Two bridges can therefore read each other, and three in a ring, with no file going round. To have the games of a third server, connect the bridge to it. A bridge does not read itself, and one open to everybody (`public = true`) reads no Lantern server: it would give the games of somebody else to anybody.
 
 **When it moves.** A bridge whose settings give its address (*Settings › E-mail*, or `public_url` of OpenID Connect) says it to those that read it. The page then offers *Use this address*; the token is sent there only once you accept and the same server answered. An address changed in the file by hand needs a new connection, since a token only goes to the address that gave it.
+
+## Checked as it is downloaded
+
+An app can check a game part by part while it downloads it, know at once which part is wrong, and take the parts of the same file from two servers. For that it needs the SHA-256 of each part, which the bridge gives: the `chunks` of an app or of a homebrew, and `GET /api/lantern/v1/chunks/sha256/{hash of the file}` (Lantern spec, § 22; `lantern-fixed-1`, parts of 4 MiB), for whoever may take the file. A file of 4 MiB or less has none: its own SHA-256 says as much.
+
+- **A new file** gets them from the very read that gives its hash. It is listed with them.
+- **The files hashed by an older bridge** are read once more, by the bridge itself, one at a time and the smallest first. After each part the disk rests as long as the read took, nine times as long while a file is being sent, and new files are hashed first. A restart goes on with the next file; only the one being read is begun again.
+- **A shop or a [slow folder](#a-slow-folder) is never read for this.** Its files hashed by an older bridge get theirs once the bridge [keeps them whole](#the-games-of-the-shops-kept-on-the-bridge).
+- **Announced together.** What was learned is added to the library in one change when nothing is left to read, or once a day while there is, so that the consoles do not read their list again after each file. The address of a file does not change, and a download under way goes on.
+- **Where.** In `cache.sqlite3`, whether games are kept or not: about 8 MB for a terabyte of games. It is not in the backup: after a restore, the files are read once more. *Diagnostic* and `/metrics` (`chunk_indexes`, `chunk_indexes_left_bytes`) say how far it is.
 
 ## The games of the shops, kept on the bridge
 

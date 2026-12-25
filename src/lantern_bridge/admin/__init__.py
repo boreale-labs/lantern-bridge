@@ -159,6 +159,7 @@ from lantern_bridge.mail import ways as mail_ways
 from lantern_bridge.mail.mailings import Mailing
 from lantern_bridge.message_templates import PLACE
 from lantern_bridge.messages import BridgeMessages, Conversation, Desk, refusal
+from lantern_bridge.notice_mail import person_of_operator
 from lantern_bridge.outbox import Item, OutboxError
 from lantern_bridge.passkey_pages import card as passkey_card
 from lantern_bridge.passkey_pages import mount as mount_passkeys
@@ -261,7 +262,10 @@ _NOT_THE_SAME = "The consoles are not the same any more: look at the list again,
 #: What a settings page says after it saved (a fixed word in the address, never a text).
 #: Where a sign-in leads when its address says so (`?to=`).
 _AHEAD = {"start": "/start", "password": "/me"}
+_NOT_KEPT = "This could not be saved: the disk of the server does not take it."
 _DONE = {
+    "code_sent": "A code is on its way to this address. Type it below.",
+    "email_removed": "Your address is erased.",
     "second_off": "Two-factor sign-in is off.",
     "second_reset": "Two-factor sign-in is reset: they sign in with their password alone, and are told so.",
     "passkeys_reset": "Done: they sign in with their password alone, and are told so.",
@@ -534,6 +538,7 @@ class Admin:
                 log.warning("single sign-on: the variable the settings name for the client's key is not set")
             self.oidc = signin.OidcSignIn(oidc, client_key)
         self.attempts = Limiter(5, 300.0)  # wrong passwords, per address
+        self.typed = Limiter(5, 600.0)  # codes that confirm the address of an operator, per operator
         self.mails = Limiter(10, 3600.0)  # messages an operator sends to one person, and test ones
         self.codes = Limiter(10, 600.0)  # pairing codes that name no device, per address (spec § 5.2)
         self.starts = Limiter(
@@ -1058,6 +1063,7 @@ class Admin:
 
         state = self.state()
         config, runtime = self.config, self.runtime
+        chunks = runtime.chunk_reader.standing()
         out = [
             f"lantern-bridge {build.label()} · Lantern draft {SPEC_DRAFT} · SDK {getattr(lantern, '__version__', '?')}",
             f"Python {platform.python_version()} on {platform.system()} {platform.machine()}"
@@ -1069,6 +1075,8 @@ class Admin:
             + (" · developer mode" if config.developer else ""),
             f"Library: {state['titles']} titles, {state['apps']} apps"
             f" · {state['hashed']} of {state['total']} files hashed",
+            f"Chunk indexes: {chunks.known} files · {chunks.left} to read again ({words.size(chunks.left_bytes)})"
+            f" · {chunks.far} in far sources, left alone until they are kept here",
             f"Processor: {os.cpu_count() or '?'} cores · SHA-256 on {sha_instructions()}"
             f" · {workers(config.hash_threads)} file(s) hashed at once"
             f"{'' if config.hash_threads else ' (automatic)'}"
@@ -1831,6 +1839,12 @@ def mount(app: FastAPI, admin: Admin) -> None:
         request: Request, session: Session, status: int = 200, error: str | None = None, message: str | None = None
     ) -> Response:
         own = passkey_card(side, request, session)
+        mail, who = admin.runtime.mail, person_of_operator(admin.events.operator(session))
+        own |= {"writes": mail is not None and mail.on, "mailbox": None, "awaited": None}
+        if mail is not None:
+            own["mailbox"] = mail.mailbox(who)
+            with contextlib.suppress(sqlite3.Error):
+                own["awaited"] = mail.store.awaited(who, "code", time.time())
         shown = {"error": error, "message": message, "feeds_on": admin.config.feeds.enabled, **own}
         return admin.page(request, "me.html", session, status=status, active="", **shown)
 
@@ -1867,6 +1881,61 @@ def mount(app: FastAPI, admin: Admin) -> None:
         admin.runtime.history.event("password_changed", session.name, actor=session.name)
         return redirect("/me?m=password_changed", request)
 
+    @router.post("/me/email")
+    async def me_email(request: Request) -> Response:
+        """Sends a code to the address where an operator wants to be told of what they chose."""
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        t, mail = admin.tr(request), admin.runtime.mail
+        if mail is None or not mail.on:
+            return redirect("/me", request)
+        address = parse_mailbox(fields.get("address", ""))
+        if address is None:
+            return me_page(request, session, 400, error=t("This is not an e-mail address."))
+        who = person_of_operator(admin.events.operator(session))
+        try:
+            if not mail.ask_code(who, address, admin.lang(request)):
+                error = t("Too many messages were asked for: try again in an hour.")
+                return me_page(request, session, 429, error=error)
+        except MAIL_FAILS:
+            return me_page(request, session, 503, error=t(_NOT_KEPT))
+        return redirect("/me?m=code_sent#mail", request)
+
+    @router.post("/me/email/code")
+    async def me_email_code(request: Request) -> Response:
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        t, mail, reader = admin.tr(request), admin.runtime.mail, admin.events.operator(session)
+        if mail is None or not mail.on:
+            return redirect("/me", request)
+        if wait := admin.typed.hit(f"{reader.name}:{reader.created}"):
+            return me_page(request, session, 429, error=t("Too many tries: wait {wait} s.", wait=f"{wait:.0f}"))
+        try:
+            if not mail.enter_code(person_of_operator(reader), fields.get("code", "")):
+                error = t("This code is not right, or no longer serves. Ask for another one.")
+                return me_page(request, session, 400, error=error)
+            admin.events.begin_mail(reader)
+        except MAIL_FAILS:
+            return me_page(request, session, 503, error=t(_NOT_KEPT))
+        log.info("an operator confirmed an e-mail address")
+        return redirect("/notifications?m=address_on#by-mail", request)
+
+    @router.post("/me/email/remove")
+    async def me_email_remove(request: Request) -> Response:
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        reader = admin.events.operator(session)
+        try:
+            admin.events.stop_mail(person_of_operator(reader))
+            if admin.runtime.mail is not None:
+                admin.runtime.mail.remove(person_of_operator(reader))
+        except MAIL_FAILS:
+            return me_page(request, session, 503, error=admin.tr(request)(_NOT_KEPT))
+        return redirect("/me?m=email_removed", request)
+
     async def person(request: Request) -> notice_pages.Person | Response:
         session, fields, refused = await authed(request)
         if refused is not None or session is None:
@@ -1897,6 +1966,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
             secure=admin.secure,
             game=lambda _session, ident: admin.runtime.game_name(ident),
             headers=_HEADERS,
+            address=lambda session: admin.events.letters.address(admin.events.operator(session)),
+            alerts=admin.events.alerts,
+            mail_page="/admin/me#mail",
         ),
     )
 

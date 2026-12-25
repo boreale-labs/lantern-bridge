@@ -190,6 +190,13 @@ respecter.
 - Après toute restauration ou reconstruction, `lantern-bridge status` indique la
   progression du calcul des empreintes et `lantern-bridge rehash` les recalcule,
   pour tous les titres ou pour un seul (`rehash --title <id>`).
+- **Les fichiers relus une fois.** Avec l'empreinte de chaque nouveau fichier,
+  le pont calcule aussi celles de ses morceaux de 4 Mio, pour qu'une application
+  vérifie un téléchargement au fur et à mesure. Les fichiers dont l'empreinte
+  est plus ancienne sont relus une fois, automatiquement : doucement, plus
+  doucement encore pendant un téléchargement, et jamais dans une boutique ni
+  dans un dossier lent. Après un redémarrage, le pont reprend au fichier
+  suivant. *Diagnostic* indique ce qu'il reste.
 
 ## 4. Sources qui cessent de répondre
 
@@ -863,6 +870,15 @@ source, sa première lecture et son premier jumelage. Ensuite :
   par e-mail* : ceux qui ont choisi les messages tout de suite en reçoivent
   alors le texte. La page dit d'avance combien ils sont et combien de jours il
   faut; *Messages envoyés* dit où en est l'envoi et l'arrête.
+- **Quand quelque chose ne va pas.** Un opérateur est prévenu une fois quand un
+  problème commence et une fois quand il est fini : tout de suite pour un disque
+  presque plein, une sauvegarde ratée ou un index abîmé, au bout de dix minutes
+  pour une source qui ne répond pas. Une simple coupure brève ne prévient
+  personne. Pour le recevoir par courriel, chaque opérateur donne une adresse dans
+  *Mon compte* et tape le code reçu : ce qui est urgent arrive alors tout de
+  suite, le reste dans un résumé quotidien, et *Mes notifications* change les
+  deux. Quand c'est le courriel qui ne marche pas, ses appareils sont prévenus à la
+  place.
 - **Ce qui sort du pont.** La notification part, chiffrée, par le service d'envoi du
   navigateur (Google, Mozilla, Apple ou Microsoft) : le pont doit pouvoir le joindre par
   Internet. Les appareils sont dans `push.sqlite3`, les choix dans `notices.sqlite3`, la

@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 JigSawFr
 # SPDX-License-Identifier: MIT
-"""What an AeroFoil keeps for the accounts: saves and cheats (their requests: game_requests.py).
+"""The library the server gives, and what an AeroFoil keeps for the accounts: saves and cheats (their requests:
+game_requests.py).
 
 Lantern's server keeps its own copy (a folder of backups, a library of cheat sets) and
 mirrors it to the AeroFoil, so that CyberFoil and the AeroFoil's own pages see the same things:
@@ -15,6 +16,9 @@ service account, if the source has one. Nothing is mirrored for an account that 
 
 from __future__ import annotations
 
+import contextlib
+import dataclasses
+import hashlib
 import logging
 import os
 import sqlite3
@@ -25,14 +29,17 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from lantern._generated.models import CheatSet, Save
+from lantern._generated.models import CheatSet, ChunksRef, Homebrew, Save
 from lantern.digest import sha256_hex
 from lantern.server import MemoryLibrary
+from lantern.server.events import LibraryChange
 from lantern.server.files import FileRef
 from lantern.server.http import ProblemError
+from lantern.server.library import LIBRARY_FAMILIES
 from lantern.server.saves import ZIP_STARTS, FileSaveStore, UploadSession, new_save_id
 
 from lantern_bridge.config import AerofoilSource
+from lantern_bridge.game_cache import GameCache, Pieces
 from lantern_bridge.sources.aerofoil import AeroFoil, UpstreamSave
 from lantern_bridge.sources.tinfoil import UpstreamError
 
@@ -232,12 +239,68 @@ def _bytes(ref: FileRef) -> bytes:
 
 
 class BridgeLibrary(MemoryLibrary):
-    """A MemoryLibrary whose cheat sets, written by a client, are written to the AeroFoil first."""
+    """A MemoryLibrary whose cheat sets, written by a client, are written to the AeroFoil first, and whose chunk
+    indexes (SPEC.md § 22) are made from the digests `cache` keeps rather than held in memory."""
 
-    def __init__(self, *args: Any, **kw: Any) -> None:
+    def __init__(self, *args: Any, cache: GameCache | None = None, **kw: Any) -> None:
+        if cache is not None:
+            kw["families"] = frozenset(kw.get("families", LIBRARY_FAMILIES)) | {"deltas"}
         super().__init__(*args, **kw)
+        self.cache = cache
         self.shop: AeroFoil | None = None
         self.written: Callable[[CheatSet], None] | None = None
+
+    # The chunk indexes.
+
+    def _cut(self, file: FileRef) -> ChunksRef | None:
+        """The `chunks` of a file whose digests are known; nothing is read here."""
+        ref = self.cache.chunks_of(file.sha256, file.size) if self.cache is not None else None
+        if ref is None:
+            return None
+        return ChunksRef(url=f"{self.base}/v1/chunks/sha256/{file.sha256}", size=ref.size, sha256=ref.sha256)
+
+    def chunk_index(self, sha256: str) -> bytes | None:
+        return self.cache.chunk_index(sha256) if self.cache is not None else None
+
+    def add_homebrew(self, entry: Homebrew, files: dict[str, FileRef] | None = None) -> Homebrew:
+        """A homebrew is small, and on the bridge's own disk: what is not known of it is read now."""
+        for file in (files or {}).values():
+            if self.cache is not None and file.path and not self.cache.knows(file.sha256):
+                whole, pieces = hashlib.sha256(), Pieces()
+                with contextlib.suppress(OSError), Path(file.path).open("rb") as handle:
+                    while data := handle.read(1 << 20):
+                        whole.update(data)
+                        pieces.update(data)
+                if whole.hexdigest() == file.sha256:
+                    self.cache.learn(file.sha256, file.size, pieces.digests())
+        return super().add_homebrew(entry, files)
+
+    def _unsaid(self) -> dict[str, ChunksRef]:
+        """The apps listed before their digests were known, and what is to be said of each."""
+        found = {}
+        for app in self.apps():
+            if app.chunks is None and (ref := self._cut(FileRef("", app.size, app.sha256))) is not None:
+                found[app.id] = ref
+        return found
+
+    @property
+    def unsaid(self) -> int:
+        return len(self._unsaid())
+
+    def announce_chunks(self) -> int:
+        """Says at once all the chunk indexes learned since their app was listed: the ids and the addresses of the
+        files stay, and the clients are told of one change. Returns how many."""
+        with self._lock:
+            found = self._unsaid()
+            for app_id, ref in found.items():
+                app = self._apps[app_id] = dataclasses.replace(self._apps[app_id], chunks=ref)
+                if self._journal is not None:
+                    self._journal.record("added", app_id, app.platform)
+            if found:
+                self._changed(LibraryChange("apps", PLATFORM))
+        return len(found)
+
+    # The cheats.
 
     def write_cheat(self, **kw: Any) -> CheatSet:
         build = kw.get("build_id")

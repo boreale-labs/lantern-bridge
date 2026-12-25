@@ -36,6 +36,7 @@ from urllib.parse import urlsplit
 
 import httpx
 from lantern import DocumentError, LanternError
+from lantern.chunks import FIXED, FIXED_SIZE
 from lantern.client import LanternClient
 from lantern.client.core import ERROR_BODY, retry_signature
 from lantern.client.delta import check_range, range_headers
@@ -143,6 +144,7 @@ class _File:
     sha256: str
     title_id: str
     said: shop_headers.Said
+    cut: bool  # the server gives the digests of its pieces
 
 
 @dataclass(frozen=True, slots=True)
@@ -188,7 +190,7 @@ def _file(app: App, address: Callable[[str, str], str]) -> _File | None:
     )
     name = _clean(app.name or "") or app_id
     path = f"{sha256}#{name} [{app_id}][v{app.version_code}].{form}"
-    return _File(path, url, app.size, sha256, what.title_id, said)
+    return _File(path, url, app.size, sha256, what.title_id, said, app.chunks is not None)
 
 
 class LanternShop(SheetShop):
@@ -433,6 +435,22 @@ class LanternShop(SheetShop):
     def digest(self, path: str) -> str | None:
         sha256 = path.partition("#")[0]
         return sha256 if _SHA256.fullmatch(sha256) else None
+
+    def told(self, path: str) -> bytes | None:
+        """What the server says of the pieces of a file (SPEC.md § 22), when it cuts it as the cache does. It proves
+        nothing: whoever lies about a file lies about its pieces too."""
+        file = self._files.get(path)
+        if file is None or not file.cut:
+            return None
+        try:
+            with self.asking():
+                index = self.api().chunk_index_of(file.sha256, file.size, platform=PLATFORM)
+        except UpstreamError as error:
+            log.debug("source %s: the digests of the pieces of a game cannot be read: %s", self.source, error)
+            return None
+        if (index.alg, index.chunker_size) != (FIXED, FIXED_SIZE):
+            return None
+        return b"".join(bytes.fromhex(sha256) for _, sha256 in index.chunks)
 
     # -- the sheets and the images ---------------------------------------------------------------------------
 

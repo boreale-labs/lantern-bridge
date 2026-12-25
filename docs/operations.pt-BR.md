@@ -177,6 +177,12 @@ seguir.
 - Depois de qualquer restauração ou reconstrução, `lantern-bridge status` mostra
   o progresso do cálculo dos hashes e `lantern-bridge rehash` os calcula de
   novo, para todos os títulos ou para um só (`rehash --title <id>`).
+- **Os arquivos lidos mais uma vez.** Com o hash de cada arquivo novo, a ponte
+  calcula também os das suas partes de 4 MiB, para que um aplicativo verifique
+  um download conforme ele chega. Os arquivos com um hash mais antigo são lidos
+  de novo uma vez, sozinhos: devagar, mais devagar ainda durante um download, e
+  nunca em uma loja nem em uma pasta lenta. Depois de uma reinicialização,
+  continua no arquivo seguinte. *Diagnóstico* diz quanto falta.
 
 ## 4. Fontes que param de responder
 
@@ -814,6 +820,14 @@ primeira leitura e pelo primeiro pareamento. Depois:
   quem escolheu as mensagens na hora recebe então o texto. A página diz antes
   quantos são e quantos dias leva; *Mensagens enviadas* mostra em que ponto está
   o envio e o interrompe.
+- **Quando algo dá errado.** Um operador é avisado uma vez quando um problema
+  começa e outra quando termina: na hora para um disco quase cheio, um backup que
+  falhou ou um índice danificado, depois de dez minutos para uma fonte que não
+  responde. Uma falha breve não avisa ninguém. Para receber por e-mail, cada
+  operador informa um endereço na página da sua conta e digita o código recebido:
+  o que é urgente chega então na hora, o resto em um resumo diário, e *Minhas
+  notificações* muda os dois. Quando é o e-mail que não funciona, os dispositivos
+  são avisados.
 - **O que sai da ponte.** A notificação passa, criptografada, pelo serviço de envio
   do navegador (Google, Mozilla, Apple ou Microsoft): a ponte precisa alcançá-lo
   pela Internet. Os dispositivos ficam em `push.sqlite3`, as escolhas em

@@ -2,7 +2,7 @@
 {% extends "base.html" %}
 {% block title %}{{ _("My notifications") }}{% endblock %}
 {% block body %}
-{% macro line(x) %}<li{% if not x.seen %} class="fresh"{% endif %}><a href="{{ x.said.page }}">{{ x.said.body }}</a>{% if not x.seen %} <span class="pill ok">{{ _("new") }}</span>{% endif %}<span class="when dim small">{{ x.at | stamp }}</span>{% if x.names %}<span class="under muted small">{% for n in x.names %}<bdi>{{ n }}</bdi>{% if not loop.last %}, {% endif %}{% endfor %}{% if x.more %}…{% endif %}</span>{% elif x.agent %}<span class="under muted small">{{ _("New sign-in") }}: {{ x.agent | browser }}</span>{% endif %}</li>{% endmacro %}
+{% macro line(x) %}<li{% if not x.seen %} class="fresh"{% endif %}><a href="{{ x.said.page }}">{{ x.said.body }}</a>{% if not x.seen %} <span class="pill ok">{{ _("new") }}</span>{% endif %}<span class="when dim small">{{ x.at | stamp }}</span>{% if x.wrong %}{% for text, since in x.wrong %}<span class="under muted small">{{ text }} · {{ since | stamp }}</span>{% endfor %}{% elif x.names %}<span class="under muted small">{% for n in x.names %}<bdi>{{ n }}</bdi>{% if not loop.last %}, {% endif %}{% endfor %}{% if x.more %}…{% endif %}</span>{% elif x.agent %}<span class="under muted small">{{ _("New sign-in") }}: {{ x.agent | browser }}</span>{% endif %}</li>{% endmacro %}
 <p class="lede">{{ _("What this server tells you, and where. Nothing is on until you turn it on.") }}</p>
 {% if not usable %}<p class="note" role="status">{{ _("Notifications are off: their file cannot be used. The logs of the server say why.") }}</p>{% else %}
 {% if lines %}
@@ -63,10 +63,11 @@
   {% if pushes and not devices %}<p class="muted small">{{ _("No device takes notifications yet: turn them on above, on each device you want.") }}</p>{% endif %}
   {% if mailed %}
   <h3 id="by-mail">{{ _("By e-mail") }}</h3>
-  {% if not address %}<p>{{ _("Your account has no confirmed address yet.") }} <a href="{{ base }}/security#mail">{{ _("Add my address") }}</a></p>
+  {% if not address %}<p>{{ _("Your account has no confirmed address yet.") }} <a href="{{ mail_page }}">{{ _("Add my address") }}</a></p>
   {% else %}
-  <p class="muted small">{{ _("To {address}. A message names the games, and has a link that stops them all. What concerns the security of your account comes by itself, whatever you choose here.", address=address.address) }} {{ _("A message the operators send to many people may come with its whole text.") }}</p>
-  {% if address.stopped %}<p class="note" role="status">{{ _("Nothing you choose here comes by e-mail for now: this address refused a message.") if address.stopped == "refused" else _("Nothing you choose here comes by e-mail for now: a message was reported as spam from this address.") }} <a href="{{ base }}/security#mail">{{ _("Confirm it again") }}</a></p>{% endif %}
+  {% if base == "/admin" %}<p class="muted small">{{ _("To {address}. A message says what is wrong, and has a link that stops them all. It names nobody and no game, and opens nothing: you sign in as ever.", address=address.address) }} {{ _("While the e-mails cannot leave, what is wrong comes on your devices instead, if one takes notifications.") }}</p>
+  {% else %}<p class="muted small">{{ _("To {address}. A message names the games, and has a link that stops them all. What concerns the security of your account comes by itself, whatever you choose here.", address=address.address) }} {{ _("A message the operators send to many people may come with its whole text.") }}</p>{% endif %}
+  {% if address.stopped %}<p class="note" role="status">{{ _("Nothing you choose here comes by e-mail for now: this address refused a message.") if address.stopped == "refused" else _("Nothing you choose here comes by e-mail for now: a message was reported as spam from this address.") }} <a href="{{ mail_page }}">{{ _("Confirm it again") }}</a></p>{% endif %}
   <div class="by-mail">
     {% for s in mailed %}
     <div class="setting"><label for="m-{{ s.key }}">{{ _(s.label) }}</label><select id="m-{{ s.key }}" name="mail:{{ s.key }}"><option value="">{{ _("No") }}</option><option value="mail"{% if on[(s.key, "mail")] %} selected{% endif %}>{{ _("At once") }}</option><option value="digest"{% if on[(s.key, "digest")] %} selected{% endif %}>{{ _("In the summary") }}</option></select></div>

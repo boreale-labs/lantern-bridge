@@ -101,6 +101,16 @@ def render(runtime: Runtime) -> str:
         metric("kept_early_bytes_total", "counter", "Bytes read before anybody asked.", ("", kept.early))
         metric("kept_waiting", "gauge", "Files to read ahead that are not here whole yet.", ("", kept.waiting))
         metric("kept_no_room", "gauge", "Files to read ahead that there is no room for.", ("", kept.no_room))
+        chunks = runtime.chunk_reader.standing()
+        metric(
+            "chunk_indexes",
+            "gauge",
+            "Files by the state of their chunk index: known, to be read again for it, or of a source left alone.",
+            ('{state="known"}', chunks.known),
+            ('{state="reading"}', chunks.left),
+            ('{state="far"}', chunks.far),
+        )
+        metric("chunk_indexes_left_bytes", "gauge", "Bytes still to read again for that.", ("", chunks.left_bytes))
     metric("requests_total", "counter", "Library requests answered since the start.", ("", traffic.totals.requests))
     metric(
         "simple_requests_total",

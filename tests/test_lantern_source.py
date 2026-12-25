@@ -484,6 +484,45 @@ def test_a_file_that_is_not_the_one_announced_is_never_kept(two: Two, net: Net) 
     assert near.take("Calm Tide").content == good and sha(good)
 
 
+def _large(two: Two) -> bytes:
+    """A game of three pieces on the other server, listed here."""
+    near, far = two
+    good = b"".join(bytes([n]) * (1 << 20) for n in range(9))
+    (far.games / f"Wide Bay [{MOSS}][v0].nsp").write_bytes(good)
+    far.runtime.cycle()
+    _again(near)
+    return good
+
+
+def test_a_damaged_piece_is_known_by_what_the_server_says_of_it(two: Two, net: Net) -> None:
+    near, _ = two
+    good = _large(two)
+    spoiled: list[str] = []
+
+    def spoil(request: httpx.Request) -> httpx.Response | None:
+        asked = request.headers.get("range", "")
+        if "/files/" not in request.url.path or not asked.startswith("bytes=4194304-") or spoiled:
+            return None
+        spoiled.append(asked)
+        first, last = (int(x) for x in asked.removeprefix("bytes=").split("-"))
+        return httpx.Response(
+            206,
+            stream=httpx.ByteStream(b"x" * (last - first + 1)),
+            headers={"Content-Range": f"bytes {first}-{last}/{len(good)}"},
+        )
+
+    net.instead = spoil
+    assert near.take("Wide Bay").content == good and spoiled
+    assert len([p for p in net.paths("far") if "/chunks/" in p]) == 1
+
+
+def test_a_server_that_cannot_say_its_pieces_is_read_all_the_same(two: Two, net: Net) -> None:
+    near, _ = two
+    good = _large(two)
+    net.instead = lambda request: httpx.Response(500) if "/chunks/" in request.url.path else None
+    assert near.take("Wide Bay").content == good
+
+
 @pytest.mark.parametrize(
     "change",
     [
