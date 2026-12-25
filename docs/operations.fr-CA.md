@@ -415,6 +415,14 @@ peut aussi ne faire que cela. N'acceptez qu'une machine de confiance : elle
 garde des jeux entiers. [Comment marchent les miroirs](mirrors.md) (en
 anglais).
 
+Quand votre pont est en panne, une console continue de prendre ses jeux chez
+vos miroirs, avec un **laissez-passer** reçu à sa dernière visite, valable 7
+jours. Il ne se rappelle pas : une console que vous révoquez peut continuer
+jusqu'à la fin du sien, chez un miroir qui ne joint pas votre pont. Le nombre
+de jours est dans *Réglages › Quand ce pont est en panne*. Après une
+restauration, les laissez-passer déjà donnés ne valent plus rien. [Ce que les
+consoles trouvent encore](mirrors.md#while-your-bridge-is-down) (en anglais).
+
 Deux ponts peuvent aussi se **remplacer** l'un l'autre : chacun laisse chez
 l'autre une copie scellée de lui-même, et le jour où une machine tombe en
 panne, l'autre redémarre son pont, avec les mêmes comptes et les mêmes

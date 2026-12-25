@@ -63,6 +63,9 @@ ACCOUNTS, TOKENS, FEEDS = "accounts.sqlite3", "api-tokens.sqlite3", "feeds.sqlit
 MAIL, HOOKS, OUTBOX, SENDINGS = "mail.sqlite3", "api-events.sqlite3", "outbox.sqlite3", "sendings.sqlite3"
 NOTICES, SYNC, MESSAGES, INDEX = "notices.sqlite3", "sync.sqlite3", "messages.sqlite3", "index.sqlite3"
 MAINTENANCE, PICKUPS = "maintenance.sqlite3", "pickups.sqlite3"
+#: What was signed for the days without this bridge (`passes`): a copy would not know the passes given since, and could
+#: never withdraw them. It is left out, and taken away by a restoration: everything is then signed with a new key.
+OFFLINE = "offline.sqlite3"
 DATABASES = (
     ACCOUNTS,
     TOKENS,
@@ -88,7 +91,7 @@ DATABASES = (
     "problems.sqlite3",
 )
 PEOPLE, ADMIN = "people.json", "admin.json"
-#: What the grants are signed with: the mirrors know its public half, and go on after a restoration.
+#: What the grants are signed with. A restoration has it drawn again (`OFFLINE`): the mirrors learn it by themselves.
 SECRETS = "secrets.json"
 DOCUMENTS = (
     PEOPLE,
@@ -118,6 +121,8 @@ LEFT_OUT = (
     "network.sqlite3", "status.sqlite3", "compress-ratios.json", "backups", "copies.json", "config.toml.previous",
     "prod.keys", "keys.txt", "secrets.json.lock",
     "mirroring.json",  # the copies of another bridge, which says again what it wants
+    "mirroring-withdrawn.json",  # and what it withdrew
+    OFFLINE,
     "deposits", "stand-ins",  # those other bridges leave here, sealed: they send them again
     "standby.json", "standby",  # what this very machine knows of those it leaves
 )  # fmt: skip
@@ -734,7 +739,7 @@ def _swap(stage: Path, state_dir: Path, config_path: Path, key: Path) -> None:
     failure half-way puts everything back."""
     moves: list[tuple[Path, Path]] = []  # what to put, where
     away: list[Path] = []
-    for name in (CONFIG, KEY, *DATABASES, *DOCUMENTS, *FOLDERS):
+    for name in (CONFIG, KEY, *DATABASES, OFFLINE, *DOCUMENTS, *FOLDERS):
         target = config_path if name == CONFIG else key if name == KEY else state_dir / name
         source = stage / name
         if source.exists():

@@ -432,6 +432,23 @@ class PickupsPlan:
         return {**self.extra, "enabled": self.enabled}
 
 
+#: The most days a pass may last (SPEC.md § 27), and how many when nobody chose.
+PASS_MOST, PASS_DAYS = 30, 7
+
+
+@dataclass
+class OfflinePlan:
+    """The passes that let the consoles take their games from a mirror while this bridge is down (see passes.py)."""
+
+    days: int = PASS_DAYS  # how long a pass is good, and what is withdrawn may last at a mirror cut off; 0: no pass
+    peers: bool = False  # whether the consoles of this server may give each other games too
+    # Everything this version does not know, kept to be written back.
+    extra: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def table(self) -> dict[str, Any]:
+        return {**self.extra, "days": self.days, "peers": self.peers}
+
+
 #: The site whose games' pages may say that this server has a game (Atlas): the one the list starts with.
 ATLAS_SITE = "https://atlas.boreale.dev"
 SITES_MOST = 20
@@ -708,6 +725,19 @@ def parse_pickups(raw: object) -> PickupsPlan:
     if not isinstance(enabled, bool):
         raise ConfigError("`pickups.enabled` must be true or false")
     return PickupsPlan(enabled, extra={k: v for k, v in raw.items() if k != "enabled"})
+
+
+def parse_offline(raw: object) -> OfflinePlan:
+    if raw is None:
+        return OfflinePlan()
+    if not isinstance(raw, dict):
+        raise ConfigError("`offline` must be a table")
+    days, peers = raw.get("days", PASS_DAYS), raw.get("peers", False)
+    if isinstance(days, bool) or not isinstance(days, int) or not 0 <= days <= PASS_MOST:
+        raise ConfigError(f"`offline.days` must be a whole number from 0 to {PASS_MOST}")
+    if not isinstance(peers, bool):
+        raise ConfigError("`offline.peers` must be true or false")
+    return OfflinePlan(days, peers, extra={k: v for k, v in raw.items() if k not in ("days", "peers")})
 
 
 def parse_sites(raw: object) -> SitesPlan:
@@ -1094,6 +1124,8 @@ class Config:
     requests: GameRequestsPlan = field(default_factory=GameRequestsPlan)
     # What people may send to their own consoles.
     pickups: PickupsPlan = field(default_factory=PickupsPlan)
+    # What the consoles may still take while this bridge is down.
+    offline: OfflinePlan = field(default_factory=OfflinePlan)
     # The web sites a person may send their list of games to.
     sites: SitesPlan = field(default_factory=SitesPlan)
     telemetry: TelemetryPlan = field(default_factory=TelemetryPlan)
@@ -1202,6 +1234,7 @@ class Config:
         data["app_backups"] = self.app_backups.table()
         data["requests"] = self.requests.table()
         data["pickups"] = self.pickups.table()
+        data["offline"] = self.offline.table()
         if self.sites != SitesPlan():
             data["sites"] = self.sites.table()
         data["telemetry"] = self.telemetry.table()
@@ -1592,6 +1625,7 @@ def _parse(data: dict[str, Any]) -> Config:
         "app_backups",
         "requests",
         "pickups",
+        "offline",
         "sites",
         "telemetry",
         "mail",
@@ -1677,6 +1711,7 @@ def _parse(data: dict[str, Any]) -> Config:
     app_backups = parse_app_backups(data.get("app_backups"))
     requests = parse_requests(data.get("requests"))
     pickups = parse_pickups(data.get("pickups"))
+    offline = parse_offline(data.get("offline"))
     sites = parse_sites(data.get("sites"))
     telemetry = parse_telemetry(data.get("telemetry"))
     mail = parse_mail(data.get("mail"))
@@ -1815,6 +1850,7 @@ def _parse(data: dict[str, Any]) -> Config:
         app_backups=app_backups,
         requests=requests,
         pickups=pickups,
+        offline=offline,
         sites=sites,
         telemetry=telemetry,
         mail=mail,

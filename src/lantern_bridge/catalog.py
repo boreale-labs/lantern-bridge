@@ -378,10 +378,12 @@ def chooser(
     console: str = "",
     flagged: Iterable[str] = (),
     with_cheats: Iterable[str] = (),
+    alone: Iterable[str] = (),
 ) -> Callable[[TitleInfo], bool]:
     """Whether a title is one of those asked for, for the pages and the API alike."""
     asked = words(q)
     to_check = frozenset(flagged)
+    lonely = frozenset(alone)
     cheated = frozenset(with_cheats)
 
     def keep(title: TitleInfo) -> bool:
@@ -400,6 +402,8 @@ def chooser(
         if state == "pending" and not title.pending:
             return False
         if state == "check" and title.title_id not in to_check:
+            return False
+        if state == "unmirrored" and title.title_id not in lonely:
             return False
         return not (state == "hashed" and title.pending)
 
@@ -421,6 +425,7 @@ def search(
     per_page: int = PAGE,
     flagged: Iterable[str] = (),
     with_cheats: Iterable[str] = (),
+    alone: Iterable[str] = (),
 ) -> Page:
     """Filter, sort and cut the titles; an unknown value of a filter is no filter."""
     keep = chooser(
@@ -432,6 +437,7 @@ def search(
         console=console,
         flagged=flagged,
         with_cheats=with_cheats,
+        alone=alone,
     )
 
     found: Iterable[TitleInfo] = (t for t in catalog.titles.values() if keep(t))

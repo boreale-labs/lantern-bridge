@@ -99,12 +99,15 @@ def run(args: argparse.Namespace) -> int:
         return 1
     import uvicorn
 
+    from lantern_bridge.dated import Dated
+
     install(LogRing(), json_lines=args.json_logs)
     uvicorn.run(
-        make_mirror(plan, Path(said["state"] or "mirror").resolve()),
+        Dated(make_mirror(plan, Path(said["state"] or "mirror").resolve())),
         host=args.host,
         port=args.port,
         access_log=False,  # who takes what is nothing to keep here (SPEC.md § 19.7)
         timeout_graceful_shutdown=7,
+        date_header=False,
     )
     return 0
