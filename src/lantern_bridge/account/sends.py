@@ -155,9 +155,8 @@ class Sends:
 
     def _hidden(self, title_id: str) -> Callable[[RatingCap | None], bool]:
         """Whether an age limit hides this game. Many consoles share one limit, or have none."""
-        sheet = self.runtime.projection.title(title_id)
-        rated = sheet.ratings if sheet is not None else None
-        return lambda cap: ratings.hidden(rated, cap)
+        hides = self.runtime.projection.hides
+        return lambda cap: hides(title_id, cap)
 
     def _holding(self, user: User, platform: str, title_id: str) -> set[str]:
         """The consoles that said they have this game: what each one syncs of what is installed there."""
