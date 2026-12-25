@@ -207,6 +207,7 @@ def _delete(args: argparse.Namespace, state: Path) -> None:
     from lantern_bridge.config import AerofoilSource, load, save
     from lantern_bridge.feeds.store import FILE as FEEDS_FILE
     from lantern_bridge.feeds.store import FeedStore
+    from lantern_bridge.kept_lists import open_lists
     from lantern_bridge.line import FILE as LINE
     from lantern_bridge.line import Store
     from lantern_bridge.mail import Mail
@@ -248,6 +249,7 @@ def _delete(args: argparse.Namespace, state: Path) -> None:
             notices=notices,
             push=push,
             sync=open_sync(state),
+            lists=open_lists(state),
         )
         with accounts:
             accounts.mail, accounts.network, accounts.webhooks = mail, network, webhooks

@@ -56,7 +56,7 @@ class Places:
         found = next((p for p in self.all if any(tab.key == active for tab in p.tabs)), None)
         if found is not None or not active:
             return found
-        key = {"pair": "home", "game": "games", "share": "games"}.get(active, "me")
+        key = {"pair": "home", "game": "games", "share": "games", "site-list": "games"}.get(active, "me")
         return next((p for p in self.all if p.key == key), None)
 
 

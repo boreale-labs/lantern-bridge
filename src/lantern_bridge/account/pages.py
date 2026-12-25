@@ -40,7 +40,7 @@ from lantern.server.library import Account
 from lantern.server.pairing import Limiter, Pending
 from lantern.server.title_requests import StoredRequest
 
-from lantern_bridge import composer, console_history, links, notice_pages, tls, wish_list
+from lantern_bridge import composer, console_history, kept_lists, links, notice_pages, tls, wish_list
 from lantern_bridge.account import export, family_pages, own_network, places, sends
 from lantern_bridge.account import find as finding
 from lantern_bridge.account import game as facts_of
@@ -106,8 +106,10 @@ _PAIR_COOKIE = "lb_account_pair"
 _GAME_COOKIE = "lb_account_game"
 #: The web site that asked for the list of games, likewise.
 _SHARE_COOKIE = "lb_account_share"
+#: The web site that asked to keep a list here, likewise.
+_LIST_COOKIE = "lb_account_list"
 #: What waits for a sign-in: one at a time, the last asked for.
-_WAITING = (_PAIR_COOKIE, _GAME_COOKIE, _SHARE_COOKIE)
+_WAITING = (_PAIR_COOKIE, _GAME_COOKIE, _SHARE_COOKIE, _LIST_COOKIE)
 _HOME = ("localhost", "127.0.0.1", "::1")
 _NEW = 8  # games on the first page, under what is new
 _SERIES = 12  # those of its series, on the page of a game
@@ -146,6 +148,7 @@ FOUND, FOUND_SERIES = 20, 8
 PARTS = {"base": "Game", "update": "Update", "dlc": "DLC", "homebrew": "Homebrew"}
 _DONE = {
     "renamed": "Device changed.",
+    "list_erased": "The list is erased here. The site still has it in the browsers where you used it.",
     "pass_used": "It has a fast pass: it goes before the others, this time.",
     "pass_late": "No pass was used: its turn came, or none is left.",
     "signed_out": "The device is signed out: it has to pair again.",
@@ -821,6 +824,7 @@ def mount(app: FastAPI, space: Space) -> None:
             pairing=bool(pair_code(request.cookies.get(_PAIR_COOKIE))),
             choosing=game_asked(request) is not None,
             sharing=share_asked(request) is not None,
+            listing=list_asked(request) is not None,
             passkey=side.passkey_sign_in(request),
             oidc=space.oidc is not None,
             oidc_label=label,
@@ -832,6 +836,9 @@ def mount(app: FastAPI, space: Space) -> None:
 
     def share_asked(request: Request) -> links.ShareLink | None:
         return links.read_share_link(unquote(request.cookies.get(_SHARE_COOKIE, "")))
+
+    def list_asked(request: Request) -> links.ShareLink | None:
+        return links.read_list_link(unquote(request.cookies.get(_LIST_COOKIE, "")))
 
     def wait_for(response: Response, request: Request, name: str, value: str) -> None:
         """Keeps what brought this browser here while its person signs in, in place of what did before. Lax: single
@@ -849,6 +856,8 @@ def mount(app: FastAPI, space: Space) -> None:
             return f"{links.PAGE}?{links.title_query(*game)}"
         if (asked := share_asked(request)) is not None:
             return f"{links.SHARE_PAGE}?{links.share_query(asked)}"
+        if (asked := list_asked(request)) is not None:
+            return f"{links.LIST_PAGE}?{links.list_query(asked)}"
         if request.query_params.get("to") == "password":
             return "/account/security"
         return "/account?m=welcome" if welcome else "/account"
@@ -1276,6 +1285,7 @@ def mount(app: FastAPI, space: Space) -> None:
             active="me",
             rights=[RIGHTS.get(s, s) for s in who[1].scopes],
             age=cap.age if cap is not None else None,
+            site_lists=await asyncio.to_thread(accounts.lists.of, who[1]) if accounts.lists is not None else [],
         )
 
     @router.get("/find")
@@ -1802,6 +1812,110 @@ def mount(app: FastAPI, space: Space) -> None:
             return admin.refusal(request, 403, links.NOT_SHARED)
         ids = await asyncio.to_thread(space.shared, who[1], asked.platform)
         return JSONResponse(links.shared_titles(asked, ids), headers=_HEADERS)
+
+    # -- the list of their own games, that a web site keeps here (kept_lists.py) ----------------------
+
+    def lists_for(user: User, asked: links.ShareLink) -> kept_lists.KeptLists | None:
+        """Where the list goes; None when nothing is kept: the file cannot be used, the account is frozen, or the site
+        is not (any more) one of those the person who runs the server chose."""
+        usable = user.state == "active" and links.shares(space.config, asked.origin)
+        return accounts.lists if usable else None
+
+    @router.get("/site-list/open")
+    async def open_site_list(request: Request) -> Response:
+        """Where the site leads. The visit comes from it, without the strict cookie: this page leads on to the next
+        one, and does nothing else, whoever comes."""
+        asked = links.read_list_link(request.url.query)
+        if asked is None:
+            return admin.refusal(request, 400)
+        if not links.shares(space.config, asked.origin):
+            return admin.refusal(request, 403, links.NOT_KEPT)
+        target = f"{links.LIST_PAGE}?{links.list_query(asked)}"
+        return admin.onward(request, target, "Your games on your other devices", "same-origin")
+
+    @router.get("/site-list")
+    async def site_list(request: Request) -> Response:
+        """Says which site asks, and what is kept from it already. Nothing goes either way before the button."""
+        asked = links.read_list_link(request.url.query)
+        if asked is None:
+            return admin.refusal(request, 400)
+        if not links.shares(space.config, asked.origin):
+            return admin.refusal(request, 403, links.NOT_KEPT)
+        who, _, refused = await authed(request)
+        if who is None:
+            response = refused or redirect("/login")
+            if space.safe(request):
+                wait_for(response, request, _LIST_COOKIE, quote(links.list_query(asked), safe=""))
+            return response
+        store = lists_for(who[1], asked)
+        kept = await asyncio.to_thread(store.of, who[1]) if store is not None else []
+        return space.page(
+            request,
+            "site_list.html",
+            who,
+            query=links.list_query(asked),
+            active="site-list",
+            asked=asked,
+            site=asked.origin.partition("://")[2],
+            usable=store is not None,
+            kept=next((k for k in kept if k.origin == asked.origin), None),
+        )
+
+    @router.post("/site-list/read")
+    async def read_site_list(request: Request) -> Response:
+        """What the page gives the site, once its person pressed the button: its own script asks for it."""
+        who, fields, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        said = links.ShareLink("", fields.get("origin", ""), fields.get("state", ""))
+        asked = links.read_list_link(links.list_query(said))
+        if not admin.own_form(request) or asked is None:
+            return old_form(request)
+        if (store := lists_for(who[1], asked)) is None:
+            return admin.refusal(request, 403, links.NOT_KEPT)
+        kept = await asyncio.to_thread(store.message, who[1], asked.origin)
+        return JSONResponse(kept, headers=_HEADERS)
+
+    @router.put("/site-list")
+    async def keep_site_list(request: Request) -> Response:
+        """Keeps the list the site joined, over the version it read (`If-Match`; none: over nothing)."""
+        who, _, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        asked, given = links.read_list_link(request.url.query), request.headers.get("x-csrf", "").encode()
+        if not admin.own_form(request) or asked is None or not secrets.compare_digest(given, who[0].csrf.encode()):
+            return old_form(request)
+        if (store := lists_for(who[1], asked)) is None:
+            return admin.refusal(request, 403, links.NOT_KEPT)
+
+        def answer(status: int, why: str) -> Response:
+            return Response(why, status, headers=_HEADERS, media_type="text/plain")
+
+        body = bytearray()
+        async for chunk in request.stream():
+            body += chunk
+            if len(body) > kept_lists.MOST_BYTES:
+                return answer(413, "The list is too long.")
+        if (found := await asyncio.to_thread(kept_lists.read, bytes(body))) is None:
+            return answer(400, "This is not a list of games.")
+        over = request.headers.get("if-match", "").strip('"') or None
+        try:
+            token = await asyncio.to_thread(store.keep, who[1], asked.origin, over, *found)
+        except kept_lists.Changed:
+            return answer(409, "The list changed since it was read.")
+        return JSONResponse({"token": token}, headers=_HEADERS)
+
+    @router.post("/site-list/erase")
+    async def erase_site_list(request: Request) -> Response:
+        """Also for a site that is no longer one of those chosen."""
+        who, fields, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        if not admin.own_form(request):
+            return old_form(request)
+        if accounts.lists is not None:
+            await asyncio.to_thread(accounts.lists.erase, who[1], fields.get("site", ""))
+        return redirect("/me?m=list_erased#content")
 
     @router.get("/wishes")
     async def wishes_page(request: Request) -> Response:

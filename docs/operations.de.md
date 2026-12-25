@@ -803,6 +803,18 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   Websites* oder `[sites]` mit `enabled` und `origins` legt fest, welche
   Websites fragen dürfen. Es ist aus, bis Sie es einschalten, außer wenn Ihre
   Bibliothek für alle offen ist.
+- **Die eigene Liste für eine Website aufbewahren.** Wer auf einer solchen
+  Website Spiele markiert (gespielt, im Besitz, gewünscht), kann diese Liste
+  hier im eigenen Konto aufbewahren lassen und findet sie so auf den anderen
+  Geräten wieder. Man beginnt auf der Website, meldet sich an und drückt eine
+  Schaltfläche, die sie nennt; die Website führt dann die Liste dieses Geräts
+  mit der hier aufbewahrten zusammen. Sie erhält diese Liste und sonst nichts
+  und liest nichts von selbst: Die Schaltfläche ist jedes Mal zu drücken.
+  Unter *Mein Konto* sieht man, was aufbewahrt wird, und löscht es. Dieselbe
+  Einstellung legt fest, welche Websites fragen dürfen. Die Listen liegen in
+  `site-lists.sqlite3` und gehen nur die Person selbst an: Die Seiten zeigen
+  sie Ihnen nicht. Wird ein Konto gelöscht, werden seine Listen gelöscht, und
+  nur die vollständige Kopie enthält sie.
 - **Ausschalten.** Der Link antwortet nur, solange die eigenen Seiten der
   Konten eingeschaltet sind.
 - **Löschen und Sicherung.** Die Merklisten und das, was jede Konsole als

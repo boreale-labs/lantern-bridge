@@ -767,6 +767,17 @@ fuente, su primera lectura y su primera vinculación. Después:
   Sitios web*, o `[sites]` con `enabled` y `origins`, dice qué sitios pueden
   pedirla. Está desactivado hasta que usted lo active, salvo si su biblioteca
   está abierta a todos.
+- **Guardar su propia lista para un sitio.** Quien marca juegos en un sitio
+  así (jugados, en propiedad, deseados) puede hacer que su cuenta de aquí
+  guarde esa lista, para encontrarla en sus otros dispositivos. Parte del
+  sitio, inicia sesión y presiona un botón que lo nombra; el sitio une
+  entonces la lista de ese dispositivo con la guardada aquí. El sitio recibe
+  esa lista y nada más, y no lee nada por sí mismo: la persona presiona el
+  botón cada vez. Ve lo que se guarda, y lo borra, en *Mi cuenta*. El mismo
+  ajuste dice qué sitios pueden pedirlo. Las listas están en
+  `site-lists.sqlite3` y son solo de quien las hizo: las páginas no se las
+  muestran a usted. Al eliminar una cuenta se borran las suyas, y solo la
+  copia completa las contiene.
 - **Desactivarlo.** El enlace solo responde mientras las páginas propias de
   las cuentas estén activadas.
 - **Borrado y copia de seguridad.** Los deseados, y lo que cada consola dice

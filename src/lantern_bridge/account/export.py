@@ -428,12 +428,22 @@ class Export:
             "notifications": self._notifications(user),
             "requests": [r.to_json() for r in requests.requests(user.name)] if requests is not None else [],
             "synced": wish_list.document(self.accounts.sync, user.name) if self.accounts.sync is not None else {},
+            "site_lists": self._site_lists(user),
             "sent_games": self._sent_games(user),
             "saves": saves,
             "app_backups": app_backups,
             "telemetry": self._telemetry(user),
             **_known(email=self._email(user)),
         }
+
+    def _site_lists(self, user: User) -> list[dict[str, Any]]:
+        """The lists of their games they made on web sites, as each site wrote them."""
+        if (store := self.accounts.lists) is None:
+            return []
+        return [
+            {"site": k.origin, "updated": _at(k.updated), "list": store.message(user, k.origin)["list"]}
+            for k in store.of(user)
+        ]
 
     def _sent_games(self, user: User) -> dict[str, Any]:
         """The games sent to the consoles and what became of them, and what each console said it does with one."""

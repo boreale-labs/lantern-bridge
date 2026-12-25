@@ -1487,6 +1487,46 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       await own.getByText("The page that asked is no longer open.").waitFor();
       assert.equal(await own.locator("[data-send]:visible").count(), 0);
       await other.close();
+      // the list a person made on the site, kept here: joined by the site, once the button is pressed (docs/site-lists.md)
+      const keeps = `${origin}/account/site-list/open?origin=https%3A%2F%2Fgames.example.org&state=n5Yw0Kq2Zr8Tb1Lx7cVd3f`;
+      await context.unroute(site);
+      await context.route(site, (route) => route.fulfill({ contentType: "text/html", body: `<button>Ask</button><script>
+        window.got = []; window.key = "u/Q1";
+        addEventListener("message", (e) => {
+          got.push(e.data);
+          if (e.origin !== ${JSON.stringify(origin)} || e.source !== shelf || e.data.step !== "kept") return;
+          const games = [...(e.data.list ? e.data.list.games : []), { key }];
+          shelf.postMessage({ schema: 1, lantern: "site-list", state: "another", step: "stop" }, e.origin);
+          shelf.postMessage({ schema: 1, lantern: "site-list", state: e.data.state, step: "keep", token: e.data.token, list: { schema: 1, format: "a-list", games } }, e.origin);
+        });
+        document.querySelector("button").onclick = () => { window.shelf = open(${JSON.stringify(keeps)}); };</script>` }));
+      await own.goto(site);
+      const joins = async () => {
+        const [shelf] = await Promise.all([context.waitForEvent("page"), own.getByRole("button").click()]);
+        await shelf.waitForURL(/\/account\/site-list\?/);
+        await shelf.getByText("games.example.org", { exact: true }).waitFor();
+        assert.ok(await noSideScroll(shelf), "the page that keeps a list scrolls sideways");
+        await shelf.waitForFunction(() => !document.querySelector("[data-send]").disabled);
+        return shelf;
+      };
+      const first = await joins();
+      assert.deepEqual(await own.evaluate(() => window.got), [], "opening the page tells nothing");
+      await Promise.all([first.waitForEvent("close"), first.getByRole("button", { name: "Join and keep my list" }).click()]);
+      await own.waitForFunction(() => window.got.length === 2);
+      const [none, kept] = await own.evaluate(() => window.got);
+      assert.deepEqual([none.step, none.token, none.list, kept.step], ["kept", null, null, "done"]);
+      await own.evaluate(() => { window.key = "u/Q2"; });
+      const second = await joins();
+      await Promise.all([second.waitForEvent("close"), second.getByRole("button", { name: "Join and keep my list" }).click()]);
+      await own.waitForFunction(() => window.got.length === 4);
+      const there = await own.evaluate(() => window.got[2]);
+      assert.deepEqual([there.token, there.list.games], [kept.token, [{ key: "u/Q1" }]]);
+      await own.goto(`${origin}/account/me`);
+      await own.getByText("My lists from web sites").waitFor();
+      assert.ok(await noSideScroll(own), "one's account with a list scrolls sideways");
+      await own.getByRole("button", { name: "Erase the list of games.example.org" }).click();
+      await landed(own, /m=list_erased/);
+      assert.equal(await own.getByText("My lists from web sites").count(), 0);
       // a game is followed from its page, and left from the page of what one follows
       await own.goto(`${origin}/account/game?platform=switch&title_id=0100ABCD000F0000`);
       const bell = own.locator("form.follow button").first();

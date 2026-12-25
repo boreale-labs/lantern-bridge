@@ -771,6 +771,17 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   browser. *Instellingen › Websites*, of `[sites]` met `enabled` en `origins`,
   zegt welke sites erom mogen vragen. Het staat uit tot u het aanzet, tenzij
   uw bibliotheek voor iedereen open is.
+- **De eigen lijst voor een site bewaren.** Wie op zo'n site spellen markeert
+  (gespeeld, in bezit, gewenst), kan die lijst hier in het eigen account laten
+  bewaren, om die op andere apparaten terug te vinden. Men begint op de site,
+  meldt zich aan en drukt op een knop die de site noemt; de site voegt dan de
+  lijst van dat apparaat samen met de lijst die hier wordt bewaard. De site
+  krijgt die lijst en verder niets, en leest niets uit zichzelf: elke keer
+  moet op de knop worden gedrukt. Onder *Mijn account* ziet men wat wordt
+  bewaard en wist men het. Dezelfde instelling zegt welke sites erom mogen
+  vragen. De lijsten staan in `site-lists.sqlite3` en gaan alleen de persoon
+  zelf aan: de pagina's tonen ze u niet. Een account verwijderen wist de
+  lijsten ervan, en alleen de volledige kopie bevat ze.
 - **Uitzetten.** De link antwoordt alleen zolang de eigen pagina's van de
   accounts aanstaan.
 - **Wissen en back-up.** De verlanglijsten, en wat elke console zegt te hebben
