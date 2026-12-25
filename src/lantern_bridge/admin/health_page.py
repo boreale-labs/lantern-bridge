@@ -46,6 +46,10 @@ _ADVICE = {
     "cache": "Check that the folder exists and that the bridge may write in it.",
     "index": "The bridge reads the files again by itself: leave it on until it is done.",
     "mqtt": "Check that the broker is on, then its address and its login.",
+    "alerts": "Check the address, then send a test from its page: the trouble is over as soon as one is taken.",
+    "webhooks": "Its page says what the receiver answered, and sends a test.",
+    "mail": "Check the key and the sender with the service, then send a test: what waits leaves by itself after.",
+    "signin": "Check that the provider is on and that the bridge reaches it. A password still opens these pages.",
     "mirror": "Check that the machine of the mirror is on, and that this bridge can reach its address.",
     "wrong": "Look at the disk of its machine, then have it copy everything again, or refuse it.",
 }
@@ -115,6 +119,11 @@ def _kind(item: Item, runtime: Runtime) -> tuple[str, str]:
     return "down" if not seen.reachable else "slow", name
 
 
+def advice(check: str) -> str:
+    """What to do about a check that is not right (English); empty when nothing is written for it."""
+    return _ADVICE.get(check, "")
+
+
 def troubles(runtime: Runtime, items: Sequence[Item], around: Around) -> list[Trouble]:
     """What is wrong, most urgent first. `items`: those the reader may see."""
     try:
@@ -126,14 +135,14 @@ def troubles(runtime: Runtime, items: Sequence[Item], around: Around) -> list[Tr
         if item.level == INFO:
             continue
         kind, source = _kind(item, runtime)
-        since = began.get(item.key, item.at if not item.key or kind in ("mirror", "wrong") else None)
+        since = began.get(item.key, item.at if kind in ("", "webhooks", "mirror", "wrong") else None)
         if kind in ("down", "slow"):
             since = down_since(runtime.history, source, "source_down" if kind == "down" else "source_degraded") or since
         out.append(
             Trouble(
                 item,
                 since,
-                _ADVICE.get(kind, ""),
+                advice(kind),
                 runtime.next_try(source) if source else None,
                 source,
                 around(since, source) if since is not None else (),

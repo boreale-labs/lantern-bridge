@@ -29,10 +29,11 @@
   <input type="password" {{ attrs(name) }} maxlength="{{ fields[name].most }}" autocomplete="new-password" spellcheck="false"{% if kept %} placeholder="{{ _('Leave empty to keep the one there is') }}"{% endif %}>
   {{ about(name) }}
 </div>{% endmacro %}
-{# `options`: (value, text) #}
+{# `options`: (value, text), or (value, text, switch) for one that only counts while the switch of that name is on: the script
+   takes it out of the list with it, and chooses the last of those left when it was the one chosen. #}
 {% macro choice(name, now, options, loses="") %}<div class="setting">
   <label for="f-{{ name }}">{{ _(fields[name].label) }}</label>
-  <select {{ attrs(name) }}{% if loses %} data-loses="{{ loses }}"{% endif %}>{% for value, label in options %}<option value="{{ value }}"{% if typing(name, now) == value | string %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <select {{ attrs(name) }}{% if loses %} data-loses="{{ loses }}"{% endif %}>{% for one in options %}<option value="{{ one[0] }}"{% if typing(name, now) == one[0] | string %} selected{% endif %}{% if one | length > 2 %} data-needs="f-{{ one[2] }}"{% endif %}>{{ one[1] }}</option>{% endfor %}</select>
   {{ about(name) }}
 </div>{% endmacro %}
 {% macro open(action="") %}<form method="post" action="{{ action or topic.href }}" class="card" autocomplete="off" data-dirty{% if typed is not none %} data-unsaved{% endif %}>

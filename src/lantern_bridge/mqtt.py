@@ -32,6 +32,7 @@ from paho.mqtt.enums import CallbackAPIVersion
 
 from lantern_bridge import __version__, health
 from lantern_bridge.config import Mqtt, kind_of
+from lantern_bridge.connections import MQTT
 from lantern_bridge.history import Event
 
 if TYPE_CHECKING:
@@ -41,6 +42,9 @@ log = logging.getLogger("lantern_bridge.mqtt")
 
 SCHEMA = 1
 EVERY = 30.0
+PATIENCE = 5.0  # seconds a trial waits for the broker
+#: Why the broker does not take the bridge.
+REFUSED, CUT = "The broker refuses the bridge.", "The broker does not answer."
 
 ClientFactory = Callable[[str], Any]
 
@@ -155,6 +159,8 @@ class Publisher:
         while not self._stop.wait(EVERY):
             try:
                 self.publish()
+                if self._up():
+                    self._note(None)
             except Exception:
                 log.exception("the state could not be published")
 
@@ -162,7 +168,9 @@ class Publisher:
         self.connected = not getattr(reason, "is_failure", False)
         if not self.connected:
             log.warning("the MQTT broker refused the connection: %s", reason)
+            self._note(REFUSED)
             return
+        self._note(None)
         log.info("connected to the MQTT broker at %s:%s", self._mqtt.host, self._mqtt.port)
         client.publish(self.availability, "online", qos=1, retain=True)
         client.subscribe(f"{self.base}/order/+", qos=1)
@@ -170,6 +178,33 @@ class Publisher:
 
     def _on_disconnect(self, *_: Any) -> None:
         self.connected = False
+        self._note(CUT)
+
+    def _note(self, error: str | None) -> None:
+        if not self._stop.is_set():  # the bridge that leaves by itself is no news
+            self.runtime.connections.note(MQTT, error)
+
+    def _up(self) -> bool:
+        return self.connected is True
+
+    def test(self) -> str | None:
+        """Publishes the state now and waits for the broker to say that it has it; why not, otherwise."""
+        try:
+            if not self._up():
+                self._client.reconnect()  # the network's own error, at once
+                until = time.monotonic() + PATIENCE
+                while not self._up():
+                    if time.monotonic() > until:
+                        return self.runtime.connections.error(MQTT) or CUT
+                    time.sleep(0.1)
+            sent = self._client.publish(self.state_topic, json.dumps(state(self.runtime)), qos=1, retain=True)
+            sent.wait_for_publish(timeout=PATIENCE)
+            error = None if sent.is_published() else CUT
+        except (OSError, ValueError, RuntimeError) as problem:
+            log.info("the trial of the MQTT broker failed: %s", problem)
+            error = CUT
+        self._note(error)
+        return error
 
     def _on_message(self, _client: Any, _userdata: Any, message: Any) -> None:
         if getattr(message, "retain", False):

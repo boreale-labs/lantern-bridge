@@ -30,7 +30,13 @@ def best[T](things: Iterable[T], text: Callable[[T], str], sought: list[str]) ->
 
 
 def find(
-    admin: Admin, role: str | None, asked: str, topics: Sequence[settings.Topic], t: Callable[..., str]
+    admin: Admin,
+    role: str | None,
+    asked: str,
+    topics: Sequence[settings.Topic],
+    t: Callable[..., str],
+    *,
+    hidden: frozenset[str] = frozenset(),
 ) -> list[dict[str, Any]]:
     """The groups that found something, as the script draws them: a name, its lines, and the list with all of them."""
     sought = words(asked)
@@ -80,7 +86,7 @@ def find(
         ]
         group("Sources", "sources", "/admin/sources", lines, len(sources))
     if topics:
-        fields = settings.search(asked, topics, t)
+        fields = settings.search(asked, topics, t, hidden)
         lines = [
             {
                 "label": t(one.field.label if one.field else one.topic.label),

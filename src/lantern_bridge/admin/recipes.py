@@ -1,0 +1,218 @@
+# SPDX-FileCopyrightText: 2026 JigSawFr
+# SPDX-License-Identifier: MIT
+"""The page *Recipes*: what to paste in the programs people already have, with the address of this bridge in it.
+
+A recipe is a few steps and the text to paste; what it needs of the settings is said before it. Each one was tried with
+the real program, in the version it names: a change here is tried again before that version is changed. No secret is in
+a recipe: a token is made on its own page, and the text says where it goes.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any
+from urllib.parse import urlsplit
+
+from lantern_bridge.api import BASE
+from lantern_bridge.config import Config
+
+#: A dashboard of Grafana, served beside the style of the pages.
+DASHBOARD = "/admin/static/grafana-dashboard.json"
+_INTEGRATION = "https://github.com/boreale-labs/boreale-ha"
+#: Written in the recipes when the page was opened by an address that only this very machine understands.
+STAND_IN = "http://192.0.2.10:8080"
+
+
+@dataclass(frozen=True, slots=True)
+class Paste:
+    where: str  # the file or the field (as the program names it), never translated
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
+class Need:
+    text: str  # English: what to turn on first
+    href: str
+    met: bool | None  # None: the bridge cannot know
+
+
+@dataclass(frozen=True, slots=True)
+class Recipe:
+    key: str
+    name: str  # of the program
+    what: str  # English: what one gets
+    steps: tuple[str, ...]  # English, in order; `pastes` come after them
+    pastes: tuple[Paste, ...]
+    tried: str  # the version it was tried with
+    needs: tuple[Need, ...] = ()
+    more: tuple[str, str] | None = None  # English words, and where they lead
+
+
+_HOME_ASSISTANT = """\
+mqtt:
+  - sensor:
+      name: "State"
+      unique_id: "%(id)s_state"
+      state_topic: "%(topic)s/state"
+      value_template: "{{ value_json.status }}"
+      device_class: enum
+      options: ["ok", "warn", "fail"]
+      availability_topic: "%(topic)s/availability"
+      device: &bridge
+        identifiers: ["%(id)s"]
+        name: "Lantern Bridge"
+        configuration_url: "%(address)s/admin/"
+  - sensor:
+      name: "Games"
+      unique_id: "%(id)s_games"
+      state_topic: "%(topic)s/state"
+      value_template: "{{ value_json.library.titles }}"
+      availability_topic: "%(topic)s/availability"
+      device: *bridge
+  - sensor:
+      name: "Downloads"
+      unique_id: "%(id)s_downloads"
+      state_topic: "%(topic)s/state"
+      value_template: "{{ value_json.traffic.transfers }}"
+      state_class: measurement
+      availability_topic: "%(topic)s/availability"
+      device: *bridge
+  - binary_sensor:
+      name: "Problem"
+      unique_id: "%(id)s_problem"
+      state_topic: "%(topic)s/state"
+      value_template: "{{ 'ON' if value_json.problems > 0 else 'OFF' }}"
+      device_class: problem
+      availability_topic: "%(topic)s/availability"
+      device: *bridge
+  - button:
+      name: "Read the sources again"
+      unique_id: "%(id)s_rescan"
+      command_topic: "%(topic)s/order/rescan"
+      availability_topic: "%(topic)s/availability"
+      device: *bridge
+"""
+
+_PROMETHEUS = """\
+scrape_configs:
+  - job_name: lantern-bridge
+    scheme: %(scheme)s
+    static_configs:
+      - targets: ["%(host)s"]
+"""
+
+_HOMEPAGE = """\
+- Games:
+    - Lantern Bridge:
+        href: %(address)s/admin/
+        icon: %(address)s/admin/static/bridge.svg
+        siteMonitor: %(address)s/healthz
+        widget:
+          type: customapi
+          url: %(address)s%(api)s/status
+          refreshInterval: 30000
+          headers:
+            Authorization: Bearer {{HOMEPAGE_VAR_BRIDGE_TOKEN}}
+          mappings:
+            - field: status
+              label: State
+              remap:
+                - value: ok
+                  to: Works
+                - value: warn
+                  to: To check
+                - value: fail
+                  to: Failing
+            - field: library.titles
+              label: Games
+              format: number
+            - field: library.pending
+              label: To hash
+              format: number
+"""
+
+
+def made(config: Config, address: str) -> list[Recipe]:
+    """The recipes for this bridge, reached at `address` (`https://games.example.org`)."""
+    parts = urlsplit(address)
+    given: Mapping[str, Any] = {
+        "address": address,
+        "scheme": parts.scheme,
+        "host": parts.netloc if parts.port else f"{parts.netloc}:{443 if parts.scheme == 'https' else 80}",
+        "id": f"lantern_bridge_{config.uid[:8]}",
+        "topic": f"{config.mqtt.prefix if config.mqtt is not None else 'lantern-bridge'}/{config.uid}",
+        "api": BASE,
+    }
+    mqtt = Need("The bridge publishes on your broker", "/admin/config/integrations#f-host", config.mqtt is not None)
+    metrics = Need("Prometheus may read the bridge", "/admin/config/integrations#f-metrics", config.metrics)
+    api = Need("The API is on", "/admin/config/api", config.api.enabled)
+    token = Need("A token that may read the state", "/admin/config/api/new", None)
+    return [
+        Recipe(
+            "home-assistant",
+            "Home Assistant",
+            "The state, the games, the downloads, an alert when something is wrong, and a button to read the sources.",
+            (
+                "Paste this at the end of the file, then restart Home Assistant.",
+                "If the file already has a part named mqtt:, add only the lines below it to that part.",
+            ),
+            (Paste("configuration.yaml", _HOME_ASSISTANT % given),),
+            "2026.12.3",
+            (mqtt,),
+            ("The Boréale integration does more, without a file: it is an early preview.", _INTEGRATION),
+        ),
+        Recipe(
+            "grafana",
+            "Grafana",
+            "A dashboard: health, speed, consoles, waits, sources.",
+            (
+                "Paste this in the settings of Prometheus, then start it again.",
+                "Give Grafana the file of the dashboard (Dashboards, New, Import), and choose your Prometheus.",
+            ),
+            (Paste("prometheus.yml", _PROMETHEUS % given),),
+            "13.0.2",
+            (metrics,),
+            ("Download the dashboard", DASHBOARD),
+        ),
+        Recipe(
+            "homepage",
+            "Homepage",
+            "A tile with the state, the games and what is left to hash.",
+            (
+                "Give Homepage the token in the variable HOMEPAGE_VAR_BRIDGE_TOKEN.",
+                "Paste this in the file, where you want the tile.",
+            ),
+            (Paste("services.yaml", _HOMEPAGE % given),),
+            "2.11.0",
+            (api, token),
+        ),
+        Recipe(
+            "homarr",
+            "Homarr",
+            "A tile that opens the bridge, with a dot that says whether it works.",
+            ("In Management, Apps, add an app with these fields, then put it on a board with its status check on.",),
+            (
+                Paste("Name", "Lantern Bridge"),
+                Paste("Icon URL", f"{address}/admin/static/bridge.svg"),
+                Paste("URL", f"{address}/admin/"),
+                Paste("Use different URL for ping", f"{address}/healthz"),
+            ),
+            "2.17.1",
+        ),
+        Recipe(
+            "uptime-kuma",
+            "Uptime Kuma",
+            "You are told when the bridge fails, or as soon as something is to be checked.",
+            (
+                "Add a monitor of the type HTTP(s) - Json Query, with these fields.",
+                "To be told only when it fails, take != and fail instead of == and ok.",
+            ),
+            (
+                Paste("URL", f"{address}/healthz"),
+                Paste("Json Query Expression", "status"),
+                Paste("Expected Value", "ok"),
+            ),
+            "2.5.13",
+        ),
+    ]

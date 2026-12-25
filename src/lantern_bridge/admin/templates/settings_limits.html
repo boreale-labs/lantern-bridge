@@ -30,7 +30,7 @@
   {% endcall %}
   {{ ui.number("limit_account", file.limits.account_mbps) }}
   {{ ui.number("limit_console", file.limits.console_mbps) }}
-  {{ ui.number("limit_shops", file.limits.shops_mbps) }}
+  {% if "limit_shops" not in hidden %}{{ ui.number("limit_shops", file.limits.shops_mbps) }}{% endif %}
 {{ ui.close() }}
 <p class="muted">{{ _("Activity › Network says which consoles are held back now, and why. The apps are told too, for their players to know.") }}</p>
 {% endblock %}

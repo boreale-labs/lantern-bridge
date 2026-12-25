@@ -130,18 +130,27 @@ def test_the_menu_depends_on_the_role_and_marks_where_you_are(tmp_path: Path) ->
     assert menu.count("aria-current") == 1 and '<a href="/admin/config" aria-current="page">' in menu
     assert '<nav class="tabs"' not in page  # too many pages for tabs: they are its content
     page = client.get("/admin/sessions").text  # one of its pages: the entry holds it, it is not that page
-    assert '<a href="/admin/config" aria-current="true">' in page and "<h1>Sessions</h1>" in page
+    assert (
+        '<a href="/admin/config" aria-current="true">' in page
+        and "<title>Sessions" in page
+        and "<h1>Access and security</h1>" in page
+    )
 
 
 def test_every_page_of_the_menu_opens_and_says_which_one_it_is(tmp_path: Path) -> None:
-    from lantern_bridge.admin import nav
+    from lantern_bridge.admin import nav, settings
 
     client = _admin(_client(tmp_path, sources=True))
     for entry in nav.build("owner", False, str, far=False).entries:
         for tab in entry.tabs:
             page = client.get(tab.href)
             assert page.status_code == 200 and page.text.count("<h1") == 1, tab.href
-            name = tab.label if entry.key == "settings" else entry.label
+            name = entry.label
+            if entry.key == "settings":  # a page of a subject has its name as its tab, and the subject above
+                subject = next((x for x in settings.SUBJECTS if any(y.href == tab.href for y in x.topics)), None)
+                assert subject is None or f"<h1>{tab.label}</h1>" in page.text or 'class="tabs"' in page.text, tab.href
+                name = tab.label if f"<h1>{tab.label}</h1>" in page.text or subject is None else subject.label
+                assert f"<title>{tab.label}" in page.text, tab.href
             # the title of the home page is how the bridge is
             shown = '<h1 data-part="title">' if entry.key == "home" else f"<h1>{name}</h1>"
             assert shown in page.text, tab.href
