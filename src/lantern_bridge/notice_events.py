@@ -17,7 +17,6 @@ import time
 from collections.abc import Collection, Mapping, Sequence
 from itertools import islice
 
-from lantern import ratings
 from lantern.models import RatingCap
 from lantern.server import LanternApp
 from lantern.server.accounts import Device, User
@@ -174,8 +173,7 @@ class Events:
     def hides(self, cap: RatingCap | None, title_id: str) -> bool:
         """Whether a game stays out of the notices of an account. They are read away from the consoles, on a screen
         that is not known: `cap` is the strictest age limit among the account and its consoles."""
-        sheet = self.runtime.projection.title(title_id)
-        return ratings.hidden(sheet.ratings if sheet is not None else None, cap)
+        return self.runtime.projection.hides(title_id, cap)
 
     def game(self, user: User, title_id: str) -> str | None:
         """The name of a game a notice may give an account."""

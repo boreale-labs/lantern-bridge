@@ -74,6 +74,14 @@ def image_kind(data: bytes) -> str | None:
 class SheetShop(Shop):
     """A shop that has sheets for its games, and their images."""
 
+    #: Whether its sheets may give an age rating: a game nothing rates is then kept from the accounts with an age limit
+    #: until the shop was asked.
+    rates = False
+
+    def unrated(self) -> frozenset[str]:
+        """The games whose age the last sheets do not give because it could not be asked for."""
+        return frozenset()
+
     @abstractmethod
     def sheets(self) -> dict[str, Sheet]:
         """The sheet of every game of the library, by title id."""

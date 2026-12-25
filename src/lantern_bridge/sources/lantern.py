@@ -213,6 +213,7 @@ class LanternShop(SheetShop):
     """A Lantern server the bridge was let in."""
 
     most = READS
+    rates = True
 
     def __init__(
         self,
