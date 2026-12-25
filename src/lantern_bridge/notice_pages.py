@@ -39,6 +39,7 @@ from lantern_bridge.notices import (
     Reader,
     iso,
     subject,
+    told_text,
     words,
 )
 from lantern_bridge.push import MAX_NAME, Push
@@ -150,6 +151,9 @@ def add(router: APIRouter, side: Side) -> None:
             "wrong": [(one.text, iso(one.began)) for one in wrong[:_NAMED]],
             "names": names[:_NAMED],
             "more": max(line.count, len(names)) > min(len(names), _NAMED) if names else False,
+            "from": iso(float(line.facts["start"])) if said.span else None,
+            "to": iso(float(line.facts["end"])) if said.span and line.facts.get("end") else None,
+            "note": told_text(line.facts, side.lang(request)),
             "agent": line.facts.get("agent"),
             "at": iso(line.at),
             "seen": line.seen,

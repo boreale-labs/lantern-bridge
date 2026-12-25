@@ -20,7 +20,7 @@ from lantern.server.about import in_language, language_of
 from lantern_bridge.admin import outgoing
 from lantern_bridge.admin.i18n import LANGUAGES
 from lantern_bridge.composer import ComposeError
-from lantern_bridge.maintenance import GRACE, Keeper, Text, Window
+from lantern_bridge.maintenance import FURTHEST, GRACE, WARN, Keeper, Text, Window
 
 PATH = "/admin/maintenance"
 SOON = 86400.0  # a maintenance planned is said on every page this long before
@@ -29,6 +29,9 @@ MORE = 1800.0  # what one press of the bar adds
 LENGTHS = (30, 60, 120, 240, 480, 1440, 0)
 GRACES = (0, 15, 30, 60, 120, 240)
 USUAL = 60
+#: When people are told, in minutes before the start. SOONEST: as soon as it is planned; empty: never.
+SOONEST = str(int(FURTHEST // 60))
+WARNINGS = {str(WARN // 60): "A day before", "60": "An hour before", SOONEST: "As soon as it is planned", "": "Never"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,7 +69,7 @@ def words(text: Text | None, lang: str) -> str:
 def filled(window: Window | None, active: bool, now: float, lang: str) -> dict[str, str]:
     """The form as it opens: the usual choices, or those of the maintenance there is."""
     if window is None:
-        return {"lasts": str(USUAL), "resume": "1", "grace": str(GRACE // 60), "spoken": lang}
+        return {"lasts": str(USUAL), "resume": "1", "grace": str(GRACE // 60), "warn": str(WARN // 60), "spoken": lang}
     texts = window.text if isinstance(window.text, dict) else {lang: window.text or ""}
     spoken = lang if lang in texts else next(iter(texts))
     lasts = "0" if window.end is None else "keep"
@@ -81,16 +84,29 @@ def filled(window: Window | None, active: bool, now: float, lang: str) -> dict[s
         "lasts": lasts,
         "resume": "1" if window.resume else "",
         "grace": str(window.grace // 60),
+        "warn": str(window.warn // 60) if window.warn is not None else "",
         "spoken": spoken,
         "text": texts[spoken],
         **{f"text-{code}": told for code, told in texts.items() if code != spoken},
     }
 
 
+def warnings(form: Mapping[str, str]) -> dict[str, str]:
+    """The choices of when people are told; one the API or the command line gave is a length."""
+    given = form.get("warn", "")
+    return WARNINGS if given in WARNINGS else {given: "", **WARNINGS}
+
+
 def _number(given: str) -> int:
     if not (given.isascii() and given.isdigit() and len(given) <= 5):
         raise ComposeError("Choose one of the lengths.", "lasts")
     return int(given)
+
+
+def _warning(given: str) -> int | None:
+    if given and not (given.isascii() and given.isdigit() and int(given[:7]) * 60 <= FURTHEST and len(given) <= 6):
+        raise ComposeError("Choose one of the lengths.", "warn")
+    return int(given) * 60 if given else None
 
 
 def _text(fields: Mapping[str, str]) -> Text | None:
@@ -130,4 +146,5 @@ def asked(fields: Mapping[str, str], window: Window | None, now: float) -> dict[
         "resume": fields.get("resume") == "1",
         "grace": _number(fields.get("grace", "")) * 60,
         "text": _text(fields),
+        "warn": _warning(fields.get("warn", "")),
     }

@@ -510,7 +510,7 @@ class Push:
                     0.0,
                     next(self._turns),
                     device,
-                    self._body(device, said.body, said.page, subject),
+                    self._body(device, f"{said.body} {said.span}".rstrip(), said.page, subject),
                     f"lb-{subject}",
                     said.urgent,
                 )

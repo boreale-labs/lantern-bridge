@@ -144,5 +144,13 @@
  "This did not work, and nothing was sent. Load this page again, then try once more.": "No funcionó, y no se envió nada. Vuelva a cargar esta página e inténtelo otra vez.",
  "This server does not share its lists of games with that site. The person who runs it chooses the sites in the settings. Nothing was sent.": "Este servidor no comparte sus listas de juegos con ese sitio. La persona que lo administra elige los sitios en los ajustes. No se envió nada.",
  "Add a mirror": "Agregar un espejo",
- "Over there, add this bridge to the sources, then, on its card, ask to serve its files as a mirror. It appears here, and you accept it.": "Allí, agregue este puente a las fuentes y luego, en su ficha, pida servir sus archivos como espejo. Aparece aquí y usted lo acepta."
+ "Over there, add this bridge to the sources, then, on its card, ask to serve its files as a mirror. It appears here, and you accept it.": "Allí, agregue este puente a las fuentes y luego, en su ficha, pida servir sus archivos como espejo. Aparece aquí y usted lo acepta.",
+ "Add it only if you trust {host}. Nothing of it is offered to the consoles before you choose it.": "Agréguela solo si confía en {host}. No se ofrece nada de ella a las consolas antes de que usted lo elija.",
+ "Add this source": "Agregar esta fuente",
+ "The settings already follow its repository: that one is served.": "La configuración ya sigue su repositorio: ese es el que se sirve.",
+ "This source is not in the settings, or it is turned off.": "Esta fuente no está en la configuración, o está desactivada.",
+ "The source is added: choose what the consoles see of it.": "La fuente está agregada: elija lo que ven de ella las consolas.",
+ "The settings of the source are saved.": "La configuración de la fuente está guardada.",
+ "Music and video": "Música y video",
+ "Controllers": "Controles"
 }

@@ -19,6 +19,7 @@ from typing import Any
 
 from lantern_bridge.cli_accounts import ACTOR
 
+NEVER = -1
 _LENGTH = re.compile(r"(?:(\d{1,3})d)?(?:(\d{1,4})h)?(?:(\d{1,5})m?)?")
 
 
@@ -33,6 +34,11 @@ def _length(text: str) -> int:
 
 def _grace(text: str) -> int:
     return 0 if text.strip() == "0" else _length(text)
+
+
+def _warn(text: str) -> int:
+    """How long before the start; NEVER for `never`."""
+    return NEVER if text.strip().lower() == "never" else _grace(text)
 
 
 def _moment(text: str) -> float:
@@ -91,6 +97,13 @@ def add_parsers(commands: Any, default_config: Path, config_help: str) -> None:
         metavar="LENGTH",
         help="how long the downloads under way go on for (default: 15m; 0 stops them)",
     )
+    on.add_argument(
+        "--warn",
+        type=_warn,
+        default=None,
+        metavar="LENGTH",
+        help="how long before the start the people who chose to hear of it are told (default: 1d), or never",
+    )
     off = actions.add_parser("off", help="end the maintenance, or call off the one planned")
     status = actions.add_parser("status", help="whether there is one, and until when")
     status.add_argument("--json", action="store_true", help="print JSON (schema 1)")
@@ -104,7 +117,7 @@ def _hour(at: float) -> str:
 
 def run(args: argparse.Namespace) -> int:
     from lantern_bridge.history import History
-    from lantern_bridge.maintenance import GRACE, Keeper, MaintenanceError, MaintenanceOff
+    from lantern_bridge.maintenance import GRACE, WARN, Keeper, MaintenanceError, MaintenanceOff
 
     state = args.config.resolve().parent
     if not state.is_dir():
@@ -129,6 +142,7 @@ def run(args: argparse.Namespace) -> int:
             resume=not args.stay,
             grace=GRACE if args.grace is None else args.grace,
             text=dict(args.text_in) or args.text,
+            warn=WARN if args.warn is None else None if args.warn == NEVER else args.warn,
             by=ACTOR,
         )
         return _status(keeper, as_json=False)
@@ -160,6 +174,7 @@ def _status(keeper: Any, *, as_json: bool) -> int:
                 "over": utc(window.over),
                 "grace_minutes": window.grace // 60,
                 "text": window.text,
+                "warn_minutes": window.warn // 60 if window.warn is not None else None,
             }
         print(json.dumps(doc, indent=2, ensure_ascii=False))
         return 0

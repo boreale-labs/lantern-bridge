@@ -74,6 +74,8 @@ gaan, of vanuit een checkout (zie de README).
   (`atlas`) zijn instelbaar. Atlas staat standaard aan en doet één keer per dag
   een `GET` naar `raw.githubusercontent.com`; stel `atlas = false` in als de
   bridge niets buiten je bronnen mag benaderen.
+  De bridge leest ook één keer per dag de homebrewlijst van Bivouac:
+  *Uitschakelen* in *Homebrew* stopt dat.
 
 ### Aankondiging achter Docker
 
@@ -403,6 +405,33 @@ geven*; op de bridge waarvan de games zijn: *Bronnen › Mirrors*, dan
 die je vertrouwt: er staan hele games op. [Hoe mirrors werken](mirrors.md) (in
 het Engels).
 
+### Homebrew van Bivouac en andere bronnen
+
+*Homebrew* leest één keer per dag
+[Bivouac](https://boreale-labs.github.io/Bivouac/), een openbare lijst met
+homebrew. Niets ervan bereikt de consoles voordat je het kiest: *Homebrew
+kiezen* toont elk met eerst de bekende risico's, dan het niveau, wat het nodig
+heeft en wat je in plaats daarvan gebruikt als de maker is gestopt. Wat een
+console kan beschadigen of voor anderen kan openen, wordt pas aangeboden als je
+aanvinkt dat je hebt gelezen waarom.
+
+De bridge haalt elk bestand één keer bij de maker, controleert de grootte en de
+SHA-256, bewaart het en serveert het vanaf de eigen schijf aan elke console.
+Een bestand dat niet is wat er beschreven staat, wordt niet geserveerd. Wordt
+later een ernstig risico bekend, dan wordt de homebrew bij de consoles
+ingetrokken en *Start* meldt het: jij beslist.
+
+*Wat ze uit zichzelf aanbiedt* kan alles vanaf een niveau aanbieden; homebrew
+met een bekend risico blijft erbuiten, tenzij je anders zegt. *Uitschakelen*
+stopt het lezen en bewaart je keuzes.
+
+*Een bron toevoegen* neemt het adres van elke andere bron in hetzelfde open
+formaat. De pagina toont eerst de naam en de host: alleen wie haar publiceert,
+staat ervoor in. Een adres in je eigen netwerk wordt geweigerd, tenzij je zegt
+dat het van jou is. Sommige homebrew wordt met de hand geïnstalleerd, omdat de
+bestanden horen waar een server niet mag schrijven: de pagina zegt het. Je
+keuzes staan in `homebrew-choices.json`, dat beide back-ups bevatten.
+
 ## 5. Updates
 
 Er is nog niets uitgebracht, dus een update is een nieuwere ontwikkelimage:
@@ -452,6 +481,9 @@ docker exec bridge lantern-bridge maintenance off
   het recht `admin` heeft, leest de bibliotheek nog steeds.
 - Een bron die intussen niet antwoordt, geeft geen storing en stuurt vóór het einde
   geen melding. Een volle of defecte schijf wordt nog steeds meteen gemeld.
+- Wie dat bij *Mijn meldingen* heeft gekozen, krijgt een dag ervoor bericht
+  (`--warn 1h`, `--warn never`), opnieuw als de tijd verandert, en na afloop als de
+  eigen console moest wachten.
 - Laat de bridge draaien als dat kan: een console die helemaal niets vindt, kan niet
   weten waarom.
 

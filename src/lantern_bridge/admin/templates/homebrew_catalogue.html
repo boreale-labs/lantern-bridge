@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% set parent = ("/admin/homebrew", _("Homebrew")) %}
+{% import "_list.html" as lists with context %}
+{% import "_homebrew.html" as brew with context %}
+{% block title %}{{ standing.name }}{% endblock %}
+{% block head %}<p class="crumb"><a href="{{ parent[0] }}">{{ icon("back", 16) }}{{ parent[1] }}</a></p><h1>{{ standing.name }}</h1>{% endblock %}
+{% block body %}
+<p class="lede">{{ _("Choose what the consoles see. The bridge takes each file once from its author, checks it, and serves it to every console from here.") }}{% if not standing.own %} <strong>{{ _("This source is not checked by Bivouac: {host} answers for it.", host=standing.host) }}</strong>{% endif %}</p>
+{% if standing.error %}<p class="error" role="status">{{ names.why(standing.error) }} {% if standing.read %}{{ _("What was read before stays.") }}{% endif %}</p>{% endif %}
+{{ lists.bar(list, _("A name, an author, what it does"), true) }}
+<div id="results">
+{{ lists.kinds(list, _("Category")) }}
+{% if list.rows %}
+<ul class="shelf brews">
+  {% for app in list.rows %}{{ brew.card(app) }}
+  {% endfor %}
+</ul>
+{{ lists.pager(list) }}
+{% elif list.every %}{{ lists.nothing(list) }}
+{% else %}<p class="empty card">{{ _("Nothing was read of this source yet: it is read in a moment.") }}</p>{% endif %}
+</div>
+{% endblock %}

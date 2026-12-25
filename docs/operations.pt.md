@@ -75,6 +75,8 @@ alteração e pode falhar, ou a partir de um clone do repositório (ver o README
   (`atlas`) são configuráveis. O Atlas está ativo por predefinição e faz um
   `GET` diário a `raw.githubusercontent.com`; defina `atlas = false` se a ponte
   não puder contactar nada fora das suas fontes.
+  A ponte também lê uma vez por dia a lista de homebrew do Bivouac: *Desativar*
+  em *Homebrew* para essa leitura.
 
 ### Anúncio atrás do Docker
 
@@ -391,6 +393,32 @@ jogos, *Fontes › Espelhos* e depois *Aceitar*. Uma máquina também pode fazer
 isso. Aceite apenas uma máquina de confiança: guarda jogos inteiros. [Como
 funcionam os espelhos](mirrors.md) (em inglês).
 
+### Homebrew do Bivouac e de outras fontes
+
+*Homebrew* lê uma vez por dia o
+[Bivouac](https://boreale-labs.github.io/Bivouac/), uma lista pública de
+homebrew. Nada dela chega às consolas antes de o escolher: *Escolher homebrew*
+mostra cada um com os riscos conhecidos primeiro, o nível, do que precisa e o
+que usar em vez dele quando o autor parou. O que pode danificar uma consola ou
+abri-la a outros só é proposto depois de assinalar que leu porquê.
+
+A ponte obtém cada ficheiro uma só vez junto do autor, verifica o tamanho e o
+SHA-256, guarda-o e serve-o a todas as consolas a partir do seu próprio disco.
+Um ficheiro que não é o descrito não é servido. Se mais tarde for conhecido um
+risco grave, o homebrew é retirado das consolas e *Início* di-lo: a decisão é
+sua.
+
+*O que propõe por si só* pode propor tudo a partir de um nível; os que têm um
+risco conhecido ficam de fora, salvo indicação em contrário. *Desativar* para a
+leitura e mantém as suas escolhas.
+
+*Adicionar uma fonte* aceita o endereço de qualquer outra fonte no mesmo
+formato aberto. A página mostra primeiro o nome e o anfitrião: só quem a
+publica responde por ela. Um endereço da sua própria rede é recusado, salvo se
+disser que é seu. Algum homebrew instala-se à mão, porque os seus ficheiros vão
+para onde um servidor não pode escrever: a página di-lo. As suas escolhas estão
+em `homebrew-choices.json`, que as duas cópias de segurança contêm.
+
 ## 5. Atualizações
 
 Ainda nenhuma versão foi publicada, por isso uma atualização é uma imagem de
@@ -441,6 +469,9 @@ docker exec bridge lantern-bridge maintenance off
   direito `admin` continua a ler a biblioteca.
 - Uma fonte que não responda entretanto não cria nenhum incidente nem envia alertas
   antes do fim. Um disco cheio ou com falhas continua a ser assinalado de imediato.
+- Quem o escolheu em *As minhas notificações* é avisado um dia antes (`--warn 1h`,
+  `--warn never`), de novo se o horário mudar, e no fim se a sua consola teve de
+  esperar.
 - Deixe a ponte a funcionar se puder: uma consola que não encontra nada não pode
   saber porquê.
 

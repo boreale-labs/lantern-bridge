@@ -32,6 +32,10 @@ from lantern_bridge.api.answers import (
     Follow,
     Forgotten,
     Game,
+    HomebrewSourceLine,
+    HomebrewSources,
+    Offer,
+    OfferedHomebrew,
     Queued,
     Rehash,
     Rehashed,
@@ -40,6 +44,8 @@ from lantern_bridge.api.answers import (
     Repositories,
     Repository,
     RepositoryLine,
+    SourceCatalog,
+    SourceHomebrew,
     Task,
     Trial,
     Unfollowed,
@@ -49,6 +55,9 @@ from lantern_bridge.api.reading import Cursor, Reader, Size, task
 from lantern_bridge.api.routes import Routes, stamp
 from lantern_bridge.catalog import FileInfo, TitleInfo, file_id
 from lantern_bridge.config import Config, ConfigError, HomebrewRepo, Source
+from lantern_bridge.homebrew_sources import App, Shelf
+from lantern_bridge.homebrew_sources import HomebrewSources as Service
+from lantern_bridge.open_source import SourceError
 
 if TYPE_CHECKING:
     from lantern_bridge.admin import Admin
@@ -105,6 +114,7 @@ def add_routes(routes: Routes, reader: Reader, admin: Admin) -> None:
     _add_tasks(routes, reader)
     _add_games(routes, reader)
     _add_homebrew(routes, reader, admin)
+    _add_homebrew_sources(routes, reader)
 
 
 # -- the sources -----------------------------------------------------------------------------------------
@@ -423,10 +433,135 @@ def _add_homebrew(routes: Routes, reader: Reader, admin: Admin) -> None:
 
     @routes.add("POST", "/library/homebrew/check", "status.run", Queued, status=202)
     def check_homebrew(request: Request) -> Queued:
-        """Asks GitHub again for the last releases.
+        """Asks GitHub again for the last releases, and reads the homebrew sources again.
 
         Asked for again within ten seconds, it is the same check. Without a token of GitHub in the settings, GitHub
         answers 60 times an hour.
         """
         actions.check_homebrew(runtime, actor=actor_of(request))
         return Queued()
+
+
+SourceId = Annotated[str, InPath(pattern=r"^[0-9a-f]{16}$")]
+AppId = Annotated[str, InPath(pattern=r"^[a-z0-9][a-z0-9-]*$", max_length=64)]
+
+
+def _add_homebrew_sources(routes: Routes, reader: Reader) -> None:
+    """The homebrew of the sources in Bivouac's open format. A source is added on the pages, where a person reads who
+    publishes it."""
+    runtime = reader.runtime
+
+    def found(source: str) -> tuple[Service, Shelf]:
+        service = runtime.homebrew_sources
+        try:
+            if service is not None:
+                return service, service.shelf(source)
+        except SourceError:
+            pass
+        raise not_found("This source is not in the settings, or it is turned off.")
+
+    def line(service: Service, shelf: Shelf, app: App) -> dict[str, object]:
+        row = app.row
+        return {
+            "id": row.id,
+            "homebrew": service.identity(shelf, row.id),
+            "name": row.name,
+            "summary": row.summary or None,
+            "author": row.author,
+            "version": row.version or None,
+            "category": row.category,
+            "level": row.level,
+            "risk": row.risk,
+            "upkeep": row.upkeep,
+            "consoles": list(app.consoles),
+            "installs": app.installs,
+            "state": app.state,
+            "problem": app.why or None,
+        }
+
+    def one(service: Service, shelf: Shelf, ident: str) -> App:
+        app = service.app(shelf, ident)
+        if app is None:
+            raise not_found("This source has no such homebrew.")
+        return app
+
+    @routes.add("GET", "/library/homebrew/sources", "library.read", HomebrewSources)
+    def list_homebrew_sources(request: Request, cursor: Cursor = None, page_size: Size = None) -> HomebrewSources:
+        """The sources of homebrew of this server, Bivouac first, and how each is."""
+        rows: list[tuple[int, HomebrewSourceLine]] = []
+        service = runtime.homebrew_sources
+        for key, shelf in service.shelves.items() if service is not None else ():
+            if service is None:
+                break
+            reading, counts = service.readings[key], service.counts(key)
+            rows.append(
+                (
+                    len(rows),
+                    HomebrewSourceLine(
+                        id=key,
+                        name=shelf.name,
+                        host=shelf.host,
+                        enabled=shelf.config.enabled,
+                        mode=shelf.config.mode,  # type: ignore[arg-type]
+                        homebrew=len(shelf.rows),
+                        offered=counts["offered"],
+                        withdrawn=counts["held"],
+                        checked=stamp(reading.checked) if reading.checked else None,
+                        problem=reading.error or None,
+                    ),
+                )
+            )
+        items, said = reader.cut(request, rows, lambda row: (row[0],), cursor, page_size)
+        return HomebrewSources(items=[row[1] for row in items], **said)
+
+    @routes.add("GET", "/library/homebrew/sources/{source}/homebrew", "library.read", SourceCatalog)
+    def list_source_homebrew(
+        request: Request, source: SourceId, cursor: Cursor = None, page_size: Size = None
+    ) -> SourceCatalog:
+        """What a source lists for the Switch and the Switch 2, by id, offered here or not."""
+        service, shelf = found(source)
+        rows = sorted(service.apps(shelf, "en"), key=lambda app: app.row.id)
+        items, said = reader.cut(request, rows, lambda app: (app.row.id,), cursor, page_size)
+        return SourceCatalog(items=[SourceHomebrew(**line(service, shelf, app)) for app in items], **said)  # type: ignore[arg-type]
+
+    @routes.add(
+        "PUT", "/library/homebrew/sources/{source}/homebrew/{homebrew}", "library.write", OfferedHomebrew, heavy=True
+    )
+    def offer_homebrew(request: Request, source: SourceId, homebrew: AppId, asked: Offer) -> OfferedHomebrew:
+        """Offers a homebrew of a source to the consoles.
+
+        The server takes its file once from its author, checks it, and serves it from then on (`coming`, then
+        `offered`). One that may damage a console or open it to others is offered only when `accept` names each of
+        these risks (409, which says them).
+        """
+        service, shelf = found(source)
+        one(service, shelf, homebrew)
+        try:
+            missing = sorted(service.sheet(shelf, homebrew).grave - set(asked.accept))
+            if missing:
+                raise ProblemError(409, "conflict", f"Read its risks, then accept them: {', '.join(missing)}.")
+            actions.choose_homebrew(runtime, source, homebrew, actor=actor_of(request))
+        except SourceError as error:
+            raise ProblemError(502, "not_done", str(error)) from None
+        except OSError as error:
+            not_written(error)
+        return OfferedHomebrew(**line(service, shelf, one(service, shelf, homebrew)))  # type: ignore[arg-type]
+
+    @routes.add(
+        "DELETE",
+        "/library/homebrew/sources/{source}/homebrew/{homebrew}",
+        "library.write",
+        OfferedHomebrew,
+        heavy=True,
+    )
+    def leave_homebrew_out(request: Request, source: SourceId, homebrew: AppId) -> OfferedHomebrew:
+        """Stops offering a homebrew of a source, now and when everything of the source is offered."""
+        service, shelf = found(source)
+        one(service, shelf, homebrew)
+        try:
+            actions.leave_homebrew_out(runtime, source, homebrew, actor=actor_of(request))
+        except SourceError:
+            raise not_found("This source is not in the settings, or it is turned off.") from None
+        except OSError as error:
+            not_written(error)
+        return OfferedHomebrew(**line(service, shelf, one(service, shelf, homebrew)))  # type: ignore[arg-type]
