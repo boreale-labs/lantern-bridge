@@ -101,6 +101,8 @@ curl -H "Authorization: Bearer $TOKEN" http://bridge.lan:8080/api/bridge/v1/stat
 | `GET /library/ignored` | `library.read` | the files left out, and why |
 | `GET /sources` | `status.read` | how each source is, and what it holds |
 | `GET /mirrors`, `GET /mirrors/{id}` | `status.read` | the [mirrors](mirrors.md) and how each does: `state`, `load`, `rate`, `line`, its copies, its networks, whether it takes the [passes](mirrors.md#while-your-bridge-is-down); never its address. The list also says what `library` they hold: the games on no mirror (`alone`), which `GET /library/titles?state=unmirrored` names |
+| `GET /queue` | `status.read` | the [waiting line](queue.md): whether it is open, how many download and wait, and about how long; it names nobody |
+| `GET /queue/places`, `GET /queue/ranks` | `people.read` | who has a turn and who waits, in their order; who always goes first or last |
 | `GET /cache` | `status.read` | the games kept from the shops and the slow folders: the room they take, what is still to be read ahead |
 | `GET /cache/files` | `library.read` | each file that is kept or is to be, and why |
 | `GET /traffic` | `status.read` | what goes out now and day by day, all machines together; `days`, 90 at most |
@@ -357,6 +359,20 @@ password or a code again, which a script cannot give. An account that is
 more than a text: a picture, a question, a template, a date to leave at, and
 the consoles chosen by what they say of themselves.
 
+## The waiting line
+
+[How it works](queue.md). A place has the `id` that `GET /queue/places` gives it.
+
+| Address | Right | What it does |
+| --- | --- | --- |
+| `POST /queue/places/{id}/pass` | `people.write` | gives a place a fast pass, this time; none is taken from those of its account |
+| `POST /queue/places/{id}/move` | `people.write` | puts it before all the others, or after them: `to`, `first` or `last` |
+| `DELETE /queue/places/{id}` | `people.write` | takes a place or a turn away; what is on its way is not cut, and a console that asks again waits after the others |
+| `PUT /queue/ranks/{kind}/{name}` | `people.write` | has an `account`, by its name, or a `console`, by its id, always go before the others or after them: `rank`, `fast` or `last` |
+| `DELETE /queue/ranks/{kind}/{name}` | `people.write` | has it wait like everybody again |
+
+A place whose turn just came can neither be moved nor have a pass: `409`, `conflict`. Who goes first is no right of an account, so these also work for one that is `protected`. Each gesture that changed something leaves a line in the journal.
+
 ## Change the settings
 
 | Address | Right | What it does |
@@ -380,6 +396,7 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
 | `speed` | `hash_threads`, `remote_rate`, `compress_threads`, `low_disk_mb`, `line_mbps` |
 | `offline` | `days` (0 to 30), `peers`: [while this bridge is down](mirrors.md#while-your-bridge-is-down) |
 | `limits` | `total_mbps`, `hours` (`start`, `end`, `mbps`), `places` (by the name of the network), `account_mbps`, `console_mbps`, `shops_mbps` |
+| `queue` | `mode`, `consoles`, `least_mbps`, `turn_minutes`, `keep_minutes`, `small_mib`, `small_percent`, `passes_a_week`, `pass_percent`, `tell_place` |
 | `cache` | `enabled`, `gib`, `ahead`, `ahead_from`, `ahead_to` |
 | `atlas` | `enabled`, `images`, `images_mib` |
 | `mail` | `chosen_a_day`; `enabled` is only read |

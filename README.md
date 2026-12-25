@@ -120,6 +120,7 @@ The conformance suite of the specification runs in CI against the bridge, over f
 - [Administration pages](docs/administration.md): what each does, and its settings in `config.toml`.
 - [E-mail](docs/mail.md): setting it up, what is sent, what each one chooses, and what is kept.
 - [API](docs/api.md): for scripts and other tools, off by default.
+- [The waiting line](docs/queue.md): when too many consoles download at once, who goes first, the fast passes.
 - [Where the downloads slow down](docs/network.md): what holds them back, what a console can take, the metrics.
 - [RSS feeds](docs/feeds.md): new games, answers to requests, maintenances and what needs an operator's attention, in a feed reader.
 - [In a container](docs/container.md): images, compose file, pairing from the command line.

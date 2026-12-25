@@ -215,6 +215,7 @@ func main() {
 	each := flag.String("connections", "4", "connections of a console; 8,1: of every other one")
 	piece := flag.Int64("piece", 2<<20, "bytes asked for at a time")
 	speed := flag.Float64("speed", 40, "MB/s of a console at most (0: none)")
+	waiting := flag.Int("waiting", 0, "more consoles, that wait their turn while these download")
 	server := flag.Float64("line", 0, "MB/s of the server's line, shared by all (0: none)")
 	shopAt := flag.String("shop", "", "be the remote shop instead, at this address")
 	shopFile := flag.String("shop-file", "", "the file it has")
@@ -233,7 +234,7 @@ func main() {
 	if err := json.Unmarshal(raw, &f); err != nil {
 		log.Fatal(err)
 	}
-	if *downloads > len(f.Devices) {
+	if *downloads+*waiting > len(f.Devices) {
 		log.Fatal("more downloads than consoles")
 	}
 
@@ -256,6 +257,8 @@ func main() {
 	var bytes, pieces atomic.Int64
 	taken := make([]atomic.Int64, *downloads) // by each console
 	var first, probe samples                  // until the headers of a piece; until the end of a probe
+	var told samples                          // until one that waits is told its place
+	var asks atomic.Int64                     // of those that wait
 	var mu sync.Mutex
 	errors := map[string]int{}
 	failed := func(what string) {
@@ -286,6 +289,7 @@ func main() {
 						log.Fatal(err)
 					}
 					c.sign(r)
+					r.Header.Set("Lantern-Queue", "?1")
 					r.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", at, at+*piece-1))
 					answer, err := client.Do(r)
 					if err != nil {
@@ -319,8 +323,47 @@ func main() {
 		}
 	}
 
+	for i := range *waiting {
+		c := newConsole(f.Devices[*downloads+i])
+		running.Add(1)
+		go func() {
+			defer running.Done()
+			// They come once the others download, all of them before the measure
+			pause(ctx, time.Duration(float64(*warm)*(0.5+0.4*float64(i)/float64(*waiting))))
+			for ctx.Err() == nil {
+				began := time.Now()
+				r, err := http.NewRequestWithContext(ctx, http.MethodGet, *base+f.File, nil)
+				if err != nil {
+					log.Fatal(err)
+				}
+				c.sign(r)
+				r.Header.Set("Lantern-Queue", "?1")
+				r.Header.Set("Range", "bytes=0-1023")
+				answer, err := client.Do(r)
+				if err != nil {
+					if ctx.Err() == nil {
+						failed("connection")
+					}
+					continue
+				}
+				answer.Body.Close()
+				after, err := strconv.Atoi(answer.Header.Get("Retry-After"))
+				if answer.StatusCode != http.StatusServiceUnavailable || err != nil {
+					failed("not told to wait: " + answer.Status)
+					continue
+				}
+				told.add(time.Since(began))
+				asks.Add(1)
+				pause(ctx, time.Duration(after)*time.Second)
+			}
+		}()
+	}
+
 	time.Sleep(*warm)
 	first.reset()
+	arrived := told.at(0.95) // all of them at once
+	told.reset()
+	asksBefore := asks.Load()
 	speeds := make([]float64, *downloads) // MB/s of each console
 	for i := range taken {
 		speeds[i] = -float64(taken[i].Load())
@@ -366,13 +409,19 @@ func main() {
 	for _, n := range errors {
 		total += n
 	}
-	out, err := json.Marshal(map[string]any{
+	figures := map[string]any{
 		"mb_s": float64(sent) / 1e6 / seconds, "pieces_s": float64(done) / seconds,
 		"wait_ms": probe.at(0.5), "wait_p95_ms": probe.at(0.95),
 		"first_ms": first.at(0.5), "first_p95_ms": first.at(0.95),
 		"slowest_mb_s": speeds[0], "middle_mb_s": speeds[len(speeds)/2], "fastest_mb_s": speeds[len(speeds)-1],
 		"errors": total, "what": errors, "different_mb": float64(int64(len(different))**piece) / 1e6,
-	})
+	}
+	if *waiting > 0 {
+		figures["told_ms"], figures["told_p95_ms"] = told.at(0.5), told.at(0.95)
+		figures["arrived_p95_ms"] = arrived
+		figures["asks_s"] = float64(asks.Load()-asksBefore) / seconds
+	}
+	out, err := json.Marshal(figures)
 	if err != nil {
 		log.Fatal(err)
 	}

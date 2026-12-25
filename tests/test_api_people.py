@@ -27,6 +27,7 @@ from lantern_bridge.config import ApiPlan, GameRequestsPlan, Messages
 from lantern_bridge.notice_events import reader_of
 from lantern_bridge.notices import APP
 from test_account_pages import WORD, _bridge, _pair, _signed
+from test_api_queue import WRITES as OF_THE_LINE
 from test_api_reading import LONE, MOSS, TIDE, _bearer, _client, _rate, _shelf
 from test_api_settings import WRITES as OF_THE_SETTINGS
 from test_api_webhooks import WRITES as OF_THE_WEBHOOKS
@@ -119,7 +120,7 @@ def test_the_tables_have_every_address(tmp_path: Path) -> None:
         for method, operation in item.items()
         if method != "get"
     ]
-    known = OF_THE_LIBRARY | WRITES | OF_THE_SETTINGS | OF_THE_WEBHOOKS | OF_THE_MIRRORS | FOR_MEMBERS
+    known = OF_THE_LIBRARY | WRITES | OF_THE_SETTINGS | OF_THE_WEBHOOKS | OF_THE_MIRRORS | OF_THE_LINE | FOR_MEMBERS
     assert sorted(acts) == sorted((method, [right]) for (method, _), (right, _) in known.items())
 
 

@@ -4413,6 +4413,422 @@
         ]
       }
     },
+    "/queue": {
+      "get": {
+        "summary": "The waiting line",
+        "description": "While there is room for everybody there is none: nobody waits, and `open` is false.\n\nRight: `status.read`.",
+        "operationId": "get_queue",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Queue"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "status.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/queue/places": {
+      "get": {
+        "summary": "The consoles that have their turn, then those that wait, in their order",
+        "description": "It moves all the time, so it has no pages: `limit` says how many to give, and `total` how many there are.\n\nRight: `people.read`.",
+        "operationId": "list_places",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 5000,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Places"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "people.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/queue/places/{place}/pass": {
+      "post": {
+        "summary": "Gives a place a fast pass, for this time",
+        "description": "It goes before the others, within the part of the turns the settings leave to the passes. Given again, nothing happens. None is taken from those of its account.\n\nRight: `people.write`.",
+        "operationId": "give_pass",
+        "parameters": [
+          {
+            "name": "place",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "The `id` of a place, as the list gives it.",
+              "title": "Place"
+            },
+            "description": "The `id` of a place, as the list gives it."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Queue"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "people.write"
+            ]
+          }
+        ]
+      }
+    },
+    "/queue/places/{place}/move": {
+      "post": {
+        "summary": "Puts a place before all the others, or after them",
+        "description": "Right: `people.write`.",
+        "operationId": "move_place",
+        "parameters": [
+          {
+            "name": "place",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "The `id` of a place, as the list gives it.",
+              "title": "Place"
+            },
+            "description": "The `id` of a place, as the list gives it."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Move"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Queue"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "people.write"
+            ]
+          }
+        ]
+      }
+    },
+    "/queue/places/{place}": {
+      "delete": {
+        "summary": "Takes a place or a turn away",
+        "description": "A console that still wants its game asks again by itself, and has a new place after the others. What is on its way to it is not cut.\n\nRight: `people.write`.",
+        "operationId": "remove_place",
+        "parameters": [
+          {
+            "name": "place",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "The `id` of a place, as the list gives it.",
+              "title": "Place"
+            },
+            "description": "The `id` of a place, as the list gives it."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Queue"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "people.write"
+            ]
+          }
+        ]
+      }
+    },
+    "/queue/ranks": {
+      "get": {
+        "summary": "The accounts and the consoles that always go before the others, or after them",
+        "description": "Right: `people.read`.",
+        "operationId": "list_ranks",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ranks"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "people.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/queue/ranks/{kind}/{name}": {
+      "put": {
+        "summary": "Has an account or a console always go before the others (`fast`), or after them (`last`)",
+        "description": "What is said of a console wins over what is said of its account. Another bridge always goes last.\n\nRight: `people.write`.",
+        "operationId": "set_rank",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "account",
+                "console"
+              ],
+              "type": "string",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "description": "The name of an account, or the id of a console.",
+              "title": "Name"
+            },
+            "description": "The name of an account, or the id of a console."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RankChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ranks"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "people.write"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Has it wait like everybody again",
+        "description": "Right: `people.write`.",
+        "operationId": "forget_rank",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "account",
+                "console"
+              ],
+              "type": "string",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "description": "The name of an account, or the id of a console.",
+              "title": "Name"
+            },
+            "description": "The name of an account, or the id of a console."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ranks"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "people.write"
+            ]
+          }
+        ]
+      }
+    },
     "/webhooks": {
       "get": {
         "summary": "The webhooks and how each one does",
@@ -9536,6 +9952,24 @@
         ],
         "title": "MirrorList"
       },
+      "Move": {
+        "properties": {
+          "to": {
+            "type": "string",
+            "enum": [
+              "first",
+              "last"
+            ],
+            "title": "To"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "to"
+        ],
+        "title": "Move"
+      },
       "NewAccount": {
         "properties": {
           "name": {
@@ -10388,6 +10822,150 @@
         "title": "Pin",
         "description": "Whether a game always stays here."
       },
+      "PlaceLine": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Of the place: it is the console's, and the same as long as it is paired."
+          },
+          "console": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Console",
+            "description": "The id of the console. Absent: it is not paired."
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "The name of the console."
+          },
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "turn",
+              "waiting"
+            ],
+            "title": "State"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position",
+            "description": "1 for the next one. Absent for one that has its turn."
+          },
+          "wait": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wait",
+            "description": "In about how many seconds its turn comes, when that is known."
+          },
+          "since": {
+            "type": "integer",
+            "title": "Since",
+            "description": "For how many seconds it waits, or has its turn."
+          },
+          "rank": {
+            "type": "string",
+            "enum": [
+              "fast",
+              "usual",
+              "last"
+            ],
+            "title": "Rank",
+            "description": "`fast`: it has a fast pass, or always goes first. `last`: it goes after the others."
+          },
+          "here": {
+            "type": "boolean",
+            "title": "Here",
+            "description": "False: its turn came and it was not there. It is first once it is back."
+          },
+          "old": {
+            "type": "boolean",
+            "title": "Old",
+            "description": "Its app does not know the line: its files come very slowly until its turn."
+          },
+          "left": {
+            "type": "integer",
+            "title": "Left",
+            "description": "Bytes it still has to take of what it asked for."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "state",
+          "since",
+          "rank",
+          "here",
+          "old",
+          "left"
+        ],
+        "title": "PlaceLine"
+      },
+      "Places": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceLine"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "Places"
+      },
       "Plan": {
         "properties": {
           "start": {
@@ -10537,6 +11115,227 @@
         "title": "Problem",
         "description": "An error, as RFC 9457 writes it. `code` is the one to test."
       },
+      "Queue": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "fixed",
+              "off"
+            ],
+            "title": "Mode",
+            "description": "As the settings have it."
+          },
+          "open": {
+            "type": "boolean",
+            "title": "Open",
+            "description": "Whether a console that asks for a game now waits."
+          },
+          "downloading": {
+            "type": "integer",
+            "title": "Downloading",
+            "description": "Consoles that have their turn."
+          },
+          "waiting": {
+            "type": "integer",
+            "title": "Waiting"
+          },
+          "wait": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wait",
+            "description": "About how many seconds a console that comes now would wait. Absent when nobody waits, or when there are not enough measurements to tell."
+          },
+          "capacity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity",
+            "description": "Bytes a second the server can send, as was said or as was seen. Absent: not known."
+          },
+          "least": {
+            "type": "integer",
+            "title": "Least",
+            "description": "Bytes a second each console is to have at least."
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "open",
+          "downloading",
+          "waiting",
+          "least"
+        ],
+        "title": "Queue",
+        "description": "The waiting line as it is now."
+      },
+      "QueueSettings": {
+        "properties": {
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "fixed",
+                  "off"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode",
+            "description": "When consoles wait their turn: once the line is full (`auto`), past a number of them (`fixed`), or never (`off`)."
+          },
+          "consoles": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consoles",
+            "description": "How many download at once, when it is `fixed`."
+          },
+          "least_mbps": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Least Mbps",
+            "description": "What each console has at least, in Mb/s: under that, the next one waits."
+          },
+          "turn_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1440.0,
+                "minimum": 5.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn Minutes",
+            "description": "A turn that lasts longer, with much left to take, goes behind when others wait."
+          },
+          "keep_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1440.0,
+                "minimum": 5.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keep Minutes",
+            "description": "How long a place is kept for a console that says nothing."
+          },
+          "small_mib": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 4096.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Small Mib",
+            "description": "Files up to that size never wait."
+          },
+          "small_percent": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 50.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Small Percent",
+            "description": "Of what the server can send, for those files while others wait."
+          },
+          "passes_a_week": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passes A Week",
+            "description": "Fast passes each account may use by itself; 0: none."
+          },
+          "pass_percent": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 67.0,
+                "minimum": 25.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pass Percent",
+            "description": "Of the turns, the most that go to the passes while others wait."
+          },
+          "tell_place": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tell Place",
+            "description": "Whether each is told its place and about how long."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "QueueSettings"
+      },
       "Queued": {
         "properties": {
           "schema": {
@@ -10573,6 +11372,56 @@
         "type": "object",
         "title": "Queued",
         "description": "What was asked for is noted: the bridge does it as soon as it can."
+      },
+      "RankChange": {
+        "properties": {
+          "rank": {
+            "type": "string",
+            "enum": [
+              "fast",
+              "last"
+            ],
+            "title": "Rank"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "rank"
+        ],
+        "title": "RankChange"
+      },
+      "RankLine": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "account",
+              "console"
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "The name of the account, or the id of the console."
+          },
+          "rank": {
+            "type": "string",
+            "enum": [
+              "fast",
+              "last"
+            ],
+            "title": "Rank"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "name",
+          "rank"
+        ],
+        "title": "RankLine"
       },
       "RankingsSettings": {
         "properties": {
@@ -10643,6 +11492,28 @@
         "additionalProperties": false,
         "type": "object",
         "title": "RankingsSettings"
+      },
+      "Ranks": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RankLine"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "Ranks"
       },
       "Receipt": {
         "properties": {
@@ -11156,6 +12027,9 @@
           "limits": {
             "$ref": "#/components/schemas/LimitsSettings"
           },
+          "queue": {
+            "$ref": "#/components/schemas/QueueSettings"
+          },
           "cache": {
             "$ref": "#/components/schemas/CacheSettings"
           },
@@ -11202,6 +12076,7 @@
           "about",
           "speed",
           "limits",
+          "queue",
           "cache",
           "atlas",
           "mail",
@@ -11255,6 +12130,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/LimitsSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "queue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QueueSettings"
               },
               {
                 "type": "null"
