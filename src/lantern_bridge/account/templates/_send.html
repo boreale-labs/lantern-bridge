@@ -27,7 +27,7 @@
       {% endfor %}
       </ul>{% else %}<p class="muted">{{ _("No console of yours has this name.") }}</p>{% endif %}
       {% if s.more %}<p class="muted small">{{ _n("{count} more console: search for its name.", "{count} more consoles: search for their name.", s.more) }}</p>{% endif %}
-      {% if s.free %}<div class="do"><button data-wait>{{ _("Send") }}</button>{% if s.free > 1 %}<button class="ghost" name="all" value="1" data-wait data-confirm="{{ _n("Send {game} to {count} console?", "Send {game} to {count} consoles?", s.free, game=called) }}">{{ _n("Send to the {count} found", "Send to the {count} found", s.free) if s.text else _n("Send to my {count} console", "Send to my {count} consoles", s.free) }}</button>{% endif %}</div>{% endif %}
+      {% if s.free %}<div class="do"><button data-wait>{{ _("Send") }}</button>{% if s.free > 1 %}<button class="ghost" name="all" value="1" data-wait data-confirm="{{ _n("Send {game} to {count} console?", "Send {game} to {count} consoles?", s.free, game=called) }}">{{ _n("Send to the {count} console found", "Send to the {count} consoles found", s.free) if s.text else _n("Send to my {count} console", "Send to my {count} consoles", s.free) }}</button>{% endif %}</div>{% endif %}
       <p class="muted small">{{ _("A console comes for its games the next time its Lantern app is open, and asks before it downloads one unless you chose otherwise there.") }}</p>
       {% if s.silent %}<p class="muted small">{{ _n("{count} device is not listed: its app takes no game sent from here yet. Update it, then pair it again.", "{count} devices are not listed: their app takes no game sent from here yet. Update it, then pair them again.", s.silent) }}</p>{% endif %}
     </form></div>
