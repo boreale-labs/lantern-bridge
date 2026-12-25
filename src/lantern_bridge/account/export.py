@@ -192,6 +192,7 @@ class Export:
         ]
 
     def _activity(self, user: User) -> list[dict[str, Any]]:
+        lasted = self.runtime.diary.lasted(user.name, user.created)
         return [
             {
                 "id": item.id,
@@ -204,6 +205,7 @@ class Export:
                     title_id=item.title_id,
                     homebrew=item.homebrew,
                     name=item.name,
+                    seconds=round(lasted[item.id], 1) if item.id in lasted else None,
                 ),
                 **({"files": [_known(**w) for w in went]} if went else {}),
             }
@@ -390,6 +392,17 @@ class Export:
             "api_tokens": self._tokens(user),
             "feeds": self._feeds(user),
             "activity": self._activity(user),
+            "network_activity": [
+                {
+                    "hour": _at(h.at),
+                    "device": h.device,
+                    "device_id": h.device_id,
+                    "received": h.sent,
+                    "seconds": round(h.busy),
+                    "minutes": dict(h.held),
+                }
+                for h in self.runtime.diary.hours(user.name, user.created, 0)
+            ],
             **_known(activity_since=self.runtime.diary.whole_since(user.name)),
             "journal": self._journal(user),
             "messages": self._messages(user),

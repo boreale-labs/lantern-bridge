@@ -5,8 +5,12 @@ sent a save backup, asked for a game.
 
 It is the SDK's ``ActivityStore`` (Lantern spec § 5.8): the SDK writes each line as it happens, and gives them to the
 account's apps. The bridge adds what the protocol does not carry, for the account's own page: which parts of a title
-went (the game, its update, a DLC) and how many bytes; and, for each version that went, when it last did. The page does
-not list the versions but says that they are kept. All of it hangs on the download's line and goes with it.
+went (the game, its update, a DLC) and how many bytes, for how long; and, for each version that went, when it last did.
+The page does not list the versions but says that they are kept. All of it hangs on the download's line and goes with
+it.
+
+Beside the lines, `took` adds up by hour what each device took, for how long, and for how many minutes something of the
+server held it back (network.py): the network activity of the same page (own_network.py). No game is in it.
 
 It is kept for a number of days (`[account_pages] activity_days`, 30 by default; 0 keeps nothing and erases what was
 there), its person can erase it, and it goes with the account. No address is in it.
@@ -39,13 +43,16 @@ from lantern.server.accounts import utc
 from lantern.server.activity import StoredActivity
 
 from lantern_bridge.history import drop_tables
+from lantern_bridge.network import Took
 
 log = logging.getLogger("lantern_bridge.account")
 
 SCHEMA = 3
 MAX_LINES = 2000  # for one account
 FLUSH = 15.0  # seconds between two writes of the bytes going out
-DAY = 86400
+HOUR, DAY = 3600, 86400
+LEAST_SECONDS, LEAST_BYTES = 5.0, 8 << 20  # a download under these says nothing of the speed
+PAUSE = 10.0  # seconds between two pieces of a game after which its download stood still
 
 _TABLES = (
     """CREATE TABLE activity (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL, account TEXT NOT NULL,
@@ -59,7 +66,17 @@ _TABLES = (
         PRIMARY KEY (seq, part, content, code)) WITHOUT ROWID""",
 )
 #: Beside them since it was first needed, without a new schema: nothing else reads it.
-_WHOLE = "CREATE TABLE IF NOT EXISTS whole (account TEXT PRIMARY KEY, since TEXT NOT NULL) WITHOUT ROWID"
+_BESIDE = (
+    "CREATE TABLE IF NOT EXISTS whole (account TEXT PRIMARY KEY, since TEXT NOT NULL) WITHOUT ROWID",
+    # How long the download of a line went on, in seconds.
+    """CREATE TABLE IF NOT EXISTS lasted (seq INTEGER PRIMARY KEY REFERENCES activity (seq) ON DELETE CASCADE,
+        seconds REAL NOT NULL)""",
+    # `at`: when the hour began; `held`: minutes by what `network.yours` said, as JSON.
+    """CREATE TABLE IF NOT EXISTS hours (account TEXT NOT NULL, born TEXT NOT NULL, device_id TEXT NOT NULL,
+        at INTEGER NOT NULL, device TEXT NOT NULL, sent INTEGER NOT NULL, busy REAL NOT NULL, held TEXT NOT NULL,
+        PRIMARY KEY (account, born, device_id, at)) WITHOUT ROWID""",
+    "CREATE INDEX IF NOT EXISTS hours_at ON hours (at)",
+)
 _COLUMNS = "id, account, kind, time, device, device_id, platform, title_id, homebrew, name"
 
 
@@ -101,6 +118,24 @@ class Line:
     name: str | None
     parts: tuple[str, ...]  # among base, update, dlc, homebrew
     sent: int
+    seconds: float = 0.0  # how long it was downloading; 0: not known
+
+    @property
+    def rate(self) -> float:
+        """Bytes a second; 0 when it was too short to say."""
+        return self.sent / self.seconds if self.seconds >= LEAST_SECONDS and self.sent >= LEAST_BYTES else 0.0
+
+
+@dataclass(frozen=True, slots=True)
+class Hour:
+    """What a device took in an hour."""
+
+    at: int
+    device_id: str
+    device: str  # its name then
+    sent: int
+    busy: float  # seconds it was downloading
+    held: Mapping[str, int]  # minutes by what held it back, one of network.OWN, or `free`
 
 
 def _at(seconds: float) -> str:
@@ -116,6 +151,9 @@ class Diary:
         self._lock = threading.RLock()
         #: account, device id, title, part, version -> bytes, when the last ones went
         self._going: dict[tuple[str, str, str, str, Content], tuple[int, str]] = {}
+        #: account, device id, title -> when the pieces that follow each other began and ended (monotonic)
+        self._runs: dict[tuple[str, str, str], tuple[float, float]] = {}
+        self._lasted: dict[tuple[str, str, str], float] = {}  # seconds not written yet
         self._flushed = time.monotonic()
         self._db: sqlite3.Connection | None = None
         db: sqlite3.Connection | None = None
@@ -147,7 +185,8 @@ class Diary:
                 for statement in _TABLES:
                     db.execute(statement)
                 db.execute(f"PRAGMA user_version = {SCHEMA}")
-            db.execute(_WHOLE)
+            for statement in _BESIDE:
+                db.execute(statement)
         db.execute("PRAGMA foreign_keys = ON")
         return True
 
@@ -232,6 +271,9 @@ class Diary:
             try:
                 with _writing(self._db) as db:
                     db.execute("DELETE FROM activity WHERE time <= ?", (until,))
+                    # An hour goes once all of it is too old, and at once when nothing is kept
+                    whole = datetime.fromisoformat(until).timestamp() - (HOUR if self.days > 0 else 0)
+                    db.execute("DELETE FROM hours WHERE at <= ?", (whole,))
                     if self.days > 0:
                         # To within a day: a line goes by when it began, and may have held a later download
                         self._whole_from(db, "", until)
@@ -242,9 +284,11 @@ class Diary:
         """Erases what is kept for an account. This one does fail aloud: nobody is told of an erasure not done."""
         with self._lock:
             self._going = {k: v for k, v in self._going.items() if k[0] != user}
+            self._lasted = {k: v for k, v in self._lasted.items() if k[0] != user}
             if self._db is not None:
                 with _writing(self._db) as db:
                     db.execute("DELETE FROM activity WHERE account = ?", (user,))
+                    db.execute("DELETE FROM hours WHERE account = ?", (user,))
                     if self.days > 0 and self.born(user) is not None:
                         self._whole_from(db, user, _at(time.time()))
                     else:
@@ -253,10 +297,19 @@ class Diary:
     # -- what the bridge adds ---------------------------------------------------------
 
     def sent(
-        self, user: str, device_id: str, what: str, part: str, size: int, *, held: Sequence[Content] = (Content(),)
+        self,
+        user: str,
+        device_id: str,
+        what: str,
+        part: str,
+        size: int,
+        *,
+        held: Sequence[Content] = (Content(),),
+        began: float | None = None,
     ) -> None:
         """Bytes of a title (or a homebrew) that just went to a device: they count on its latest download of it.
-        `held`: the versions in the file, its own first; the bytes are counted on that one."""
+        `held`: the versions in the file, its own first; the bytes are counted on that one. `began`: when they began
+        to go (monotonic). Pieces may go several at once: their time is counted once."""
         now = _at(time.time())
         with self._lock:
             if not self.on:
@@ -264,6 +317,14 @@ class Diary:
             for n, content in enumerate(held):
                 key = (user, device_id, what, part, content)
                 self._going[key] = (self._going.get(key, (0, ""))[0] + (0 if n else size), now)
+            if began is not None:
+                run, ended = (user, device_id, what), time.monotonic()
+                first, last = self._runs.get(run, (began, began))
+                if began - last > PAUSE:
+                    first = last = began
+                here = min(first, began), max(last, ended)
+                self._runs[run] = here
+                self._lasted[run] = self._lasted.get(run, 0.0) + (here[1] - here[0]) - (last - first)
             if time.monotonic() - self._flushed >= FLUSH:
                 self.flush()
 
@@ -271,6 +332,8 @@ class Diary:
         """Writes the bytes gone out since the last time."""
         with self._lock:
             going, self._going, self._flushed = self._going, {}, time.monotonic()
+            lasted, self._lasted = self._lasted, {}
+            self._runs = {run: at for run, at in self._runs.items() if self._flushed - at[1] <= PAUSE}
             if self._db is None or not going:
                 return
             try:
@@ -285,8 +348,54 @@ class Diary:
                             "SET sent = sent + excluded.sent, version = excluded.version, last = excluded.last",
                             (part, content.id, content.code, content.version, size, last, user, device_id, what),
                         )
+                    for (user, device_id, what), seconds in lasted.items():
+                        db.execute(
+                            "INSERT INTO lasted (seq, seconds) SELECT seq, ? FROM activity WHERE account = ? "
+                            "AND kind = 'download' AND device_id = ? AND COALESCE(title_id, homebrew) = ? "
+                            "ORDER BY seq DESC LIMIT 1 "
+                            "ON CONFLICT (seq) DO UPDATE SET seconds = seconds + excluded.seconds",
+                            (seconds, user, device_id, what),
+                        )
             except sqlite3.Error as error:
                 log.warning("an account's activity could not be written: %s", error)
+
+    def took(self, at: int, rows: Iterable[tuple[str, str, str, Took]]) -> None:
+        """What devices took in the minute that began at `at`: account, device id, its name, and how much."""
+        hour = at // HOUR * HOUR
+        with self._lock:
+            if not self.on or self._db is None:
+                return
+            try:
+                with _writing(self._db) as db:
+                    for user, device_id, device, one in rows:
+                        if (born := self.born(user)) is None:
+                            continue
+                        key = (user, born, device_id, hour)
+                        found = db.execute(
+                            "SELECT sent, busy, held FROM hours WHERE account = ? AND born = ? AND device_id = ? "
+                            "AND at = ?",
+                            key,
+                        ).fetchone()
+                        sent, busy, held = found or (0, 0.0, "{}")
+                        minutes = json.loads(held)
+                        if one.held:
+                            minutes[one.held] = minutes.get(one.held, 0) + 1
+                        what = (device, sent + one.sent, round(busy + one.busy, 1), json.dumps(minutes))
+                        db.execute("INSERT OR REPLACE INTO hours VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (*key, *what))
+            except sqlite3.Error as error:
+                log.warning("an account's activity could not be written: %s", error)
+
+    def hours(self, user: str, born: str, since: float) -> list[Hour]:
+        """What the devices of the account made at `born` took, by hour, the oldest first."""
+        with self._lock:
+            if not self.on or self._db is None:
+                return []
+            rows = self._db.execute(
+                "SELECT at, device_id, device, sent, busy, held FROM hours WHERE account = ? AND born = ? AND at >= ? "
+                "ORDER BY at, device_id",
+                (user, born, max(since, time.time() - self.days * DAY - HOUR)),
+            ).fetchall()
+        return [Hour(at, id_, name, sent, busy, json.loads(held)) for at, id_, name, sent, busy, held in rows]
 
     def lines(self, user: str, born: str) -> list[Line]:
         """What is kept for the account made at `born`, newest first, for its own page."""
@@ -297,13 +406,14 @@ class Diary:
             rows = self._db.execute(
                 "SELECT kind, time, device, title_id, homebrew, name, "
                 "(SELECT GROUP_CONCAT(DISTINCT part) FROM sent WHERE sent.seq = activity.seq), "
-                "(SELECT COALESCE(SUM(sent), 0) FROM sent WHERE sent.seq = activity.seq) "
+                "(SELECT COALESCE(SUM(sent), 0) FROM sent WHERE sent.seq = activity.seq), "
+                "COALESCE((SELECT seconds FROM lasted WHERE lasted.seq = activity.seq), 0) "
                 "FROM activity WHERE account = ? AND born = ? AND time > ? ORDER BY seq DESC",
                 (user, born, _at(time.time() - self.days * DAY)),
             ).fetchall()
         return [
-            Line(kind, at, device, title_id, homebrew, name, tuple(parts.split(",")) if parts else (), sent)
-            for kind, at, device, title_id, homebrew, name, parts, sent in rows
+            Line(kind, at, device, title_id, homebrew, name, tuple(parts.split(",")) if parts else (), sent, seconds)
+            for kind, at, device, title_id, homebrew, name, parts, sent, seconds in rows
         ]
 
     def downloads(self, asked: Mapping[str, Collection[str]]) -> dict[str, Downloaded]:
@@ -364,15 +474,31 @@ class Diary:
                 went.setdefault(seq, []).append({"part": part, **known, "sent": sent, "last": last})
         return [(StoredActivity(*row[1:]), went.get(row[0], [])) for row in rows]
 
+    def lasted(self, user: str, born: str) -> dict[str, float]:
+        """How many seconds the downloads of the account made at `born` took, by the id of their line."""
+        with self._lock:
+            if not self.on or self._db is None:
+                return {}
+            self.flush()
+            return dict(
+                self._db.execute(
+                    "SELECT id, seconds FROM activity JOIN lasted USING (seq) WHERE account = ? AND born = ?",
+                    (user, born),
+                ).fetchall()
+            )
+
     def keep(self, accounts: Iterable[tuple[str, str]]) -> None:
         """Erases what is kept for accounts that are no longer there."""
         there = set(accounts)
         with self._lock:
             if self._db is None:
                 return
-            for name, born in self._db.execute("SELECT DISTINCT account, born FROM activity").fetchall():
+            for name, born in self._db.execute(
+                "SELECT account, born FROM activity UNION SELECT account, born FROM hours"
+            ).fetchall():
                 if (name, born) not in there:
                     self._db.execute("DELETE FROM activity WHERE account = ? AND born = ?", (name, born))
+                    self._db.execute("DELETE FROM hours WHERE account = ? AND born = ?", (name, born))
             names = {name for name, _ in there} | {""}
             for (name,) in self._db.execute("SELECT account FROM whole").fetchall():
                 if name not in names:

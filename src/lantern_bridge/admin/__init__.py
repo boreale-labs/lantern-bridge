@@ -2875,6 +2875,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             shops_held=pacer is not None and pacer.shops.held,
             usable=network.usable,
             heard=heard,
+            told_weeks=await run_in_threadpool(speeds.weeks, admin.runtime.counts) if heard is not None else [],
             asked=asked,
             devices=len(paired),
         )

@@ -662,6 +662,7 @@ form[role=search]{max-width:46rem}form[role=search] .grow{flex:1 1 14rem}
 #became{margin:1.4rem 0}
 .nobr{white-space:nowrap}#whole .shares{gap:1.2rem}
 .split{display:block;width:100%;height:1.1rem;margin:1rem 0 .7rem;border-radius:5px}
+.split.weeks{height:8rem}.split .none{fill:var(--line)}
 .split .newest{fill:var(--band-newest)}.split .same{fill:var(--band-same)}.split .older{fill:var(--band-older)}.split .late{fill:var(--band-late)}.split .unknown{fill:var(--band-unknown)}
 
 /* -- the statistics: the period, the consoles by firmware over it, the shares ------------------------------------ */
