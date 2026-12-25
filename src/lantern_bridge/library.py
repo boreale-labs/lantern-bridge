@@ -102,6 +102,8 @@ class Projection:
         self.arrived: Callable[[list[tuple[str, int]]], object] = lambda _: None  # told of the versions just listed
         #: Told of a shop's file that is not the one that was hashed any more (source, path).
         self.replaced: Callable[[str, str], object] = lambda _source, _path: None
+        #: What is read at the shops goes through it: it keeps to a limit (pacing.Valve).
+        self.slowed: Callable[[Iterator[bytes]], Iterator[bytes]] = lambda pieces: pieces
         self.atlas: Atlas | None = None  # what Atlas says of a game, when the setting is on
         self.sheets: dict[str, dict[str, Sheet]] = {}  # source -> title id -> what the source says of the game
         self._pictures: dict[tuple[str, str], Image] = {}  # (source, address) -> the image as the library serves it
@@ -198,7 +200,7 @@ class Projection:
             path, source = row.path, row.source
 
             def read(first: int, length: int) -> Iterator[bytes]:
-                return shop.stream(path, first, length)
+                return self.slowed(shop.stream(path, first, length))
 
             def changed() -> None:
                 self.replaced(source, path)

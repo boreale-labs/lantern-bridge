@@ -774,6 +774,11 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   misure sono in `network.sqlite3`: 48 ore per console, poi solo somme, mai un
   gioco né un indirizzo intero. Il backup non le contiene. I nomi delle reti, come
   *Club* per `192.168.20.0/24`, sono in *Impostazioni › Reti*.
+- Le console che scaricano si dividono la velocità in modo equo, senza alcuna
+  impostazione, qualunque sia il numero di connessioni che ognuna apre.
+  *Impostazioni › Limiti* la limita per tutte, in certe ore, per un luogo, un
+  account o una console, e per ciò che si legge dagli shop
+  ([dettagli](network.md#sharing-the-speed), in inglese).
 - `lantern-bridge status` stampa dall'interno del container l'avanzamento del
   calcolo degli hash e lo stato delle sorgenti: `docker exec bridge lantern-bridge status`.
 - *Diagnostica* (amministratore) produce un testo da incollare in una richiesta

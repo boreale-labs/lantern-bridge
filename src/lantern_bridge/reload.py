@@ -92,6 +92,7 @@ class Reloadable:
                         await watcher
                 for task in list(self._tasks):
                     await task
+                self.current.state.pacer.shops.closed.set()  # no thread waits for its turn at a shop any more
                 loop = asyncio.get_running_loop()
                 await loop.run_in_executor(None, self.current.state.compressor.close)  # a job's folder is left clean
                 await loop.run_in_executor(None, self._close, self.current)

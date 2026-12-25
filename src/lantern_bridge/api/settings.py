@@ -25,7 +25,7 @@ import asyncio
 from collections.abc import Collection, Iterator
 from copy import deepcopy
 from operator import attrgetter
-from typing import TYPE_CHECKING, Annotated, Any, Literal
+from typing import TYPE_CHECKING, Annotated, Any, Literal, TypedDict
 
 from fastapi import Request, Response
 from lantern.server.http import ProblemError, bad_request
@@ -38,7 +38,7 @@ from lantern_bridge.api import BASE
 from lantern_bridge.api.routes import Asked, Document, Routes, stamp
 from lantern_bridge.api.writing import Who, actor_of, not_written, settings_file
 from lantern_bridge.backup import folder
-from lantern_bridge.config import HISTORY_DAYS, Config, ConfigError, check
+from lantern_bridge.config import HISTORY_DAYS, LIMIT_HOURS, NETWORK_RANGES, Config, ConfigError, check
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -93,6 +93,27 @@ class SpeedSettings(Topic):
     compress_threads: int | None = _within("compress_threads", description="For a conversion; 0: every core.")
     low_disk_mb: int | None = _within("low_disk_mb", description="Free MiB under which the health says to look.")
     line_mbps: int | None = _within("line_mbps", description="What the connection can send, in Mb/s; 0: unknown.")
+
+
+class LimitHours(TypedDict):
+    start: str
+    end: str
+    mbps: int
+
+
+class LimitsSettings(Topic):
+    total_mbps: int | None = _within("limit_total", description="All the consoles together, in Mb/s; 0: no limit.")
+    hours: list[LimitHours] | None = Field(
+        None,
+        max_length=LIMIT_HOURS,
+        description="The same at some hours, by the clock of the machine, such as from `18:00` to `23:00`.",
+    )
+    places: dict[str, int] | None = Field(
+        None, max_length=NETWORK_RANGES, description="The consoles of a network together, by the name it was given."
+    )
+    account_mbps: int | None = _within("limit_account", description="The consoles of an account together; 0: no limit.")
+    console_mbps: int | None = _within("limit_console", description="Each console; 0: no limit.")
+    shops_mbps: int | None = _within("limit_shops", description="What is read at the shops; 0: no limit.")
 
 
 class CacheSettings(Topic):
@@ -192,6 +213,7 @@ class Settings(Document):
     general: GeneralSettings
     about: AboutSettings
     speed: SpeedSettings
+    limits: LimitsSettings
     cache: CacheSettings
     atlas: AtlasSettings
     mail: MailSettings
@@ -211,6 +233,7 @@ class SettingsChange(Asked):
     general: GeneralSettings | None = None
     about: AboutSettings | None = None
     speed: SpeedSettings | None = None
+    limits: LimitsSettings | None = None
     cache: CacheSettings | None = None
     atlas: AtlasSettings | None = None
     mail: MailChange | None = None
@@ -265,6 +288,12 @@ KEYS = {
     "speed.compress_threads": "compress_threads",
     "speed.low_disk_mb": "low_disk_mb",
     "speed.line_mbps": "line_mbps",
+    "limits.total_mbps": "limits.total_mbps",
+    "limits.hours": "limits.hours",
+    "limits.places": "limits.places",
+    "limits.account_mbps": "limits.account_mbps",
+    "limits.console_mbps": "limits.console_mbps",
+    "limits.shops_mbps": "limits.shops_mbps",
     "cache.enabled": "cache.enabled",
     "cache.gib": "cache.gib",
     "cache.ahead": "cache.ahead",

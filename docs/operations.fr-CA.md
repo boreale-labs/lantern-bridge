@@ -798,6 +798,11 @@ source, sa première lecture et son premier jumelage. Ensuite :
   des sommes, jamais un jeu ni une adresse complète. La sauvegarde ne les
   contient pas. Les noms de vos réseaux, comme *Club* pour `192.168.20.0/24`,
   sont dans *Réglages › Réseaux*.
+- Les consoles qui téléchargent se partagent la vitesse équitablement, sans
+  aucun réglage, peu importe le nombre de connexions que chacune ouvre.
+  *Réglages › Limites* la plafonne pour toutes, à certaines heures, pour un
+  lieu, un compte ou une console, et pour ce qui est lu dans les boutiques
+  ([détails](network.md#sharing-the-speed), en anglais).
 - `lantern-bridge status` affiche la progression du calcul des empreintes et
   l'état des sources à partir de l'intérieur du conteneur : `docker exec bridge lantern-bridge status`.
 - *Diagnostic* (administrateur) produit un texte à coller dans une demande de
