@@ -304,7 +304,11 @@ def test_what_waited_to_leave_does_not_leave_again(tmp_path: Path) -> None:
     assert _sql(blank / "mail.sqlite3", "SELECT state, why, content FROM letters") == [("failed", "restored", None)]
     assert "restored" in ways.WHY and ways.WHY["restored"] == complete.MISSED
     assert _sql(blank / "api-events.sqlite3", "SELECT count(*) FROM deliveries") == [(0,)]
-    assert _sql(blank / "api-events.sqlite3", "SELECT failures, failing_since FROM destinations") == [(0, None)]
+    # what was dropped does not count against whoever is called: its tally starts at the restoration
+    [(failures, failing, since)] = _sql(
+        blank / "api-events.sqlite3", "SELECT failures, failing_since, since FROM destinations"
+    )
+    assert (failures, failing) == (0, None) and since > 0
     assert _sql(blank / "outbox.sqlite3", "SELECT missed FROM outbox") == [(complete.MISSED,)]
     assert _sql(blank / "notices.sqlite3", "SELECT sent FROM lines") == [(1,)]
     _sql(blank / "api-events.sqlite3", "INSERT INTO events (id, type, ts, body) VALUES ('e2', 'x', ?, '{}')", now)
