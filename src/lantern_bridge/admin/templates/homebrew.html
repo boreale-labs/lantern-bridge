@@ -34,7 +34,7 @@
       <form method="post" action="/admin/homebrew/sources/{{ s.key }}/switch"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="on" value="{{ '0' if s.config.enabled else '1' }}"><button class="ghost small"{% if s.config.enabled and s.offered %} data-confirm="{{ _('Turn this source off? The consoles no longer see its homebrew; your choices are kept.') }}"{% endif %}>{{ _("Turn off") if s.config.enabled else _("Turn on") }}</button></form>
       {% if not s.own %}<form method="post" action="/admin/homebrew/sources/{{ s.key }}/remove" class="last"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost small danger" data-confirm="{{ _('Remove this source, and what you chose from it?') }}">{{ _("Remove") }}</button></form>{% endif %}
     </div>
-    {% if s.config.enabled %}<details><summary>{{ _("What it offers by itself") }}</summary>
+    {% if s.config.enabled %}<details class="more"><summary>{{ _("What it offers by itself") }}</summary>
       <form method="post" action="/admin/homebrew/sources/{{ s.key }}/settings">
         <input type="hidden" name="csrf" value="{{ session.csrf }}">
         <div class="form-grid">

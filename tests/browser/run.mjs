@@ -381,6 +381,8 @@ await test("the catalogue of a source is searched by author, and its icons have 
   await page.locator("input[type=search]").fill("moss-lab");
   await page.waitForFunction(() => document.querySelectorAll(".brews .game").length === 4);
   assert.equal(await page.locator(".brews .cover").first().innerText(), "SL");
+  const [icon, words] = [await page.locator(".brews .cover").first().boundingBox(), await page.locator(".brews .meta").first().boundingBox()];
+  assert.ok(icon.width < 100 && icon.x + icon.width <= words.x, "the icon stays beside the words");
 });
 
 await test("phone: what the frame of the pages lets one touch is 44 px at least", { width: 390, height: 800 }, async (page) => {

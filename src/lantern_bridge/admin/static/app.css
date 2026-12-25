@@ -1489,8 +1489,8 @@ button.ghost.bell[aria-pressed="true"]{border-color:var(--aurora);background:col
 .toolbar.search-follow{max-width:46rem;margin:1.2rem 0}
 @media (max-width:40rem){.picked .follow{width:100%}.picked .follow .deeds{flex-direction:column}.picked .follow button{width:100%;text-align:center}}
 /* -- the homebrew sources: a square icon, the risks before anything else, then the level ------------------------------ */
-.cover.square{aspect-ratio:1;border-radius:22%}.cover.square.big{width:min(9rem,30vw)}.cover.square:has(img){background-image:none}
-.cover.square:has(img[hidden]){background-image:linear-gradient(155deg,hsl(var(--h) 85% 55% / .85),hsl(var(--h2) 70% 30% / .9) 70%)}
+.cover.brew{aspect-ratio:1;border-radius:22%}.cover.brew.big{width:min(9rem,30vw)}.cover.brew:has(img){background-image:none}
+.cover.brew:has(img[hidden]){background-image:linear-gradient(155deg,hsl(var(--h) 85% 55% / .85),hsl(var(--h2) 70% 30% / .9) 70%)}
 .clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .badges .pill{padding:0 .6rem;font-size:.8rem}.badges.inline{display:inline-flex;vertical-align:middle;margin-inline-start:.3rem}
 .badge.risk{display:inline-flex;align-items:center;gap:.25rem;font-weight:600;color:var(--warn);border-color:rgb(var(--warn-rgb) / .5)}
