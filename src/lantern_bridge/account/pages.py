@@ -1243,6 +1243,7 @@ def mount(app: FastAPI, space: Space) -> None:
             network=own_network.read(space.runtime.diary, space.runtime.network, who[1], period, time.time()),
             period=period,
             periods=own_network.offered(space.runtime.diary.kept_days),
+            telemetry=space.shares(who[1]),
             lines=lines[(number - 1) * _PAGE : number * _PAGE],
             number=number,
             last=last,

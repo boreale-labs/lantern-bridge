@@ -140,7 +140,9 @@ def test_the_page_shows_their_own_consoles_and_nobody_elses(tmp_path: Path) -> N
     assert "?period=week" in page and "?period=all" in page
     theirs = _signed(app, "zoe", "198.51.100.1")
     assert "Your consoles downloaded nothing" in theirs.get("/account/activity").text
-    assert "Nothing on this server held your downloads back" in theirs.get("/account/activity?period=week").text
+    freely = theirs.get("/account/activity?period=week").text
+    assert "Nothing on this server held your downloads back" in freely
+    assert "What your console says of its speed" in freely  # the way to what the server cannot see
     assert _operator(app).get("/admin/activity/network").status_code == 200
     copy = zipfile.ZipFile(BytesIO(browser.get("/account/export").content))
     (hour,) = json.loads(copy.read("account.json"))["network_activity"]
