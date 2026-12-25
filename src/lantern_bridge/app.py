@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import dataclasses
 import logging
+import secrets
 import time
 from collections.abc import Callable, Collection, Iterable, Sequence
 from datetime import date
@@ -154,6 +155,7 @@ def make_app(
     mail = Mail(state_dir)  # shared likewise
     mail.translate = translator  # a message speaks the language of its person
     keeper = Keeper(state_dir)  # shared: a maintenance, and the downloads it lets end, go on through a settings reload
+    addresses = secrets.token_bytes(32)  # shared: so do the addresses of the files
     lookout = twins.Lookout(config)  # shared: a change of settings makes no new bridge
     limits = Limits()  # shared: a token that changes the settings is not counted anew
     kept = (
@@ -175,6 +177,7 @@ def make_app(
         keeper,
         mirrors,
         mirroring,
+        addresses,
     )
     return Reloadable(
         lambda cfg, shell: _build(cfg, state_dir, path, kept, shell),
@@ -357,14 +360,15 @@ def _build(
         Keeper,
         Mirrors,
         Mirroring,
+        bytes,
     ],
     shell: Reloadable,
 ) -> FastAPI:
     """One Lantern server for `config`: what a reload makes again. What outlives it is `shared`: the operators'
     and the accounts' sessions, the recent log, the compression jobs, the webhooks, the notices with their
     devices, the e-mail, the kept games, the measurements of the network, the turns of the consoles, the other
-    Lantern servers, what the API counted, the maintenance, the mirrors, what was seen of the shops' certificates, and
-    of another bridge of the same identity."""
+    Lantern servers, what the API counted, the maintenance, the mirrors, the addresses of the files, what was seen of
+    the shops' certificates, and of another bridge of the same identity."""
     (
         store,
         people,
@@ -384,8 +388,9 @@ def _build(
         keeper,
         mirrors,
         mirroring,
+        addresses,
     ) = shared
-    library = BridgeLibrary(base="/api/lantern", cache=cache)
+    library = BridgeLibrary(base="/api/lantern", cache=cache, addresses=addresses)
     runtime = Runtime(config, state_dir, library, config_path=config_path, certificates=guard, links=neighbours)
     neighbours.told = runtime.read_now
     backups = open_app_backups(state_dir, config.app_backups)
@@ -488,7 +493,7 @@ def _build(
     if lantern.desk is not None:
         _tell_of_pairings(lantern.desk, webhooks)
     sender = Sender(cache, network=network, pacer=pacer, source_of=runtime.source_of)
-    include_files(app, lantern, sender)
+    include_files(app, lantern, sender, listed=lambda: runtime.listed)
     include_mirror(app, mirroring, sender)
     include(app, lantern)
     channel.mount(app, lantern, runtime, mirrors)

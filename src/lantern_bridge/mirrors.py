@@ -363,6 +363,8 @@ class Mirrors:
             answer["again"] = one.known != said.mark
             answer["state"] = one.state
             held = one.held
+        if self.runtime is None or not self.runtime.listed:  # just started: its games are not known yet, none is gone
+            return {**answer, "edition": said.edition, "every": SOON}
         rows = self.wanted(held, said.room, hidden)
         edition = hashlib.sha256(
             json.dumps([[r["sha256"], r["file"], round(log2(1 + float(str(r["worth"]))))] for r in rows]).encode()

@@ -252,6 +252,22 @@ def test_a_file_that_changed_at_the_source_leaves_the_mirror(pair: Pair) -> None
     assert not pair.far.app.state.cache.path(sha(pair.zoe)).exists()
 
 
+def test_a_bridge_that_just_started_takes_nothing_back(pair: Pair, monkeypatch: pytest.MonkeyPatch) -> None:
+    pair.home.take("Zoe")
+    pair.accept()
+    pair.full(pair.zoe)
+    grant, edition = pair.grant(pair.zoe)["grant"], pair.origin.edition
+    pair.home.runtime.listed = False  # its library is still being read
+    monkeypatch.setattr(pair.mirrors, "wanted", lambda *_: [])
+    pair.origin.edition = "another"
+    pair.turn()
+    assert pair.origin.edition == "another" and pair.ask(pair.zoe, grant).status_code == 200
+    monkeypatch.undo()
+    pair.home.runtime.listed = True
+    pair.turn()
+    assert pair.origin.edition == edition
+
+
 def test_a_mirror_that_moved_waits_again(pair: Pair) -> None:
     pair.home.take("Zoe")
     pair.accept()

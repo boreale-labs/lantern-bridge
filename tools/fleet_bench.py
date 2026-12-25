@@ -80,6 +80,7 @@ BIG, BIG_NAME = 512, "Big Game [0199999999990000][v0].nsp"  # MiB of the file ev
 OPERATOR, PASSWORD = "bench", "correct horse battery staple"
 PAGES = (
     "",
+    "/maintenance",
     "/accounts",
     "/devices",
     "/devices?page=2",

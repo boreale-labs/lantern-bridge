@@ -9,8 +9,8 @@ time. Only the consoles wait: the administration, the accounts' own pages, the s
 own API never close, so an operator can always end it.
 
 The file is looked at every `EVERY` seconds: `lantern-bridge maintenance` writes it from another process, and works
-without the pages. `Keeper` outlives a settings reload. The addresses of the files do not: a console that was
-downloading when the settings change waits for the end like the others.
+without the pages. `Keeper` outlives a settings reload, as the addresses of the files do: a console that was
+downloading when the settings change goes on, within its time.
 
 A maintenance ends at its `end` when it `resume`s by itself, else when somebody ends it; `LONGEST` after that hour (or
 after its start, without one) it is over in any case: nobody forgets a closed server for a week.
@@ -64,6 +64,10 @@ PLANNED, CHANGED, STARTED, ENDED, CANCELLED = (
 
 class MaintenanceError(ValueError):
     """What was asked cannot be planned; the text says why."""
+
+
+class MaintenanceMoved(MaintenanceError):
+    """The maintenance is not the one that was looked at any more."""
 
 
 class MaintenanceOff(RuntimeError):
@@ -257,6 +261,11 @@ class Keeper:
         return window if window is not None and self.clock() < window.over else None
 
     @property
+    def last(self) -> tuple[float, float] | None:
+        """The last one that took place and is over: from when to when."""
+        return self._last
+
+    @property
     def active(self) -> bool:
         return (window := self.window) is not None and window.active(self.clock())
 
@@ -286,12 +295,15 @@ class Keeper:
         grace: int = GRACE,
         text: Text | None = None,
         by: str = "",
+        seen: int | None = None,
     ) -> Window:
         """Plans a maintenance, or changes the one there is. Without a `start`: now, or since when it is under way.
-        `lasts` stands for an `end`, from the start, or from now when it is under way."""
+        `lasts` stands for an `end`, from the start, or from now when it is under way. `seen`: the id of the one that
+        was looked at, 0 for none; nothing is changed when there is another by now."""
         with self._lock:
             now = self.clock()
             was = self._read(now)
+            self._same(was, seen)
             going = was if was is not None and was.active(now) else None
             if going is not None:
                 if start is not None and abs(start - going.start) >= 1:
@@ -305,6 +317,8 @@ class Keeper:
                 end = max(start, now) + lasts
             if start > now + FURTHEST:
                 raise MaintenanceError("a maintenance is planned a year ahead at most")
+            if end is None and start + LONGEST <= now:
+                raise MaintenanceError("without an end it lasts a day at most, and that day is over: give one")
             if end is not None and end <= max(start, now):
                 raise MaintenanceError("the end comes after the start, and is still to come")
             if end is not None and end - start > WIDEST:
@@ -323,11 +337,29 @@ class Keeper:
             self._look(now)
             return self._now or window
 
-    def stop(self, by: str = "") -> Window | None:
+    @staticmethod
+    def _same(window: Window | None, seen: int | None) -> None:
+        if seen is not None and seen != (window.id if window is not None else 0):
+            raise MaintenanceMoved("the maintenance is not the one that was looked at any more")
+
+    def extend(self, seconds: float, by: str = "", *, seen: int | None = None) -> Window:
+        """The one under way ends that much later: later than its end, or than now once that is past."""
+        with self._lock:
+            now = self.clock()
+            window = self._read(now)
+            self._same(window, seen)
+            if window is None or window.end is None or not window.active(now):
+                raise MaintenanceMoved("no maintenance with an end is under way")
+            end = max(window.end, now) + seconds
+            return self.plan(end=end, resume=window.resume, grace=window.grace, text=window.text, by=by)
+
+    def stop(self, by: str = "", *, seen: int | None = None) -> Window | None:
         """Ends the one under way, or calls off the one planned; gives it back, None when there was none."""
         with self._lock:
             now = self.clock()
             window = self._read(now)
+            if window is not None:
+                self._same(window, seen)
             if window is None or not self.store.finish(window.id, now):
                 self._look(now)
                 return None

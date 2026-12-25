@@ -413,7 +413,11 @@ nada.
 
 Para trocar um disco ou mover os jogos, coloque a ponte em manutenção em vez de a
 parar. As consolas são avisadas, mantêm a sua biblioteca, deixam as transferências
-em espera e continuam sozinhas depois, algumas de cada vez:
+em espera e continuam sozinhas depois, algumas de cada vez.
+
+Comece-a, preveja-a ou termine-a na página *Estado e registos › Manutenção*:
+quanto tempo dura, algumas palavras para os jogadores e quantas consolas estão a
+transferir. Enquanto dura, cada página di-lo no topo. O comando faz o mesmo:
 
 ```sh
 docker exec bridge lantern-bridge maintenance on --for 2h --text "De volta às 23h"

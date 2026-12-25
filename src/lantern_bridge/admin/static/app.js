@@ -251,6 +251,23 @@
   const store = (key, value) => { try { if (value === null) localStorage.removeItem(key); else if (value !== undefined) localStorage.setItem(key, value); return localStorage.getItem(key); } catch (_) { return null; } };
   // What the alerts of before "My notifications" kept in the browser. This line goes with the first release after 0.1.0.
   for (const key of ["lb-alerts", "lb-alert-texts"]) store(key, null);
+  // The maintenance, at the top of the page: asked for again when it began, changed or ended somewhere else. On its own page
+  // the form changed too: the page is loaded again, unless something was typed there.
+  const works = document.querySelector("[data-bar]");
+  const maintenance = (mark) => {
+    if (!works || works.dataset.bar === mark) return;
+    const form = document.querySelector("form[data-maintenance]");
+    if (form && !form.classList.contains("dirty")) { go(); location.replace(location.pathname); return; }
+    works.dataset.bar = mark;
+    fetch(`/admin/maintenance/bar${form ? "?own" : ""}`, { credentials: "same-origin" })
+      .then((r) => (r.ok && !r.redirected ? r.text() : Promise.reject(r.status)))
+      .then((html) => {
+        works.innerHTML = html;
+        moments(works);
+        for (const back of works.querySelectorAll("[data-here]")) back.value = location.pathname;
+      })
+      .catch(() => { works.dataset.bar = "?"; }); // asked again at the next word of the server
+  };
   let before = null;
   const notify = (badges) => {
     if (before !== null) announce(badges, before);
@@ -258,7 +275,7 @@
   };
   if ("serviceWorker" in navigator && location.pathname.startsWith("/admin")) navigator.serviceWorker.register("/admin/sw.js", { scope: "/admin/" }).catch(() => {});
   if (document.querySelector("[data-badge]")) {
-    follow("/admin/api/badges", (text) => { try { const found = typeof text === "string" ? JSON.parse(text) : text; dots(found); notify(found); } catch (_) { /* skipped */ } });
+    follow("/admin/api/badges", (text) => { try { const { bar = "", ...found } = typeof text === "string" ? JSON.parse(text) : text; dots(found); notify(found); maintenance(bar); } catch (_) { /* skipped */ } });
   }
 
   // -- tables: on a narrow screen each row becomes a card, so every cell carries its column's name; a `list` says by
@@ -302,6 +319,7 @@
       if (Math.abs(days(d)) === 1) return `${relative.format(days(d), "day")}, ${hour(d)}`;
       return thisYear(d) ? near(d) : far(d);
     };
+    const due = (d) => (Math.abs(d - Date.now()) < 72000000 ? hour(d) : ago(d)); // words.due
     const day = (d) => {
       const text = Math.abs(days(d)) < 2 ? relative.format(days(d), "day") : thisYear(d) ? long(d) : longer(d);
       return text.charAt(0).toLocaleUpperCase(lang) + text.slice(1);
@@ -333,7 +351,7 @@
         }
         const d = new Date(said);
         if (Number.isNaN(+d)) continue;
-        const text = { ago, clock, hour, day }[el.className];
+        const text = { ago, clock, hour, day, due }[el.className];
         if (!text) continue;
         const now = text(d);
         if (el.textContent !== now) el.textContent = now;

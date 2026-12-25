@@ -42,6 +42,9 @@ ACCOUNT = "lantern_bridge.account"
 #: Pieces of files decided or read at once. They have threads of their own, so that a page or a small answer never waits
 #: behind them.
 READS = 40
+#: Seconds after which a file is asked for again, while the library is being filled: at the start, or after a change of
+#: the settings.
+FILLING = 3
 
 
 #: What an answer that sends no file says, for the measurements: refused, or the bridge failed.
@@ -257,18 +260,29 @@ class Sender:
         return _Answer(sending, _from(first, pieces), answer, flow, turn, over=over)
 
 
-def include_files(app: FastAPI, lantern: LanternApp, sender: Sender) -> None:
-    """Serve the files of `lantern` from `app`; to be called before the SDK's own `include`, which has the rest."""
+def include_files(app: FastAPI, lantern: LanternApp, sender: Sender, *, listed: Callable[[], bool]) -> None:
+    """Serve the files of `lantern` from `app`; to be called before the SDK's own `include`, which has the rest.
+    `listed`: whether the library was filled once: until then, a file it does not know is one to ask again for."""
 
     async def files(request: Request) -> Response:
+        known = listed()  # looked at first: it may be filled meanwhile
+
+        def decide(asked: ServerRequest) -> ServerResponse:
+            answer = lantern.handle(asked)
+            if known or answer.status != 404:
+                return answer
+            later = {"Retry-After": str(FILLING)}
+            why = ProblemError(503, "unavailable", "The library is being read again; ask again.", headers=later)
+            return problem_response(asked, why)
+
         return await sender.answer(
             request,
-            lantern.handle,
+            decide,
             machine=str(request.scope.get(MACHINE, "")),
             account=str(request.scope.get(ACCOUNT, "")),
             asks=COPY not in request.headers,
             body_limit=lantern.body_limit,
-            waits=lambda: lantern.maintenance.active,
+            waits=lambda: not known or lantern.maintenance.active,
         )
 
     app.add_api_route(lantern.base + "/v1/files/{rest:path}", files, methods=["GET", "HEAD"], include_in_schema=False)

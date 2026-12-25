@@ -54,6 +54,7 @@
 "devices": '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
 "archive": '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v11h14V9M10 13h4"/>',
 "transfer": '<path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/>',
+"wrench": '<path d="M14.500 6.500a4.500 4.500 0 0 1 5.300-1.200l-2.900 2.900 .300 2.300 2.300 .300 2.300-2.300a4.500 4.500 0 0 1-6.200 5.300L8.500 20.900a2 2 0 0 1-2.800-2.800l7.100-7.100a4.500 4.500 0 0 1 1.700-4.500z" transform="translate(-1.200 -.800)"/>',
 "plus": '<path d="M12 5v14M5 12h14"/>',
 } %}
 {% macro icon(name, size=20) %}<svg class="i" viewBox="0 0 24 24" width="{{ size }}" height="{{ size }}" aria-hidden="true">{{ _drawings[name] | safe }}</svg>{% endmacro %}

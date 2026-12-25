@@ -415,7 +415,11 @@ Le pont interroge GitHub une fois par jour pour une version plus récente et le 
 
 Pour changer un disque ou déplacer les jeux, mettez le pont en maintenance plutôt que de
 l'arrêter. Les consoles en sont averties, gardent leur bibliothèque, laissent leurs
-téléchargements en attente et reprennent seules ensuite, quelques-unes à la fois :
+téléchargements en attente et reprennent seules ensuite, quelques-unes à la fois.
+
+Commencez-la, prévoyez-la ou terminez-la sur la page *Santé et journaux › Maintenance* :
+sa durée, quelques mots pour les joueurs, et combien de consoles téléchargent. Tant
+qu'elle dure, chaque page le dit en haut. La commande fait la même chose :
 
 ```sh
 docker exec bridge lantern-bridge maintenance on --for 2h --text "De retour à 23 h"
