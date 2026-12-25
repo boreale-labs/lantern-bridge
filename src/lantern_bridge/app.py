@@ -45,6 +45,7 @@ from lantern_bridge.admin.i18n import counter as plural
 from lantern_bridge.admin.watching import watcher
 from lantern_bridge.announce import Announcer
 from lantern_bridge.api import routes as api
+from lantern_bridge.api.limits import Limits
 from lantern_bridge.api.tokens import FILE as TOKENS_FILE
 from lantern_bridge.api.tokens import TokenStore
 from lantern_bridge.app_backups import FOLDER as BACKUPS_FOLDER
@@ -140,7 +141,9 @@ def make_app(
     push = Push(DeviceStore(state_dir / DEVICES_FILE, Sealer(state_dir)), config.name, counter=plural)
     mail = Mail(state_dir)  # shared likewise
     mail.translate = translator  # a message speaks the language of its person
-    kept = (store, people, ring, compressor, guard, webhooks, notices, push, mail, cache, network, pacer, neighbours)
+    limits = Limits()  # shared: a token that changes the settings is not counted anew
+    alive = (cache, network, pacer, neighbours, limits)  # what goes on through a reload
+    kept = (store, people, ring, compressor, guard, webhooks, notices, push, mail, *alive)
     return Reloadable(
         lambda cfg, shell: _build(cfg, state_dir, path, kept, shell),
         config,
@@ -267,14 +270,16 @@ def _build(
         Network,
         Pacer,
         Links,
+        Limits,
     ],
     shell: Reloadable,
 ) -> FastAPI:
     """One Lantern server for `config`: what a reload makes again. What outlives it is `shared`: the operators'
     and the accounts' sessions, the recent log, the compression jobs, the webhooks, the notices with their
     devices, the e-mail, the kept games, the measurements of the network, the turns of the consoles, the other
-    Lantern servers, and what was seen of the shops' certificates."""
-    store, people, ring, compressor, guard, webhooks, notices, push, mail, cache, network, pacer, neighbours = shared
+    Lantern servers, what the API counted, and what was seen of the shops' certificates."""
+    (store, people, ring, compressor, guard, webhooks, notices, push, mail, *_) = shared
+    (*_, cache, network, pacer, neighbours, limits) = shared
     library = BridgeLibrary(base="/api/lantern")
     runtime = Runtime(config, state_dir, library, config_path=config_path, certificates=guard, links=neighbours)
     neighbours.told = runtime.read_now
@@ -463,7 +468,7 @@ def _build(
     mount(app, pages)
     own_pages.mount(app, pages.space)
     feeds.mount(app, pages.space)
-    app.state.api = api.mount(app, config, runtime, pages, accounts, webhooks=webhooks)
+    app.state.api = api.mount(app, config, runtime, pages, accounts, webhooks=webhooks, limits=limits)
 
     async def refused(request: Request, error: Exception) -> Response:
         """A page that cannot be shown says so as a page; the protocol's own routes keep their plain answers."""
