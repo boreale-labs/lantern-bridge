@@ -222,6 +222,12 @@ de `quick_check` van SQLite en de regels waaraan de rijen moeten voldoen.
 - Na een herstel of heropbouw toont `lantern-bridge status` de voortgang van het
   hashen, en `lantern-bridge rehash` berekent de hashes opnieuw, voor alle
   titels of voor één (`rehash --title <id>`).
+- **Bestanden die nog één keer worden gelezen.** Bij de hash van elk nieuw
+  bestand berekent de bridge ook die van de delen van 4 MiB, zodat een app een
+  download kan controleren terwijl die binnenkomt. Bestanden met een oudere hash
+  worden vanzelf één keer opnieuw gelezen: langzaam, nog langzamer tijdens een
+  download, en nooit bij een winkel of in een trage map. Na een herstart gaat
+  het verder met het volgende bestand. *Diagnose* zegt hoeveel er nog over is.
 
 ## 4. Bronnen die niet meer antwoorden
 

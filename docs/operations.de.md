@@ -231,6 +231,13 @@ müssen.
 - Nach jeder Wiederherstellung oder jedem Neuaufbau zeigt `lantern-bridge status`
   den Fortschritt des Hashens, und `lantern-bridge rehash` berechnet die Hashes
   neu, für alle Titel oder für einen (`rehash --title <id>`).
+- **Dateien, die noch einmal gelesen werden.** Mit dem Hash jeder neuen Datei
+  berechnet die Bridge auch die Hashes ihrer 4-MiB-Teile, damit eine App einen
+  Download schon während der Übertragung prüfen kann. Dateien, deren Hash älter
+  ist, liest sie von selbst einmal neu: langsam, während eines Downloads noch
+  langsamer, und nie aus einem Shop oder einem langsamen Ordner. Nach einem
+  Neustart geht es mit der nächsten Datei weiter. *Diagnose* zeigt, wie viel
+  noch fehlt.
 
 ## 4. Quellen, die nicht mehr antworten
 

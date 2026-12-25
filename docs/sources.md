@@ -148,6 +148,16 @@ The images are read from RomM's own address only, never from the addresses it no
 
 If you cannot make a token, RomM's own Tinfoil feed can be added as a `tinfoil` source instead (`url = "http://nas.lan:8080/api/feeds/tinfoil"`, with the user and the password of that account); it gives no date, so a file replaced at the same size is not seen, and one platform per address.
 
+## Checked as it is downloaded
+
+An app can check a game part by part while it downloads it, know at once which part is wrong, and take the parts of the same file from two servers. For that it needs the SHA-256 of each part, which the bridge gives: the `chunks` of an app or of a homebrew, and `GET /api/lantern/v1/chunks/sha256/{hash of the file}` (Lantern spec, § 22; `lantern-fixed-1`, parts of 4 MiB), for whoever may take the file. A file of 4 MiB or less has none: its own SHA-256 says as much.
+
+- **A new file** gets them from the very read that gives its hash. It is listed with them.
+- **The files hashed by an older bridge** are read once more, by the bridge itself, one at a time and the smallest first. After each part the disk rests as long as the read took, nine times as long while a file is being sent, and new files are hashed first. A restart goes on with the next file; only the one being read is begun again.
+- **A shop or a [slow folder](#a-slow-folder) is never read for this.** Its files hashed by an older bridge get theirs once the bridge [keeps them whole](#the-games-of-the-shops-kept-on-the-bridge).
+- **Announced together.** What was learned is added to the library in one change when nothing is left to read, or once a day while there is, so that the consoles do not read their list again after each file. The address of a file does not change, and a download under way goes on.
+- **Where.** In `cache.sqlite3`, whether games are kept or not: about 8 MB for a terabyte of games. It is not in the backup: after a restore, the files are read once more. *Diagnostic* and `/metrics` (`chunk_indexes`, `chunk_indexes_left_bytes`) say how far it is.
+
 ## The games of the shops, kept on the bridge
 
 A shop is far and slow, and the bridge is near the consoles: what a console takes from a shop (`tinfoil`, `ownfoil`, `aerofoil`, `romm`) is read there once, kept on the bridge's disk, and sent from there to everybody. The files of a `folder` source are here already and are never copied, unless the folder is [slow](#a-slow-folder).

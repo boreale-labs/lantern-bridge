@@ -223,6 +223,12 @@ con il `quick_check` di SQLite e le regole che le sue righe devono rispettare.
 - Dopo un ripristino o una ricostruzione, `lantern-bridge status` mostra
   l'avanzamento del calcolo degli hash e `lantern-bridge rehash` li ricalcola,
   per tutti i titoli o per uno solo (`rehash --title <id>`).
+- **I file riletti una volta.** Con l'hash di ogni nuovo file, il bridge calcola
+  anche quelli delle sue parti da 4 MiB, così un'app può verificare un download
+  mentre arriva. I file con un hash più vecchio vengono riletti una volta, da
+  soli: lentamente, ancora più lentamente durante un download, e mai in un
+  negozio né in una cartella lenta. Dopo un riavvio si riprende dal file
+  successivo. *Diagnostica* dice quanto manca.
 
 ## 4. Sorgenti che smettono di rispondere
 

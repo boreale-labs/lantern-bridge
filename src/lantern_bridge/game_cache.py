@@ -15,6 +15,9 @@ always were, until the whole is here; it is then hashed whole, and dropped if it
 exception, so that a console does not take silence for a failure: a piece that takes longer than `PATIENCE` is passed
 on as it arrives, and the answer is cut if it proves wrong.
 
+The same digests, those of the files of the folders included, are what the library publishes as the chunk indexes of
+its files (SPEC.md § 22.4): `chunks_of` and `chunk_index`. They are kept whether games are or not.
+
 **What goes when the room is full.** Each console that takes a game counts for one, once a day, and a count loses half
 its weight every `HALF_LIFE`. The games with the lowest count go first; one being sent never does; and a game asked for
 less than all those kept is passed on without being kept. The room has a limit (`limit`), and a tenth of the disk is
@@ -52,9 +55,12 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from math import inf
 from pathlib import Path
-from typing import BinaryIO
+from typing import BinaryIO, NamedTuple
 
 from anyio import CapacityLimiter, to_thread
+from lantern._base import JSONObject, JSONValue
+from lantern.canonical import canonical
+from lantern.chunks import CHUNKS_LIMIT, FIXED
 from starlette.concurrency import run_in_threadpool
 
 from lantern_bridge.config import CachePlan
@@ -106,6 +112,10 @@ WRITE_EVERY, TEND_EVERY = 2.0, 60.0
 MISSED_FOR, MISSED = 30 * DAY, 1000
 #: How many (game, console) are remembered, so that one console counts once a day.
 REMEMBERED = 50_000
+#: Chunk indexes held in memory, for the consoles that take the same game together (280 KB for one of 15 GB).
+INDEXES = 16
+#: Seconds the digests of a file are kept without the library knowing its hash: they are learned just before it is.
+FRESH = 3600.0
 
 #: What keeps the cache from working until somebody does something; a full disk only stops new games.
 WRONG = ("newer", "unwritable")
@@ -114,6 +124,7 @@ _TABLES = """
 CREATE TABLE IF NOT EXISTS games (sha256 TEXT PRIMARY KEY, size INTEGER NOT NULL, have BLOB NOT NULL,
     digests BLOB NOT NULL, whole INTEGER NOT NULL, used REAL NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS pieces (sha256 TEXT PRIMARY KEY, size INTEGER NOT NULL, digests BLOB NOT NULL) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS indexes (sha256 TEXT PRIMARY KEY, size INTEGER NOT NULL, digest TEXT NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS asked (sha256 TEXT PRIMARY KEY, count REAL NOT NULL, at REAL NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS dropped (sha256 TEXT PRIMARY KEY, at REAL NOT NULL, have BLOB NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS place (folder TEXT NOT NULL);
@@ -145,6 +156,23 @@ class Pieces:
 
     def digests(self) -> bytes:
         return bytes(self._done) + (self._now.digest() if self._left < PIECE else b"")
+
+
+def index_document(sha256: str, size: int, digests: bytes) -> bytes:
+    """The chunk index of a file (SPEC.md § 22.1, cut as § 22.4 says), from the digests of its pieces."""
+    chunks: list[JSONValue] = [
+        [min(PIECE, size - n * PIECE), digests[n * 32 : n * 32 + 32].hex()] for n in range(len(digests) // 32)
+    ]
+    chunker: JSONObject = {"alg": FIXED, "size": PIECE}
+    return canonical({"schema": 1, "sha256": sha256, "size": size, "chunker": chunker, "chunks": chunks})
+
+
+class IndexRef(NamedTuple):
+    """What the library says of a chunk index: the size and the SHA-256 of its bytes. `of`: the size of its file."""
+
+    of: int
+    size: int
+    sha256: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -524,6 +552,11 @@ class GameCache:
         self._stop = threading.Event()
         self._db_lock = threading.Lock()
         self._db = self._open()
+        self._indexed: dict[str, IndexRef] = {}  # the files whose digests are known, as their hash
+        self._documents: dict[str, bytes] = {}  # the indexes read last
+        self._learned: dict[str, float] = {}  # hash -> when its digests came (monotonic)
+        self._documents_lock = threading.Lock()
+        self._load_indexes()
 
     # -- the file that says what is here ------------------------------------------------------------
 
@@ -557,16 +590,18 @@ class GameCache:
                 log.warning("%s cannot be read: %s", FILE, error)
                 return []
 
-    def _write(self, *statements: tuple[str, list[tuple[object, ...]]]) -> None:
+    def _write(self, *statements: tuple[str, list[tuple[object, ...]]]) -> bool:
         with self._db_lock:
             if self._db is None:
-                return
+                return False
             try:
                 with self._db:
                     for sql, rows in statements:
                         self._db.executemany(sql, rows)
+                return True
             except sqlite3.Error as error:
                 log.warning("%s cannot be written: %s", FILE, error)
+                return False
 
     def path(self, sha256: str) -> Path:
         """Where the bytes of a game are; the same place on every machine that keeps it."""
@@ -610,7 +645,7 @@ class GameCache:
 
     def _load(self) -> None:
         """What the last run left: each piece is compared with its digest before it is sent again."""
-        learned = self._rows("SELECT sha256, digests FROM pieces")
+        learned = self._rows("SELECT p.sha256, p.digests FROM games g JOIN pieces p ON p.sha256 = g.sha256")
         proven = {str(sha256): digests for sha256, digests in learned if isinstance(digests, bytes)}
         games: dict[str, _Game] = {}
         for sha256, size, have, digests, whole, used in self._rows(
@@ -1232,7 +1267,17 @@ class GameCache:
 
     def learn(self, sha256: str, size: int, digests: bytes) -> None:
         """The digests of the pieces of a file, from the very read that gave its SHA-256."""
-        self._write(("INSERT OR REPLACE INTO pieces VALUES (?, ?, ?)", [(sha256, size, digests)]))
+        raw = index_document(sha256, size, digests)
+        ref = IndexRef(size, len(raw), hashlib.sha256(raw).hexdigest())
+        with self._lock:
+            now = time.monotonic()
+            self._learned = {s: at for s, at in self._learned.items() if now - at < FRESH} | {sha256: now}
+        if self._write(
+            ("INSERT OR REPLACE INTO pieces VALUES (?, ?, ?)", [(sha256, size, digests)]),
+            ("INSERT OR REPLACE INTO indexes VALUES (?, ?, ?)", [(sha256, ref.size, ref.sha256)]),
+        ):
+            with self._lock:
+                self._indexed[sha256] = ref
 
     def listed(self, relayed: Collection[str], known: Collection[str]) -> None:
         """What the library offers from a shop now, and every hash it knows: what left it goes a day later."""
@@ -1240,12 +1285,64 @@ class GameCache:
         with self._lock:
             for game in self._games.values():
                 game.gone = None if game.sha256 in kept else (game.gone or now)
-        here = set(known)
-        unknown: list[tuple[object, ...]] = [
-            (row[0],) for row in self._rows("SELECT sha256 FROM pieces") if row[0] not in here
-        ]
+        here, recent = set(known), time.monotonic() - FRESH
+        with self._lock:
+            unknown = [s for s in self._indexed if s not in here and self._learned.get(s, recent) <= recent]
+            for sha256 in unknown:
+                del self._indexed[sha256]
         if unknown:
-            self._write(("DELETE FROM pieces WHERE sha256 = ?", unknown))
+            gone: list[tuple[object, ...]] = [(sha256,) for sha256 in unknown]
+            self._write(("DELETE FROM pieces WHERE sha256 = ?", gone), ("DELETE FROM indexes WHERE sha256 = ?", gone))
+
+    # -- the chunk indexes of the files -----------------------------------------------------------------------------
+
+    def _load_indexes(self) -> None:
+        found = self._rows(
+            "SELECT p.sha256, p.size, i.size, i.digest FROM pieces p LEFT JOIN indexes i ON i.sha256 = p.sha256"
+        )
+        made: list[tuple[object, ...]] = []
+        for sha256, of, size, digest in found:
+            if not isinstance(of, int):
+                continue
+            if not isinstance(size, int) or not isinstance(digest, str):  # learned by an older bridge
+                raw = self._document(str(sha256), of)
+                if raw is None:
+                    continue
+                size, digest = len(raw), hashlib.sha256(raw).hexdigest()  # noqa: PLW2901
+                made.append((sha256, size, digest))
+            self._indexed[str(sha256)] = IndexRef(of, size, digest)
+        if made:
+            self._write(("INSERT OR REPLACE INTO indexes VALUES (?, ?, ?)", made))
+
+    def _document(self, sha256: str, size: int) -> bytes | None:
+        rows = self._rows("SELECT digests FROM pieces WHERE sha256 = ? AND size = ?", sha256, size)
+        digests = rows[0][0] if rows else None
+        if not isinstance(digests, bytes) or len(digests) != 32 * -(-size // PIECE):
+            return None
+        return index_document(sha256, size, digests)
+
+    def knows(self, sha256: str) -> bool:
+        """Whether the digests of the pieces of this file are known."""
+        return sha256 in self._indexed
+
+    def chunks_of(self, sha256: str, size: int) -> IndexRef | None:
+        """What to say of the chunk index of a file; None when it has none, or is a single piece, of which its own
+        SHA-256 says as much."""
+        ref = self._indexed.get(sha256)
+        return ref if ref is not None and ref.of == size and PIECE < size <= PIECE * CHUNKS_LIMIT else None
+
+    def chunk_index(self, sha256: str) -> bytes | None:
+        """The bytes of the chunk index of a file."""
+        ref = self._indexed.get(sha256)
+        if ref is None:
+            return None
+        with self._documents_lock:  # a thousand consoles ask for the same one together: it is made once
+            raw = self._documents.pop(sha256, None) or self._document(sha256, ref.of)
+            if raw is not None:
+                self._documents[sha256] = raw  # it goes back in last: the first is the oldest
+                while len(self._documents) > INDEXES:
+                    del self._documents[next(iter(self._documents))]
+            return raw
 
     # -- by itself -----------------------------------------------------------------------------------------------
 

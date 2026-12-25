@@ -59,6 +59,7 @@ from lantern_bridge.feeds.store import FeedStore
 from lantern_bridge.fleet import counter
 from lantern_bridge.game_cache import GameCache
 from lantern_bridge.game_requests import FILE as REQUESTS_FILE
+from lantern_bridge.history import machine_of
 from lantern_bridge.hook_events import Item
 from lantern_bridge.keeping import behind
 from lantern_bridge.logs import LogRing, install
@@ -232,6 +233,10 @@ class _Server(LanternApp):
         self.history.event("revoked", name, (account.device_name or "")[:64], actor=name)
         return answer
 
+    def delete_account(self, name: str) -> None:
+        super().delete_account(name)
+        self.runtime.traffic.forget(name)  # after its requests under way, which note its consoles
+
     def answer_requests(self, request_ids: Iterable[str], status: str, reason: str | None = None) -> RequestAnswers:
         """Every answer goes through here: a person's, the AeroFoil's, and the game that comes."""
         said = super().answer_requests(request_ids, status, reason)
@@ -286,7 +291,7 @@ def _build(
     store, people, ring, compressor, guard, webhooks, notices, push, mail, cache, network, pacer, lookout, limits = (
         shared
     )
-    library = BridgeLibrary(base="/api/lantern")
+    library = BridgeLibrary(base="/api/lantern", cache=cache)
     runtime = Runtime(config, state_dir, library, config_path=config_path, certificates=guard)
     backups = open_app_backups(state_dir, config.app_backups)
     telemetry = open_telemetry(state_dir)
@@ -385,7 +390,7 @@ def _build(
 
     def identify(token: str) -> Paired | None:
         device = accounts.device_of(token)
-        return Paired(device.id, f"{device.device} · {device.user}", device.user) if device is not None else None
+        return Paired(device.id, machine_of(device.user, device.device), device.user) if device is not None else None
 
     runtime.traffic.identify = identify
     accounts.listen(runtime)
