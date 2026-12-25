@@ -1,0 +1,12 @@
+{# The maintenance there is, at the top of every page of the administration (maintenance_page.Bar): what it does, until
+   when, and the two things one then wants. app.js asks for it again when it is another one (`bar` of /admin/api/badges). #}
+{% from "_icons.html" import icon %}
+{% if work and (work.soon or active == "maintenance") %}{% set one, may_act = work.window, can("/admin/maintenance", "POST") %}
+{% set back = "/admin/maintenance" if here == "/admin/maintenance/bar" else here %}
+<div class="card leaving works{% if work.active %} on{% endif %}">
+  {{ icon("wrench", 22) }}
+  <p role="status">{% if work.active %}<strong>{{ _("In maintenance: the consoles wait.") }}</strong> <span>{% if work.late %}{{ _h("The end was expected {when}. End it when you are done.", when=one.end | due) }}{% elif one.end is none %}{{ _h("No end is set. It is over in any case: {when}.", when=one.over | due) }}{% elif one.resume %}{{ _h("It ends by itself: {when}.", when=one.end | due) }}{% else %}{{ _h("Expected end: {when}. You end it yourself.", when=one.end | due) }}{% endif %}</span>
+  {%- else %}<strong>{{ _h("Maintenance planned: {when}.", when=one.start | due) }}</strong> <span>{{ _("The consoles are told already, and go on until then.") }}</span>{% endif %}{% if may_act and active != "maintenance" %} <a href="/admin/maintenance">{{ _("See or change it") }}</a>{% endif %}</p>
+  {% if may_act %}{% if work.active and one.end is not none %}<form method="post" action="/admin/maintenance/longer"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="seen" value="{{ one.id }}"><input type="hidden" name="next" value="{{ back }}" data-here><button class="ghost">{{ _("30 more minutes") }}</button></form>{% endif %}
+  <form method="post" action="/admin/maintenance/end"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="seen" value="{{ one.id }}"><input type="hidden" name="next" value="{{ back }}" data-here>{% if work.active %}<button data-confirm="{{ _('End the maintenance? The consoles come back by themselves, one after the other, over {time}.', time=back_over | duration) }}">{{ _("End it") }}</button>{% else %}<button class="ghost" data-confirm="{{ _('Call off the maintenance? The consoles are told.') }}">{{ _("Call it off") }}</button>{% endif %}</form>{% endif %}
+</div>{% endif %}

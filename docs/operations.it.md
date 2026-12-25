@@ -423,7 +423,11 @@ controllo). Non scarica nulla.
 
 Per cambiare un disco o spostare i giochi, metti il bridge in manutenzione invece
 di fermarlo. Le console vengono avvisate, conservano la loro libreria, lasciano in
-attesa i download e poi riprendono da sole, poche alla volta:
+attesa i download e poi riprendono da sole, poche alla volta.
+
+Iniziala, prevedila o terminala nella pagina *Stato e log › Manutenzione*:
+quanto dura, qualche parola per i giocatori e quante console stanno scaricando.
+Finché dura, ogni pagina lo dice in alto. Il comando fa lo stesso:
 
 ```sh
 docker exec bridge lantern-bridge maintenance on --for 2h --text "Di ritorno alle 23"
@@ -711,9 +715,8 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
 - **Che cos'è.** Una console può parlarle di sé: il suo sistema, i giochi e
   gli homebrew installati e il tempo di gioco per settimana. Un'app che parla
   Lantern lo chiede prima alla persona, sulla console, parte per parte, e non
-  invia nulla prima del suo consenso. È attiva per impostazione predefinita;
-  finché nessuna app lo chiede, *Telemetria* è vuota.
-- **Chi la vede.** Lei e i gestori, in *Telemetria* e nella pagina del
+  invia nulla prima del suo consenso. È attiva per impostazione predefinita.
+- **Chi la vede.** Lei e i gestori, in *Console* e nella pagina del
   dispositivo, con il nome dell'account e quello del dispositivo. Ogni persona
   vede in `/account/telemetry` ciò che le sue console hanno inviato e lo
   interrompe lì: una parte, un'app o tutto. Ciò che viene interrotto è
@@ -859,7 +862,7 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
 - **Disattivarla.** Con `enabled = false`, a nessuna console viene chiesto
   nulla e nulla di nuovo viene accettato. Ciò che era conservato non le viene
   più mostrato; i proprietari possono ancora cancellarlo, e un amministratore
-  può cancellare tutto da *Telemetria*.
+  può cancellare tutto da *Impostazioni › Telemetria*.
 - **Cancellazione e backup.** Revocare o disconnettere un dispositivo cancella
   ciò che ha inviato, ed eliminare un account cancella tutto ciò che è suo. Si
   trova in `telemetry.sqlite3`, che il backup del bridge non contiene.

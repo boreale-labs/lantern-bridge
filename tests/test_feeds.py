@@ -96,7 +96,7 @@ def _ask(app: Any, ident: str, title: str = MOSS, status: str = "open", reason: 
 def test_a_feed_is_made_on_the_page_shown_once_and_read_without_signing_in(tmp_path: Path) -> None:
     app = _app(tmp_path)
     browser = _signed(app)
-    assert 'href="/account/feeds"' in browser.get("/account").text
+    assert 'href="/account/feeds"' in browser.get("/account/me").text
     page = _post(browser, "/account/feeds", kind="library", base="on", dlc="on")
     found = re.search(r"https://bridge\.example\.org(/feeds/[\w-]{43}\.atom)", page.text)
     assert page.status_code == 200 and page.headers["cache-control"] == "no-store" and found is not None
@@ -234,7 +234,7 @@ def test_feeds_that_are_off_answer_nothing_and_come_back(tmp_path: Path) -> None
 def test_without_the_setting_there_is_no_page_and_no_card(tmp_path: Path) -> None:
     app = _app(tmp_path, feeds=FeedsPlan())
     browser = _signed(app)
-    assert browser.get("/account/feeds").status_code == 404 and "/account/feeds" not in browser.get("/account").text
+    assert browser.get("/account/feeds").status_code == 404 and "/account/feeds" not in browser.get("/account/me").text
 
 
 def test_a_feed_is_not_given_in_clear_over_a_network(tmp_path: Path) -> None:

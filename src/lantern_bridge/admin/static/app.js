@@ -251,6 +251,23 @@
   const store = (key, value) => { try { if (value === null) localStorage.removeItem(key); else if (value !== undefined) localStorage.setItem(key, value); return localStorage.getItem(key); } catch (_) { return null; } };
   // What the alerts of before "My notifications" kept in the browser. This line goes with the first release after 0.1.0.
   for (const key of ["lb-alerts", "lb-alert-texts"]) store(key, null);
+  // The maintenance, at the top of the page: asked for again when it began, changed or ended somewhere else. On its own page
+  // the form changed too: the page is loaded again, unless something was typed there.
+  const works = document.querySelector("[data-bar]");
+  const maintenance = (mark) => {
+    if (!works || works.dataset.bar === mark) return;
+    const form = document.querySelector("form[data-maintenance]");
+    if (form && !form.classList.contains("dirty")) { go(); location.replace(location.pathname); return; }
+    works.dataset.bar = mark;
+    fetch(`/admin/maintenance/bar${form ? "?own" : ""}`, { credentials: "same-origin" })
+      .then((r) => (r.ok && !r.redirected ? r.text() : Promise.reject(r.status)))
+      .then((html) => {
+        works.innerHTML = html;
+        moments(works);
+        for (const back of works.querySelectorAll("[data-here]")) back.value = location.pathname;
+      })
+      .catch(() => { works.dataset.bar = "?"; }); // asked again at the next word of the server
+  };
   let before = null;
   const notify = (badges) => {
     if (before !== null) announce(badges, before);
@@ -258,7 +275,7 @@
   };
   if ("serviceWorker" in navigator && location.pathname.startsWith("/admin")) navigator.serviceWorker.register("/admin/sw.js", { scope: "/admin/" }).catch(() => {});
   if (document.querySelector("[data-badge]")) {
-    follow("/admin/api/badges", (text) => { try { const found = typeof text === "string" ? JSON.parse(text) : text; dots(found); notify(found); } catch (_) { /* skipped */ } });
+    follow("/admin/api/badges", (text) => { try { const { bar = "", ...found } = typeof text === "string" ? JSON.parse(text) : text; dots(found); notify(found); maintenance(bar); } catch (_) { /* skipped */ } });
   }
 
   // -- tables: on a narrow screen each row becomes a card, so every cell carries its column's name; a `list` says by
@@ -302,6 +319,7 @@
       if (Math.abs(days(d)) === 1) return `${relative.format(days(d), "day")}, ${hour(d)}`;
       return thisYear(d) ? near(d) : far(d);
     };
+    const due = (d) => (Math.abs(d - Date.now()) < 72000000 ? hour(d) : ago(d)); // words.due
     const day = (d) => {
       const text = Math.abs(days(d)) < 2 ? relative.format(days(d), "day") : thisYear(d) ? long(d) : longer(d);
       return text.charAt(0).toLocaleUpperCase(lang) + text.slice(1);
@@ -333,7 +351,7 @@
         }
         const d = new Date(said);
         if (Number.isNaN(+d)) continue;
-        const text = { ago, clock, hour, day }[el.className];
+        const text = { ago, clock, hour, day, due }[el.className];
         if (!text) continue;
         const now = text(d);
         if (el.textContent !== now) el.textContent = now;
@@ -725,7 +743,7 @@
     setTimeout(() => { if (!document.querySelector("dialog[open]")) location.reload(); }, 3000);
   }
 
-  // -- Ctrl/Cmd+K: one box to go to a page, to search the library, or to ask for a scan ----------------------------
+  // -- Ctrl/Cmd+K: one box to go to a page or a game, an account, a console, a setting, or to do something ----------
   const openers = document.querySelectorAll("[data-palette-open]");
   if (openers.length && typeof HTMLDialogElement === "function") {
     const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
@@ -734,75 +752,119 @@
       if (key) key.textContent = mac ? "⌘K" : "Ctrl K";
       opener.hidden = false;
     }
-    let box = null, input, list, items = [], at = 0, titles = [], asked = 0, wait = 0;
+    const plain = (text) => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+    const known = (name) => JSON.parse(document.body.dataset[name] || "[]");
+    const make = (tag, name, text) => { const el = document.createElement(tag); if (name) el.className = name; if (text) el.textContent = text; return el; };
+    let box = null, input, list, status, options = [], at = 0, found = [], asked = 0, wait = 0;
     const build = () => {
-      box = document.createElement("dialog");
-      box.className = "palette";
+      box = make("dialog", "palette");
       box.setAttribute("aria-label", say("search"));
-      input = document.createElement("input");
-      input.type = "search";
-      input.placeholder = say("search");
-      input.setAttribute("aria-label", say("search"));
-      input.autocomplete = "off";
-      list = document.createElement("ul");
+      const head = make("div", "ask-for");
+      input = make("input");
+      for (const [name, value] of [["type", "search"], ["placeholder", say("find")], ["aria-label", say("find")], ["autocomplete", "off"], ["enterkeyhint", "go"], ["role", "combobox"], ["aria-expanded", "true"], ["aria-autocomplete", "list"], ["aria-controls", "finds"]]) input.setAttribute(name, value);
+      const shut = make("button", "ghost", say("close"));
+      shut.type = "button";
+      shut.addEventListener("click", () => box.close());
+      head.append(input, shut);
+      list = make("div", "finds");
+      list.id = "finds";
       list.setAttribute("role", "listbox");
-      box.append(input, list);
+      list.setAttribute("aria-label", say("search"));
+      status = make("p", "nothing");
+      status.setAttribute("role", "status");
+      box.append(head, list, status);
       document.body.append(box);
       input.addEventListener("input", () => { render(); lookup(); });
       input.addEventListener("keydown", (e) => {
-        if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); at = (at + (e.key === "ArrowDown" ? 1 : items.length - 1)) % Math.max(1, items.length); mark(); }
-        else if (e.key === "Enter") { e.preventDefault(); if (items[at]) items[at].run(); }
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); at = (at + (e.key === "ArrowDown" ? 1 : options.length - 1)) % Math.max(1, options.length); mark(true); }
+        else if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (options[at]) options[at].click(); }
       });
       box.addEventListener("click", (e) => { if (e.target === box) box.close(); });
     };
-    const pages = () => JSON.parse(document.body.dataset.pages || "[]").map(({ label, hint, href }) => ({ label, hint, run: () => { location.href = href; } }));
-    // The titles that match come from the bridge once the typing pauses; they join the list when they arrive.
+    // What the bridge finds comes once the typing pauses; it joins the pages when it arrives.
     const lookup = () => {
       clearTimeout(wait);
-      const q = input.value.trim();
-      if (q.length < 2) { titles = []; asked++; list.removeAttribute("aria-busy"); render(); return; }
+      const q = input.value.trim(), mine = ++asked;
+      if (q.length < 2) { found = []; list.removeAttribute("aria-busy"); render(); return; }
       list.setAttribute("aria-busy", "true");
       wait = setTimeout(() => {
-        const mine = ++asked;
-        fetch(`/admin/library/find?q=${encodeURIComponent(q)}`, { credentials: "same-origin" })
+        fetch(`/admin/find?q=${encodeURIComponent(q)}`, { credentials: "same-origin" })
           .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-          .then((rows) => { if (mine === asked) { titles = rows; list.removeAttribute("aria-busy"); render(true); } })
-          .catch(() => { if (mine === asked) list.removeAttribute("aria-busy"); });
-      }, 160);
+          .then((groups) => { if (mine === asked) { found = groups; list.removeAttribute("aria-busy"); render(true); } })
+          .catch(() => { if (mine === asked) { found = []; list.removeAttribute("aria-busy"); render(true); } });
+      }, 140);
     };
-    const mark = () => {
-      [...list.children].forEach((li, i) => { li.setAttribute("aria-selected", String(i === at)); if (i === at) li.scrollIntoView({ block: "nearest" }); });
+    const mark = (scroll) => {
+      options.forEach((one, i) => { one.setAttribute("aria-selected", String(i === at)); if (i === at && scroll) one.scrollIntoView({ block: "nearest" }); });
+      if (options[at]) input.setAttribute("aria-activedescendant", options[at].id); else input.removeAttribute("aria-activedescendant");
+    };
+    const sign = (line, icon) => {
+      if (line.initials) {
+        const cover = make("span", `cover tone-${line.tone}`);
+        cover.append(make("span", "", line.initials));
+        if (line.image) { const image = make("img"); image.src = line.image; image.alt = ""; cover.append(image); }
+        return cover;
+      }
+      if (line.avatar) return make("span", "avatar", line.avatar);
+      const drawn = document.querySelector(`#finds-icons [data-icon="${line.icon || icon}"]`);
+      const held = make("span", "sign");
+      if (drawn) held.append(drawn.firstElementChild.cloneNode(true));
+      return held;
+    };
+    const scan = (e) => {
+      e.preventDefault();
+      const form = make("form");
+      form.method = "post"; form.action = "/admin/scan"; form.hidden = true;
+      for (const [name, value] of [["csrf", document.body.dataset.csrf], ["action", "scan"]]) { const f = make("input"); f.name = name; f.value = value; form.append(f); }
+      document.body.append(form); form.submit();
     };
     const render = (keep) => {
-      const q = input.value.trim().toLowerCase();
-      items = pages().filter((p) => !q || `${p.label} ${p.hint}`.toLowerCase().includes(q));
-      if (document.body.dataset.csrf && (!q || say("scan").toLowerCase().includes(q))) {
-        items.push({ label: say("scan"), run: () => {
-          const form = document.createElement("form");
-          form.method = "post"; form.action = "/admin/scan"; form.hidden = true;
-          for (const [name, value] of [["csrf", document.body.dataset.csrf], ["action", "scan"]]) { const f = document.createElement("input"); f.name = name; f.value = value; form.append(f); }
-          document.body.append(form); form.submit();
-        } });
-      }
-      if (q) for (const t of titles) items.push({ label: t.name, id: t.id, run: () => { location.href = `/admin/library/${t.id}`; } });
-      if (q) items.push({ label: `“${input.value.trim()}”`, run: () => { location.href = `/admin/library?q=${encodeURIComponent(input.value.trim())}`; } });
-      at = keep ? Math.min(at, Math.max(0, items.length - 1)) : 0;
-      list.replaceChildren(...items.map((item, i) => {
-        const li = document.createElement("li");
-        li.setAttribute("role", "option");
-        li.textContent = item.label;
-        if (item.id || item.hint) { const more = document.createElement(item.id ? "code" : "small"); more.textContent = item.id || item.hint; li.append(" ", more); }
-        li.addEventListener("click", () => item.run());
-        li.addEventListener("mousemove", () => { at = i; mark(); });
-        return li;
+      const sought = plain(input.value).split(/\s+/).filter(Boolean);
+      const fits = (line) => { const text = plain(`${line.label} ${line.hint || ""}`); return sought.every((word) => text.includes(word)); };
+      // A page whose own name says it comes before one whose section does
+      const first = (line) => (sought.length && plain(line.label).startsWith(sought[0]) ? 0 : 1);
+      const deeds = known("deeds").concat(document.body.dataset.csrf && document.body.dataset.scan ? [{ label: say("scan"), icon: "redo", href: "#scan" }] : []);
+      const groups = [
+        { name: say("pagesName"), icon: "next", lines: known("pages").filter(fits).sort((a, b) => first(a) - first(b)).slice(0, sought.length ? 6 : 40) },
+        { name: say("actions"), icon: "plus", lines: deeds.filter(fits) },
+      ];
+      if (!sought.length) groups.reverse();
+      const now = options[at] && options[at].getAttribute("href");
+      options = [];
+      list.replaceChildren(...groups.concat(sought.length ? found : []).filter((group) => group.lines.length).map((group, n) => {
+        const part = make("div");
+        part.setAttribute("role", "group");
+        const title = make("p", "", group.name);
+        title.id = `finds-${n}`;
+        part.setAttribute("aria-labelledby", title.id);
+        part.append(title);
+        const lines = group.more ? group.lines.concat({ label: say("allFound"), hint: String(group.total), href: group.more, icon: "next" }) : group.lines;
+        for (const line of lines) {
+          const one = make("a");
+          one.href = line.href;
+          one.id = `find-${options.length}`;
+          one.tabIndex = -1;
+          one.setAttribute("role", "option");
+          one.append(sign(line, group.icon), make("span", "called", line.label));
+          if (line.hint) one.append(" ", make("small", "", line.hint));
+          if (line.href === "#scan") one.addEventListener("click", scan);
+          const place = options.length;
+          one.addEventListener("mousemove", () => { if (at !== place) { at = place; mark(); } });
+          options.push(one);
+          part.append(one);
+        }
+        return part;
       }));
+      at = keep ? Math.max(0, options.findIndex((one) => one.getAttribute("href") === now)) : 0;
+      status.textContent = options.length || list.hasAttribute("aria-busy") || !sought.length ? "" : say("nothing").replace("{text}", input.value.trim());
       mark();
     };
     const open = () => {
       if (!box) build();
       if (box.open) return;
       input.value = "";
-      titles = [];
+      found = [];
+      asked++;
       render();
       box.showModal();
       input.focus();
@@ -811,6 +873,14 @@
     document.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") { e.preventDefault(); if (box && box.open) box.close(); else open(); }
     });
+  }
+
+  // -- on a phone, the filters of a list wait behind a button, so that the list itself is on the first screen ------
+  for (const fold of document.querySelectorAll("[data-folds]")) {
+    const held = fold.closest("form");
+    held.classList.add("folded");
+    fold.hidden = false;
+    fold.addEventListener("click", () => fold.setAttribute("aria-expanded", String(!held.classList.toggle("folded"))));
   }
 
   // -- the library keeps the view you chose (grid or list) ------------------------------------------------------

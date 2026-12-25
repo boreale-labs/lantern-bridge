@@ -694,54 +694,8 @@
     } else label.textContent = main.dataset.all;
   };
 
-  // when it leaves: a day and a time of this browser's zone, which the bridge gets in UTC
-  const plan = one("when"), whenField = form.elements.when;
-  let sayWhen = () => {};
-  if (plan) {
-    const lang = document.documentElement.lang || "en", said = one("said"), quick = one("quick");
-    const at = el("input", { type: "hidden", name: "at" });
-    form.append(at);
-    const two = (n) => String(n).padStart(2, "0");
-    const typed = (d) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`;
-    const whole = new Intl.DateTimeFormat(lang, { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
-    const near = new Intl.RelativeTimeFormat(lang, { numeric: "auto" });
-    const place = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const kept = plan.dataset.at && plan.dataset.at !== "gap" ? new Date(plan.dataset.at) : null;
-    if (kept && !Number.isNaN(+kept)) whenField.value = typed(kept); // written in another zone, it is the same moment here
-    const upper = (words) => words.charAt(0).toLocaleUpperCase(lang) + words.slice(1);
-    const distance = (d) => {
-      const minutes = Math.round((d - Date.now()) / 60000);
-      return minutes < 90 ? near.format(minutes, "minute") : minutes < 2160 ? near.format(Math.round(minutes / 60), "hour") : near.format(Math.round(minutes / 1440), "day");
-    };
-    sayWhen = () => {
-      const d = whenField.value ? new Date(whenField.value) : null;
-      const right = d && !Number.isNaN(+d), gap = right && typed(d) !== whenField.value.slice(0, 16); // the clocks jump over it
-      at.value = !right ? "" : gap ? "gap" : d.toISOString().replace(/\.\d+Z$/, "Z");
-      whenField.min = typed(new Date());
-      for (const b of quick.children) b.setAttribute("aria-pressed", String(b.value === whenField.value));
-      const coming = right && !gap && d > Date.now(), again = coming && typed(new Date(+d + 3600000)) === typed(d);
-      said.hidden = !coming;
-      if (coming) {
-        const [before, after] = plan.dataset.says.split("{when}");
-        said.replaceChildren(before, el("b", { textContent: whole.format(d) }), after, ` ${upper(distance(d))} · ${place}`, ...(again ? [el("br"), plan.dataset.twice] : []));
-      }
-    };
-    // the moments one most often means, in the words of the language
-    const day = new Intl.RelativeTimeFormat(lang, { numeric: "auto" }), hour = new Intl.DateTimeFormat(lang, { hour: "numeric", minute: "2-digit" }), weekday = new Intl.DateTimeFormat(lang, { weekday: "long" });
-    const moment = (days, h) => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days, h); };
-    const monday = ((8 - new Date().getDay()) % 7) || 7;
-    const offered = [[0, 19], [1, 9], [1, 19], ...(monday > 1 ? [[monday, 9]] : [])].filter(([days, h]) => moment(days, h) - Date.now() > 900000);
-    for (const [days, h] of offered) {
-      const d = moment(days, h), name = days < 2 ? day.format(days, "day") : weekday.format(d);
-      const b = el("button", { type: "button", value: typed(d), textContent: `${upper(name)}, ${hour.format(d)}` });
-      b.addEventListener("click", () => { whenField.value = b.value; changed(); });
-      quick.append(b);
-    }
-    quick.hidden = false;
-    setInterval(sayWhen, 30000);
-    sayWhen();
-    for (const r of form.querySelectorAll("[name=leaves]")) r.addEventListener("change", () => { if (r.value === "later" && r.checked && !whenField.value && offered.length) { whenField.value = quick.children[Math.min(1, offered.length - 1)].value; changed(); } });
-  }
+  // when it leaves: a day and a time of this browser's zone, which the bridge gets in UTC (when.js)
+  const sayWhen = one("when") ? window.dayAndTime(form, () => changed()) : () => {};
 
   // -- what the console shows, asked of the bridge, so that the message is read in one place alone --------------------
   const seen = one("seen"), looks = all("look"), counter = one("count");

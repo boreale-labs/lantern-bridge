@@ -395,7 +395,11 @@ The bridge checks GitHub once a day for a newer release and says so on
 
 To change a disk or move the games, put the bridge in maintenance rather than
 stop it. The consoles are told, keep their library, let their downloads wait
-and go on by themselves afterwards, a few at a time:
+and go on by themselves afterwards, a few at a time.
+
+Begin it, plan it or end it on the page *Health and logs › Maintenance*: how
+long, a few words for the players, and how many consoles are downloading. Every
+page says so at its top while it lasts. The command does the same:
 
 ```sh
 docker exec bridge lantern-bridge maintenance on --for 2h --text "Back at 11 pm"
@@ -670,9 +674,8 @@ and its first pairing. Then:
 - **What it is.** A console can tell you about itself: its system, the games
   and the homebrew installed, and the time played by week. An app that speaks
   Lantern asks its user on the console first, part by part, and sends nothing
-  before they agree. It is on by default; until an app asks, *Telemetry* is
-  empty.
-- **Who sees it.** You and the managers, in *Telemetry* and on the device's
+  before they agree. It is on by default.
+- **Who sees it.** You and the managers, in *Consoles* and on the device's
   page, with the name of the account and of the device. Each person sees at
   `/account/telemetry` what their consoles sent, and stops it there: one part,
   one app or everything. What is stopped is erased here at once.
@@ -805,7 +808,7 @@ and its first pairing. Then:
   histories too.
 - **Turning it off.** With `enabled = false`, no console is asked and nothing
   new is taken. What was kept is no longer shown to you; its owners can still
-  erase it, and an administrator can erase it all from *Telemetry*.
+  erase it, and an administrator can erase it all from *Settings › Telemetry*.
 - **Erasing and backup.** Revoking or signing out a device erases what it
   sent, and deleting an account erases all of its own. It is in
   `telemetry.sqlite3`, which the bridge's own backup does not hold.

@@ -74,6 +74,7 @@ code{background:rgb(255 255 255 / .06);border-radius:6px;padding:.05em .4em;font
 .cycle:hover{color:var(--snow);border-color:var(--dusk)}
 .cycle[data-mode="light"],.cycle[data-mode="dark"]{color:var(--aurora)}
 main{max-width:72rem;width:100%;margin:0 auto;padding:2rem 1rem 1rem;flex:1 0 auto}
+footer code{white-space:nowrap}
 footer{max-width:70rem;width:calc(100% - 2rem);margin:2.5rem auto 2rem;padding:1.2rem 0 0;color:var(--dusk);font:.8rem var(--mono);border-top:1px solid var(--line)}
 
 .cards,.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:1rem}
@@ -204,6 +205,7 @@ td[colspan]{color:var(--mist);text-align:center;padding:1.6rem 1rem}
 .toolbar{display:flex;flex-wrap:wrap;gap:.75rem 1rem;align-items:end;margin:1rem 0}
 .toolbar .grow{flex:1 1 14rem}
 .chips{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem;margin:.5rem 0 1rem}
+.chips a,.chips summary{white-space:nowrap}
 .chips a{display:inline-flex;gap:.5rem;align-items:center;padding:.35rem .9rem;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--mist);text-decoration:none;font-weight:500}
 .chips a b{font:500 .85rem var(--body);font-variant-numeric:tabular-nums;color:var(--dusk)}
 .chips a:hover{color:var(--snow);border-color:var(--mist)}
@@ -212,7 +214,7 @@ td[colspan]{color:var(--mist);text-align:center;padding:1.6rem 1rem}
 .shelf{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr));gap:1rem}
 .game{display:flex;gap:.9rem;align-items:center;height:100%;padding:.8rem;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);color:var(--snow);text-decoration:none}.game>*{min-width:0}.game{overflow-wrap:anywhere}.game .badge{white-space:normal}
 .game:hover{border-color:hsl(var(--h) 90% 60% / .6);box-shadow:0 0 0 3px hsl(var(--h) 90% 60% / .15)}
-.cover{flex:none;width:4.2rem;aspect-ratio:3/4;display:grid;place-items:center;border-radius:12px;background-color:var(--night);background-image:linear-gradient(155deg,hsl(var(--h) 85% 55% / .85),hsl(var(--h2) 70% 30% / .9) 70%);box-shadow:inset 0 0 0 1px rgb(255 255 255 / .12)}
+.cover{flex:none;width:4.2rem;aspect-ratio:1;display:grid;place-items:center;border-radius:12px;background-color:var(--night);background-image:linear-gradient(155deg,hsl(var(--h) 85% 55% / .85),hsl(var(--h2) 70% 30% / .9) 70%);box-shadow:inset 0 0 0 1px rgb(255 255 255 / .12)}
 .cover span{font:700 1.3rem var(--display);color:rgb(255 255 255 / .92);letter-spacing:.02em}
 .cover{position:relative;overflow:hidden}.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .cover.big{width:min(11rem,38vw)}.cover.big span{font-size:2.6rem}
@@ -476,11 +478,6 @@ button[aria-busy="true"]:not(.link)::after{content:"";display:inline-block;width
 @keyframes lb-spin{to{transform:rotate(1turn)}}
 @keyframes lb-glow{50%{border-color:color-mix(in srgb,var(--aurora) 45%,var(--line))}}
 @media (prefers-reduced-motion:no-preference){
-  main>*{animation:lb-rise .45s cubic-bezier(.2,.7,.2,1) backwards}
-  main>:nth-child(2){animation-delay:.03s}main>:nth-child(3){animation-delay:.06s}main>:nth-child(4){animation-delay:.09s}
-  main>:nth-child(5){animation-delay:.12s}main>:nth-child(6){animation-delay:.15s}main>:nth-child(n+7){animation-delay:.18s}
-  .cards>*{animation:lb-rise .45s cubic-bezier(.2,.7,.2,1) backwards}
-  .cards>:nth-child(2){animation-delay:.05s}.cards>:nth-child(3){animation-delay:.1s}.cards>:nth-child(n+4){animation-delay:.15s}
   .pill.live::before,.beat{animation:lb-pulse 1.8s ease-out infinite}
   .livestate.down::before{animation:lb-blink 1s ease-in-out infinite}
   .card.working{animation:lb-glow 2.4s ease-in-out infinite}
@@ -506,7 +503,7 @@ a.toast{display:block;text-decoration:none}a.toast:hover{filter:brightness(1.15)
 
 /* -- empty states and waiting lists: a quiet picture and the next step, a shimmer while a list is on its way ---- */
 .empty.card,p.empty{padding-block:1.6rem}
-.empty.card::before,p.empty::before{content:"";display:block;width:2.6rem;height:2.6rem;margin:0 auto .8rem;border-radius:50%;background:radial-gradient(closest-side,transparent 54%,var(--track) 56%)}
+.empty.card::before,p.empty::before{content:"";display:block;width:10rem;height:4.5rem;margin:0 auto 1rem;background:var(--dusk);opacity:.75;-webkit-mask:url(still.svg) center/contain no-repeat;mask:url(still.svg) center/contain no-repeat}  /* the bridge, at rest */
 td[colspan]:only-child{text-align:center;padding-block:1.3rem;color:var(--mist)}
 td[colspan]:only-child .button{margin-left:.5rem}
 [aria-busy="true"].shelf,[aria-busy="true"].scroll{position:relative;opacity:.5;pointer-events:none}
@@ -515,17 +512,30 @@ td[colspan]:only-child .button{margin-left:.5rem}
   [aria-busy="true"].shelf::after,[aria-busy="true"].scroll::after{content:"";position:absolute;inset:0;border-radius:var(--radius);
     background:linear-gradient(100deg,transparent 30%,rgb(255 255 255 / .12) 50%,transparent 70%) 0 0/200% 100%;animation:lb-shimmer 1.1s linear infinite}
 }
-/* -- the command box (Ctrl/Cmd+K),  ------------------------------- */
-dialog.palette{width:min(32rem,calc(100vw - 2rem));margin:12vh auto auto;padding:.6rem;border:1px solid var(--line);border-radius:var(--radius);background:var(--night);color:var(--snow);box-shadow:0 30px 80px -20px rgb(0 0 0 / .9)}
-dialog.palette::backdrop{background:rgb(7 13 24 / .72);backdrop-filter:blur(3px)}
-:root[data-theme="light"] dialog.palette::backdrop{background:rgb(15 27 48 / .45)}
-dialog.palette input{width:100%;margin:0 0 .4rem}
-dialog.palette ul{list-style:none;margin:0;padding:0;max-height:min(22rem,50vh);overflow:auto}
-dialog.palette li{padding:.55rem .8rem;border-radius:10px;cursor:pointer}
-dialog.palette li[aria-selected="true"]{background:rgb(var(--aurora-rgb) / .12);color:var(--aurora)}
-@media (prefers-reduced-motion:no-preference){
-  dialog.palette[open]{animation:lb-rise .18s ease-out}
+/* -- the search box (Ctrl/Cmd+K): a window over the page, the whole screen on a phone --------------------------------- */
+dialog.palette{width:min(38rem,calc(100vw - 2rem));margin:10vh auto auto;padding:0;border:1px solid var(--line);border-radius:18px;background:var(--night);color:var(--snow);box-shadow:0 30px 80px -20px rgb(0 0 0 / .7);overflow:hidden}
+dialog.palette[open]{display:flex;flex-direction:column;max-height:min(40rem,80vh)}
+dialog.palette::backdrop{background:rgb(7 13 24 / .6)}
+:root[data-theme="light"] dialog.palette::backdrop{background:rgb(15 27 48 / .4)}
+.palette .ask-for{display:flex;align-items:center;gap:.5rem;padding:.7rem .8rem;border-bottom:1px solid var(--line)}
+.palette .ask-for input{flex:1;width:100%;min-width:0;min-height:44px;margin:0;padding:0 .5rem;border:0;background:none;font-size:1.1rem;outline:none}
+.palette .ask-for button{flex:none;min-height:44px}
+.finds{overflow:auto;overscroll-behavior:contain;padding:.3rem .6rem .8rem}
+.finds p{margin:.9rem .6rem .25rem;color:var(--mist);font-size:.85rem;font-weight:600}
+.finds a{display:flex;align-items:center;gap:.75rem;min-height:44px;padding:.3rem .6rem;border-radius:10px;color:var(--snow);text-decoration:none}
+.finds a[aria-selected="true"]{background:var(--hover);box-shadow:inset 0 0 0 1px var(--line)}
+.finds .called{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.finds small{margin-inline-start:auto;max-width:45%;overflow:hidden;color:var(--mist);font-size:.85rem;text-overflow:ellipsis;white-space:nowrap}
+.finds .sign{flex:none;display:grid;place-items:center;width:2.1rem;height:2.1rem;color:var(--mist)}.finds .sign .i{margin:0}
+.finds .cover{width:2.1rem;border-radius:7px}.finds .cover span{font-size:.75rem}.finds .avatar{flex:none;margin:.05rem}
+.finds[aria-busy="true"]::after{content:"";display:block;height:.35rem;margin:.8rem .6rem;border-radius:999px;background:var(--track)}
+.palette .nothing{margin:0;padding:1.4rem;text-align:center;color:var(--mist);overflow-wrap:anywhere}.palette .nothing:empty{display:none}
+@media (max-width:40rem){
+  dialog.palette{width:100vw;max-width:none;height:100dvh;margin:0;border:0;border-radius:0}dialog.palette[open]{max-height:none}
+  .finds a{min-height:52px}
 }
+@media (forced-colors:active){.finds a[aria-selected="true"]{outline:2px solid Highlight;outline-offset:-2px}}
+@media (prefers-reduced-motion:no-preference){dialog.palette[open]{animation:lb-rise .18s ease-out}}
 
 /* -- the library: a title's sheet in a panel, at the side of the shelf -------------------------------------------- */
 .shelf>li{position:relative}
@@ -545,12 +555,8 @@ dialog.peekpanel::backdrop{background:rgb(7 13 24 / .6);backdrop-filter:blur(2px
   .peekbody[aria-busy="true"]{background:linear-gradient(100deg,transparent 30%,rgb(255 255 255 / .1) 50%,transparent 70%) 0 0/200% 100%,rgb(255 255 255 / .05);animation:lb-shimmer 1.1s linear infinite}
 }
 
-/* -- the command box finds titles; a page that lost the server shows its figures as old ----------------------- */
-dialog.palette li code{margin-left:.4rem;color:var(--dusk);font-size:.78em}
-dialog.palette li[aria-selected="true"] code{color:inherit;opacity:.7}
-dialog.palette ul[aria-busy="true"]::after{content:"";display:block;height:.35rem;margin:.3rem .8rem;border-radius:999px;background:rgb(255 255 255 / .08)}
+/* -- a page that lost the server shows its figures as old --------------------------------------------------------- */
 @media (prefers-reduced-motion:no-preference){
-  dialog.palette ul[aria-busy="true"]::after{background:linear-gradient(100deg,transparent 30%,rgb(255 255 255 / .16) 50%,transparent 70%) 0 0/200% 100%,rgb(255 255 255 / .06);animation:lb-shimmer 1.1s linear infinite}
   [data-live],.tile .n,progress{transition:opacity .3s,filter .3s}
 }
 body[data-down] [data-live]{opacity:.55;filter:saturate(.5)}
@@ -789,7 +795,6 @@ div.level{flex-wrap:wrap}.level>label{flex:1 1 9rem;min-width:0;display:flex;gap
 .tabs a:hover{background:var(--hover)}
 .tabs a[aria-current]{background:var(--snow);color:var(--abyss)}
 .tabs a:focus-visible,.side a:focus-visible,.side button:focus-visible,.mebox :focus-visible,.tabbar :focus-visible{outline-offset:-2px}
-.palette small{margin-left:.35rem;color:var(--dusk)}
 .phonebar,.tabbar{display:none}
 
 @keyframes lb-bar{from{background:transparent;border-color:transparent}}
@@ -886,7 +891,7 @@ table.facts th{width:14rem}
   .listbar{gap:.6rem}.listbar label.grow{flex:1 1 9rem}
   .listbar .order{display:grid;flex:0 1 9.5rem}
   .listbar label.grow .unseen{position:static;width:auto;height:auto;margin:0;overflow:visible;clip-path:none}
-  .listbar .key{display:none}
+  .searchbox .key{display:none}.peek{display:none}
   .scroll:has(>table.list){background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
   .scroll:has(>table.list){overflow:hidden}
   table.list,table.list tbody{display:block}
@@ -903,8 +908,9 @@ table.facts th{width:14rem}
   table.list td.lead{order:-2;flex:1 1 100%;min-width:0;color:var(--snow);font-size:1rem}
   table.list td.deed{order:-1;flex:1 1 7rem;text-align:right}
   table.list tr:has(>.deed) td.lead{flex-basis:calc(100% - 8.5rem)}
-  table.list td.tick{order:-3;width:auto}
-  table.list tr:has(>.tick) td.lead{flex-basis:calc(100% - 3rem)}
+  /* what is ticked, the name and what is said under it: two columns, whatever the row holds */
+  table.list td.tick{position:absolute;inset-inline-start:0;top:.75rem;width:auto}
+  .who-row .avatar{display:none}.who-row .lit{order:1}
   table.list .lead code.id{display:none}
   table.list td.daybar{flex:1 1 100%;order:9;width:auto}
   table.list .lead a:first-of-type::after{content:"";position:absolute;inset:0}
@@ -1008,6 +1014,13 @@ html:not(.js) [data-copy-text]{display:none}
 .going-on{padding:.9rem 1.1rem}.going-on p{margin:0;color:var(--mist);font-size:.95rem}.going-on ul{list-style:none;margin:.2rem 0 0;padding:0}.going-on li{padding:.25rem 0;overflow-wrap:anywhere}.going-on a{display:inline-block;padding:.15rem 0;font-weight:600}
 .templates form:last-child{margin-top:1rem}.templates li form:last-child{margin:0}
 @media (max-width:40rem){.leaving form,.leaving button{flex:1 1 100%;width:100%}}
+
+/* -- the maintenance: the bar on every page while there is one (_maintenance_bar.html), what the status pages say of it -- */
+.works{border-color:var(--line)}.works.on{border-color:var(--warn)}.works>.i{flex:none;color:var(--mist)}.works.on>.i{color:var(--warn)}
+.works button{min-height:44px}
+.app:not(.work) .works-bar:has(.works){padding-top:1.6rem}.works p>a{white-space:nowrap}
+.works-said{margin-bottom:1.2rem}.works-said p{margin:0}.works-said p+p{margin-top:.35rem}.works-said .told{overflow-wrap:anywhere}
+@media (max-width:40rem){.works>.i{display:none}.works p{flex-basis:100%}.works{align-items:stretch}.works form{display:flex;flex:1 1 8rem}.works form button{width:100%}}
 
 /* -- the settings (settings.py): every topic on one page, then one page a topic ----------------------------------------
    `.topics` is a list one goes through: an icon, a name with its line, how it stands, an arrow; the whole row is the link.
@@ -1148,19 +1161,16 @@ html:not(.js) [data-copy-text]{display:none}
 /* a person with every page: their links do not fit beside the name in most languages, so they take a row of their own */
 @media (min-width:40.01rem){.bar:has(nav a:nth-child(8)){row-gap:.2rem}.bar:has(nav a:nth-child(8)) nav{order:3;flex:0 0 100%;margin-left:-.5rem}.bar:has(nav a:nth-child(8)) .tools{margin-left:auto}}
 
-/* -- the people's own pages (account/templates): the bar of the bridge, the pages as tabs, then the page ------------- */
+/* -- the people's own pages (account/templates) -------------------------------------------------------------------- */
 .signed main{padding-top:1.5rem;overflow-wrap:break-word}
-.signed .pages-nav{position:relative;z-index:1;max-width:72rem;width:100%;margin:0 auto;padding:.4rem 1rem 0}.signed .pages-nav .tabs{margin:0}
-@media (min-width:60rem){.signed .pages-nav .tabs{gap:.1rem}.signed .pages-nav .tabs a{padding:0 .8rem}}
 .own-device h3{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .7rem;margin:0;font-size:1.1rem;overflow-wrap:anywhere}
-.own-device>p{margin:.3rem 0}.own-device .ends{display:flex;flex-wrap:wrap;align-items:flex-start;gap:0 1.5rem;margin-top:.4rem}
-.own-device .ends form.apart{margin:.3rem 0 0;margin-inline-start:auto}.own-device details[open]{flex:1 1 100%}
+.own-device>p{margin:.3rem 0}
 fieldset.group{min-width:0;margin:1.2rem 0;padding:0;border:0}fieldset.group legend{padding:0;margin-bottom:.4rem;font-weight:600}
 .own-device details form{margin:.3rem 0 .6rem}.own-device details ul{margin:.2rem 0 .6rem}
 .rights{margin:.2rem 0 1rem;padding-inline-start:1.2rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:.3rem 2rem}
 .stops{min-width:0;margin:1rem 0 0;padding:.9rem 0 0;border:0;border-top:1px solid var(--line)}.stops legend{float:left;width:100%;margin-bottom:.6rem;padding:0;color:var(--mist)}
 .stops .row{clear:both;align-items:center;gap:.5rem}.stops .danger{margin-inline-start:auto}
-@media (max-width:40rem){.stops button,.own-device .ends :is(form.apart,form.apart button){min-height:44px}.stops .danger{margin-inline-start:0}}
+@media (max-width:40rem){.stops button,.own-device form>button{min-height:44px}.stops .danger{margin-inline-start:0}}
 
 /* -- the notifications (notifications.html): what was told, this device, what goes where --------------------------------- */
 .notices-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.3rem 1rem;margin-bottom:.7rem}.notices-head :is(h2,form){margin:0}
@@ -1172,7 +1182,7 @@ table.wheres{width:100%;margin:.6rem 0 1.2rem;border-collapse:collapse}.wheres :
 .wheres thead :is(th,td){vertical-align:bottom;text-align:center;font-size:.85rem;font-weight:500;color:var(--mist)}.wheres tbody th{width:auto;padding-inline-start:0;text-align:start;font-weight:500;color:var(--snow)}
 .wheres tbody td{width:7rem;text-align:center}.wheres .box{display:inline-grid;place-items:center;min-width:44px;min-height:44px;margin:0;cursor:pointer}.wheres .box input{margin:0}
 .by-mail{margin-bottom:1.2rem}.by-mail>.setting:first-child{border-top:0}.by-mail>.setting>label{flex:1 1 12rem}.by-mail:not(:has(option[value=digest]:checked)) .rhythm{display:none}.rhythm{padding-top:.85rem;border-top:1px solid var(--line)}
-@media (max-width:40rem){.wheres tbody td{width:4.6rem}.wheres :is(th,td){padding-inline:.15rem}.own-device .ends form>button{min-height:44px}}
+@media (max-width:40rem){.wheres tbody td{width:4.6rem}.wheres :is(th,td){padding-inline:.15rem}}
 .wants .setting.toggle>label{flex:1 1 calc(100% - 5rem)}.wants .setting.toggle>.hint{flex-basis:100%}.notices .pill,.wheres .pill{margin-inline-start:.3rem}:is(.notices,.push,.wants,.notices-head,.takes){max-width:56rem}
 .mebox a .dot{margin-inline-start:auto}
 
@@ -1220,8 +1230,8 @@ td.deed .deeds{justify-content:flex-end}
 .services :is(.what,.says){display:grid;gap:.1rem;overflow-wrap:anywhere}.services .says{text-align:end;justify-items:end}
 .services .name{font-weight:600}.services .name a{color:inherit}.services .text{color:var(--mist);font-size:.9rem}
 .services strong{font-weight:600}.services :is(.part,.wait) strong{color:var(--warn)}.services .down strong{color:var(--danger)}
-.lamp{width:.7rem;height:.7rem;border-radius:50%;background:var(--lamp);box-shadow:0 0 0 .25rem rgb(var(--lamp-rgb) / .2)}
-.lamp:is(.part>*,.wait>*){background:linear-gradient(90deg,var(--lamp) 50%,transparent 0);border:2px solid var(--lamp);box-shadow:none}
+.lamp{width:.7rem;height:.7rem;border-radius:50%;background:var(--lit);box-shadow:0 0 0 .25rem color-mix(in srgb,var(--lit) 20%,transparent);--lit:var(--aurora)}.services :is(.part,.wait) .lamp{--lit:var(--warn)}
+.lamp:is(.part>*,.wait>*){background:linear-gradient(90deg,var(--lit) 50%,transparent 0);border:2px solid var(--lit);box-shadow:none}
 .lamp:is(.down>*,.past>*){background:none;border:2px solid var(--danger);box-shadow:none}.lamp:is(.past>*){border-color:var(--dusk)}
 @media (max-width:30rem){.services .says{max-width:9.5rem}}
 @media (forced-colors:active){.lamp{background:Highlight;forced-color-adjust:none}.lamp:is(.down>*,.past>*){background:none;border-color:CanvasText}}
@@ -1314,7 +1324,7 @@ td.deed .deeds{justify-content:flex-end}
 .work .quiet{padding:0}
 
 /* a console that is here now has its light on */
-.lit{flex:none;display:inline-block;width:.6rem;height:.6rem;margin-inline-end:.8rem;border-radius:50%;background:var(--lamp);box-shadow:0 0 0 .25rem rgb(var(--lamp-rgb) / .2)}
+.lit{flex:none;display:inline-block;width:.6rem;height:.6rem;margin-inline-end:.8rem;border-radius:50%;background:var(--lit);box-shadow:0 0 0 .25rem color-mix(in srgb,var(--lit) 20%,transparent);--lit:var(--aurora)}.services :is(.part,.wait) .lamp{--lit:var(--warn)}
 .lit.no{background:none;border:2px solid var(--dusk);box-shadow:none}
 .work table.fleet .lead{padding-inline-start:.25rem}.work table.fleet .lead .lit{margin-inline-end:.1rem}.work table.fleet .lead a{flex:0 1 auto;min-width:0}
 .work table.fleet .who-row{flex-wrap:nowrap}
@@ -1336,11 +1346,11 @@ td.deed .deeds{justify-content:flex-end}
 .work .plot .day:last-child .tick{left:auto;right:0;transform:none}
 @media (max-width:40rem){
   .work table:not(.list,.facts,:has(td[colspan])) tr{margin:0;padding:.7rem 0;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0}
-  .work table.list tr{padding-inline:0}
+  .work table.list tr{padding-inline:0}.work table.list tr:has(>.tick){padding-inline-start:2.5rem}.work table.fleet .lead{padding:0}
   .work table.list tbody tr:hover td{background:none;box-shadow:none}
   .work .shelf{gap:0}.work .game{padding:.75rem 0;margin:0;border-radius:0}.work .shelf>li+li{border-top:1px solid var(--line)}
   .work .people details>:not(summary){margin-inline:0}
-  .filters-bar>label{flex:1 1 9rem}.toolbar.filters-bar>.grow{flex:1 1 100%}.filters-bar select{width:100%;max-width:none}
+  .filters-bar>label{flex:1 1 9rem}.toolbar.filters-bar>.grow{flex:1 1 9rem}.filters-bar.folded>label:not(.grow){display:none}.filters-bar [data-folds]{min-height:44px}.countbar .exports{display:none!important}.filters-bar select{width:100%;max-width:none}
 }
 @media (forced-colors:active){.lit{background:Highlight;forced-color-adjust:none}.lit.no{background:none;border-color:CanvasText}}
 
@@ -1437,6 +1447,42 @@ table.keeps progress.mini{margin-inline-start:auto}
 .picked{margin:1rem 0}.picked .cover.big{width:min(9rem,34vw)}.picked .about{flex:1 1 auto;gap:.6rem;align-content:start}.picked :is(p,h2,form){margin:0}.picked h2{font-size:clamp(1.35rem,1.1rem + 1.2vw,1.8rem);overflow-wrap:anywhere}
 .picked .do{margin-top:.4rem}.picked~.muted{max-width:62ch}.picked button{min-width:min(100%,12rem)}
 @media (max-width:40rem){.picked{align-items:center;text-align:center;gap:1rem}.picked .about{justify-items:center;width:100%}.picked .do{width:100%}.picked .do form,.picked button{width:100%}}
+
+[data-folds]{display:none}@media (max-width:40rem){[data-folds]:not([hidden]){display:inline-flex}}
+/* -- the four places of the people's pages (account/places.py): in the bar of a wide screen, at the bottom of a phone ---- */
+.spots{display:flex;flex-wrap:wrap;gap:.25rem;margin-inline-start:auto}
+.spots a{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;padding:0 1rem;border-radius:999px;color:var(--snow);text-decoration:none;font-weight:600}
+.spots a:hover{background:var(--hover)}.spots .i{margin:0}.spots a[aria-current]{background:var(--night);box-shadow:inset 0 0 0 1px var(--line)}
+.signed .tabs{margin-top:-.1rem}
+@media (max-width:59.99rem){
+  :root:has(body.signed .tabbar){--below:min(4rem,84px);scroll-padding-bottom:var(--below)}
+  .signed:has(.tabbar){padding-bottom:var(--below)}.signed .spots{display:none}
+}
+.looks{display:flex;flex-wrap:wrap;align-items:center;gap:.8rem 1.5rem;overflow:visible}.looks .modes{width:min(20rem,100%)}.looks>form{flex:0 1 20rem}.looks .langmenu summary{min-height:44px}.looks .langs{right:auto;left:0}.looks .langmenu summary .lc{display:inline}
+.topics.mine{margin-top:4.5rem}.leave{margin:1.5rem 0}
+.heads{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.2rem 1rem;margin-top:2rem}.heads h2{margin:0}.heads a{display:inline-flex;align-items:center;min-height:44px}
+
+/* -- games as covers: the shelf of a person, as they would look for a game on theirs. The covers are the icons of the
+   console, square; what waits for them is said under the name. ------------------------------------------------------ */
+.finder{gap:.6rem;margin:0 0 .8rem}.finder .grow{flex:1 1 20rem}.finder select{width:auto;max-width:13rem}
+.covers{list-style:none;margin:1rem 0 1.5rem;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(9rem,1fr));gap:1.6rem 1.2rem}
+.covers li{position:relative;min-width:0}
+.covers a{display:grid;gap:.6rem;color:var(--snow);text-decoration:none}.covers a::after{content:"";position:absolute;inset:0}
+.covers strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:.95rem;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.covers a:hover strong{text-decoration:underline}.covers a:focus-visible{outline:none}
+.covers a:focus-visible .cover{outline:3px solid var(--aurora);outline-offset:3px}
+.cover.square{width:100%;border-radius:14px}.cover.square span{font-size:2rem}
+.state{display:block;margin-top:.15rem;color:var(--mist);font-size:.85rem;line-height:1.35;overflow-wrap:anywhere}.state.new{color:var(--aurora)}.state.late{color:var(--warn)}
+.elsewhere{margin-top:2rem}.elsewhere .cover{width:2.4rem;border-radius:9px}.elsewhere .cover span{font-size:1rem}
+@media (max-width:40rem){
+  .covers{grid-template-columns:repeat(3,minmax(0,1fr));gap:1.2rem .8rem}.covers strong{font-size:.9rem}.covers .state{font-size:.875rem;line-height:1.3}.cover.square{border-radius:12px}.cover.square span{font-size:1.5rem}
+  .toolbar.finder>.grow{flex:1 1 100%}.finder>label:not(.grow){flex:1 1 6rem}.finder select{width:100%;max-width:none}
+  .work .chips:not(:has(details,:nth-child(7))){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-1rem;padding-inline:1rem}.work .chips:not(:has(details,:nth-child(7))) a{flex:none}  /* one line, that goes on under the edge of the screen; seven choices or more stay whole */
+}
+.where{list-style:none;margin:0;padding:0;display:grid;gap:.35rem}.where li{display:flex;gap:.6rem;align-items:flex-start;text-align:start}.where .i{flex:none;margin-top:.2rem;color:var(--mist)}.where .state{display:inline;margin:0}
+.picked h1{font-size:clamp(1.6rem,1.2rem + 1.6vw,2.3rem);overflow-wrap:anywhere}
+.tale{max-width:68ch;line-height:1.65;white-space:pre-line}
+.facts-list{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.4rem 1.5rem;margin:1.2rem 0}.facts-list dt{color:var(--mist)}.facts-list dd{margin:0}
 /* what a person follows: a button that is on says so by its check as well as by its colour */
 .bell{display:inline-flex;align-items:center;justify-content:center;gap:.45rem}.bell .i{flex:none;margin:0}
 button.ghost.bell[aria-pressed="true"]{border-color:var(--aurora);background:color-mix(in srgb,var(--aurora) 16%,transparent);color:var(--snow)}

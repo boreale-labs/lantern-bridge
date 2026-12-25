@@ -195,6 +195,6 @@ def test_the_page_offers_the_copy_and_a_frozen_account_has_it_too(tmp_path: Path
     app = _bridge(tmp_path, account_pages=AccountPages(activity_days=0))
     browser = _signed(app)
     app.state.accounts.update_user("lea", state="disabled")
-    assert 'href="/account/export"' in browser.get("/account").text
+    assert 'href="/account/export"' in browser.get("/account/me").text
     doc, _, _ = _taken(browser)
     assert doc["account"]["state"] == "disabled" and doc["activity"] == []

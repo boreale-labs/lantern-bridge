@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{# One's own account: the pages about it, what it may do, and how these pages look. #}
+{% block title %}{{ _("My account") }}{% endblock %}
+{% block heading %}{{ account.name }}{% endblock %}
+{% block body %}
+<ul class="topics mine">
+  {% for x in places.mine %}<li>{{ icon(x.icon) }}<div class="said"><p class="name"><a href="{{ x.href }}">{{ x.label }}</a><span class="what">{{ x.what }}</span></p>{% if x.key == "notifications" and untold %}<span class="how"><span class="dot info">{{ untold }}</span></span>{% endif %}</div>{{ icon("next", 18) }}</li>
+  {% endfor %}
+</ul>
+<h2>{{ _("These pages") }}</h2>
+<div class="card looks">
+  <form method="post" action="/account/theme">
+    <input type="hidden" name="next" value="{{ here }}">
+    <div class="modes" role="group" aria-label="{{ _('Theme') }}">{% for value, label in (("auto", _("Automatic")), ("light", _("Light")), ("dark", _("Dark"))) %}<button name="theme" value="{{ value }}" aria-pressed="{{ 'true' if mode == value else 'false' }}">{{ icon(value, 18) }}{{ label }}</button>{% endfor %}</div>
+  </form>
+  {% include "_language.html" %}
+</div>
+<h2>{{ _("My rights") }}</h2>
+<div class="card">
+  <ul class="rights">{% for text in rights %}<li>{{ _(text) }}</li>{% endfor %}</ul>
+  {% if age is not none %}<p>{{ _("Age limit") }}: {{ age }}</p>{% endif %}
+  <p class="muted small">{{ _("Account opened") }} {{ account.created | stamp }}. {{ _("The person who runs the server sets these rights; no device goes beyond them.") }}</p>
+</div>
+<h2>{{ _("My data") }}</h2>
+<div class="card">
+  <p>{{ _("Everything this server keeps about this account, in one file: devices, activity, messages, requests, save backups, app backups and telemetry. No password or access code is in it.") }}</p>
+  <p class="muted">{{ _("It also holds the network address each device last used. Everybody who uses this account can download it.") }}</p>
+  <p><a class="button ghost" href="/account/export">{{ _("Download a copy") }}</a></p>
+</div>
+<form method="post" action="/account/logout" class="leave"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost">{{ icon("out") }}{{ _("Sign out") }}</button></form>
+{% endblock %}

@@ -31,15 +31,13 @@ _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
         (r"/admin/config/api(/.*)?", "owner", False),
         # An admin's: tying an account to a user of an AeroFoil, which holds the name of a secret
         (r"/admin/accounts/[^/]+/login(/remove)?", "admin", False),
-        # An admin's: erasing what every console sent, as turning telemetry off is
-        (r"/admin/telemetry/erase", "admin", False),
         # An admin's, as the messages are: what was seen of them
         (r"/admin/statistics/messages", "admin", False),
         # An admin's: which games no ranking shows, a setting
         (r"/admin/statistics/rankings/.+", "admin", False),
         # A manager's: who may use the bridge, and the consoles that do.
         (
-            r"/admin/(accounts|pair|pairings|devices|invitations|app-backups|news|telemetry|statistics|requests)(/.*)?",
+            r"/admin/(accounts|pair|pairings|devices|invitations|app-backups|news|statistics|requests)(/.*)?",
             "manager",
             False,
         ),
@@ -48,7 +46,11 @@ _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
         # An admin's: saying which game an ignored file is (the page of the ignored files is everybody's to read)
         (r"/admin/library/ignored/.+", "admin", False),
         # What an observer looks at, and cannot change.
-        (r"/admin(/api/state|/api/badges|/activity(/traffic|/network)?|/live|/status)?", "observer", True),
+        (
+            r"/admin(/find|/api/state|/api/badges|/activity(/traffic|/network)?|/live|/status|/maintenance/bar)?",
+            "observer",
+            True,
+        ),
         (r"/admin/(library|static)(/.*)?", "observer", True),
     )
 )

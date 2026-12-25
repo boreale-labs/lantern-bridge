@@ -49,16 +49,16 @@ NEWS = (
         "telemetry",
         "New: people can share what their console says of itself with you (system, games, homebrew, play time). It is "
         "on, and nothing is sent before they agree. You can turn it off in the settings.",
-        "/admin/telemetry",
-        "Telemetry",
+        "/admin/devices",
+        "Consoles",
         lambda config: config.telemetry.enabled,
     ),
     New(
         "telemetry_history",
         "New: people can also choose to have the history of their console kept: what changed, by day. It is on, for "
         "12 months. You can change that or turn it off in the settings.",
-        "/admin/telemetry",
-        "Telemetry",
+        "/admin/devices",
+        "Consoles",
         lambda config: config.telemetry.enabled and config.telemetry.history,
     ),
     New(

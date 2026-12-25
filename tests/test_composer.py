@@ -342,7 +342,7 @@ def test_a_person_answers_on_their_page_and_the_operator_sees_who(tmp_path: Path
     assert _first(_console(app))["actions"][0]["chosen"] == "c1"  # the same for the person's consoles
     assert _post(lea, f"/account/messages/{asked}/answer", "/account/messages", choice="c9").status_code == 400
     zoe = _signed(app, "zoe", "203.0.113.10")
-    assert _post(zoe, f"/account/messages/{asked}/answer", "/account/messages", choice="c1").status_code == 403
+    assert _post(zoe, f"/account/messages/{asked}/answer", choice="c1").status_code == 403
 
 
 def test_an_image_is_for_who_has_the_message(tmp_path: Path) -> None:

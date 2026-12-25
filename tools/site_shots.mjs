@@ -26,11 +26,11 @@ const OUT = "site/assets/shots";
 
 const GAP = 12;  // around them, less than what is between two cards; a fourth value is the one below and a fifth the one above, where something is closer
 
-// `path`: the page. For each cut, the window's width, the element the picture starts at (none: the top of the page) and
+// `path`: the page, of the administration or, when it begins with a slash, of a person's own (noah's). For each cut, the window's width, the element the picture starts at (none: the top of the page) and
 // the one it ends with, whole; `link`: the picture is of the page this link of `path` leads to; its height is theirs, so it changes with the language, and the site reads it in the file.
 const SHOTS = {
-  library: { path: "library", wide: [1280, null, ".shelf li:nth-child(6)"], phone: [390, ".shelf", ".shelf li:nth-child(2)"] },
-  player: { path: "accounts/mia/access", wide: [700, "main .card", "main .card button:not(.link)"], phone: [390, "main .card .pick:nth-child(2)", "main .card .aged label", GAP, 4] },
+  library: { path: "library", wide: [1280, null, ".shelf li:nth-child(6)"], phone: [390, ".shelf", ".shelf li:nth-child(4)"] },
+  player: { path: "/account/games", wide: [700, null, ".covers li:nth-child(8)"], phone: [390, ".covers", ".covers li:nth-child(6)"] },
   invitation: { path: "invitations", link: "a[href^='/admin/invitations/i_']", wide: [700, ".give", ".give .qr"], phone: [390, ".give li", ".give code.code", 6] },
   messages: { path: "messages/sent", wide: [700, "#whole > *", "#whole .legend"], phone: [390, "#whole > *", "#whole .msg-buttons"] },
 };
@@ -94,18 +94,23 @@ async function take(language, port) {
       await page.fill("input[name=password]", PASSWORD);
       await page.press("input[name=password]", "Enter");
       await page.waitForURL(`${admin}/`);
+      await page.goto(new URL("/account/login", admin).href);
+      await page.fill("input[name=name]", "noah");
+      await page.fill("input[name=password]", PASSWORD);
+      await page.press("input[name=password]", "Enter");
+      await page.waitForURL(/\/account$/);
       for (const name of names) {
         const shot = SHOTS[name];
         const [width, from, to, below = GAP, above = GAP] = shot[cut];
         await page.setViewportSize({ width, height: 900 });
         for (const theme of ["light", "dark"]) {
           await page.emulateMedia({ colorScheme: theme });
-          await page.goto(`${admin}/${shot.path}`);
+          await page.goto(shot.path.startsWith("/") ? new URL(shot.path, admin).href : `${admin}/${shot.path}`);
           if (shot.link) await page.goto(new URL(await page.locator(shot.link).first().getAttribute("href"), admin).href);
           await page.evaluate(() => document.fonts.ready);
           await page.waitForTimeout(400);
           // What stays on the screen while the page scrolls (the phone's bars) would be drawn across an element's picture.
-          if (from) await page.evaluate(() => document.querySelectorAll(".phonebar, .tabbar").forEach((bar) => bar.remove()));
+          if (from || shot.path.startsWith("/")) await page.evaluate(() => document.querySelectorAll(".phonebar, .tabbar").forEach((bar) => bar.remove()));
           const edge = (selector, side) => page.locator(selector).first().evaluate((e, s) => e.getBoundingClientRect()[s] + window.scrollY, side);
           const top = from ? Math.floor(await edge(from, "top")) - above : 0;
           const height = Math.ceil(await edge(to, "bottom")) + below - top;

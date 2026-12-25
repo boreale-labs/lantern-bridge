@@ -423,7 +423,12 @@ niets.
 
 Zet de bridge in onderhoud in plaats van hem te stoppen als je een schijf vervangt
 of de games verplaatst. De consoles krijgen bericht, houden hun bibliotheek, laten
-hun downloads wachten en gaan daarna vanzelf verder, een paar tegelijk:
+hun downloads wachten en gaan daarna vanzelf verder, een paar tegelijk.
+
+Begin, plan of beëindig het op de pagina *Status en logs › Onderhoud*: hoelang
+het duurt, een paar woorden voor de spelers, en hoeveel consoles aan het
+downloaden zijn. Zolang het duurt, staat het boven aan elke pagina. De opdracht
+doet hetzelfde:
 
 ```sh
 docker exec bridge lantern-bridge maintenance on --for 2h --text "Terug om 23.00 uur"
@@ -714,9 +719,8 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
 - **Wat het is.** Een console kan u iets over zichzelf melden: het systeem, de
   geïnstalleerde spellen en homebrew, en de speeltijd per week. Een app die
   Lantern spreekt, vraagt het eerst aan de persoon op de console, deel voor
-  deel, en verzendt niets voordat die instemt. Het staat standaard aan; zolang
-  geen app het vraagt, is *Telemetrie* leeg.
-- **Wie het ziet.** U en de managers, in *Telemetrie* en
+  deel, en verzendt niets voordat die instemt. Het staat standaard aan.
+- **Wie het ziet.** U en de managers, in *Consoles* en
   op de pagina van het apparaat, met de naam van het account en van het
   apparaat. Iedereen ziet op `/account/telemetry` wat de eigen consoles hebben
   verzonden, en stopt het daar: een deel, een app of alles. Wat gestopt is,
@@ -863,7 +867,7 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
 - **Uitzetten.** Met `enabled = false` krijgt geen console de vraag en wordt
   er niets nieuws aangenomen. Wat bewaard was, ziet u niet meer; de eigenaars
   kunnen het nog wissen, en een beheerder kan alles wissen vanuit
-  *Telemetrie*.
+  *Instellingen › Telemetrie*.
 - **Wissen en back-up.** Een apparaat intrekken of afmelden wist wat het
   verzond, en een account verwijderen wist alles van dat account. Het staat in
   `telemetry.sqlite3`, en de back-up van de bridge bevat dat bestand niet.

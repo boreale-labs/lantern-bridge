@@ -16,11 +16,14 @@ service account, if the source has one. Nothing is mirrored for an account that 
 
 from __future__ import annotations
 
+import base64
 import contextlib
 import dataclasses
 import hashlib
+import hmac
 import logging
 import os
+import secrets
 import sqlite3
 import threading
 import time
@@ -240,15 +243,27 @@ def _bytes(ref: FileRef) -> bytes:
 
 class BridgeLibrary(MemoryLibrary):
     """A MemoryLibrary whose cheat sets, written by a client, are written to the AeroFoil first, and whose chunk
-    indexes (SPEC.md § 22) are made from the digests `cache` keeps rather than held in memory."""
+    indexes (SPEC.md § 22) are made from the digests `cache` keeps rather than held in memory.
 
-    def __init__(self, *args: Any, cache: GameCache | None = None, **kw: Any) -> None:
+    `addresses`: the secret the addresses of the files are made from. Two libraries with the same one give the same file
+    the same address, so that a console goes on with its download when the settings change."""
+
+    def __init__(self, *args: Any, cache: GameCache | None = None, addresses: bytes | None = None, **kw: Any) -> None:
         if cache is not None:
             kw["families"] = frozenset(kw.get("families", LIBRARY_FAMILIES)) | {"deltas"}
         super().__init__(*args, **kw)
         self.cache = cache
+        self._addresses = addresses or secrets.token_bytes(32)
         self.shop: AeroFoil | None = None
         self.written: Callable[[CheatSet], None] | None = None
+
+    def add_file(self, file: FileRef) -> str:
+        """Serves a file under an id nobody can guess, always the same one for the same bytes at the same place."""
+        made = hmac.digest(self._addresses, f"{file.sha256} {file.path}".encode("utf-8", "surrogateescape"), "sha256")
+        file_id = "f_" + base64.urlsafe_b64encode(made[:12]).decode("ascii")
+        with self._lock:
+            self._files[file_id] = file
+        return self.file_url(file_id)
 
     # The chunk indexes.
 

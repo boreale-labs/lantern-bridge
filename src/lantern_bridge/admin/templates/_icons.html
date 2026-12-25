@@ -6,6 +6,7 @@
 "homebrew": '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
 "sources": '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
 "accounts": '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5c2 .8 3 2.7 3 5.5"/>',
+"me": '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.500c0-4.200 3.500-6.500 7.500-6.500s7.500 2.300 7.500 6.500"/>',
 "consoles": '<rect x="2.5" y="6" width="19" height="12" rx="4"/><path d="M7.5 6v12M16.5 6v12"/>',
 "messages": '<path d="M4 5h16v11H9l-5 4z"/>',
 "requests": '<path d="M12 4v11M7.5 10.500l4.500 4.500 4.500-4.500M4.500 20h15"/>',
@@ -54,6 +55,7 @@
 "devices": '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
 "archive": '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v11h14V9M10 13h4"/>',
 "transfer": '<path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/>',
+"wrench": '<path d="M14.500 6.500a4.500 4.500 0 0 1 5.300-1.200l-2.900 2.900 .300 2.300 2.300 .300 2.300-2.300a4.500 4.500 0 0 1-6.200 5.300L8.500 20.900a2 2 0 0 1-2.800-2.800l7.100-7.100a4.500 4.500 0 0 1 1.700-4.500z" transform="translate(-1.200 -.800)"/>',
 "plus": '<path d="M12 5v14M5 12h14"/>',
 } %}
 {% macro icon(name, size=20) %}<svg class="i" viewBox="0 0 24 24" width="{{ size }}" height="{{ size }}" aria-hidden="true">{{ _drawings[name] | safe }}</svg>{% endmacro %}
