@@ -184,6 +184,8 @@ class Remote:
     source: str
     read: Callable[[int, int], Iterator[bytes]]  # (first, length), from the shop
     changed: Callable[[], object] = lambda: None  # told when the shop's file is not the one that was hashed
+    most: int = READS  # the pieces read at once from this source
+    told: Callable[[], bytes | None] = lambda: None  # the digests of its pieces, as the source says them: no proof
 
     def __call__(self, first: int, length: int) -> Iterator[bytes]:
         return self.read(first, length)
@@ -253,6 +255,8 @@ class _Game:
     readers: int = 0
     reserved: bool = False  # there was room for the whole of it when it was last begun
     remote: Remote | None = None  # where it was last read
+    told: bytes | None = None  # what its source says of its pieces, asked once; empty when it says nothing of use
+    asking: threading.Lock = field(default_factory=threading.Lock)  # held while its source is asked that
     checked: set[int] = field(default_factory=set)  # the pieces compared with their digest since the bridge started
     fetches: dict[int, _Fetch] = field(default_factory=dict)
     dirty: bool = True
@@ -278,6 +282,7 @@ class _Lane:
     wanted: deque[_Fetch] = field(default_factory=deque)
     ahead: deque[_Fetch] = field(default_factory=deque)
     active: int = 0
+    most: int = READS
     fill: tuple[_Game, Remote] | None = None
     filling: int = 0  # of `active`, those of an ordered game
 
@@ -968,7 +973,7 @@ class GameCache:
             for lane in self._lanes.values():
                 lane.fill = None
             for source, one in chosen.items():
-                self._lanes.setdefault(source, _Lane()).fill = one
+                self._lanes.setdefault(source, _Lane(most=one[1].most)).fill = one
             self._pump()
 
     def _place(self, remote: Remote, now: float) -> _Game | None:
@@ -1039,7 +1044,7 @@ class GameCache:
             else:
                 state = self._want(game, n, sending.remote)
             if ahead and sending.grows and not game.whole:
-                lane = self._lanes.setdefault(sending.remote.source, _Lane())
+                lane = self._lanes.setdefault(sending.remote.source, _Lane(most=sending.remote.most))
                 for m in range(n + 1, min(n + 1 + AHEAD, len(game.have))):
                     if not game.have[m] and m not in game.fetches:
                         game.fetches[m] = fetch = _Fetch(game, m, sending.remote, wanted=False)
@@ -1050,7 +1055,7 @@ class GameCache:
     # -- what is read from the shops ------------------------------------------------------------------------
 
     def _want(self, game: _Game, n: int, remote: Remote) -> _Fetch:
-        lane = self._lanes.setdefault(remote.source, _Lane())
+        lane = self._lanes.setdefault(remote.source, _Lane(most=remote.most))
         fetch = game.fetches.get(n)
         if fetch is None:
             fetch = game.fetches[n] = _Fetch(game, n, remote, wanted=True)
@@ -1069,9 +1074,14 @@ class GameCache:
     def _pump(self) -> None:
         """Starts what may be read now (`_lock` is held)."""
         for lane in self._lanes.values():
-            while lane.wanted and lane.active < READS and self._active < MOST_READS:
+            while lane.wanted and lane.active < lane.most and self._active < MOST_READS:
                 self._start(lane, lane.wanted.popleft())
-            while lane.ahead and not lane.wanted and lane.active < READS_AHEAD and self._active < MOST_READS:
+            while (
+                lane.ahead
+                and not lane.wanted
+                and lane.active < min(READS_AHEAD, lane.most)
+                and self._active < MOST_READS
+            ):
                 fetch = lane.ahead.popleft()
                 if fetch.game.readers:
                     self._start(lane, fetch)
@@ -1167,6 +1177,7 @@ class GameCache:
         if disk.free - length < disk.total * SPARE:
             self.trouble = "full"
             raise OSError(28, "the disk is almost full")
+        due = self._due(fetch)
         digest, fetch.arrived = hashlib.sha256(), 0
         began, held = time.perf_counter(), 0.0
         pieces = fetch.remote.read(n * PIECE, length)
@@ -1186,9 +1197,22 @@ class GameCache:
         self._was_read(fetch.remote, n, fetch.arrived, time.perf_counter() - began - held, early=fetch.fill)
         if fetch.arrived != length:
             raise UpstreamError("the shop closed the file early")
-        if game.proven and digest.digest() != game.digest(n):
+        if due is not None and digest.digest() != due:
             raise Mismatch("the shop sent another file than the one that was hashed")
         return digest.digest()
+
+    @staticmethod
+    def _due(fetch: _Fetch) -> bytes | None:
+        """The digest a piece must have: the one that was proven, else the one its source gives. The latter only finds a
+        damaged piece early: the whole game is still compared with its own hash before it counts as whole."""
+        game, n = fetch.game, fetch.n
+        if game.proven:
+            return game.digest(n)
+        with game.asking:
+            if game.told is None:
+                told = fetch.remote.told() or b""
+                game.told = told if len(told) == 32 * len(game.have) else b""
+        return game.told[n * 32 : n * 32 + 32] or None
 
     def _slow_down(self, fetch: _Fetch, took: float) -> float:
         """Keeps to the pace of what nobody waits for, until a console does; the seconds spent on that."""

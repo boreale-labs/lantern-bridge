@@ -2,7 +2,7 @@
 {% block title %}{{ _("Sources") }}{% endblock %}
 {% block action %}<a class="button" href="#add">{{ icon("plus", 18) }}{{ _("Add a source") }}</a>{% endblock %}
 {% block body %}
-<p class="lede">{{ _("Where the bridge reads its games from: folders on this machine, or Tinfoil, Ownfoil, AeroFoil and RomM servers.") }}</p>
+<p class="lede">{{ _("Where the bridge reads its games from: folders on this machine, or Tinfoil, Ownfoil, AeroFoil, RomM and Lantern servers.") }}</p>
 {% if restart %}<p class="note" role="status">{{ _("The settings file changed but was not applied: the bridge keeps running with the settings it has.") }}{% if reload_error %} <code>{{ reload_error }}</code>{% endif %}</p>{% endif %}
 {% if can_undo %}<form method="post" action="/admin/config/undo" class="row"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="back" value="sources"><button class="ghost small" data-confirm="{{ _('Bring back the settings from before the last change?') }}">{{ _("Undo the last change") }}</button></form>{% endif %}
 {% if tested %}<p class="{{ 'good' if tested.ok else 'note' }}" role="status"><strong>{{ tested.id }}</strong>: {{ tested.text }}</p>{% endif %}

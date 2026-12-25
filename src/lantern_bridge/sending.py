@@ -15,6 +15,7 @@ import logging
 import time
 from collections.abc import AsyncIterator, Callable, Generator
 from functools import lru_cache
+from math import ceil
 
 from anyio import CapacityLimiter, to_thread
 from fastapi import FastAPI, Request
@@ -27,7 +28,7 @@ from starlette.types import Receive, Scope, Send
 from lantern_bridge.game_cache import GameCache, Remote, Sending
 from lantern_bridge.network import Flow, Network, network_of
 from lantern_bridge.pacing import ASKING, Pacer, Turn
-from lantern_bridge.sources.tinfoil import UpstreamError
+from lantern_bridge.sources.tinfoil import Later, UpstreamError
 
 log = logging.getLogger("lantern_bridge.sending")
 
@@ -206,6 +207,11 @@ def include_files(
                 flow.failed("source")
             log.warning("source %s: a file cannot be sent: %s", remote.source, error)
             why = ProblemError(502, "bad_gateway", "The library this file comes from does not answer now.")
+            if isinstance(error, Later):  # the console waits as long as the bridge has to
+                seconds = {"Retry-After": str(ceil(error.seconds))}
+                why = ProblemError(
+                    503, "unavailable", "The library this file comes from asks for time.", headers=seconds
+                )
             return to_response(problem_response(request, why))
         except BaseException:
             sending.close()

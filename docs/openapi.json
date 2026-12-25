@@ -5729,7 +5729,7 @@
               }
             ],
             "title": "Problem",
-            "description": "Why it is not ok: `unread`, `unreachable`, `certificate`, `failing`, `slow`, `stale`, `damaged`, `rebuilt`, `unreadable`, `low`, `full` or `none`. More may come."
+            "description": "Why it is not ok: `unread`, `unreachable`, `certificate`, `access`, `failing`, `slow`, `stale`, `damaged`, `rebuilt`, `unreadable`, `low`, `full` or `none`. More may come."
           }
         },
         "type": "object",
@@ -10211,7 +10211,7 @@
           "kind": {
             "type": "string",
             "title": "Kind",
-            "description": "`folder`, `tinfoil`, `ownfoil`, `aerofoil` or `romm`."
+            "description": "`folder`, `tinfoil`, `ownfoil`, `aerofoil`, `romm` or `lantern`."
           },
           "status": {
             "type": "string",
@@ -11592,7 +11592,7 @@
               }
             ],
             "title": "Problem",
-            "description": "`unreadable` (a folder), `unreachable`, `certificate` or `outdated`."
+            "description": "`unreadable` (a folder), `unreachable`, `certificate`, `outdated` or `access` (the server does not let the bridge in)."
           },
           "lists": {
             "anyOf": [
