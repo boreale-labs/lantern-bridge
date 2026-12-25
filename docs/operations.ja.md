@@ -525,6 +525,9 @@ docker exec bridge lantern-bridge maintenance off
   アカウント、コンソールごとの上限と、
   ショップからの読み込みの上限を決められます（[詳細](network.md#sharing-the-speed)、
   英語）。
+- 多くのコンソールで回線がいっぱいになると、待機に対応したアプリのコンソールは、
+  全員が遅くなる代わりに順番にダウンロードします。一部が十分な速度で
+  ダウンロードし、残りには順番が知らされます（[詳細](queue.md)、英語）。
 - `lantern-bridge status` は、ハッシュ計算の進捗とソースの状態を、コンテナー内から
   表示します：`docker exec bridge lantern-bridge status`。
 - *診断*（管理者）は、サポートへの問い合わせに貼り付けるテキストを作成します。

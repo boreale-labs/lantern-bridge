@@ -4315,5 +4315,19 @@
  "If its machine is gone, you can start it here from its last copy.": "Ist die Maschine weg, können Sie die Bridge hier aus ihrer letzten Kopie starten.",
  "Look at it": "Ansehen",
  "The copies of this bridge do not leave for {name}": "Die Kopien dieser Bridge gehen nicht an {name}",
- "Made here before another machine took over, to take back or to leave: {count}": "Hier entstanden, bevor eine andere Maschine übernahm, zum Zurückholen oder Lassen: {count}"
+ "Made here before another machine took over, to take back or to leave: {count}": "Hier entstanden, bevor eine andere Maschine übernahm, zum Zurückholen oder Lassen: {count}",
+ "The waiting line is open: {count} console waits its turn": "Die Warteschlange ist offen: {count} Konsole wartet, bis sie an der Reihe ist",
+ "The waiting line is open: {count} consoles wait their turn": "Die Warteschlange ist offen: {count} Konsolen warten, bis sie an der Reihe sind",
+ "{count} console downloads meanwhile, with {rate}/s at least. Each of the others begins by itself.": "{count} Konsole lädt währenddessen mit mindestens {rate}/s. Jede der anderen beginnt von selbst.",
+ "{count} consoles download meanwhile, with {rate}/s at least each. The others begin by themselves.": "{count} Konsolen laden währenddessen mit mindestens je {rate}/s. Die anderen beginnen von selbst.",
+ "One that comes now waits about {time}.": "Eine Konsole, die jetzt dazukommt, wartet etwa {time}.",
+ "waits its turn": "wartet, bis sie an der Reihe ist",
+ "Fast pass given": "Fast Pass vergeben",
+ "Place in the waiting line changed": "Platz in der Warteschlange geändert",
+ "Place in the waiting line taken away": "Platz in der Warteschlange entzogen",
+ "Turn in the waiting line changed": "Reihenfolge in der Warteschlange geändert",
+ "first in the line": "ganz vorn in der Schlange",
+ "always before the others": "immer vor den anderen",
+ "after the others": "nach den anderen",
+ "like everybody": "wie alle"
 }

@@ -38,7 +38,15 @@ from lantern_bridge.api import BASE
 from lantern_bridge.api.routes import Asked, Document, Routes, stamp
 from lantern_bridge.api.writing import Who, actor_of, not_written, settings_file
 from lantern_bridge.backup import folder
-from lantern_bridge.config import HISTORY_DAYS, LIMIT_HOURS, NETWORK_RANGES, Config, ConfigError, check
+from lantern_bridge.config import (
+    HISTORY_DAYS,
+    LIMIT_HOURS,
+    NETWORK_RANGES,
+    QUEUE_BOUNDS,
+    Config,
+    ConfigError,
+    check,
+)
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -114,6 +122,40 @@ class LimitsSettings(Topic):
     account_mbps: int | None = _within("limit_account", description="The consoles of an account together; 0: no limit.")
     console_mbps: int | None = _within("limit_console", description="Each console; 0: no limit.")
     shops_mbps: int | None = _within("limit_shops", description="What is read at the shops; 0: no limit.")
+
+
+def _of_queue(key: str, **more: Any) -> Any:
+    least, most = QUEUE_BOUNDS[key]
+    return Field(None, ge=least, le=most, **more)
+
+
+class QueueSettings(Topic):
+    mode: Literal["auto", "fixed", "off"] | None = Field(
+        None,
+        description="When consoles wait their turn: once the line is full (`auto`), past a number of them (`fixed`), "
+        "or never (`off`).",
+    )
+    consoles: int | None = _of_queue("consoles", description="How many download at once, when it is `fixed`.")
+    least_mbps: int | None = _of_queue(
+        "least_mbps", description="What each console has at least, in Mb/s: under that, the next one waits."
+    )
+    turn_minutes: int | None = _of_queue(
+        "turn_minutes", description="A turn that lasts longer, with much left to take, goes behind when others wait."
+    )
+    keep_minutes: int | None = _of_queue(
+        "keep_minutes", description="How long a place is kept for a console that says nothing."
+    )
+    small_mib: int | None = _of_queue("small_mib", description="Files up to that size never wait.")
+    small_percent: int | None = _of_queue(
+        "small_percent", description="Of what the server can send, for those files while others wait."
+    )
+    passes_a_week: int | None = _of_queue(
+        "passes_a_week", description="Fast passes each account may use by itself; 0: none."
+    )
+    pass_percent: int | None = _of_queue(
+        "pass_percent", description="Of the turns, the most that go to the passes while others wait."
+    )
+    tell_place: bool | None = Field(None, description="Whether each is told its place and about how long.")
 
 
 class CacheSettings(Topic):
@@ -221,6 +263,7 @@ class Settings(Document):
     about: AboutSettings
     speed: SpeedSettings
     limits: LimitsSettings
+    queue: QueueSettings
     cache: CacheSettings
     atlas: AtlasSettings
     mail: MailSettings
@@ -242,6 +285,7 @@ class SettingsChange(Asked):
     about: AboutSettings | None = None
     speed: SpeedSettings | None = None
     limits: LimitsSettings | None = None
+    queue: QueueSettings | None = None
     cache: CacheSettings | None = None
     atlas: AtlasSettings | None = None
     mail: MailChange | None = None
@@ -306,6 +350,16 @@ KEYS = {
     "limits.account_mbps": "limits.account_mbps",
     "limits.console_mbps": "limits.console_mbps",
     "limits.shops_mbps": "limits.shops_mbps",
+    "queue.mode": "queue.mode",
+    "queue.consoles": "queue.consoles",
+    "queue.least_mbps": "queue.least_mbps",
+    "queue.turn_minutes": "queue.turn_minutes",
+    "queue.keep_minutes": "queue.keep_minutes",
+    "queue.small_mib": "queue.small_mib",
+    "queue.small_percent": "queue.small_percent",
+    "queue.passes_a_week": "queue.passes_a_week",
+    "queue.pass_percent": "queue.pass_percent",
+    "queue.tell_place": "queue.tell_place",
     "cache.enabled": "cache.enabled",
     "cache.gib": "cache.gib",
     "cache.ahead": "cache.ahead",

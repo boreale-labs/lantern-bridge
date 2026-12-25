@@ -396,6 +396,7 @@ def build(runtime: Runtime, door: Door, live: Live, admin: Admin, accounts: Brid
     """The API without its gate."""
     from lantern_bridge.api import (
         kept,
+        line,
         maintenance,
         mirrors,
         people,
@@ -418,6 +419,8 @@ def build(runtime: Runtime, door: Door, live: Live, admin: Admin, accounts: Brid
     settings.add_routes(routes, runtime, admin)
     if runtime.maintenance is not None:  # the application always gives one
         maintenance.add_routes(routes, runtime, runtime.maintenance)
+    if runtime.line is not None:  # likewise
+        line.add_routes(routes, runtime, accounts, runtime.line)
     webhooks.add_routes(routes, reader)
     mirrors.add_routes(routes, runtime)
     app.state.live, app.state.limits = live, door.limits

@@ -4315,5 +4315,19 @@
  "If its machine is gone, you can start it here from its last copy.": "Se la sua macchina non c'è più, puoi avviarlo qui dalla sua ultima copia.",
  "Look at it": "Guardare",
  "The copies of this bridge do not leave for {name}": "Le copie di questo bridge non partono verso {name}",
- "Made here before another machine took over, to take back or to leave: {count}": "Fatto qui prima che subentrasse un'altra macchina, da riprendere o da lasciare: {count}"
+ "Made here before another machine took over, to take back or to leave: {count}": "Fatto qui prima che subentrasse un'altra macchina, da riprendere o da lasciare: {count}",
+ "The waiting line is open: {count} console waits its turn": "La coda è aperta: {count} console aspetta il suo turno",
+ "The waiting line is open: {count} consoles wait their turn": "La coda è aperta: {count} console aspettano il loro turno",
+ "{count} console downloads meanwhile, with {rate}/s at least. Each of the others begins by itself.": "Intanto {count} console scarica con almeno {rate}/s. Ognuna delle altre comincia da sola.",
+ "{count} consoles download meanwhile, with {rate}/s at least each. The others begin by themselves.": "Intanto {count} console scaricano con almeno {rate}/s ciascuna. Le altre cominciano da sole.",
+ "One that comes now waits about {time}.": "Una console che arriva adesso aspetta circa {time}.",
+ "waits its turn": "aspetta il suo turno",
+ "Fast pass given": "Pass rapido concesso",
+ "Place in the waiting line changed": "Posto nella coda cambiato",
+ "Place in the waiting line taken away": "Posto nella coda tolto",
+ "Turn in the waiting line changed": "Ordine nella coda cambiato",
+ "first in the line": "prima della coda",
+ "always before the others": "sempre prima delle altre",
+ "after the others": "dopo le altre",
+ "like everybody": "come tutti"
 }

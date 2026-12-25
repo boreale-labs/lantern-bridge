@@ -1986,5 +1986,16 @@
  "It gets a port of its own, beside this bridge. In a container, publish that port too.": "Tem uma porta própria, ao lado desta ponte. Num contêiner, publique também essa porta.",
  "Accepted: its first copy comes in a moment.": "Aceito: a primeira cópia chega dentro de momentos.",
  "Copies of a bridge accepted": "Cópias de uma ponte aceitas",
- "Started on another machine": "Iniciada em outra máquina"
+ "Started on another machine": "Iniciada em outra máquina",
+ "The waiting line is open: {count} console waits its turn": "A fila de espera está aberta: {count} console espera a sua vez",
+ "The waiting line is open: {count} consoles wait their turn": "A fila de espera está aberta: {count} consoles esperam a sua vez",
+ "{count} console downloads meanwhile, with {rate}/s at least. Each of the others begins by itself.": "Enquanto isso, {count} console baixa com pelo menos {rate}/s. Cada um dos outros começa sozinho.",
+ "{count} consoles download meanwhile, with {rate}/s at least each. The others begin by themselves.": "Enquanto isso, {count} consoles baixam com pelo menos {rate}/s cada um. Os outros começam sozinhos.",
+ "One that comes now waits about {time}.": "Um console que chegar agora espera cerca de {time}.",
+ "waits its turn": "espera a sua vez",
+ "Turn in the waiting line changed": "Ordem na fila de espera mudada",
+ "first in the line": "primeiro da fila",
+ "always before the others": "sempre antes dos outros",
+ "after the others": "depois dos outros",
+ "like everybody": "como todo mundo"
 }

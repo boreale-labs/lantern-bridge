@@ -927,6 +927,9 @@ primeira leitura e pelo primeiro pareamento. Depois:
   *Configurações › Limites* limita-a para todos, em certos horários, para um
   local, uma conta ou um console, e para o que é lido nas lojas
   ([mais](network.md#sharing-the-speed), em inglês).
+- Quando muitos consoles enchem a linha, aqueles cujo aplicativo sabe esperar
+  baixam em turnos em vez de irem todos devagar: alguns baixam bem, os outros
+  sabem o seu lugar na fila ([mais](queue.md), em inglês).
 - `lantern-bridge status` mostra o progresso do cálculo dos hashes e o estado das
   fontes de dentro do contêiner: `docker exec bridge lantern-bridge status`.
 - *Diagnóstico* (administrador) gera um texto para colar em um pedido de suporte,

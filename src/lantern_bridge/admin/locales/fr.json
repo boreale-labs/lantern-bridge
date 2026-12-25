@@ -4315,5 +4315,19 @@
  "If its machine is gone, you can start it here from its last copy.": "Si sa machine a disparu, vous pouvez le démarrer ici depuis sa dernière copie.",
  "Look at it": "Regarder",
  "The copies of this bridge do not leave for {name}": "Les copies de ce pont ne partent pas vers {name}",
- "Made here before another machine took over, to take back or to leave: {count}": "Faits ici avant qu'une autre machine prenne le relais, à reprendre ou à laisser : {count}"
+ "Made here before another machine took over, to take back or to leave: {count}": "Faits ici avant qu'une autre machine prenne le relais, à reprendre ou à laisser : {count}",
+ "The waiting line is open: {count} console waits its turn": "La file d'attente est ouverte : {count} console attend son tour",
+ "The waiting line is open: {count} consoles wait their turn": "La file d'attente est ouverte : {count} consoles attendent leur tour",
+ "{count} console downloads meanwhile, with {rate}/s at least. Each of the others begins by itself.": "{count} console télécharge pendant ce temps, avec au moins {rate}/s. Chacune des autres commence d'elle-même.",
+ "{count} consoles download meanwhile, with {rate}/s at least each. The others begin by themselves.": "{count} consoles téléchargent pendant ce temps, avec au moins {rate}/s chacune. Les autres commencent d'elles-mêmes.",
+ "One that comes now waits about {time}.": "Une console qui arrive maintenant attend environ {time}.",
+ "waits its turn": "attend son tour",
+ "Fast pass given": "Fast pass donné",
+ "Place in the waiting line changed": "Place changée dans la file d'attente",
+ "Place in the waiting line taken away": "Place retirée de la file d'attente",
+ "Turn in the waiting line changed": "Ordre de passage changé dans la file d'attente",
+ "first in the line": "en tête de la file",
+ "always before the others": "toujours avant les autres",
+ "after the others": "après les autres",
+ "like everybody": "comme tout le monde"
 }

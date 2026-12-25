@@ -114,6 +114,8 @@ Nothing is refused, and a connection is never silent for more than ten seconds, 
 
 The console is told: while it is held back, the answers of its files carry `Lantern-Pace` (Lantern § 6.7), `limited` for a limit and `busy` when it shares with the others, and its app can say so in its own words. *Activity › Network* says which consoles are held back, and why.
 
+**When there are too many for the line**, sharing leaves each with very little. Those whose app can wait then [take turns](queue.md).
+
 ## What is kept
 
 The names of the networks are in the settings. The measurements are in `network.sqlite3`, in the state folder: one line a minute for 48 hours, one an hour for 90 days, one a day for 400 days, with sums and no detail of who took what. A console has lines of its own for 48 hours only, and one number that stays, its usual speed, dropped after 90 days without a download. What each person reads of their own consoles is kept apart, by hour, with the activity of their account (`diary.sqlite3`). Networks are cut to their `/24` (`/64` in IPv6). No game, no file and no whole address is written. Revoking a console erases what is known of it. It takes a few megabytes at home, and about 150 for a thousand consoles that never stop. The file is not in the bridge's backup, and the bridge starts a new one when it is gone.
@@ -133,7 +135,8 @@ With `metrics = true`, `/metrics` has the same measurements, as totals: never a 
 | `download_errors_total{kind}` | `cut` (by the console), `refused`, `source`, `server` |
 | `first_byte_seconds`, `request_wait_seconds` | histograms: until a file starts, and how long another request waits meanwhile |
 | `consoles_downloading`, `line_bytes_per_second`, `cpu_seconds_total` | now, what you said of the line, the processor |
-| `consoles_held_back{by}` | held back now by the limit of a `console`, of an `account`, of a `place`, by the `total`, or to `share` with the others |
+| `consoles_held_back{by}` | held back now by the limit of a `console`, of an `account`, of a `place`, by the `total`, to `share` with the others, or because they wait their turn (`queue`) |
+| `queue_*` | the [waiting line](queue.md#what-is-said-and-kept) |
 | `mirrors`, `mirrors_serving` | the [mirrors](mirrors.md) that were accepted, and those consoles are sent to now |
 | `mirrors_sending`, `mirrors_sent_bytes_per_second` | the files they are sending, and how fast, by their own word |
 | `download_limit{by}` | 1 for what holds the downloads back now |

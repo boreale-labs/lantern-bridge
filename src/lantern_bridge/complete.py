@@ -62,7 +62,7 @@ ACCESS = "lantern-bridge-access.age"
 ACCOUNTS, TOKENS, FEEDS = "accounts.sqlite3", "api-tokens.sqlite3", "feeds.sqlite3"
 MAIL, HOOKS, OUTBOX, SENDINGS = "mail.sqlite3", "api-events.sqlite3", "outbox.sqlite3", "sendings.sqlite3"
 NOTICES, SYNC, MESSAGES, INDEX = "notices.sqlite3", "sync.sqlite3", "messages.sqlite3", "index.sqlite3"
-MAINTENANCE, PICKUPS = "maintenance.sqlite3", "pickups.sqlite3"
+MAINTENANCE, PICKUPS, LINE = "maintenance.sqlite3", "pickups.sqlite3", "line.sqlite3"
 DATABASES = (
     ACCOUNTS,
     TOKENS,
@@ -80,6 +80,7 @@ DATABASES = (
     MAIL,
     HOOKS,
     MAINTENANCE,
+    LINE,
     "activity.sqlite3",
     "statistics.sqlite3",
     INDEX,
@@ -636,6 +637,12 @@ def _settle_maintenance(db: sqlite3.Connection, now: float) -> int:
     return 0
 
 
+def _settle_line(db: sqlite3.Connection, now: float) -> int:
+    """Nobody waits any more where they stood then. Who always goes first, and the passes spent, stay."""
+    db.execute("DELETE FROM seats")
+    return 0
+
+
 _SETTLED: dict[str, tuple[str, Callable[[sqlite3.Connection, float], int]]] = {
     MAIL: ("letters", _settle_mail),
     HOOKS: ("deliveries", _settle_hooks),
@@ -645,6 +652,7 @@ _SETTLED: dict[str, tuple[str, Callable[[sqlite3.Connection, float], int]]] = {
     SYNC: ("accounts", _settle_sync),
     PICKUPS: ("pickups", _settle_pickups),
     MAINTENANCE: ("windows", _settle_maintenance),
+    LINE: ("seats", _settle_line),
 }
 
 

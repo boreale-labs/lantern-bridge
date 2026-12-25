@@ -4315,5 +4315,19 @@
  "If its machine is gone, you can start it here from its last copy.": "그 기기가 없어졌다면 마지막 복사본으로 여기서 시작할 수 있습니다.",
  "Look at it": "살펴보기",
  "The copies of this bridge do not leave for {name}": "이 브리지의 복사본이 {name}(으)로 보내지지 않습니다",
- "Made here before another machine took over, to take back or to leave: {count}": "다른 기기가 넘겨받기 전에 여기서 만들어 되찾거나 둘 것: {count}개"
+ "Made here before another machine took over, to take back or to leave: {count}": "다른 기기가 넘겨받기 전에 여기서 만들어 되찾거나 둘 것: {count}개",
+ "The waiting line is open: {count} console waits its turn": "대기열이 열려 있습니다: 콘솔 {count}대가 차례를 기다리는 중",
+ "The waiting line is open: {count} consoles wait their turn": "대기열이 열려 있습니다: 콘솔 {count}대가 차례를 기다리는 중",
+ "{count} console downloads meanwhile, with {rate}/s at least. Each of the others begins by itself.": "그동안 콘솔 {count}대가 최소 {rate}/초로 다운로드합니다. 나머지는 차례가 되면 저절로 시작됩니다.",
+ "{count} consoles download meanwhile, with {rate}/s at least each. The others begin by themselves.": "그동안 콘솔 {count}대가 최소 {rate}/초로 다운로드합니다. 나머지는 차례가 되면 저절로 시작됩니다.",
+ "One that comes now waits about {time}.": "지금 오는 콘솔은 약 {time} 기다립니다.",
+ "waits its turn": "차례를 기다리는 중",
+ "Fast pass given": "패스트 패스를 줌",
+ "Place in the waiting line changed": "대기열의 자리를 바꿈",
+ "Place in the waiting line taken away": "대기열의 자리를 뺌",
+ "Turn in the waiting line changed": "대기열의 순서를 바꿈",
+ "first in the line": "줄의 맨 앞",
+ "always before the others": "항상 다른 콘솔보다 먼저",
+ "after the others": "다른 콘솔 다음",
+ "like everybody": "모두와 같이"
 }

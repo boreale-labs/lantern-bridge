@@ -4386,5 +4386,21 @@
  "If its machine is gone, you can start it here from its last copy.": "Если его машины больше нет, его можно запустить здесь из последней копии.",
  "Look at it": "Посмотреть",
  "The copies of this bridge do not leave for {name}": "Копии этого шлюза не уходят на {name}",
- "Made here before another machine took over, to take back or to leave: {count}": "Сделано здесь до того, как подключилась другая машина; вернуть или оставить: {count}"
+ "Made here before another machine took over, to take back or to leave: {count}": "Сделано здесь до того, как подключилась другая машина; вернуть или оставить: {count}",
+ "The waiting line is open: {count} console waits its turn": "Очередь открыта: {count} консоль ждёт",
+ "The waiting line is open: {count} consoles wait their turn": "Очередь открыта: {count} консолей ждут",
+ "The waiting line is open: {count} consoles wait their turn|few": "Очередь открыта: {count} консоли ждут",
+ "{count} console downloads meanwhile, with {rate}/s at least. Each of the others begins by itself.": "Тем временем {count} консоль загружает со скоростью не менее {rate}/с. Остальные начнут сами.",
+ "{count} consoles download meanwhile, with {rate}/s at least each. The others begin by themselves.": "Тем временем {count} консолей загружают со скоростью не менее {rate}/с каждая. Остальные начнут сами.",
+ "{count} consoles download meanwhile, with {rate}/s at least each. The others begin by themselves.|few": "Тем временем {count} консоли загружают со скоростью не менее {rate}/с каждая. Остальные начнут сами.",
+ "One that comes now waits about {time}.": "Консоль, которая придёт сейчас, будет ждать около {time}.",
+ "waits its turn": "ждёт своей очереди",
+ "Fast pass given": "Выдан быстрый проход",
+ "Place in the waiting line changed": "Место в очереди изменено",
+ "Place in the waiting line taken away": "Место в очереди отобрано",
+ "Turn in the waiting line changed": "Порядок в очереди изменён",
+ "first in the line": "первая в очереди",
+ "always before the others": "всегда перед остальными",
+ "after the others": "после остальных",
+ "like everybody": "как все"
 }
