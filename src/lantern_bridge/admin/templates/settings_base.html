@@ -1,8 +1,10 @@
 {% extends "base.html" %}
-{# One page of the settings (settings.py): the topics at the side on a wide screen, the way back to all of them above, then
-   the block `pane`. After a change was saved, the way to take it back stays beside the word that says so. #}
+{# One page of the settings (settings.py): the subjects at the side on a wide screen, the way back to all of them above, the
+   pages of its subject as tabs, then the block `pane`. After a change was saved, the way to take it back stays beside the word that says so. #}
 {% set parent = back or ("/admin/config", _("Settings")) %}
 {% block title %}{{ _(topic.label) }}{% endblock %}
+{% block heading %}{% if subject and not back and subject.topics | length > 1 %}{{ _(subject.label) }}{% else %}{{ self.title() }}{% endif %}{% endblock %}
+{% block tabs %}{% endblock %}
 {% block notices %}
 {% if can_undo %}<div class="good undo"><p role="status">{{ message }}</p>{% include "_settings_undo.html" %}</div>
 {% elif message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
@@ -11,11 +13,11 @@
 {% block body %}
 <div class="settings">
   <nav class="subnav" aria-label="{{ _('Settings') }}">
-    {% for name, topics in groups %}<h2 id="nav-{{ loop.index }}">{{ _(name) }}</h2>
-    <ul aria-labelledby="nav-{{ loop.index }}">{% for x in topics %}<li><a href="{{ x.href }}"{% if x.key == topic.key %} aria-current="page"{% endif %}>{{ _(x.label) }}</a></li>{% endfor %}</ul>
-    {% endfor %}
+    <ul>{% for one in subjects %}<li><a href="{{ one.href }}"{% if one == subject %} aria-current="{{ 'page' if one.topics | length == 1 else 'true' }}"{% endif %}>{{ icon(one.icon, 18) }}{{ _(one.label) }}</a></li>
+    {% endfor %}</ul>
   </nav>
   <div class="pane">
+    {% if subject and not back and subject.topics | length > 1 %}{{ parts.tabs(subject.strip(topic.key, _), _(subject.label)) }}{% endif %}
     {% if restart %}{% include "_settings_restart.html" %}{% endif %}
     {% if locked %}<p class="note">{{ _("Only an owner can change these settings.") }}</p>{% endif %}
     {% block pane %}{% endblock %}

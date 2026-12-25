@@ -59,6 +59,7 @@ from lantern_bridge.app_backups import BridgeAppBackups, limits_of, open_app_bac
 from lantern_bridge.complete import SECRETS
 from lantern_bridge.compress import Compressor
 from lantern_bridge.config import Config, save
+from lantern_bridge.connections import MAIL, METRICS, MQTT, NTFY, SIGNIN, Connections
 from lantern_bridge.delivery import Delivery
 from lantern_bridge.deposits import Deposits
 from lantern_bridge.downloads import Downloads
@@ -151,6 +152,7 @@ def make_app(
     pacer = Pacer()  # shared: the files on their way go on, at the speed of the new settings
     pacer.usual = lambda key: known.rate if (known := network.usual(key)) is not None else None
     guard = Guard()  # shared: a certificate trusted until the bridge stops stays so through a settings reload
+    connections = Connections()  # shared: one that is down is not news again after a settings reload
     mirrors = Mirrors(state_dir)  # shared: what each holds is not asked again
     mirroring = Mirroring(state_dir, cache)  # shared: what it gives goes on
     mirroring.sent, mirroring.line = lambda: network.sent, lambda: network.line
@@ -189,6 +191,7 @@ def make_app(
         lookout,
         limits,
         keeper,
+        connections,
         mirrors,
         mirroring,
         standby,
@@ -404,6 +407,7 @@ def _build(
         twins.Lookout,
         Limits,
         Keeper,
+        Connections,
         Mirrors,
         Mirroring,
         Standby,
@@ -416,8 +420,8 @@ def _build(
     """One Lantern server for `config`: what a reload makes again. What outlives it is `shared`: the operators'
     and the accounts' sessions, the recent log, the compression jobs, the webhooks, the notices with their
     devices, the e-mail, the kept games, the measurements of the network, the turns of the consoles, the other
-    Lantern servers, what the API counted, the maintenance, the mirrors, the copies left here and elsewhere with the
-    bridges started from them, the addresses of the files, what was seen of
+    Lantern servers, what the API counted, the maintenance, how each connection goes, the mirrors, the copies left
+    here and elsewhere with the bridges started from them, the addresses of the files, what was seen of
     the shops' certificates, and of another bridge of the same identity."""
     (
         store,
@@ -436,6 +440,7 @@ def _build(
         lookout,
         limits,
         keeper,
+        connections,
         mirrors,
         mirroring,
         standby,
@@ -444,7 +449,15 @@ def _build(
         addresses,
     ) = shared
     library = BridgeLibrary(base="/api/lantern", cache=cache, addresses=addresses)
-    runtime = Runtime(config, state_dir, library, config_path=config_path, certificates=guard, links=neighbours)
+    runtime = Runtime(
+        config,
+        state_dir,
+        library,
+        config_path=config_path,
+        certificates=guard,
+        links=neighbours,
+        connections=connections,
+    )
     neighbours.told = runtime.read_now
     backups = open_app_backups(state_dir, config.app_backups)
     telemetry = open_telemetry(state_dir)
@@ -492,6 +505,7 @@ def _build(
     accounts.webhooks = webhooks
     app.state.mail = mail
     runtime.mail = accounts.mail = mail
+    mail.noted = partial(connections.note, MAIL)
     mail.configure(config.mail, config.name, accounts)
     mail.told = runtime.history.event
     returns.mount(app, mail.door)
@@ -728,9 +742,23 @@ def _build(
             raise HTTPException(404)
         if not pages.reachable(request):
             raise HTTPException(403)
+        connections.note(METRICS, None)
         return PlainTextResponse(render(runtime), media_type="text/plain; version=0.0.4; charset=utf-8")
 
     # last: a server that cannot be built changes nothing of what is kept
+    connections.tell = runtime.history.event
+    oidc = config.sign_in.oidc if config.sign_in is not None else None
+    connections.aim(
+        {
+            MQTT: config.mqtt,
+            METRICS: "on" if config.metrics else None,
+            NTFY: config.notify or None,
+            MAIL: config.mail.table() if config.mail.enabled else None,
+            SIGNIN: oidc.issuer if oidc is not None else None,
+        }
+    )
+    if pages.oidc is not None:
+        runtime.tidy.append(pages.oidc.watch)
     cache.pace = int(config.remote_rate * (1 << 20))
     cache.configure(config.cache)
     network.line, network.names = config.line_mbps * 125_000, Names(config.networks)

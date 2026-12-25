@@ -184,6 +184,12 @@ def tick(text: str) -> Markup:
 
 #: What the sources say of themselves in the log's English, and the words the pages have for it.
 _WHY = (
+    # a call the bridge made itself (a notification): the code it got, or what kept it from getting one
+    (re.compile(r"40[13]"), "This address refuses the login: check it."),
+    (re.compile(r"\d{3}"), "This address answers with an error."),
+    (re.compile(r"[A-Z]\w*(?:Error|Timeout)"), "This address does not answer."),
+    (re.compile(r"the provider's configuration could not be read.*"), "This address does not answer."),
+    (re.compile(r"the provider's configuration does not match.*"), "Its answer is not the one of this provider."),
     (re.compile(r"the shop answered 40[13]|the AeroFoil refused the login"), "It refuses the login: check it."),
     (re.compile(r"the shop answered \d+"), "It answers with an error."),
     (re.compile(r"(?:the shop|the server) took \d+ s to answer|read took \d+ s"), "It takes long to answer."),
@@ -282,6 +288,8 @@ EVENTS = {
     "backup_done": "Backup made",
     "backup_failed": "Backup failed",
     "webhook_off": "Webhook turned off",
+    "connection_down": "Connection lost",
+    "connection_up": "Connection back",
     "index_rebuilt": "Index rebuilt",
     "index_corrupt": "Index damaged",
     "deleted": "File deleted",
@@ -455,6 +463,8 @@ FAMILIES = (
             "backup_done",
             "backup_failed",
             "webhook_off",
+            "connection_down",
+            "connection_up",
         ),
     ),
 )
@@ -558,7 +568,7 @@ def happened(kind: str, detail: str, tr: Callable[..., str], tn: Callable[..., s
         return f"{name}: {tr(state)}" if mark and state in ("active", "suspended") else detail
     if kind in ("paired", "pairing_refused", "revoked", "message"):  # the name of a device
         return detail
-    if kind == "message_missed":  # why, in a sentence that the page of the message gives too
+    if kind in ("message_missed", "connection_down"):  # why, in a sentence that a page gives too
         return tr(detail)
     if (planned := _PLANNED.fullmatch(detail)) and (planned[1] is None or planned[1] in _SAID):
         leaves = moment(f"{planned[2]}T{planned[3]}:00Z")
