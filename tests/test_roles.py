@@ -25,14 +25,18 @@ EXPECTED = {
     ("GET", "/admin"): "observer",
     ("GET", "/admin/api/state"): "observer",
     ("GET", "/admin/activity"): "observer",
+    ("GET", "/admin/activity/traffic"): "observer",
+    ("GET", "/admin/activity/network"): "observer",
+    ("GET", "/admin/activity/queue"): "observer",
+    ("POST", "/admin/activity/queue"): "manager",
     ("GET", "/admin/library"): "observer",
+    ("GET", "/admin/status"): "observer",
     ("GET", "/admin/library/export"): "observer",
     ("GET", "/admin/static/app.css"): "observer",
     ("GET", "/admin/me"): "observer",
     ("POST", "/admin/me"): "observer",
     ("POST", "/admin/logout"): "observer",
-    ("GET", "/admin/events"): "manager",
-    ("GET", "/admin/events/export"): "manager",
+    ("GET", "/admin/activity/export"): "manager",
     ("GET", "/admin/pairings"): "manager",
     ("POST", "/admin/pairings/x"): "manager",
     ("GET", "/admin/devices"): "manager",
@@ -41,15 +45,25 @@ EXPECTED = {
     ("POST", "/admin/devices/x/rename"): "manager",
     ("POST", "/admin/devices/x/rights"): "manager",
     ("POST", "/admin/devices/x/suspend"): "manager",
+    ("POST", "/admin/devices/group"): "manager",
     ("GET", "/admin/accounts"): "manager",
+    ("POST", "/admin/accounts/group"): "manager",
     ("GET", "/admin/invitations"): "manager",
     ("POST", "/admin/invitations"): "manager",
     ("POST", "/admin/invitations/x/revoke"): "manager",
     ("GET", "/admin/accounts/lea"): "manager",
+    ("GET", "/admin/accounts/lea/access"): "manager",
+    ("GET", "/admin/invitations/new"): "manager",
+    ("GET", "/admin/invitations/x"): "manager",
     ("POST", "/admin/accounts"): "manager",
     ("POST", "/admin/accounts/lea/edit"): "manager",
     ("POST", "/admin/accounts/lea/state"): "manager",
     ("POST", "/admin/accounts/lea/delete"): "manager",
+    ("GET", "/admin/config/api"): "admin",
+    ("POST", "/admin/config/api"): "owner",
+    ("GET", "/admin/config/api/new"): "owner",
+    ("POST", "/admin/config/api/new"): "owner",
+    ("POST", "/admin/config/api/revoke"): "admin",
     ("POST", "/admin/accounts/lea/login"): "admin",
     ("POST", "/admin/accounts/lea/login/remove"): "admin",
     ("POST", "/admin/library/rehash"): "admin",
@@ -58,7 +72,11 @@ EXPECTED = {
     ("GET", "/admin/sources"): "admin",
     ("GET", "/admin/sessions"): "admin",
     ("GET", "/admin/config"): "admin",
-    ("POST", "/admin/config/settings"): "admin",
+    ("POST", "/admin/config/general"): "admin",
+    ("GET", "/admin/config/access"): "admin",
+    ("POST", "/admin/config/access"): "owner",
+    ("POST", "/admin/config/undo"): "admin",
+    ("GET", "/admin/config/transfer"): "owner",
     ("GET", "/admin/homebrew"): "admin",
     ("GET", "/admin/tasks"): "admin",
     ("GET", "/admin/logs"): "admin",
@@ -136,21 +154,38 @@ def test_every_role_is_refused_what_is_above_it_and_only_that(tmp_path: Path) ->
 def test_each_role_sees_its_own_menu(tmp_path: Path) -> None:
     team = _team(tmp_path)
 
-    def menu(role: str) -> str:
+    def menu(role: str) -> set[str]:
         html = team[role].get("/admin/").text
-        return str(
-            html.split("<nav", 1)[1].split("</nav>", 1)[0] + html.split('class="more"', 1)[-1].split("</div>", 1)[0]
-        )
+        shown = set(re.findall(r'href="/admin/([a-z-]*)"', html.split("<nav", 1)[1].split("</nav>", 1)[0]))
+        found = re.search(r"data-pages='([^']+)'", html)  # what the search box offers: the tabs too
+        assert found
+        pages = {page["href"].removeprefix("/admin/") for page in json.loads(found[1])}
+        assert shown <= pages
+        return pages
 
-    assert 'href="/admin/pairings"' not in menu("observer") and 'href="/admin/events"' not in menu("observer")
+    assert menu("observer") == {
+        "",
+        "library",
+        "activity",
+        "activity/traffic",
+        "activity/network",
+        "status",
+    }
     managers = menu("manager")
-    for shown in ("pairings", "devices", "accounts", "invitations", "events"):
-        assert f'href="/admin/{shown}"' in managers, shown
-    for hidden in ("config", "sources", "operators", "logs", "diagnostic", "sessions"):
-        assert f'href="/admin/{hidden}"' not in managers, hidden
-    admins = menu("admin")
-    assert 'href="/admin/config"' in admins and 'href="/admin/operators"' not in admins
-    assert 'href="/admin/operators"' in menu("owner")
+    assert managers >= {"pairings", "devices", "accounts", "invitations"}
+    assert not managers & {"config", "sources", "operators", "logs", "diagnostic", "sessions"}
+    assert "config" in menu("admin") and "operators" not in menu("admin")
+    assert "operators" in menu("owner")
+
+
+def test_the_tabs_of_an_entry_are_those_the_role_may_open(tmp_path: Path) -> None:
+    team = _team(tmp_path)
+    page = team["admin"].get("/admin/config").text
+    assert 'href="/admin/sessions"' in page and "/admin/operators" not in page
+    assert "/admin/sessions" in team["admin"].get("/admin/config/access").text.split('class="tabs"', 1)[1]
+    assert "/admin/operators" in team["owner"].get("/admin/config").text
+    assert '<nav class="tabs"' in team["admin"].get("/admin/homebrew").text
+    assert '<nav class="tabs"' not in team["observer"].get("/admin/library").text  # a single page has no tabs
 
 
 def test_an_admin_does_not_see_the_backup_nor_the_transfer_of_the_settings(tmp_path: Path) -> None:
@@ -163,7 +198,7 @@ def test_a_manager_decides_on_consoles_but_sees_no_secret_names(tmp_path: Path) 
     team = _team(tmp_path)
     assert team["manager"].get("/admin/pairings").status_code == 200
     assert team["manager"].get("/admin/accounts").status_code == 200
-    assert team["manager"].get("/admin/events").status_code == 200
+    assert "Journal" in team["manager"].get("/admin/activity").text
     assert team["manager"].post("/admin/scan", data={"csrf": _csrf(team["manager"])}).status_code == 403
 
 
@@ -279,27 +314,16 @@ def _file(tmp_path: Path, data: dict[str, object]) -> Path:
     return path
 
 
-def test_a_file_of_schema_1_is_taken_up_once(tmp_path: Path) -> None:
-    # An administrator and an observer, as schema 1 wrote them
-    from lantern_bridge.admin.auth import _SCRYPT, _hash
-
-    def entry(name: str, password: str) -> dict[str, object]:
-        salt = b"\x01" * 16
-        return {"name": name, "salt": salt.hex(), "hash": _hash(password, salt, **_SCRYPT), "scrypt": _SCRYPT}
-
-    path = _file(
-        tmp_path,
-        {"schema": 1, "future_key": "kept", **entry("boss", PASSWORD), "observer": entry("watcher", "watch-pass-123")},
-    )
+def test_a_file_of_an_older_version_holds_nobody_and_the_next_owner_replaces_it(tmp_path: Path) -> None:
+    path = _file(tmp_path, {"schema": 1, "name": "boss", "salt": "01", "hash": "02", "observer": {"name": "watcher"}})
     store = AdminStore(path)
-    assert [(o.name, o.role) for o in store.operators()] == [("boss", "owner"), ("watcher", "observer")]
-    assert store.identify("boss", PASSWORD) == "owner" and store.identify("watcher", "watch-pass-123") == "observer"
-    assert store.configured
+    assert store.locked is None and store.operators() == [] and not store.configured
+    code = store.setup_code()
+    assert code is not None and json.loads(path.read_text(encoding="utf-8"))["schema"] == 1
+    assert store.create(code, "noor", PASSWORD) is None
     written = json.loads(path.read_text(encoding="utf-8"))
-    assert written["schema"] == 2 and "observer" not in written and "hash" not in written  # the old shape is gone
-    assert written["future_key"] == "kept"  # what this version does not know stays
-    again = AdminStore(path)  # nothing left to take up
-    assert [o.name for o in again.operators()] == ["boss", "watcher"]
+    assert written["schema"] == 2 and [o["name"] for o in written["operators"]] == ["noor"]
+    assert "hash" not in written and "observer" not in written  # nothing of the old one stays
 
 
 def test_a_newer_file_is_not_read_nor_written(tmp_path: Path) -> None:
@@ -404,25 +428,19 @@ def test_the_command_line_says_when_there_is_no_operator_yet(
 
 
 def test_only_the_owner_changes_who_may_reach_the_library_and_the_pages(tmp_path: Path) -> None:
-    assert minimum("POST", "/admin/config/access") == "owner"  # not a page: the right the two boxes are shown under
+    assert minimum("POST", "/admin/config/access") == "owner" and minimum("GET", "/admin/config/access") == "admin"
     team = _team(tmp_path)
     owner, admin = team["owner"], team["admin"]
     config = owner.app.state.admin_pages.config_path  # type: ignore[attr-defined]
-    form = {"name": "Shelf", "remote_rate": "5"}
-    # an administrator saves its other settings; the two boxes of the form are disabled for it and change nothing
-    page = admin.get("/admin/config").text
-    assert re.search(r'name="public"[^>]*disabled', page) and re.search(r'name="admin_lan_only"[^>]*disabled', page)
-    token = _csrf(admin, "/admin/config")
-    assert admin.post("/admin/config/settings", data={**form, "csrf": token, "public": "on"}).status_code == 303
-    saved = load(config)
-    assert saved.name == "Shelf" and saved.public is False and saved.admin_lan_only is True
-    # the owner does
-    page = owner.get("/admin/config").text
-    assert not re.search(r'name="public"[^>]*disabled', page)
-    token = _csrf(owner, "/admin/config")
-    assert owner.post("/admin/config/settings", data={**form, "csrf": token, "public": "on"}).status_code == 303
-    saved = load(config)
-    assert saved.public is True and saved.admin_lan_only is False
+    page = admin.get("/admin/config/access").text  # an administrator reads them
+    assert re.search(r'id="f-public"[^>]*disabled', page) and re.search(r'id="f-admin_lan_only"[^>]*disabled', page)
+    assert "Only an owner can change these settings." in page and ">Save</button>" not in page
+    refused = admin.post("/admin/config/access", data={"csrf": _csrf(admin), "public": "on"})
+    assert refused.status_code == 403 and not load(config).public
+    page = owner.get("/admin/config/access").text  # the owner does
+    assert not re.search(r'id="f-public"[^>]*disabled', page)
+    saved = owner.post("/admin/config/access", data={"csrf": _csrf(owner), "public": "on"})
+    assert saved.status_code == 303 and load(config).public and not load(config).admin_lan_only
 
 
 def test_new_passwords_are_argon2id_and_an_scrypt_entry_is_replaced_at_sign_in(tmp_path: Path) -> None:

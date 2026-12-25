@@ -41,7 +41,7 @@ def test_the_page_lists_the_sessions_and_ends_one(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path))
     other = _second(client)
     page = client.get("/admin/sessions").text
-    assert "192.168.1.50" in page and "Firefox/200" in page and "this one" in page
+    assert "192.168.1.50" in page and "Firefox/200" in page and "this device" in page
     assert page.count("/end") >= 3  # one a row, and the others
     csrf = _csrf(page)
     sid = re.findall(r'action="/admin/sessions/([0-9a-f]{12})/end"', page)
@@ -102,12 +102,12 @@ def test_a_blocked_sign_in_is_in_the_journal_once(tmp_path: Path) -> None:
         stranger.post("/admin/login", data={"name": "boss", "password": "wrong guess"})
     blocked = [e for e in client.app.state.runtime.history.events() if e.kind == "signin_blocked"]  # type: ignore[attr-defined]
     assert len(blocked) == 1 and "10.9.9.9" not in blocked[0].detail  # once, and no address in the journal
-    page = client.get("/admin/events").text
-    assert "Sign-ins blocked" in page and "kind=signin_blocked" in page
+    page = client.get("/admin/activity").text
+    assert "Sign-ins blocked" in page
 
 
 def test_the_texts_are_in_french_too(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path))
     client.post("/admin/lang", data={"lang": "fr", "next": "/admin/sessions"})
     page = client.get("/admin/sessions").text
-    assert "Sessions" in page and "celle-ci" in page and "propriétaire" in page
+    assert "Sessions" in page and "cet appareil" in page and "propriétaire" in page

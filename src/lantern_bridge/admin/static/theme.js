@@ -6,7 +6,11 @@
   const root = document.documentElement;
   if (root.dataset.mode !== "auto" || !window.matchMedia) return;
   const light = window.matchMedia("(prefers-color-scheme: light)");
-  const apply = () => { root.dataset.theme = light.matches ? "light" : "dark"; };
+  const bar = document.querySelector("meta[name=theme-color]"); // the browser's own bar goes on with the sky
+  const apply = () => {
+    root.dataset.theme = light.matches ? "light" : "dark";
+    if (bar) bar.content = light.matches ? "#bcd5f2" : "#081020";
+  };
   apply();
   light.addEventListener("change", apply);
 })();

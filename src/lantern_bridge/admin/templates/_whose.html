@@ -1,0 +1,5 @@
+{# Whose bridge it is: what is done of its games depends on it. `whose`: "mine" or "friend"; `for`: the form, told in the ids. #}
+<fieldset class="ways"><legend>{{ _("Whose bridge is it?") }}</legend>
+  <label class="pick choice"><input type="radio" name="whose" value="friend"{% if whose != "mine" %} checked{% endif %}><span><strong>{{ _("Somebody else's") }}</strong><small>{{ theirs }}</small></span></label>
+  <label class="pick choice"><input type="radio" name="whose" value="mine"{% if whose == "mine" %} checked{% endif %}><span><strong>{{ _("Mine") }}</strong><small>{{ ours }}</small></span></label>
+</fieldset>

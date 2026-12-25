@@ -1,20 +1,37 @@
 {% extends "base.html" %}
-{% block title %}{{ _("Devices") }}{% endblock %}
+{% import "_list.html" as lists with context %}
+{% block title %}{{ _("Consoles") }}{% endblock %}
+{% block action %}{% if can("/admin/invitations/new") %}<a class="button" href="/admin/invitations/new">{{ icon("plus", 18) }}{{ _("Invite someone") }}</a>{% endif %}{% endblock %}
 {% block body %}
-<h1>{{ _("Devices") }}</h1>
-<p class="lede">{{ _("The devices paired with this bridge, and the account each one acts for.") }}</p>
-<div class="scroll"><table>
-  <thead><tr><th>{{ _("Device") }}</th><th>{{ _("Account") }}</th><th>{{ _("Scopes") }}</th><th>{{ _("Paired") }}</th><th>{{ _("Last used") }}</th><th>{{ _("Bound") }}</th><th></th></tr></thead>
+<p class="lede">{{ _("The consoles paired with this bridge, and the account each one acts for.") }} {{ _("Open one to rename it, take rights away or revoke it.") }}</p>
+{{ lists.bar(list, _("A console, an account or a model")) }}
+<div id="results">
+{{ lists.kinds(list, _("Use")) }}
+{% if list.rows %}
+<div class="scroll"><table class="list full fleet">
+  <thead><tr>{{ lists.tick_all() }}{{ lists.th(list, "name") }}{{ lists.th(list, "account") }}{{ lists.th(list, "firmware") }}{{ lists.th(list, "late") }}<th scope="col">{{ _("Rights") }}</th>{{ lists.th(list, "paired") }}{{ lists.th(list, "used", "num") }}</tr></thead>
   <tbody>
-  {% for d in devices %}
+  {% for d in list.rows %}{% set last, said, here = used(d), sheets.get(d.id), d.id in online %}
   <tr>
-    <td><a href="/admin/devices/{{ d.id }}"><strong>{{ d.device }}</strong></a>{% if d.suspended %} <span class="pill wait">{{ _("suspended") }}</span>{% endif %}</td><td>{{ d.user }}</td><td>{{ d.scopes | join(", ") }}</td>
-    <td>{{ d.created }}</td><td>{{ d.last_used or "–" }}</td><td>{{ _("yes") if d.bound else _("no") }}</td>
-    <td><form method="post" action="/admin/devices/{{ d.id }}/revoke"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="danger small" data-confirm="{{ _('Revoke this device? It has to pair again.') }}">{{ _("Revoke") }}</button></form></td>
+    {{ lists.tick(d.id, d.device) }}
+    <td class="lead"><span class="who-row"><span class="lit{{ '' if here else ' no' }}"{% if here %} title="{{ _('Online') }}"{% endif %}>{% if here %}<span class="unseen">{{ _("Online") }}</span>{% endif %}</span><a href="/admin/devices/{{ d.id }}">{{ d.device }}</a>{% if d.suspended %} <span class="pill wait">{{ _("suspended") }}</span>{% endif %}</span></td>
+    <td>{{ d.user }}</td>
+    <td class="{{ '' if said and said.version else 'none' }}" data-label="{{ _('Firmware') }}">{% if said and said.version %}{{ said.version }}{% if said.model %} <span class="under">{{ said.model }}</span>{% endif %}{% else %}{{ _("not shared") }}{% endif %}</td>
+    <td class="{{ 'late' if said and said.late else '' if said and said.late is not none else 'none' }}">{% if not said or said.late is none %}{{ _("not shared") }}{% elif said.late %}{{ _n("{count} outdated game", "{count} outdated games", said.late) }}{% else %}{{ _("up to date") }}{% endif %}</td>
+    <td title="{{ rights(d.scopes) }}">{{ _("Full") if rights(d.scopes) == _("Everything a player needs") else rights(d.scopes) }}</td>
+    <td data-label="{{ _('Paired') }}">{{ d.created | stamp }}</td>
+    <td class="num deed{{ '' if last else ' none' }}">{% if last %}{{ last.timestamp() | when }}{% else %}<span class="dim">{{ _("not yet") }}</span>{% endif %}</td>
   </tr>
-  {% else %}
-  <tr><td colspan="7">{{ _("No device is paired yet.") }} {{ _("Open Lantern on the console and pick this server, then accept its request in") }} <a href="/admin/pairings">{{ _("Pairings") }}</a>. <a href="/admin/start">{{ _("Setup guide") }}</a></td></tr>
   {% endfor %}
   </tbody>
 </table></div>
+{% call lists.group(list, every) %}
+  <button class="ghost small" name="do" value="suspend" data-asks="{{ _('Suspend the selected consoles ({count})? They can do nothing until you lift the suspension.', count='{n}') }}">{{ _("Suspend") }}</button>
+  <button class="ghost small" name="do" value="resume">{{ _("Lift the suspension") }}</button>
+  <button class="danger small" name="do" value="revoke" data-asks="{{ _('Revoke the selected consoles ({count})? They have to pair again.', count='{n}') }}">{{ _("Revoke") }}</button>
+{% endcall %}
+{{ lists.pager(list) }}
+{% elif list.narrowed %}{{ lists.nothing(list) }}
+{% else %}<div class="empty card"><p>{{ _("No device is paired yet.") }} {{ _("Open Lantern on the console and pick this server, then accept its request here.") }}</p><p><a class="button" href="/admin/pairings">{{ _("Pairings") }}</a> <a class="button ghost" href="/admin/start">{{ _("Setup guide") }}</a></p></div>{% endif %}
+</div>
 {% endblock %}

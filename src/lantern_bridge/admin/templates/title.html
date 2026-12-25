@@ -1,78 +1,42 @@
 {% extends "base.html" %}
+{% from "_standing.html" import standing %}
+{% set parent = ("/admin/library", _("Library")) %}
 {% block title %}{{ title.name }}{% endblock %}
+{% block head %}<p class="crumb"><a href="{{ parent[0] }}">{{ icon("back", 16) }}{{ parent[1] }}</a></p>{% endblock %}
 {% block body %}
-{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
-<p class="crumb"><a href="/admin/library">← {{ _("Library") }}</a></p>
+{# The page of one game for an operator (title_page.py): the answer beside its cover, how much it is asked for, its files,
+   then what surrounds it. No console and no account is named here. #}
 <section class="hero tone-{{ title.tone }}">
-  <div class="cover big" aria-hidden="true"><span>{{ title.initials }}</span>{% if has_image %}<img src="/admin/library/{{ title.title_id }}/image/icon" alt="">{% endif %}</div>
+  {{ standing("/admin/library/" ~ title.title_id ~ "/image/icon" if has_image else "", title.initials) }}
   <div class="about">
-    <h1>{{ title.name }}</h1>
-    <p class="dim"><code>{{ title.title_id }}</code> <button type="button" class="link" data-copy-text="{{ title.title_id }}">{{ _("Copy") }}</button></p>
+    <h1 dir="auto">{{ title.name }}</h1>
     {% if sheet and (sheet.developer or sheet.publisher or sheet.release) %}
-    <p class="muted">{{ [sheet.developer, sheet.publisher if sheet.publisher != sheet.developer else none, sheet.release] | select | join(" · ") }}</p>{% endif %}
-    {% if title.console or (sheet and (sheet.genres or sheet.tags)) %}<p class="badges">{% if title.console %}<span class="badge">{{ "Switch 2" if title.console == "switch2" else "Switch 1" }}</span>{% endif %}{% if sheet %}{% for g in (sheet.genres or []) + (sheet.tags or []) %}<span class="badge">{{ g }}</span>{% endfor %}{% endif %}</p>{% endif %}
-    {% if sheet and sheet.summary %}<p class="muted">{{ sheet.summary }}</p>{% endif %}
+    <p class="muted">{{ [sheet.developer, sheet.publisher if sheet.publisher != sheet.developer else none, sheet.release[:4] if sheet.release else none] | select | join(" · ") }}</p>{% endif %}
+    <p class="say">{% if title.pending %}{{ _n("{count} file waiting", "{count} files waiting", title.pending) }}{% elif issues %}<a href="#check">{{ _n("{count} thing to check", "{count} things to check", issues | length) }}</a>{% elif title.update_exists %}{{ _("{version} is out", version=version_of(title.known.version)) }}{% elif not title.count("base") %}{{ _("Update or DLC without its game") }}{% elif title.known %}{{ _("The newest version is here") }}{% else %}{{ _("On this server") }}{% endif %}</p>
+    <p class="holds">{% for kind, n, what in [("base", title.count("base"), _n("game", "games", title.count("base"))), ("update", title.count("update"), _n("update", "updates", title.count("update"))), ("dlc", title.count("dlc"), "DLC")] if n %}<a href="#{{ kind }}">{{ n | number }} {{ what }}</a> · {% endfor %}{{ title.size | size }}</p>
+    <p class="dim"><code>{{ title.title_id }}</code> <button type="button" class="link" data-copy-text="{{ title.title_id }}">{{ _("Copy") }}</button></p>
+    <p class="badges">{% if title.console %}<span class="badge">{{ "Switch 2" if title.console == "switch2" else "Switch 1" }}</span>{% endif %}{% if sheet %}{% for r in sheet.ratings or [] %}<span class="badge">{{ r.system }} {{ r.rating }}</span>{% endfor %}{% for g in (sheet.genres or []) + (sheet.tags or []) %}<span class="badge">{{ g | genre }}</span>{% endfor %}{% endif %}</p>
   </div>
 </section>
 
-{% if shots %}
-<section class="shots" aria-label="{{ _('Screenshots') }}">
-  {% for n in range(shots) %}<img src="/admin/library/{{ title.title_id }}/image/shot-{{ n }}" alt="" loading="lazy">{% endfor %}
-</section>
-{% endif %}
-
-{% if provenance %}
-<section class="card provenance">
-  <h2>{{ _("Where the sheet comes from") }}</h2>
-  <dl>
-    {% for field, origin in provenance.items() | sort %}<dt>{{ field_labels.get(field, field) }}</dt><dd>{% if origin == "atlas" %}Atlas{% elif origin == "titledb" %}Atlas · titledb{% elif origin == "filename" %}{{ _("File name") }}{% else %}{{ origin.removeprefix("source:") }}{% endif %}</dd>{% endfor %}
-  </dl>
-</section>
-{% endif %}
-
-{% if title.known %}
-<section class="card versions">
-  <h2>{{ _("Newest version known") }}</h2>
-  <p>v{{ title.known.version }}{% if title.known.day %} · {{ title.known.day }}{% endif %}{% if title.update_exists %} <span class="badge wait">{{ _("update out") }}</span>{% endif %}</p>
-  <p class="dim small">{{ _("The library holds up to v{version}; titledb lists {count} versions, through Atlas", version=title.latest, count=title.known.count) }}</p>
-</section>
-{% endif %}
-{% if edition_of %}<p class="dim small">{{ _("Edition of the game Atlas knows as") }} <code>{{ edition_of }}</code></p>{% endif %}
-{% if atlas %}
-<section class="card atlas">
-  <h2>{{ _("From Atlas") }}</h2>
-  <dl>
-    {% if atlas.release %}<dt>{{ _("Release") }}</dt><dd>{{ atlas.release }}</dd>{% endif %}
-    {% if atlas.series %}<dt>{{ _("Series") }}</dt><dd>{{ atlas.series | join(", ") }}</dd>{% endif %}
-    {% if atlas.developers %}<dt>{{ _("Developers") }}</dt><dd>{{ atlas.developers | join(", ") }}</dd>{% endif %}
-    {% if atlas.publishers %}<dt>{{ _("Publishers") }}</dt><dd>{{ atlas.publishers | join(", ") }}</dd>{% endif %}
-    {% if atlas.genres %}<dt>{{ _("Genres") }}</dt><dd>{{ atlas.genres | join(", ") }}</dd>{% endif %}
-    {% if atlas.modes %}<dt>{{ _("Modes") }}</dt><dd>{{ atlas.modes | join(", ") }}</dd>{% endif %}
-    {% if atlas.themes %}<dt>{{ _("Themes") }}</dt><dd>{{ atlas.themes | join(", ") }}</dd>{% endif %}
-    {% if atlas.perspectives %}<dt>{{ _("Perspectives") }}</dt><dd>{{ atlas.perspectives | join(", ") }}</dd>{% endif %}
-    {% if atlas.igdb_rating is not none %}<dt>{{ _("IGDB rating") }}</dt><dd>{{ atlas.igdb_rating }} / 100 ({{ atlas.igdb_votes }} {{ _("votes") }})</dd>{% endif %}
-    {% if atlas.qid %}<dt>{{ _("Wikidata item") }}</dt><dd>{{ atlas.qid }}</dd>{% endif %}
-    {% if atlas.rating is not none %}<dt>{{ _("Steam reviews") }}</dt><dd>{{ atlas.rating }} % {{ _("positive") }}</dd>{% endif %}
-  </dl>
-  <p class="dim small">{{ _("Open data by Atlas (CC0), from Wikidata, IGDB and Steam.") }} <a href="https://atlas.boreale.dev" rel="noreferrer">atlas.boreale.dev</a></p>
-</section>
-{% endif %}
-
-<section class="cards facts">
-  <div class="tile"><span class="n">{{ title.count("base") }}</span><span class="what">{{ _("games") }}</span></div>
-  <div class="tile"><span class="n">{{ title.count("update") }}</span><span class="what">{{ _("updates") }}</span></div>
-  <div class="tile"><span class="n">{{ title.count("dlc") }}</span><span class="what">DLC</span></div>
-  <div class="tile"><span class="n small">{{ title.size | size }}</span><span class="what">{{ title.sources | join(", ") }}</span></div>
-</section>
-
-<form method="post" action="/admin/library/{{ title.title_id }}/rehash" class="row actions"{% if title.pending %} data-watch-pending{% endif %}>
-  <input type="hidden" name="csrf" value="{{ session.csrf }}">
-  <button class="ghost" data-confirm="{{ _('The title leaves the library until its files are hashed.') }}">{{ _("Hash all again") }}</button>
-  {% if title.pending %}<span class="pill wait">{{ title.pending }} {{ _("waiting") }}</span>{% endif %}
-</form>
+<div class="game-page">
+<div class="main">
+{% if demand or ongoing.going or ongoing.waiting or ongoing.asked %}<section class="wanted" aria-labelledby="wanted">
+  <h2 id="wanted">{{ _("How much it is asked for") }}</h2>
+  {% if demand and (demand.sharing or demand.listing) %}<ul class="figures">
+    {% if demand.sharing %}<li><b>{{ demand.taken | number }}</b> <span>{{ _n("console took it in 30 days", "consoles took it in 30 days", demand.taken) }}<small>{{ _n("of the {count} that shares what it downloads", "of the {count} that share what they download", demand.sharing) }}</small></span></li>{% endif %}
+    {% if demand.listing %}<li><b>{{ demand.have | number }}</b> <span>{{ _n("console has it", "consoles have it", demand.have) }}<small>{{ _n("of the {count} that says which games it has", "of the {count} that say which games they have", demand.listing) }}</small></span></li>
+    {% if demand.have %}<li{% if demand.late %} class="late"{% endif %}><b>{{ demand.late | number }}</b> <span>{{ _n("has an older version than here", "have an older version than here", demand.late) }}</span></li>{% endif %}{% endif %}
+  </ul>{% elif demand %}<p class="muted">{{ _("No console shares which games it has or downloads.") }}</p>{% endif %}
+  {% if ongoing.going or ongoing.waiting or ongoing.asked %}<ul class="going">
+    {% if ongoing.going %}<li><a href="/admin/activity/traffic">{{ icon("transfer", 18) }}{{ _n("{count} file of it is on its way", "{count} files of it are on their way", ongoing.going) }}</a></li>{% endif %}
+    {% if ongoing.waiting %}<li><a href="/admin/activity/queue">{{ icon("clock", 18) }}{{ _n("{count} console waits its turn for it", "{count} consoles wait their turn for it", ongoing.waiting) }}</a></li>{% endif %}
+    {% if ongoing.asked %}<li><a href="/admin/requests">{{ icon("requests", 18) }}{{ _n("{count} request waits for an answer", "{count} requests wait for an answer", ongoing.asked) }}</a></li>{% endif %}
+  </ul>{% endif %}
+</section>{% endif %}
 
 {% if issues %}
-<section class="card check">
+<section class="card check" id="check">
   <h2>{{ _("Things to check") }} <span class="pill wait">{{ issues | length }}</span></h2>
   <ul class="assoc">
     {% for i in issues %}
@@ -90,10 +54,10 @@
 <section class="card kindbox kind-{{ kind }}" id="{{ kind }}">
   <h2>{{ label }} <span class="pill">{{ rows | length }}</span></h2>
   <ul class="filelist">
-    {% for f in rows %}
+    {% for f in rows %}{% if loop.index == 9 and loop.length > 10 %}</ul><details class="fold rest"><summary>{{ _n("{count} other file", "{count} other files", loop.length - 8) }}</summary><ul class="filelist">{% endif %}
     <li class="filerow">
       <div class="fmain">
-        <strong>{% if kind == "dlc" %}<code>{{ f.app_id }}</code>{% else %}v{{ f.version }}{% endif %}{% if kind == "update" and loop.first %} <span class="badge">{{ _("latest") }}</span>{% endif %}</strong>
+        <strong>{% if kind == "dlc" %}<code>{{ f.app_id }}</code>{% else %}{{ version_of(f.version, f.version_name) or _("first version") }}{% if f.version_name or f.version %} <span class="dim small code">v{{ f.version }}</span>{% endif %}{% endif %}{% if kind == "update" and loop.first %} <span class="badge">{{ _("latest") }}</span>{% endif %}</strong>
         <span class="dim small fname"><code>{{ f.name }}</code></span>
       </div>
       <div class="fmeta">
@@ -101,8 +65,17 @@
         {% if f.system %}<span class="badge" title="{{ _("Stated by the package: a console on an older system is warned before the download, and may refuse it.") if f.system_exact else _("Worked out from the game's ticket: a console on an older system is only warned before the download.") }}">{% if not f.system_exact %}≈ {% endif %}{{ _("System {version} or later", version=f.system) }}</span>{% endif %}
         <span>{{ f.size | size }}</span>
         <span class="dim">{{ f.source }}</span>
+        {% if f.by_hand %}<span class="badge" title="{{ _("Nothing in the file says which game it is: an administrator did.") }}">{{ _("chosen by hand") }}</span>{% if can("/admin/library/ignored/file") %} <a class="small" href="/admin/library/ignored/file?{{ {"source": f.source, "path": f.path} | urlencode }}">{{ _("Choose again") }}</a>{% endif %}{% endif %}
         {% if f.sha256 %}<span class="pill ok">{{ _("hashed") }}</span>{% else %}<span class="pill wait">{{ _("waiting") }}</span>{% endif %}
       </div>
+      <details class="more"><summary>{{ _("Details") }}</summary><dl>
+        <dt>{{ _("Path") }}</dt><dd><code>{{ f.path }}</code></dd>
+        <dt>SHA-256</dt><dd>{% if f.sha256 %}<code>{{ f.sha256 }}</code> <button type="button" class="link" data-copy-text="{{ f.sha256 }}">{{ _("Copy") }}</button>{% else %}{{ _("waiting") }}{% endif %}</dd>
+        {% set t = timings.get((f.source, f.path)) %}{% if t %}<dt>{{ _("Hashed in") }}</dt><dd>{{ t[0] | duration }}{% if t[0] > 0 %} · {{ (f.size / t[0]) | size }}/s{% endif %}</dd>{% endif %}
+        {% if f.sha256 %}<dt>{{ _("Served") }}</dt><dd>{{ _("yes") if f.served else _("a copy serves it") }}</dd>{% endif %}
+      </dl>
+      {% if can("/admin/library/" ~ title.title_id ~ "/rehash", "POST") %}<form method="post" action="/admin/library/{{ title.title_id }}/rehash"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="source" value="{{ f.source }}"><input type="hidden" name="path" value="{{ f.path }}"><button class="ghost small" data-confirm="{{ _('Hash this file again?') }}">{{ _("Hash again") }}</button></form>{% endif %}
+      </details>
       {% if f.source in open_folders %}<div class="factions">
         {% set conv = conversions.get(f.format) %}
         {% if conv and compress_status == "ready" %}<details class="convert"><summary>{{ _("Convert…") }}</summary>
@@ -118,7 +91,7 @@
       </div>{% endif %}
     </li>
     {% endfor %}
-  </ul>
+  </ul>{% if rows | length > 10 %}</details>{% endif %}
 </section>
 {% endif %}
 {% endfor %}
@@ -130,7 +103,7 @@
     {% for c in cheats %}
     <li class="filerow">
       <div class="fmain"><strong>{{ _("Build") }} <code>{{ c.build_id or "–" }}</code></strong>{% if c.note %}<span class="dim small">{{ c.note }}</span>{% endif %}</div>
-      <div class="fmeta"><span>{{ c.size | size }}</span><span class="dim">{{ c.source or "–" }}</span><span class="dim">{{ c.updated or "–" }}</span></div>
+      <div class="fmeta"><span>{{ c.size | size }}</span><span class="dim">{{ c.source or "–" }}</span><span class="dim">{{ (c.updated | string)[:10] | date if c.updated else "–" }}</span></div>
     </li>
     {% endfor %}
   </ul>
@@ -139,22 +112,76 @@
 
 {% if open_folders and compress_status != "ready" %}<p class="dim small" id="compress-note">{{ _("Compression needs the nsz tool and your own prod.keys in the configuration folder.") }} {{ _("The nsz tool is not installed.") if compress_status == "no_tool" else _("No prod.keys in the configuration folder.") }}</p>{% endif %}
 
-<details class="fold" id="files">
-<summary>{{ _("Files") }} <span class="pill">{{ title.files | length }}</span></summary>
-<div class="scroll"><table>
-  <thead><tr><th>{{ _("File") }}</th><th>{{ _("Source") }}</th><th>{{ _("Size") }}</th><th>SHA-256</th><th>{{ _("Hashed in") }}</th><th>{{ _("Served") }}</th><th></th></tr></thead>
-  <tbody>
-  {% for f in title.files %}
-  <tr>
-    <td><code>{{ f.name }}</code></td><td>{{ f.source }}</td><td>{{ f.size | size }}</td>
-    <td>{% if f.sha256 %}<code title="{{ f.sha256 }}">{{ f.sha256[:16] }}…</code> <button type="button" class="link" data-copy-text="{{ f.sha256 }}">{{ _("Copy") }}</button>{% else %}<span class="dim">{{ _("waiting") }}</span>{% endif %}</td>
-    <td>{% set t = timings.get((f.source, f.path)) %}{% if t %}{{ "%.1f"|format(t[0]) }} s{% if t[0] > 0 %} · {{ (f.size / t[0]) | size }}/s{% endif %}{% else %}–{% endif %}</td>
-    <td>{% if f.served %}<span class="pill ok">{{ _("yes") }}</span>{% elif f.sha256 %}<span class="pill">{{ _("a copy serves it") }}</span>{% else %}–{% endif %}</td>
-    <td><form method="post" action="/admin/library/{{ title.title_id }}/rehash"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="source" value="{{ f.source }}"><input type="hidden" name="path" value="{{ f.path }}"><button class="ghost small" data-confirm="{{ _('Hash this file again?') }}">{{ _("Hash again") }}</button></form></td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table></div>
+</div>
 
+<div class="beside">
+<section aria-labelledby="whence">
+  <h2 id="whence">{{ _("Where it is") }}</h2>
+  <dl class="facts-list">
+    <dt>{{ _n("Source", "Sources", title.sources | length) }}</dt><dd>{% for one in title.sources %}<span class="line">{{ one }}{% if one in friends %} <small>{{ _("the bridge of somebody else") }}</small>{% endif %}</span>{% endfor %}</dd>
+    {% if copies %}<dt>{{ _("Mirrors") }}</dt><dd><a href="/admin/mirrors">{{ _("{count} of {total}", count=copies.whole | number, total=copies.mirrors | number) }}</a>{% if copies.some %} <small>{{ _n("and {count} with a part of it", "and {count} with a part of it", copies.some) }}</small>{% endif %}</dd>{% endif %}
+    {% if reach and reach.bridges %}<dt>{{ _("Linked bridges") }}</dt><dd><a href="/admin/bridges">{{ _n("{count} sees it", "{count} see it", reach.bridges) }}</a></dd>{% endif %}
+  </dl>
+</section>
+{% if far %}<section class="pinning">
+  <h2>{{ _("Kept here") }}</h2>
+  <p class="muted">{% if pinned %}{{ _("Pinned: this game, its newest update and its DLC stay on the disk of the bridge, and a new update is read before anybody asks.") }}{% else %}{{ _("This game comes from far. It is kept here while consoles ask for it. Pinned, it stays whatever happens, with its newest update and its DLC.") }}{% endif %} <a href="/admin/library/kept">{{ _("Kept games") }}</a></p>
+  {% if can("/admin/library/" ~ title.title_id ~ "/keep", "POST") %}<form method="post" action="/admin/library/{{ title.title_id }}/keep"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="keep" value="{{ '0' if pinned else '1' }}"><button class="ghost">{{ _("Unpin") if pinned else _("Pin") }}</button></form>{% endif %}
+</section>{% endif %}
+
+{% if reach and reach.accounts %}<section aria-labelledby="seen">
+  <h2 id="seen">{{ _("Who sees it") }}</h2>
+  <p>{% if not reach.hidden %}{{ _("Every account") }}{% else %}{{ _("{count} of {total} accounts", count=(reach.accounts - reach.hidden) | number, total=reach.accounts | number) }}{% endif %}</p>
+  {% if reach.limited and not rated %}<p class="muted">{{ _("Nobody gave its age rating: it may stay hidden from the accounts with an age limit.") }}</p>{% elif reach.hidden %}<p class="muted">{{ _("An age limit, or a choice about the bridge of somebody else, hides it from the others.") }}</p>{% endif %}
+</section>{% endif %}
+{% if title.known %}
+<section class="versions" aria-labelledby="known">
+  <h2 id="known">{{ _("Newest version known") }}</h2>
+  <p>{{ version_of(title.known.version) or _("first version") }}{% if title.known.day %} · {{ title.known.day | date }}{% endif %}{% if title.update_exists %} <span class="badge wait">{{ _("update out") }}</span>{% endif %}</p>
+  <p class="muted small">{{ _n("The library holds up to {version}; titledb lists {count} version, through Atlas", "The library holds up to {version}; titledb lists {count} versions, through Atlas", title.known.count, version=version_of(title.latest, title.latest_name) or "v0") }}</p>
+</section>
+{% endif %}
+{% if atlas %}
+<section class="atlas" aria-labelledby="atlas">
+  <h2 id="atlas">{{ _("From Atlas") }}</h2>
+  <dl class="facts-list">
+    {% if atlas.release %}<dt>{{ _("Release") }}</dt><dd>{{ atlas.release }}</dd>{% endif %}
+    {% if atlas.series %}<dt>{{ _("Series") }}</dt><dd>{{ atlas.series | join(", ") }}</dd>{% endif %}
+    {% if atlas.developers %}<dt>{{ _("Developers") }}</dt><dd>{{ atlas.developers | join(", ") }}</dd>{% endif %}
+    {% if atlas.publishers %}<dt>{{ _("Publishers") }}</dt><dd>{{ atlas.publishers | join(", ") }}</dd>{% endif %}
+    {% if atlas.genres %}<dt>{{ _("Genres") }}</dt><dd>{{ atlas.kinds | map("genre") | join(", ") }}</dd>{% endif %}
+    {% if atlas.modes %}<dt>{{ _("Modes") }}</dt><dd>{{ atlas.modes | join(", ") }}</dd>{% endif %}
+    {% if atlas.themes %}<dt>{{ _("Themes") }}</dt><dd>{{ atlas.themes | join(", ") }}</dd>{% endif %}
+    {% if atlas.perspectives %}<dt>{{ _("Perspectives") }}</dt><dd>{{ atlas.perspectives | join(", ") }}</dd>{% endif %}
+    {% if atlas.igdb_rating is not none %}<dt>{{ _("IGDB rating") }}</dt><dd>{{ atlas.igdb_rating }} / 100 ({{ _n("{count} vote", "{count} votes", atlas.igdb_votes) }})</dd>{% endif %}
+    {% if atlas.qid %}<dt>{{ _("Wikidata item") }}</dt><dd>{{ atlas.qid }}</dd>{% endif %}
+    {% if atlas.rating is not none %}<dt>{{ _("Steam reviews") }}</dt><dd>{{ atlas.rating | percent }} {{ _("positive") }}</dd>{% endif %}
+  </dl>
+  {% if edition_of %}<p class="muted small">{{ _("Edition of the game Atlas knows as") }} <code>{{ edition_of }}</code></p>{% endif %}
+  <p><a href="{{ atlas_site }}/open/?switch={{ title.title_id }}">{{ _("Its sheet on Atlas") }}</a></p>
+  <p class="muted small">{{ _("Open data by Atlas (CC0), from Wikidata, IGDB and Steam.") }}</p>
+</section>
+{% elif edition_of %}<p class="muted small">{{ _("Edition of the game Atlas knows as") }} <code>{{ edition_of }}</code></p>{% endif %}
+</div>
+</div>
+
+{% if shots %}
+<section class="shots" aria-label="{{ _('Screenshots') }}" tabindex="0">
+  {% for n in range(shots) %}<img src="/admin/library/{{ title.title_id }}/image/shot-{{ n }}" alt="" loading="lazy">{% endfor %}
+</section>
+{% endif %}
+{% if sheet and (sheet.description or sheet.summary) %}<p class="tale" dir="auto">{{ sheet.description or sheet.summary }}</p>{% endif %}
+
+{% if provenance %}
+<details class="fold provenance"><summary>{{ _("Where the sheet comes from") }}</summary>
+  <dl class="facts-list">
+    {% for field, origin in provenance.items() | sort %}<dt>{{ field_labels.get(field, field) }}</dt><dd>{% if origin == "atlas" %}Atlas{% elif origin == "titledb" %}Atlas · titledb{% elif origin == "filename" %}{{ _("File name") }}{% else %}{{ origin.removeprefix("source:") }}{% endif %}</dd>{% endfor %}
+  </dl>
 </details>
+{% endif %}
+
+{% if can("/admin/library/" ~ title.title_id ~ "/rehash", "POST") %}<form method="post" action="/admin/library/{{ title.title_id }}/rehash" class="row actions"{% if title.pending %} data-watch-pending{% endif %}>
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <button class="ghost" data-confirm="{{ _('The title leaves the library until its files are hashed.') }}">{{ _("Hash all again") }}</button>
+</form>{% endif %}
 {% endblock %}

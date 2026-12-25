@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{# The pages of statistics: their tabs keep the period and the filters. An `error` is the filters' own, said beside them. #}
+{% block title %}{{ _("Statistics") }}{% endblock %}
+{% block tabs %}
+{% set kept = view.query(sort="received", down=True) %}
+{% set pages = [(_("Downloads"), "/admin/statistics" ~ kept, tab == "answers", ""), (_("Fleet"), "/admin/statistics/fleet" ~ kept, tab == "fleet", ""), (_("Games and homebrew"), "/admin/statistics/games" ~ kept, tab == "games", ""), (_("Play time"), "/admin/statistics/play" ~ kept, tab == "play", ""), (_("Consoles"), "/admin/statistics/consoles" ~ kept, tab == "consoles", ""), (_("Rankings"), "/admin/statistics/rankings", tab == "rankings", "")] %}
+{{ parts.tabs(pages + ([(_("Messages"), "/admin/statistics/messages", tab == "messages", "")] if can("/admin/statistics/messages") else []), _("Statistics")) }}
+{% endblock %}
+{% block notices %}{% endblock %}

@@ -1,0 +1,7 @@
+{# The same words as refusal.html, in the frame of who is signed in: both sets of pages use it. #}
+{% extends "base.html" %}
+{% block title %}{{ said.title }}{% endblock %}
+{% block body %}
+<p class="lede">{{ said.text }}</p>
+<p><a class="button" href="{{ onward }}">{{ _("Home") }}</a></p>
+{% endblock %}

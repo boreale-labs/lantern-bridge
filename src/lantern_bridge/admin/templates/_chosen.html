@@ -1,0 +1,8 @@
+{# The consoles chosen, one row each: those whose user agreed to be named. #}
+<div class="scroll"><table>
+    <thead><tr><th>{{ _("Console") }}</th><th>{{ _("Model") }}</th><th>{{ _("Firmware") }}</th><th>{{ _("Modified system") }}</th><th>{{ _("Apps") }}</th><th>{{ _("Received") }}</th></tr></thead>
+    <tbody>
+    {% for u in found.rows(page) %}{% set s = u.sheet %}<tr><td><a href="{{ s.page }}"><strong>{{ s.user }}</strong> · {{ s.device }}</a></td><td>{{ s.model or "–" }}</td><td>{{ s.version or "–" }}</td><td>{{ (s.custom ~ " " ~ (s.custom_version or "")) if s.custom else "–" }}</td><td>{% for name, version in s.apps.values() %}{% if not loop.first %}, {% endif %}{{ name }} {{ version }}{% endfor %}</td><td>{{ s.received | stamp }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>

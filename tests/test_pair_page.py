@@ -83,7 +83,7 @@ def test_the_qr_code_leads_to_a_page_that_approves_the_device(tmp_path: Path) ->
     page = _open(client, asked)
     assert page.status_code == 200 and "Kitchen &lt;b&gt;Switch" in page.text
     assert asked["code"] in page.text and SHORT in page.text  # both to compare with the device (L-5.3-2)
-    assert "Wants: library" in page.text
+    assert "Asks for: Library" in page.text
     assert _collect(client, asked) == 202  # opening the page approved nothing (L-5.2-11)
     action, fields = _form(page.text)
     done = client.post(action, data={**fields, "decision": "approve"}, follow_redirects=True)
@@ -267,8 +267,8 @@ def test_the_message_of_the_day_is_set_from_the_settings_and_served(tmp_path: Pa
     csrf = re.search(r'name="csrf" value="([^"]+)"', client.get("/admin/config").text)
     assert csrf
     form = {"csrf": csrf.group(1), "name": "Test shelf", "admin_lan_only": "on"}
-    saved = client.post("/admin/config/settings", data={**form, "motd": "  Two new   co-op games.  "})
+    saved = client.post("/admin/config/general", data={**form, "motd": "  Two new   co-op games.  "})
     assert saved.status_code == 303, saved.text
     assert client.get("/.well-known/lantern").json()["motd"] == "Two new co-op games."
-    client.post("/admin/config/settings", data={**form, "motd": ""})
+    client.post("/admin/config/general", data={**form, "motd": ""})
     assert "motd" not in client.get("/.well-known/lantern").json()

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import unquote, urljoin, urlsplit
@@ -19,8 +19,10 @@ from urllib.parse import unquote, urljoin, urlsplit
 import httpx
 from lantern.server.file_index import Entry
 
-from lantern_bridge.identify import identify
+from lantern_bridge.identify import Identity, identify, name_parts
+from lantern_bridge.nup import is_nup
 from lantern_bridge.sources.certificates import Door, Untrusted
+from lantern_bridge.split import logical
 
 log = logging.getLogger("lantern_bridge.tinfoil")
 
@@ -45,6 +47,26 @@ class CertificateBlocked(UpstreamError):
     """The shop's certificate was not accepted: nothing was sent to it, and someone has to decide."""
 
 
+class Outdated(UpstreamError):
+    """The server runs a version older than the bridge reads: nothing is taken from it until it is updated."""
+
+
+class Later(UpstreamError):
+    """The server asks to be left alone for `seconds`: too many requests, or its maintenance."""
+
+    def __init__(self, message: str, seconds: float) -> None:
+        super().__init__(message)
+        self.seconds = seconds
+
+
+class Withdrawn(UpstreamError):
+    """The server answered that the bridge may not read it (any more): what came from it is not given either."""
+
+
+class Unlinked(Withdrawn):
+    """The bridge was never let in, or not at this address: a person has to connect it."""
+
+
 def unreachable(error: BaseException, what: str) -> UpstreamError:
     """The error for a call httpx could not make: `what` and its kind, or why the certificate was not accepted."""
     cause: BaseException | None = error
@@ -62,6 +84,18 @@ class Listed:
     url: str
     name: str
     size: int
+
+
+@dataclass(frozen=True, slots=True)
+class LeftOut:
+    """A file the shop holds and the library leaves out: its path, its size and why (`parts`, `archive`,
+    `homebrew` or `missing`, or one of the reasons of `shop_headers`), with what is wrong when more is known."""
+
+    path: str
+    size: int
+    why: str
+    detail: str = ""
+    key: str = ""  # its key in the index, for a file a person may say the game of (`associations`)
 
 
 def origin(url: str) -> tuple[str, str, int]:
@@ -167,6 +201,16 @@ def index_path(listed: Listed) -> str:
 class Shop:
     """One Tinfoil shop. `client` is injectable for tests; redirects are followed here, not by httpx."""
 
+    #: What the last read said of the server, for a kind that tells: its version, whether it is older than the bridge
+    #: reads, and the files the library leaves out.
+    version: str | None = None
+    outdated: bool = False
+    left_out: Sequence[LeftOut] = ()
+    #: The most pieces of files read from it at once; None: as many as the cache takes from any shop.
+    most: int | None = None
+    #: The packages of the last scan that nothing identifies yet: their name does not, and `known` neither.
+    unnamed: Sequence[Entry] = ()
+
     def __init__(
         self,
         url: str,
@@ -178,6 +222,8 @@ class Shop:
         door: Door | None = None,
     ) -> None:
         self.url = url
+        #: What a file is, from its path, size and date. The runtime adds what it read of the headers.
+        self.known: Callable[[str, int, int], Identity | None] = lambda path, _size, _mtime_ns: identify(path)
         self.door = door  # what decides on the certificate of a shop reached over HTTPS
         self.hauth = hauth
         self._auth = httpx.BasicAuth(user, password) if user is not None and password is not None else None
@@ -195,6 +241,22 @@ class Shop:
         """The URL of the file an index key stands for: always inside the shop's origin."""
         parts = urlsplit(self.url)
         return f"{parts.scheme}://{parts.netloc.rsplit('@', 1)[-1]}/{path.rsplit('#', 1)[0]}"
+
+    def refused(self, status: int) -> UpstreamError:
+        """The error for an answer that is not the one asked for."""
+        return UpstreamError(f"the shop answered {status}")
+
+    def check(self, path: str, reply: httpx.Response) -> None:
+        """Looks at the answer for a file before its first byte is passed on (UpstreamError when it is not the
+        file); a shop whose addresses are the files' own has nothing to look at."""
+
+    def digest(self, path: str) -> str | None:
+        """The SHA-256 the shop gives for a file, for a kind whose word is taken; None: the file is read to know it."""
+        return None
+
+    def told(self, path: str) -> bytes | None:
+        """The SHA-256 of each piece of a file (`game_cache.PIECE`), end to end, for a kind that says them."""
+        return None
 
     def close(self) -> None:
         if self._owns:
@@ -219,7 +281,7 @@ class Shop:
                         url = urljoin(url, reply.headers.get("location", ""))
                         continue
                     if reply.status_code != 200:
-                        raise UpstreamError(f"the shop answered {reply.status_code}")
+                        raise self.refused(reply.status_code)
                     received = bytearray()
                     for chunk in reply.iter_bytes():
                         received += chunk
@@ -240,6 +302,9 @@ class Shop:
         headers = self.headers()
         if first or length is not None:
             headers["Range"] = f"bytes={first}-" + ("" if length is None else str(first + length - 1))
+            headers["Accept-Encoding"] = "identity"  # a piece of a compressed answer is not a piece of the file
+        # a server that ignores the range sends the whole file: no more of it is taken in than what was asked for
+        step = 1 << 20 if length is None else min(1 << 20, max(length, 1 << 12))
         for _ in range(MAX_REDIRECTS + 1):
             if origin(url) != origin(self.url):
                 raise UpstreamError("the shop sent the bridge to another origin")
@@ -250,15 +315,21 @@ class Shop:
                         continue
                     wanted = 206 if headers else 200
                     if reply.status_code != wanted and not (wanted == 206 and reply.status_code == 200 and first == 0):
-                        raise UpstreamError(f"the shop answered {reply.status_code}")
+                        raise self.refused(reply.status_code)
+                    start = reply.headers.get("content-range", "").removeprefix("bytes ").partition("-")[0].strip()
+                    if reply.status_code == 206 and start.isdecimal() and int(start) != first:
+                        raise UpstreamError("the shop sent another part of the file than the one asked for")
+                    self.check(path, reply)
                     left = length
-                    for piece in reply.iter_bytes(1 << 20):
+                    # an answer read to its end leaves its connection for the next piece of the file
+                    exact = length is not None and reply.headers.get("content-length") == str(length)
+                    for piece in reply.iter_bytes(step):
                         chunk = piece if left is None else piece[:left]
                         if left is not None:
                             left -= len(chunk)
                         if chunk:
                             yield chunk
-                        if left == 0:
+                        if left == 0 and not exact:
                             return
                     if left:
                         raise UpstreamError("the shop closed the file early")
@@ -295,10 +366,13 @@ class Shop:
                     queue.append(nxt)
 
     def scan(self) -> Iterator[Entry]:
-        """The packages the names identify, as index entries (size known, no date: the shop gives none)."""
+        """The packages that are identified, as index entries (size known, no date: the shop gives none)."""
+        unnamed: list[Entry] = []
         for listed in self.listing():
-            if identify(listed.name) is None:
-                continue
-            identity = identify(listed.name)
+            path = index_path(listed)
+            identity = self.known(path, listed.size, 0)
             if identity is not None:
-                yield Entry(index_path(listed), listed.size, 0, identity.priority)
+                yield Entry(path, listed.size, 0, identity.priority)
+            elif is_nup(listed.name) or (name_parts(listed.name) is not None and logical(listed.name) == listed.name):
+                unnamed.append(Entry(path, listed.size, 0))
+        self.unnamed = unnamed

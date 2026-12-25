@@ -1,0 +1,11 @@
+{# This bridge as the mirror of a server: `link` is a Serving (admin/mirrors.py). #}
+{% from "_icons.html" import icon %}
+<div class="neighbour">
+  {% if link.state == "error" %}<p class="error">{{ reason(link.error) or link.error }}</p>
+  {% elif link.state == "on" %}<p class="reading ok">{{ icon("ok", 18) }}<span>{{ _("Serves its consoles as a mirror.") }}</span></p>
+  {% elif link.state == "paused" %}<p class="reading wait">{{ icon("wait", 18) }}<span>{{ _("Paused over there: no console is sent here. The copies stay up to date.") }}</span></p>
+  {% elif link.state == "refused" %}<p class="reading bad">{{ icon("bad", 18) }}<span>{{ _("Refused over there: nothing is copied.") }}</span></p>
+  {% else %}<p class="reading info" role="status"><span class="turn" aria-hidden="true"></span><span>{{ _("Asks to be a mirror: somebody accepts it over there, on the page of the mirrors.") }}</span></p>{% endif %}
+  <p class="dim small">{% if link.wanted %}{{ _("{count} of {total} copies are here", count=link.held | number, total=link.wanted | number) }} · {{ link.size | size }} · {% endif %}{{ _("The consoles reach this bridge at") }} <code>{{ link.url }}</code></p>
+  <form method="post" action="/admin/config/sources/{{ link.source }}/mirror"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="mirror" value=""><button class="ghost small" data-confirm="{{ _('Stop being a mirror of this server? The copies are erased.') }}">{{ _("Stop being a mirror") }}</button></form>
+</div>

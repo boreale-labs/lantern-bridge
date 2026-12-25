@@ -1,0 +1,15 @@
+{% extends "settings_base.html" %}
+{% import "_settings.html" as ui with context %}
+{% block pane %}
+{{ ui.open() }}
+  {{ ui.toggle("sites", file.shares_lists) }}
+  <div class="depends">
+    <div class="setting wide">
+      <label for="f-site_origins">{{ _(fields.site_origins.label) }}</label>
+      <textarea {{ ui.attrs("site_origins") }} rows="3" maxlength="4000" spellcheck="false" autocapitalize="none" placeholder="https://games.example.org">{{ ui.typing("site_origins", file.sites.origins | join("\n")) }}</textarea>
+      {{ ui.about("site_origins") }}
+    </div>
+  </div>
+  <p class="dim small now">{{ _("A site gets the numbers of the games and nothing else: no name of a person, a console or this server. A game that an age limit hides from someone is not in their list, and nothing says so. The list stays in the browser of the person who sent it.") }}</p>
+{{ ui.close() }}
+{% endblock %}

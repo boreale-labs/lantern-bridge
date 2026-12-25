@@ -1,0 +1,19 @@
+{# This bridge in the middle, and the first two it is linked with, one on each shore (`towers`, admin/bridges.py). The shapes are
+   those of _place.html, small, which the page includes once. The words under it say the same. #}
+{% macro tower(x, lit, big=false) %}<g transform="translate({{ x }} 0)"{% if not lit %} class="out"{% endif %}><use href="#narrow-library"{% if big %} transform="matrix(1.3 0 0 1.3 -139.8 -145.8)"{% endif %}/></g>{% endmacro %}
+{% macro shore() %}{% if towers[0] %}{{ tower(0, towers[0].lit) }}<use href="#narrow-arch"{% if not towers[0].lit %} class="out"{% endif %}/>{% endif %}{% if towers[1] %}{{ tower(864, towers[1].lit) }}<use href="#narrow-arch" transform="translate(432 0)"{% if not towers[1].lit %} class="out"{% endif %}/>{% endif %}{{ tower(432, true, true) }}{% endmacro %}
+{% macro said(one) %}{% set how = {"on": _("answers"), "down": _("does not answer"), "silent": _("not heard of for 30 days"), "off": _("not connected"), "reading": _("being read"), "waiting": _("waiting")} %}<p><strong>{{ one.name }}</strong><span class="{{ 'ok' if one.lit }}">{{ how[one.state] }}</span></p>{% endmacro %}
+<figure class="across linked">
+  <svg viewBox="400 330 996 212" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+    <path class="a-far" d="M-900 494V420L-760 392-620 428-480 398-330 436L-200 432L-60 410 60 436 170 398 290 430 380 404 470 432 560 396 650 426 760 388 880 430 960 402 1060 434 1180 396 1330 430 1500 404L1660 432 1800 398 1960 428 2100 404V400L2300 432 2500 398 2700 494z"/>
+    <path class="a-near" d="M-900 494V450L-700 468-520 440-360 466-200 462L-40 444 110 466 250 440 400 468 540 448 700 470 850 442 1000 466 1130 440 1290 464 1500 446L1700 468 1900 442 2100 462L2300 444 2700 466V494z"/>
+    <rect class="a-water" x="-900" y="494" width="3600" height="200"/>
+    <g mask="url(#b-water)" class="b-mirror"><g transform="matrix(1 0 0 -1 0 990)">{{ shore() }}</g></g>
+    {% if towers[0] %}<use href="#narrow-land"/>{% endif %}<use href="#narrow-land" transform="translate({{ 432 if towers[1] or not towers[0] else 0 }} 0)"/>{{ shore() }}
+  </svg>
+  <figcaption>
+    {% if towers[0] %}{{ said(towers[0]) }}{% else %}<p><strong>{{ _("Nobody yet") }}</strong><span>{{ _("no bridge is linked") }}</span></p>{% endif %}
+    <p><strong>{{ name }}</strong><span class="ok">{{ _("this bridge") }}</span></p>
+    {% if towers[1] %}{{ said(towers[1]) }}{% else %}<p><span></span></p>{% endif %}
+  </figcaption>
+</figure>

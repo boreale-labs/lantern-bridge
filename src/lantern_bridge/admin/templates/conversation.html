@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% import "_account_head.html" as person with context %}
+{% set parent = ("/admin/messages", _("Messages")) %}
+{% block title %}{{ account.name }}{% endblock %}
+{% block heading %}{{ account.name }}{% if waiting %} <span class="pill wait">{{ _("to answer") }}</span>{% endif %}{% endblock %}
+{% block tabs %}{{ person.strip() }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/admin/static/editor.css">{% endblock %}
+{% block scripts %}<script src="/admin/static/editor.js" defer></script>{% endblock %}
+{% block body %}
+{% import "_message.html" as show with context %}
+{% if account.state != "active" %}<p class="note" role="status">{{ _("This account is frozen: it reads your message once you thaw it.") }}</p>
+{% elif "messages" not in account.scopes %}<p class="note" role="status">{{ _("This account cannot read or write messages yet.") }} <a href="/admin/messages#rights">{{ _("Give the right") }}</a></p>{% endif %}
+{% if views and not shares %}<p class="dim small">{{ _("{name} does not share which messages they saw.", name=account.name) }}</p>{% endif %}
+{% if others %}<div class="card going-on"><p>{{ _("Your other drafts for {name}", name=account.name) }}</p><ul>{% for id, words, changed in others %}<li><a href="/admin/messages/new?draft={{ id }}" dir="auto">{{ words }}</a> <span class="dim small">{{ changed | when }}</span></li>{% endfor %}</ul></div>{% endif %}
+<form method="post" action="/admin/messages/with/{{ account.name }}" class="card reply" data-reply{% if given %} data-given{% endif %} data-kept="{{ _('Draft kept') }}" data-not-kept="{{ _('Not kept: the bridge does not answer. It tries again.') }}" data-signed-out="{{ _('Not kept: you are signed out. Copy your text, then sign in again.') }}">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <input type="hidden" name="client_id" value="{{ client_id }}">
+  <input type="hidden" name="revision" value="{{ form.revision or 0 }}">
+  {% if form.escaped %}<noscript><input type="hidden" name="escaped" value="1"></noscript>{% endif %}
+  <input type="hidden" name="to" value="one">
+  <input type="hidden" name="user" value="{{ account.name }}">
+  {% import "_editor.html" as edit with context %}
+  {{ edit.editor(blocks, false, 4) }}
+  <div class="ends">
+    <p class="kept" data-state role="status">{% if form.revision and form.revision != "0" and not given %}{{ _("Draft kept") }}{% endif %}</p>
+    <button class="ghost" name="open" value="1" formaction="/admin/messages/new" formnovalidate>{{ _("Add an image, buttons or an end") }}</button>
+    <button>{{ _("Send") }}</button>
+  </div>
+</form>
+{% if waiting and page["items"] %}<form method="post" action="/admin/messages/with/{{ account.name }}/settle">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <input type="hidden" name="last" value="{{ page["items"][0].id }}">
+  <button class="ghost">{{ _("Nothing to answer") }}</button>
+</form>{% endif %}
+<ol class="talk">{% for m in page["items"] %}
+  <li class="{{ 'mine' if m.from == 'server' else 'theirs' }}{% if m.level == 'important' %} important{% endif %}">
+    <p class="who">{% if m.from == "server" %}{% if m.author %}<bdi>{{ m.author }}</bdi>{% else %}{{ _("Administrators") }}{% endif %}{% else %}<strong>{{ account.name }}</strong>{% if m.device %} · <bdi>{{ m.device }}</bdi>{% endif %}{% endif %} · {{ m.created | stamp }}{% if m.level == "important" %} <span class="pill wait">{{ _("important") }}</span>{% elif m.level == "quiet" %} <span class="pill">{{ _("quiet") }}</span>{% endif %}{% if m.expires %} · {{ _("until") }} {{ m.expires | stamp }}{% endif %}{% set r = state(m) %}{% if r and r.state == "seen" %} · {{ _("Seen") }} {{ r.seen | stamp }}{% elif r and r.state == "not_yet" %} · {{ _("Not seen yet") }}{% endif %}</p>
+    {% if m.subject %}<p class="about small">{{ _("About") }} {% if m.subject.kind == "title" and m.subject.name %}<a href="/admin/library/{{ m.subject.title_id }}">{{ m.subject.name }}</a>{% else %}<bdi>{{ m.subject.name or m.subject.title_id or m.subject.homebrew }}</bdi>{% endif %}</p>{% endif %}
+    {% if m.targeted and m.id not in hidden %}<p class="about small">{{ _("Chosen by what it shares") }}{% if m.targets %}: <bdi>{{ m.targets | map(attribute="device") | join(", ") }}</bdi>{% endif %}</p>{% endif %}
+    {{ show.content(m, "/admin") }}{{ show.inert(buttons(m)) }}{{ show.answered(answers(m)) }}
+  </li>{% else %}<li class="none">{{ _("No message yet.") }}</li>{% endfor %}
+</ol>
+{% if page.next %}<p><a href="/admin/messages/with/{{ account.name }}?c={{ page.next | urlencode }}">{{ _("Older messages") }} →</a></p>{% endif %}
+{% endblock %}

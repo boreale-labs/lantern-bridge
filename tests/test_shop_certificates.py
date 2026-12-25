@@ -361,7 +361,7 @@ def test_a_blocked_shop_is_down_at_once_and_asks_for_a_decision(
         assert runtime.stats.sources["shop"].reachable is False  # no three tries: it is not a hiccup
         assert [e.kind for e in runtime.history.events()].count("source_down") == 1
         assert health.overall(health.run(runtime)) == health.FAIL
-        item = attention.collect(runtime, 0, False)[0]
+        item = attention.collect(runtime, [], False)[0]
         assert "not recognised" in item.text and item.href == "/admin/sources#certificates"
     finally:
         runtime.stop()

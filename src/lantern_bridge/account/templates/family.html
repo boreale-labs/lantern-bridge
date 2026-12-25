@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{# The accounts this one looks after (account/family_pages.py). #}
+{% block title %}{{ _("My family") }}{% endblock %}
+{% block body %}
+<p class="lede">{{ _("The accounts you look after: answer what they ask for, set their age limit, or pause them for a while.") }}</p>
+{% if rows %}<ul class="topics kin">
+  {% for r in rows %}<li><span class="avatar" aria-hidden="true">{{ r.user.name[:1] | upper }}</span><div class="said"><p class="name"><a href="/account/family/{{ r.user.name }}">{{ r.user.name }}</a><span class="what">{% if r.paused_child %}{{ _("Paused by {name}", name=r.paused_child) }}{% elif r.user.state != "active" %}{{ _("The person who runs the server froze this account: only they can thaw it.") }}{% elif r.online %}{{ _("Online now: {names}", names=r.online | join(", ")) }}{% elif r.last %}{{ _("Last seen") }} {{ r.last.timestamp() | when }}{% else %}{{ _("not seen yet") }}{% endif %} · {{ _("up to age {age}", age=r.age) if r.age is not none else _("no age limit") }}</span></p>{% if r.asked %}<span class="how"><span class="pill wait">{{ _n("{count} game asked for", "{count} games asked for", r.asked) }}</span></span>{% endif %}</div>{{ icon("next", 18) }}</li>
+  {% endfor %}
+</ul>
+{% else %}<p class="empty card">{{ _("You look after no account. The person who runs the server can name you on the account of a child.") }}</p>{% endif %}
+{% endblock %}

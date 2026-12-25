@@ -1,11 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Logs") }}{% endblock %}
 {% block body %}
-<h1>{{ _("Logs") }}</h1>
-<form method="get" class="row">
+<form method="get" class="toolbar logbar">
   <label>{{ _("Level") }} <select name="level" id="level">{% for l in levels %}<option{% if l == level %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
-  <button class="ghost">{{ _("Filter") }}</button>
-  <label>{{ _("Search") }} <input id="grep" type="search" placeholder="{{ _('Search the logs') }}" autocomplete="off"></label>
+  <label class="grow">{{ _("Search") }} <input id="grep" name="q" value="{{ sought }}" type="search" placeholder="{{ _('Search the logs') }}" autocomplete="off"></label>
+  <button class="ghost" data-apply>{{ _("Filter") }}</button>
   <button type="button" class="ghost" id="pause" data-pause="{{ _('Pause') }}" data-resume="{{ _('Resume') }}">{{ _("Pause") }}</button>
   <span id="live" class="pill ok" data-offline="{{ _('reconnecting…') }}" data-live="{{ _('live') }}">{{ _("live") }}</span>
 </form>

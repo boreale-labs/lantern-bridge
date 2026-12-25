@@ -1,0 +1,15 @@
+{# The period of a page of statistics, in a panel under one button: `view`, `where` (its path) and `all`, which says what was counted since when. With a filter there is none to choose, unless something is counted over it (`spans`). #}
+{% if not view.rule or spans %}<details class="drop"><summary>{% if view.since %}{{ _("Since a version") }}: {{ view.since.name }} {{ view.since.version }}{% elif view.days %}{{ _n("{count} day", "{count} days", view.days) }}{% else %}{{ view.first | string | date }} – {{ view.last | string | date }}{% endif %}</summary>
+  <div class="panel">
+    <div class="chips">{% for n in periods %}<a href="{{ where }}{{ view.query(days=n) }}"{% if view.days == n %} aria-current="true"{% endif %}>{{ _n("{count} day", "{count} days", n) }}</a>{% endfor %}</div>
+    {% if all.comparable %}<p><a href="{{ where }}{{ view.query(compare=not view.compare) }}"{% if view.compare %} aria-current="true"{% endif %}>{{ _("Compare with the period before") if not view.compare else _("Stop comparing") }}</a></p>{% endif %}
+    <h3>{{ _("Between two dates") }}</h3>
+    <form method="get" action="{{ where }}" class="row">
+      <label>{{ _("First day") }} <input type="date" name="from" min="{{ oldest }}" max="{{ today }}" value="{{ view.first }}" required></label>
+      <label>{{ _("Last day") }} <input type="date" name="to" min="{{ oldest }}" max="{{ today }}" value="{{ view.last }}" required></label>
+      {% for name, value in view.asked(page=1).items() if name not in ("days", "from", "to", "since") %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+      <button class="small">{{ _("Show") }}</button>
+    </form>
+    {% include "_statistics_since.html" %}
+  </div>
+</details>{% endif %}

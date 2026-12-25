@@ -1,0 +1,3 @@
+{# What a console does not say, by choice or because no app of it does: `sheet` and `words`. #}
+{% if sheet.refused %}<p class="muted">{{ _("Not shared, by choice:") }} {% for s in sheet.refused %}{{ _(words[s]) }}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+{% if sheet.unknown %}<p class="muted">{{ _("Not known, no app says it:") }} {% for s in sheet.unknown %}{{ _(words[s]) }}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}

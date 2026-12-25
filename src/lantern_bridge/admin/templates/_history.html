@@ -1,0 +1,31 @@
+{# What changed on a console: `history` (console_history.History), `whole` when every line is asked for, and `words`, the names of the sections. The accounts' own pages show it too. #}
+{% macro held(thing) %}{{ thing.text | version or "–" }}{% if thing.addons %} <span class="dim small">+ {{ thing.addons | number }} {{ _("DLC") }}</span>{% endif %}{% endmacro %}
+<p class="muted">{% if history.days is none %}{{ _("Kept without an end.") }}{% elif history.months %}{{ _n("Kept for {count} month.", "Kept for {count} months.", history.months) }}{% else %}{{ _n("Kept for {count} day.", "Kept for {count} days.", history.days) }}{% endif %} {{ _("Each day is the one this server learned of a change, not the one it was made.") }}</p>
+{% if history.silent %}<p class="note" role="status">{{ _h("No news since {day}: what changed since then is not known.", day=history.silent | string | date) }}</p>{% endif %}
+{% if history.rows %}
+<div class="scroll"><table class="list">
+  <thead><tr><th scope="col">{{ _("Received on") }}</th><th scope="col">{{ _("Change") }}</th><th scope="col">{{ _("Before") }}</th><th scope="col">{{ _("After") }}</th></tr></thead>
+  <tbody>
+  {% for r in (history.rows if whole else history.rows[:50]) %}<tr><td class="day">{{ r.day | string | date }}</td>
+    {%- if r.kind in ("first", "known") %}<td><strong>{{ _("First state") if r.kind == "first" else _("Shared from this day") }}</strong> <span class="dim small">{{ r.name }}</span></td><td class="none">–</td><td>
+      {%- set said = [] %}{% if r.system %}{% set _x = said.append(_("Firmware") ~ " " ~ r.system) %}{% endif %}{% if r.games is not none %}{% set _x = said.append(_("Games") ~ " " ~ r.games) %}{% endif %}{% if r.homebrew is not none %}{% set _x = said.append(_("Homebrew") ~ " " ~ r.homebrew) %}{% endif %}{{ said | join(" · ") or "–" }}</td>
+    {%- elif r.kind == "unknown" %}<td><strong>{{ _(words.get(r.name, r.name)) }}</strong></td><td class="none">–</td><td class="dim">{{ _("not known any more") }}</td>
+    {%- elif r.kind == "silent" %}<td><strong>{{ r.name }}</strong></td><td class="none">–</td><td class="dim">{{ _h("no news since {day}", day=r.since | string | date) }}</td>
+    {%- else %}<td><strong>{{ _(r.name) if r.term else r.name }}</strong></td><td class="dim{{ '' if r.before else ' none' }}" data-label="{{ _('Before') }}">{% if r.before %}{{ held(r.before) }}{% else %}–{% endif %}</td><td data-label="{{ _('After') }}">{% if r.kind == "removed" %}{{ _("removed") }}{% elif r.after %}{% if r.kind == "added" %}{{ _("installed") }}, {% endif %}{{ held(r.after) }}{% else %}–{% endif %}</td>
+    {%- endif %}</tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p class="dim">{{ _("None.") }}</p>{% endif %}
+{% if history.weeks %}
+<details class="fold"><summary>{{ _("Play time by week") }}</summary>
+<div class="scroll"><table class="list">
+  <thead><tr><th scope="col">{{ _("Week of") }}</th><th scope="col">{{ _("Played") }}</th><th scope="col">{{ _("Most played") }}</th></tr></thead>
+  <tbody>
+  {% for w in (history.weeks if whole else history.weeks[:26]) %}<tr><td class="lead">{{ w.monday | string | date }}</td><td>{% if w.minutes is none %}<span class="dim">{{ _("not known") }}</span>{% else %}{{ (w.minutes * 60) | playtime }}{% endif %}</td><td>{% for name, minutes in w.games %}{{ name }} <span class="dim small">{{ (minutes * 60) | playtime }}</span>{% if not loop.last %}, {% endif %}{% else %}–{% endfor %}{% if w.more %} <span class="dim small">+ {{ w.more }}</span>{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+</details>
+{% endif %}
+{% if not whole and (history.rows | length > 50 or history.weeks | length > 26) %}<p><a href="?history=all">{{ _("See the whole history") }}</a></p>{% endif %}

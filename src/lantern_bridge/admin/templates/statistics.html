@@ -1,0 +1,95 @@
+{% extends "statistics_base.html" %}
+{# Who downloads what, when, from where, and what is missing: `all` is an answers.Answers. A question has a sentence, then its list or its drawing. #}
+{% import "_statistics_draw.html" as show with context %}
+{% macro line(name, value, most, href="", note="") %}<li><span class="name">{% if href %}<a href="{{ href }}" dir="auto">{{ name }}</a>{% else %}<span dir="auto">{{ name }}</span>{% endif %}{% if note %} <span class="dim small" dir="auto">{{ note }}</span>{% endif %}</span><progress max="{{ most or 1 }}" value="{{ value }}" aria-hidden="true"></progress><span class="figure">{{ value | size }}</span></li>{% endmacro %}
+{% macro kept(days, first) %}{% if first > view.first %}<p class="dim small">{{ _h("Kept for {count} days: here from {day}.", count=days, day=first | string | date) }}</p>{% endif %}{% endmacro %}
+{% macro game(id, name) %}{% if id in titles %}<a href="/admin/library/{{ id }}" dir="auto">{{ name }}</a>{% else %}<span dir="auto">{{ name }}</span>{% endif %}{% endmacro %}
+{% block body %}
+{% include "_statistics.html" %}
+{% if not bare %}<section class="card viewbar oneline" aria-label="{{ _('Period') }}">
+  {% set spans = true %}{% include "_statistics_period.html" %}
+</section>{% endif %}
+{% if view.rule %}<p class="muted small">{{ _("The filters are for the other tabs: this page is about every console.") }}</p>{% endif %}
+{% if not all.sent %}<p class="empty card">{{ _("Nothing was downloaded yet: the first download will show here.") if bare else _("Nothing was sent over this period.") }}</p>
+{% else %}
+{{ show.answer(all.sent | size, _n("downloaded by {count} console", "downloaded by {count} consoles", all.who.count) if all.who and all.who.count and all.who.first == view.first else _("downloaded")) }}
+<p class="muted small">{% if all.change is not none %}{% set size = (all.change * 100) | round | int | abs %}<strong>{{ "+" if all.change > 0 and size else "−" if size else "" }}{{ _("{count}%", count=size) }}</strong> {{ _("against the period before ({time})", time=all.before | size) }}. {% endif %}{% include "_statistics_came.html" %} {{ _h("From {first} to {last}, both included, by UTC day.", first=view.first | string | date, last=view.last | string | date) }}{% if all.since > view.first %} {{ _h("The counts begin on {day}.", day=all.since | string | date) }}{% endif %}</p>
+<section class="card overtime">
+  <h2>{{ _("Downloaded, week by week") if all.weekly else _("Downloaded, day by day") }}</h2>
+  {% if all.gaps %}<ul class="legend"><li><span class="swatch gap" aria-hidden="true"></span>{{ _("not known") }}</li></ul>{% endif %}
+  <div class="plot" aria-hidden="true">
+    <div class="scale"><span>{{ all.top | size }}</span><span>{{ (all.top // 2) | size }}</span><span>0</span></div>
+    <div class="days">
+      {% for bar in all.bars %}<div class="day">{% if bar.sent is none %}<div class="gap" title="{{ bar.last }} · {{ _('not known') }}"></div>{% else %}{% set high = (100 * bar.sent / all.top) | round(2) %}<svg viewBox="0 0 10 100" preserveAspectRatio="none"><title>{{ bar.first }}{% if bar.first != bar.last %} – {{ bar.last }}{% endif %}: {{ bar.sent | size }}</title><rect class="hit" width="10" height="100"/>{% if bar.sent %}<rect class="same" width="10" y="{{ 100 - high }}" height="{{ high }}"/>{% endif %}</svg>{% endif %}{{ show.tick(loop, bar.last) }}</div>
+      {% endfor %}
+    </div>
+  </div>
+  <details><summary>{{ _("The figures") }}</summary>
+    <div class="scroll"><table>
+      <thead><tr><th scope="col">{{ _("Day") }}</th><th scope="col">{{ _("Downloaded") }}</th></tr></thead>
+      <tbody>{% for bar in all.bars | reverse %}<tr><td>{% if bar.first != bar.last %}{{ bar.first | string | date }} – {% endif %}{{ bar.last | string | date }}</td><td>{{ bar.sent | size if bar.sent is not none else _("not known") }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+  </details>
+</section>
+{% endif %}
+<div class="questions">
+{% if all.sent and all.who and (all.who.count or all.who.bridges) %}{% set who = all.who %}<section class="card share" aria-labelledby="who">
+  <div class="heading"><h2 id="who">{{ _("Who downloads") }}</h2>{% if can("/admin/devices") %}<a href="/admin/devices">{{ _("Consoles") }}</a>{% endif %}</div>
+  {% if who.count > 1 %}<p>{% if who.count >= 8 and who.half * 4 <= who.count %}{{ _n("{count} console out of {total} took half of it.", "{count} consoles out of {total} took half of it.", who.half, total=who.count) }}{% else %}{{ _("The first one took {part} of it.", part=(who.most / who.total) | part) }}{% endif %}</p>{% endif %}
+  <ul>
+    {% for c in who.takers %}{{ line(c.name or _("no longer paired"), c.sent, who.most, "/admin/devices/" ~ c.id if c.id else "", c.account) }}
+    {% endfor %}
+  </ul>
+  {% if who.count > who.takers | length %}<p class="dim small">{{ _("The first {count} of {total}.", count=who.takers | length, total=who.count) }}</p>{% endif %}
+  {% if who.bridges %}<p class="dim small">{{ _("Sent to linked bridges: {size}.", size=who.bridges | size) }}{% if can("/admin/bridges") %} <a href="/admin/bridges">{{ _("Linked bridges") }}</a>{% endif %}</p>{% endif %}
+  {% if who.unpaired %}<p class="dim small">{{ _("Sent to machines without a pairing: {size}.", size=who.unpaired | size) }}</p>{% endif %}
+  {{ kept(90, who.first) }}
+</section>{% endif %}
+{% if all.sent or all.sharing %}<section class="card" aria-labelledby="what">
+  <div class="heading"><h2 id="what">{{ _("What they take") }}</h2><a href="/admin/statistics/games{{ view.query(sort='taken', down=true) }}">{{ _("Games and homebrew") }}</a></div>
+  {% if all.what %}<p>{{ _("Counted on the consoles that share their downloads: {count}", count=all.sharing) }}</p>
+  <div class="picks bare"><ol>
+    {% for pick in all.what %}{% set t = titles.get(pick.id) %}<li><span class="cover tone-{{ t.tone if t else 4 }}" aria-hidden="true"><span>{{ t.initials if t else pick.name[:1] | upper }}</span>{% if pick.id in icons %}<img src="/admin/library/{{ pick.id }}/image/icon" alt="" loading="lazy">{% endif %}</span><span class="what">{{ game(pick.id, pick.name) }}<span class="more">{{ _("Consoles: {count}", count=pick.count) }}</span></span><progress max="{{ all.sharing }}" value="{{ pick.count }}" aria-hidden="true"></progress></li>
+    {% endfor %}
+  </ol></div>
+  {% elif all.sharing %}<p>{{ _("Nothing that has a name here was downloaded over this period, by the consoles that share it: {count}.", count=all.sharing) }}</p>
+  {% elif asks %}<p>{{ _("Nobody shares it yet: an app asks its user once, on the console.") }}</p>
+  {% else %}<p>{{ _("The consoles are not asked for it: only how much they take is known.") }}{% if can("/admin/config") %} <a href="/admin/config/telemetry">{{ _("Settings") }}</a>{% endif %}</p>{% endif %}
+</section>{% endif %}
+{% if all.when %}{% set when = all.when %}{% set names = [_("Monday"), _("Tuesday"), _("Wednesday"), _("Thursday"), _("Friday"), _("Saturday"), _("Sunday")] %}<section class="card" aria-labelledby="when">
+  <h2 id="when">{{ _("When") }}</h2>
+  <p>{% if when.hours %}{{ _("Mostly between {start} and {end}: {part} of it.", start="%02d:00" | format(when.hours[0]), end="%02d:00" | format(when.hours[1]), part=when.share | part) }}{% else %}{{ _("At every hour of the day.") }}{% endif %}{% if when.weekday is not none %} {{ _("The busiest day: {day}.", day=names[when.weekday]) }}{% endif %}</p>
+  <table class="heat">
+    <thead><tr><td></td>{% for h in range(0, 24, 2) %}<th scope="col"><span{% if h % 6 %} class="sr"{% endif %}>{{ "%02d" | format(h) }}</span></th>{% endfor %}</tr></thead>
+    <tbody>{% for row in when.cells %}{% set day = loop.index0 %}<tr><th scope="row">{{ names[day] }}</th>{% for cell in row %}<td class="s{{ when.shades[day][loop.index0] }}" title="{{ names[day] }}, {{ '%02d:00' | format(loop.index0 * 2) }} – {{ '%02d:00' | format((loop.index0 * 2 + 2) % 24) }}: {{ cell | size }}"><span class="sr">{{ cell | size }}</span></td>{% endfor %}</tr>
+    {% endfor %}</tbody>
+  </table>
+  <p class="dim small">{{ _("By this server's clock: {zone}. The stronger the colour, the more was downloaded.", zone=zone) }}</p>
+  {{ kept(90, when.first) }}
+</section>{% endif %}
+{% if all.where %}{% set at = all.where %}<section class="card share" aria-labelledby="where">
+  <div class="heading"><h2 id="where">{{ _("From where") }}</h2><a href="/admin/activity/network">{{ _("Network") }}</a></div>
+  <p>{{ _("{part} of it went to {name}.", part=(at.places[0][1] / at.total) | part, name=(at.places[0][0] or _("not known"))) }}</p>
+  <ul>
+    {% for name, sent in at.places %}{{ line((name or _("not known")), sent, at.places[0][1]) }}
+    {% endfor %}
+  </ul>
+  {% if at.others %}<p class="dim small">{{ _n("{count} other", "{count} others", at.others) }}</p>{% endif %}
+  {% if at.unnamed and can("/admin/config/networks") %}<p class="small"><a href="/admin/config/networks">{{ _("Name these networks") }}</a></p>{% endif %}
+  {% if at.sources | length > 1 %}<h3>{{ _("By source") }}</h3>
+  <ul>
+    {% for name, sent in at.sources %}{{ line(name, sent, at.sources[0][1], "/admin/sources" if can("/admin/sources") else "") }}
+    {% endfor %}
+  </ul>{% endif %}
+</section>{% endif %}
+<section class="card lacks" aria-labelledby="missing">
+  <h2 id="missing">{{ _("What is missing") }}</h2>
+  {% if all.missing %}<ul>
+    {% for one in all.missing %}<li><p>{% set to = {"asked": "/admin/requests", "newer": "/admin/library", "absent": "/admin/statistics/games", "late": "/admin/statistics/games"}[one.kind] %}<a href="{{ to }}">{% if one.kind == "asked" %}{{ _n("{count} game is asked for", "{count} games are asked for", one.count) }}{% elif one.kind == "newer" %}{{ _n("{count} game has a newer version than the one here", "{count} games have a newer version than the one here", one.count) }}{% elif one.kind == "absent" %}{{ _n("{count} game is on the consoles and not here", "{count} games are on the consoles and not here", one.count) }}{% else %}{{ _n("{count} console has an outdated game", "{count} consoles have an outdated game", one.count) }}{% endif %}</a></p>
+      {% if one.games %}<p class="muted small">{% for id, name in one.games %}{{ game(id, name) }}{% if not loop.last %}, {% endif %}{% endfor %}{% if one.count > one.games | length %}…{% endif %}</p>{% elif one.of %}<p class="muted small">{{ _("Consoles that say which games they have: {count}", count=one.of) }}</p>{% endif %}</li>
+    {% endfor %}
+  </ul>{% else %}<p>{{ _("Nothing that this server knows of: no request waits, and no newer version is known.") }}</p>{% endif %}
+</section>
+</div>
+{% endblock %}

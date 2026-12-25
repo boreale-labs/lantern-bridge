@@ -32,14 +32,20 @@ def _settings(tmp_path: Path, **kw: object) -> tuple[TestClient, Path]:
 # -- the look and the languages -----------------------------------------------------------------------
 
 
-def test_the_pages_wear_boreales_night_and_serve_their_own_fonts(tmp_path: Path) -> None:
+def test_the_pages_stand_in_the_landscape_and_serve_their_own_fonts_and_pictures(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path))
     page = client.get("/admin/")
     assert page.status_code == 200 and 'href="/admin/static/app.css"' in page.text
-    assert "bridge.svg" in page.text and 'content="dark"' in page.text
+    assert "bridge.svg" in page.text and '<meta name="color-scheme" content="dark light">' in page.text
     assert "font-src 'self'" in page.headers["content-security-policy"]
     css = client.get("/admin/static/app.css")
-    assert css.status_code == 200 and "--aurora:#00ffcc" in css.text
+    assert css.status_code == 200 and '<div class="sky" aria-hidden="true"></div>' in page.text
+    pictures = set(re.findall(r'url\("([^"]+\.webp)"\)', css.text))
+    assert pictures == {"night.webp", "night-phone.webp", "dawn.webp", "dawn-phone.webp"}
+    for picture in pictures:
+        for pages in ("admin", "account"):  # the people's own pages wear the same sheet
+            reply = client.get(f"/{pages}/static/{picture}")
+            assert reply.status_code == 200 and reply.headers["content-type"] == "image/webp", (pages, picture)
     for font in ("sora", "figtree", "jetbrains-mono"):
         reply = client.get(f"/admin/static/{font}.woff2")
         assert (
@@ -56,10 +62,10 @@ def test_a_page_is_english_then_french_when_asked(tmp_path: Path) -> None:
     assert switched.status_code == 303 and switched.headers["location"] == "/admin/devices"
     page = client.get("/admin/devices")
     assert 'lang="fr"' in page.text and "Appairés" not in page.text and "Aucun appareil" in page.text
-    assert "Vue d&#39;ensemble" in client.get("/admin/").text
+    assert "Santé et journaux" in client.get("/admin/").text
     # The browser's wish counts when there is no choice yet.
     fresh = _admin(_client(tmp_path / "other"))
-    assert "Vue d&#39;ensemble" in fresh.get("/admin/", headers={"accept-language": "fr-FR,fr;q=0.9"}).text
+    assert "Santé et journaux" in fresh.get("/admin/", headers={"accept-language": "fr-FR,fr;q=0.9"}).text
 
 
 def test_the_language_switch_goes_nowhere_else(tmp_path: Path) -> None:
@@ -101,7 +107,7 @@ def test_the_settings_page_lists_the_sources_and_adds_and_removes_one(tmp_path: 
             "password_env": "SHOP_PW",
         },
     )
-    assert added.status_code == 303 and added.headers["location"] == "/admin/config?m=added"
+    assert added.status_code == 303 and added.headers["location"] == "/admin/sources?m=added"
     saved = load(path)
     assert [s.id for s in saved.sources] == ["games", "shop"] and saved.uid == client.app.state.runtime.config.uid  # type: ignore[attr-defined]
     onpage = client.post("/admin/config/sources/shop/up", data={"csrf": csrf, "back": "sources"})
@@ -137,15 +143,10 @@ def test_a_setting_the_reader_would_refuse_is_refused_and_nothing_is_written(tmp
         assert reply.status_code == 400 and 'role="alert"' in reply.text, form
     assert not path.exists()
     assert client.post("/admin/config/sources/none/remove", data={"csrf": csrf}).status_code == 400
-    assert client.post("/admin/config/settings", data={"csrf": csrf, "name": "", "remote_rate": "5"}).status_code == 400
-    assert (
-        client.post("/admin/config/settings", data={"csrf": csrf, "name": "x", "remote_rate": "-1"}).status_code == 400
-    )
-    assert (
-        client.post("/admin/config/settings", data={"csrf": csrf, "name": "x", "remote_rate": "many"}).status_code
-        == 400
-    )
-    assert client.post("/admin/config/settings", data={"name": "x"}).status_code == 403  # no csrf
+    assert client.post("/admin/config/general", data={"csrf": csrf, "name": ""}).status_code == 400
+    for rate in ("-1", "many", "1001"):
+        assert client.post("/admin/config/speed", data={"csrf": csrf, "remote_rate": rate}).status_code == 400
+    assert client.post("/admin/config/general", data={"name": "x"}).status_code == 403  # no csrf
 
 
 def test_the_server_settings_are_saved_and_unknown_keys_survive(tmp_path: Path) -> None:
@@ -153,10 +154,13 @@ def test_the_server_settings_are_saved_and_unknown_keys_survive(tmp_path: Path) 
     live = client.app.state.runtime.config  # type: ignore[attr-defined]
     path.write_text(live.to_toml() + '\nfuture_key = "kept"\n')
     csrf = _token(client)
-    done = client.post(
-        "/admin/config/settings", data={"csrf": csrf, "name": "My shelf", "remote_rate": "2.5", "public": "on"}
-    )
-    assert done.status_code == 303
+    for page, form in (
+        ("general", {"name": "My shelf"}),
+        ("speed", {"remote_rate": "2,5"}),
+        ("access", {"public": "on"}),
+    ):
+        done = client.post(f"/admin/config/{page}", data={"csrf": csrf, **form})
+        assert done.status_code == 303 and done.headers["location"] == f"/admin/config/{page}?m=saved"
     saved = load(path)
     assert (saved.name, saved.remote_rate, saved.public, saved.admin_lan_only) == ("My shelf", 2.5, True, False)
     assert 'future_key = "kept"' in path.read_text()
@@ -169,9 +173,13 @@ def test_a_folder_and_a_missing_one_are_tested(tmp_path: Path) -> None:
     csrf = _token(client)
     ok = client.post("/admin/config/sources/games/test", data={"csrf": csrf})
     assert "The folder is there and can be read." in ok.text and 'class="good"' in ok.text
-    client.post(
-        "/admin/config/sources", data={"csrf": csrf, "kind": "folder", "id": "gone", "where": str(tmp_path / "nope")}
-    )
+    gone = tmp_path / "gone"
+    fields = {"csrf": csrf, "kind": "folder", "id": "gone", "where": str(gone)}
+    refused = client.post("/admin/config/sources", data=fields)  # never there: a slip of the keyboard
+    assert refused.status_code == 400 and "The bridge cannot find" in refused.text
+    gone.mkdir()
+    assert client.post("/admin/config/sources", data=fields).status_code == 303
+    gone.rmdir()
     bad = client.post("/admin/config/sources/gone/test", data={"csrf": csrf})
     assert "The folder cannot be read." in bad.text
     assert client.post("/admin/config/sources/none/test", data={"csrf": csrf}).status_code == 404
@@ -203,18 +211,20 @@ def test_an_account_is_tied_to_an_aerofoil_user_and_freed(tmp_path: Path, monkey
     client = _with_aerofoil(tmp_path)
     csrf = _token(client, "/admin/accounts")
     # An invitation makes the account.
-    client.post("/admin/invitations", data={"csrf": csrf, "user": "alice", "days": "7", "devices": "1"})
+    client.post(
+        "/admin/invitations", data={"csrf": csrf, "name": "alice", "preset": "full", "days": "7", "devices": "1"}
+    )
     page = client.get("/admin/accounts")
     assert "alice" in page.text and "the service account" in page.text and "<code>svc</code>" in page.text
     tied = client.post(
         "/admin/accounts/alice/login", data={"csrf": csrf, "user": "alice-af", "password_env": "AF_ALICE"}
     )
-    assert tied.status_code == 303 and tied.headers["location"] == "/admin/accounts?m=tied"
+    assert tied.status_code == 303 and tied.headers["location"] == "/admin/accounts/alice/access?m=tied"
     (source,) = load(tmp_path / "state" / "config.toml").sources
     assert isinstance(source, AerofoilSource) and [(x.account, x.user, x.password_env) for x in source.logins] == [
         ("alice", "alice-af", "AF_ALICE")
     ]
-    shown = client.get("/admin/accounts?m=tied")
+    shown = client.get("/admin/accounts/alice/access?m=tied")
     assert (
         "alice-af" in shown.text
         and "Login tied." in shown.text
@@ -246,17 +256,19 @@ def test_an_invitation_is_created_listed_and_revoked(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path))
     csrf = _token(client, "/admin/invitations")
     made = client.post(
-        "/admin/invitations", data={"csrf": csrf, "user": "kid", "days": "1", "devices": "2", "note": "tablet"}
+        "/admin/invitations",
+        data={"csrf": csrf, "name": "kid", "preset": "full", "days": "1", "devices": "2", "note": "tablet"},
     )
-    assert made.status_code == 200 and "Invitation created for" in made.text
+    assert made.status_code == 303 and "Invitation for kid" in client.get(made.headers["location"]).text
     listed = client.get("/admin/invitations")
-    assert "tablet" in listed.text and "0 / 2" in listed.text
+    assert "tablet" in listed.text and "0 of 2" in listed.text
     invitation_id = re.search(r"/admin/invitations/([^/]+)/revoke", listed.text)
     assert invitation_id
-    client.post(f"/admin/invitations/{invitation_id.group(1)}/revoke", data={"csrf": csrf})
+    gone = client.post(f"/admin/invitations/{invitation_id.group(1)}/revoke", data={"csrf": csrf})
+    assert "Invitation revoked: its code no longer works." in client.get(gone.headers["location"]).text
     assert "No open invitation." in client.get("/admin/invitations").text
     for form in (
-        {"user": "bad name!"},
+        {"name": "bad name!", "preset": "full"},
         {"user": "kid", "devices": "0"},
         {"user": "kid", "devices": "99"},
         {"user": "kid", "days": "3"},
@@ -307,7 +319,7 @@ def test_the_new_pages_need_a_session(tmp_path: Path) -> None:
     client.cookies.clear()
     for path in ("/admin/config", "/admin/accounts", "/admin/invitations", "/admin/diagnostic.json"):
         assert client.get(path).headers["location"] == "/admin/login"
-    for path in ("/admin/config/settings", "/admin/config/sources", "/admin/invitations", "/admin/accounts/a/login"):
+    for path in ("/admin/config/general", "/admin/config/sources", "/admin/invitations", "/admin/accounts/a/login"):
         assert client.post(path, data={}).headers["location"] == "/admin/login"
 
 
@@ -327,10 +339,11 @@ def test_every_page_has_the_script_a_skip_link_and_no_inline_script(tmp_path: Pa
 def test_codes_can_be_copied_and_the_logs_can_be_searched(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path))
     csrf = _token(client, "/admin/invitations")
-    made = client.post("/admin/invitations", data={"csrf": csrf, "user": "kid", "days": "1", "devices": "1"})
-    assert made.text.count("data-copy-text=") == 2 and "data-toast" not in made.text
+    made = client.post("/admin/invitations", data={"csrf": csrf, "name": "kid", "preset": "full"})
+    page = client.get(made.headers["location"]).text
+    assert page.count("data-copy-text=") == 3 and "data-toast" not in page  # the address, the code and the link
     assert 'id="grep"' in client.get("/admin/logs").text and 'id="pause"' in client.get("/admin/logs").text
-    config = client.post("/admin/config/settings", data={"csrf": csrf, "name": "x", "remote_rate": "1"})
+    config = client.post("/admin/config/general", data={"csrf": csrf, "name": "x", "remote_rate": "1"})
     assert "data-toast" in client.get(config.headers["location"]).text
     client.post("/admin/lang", data={"lang": "fr"})
-    assert "Copier" in client.get("/admin/invitations").text
+    assert "Copier" in client.get(made.headers["location"]).text

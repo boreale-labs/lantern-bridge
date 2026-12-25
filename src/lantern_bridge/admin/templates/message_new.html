@@ -1,0 +1,242 @@
+{# The editor of messages: to everyone, to one person, or to the consoles chosen the step before (`to` is "consoles").
+   Without the script everything is still sent, but an image. What is typed is a draft the bridge keeps (outbox.py): the
+   script saves it as one types, else a button does. The preview is _preview.html, drawn by static/console.css. #}
+{% extends "base.html" %}
+{% set chosen = to == "consoles" %}
+{% set parent = (where ~ view.query(), _("Write to consoles you choose")) if chosen else ("/admin/messages", _("Messages")) %}
+{% block title %}{{ _("New message") }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/admin/static/editor.css">
+<link rel="stylesheet" href="/admin/static/console.css">{% endblock %}
+{% block scripts %}<script src="/admin/static/when.js" defer></script><script src="/admin/static/editor.js" defer></script>{% endblock %}
+{% block body %}
+{% import "_editor.html" as edit with context %}
+{% if not on %}<p class="empty card">{{ _("Messages are off.") }} <a href="/admin/config/messages">{{ _("Settings") }}</a></p>
+{% else %}
+{% set one = form.to == "one" %}
+{% set display = form.display or ("brief" if "brief" in offered.displays else "list") %}
+{% macro bad(field) %}{% if faults[field] %} aria-invalid="true" aria-describedby="fault-{{ field }}"{% endif %}{% endmacro %}
+<form method="post" action="{{ where if chosen else '/admin/messages/new' }}" class="compose" id="write" data-compose{% if given %} data-given{% endif %}{% if keeps %} data-keeps{% endif %}
+  data-kept="{{ _('Draft kept') }}" data-not-kept="{{ _('Not kept: the bridge does not answer. It tries again.') }}" data-signed-out="{{ _('Not kept: you are signed out. Copy your text, then sign in again.') }}" data-of="{{ _('{count} of {most}') }}" data-fix="{{ _('To put right first: {count}') }}" data-offline="{{ _('The bridge does not answer. Your message stays here.') }}">
+  <button disabled hidden></button>{# the first button is the one Enter presses in a field: nothing is sent by mistake #}
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <input type="hidden" name="client_id" value="{{ client_id }}">
+  <input type="hidden" name="revision" value="{{ form.revision or 0 }}">
+  {% if form.escaped %}<noscript><input type="hidden" name="escaped" value="1"></noscript>{% endif %}
+  {% if chosen %}
+  <input type="hidden" name="to" value="consoles">
+  <input type="hidden" name="filter" value="{{ rule }}">
+  <input type="hidden" name="age" value="{{ view.age }}">
+  <input type="hidden" name="mark" value="{{ found.mark }}">
+  {% endif %}
+  {% if blank and (templates or drafts) %}{% set here = where ~ view.query() ~ ("&" if view.query() else "?") ~ "step=write&" if chosen else "/admin/messages/new?" ~ ("to=" ~ (form.user | urlencode) ~ "&" if one and form.user else "") %}
+  <nav class="starts chips" aria-labelledby="starts-title" data-starts><span class="dim small" id="starts-title">{{ _("Start from") }}</span>
+    {% for one_of in templates %}<a href="{{ here }}template={{ one_of.key | urlencode }}">{{ one_of.name }}</a>{% endfor %}
+    {% if drafts %}<a class="onward" href="/admin/messages/outbox?kind=draft">{{ _n("{count} draft", "{count} drafts", drafts) }} <span aria-hidden="true">→</span></a>{% endif %}
+  </nav>
+  {% endif %}
+
+  <div class="writing">
+    <section class="card" aria-labelledby="who">
+      <h2 id="who">{{ _("Who receives it") }}</h2>
+      {% if chosen %}
+      <p><strong>{{ _("Consoles chosen: {consoles} · accounts: {accounts}", consoles=found.chosen | length, accounts=found.users | length) }}</strong> <a href="{{ where }}{{ view.query() }}" data-carry>{{ _("Change") }}</a></p>
+      {% if found.named %}{% set page = 1 %}<details class="more"><summary>{{ _("See the list") }}</summary>{% include "_chosen.html" %}</details>{% endif %}
+      {% if found.chosen | length > found.named | length %}<p class="under">{{ _("Chosen but not named: {count}. Their user did not agree to be seen one by one.", count=found.chosen | length - found.named | length) }}</p>{% endif %}
+      <p class="under">{{ _("Each account receives it once. It says that it was chosen by what a console shares, and leads to where that is stopped.") }} {{ _("These filters are kept with it, without a name, until it is erased: they say later how many consoles no longer match.") }}</p>
+      {% else %}
+      <div class="aim">
+        <div class="seg" role="radiogroup" aria-labelledby="who">
+          <label><input type="radio" name="to" value="everyone"{% if not one %} checked{% endif %}><span>{{ _("Everyone") }}</span></label>
+          <label><input type="radio" name="to" value="one"{% if one %} checked{% endif %}><span>{{ _("One person") }}</span></label>
+        </div>
+        {% if chooses %}<a href="/admin/messages/consoles{% if form.revision and form.revision != "0" %}?draft={{ client_id }}{% endif %}" data-carry>{{ _("Consoles you choose") }}</a>{% endif %}
+      </div>
+      <p class="under for-everyone">{% if count == 1 %}{{ _("1 person will receive it.") }}{% else %}{{ _("{count} people will receive it.", count=count) }}{% endif %} <span class="now">{{ _("An account made later will not.") }}</span><span class="later">{{ _("That is today: those who have an account when it leaves receive it.") }}</span></p>
+      <div class="for-one">
+        <label>{{ _("Person") }} <select name="user"{{ bad("user") }}><option value="">{{ _("Choose") }}</option>{% for n in names %}<option value="{{ n }}"{% if form.user == n %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+        {{ edit.fault("user") }}
+      </div>
+      {% endif %}
+      {% if by_mail is defined %}
+      <div class="part for-everyone" id="by-mail">
+        <h3>{{ _("By e-mail too") }}</h3>
+        <label class="check"><input type="checkbox" name="mail" value="1"{% if form.mail %} checked{% endif %}{{ bad("mail") }}> {{ _("Send the text by e-mail to those who chose so") }}</label>
+        <input type="hidden" name="mail_days" value="{{ spread.days }}">
+        {{ edit.fault("mail") }}
+        {% if by_mail.count %}
+        <p class="under"><strong>{{ _n("{count} person of {total} gets the e-mail.", "{count} people of {total} get the e-mail.", by_mail.count, total=by_mail.everyone | number) }}</strong>
+        {% if spread.days == 1 %}{{ _("All of it leaves today.") }}{% elif not spread.today %}{{ _("Today's share is used up. It takes {days} days, today included: {share} a day at most.", days=spread.days | number, share=spread.share | number) }}{% else %}{{ _("It takes {days} days: {today} today, then {share} a day at most.", days=spread.days | number, today=spread.today | number, share=spread.share | number) }}{% endif %}</p>
+        {% else %}<p class="under"><strong>{{ _("Nobody it is for gets it by e-mail today.") }}</strong> {{ _("Each person chooses it on their own page.") }}</p>{% endif %}
+        <div class="if-mail">
+        {% if by_mail.count and spread.days > 1 %}<p class="under">{% if free_plan %}{{ _("A free Resend account sends 100 messages a day and 3,000 a month.") }} {% endif %}{{ _("What concerns the security of an account always goes first.") }} <a href="/admin/config/mail">{{ _("Settings") }}</a></p>{% endif %}
+        {% if by_mail.summary %}<p class="under">{{ _("Told in their summary, without the text: {count}.", count=by_mail.summary | number) }}</p>{% endif %}
+        {% if by_mail.refused %}<p class="under">{{ _("Chose it, but their address takes no more mail: {count}.", count=by_mail.refused | number) }}</p>{% endif %}
+        <p class="under">{{ _("Counted now: what each one chose is looked at again when their turn comes.") }}</p>
+        <button class="ghost small" formaction="/admin/messages/mail" formtarget="_blank" formnovalidate data-aside>{{ _("See the e-mail") }}</button>
+        </div>
+      </div>
+      {% endif %}
+    </section>
+
+    <section class="card" aria-labelledby="what">
+      <h2 id="what">{{ _("Message") }}</h2>
+      {{ edit.editor(blocks, true, 9) }}
+      {{ edit.fault("body") }}
+      <div class="tally"><span class="under" data-count hidden></span></div>
+      {% if offered.image %}
+      <div class="part" data-image-field{% if not form.image %} hidden{% endif %}>
+        <h3 id="image-title">{{ _("Image (optional)") }}</h3>
+        <input type="hidden" name="image" value="{{ form.image }}">
+        <input type="hidden" name="image_data" data-image-data>
+        <input type="file" form="" accept="image/png,image/jpeg,image/webp" class="hush" tabindex="-1" aria-hidden="true" data-image data-failed="{{ _('This image cannot be used: choose a PNG or a JPEG that is not animated.') }}">
+        <button type="button" class="drop" data-pick{% if form.image %} hidden{% endif %} aria-describedby="image-hint">{{ icon("image", 24) }}<span>{{ _("Choose an image") }}<small id="image-hint">{{ _("or drop it here, or paste it. It is made to fit.") }}</small></span></button>
+        <div class="picked" data-image-now{% if not form.image %} hidden{% endif %}>
+          {% if form.image %}<img src="/admin/messages/image/{{ form.image }}" alt="">{% endif %}<canvas hidden aria-hidden="true"></canvas>
+          <div class="acts"><button type="button" class="ghost" data-pick-again hidden>{{ _("Replace the image") }}</button><button type="button" class="ghost" data-image-off hidden>{{ _("Remove the image") }}</button>
+          <label class="check" data-plain><input type="checkbox" name="no_image"> {{ _("Send it without the image") }}</label></div>
+          <p class="under">{{ _("Put what matters in the text too: a picture is not read aloud.") }}</p>
+        </div>
+        {{ edit.fault("image") }}
+      </div>
+      {% endif %}
+      {% if offered.actions %}
+      <div class="part" role="group" aria-labelledby="buttons-title">
+        <h3 id="buttons-title">{{ _("Buttons (3 at most)") }}</h3>
+        {% for n in range(1, 4) %}{% set row = "action%d" % n %}{% set kind = form[row] %}
+        <div class="btn" data-button="{{ row }}" role="group" aria-label="{{ _('Button {n}', n=n) }}">
+          <div class="does">
+            <span>{{ _("Button {n}", n=n) }}</span>
+            <button type="button" class="tool" data-up hidden aria-label="{{ _('Move up') }}" title="{{ _('Move up') }}">{{ icon("up", 20) }}</button>
+            <button type="button" class="tool" data-off hidden aria-label="{{ _('Remove this button') }}" title="{{ _('Remove this button') }}">{{ icon("close", 20) }}</button>
+          </div>
+          <select name="{{ row }}" aria-label="{{ _('What the button does') }}"{{ bad(row) }}><option value="">{{ _("No button") }}</option>{% for k, name in words.ACTION_NAMES.items() if k in offered.actions %}<option value="{{ k }}"{% if kind == k %} selected{% endif %}>{{ _(name) }}</option>{% endfor %}</select>
+          {% if "open_screen" in offered.actions %}<label data-for="open_screen">{{ _("Screen") }} <select name="{{ row }}_open_screen">{% for s, name in words.SCREEN_NAMES.items() %}<option value="{{ s }}"{% if form[row ~ "_open_screen"] == s %} selected{% endif %}>{{ _(name) }}</option>{% endfor %}</select></label>{% endif %}
+          {% if "answer" in offered.actions %}<fieldset class="choices" data-for="answer"><legend>{{ _("Answers: 2 to 4") }}</legend>
+            {% for k in range(1, words.ANSWERS + 1) %}{% set field = row ~ "_answer" ~ k %}<input name="{{ field }}" dir="auto" maxlength="80" autocomplete="off" value="{{ form[field] }}" aria-label="{{ _('Answer {n}', n=k) }}"{% if k < 3 %} placeholder="{{ _('Yes') if k == 1 else _('No') }}"{% endif %}>{% endfor %}
+          </fieldset>{% endif %}
+          {% for k, label, hint in (("open_title", _("Game"), _("Type the name of a game")), ("get_title", _("Game"), _("Type the name of a game")), ("open_homebrew", _("Homebrew"), _("Type the name of a homebrew"))) if k in offered.actions %}
+          <label data-for="{{ k }}">{{ label }} <input name="{{ row }}_{{ k }}" data-find="{{ k }}" dir="auto" maxlength="400" autocomplete="off" value="{{ form[row ~ '_' ~ k] }}" placeholder="{{ hint }}" data-none="{{ _('Nothing here has this name.') }}"></label>
+          {% endfor %}
+          {% if "link" in offered.actions %}<label data-for="link">{{ _("Address of the link") }} <input name="{{ row }}_link" type="url" inputmode="url" maxlength="512" autocomplete="off" value="{{ form[row ~ '_link'] }}" placeholder="https://"></label>
+          <label data-for="link">{{ _("Words of the button (optional)") }} <input name="{{ row }}_label" dir="auto" maxlength="80" autocomplete="off" value="{{ form[row ~ '_label'] }}"></label>{% endif %}
+          {{ edit.fault(row) }}
+        </div>{% endfor %}
+        <button type="button" class="ghost" data-more hidden>{{ icon("plus", 18) }}{{ _("Add a button") }}</button>
+      </div>
+      {% endif %}
+    </section>
+
+    <section class="card" aria-labelledby="how">
+      <h2 id="how">{{ _("How it is shown") }}</h2>
+      {% if offered.displays %}
+      <div class="ways" role="radiogroup" aria-label="{{ _('Shown at most as') }}">
+        {% for value, texts in words.DISPLAY_CARDS.items() if value in offered.displays %}
+        <label class="way"><input type="radio" name="display" value="{{ value }}"{% if display == value %} checked{% endif %}><svg viewBox="0 0 64 36" aria-hidden="true"><rect class="edge" x="1" y="1" width="62" height="34" rx="4"/>{% if value == "list" %}<path class="soft" d="M8 10h48M8 18h48M8 26h48"/><circle class="full" cx="8" cy="10" r="2.5"/>{% elif value == "brief" %}<path class="soft" d="M8 18h26M8 26h36"/><rect class="full" x="38" y="5" width="21" height="8" rx="2"/>{% elif value == "banner" %}<rect class="full" x="7" y="6" width="50" height="9" rx="2"/><path class="soft" d="M8 22h48M8 28h30"/>{% else %}<rect class="full" x="7" y="6" width="50" height="24" rx="2"/>{% endif %}</svg><span><b>{{ _(texts[0]) }}</b><small>{{ _(texts[1]) }}</small></span></label>
+        {% endfor %}
+      </div>
+      {{ edit.fault("display") }}
+      <p class="under">{{ _("Each person sets the most they accept from this server. An app that does not know this shows the text.") }}</p>
+      {% endif %}
+      <div class="part">
+        <h3 id="days-title">{{ _("Shown for") }}</h3>
+        <div class="seg" role="radiogroup" aria-labelledby="days-title">
+          {% for value, name in words.DAY_NAMES.items() %}<label><input type="radio" name="days" value="{{ value }}"{% if (form.days or "") == value %} checked{% endif %}><span>{{ _(name) }}</span></label>{% endfor %}
+        </div>
+        {% if offered.displays %}<p class="under for-ended">{{ _("A banner and a full screen need an end.") }}</p>{% endif %}
+        <p class="under later">{{ _("Counted from when it leaves.") }}</p>
+        <p class="under">{{ _("A message is erased after {days} days, or with its account.", days=days) }}</p>
+        {{ edit.fault("days") }}
+      </div>
+      <div class="part">
+        <h3 id="level-title">{{ _("Priority") }}</h3>
+        <div class="seg" role="radiogroup" aria-labelledby="level-title">
+          {% for value, texts in words.LEVEL_CARDS.items() if value in offered.levels %}<label><input type="radio" name="level" value="{{ value }}"{% if (form.level or "info") == value %} checked{% endif %}><span>{{ _(texts[0]) }}</span></label>{% endfor %}
+        </div>
+        {% for value, texts in words.LEVEL_CARDS.items() if value in offered.levels %}<p class="under is-{{ value }}">{{ _(texts[1]) }}</p>{% endfor %}
+        {{ edit.fault("level") }}
+      </div>
+      <label class="part sign">{{ _("Signed (optional)") }} <input name="author" maxlength="64" autocomplete="off" value="{{ form.author }}"></label>
+    </section>
+
+    {% if keeps %}
+    <section class="card" aria-labelledby="when-title">
+      <h2 id="when-title">{{ _("When it leaves") }}</h2>
+      <div class="seg" role="radiogroup" aria-labelledby="when-title">
+        <label><input type="radio" name="leaves" value="now"{% if form.leaves != "later" %} checked{% endif %}><span>{{ _("As soon as you send it") }}</span></label>
+        <label><input type="radio" name="leaves" value="later"{% if form.leaves == "later" %} checked{% endif %}><span>{{ _("Later") }}</span></label>
+      </div>
+      <p class="under now">{{ _("You have {count} seconds to cancel.", count=held) }}</p>
+      <div class="later" data-when data-at="{{ form.at }}" data-says="{{ _('It leaves {when}.') }}" data-twice="{{ _('The clocks go back that day and show this time twice: it leaves the first time.') }}">
+        <div class="chips quick" data-quick hidden role="group" aria-label="{{ _('Suggested times') }}"></div>
+        <label>{{ _("Day and time") }} <input type="datetime-local" name="when" value="{{ when }}"{{ bad("when") }}></label>
+        {{ edit.fault("when") }}
+        <p class="under" data-said data-plain>{{ _("This is the time of the bridge ({zone}).", zone=zone) }}</p>
+        <p class="under">{{ _("If the bridge is off then, it sends the message when it is back, up to an hour late. After that it asks you first.") }}</p>
+      </div>
+    </section>
+    {% endif %}
+
+    {% if chosen and may_go_on %}<section class="card" id="later" aria-labelledby="later-title">
+      <h2 id="later-title">{{ _("Also those that come later") }}</h2>
+      <p>{{ _("Instead of sending it once, the bridge can go on: it looks at the filters again each time a console sends news.") }}</p>
+      <ul class="muted">
+        <li>{{ _("Now: accounts that receive it at once: {count}.", count=found.users | length) }}</li>
+        <li>{{ _("Later: other accounts that can be chosen today and do not match yet: {count}. A console that agrees later counts too.", count=others) }}</li>
+        <li>{{ _("An account receives it once, even if a console stops matching and matches again, and not at all if it already has the same text.") }}</li>
+        <li>{{ _("It ends by itself on the day you choose. You can stop it at any time in Messages sent; what was sent stays.") }}</li>
+      </ul>
+      {% if full %}<p class="note">{{ _("{count} messages go on already, the most there can be: stop one first.", count=most) }}</p>
+      {% else %}<div class="sending"><label>{{ _("Goes on for") }} <select name="follow"{{ bad("follow") }}>{% for d, day in spans %}<option value="{{ d }}"{% if (form.follow or "30") == d | string %} selected{% endif %}>{{ _("{count} days, until {day}", count=d, day=day) }}</option>{% endfor %}</select></label>
+      <button class="ghost" name="go_on" value="1" data-send data-confirm="{{ _('Send this to the accounts chosen ({count}), then to those that come later, until the day you chose? What is sent cannot be taken back.', count=found.users | length) }}"><span class="now">{{ _("Send, and go on") }}</span><span class="later">{{ _("Schedule, and go on") }}</span></button></div>
+      {{ edit.fault("follow") }}{% endif %}
+    </section>
+    {% elif chosen and view.rule %}<p class="under">{{ _("A filter about a message chooses once: a reminder never goes on by itself.") }}</p>{% endif %}
+    {% if chosen %}<p class="under later">{{ _("The filters choose again when it leaves: the consoles that match then receive it.") }}</p>{% endif %}
+
+    <details class="card again"{% if faults.template_name %} open{% endif %}>
+      <summary>{{ _("Keep it as a template") }}</summary>
+      <p class="under">{{ _("The text, the buttons and how it is shown, to start another message from. Not the image, nor who receives it.") }}</p>
+      <div class="try"><label>{{ _("Name of the template") }} <input name="template_name" maxlength="60" autocomplete="off" value="{{ form.template_name }}"{{ bad("template_name") }}></label>
+      <button class="ghost" name="as_template" value="1" data-aside>{{ _("Keep it") }}</button></div>
+      <p class="under">{{ _("The same name replaces the template that has it.") }}</p>
+      {{ edit.fault("template_name") }}
+    </details>
+  </div>
+
+  <aside class="seeing" aria-labelledby="preview-title">
+    <section class="card preview" id="preview" data-preview>
+      <div class="over"><h2 id="preview-title">{{ _("Preview") }}</h2>
+        <button type="button" class="tool" data-larger hidden aria-label="{{ _('Enlarge the preview') }}" title="{{ _('Enlarge the preview') }}">{{ icon("enlarge", 20) }}</button>
+        <button type="button" class="tool" data-smaller hidden aria-label="{{ _('Close') }}" title="{{ _('Close') }}">{{ icon("close", 20) }}</button>
+      </div>
+      <div class="chips seen-as" role="group" aria-label="{{ _('What the console shows') }}" data-look="view" hidden>{% for value in ("poster", "banner", "brief", "list") if value in offered.displays %}<button type="button" value="{{ value }}" aria-pressed="{{ 'true' if value == display else 'false' }}">{{ _(words.DISPLAY_CARDS[value][0]) }}</button>{% endfor %}</div>
+      <div class="tuned">
+        <div class="seg small" role="group" aria-label="{{ _('App') }}" data-look="app" hidden><button type="button" value="pulka" aria-pressed="true">Pulka</button><button type="button" value="playguard" aria-pressed="false">PlayGuard</button></div>
+        <div class="seg small" role="group" aria-label="{{ _('Theme of the console') }}" data-look="mode" hidden><button type="button" value="dark" aria-pressed="true">{{ _("Dark") }}</button><button type="button" value="light" aria-pressed="false">{{ _("Light") }}</button></div>
+      </div>
+      <div data-seen data-app="pulka" data-mode="dark">{% include "_preview.html" %}</div>
+      <p class="under">{{ _("Drawn as the apps will show it. Those that do not know these messages yet show the text alone.") }}</p>
+      <div class="hush" role="status" data-say></div>
+    </section>
+    {% if trials %}
+    <section class="card" aria-labelledby="try-title">
+      <h2 id="try-title">{{ _("Try it first") }}</h2>
+      <div class="try"><label>{{ _("Your account") }} <select name="try_on" data-missing="{{ _('Choose your account in the list.') }}"{{ bad("try_on") }}><option value="">{{ _("Choose") }}</option>{% for name in trials %}<option{% if name == trial %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+      <button class="ghost" name="try" value="1" data-try>{{ _("Send it to me first") }}</button></div>
+      {{ edit.fault("try_on") }}
+    </section>
+    {% endif %}
+  </aside>
+
+  <div class="sendbar">
+    <p class="kept" data-state role="status">{% if form.revision and form.revision != "0" and not given %}{{ _("Draft kept") }}{% endif %}</p>
+    {% if keeps %}<button class="link" formaction="/admin/messages/outbox/erase" formnovalidate data-forget{% if not form.revision or form.revision == "0" %} hidden{% endif %} data-confirm="{{ _('Erase this draft?') }}">{{ _("Erase the draft") }}</button>
+    <button class="ghost" name="keep" value="1" formnovalidate data-plain>{{ _("Keep as a draft") }}</button>{% endif %}
+    <button type="button" class="ghost" data-see hidden>{{ _("Preview") }}</button>
+    {% if chosen %}{% if found.chosen %}<button data-send><span class="now">{{ _("Send to the accounts chosen ({count})", count=found.users | length) }}</span><span class="later">{{ _("Schedule") }}</span></button>{% endif %}
+    {% else %}{% set all_label = _("Send to 1 person") if count == 1 else _("Send to {count} people", count=count) %}
+    <button data-send data-main data-all="{{ all_label }}" data-one="{{ _('Send to {name}') }}" data-nobody="{{ _('Send') }}"><span class="now">{% if one %}{{ _("Send to {name}", name=form.user) if form.user else _("Send") }}{% else %}{{ all_label }}{% endif %}</span><span class="later">{{ _("Schedule") }}</span></button>{% endif %}
+  </div>
+</form>
+{% endif %}
+{% endblock %}

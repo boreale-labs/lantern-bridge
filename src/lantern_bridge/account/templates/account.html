@@ -1,39 +1,36 @@
 {% extends "base.html" %}
-{% block title %}{{ _("My account") }}{% endblock %}
+{% from "_covers.html" import shelf with context %}
+{% block title %}{{ _("Home") }}{% endblock %}
+{% block sky %}{% endblock %}
+{% block head %}{% include "shared/_place.html" %}<div data-live="/account?fragment=opening" data-parts>{% include "_own_opening.html" %}</div>{% endblock %}
 {% block body %}
-<h1>{{ account.name }}{% if account.state != "active" %} <span class="pill wait">{{ _("frozen") }}</span>{% endif %}</h1>
-{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-{% if account.state != "active" %}<p class="note" role="status">{{ _("Your account is frozen: your devices stay paired and work again once the person who runs the server thaws it.") }}</p>{% endif %}
-{% if motd %}<p class="note">{{ motd }}</p>{% endif %}
-<h2>{{ _("My devices") }}</h2>
+{% if motd %}<p class="note plain">{{ motd }}</p>{% endif %}
+{% for child, count in wanting %}<p class="note plain kinnote">{{ icon("requests", 18) }}<span>{{ _n("{name} asks for {count} game.", "{name} asks for {count} games.", count, name=child.name) }} <a href="/account/family/{{ child.name }}">{{ _("Reply") }}</a></span></p>{% endfor %}
+{% if cared %}<p class="note plain kinnote">{{ icon("accounts", 18) }}<span>{{ _("Looks after this account: {names}.", names=cared.parents | map(attribute=0) | join(", ")) }} <a href="/account/privacy">{{ _("See what they can do") }}</a></span></p>{% endif %}
+{% if lined %}<div data-live="/account?fragment=line" data-every="10">{% include "_own_line.html" %}</div>{% endif %}
+{% if devices %}<h2>{{ _("My devices") }}</h2>{% endif %}
 {% for row in devices %}{% set d = row.device %}
-<article class="card">
-  <h3>{{ d.device }}{% if d.suspended %} <span class="pill wait">{{ _("suspended") }}</span>{% elif row.active %} <span class="pill ok">{{ _("active now") }}</span>{% endif %}</h3>
-  <p class="muted">{{ _("Paired") }} {{ d.created | stamp }} · {{ _("Last used") }} {{ d.last_used | stamp }}{% if row.seen %} · {{ _("Sent") }} {{ row.seen.sent | size }}{% endif %}</p>
-  <details><summary>{{ _("Rights") }}</summary>
-    <ul>{% for s in d.scopes %}<li>{{ _(words[s]) if s in words else s }}</li>{% endfor %}</ul>
-  </details>
-  <details><summary>{{ _("Rename") }}</summary>
+<article class="card own-device" id="device-{{ d.id }}">
+  <h3>{{ d.device }} <span class="lit{% if not row.online or d.suspended %} no{% endif %}" aria-hidden="true"></span>{% if d.suspended %} <span class="pill wait">{{ _("suspended") }}</span>{% endif %}</h3>
+  <p class="muted small">{{ _("Paired") }} {{ d.created | stamp }} · {% if row.online and not d.suspended %}{{ _("online") }}{% elif d.last_used %}{{ _("Last used") }} {{ d.last_used | stamp }}{% else %}{{ _("not used yet") }}{% endif %}{% if row.seen %} · {{ _("Sent") }} {{ row.seen.sent | size }}{% endif %}{% if d.app %} · {{ d.app.name }}{% if d.app.version %} {{ d.app.version }}{% endif %}{% endif %}</p>
+  {% if unread is not none and "messages" in account.scopes and "messages" not in d.scopes %}<p class="dim small">{{ _("This device does not show your messages: sign it out, then pair it again, to add them.") }}</p>{% endif %}
+  {% if app_backups and "app_backups" in account.scopes and "app_backups" not in d.scopes %}<p class="dim small">{{ _("The apps of this device cannot keep backups here yet: sign it out, then pair it again, to let them.") }}</p>{% endif %}
+  {% if d.suspended %}<p class="dim small">{{ _("This device was suspended by the person who runs the server: only they can remove it.") }}</p>{% endif %}
+  <details class="more"><summary>{{ _("Manage") }}</summary>
     <form method="post" action="/account/devices/{{ d.id }}/rename" class="row">
       <input type="hidden" name="csrf" value="{{ session.csrf }}">
       <label>{{ _("Name") }} <input name="name" value="{{ d.device }}" maxlength="64" required></label>
-      <button>{{ _("Save") }}</button>
+      <button class="ghost">{{ _("Rename") }}</button>
     </form>
+    <p class="muted small">{{ _("Rights") }}</p>
+    <ul>{% for s in d.scopes %}<li>{{ _(words[s]) if s in words else s }}</li>{% endfor %}</ul>
+    {% if not d.suspended %}<form method="post" action="/account/devices/{{ d.id }}/signout">
+      <input type="hidden" name="csrf" value="{{ session.csrf }}">
+      <button class="danger small" data-confirm="{{ _('Sign this device out? It has to pair again to use the server.') }}">{{ _("Sign this device out") }}</button>
+    </form>{% endif %}
   </details>
-  {% if d.suspended %}<p class="dim small">{{ _("This device was suspended by the person who runs the server: only they can remove it.") }}</p>{% else %}
-  <form method="post" action="/account/devices/{{ d.id }}/signout">
-    <input type="hidden" name="csrf" value="{{ session.csrf }}">
-    <button class="danger" data-confirm="{{ _('Sign this device out? It has to pair again to use the server.') }}">{{ _("Sign this device out") }}</button>
-  </form>{% endif %}
 </article>
-{% else %}<p class="empty card">{{ _("No device is paired with your account yet.") }}</p>
 {% endfor %}
-<p><a class="button" href="/account/pair">{{ _("Pair a device") }}</a></p>
-<h2>{{ _("My rights") }}</h2>
-<div class="card">
-  <ul>{% for text in rights %}<li>{{ _(text) }}</li>{% endfor %}</ul>
-  {% if age is not none %}<p>{{ _("Age limit") }}: {{ age }}</p>{% endif %}
-  <p class="muted small">{{ _("Account opened") }} {{ account.created | stamp }}. {{ _("The person who runs the server sets these rights; no device goes beyond them.") }}</p>
-</div>
+{% if fresh %}<div class="heads"><h2>{{ _("New here") }}</h2><a href="/account/games">{{ _("See all the games") }}</a></div>
+{{ shelf(fresh | map(attribute=0)) }}{% endif %}
 {% endblock %}

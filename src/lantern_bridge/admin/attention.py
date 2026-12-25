@@ -2,153 +2,487 @@
 # SPDX-License-Identifier: MIT
 """What needs the administrator's attention, most urgent first, each with the way to deal with it.
 
-The overview shows this list above everything else. Each item is a text (English, translated by the page), the
-level it deserves, where to go, and, when one gesture settles it, the action behind a button.
+The home page shows this list above everything else. Each item is a text (English, translated by the page), the
+level it deserves, where to go, and, when one gesture settles it, the action behind a button. What only informs is not
+here: it is a line of the state of the bridge (``home.py``).
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import sqlite3
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime, timedelta
+from functools import partial
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlencode
 
-from lantern_bridge import health
+from lantern.server.accounts import parse_time, utc
+
+from lantern_bridge import health, hook_health
+from lantern_bridge.admin import hooks, words
+from lantern_bridge.admin.mirrors import place
+from lantern_bridge.admin.outgoing import headline
+from lantern_bridge.admin.tokens import SOON
+from lantern_bridge.api.tokens import TokensOff
 from lantern_bridge.config import ShopSource
+from lantern_bridge.copies import when
+from lantern_bridge.game_requests import OPEN, gather
+from lantern_bridge.mirrors import SILENCE, UNREACHED, WRONG
 
 if TYPE_CHECKING:
+    from lantern.server.pairing import Pending
+
     from lantern_bridge.runtime import Runtime
 
-BAD, WAIT, INFO = "bad", "wait", "info"
+BAD, WAIT, INFO, OK = "bad", "wait", "info", "ok"
 _ORDER = {BAD: 0, WAIT: 1, INFO: 2}
+
+
+#: How many people, or consoles, have a line of their own; one more line says how many others wait.
+EACH = 3
+#: How long a game somebody asked for stays on the home page.
+RECENT = timedelta(days=14)
+HREF = "/admin/requests"
 
 
 @dataclass(frozen=True, slots=True)
 class Item:
-    level: str  # bad (failing), wait (worth a look), info (for your information)
+    level: str  # bad (failing), wait (worth a look), info (somebody waits, or something to know)
     text: str  # English, translated by the page
-    detail: str = ""  # a name or a figure, shown as is
+    fields: Mapping[str, object] = field(default_factory=dict)  # what fills the {places} of `text` and `note`
+    note: str = ""  # English: the second line
+    detail: str = ""  # a name or the words of an error or of a person, shown as they are
+    at: float | None = None  # since when, or when
     href: str = ""  # where to deal with it
-    link: str = ""  # the words of the link (English)
+    link: str = ""  # the words of the button (English)
     scan: str = ""  # a source to read again: the page shows a button when set
-    external: bool = False
+    news: str = ""  # what an update brought: the page shows a button that settles it
+    icon: str = ""  # a name of _icons.html; the level has its own
+    private: bool = False  # it names a person or a console: only for who may open `href`
+    key: str = ""  # the check it comes from, by which `problems.py` knows since when it is so
 
 
-def collect(runtime: Runtime, waiting: int, restart: bool, paired: int | None = None) -> list[Item]:
+def _since(stamp: str) -> float | None:
+    moment = parse_time(stamp)
+    return moment.timestamp() if moment is not None else None
+
+
+def _backup(runtime: Runtime, level: str, detail: str) -> Item:
+    schedule, href = runtime.backups, "/admin/config/backup"
+    if schedule is not None and schedule.error:
+        return Item(level, "The scheduled backup failed", detail=schedule.error, href=href, link="Settings")
+    last = schedule.last() if schedule is not None else None
+    if schedule is not None and last is None:
+        return Item(level, "The scheduled backup has not run yet", href=href, link="Settings")
+    if last is not None:
+        return Item(level, "The last backup is old", at=last, href=href, link="Settings")
+    return Item(level, "The scheduled backup needs a look", detail=detail, href=href, link="Settings")
+
+
+def _twin(runtime: Runtime, level: str, detail: str) -> Item:
+    """Another bridge lives with this identity: which one is to be stopped, as far as anybody can say."""
+    twin = runtime.twins.twin if runtime.twins is not None else None
+    mine = runtime.archiver.record.restorations
+    note = "Stop one of them: both answer the consoles, each with its own accounts and messages."
+    if twin is not None and twin.restored < mine:
+        note = "It is the one from before the restoration: stop it."
+    elif twin is not None and twin.restored > mine:
+        note = "It was restored after this one: this one is probably the old one, to be stopped."
+    text = "Another bridge runs with the identity of this one"
+    return Item(level, text, note=note, detail=twin.address if twin is not None else detail)
+
+
+def _restored(runtime: Runtime) -> list[Item]:
+    """After a restoration without newer accesses, somebody has to look at who may come in, once."""
+    done = runtime.archiver.record.get("restored")
+    made = when(done, "made") if done is not None else None
+    if done is None or made is None or done.get("access") is not None or done.get("seen") is True:
+        return []
+    text = "This bridge comes from a copy: what was taken back after it may be open again"
+    note = "Look at the accounts, the consoles and the API tokens."
+    return [Item(WAIT, text, note=note, at=made, href="/admin/config/backup", link="Settings")]
+
+
+def _mirror(runtime: Runtime, device: str, level: str, code: str) -> Item | None:
+    found = runtime.mirrors.accepted() if runtime.mirrors is not None else []
+    one = next((m for m in found if m.device == device), None)
+    if one is None:
+        return None
+    text, note, link = _ILL[code]
+    return Item(level, text, {"name": one.name}, note=note, at=one.since, href=MIRRORS, link=link, private=True)
+
+
+#: Why no console is sent to a mirror: what is said, what it means, and the words of the button.
+MIRRORS, _MEANWHILE = "/admin/mirrors", "This bridge gives the games itself meanwhile."
+_ILL = {
+    SILENCE: ("The mirror {name} says nothing any more", _MEANWHILE, "Look at the mirror"),
+    UNREACHED: ("The mirror {name} cannot be reached", _MEANWHILE, "Look at the mirror"),
+    WRONG: ("The mirror {name} gave something else than a game it holds", "No console is sent there.", "Decide"),
+}
+
+
+def _source(runtime: Runtime, name: str, level: str, detail: str) -> Item:
+    source = next((s for s in runtime.config.sources if s.id == name), None)
+    held = runtime.certificate(source) if isinstance(source, ShopSource) else None
+    fields, certificates = {"name": name}, "/admin/sources#certificates"
+    if held is not None and held.state == "changed":
+        text = "The certificate of {name} changed: the bridge no longer reads it"
+        return Item(BAD, text, fields, detail=held.short, href=certificates, link="Decide")
+    if held is not None and held.state == "unknown":
+        text = "The certificate of {name} is not recognised: nothing was sent to it"
+        return Item(BAD, text, fields, detail=held.short, href=certificates, link="Decide")
+    seen = runtime.stats.sources.get(name)
+    if seen is None or seen.reachable is None:
+        return Item(level, "The source {name} has not been read yet", fields, scan=name)
+    if seen.error is not None and words.settled(seen.error) and not seen.reachable:
+        text, note = "The server {name} does not let the bridge in", words.sentence(seen.error)
+        return Item(level, text, fields, note=note, href="/admin/sources", link="Look at the source")
+    if seen.degraded:
+        why = detail.removeprefix("degraded: ")
+        return Item(level, "The source {name} is slow or unstable", fields, detail=why, scan=name)
+    return Item(level, "The source {name} does not answer", fields, detail=detail, scan=name)
+
+
+def checks(runtime: Runtime) -> list[tuple[health.Check, Item]]:
+    """The checks that are not right, each with what it asks for (`problems.py` reads them too)."""
+    wrong = [check for check in health.run(runtime) if check.status != health.OK]
+    return [(check, replace(item, key=check.name)) for check in wrong if (item := _asked(runtime, check)) is not None]
+
+
+def _asked(runtime: Runtime, check: health.Check) -> Item | None:
+    level = BAD if check.status == health.FAIL else WAIT
+    kind, _, name = check.name.partition(":")
+    detail = check.detail
+    if kind == "source":
+        return _source(runtime, name, level, detail)
+    if kind == "mirror":
+        return _mirror(runtime, name, level, check.code)
+    if kind == "scan":
+        seen = runtime.stats.sources.get(name)
+        text = "The source {name} has not been read for a while"
+        return Item(level, text, {"name": name}, at=seen.scanned if seen else None, scan=name)
+    if kind == "disk":
+        text = "The disk of the bridge is nearly full"
+        return Item(level, text, href="/admin/config/speed", link="Settings")  # the state says how full
+    if kind == "index":
+        text = "The index of hashes is broken" if check.status == health.FAIL else "The index of hashes was rebuilt"
+        return Item(level, text, detail=detail, href="/admin/logs", link="Logs")
+    if kind == "cache":
+        text = "The games of the shops are not kept: their folder cannot be written"
+        if check.code == "newer":
+            text = "The games of the shops are not kept: a newer version of the bridge left them here"
+        return Item(level, text, href="/admin/config/cache", link="Settings")
+    if kind == "backup":
+        return _backup(runtime, level, detail)
+    if kind == "twin":
+        return _twin(runtime, level, detail)
+    if kind == "atlas":
+        text = "Atlas data is missing or old"
+        at = runtime.atlas.fetched if runtime.atlas is not None else None
+        why = detail if at is None else ""
+        return Item(level, text, detail=why, at=at, href="/admin/config/atlas", link="Settings")
+    if kind == "homebrew":
+        text = "The homebrew repositories cannot be read"
+        return Item(level, text, detail=detail, href="/admin/homebrew", link="Homebrew")
+    if kind == "homebrew-risks":
+        text = "A serious risk is now known for a homebrew: the consoles no longer see it"
+        return Item(level, text, href="/admin/homebrew", link="Homebrew")
+    if kind == "homebrew-sources":
+        text = "The homebrew source {name} cannot be read: what was read before stays"
+        return Item(level, text, {"name": check.code}, detail=detail, href="/admin/homebrew", link="Homebrew")
+    if kind == "mqtt":
+        text = "The broker does not answer, or refuses the bridge"
+        return Item(level, text, detail="MQTT", href="/admin/config/integrations", link="Settings")
+    if kind == "webhooks":
+        return None  # `_hooks` says which
+    if kind == "alerts":
+        text = "The last alert did not leave"
+        return Item(level, text, detail=detail, href="/admin/config/notifications", link="Settings")
+    if kind == "mail":
+        text = "The e-mails do not leave"
+        return Item(level, text, detail=detail, href="/admin/config/mail", link="Settings")
+    if kind == "signin":
+        text = "The sign-in provider does not answer: nobody can sign in with it"
+        return Item(level, text, detail=detail, href="/admin/connections", link="Connections")
+    if kind.startswith("store-"):
+        text = "A file of the bridge cannot be used: what it holds is off"
+        return Item(level, text, detail=detail, href="/admin/logs", link="Logs")
+    # a check the page does not know yet is still shown
+    return Item(level, "A check needs a look", detail=f"{check.name}: {detail}".strip(": "))
+
+
+def _people(runtime: Runtime, pairings: Sequence[Pending]) -> list[Item]:
+    """Who waits for the administrator, the oldest first: a console to let in, a message to answer."""
+    items = [
+        Item(
+            INFO,
+            "{device} asks to connect",
+            {"device": one.device, "code": one.code},
+            note="Its screen shows the code {code}",
+            at=_since(one.created),
+            href="/admin/pairings",
+            link="Check the code",
+            icon="consoles",
+            private=True,
+        )
+        for one in pairings[:EACH]
+    ]
+    if len(pairings) > EACH:
+        left = {"count": len(pairings) - EACH}
+        text = "Other consoles that ask to connect: {count}"
+        items.append(Item(INFO, text, left, href="/admin/pairings", link="Pairings", icon="consoles", private=True))
+    talks = [c for c in runtime.messages.conversations() if c.waiting] if runtime.messages is not None else []
+    talks.sort(key=lambda c: c.last.seq)
+    items += [
+        Item(
+            INFO,
+            "{name} wrote to you",
+            {"name": one.user},
+            detail=" ".join(one.last.body.split()),
+            at=_since(one.last.created),
+            href=f"/admin/messages/with/{one.user}",
+            link="Reply",
+            icon="messages",
+            private=True,
+        )
+        for one in talks[:EACH]
+    ]
+    if len(talks) > EACH:
+        left = {"count": len(talks) - EACH}
+        text = "Other conversations that wait for an answer: {count}"
+        items.append(Item(INFO, text, left, href="/admin/messages", link="Messages", icon="messages", private=True))
+    return items + _wishes(runtime)
+
+
+def _wishes(runtime: Runtime) -> list[Item]:
+    """The games asked for lately, a line for each, the oldest first, and how many others wait on their own page."""
+    since = utc(datetime.now(UTC) - RECENT)
+    store = runtime.asks
+    open_ones = [r for r in store.requests() if r.status == OPEN] if store is not None else []
+    waiting = gather(open_ones, runtime.shares.accounts())
+    wished = sorted((a for a in waiting if a.last >= since), key=lambda a: a.last)
+    items = [
+        Item(
+            INFO,
+            "{name} would like {game}" if len(one.people) == 1 else "Several people would like {game}",
+            {
+                "name": share.name if (share := runtime.shares.of(one.people[0])) is not None else one.people[0],
+                "game": name,
+            },
+            detail=", ".join(one.people) if len(one.people) > 1 else "",
+            at=_since(one.last),
+            href=HREF + "?" + urlencode({"q": name[:100]}),
+            link="Open",
+            icon="requests",
+            private=True,
+        )
+        for one in wished[:EACH]
+        if (name := runtime.game_name(one.title_id) or one.name or one.title_id)
+    ]
+    if items and len(waiting) > len(items):
+        left = {"count": len(waiting) - len(items)}
+        text = "Other games people would like: {count}"
+        items.append(
+            Item(INFO, text, left, href="/admin/requests", link="Game requests", icon="requests", private=True)
+        )
+    return items
+
+
+def _missed(runtime: Runtime) -> list[Item]:
+    """The messages planned for a time at which they could not leave: somebody has to say what becomes of them."""
+    missed = runtime.messages.outbox.missed() if runtime.messages is not None else []
+    items = [
+        Item(
+            WAIT,
+            "A message did not leave at its time",
+            note=one.missed if "{" not in one.missed else "",
+            detail=headline(one.fields),
+            at=one.leaves,
+            href=f"/admin/messages/outbox/{one.id}",
+            link="Decide",
+            icon="messages",
+            private=True,
+        )
+        for one in missed[:EACH]
+    ]
+    if len(missed) > EACH:
+        left = {"count": len(missed) - EACH}
+        text = "Other messages that did not leave: {count}"
+        items.append(
+            Item(WAIT, text, left, href="/admin/messages/outbox", link="To send", icon="messages", private=True)
+        )
+    return items
+
+
+#: Those that wait for a decision; the others may still come back by themselves.
+_HOOKS = {
+    hook_health.OFF: "The webhook {name} was turned off",
+    hook_health.BLOCKED: "The webhook {name} cannot be called",
+}
+
+
+def _mirrors(runtime: Runtime) -> list[Item]:
+    """The machines that ask to give games in the place of this bridge, or whose address changed."""
+    waiting = runtime.mirrors.waiting() if runtime.mirrors is not None else []
+    return [
+        Item(
+            WAIT,
+            "{name} has a new address" if one.moved else "{name} asks to be a mirror",
+            {"name": one.name},
+            detail=place(one.moved or one.url),
+            href="/admin/mirrors",
+            link="Decide",
+            private=True,
+        )
+        for one in waiting[:EACH]
+    ]
+
+
+def standby_items(runtime: Runtime) -> list[Item]:
+    """The bridges that ask to leave their copies here, those that went silent, the copies of this one that do not
+    leave, and what is to be sorted out after it came back."""
+    found: list[Item] = []
+    page = partial(Item, WAIT, href="/admin/standby", private=True)
+    if runtime.deposits is not None:
+        for one in runtime.deposits.waiting()[:EACH]:
+            text = "{name} asks to leave its copies here"
+            found.append(page(text, {"name": one.name}, link="Decide"))
+        for one in runtime.deposits.silent()[:EACH]:
+            run = runtime.standins.get(one.device) if runtime.standins is not None else None
+            if run is None or run.state != "on":
+                text, note = "{name} is silent", "If its machine is gone, you can start it here from its last copy."
+                found.append(page(text, {"name": one.name}, note=note, at=one.at, link="Look at it"))
+    if runtime.standby is not None and runtime.standby.closed is None:
+        for place in runtime.standby.places.values():
+            if place.error or place.state == "refused":
+                text = "The copies of this bridge do not leave for {name}"
+                found.append(page(text, {"name": place.name or place.source}, link="Look at it"))
+        if strays := len(runtime.standby.strays):
+            text = "Made here before another machine took over, to take back or to leave: {count}"
+            found.append(page(text, {"count": strays}, link="Decide"))
+    return found
+
+
+def _hooks(runtime: Runtime) -> list[Item]:
+    """The webhooks that somebody is to look at."""
     items: list[Item] = []
-    if not runtime.config.sources:
-        items.append(Item(WAIT, "No source configured yet.", href="/admin/start", link="Start the setup"))
-    elif paired == 0 and not runtime.config.public and not waiting:
-        items.append(Item(INFO, "No device is paired yet", href="/admin/start", link="Setup guide"))
-    for check in health.run(runtime):
-        if check.status == health.OK:
-            continue
-        level = BAD if check.status == health.FAIL else WAIT
-        kind, _, name = check.name.partition(":")
-        shop = next((s for s in runtime.config.sources if s.id == name and isinstance(s, ShopSource)), None)
-        held = runtime.certificate(shop) if kind == "source" and shop is not None else None
-        if held is not None and held.state in ("unknown", "changed"):
-            title = (
-                "The certificate of a shop changed: the bridge no longer reads it"
-                if held.state == "changed"
-                else "The certificate of a shop is not recognised: nothing was sent to it"
-            )
-            items.append(Item(BAD, title, f"{name}: {held.short}", "/admin/sources#certificates", "Decide"))
-        elif kind == "source":
-            title = (
-                "A source is slow or unstable" if check.detail.startswith("degraded") else "A source does not answer"
-            )
-            items.append(Item(level, title, f"{name}: {check.detail}".strip(": "), scan=name))
-        elif kind == "scan":
-            items.append(Item(level, "A source has not been read for a while", f"{name}: {check.detail}", scan=name))
-        elif kind == "disk":
-            items.append(
-                Item(level, "The disk of the bridge is nearly full", check.detail, "/admin/config", "Settings")
-            )
-        elif kind == "index":
-            items.append(Item(level, "The index of hashes is broken", check.detail, "/admin/logs", "Logs"))
-        elif kind == "backup":
+    for found in hooks.troubled(runtime):
+        for one, how in found:
+            said = hooks.standing(one, how)
+            text = _HOOKS.get(how.state, "The webhook {name} is failing")
+            link = "Decide" if how.state in _HOOKS else "See what was sent"
+            fields = {"name": one.name, "code": said.code} if said.code else {"name": one.name}
             items.append(
                 Item(
-                    level,
-                    "The scheduled backup needs a look",
-                    check.detail,
-                    "/admin/config#backup-schedule",
-                    "Settings",
+                    WAIT,
+                    text,
+                    fields,
+                    note=said.text,
+                    at=how.since,
+                    href=f"{hooks.PATH}/{one.id}",
+                    link=link,
+                    key=f"webhooks:{one.id}",
                 )
             )
-        elif kind == "atlas":
-            items.append(Item(level, "Atlas data is missing or old", check.detail, "/admin/config", "Settings"))
-        else:  # a check the page does not know yet is still shown
-            items.append(Item(level, "A check needs a look", f"{check.name}: {check.detail}".strip(": ")))
+    return items
+
+
+def _tokens(runtime: Runtime) -> list[Item]:
+    """The tokens of the bridge that end soon: whatever uses one stops that day, without a word."""
+    try:
+        ending = runtime.tokens.ending(SOON) if runtime.tokens is not None else []
+    except (TokensOff, sqlite3.Error):
+        return []  # its page says that the file cannot be used
+    href = "/admin/config/api?kind=ending#tokens"
+    items = [
+        Item(
+            WAIT,
+            "The API token {name} ends soon",
+            {"name": one.name},
+            note="What uses it stops then: make another one.",
+            at=float(one.expires or 0),
+            href=href,
+            link="See the tokens",
+            icon="code",
+            private=True,
+        )
+        for one in ending[:EACH]
+    ]
+    if len(ending) > EACH:
+        left = {"count": len(ending) - EACH}
+        text = "Other API tokens that end soon: {count}"
+        items.append(Item(WAIT, text, left, href=href, link="See the tokens", icon="code", private=True))
+    return items
+
+
+def collect(runtime: Runtime, pairings: Sequence[Pending], restart: bool, paired: int | None = None) -> list[Item]:
+    items: list[Item] = []
+    if not runtime.config.sources:
+        text = "No source configured yet."
+        items.append(Item(WAIT, text, href="/admin/start", link="Start the setup", icon="sources"))
+    elif paired == 0 and not runtime.config.public and not pairings:
+        text = "No device is paired yet"
+        items.append(Item(INFO, text, href="/admin/start", link="Setup guide", icon="consoles"))
+    items += [item for _, item in checks(runtime)]
+    items += _restored(runtime)
+    items += _missed(runtime)
+    items += _mirrors(runtime)
+    items += standby_items(runtime)
+    items += _hooks(runtime)
+    items += _tokens(runtime)
     if restart:
-        items.append(
-            Item(
-                WAIT,
-                "The settings file changed but was not applied: the bridge keeps running with the settings it has.",
-                href="/admin/config",
-                link="Settings",
-            )
-        )
-    if waiting:
-        items.append(Item(INFO, "Devices are waiting to be paired", str(waiting), "/admin/pairings", "Pairings"))
-    behind = sum(1 for t in runtime.browser.catalog().titles.values() if t.update_exists)
-    if behind:
-        items.append(
-            Item(INFO, "Newer versions exist than the library holds", str(behind), "/admin/library", "Library")
-        )
-    updates = runtime.updates
-    if updates is not None and updates.available:
-        items.append(
-            Item(
-                INFO, "A newer version is out:", str(updates.latest), updates.page or "", "Release notes", external=True
-            )
-        )
+        text = "The settings file changed but was not applied: the bridge keeps running with the settings it has."
+        items.append(Item(WAIT, text, href="/admin/config", link="Settings"))
+    contradicted = sum(1 for one in runtime.associations.all() if one.against)
+    if contradicted:
+        text = "Files that say they are another game than the one chosen by hand: {count}"
+        items.append(Item(WAIT, text, {"count": contradicted}, href="/admin/library/ignored", link="Decide"))
+    items += _people(runtime, pairings)
+    for one in runtime.news.waiting(runtime.config):
+        items.append(Item(INFO, one.text, href=one.href, link=one.link, news=one.id, icon="new"))
     return sorted(items, key=lambda item: _ORDER[item.level])
 
 
-def guide(
-    runtime: Runtime, state: dict[str, Any], paired: int, uid: str, *, saved: list[str], restart: bool
-) -> list[dict[str, Any]]:
-    """The four steps from an empty bridge to a console that reads the library, each ticked by what the bridge sees."""
-    has_source = bool(saved)  # the settings file: a source just added is there, applied or not
-    read = state["total"] > 0
-    served = state["titles"] > 0
-    open_access = runtime.config.public
-    steps: list[dict[str, Any]] = [
-        {
-            "title": "Add a source",
-            "text": "A folder of games on this machine, or a Tinfoil, Ownfoil or AeroFoil shop.",
-            "detail": ", ".join(saved),
-            "done": has_source,
-        },
-        {
-            "title": "Let the bridge read the files",
-            "text": "The source you added was not applied: see the note on the settings page."
-            if restart
-            else "It reads them in place and never changes them.",
-            "detail": f"{state['hashed']} / {state['total']}" if read else "",
-            "done": has_source and not restart and read and state["pending"] == 0,
-            "scan": has_source and not restart,
-        },
-        {
-            "title": "Check the library",
-            "text": "The titles the bridge found, with the problems it noticed.",
-            "detail": f"{state['apps']} / {state['titles']}" if served else "",
-            "done": served,
-            "href": "/admin/library" if served else "",
-            "link": "Open the library",
-        },
-        {
-            "title": "Pair a device",
-            "text": "Open Lantern on the console, add this server, then accept its request here."
-            if not open_access
-            else "The access is public: the console only needs the address of this server.",
-            "detail": uid,
-            "done": paired > 0 or open_access,
-            "href": "/admin/pairings",
-            "link": "Pairings",
-        },
-    ]
-    first = next((n for n, step in enumerate(steps) if not step["done"]), None)
-    if first is not None:
-        steps[first]["current"] = True
-    return steps
+#: What the guide says of the first reading: a sentence (English, translated by the page) and the icon beside it.
+READING: dict[str, tuple[str, str]] = {
+    "held": ("The bridge could not start reading: the source is saved, but not in use.", BAD),
+    "down": ("The bridge cannot read this source.", BAD),
+    "waiting": ("The bridge is opening the source…", INFO),
+    "reading": ("The bridge is reading your files. Your games appear as they are read.", INFO),
+    "empty": ("There is no game file in this source.", WAIT),
+    "unknown": ("The bridge found files, but could not tell which games they are.", WAIT),
+    "ok": ("", OK),
+}
+
+
+@dataclass(frozen=True, slots=True)
+class Guide:
+    """Where a new bridge stands, from nothing to a console that reads its games."""
+
+    step: int  # 1 choose the games, 2 read them, 3 connect a console, 0 when all is done
+    reading: str  # a key of `READING`
+    trouble: str = ""  # the words of an error, shown as they are
+
+
+def guide(state: Mapping[str, Any], paired: int, *, saved: bool, held: bool, public: bool, ignored: int) -> Guide:
+    """`saved`: the settings file has a source; `held`: it is not in use. The first game is enough to go on: a large
+    library is read for hours, and a console can be connected in the meantime."""
+    sources = state["sources"]
+    # a source that failed before it was ever read is down here, whatever patience a shop is given elsewhere
+    down = [s for s in sources if s["reachable"] is False or (s["error"] and s["scanned"] is None)]
+    if held:
+        reading = "held"
+    elif state["titles"]:
+        reading = "ok"
+    elif state["pending"]:
+        reading = "reading"
+    elif down:
+        reading = "down"
+    elif any(s["reachable"] is None or s["scanned"] is None for s in sources):
+        reading = "waiting"
+    else:
+        reading = "unknown" if ignored or state["total"] else "empty"
+    trouble = next((str(s["error"]) for s in down if s["error"]), "") if reading == "down" else ""
+    step = 1 if not saved else 2 if reading != "ok" else 3 if not paired and not public else 0
+    return Guide(step, reading, trouble)

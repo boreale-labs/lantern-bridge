@@ -3,10 +3,11 @@
 """What the server says of itself to the Lantern apps (SPEC.md § 4.2, `about`): who provides it, a text, a logo, a
 website and the page where people manage their account.
 
-All of it is public, before any pairing, so nothing is filled in by itself: the `[about]` table of the settings
-holds what the operator typed. The logo is a file: the one the pages receive is kept beside the settings, in
-``server-icon/``, under its SHA-256, so that taking the last change of the settings back finds the logo it names.
-Its checks (`lantern.icon`) read its headers and never decode it.
+All of it is public, before any pairing, and a server publishes only what its owner chose (`L-4.2-12`): the form
+comes filled in (`suggested`) but the `[about]` table of the settings, which is what is published, stays empty until
+the operator saves it. The logo is a file: the one the pages receive, or the one picked among those the bridge comes
+with (``logos/``), is kept beside the settings, in ``server-icon/``, under its SHA-256, so that taking the last change
+of the settings back finds the logo it names. Its checks (`lantern.icon`) read its headers and never decode it.
 """
 
 from __future__ import annotations
@@ -17,7 +18,8 @@ import logging
 import os
 import re
 import stat
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+from functools import cache
 from pathlib import Path
 
 from lantern.digest import sha256_hex
@@ -25,7 +27,7 @@ from lantern.icon import ICON_LIMIT, ICON_SIDES, image_shape
 from lantern.server import ServerAbout
 from lantern.server.about import ICON_EXTENSIONS
 
-from lantern_bridge.config import About, ConfigError
+from lantern_bridge.config import About, ConfigError, parse_about
 
 log = logging.getLogger("lantern_bridge.about")
 
@@ -35,13 +37,34 @@ KEPT = re.compile(rf"{FOLDER}/([0-9a-f]{{64}})\.(?:png|jpg)")
 #: The most a form with a logo may weigh: its base64 (4/3), whose every character may be escaped (3), and the texts.
 FORM_LIMIT = ICON_LIMIT * 4 + 65536
 
+#: The logos the bridge comes with, and what each shows; the first is the one suggested. ``logos/`` holds each as the
+#: drawing (SVG), which the form shows, and as the PNG the apps get.
+LOGOS = {
+    "lantern": "Lantern",
+    "bridge": "Bridge",
+    "home": "House",
+    "shelf": "Shelf",
+    "controller": "Controller",
+    "moon": "Moon",
+    "mountain": "Mountain",
+    "leaf": "Leaf",
+    "cat": "Cat",
+    "rocket": "Rocket",
+    "planet": "Planet",
+    "gem": "Gem",
+}
+_LOGOS_FOLDER = Path(__file__).parent / "logos"
+#: The description suggested, in the language of the pages.
+WELCOME = "Games and homebrew for your console. Sign in to see what is shared with you."
+
 TOO_BIG = "The logo is bigger than 256 KiB."
 NOT_AN_IMAGE = "The logo is not a PNG or a JPEG."
 ANIMATED = "The logo is animated: give a still image."
 NOT_SQUARE = "The logo is a square of 64 to 512 pixels a side."
 UNREADABLE = "The logo file cannot be read."
+NOT_LISTED = "That logo is not in the list."
 #: The sentences the pages translate.
-FIXED = frozenset({TOO_BIG, NOT_AN_IMAGE, ANIMATED, NOT_SQUARE, UNREADABLE})
+FIXED = frozenset({TOO_BIG, NOT_AN_IMAGE, ANIMATED, NOT_SQUARE, UNREADABLE, NOT_LISTED})
 
 
 def check_icon(data: bytes) -> str:
@@ -92,6 +115,36 @@ def keep_icon(config_path: Path, data: bytes) -> str:
     staging.write_bytes(data)
     os.replace(staging, target)
     return name
+
+
+def logo(name: str, extension: str = "png") -> bytes:
+    """A logo the bridge comes with; ConfigError for a name that is not one."""
+    if name not in LOGOS:
+        raise ConfigError(NOT_LISTED)
+    return (_LOGOS_FOLDER / f"{name}.{extension}").read_bytes()
+
+
+@cache
+def _digests() -> dict[str, str]:
+    return {sha256_hex(logo(name)): name for name in LOGOS}
+
+
+def picked(icon: str | None) -> str | None:
+    """Which of the bridge's own logos the settings name; None for another image, or none."""
+    kept = KEPT.fullmatch(icon or "")
+    return _digests().get(kept[1]) if kept else None
+
+
+def suggested(name: str, account_page: str, translate: Callable[[str], str]) -> About:
+    """What the form comes filled in with while nothing is published: the server's name, a text, and the accounts'
+    page at the address the operator reads this one by. No website: the bridge knows none."""
+    found = About(text=translate(WELCOME))
+    for key, value in (("provider", name), ("account_url", account_page)):
+        try:
+            setattr(found, key, getattr(parse_about({key: value}), key))
+        except ConfigError:
+            continue  # not something the handshake may say: left to the operator
+    return found
 
 
 def prune(config_path: Path, named: Iterable[str | None]) -> None:

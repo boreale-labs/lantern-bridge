@@ -1,0 +1,18 @@
+{% extends "settings_base.html" %}
+{% import "_settings.html" as ui with context %}
+{% block pane %}
+{% if "cache" in hidden %}<p class="note" role="status">{{ _("Every source is a folder of this machine: there is nothing to keep here. This counts once a shop or a slow folder is among them.") }}</p>{% endif %}
+{% if kept is not none and kept.on %}<p><a href="/admin/library/kept">{{ _("See what is kept, and why") }}</a> <span class="dim">{{ _("{size} of {room}", size=kept.held | size, room=kept.room | size) }}</span></p>{% endif %}
+{{ ui.open() }}
+  {{ ui.toggle("cache", file.cache.enabled, loses=_(erases.CACHE_GOES)) }}
+  <div class="depends">
+    {{ ui.number("cache_gib", file.cache.gib) }}
+    {{ ui.text("cache_directory", file.cache.directory or "", placeholder="/data/games", moves=_(erases.CACHE_GOES) if file.cache.enabled else "") }}
+    {{ ui.toggle("cache_ahead", file.cache.ahead) }}
+    <div class="depends">
+      {{ ui.number("cache_ahead_from", file.cache.ahead_from) }}
+      {{ ui.number("cache_ahead_to", file.cache.ahead_to) }}
+    </div>
+  </div>
+{{ ui.close() }}
+{% endblock %}

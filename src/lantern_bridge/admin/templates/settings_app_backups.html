@@ -1,0 +1,15 @@
+{% extends "settings_base.html" %}
+{% import "_settings.html" as ui with context %}
+{% block pane %}
+{{ ui.open() }}
+  {{ ui.toggle("app_backups", file.app_backups.enabled) }}
+  <p class="dim small now">{{ _("Turned off, no new one is taken; those kept can still be taken back and erased by their owners.") }}</p>
+  <div class="depends">
+    {{ ui.number("app_backup_size_mib", file.app_backups.size_mib) }}
+    {{ ui.number("app_backup_kept", file.app_backups.kept) }}
+    {{ ui.number("app_backup_device_mib", file.app_backups.device_mib) }}
+    {{ ui.number("app_backup_account_mib", file.app_backups.account_mib) }}
+    {{ ui.number("app_backup_account_kept", file.app_backups.account_kept) }}
+  </div>
+{{ ui.close() }}
+{% endblock %}

@@ -5,17 +5,23 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import sqlite3
 import time
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
-from lantern.server.accounts import User
+from lantern.server.accounts import User, utc
+from lantern.server.activity import ACTIVITY_LIMIT, ActivityStore, StoredActivity, new_activity_id
+from lantern.server.contracts import ACTIVITY_CONTRACT
 
 from lantern_bridge.account import store as people_store
-from lantern_bridge.account.diary import MAX_LINES, Diary
+from lantern_bridge.account.diary import Content, Diary
 from lantern_bridge.account.store import PeopleSchemaError, PeopleStore
 
 LEA = User("lea", ("library",), created="2026-12-01T10:00:00Z")
@@ -133,61 +139,161 @@ def test_an_account_does_not_open_sessions_without_end(tmp_path: Path) -> None:
 # -- the diary -----------------------------------------------------------------
 
 
-def test_the_ranges_of_a_download_are_one_line(tmp_path: Path) -> None:
-    diary = Diary(tmp_path / "diary.sqlite3", 30)
-    now = time.time()
-    for n in range(5):
-        diary.note("lea", "b", "download", device="Switch", what="01", name="Moss", part="base", sent=10, now=now + n)
-        if n == 2:
-            diary.flush()  # a write in the middle: the same line goes on
-    diary.note("lea", "b", "download", device="Lite", what="01", name="Moss", part="base", sent=1, now=now)
-    lines = diary.lines("lea", "b")
-    assert [(x.device, x.sent) for x in lines] == [("Switch", 50), ("Lite", 1)]
-    assert diary.lines("zoe", "b") == [] and diary.lines("lea", "other") == []
+def _deed(user: str = "lea", kind: str = "signed_in", *, ago: float = 0, **more: Any) -> StoredActivity:
+    at = utc(datetime.now(UTC) - timedelta(seconds=ago))
+    return StoredActivity(new_activity_id(), user, kind, at, more.pop("device", "Switch"), "d_1", **more)
+
+
+@pytest.mark.parametrize("contract", ACTIVITY_CONTRACT, ids=lambda f: f.__name__)
+def test_the_diary_is_a_store_the_sdk_can_use(tmp_path: Path, contract: Callable[[ActivityStore], None]) -> None:
+    diary = Diary(tmp_path / "diary.sqlite3", 30, limit=ACTIVITY_LIMIT)
+    contract(diary)
     diary.close()
 
 
-def test_the_same_title_much_later_is_another_download(tmp_path: Path) -> None:
+def test_the_bytes_and_the_parts_of_a_title_count_on_its_download(tmp_path: Path) -> None:
     diary = Diary(tmp_path / "diary.sqlite3", 30)
-    now = time.time()
-    for ago in (86400, 0):
-        diary.note("lea", "b", "download", what="01", sent=10, now=now - ago)
-        diary.flush()
-    assert len(diary.lines("lea", "b")) == 2
+    diary.sent("lea", "d_1", "01", "base", 5)  # no download is kept: nothing to count them on
+    diary.flush()
+    assert diary.add(_deed(kind="download", platform="switch", title_id="01", name="Moss"), "")
+    for n in range(4):
+        diary.sent("lea", "d_1", "01", "base", 10)
+        if n == 2:
+            diary.flush()
+    diary.sent("lea", "d_1", "01", "update", 3)
+    diary.sent("lea", "d_2", "01", "base", 100)
+    [line] = diary.lines("lea", "")
+    assert (line.name, line.parts, line.sent) == ("Moss", ("base", "update"), 43)
+    diary.close()
+    again = Diary(tmp_path / "diary.sqlite3", 30)
+    assert again.lines("lea", "") == [line]
+    again.close()
+
+
+def _kept(path: Path) -> list[tuple[Any, ...]]:
+    with contextlib.closing(sqlite3.connect(path)) as db:
+        return db.execute(
+            "SELECT part, content, code, version, sent, last FROM sent ORDER BY seq, content, code"
+        ).fetchall()
+
+
+def test_a_download_keeps_its_versions_and_when_each_was_last_sent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "diary.sqlite3"
+    diary = Diary(path, 30)
+    diary.add(_deed(kind="download", platform="switch", title_id="01"), "")
+    start = time.time()
+    old, new = Content("01800", 65536, "1.1.0"), Content("01800", 131072, "1.2.0")
+    for after, what in ((0, old), (60, old), (120, new), (180, new)):
+        monkeypatch.setattr(time, "time", lambda at=start + after: at)
+        diary.sent("lea", "d_1", "01", "update", 5, held=(what,))
+        if after != 120:
+            diary.flush()
+    monkeypatch.undo()
+
+    def at(after: float) -> str:
+        return utc(datetime.fromtimestamp(start + after, UTC))
+
+    assert _kept(path) == [
+        ("update", "01800", 65536, "1.1.0", 10, at(60)),
+        ("update", "01800", 131072, "1.2.0", 10, at(180)),
+    ]
+    [line] = diary.lines("lea", "")
+    assert (line.parts, line.sent) == (("update",), 20)  # the page says no more than before
+    diary.close()
+
+
+def test_a_file_that_holds_several_versions_counts_its_bytes_once(tmp_path: Path) -> None:
+    path = tmp_path / "diary.sqlite3"
+    diary = Diary(path, 30)
+    diary.add(_deed(kind="download", platform="switch", title_id="01"), "")
+    diary.sent("lea", "d_1", "01", "base", 9, held=(Content("01", 0, "1.0"), Content("01800", 65536)))
+    [line] = diary.lines("lea", "")
+    assert (line.parts, line.sent) == (("base",), 9)
+    assert [row[:5] for row in _kept(path)] == [("base", "01", 0, "1.0", 9), ("base", "01800", 65536, None, 0)]
+    diary.forget("lea")
+    assert _kept(path) == []
     diary.close()
 
 
 def test_what_is_too_old_goes_and_zero_days_erases_everything(tmp_path: Path) -> None:
     path = tmp_path / "diary.sqlite3"
     diary = Diary(path, 30)
-    diary.note("lea", "b", "signed_in", now=time.time() - 31 * 86400)
-    diary.note("lea", "b", "signed_in", now=time.time() - 86400)
-    assert len(diary.lines("lea", "b")) == 1
+    diary.add(_deed(kind="download", platform="switch", title_id="01", ago=31 * 86400), "")
+    diary.sent("lea", "d_1", "01", "base", 1)
+    diary.flush()
+    diary.add(_deed(ago=86400), "")
+    assert len(diary.lines("lea", "")) == 1
     diary.close()
+    Diary(path, 30).close()
+    with contextlib.closing(sqlite3.connect(path)) as db:
+        assert db.execute("SELECT COUNT(*) FROM activity").fetchone() == (1,)
+        assert db.execute("SELECT COUNT(*) FROM sent").fetchone() == (0,)
     off = Diary(path, 0)
-    off.note("lea", "b", "signed_in")
-    assert not off.on and off.lines("lea", "b") == []
+    assert not off.on and not off.add(_deed(), "") and off.lines("lea", "") == [] and off.activity("lea", "") == []
     off.close()
-    assert sqlite3.connect(path).execute("SELECT COUNT(*) FROM lines").fetchone() == (0,)
+    with contextlib.closing(sqlite3.connect(path)) as db:
+        assert db.execute("SELECT COUNT(*) FROM activity").fetchone() == (0,)
 
 
 def test_an_account_erases_its_own_lines_only_and_their_number_is_bounded(tmp_path: Path) -> None:
-    diary = Diary(tmp_path / "diary.sqlite3", 30)
-    diary.note("zoe", "b", "signed_in")
-    now = time.time() - MAX_LINES
-    with diary._db:  # type: ignore[union-attr]
-        diary._db.executemany(  # type: ignore[union-attr]
-            "INSERT INTO lines (account, born, kind, device, what, name, part, sent, first, last) "
-            "VALUES ('lea','b','save','','','','',0,?,?)",
-            [(now + n, now + n) for n in range(MAX_LINES + 5)],
-        )
-    diary.note("lea", "b", "signed_in", now=time.time() + 10)
-    assert len(diary.lines("lea", "b")) == MAX_LINES
-    diary.note("lea", "b", "download", what="01", sent=3)  # still in memory: it goes too
+    diary = Diary(tmp_path / "diary.sqlite3", 30, limit=5)
+    diary.add(_deed("zoe"), "")
+    for _ in range(8):
+        diary.add(_deed(), "")
+    assert len(diary.lines("lea", "")) == 5 and len(diary.lines("zoe", "")) == 1
+    diary.add(_deed(kind="download", platform="switch", title_id="01"), "")
+    diary.sent("lea", "d_1", "01", "base", 3)  # still in memory: it goes too
     diary.forget("lea")
-    assert diary.lines("lea", "b") == [] and len(diary.lines("zoe", "b")) == 1
-    diary.keep([("lea", "b")])
-    assert diary.lines("zoe", "b") == []
+    assert diary.lines("lea", "") == [] and len(diary.lines("zoe", "")) == 1
+    diary.keep([("lea", "")])
+    assert diary.lines("zoe", "") == []
+    diary.close()
+
+
+def test_an_account_made_again_does_not_find_the_lines_of_the_one_before(tmp_path: Path) -> None:
+    diary = Diary(tmp_path / "diary.sqlite3", 30)
+    diary.born = {"lea": "monday"}.get
+    assert diary.add(_deed(), "") and not diary.add(_deed("gone"), "")
+    assert len(diary.activity("lea", "")) == 1 and diary.activity("gone", "") == []
+    diary.born = {"lea": "tuesday"}.get
+    assert diary.activity("lea", "") == [] and diary.lines("lea", "tuesday") == []
+    diary.close()
+
+
+@pytest.mark.parametrize("schema", [1, 2])
+def test_a_diary_of_an_older_version_starts_afresh(tmp_path: Path, schema: int) -> None:
+    path = tmp_path / "diary.sqlite3"
+    with contextlib.closing(sqlite3.connect(path)) as db:
+        db.execute("CREATE TABLE lines (whole TEXT)")
+        db.execute("CREATE TABLE activity (seq INTEGER PRIMARY KEY, whole TEXT)")
+        db.execute("CREATE TABLE sent (seq INTEGER REFERENCES activity (seq), whole TEXT)")
+        db.execute("INSERT INTO activity VALUES (1, 'old')")
+        db.execute("INSERT INTO sent VALUES (1, 'old')")
+        db.execute(f"PRAGMA user_version = {schema}")
+        db.commit()
+    for _ in range(2):  # and what is written then stays
+        diary = Diary(path, 30)
+        assert diary.on
+        diary.add(_deed(), "")
+        diary.close()
+    diary = Diary(path, 30)
+    assert len(diary.lines("lea", "")) == 2
+    diary.close()
+    with contextlib.closing(sqlite3.connect(path)) as db:
+        names = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        assert {"activity", "sent"} <= names and "lines" not in names
+        assert db.execute("PRAGMA user_version").fetchone() == (3,)
+
+
+def test_a_line_that_cannot_be_written_does_not_stop_the_device(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    diary = Diary(tmp_path / "diary.sqlite3", 30)
+    diary._db.execute("DROP TABLE activity")  # type: ignore[union-attr]
+    assert diary.add(_deed(), "") is False and diary.activity("lea", "") == []
+    assert "could not be written" in caplog.text
     diary.close()
 
 
@@ -200,7 +306,7 @@ def test_a_diary_of_a_newer_version_is_left_alone(tmp_path: Path) -> None:
     db.close()
     before = path.read_bytes()
     diary = Diary(path, 30)
-    diary.note("lea", "b", "signed_in")
+    assert not diary.add(_deed(), "")
     diary.forget("lea")
     diary.keep([])
     assert not diary.on and diary.lines("lea", "b") == []

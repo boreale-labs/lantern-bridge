@@ -1,0 +1,32 @@
+{# A message that waits for its time, or that did not leave: read before it is stopped, or sent all the same. #}
+{% extends "base.html" %}
+{% set parent = ("/admin/messages/outbox", _("To send")) %}
+{% set one = row.item %}
+{% block title %}{{ row.words }}{% endblock %}
+{% block heading %}<bdi>{{ row.words }}</bdi>{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/admin/static/editor.css">
+<link rel="stylesheet" href="/admin/static/console.css">{% endblock %}
+{% block body %}
+{% if one.missed %}<div class="error" role="alert"><p><strong>{{ _("This message did not leave.") }}</strong> {{ why }}</p></div>{% endif %}
+<div class="waits">
+  <section class="card" aria-labelledby="leaves-title">
+    <h2 id="leaves-title">{{ _("Was to leave") if one.missed else _("Leaves") }} {{ one.leaves | when }}</h2>
+    <dl class="facts">
+      <dt>{{ _("Who receives it") }}</dt><dd>{% if view and view.rule %}<a href="/admin/messages/consoles{{ view.query() }}">{{ row.to }}</a>{% elif one.to == "one" %}<a href="/admin/messages/with/{{ row.to }}">{{ row.to }}</a>{% else %}{{ row.to }}{% endif %}</dd>
+      {% if one.fields.go_on %}<dt>{{ _("Goes on for") }}</dt><dd>{{ _n("{count} day", "{count} days", one.fields.follow | int) }}</dd>{% endif %}
+      {% if one.fields.mail and one.to != "one" %}<dt>{{ _("By e-mail too") }}</dt><dd>{{ _("Yes") }}</dd>{% endif %}
+      <dt>{{ _("Shown for") }}</dt><dd>{{ _(words.DAY_NAMES.get(one.fields.days or "", "No end")) }}</dd>
+      <dt>{{ _("Written by") }}</dt><dd>{{ one.owner }}</dd>
+    </dl>
+    <div class="acts">
+      <form method="post" action="/admin/messages/outbox/send"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="id" value="{{ one.id }}"><button{% if not one.missed %} class="ghost"{% endif %}>{{ _("Send now") }}</button></form>
+      <form method="post" action="/admin/messages/outbox/stop"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="id" value="{{ one.id }}"><button class="ghost">{{ _("Change it") if one.missed else _("Stop it and change it") }}</button></form>
+      {% if one.missed %}<form method="post" action="/admin/messages/outbox/erase"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="id" value="{{ one.id }}"><button class="ghost" data-confirm="{{ _('Erase this message? Nobody received it.') }}">{{ _("Erase") }}</button></form>{% endif %}
+    </div>
+    {% if not one.missed %}<p class="under">{{ _("Stopped, it becomes your draft again.") }}</p>{% endif %}
+  </section>
+  <section class="card preview" aria-labelledby="preview-title"><h2 id="preview-title">{{ _("Preview") }}</h2>
+    <div data-seen data-app="pulka" data-mode="{{ theme }}">{% include "_preview.html" %}</div>
+  </section>
+</div>
+{% endblock %}

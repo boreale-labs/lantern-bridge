@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+import uvicorn
 from fastapi import FastAPI
 
 from lantern_bridge import SPEC_DRAFT, __version__
@@ -30,10 +31,11 @@ def test_serve_refuses_an_invalid_config(tmp_path: Path, capsys: pytest.CaptureF
 def test_serve_keeps_the_uid_between_runs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     runs: list[FastAPI] = []
 
-    def fake_run(app: FastAPI, **_: object) -> None:
-        runs.append(app)
+    def fake_run(server: uvicorn.Server) -> None:
+        runs.append(server.config.app)  # type: ignore[arg-type]
+        server.started = True
 
-    monkeypatch.setattr("uvicorn.run", fake_run)
+    monkeypatch.setattr("uvicorn.Server.run", fake_run)
     config = tmp_path / "config.toml"
     assert main(["serve", "--config", str(config)]) == 0
     first = load(config).uid

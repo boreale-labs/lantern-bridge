@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% import "_list.html" as lists with context %}
+{% block title %}{{ _("Messages sent") }}{% endblock %}
+{% block body %}
+{% if not on %}<p class="empty card">{{ _("Messages are off.") }} <a href="/admin/config/messages">{{ _("Settings") }}</a></p>
+{% else %}
+<p class="lede">{{ _("What you sent to everyone or to consoles you chose, and what came back.") }} {% if views %}{{ _("The views come from the people who agree to share them with this server. The others count neither as having seen a message nor as not having seen it.") }}{% endif %}</p>
+{% if not views %}<p class="note" role="status">{{ _("The views are off: nobody is asked whether they saw a message.") }} <a href="/admin/config/messages">{{ _("Settings") }}</a></p>{% endif %}
+{{ lists.bar(list, _("A word of the message")) }}
+<div id="results"><div id="live" data-live="{{ list.query(fragment=1, page=list.page, of=opened) }}">{% include "_sent.html" %}</div></div>
+{% endif %}
+{% endblock %}

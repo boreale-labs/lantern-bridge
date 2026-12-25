@@ -8,7 +8,8 @@ or edited by hand: the file is watched) the shell builds a new server from it an
 
 1. the new server is built (it opens its stores; nothing runs yet);
 2. the old runtime is halted: its passes, its broker and its notifications stop, its stores stay open;
-3. the new runtime starts and takes the next requests;
+3. the new library is filled from the index and from what the old one knew, then the new runtime starts and takes the
+   next requests: a console never sees an empty library, however slow the sources are;
 4. the old server finishes the requests it is answering (a download included, up to ``DRAIN`` seconds), then closes.
 
 The administrator's sessions and the recent log are shared, so nobody is signed out. A settings file that does not
@@ -23,12 +24,15 @@ import contextlib
 import logging
 import os
 from collections.abc import Callable
+from itertools import islice
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI
 
+from lantern_bridge.admin import compiled
 from lantern_bridge.config import Config, ConfigError, load
+from lantern_bridge.standby import FIRST
 
 log = logging.getLogger("lantern_bridge.reload")
 
@@ -51,6 +55,9 @@ class Reloadable:
         self._lock: asyncio.Lock | None = None
         self._seen = self._stamp()
         self._tasks: set[asyncio.Task[None]] = set()
+        #: What answers in the place of a bridge that is closed; None from it: the bridge itself does (`closing`).
+        self.door: Callable[[Any], Any] = lambda _scope: None
+        self._live = False  # the runtime runs; it does not while the bridge is closed
 
     # -- the application ---------------------------------------------------------------------------
 
@@ -62,6 +69,9 @@ class Reloadable:
     async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
         if scope["type"] == "lifespan":
             await self._lifespan(receive, send)
+            return
+        if (instead := self.door(scope)) is not None:
+            await instead(scope, receive, send)
             return
         app = self.current
         key = id(app)
@@ -78,7 +88,9 @@ class Reloadable:
             if message["type"] == "lifespan.startup":
                 try:
                     if self.run:
-                        self.current.state.runtime.start()
+                        await self._start()
+                        pages = self.current.state.admin_pages
+                        compiled.ahead(pages.env, pages.space.env)
                         watcher = asyncio.create_task(self._watch())
                 except Exception as error:  # noqa: BLE001  (the web server reports it and stops)
                     await send({"type": "lifespan.startup.failed", "message": str(error)})
@@ -91,11 +103,43 @@ class Reloadable:
                         await watcher
                 for task in list(self._tasks):
                     await task
+                await asyncio.get_running_loop().run_in_executor(None, self.current.state.standby.close)
+                await asyncio.get_running_loop().run_in_executor(None, self.current.state.standins.close)
+                self.current.state.pacer.shops.closed.set()  # no thread waits for its turn at a shop any more
                 loop = asyncio.get_running_loop()
                 await loop.run_in_executor(None, self.current.state.compressor.close)  # a job's folder is left clean
+                await loop.run_in_executor(None, self.current.state.maintenance.close)  # it writes in the journal
                 await loop.run_in_executor(None, self._close, self.current)
+                self.current.state.mirroring.close()
+                await loop.run_in_executor(None, self.current.state.mirrors.close)
+                self.current.state.runtime.links.close()  # nobody waits for a server to let the bridge in any more
+                await loop.run_in_executor(None, self.current.state.cache.close)
+                await loop.run_in_executor(None, self.current.state.line.close)
+                await loop.run_in_executor(None, self.current.state.runtime.shares.close)
+                await loop.run_in_executor(None, self.current.state.network.close)
+                await loop.run_in_executor(None, self.current.state.webhooks.close)  # last: it hears of all the rest
+                await loop.run_in_executor(None, self.current.state.mail.close)
+                await loop.run_in_executor(None, self._quiet, self.current)
                 await send({"type": "lifespan.shutdown.complete"})
                 return
+
+    async def _start(self) -> None:
+        """Another bridge may have taken the place of this one while it was away: it asks first, and not for long."""
+        state = self.current.state
+        first = asyncio.get_running_loop().run_in_executor(None, state.standby.first)
+        await asyncio.wait({first}, timeout=FIRST)
+        self._live = state.standby.closed is None
+        if self._live:
+            await asyncio.get_running_loop().run_in_executor(None, state.runtime.fill)
+            state.runtime.start()
+            state.standins.start()
+        state.standby.start(self._live)
+
+    @staticmethod
+    def _quiet(app: FastAPI) -> None:
+        """The notices hear of the end too, and their channel sends what is on its way."""
+        app.state.notices.close()
+        app.state.push.close()
 
     @staticmethod
     def _close(app: FastAPI) -> None:
@@ -146,7 +190,8 @@ class Reloadable:
                 return self.error
             await loop.run_in_executor(None, old.state.runtime.halt)
             try:
-                if self.run:
+                if self._live:
+                    await loop.run_in_executor(None, new.state.runtime.fill, old.state.runtime)
                     await loop.run_in_executor(None, new.state.runtime.start)
             except Exception as error:
                 # The old runtime is halted and cannot start again: build it afresh from what it ran with, and
@@ -155,11 +200,18 @@ class Reloadable:
                 self.error = f"{type(error).__name__}: {error}"
                 await loop.run_in_executor(None, self._close, new)
                 new = await loop.run_in_executor(None, self._build, old.state.runtime.config, self)
-                if self.run:
+                if self._live:
+                    await loop.run_in_executor(None, new.state.runtime.fill, old.state.runtime)
                     await loop.run_in_executor(None, new.state.runtime.start)
             else:
                 self.error = None
+            # the files of the last scans, newest first: the lines of the journal open on them
+            found, before = new.state.runtime.stats.changes, old.state.runtime.stats.changes
+            found.extend(islice(before, found.maxlen - len(found)))
             self.current = new
+            old.state.runtime.pulse.bump()  # the pages that follow it come to the new one now, not at their next look
+            if old.state.api is not None:
+                old.state.api.state.live.end()  # a stream never ends by itself: its client comes back to the new one
             task = asyncio.create_task(self._retire(old))
             self._tasks.add(task)
             task.add_done_callback(self._tasks.discard)

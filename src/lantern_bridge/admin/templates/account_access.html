@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% import "_account_head.html" as person with context %}
+{% set parent = ("/admin/accounts", _("Accounts")) %}
+{% block title %}{{ account.name }}{% endblock %}
+{% block heading %}{{ person.heading() }}{% endblock %}
+{% block tabs %}{{ person.strip() }}{% endblock %}
+{% block body %}
+<p class="lede">{{ _("An account holds the rights of the devices paired with it: none of them goes beyond it. Changing the rights, the age limit or freezing the account acts on those devices at once.") }}</p>
+{% if editable %}
+<form method="post" action="/admin/accounts/{{ account.name }}/edit" class="card" data-dirty>
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  {% include "_account_fields.html" %}
+  <button>{{ _("Save") }}</button>
+</form>
+{% else %}<p class="note" role="status">{{ _("This account holds a scope that only an administrator may change.") }}</p>
+{% endif %}
+{% if editable and access is not none %}
+<section class="card" id="access">
+  <h2>{{ _("Their own pages") }}</h2>
+  <p class="muted">{{ _("With a link you give, the person signs in at /account: they see their devices and activity, and approve a new device for themselves within the rights above. They could pair a device again under another name, so put a limit on the account rather than on one device.") }}</p>
+  {% if link %}
+  <p class="good" role="status">{{ _("Give this link to the person, and to nobody else: it opens the account once, within seven days, and is not shown again.") }}</p>
+  {% if link[0] %}<p><code>{{ link[0] }}</code> <button type="button" class="link" data-copy-text="{{ link[0] }}">{{ _("Copy") }}</button></p>
+  {% else %}<p>{{ _("You are not on an https address, so the bridge cannot write the whole link: the person opens /account/first at the server's https address and types this code.") }}</p>
+  <p><code>{{ link[1] }}</code> <button type="button" class="link" data-copy-text="{{ link[1] }}">{{ _("Copy") }}</button></p>{% endif %}
+  {% endif %}
+  <p>{% if mailbox %}<span class="pill {{ "wait" if mailbox.stopped else "ok" }}">{{ _("E-mails stopped") if mailbox.stopped else _("e-mail address confirmed") }}</span> {% endif %}{% if access.password %}<span class="pill ok">{{ _("password set") }}</span> {% endif %}{% if access.sso is not none %}<span class="pill ok">{{ _("Single sign-on") }}: {{ access.sso }}</span> {% endif %}{% if access.second.on %}<span class="pill ok">{{ _("Two-factor") }}</span> {% endif %}{% if access.passkeys %}<span class="pill ok">{{ _("Passkey") }}</span> {% endif %}{% if access.link %}<span class="pill wait">{{ _("link not used yet") }}</span> {% endif %}{% if not access.any and not access.link %}<span class="pill">{{ _("no access") }}</span>{% endif %}</p>
+  {% if mailbox and mailbox.stopped %}
+  <form method="post" action="/admin/accounts/{{ account.name }}/mail" class="note lift" id="mail">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <p>{% if mailbox.stopped == "refused" %}{{ _h("Their address refused a message on {day}: nothing is sent there any more. They see it on their Security page, and can confirm it again or give another one.", day=mailbox.stopped_day | date) }}{% else %}{{ _h("On {day}, they reported a message as spam: their notifications and summaries stopped. What concerns the security of their account still leaves.", day=mailbox.stopped_day | date) }}{% endif %}</p>
+    <button class="ghost">{{ _("Write there again") }}</button>
+    <p class="dim small">{{ _("If your mail service blocks the address too, take it off its list first, or the next message comes back.") }}</p>
+  </form>
+  {% endif %}
+  <form method="post" action="/admin/accounts/{{ account.name }}/access" class="row">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <button name="do" value="link" class="ghost">{{ _("Make a link") }}</button>
+    {% if access.any or access.link %}<button name="do" value="remove" class="danger" data-confirm="{{ _('Close their own pages? They can no longer sign in to them. Their devices stay paired.') }}">{{ _("Close their pages") }}</button>{% endif %}
+  </form>
+  {% if mails %}
+  <form method="post" action="/admin/accounts/{{ account.name }}/access">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <p>{{ _("Or send the link by e-mail. It is not shown here then, and using it also confirms the address for their account.") }}</p>
+    {% include "_mail_to.html" %}
+    <button name="do" value="mail" class="ghost">{{ _("Send the link") }}</button>
+  </form>
+  {% endif %}
+  {% if access.passkeys %}<form method="post" action="/admin/accounts/{{ account.name }}/two-factor"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost" data-confirm="{{ _('Remove the passkeys and the two-factor sign-in of {name}? Their password alone will open these pages, and they are told so.', name=account.name) }}">{{ _("Reset passkeys and two-factor sign-in") }}</button></form>{% elif access.second.on %}<form method="post" action="/admin/accounts/{{ account.name }}/two-factor"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost" data-confirm="{{ _('Reset the two-factor sign-in of {name}? Their password alone will open these pages, and they are told so.', name=account.name) }}">{{ _("Reset two-factor sign-in") }}</button></form>{% endif %}
+  <p class="dim small">{{ _("A new link also serves when the password is forgotten.") }}{% if access.second.on %} {{ _("It does not replace the code of two-factor sign-in.") }}{% endif %}</p>
+</section>
+{% endif %}
+{% if aero %}
+<section class="card" id="aerofoil">
+  <h2>{{ _("AeroFoil user") }}</h2>
+  <p class="muted">{{ _("What an account saves and asks for is copied to its AeroFoil user.") }} {{ _("Passwords are never stored here: only the name of the environment variable that holds one.") }}</p>
+  {% if login %}
+  <p><code>{{ login.user }}</code> <span class="pill {{ 'ok' if login.set else 'bad' }}">{{ login.password_env }}{{ '' if login.set else ' – ' ~ _('not set') }}</span></p>
+  <form method="post" action="/admin/accounts/{{ account.name }}/login/remove"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost">{{ _("Remove") }}</button></form>
+  {% else %}
+  <p>{% if aero.user %}{{ _("the service account") }} <code>{{ aero.user }}</code>{% else %}{{ _("nobody: nothing is copied") }}{% endif %}</p>
+  <form method="post" action="/admin/accounts/{{ account.name }}/login">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <div class="form-grid">
+      <label>{{ _("AeroFoil user") }} <input name="user" maxlength="128" autocomplete="off" required></label>
+      <label>{{ _("Environment variable with the password") }} <input name="password_env" maxlength="128" placeholder="AEROFOIL_{{ account.name | upper }}" autocomplete="off" required pattern="[A-Za-z_][A-Za-z0-9_]*"></label>
+    </div>
+    <button class="ghost">{{ _("Tie") }}</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{% include "_family.html" %}
+{% set ranks_at = "/admin/accounts/" ~ account.name %}{% set one_console = false %}{% include "_queue_rank.html" %}
+<form method="post" action="/admin/accounts/{{ account.name }}/state" class="card" id="state">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <h2>{{ _("Freeze") }}</h2>
+  <p class="muted">{{ _("A frozen account can do nothing for now: its devices stay paired and are answered as frozen until you thaw it.") }}</p>
+  {% if family.paused_by %}<p>{{ _("Paused by {name}, who looks after it and can lift the pause.", name=family.paused_by) }}</p>{% endif %}
+  {% if account.state == "frozen" %}<button name="state" value="active" class="ghost">{{ _("Thaw") }}</button>{% if family.paused_by %} <button name="state" value="frozen" class="ghost">{{ _("Freeze it myself: only an operator thaws it then") }}</button>{% endif %}{% else %}<button name="state" value="frozen" class="ghost" data-confirm="{{ _('Freeze this account? Its devices can do nothing until you thaw it.') }}">{{ _("Freeze") }}</button>{% endif %}
+</form>
+{% if editable %}
+<form method="post" action="/admin/accounts/{{ account.name }}/delete" class="card">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <h2>{{ _("Delete") }}</h2>
+  <p class="muted">{{ _("Deleting an account removes its devices, its invitations, its save backups, its app backups, its telemetry, its requests and its sync data, at once. It cannot be undone.") }}</p>
+  <button class="danger" data-confirm="{{ _('Delete {name} and everything kept for this account? It cannot be undone.', name=account.name) }}">{{ _("Delete this account") }}</button>
+</form>
+{% endif %}
+{% endblock %}

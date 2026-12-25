@@ -1,34 +1,89 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Homebrew") }}{% endblock %}
+{% import "_homebrew.html" as brew with context %}
+{% block action %}<a class="button" href="#add-source">{{ icon("plus", 18) }}{{ _("Add a source") }}</a>{% endblock %}
 {% block body %}
-<h1>{{ _("Homebrew") }}</h1>
-<p class="lede">{{ _("The releases of GitHub repositories, served to devices as homebrew: the bridge reads the latest release of each, keeps its .nro or .zip, and serves it again by itself when a newer one comes out. Only public repositories are read.") }}</p>
-{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<p class="lede">{{ _("What the consoles find beside the games: the homebrew you choose from the sources, and the releases of the GitHub repositories you follow.") }}</p>
+
+{% if held %}
+<section class="card risks grave" aria-labelledby="held">
+  <h2 id="held">{{ icon("warn", 22) }}{{ _("Withdrawn: a serious risk is now known") }}</h2>
+  <p>{{ _("The consoles no longer see these. Open each to read its risk, then leave it out or offer it again.") }}</p>
+  <ul class="shelf brews">{% for shelf, app in held %}{{ brew.card(app) }}{% endfor %}</ul>
+</section>
+{% endif %}
+
+<ul class="sources">
+{% for s in sources %}
+  <li class="card source">
+    <h2>{{ s.name }}{% if not s.config.enabled %} <span class="pill">{{ _("off") }}</span>{% elif s.error %} <span class="pill wait">{{ _("not read") }}</span>{% elif s.read %} <span class="pill ok">{{ _("read") }}</span>{% else %} <span class="pill wait">{{ _("waiting") }}</span>{% endif %}</h2>
+    {% if s.about %}<p class="muted">{{ _("Homebrew for the Switch and the Switch 2, each accepted by a person and read again every day.") if s.own else s.about }}</p>{% endif %}
+    <p class="where"><span class="dim small">{{ s.host }}</span>{% if s.own %} <span class="badge">{{ _("by default") }}</span>{% else %} <span class="badge">{{ _("not checked by Bivouac") }}</span>{% endif %}{% if s.config.local %} <span class="badge">{{ _("my own network") }}</span>{% endif %}{% if s.config.mode == "all" %} <span class="badge">{{ _("everything is offered") }}</span>{% endif %}</p>
+    {% if s.error %}<p class="error">{{ names.why(s.error) }}{% if s.read %} {{ _("What was read before stays.") }}{% endif %}</p>{% endif %}
+    {% if s.moved %}<p class="lined">{{ icon("info", 18) }}<span>{{ _("Its publisher says it moved to {address}.", address=s.moved) }}</span></p>
+    <form method="post" action="/admin/homebrew/sources/{{ s.key }}/move"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="to" value="{{ s.moved }}"><button class="ghost small">{{ _("Read it there from now on") }}</button></form>{% endif %}
+    {% if s.config.enabled %}<dl class="standing">
+      <div><dt>{{ _("Homebrew") }}</dt><dd>{{ s.total | number }}</dd></div>
+      <div><dt>{{ _("Offered to the consoles") }}</dt><dd>{{ s.offered | number }}</dd></div>
+      {% if s.failed %}<div><dt>{{ _("Not served") }}</dt><dd>{{ s.failed | number }}</dd></div>{% endif %}
+      {% if s.read %}<div><dt>{{ _("Last read") }}</dt><dd>{{ s.read | when }}</dd></div>{% endif %}
+    </dl>{% endif %}
+    <div class="deeds">
+      {% if s.config.enabled %}<a class="button" href="/admin/homebrew/source/{{ s.key }}">{{ _("Choose homebrew") }}</a>
+      <form method="post" action="/admin/homebrew/sources/{{ s.key }}/check"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost small">{{ _("Read now") }}</button></form>{% endif %}
+      <form method="post" action="/admin/homebrew/sources/{{ s.key }}/switch"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="on" value="{{ '0' if s.config.enabled else '1' }}"><button class="ghost small"{% if s.config.enabled and s.offered %} data-confirm="{{ _('Turn this source off? The consoles no longer see its homebrew; your choices are kept.') }}"{% endif %}>{{ _("Turn off") if s.config.enabled else _("Turn on") }}</button></form>
+      {% if not s.own %}<form method="post" action="/admin/homebrew/sources/{{ s.key }}/remove" class="last"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost small danger" data-confirm="{{ _('Remove this source, and what you chose from it?') }}">{{ _("Remove") }}</button></form>{% endif %}
+    </div>
+    {% if s.config.enabled %}<details class="more"><summary>{{ _("What it offers by itself") }}</summary>
+      <form method="post" action="/admin/homebrew/sources/{{ s.key }}/settings">
+        <input type="hidden" name="csrf" value="{{ session.csrf }}">
+        <div class="form-grid">
+          <label>{{ _("Offered to the consoles") }} <select name="mode"><option value="chosen"{% if s.config.mode == "chosen" %} selected{% endif %}>{{ _("Only what I choose") }}</option><option value="all"{% if s.config.mode == "all" %} selected{% endif %}>{{ _("Everything, from a level up") }}</option></select></label>
+          <label>{{ _("Lowest level, when everything is offered") }} <select name="level"><option value="">{{ _("Any") }}</option>{% for one in levels %}<option value="{{ one }}"{% if s.config.level == one %} selected{% endif %}>{{ names.level(one) }}</option>{% endfor %}</select></label>
+          <label>{{ _("Consoles") }} <select name="consoles"><option value="">{{ _("All consoles") }}</option><option value="switch"{% if s.config.consoles == ("switch",) %} selected{% endif %}>Switch 1</option><option value="switch2"{% if s.config.consoles == ("switch2",) %} selected{% endif %}>Switch 2</option></select></label>
+        </div>
+        <p><label class="check"><input type="checkbox" name="risky"{% if s.config.risky %} checked{% endif %}> {{ _("With everything, also those with a known risk") }}</label></p>
+        <button>{{ _("Save") }}</button>
+      </form></details>{% endif %}
+  </li>
+{% endfor %}
+</ul>
+
+<form method="post" action="/admin/homebrew/sources/read" class="card" id="add-source">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <h2>{{ _("Add a source") }}</h2>
+  <p class="muted">{{ _("Anybody can publish a source in Bivouac's open format. The bridge first shows you who publishes it.") }}</p>
+  <label>{{ _("Address of the source") }} <input name="url" type="text" inputmode="url" required maxlength="300" autocomplete="off" spellcheck="false" placeholder="https://homebrew.example.org/source.json"></label>
+  <p><button>{{ _("Read it") }}</button></p>
+</form>
+
+<section class="card" id="repositories">
+<h2>{{ _("GitHub repositories") }}</h2>
+<p class="muted">{{ _("The releases of GitHub repositories, served to devices as homebrew: the bridge reads the latest release of each, keeps its .nro or .zip, and serves it again by itself when a newer one comes out. Only public repositories are read.") }}</p>
 {% if rows %}
-<div class="scroll"><table>
-  <thead><tr><th>{{ _("Repository") }}</th><th>{{ _("Served") }}</th><th>{{ _("Asset") }}</th><th>{{ _("Read") }}</th><th></th></tr></thead>
+<div class="scroll"><table class="list">
+  <thead><tr><th scope="col">{{ _("Repository") }}</th><th scope="col">{{ _("Served") }}</th><th scope="col">{{ _("Asset") }}</th><th scope="col">{{ _("Read") }}</th><td></td></tr></thead>
   <tbody>
   {% for r in rows %}
   <tr>
-    <td><a href="https://github.com/{{ r.repo }}" rel="noreferrer">{{ r.repo }}</a>{% if r.kind %} <span class="pill">{{ r.kind }}</span>{% endif %}{% if r.prerelease %} <span class="pill">{{ _("pre-releases") }}</span>{% endif %}</td>
-    <td>{% if r.served %}<span class="pill ok">{{ r.tag }}</span>{% for c in r.consoles %} <span class="pill">{{ {"switch1": "Switch 1", "switch2": "Switch 2"}.get(c, c) }}</span>{% endfor %}{% else %}<span class="dim">{{ _("not yet") }}</span>{% endif %}{% if r.error %}<br><span class="error small">{{ r.error }}</span>{% endif %}</td>
-    <td>{% if r.asset %}<code>{{ r.asset }}</code>{% if r.size %} <span class="dim small">{{ r.size | filesizeformat }}</span>{% endif %}{% else %}<span class="dim">–</span>{% endif %}</td>
-    <td>{% if r.checked %}{{ r.checked | when }}{% else %}<span class="dim">–</span>{% endif %}</td>
-    <td class="row">
+    <td class="lead"><a href="https://github.com/{{ r.repo }}" rel="noreferrer">{{ r.repo }}</a>{% if r.kind %} <span class="badge">{{ r.kind }}</span>{% endif %}{% if r.prerelease %} <span class="badge">{{ _("pre-releases") }}</span>{% endif %}</td>
+    <td class="wide">{% if r.served %}<span class="pill ok">{{ r.tag }}</span>{% for c in r.consoles %} <span class="badge">{{ {"switch1": "Switch 1", "switch2": "Switch 2"}.get(c, c) }}</span>{% endfor %}{% else %}<span class="dim">{{ _("not yet") }}</span>{% endif %}{% if r.error %}<span class="under error"> {{ r.error }}</span>{% endif %}</td>
+    <td class="{{ "wide" if r.asset else "none" }}">{% if r.asset %}<code>{{ r.asset }}</code>{% if r.size %} <span class="dim small">{{ r.size | size }}</span>{% endif %}{% else %}<span class="dim">–</span>{% endif %}</td>
+    <td class="{{ "" if r.checked else "none" }}" data-label="{{ _("Read") }}">{% if r.checked %}{{ r.checked | when }}{% else %}<span class="dim">–</span>{% endif %}</td>
+    <td class="deed"><div class="deeds">
       <form method="post" action="/admin/homebrew/check"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="repo" value="{{ r.repo }}"><button class="ghost small">{{ _("Read now") }}</button></form>
       <form method="post" action="/admin/homebrew/remove"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="back" value="homebrew"><input type="hidden" name="repo" value="{{ r.repo }}"><button class="ghost small" data-confirm="{{ _('Stop serving this repository?') }}">{{ _("Remove") }}</button></form>
-    </td>
+    </div></td>
   </tr>
   {% endfor %}
   </tbody>
 </table></div>
 {% else %}
-<p class="empty">{{ _("No repository yet: add the address of one below, such as https://github.com/owner/name.") }}</p>
+<p class="empty card">{{ _("No repository yet: add the address of one below, such as https://github.com/owner/name.") }}</p>
 {% endif %}
-<form method="post" action="/admin/homebrew/add" class="card">
+<form method="post" action="/admin/homebrew/add" id="add">
   <input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="back" value="homebrew">
-  <h2>{{ _("Add a repository") }}</h2>
+  <h3>{{ _("Add a repository") }}</h3>
   <div class="form-grid">
     <label>{{ _("GitHub address or owner/name") }} <input name="repo" required maxlength="200" autocomplete="off" placeholder="https://github.com/owner/name"></label>
     <label>{{ _("Asset to serve (optional)") }} <input name="asset" maxlength="200" autocomplete="off" placeholder="*.nro" aria-describedby="h-asset"><small class="hint" id="h-asset" aria-hidden="true">{{ _("A name or a pattern, when the release has several files: by default its only .nro, else its only .zip.") }}</small></label>
@@ -37,5 +92,6 @@
   <p><label class="check"><input type="checkbox" name="prerelease"> {{ _("Serve a pre-release too, when it is the latest") }}</label></p>
   <button>{{ _("Add") }}</button>
 </form>
-<p class="muted small">{{ _("GitHub allows 60 reads an hour without a token and 5 000 with one; a repository is read every six hours, and an unchanged release costs one light read. A project can describe itself with a lantern.json file among the assets of its release (id, name, kind, summary, description, author, license, tags, genres, language). A zip may only write under /switch/ in a folder named like the id, under /atmosphere/ or under /switch/.overlays/.") }}{% if token_set %} {{ _("A GitHub token is set.") }}{% endif %}</p>
+<p class="muted small">{{ _("GitHub allows 60 reads an hour without a token and 5,000 with one; a repository is read every six hours, and an unchanged release costs one light read. A project can describe itself with a lantern.json file among the assets of its release (id, name, kind, summary, description, author, license, tags, genres, language). A zip may only write under /switch/ in a folder named like the id, under /atmosphere/ or under /switch/.overlays/.") }}{% if token_set %} {{ _("A GitHub token is set.") }}{% endif %}</p>
+</section>
 {% endblock %}

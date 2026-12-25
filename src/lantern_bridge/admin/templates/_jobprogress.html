@@ -1,9 +1,9 @@
 {% if j.state == "running" %}
-<div class="jobprogress"><progress class="working" max="100" value="{{ (j.progress * 100) | round(1) }}" aria-label="{{ _('Progress') }}"></progress> <strong>{{ "%.0f" | format(j.progress * 100) }} %</strong></div>
+<div class="jobprogress"><progress class="working" max="100" value="{{ (j.progress * 100) | round(1) }}" aria-label="{{ _('Progress') }}"></progress> <strong>{{ (j.progress * 100) | percent }}</strong></div>
 <span class="dim small">{{ j.size_out | size }}{% if j.expected %} / ~{{ j.expected | size }}{% endif %}{% set left = j.eta(now) %}{% if left is not none %} · {{ _("about {time} left", time=(left | duration)) }}{% endif %}{% set speed = j.speed(now) %}{% if speed %} · {{ speed | size }}/s{% endif %}{% if j.step %} · {{ j.step }}{% endif %}</span>
 {% elif j.state == "queued" %}
 <span class="dim small">{% if j.expected %}{{ _("expected") }} ~{{ j.expected | size }}{% else %}–{% endif %}</span>
 {% elif j.state == "done" %}
-{{ j.size_in | size }} → {{ j.size_out | size }}{% if j.size_in %} ({{ "%.0f" | format(100 * j.size_out / j.size_in) }} %){% endif %}<br>
-<span class="dim small">{% if j.size_out <= j.size_in %}{{ _("saved") }} {{ (j.size_in - j.size_out) | size }}{% else %}{{ _("grew by") }} {{ (j.size_out - j.size_in) | size }}{% endif %} · {{ "%.0f" | format(j.finished - j.started) }} s</span>
+{{ j.size_in | size }} → {{ j.size_out | size }}{% if j.size_in %} ({{ (100 * j.size_out / j.size_in) | percent }}){% endif %}
+<span class="dim small under">{% if j.size_out <= j.size_in %}{{ _("saved") }} {{ (j.size_in - j.size_out) | size }}{% else %}{{ _("grew by") }} {{ (j.size_out - j.size_in) | size }}{% endif %} · {{ (j.finished - j.started) | duration }}</span>
 {% else %}–{% endif %}

@@ -1,0 +1,8 @@
+{% extends "settings_base.html" %}
+{% import "_settings.html" as ui with context %}
+{% block pane %}
+{{ ui.open() }}
+  {{ ui.toggle("requests", file.requests.enabled) }}
+  <p class="dim small now">{{ _("Turned off, nobody can ask for a game and no page shows the requests. Those already made are kept until you turn it on again; an account's go with it.") }}</p>
+{{ ui.close() }}
+{% endblock %}

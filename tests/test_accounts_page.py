@@ -37,7 +37,7 @@ def test_an_account_is_made_with_a_preset(tmp_path: Path) -> None:
     assert _accounts(client).user("sam").rating_cap == RatingCap(age=presets.CHILD_AGE)  # a child's takes the usual
     assert sorted(_events(client, "account_added")) == ["guest1", "lea", "sam"]  # the journal is newest first
     page = client.get("/admin/accounts").text
-    assert "sam" in page and "Child" in page and "Guest" in page and ">12<" in page
+    assert "sam" in page and "Child" in page and "Guest" in page and "up to age 12" in page
 
 
 def test_an_account_is_made_scope_by_scope_with_an_age_limit(tmp_path: Path) -> None:
@@ -130,7 +130,7 @@ def test_a_manager_cannot_change_what_it_may_not_give(tmp_path: Path) -> None:
     _make(owner, "boss-kid", preset="full")
     _accounts(owner).create_user("service", ["library", "admin"])  # an account that reaches the administration API
     # a manager does not tick what is above it, and has no such box
-    page = manager.get("/admin/accounts").text
+    page = manager.get("/admin/invitations/new").text
     assert 'name="scope.library"' in page and 'name="scope.admin"' not in page
     custom = _make(manager, "x", preset="custom", **{"scope.admin": "on"})
     assert custom.status_code == 400 and _accounts(owner).user("x") is None
@@ -141,7 +141,7 @@ def test_a_manager_cannot_change_what_it_may_not_give(tmp_path: Path) -> None:
     assert _accounts(owner).user("service").scopes == ("library", "admin")
     assert manager.post("/admin/accounts/service/state", data={"csrf": token, "state": "frozen"}).status_code == 303
     # an administrator does
-    assert 'name="scope.admin"' in admin.get("/admin/accounts").text
+    assert 'name="scope.admin"' in admin.get("/admin/invitations/new").text
     ok = admin.post("/admin/accounts/service/edit", data={"csrf": _csrf(admin, "/admin/accounts"), "preset": "guest"})
     assert ok.status_code == 303 and _accounts(owner).user("service").scopes == ("library",)
 
@@ -182,31 +182,112 @@ def test_a_pairing_makes_the_account_with_the_preset_chosen(tmp_path: Path) -> N
     assert _accounts(client).user("sam").scopes == presets.ordered(presets.PRESETS["child"])
 
 
-def test_an_invitation_makes_the_account_with_the_preset_chosen(tmp_path: Path) -> None:
+def _invite(client: TestClient, **fields: str) -> Any:
+    token = _csrf(client, "/admin/invitations/new")
+    return client.post("/admin/invitations", data={"csrf": token, "devices": "1", "days": "7", **fields})
+
+
+def test_an_invitation_makes_the_account_with_the_rights_chosen(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path))
-    made = client.post(
-        "/admin/invitations",
-        data={
-            "csrf": _csrf(client, "/admin/invitations"),
-            "user": "visitor",
-            "preset": "guest",
-            "devices": "1",
-            "days": "1",
-        },
-    )
-    assert made.status_code == 200
-    assert _accounts(client).user("visitor").scopes == ("library",)
-    refused = client.post(
-        "/admin/invitations",
-        data={
-            "csrf": _csrf(client, "/admin/invitations"),
-            "user": "other",
-            "preset": "emperor",
-            "devices": "1",
-            "days": "1",
-        },
-    )
-    assert refused.status_code == 400 and _accounts(client).user("other") is None
+    accounts = _accounts(client)
+    made = _invite(client, name="visitor", preset="guest", days="1")
+    assert made.status_code == 303 and accounts.user("visitor").scopes == ("library",)
+    (invitation,) = accounts.invitations()
+    assert made.headers["location"] == f"/admin/invitations/{invitation.id}"  # what to give, on a page of its own
+    # the same rights as the account form: scope by scope, with an age limit
+    by_hand = _invite(client, name="ines", preset="custom", **{"scope.saves": "on"}, age="7", hide_unrated="on")
+    assert by_hand.status_code == 303 and accounts.user("ines").scopes == ("saves",)
+    assert accounts.user("ines").rating_cap == RatingCap(age=7, unrated="hide")
+    assert _events(client, "account_added") == ["ines", "visitor"]
+
+
+def test_what_an_invitation_gets_wrong_makes_nothing_and_keeps_what_was_typed(tmp_path: Path) -> None:
+    client = _admin(_client(tmp_path))
+    for fields in (
+        {"name": "other", "preset": "emperor"},
+        {"name": "other", "preset": "custom"},
+        {"name": "other", "preset": "full", "age": "120"},
+        {"name": "bad name!", "preset": "full"},
+        {"name": "", "preset": "full"},
+        {"name": "other", "preset": "full", "devices": "99"},
+        {"name": "other", "preset": "full", "days": "3"},
+    ):
+        reply = _invite(client, **{"note": "the blue one", **fields})
+        assert reply.status_code == 400 and 'role="alert"' in reply.text, fields
+        assert "the blue one" in reply.text and f'value="{fields["name"]}"' in reply.text
+    assert not _accounts(client).users() and not _accounts(client).invitations()
+    # a name that is taken leads to the invitation for that account, which keeps its rights
+    _make(client, "sam", preset="child")
+    taken = _invite(client, name="sam", preset="full")
+    assert taken.status_code == 400 and 'href="/admin/invitations/new?user=sam"' in taken.text
+    assert _accounts(client).user("sam").scopes == presets.ordered(presets.PRESETS["child"])
+
+
+def test_a_fault_is_said_beside_its_field(tmp_path: Path) -> None:
+    client = _admin(_client(tmp_path))
+    _make(client, "mia", preset="child")
+    for fields, fault, said in (
+        ({"name": "Zoé B"}, "name", "For example: Zoe-B"),
+        ({"name": "Mia"}, "name", 'href="/admin/invitations/new?user=mia"'),  # nobody would tell Mia from mia
+        ({"name": "x", "age": "0"}, "age", "from 1 to 99"),
+        ({"name": "x", "preset": "custom"}, "preset", "at least one right"),
+        ({"name": "x", "devices": "50"}, "devices", "from 1 to 20"),
+    ):
+        page = _invite(client, **{"preset": "full", **fields})
+        assert page.status_code == 400 and f'id="fault-{fault}"' in page.text and said in page.text, fields
+        assert page.text.count('id="fault-') == 1
+    assert 'placeholder="12"' in _invite(client, name="", preset="child").text  # what an empty box means for a child
+    assert [u.name for u in _accounts(client).users()] == ["mia"]
+
+
+def test_a_console_is_added_to_an_account_that_exists(tmp_path: Path) -> None:
+    client = _admin(_client(tmp_path))
+    _make(client, "sam", preset="child")
+    assert 'href="/admin/invitations/new?user=sam"' in client.get("/admin/accounts/sam").text
+    form = client.get("/admin/invitations/new?user=sam").text
+    assert 'name="user" value="sam"' in form and 'name="preset"' not in form and "up to age 12" in form
+    assert client.get("/admin/invitations/new?user=ghost").status_code == 303
+    assert _invite(client, user="ghost").headers["location"] == "/admin/invitations/new"
+    done = _invite(client, user="sam", preset="full")  # a preset has no effect on an account that exists
+    assert done.status_code == 303
+    (invitation,) = _accounts(client).invitations()
+    assert invitation.scopes == presets.ordered(presets.PRESETS["child"])
+    assert invitation.code in client.get("/admin/accounts/sam").text  # the open ones are on the account's page
+
+
+def test_an_invitation_says_what_to_give_and_what_became_of_it(tmp_path: Path) -> None:
+    client = _admin(_client(tmp_path))
+    accounts = _accounts(client)
+    where = _invite(client, name="lea", preset="full", devices="2").headers["location"]
+    (invitation,) = accounts.invitations()
+    page = client.get(where).text
+    assert "http://testserver" in page and invitation.code in page and 'class="qr"' in page
+    assert f'data-copy-text="http://testserver/pair?invitation={invitation.code}"' in page
+    assert "0 of 2 consoles paired" in page
+    fragment = client.get(where + "?fragment=1").text
+    assert "0 of 2 consoles paired" in fragment and "<html" not in fragment and invitation.code not in fragment
+    accounts.redeem(invitation.code)
+    _, first = accounts.issue("lea", "Kitchen console", ["library"], invitation=invitation.id)
+    half = client.get(where + "?fragment=1").text
+    assert "1 of 2 consoles paired" in half and f'href="/admin/devices/{first.id}"' in half
+    accounts.redeem(invitation.code)
+    accounts.issue("lea", "Bedroom console", ["library"], invitation=invitation.id)
+    assert not accounts.invitations()  # used up: only its consoles still name it
+    over = client.get(where)
+    assert over.status_code == 200 and "this invitation is used up" in over.text and "Bedroom console" in over.text
+    assert 'class="qr"' not in over.text and "/revoke" not in over.text
+    unknown = client.get("/admin/invitations/nothing")
+    assert unknown.status_code == 404 and "This invitation no longer works" in unknown.text
+
+
+def test_an_address_only_this_computer_understands_is_not_given(tmp_path: Path) -> None:
+    client = _admin(_client(tmp_path))
+    where = _invite(client, name="lea", preset="full").headers["location"]
+    for host in ("localhost:8080", "127.0.0.1:8080", "[::1]:8080"):
+        page = client.get(where, headers={"host": host})
+        assert page.status_code == 200 and "only this computer understands" in page.text, host
+        assert 'class="qr"' not in page.text and "/pair?" not in page.text and "data-copy-text" in page.text
+    assert "http://bridge.lan:8080/pair?" in client.get(where, headers={"host": "bridge.lan:8080"}).text
 
 
 def test_the_presets_are_what_the_page_says() -> None:
@@ -244,4 +325,4 @@ def test_a_manager_cannot_hand_out_what_it_may_not_give(tmp_path: Path) -> None:
         "/admin/invitations",
         data={"csrf": _csrf(admin, "/admin/invitations"), "user": "service", "days": "7", "devices": "1"},
     )
-    assert ok.status_code == 200 and len(_accounts(owner).invitations()) == before + 1
+    assert ok.status_code == 303 and len(_accounts(owner).invitations()) == before + 1

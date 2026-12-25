@@ -1,68 +1,42 @@
 {% extends "base.html" %}
+{% import "_account_head.html" as person with context %}
+{% set parent = ("/admin/accounts", _("Accounts")) %}
 {% block title %}{{ account.name }}{% endblock %}
+{% block heading %}{{ person.heading() }}{% endblock %}
+{% block action %}{% if editable %}<a class="button" href="/admin/invitations/new?user={{ account.name }}">{{ icon("plus", 18) }}{{ _("Add a console") }}</a>{% endif %}{% endblock %}
+{% block tabs %}{{ person.strip() }}{% endblock %}
 {% block body %}
-<p class="dim small"><a href="/admin/accounts">← {{ _("Accounts") }}</a></p>
-<h1>{{ account.name }}{% if account.state != "active" %} <span class="pill wait">{{ _("frozen") }}</span>{% endif %}</h1>
-<p class="lede">{{ _("An account holds the rights of the devices paired with it: none of them goes beyond it. Changing the rights, the age limit or freezing the account acts on those devices at once.") }}</p>
-{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-{% if not editable %}<p class="note" role="status">{{ _("This account holds a scope that only an administrator may change.") }}</p>{% endif %}
-{% if editable %}
-<form method="post" action="/admin/accounts/{{ account.name }}/edit" class="card" data-dirty>
-  <input type="hidden" name="csrf" value="{{ session.csrf }}">
-  <h2>{{ _("Rights") }}</h2>
-  {% include "_account_fields.html" %}
-  <button>{{ _("Save") }}</button>
-</form>
-{% endif %}
-<form method="post" action="/admin/accounts/{{ account.name }}/state" class="card">
-  <input type="hidden" name="csrf" value="{{ session.csrf }}">
-  <h2>{{ _("Freeze") }}</h2>
-  <p class="muted">{{ _("A frozen account can do nothing for now: its devices stay paired and are answered as frozen until you thaw it.") }}</p>
-  {% if account.state == "frozen" %}<button name="state" value="active">{{ _("Thaw") }}</button>{% else %}<button name="state" value="frozen" class="ghost" data-confirm="{{ _('Freeze this account? Its devices can do nothing until you thaw it.') }}">{{ _("Freeze") }}</button>{% endif %}
-</form>
-{% if editable and access is not none %}
-<section class="card" id="access">
-  <h2>{{ _("Its own pages") }}</h2>
-  <p class="muted">{{ _("With a link you give, the person signs in at /account: they see their devices and activity, and approve a new device for themselves within the rights above. They could pair a device again under another name, so put a limit on the account rather than on one device.") }}</p>
-  {% if link %}
-  <p class="good" role="status">{{ _("Give this link to the person, and to nobody else: it opens the account once, within seven days, and is not shown again.") }}</p>
-  {% if link[0] %}<p><code>{{ link[0] }}</code> <button type="button" class="link" data-copy-text="{{ link[0] }}">{{ _("Copy") }}</button></p>
-  {% else %}<p>{{ _("You are not on an https address, so the bridge cannot write the whole link: the person opens /account/first at the server's https address and types this code.") }}</p>
-  <p><code>{{ link[1] }}</code> <button type="button" class="link" data-copy-text="{{ link[1] }}">{{ _("Copy") }}</button></p>{% endif %}
-  {% endif %}
-  <p>{% if access.password %}<span class="pill ok">{{ _("password set") }}</span> {% endif %}{% if access.sso is not none %}<span class="pill ok">{{ _("Single sign-on") }}: {{ access.sso }}</span> {% endif %}{% if access.link %}<span class="pill wait">{{ _("link not used yet") }}</span> {% endif %}{% if not access.any and not access.link %}<span class="pill">{{ _("no access") }}</span>{% endif %}</p>
-  <form method="post" action="/admin/accounts/{{ account.name }}/access" class="row">
-    <input type="hidden" name="csrf" value="{{ session.csrf }}">
-    <button name="do" value="link">{{ _("Make a link") }}</button>
-    {% if access.any or access.link %}<button name="do" value="remove" class="ghost" data-confirm="{{ _('Take the access to its own pages away? Its devices stay paired.') }}">{{ _("Remove the access") }}</button>{% endif %}
-  </form>
-  <p class="dim small">{{ _("A new link also serves when the password is forgotten.") }}</p>
-</section>
-{% endif %}
-<h2>{{ _("Devices") }}</h2>
-<div class="scroll"><table>
-  <thead><tr><th>{{ _("Device") }}</th><th>{{ _("Scopes") }}</th><th>{{ _("Paired") }}</th><th>{{ _("Last used") }}</th></tr></thead>
+{{ person.summary() }}
+{% if account.state != "active" %}<p class="note" role="status">{{ _("This account is frozen: its consoles can do nothing until you thaw it.") }} <a href="/admin/accounts/{{ account.name }}/access#state">{{ _("Access") }}</a></p>{% endif %}
+{% if devices %}
+<div class="scroll"><table class="list">
+  <thead><tr><th scope="col">{{ _("Console") }}</th><th scope="col">{{ _("Rights") }}</th><th scope="col">{{ _("Paired") }}</th><th scope="col">{{ _("Last used") }}</th>{% if says %}<td></td>{% endif %}</tr></thead>
   <tbody>
-  {% for d in devices %}<tr><td><a href="/admin/devices/{{ d.id }}"><strong>{{ d.device }}</strong></a>{% if d.suspended %} <span class="pill wait">{{ _("suspended") }}</span>{% endif %}</td><td>{{ d.scopes | join(", ") }}</td><td>{{ d.created }}</td><td>{{ d.last_used or "–" }}</td></tr>
-  {% else %}<tr><td colspan="4">{{ _("No device is paired with this account.") }}</td></tr>{% endfor %}
+  {% for d in devices %}{% set used = last_used(d) %}<tr><td class="lead"><a href="/admin/devices/{{ d.id }}">{{ d.device }}</a>{% if d.suspended %} <span class="pill wait">{{ _("suspended") }}</span>{% endif %}</td><td class="wide">{{ rights(d.scopes) }}</td><td data-label="{{ _('Paired') }}">{{ d.created | stamp }}</td><td{% if used %} data-label="{{ _('Last used') }}"{% else %} class="none"{% endif %}>{% if used %}{{ used | when }}{% else %}<span class="dim">{{ _("not yet") }}</span>{% endif %}</td>{% if says %}<td>{% if d.id in says %}<a href="{{ says[d.id] }}" aria-label="{{ _('Telemetry') }}: {{ d.device }}">{{ _("Telemetry") }}</a>{% endif %}</td>{% endif %}</tr>
+  {% endfor %}
   </tbody>
 </table></div>
-<p class="dim small"><a href="/admin/devices">{{ _("Devices") }} →</a></p>
+{% elif not invitations %}<div class="empty card"><p>{{ _("No console yet.") }} {% if editable %}{{ _("Add one, and give its code to {name}.", name=account.name) }}{% endif %}</p></div>
+{% endif %}
+{% if invitations %}
 <h2>{{ _("Open invitations") }}</h2>
-<div class="scroll"><table>
-  <thead><tr><th>{{ _("Code") }}</th><th>{{ _("Used") }}</th><th>{{ _("Expires") }}</th><th>{{ _("Note") }}</th></tr></thead>
+<div class="scroll"><table class="list">
+  <thead><tr><th scope="col">{{ _("Code") }}</th><th scope="col">{{ _("Used") }}</th><th scope="col">{{ _("Expires") }}</th><th scope="col">{{ _("Note") }}</th></tr></thead>
   <tbody>
-  {% for i in invitations %}<tr><td><code>{{ i.code }}</code></td><td>{{ i.used }} / {{ i.devices }}</td><td>{{ i.expires }}</td><td>{{ i.note or "–" }}</td></tr>
-  {% else %}<tr><td colspan="4">{{ _("No open invitation.") }}</td></tr>{% endfor %}
+  {% for i in invitations %}<tr><td class="lead"><a href="/admin/invitations/{{ i.id }}"><code>{{ i.code }}</code></a></td><td data-label="{{ _('Used') }}"><span class="nobr">{{ _("{n} of {total}", n=i.used, total=i.devices) }}</span></td><td data-label="{{ _('Expires') }}">{{ i.expires | stamp }}</td><td class="{{ '' if i.note else 'none' }}">{{ i.note or "–" }}</td></tr>
+  {% endfor %}
   </tbody>
 </table></div>
+{% endif %}
+{% if app_backups %}
+<h2 id="app-backups">{{ _("App backups") }}</h2>
+{% set by_device = true %}{% include "_app_backups.html" %}
 {% if editable %}
-<form method="post" action="/admin/accounts/{{ account.name }}/delete" class="card">
+<form method="post" action="/admin/app-backups/erase">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
-  <h2>{{ _("Delete") }}</h2>
-  <p class="muted">{{ _("Deleting an account removes its devices, its invitations, its save backups, its requests and its sync data, at once. It cannot be undone.") }}</p>
-  <button class="danger" data-confirm="{{ _('Delete this account and everything kept for it?') }}">{{ _("Delete this account") }}</button>
+  <button class="danger" name="user" value="{{ account.name }}" data-confirm="{{ _('Erase all the app backups of {name}, from every console? Neither you nor this person can bring them back. The account and its devices stay.', name=account.name) }}">{{ _("Erase their app backups") }}</button>
+  <p class="dim small">{{ _("An app whose backup is on can send a new one. To stop it, take the right away in Access.") }}</p>
 </form>
+{% endif %}
 {% endif %}
 {% endblock %}

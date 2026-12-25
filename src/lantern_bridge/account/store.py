@@ -14,19 +14,24 @@ even when another process (the command line) wrote the file.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
 import secrets
 import threading
 import time
-from dataclasses import dataclass
+from collections.abc import Iterator
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from lantern.server.accounts import User, new_code, typed_code
 
 from lantern_bridge.admin.auth import MIN_LENGTH, hash_password, password_matches
+from lantern_bridge.passkeys import Keyring, Passkey
+from lantern_bridge.sealing import Sealer
+from lantern_bridge.second import Gate, Second
 
 SCHEMA = 1
 SESSION_SECONDS = 24 * 3600
@@ -51,6 +56,8 @@ class Access:
     password: bool = False
     sso: str | None = None  # the name the provider gave, None when the account is not tied to it
     link: float | None = None  # until when its first-access link serves, by the clock on the wall
+    second: Second = field(default_factory=Second)
+    passkeys: tuple[Passkey, ...] = ()
 
     @property
     def any(self) -> bool:
@@ -65,16 +72,26 @@ class PersonSession:
     csrf: str
     expires: float
     seen: float
-    source: str  # "password" or "sso"
+    source: str  # "password", "passkey" or "sso"
+    #: When this person last proved who they are, for the changes that ask it again.
+    gate: Gate = field(default_factory=Gate, repr=False)
 
 
 def _digest(code: str) -> str:
     return hashlib.sha256(typed_code(code).encode("utf-8", "surrogatepass")).hexdigest()
 
 
-class PeopleStore:
+def too_short(password: str) -> str | None:
+    """Why this cannot be a password, or None."""
+    return f"Pick a password of at least {MIN_LENGTH} characters." if len(password) < MIN_LENGTH else None
+
+
+class PeopleStore(Keyring[User]):
+    kind = "account"
+
     def __init__(self, path: Path) -> None:
         self.path = path
+        self.sealer = Sealer(path.parent)
         self._lock = threading.RLock()
         self._sessions: dict[str, PersonSession] = {}
 
@@ -124,6 +141,41 @@ class PeopleStore:
             return None
         return next((e for e in entries if e["name"] == user.name and e.get("created") == user.created), None)
 
+    # -- the second factor and the passkeys (see `Kept`, `Keyring`) ------------
+
+    def _people(self) -> list[dict[str, Any]]:
+        return self._entries(self._read())
+
+    def _entry(self, who: User) -> dict[str, Any] | None:
+        return self._of(self._entries(self._read()), who)
+
+    @contextlib.contextmanager
+    def _editing(self, who: User) -> Iterator[dict[str, Any] | None]:
+        with self._lock:
+            data = self._read()
+            entries = self._entries(data)
+            found = self._of(entries, who)
+            before = json.dumps(found)
+            yield found
+            if found is not None and json.dumps(found) != before:
+                self._write(data, entries)
+
+    def _end_sessions(self, who: User, entry: dict[str, Any], keep: str | None) -> None:
+        """By the stamp, which the sessions of a bridge that runs beside a command line are compared with too."""
+        entry["stamp"] = secrets.token_hex(8)
+        for token, session in self._sessions.items():
+            if token == keep and session.name == who.name and session.created == who.created:
+                session.stamp = entry["stamp"]
+
+    def take_over(self, other: Path, name: str) -> None:
+        """Takes what another file says of an account, when this one says nothing of it (`standby`)."""
+        found = [e for e in PeopleStore(other)._people() if e["name"] == name]
+        with self._lock:
+            data = self._read()
+            entries = self._entries(data)
+            if found and all(e["name"] != name for e in entries):
+                self._write(data, [*entries, found[0]])
+
     # -- what an operator does -------------------------------------------------
 
     @property
@@ -147,7 +199,36 @@ class PeopleStore:
             password=bool(entry.get("hash")),
             sso=str(sso.get("name", "")) if isinstance(sso, dict) else None,
             link=until if until > time.time() else None,
+            second=self.second(user),
+            passkeys=tuple(self.passkeys(user)),
         )
+
+    def sign_in(self, user: User) -> dict[str, Any]:
+        """How the account signs in to its pages, for the copy its person takes: never the hash nor a code."""
+        try:
+            entry = self._of(self._entries(self._read()), user) or {}
+        except PeopleSchemaError:
+            entry = {}
+        sso, second = entry.get("sso"), self.second(user) if entry else Second()
+        return {
+            "password": bool(entry.get("hash")),
+            "two_factor": {"since": second.since, "recovery_codes_left": second.codes} if second.on else None,
+            "passkeys": [
+                {"name": one.name, "site": one.rp, "added": one.added, "last_used": one.used}
+                for one in (self.passkeys(user) if entry else ())
+            ],
+            "single_sign_on": {k: str(sso.get(k, "")) for k in ("issuer", "subject", "name")}
+            if isinstance(sso, dict)
+            else None,
+        }
+
+    def stamp(self, user: User) -> str:
+        """What changes whenever the way in of an account does: a link to a new password serves as long as it stays."""
+        try:
+            entry = self._of(self._entries(self._read()), user) or {}
+        except PeopleSchemaError:
+            entry = {}
+        return str(entry.get("stamp", ""))
 
     def make_link(self, user: User) -> str:
         """The code of a new first-access link for an account (the one it had serves no more). A password or a tie
@@ -200,8 +281,8 @@ class PeopleStore:
     ) -> str | None:
         """Sets the password, or ties the account to `sso` (issuer, subject, name), and uses the link up. The text of
         what is wrong, or None when it is done. The sessions the account had end."""
-        if password is not None and len(password) < MIN_LENGTH:
-            return f"Pick a password of at least {MIN_LENGTH} characters."
+        if password is not None and (short := too_short(password)) is not None:
+            return short
         hashed = hash_password(password) if password is not None else None
         with self._lock:
             data = self._read()
@@ -245,8 +326,8 @@ class PeopleStore:
 
     def set_password(self, user: User, password: str, keep: str | None) -> str | None:
         """A new password; the sessions of the account end, but for the one of the cookie `keep`."""
-        if len(password) < MIN_LENGTH:
-            return f"Pick a password of at least {MIN_LENGTH} characters."
+        if (short := too_short(password)) is not None:
+            return short
         hashed = hash_password(password)
         return None if self._restamp(user, keep, kdf="argon2id", hash=hashed) else "No such account."
 

@@ -51,6 +51,8 @@ jobs:
           # A number, not a name: a platform that checks runAsNonRoot can read it
           test "$(docker image inspect --format '{{.Config.User}}' lantern-bridge:ci)" = 10001:10001
           docker exec bridge lantern-bridge --version
+          # The compiled parts a big fleet needs load in this image: without them it works, several times slower
+          docker exec bridge python -c 'import uvloop, httptools; from lantern.ed25519 import backend; assert backend() == "cryptography"'
           for _ in $(seq 1 30); do
             status="$(docker inspect --format '{{.State.Health.Status}}' bridge)"
             [ "$status" = healthy ] && break

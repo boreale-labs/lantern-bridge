@@ -1,0 +1,36 @@
+{# Before a sensitive change, when the last check is old: the password or the code again. The form that was sent waits in the
+   bridge's memory (`held`) and goes on by itself. #}
+{% extends "base.html" %}
+{% import "_passkey.html" as keys with context %}
+{% block title %}{{ _("Confirm that it is you") }}{% endblock %}
+{% block notices %}{% endblock %}
+{% block body %}
+<p class="lede">{{ _("This change asks who you are, because your last sign-in is more than ten minutes old. What you filled in is kept.") }}</p>
+{% if error %}<p class="error" role="alert" id="wrong">{{ error }}</p>{% endif %}
+{% if by_code or by_password %}
+<form method="post" action="{{ action }}" class="stack" id="confirm-form">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="held" value="{{ held }}">
+  {% if by_code %}
+  <div class="field">
+    <label for="one-time-code">{{ _("Six-digit code, or a recovery code") }}</label>
+    <input id="one-time-code" name="code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="40" required autofocus{% if error %} aria-invalid="true" aria-describedby="wrong"{% endif %}>
+  </div>
+  {% else %}
+  <input class="unseen" id="username" name="username" type="text" autocomplete="username" value="{{ person }}" readonly tabindex="-1" aria-hidden="true">
+  <div class="field">
+    <label for="current-password">{{ _("Your password") }}</label>
+    <span class="reveal"><input id="current-password" name="password" type="password" autocomplete="current-password" required autofocus{% if error %} aria-invalid="true" aria-describedby="wrong"{% endif %}><button type="button" class="link" data-reveal>{{ _("Show") }}</button></span>
+  </div>
+  {% endif %}
+  <div class="row"><button data-again>{{ _("Confirm") }}</button><a class="button ghost" href="{{ back }}">{{ _("Cancel") }}</a></div>
+</form>
+{% if passkey %}{{ keys.use(passkey, action, _("Confirm with a passkey"), hidden={"csrf": session.csrf, "held": held}) }}{% endif %}
+{% elif passkey %}
+{{ keys.use(passkey, action, _("Confirm with a passkey"), hidden={"csrf": session.csrf, "held": held}, first=true) }}
+<p class="row"><a class="button ghost" href="{{ back }}">{{ _("Cancel") }}</a></p>
+{% elif sign_in_again %}
+<p>{{ _("Sign in again with your single sign-on, then make the change once more.") }}</p>
+<p class="row"><a class="button" href="{{ sign_in_again }}">{{ _("Sign in again") }}</a><a class="button ghost" href="{{ back }}">{{ _("Cancel") }}</a></p>
+{% endif %}
+{% endblock %}
+{% block scripts %}{% if passkey %}<script src="{{ "/admin" if back == "/admin/me" else "/account" }}/static/passkeys.js" defer></script>{% endif %}{% endblock %}

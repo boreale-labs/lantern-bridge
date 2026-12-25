@@ -1,0 +1,32 @@
+{% extends "settings_base.html" %}
+{% import "_settings.html" as ui with context %}
+{% block pane %}
+{% set plan = file.telemetry %}
+{% if not plan.enabled %}<p class="note" role="status">{{ _("Telemetry is off: no console is counted any more.") }} <a href="/admin/config/telemetry">{{ _("Telemetry") }}</a></p>{% endif %}
+{% if plan.enabled %}{{ ui.open() }}
+  {{ ui.toggle("telemetry_rankings", plan.rankings) }}
+  <p class="dim small now">{{ _("The lists give an order, never a name nor a number. They need the telemetry, and are counted once a week. Turned off, they go at once.") }} <a href="/admin/statistics/rankings">{{ _("See the rankings") }}</a></p>
+  <div class="depends">
+    {% set name = "telemetry_rankings_kinds" %}
+    <fieldset data-some class="setting ticks-of" id="f-{{ name }}"{% if wrong and wrong[0] == name %} aria-describedby="e-{{ name }}"{% endif %}>
+      <legend>{{ _(fields[name].label) }}</legend>
+      <div class="ticks">{% for kind, label in (("most-played", _("Most played")), ("rising", _("Rising")), ("most-installed", _("Most installed")), ("most-downloaded", _("Most downloaded"))) %}<label class="check"><input type="checkbox" name="telemetry_ranking_{{ kind }}"{% if ((("telemetry_ranking_" ~ kind) in typed) if typed is not none else (kind in plan.rankings_kinds)) %} checked{% endif %}{% if locked %} disabled{% endif %}> {{ label }}</label>{% endfor %}</div>
+      {{ ui.about(name, _("The most downloaded games are counted from the accounts' activity, which has to be kept for at least {days} days, and only for the people who also agreed to have their downloads read. They are counted on a Monday: after a change of these settings, their list may be missing until the next one.", days=activity_days)) }}
+    </fieldset>
+    {# One of the numbers offered, each with what it lets others guess, or one's own #}
+    {% set name = "telemetry_rankings_accounts" %}{% set bad = wrong and wrong[0] == name %}
+    {% set number = plan.rankings_accounts %}{% set offered = levels | map(attribute=0) | list %}
+    {% set chosen = typed.get(name, "") if typed is not none else (number if number in offered else "other") | string %}
+    <fieldset class="setting" id="f-{{ name }}" aria-describedby="{{ "e-" ~ name ~ " " if bad }}h-{{ name }}">
+      <legend>{{ _(fields[name].label) }}</legend>
+      <div class="levels">
+        {% for n, who, risk, look in levels %}<label class="level{% if look %} {{ look }}{% endif %}"><input type="radio" name="{{ name }}" value="{{ n }}"{% if chosen == n | string %} checked{% endif %}{% if locked %} disabled{% endif %}><span><strong>{{ _("1 account") if n == 1 else _("{count} accounts", count=n) }}</strong> · {{ _(who) }}<small>{{ _(risk) }}</small></span></label>
+        {% endfor %}<div class="level"><label><input type="radio" name="{{ name }}" value="other" id="rankings-other"{% if chosen == "other" %} checked{% endif %}{% if locked %} disabled{% endif %}><span><strong>{{ _("Another number") }}</strong><small>{{ _("With 1 or 2, others can guess who plays.") }}</small></span></label>
+          <input type="number" name="telemetry_rankings_other" min="{{ fields[name].least }}" max="{{ fields[name].most }}" step="1" inputmode="numeric" value="{{ typed.get("telemetry_rankings_other", "") if typed is not none else (number if chosen == "other" else "") }}" aria-label="{{ _("Another number of accounts, from 1 to 1000") }}" placeholder="1–1000" data-picks="rankings-other"{% if bad %} aria-invalid="true" aria-describedby="e-{{ name }}" autofocus{% endif %}{% if locked %} disabled{% endif %}></div>
+      </div>
+      {{ ui.about(name) }}
+    </fieldset>
+    <p class="dim small now">{% if ranked is not none %}{{ _("Accounts that agree to be counted now: {count}.", count=ranked) }} {% endif %}{{ _("Whatever the number, a game that everybody plays says that each one plays it.") }}</p>
+  </div>
+{{ ui.close() }}{% endif %}
+{% endblock %}

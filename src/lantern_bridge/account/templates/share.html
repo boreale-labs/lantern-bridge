@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{# Where a web site asks a person for their list of games (spec § 24.2). It names the whole host, and sends nothing before
+   the button, which stays off until it was in view for half a second (data-wait). share.js does the rest. #}
+{% block title %}{{ _("Share your list of games") }}{% endblock %}
+{% block body %}
+<section class="card sending-list" data-share="{{ asked.origin }}" data-state="{{ asked.state }}" data-platform="{{ asked.platform }}" data-csrf="{{ session.csrf }}">
+  <p class="site"><strong dir="ltr">{{ site }}</strong></p>
+  {% if games %}
+  <div data-asking>
+    <p>{{ _("This site asks for the list of the games you see here, to tell you which ones are on your server.") }}</p>
+    <ul class="gives">
+      <li>{{ _n("It gets the number of {count} game, and nothing else: not your name, your consoles nor what you play.", "It gets the numbers of {count} games, and nothing else: not your name, your consoles nor what you play.", games) }}</li>
+      <li>{{ _("It is sent once, now. You are asked again each time.") }}</li>
+      <li>{{ _("This server no longer controls the list after that: erase it on the site.") }}</li>
+    </ul>
+    <div class="do"><button type="button" data-send data-wait>{{ _("Send my list") }}</button><button type="button" class="ghost" data-leave>{{ _("Do not send") }}</button></div>
+  </div>
+  <p role="status" class="good" data-sent hidden tabindex="-1">{{ _("Your list is sent. You can close this page.") }}</p>
+  <p role="alert" class="note" data-lost hidden tabindex="-1">{{ _("The page that asked is no longer open. Go back to the site and start again: nothing was sent.") }}</p>
+  <p role="alert" class="error" data-failed hidden tabindex="-1">{{ _("This did not work, and nothing was sent. Load this page again, then try once more.") }}</p>
+  {% else %}
+  <p>{{ _("There is no game to share.") }}</p>
+  {% endif %}
+</section>
+{% endblock %}
+{% block scripts %}{% if games %}<script src="/account/static/share.js" defer></script>{% endif %}{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "settings_base.html" %}
+{% import "_settings.html" as ui with context %}
+{% block pane %}
+<p class="lede">{{ _("The settings as one file, to keep or to give to another bridge. It holds no password (a source only names the variable that does) and the bridge keeps its own identity when a file is imported.") }}</p>
+{% if preview %}
+<form method="post" action="/admin/config/import" class="card">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="confirm" value="1">
+  <textarea name="toml" hidden>{{ imported }}</textarea>
+  <h2>{{ _("This file would change:") }}</h2>
+  {% with lines = preview %}{% include "_settings_changes.html" %}{% endwith %}
+  {% if warnings %}<div class="note"><p><strong>{{ _("Before you import:") }}</strong></p><ul>{% for text in warnings %}<li>{{ _(text) }}</li>{% endfor %}</ul></div>{% endif %}
+  <p class="row"><button>{{ _("Import these settings") }}</button> <a class="button ghost" href="/admin/config/transfer">{{ _("Cancel") }}</a></p>
+</form>
+{% else %}
+<section class="card">
+  <h2>{{ _("Export") }}</h2>
+  <p><a class="button ghost" href="/admin/config/export" download>{{ _("Export the settings") }}</a></p>
+</section>
+<form method="post" action="/admin/config/import" class="card">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <h2>{{ _("Import") }}</h2>
+  <div class="stack">
+    <label class="scripted">{{ _("An exported file") }} <input type="file" name="file" accept=".toml,text/plain" data-fill="toml-text" form=""></label>
+    <label>{{ _("Or its text") }} <textarea name="toml" id="toml-text" rows="6" spellcheck="false" required>{{ imported or "" }}</textarea></label>
+  </div>
+  <p class="hint">{{ _("Nothing changes yet: the next page lists what would.") }}</p>
+  <button>{{ _("See what would change") }}</button>
+</form>
+{% endif %}
+{% endblock %}

@@ -44,7 +44,7 @@ def test_the_archive_holds_the_settings_and_the_databases_and_no_accounts(tmp_pa
     out = tmp_path / "b.zip"
     assert backup.make(state, config, out, now=1_000_000) == ["manifest.json", "config.toml", *backup.DATABASES]
     with zipfile.ZipFile(out) as archive:
-        assert set(archive.namelist()) == backup.NAMES
+        assert set(archive.namelist()) == backup.NAMES - {*backup.CHOICES}  # no game was chosen by hand
         manifest = json.loads(archive.read("manifest.json"))
     assert manifest["schema"] == 1 and manifest["created"] == 1_000_000 and manifest["bridge"]["uid"] == UID
 
@@ -129,7 +129,7 @@ def test_the_settings_page_gives_the_archive(tmp_path: Path) -> None:
     runtime = client.app.state.runtime  # type: ignore[attr-defined]
     config = tmp_path / "state" / "config.toml"
     save(config, runtime.config)
-    page = client.get("/admin/config")
+    page = client.get("/admin/config/backup")
     assert "Download a backup" in page.text
     csrf = re.search(r'name="csrf" value="([^"]+)"', page.text).group(1)  # type: ignore[union-attr]
     assert client.post("/admin/config/backup", data={}).status_code == 403

@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% from "shared/_standing.html" import standing %}
+{% from "_covers.html" import shelf with context %}
+{# Where a link of a web site leads (spec § 24.1). A button stays off until it was in view for half a second
+   (data-wait), so that a click meant for the page before does nothing here. #}
+{% set place = places.at("game") %}{% if place %}{% set parent = (place.href, place.label) %}{% endif %}
+{% set alone = games | length == 1 %}
+{% block title %}{{ games[0].name or _("This game") if alone else _("The game you chose") }}{% endblock %}
+{# one game says its name itself, beside its cover #}
+{% block heading %}{% if not alone %}{{ self.title() }}{% endif %}{% endblock %}
+{% block body %}
+{% macro about() %}<input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="platform" value="{{ platform }}"><input type="hidden" name="ids" value="{{ ids }}">{% endmacro %}
+{% macro follow(what, label, on) %}<button class="ghost small bell" name="do" value="{{ "no" if on else "yes" }}:{{ what }}" data-wait aria-pressed="{{ "true" if on else "false" }}">{{ icon("check" if on else "bell", 18) }}{{ label }}</button>{% endmacro %}
+{% macro news(g) %}{% if g.can.follow %}<form method="post" action="/account/game/follow" class="follow">{{ about() }}
+  <p class="muted small">{{ _("Be told when something new comes here:") }}</p>
+  <div class="deeds">{{ follow("game:" ~ g.id, _("Updates and DLC of this game") if g.title else _("This game, once it is here"), g.followed) }}{% for s in g.series %}{{ follow("series:" ~ s.id, _("New games of the series {name}", name=s.name), s.on) }}{% endfor %}</div>
+</form>{% endif %}{% endmacro %}
+{% macro wishes(g) %}{% if g.can.wish or g.can.ask %}<div class="do">
+      {% if g.can.ask and not g.asked %}<form method="post" action="/account/game/ask">{{ about() }}<button name="id" value="{{ g.id }}" data-wait>{{ _("Ask for this game") }}</button></form>{% endif %}
+      {% if g.can.wish %}<form method="post" action="/account/game/wish">{{ about() }}<input type="hidden" name="wished" value="{{ "no" if g.wished else "yes" }}"><button name="id" value="{{ g.id }}"{% if g.title or g.wished or (g.can.ask and not g.asked) %} class="ghost"{% endif %} data-wait>{{ _("Remove from my wishes") if g.wished else _("Add to my wishes") }}</button></form>{% endif %}
+    </div>{% endif %}{% endmacro %}
+{% for g in games %}{% set t = g.title %}{% set called = g.name or _("This game") %}
+<section class="hero picked tone-{{ t.tone if t else 4 }}">
+  {% set src = "/account/game/" ~ g.id ~ "/image/icon" if g.icon else "" %}{% set letters = t.initials if t else called[:1] | upper %}
+  {% if alone %}{{ standing(src, letters) }}{% else %}<span class="cover big" aria-hidden="true"><span>{{ letters }}</span>{% if src %}<img src="{{ src }}" alt="">{% endif %}</span>{% endif %}
+  <div class="about">
+    <h{{ 1 if alone else 2 }} dir="auto">{{ called }}</h{{ 1 if alone else 2 }}>
+    {% if g.sheet %}{% set s = g.sheet %}{% set made = [s.developer, s.publisher if s.publisher != s.developer else none, s.release[:4] if s.release else none] | select | list %}{% if made %}<p class="muted">{{ made | join(" · ") }}</p>{% endif %}{% endif %}
+    {% if t %}{% set late = g.on.late %}
+    <p class="say{% if late %} late{% endif %}">{% if late | length == 1 %}{{ _("Update to install on {console}", console=late[0].name) }}{% elif late %}{{ _n("Update to install on {count} console", "Update to install on {count} consoles", late | length) }}{% elif g.on.have == 1 %}{{ _("Up to date on {console}", console=(g.on.rows | rejectattr("version", "none") | first).name) }}{% elif g.on.have %}{{ _n("Up to date on {count} console", "Up to date on {count} consoles", g.on.have) }}{% else %}{{ _("On this server") }}{% endif %}</p>
+    {% if g.liked %}<p>{{ icon("ranking", 18) }} {{ _("Among the most downloaded here this week") }}</p>{% endif %}
+    <div class="acts">{% include "_send.html" %}{{ wishes(g) }}</div>
+    {% if not (g.send and g.send.all) and (not g.on.have or late) %}<p>{{ _("To install it, open the Lantern app of your console: the game is there.") }}</p>{% endif %}
+    {% else %}
+    <p><span class="pill">{{ _("Not on this server") }}</span>{% if g.asked %} <span class="pill wait">{{ _("Asked for: waiting for an answer") }}</span>{% endif %}</p>
+    {% if g.can.ask and not g.asked %}<p>{{ _("You can ask the person who runs the server for it, or keep it in your wishes.") if g.can.wish else _("You can ask the person who runs the server for it.") }}</p>{% endif %}
+    {% endif %}
+    {% if account.state != "active" %}<p class="note" role="status">{{ _("Your account is frozen: you can do this once the person who runs the server thaws it.") }}</p>{% endif %}
+    {% if not t %}{{ wishes(g) }}{% endif %}
+    {% if g.wished %}<p class="dim small"><a href="/account/wishes">{{ _("It is in your wishes.") }}</a></p>{% endif %}
+    {% if g.asked %}<p class="dim small"><a href="/account/requests">{{ _("See my requests") }}</a></p>{% endif %}
+    {% if not t %}{{ news(g) }}{% endif %}
+  </div>
+</section>
+{% if t %}{% set s = g.sheet %}
+{% if loop.first %}{% if said %}{% include "_maintenance_said.html" %}{% else %}{% include "_trouble.html" %}{% endif %}
+{% if g.line and not said %}<p class="note plain" role="status">{{ icon("clock", 18) }} {{ _("Many games are being downloaded at the moment, so each console has its turn.") }} {% if g.line.position and g.line.wait %}{{ _("If you ask for it now: place {number}, in about {time}.", number=g.line.position | number, time=g.line.wait | duration) }}{% elif g.line.wait %}{{ _("If you ask for it now: in about {time}.", time=g.line.wait | duration) }}{% endif %}</p>{% endif %}{% endif %}
+<div class="game-page">
+  <div class="main">
+    {% if g.on.rows or g.on.without or g.on.silent %}{% include "_game_consoles.html" %}{% endif %}
+    {% if g.shots %}<section class="shots" aria-label="{{ _('Screenshots') }}" tabindex="0">{% for n in range(g.shots) %}<img src="/account/game/{{ g.id }}/image/shot-{{ n }}" alt="" loading="lazy">{% endfor %}</section>{% endif %}
+    {% if s and (s.description or s.summary) %}<p class="tale" dir="auto">{{ s.description or s.summary }}</p>{% endif %}
+    {{ news(g) }}
+  </div>
+  <div class="beside">
+    {% if g.offer.parts %}{% include "_game_offer.html" %}{% endif %}
+    {% if t.console or g.players or g.atlas or (s and (s.genres or s.ratings or s.release)) %}<section aria-labelledby="sheet-{{ g.id }}">
+    <h2 id="sheet-{{ g.id }}">{{ _("The game") }}</h2>
+    <dl class="facts-list">
+      {% if s and s.release %}<dt>{{ _("Release") }}</dt><dd>{{ s.release | date if s.release | length == 10 else s.release }}</dd>{% endif %}
+      {% if g.players %}<dt>{{ _("Players") }}</dt><dd>{{ "1" if g.players == 1 else "1–%d" | format(g.players) }}</dd>{% endif %}
+      {% if s and s.genres %}<dt>{{ _("Genre") }}</dt><dd>{% for one in s.genres %}<a href="/account/games?{{ {"genre": one} | urlencode }}">{{ one | genre }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
+      {% if g.series %}<dt>{{ _("Series") }}</dt><dd>{{ g.series | map(attribute="name") | join(", ") }}</dd>{% endif %}
+      {% if s and s.ratings %}<dt>{{ _("Age rating") }}</dt><dd>{% for r in s.ratings %}{{ r.system }} {{ r.rating }}{% if not loop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
+      {% if t.console %}<dt>{{ _("Console") }}</dt><dd>{{ "Switch 2" if t.console == "switch2" else "Switch 1" }}</dd>{% endif %}
+    </dl>
+    {% if g.atlas %}<p><a href="{{ g.atlas }}">{{ _("Its sheet on Atlas") }}</a></p>{% endif %}
+    </section>{% endif %}
+  </div>
+</div>
+{% if g.near %}<section class="near"><h2>{{ _("In the same series, here") }}</h2>{{ shelf(g.near) }}</section>{% endif %}
+{% endif %}
+{% endfor %}
+{% if not within %}<p class="muted">{{ _("A link on another site can open this page. It only says which game: nothing changes until you press a button here, and the other site is told nothing.") }}</p>{% endif %}
+{% endblock %}

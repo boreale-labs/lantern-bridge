@@ -32,7 +32,15 @@ def _with_observer(tmp_path: Path) -> tuple[TestClient, TestClient]:
 
 def test_the_observer_sees_the_overview_the_library_and_the_activity(tmp_path: Path) -> None:
     _, eye = _with_observer(tmp_path)
-    for page in ("/admin/", "/admin/library", "/admin/library/checks", "/admin/activity", "/admin/api/state"):
+    for page in (
+        "/admin/",
+        "/admin/library",
+        "/admin/library/checks",
+        "/admin/activity",
+        "/admin/activity/network",
+        "/admin/activity/queue",
+        "/admin/api/state",
+    ):
         assert eye.get(page).status_code == 200, page
     html = eye.get("/admin/").text
     menu = html.split("<nav", 1)[1].split("</nav>", 1)[0]  # the menu offers only what the account may open
@@ -71,7 +79,7 @@ def test_the_observer_cannot_change_anything_even_with_its_own_csrf_token(tmp_pa
     token = _csrf(eye, "/admin/")
     for path, data in (
         ("/admin/scan", {"action": "rehash"}),
-        ("/admin/config/settings", {"name": "Hacked", "remote_rate": "1"}),
+        ("/admin/config/general", {"name": "Hacked", "remote_rate": "1"}),
         ("/admin/operators", {"name": "other", "role": "owner", "password": SEE + "x"}),
         ("/admin/config/backup", {}),
     ):

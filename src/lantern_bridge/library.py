@@ -10,28 +10,46 @@ disappears when it is gone or changed, and is never hashed again here.
 from __future__ import annotations
 
 import logging
+import os
 import re
 import time
-from collections.abc import Iterator, Sequence
+from collections import OrderedDict
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from dataclasses import dataclass, replace
 from pathlib import Path
 
-from lantern._generated.models import App, AppIncludes, Image, MinSystem, Players, Title
+from lantern import ratings as age_ratings
+from lantern._generated.models import App, AppIncludes, Image, MinSystem, Players, Rating, RatingCap, Title
+from lantern.server.events import LibraryChange
 from lantern.server.file_index import Row, SqliteIndex
 from lantern.server.files import FileRef
 from lantern.server.library import MemoryLibrary
 
+from lantern_bridge.ages import Ages
 from lantern_bridge.atlas import Atlas, Entry, genres_of
 from lantern_bridge.atlas_images import AtlasImages
+from lantern_bridge.game_cache import READS, Remote
 from lantern_bridge.identify import Identity
-from lantern_bridge.nup import identify_row, is_first_part, part_files, read_parts
-from lantern_bridge.sources.ownfoil import Ownfoil, Picture, Sheet
+from lantern_bridge.nup import is_first_part, part_files, read_parts
+from lantern_bridge.rows import identify_row
+from lantern_bridge.shop_images import TYPES, ShopImages
+from lantern_bridge.sources.lantern import LanternShop
+from lantern_bridge.sources.sheets import Picture, Sheet, SheetShop
 from lantern_bridge.sources.tinfoil import Shop, UpstreamError
 from lantern_bridge.split import is_head, parts_of, read_range
 
 log = logging.getLogger("lantern_bridge.library")
 
 _DOTTED = re.compile(r"[0-9]{1,5}(\.[0-9]{1,5}){1,3}", re.ASCII)
-_IMAGE_TYPES = {"png": "image/png", "jpg": "image/jpeg", "gif": "image/gif", "webp": "image/webp"}
+#: How much of a file of a slow folder is read at once.
+_READ = 1 << 20
+#: Seconds before an image that cannot be read is tried again.
+PICTURE_RETRY = 900.0
+#: Images refused in a row after which a shop is left alone until the next pass.
+PICTURE_FAILURES = 3
+#: What left the library is remembered that long, to tell those who saw it and nobody else (the toolkit's journal holds
+#: as many changes).
+LEFT = 10_000
 
 
 def _names(names: Sequence[str]) -> str | None:
@@ -52,6 +70,11 @@ def _players(known: Entry | None) -> Players | None:
     return Players(min=fewest, max=most, online=online)
 
 
+def _only_ages(known: Mapping[str, tuple[tuple[str, str], ...]]) -> dict[str, Sheet]:
+    """Sheets that say an age and nothing else."""
+    return {title_id: Sheet(title_id, ratings=ratings) for title_id, ratings in known.items() if ratings}
+
+
 def _min_system(identity: Identity) -> MinSystem | None:
     """The oldest system the package asks of the console (SPEC.md § 6.1), `exact` only when the package states it
     (L-6.1-7); nothing when the package was not read or says none, nor for a value that is not a dotted version (a
@@ -61,11 +84,22 @@ def _min_system(identity: Identity) -> MinSystem | None:
     return MinSystem(version=identity.system, exact=identity.system_exact)
 
 
+@dataclass(frozen=True, slots=True)
+class Place:
+    """Where an app of the library comes from: what says who may see it (`sight`)."""
+
+    title_id: str
+    kind: str  # `base`, `update` or `dlc`
+    source: str  # the one it is served from
+    holders: frozenset[str]  # all those that have it
+
+
 class Projection:
     """Keeps a ``MemoryLibrary`` equal to the hashed rows of an ``SqliteIndex``.
 
     The same bytes (the same SHA-256) under several paths or sources are one app, served by the best source:
-    a folder before a shop, then the order of the configuration, then the path. A file of a shop is relayed.
+    a folder before a slow one, a slow one before a shop, a shop before a friend's bridge, then the order of the
+    configuration, then the path. A file of a shop, or of a slow folder, is relayed.
     """
 
     def __init__(
@@ -75,22 +109,75 @@ class Projection:
         roots: dict[str, Path],
         shops: dict[str, Shop] | None = None,
         order: Sequence[str] = (),
+        *,
+        friends: Collection[str] = (),
+        ages: Ages | None = None,
     ) -> None:
         self.library = library
         self.index = index
         self.roots = roots
         self.shops = shops if shops is not None else {}
         self.order = {source: n for n, source in enumerate(order)}
+        self.linked = {source for source, shop in self.shops.items() if isinstance(shop, LanternShop)}
+        self.friends = frozenset(friends)  # the bridges of other people: who sees their games is chosen (`sight`)
+        self.places: dict[str, Place] = {}  # app id -> where it comes from
+        self.of_title: dict[str, frozenset[Place]] = {}
+        self.left_places: OrderedDict[str, Place] = OrderedDict()  # those of what is not here any more
+        self.left_titles: OrderedDict[str, frozenset[Place]] = OrderedDict()
+        #: Told that a game is not where it was, so that who sees it is not the same: whether that is so for anybody, or
+        #: only for the bridges this one gives to.
+        self.moved: Callable[[bool], object] = lambda _all: None
+        self._linked_files: set[str] = set()  # the library's ids of the files served from one of them
+        self.slow: set[str] = set()  # the folders that are far: their files are served as those of a shop
+        self.far: dict[str, tuple[Identity, Remote]] = {}  # hash -> what is served from a shop, or a slow folder
+        self._hashes: dict[str, str] = {}  # the name of each file the library gives -> its SHA-256
         self._shown: dict[str, tuple[Row, Identity]] = {}  # app id -> the row that serves it
-        self._refused: dict[str, Row] = {}  # what the library refused, so that it is said once
+        self._refused: dict[str, tuple[Row, Identity]] = {}  # what the library refused, so that it is said once
         self._titles: dict[str, Title] = {}
+        self.edition = 0  # one more each time what the library offers, or says of a title, changes
         self.provenance: dict[str, dict[str, str]] = {}  # title id -> field -> where the value comes from
+        #: Told of the versions just listed, and of those among them that are no news: they come from a source of
+        #: `silent`, which holds the friends' bridges read for the first time.
+        self.arrived: Callable[[list[tuple[str, int]], set[tuple[str, int]]], object] = lambda _, __: None
+        self.silent: set[str] = set()
+        #: Told of a shop's file that is not the one that was hashed any more (source, path).
+        self.replaced: Callable[[str, str], object] = lambda _source, _path: None
+        #: What is read at the shops goes through it: it keeps to a limit (pacing.Valve).
+        self.slowed: Callable[[Iterator[bytes]], Iterator[bytes]] = lambda pieces: pieces
         self.atlas: Atlas | None = None  # what Atlas says of a game, when the setting is on
         self.sheets: dict[str, dict[str, Sheet]] = {}  # source -> title id -> what the source says of the game
+        self._ages = ages
+        self._rating = [s for s, shop in self.shops.items() if isinstance(shop, SheetShop) and shop.rates]
+        self._asked: set[str] = set()  # the sources whose sheets were read, not only remembered
+        self._answered: dict[str, bool] = {}  # source -> whether the last read of its sheets worked
+        self._unrated: dict[str, frozenset[str]] = {}  # source -> the games whose age it could not give then
+        self._settled: dict[str, set[str]] = {}  # source -> the games it was asked the age of
+        self._unaged: frozenset[str] = frozenset()  # the games whose age is not known yet
+        self._held_back: set[str] = set()  # those of them an age limit kept from somebody
+        for source in self._rating if ages is not None else ():
+            known = ages.of(source) if ages is not None else {}
+            self._settled[source] = set(known)
+            self.sheets[source] = _only_ages(known)
         self._pictures: dict[tuple[str, str], Image] = {}  # (source, address) -> the image as the library serves it
+        self._picture_versions: dict[tuple[str, str], str] = {}  # the version of each image held
         self._picture_retry: dict[tuple[str, str], float] = {}
+        self.shop_images: ShopImages | None = None  # where their bytes are kept; None: in memory
+        self._leaving: list[Image] = []  # no longer named; their bytes go at the next pass, after the sheets
+        self._swept = False  # what an earlier run left there is gone
         self.atlas_images: AtlasImages | None = None  # the covers and artworks Atlas names, when the setting is on
         self._atlas_pictures: dict[tuple[str, str], Image] = {}  # (kind, IGDB id) -> the image as the library serves it
+
+        self.shelf: tuple[tuple[object, ...], object] | None = None  # what telemetry.py keeps of it, and its mark
+        self._change: object = object()  # another one after each change of the library
+        library.subscribe(self._changed)
+
+    def _changed(self, _: LibraryChange) -> None:
+        self._change = object()
+
+    def mark(self) -> tuple[object, ...]:
+        """Of the versions and the names the library and Atlas give now: the same objects until one of them changes."""
+        sides = self.atlas.sides.values() if self.atlas is not None else ()
+        return (self._change, *(side.data for side in sides))
 
     def served(self) -> tuple[int, int]:
         """How many apps and how many titles the library offers now."""
@@ -103,15 +190,179 @@ class Projection:
         shown = self._shown.get("a_" + row.sha256[:12])
         return shown is not None and shown[0] == row
 
+    def relayed(self) -> set[str]:
+        """The hashes of the files served from a shop, or from a slow folder."""
+        return set(self.far)
+
+    def here(self, sha256: str) -> FileRef | None:
+        """A file of the library that a folder of this machine holds, and gives at once; None for any other."""
+        shown = self._shown.get("a_" + sha256[:12])
+        if shown is None or shown[0].sha256 != sha256 or shown[0].source not in self.roots:
+            return None
+        return self._plain(shown[0], sha256) if shown[0].source not in self.slow else None
+
+    def title_behind(self, sha256: str) -> str | None:
+        """The id of the title a file of the library is part of, by the file's SHA-256."""
+        shown = self._shown.get("a_" + sha256[:12])
+        return shown[1].title_id if shown is not None and shown[0].sha256 == sha256 else None
+
+    def hash_of(self, file_id: str) -> str | None:
+        """The SHA-256 of a file of the library, by the name its address ends with."""
+        return self._hashes.get(file_id)
+
+    def place_of(self, file_id: str) -> Place | None:
+        """Where a file of the library comes from, by the name its address ends with."""
+        sha256 = self._hashes.get(file_id)
+        return self.places.get("a_" + sha256[:12]) if sha256 is not None else None
+
+    def rated(self, title_id: str) -> bool:
+        """Whether the age of a game is known."""
+        sheet = self._titles.get(title_id)
+        return sheet is not None and bool(sheet.ratings)
+
+    def borrowed(self, title_id: str) -> bool:
+        """Whether only friends' bridges have this game: it is told to nobody outside of this one."""
+        places = self.of_title.get(title_id)
+        return bool(places) and bool(self.friends) and all(p.holders <= self.friends for p in places or ())
+
+    def lent(self, app_id: str) -> str | None:
+        """The friend's bridge that serves an app nothing else here has; None for any other."""
+        place = self.places.get(app_id)
+        return place.source if place is not None and place.holders <= self.friends else None
+
+    def passes_on(self, file_id: str) -> bool:
+        """Whether a file of the library is served from another Lantern server."""
+        return file_id in self._linked_files
+
+    def passed_on(self) -> dict[str, str]:
+        """The apps served from another Lantern server, with their title: no other bridge takes them from here."""
+        return {
+            app: identity.title_id for app, (row, identity) in list(self._shown.items()) if row.source in self.linked
+        }
+
     def title(self, title_id: str) -> Title | None:
         """The sheet the library gives a title now."""
         return self._titles.get(title_id)
 
+    def hides(self, title_id: str, cap: RatingCap | None) -> bool:
+        """Whether an age limit hides a game. One whose age is not known yet is hidden from every account that has a
+        limit, also from one that is shown the games with no rating: nobody can say yet that it has none."""
+        if cap is None:
+            return False
+        if title_id in self._unaged:
+            self._held_back.add(title_id)
+            return True
+        sheet = self._titles.get(title_id)
+        return age_ratings.hidden(sheet.ratings if sheet is not None else None, cap)
+
+    def told(self, source: str, sheets: dict[str, Sheet] | None, unrated: Collection[str] = ()) -> None:
+        """The sheets a source gave just now; None when they could not be read: those it gave before still hold.
+        `unrated`: the games whose age it could not give. The one known before still holds too."""
+        if sheets is None:
+            self._answered[source] = False
+            return
+        before = self.sheets.get(source, {})
+        for title_id in unrated:
+            if title_id in sheets and title_id in before and not sheets[title_id].ratings:
+                sheets[title_id] = replace(sheets[title_id], ratings=before[title_id].ratings)
+        self._unrated[source] = frozenset(unrated)
+        self.sheets[source] = sheets
+        self._asked.add(source)
+        self._answered[source] = True  # last: who reads it finds the sheets
+
+    def left(self, source: str) -> None:
+        """A source took its access back: its sheets go. The ages stay, for the games another source has too."""
+        said = self.sheets.pop(source, {})
+        if kept := {title_id: sheet.ratings for title_id, sheet in said.items() if sheet.ratings}:
+            self.sheets[source] = _only_ages(kept)
+
+    def _settle(self, answered: Mapping[str, bool], offered: Mapping[str, set[str]]) -> None:
+        """Which games still have an age nobody could tell. `answered`: what was read of the sources before the sheets
+        were made; `offered`: the sources that have a file of each game."""
+        missing: set[str] = set()
+        for source in self._rating:
+            if answered.get(source):
+                self._settled[source] = set(self._titles)
+            settled, unrated = self._settled.setdefault(source, set()), self._unrated.get(source, frozenset())
+            missing.update(
+                title_id
+                for title_id, title in self._titles.items()
+                if not title.ratings
+                and (title_id not in settled or title_id in unrated)
+                # another server speaks of its own games only
+                and (source not in self.linked or source in offered.get(title_id, ()))
+            )
+        self._unaged = frozenset(missing)
+        held, self._held_back = self._held_back, set()
+        self._held_back |= held & missing
+        self._announce(held - missing)
+        if self._ages is not None:
+            self._ages.keep({source: self._known_ages(source) for source in self._rating})
+
+    def _known_ages(self, source: str) -> dict[str, tuple[tuple[str, str], ...]]:
+        """What a source said of the age of the games it was asked about."""
+        sheets, unrated = self.sheets.get(source, {}), self._unrated.get(source, frozenset())
+        said = {t: sheets[t].ratings if t in sheets else () for t in self._settled.get(source, ())}
+        return {t: ratings for t, ratings in said.items() if ratings or t not in unrated}
+
+    def _announce(self, titles: Collection[str]) -> None:
+        """Say again, in the journal the consoles follow, the apps of games an age limit held back while their age was
+        not known: a console that asked meanwhile was not told of them. (The SDK has no call for it.)"""
+        journal = self.library._journal
+        if not titles or journal is None:
+            return
+        with self.library._lock:
+            for app in self.library.apps():
+                if app.title_id in titles:
+                    journal.record("added", app.id, app.platform)
+                    self.library._changed(LibraryChange("apps", app.platform, app.title_id))
+
     def _rank(self, row: Row) -> tuple[int, int, str]:
-        return (row.source not in self.roots, self.order.get(row.source, len(self.order)), row.path)
+        far = 3 if row.source in self.friends else 2 if row.source not in self.roots else int(row.source in self.slow)
+        return (far, self.order.get(row.source, len(self.order)), row.path)
 
     def _file(self, row: Row, sha256: str) -> FileRef | None:
-        """How the bytes of a row are served: from its folder, or relayed from its shop."""
+        """How the bytes of a row are served: from its folder, or relayed from its shop or its slow folder."""
+        ref = self._plain(row, sha256)
+        if ref is None or row.source not in self.slow:
+            return ref
+        file, inside, source, path = Path(ref.path), ref.read, row.source, row.path
+
+        def read(first: int, length: int) -> Iterator[bytes]:
+            try:
+                if inside is not None:
+                    yield from inside(first, length)
+                    return
+                with file.open("rb") as handle:
+                    if os.fstat(handle.fileno()).st_size != row.size:
+                        raise UpstreamError("the file changed since it was hashed")
+                    handle.seek(first)
+                    while length and (data := handle.read(min(_READ, length))):
+                        length -= len(data)
+                        yield data
+            except OSError as error:
+                raise UpstreamError(f"the folder cannot be read ({error.strerror or type(error).__name__})") from error
+
+        remote = Remote(sha256, row.size, source, read, lambda: self.replaced(source, path))
+        return FileRef("", row.size, sha256, read=remote)
+
+    def read(self, row: Row, first: int, length: int) -> Iterator[bytes]:
+        """Bytes of a file of a folder, in one go; its file is closed at the end. Raises `OSError`."""
+        ref = self._plain(row, row.sha256 or "")
+        if ref is None:
+            raise FileNotFoundError(row.path)
+        if ref.read is not None:
+            yield from ref.read(first, length)
+            return
+        with Path(ref.path).open("rb") as handle:
+            handle.seek(first)
+            while length:
+                if not (data := handle.read(min(_READ, length))):
+                    raise OSError(f"{row.path} is shorter than it was")
+                length -= len(data)
+                yield data
+
+    def _plain(self, row: Row, sha256: str) -> FileRef | None:
         if (root := self.roots.get(row.source)) is not None:
             file = root / row.path
             if is_head(row.path):  # a package cut in parts: one file, read across them
@@ -133,34 +384,59 @@ class Projection:
                 return FileRef("", row.size, sha256, read=read_split)
             return FileRef(str(file), row.size, sha256)
         if (shop := self.shops.get(row.source)) is not None:
-            path = row.path
+            path, source = row.path, row.source
 
             def read(first: int, length: int) -> Iterator[bytes]:
-                return shop.stream(path, first, length)
+                return self.slowed(shop.stream(path, first, length))
 
-            return FileRef("", row.size, sha256, read=read)
+            def changed() -> None:
+                self.replaced(source, path)
+
+            remote = Remote(sha256, row.size, source, read, changed, shop.most or READS, lambda: shop.told(path))
+            return FileRef("", row.size, sha256, read=remote)
         return None
 
     def refresh(self) -> tuple[int, int]:
         """Add what became listable, remove what is gone or served better elsewhere; returns (added, removed)."""
+        answered = dict(self._answered)
         groups: dict[str, list[tuple[Row, Identity, FileRef]]] = {}
+        offered: dict[str, set[str]] = {}
         for row in self.index.hashed():
-            identity = identify_row(self.roots.get(row.source), row.path, row.size, row.mtime_ns)
+            identity = identify_row(self.roots.get(row.source), row.path, row.size, row.mtime_ns, shop=row.source)
             ref = self._file(row, row.sha256) if row.sha256 is not None else None
             if row.sha256 is not None and identity is not None and ref is not None:
                 groups.setdefault(row.sha256, []).append((row, identity, ref))
+                offered.setdefault(identity.title_id, set()).add(row.source)
         wanted: dict[str, tuple[Row, Identity, FileRef]] = {}
         for sha256, candidates in groups.items():
             wanted["a_" + sha256[:12]] = min(candidates, key=lambda c: self._rank(c[0]))
+        was, places = (
+            self.places,
+            {
+                app_id: Place(
+                    identity.title_id,
+                    identity.type,
+                    row.source,
+                    frozenset(held.source for held, _, _ in groups[row.sha256 or ""]),
+                )
+                for app_id, (row, identity, _) in wanted.items()
+            },
+        )
+        # Before anything changes in the library: whoever reads it meanwhile is shown nothing that is not theirs
+        self._place({**was, **places})
         removed = 0
-        for app_id, (row, _) in list(self._shown.items()):
-            if app_id not in wanted or wanted[app_id][0] != row:
+        for app_id, (row, identity) in list(self._shown.items()):
+            if app_id not in wanted or wanted[app_id][:2] != (row, identity):  # or another game than it was said to be
                 self.library.remove_app(app_id)
                 del self._shown[app_id]
                 removed += 1
+        # An app is listed before its sheet is made: until then nobody knows its age.
+        self._unaged |= {identity.title_id for _, identity, _ in wanted.values()} - self._titles.keys()
         added = 0
+        listed: list[tuple[str, int]] = []
+        quiet: set[tuple[str, int]] = set()
         for app_id, (row, identity, ref) in wanted.items():
-            if app_id in self._shown or self._refused.get(app_id) == row:
+            if app_id in self._shown or self._refused.get(app_id) == (row, identity):
                 continue
             app = App(
                 id=app_id,
@@ -184,22 +460,104 @@ class Projection:
                 self.library.add_app(app, ref)
             except ValueError as error:
                 log.warning("not listed: %s/%s (%s)", row.source, row.path, error)
-                self._refused[app_id] = row
+                self._refused[app_id] = (row, identity)
                 continue
             self._refused.pop(app_id, None)
             self._shown[app_id] = (row, identity)
+            listed.extend(identity.versions)
+            if row.source in self.silent:
+                quiet.update(identity.versions)
             added += 1
-        self._refresh_titles()
+        self.far = {
+            ref.sha256: (identity, ref.read)
+            for app_id, (_, identity, ref) in wanted.items()
+            if app_id in self._shown and isinstance(ref.read, Remote)
+        }
+        if added or removed:
+            self._hashes = {a.file.rpartition("/")[2]: a.sha256 for a in self.library.apps()}
+        if self.linked and (added or removed):
+            linked = self.passed_on()
+            self._linked_files = {a.file.rpartition("/")[2] for a in self.library.apps() if a.id in linked}
+        if listed:
+            self.arrived(listed, quiet)
+        self._leave(was, places)
+        changed, unaged = self._refresh_titles(), self._unaged
+        self._settle(answered, offered)
+        if changed or added or removed or self._unaged != unaged:
+            self.edition += 1
+            self._change = object()
         return added, removed
 
-    def _sheet(self, title_id: str) -> Sheet | None:
-        """The sheet a source gives for a game: the first source of the configuration that has one."""
+    def _place(self, places: dict[str, Place]) -> None:
+        found: dict[str, set[Place]] = {}
+        for place in places.values():
+            found.setdefault(place.title_id, set()).add(place)
+        self.places, self.of_title = places, {title_id: frozenset(held) for title_id, held in found.items()}
+
+    def _leave(self, was: Mapping[str, Place], now: dict[str, Place]) -> None:
+        """What is gone is remembered; what is still here, but not where it was, may be shown to others now."""
+        titles = self.of_title
+        self._place(now)
+        for app_id in was.keys() - now.keys():
+            self.left_places[app_id] = was[app_id]
+        for title_id in titles.keys() - self.of_title.keys():
+            self.left_titles[title_id] = titles[title_id]
+        for kept in (self.left_places, self.left_titles):
+            while len(kept) > LEFT:
+                kept.popitem(last=False)
+        moved = [(was[a], now[a]) for a in was.keys() & now.keys() if was[a] != now[a]]
+        if moved:
+            self.moved(any((a.holders | b.holders) & self.friends for a, b in moved))
+
+    def take_over(self, before: Projection, same: Collection[str]) -> None:
+        """Start from what another library said of the games: the sheets of its sources, and the images of those that
+        are the `same` still. Without them, the games would lose their pictures and their age ratings until each
+        source is read again."""
+        self.sheets |= {source: sheets for source, sheets in list(before.sheets.items()) if source in self.shops}
+        self._asked = before._asked & self.shops.keys()
+        for source in self._rating:
+            if source in same:
+                self._settled[source] = set(before._settled.get(source, ()))
+                self._unrated[source] = before._unrated.get(source, frozenset())
+        for key, image in list(before._pictures.items()):
+            if key[0] in same and self._hold(before, image):
+                self._pictures[key] = image
+                self._picture_versions[key] = before._picture_versions[key]
+        if self.atlas_images is not None:
+            for key, image in list(before._atlas_pictures.items()):
+                if self._hold(before, image):
+                    self._atlas_pictures[key] = image
+
+    def _hold(self, before: Projection, image: Image) -> bool:
+        """Serve an image another library serves, at the same address."""
+        name = image.url.rsplit("/", 1)[-1]
+        ref = before.library.media(name)
+        if ref is None:
+            return False
+        self.library.add_media(ref, name.rsplit(".", 1)[-1])
+        if self.shop_images is not None:
+            self.shop_images.hold(name, ref)
+        return True
+
+    def dates(self) -> dict[tuple[str, int], float]:
+        """The date of the file of each version listed (application id, version code): the oldest, if it has several."""
+        out: dict[tuple[str, int], float] = {}
+        for row, identity in list(self._shown.values()):
+            for version in identity.versions if row.mtime_ns > 0 else ():
+                out[version] = min(out.get(version, float("inf")), row.mtime_ns / 1e9)
+        return out
+
+    def _sheets_of(self, title_id: str) -> list[tuple[str, Sheet]]:
+        """The sheets the sources give for a game, each with its source: in the order of the configuration, those of
+        other Lantern servers after all the others, since a person here chose nothing of them. A friend's bridge says
+        nothing of a game this one has too: its words are for who sees its games."""
+        ours = self.friends if self.friends and not self.borrowed(title_id) else ()
         found = [
-            (self.order.get(source, len(self.order)), sheet)
-            for source, sheets in self.sheets.items()
-            if (sheet := sheets.get(title_id)) is not None
+            (source, sheets[title_id])
+            for source, sheets in list(self.sheets.items())
+            if title_id in sheets and source not in ours
         ]
-        return min(found, key=lambda f: f[0])[1] if found else None
+        return sorted(found, key=lambda f: (f[0] in self.linked, self.order.get(f[0], len(self.order))))
 
     def _image(self, source: str, picture: Picture | None) -> Image | None:
         if picture is None:
@@ -209,21 +567,13 @@ class Projection:
     def _title(self, title_id: str, name: str) -> tuple[Title, dict[str, str]]:
         """The sheet of a title, field by field, and where each field comes from.
 
-        The order of a text of the game (SPEC.md § 7.1): the source of the configuration that has a sheet, then
-        Atlas, then the name the files give. A field empty at one level comes from the next, so a publisher
-        missing from the sheet of a source is Atlas's even when the summary is the source's. What only Atlas
+        The order of a text of the game (SPEC.md § 7.1): the sources that have a sheet, as the configuration
+        orders them, then Atlas, then the name the files give. A field empty at one level comes from the next, so a
+        publisher missing from the sheet of a source is Atlas's even when the summary is the source's. What only Atlas
         knows (players, Qid) is added. The provenance (``source:<id>``, ``atlas``, ``filename``) stays here, in
         the state of the bridge: the sheet Lantern serves does not carry it."""
-        found = [
-            (self.order.get(source, len(self.order)), source, sheets[title_id])
-            for source, sheets in self.sheets.items()
-            if title_id in sheets
-        ]
+        found = [(f"source:{source}", source, sheet) for source, sheet in self._sheets_of(title_id)]
         known = self.atlas.get(title_id) if self.atlas is not None else None
-        source, sheet = (None, None)
-        if found:
-            _, source, sheet = min(found, key=lambda f: f[0])
-        from_source = f"source:{source}" if source is not None else ""
         origin: dict[str, str] = {}
 
         def pick[T](field: str, *levels: tuple[str, T | None]) -> T | None:
@@ -235,19 +585,19 @@ class Projection:
 
         title_name = pick(
             "name",
-            (from_source, sheet.name if sheet else None),
+            *((label, sheet.name) for label, _, sheet in found),
             ("atlas", known.name if known else None),
             ("titledb", self.atlas.title_name(title_id) if self.atlas is not None else None),
             ("filename", name),
         )
         genres = pick(
             "genres",
-            (from_source, list(sheet.genres) if sheet else None),
+            *((label, list(sheet.genres)) for label, _, sheet in found),
             ("atlas", genres_of(known.genres) if known else None),
         )
         tags = pick(
             "tags",
-            (from_source, list(sheet.tags) if sheet else None),
+            *((label, list(sheet.tags)) for label, _, sheet in found),
             ("atlas", _tags(known.tags) if known else None),
         )
         players = _players(known)
@@ -255,96 +605,162 @@ class Projection:
             players = Players(min=1, max=most, online=None)  # titledb knows how many play at once, not how
         if players is not None:
             origin["players"] = "atlas"
+        if (count := pick("players", *((label, sheet.players) for label, _, sheet in found))) is not None:
+            players = Players(min=count[0], max=count[1], online=players.online if players is not None else None)
         if known is not None and known.qid:
             origin["atlas"] = "atlas"
-        shots: list[Image] = []
-        if sheet is not None and source is not None:
-            shots = [image for p in sheet.screenshots if (image := self._image(source, p)) is not None]
-        icon = self._image(source, sheet.icon) if sheet is not None and source is not None else None
-        banner = self._image(source, sheet.banner) if sheet is not None and source is not None else None
-        for field, value in (("icon", icon), ("banner", banner), ("screenshots", shots)):
-            if value:
-                origin[field] = from_source
+        icon = pick("icon", *((label, self._image(source, sheet.icon)) for label, source, sheet in found))
+        banner = pick("banner", *((label, self._image(source, sheet.banner)) for label, source, sheet in found))
+        shots = pick(
+            "screenshots",
+            *(
+                (label, [image for p in sheet.screenshots if (image := self._image(source, p)) is not None])
+                for label, source, sheet in found
+            ),
+        )
+        ratings = pick("ratings", *((label, sheet.ratings) for label, _, sheet in found))
         # An image a source gives wins; Atlas's cover and artwork (taken by the bridge, never linked) fill the gaps.
         if known is not None:
             if icon is None and known.cover and (cover := self._atlas_pictures.get(("cover", known.cover))):
                 icon, origin["icon"] = cover, "atlas"
             if banner is None and known.art and (art := self._atlas_pictures.get(("art", known.art))):
                 banner, origin["banner"] = art, "atlas"
-        languages = list(sheet.languages) if sheet is not None and sheet.languages else []
-        if not languages and self.atlas is not None and (listed := self.atlas.languages(title_id)):
-            languages = list(listed)
-            origin["languages"] = "atlas"
+        languages = pick(
+            "languages",
+            *((label, list(sheet.languages)) for label, _, sheet in found),
+            ("atlas", list(self.atlas.languages(title_id) or ()) if self.atlas is not None else None),
+        )
         title = Title(
             platform="switch",
             title_id=title_id,
             name=title_name or name,
-            summary=pick("summary", (from_source, sheet.summary if sheet else None)),
-            description=pick("description", (from_source, sheet.description if sheet else None)),
+            summary=pick("summary", *((label, sheet.summary) for label, _, sheet in found)),
+            description=pick("description", *((label, sheet.description) for label, _, sheet in found)),
             developer=pick(
                 "developer",
-                (from_source, sheet.developer if sheet else None),
+                *((label, sheet.developer) for label, _, sheet in found),
                 ("atlas", _names(known.developers) if known else None),
             ),
             publisher=pick(
                 "publisher",
-                (from_source, sheet.publisher if sheet else None),
+                *((label, sheet.publisher) for label, _, sheet in found),
                 ("atlas", _names(known.publishers) if known else None),
             ),
             release=pick(
                 "release",
-                (from_source, sheet.release if sheet else None),
+                *((label, sheet.release) for label, _, sheet in found),
                 ("atlas", known.release if known else None),
             ),
             genres=genres or None,
             tags=tags or None,
             players=players,
+            ratings=[Rating(system=board, rating=value) for board, value in ratings] if ratings else None,
             atlas=known.qid if known else None,
             languages=languages or None,
             icon=icon,
             banner=banner,
             screenshots=shots or None,
         )
-        if sheet is not None and sheet.languages:
-            origin["languages"] = from_source
         return title, origin
+
+    def _wanted_pictures(self) -> list[tuple[str, Picture]]:
+        """The images to read now: named by the sheet of a title the bridge has a file of, and not held in their
+        current version. The covers come before the screenshots, so that a library is soon presentable."""
+        now = time.monotonic()
+        due = [
+            (rank > 0, source, title_id, picture)
+            for source, sheets in list(self.sheets.items())
+            if isinstance(self.shops.get(source), SheetShop)
+            for title_id, sheet in sheets.items()
+            for rank, picture in enumerate(sheet.pictures())
+            if self._picture_versions.get((source, picture.address)) != picture.version
+            and self._picture_retry.get((source, picture.address), 0) <= now
+        ]
+        if not due:
+            return []
+        mine = {
+            identity.title_id
+            for row in self.index.hashed()
+            if (identity := identify_row(self.roots.get(row.source), row.path, row.size, row.mtime_ns, shop=row.source))
+            is not None
+        }
+        return [
+            (source, picture) for _, source, title_id, picture in sorted(due, key=lambda d: d[0]) if title_id in mine
+        ]
 
     def fetch_pictures(self, limit: int = 50) -> int:
         """Read the images the sheets name and the library does not hold yet (at most `limit` at a time);
-        returns how many it took. An image that cannot be read is tried again in a quarter of an hour."""
-        taken, now = 0, time.monotonic()
-        for source, sheets in self.sheets.items():
-            shop = self.shops.get(source)
-            if not isinstance(shop, Ownfoil):
+        returns how many it took. An image that cannot be read is tried again in a quarter of an hour; the one held
+        at its address until then is still served."""
+        self._forget_pictures()
+        taken, failed = 0, dict.fromkeys(self.shops, 0)
+        for source, picture in self._wanted_pictures():
+            if taken >= limit:
+                return taken
+            shop = self.shops[source]
+            if not isinstance(shop, SheetShop) or failed[source] >= PICTURE_FAILURES:
+                continue  # a shop that stopped answering does not hold the pass back
+            key = (source, picture.address)
+            try:
+                data, extension = shop.image(picture)
+                if self.shop_images is not None:
+                    ref = self.shop_images.keep(data, extension)
+                else:
+                    ref = FileRef.of_bytes(data, TYPES[extension])
+                name = self.library.add_media(ref, extension)
+            except (UpstreamError, ValueError, OSError) as error:
+                why = error.strerror if isinstance(error, OSError) else error  # an OS error names the file
+                log.warning("source %s: an image cannot be taken (%s)", source, why)
+                self._picture_retry[key] = time.monotonic() + PICTURE_RETRY
+                failed[source] += 1
                 continue
-            for sheet in sheets.values():
-                for picture in sheet.pictures():
-                    key = (source, picture.address)
-                    if key in self._pictures or self._picture_retry.get(key, 0) > now:
-                        continue
-                    if taken >= limit:
-                        return taken
-                    try:
-                        data, extension = shop.image(picture)
-                        ref = FileRef.of_bytes(
-                            data,
-                            {"png": "image/png", "jpg": "image/jpeg", "gif": "image/gif", "webp": "image/webp"}[
-                                extension
-                            ],
-                        )
-                        name = self.library.add_media(ref, extension)
-                    except (UpstreamError, ValueError) as error:
-                        log.warning("source %s: an image cannot be taken (%s)", source, error)
-                        self._picture_retry[key] = now + 900.0
-                        continue
-                    self._pictures[key] = Image(
-                        url=f"{self.library.base}/v1/media/{name}",
-                        width=picture.width,
-                        height=picture.height,
-                        sha256=ref.sha256,
-                    )
-                    taken += 1
+            failed[source] = 0
+            before = self._pictures.get(key)
+            self._pictures[key] = Image(
+                url=f"{self.library.base}/v1/media/{name}",
+                width=picture.width,
+                height=picture.height,
+                sha256=ref.sha256,
+            )
+            self._picture_versions[key] = picture.version
+            self._picture_retry.pop(key, None)
+            if before is not None:
+                self._leaving.append(before)
+            taken += 1
         return taken
+
+    def _forget_pictures(self) -> None:
+        """Stop serving the images no sheet names any more. A sheet served until the end of this pass may still name
+        one: its bytes only go at the next."""
+        leaving, self._leaving = self._leaving, []
+        for image in leaving:
+            self._release(image)
+        named = {
+            (source, picture.address)
+            for source, sheets in list(self.sheets.items())
+            for sheet in sheets.values()
+            for picture in sheet.pictures()
+        }
+        for key in [k for k in self._pictures if k not in named]:
+            image = self._pictures.pop(key)
+            self._picture_versions.pop(key, None)
+            self._leaving.append(image)
+        for key in [k for k in self._picture_retry if k not in named]:
+            del self._picture_retry[key]
+        shops = {source for source, shop in self.shops.items() if isinstance(shop, SheetShop)}
+        if self.shop_images is not None and not self._swept and shops <= self._asked:
+            self._swept = True
+            self.shop_images.sweep(())
+
+    def _release(self, image: Image) -> None:
+        """Drop the bytes of an image, unless another one is the same."""
+        if any(i.sha256 == image.sha256 for i in (*self._pictures.values(), *self._atlas_pictures.values())):
+            return
+        name = image.url.rsplit("/", 1)[-1]
+        with self.library._lock:  # the SDK has no call to stop serving an image: its table is edited under its lock
+            self.library._media.pop(name, None)
+        if self.shop_images is not None:
+            self.shop_images.drop(name)
 
     def fetch_atlas_images(self, limit: int = 10) -> int:
         """Serve the covers and artworks Atlas names for the titles that are served and have no image from
@@ -358,13 +774,13 @@ class Projection:
             known = self.atlas.get(title_id)
             if known is None:
                 continue
-            sheet = self._sheet(title_id)
+            sheets = self._sheets_of(title_id)
             for kind, image_id, given in (
-                ("cover", known.cover, sheet.icon if sheet else None),
-                ("art", known.art, sheet.banner if sheet else None),
+                ("cover", known.cover, any(self._awaited(source, sheet.icon) for source, sheet in sheets)),
+                ("art", known.art, any(self._awaited(source, sheet.banner) for source, sheet in sheets)),
             ):
                 key = (kind, image_id or "")
-                if not image_id or given is not None or key in self._atlas_pictures:
+                if not image_id or given or key in self._atlas_pictures:
                     continue
                 stored = images.get(kind, image_id)
                 if stored is None:
@@ -374,7 +790,7 @@ class Projection:
                     if stored is None:
                         continue
                     taken += 1
-                ref = FileRef(str(stored.path), stored.size, stored.sha256, _IMAGE_TYPES[stored.extension])
+                ref = FileRef(str(stored.path), stored.size, stored.sha256, TYPES[stored.extension])
                 try:
                     name = self.library.add_media(ref, stored.extension)
                 except ValueError as error:
@@ -390,6 +806,11 @@ class Projection:
         images.save()
         return taken
 
+    def _awaited(self, source: str, picture: Picture | None) -> bool:
+        """Whether a source has this image, held or still to be read; one it failed to give leaves its place."""
+        key = (source, picture.address) if picture is not None else None
+        return key is not None and (key in self._pictures or key not in self._picture_retry)
+
     def _forget_evicted(self, images: AtlasImages) -> None:
         """Stop serving the images the folder had to drop (its size limit), so no sheet links a file that is gone."""
         gone = images.evicted()
@@ -403,8 +824,10 @@ class Projection:
             for name in names:
                 self.library._media.pop(name, None)
 
-    def _refresh_titles(self) -> None:
-        """One title sheet for each title id an app belongs to (SPEC.md § 7.1): the base game names it."""
+    def _refresh_titles(self) -> bool:
+        """One title sheet for each title id an app belongs to (SPEC.md § 7.1): the base game names it. Whether a sheet
+        changed."""
+        changed = False
         wanted: dict[str, str] = {}
         for _, identity in sorted(self._shown.values(), key=lambda v: v[1].priority, reverse=True):
             wanted[identity.title_id] = identity.name  # the base comes last, and wins
@@ -412,6 +835,7 @@ class Projection:
             self.library.remove_title("switch", title_id)
             del self._titles[title_id]
             self.provenance.pop(title_id, None)
+            changed = True
         for title_id, name in wanted.items():
             title, origin = self._title(title_id, name)
             self.provenance[title_id] = origin
@@ -427,3 +851,5 @@ class Projection:
                     except ValueError:
                         continue
                 self._titles[title_id] = title
+                changed = True
+        return changed

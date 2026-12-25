@@ -1,0 +1,86 @@
+{# A message, for mailboxes: tables and colours in the tags, since many of them drop the rest. The colours of the day are
+   in the tags, those of the night in the one style block, for the mailboxes that know them. #}
+{% macro runs(all) %}{% for r in all %}{% if r.get("bold") %}<strong>{{ r.text }}</strong>{% else %}{{ r.text }}{% endif %}{% endfor %}{% endmacro %}
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>{{ title }}</title>
+<style>
+:root{color-scheme:light dark;supported-color-schemes:light dark}
+.night{display:none}
+@media (prefers-color-scheme:dark){
+.day{display:none!important}.night{display:block!important;max-height:none!important;overflow:visible!important}
+.bg{background-color:#081020!important}.card{background-color:#0e1a31!important}
+.fg{color:#eef3fa!important}.mute{color:#b3c0d6!important}.link{color:#41e0bd!important}
+.go{background-color:#41e0bd!important}.go a{color:#081020!important}.line{border-color:#25344f!important}
+}
+@media (max-width:480px){.in{padding-left:22px!important;padding-right:22px!important}}
+</style>
+</head>
+<body class="bg" style="margin:0;padding:0;background-color:#f3f7fc">
+<table role="presentation" class="bg" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f7fc">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" class="card" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background-color:#ffffff;border-radius:18px;overflow:hidden">
+<tr><td style="font-size:0;line-height:0">
+<img class="day" src="cid:day" alt="" width="600" style="display:block;width:100%;height:auto;border:0">
+<!--[if !mso]><!--><div class="night" style="display:none;max-height:0;overflow:hidden"><img src="cid:night" alt="" width="600" style="display:block;width:100%;height:auto;border:0"></div><!--<![endif]-->
+</td></tr>
+<tr><td class="in" align="left" style="padding:26px 36px 34px;font-family:Figtree,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.55">
+<p class="mute" style="margin:0 0 6px;font-size:14px;font-weight:600;color:#3d4d6a">{{ server }}</p>
+<h1 class="fg" dir="auto" style="margin:0 0 14px;font-size:25px;line-height:1.25;font-weight:700;color:#0e1a33">{{ title }}</h1>
+{% if line %}
+<p class="fg" style="margin:0 0 18px;color:#0e1a33">{{ line }}</p>
+{% endif %}
+{% if picture %}
+<p style="margin:0 0 18px"><img src="cid:picture" alt="" width="528" style="display:block;width:100%;height:auto;border:0;border-radius:12px"></p>
+{% endif %}
+{% for b in blocks %}
+{% if b.kind == "heading" %}
+<h2 class="fg" dir="auto" style="margin:20px 0 8px;font-size:19px;line-height:1.3;font-weight:700;color:#0e1a33">{{ runs(b.runs) }}</h2>
+{% elif b.kind == "list" %}
+<ul class="fg" dir="auto" style="margin:0 0 16px;padding:0 0 0 22px;color:#0e1a33">
+{% for i in b["items"] %}
+<li style="margin:0 0 6px">{{ runs(i.runs) }}</li>
+{% endfor %}
+</ul>
+{% else %}
+<p class="fg" dir="auto" style="margin:0 0 16px;color:#0e1a33;white-space:pre-line;word-break:break-word">{{ runs(b.runs) }}</p>
+{% endif %}
+{% endfor %}
+{% if signed %}
+<p class="mute" dir="auto" style="margin:0 0 18px;color:#3d4d6a">{{ signed }}</p>
+{% endif %}
+{% if items %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px">
+{% for said, names in items %}
+<tr><td class="line" style="padding:11px 0;border-top:1px solid #d8e1ed">{% if said %}<strong class="fg" style="color:#0e1a33">{{ said }}</strong>{% endif %}{% if said and names %}<br>{% endif %}{% if names %}<span class="mute" style="color:#3d4d6a;word-break:break-word">{{ names }}</span>{% endif %}</td></tr>
+{% endfor %}
+</table>
+{% endif %}
+{% if facts %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px">
+{% for name, value in facts %}
+<tr><td class="line" style="padding:9px 0;border-top:1px solid #d8e1ed"><span class="mute" style="font-size:14px;color:#3d4d6a">{{ name }}</span><br><strong class="fg" style="color:#0e1a33;word-break:break-word">{{ value }}</strong></td></tr>
+{% endfor %}
+</table>
+{% endif %}
+{% if link %}
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px"><tr><td class="go" align="center" style="background-color:#006b56;border-radius:999px"><a href="{{ link }}" style="display:inline-block;padding:13px 26px;font-weight:700;color:#ffffff;text-decoration:none">{{ button }}</a></td></tr></table>
+{% endif %}
+{% if after %}
+<p class="mute" style="margin:0 0 18px;font-size:15px;color:#3d4d6a">{{ after }}</p>
+{% endif %}
+{% if link %}
+<p class="mute" style="margin:0;font-size:13px;color:#3d4d6a">{{ or_link }}<br><a class="link" href="{{ link }}" style="color:#006b56;word-break:break-all">{{ link }}</a></p>
+{% endif %}
+</td></tr>
+</table>
+<p class="mute" style="max-width:560px;margin:18px auto 0;font-family:Figtree,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#3d4d6a">{{ footer }}{% if stop %}<br><a class="link" href="{{ stop }}" style="color:#006b56">{{ stop_it }}</a>{% endif %}</p>
+</td></tr>
+</table>
+</body>
+</html>

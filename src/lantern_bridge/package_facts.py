@@ -34,7 +34,7 @@ log = logging.getLogger("lantern_bridge.package_facts")
 SCHEMA = 1
 #: A package states at most this many `*.cnmt.xml` (a game with its add-ons); more are not read.
 MAX_XML = 16
-_TYPES = {"application": "base", "patch": "update", "addoncontent": "dlc"}
+TYPES = {"application": "base", "patch": "update", "addoncontent": "dlc"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,6 +53,14 @@ class Facts:
     #: The first system version a ticket's key generation implies (e.g. "15.0.0"), the highest of the tickets.
     min_system: str | None = None
     problems: tuple[str, ...] = ()
+    #: A file of a shop only: why its header does not say what it is (`shop_headers`). Added to `schema` 1.
+    doubt: str = ""
+    #: A ``.nup`` of a shop only: what it says of itself (`nup.NupInfo.record`), or `problem`, why it is not a valid
+    #: one. Added to `schema` 1.
+    nup: dict[str, Any] = field(default_factory=dict)
+    #: A file of another Lantern server only: what that server says of it beside its name (`shop_headers.Said`). Added
+    #: to `schema` 1.
+    said: dict[str, Any] = field(default_factory=dict)
 
     def dump(self) -> str:
         return json.dumps(asdict(self), separators=(",", ":"))
@@ -69,6 +77,9 @@ class Facts:
                 nacp=_nacp_of(raw.get("nacp")),
                 min_system=raw.get("min_system"),
                 problems=tuple(str(p) for p in raw.get("problems", ())),
+                doubt=str(raw.get("doubt", "")),
+                nup=dict(raw.get("nup") or {}),
+                said=dict(raw.get("said") or {}),
             )
         except (ValueError, KeyError, TypeError, AttributeError):
             return None
@@ -94,8 +105,12 @@ def _nacp_of(raw: object) -> dict[str, Any]:
 
 def read(path: Path) -> Facts:
     """Read the package at `path` (the first part of a cut one). Raises `PackageError` or `OSError`."""
-    source = pkg.open_path(path)
-    package = pkg.inspect(source)
+    return read_source(pkg.open_path(path))[1]
+
+
+def read_source(source: pkg.ReadAt, *, unpacked: bool = True) -> tuple[pkg.Package, Facts]:
+    """Read a package wherever it is (`unpacked`: see `package.inspect`). Raises `PackageError`."""
+    package = pkg.inspect(source, unpacked=unpacked)
     xml: list[dict[str, str]] = []
     for entry in package.of_kind("cnmt.xml")[:MAX_XML]:
         try:
@@ -117,7 +132,7 @@ def read(path: Path) -> Facts:
         if floor is not None and floor < len(pkg.SYSTEM_VERSION_OF_GENERATION)
         else None
     )
-    return Facts(
+    return package, Facts(
         tickets=tuple(dict.fromkeys(t.title_id for t in package.tickets)),
         xml=tuple(xml),
         installed_size=package.installed_size,
@@ -141,7 +156,7 @@ def reconcile(path: str, facts: Facts | None) -> Identity | None:
         if not named_id:
             return None
         base = build(named_id, named_version or 0, name, fmt)
-        return _enriched(base, facts, None)
+        return enriched(base, facts, None)
     app_id, version, kind = found
     problems: list[str] = []
     if named_id and named_id != app_id:
@@ -153,7 +168,7 @@ def reconcile(path: str, facts: Facts | None) -> Identity | None:
         problems.append(f"the package says {kind}, its id says {base.type}")
     confidence = "conflict" if problems else ("sure" if named_id else "package")
     chosen = next((x for x in facts.xml if x["id"] == app_id), None)
-    return _enriched(replace(base, confidence=confidence, problem="; ".join(problems)), facts, chosen)
+    return enriched(replace(base, confidence=confidence, problem="; ".join(problems)), facts, chosen)
 
 
 def _pick(named_id: str, facts: Facts) -> tuple[str, int | None, str | None] | None:
@@ -164,7 +179,7 @@ def _pick(named_id: str, facts: Facts) -> tuple[str, int | None, str | None] | N
         chosen = xml.get(named_id) if named_id in xml else (next(iter(xml.values())) if len(xml) == 1 else None)
         if chosen is not None:
             version = int(chosen["version"]) if "version" in chosen else None
-            return chosen["id"], version, _TYPES.get(chosen.get("type", "").lower())
+            return chosen["id"], version, TYPES.get(chosen.get("type", "").lower())
         return None
     if named_id in facts.tickets:
         return named_id, None, None
@@ -173,7 +188,7 @@ def _pick(named_id: str, facts: Facts) -> tuple[str, int | None, str | None] | N
     return None
 
 
-def _enriched(identity: Identity, facts: Facts, xml: dict[str, str] | None) -> Identity:
+def enriched(identity: Identity, facts: Facts, xml: dict[str, str] | None) -> Identity:
     """The identity with what the package adds to it: the size installed, the version people read (the display
     version of the `*.nacp.xml`) and the system version the game asks of the console. The system version is **exact**
     when a `*.cnmt.xml` states it; else it is the floor a ticket's key generation implies (never exact)."""
@@ -256,6 +271,25 @@ class Store:
             except sqlite3.Error as error:
                 log.warning("the facts of %s cannot be kept: %s", file, error)
 
+    def put_all(self, rows: list[tuple[str, int, int, Facts]]) -> None:
+        """`put` for many files at once."""
+        with self._lock:
+            if len(self._memory) + len(rows) >= 200_000:
+                self._memory.clear()
+            for file, size, mtime_ns, facts in rows:
+                self._memory[file] = (size, mtime_ns, facts)
+                self._missing.pop(file, None)
+            if self._db is None or self.readonly or not rows:
+                return
+            try:
+                self._db.executemany(
+                    "INSERT OR REPLACE INTO facts VALUES (?, ?, ?, ?)",
+                    [(file, size, mtime_ns, facts.dump()) for file, size, mtime_ns, facts in rows],
+                )
+                self._db.commit()
+            except sqlite3.Error as error:
+                log.warning("the facts of %d files cannot be kept: %s", len(rows), error)
+
     def forget(self, files: list[str]) -> None:
         with self._lock:
             for file in files:
@@ -266,6 +300,17 @@ class Store:
                     self._db.commit()
                 except sqlite3.Error:
                     pass
+
+    def names(self, prefix: str) -> list[str]:
+        """The files kept whose name starts with `prefix`."""
+        with self._lock:
+            held = {file for file in self._memory if file.startswith(prefix)}
+            if self._db is not None and not self.readonly:
+                rows = self._db.execute(
+                    "SELECT file FROM facts WHERE substr(file, 1, ?) = ?", (len(prefix), prefix)
+                ).fetchall()
+                held.update(row[0] for row in rows)
+            return sorted(held)
 
     def count(self) -> int:
         with self._lock:

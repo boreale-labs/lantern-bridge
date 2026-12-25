@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% set parent = ("/admin/accounts/" ~ known.name, known.name) if known else ("/admin/accounts", _("Accounts")) %}
+{% block title %}{{ _("Add a console") if known else _("Invite someone") }}{% endblock %}
+{% block body %}
+<p class="lede">{% if known %}{{ _("You get a code and a QR code to give to {name}. Their console pairs with it, without you approving anything.", name=known.name) }}{% else %}{{ _("You get a code and a QR code to give them. Their console pairs with it, without you approving anything.") }}{% endif %}</p>
+<form method="post" action="/admin/invitations" class="card invite">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  {% if known %}
+  <input type="hidden" name="user" value="{{ known.name }}">
+  <p class="who-row"><span class="avatar" aria-hidden="true">{{ known.name[:1] | upper }}</span><span><strong>{{ known.name }}</strong> <span class="muted">{% include "_account_words.html" %}</span></span></p>
+  <p class="muted">{{ _("The console gets the rights of this account.") }}</p>
+  {% if known.state != "active" %}<p class="note" role="status">{{ _("This account is frozen: its consoles can do nothing until you thaw it.") }} <a href="/admin/accounts/{{ known.name }}/access#state">{{ _("Access") }}</a></p>{% endif %}
+  {% else %}
+  <label>{{ _("Name") }} <input name="name" value="{{ form.name or '' }}" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false" required aria-describedby="{% if faults.name %}fault-name {% endif %}name-hint"{% if faults.name %} aria-invalid="true" autofocus{% endif %}> <span class="hint" id="name-hint">{{ _("Letters without accents, digits, and - _ . in place of a space.") | replace("- _ .", "-\u00a0_\u00a0.") }}</span></label>
+  {% if faults.name %}<p class="error small" id="fault-name" role="alert">{{ icon("todo", 18) }}<span>{{ _(faults.name) }}{% if taken %} <a href="/admin/invitations/new?user={{ taken }}">{{ _("Add a console for {name}", name=taken) }}</a>{% elif better %} {{ _("For example: {name}", name=better) }}{% endif %}</span></p>{% endif %}
+  {% include "_account_fields.html" %}
+  {% endif %}
+  {% set days = form.days or "7" %}
+  <details class="more"{% if faults.devices or form.note or days != "7" or (form.devices or "1") != "1" %} open{% endif %}>
+    <summary>{{ _("Options: how long, how many consoles, a note") }}</summary>
+    <div class="form-grid">
+      <label>{{ _("Valid for") }} <select name="days">{% for n in (1, 7, 30) %}<option value="{{ n }}"{% if days == n | string %} selected{% endif %}>{{ _n("{count} day", "{count} days", n) }}</option>{% endfor %}</select></label>
+      <label>{{ _("Consoles that may use it") }} <input name="devices" type="number" min="1" max="20" value="{{ form.devices or 1 }}" required{% if faults.devices %} aria-invalid="true" aria-describedby="fault-devices" autofocus{% endif %}></label>
+      <label>{{ _("Note, for yourself") }} <input name="note" value="{{ form.note or '' }}" maxlength="200" autocomplete="off"></label>
+    </div>
+    {% if faults.devices %}<p class="error small" id="fault-devices" role="alert">{{ icon("todo", 18) }}<span>{{ _(faults.devices) }}</span></p>{% endif %}
+  </details>
+  <div class="row ends">
+    <button>{{ _("Create the invitation") }}</button>
+    {% if not known %}<button class="ghost" formaction="/admin/accounts">{{ _("Create the account only") }}</button>{% endif %}
+  </div>
+</form>
+{% endblock %}

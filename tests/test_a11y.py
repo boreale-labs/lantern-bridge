@@ -54,7 +54,7 @@ def test_every_page_has_its_landmarks_and_a_way_past_the_menu(tmp_path: Path) ->
     for path in ("/admin/", "/admin/library", "/admin/activity", "/admin/config", "/admin/pairings", "/admin/start"):
         page = client.get(path).text
         assert '<html lang="en"' in page and '<a class="skip" href="#content">' in page, path
-        assert '<main id="content"' in page and '<nav aria-label="Pages">' in page, path
+        assert '<main id="content"' in page and '<nav class="side"' in page, path
         assert page.count("<h1") == 1, path
         assert 'name="viewport"' in page, path
 
@@ -90,12 +90,12 @@ def test_the_light_theme_clears_aa_too() -> None:
 def test_dark_is_the_default_and_light_is_a_choice_kept_in_a_cookie(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path, sources=True))
     page = client.get("/admin/")
-    assert 'data-theme="dark"' in page.text and "Light theme" in page.text
+    assert 'data-theme="dark"' in page.text and 'value="auto" aria-pressed="true"' in page.text
     reply = client.post("/admin/theme", data={"theme": "light", "next": "/admin/library"})
     assert reply.status_code == 303 and reply.headers["location"] == "/admin/library"
     assert "lb_theme=light" in reply.headers["set-cookie"] and "HttpOnly" in reply.headers["set-cookie"]
     light = client.get("/admin/")
-    assert 'data-theme="light"' in light.text and "Dark theme" in light.text
+    assert 'data-theme="light"' in light.text and 'value="light" aria-pressed="true"' in light.text
     back = client.post("/admin/theme", data={"theme": "dark", "next": "//evil.example.org"})
     assert back.headers["location"] == "/admin/"
     assert 'data-theme="dark"' in client.get("/admin/").text
@@ -103,36 +103,87 @@ def test_dark_is_the_default_and_light_is_a_choice_kept_in_a_cookie(tmp_path: Pa
     assert 'data-theme="dark"' in client.get("/admin/").text
 
 
-def test_the_header_menu_depends_on_the_role_and_marks_where_you_are(tmp_path: Path) -> None:
+def test_the_menu_depends_on_the_role_and_marks_where_you_are(tmp_path: Path) -> None:
     from lantern_bridge.admin import nav
 
     def tr(text: str) -> str:
         return text
 
-    assert nav.build(None, False, tr).main == []
+    assert nav.build(None, False, tr).entries == []
     observer = nav.build("observer", True, tr)
-    assert [e.key for e in observer.main] == ["overview", "library", "activity"] and observer.manage == []
-    admin = nav.build("admin", True, tr)
-    assert [e.key for e in admin.main][-1] == "events" and admin.holds("config") and admin.holds("developer")
-    assert not nav.build("admin", False, tr).holds("developer")
+    assert [e.key for e in observer.entries] == ["home", "library", "activity", "health"]
+    assert [e.key for e in observer.bar] == ["home", "library", "activity"]
+    assert [g.label for g in observer.groups] == ["", "Content", "Monitoring", "Bridge"]  # an empty group is not drawn
+    owner = nav.build("owner", True, tr)
+    assert len(owner.entries) == 11 and [e.key for e in owner.bar] == ["home", "library", "messages", "consoles"]
+    health, off = owner.at("developer"), nav.build("owner", False, tr)
+    assert health is not None and health.key == "health" and off.at("developer") is None
+    assert (
+        "sources bridges mirrors standby tasks" in owner.rest and "devices" not in owner.rest.split()
+    )  # the Menu button counts the rest
+    near = nav.build("owner", True, tr, far=False)  # nothing is kept where every source is a folder of the machine
+    assert owner.at("kept") is not None and near.at("kept") is None
+    assert [d["href"] for d in owner.deeds] and nav.build("observer", True, tr).deeds == ()
     client = _admin(_client(tmp_path, sources=True))
     page = client.get("/admin/config").text
-    assert '<div class="more" data-here>' in page and page.count('aria-current="page"') == 1
-    assert 'aria-controls="more-list"' in page and 'id="more-list"' in page
-    assert 'class="more"' in client.get("/admin/").text and "data-here" not in client.get("/admin/").text
-    assert 'aria-label="Light theme"' in page
+    menu = page.split('<nav class="side"', 1)[1].split("</nav>", 1)[0]
+    assert menu.count("aria-current") == 1 and '<a href="/admin/config" aria-current="page">' in menu
+    assert '<nav class="tabs"' not in page  # too many pages for tabs: they are its content
+    page = client.get("/admin/sessions").text  # one of its pages: the entry holds it, it is not that page
+    assert (
+        '<a href="/admin/config" aria-current="true">' in page
+        and "<title>Sessions" in page
+        and "<h1>Access and security</h1>" in page
+    )
+
+
+def test_every_page_of_the_menu_opens_and_says_which_one_it_is(tmp_path: Path) -> None:
+    from lantern_bridge.admin import nav, settings
+
+    client = _admin(_client(tmp_path, sources=True))
+    for entry in nav.build("owner", False, str, far=False).entries:
+        for tab in entry.tabs:
+            page = client.get(tab.href)
+            assert page.status_code == 200 and page.text.count("<h1") == 1, tab.href
+            name = entry.label
+            if entry.key == "settings":  # a page of a subject has its name as its tab, and the subject above
+                subject = next((x for x in settings.SUBJECTS if any(y.href == tab.href for y in x.topics)), None)
+                assert subject is None or f"<h1>{tab.label}</h1>" in page.text or 'class="tabs"' in page.text, tab.href
+                name = tab.label if f"<h1>{tab.label}</h1>" in page.text or subject is None else subject.label
+                assert f"<title>{tab.label}" in page.text, tab.href
+            # the title of the home page is how the bridge is
+            shown = '<h1 data-part="title">' if entry.key == "home" else f"<h1>{name}</h1>"
+            assert shown in page.text, tab.href
+            assert page.text.count(f'href="{tab.href}" aria-current="page"') >= 1, tab.href
+
+
+def test_counts_add_up_with_the_most_urgent_level() -> None:
+    from lantern_bridge.admin import nav
+
+    badges = {
+        "sources": {"n": 2, "level": "wait"},
+        "tasks": {"n": 1, "level": "bad"},
+        "library": {"n": 4, "level": "info"},
+    }
+    assert nav.total(badges, "sources tasks") == {"n": 3, "level": "bad"}
+    assert nav.total(badges, "library") == {"n": 4, "level": "info"} and nav.total(badges, "devices") is None
 
 
 def test_the_theme_is_automatic_until_a_browser_chooses(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path, sources=True))
     page = client.get("/admin/").text
     assert 'data-mode="auto"' in page and '<script src="/admin/static/theme.js"></script>' in page
+    assert 'value="auto" aria-pressed="true"' in page
+    signed_out = _client(tmp_path / "signed-out", sources=True)
+    page = signed_out.get("/admin/setup").text  # nobody is signed in: one button that turns
     assert re.search(r'class="icon cycle"[^>]*value="light"[^>]*data-mode="auto"', page)  # one button: next is light
     assert client.get("/admin/static/theme.js").status_code == 200
     reply = client.post("/admin/theme", data={"theme": "dark", "next": "/admin/"})
     assert "lb_theme=dark" in reply.headers["set-cookie"]
     forced = client.get("/admin/").text
-    assert 'data-mode="dark"' in forced
+    assert 'data-mode="dark"' in forced and 'value="dark" aria-pressed="true"' in forced
+    signed_out.post("/admin/theme", data={"theme": "dark", "next": "/admin/setup"})
+    forced = signed_out.get("/admin/setup").text
     assert re.search(r'class="icon cycle"[^>]*value="auto"[^>]*data-mode="dark"', forced)
     client.post("/admin/theme", data={"theme": "auto", "next": "/admin/"})
     assert 'data-mode="auto"' in client.get("/admin/").text  # the cookie is gone: the browser decides again

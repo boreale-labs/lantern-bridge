@@ -1,16 +1,34 @@
 {% extends "base.html" %}
-{% block title %}{{ _("Setup") }}{% endblock %}
+{% block look %}{% endblock %}
+{% block title %}{{ _("Create the administrator") }}{% endblock %}
+{% block head %}{% include "_still.html" %}{% endblock %}
+{% block notices %}{% endblock %}
+{% macro said(field, hint="") %}{% if hint %}<span class="hint" id="h-{{ field }}">{{ hint }}</span>{% endif %}{% if wrong == field %}<span class="error" id="e-{{ field }}" role="alert">{{ error }}</span>{% endif %}{% endmacro %}
+{% macro about(field, hint=true) %}{% if wrong == field %} aria-invalid="true" autofocus{% endif %}{% if hint or wrong == field %} aria-describedby="{{ "h-" ~ field if hint }}{{ " " if hint and wrong == field }}{{ "e-" ~ field if wrong == field }}"{% endif %}{% endmacro %}
 {% block body %}
 <div class="auth">
-<img class="mark" src="/admin/static/bridge.svg" alt="" width="72" height="72">
 <h1>{{ _("Create the administrator") }}</h1>
-<p class="lede">{{ _("The server wrote a one-time code in its log (administrator setup code). Enter it here with the name and the password you want.") }}</p>
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<p class="lede">{{ _("The bridge is new: the first person who comes in runs it. A code proves that the server is yours.") }}</p>
+{% if error and not wrong %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 <form method="post" class="stack">
-  <label>{{ _("Setup code") }} <input name="code" autocomplete="off" required autofocus></label>
-  <label>{{ _("Name") }} <input name="name" autocomplete="username" required maxlength="64"></label>
-  <label>{{ _("Password (10 characters at least)") }} <span class="reveal"><input name="password" type="password" autocomplete="new-password" required minlength="10"><button type="button" class="link" data-reveal>{{ _("Show") }}</button></span></label>
-  <button>{{ _("Create") }}</button>
+  <div class="field">
+    <label for="code">{{ _("Setup code") }}</label>
+    <input id="code" name="code" data-1p-ignore value="{{ typed.code }}" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="64" placeholder="XXXX-XXXX" required{% if not wrong %} autofocus{% endif %}{{ about("code") }}>
+    <span class="hint" id="h-code">{{ _("The bridge wrote it in its log when it started. To read it:") if container else _("The bridge wrote it where it was started, or in its log, on the line that says “setup code”.") }}</span>
+    {% if container %}<span class="command"><code>docker compose logs | grep "setup code"</code> <button type="button" class="link" data-copy-text='docker compose logs | grep "setup code"'>{{ _("Copy") }}</button></span>{% endif %}
+    {{ said("code") }}
+  </div>
+  <div class="field">
+    <label for="username">{{ _("Your name") }}</label>
+    <input id="username" name="name" value="{{ typed.name }}" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="64"{{ about("name") }}>
+    {{ said("name", _("You sign in with it.")) }}
+  </div>
+  <div class="field">
+    <label for="new-password">{{ _("Password") }}</label>
+    <span class="reveal"><input id="new-password" name="password" type="password" autocomplete="new-password" required minlength="10" passwordrules="minlength: 10; allowed: ascii-printable;"{{ about("password") }}><button type="button" class="link" data-reveal>{{ _("Show") }}</button></span>
+    {{ said("password", _("10 characters at least.")) }}
+  </div>
+  <button>{{ _("Create and continue") }}</button>
 </form>
 </div>
 {% endblock %}

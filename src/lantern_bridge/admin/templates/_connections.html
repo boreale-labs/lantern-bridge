@@ -1,0 +1,25 @@
+{# Every connection (connections_page.py): those to look at, those that work, then in few words those that are off. #}
+{% from "_icons.html" import icon %}
+{% set on = rows | rejectattr("state", "equalto", "off") | list %}
+{% set off = rows | selectattr("state", "equalto", "off") | list %}
+{% set said = {"wait": ("wait", _("to check")), "ok": ("ok", _("works")), "idle": ("", _("nothing yet"))} %}
+{% if on %}<ul class="links">
+  {% for x in on %}{% set why = reason(x.why) if x.why else "" %}<li id="link-{{ x.key }}"{% if x.state == "wait" %} class="wait"{% endif %}>
+    {{ icon(x.icon, 22) }}
+    <div class="said">
+      <p class="name"><a href="{{ x.href }}">{{ _(x.name) }}</a> <span class="pill {{ said[x.state][0] }}">{{ said[x.state][1] }}</span></p>
+      <p class="more" dir="auto"><span>{{ x.about }}</span>{% if x.at %}<span>{{ _h("last exchange {when}", when=(x.at | date) if x.day else (x.at | when)) }}</span>{% elif x.state == "idle" %}<span>{{ _("Nothing came or went yet.") }}</span>{% endif %}{% if x.since %}<span>{{ _h("trouble began {when}", when=x.since | when) }}</span>{% endif %}</p>
+      {% if x.state == "wait" %}{% if x.why %}<p class="why">{{ why or _(x.why) }}</p>{% endif %}{% if x.advice %}<p class="advice">{{ _(x.advice) }}</p>{% endif %}{% endif %}
+    </div>
+    {% if x.tries and can("/admin/connections/" ~ x.key ~ "/test", "POST") %}<form method="post" action="/admin/connections/{{ x.key }}/test"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost small" aria-label="{{ _('Try {name}', name=_(x.name)) }}">{{ _("Try") }}</button></form>{% elif x.key == "mail" %}<a class="button ghost small" href="{{ x.href }}#test">{{ _("Try") }}</a>{% endif %}
+  </li>
+  {% endfor %}
+</ul>{% else %}<p class="lede">{{ _("Nothing is connected yet: choose what you use below.") }}</p>{% endif %}
+{% if off %}<section class="unlinked" aria-labelledby="unlinked-title">
+  <h2 id="unlinked-title">{{ _("What you could connect") }}</h2>
+  <ul class="topics">
+    {% for x in off %}<li>{{ icon(x.icon) }}<div class="said"><p class="name"><a href="{{ x.href }}">{{ _(x.name) }}</a><span class="what">{{ _(x.what) }}</span></p></div>{{ icon("next", 18) }}</li>
+    {% endfor %}
+  </ul>
+</section>{% endif %}
+<p class="toward"><a href="/admin/connections/recipes">{{ _("What to paste in Home Assistant, Grafana, Homepage, Homarr or Uptime Kuma") }}</a></p>

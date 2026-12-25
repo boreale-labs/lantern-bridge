@@ -3,11 +3,13 @@
 
     python3 tools/build_site.py <out-dir>
 
-One page, in the fifteen languages of Boréale's sites (English at the root,
-each other language in its folder): what the bridge reads, how it works, how
-to run it from a checkout and what makes it distrustful. site/template.html
-is the page around site/home.html; each {{key}} is the key's text in the
-language's catalog, site/i18n/<language>.json. What Boréale's sites share
+In the fifteen languages of Boréale's sites (English at the root, each other
+language in its folder): the home page (site/home.html), getting started
+(start/, site/start.html), sending a game from Atlas to a console (send/,
+site/send.html), the operating guide (operations/, written from
+docs/operations*.md) and the page not found. site/template.html is the page
+around them, in boreale-site's landscape (its docs/design.md); each {{key}} is
+the key's text in the language's catalog, site/i18n/<language>.json. What Boréale's sites share
 (the languages, the header's two menus, the links out and their UTM tags, the
 audience, the fonts and marks) is boreale-site's, the submodule
 library/boreale-site. Served at https://bridge.lantern.boreale.dev/
@@ -26,12 +28,12 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "library" / "boreale-site"))
 import boreale_site as boreale  # noqa: E402  (library/boreale-site)
 import md_page  # noqa: E402  (tools/md_page.py)
-from boreale_site import CODES, LANGUAGES, OG_LOCALES, fill, folder  # noqa: E402
+import site_scene  # noqa: E402  (tools/site_scene.py)
+from boreale_site import CODES, LANGUAGES, OG_LOCALES, fill, folder, landscape  # noqa: E402
 
 SITE = ROOT / "site"
 REPO = "https://github.com/boreale-labs/lantern-bridge"
 LANTERN_URL = "https://lantern.boreale.dev/"
-SDK_URL = "https://sdk.lantern.boreale.dev/"
 # This site in boreale-site's sites.json: its address, its utm_source, its place in the menu.
 BRIDGE = boreale.Site("bridge", os.environ.get("SITE_URL"))
 SITE_URL = BRIDGE.url
@@ -39,80 +41,302 @@ ENGLISH = CODES[0]
 VERSIONS: dict = {}
 
 
-# ---- The page.
+# ---- The header and the footer.
 
 
-def page_header(language: str, catalog: dict, root: str) -> str:
-    return BRIDGE.header(
+def page_header(language: str, catalog: dict, root: str, path: str) -> str:
+    """The links in the pages' order, the same on each page: to this page's sections from the home page, to the home
+    page's from the others."""
+    home = "" if path == "" else f"{root}{folder(language)}"
+    return landscape.header(
+        BRIDGE,
         language,
         catalog,
         root,
-        "",
+        path or "",
         links=[
-            ("nav_spec", f"{LANTERN_URL}spec/"),
-            ("footer_conformance", f"{LANTERN_URL}conformance/"),
-            ("nav_sdk", SDK_URL),
+            ("nav_does", f"{home}#features"),
+            ("nav_start", f"{root}{folder(language)}start/"),
+            ("nav_guide", f"{root}{folder(language)}operations/"),
         ],
-        cta=("bridge_cta_link", REPO),
+        cta=("nav_try", f"{home}#try"),
+        github=REPO,
+        current={"start/": "nav_start", "operations/": "nav_guide"}.get(path or ""),
         label=catalog["nav_label"],
         latest=VERSIONS,
     )
 
 
 def page_footer(language: str, catalog: dict, root: str) -> str:
-    return BRIDGE.footer(
+    here = f"{root}{folder(language)}"
+    return landscape.footer(
+        BRIDGE,
         language,
         catalog,
         root,
         columns=[
             (
+                catalog["foot_site"],
+                [
+                    (catalog["nav_does"], f"{here}#features"),
+                    (catalog["nav_start"], f"{here}start/"),
+                    (catalog["send_title"], f"{here}send/"),
+                    (catalog["nav_guide"], f"{here}operations/"),
+                ],
+            ),
+            (
                 catalog["nav_project"],
                 [
                     (catalog["nav_spec"], f"{LANTERN_URL}spec/"),
                     (catalog["footer_conformance"], f"{LANTERN_URL}conformance/"),
-                    (catalog["nav_sdk"], SDK_URL),
+                    (catalog["end_code"], REPO),
                 ],
             ),
-            (catalog["footer_label"], [("GitHub", REPO), (catalog["footer_issues"], f"{REPO}/issues")]),
         ],
+        about=[catalog["foot_about"]],
         fine=catalog["footer_trademarks"],
     )
 
 
-def diagram(catalog: dict) -> str:
-    """Sources, the Bridge, the clients: three boxes joined by arrows, in HTML so that the words are the catalog's."""
-    names = "".join(
-        f"<li>{catalog[key]}</li>"
-        for key in ("bridge_src_folders_t", "bridge_src_tinfoil_t", "bridge_src_ownfoil_t", "bridge_src_aerofoil_t")
-    )
-    return (
-        f'<figure class="flow-bridge" role="group" aria-label="{html.escape(catalog["diag_alt"], quote=True)}">'
-        f'<div class="fb-box"><p class="fb-title">{catalog["diag_sources"]}</p><ul>{names}</ul></div>'
-        f'<span class="fb-arrow" aria-hidden="true"></span>'
-        f'<div class="fb-box fb-core"><p class="fb-title">Lantern Bridge</p><p>{catalog["diag_bridge"]}</p></div>'
-        f'<span class="fb-arrow" aria-hidden="true"></span>'
-        f'<div class="fb-box"><p class="fb-title">{catalog["diag_clients"]}</p></div></figure>'
-    )
+# ---- The home page.
 
-
-# What each kind of source gives the library, by feature (README.md, "A Tinfoil shop / An Ownfoil / An AeroFoil as a
-# source"): 1 where the source does it. The order of the columns is bridge_src_*_t's.
-COMPAT_COLUMNS = ("folders", "tinfoil", "ownfoil", "aerofoil")
-COMPAT_ROWS = (
-    ("cmp_row_library", (1, 1, 1, 1)),
-    ("cmp_row_place", (1, 0, 0, 0)),
-    ("cmp_row_sheets", (0, 0, 1, 0)),
-    ("cmp_row_live", (0, 0, 1, 0)),
-    ("cmp_row_saves", (0, 0, 0, 1)),
-    ("cmp_row_cheats", (0, 0, 0, 1)),
-    ("cmp_row_requests", (0, 0, 0, 1)),
+SOURCES = ("folders", "ownfoil", "aerofoil", "romm", "tinfoil")
+# The home page's switches: a Tinfoil shop is read as well, and left to its questions and to start/.
+SHELVES = ("folders", "ownfoil", "aerofoil", "romm")
+# The made-up games of the home page's shelf (their covers: site/assets/covers/; the administration's screenshots show
+# the same ones), and the sources each is in. What is on at first: FIRST.
+SHELF = (
+    ("Cinder Harbor", "ownfoil romm"),
+    ("Ember Quarry", "romm"),
+    ("Frostline Tales", "folders ownfoil"),
+    ("Kite Valley", "folders romm"),
+    ("Lumen Drift", "ownfoil"),
+    ("Moss & Ember", "folders aerofoil"),
+    ("Orchard Knights", "aerofoil romm"),
+    ("Paper Comet", "aerofoil"),
+    ("Saltmarsh Detective", "romm"),
+    ("Tidepool Racers", "folders aerofoil"),
 )
+FIRST = ("folders", "ownfoil")
+
+
+def sources(catalog: dict) -> str:
+    """The switches of the shelf; site/assets/shelf.js makes them work, and they are off limits without it."""
+    items = "".join(
+        f'<li><button type="button" role="switch" aria-checked="{"true" if key in FIRST else "false"}" data-source="{key}" disabled>'
+        f"<span><strong>{catalog[f'bridge_src_{key}_t']}</strong> <small>{catalog[f'src_{key}_x']}</small></span></button></li>"
+        for key in SHELVES
+    )
+    return f'<ul class="switches">{items}</ul>'
+
+
+def shelf(catalog: dict, root: str) -> str:
+    """The library those sources make: a game found twice is there once, with its mark. As many places as there are
+    games, so that nothing moves when a source is turned on."""
+    games = [(name, places.split(), sum(p in FIRST for p in places.split())) for name, places in SHELF]
+    shown = sorted(games, key=lambda game: not game[2])
+    items = "".join(
+        f'<li data-in="{" ".join(places)}" data-seen="{seen}">'
+        f'<img src="{root}assets/covers/{name.replace(" & ", " ").replace(" ", "-").lower()}.svg" alt="" width="240" height="320" loading="lazy">'
+        f'<span class="name">{html.escape(name)}</span></li>'
+        for name, places, seen in shown
+    )
+    found, kept = sum(seen for *_, seen in games), sum(1 for *_, seen in games if seen)
+    return (
+        f'<div class="shelf-panel"><h3>{catalog["try_shelf"]}</h3>'
+        f'<ul class="shelf">{items}</ul>'
+        f'<dl class="tally" aria-live="polite"><div><dt>{catalog["try_found"]}</dt><dd id="found">{found}</dd></div>'
+        f'<div><dt>{catalog["try_shown"]}</dt><dd id="kept">{kept}</dd></div></dl>'
+        f'<p class="shelf-note"><span><span class="twice" aria-hidden="true">&times;2</span> {catalog["try_twice"]}</span>'
+        f"<span>{catalog['try_note']}</span></p></div>"
+    )
+
+
+# Where a game goes from a server at home to the console: each step's words (path_*) and its project's key in
+# boreale-site's sites.json, whose mark, name and address it takes (none for the visitor's own library).
+PATH = (("library", None), ("bridge", "bridge"), ("lantern", "lantern"), ("pulka", "pulka"))
+SITES = {site["key"]: site for _, group in BRIDGE.groups for site in group}
+LIBRARY_ICON = (
+    '<svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" '
+    'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="7" rx="2"/>'
+    '<rect x="3.5" y="13" width="17" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/></svg>'
+)
+
+
+def path_of_a_game(language: str, catalog: dict, root: str) -> str:
+    """The four steps from the visitor's library to the console, in order."""
+
+    def step(what: str, key: str | None) -> str:
+        if key is None:
+            mark, name = f'<span class="own">{LIBRARY_ICON}</span>', catalog["path_library"]
+        else:
+            site = SITES[key]
+            mark = f'<img src="{root}assets/marks/{key}.svg" alt="" width="56" height="56">'
+            name = site["name"]
+            if key != BRIDGE.key:
+                name = f'<a href="{site["url"]}{folder(language)}">{name}</a>'
+            # Without a release, the menu's own words for it.
+            if key != BRIDGE.key and site["status"] == "soon" and key not in VERSIONS:
+                name += f' <span class="state">{catalog["sites_soon"]}</span>'
+        return f"<li>{mark}<h3>{name}</h3><p>{catalog[f'path_{what}_text']}</p></li>"
+
+    return f'<ol class="path swipe">{"".join(step(*one) for one in PATH)}</ol>'
+
+
+def webp_size(file: Path) -> tuple[int, int]:
+    """The width and height of a lossy WebP, from its header."""
+    head = file.read_bytes()[:30]
+    if head[:4] != b"RIFF" or head[12:16] != b"VP8 ":
+        sys.exit(f"build_site: {file}: not a lossy WebP (tools/site_shots.mjs writes them)")
+    return int.from_bytes(head[26:28], "little") & 0x3FFF, int.from_bytes(head[28:30], "little") & 0x3FFF
+
+
+def shot(name: str, alt: str, language: str, root: str) -> str:
+    """A screenshot of the administration in the page's language (tools/site_shots.mjs), each theme's, and its phone's
+    cut. Their height follows the language's texts: it is read in the files."""
+    here = f"shots/{folder(language)}{name}"
+    address = f"{root}assets/{here}"
+    width, height = webp_size(SITE / "assets" / f"{here}-light.webp")
+    small = webp_size(SITE / "assets" / f"{here}-phone-light.webp")
+    return landscape.shot(
+        f"{address}-light.webp",
+        alt,
+        width,
+        height,
+        dark=f"{address}-dark.webp",
+        phone=(f"{address}-phone-light.webp", f"{address}-phone-dark.webp", *small),
+    )
+
+
+MORE = ("brew", "requests", "send", "queue", "stats", "alerts", "mail", "self")
+HOME_QUESTIONS = ("q_server", "q_open", "q_change", "q_apps", "q_net")
+SEND_QUESTIONS = ("send_off", "send_auto", "send_none", "send_age", "send_atlas")
+START_QUESTIONS = ("faq_2", "faq_3", "faq_5", "faq_11", "faq_10", "faq_9", "faq_6", "faq_8")
+
+
+def questions(catalog: dict, keys: tuple[str, ...]) -> str:
+    """The questions, one fold each: native <details>, no script."""
+    return (
+        '<div class="questions">'
+        + "".join(
+            f"<details><summary>{html.escape(catalog[f'{key}_q'])}</summary><p>{catalog[f'{key}_a']}</p></details>"
+            for key in keys
+        )
+        + "</div>"
+    )
+
+
+def home_values(language: str, catalog: dict, root: str) -> dict:
+    # Its two sentences, each on lines of its own (Chinese makes one of them).
+    title = " ".join(f"<span>{part}</span>" for part in re.findall("[^.。\uff0c]+[.。\uff0c]", catalog["home_title"]))
+    return {
+        "theme": landscape.theme(root),
+        "sky": landscape.sky(),
+        "hero": (
+            f'<section class="hero">\n    <h1>{title}</h1>\n    <p class="lede">{catalog["home_lede"]}</p>\n'
+            f'    <div class="actions"><a class="button primary" href="#try">{catalog["home_try"]}</a>'
+            f'<a class="button" href="{REPO}">{catalog["home_follow"]}</a><small>{catalog["home_status"]}</small></div>\n  </section>'
+        ),
+        "scene": landscape.scene(
+            site_scene.WIDE, catalog["scene_label"], ground=site_scene.GROUND, phone=site_scene.PHONE, css="crossing"
+        ),
+        "facts": landscape.facts([(catalog[f"fact_{k}_t"], catalog[f"fact_{k}_x"]) for k in ("needs", "price", "net")]),
+        "sources": sources(catalog),
+        "shelf": shelf(catalog, root),
+        "path": path_of_a_game(language, catalog, root),
+        **{
+            f"shot_{name}": shot(name, catalog[f"{key}_alt"], language, root)
+            for name, key in (("library", "lib"), ("player", "ply"), ("invitation", "inv"), ("messages", "msg"))
+        },
+        "more": landscape.rows(
+            [
+                (
+                    catalog[f"more_{k}_t"],
+                    catalog[f"more_{k}_x"] + (f' <a href="send/">{catalog["send_how"]}</a>' if k == "send" else ""),
+                )
+                for k in MORE
+            ],
+            phone="fold",
+        ),
+        "questions": questions(catalog, HOME_QUESTIONS),
+        "scripts": script(root, "count") + script(root, "shelf"),
+        "structured": structured_data(language, catalog),
+    }
+
+
+# ---- Getting started.
+
+# What each kind of source gives the library, by feature (docs/sources.md, "A Tinfoil shop /
+# An Ownfoil / An AeroFoil / A RomM as a source"), in SOURCES' order: 1 where the source does it.
+COMPAT_ROWS = (
+    ("cmp_row_library", (1, 1, 1, 1, 1)),
+    ("cmp_row_place", (1, 0, 0, 0, 0)),
+    ("cmp_row_sheets", (0, 1, 0, 1, 0)),
+    ("cmp_row_live", (0, 1, 0, 0, 0)),
+    ("cmp_row_saves", (0, 0, 1, 0, 0)),
+    ("cmp_row_cheats", (0, 0, 1, 0, 0)),
+    ("cmp_row_requests", (0, 0, 1, 0, 0)),
+)
+# The two files before anything is typed: what site/assets/config.js writes for the form's first values.
+COMPOSE = """services:
+  lantern-bridge:
+    image: ghcr.io/boreale-labs/lantern-bridge:dev
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./config:/config
+      - "/srv/games:/games:ro"
+"""
+CONFIG = """schema = 1
+name = "Lantern Bridge"
+
+[[sources]]
+id = "games"
+kind = "folder"
+path = "/games"
+"""
+
+# An HTTPS address, for the consoles: a certificate of one's own and Caddy in front of the bridge. The certificate is made
+# once, for ten years, because a console remembers its key: `tls internal`, which makes a new key every few hours, would
+# have each of them ask again. ADDRESS is what the page's field replaces (site/assets/config.js).
+ADDRESS = "192.168.1.10"
+HTTPS_MAKE = f"""mkdir certs
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 \\
+  -nodes -days 3650 -keyout certs/key.pem -out certs/cert.pem \\
+  -subj "/CN={ADDRESS}" -addext "subjectAltName=IP:{ADDRESS}"
+sudo cp certs/cert.pem config/
+"""
+HTTPS_CADDY = f"""{{
+	default_sni {ADDRESS}
+}}
+
+https://{ADDRESS} {{
+	tls /certs/cert.pem /certs/key.pem
+	reverse_proxy lantern-bridge:8080
+}}
+"""
+HTTPS_COMPOSE = """  https:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./certs:/certs:ro
+"""
+HTTPS_CONFIG = """trusted_proxies = ["172.16.0.0/12"]
+tls_certificate = "/config/cert.pem"
+"""
+HTTPS_RUN = """docker compose up -d
+docker compose restart
+"""
 
 
 def compat(catalog: dict) -> str:
     """The sources against what they give, as a table: a tick and, for a screen reader, the word."""
     title = html.escape(catalog["cmp_title"])
-    head = "".join(f'<th scope="col">{catalog[f"bridge_src_{c}_t"]}</th>' for c in COMPAT_COLUMNS)
+    head = "".join(f'<th scope="col">{catalog[f"bridge_src_{c}_t"]}</th>' for c in SOURCES)
     rows = []
     for key, marks in COMPAT_ROWS:
         cells = "".join(
@@ -128,12 +352,117 @@ def compat(catalog: dict) -> str:
     )
 
 
-def page_html(template: str, language: str, catalog: dict, lost: bool = False, operations: str | None = None) -> str:
-    # operations: the guide's Markdown (docs/operations*.md) for its page under operations/.
-    root = "../" * (0 if language == ENGLISH else 1)
-    if operations is not None:
-        root = "../" * (1 if language == ENGLISH else 2)
-    if lost:
+def shops(catalog: dict) -> str:
+    """The generator's shops: a box to tick, then the address and the user it needs."""
+
+    def field(shop: str, what: str, kind: str, more: str = "") -> str:
+        return (
+            f'<label class="field"><span>{catalog[f"gen_{what}"]}</span>'
+            f'<input name="{what}-{shop}" type="{kind}" spellcheck="false" autocapitalize="off"{more}></label>'
+        )
+
+    out = []
+    for shop, port in (("ownfoil", 8465), ("aerofoil", 8465), ("romm", 8080), ("tinfoil", 8000)):
+        fields = field(shop, "url", "url", f' placeholder="http://192.168.1.20:{port}"')
+        fields += f'<p class="hint">{catalog["gen_romm"]}</p>' if shop == "romm" else field(shop, "user", "text")
+        out.append(
+            f'<div data-shop="{shop}"><label class="tick"><input type="checkbox" name="use-{shop}"> <span>{catalog[f"bridge_src_{shop}_t"]}</span></label>'
+            f'<div class="more" hidden>{fields}</div></div>'
+        )
+    return "".join(out) + f'<p class="hint">{catalog["gen_note"]}</p>'
+
+
+def inner_hero(title: str, lede: str) -> str:
+    return f'<section class="hero hero-inner">\n    <h1>{title}</h1>\n    <p class="lede">{lede}</p>\n  </section>'
+
+
+def start_values(catalog: dict, root: str) -> dict:
+    return {
+        "title": f"{catalog['nav_start']} · Lantern Bridge",
+        "description": html.escape(catalog["start_description"], quote=True),
+        "hero": inner_hero(catalog["nav_start"], catalog["start_lede"]),
+        "shops": shops(catalog),
+        "compose": html.escape(COMPOSE, quote=False),
+        "config": html.escape(CONFIG, quote=False),
+        "https_make": html.escape(HTTPS_MAKE, quote=False),
+        "https_caddy": HTTPS_CADDY,
+        "https_compose": HTTPS_COMPOSE,
+        "https_config": HTTPS_CONFIG,
+        "https_run": HTTPS_RUN,
+        "compat": compat(catalog),
+        "questions": questions(catalog, START_QUESTIONS),
+        "scripts": script(root, "count")
+        + copy_script(catalog, root)
+        + script(root, "config")
+        + script(root, "identify"),
+    }
+
+
+# ---- From Atlas to a console.
+
+
+def send_values(language: str, catalog: dict, root: str) -> dict:
+    soon = [key for key in ("bridge", "pulka") if SITES[key]["status"] == "soon" and key not in VERSIONS]
+    return {
+        "title": f"{catalog['send_title']} · Lantern Bridge",
+        "description": html.escape(catalog["send_description"], quote=True),
+        "hero": inner_hero(catalog["send_title"], catalog["send_lede"]),
+        # Said until both have a release.
+        "soon": f'<p class="hint">{catalog["send_soon"]}</p>' if soon else "",
+        "needs": landscape.facts(
+            [(catalog[f"send_need_{k}_t"], catalog[f"send_need_{k}_x"]) for k in ("account", "console", "atlas")]
+        ),
+        "shot_send": shot("send", catalog["send_pick_alt"], language, root),
+        "shot_sent": shot("sent", catalog["send_after_alt"], language, root),
+        "questions": questions(catalog, SEND_QUESTIONS),
+        "atlas": f"{SITES['atlas']['url']}{folder(language)}explore/",
+        "scripts": script(root, "count"),
+    }
+
+
+# ---- The operating guide.
+
+
+def guide_values(catalog: dict, root: str, guide: str) -> dict:
+    """docs/operations*.md as a page: its title is the page's, its chapters a contents list beside the text."""
+    text = md_page.to_html(re.sub(r"\A\s*# [^\n]*\n", "", guide, count=1))
+    chapters = "".join(
+        f'<li><a href="#{key}">{name}</a></li>' for key, name in re.findall(r'<h2 id="(\w+)">(.*?)</h2>', text)
+    )
+    contents = catalog["toc_label"]
+    return {
+        "title": f"{catalog['nav_guide']} · Lantern Bridge",
+        "description": html.escape(catalog["ops_description"], quote=True),
+        "hero": inner_hero(html.escape(catalog["nav_guide"]), html.escape(catalog["ops_description"])),
+        "body": (
+            f'<div class="wrap guide"><nav class="toc" aria-label="{html.escape(contents, quote=True)}">'
+            f"<details open><summary>{contents}</summary><ul>{chapters}</ul></details></nav>"
+            f'<article class="prose">{text}</article></div>'
+        ),
+        "scripts": script(root, "count") + copy_script(catalog, root) + script(root, "toc"),
+    }
+
+
+# ---- Every page.
+
+
+def script(root: str, name: str) -> str:
+    return f'<script src="{root}assets/{name}.js" defer></script>'
+
+
+def copy_script(catalog: dict, root: str) -> str:
+    texts = " ".join(
+        f'data-{name}="{html.escape(catalog[key], quote=True)}"'
+        for name, key in (("copy", "ui_copy"), ("copied", "ui_copied"), ("failed", "ui_copy_failed"))
+    )
+    return f'<script src="{root}assets/code.js" defer {texts}></script>'
+
+
+def page_html(template: str, language: str, catalog: dict, path: str | None, guide: str = "") -> str:
+    """A page: `path` in its language's folder, "" the home page, "start/", "send/", "operations/" (`guide`, its
+    Markdown), or None, the page not found."""
+    root = "../" * ((language != ENGLISH) + bool(path))
+    if path is None:
         root = boreale.urlparse(SITE_URL).path  # 404.html is served at any depth
     values = dict(catalog)
     values.update(
@@ -142,89 +471,50 @@ def page_html(template: str, language: str, catalog: dict, lost: bool = False, o
             "root": root,
             "home": folder(language),
             "site": SITE_URL,
-            "page": "bridge",
-            "url": SITE_URL + folder(language) + ("operations/" if operations is not None else ""),
-            "title": catalog["ops_title"] if operations is not None else catalog["title_bridge"],
-            "description": html.escape(
-                catalog["ops_description"] if operations is not None else catalog["description_bridge"], quote=True
-            ),
+            "page": "home" if path == "" else "inner",
+            "url": SITE_URL + folder(language) + (path or ""),
+            "title": catalog["title_bridge"],
+            "description": html.escape(catalog["description_bridge"], quote=True),
             "og_locale": OG_LOCALES[language],
-            "social": f"social/{language}.jpg",
-            "first_visit": "",
-            "indexing": BRIDGE.indexing(language, ""),
+            "share_image": BRIDGE.share_image(language, catalog["title_bridge"]),
+            "theme": landscape.theme(),
+            "indexing": BRIDGE.indexing(language, path or "", path is None),
+            "structured": "",
+            "lost": "",
             "skip": BRIDGE.skip(catalog),
             "sky": BRIDGE.sky(home=False),
-            "header": page_header(language, catalog, root),
-            "crumbs": "",
-            "main_class": ' class="wrap"',
+            "scene": "",
+            "header": page_header(language, catalog, root, path),
             "footer": page_footer(language, catalog, root),
             "audience": BRIDGE.audience(root),
-            "compat": compat(catalog),
-            "faq": faq(catalog),
+            "scripts": "",
             "repo": REPO,
-            "sdk": SDK_URL,
-            "hero": (
-                f'<div class="wrap hero small hero-split">\n    <div class="hero-text"><span class="eyebrow">{catalog["bridge_eyebrow"]}</span>\n'
-                f'    <h1>{catalog["bridge_title"]}</h1>\n    <p class="lede">{catalog["bridge_lede"]}</p></div>\n'
-                f"    {diagram(catalog)}\n  </div>"
-            ),
-            "scripts": (
-                f'<script src="{root}assets/count.js" defer></script>'
-                f'<script src="{root}assets/code.js" defer data-copy="{html.escape(catalog["ui_copy"], quote=True)}" '
-                f'data-copied="{html.escape(catalog["ui_copied"], quote=True)}" '
-                f'data-failed="{html.escape(catalog["ui_copy_failed"], quote=True)}"></script>'
-                f'<script src="{root}assets/sim.js" defer></script>'
-                f'<script src="{root}assets/config.js" defer></script>'
-                f'<script src="{root}assets/identify.js" defer></script>'
-            ),
         }
     )
-    values["structured"] = structured_data(language, catalog)
-    if lost:
+    if path == "":
+        values.update(home_values(language, catalog, root))
+        values["body"] = fill((SITE / "home.html").read_text(encoding="utf-8"), values)
+    elif path == "start/":
+        values.update(start_values(catalog, root))
+        values["body"] = fill((SITE / "start.html").read_text(encoding="utf-8"), values)
+    elif path == "send/":
+        values.update(send_values(language, catalog, root))
+        values["body"] = fill((SITE / "send.html").read_text(encoding="utf-8"), values)
+    elif path == "operations/":
+        values.update(guide_values(catalog, root, guide))
+    else:
         # The root's 404.html (the English one) sends a visitor reading another language to that language's 404.html
         # (boreale-site's lang.js); the site's path tells it where.
         values.update(
             {
                 "title": catalog["lost_page_title"],
                 "description": html.escape(catalog["lost_text"], quote=True),
-                "indexing": BRIDGE.indexing(language, "", True),
-                "structured": "",
-                "hero": "",
-                "scripts": "",
+                "hero": fill((SITE / "lost.html").read_text(encoding="utf-8"), values),
+                "body": "",
                 "lost": f' data-lost="{root}"' if language == ENGLISH else "",
             }
         )
-        body = (SITE / "lost.html").read_text(encoding="utf-8")
-    else:
-        values["lost"] = ""
-        body = (SITE / "home.html").read_text(encoding="utf-8")
-    values["body"] = fill(body, values)
-    if operations is not None:
-        values["structured"] = ""
-        values["faq"] = ""
-        values["compat"] = ""
-        values["indexing"] = BRIDGE.indexing(language, "operations/")
-        values["hero"] = (
-            f'<div class="wrap hero small"><span class="eyebrow">{html.escape(catalog["bridge_eyebrow"])}</span>\n'
-            f'    <h1>{html.escape(catalog["ops_title"])}</h1>\n    <p class="lede">{html.escape(catalog["ops_description"])}</p></div>'
-        )
-        values["page"] = "bridge operations"
-        # The guide's H1 is the page's title, already in the hero.
-        without_title = re.sub(r"\A\s*# [^\n]*\n", "", operations, count=1)
-        values["body"] = f'<div class="prose">{md_page.to_html(without_title)}</div>'
     return BRIDGE.links_out(fill(template, values))
-
-
-FAQ = tuple((f"faq_{n}_q", f"faq_{n}_a") for n in range(1, 11))
-
-
-def faq(catalog: dict) -> str:
-    """The questions about trust, one fold each: native <details>, no script."""
-    items = "".join(
-        f'<details class="faq-item"><summary>{html.escape(catalog[q])}</summary><p>{html.escape(catalog[a])}</p></details>'
-        for q, a in FAQ
-    )
-    return f'<div class="faq">{items}</div>'
 
 
 def structured_data(language: str, catalog: dict) -> str:
@@ -250,10 +540,10 @@ def structured_data(language: str, catalog: dict) -> str:
         "mainEntity": [
             {
                 "@type": "Question",
-                "name": catalog[q],
-                "acceptedAnswer": {"@type": "Answer", "text": catalog[a]},
+                "name": catalog[f"{key}_q"],
+                "acceptedAnswer": {"@type": "Answer", "text": catalog[f"{key}_a"]},
             }
-            for q, a in FAQ
+            for key in HOME_QUESTIONS
         ],
     }
     return "".join(
@@ -279,22 +569,14 @@ def main() -> None:
     VERSIONS = boreale.latest_versions()
     urls = []
     for language, _, _, _ in LANGUAGES:
-        target = out / folder(language) / "index.html"
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(page_html(template, language, catalogs[language]), encoding="utf-8")
-        (target.parent / "404.html").write_text(
-            page_html(template, language, catalogs[language], lost=True), encoding="utf-8"
-        )
-        urls.append(SITE_URL + folder(language))
-        guide = (ROOT / "docs" / ("operations.md" if language == ENGLISH else f"operations.{language}.md")).read_text(
-            encoding="utf-8"
-        )
-        ops = target.parent / "operations"
-        ops.mkdir(parents=True, exist_ok=True)
-        (ops / "index.html").write_text(
-            page_html(template, language, catalogs[language], operations=guide), encoding="utf-8"
-        )
-        urls.append(SITE_URL + folder(language) + "operations/")
+        guide = "operations.md" if language == ENGLISH else f"operations.{language}.md"
+        guide = (ROOT / "docs" / guide).read_text(encoding="utf-8")
+        for path in ("", "start/", "send/", "operations/", None):
+            target = out / folder(language) / ("404.html" if path is None else f"{path}index.html")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(page_html(template, language, catalogs[language], path, guide), encoding="utf-8")
+            if path is not None:
+                urls.append(SITE_URL + folder(language) + path)
     (out / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         + "".join(f"  <url><loc>{html.escape(u)}</loc></url>\n" for u in urls)
@@ -306,7 +588,7 @@ def main() -> None:
         (out / "llms.txt").write_text(
             BRIDGE.llms(
                 "Lantern Bridge",
-                "A gateway that presents an Ownfoil or AeroFoil server, a Tinfoil shop or plain folders of games as a Lantern server.",
+                "A gateway that presents an Ownfoil, AeroFoil or RomM server, a Tinfoil shop or plain folders of games as a Lantern server.",
                 {language: catalogs[language]["description_bridge"] for language, _, _, _ in LANGUAGES},
                 [
                     (

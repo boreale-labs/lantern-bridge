@@ -40,7 +40,7 @@ def test_the_page_links_the_manifest_and_the_policy_lets_it_load(tmp_path: Path)
     assert "unsafe" not in policy
 
 
-def test_the_settings_have_the_button_that_turns_alerts_on(tmp_path: Path) -> None:
+def test_the_settings_lead_to_the_page_where_notifications_are_turned_on(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path, sources=True))
-    page = client.get("/admin/config").text
-    assert "data-notify-toggle" in page and 'id="alerts"' in page
+    assert 'href="/admin/notifications"' in client.get("/admin/config/notifications").text
+    assert "data-push-on" in client.get("/admin/notifications").text

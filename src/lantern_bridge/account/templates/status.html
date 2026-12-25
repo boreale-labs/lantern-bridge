@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Status") }}{% endblock %}
+{% block heading %}{{ _("In maintenance") if said and said.active else {"ok": _("Everything works."), "part": _("Something is not working well."), "down": _("The games are not available for now."), "wait": _("The bridge is starting.")}[board.state] }}{% endblock %}
+{% block action %}{% if not session %}<a class="button ghost" href="/account">{{ _("Sign in") }}</a>{% endif %}{% endblock %}
+{% block body %}
+{% include "_maintenance_said.html" %}
+<div data-live="/{{ "account/" if session }}status?fragment=board" data-every="15">{% include "_board.html" %}</div>
+{% endblock %}

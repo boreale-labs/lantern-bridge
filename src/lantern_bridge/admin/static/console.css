@@ -1,0 +1,101 @@
+/* A console's screen, drawn small: what an app shows of a message (templates/_preview.html).
+   Every length below is a number of pixels on the console's own screen of 1280 by 720, and nothing else in this file
+   holds one: docs/message-preview.md says what each is. `--u` is one of those pixels at the size the screen is drawn. */
+.console{
+  --page-side:72;--rule-side:29;--top-height:84;--top-text:24;--top-before:20;--app-mark:28;--foot-height:73;--time-side:56;
+  --key:26;--key-text:19;--hint-text:21;--time-text:21;--logo:32;
+  --poster-image:560;--poster-side:54;--poster-start:46;--poster-gap:26;--poster-from:22;--poster-title:42;--poster-text:25;
+  --pad-height:62;--pad-text:24;--pad-side:30;--pad-radius:14;--pad-gap:14;--ask-height:56;--ask-text:23;--ring:4;--fade:40;
+  --card-top:20;--card-radius:18;--card-pad:18;--card-image:72;--card-title:25;--card-line:21;--card-pad-height:50;--card-gap:18;
+  --shelf-title:23;--cover:266;--cover-gap:24;--cover-radius:14;
+  --notice-width:400;--notice-top:96;--notice-side:32;--notice-pad:18;--notice-pad-top:11;--notice-gap:12;--notice-text:20;--notice-radius:16;
+  --who-top:17;--who-logo:48;--who-title:28;--who-line:16;--bubble-top:181;--answer-top:585;--answer-height:50;
+  --bubble-width:680;--bubble-pad:18;--bubble-radius:20;--bubble-text:20;--bubble-from:16;--bubble-image:420;--bubble-image-height:210;
+  --bg:#0b1424;--fg:#eef2f8;--fg2:#a9b5c9;--card:#1a2a45;--bubble:#121e33;--rule:rgb(255 255 255 / .14);--teal:#2ec4a6;--teal-soft:rgb(46 196 166 / .1);
+  --amber:#ffb547;--amber-soft:rgb(255 181 71 / .1);
+  --key-bg:#eef2f8;--key-fg:#0b1424;--toast:#1a2a45;--toast-fg:#eef2f8;
+  position:relative;container-type:inline-size;width:100%;aspect-ratio:16/9;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+[data-mode="light"] .console{
+  --bg:#edf0f4;--fg:#0b1424;--fg2:#3f4c63;--card:#f3f5f8;--bubble:#fff;--rule:rgb(11 20 36 / .1);--teal:#0a705f;--teal-soft:rgb(20 163 138 / .1);
+  --amber:#8a5200;--amber-soft:#fff3df;
+  --key-bg:#0b1424;--key-fg:#fff;--toast:rgb(11 20 36 / .94);--toast-fg:#eef2f8}
+.console[hidden]{display:none}
+/* placed and not `height:100%`, which WebKit counts too tall inside an aspect ratio */
+.screen{--u:calc(100cqw / 1280);position:absolute;inset:0;overflow:hidden;color:var(--fg);font:400 calc(var(--poster-text)*var(--u))/1.45 "Inter",var(--body);overflow-wrap:anywhere}
+.screen :is(p,ul){margin:0;padding:0}
+/* The text font has one weight: titles and bold words take the titles' face, and what it cannot draw stays as it is. */
+.screen :is(strong,.title,.head,.next,i.logo):not(.flat){font-family:var(--display),"Inter",var(--body);font-weight:700}
+.screen .head-bar{position:relative;display:flex;align-items:center;gap:calc(12*var(--u));height:calc(var(--top-height)*var(--u));padding:0 calc(var(--page-side)*var(--u));font-size:calc(var(--top-text)*var(--u));line-height:1.2;white-space:nowrap}
+.screen .head-bar::after,.screen .foot::before{content:"";position:absolute;inset:auto calc(var(--rule-side)*var(--u)) 0;border-top:1px solid var(--rule)}.screen .foot::before{inset-block:0 auto}
+.screen .before{color:var(--fg2);font-size:calc(var(--top-before)*var(--u))}
+.screen .mark{flex:none;width:calc(var(--app-mark)*var(--u));height:calc(var(--app-mark)*var(--u));margin-right:calc(6*var(--u));border-radius:calc(6*var(--u));background:linear-gradient(135deg,var(--teal),var(--fg2))}
+.screen .logo{--side:calc(var(--logo)*var(--u));display:grid;place-items:center;flex:none;width:var(--side);height:var(--side);border-radius:calc(var(--side)*.23);object-fit:cover}
+.screen i.logo{background:var(--teal-soft);color:var(--teal);font-size:calc(var(--side)*.47);font-style:normal;line-height:1}
+.screen .time{font-size:calc(var(--time-text)*var(--u));line-height:1;font-variant-numeric:tabular-nums}
+.screen .foot{position:absolute;inset:auto 0 0;display:flex;align-items:center;height:calc(var(--foot-height)*var(--u));padding:0 calc(var(--page-side)*var(--u)) 0 calc(var(--time-side)*var(--u));background:var(--bg)}
+.screen .keys{display:flex;gap:calc(28*var(--u));margin-left:auto;font-size:calc(var(--hint-text)*var(--u));line-height:1.2;white-space:nowrap}
+.screen .keys>span{display:flex;align-items:center;gap:calc(9*var(--u))}
+.screen .keys b{display:grid;place-items:center;flex:none;width:calc(var(--key)*var(--u));height:calc(var(--key)*var(--u));border-radius:50%;background:var(--key-bg);color:var(--key-fg);font-size:calc(var(--key-text)*var(--u));line-height:1}
+.screen .from{display:flex;align-items:center;gap:calc(10*var(--u));font-size:calc(var(--poster-from)*var(--u));line-height:1.3;color:var(--fg2)}
+.screen .title{font-size:calc(var(--poster-title)*var(--u));line-height:1.15}
+.screen .words{display:grid;gap:.55em;min-width:0}
+.screen .words p{white-space:pre-wrap}
+.screen .words .head{font-size:1.15em;line-height:1.25}
+.screen .words ul{display:grid;gap:.25em;list-style:none}
+.screen .words li{position:relative;padding-inline-start:1.1em}
+.screen .words li::before{content:"";position:absolute;inset-inline-start:.2em;top:.62em;width:.32em;height:.32em;border-radius:50%;background:var(--teal)}
+.screen .ghosted{color:var(--fg2)}
+.screen .pic{display:block;overflow:hidden;background:var(--card)}
+.screen .pic :is(img,canvas){display:block;width:100%;height:100%;object-fit:cover}
+.screen .pads,.screen .asked{display:flex;flex-wrap:wrap;gap:calc(var(--pad-gap)*var(--u))}
+.screen .pad{display:inline-flex;align-items:center;justify-content:center;min-height:calc(var(--pad-height)*var(--u));max-width:100%;padding:0 calc(var(--pad-side)*var(--u));border:1px solid var(--rule);border-radius:calc(var(--pad-radius)*var(--u));background:var(--card);font-size:calc(var(--pad-text)*var(--u));line-height:1.2}
+.screen .asked .pad{min-height:calc(var(--ask-height)*var(--u));font-size:calc(var(--ask-text)*var(--u))}
+.poster .pads>.pad:first-child,.poster .pads>.asked:first-child>.pad:first-child,[data-app="playguard"] .poster .pads>.pad:nth-child(1 of :not(.gets)),[data-app="playguard"] .poster .pads>.asked:nth-child(1 of :not(.gets))>.pad:first-child,.screen .pad.on,.list .bubble{outline:calc(var(--ring)*var(--u)) solid var(--teal)}
+
+/* What is too long scrolls, and fades where it goes on. */
+.poster :is(.text,.words),.list .talk-area{overflow:hidden auto;scrollbar-width:none;overscroll-behavior:contain}
+@supports (animation-timeline:scroll(self)){
+  .poster :is(.text,.words),.list .talk-area{mask:linear-gradient(#000 calc(100% - var(--faded)),transparent);animation:faded linear both;animation-timeline:scroll(self)}
+  @keyframes faded{from,99%{--faded:calc(var(--fade)*var(--u))}to{--faded:0px}}
+}
+@property --faded{syntax:"<length>";inherits:false;initial-value:0px}
+
+/* the other app: another name, and no button that downloads */
+[data-app="playguard"] :is(.in-pulka,.gets),:not([data-app="playguard"])>.screens .in-playguard{display:none}
+
+.poster>.screen>.pic{position:absolute;inset:0 auto calc(var(--foot-height)*var(--u)) 0;width:calc(var(--poster-image)*var(--u))}
+.poster .text{position:absolute;inset:0 0 calc(var(--foot-height)*var(--u)) calc(var(--poster-image)*var(--u));display:flex;flex-direction:column;justify-content:safe center;gap:calc(var(--poster-gap)*var(--u));padding:calc(34*var(--u)) calc(var(--poster-side)*var(--u)) calc(34*var(--u)) calc(var(--poster-start)*var(--u))}
+.poster .text.wide{inset-inline-start:0;padding-inline:calc(200*var(--u))}
+.poster .words{flex:0 1 auto;min-height:2lh;min-height:calc-size(auto,min(size,100cqw*100/1280))}
+.poster .text>:not(.words){flex:none}
+
+.console:is(.banner,.brief) .screen{font-size:calc(var(--card-line)*var(--u))}
+.screen .card-in{display:flex;align-items:center;gap:calc(var(--card-gap)*var(--u));margin:calc(var(--card-top)*var(--u)) calc(var(--page-side)*var(--u)) 0;padding:calc(var(--card-pad)*var(--u));border:1px solid var(--teal);border-radius:calc(var(--card-radius)*var(--u));background:var(--bubble)}
+.screen .card-in .pic{flex:none;width:calc(var(--card-image)*var(--u));height:calc(var(--card-image)*var(--u));border-radius:calc(12*var(--u))}
+.screen .said{flex:1;min-width:0}
+.screen .card-in :is(.title,.line){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.screen .card-in.important{border-color:var(--amber)}
+.screen .card-in .title{font-size:calc(var(--card-title)*var(--u));line-height:1.25}
+.screen .card-in .line{color:var(--fg2);line-height:1.3}
+.screen .card-in .pad{flex:none;min-height:calc(var(--card-pad-height)*var(--u));padding-inline:calc(22*var(--u));font-size:calc(var(--card-line)*var(--u))}
+.screen .next{margin:calc(21*var(--u)) calc(var(--page-side)*var(--u)) calc(12*var(--u));font-size:calc(var(--shelf-title)*var(--u));line-height:1.3}.brief .next{margin-top:calc(41*var(--u))}
+.screen .covers{display:flex;gap:calc(var(--cover-gap)*var(--u));padding:0 calc(var(--page-side)*var(--u))}
+.screen .covers i{flex:none;width:calc(var(--cover)*var(--u));height:calc(var(--cover)*var(--u));border-radius:calc(var(--cover-radius)*var(--u));background:linear-gradient(150deg,#2f7f79,#1a2a45)}
+.screen .covers i:nth-child(2){background:linear-gradient(150deg,#8a5cff,#2a1c55)}
+.screen .covers i:nth-child(3){background:linear-gradient(150deg,#c9783a,#4a2417)}
+.screen .covers i:nth-child(4){background:linear-gradient(150deg,#33bbff,#123a5c)}
+.screen .notice{position:absolute;z-index:1;top:calc(var(--notice-top)*var(--u));right:calc(var(--notice-side)*var(--u));display:flex;align-items:center;gap:calc(var(--notice-gap)*var(--u));width:calc(var(--notice-width)*var(--u));padding:calc(var(--notice-pad-top)*var(--u)) calc(var(--notice-pad)*var(--u));border-radius:calc(var(--notice-radius)*var(--u));background:var(--toast);color:var(--toast-fg);font-size:calc(var(--notice-text)*var(--u));line-height:1.65}
+.screen .notice .line{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}[data-mode="light"] .notice i.logo{color:#2ec4a6}
+
+.list .talk-head{--logo:var(--who-logo);display:flex;align-items:center;gap:calc(18*var(--u));margin:calc(var(--who-top)*var(--u)) calc(var(--page-side)*var(--u)) 0;height:calc(var(--who-logo)*var(--u));white-space:nowrap}
+.list .talk-head>div{min-width:0}.list .talk-head p{overflow:hidden;text-overflow:ellipsis}
+.list .talk-head .title{font-size:calc(var(--who-title)*var(--u));line-height:1.2}.list .talk-head .line{color:var(--fg2);font-size:calc(var(--who-line)*var(--u));line-height:1.3}
+.list .talk-area{position:absolute;inset:calc((var(--bubble-top) - var(--ring))*var(--u)) calc((var(--page-side) - var(--ring))*var(--u)) calc((720 - var(--answer-top))*var(--u));padding:calc(var(--ring)*var(--u))}
+.list .bubble{display:grid;gap:calc(10*var(--u));justify-items:start;width:fit-content;max-width:calc(var(--bubble-width)*var(--u));padding:calc(12*var(--u)) calc(var(--bubble-pad)*var(--u)) calc(16*var(--u));border:1px solid var(--rule);border-radius:calc(var(--bubble-radius)*var(--u));background:var(--bubble);font-size:calc(var(--bubble-text)*var(--u))}
+.list .important{border-color:var(--amber);background:linear-gradient(var(--amber-soft) 0 0) var(--bubble)}
+.list .from{flex-wrap:wrap;gap:.45em;font-size:calc(var(--bubble-from)*var(--u))}.list .tag{color:var(--amber)}.list .fresh,.list .all{color:var(--teal)}
+.list .i{width:1.15em;height:1.15em;color:var(--teal)}.list .important .i{color:var(--amber)}
+.list .pic{width:calc(var(--bubble-image)*var(--u));max-width:100%;border-radius:calc(12*var(--u))}.list .pic :is(img,canvas){height:auto;max-height:calc(var(--bubble-image-height)*var(--u))}
+.list .pad{min-height:calc(46*var(--u));font-size:calc(var(--bubble-text)*var(--u))}
+.list .answer{position:absolute;inset:calc(var(--answer-top)*var(--u)) calc(var(--page-side)*var(--u)) auto;display:flex;align-items:center;gap:calc(16*var(--u));height:calc(var(--answer-height)*var(--u));padding:0 calc(var(--bubble-pad)*var(--u));border:1px solid var(--rule);border-radius:calc(var(--bubble-radius)*var(--u));background:var(--bubble);font-size:calc(var(--bubble-text)*var(--u))}
+@media (forced-colors:active){.console{forced-color-adjust:none}}

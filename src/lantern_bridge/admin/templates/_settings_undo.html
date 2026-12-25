@@ -1,0 +1,1 @@
+<form method="post" action="/admin/config/undo"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="back" value="{{ topic.key if topic else "" }}"><button class="ghost small"{% if not topic %} data-confirm="{{ _('Bring back the settings from before the last change?') }}"{% endif %}>{{ _("Undo") }}</button></form>

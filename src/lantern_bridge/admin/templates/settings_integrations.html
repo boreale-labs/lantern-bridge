@@ -1,0 +1,21 @@
+{% extends "settings_base.html" %}
+{% import "_settings.html" as ui with context %}
+{% block pane %}
+{{ ui.open() }}
+  <h2>{{ _("MQTT broker") }}</h2>
+  <p class="muted">{{ _("The bridge publishes its state on an MQTT broker, where Home Assistant reads it. Leave the host empty to publish nothing. The password is read from the environment variable named below.") }}</p>
+  {% if broker is not none %}<p role="status">{% if broker.connected %}<span class="pill ok">{{ _("Connected") }}</span>{% elif broker.connected is none %}<span class="pill wait">{{ _("Not connected yet") }}</span>{% else %}<span class="pill bad">{{ _("The broker does not answer, or refuses the bridge") }}</span>{% endif %}</p>{% endif %}
+  {% set now = file.mqtt %}
+  {{ ui.text("host", now.host if now else "", placeholder="192.0.2.10", loses=_("Nothing is published any more, and what the bridge knows of the broker is forgotten.") if now else "") }}
+  <div class="depends">
+  {{ ui.number("port", now.port if now else 1883) }}
+  {{ ui.toggle("tls", now and now.tls) }}
+  {{ ui.text("user", now.user or "" if now else "") }}
+  {{ ui.text("password_env", now.password_env or "" if now else "", placeholder="MQTT_PASSWORD") }}
+  {% if unset %}<p class="note">{{ _("The bridge has no variable {name}: set it where the bridge is started, then start it again.", name=unset) }}</p>{% endif %}
+  {{ ui.text("prefix", now.prefix if now else "lantern-bridge") }}
+  </div>
+  <h2>Prometheus</h2>
+  {{ ui.toggle("metrics", file.metrics) }}
+{{ ui.close() }}
+{% endblock %}

@@ -1,6 +1,6 @@
-# The bridge (src/, tests/): ruff, mypy --strict, and the tests with coverage
-# on Linux (3.12 to 3.15) and Windows (macOS: macos.yml), and the specification's
-# conformance suite against the running bridge. The fake upstreams join the
+# The bridge (src/, tests/): ruff, mypy --strict, and the tests on
+# Linux (3.12 to 3.15, with coverage) and Windows (macOS: macos.yml), and the
+# specification's conformance suite against the running bridge. The fake upstreams join the
 # suite with the sources that need them.
 name: python
 
@@ -52,7 +52,8 @@ jobs:
   test:
     name: tests (${{ matrix.os }}, ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    # Windows takes several times as long as Linux, and two to three times more on a slow day
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -69,8 +70,15 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Install
         run: uv sync
-      - name: pytest, with coverage
-        run: uv run pytest -n auto --cov --cov-report=term
+      # Linux measures the coverage: on Windows it would only cost time. The tests that no system changes (PORTABLE in
+      # tests/conftest.py) run there every night and on demand, not on a pull request.
+      - name: pytest
+        env:
+          # On Windows the system's disk is the slow one, and every test writes its databases
+          TMPDIR: ${{ runner.os == 'Windows' && runner.temp || '/tmp' }}
+          SKIP_PORTABLE: ${{ runner.os == 'Windows' && github.event_name == 'pull_request' && '1' || '' }}
+          PYTEST_ADDOPTS: ${{ runner.os != 'Windows' && '--cov --cov-report=term' || '' }}
+        run: uv run pytest -n auto --durations=15
 
   conformance:
     name: the conformance suite against the bridge

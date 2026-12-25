@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- A planet with its ring. Its PNG, which the bridge serves, is this drawing at 256 pixels a side. -->
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#123A5E"/><stop offset="1" stop-color="#0B8C8C"/></linearGradient></defs>
+  <rect width="256" height="256" fill="url(#g)"/>
+  <circle cx="128" cy="128" r="46" fill="#FF9F68"/><path d="M86 110a46 46 0 0 1 84 0z" fill="#FFC79B"/><path d="M90 104C44 124 40 152 66 154c34 2 122-34 126-58 1-12-14-14-32-10" fill="none" stroke="#F6F9FF" stroke-width="11" stroke-linecap="round"/><circle cx="70" cy="76" r="5" fill="#F6F9FF"/><circle cx="188" cy="176" r="6" fill="#F6F9FF"/>
+</svg>

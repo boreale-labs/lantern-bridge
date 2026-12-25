@@ -1,24 +1,56 @@
 {% extends "base.html" %}
+{% import "shared/_tokens.html" as keys with context %}
 {% block title %}{{ _("Security") }}{% endblock %}
 {% block body %}
-<h1>{{ _("Security") }}</h1>
-{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if made %}{{ keys.given(made, secret, api.address, own=true) }}{% endif %}
 {% if access.sso is not none %}<div class="card"><h2>{{ _("Single sign-on") }}</h2><p>{{ _("This account is tied to {name}.", name=access.sso) }}</p></div>{% endif %}
 {% if access.password %}
-<form method="post" action="/account/security/password" class="card">
+<form method="post" action="/account/security/password" class="card" id="change-password">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   <h2>{{ _("Change my password") }}</h2>
+  <input class="unseen" id="username" name="username" type="text" autocomplete="username" value="{{ account.name }}" readonly tabindex="-1" aria-hidden="true">
   <div class="form-grid">
-    <label>{{ _("Current password") }} <input name="current" type="password" autocomplete="current-password" required></label>
-    <label>{{ _("New password") }} <input name="password" type="password" minlength="10" autocomplete="new-password" required></label>
-    <label>{{ _("New password again") }} <input name="again" type="password" minlength="10" autocomplete="new-password" required></label>
+    <label>{{ _("Current password") }} <input id="current-password" name="current" type="password" autocomplete="current-password" required></label>
+    <label>{{ _("New password") }} <input id="new-password" name="password" type="password" minlength="10" passwordrules="minlength: 10; allowed: ascii-printable;" autocomplete="new-password" required></label>
+    <label>{{ _("New password again") }} <input id="confirm-password" name="again" type="password" minlength="10" passwordrules="minlength: 10; allowed: ascii-printable;" autocomplete="new-password" required></label>
   </div>
   <p class="dim small">{{ _("Your other sessions end when the password changes.") }} {{ _("Your devices stay paired: a password only opens these pages.") }}</p>
   <button>{{ _("Save") }}</button>
 </form>
+{% include "shared/_passkeys.html" %}
+{% include "shared/_second.html" %}
 {% else %}
 <p class="dim">{{ _("To sign in with a password too, ask the person who runs the server for a new link.") }}</p>
+{% endif %}
+{% if writes or mailbox %}
+<section class="card" aria-labelledby="mail">
+  <h2 id="mail">{{ _("E-mail address") }}</h2>
+  {% if mailbox %}<p>{{ _("The messages about this account go to {address}.", address=mailbox.address) }}</p>{% endif %}
+  {% if mailbox and mailbox.stopped %}<p class="note" role="status">{% if mailbox.stopped == "refused" %}{{ _h("This address refused a message on {day}: nothing is sent there any more, not even the link that replaces a forgotten password.", day=mailbox.stopped_day | date) }}{% else %}{{ _h("On {day}, a message was reported as spam from this address: your notifications and summaries no longer go there. What concerns the security of your account still does.", day=mailbox.stopped_day | date) }}{% endif %} {{ _("To use it again, ask below for a link to this address, or give another one.") }}</p>{% endif %}
+  {% if lost %}<p class="note" role="status">{{ _("The last link could not be delivered: check the address you typed, then ask for another.") }}</p>{% endif %}
+  <p class="dim small">{{ _("Optional. It gets what matters for your account: a new sign-in, a changed password, and the link that replaces a forgotten one. Nobody else sees it, and it goes with your account.") }}</p>
+  {% if writes %}
+  <form method="post" action="/account/security/email">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <div class="form-grid">
+      <label>{{ _("New address") if mailbox else _("Your address") }} <input name="address" type="email" maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false" required></label>
+      {% if access.password %}<label>{{ _("Current password") }} <input name="current" type="password" autocomplete="current-password" required></label>{% endif %}
+    </div>
+    <button>{{ _("Send me the link to confirm it") }}</button>
+  </form>
+  {% endif %}
+  {% if mailbox %}
+  <details>
+    <summary>{{ _("Erase my address") }}</summary>
+    <form method="post" action="/account/security/email/remove">
+      <input type="hidden" name="csrf" value="{{ session.csrf }}">
+      <p>{{ _("Without it, only the person who runs the server can help you with a forgotten password.") }}</p>
+      {% if access.password %}<div class="form-grid"><label>{{ _("Current password") }} <input name="current" type="password" autocomplete="current-password" required></label></div>{% endif %}
+      <button class="danger">{{ _("Erase my address") }}</button>
+    </form>
+  </details>
+  {% endif %}
+</section>
 {% endif %}
 <form method="post" action="/account/security/others" class="card">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
@@ -26,4 +58,29 @@
   <p>{{ _("Signed in to these pages elsewhere: {n}.", n=others) }}</p>
   <button class="ghost"{% if not others %} disabled{% endif %}>{{ _("Sign them out") }}</button>
 </form>
+{% if api %}
+<section class="card" id="tokens" aria-labelledby="tokens-title">
+  <h2 id="tokens-title">{{ _("My API tokens") }}</h2>
+  <p>{{ _("A token lets a script or another tool ask this server for what your account may see, without your password. Give each one its own.") }}{% if api.lan_only %} {{ _("The API answers on the local network of the server only.") }}{% endif %}</p>
+  {% if api.held %}
+  <div class="scroll"><table class="list tokens">
+    <thead><tr><th scope="col">{{ _("Name") }}</th><th scope="col">{{ _("Last used") }}</th><th scope="col">{{ _("Ends") }}</th><td></td></tr></thead>
+    <tbody>{% for token in api.held %}{{ keys.row(token, api.now[token.id], "/account/security/tokens/revoke", own=true) }}{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+  {% if api.may and api.full %}<p class="muted">{{ _("There are {limit} tokens already: revoke one first.", limit=api.most) }}</p>
+  {% elif api.may %}
+  <details class="more"{% if not api.held or wrong or wanted.name %} open{% endif %}><summary>{{ _("Create a token") }}</summary>
+    <form method="post" action="/account/security/tokens" autocomplete="off">
+      <input type="hidden" name="csrf" value="{{ session.csrf }}">
+      {{ keys.name(wrong, "") }}
+      <fieldset class="setting"{% if wrong == "rights" %} aria-invalid="true"{% endif %}><legend>{{ _("What it may do") }}</legend><div class="ticks wide">{% for right in api.may %}{{ keys.tick(right, own=true) }}{% endfor %}</div></fieldset>
+      {{ keys.lasts(days) }}
+      <button>{{ _("Create the token") }}</button>
+    </form>
+  </details>
+  {% endif %}
+</section>
+{% endif %}
 {% endblock %}
+{% block scripts %}{% if passkeys is not none %}<script src="/account/static/passkeys.js" defer></script>{% endif %}{% endblock %}

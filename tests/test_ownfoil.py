@@ -16,7 +16,8 @@ from lantern_bridge.app import make_app
 from lantern_bridge.config import Config, OwnfoilSource, load, save
 from lantern_bridge.runtime import CHANGED_EVERY, Runtime
 from lantern_bridge.sources import ownfoil
-from lantern_bridge.sources.ownfoil import Ownfoil, Picture, _finished, file_name, image_kind
+from lantern_bridge.sources.ownfoil import Ownfoil, _finished, file_name
+from lantern_bridge.sources.sheets import Picture, image_kind
 from lantern_bridge.sources.tinfoil import UpstreamError
 
 BASE = "http://ownfoil.test:8465/"

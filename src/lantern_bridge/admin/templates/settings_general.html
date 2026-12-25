@@ -1,0 +1,12 @@
+{% extends "settings_base.html" %}
+{% import "_settings.html" as ui with context %}
+{% block pane %}
+{{ ui.open() }}
+  {{ ui.text("name", file.name, required=true) }}
+  {{ ui.text("motd", file.motd or "") }}
+  {{ ui.toggle("announce", file.announce) }}
+  {{ ui.toggle("update_check", file.update_check) }}
+  {% if updates is not none %}<p class="dim small now">{% if updates.checked %}{{ _("latest release") }}: {{ updates.latest or _("none yet") }} · {{ _("checked") }} {{ updates.checked | when }}{% else %}{{ _("Not checked yet.") }}{% endif %}{% if updates.error %} · <span class="error">{{ _("last attempt failed") }}: {{ updates.error }}</span>{% endif %}</p>{% endif %}
+  {{ ui.toggle("developer", file.developer) }}
+{{ ui.close() }}
+{% endblock %}

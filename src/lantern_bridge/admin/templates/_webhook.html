@@ -1,0 +1,19 @@
+{# How a webhook does, then what was sent to it, the latest first. It follows the server. #}
+{% import "_parts.html" as parts with context %}
+<p class="fate {{ {'ok': 'ok', 'wait': 'wait', 'bad': 'wait'}.get(standing.level, 'off') }}">{% from "_icons.html" import icon %}{{ icon({"ok": "check", "wait": "warn", "bad": "bad"}.get(standing.level, "off" if not one.enabled else "clock")) }}<span><strong>{{ _(standing.text, code=standing.code) if standing.code else _(standing.text) }}</strong>{% if cause %} {{ _(cause[0], code=cause[1]) if cause[1] else _(cause[0]) }}{% endif %}{% if one.off_at %} <span class="muted">{{ _h("Since {time}", time=one.off_at | when) }}</span>{% elif one.failing_since and one.enabled %} <span class="muted">{{ _h("Nothing gets through since {time}", time=one.failing_since | when) }}</span>{% endif %}</span></p>
+{% if how.tally.taken or how.tally.lost or one.taken_at %}<p class="dim small tallied">{{ _("Over seven days: {taken} taken, {lost} lost.", taken=how.tally.taken | number, lost=how.tally.lost | number) }}{% if one.taken_at %} {{ _h("Last one taken: {time}", time=one.taken_at | when) }}{% endif %}</p>{% endif %}
+<h2 id="sent">{{ _("What was sent") }}</h2>
+{% if rows %}
+<div class="scroll"><table class="list sent">
+  <thead><tr><th scope="col">{{ _("Event") }}</th><th scope="col">{{ _("When") }}</th><th scope="col">{{ _("Answer") }}</th><th scope="col"><span class="unseen">{{ _("Actions") }}</span></th></tr></thead>
+  <tbody>
+  {% for r in rows %}<tr>
+    <td class="lead">{{ _(r.name) }} <code class="under">{{ r.type }}</code></td>
+    <td>{{ r.at | when }}</td>
+    <td>{% if r.state == "done" %}<span class="pill ok">{{ _("Taken") }}</span> <span class="dim small nobr">{{ r.code }} · {{ r.ms | number }} ms</span>{% else %}<span{% if r.level %} class="late-{{ r.level }}"{% endif %}>{{ _(r.text, code=r.code) if r.code else _(r.text) }}</span>{% if r.state == "waiting" and r.tries %} <span class="under">{{ _("Try {n} of {total}", n=r.tries, total=tries) }}{% if r.next %} · {{ _h("Next try: {time}", time=r.next | when) }}{% endif %}</span>{% endif %}{% endif %}</td>
+    <td class="deed">{% if r.again and one.enabled %}{% set waits = r.state == "waiting" %}<form method="post" action="{{ path }}/{{ one.id }}/again"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost small" name="delivery" value="{{ r.id }}" aria-label="{{ _('Try now: {name}', name=_(r.name)) if waits else _('Send again: {name}', name=_(r.name)) }}">{{ _("Try now") if waits else _("Send again") }}</button></form>{% endif %}</td>
+  </tr>{% endfor %}
+  </tbody>
+</table></div>
+<div class="listfoot"><p class="dim small">{{ _("Kept for seven days.") }}</p>{% if before or older %}<nav class="steps-nav" aria-label="{{ _('Pages of the list') }}">{% if before %}<a class="button ghost small" href="{{ path }}/{{ one.id }}#sent">{{ _("The latest") }}</a>{% endif %}{% if older %}<a class="button ghost small" rel="next" href="{{ path }}/{{ one.id }}?before={{ older }}#sent">{{ _("Older deliveries") }}</a>{% endif %}</nav>{% endif %}</div>
+{% else %}<p class="muted">{{ _("Nothing yet. Send a test to see what it answers.") if one.enabled else _("Nothing yet.") }}</p>{% endif %}

@@ -17,25 +17,79 @@ from lantern_bridge.admin.auth import rank
 _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
     (re.compile(pattern), role, reads)
     for pattern, role, reads in (
-        # Everybody: signing out and one's own password.
-        (r"/admin/(logout|me)", "observer", False),
+        # Everybody: signing out, one's own password, second factor, passkeys and notifications.
+        (r"/admin/(logout|me(/.+)?|notifications(/.*)?)", "observer", False),
         # The owner's: the operators, and what takes the whole bridge out or puts one in.
         (r"/admin/operators(/.*)?", "owner", False),
-        (r"/admin/config/(export|import|backup(/schedule)?)", "owner", False),
-        # Not a page: the two settings that decide who may reach the library and these pages (`public`,
-        # `admin_lan_only`). They are posted with the others; only the owner's form changes them.
-        (r"/admin/config/access", "owner", False),
+        (r"/admin/config/(export|import|transfer|backup(/.*)?)", "owner", False),
+        # Whose copies are here, and which machine gives the games: an admin reads it, only the owner decides.
+        (r"/admin/standby", "admin", True),
+        (r"/admin/standby/.+", "owner", False),
+        # Who may reach the library and these pages: an admin reads it, only the owner changes it.
+        (r"/admin/config/(access|two-factor)", "admin", True),
+        (r"/admin/config/(access|two-factor)", "owner", False),
+        # The tokens of the API are the owner's to make; an admin reads the page, and ends one that leaked
+        (r"/admin/config/api", "admin", True),
+        (r"/admin/config/api/revoke", "admin", False),
+        (r"/admin/config/api(/.*)?", "owner", False),
         # An admin's: tying an account to a user of an AeroFoil, which holds the name of a secret
         (r"/admin/accounts/[^/]+/login(/remove)?", "admin", False),
+        # An admin's, as the messages are: what was seen of them
+        (r"/admin/statistics/messages", "admin", False),
+        # An admin's: which games no ranking shows, a setting
+        (r"/admin/statistics/rankings/.+", "admin", False),
+        # An admin's, as the linked bridges are: asking one for a game, and sharing the one it asks for
+        (r"/admin/requests/(ask|unask|share)", "admin", False),
         # A manager's: who may use the bridge, and the consoles that do.
-        (r"/admin/(accounts|pair|pairings|devices|invitations|events)(/.*)?", "manager", False),
+        (
+            r"/admin/(accounts|pair|pairings|devices|invitations|app-backups|news|statistics|requests)(/.*)?",
+            "manager",
+            False,
+        ),
+        # The journal, which the page of the activity shows to who may take it away
+        (r"/admin/activity/export", "manager", False),
+        # A manager's: what is done of a place in the waiting line, which everybody may read
+        (r"/admin/activity/queue", "observer", True),
+        (r"/admin/activity/queue", "manager", False),
+        # An admin's: saying which game an ignored file is (the page of the ignored files is everybody's to read)
+        (r"/admin/library/ignored/.+", "admin", False),
         # What an observer looks at, and cannot change.
-        (r"/admin(/api/state|/api/badges|/activity|/live)?", "observer", True),
+        (
+            r"/admin(/find|/api/state|/api/badges|/activity(/traffic|/network)?|/live|/status|/maintenance/bar)?",
+            "observer",
+            True,
+        ),
         (r"/admin/(library|static)(/.*)?", "observer", True),
     )
 )
 
 _READS = ("GET", "HEAD")
+
+#: The changes somebody at an open session must not make by the session alone: the password or the code is asked again
+#: when the last check is old (`Admin.confirmed`). What only closes (revoking, ending sessions) stays quick.
+_CONFIRMED = tuple(
+    re.compile(pattern)
+    for pattern in (
+        r"/admin/me/two-factor/(start|codes|off)",
+        r"/admin/me/passkeys/(start|remove)",
+        r"/admin/me/feed(/renew)?",
+        r"/admin/me/email",
+        r"/admin/operators(/.*)?",
+        r"/admin/config/(access|two-factor|import|backup(/(key|key/new|copy|check))?|undo)",
+        # The tokens of the API, and where the webhooks send
+        r"/admin/config/api(/new)?",
+        r"/admin/config/webhooks(/[^/]+/(edit|allow|secret))?",
+        # An account, and the way in to its pages
+        r"/admin/accounts/[^/]+/(access|delete|two-factor)",
+        # Which machine gives the games of a bridge
+        r"/admin/standby/(leave/[^/]+|held/[^/]+/accept|back|open)",
+    )
+)
+
+
+def confirmed(path: str) -> bool:
+    """Whether a form sent there needs a fresh check of who sends it."""
+    return any(pattern.fullmatch(path.rstrip("/")) for pattern in _CONFIRMED)
 
 
 def minimum(method: str, path: str) -> str:

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ _("My wishes") }}{% endblock %}
+{% block body %}
+<p class="lede">{{ _("The games you want to remember. The Lantern app of a console shows the same list once you turn its sync on there.") }}</p>
+{% if not on %}<p class="note" role="status">{{ _("This does not work for now.") }}</p>
+{% elif rows %}
+<div class="scroll"><table class="list wished">
+  <thead><tr><th scope="col">{{ _("Game") }}</th><th scope="col">{{ _("State") }}</th><td></td></tr></thead>
+  <tbody>
+  {% for r in rows %}<tr><td class="lead" dir="auto">{% if r.link %}<a href="/account/game?{{ r.link }}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</td><td class="wide">{% if r.here %}<span class="pill ok">{{ _("On this server") }}</span>{% else %}<span class="pill">{{ _("Not on this server") }}</span>{% endif %}</td><td class="deed"><div class="deeds">{% if r.here and sending %}<a class="button ghost small" href="/account/game?{{ r.link }}&amp;to={{ r.wish.title_id }}#send" aria-label="{{ _("Send {game} to a console", game=r.name) }}">{{ _("Send") }}</a>{% endif %}<form method="post" action="/account/wishes/remove"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost small" name="key" value="{{ r.wish.key }}" aria-label="{{ _('Remove {game} from my wishes', game=r.name) }}">{{ _("Remove") }}</button></form></div></td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% if last > 1 %}<div class="listfoot end"><nav class="steps-nav" aria-label="{{ _('Pages') }}">{% if number > 1 %}<a class="button ghost small" href="/account/wishes?p={{ number - 1 }}">{{ _("Previous") }}</a>{% endif %}<span class="dim">{{ number }} / {{ last }}</span>{% if number < last %}<a class="button ghost small" href="/account/wishes?p={{ number + 1 }}">{{ _("Next") }}</a>{% endif %}</nav></div>{% endif %}
+{% else %}<div class="empty card"><p>{{ _("You have no wish yet.") }}</p>{% if browses %}<p><a class="button ghost small" href="/account/games">{{ _("See all the games") }}</a></p>{% endif %}</div>{% endif %}
+{% endblock %}

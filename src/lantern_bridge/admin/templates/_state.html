@@ -1,0 +1,14 @@
+{# The state of the bridge: one line for each part, as home.py gives them. #}
+{% from "_icons.html" import icon %}
+{% set words = {"ok": _("fine"), "wait": _("to check"), "bad": _("failing"), "info": _("for your information"), "off": _("off")} %}
+<ul class="state">
+  {% for one in lines %}{% set text = (_(one.text) | escape).format(when=one.at | when, **one.fields) %}
+  <li class="{{ one.level }}">
+    {{ icon(one.level) }}
+    <span class="name">{% if one.href and (one.external or can(one.href)) %}<a href="{{ one.href }}"{% if one.external %} rel="noreferrer"{% endif %}>{{ _(one.name) }}</a>{% else %}{{ _(one.name) }}{% endif %}<span class="sr"> ({{ words[one.level] }})</span></span>
+    <span class="value">{{ text }}</span>
+    {% if one.total %}<progress class="working" max="{{ one.total }}" value="{{ one.done }}" aria-label="{{ _('Files verified') }}"></progress>{% endif %}
+    {% if one.more %}<span class="more">{{ _(one.more, **one.fields) }}</span>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
