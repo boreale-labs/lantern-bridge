@@ -7,6 +7,8 @@ import ipaddress
 from collections.abc import Iterable, Sequence
 from typing import Any
 
+from lantern_bridge import nearby
+
 Network = ipaddress.IPv4Network | ipaddress.IPv6Network
 
 #: Names that cannot be reached from outside: a DNS rebinding attack needs a name of the attacker's own.
@@ -112,16 +114,22 @@ def same_site_request(fetch_site: str | None, origin: str | None, host: str | No
     return name in {(host or "").lower(), (forwarded_host or "").lower()} - {""}
 
 
+_WORD = nearby.HEADER.lower().encode()
+
+
 class ForwardedScheme:
     """Gives a request the scheme its client used, when a proxy of `trusted_proxies` says it ended the TLS. Without
     it the address of the approval page (the QR code) would be `http://`, and the signature of a paired device,
-    which covers the address it called, would never match."""
+    which covers the address it called, would never match. A bridge this one started calls it so too (`nearby`)."""
 
     def __init__(self, app: Any, trusted: Sequence[Network]) -> None:
         self.app, self.trusted = app, trusted
 
     async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
-        if scope["type"] == "http" and scope.get("scheme") == "http" and self.trusted:
+        if scope["type"] == "http" and scope.get("scheme") == "http":
+            word = next((v.decode("latin-1") for k, v in scope["headers"] if k == _WORD), None)
+            if nearby.known(word):
+                scope = {**scope, "scheme": "https"}
             peer = scope["client"][0] if scope.get("client") else None
             proto = next((v.decode("latin-1") for k, v in scope["headers"] if k == b"x-forwarded-proto"), None)
             if is_https("http", peer, proto, self.trusted):

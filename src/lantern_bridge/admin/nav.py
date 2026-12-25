@@ -134,6 +134,7 @@ def build(role: str | None, developer: bool, _: Callable[..., str], *, far: bool
                     "sources",
                     ("sources", sources, "sources"),
                     ("mirrors", _("Mirrors"), "mirrors"),
+                    ("standby", _("Standby"), "standby"),
                     ("tasks", _("Tasks"), "tasks"),
                 ),
             ],

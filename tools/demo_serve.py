@@ -10,7 +10,8 @@ language (tools/demo_texts.json); with DEMO_PICTURES=<folder>, the games have th
 drawings of site/assets/covers/) and the message its picture (race-night.png). With DEMO_NETWORK=line (or shop, bridge,
 consoles, quiet…, as network.STATES), the page Network has a quarter of downloads, held back there now. With
 DEMO_CONSOLES=<number>, noah has that many consoles more to send games to.
-DEMO_MIRRORS=1, three machines are mirrors, one of which stopped, and a fourth asks to be one.
+DEMO_MIRRORS=1, three machines are mirrors, one of which stopped, and a fourth asks to be one. With
+DEMO_STANDBY=copies, runs, closed or back, the page of the standby shows that moment.
 """
 
 from __future__ import annotations
@@ -51,7 +52,7 @@ from lantern_bridge.account.diary import Content
 from lantern_bridge.admin import network_page, presets
 from lantern_bridge.app import make_app
 from lantern_bridge.atlas import Atlas
-from lantern_bridge.config import MBPS, Config, FolderSource, LimitsPlan, TelemetryPlan
+from lantern_bridge.config import MBPS, Config, FolderSource, LanternSource, LimitsPlan, TelemetryPlan
 from lantern_bridge.follows import Follow
 from lantern_bridge.history import Delta
 from lantern_bridge.messages import Desk
@@ -59,6 +60,8 @@ from lantern_bridge.network import _PUT, ALL, Minute, Span, Times, Took, Usual
 from lantern_bridge.notice_events import reader_of
 from lantern_bridge.sendings import Sending, mark_of
 from lantern_bridge.sources.sheets import Picture, Sheet
+from lantern_bridge.standby import Place, Return
+from lantern_bridge.standin import StandIn
 from lantern_bridge.traffic import Client
 
 TEXTS = json.loads((Path(__file__).parent / "demo_texts.json").read_text(encoding="utf-8"))[
@@ -120,6 +123,8 @@ def build(root: Path):  # type: ignore[no-untyped-def]
         network(app, os.environ["DEMO_NETWORK"])
     if "DEMO_MIRRORS" in os.environ:
         mirrors(app)
+    if "DEMO_STANDBY" in os.environ:
+        spare(app, os.environ["DEMO_STANDBY"])
     return app
 
 
@@ -150,6 +155,46 @@ def mirrors(app) -> None:  # type: ignore[no-untyped-def]
         one.named = {f"{n}": (now, 6e6) for n in range(consoles)}
         if name == "Club" and app.state.runtime.config.networks:
             found.plan(device.id, ["Club"], 0)
+
+
+def spare(app, moment: str) -> None:  # type: ignore[no-untyped-def]
+    """Two made-up bridges that stand in for each other, at one moment of their story."""
+    runtime, accounts, now = app.state.runtime, app.state.accounts, time.time()
+    config, mine, left, runs = runtime.config, app.state.standby, app.state.deposits, app.state.standins
+    runs.look = lambda: None  # nothing starts here
+    config.backup.key = "age1" + "q" * 58
+    config.sources.append(LanternSource("harbor", "https://harbor.example.org", copies="light"))
+    copy = {"kind": "copy", "sha256": "a" * 64, "size": 3_400_000, "at": now - 540}
+    mine.places["harbor"] = Place("harbor", None, name="Harbor", state="on", heard=now, copies=[copy])  # type: ignore[arg-type]
+    accounts.create_user("bridges", ["library"])
+    for name, state, ago in (("Harbor", "on", 540), ("Lighthouse", "waiting", 0)):
+        accounts.issue("bridges", name, ["library"])
+        device = next(d for d in accounts.devices("bridges") if d.device == name)
+        said = {"schema": 1, "uid": name.lower().ljust(32, "0"), "machine": name.lower().ljust(16, "0"), "number": 0}
+        said |= {"name": name, "key": "", "version": "0.1.0", "address": f"https://{name.lower()}.example.org"}
+        left.note(device, said, uid=config.uid, name=config.name)
+        if state == "on":
+            one = left.set(device.id, state)
+            folder = left.folder / device.id
+            folder.mkdir(parents=True, exist_ok=True)
+            with (folder / f"copy-{int(now) - ago}-{'b' * 64}.age").open("wb") as file:
+                file.truncate(5 * MB)
+            if moment == "runs":
+                one.heard, one.at = float("-inf"), now - 7200
+                run = StandIn(device.id, name, one.uid, 8090, 1, "on", now - 5400, now - 7900, ["ROMM_TOKEN"])
+                run.ready = True
+                runs._found[device.id] = run
+    if moment in ("closed", "back"):
+        known = {"number": 1, "source": "harbor", "name": "Harbor", "address": "https://games.example.org"}
+        mine._keep(closed={"why": "superseded", "at": now - 300, "heard": now - 20, **known})
+    if moment == "back":
+        mine.coming = Return("harbor", "")
+        mine.coming.step, mine.coming.share = "taking", 0.62
+    if moment == "copies":
+        day = "2026-12-20T18:20:00Z"
+        kept = [{"kind": "account", "id": "account:noor", "name": "noor", "created": day, "backups": 2}]
+        kept.append({"kind": "console", "id": "console:1", "user": "maya", "name": "Kitchen", "created": day})
+        mine._keep(strays=kept)
 
 
 def covers(app) -> None:  # type: ignore[no-untyped-def]

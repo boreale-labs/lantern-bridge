@@ -101,6 +101,7 @@ DOCUMENTS = (
     "homebrew-choices.json",
     "links.json",
     "mirrors.json",
+    "deposits.json",
     SECRETS,
 )
 #: The saves of the AeroFoil source, and what the consoles' apps keep here: files that do not change once written, named
@@ -117,6 +118,8 @@ LEFT_OUT = (
     "network.sqlite3", "status.sqlite3", "compress-ratios.json", "backups", "copies.json", "config.toml.previous",
     "prod.keys", "keys.txt", "secrets.json.lock",
     "mirroring.json",  # the copies of another bridge, which says again what it wants
+    "deposits", "stand-ins",  # those other bridges leave here, sealed: they send them again
+    "standby.json", "standby",  # what this very machine knows of those it leaves
 )  # fmt: skip
 
 _PART = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9._-]*")
@@ -140,6 +143,11 @@ class Copy:
     created: float
     holds: Mapping[str, int] = field(default_factory=dict)
     restored: int = 0  # how many restorations its bridge came from
+    whole: bool = True  # the apps' backups are in it
+    #: Of the copy its bridge came from: when it was made, and its accesses, and whether it was whole. None: from none.
+    came_made: float | None = None
+    came_access: float | None = None
+    came_whole: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -279,8 +287,13 @@ def make(
         def fill(archive: zipfile.ZipFile) -> None:
             holds = _holds(scratch, state_dir, app_backups)
             left = [] if app_backups else [APP_BACKUPS]
-            restored = Record(state_dir).restorations
-            manifest = _manifest(COMPLETE, config.uid, stamp, restored=restored, holds=holds, without=left)
+            record = Record(state_dir)
+            came = record.get("restored") or {}
+            more: dict[str, Any] = {"restored": record.restorations, "holds": holds, "without": left}
+            if (since := when(came, "made")) is not None:
+                access = max(since, when(came, "access") or 0.0)
+                more["came"] = {"made": since, "access": access, "whole": came.get("whole") is not False}
+            manifest = _manifest(COMPLETE, config.uid, stamp, **more)
             archive.writestr(MANIFEST, manifest)
             archive.write(config_path, CONFIG)
             if icon is not None and KEPT.fullmatch(icon) and (config_path.parent / icon).is_file():
@@ -416,7 +429,8 @@ def _described(archive: zipfile.ZipFile, kind: str) -> Copy:
     bridge, holds = manifest.get("bridge"), manifest.get("holds")
     bridge = bridge if isinstance(bridge, dict) else {}
     counts = holds if isinstance(holds, dict) else {}
-    restored = manifest.get("restored")
+    restored, came = manifest.get("restored"), manifest.get("came")
+    came, without = came if isinstance(came, dict) else {}, manifest.get("without")
     return Copy(
         kind,
         str(bridge.get("uid", "")),
@@ -424,6 +438,10 @@ def _described(archive: zipfile.ZipFile, kind: str) -> Copy:
         when(manifest, "created") or 0.0,
         {str(k): v for k, v in counts.items() if isinstance(v, int) and not isinstance(v, bool)},
         restored if isinstance(restored, int) and not isinstance(restored, bool) else 0,
+        not (isinstance(without, list) and APP_BACKUPS in without),
+        when(came, "made"),
+        when(came, "access"),
+        came.get("whole") is not False,
     )
 
 
@@ -506,7 +524,7 @@ def _newer_access(stage: Path, copy: Copy, private: str, places: list[Path]) -> 
     """Puts the accesses in the place of the copy's when a file beside it holds newer ones of the same bridge.
     Returns when they were written, and how many accounts were gone."""
     best: tuple[float, Path] | None = None
-    for path in dict.fromkeys(place / ACCESS for place in places):
+    for path in dict.fromkeys(place if place.is_file() else place / ACCESS for place in places):
         if not path.is_file():
             continue
         try:
@@ -646,12 +664,9 @@ def _settle(stage: Path, now: float) -> int:
     return dropped
 
 
-def _same_key(stage: Path, state_dir: Path) -> None:
+def _same_key(stage: Path, state_dir: Path, path: Path) -> None:
     """The secrets of the copy open with its key: a key named by the environment must be that one."""
-    if not (stage / KEY).exists() or not os.environ.get(sealing.VARIABLE):
-        return
-    path = sealing.Sealer(state_dir).path
-    if not path.exists():
+    if not (stage / KEY).exists() or path == state_dir / KEY or not path.exists():
         return
     try:
         same = base64.b64decode(path.read_text("ascii").strip()) == base64.b64decode((stage / KEY).read_text("ascii"))
@@ -714,10 +729,9 @@ def _remove(path: Path) -> None:
         path.unlink(missing_ok=True)
 
 
-def _swap(stage: Path, state_dir: Path, config_path: Path) -> None:
+def _swap(stage: Path, state_dir: Path, config_path: Path, key: Path) -> None:
     """Puts the state of `stage` in place. What is replaced, or was not in the copy, is kept as `.before-restore`; a
     failure half-way puts everything back."""
-    key = sealing.Sealer(state_dir).path
     moves: list[tuple[Path, Path]] = []  # what to put, where
     away: list[Path] = []
     for name in (CONFIG, KEY, *DATABASES, *DOCUMENTS, *FOLDERS):
@@ -760,17 +774,22 @@ def _swap(stage: Path, state_dir: Path, config_path: Path) -> None:
 
 
 def restore(
-    path: Path, state_dir: Path, config_path: Path, private: str, *, as_it_was: bool = False, now: float | None = None
-) -> Restored:
+    path: Path, state_dir: Path, config_path: Path, private: str, *, as_it_was: bool = False, now: float | None = None,
+    number: int = 0, access: Path | None = None, own_key: bool = False,
+) -> Restored:  # fmt: skip
     """Puts a complete copy in place, with the bridge stopped. Nothing changes when it is refused.
 
-    `as_it_was`: the accesses are those of the copy, even when newer ones are beside it."""
+    `as_it_was`: the accesses are those of the copy, even when newer ones are beside it. `number`: the least this
+    restoration counts for, when another bridge of the same name is known to count more than the copy. `access`: one
+    more file of accesses. `own_key`: the key of the sealed secrets goes in the state, wherever that of this machine is.
+    """
     stamp = time.time() if now is None else now
+    seal = state_dir / KEY if own_key else sealing.Sealer(state_dir).path
     with _scratch(state_dir) as stage:
-        beside = None if as_it_was else [path.resolve().parent, state_dir / "backups"]
+        beside = None if as_it_was else [path.resolve().parent, state_dir / "backups", *([access] if access else [])]
         done = _staged(path, stage, private, None, folders=True, now=stamp, beside=beside)
-        _same_key(stage, state_dir)
-        _swap(stage, state_dir, config_path)
+        _same_key(stage, state_dir, seal)
+        _swap(stage, state_dir, config_path, seal)
     record = Record(state_dir)
     entry = {
         "at": stamp,
@@ -778,7 +797,8 @@ def restore(
         "made": done.copy.created,
         "access": done.access,
         "closed": done.closed,
-        "count": max(done.copy.restored, record.restorations) + 1,
+        "count": max(done.copy.restored + 1, record.restorations + 1, number),
+        "whole": done.copy.whole,
         "quiet": True,  # until the sources were read once: see `Runtime`
         "seen": False,
     }

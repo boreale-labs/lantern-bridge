@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Standby") }}{% endblock %}
+{% block body %}
+<p class="lede">{{ _("Two bridges can stand in for each other. Each leaves a sealed copy of itself with the other; the day a machine breaks, the other starts its bridge again, with the same accounts and consoles. Nobody takes over by itself: you decide, with the recovery key.") }}</p>
+{% if locked %}<p class="error" role="alert">{{ _("What this page knows cannot be read: it is left as it is, and nothing moves. The logs say why.") }}</p>{% endif %}
+{% set small = true %}{% include "_place.html" %}
+<div id="live" data-live="/admin/standby?fragment=1">{% include "_standby.html" %}</div>
+{% macro csrf() %}<input type="hidden" name="csrf" value="{{ session.csrf }}">{% endmacro %}
+{% if closed and closed.why == "superseded" %}
+{% if not coming %}
+<section class="card">
+  <h2>{{ _("Come back here") }}</h2>
+  {% if holder %}
+  <p>{{ _("The other machine closes, leaves a last copy with all that was done there, and this bridge starts again with it. Your consoles wait a few minutes.") }}</p>
+  <form method="post" action="/admin/standby/back" class="keyform" autocomplete="off">
+    {{ csrf() }}
+    <label class="field" for="back-key"><span>{{ _("Recovery key of this bridge") }}</span><span class="reveal"><input id="back-key" name="key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required><button type="button" class="link" data-reveal="back-key">{{ _("Show") }}</button></span></label>
+    <button>{{ _("Come back here") }}</button>
+  </form>
+  {% else %}<p>{{ _("No bridge that holds its copies is among its sources any more: there is nothing to come back with.") }}</p>{% endif %}
+</section>
+{% endif %}
+<details class="card" id="as-it-is"><summary>{{ _("Open it as it is") }}</summary>
+  <p>{{ _("For when the other machine is gone, or should never have started. What was done there since is not taken: the accounts, the consoles and the messages are those of the day this one stopped.") }}</p>
+  <form method="post" action="/admin/standby/open">{{ csrf() }}<button class="danger" data-confirm="{{ _("Open this bridge as it was? What was done on the other machine since is left there.") }}">{{ _("Open it as it is") }}</button></form>
+</details>
+{% elif not closed %}
+<section class="card">
+  <h2>{{ _("Where this bridge leaves its copies") }}</h2>
+  {% if not key %}<p class="note">{{ _("There is no recovery key yet: a copy cannot be sealed without one.") }}{% if can("/admin/config/backup") %} <a href="/admin/config/backup">{{ _("Make a recovery key") }}</a>{% endif %}</p>{% endif %}
+  {% if places %}
+  <ol class="sources">
+  {% for p in places %}{% set now = p.now %}
+    <li class="card source">
+      <h3>{{ now.name if now and now.name else p.at.id }} {% if p.plan %}{% if now and now.error %}<span class="pill bad">{{ _("not leaving") }}</span>{% elif now and now.state == "on" and now.last %}<span class="pill ok">{{ _("up to date") }}</span>{% elif now and now.state == "refused" %}<span class="pill bad">{{ _("refused") }}</span>{% elif now and now.state == "waiting" %}<span class="pill wait">{{ _("to be accepted over there") }}</span>{% else %}<span class="pill wait">{{ _("getting ready") }}</span>{% endif %}{% endif %}</h3>
+      {% if p.plan and now and now.error %}<p class="error">{{ said_of(now.error) }}</p>{% endif %}
+      {% if now and now.last %}<p class="muted">{{ _("Last complete copy") }}: {{ now.last.at | when }} · {{ now.last.size | size }}</p>{% endif %}
+      <form method="post" action="/admin/standby/leave/{{ p.at.id }}">{{ csrf() }}
+        <fieldset class="ways"><legend class="sr">{{ _("What is left there") }}</legend>
+        {% for value, name, hint in (("", _("Nothing"), _("No copy leaves for this bridge.")), ("light", _("All but the app backups"), _("Accounts, consoles, settings, messages, requests. Small: a copy leaves every 15 minutes when something changed.")), ("whole", _("Everything"), _("The app backups of your players too: count their size, each time."))) %}
+          <label class="pick choice"><input type="radio" name="copies" value="{{ value }}"{% if (p.plan or "") == value %} checked{% endif %}><span><strong>{{ name }}</strong><small>{{ hint }}</small></span></label>
+        {% endfor %}</fieldset>
+        <button class="small">{{ _("Save") }}</button>
+      </form>
+    </li>
+  {% endfor %}
+  </ol>
+  {% else %}<p>{{ _("Link this bridge to another one first: it then appears here.") }} <a href="/admin/sources">{{ _("Sources") }}</a></p>{% endif %}
+  <p class="dim">{{ _("The games themselves are not in a copy, nor is the certificate of your reverse proxy.") }} <a href="https://github.com/boreale-labs/lantern-bridge/blob/main/docs/standby.md">{{ _("Guide of the standby (in English)") }}</a></p>
+</section>
+{% endif %}
+{% endblock %}

@@ -22,6 +22,9 @@ _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
         # The owner's: the operators, and what takes the whole bridge out or puts one in.
         (r"/admin/operators(/.*)?", "owner", False),
         (r"/admin/config/(export|import|transfer|backup(/.*)?)", "owner", False),
+        # Whose copies are here, and which machine gives the games: an admin reads it, only the owner decides.
+        (r"/admin/standby", "admin", True),
+        (r"/admin/standby/.+", "owner", False),
         # Who may reach the library and these pages: an admin reads it, only the owner changes it.
         (r"/admin/config/(access|two-factor)", "admin", True),
         (r"/admin/config/(access|two-factor)", "owner", False),
@@ -73,6 +76,8 @@ _CONFIRMED = tuple(
         r"/admin/config/webhooks(/[^/]+/(edit|allow|secret))?",
         # An account, and the way in to its pages
         r"/admin/accounts/[^/]+/(access|delete|two-factor)",
+        # Which machine gives the games of a bridge
+        r"/admin/standby/(leave/[^/]+|held/[^/]+/accept|back|open)",
     )
 )
 

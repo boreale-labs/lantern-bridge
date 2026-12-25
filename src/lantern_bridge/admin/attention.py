@@ -13,6 +13,7 @@ import sqlite3
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlencode
 
@@ -334,6 +335,31 @@ def _mirrors(runtime: Runtime) -> list[Item]:
     ]
 
 
+def standby_items(runtime: Runtime) -> list[Item]:
+    """The bridges that ask to leave their copies here, those that went silent, the copies of this one that do not
+    leave, and what is to be sorted out after it came back."""
+    found: list[Item] = []
+    page = partial(Item, WAIT, href="/admin/standby", private=True)
+    if runtime.deposits is not None:
+        for one in runtime.deposits.waiting()[:EACH]:
+            text = "{name} asks to leave its copies here"
+            found.append(page(text, {"name": one.name}, link="Decide"))
+        for one in runtime.deposits.silent()[:EACH]:
+            run = runtime.standins.get(one.device) if runtime.standins is not None else None
+            if run is None or run.state != "on":
+                text, note = "{name} is silent", "If its machine is gone, you can start it here from its last copy."
+                found.append(page(text, {"name": one.name}, note=note, at=one.at, link="Look at it"))
+    if runtime.standby is not None and runtime.standby.closed is None:
+        for place in runtime.standby.places.values():
+            if place.error or place.state == "refused":
+                text = "The copies of this bridge do not leave for {name}"
+                found.append(page(text, {"name": place.name or place.source}, link="Look at it"))
+        if strays := len(runtime.standby.strays):
+            text = "Made here before another machine took over, to take back or to leave: {count}"
+            found.append(page(text, {"count": strays}, link="Decide"))
+    return found
+
+
 def _hooks(runtime: Runtime) -> list[Item]:
     """The webhooks that somebody is to look at."""
     items: list[Item] = []
@@ -398,6 +424,7 @@ def collect(runtime: Runtime, pairings: Sequence[Pending], restart: bool, paired
     items += _restored(runtime)
     items += _missed(runtime)
     items += _mirrors(runtime)
+    items += standby_items(runtime)
     items += _hooks(runtime)
     items += _tokens(runtime)
     if restart:

@@ -39,7 +39,7 @@ from lantern.server.secrets_file import SecretsFile, SecretsSchemaError
 from lantern.server.title_requests import RequestAnswers, StoredRequest
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from lantern_bridge import channel, health, links, rankings, speeds, twins
+from lantern_bridge import channel, closing, health, links, rankings, speeds, twins
 from lantern_bridge.about import server_about
 from lantern_bridge.account import pages as own_pages
 from lantern_bridge.account.store import PeopleStore
@@ -61,6 +61,7 @@ from lantern_bridge.compress import Compressor
 from lantern_bridge.config import Config, save
 from lantern_bridge.connections import MAIL, METRICS, MQTT, NTFY, SIGNIN, Connections
 from lantern_bridge.delivery import Delivery
+from lantern_bridge.deposits import Deposits
 from lantern_bridge.downloads import Downloads
 from lantern_bridge.feeds import routes as feeds
 from lantern_bridge.feeds.store import FILE as FEEDS_FILE
@@ -79,6 +80,7 @@ from lantern_bridge.messages import open_messages
 from lantern_bridge.metrics import render
 from lantern_bridge.mirroring import Mirroring
 from lantern_bridge.mirrors import Mirrors
+from lantern_bridge.nearby import proxies_of
 from lantern_bridge.neighbours import Links
 from lantern_bridge.network import Names, Network
 from lantern_bridge.notice_events import Events, wire
@@ -98,6 +100,8 @@ from lantern_bridge.sending import Sender, include_files, include_mirror
 from lantern_bridge.sendings import Follower, stop_all
 from lantern_bridge.sources.certificates import Guard
 from lantern_bridge.sources.lantern import COPY, VIA
+from lantern_bridge.standby import Standby
+from lantern_bridge.standin import StandIns
 from lantern_bridge.targeting import USE as CHOSEN
 from lantern_bridge.targeting import follow_up
 from lantern_bridge.telemetry import Shelf, open_telemetry, settings_of, sweeper
@@ -116,12 +120,14 @@ def make_app(
     json_logs: bool = False,
     config_path: Path | None = None,
     port: int | None = None,
+    host: str | None = None,
 ) -> Reloadable:
     """A Lantern server for `config`; its state (index, accounts) lives in `state_dir`.
 
     `config_path` is the file the settings pages write (by default `config.toml` in `state_dir`). The server it
     returns builds a new one from that file when the settings change (see `reload.py`), with no restart.
-    `port` is the one it listens on, which no webhook may call.
+    `port` is the one it listens on, which no webhook may call, and `host` its address: a bridge that stands in for
+    another one listens there too.
     `run=False` leaves the background pass off (tests call `app.state.runtime.cycle()`).
     """
     state_dir.mkdir(parents=True, exist_ok=True)
@@ -150,6 +156,10 @@ def make_app(
     mirrors = Mirrors(state_dir)  # shared: what each holds is not asked again
     mirroring = Mirroring(state_dir, cache)  # shared: what it gives goes on
     mirroring.sent, mirroring.line = lambda: network.sent, lambda: network.line
+    standby = Standby(state_dir, path)  # shared: it knows this machine, and who took its place
+    deposits = Deposits(state_dir)  # shared: who was heard of is not asked again
+    standins = StandIns(state_dir, deposits, host=host, port=port, json_logs=json_logs)  # shared: they go on
+    deposits.raised = standins.raised
     neighbours = Links(state_dir, Sealer(state_dir))  # shared: a server being asked to let the bridge in goes on
     webhooks = Webhooks(state_dir, port=port)  # shared: what waits to be sent goes on through a settings reload
     # The subscriptions of before had no owner, and told every operator of everything: they are dropped, and each
@@ -184,14 +194,19 @@ def make_app(
         connections,
         mirrors,
         mirroring,
+        standby,
+        deposits,
+        standins,
         addresses,
     )
-    return Reloadable(
+    shell = Reloadable(
         lambda cfg, shell: _build(cfg, state_dir, path, kept, shell),
         config,
         path,
         run=run,
     )
+    shell.door = closing.door(standby, lambda: shell.state.admin_pages)
+    return shell
 
 
 def _hidden(runtime: Runtime, accounts: BridgeAccounts, name: str, title_id: str) -> bool:
@@ -395,6 +410,9 @@ def _build(
         Connections,
         Mirrors,
         Mirroring,
+        Standby,
+        Deposits,
+        StandIns,
         bytes,
     ],
     shell: Reloadable,
@@ -402,8 +420,8 @@ def _build(
     """One Lantern server for `config`: what a reload makes again. What outlives it is `shared`: the operators'
     and the accounts' sessions, the recent log, the compression jobs, the webhooks, the notices with their
     devices, the e-mail, the kept games, the measurements of the network, the turns of the consoles, the other
-    Lantern servers, what the API counted, the maintenance, how each connection goes, the
-    mirrors, the addresses of the files, what was seen of
+    Lantern servers, what the API counted, the maintenance, how each connection goes, the mirrors, the copies left
+    here and elsewhere with the bridges started from them, the addresses of the files, what was seen of
     the shops' certificates, and of another bridge of the same identity."""
     (
         store,
@@ -425,6 +443,9 @@ def _build(
         connections,
         mirrors,
         mirroring,
+        standby,
+        deposits,
+        standins,
         addresses,
     ) = shared
     library = BridgeLibrary(base="/api/lantern", cache=cache, addresses=addresses)
@@ -530,6 +551,9 @@ def _build(
     lantern.pickups_on = config.pickups.enabled
     app.state.mirrors, app.state.mirroring = mirrors, mirroring
     _wire_mirrors(runtime, lantern, accounts, mirrors=mirrors, mirroring=mirroring)
+    app.state.standby, app.state.deposits, app.state.standins = standby, deposits, standins
+    runtime.standby, runtime.deposits, runtime.standins = standby, deposits, standins
+    deposits.device = mirrors.device
     lantern.pages_locked = people.locked is not None
     if messages is None and accounts.messages is not None:
         accounts.messages.untarget()  # nobody is chosen any more while they are off, and the SDK does not see them
@@ -547,7 +571,7 @@ def _build(
     include_files(app, lantern, sender, listed=lambda: runtime.listed)
     include_mirror(app, mirroring, sender)
     include(app, lantern)
-    channel.mount(app, lantern, runtime, mirrors)
+    channel.mount(app, lantern, runtime, mirrors, deposits)
 
     def identify(token: str) -> Paired | None:
         device = accounts.device_of(token)
@@ -604,7 +628,7 @@ def _build(
             lambda kind, subject, detail, who: runtime.history.event(kind, subject, detail, actor=who),
         )
     app.add_middleware(TrafficMiddleware, traffic=runtime.traffic)
-    app.add_middleware(netguard.ForwardedScheme, trusted=netguard.parse_networks(config.trusted_proxies))
+    app.add_middleware(netguard.ForwardedScheme, trusted=netguard.parse_networks(proxies_of(config)))
     app.state.admin = store
     app.state.logs = ring
     app.state.people = people
@@ -686,7 +710,8 @@ def _build(
     async def who() -> Response:
         """Which bridge this is, for one that has the same identity to find out it is not alone (twins.py)."""
         restored = runtime.archiver.record.restorations
-        return JSONResponse(twins.card(config.uid, lookout.instance, restored), headers={"Cache-Control": "no-store"})
+        card = twins.card(config.uid, lookout.instance, restored, standby.closed is not None)
+        return JSONResponse(card, headers={"Cache-Control": "no-store"})
 
     @app.get(links.TITLE, include_in_schema=False)
     async def title_link(request: Request) -> Response:
@@ -746,6 +771,8 @@ def _build(
     runtime.traffic.waits = lambda: keeper.active
     keeper.mirrored = mirrors.any
     mirroring.configure(runtime.roles())
+    standby.configure(runtime)
+    deposits.floor, standins.config = config.low_disk_mb << 20, config
     keeper.tell, keeper.consoles = runtime.history.event, lambda: len(accounts.devices())
     keeper.turn()
     return app
