@@ -435,6 +435,9 @@ def test_the_old_one_takes_its_place_back_with_the_last_copy(duo: Duo) -> None:
     assert _ready(mine) is None and duo.deposit.coming  # it waits for the last copy
     duo.turn(its)
     assert _closed(its)["why"] == LEAVING
+    its.wake()
+    its.first()  # it starts again, closed: no copy is made while it does, and none is said to be
+    assert {duo.deposit.last, _closed(its).get("left")} == {"", None}
     duo.turn(its)
     assert _closed(its)["left"] is True and duo.deposit.last
     duo.turn(mine)

@@ -108,3 +108,7 @@ All are readable by the user of the bridge only, and carry `schema` 1.
 | `stand-ins/` | a bridge that runs here in the place of another: its whole state |
 
 `deposits.json` is in the [complete copy](administration.md#complete-copy); the copies of others, and their stand-ins, are not.
+
+## Tried for real
+
+`tools/standby_trial.py` tries all this with real processes: a bridge that dies, another one that takes over with the consoles' own tokens, and the first that comes back with what was done meanwhile.

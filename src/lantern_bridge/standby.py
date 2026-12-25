@@ -47,7 +47,7 @@ from lantern._base import JSONObject
 from lantern.models import AppBackup
 from lantern.server.http import ProblemError
 
-from lantern_bridge import __version__, age, complete, twins
+from lantern_bridge import __version__, age, complete, nearby, twins
 from lantern_bridge.backup import BackupError
 from lantern_bridge.config import LanternSource
 from lantern_bridge.copies import Record, when
@@ -345,6 +345,8 @@ class Standby:
         room, every, number = said.get("room"), said.get("every"), said.get("number")
         one.room = room if isinstance(room, int) else None
         wait = min(max(float(every), SOON), 3600.0) if isinstance(every, (int, float)) else EVERY
+        if nearby.HOST is not None:  # it stands in on the very machine it speaks to: who comes back does not wait
+            wait = min(wait, SOON)
         closed, coming = self.closed, self.coming
         if one.state == "superseded" and isinstance(number, int):
             other = {"number": number, "source": one.source, "address": str(said.get("address") or "")[:500]}
@@ -365,8 +367,7 @@ class Standby:
                 self._shut(LEAVING, source=one.source, name=one.name, heard=time.time())
             else:
                 self._keep(closed={**closed, "heard": time.time()})
-                if closed.get("left") is not True:
-                    self._leave(one, last=True)
+                if closed.get("left") is not True and self._leave(one, last=True):
                     self._keep(closed={**(self.closed or {}), "left": True})
             return SOON
         if closed is not None and closed.get("source") == one.source:  # it does not come back after all
@@ -434,15 +435,15 @@ class Standby:
                     digest.update(f"{path.name}\0{info.st_size}\0{info.st_mtime_ns}\0".encode())
         return digest.hexdigest()
 
-    def _leave(self, one: Place, last: bool = False) -> None:
-        """Leaves what is due: the accesses, or a whole copy."""
+    def _leave(self, one: Place, last: bool = False) -> bool:
+        """Leaves what is due: the accesses, or a whole copy. Says whether something left."""
         runtime = self.runtime
         key = runtime.config.backup.key if runtime is not None else None
         if runtime is None or self._opening:
-            return
+            return False
         if key is None:
             one.error = NO_KEY
-            return
+            return False
         sent = self._entry("sent")
         before = sent.get(one.source)
         before = before if isinstance(before, dict) else {}
@@ -456,9 +457,10 @@ class Standby:
         elif access != before.get("access"):
             self._send(one, ACCESS, lambda to: self._accesses(to, key), at=now, last=last)
         else:
-            return
+            return False
         said = {**before, "access": access, **({"mark": mark} if full else {})}
         self._keep(sent={**self._entry("sent"), one.source: said})
+        return True
 
     def _make(self, to: Path, key: str, whole: bool) -> None:
         opens = complete.make(self.state_dir, self.config_path, to, key, app_backups=whole)
