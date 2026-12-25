@@ -11,10 +11,10 @@
 </section>{% endmacro %}
 {% block body %}
 {% include "_statistics.html" %}
-<section class="card viewbar" aria-label="{{ _('Period and filters') }}">
+{% if not bare %}<section class="card viewbar" aria-label="{{ _('Period and filters') }}">
   {% set spans = on %}{% include "_statistics_period.html" %}
   {% set kept, counted, unknown = all.consoles.count if all.consoles else 0, all.total, all.unknown %}{% include "_statistics_filters.html" %}
-</section>
+</section>{% endif %}
 {% if view.rule and not on %}
 {% elif view.rule and not all.consoles.count %}<p class="empty card">{{ _("No console answers these filters.") }}</p>
 {% elif not all.day %}<p class="empty card">{{ _("Nothing was counted over this period.") }}</p>

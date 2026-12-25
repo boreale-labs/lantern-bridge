@@ -4,6 +4,7 @@
 {% from "_covers.html" import cover, shelf with context %}
 {% macro address(page=1, only=asked.only) %}/account/games?{{ {"q": asked.q, "genre": asked.genre, "console": asked.console, "only": only, "sort": asked.sort if asked.sort != "name" else "", "page": page if page > 1 else ""}.items() | selectattr(1) | list | urlencode }}{% endmacro %}
 {% block body %}
+{% include "_trouble.html" %}
 {% if total %}
 <form class="toolbar finder" method="get" action="/account/games" role="search" data-autosubmit data-results="shelf" data-lost="{{ _('The bridge does not answer: the list has not changed.') }}">
   <label class="grow"><span class="unseen">{{ _("Search a game") }}</span> <span class="searchbox"><input type="search" name="q" id="q" value="{{ asked.q }}" placeholder="{{ _('Search a game') }}" maxlength="100" autocomplete="off" enterkeyhint="search"><kbd class="key" aria-hidden="true">/</kbd></span></label>

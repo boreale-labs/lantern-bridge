@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 JigSawFr
 # SPDX-License-Identifier: MIT
-"""What the search box (Ctrl K) finds beside the pages: games, homebrew, accounts, consoles and settings, in one answer.
+"""What the search box (Ctrl K) finds beside the pages: games, homebrew, accounts, consoles, sources and
+settings, in one answer.
 
 With a thousand consoles nobody goes through a list to reach one of them. Each group holds what the operator may open
 and nothing else (permissions.py), the best answers first, and says where the rest of them is.
@@ -22,7 +23,7 @@ if TYPE_CHECKING:
 SHOWN = 5  # answers of one group; the last line of the group leads to the others
 
 
-def _best[T](things: Iterable[T], text: Callable[[T], str], sought: list[str]) -> list[T]:
+def best[T](things: Iterable[T], text: Callable[[T], str], sought: list[str]) -> list[T]:
     """Those whose text has every word, the closest first; two as close stay as they came."""
     found = [(r, n, one) for n, one in enumerate(things) if (r := rank(plain(text(one)), sought)) is not None]
     return [one for _, _, one in sorted(found, key=lambda x: x[:2])]
@@ -46,7 +47,7 @@ def find(
     if may(role, "GET", "/admin/library"):
         titles = runtime.browser.catalog().titles
         by_id = titles.get(sought[0].upper()) if len(sought) == 1 else None
-        games = [by_id] if by_id is not None else _best(titles.values(), lambda one: one.name, sought)
+        games = [by_id] if by_id is not None else best(titles.values(), lambda one: one.name, sought)
         lines = []
         for one in games[:SHOWN]:
             sheet = runtime.projection.title(one.title_id)
@@ -57,17 +58,27 @@ def find(
                 | {"tone": one.tone, "image": image}
             )
         group("Games", "library", "/admin/library", lines, len(games))
+    if may(role, "GET", "/admin/homebrew"):
+        apps = best(runtime.projection.library.homebrew(()), lambda one: f"{one.name} {one.id}", sought)
+        lines = [{"label": one.name, "hint": one.version, "href": "/admin/homebrew"} for one in apps[:SHOWN]]
+        group("Homebrew", "homebrew", "/admin/homebrew", lines, len(apps))
     if accounts is not None and may(role, "GET", "/admin/accounts"):
-        people = _best(accounts.users(), lambda one: one.name, sought)
+        people = best(accounts.users(), lambda one: one.name, sought)
         lines = [
             {"label": one.name, "href": f"/admin/accounts/{quote(one.name, safe='')}", "avatar": one.name[:1].upper()}
             for one in people[:SHOWN]
         ]
         group("Accounts", "accounts", "/admin/accounts", lines, len(people))
     if accounts is not None and may(role, "GET", "/admin/devices"):
-        devices = _best(accounts.devices(), lambda one: f"{one.device} {one.user}", sought)
+        devices = best(accounts.devices(), lambda one: f"{one.device} {one.user}", sought)
         lines = [{"label": one.device, "hint": one.user, "href": f"/admin/devices/{one.id}"} for one in devices[:SHOWN]]
         group("Consoles", "consoles", "/admin/devices", lines, len(devices))
+    if may(role, "GET", "/admin/sources"):
+        sources = best(admin.config.sources, lambda one: one.id, sought)
+        lines = [
+            {"label": one.id, "href": f"/admin/sources#source-{quote(one.id, safe='')}"} for one in sources[:SHOWN]
+        ]
+        group("Sources", "sources", "/admin/sources", lines, len(sources))
     if topics:
         fields = settings.search(asked, topics, t)
         lines = [

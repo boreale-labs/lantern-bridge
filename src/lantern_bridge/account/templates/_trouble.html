@@ -1,0 +1,2 @@
+{# Said where a person looks for a game, in the words of the page of the services, and no more than it says. #}
+{% if trouble %}<p class="note plain" role="status">{{ _(trouble) }}{% if "status" in places.mine | map(attribute="key") %} <a href="/account/status">{{ _("See the services") }}</a>{% endif %}</p>{% endif %}

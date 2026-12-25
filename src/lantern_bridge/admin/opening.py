@@ -90,6 +90,11 @@ class Opening:
     houses: Sequence[House] = ()
 
     @property
+    def lasts(self) -> float:
+        """For how long the source has not answered."""
+        return max(0.0, time.time() - (self.since or time.time()))
+
+    @property
     def lit(self) -> float:
         """How far the lamps are lit: behind the first of the covers, all along when nothing crosses."""
         return 0.0 if self.dark else max((load.share for load in self.loads), default=1.0)
@@ -144,11 +149,15 @@ def houses(
     ]
 
 
-def down_since(history: History, source: str) -> float | None:
-    """When a source stopped answering: the first time it was noted since it last came back."""
+#: What the journal says when a source stops answering, or gets slow, and when that is over.
+_TURNS = {"source_down": "source_up", "source_degraded": "source_recovered"}
+
+
+def down_since(history: History, source: str, kind: str = "source_down") -> float | None:
+    """When a source stopped answering, or got slow: the first time it was noted since it last came back."""
     since = None
-    for event in history.about(source, ("source_down", "source_up")):  # the newest first
-        if event.kind == "source_up":
+    for event in history.about(source, (kind, _TURNS[kind])):  # the newest first
+        if event.kind != kind:
             break
         since = event.ts
     return since
