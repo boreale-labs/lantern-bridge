@@ -87,7 +87,7 @@ SCHEMA = 1
 KEEP_DAYS = 400
 #: Counted all the same, and said: a console that sent nothing for this long.
 STALE = timedelta(days=SILENT_DAYS)
-PERIODS = (7, 30, 90)
+PERIODS = (7, 30, 90, 365)
 #: The time played goes by whole weeks: a console says neither the day nor the hour. It sends `SENT_WEEKS` of them; the
 #: periods beyond, and any week up to `KEPT_WEEKS` ago, are for the consoles that have a history.
 WEEKS = (1, 4, 12, 26, 52)
@@ -97,7 +97,7 @@ PAGE = 50
 _USUAL = 30
 _USUAL_WEEKS = 4
 _COUNT = 3600.0  # the day under way is counted again this often, and settles when it ends
-_DAILY = 31  # up to so many days, one bar a day; beyond, one a week
+DAILY = 31  # up to so many days, one bar a day; beyond, one a week
 _ROWS = 12  # the values one card lists; the others are added up
 _DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
@@ -957,12 +957,12 @@ def _parts(bands: Sequence[Band], counts: Census) -> tuple[int, ...]:
 
 
 def _scale(peak: int) -> int:
-    """The top of the scale: an even round number, so that its half is one too."""
+    """The top of the scale: a round number close to the peak, whose half is a whole one too."""
     size = 1
     while True:
-        for step in (2, 4, 6, 8, 10, 12, 16):
-            if step * size >= peak:
-                return step * size
+        for tenths in (20, 24, 30, 40, 50, 60, 80, 100, 120, 160) if size > 1 else (20, 40, 60, 80, 100, 120, 160):
+            if tenths * size // 10 >= peak:
+                return tenths * size // 10
         size *= 10
 
 
@@ -1017,7 +1017,7 @@ def overview(view: View, counts: Counts, live: tuple[date, Census] | None) -> Ov
 
     _figures(out, days[out.day], then, days[out.day])
     length = (view.last - view.first).days + 1
-    out.weekly = length > _DAILY
+    out.weekly = length > DAILY
     out.bands = _bands(here.values())
     out.bars = _bars(view, here, partial(_parts, out.bands), 7 if out.weekly else 1)
     out.top = _scale(max((bar.total for bar in out.bars), default=0))
@@ -1035,7 +1035,7 @@ def filtered(view: View, fleet: Sequence[Unit], now: datetime, counts: Counts | 
     pasts = [u.past for u in chosen if u.past is not None and u.past.since <= view.last]
     out.kept, out.since = len(pasts), min((p.since for p in pasts), default=None)
     length = (view.last - view.first).days + 1
-    out.weekly = length > _DAILY
+    out.weekly = length > DAILY
     step = 7 if out.weekly else 1
     days: dict[date, Census] = {}
     for back in range(0, length, step):  # the last day of each bar
@@ -1150,7 +1150,7 @@ def behind(view: View, counts: Counts, live: tuple[date, Census] | None) -> Behi
     then = None
     if view.compare and out.comparable and earlier is not None:
         out.earlier, then = earlier, days[earlier]
-    weekly = (view.last - view.first).days + 1 > _DAILY
+    weekly = (view.last - view.first).days + 1 > DAILY
 
     def drawn(what: str, trend: Trend) -> Trend:
         trend.bands, trend.weekly = [Band(state) for state in STATES], weekly

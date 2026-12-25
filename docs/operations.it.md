@@ -787,9 +787,18 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   vede in `/account/telemetry` ciò che le sue console hanno inviato e lo
   interrompe lì: una parte, un'app o tutto. Ciò che viene interrotto è
   cancellato qui subito.
+- **Chi scarica che cosa.** *Statistiche* si apre su *Download*: quanto è
+  partito da questo server, giorno per giorno; quali console hanno scaricato
+  di più; a che ore e in quali giorni; verso quali reti e da quali fonti; e
+  che cosa manca: i giochi richiesti, quelli che hanno una versione più
+  recente e quelli che le console hanno e questo server no. Il server sa da sé
+  quanto ha scaricato ogni console. Quali giochi sono stati scaricati si conta
+  solo sulle console per cui la persona ha accettato di condividerlo, e la
+  pagina non dice mai quale console ha scaricato quale gioco. Quanto ha
+  scaricato ogni console e le ore si conservano 90 giorni, il resto 400.
 - **Statistiche.** *Statistiche* conta le console per cui la persona ha
   accettato anche questo: quali sistemi, modelli e app hanno, oggi e in un
-  periodo (7, 30 o 90 giorni, o due date), confrontati con il periodo
+  periodo (7, 30, 90 o 365 giorni, o due date), confrontati con il periodo
   precedente se lo chiede. *Console* le elenca una per una, ordinate per la
   colonna che preferisce, se la persona ha accettato anche che siano viste;
   delle altre la pagina dice solo quante sono. *Giochi e homebrew* dice quante

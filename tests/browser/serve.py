@@ -33,6 +33,7 @@ from lantern_bridge.config import (
     SitesPlan,
     TelemetryPlan,
 )
+from lantern_bridge.history import Delta
 from lantern_bridge.mail import person_of
 from lantern_bridge.mail.store import COMPLAINT, REFUSED
 from lantern_bridge.network import _PUT, ALL, Minute, Span
@@ -116,7 +117,10 @@ def build(root: Path):  # type: ignore[no-untyped-def]
     play_time(app)
     mirrors(app)
     copies(app)
-    downloads(app.state.runtime.network, app.state.accounts.devices())
+    devices = app.state.accounts.devices()
+    downloads(app.state.runtime.network, devices)
+    now = time.time()
+    history.add(Delta(f"device:{d.id}", d.device, "192.0.2.7", "", now, now, 9, 15_000_000_000, 0) for d in devices)
     asks = app.state.runtime.asks  # one game two people ask for, one asked for alone, one declined
     for number, (user, name) in enumerate(
         (("noah", "Lighthouse Letters"), ("mia", "Lighthouse Letters"), ("noah", "Gale Riders"), ("mia", "Moss Maze"))

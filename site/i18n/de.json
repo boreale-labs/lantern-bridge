@@ -123,7 +123,7 @@
   "more_send_t": "Ein Spiel an eine Konsole senden",
   "more_send_x": "Am Handy wählen Ihre Spieler ein Spiel und eine ihrer Konsolen, oder alle. Die Konsole holt es, sobald ihre Lantern-App das nächste Mal offen ist, wenn diese App das kann, und fragt zuerst.",
   "more_stats_t": "Statistiken, wenn sie zustimmen",
-  "more_stats_x": "Systeme, installierte Spiele, Spielzeit: Es zählen nur Konsolen, deren Spieler Ja gesagt hat.",
+  "more_stats_x": "Wer was herunterlädt, wann und was fehlt. Bei Spielen und Spielzeit zählen nur Konsolen, deren Spieler Ja gesagt hat.",
   "more_alerts_t": "Meldungen, wo Sie sind",
   "more_alerts_x": "Auf Telefon oder Computer, per ntfy, Webhook oder Home Assistant: eine Quelle, die nicht mehr antwortet, eine Antwort, ein neues Spiel.",
   "more_mail_t": "E-Mails an Ihre Leute",

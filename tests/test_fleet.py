@@ -168,7 +168,7 @@ def test_the_bridge_counts_each_hour_and_only_while_it_takes_telemetry(tmp_path:
     off = _again(tmp_path, TelemetryPlan(enabled=False))
     off.state.runtime.cycle()
     assert off.state.runtime.counts.since() is None
-    page = _operator(off).get("/admin/statistics").text
+    page = _operator(off).get("/admin/statistics/fleet").text
     assert "Telemetry is off: no console is counted any more." in page
 
 
@@ -736,11 +736,11 @@ def test_a_history_no_longer_counted_is_not_drawn(tmp_path: Path) -> None:
     assert _drawn(app).kept == 1, "one who did not agree to be counted is in no chart"
     assert not _drawn(app, **_only(12)).bars, "before any history, nothing is drawn"
     boss = _operator(app)
-    page = boss.get(f"/admin/statistics?filter={quote(EVERYBODY)}").text
+    page = boss.get(f"/admin/statistics/fleet?filter={quote(EVERYBODY)}").text
     assert 'class="plot"' in page and "1 of the 1 chosen" in page and "no history yet" in page
     assert not re.search(r"\b(lea|tom)\b", page), "the page of the whole names nobody"
     _records(app).stop_choice("lea", CONSOLE, SHELF, "history")
-    assert "None of these consoles has a history" in boss.get(f"/admin/statistics?filter={quote(EVERYBODY)}").text
+    assert "None of these consoles has a history" in boss.get(f"/admin/statistics/fleet?filter={quote(EVERYBODY)}").text
 
 
 # -- the pages ---------------------------------------------------------------------------
@@ -751,7 +751,7 @@ def test_the_pages_with_filters(tmp_path: Path) -> None:
     _fleet(app)
     boss = _operator(app)
     boss.follow_redirects = True
-    for path in ("/admin/statistics", "/admin/statistics/consoles"):
+    for path in ("/admin/statistics/fleet", "/admin/statistics/consoles"):
         answer = boss.get(f"{path}?days=7&field=firmware&op=lt&value=10.0", follow_redirects=False)
         assert answer.status_code == 303 and answer.headers["location"].startswith(f"{path}?days=7&filter=")
         page = boss.get(answer.headers["location"]).text
@@ -763,7 +763,7 @@ def test_the_pages_with_filters(tmp_path: Path) -> None:
         page = boss.get(f"{path}?field=model&op=contains&value=%3Cb%3E").text
         assert "&lt;b&gt;" in page and "<b>" not in page
         assert "here is the usual view" in boss.get(f"{path}?filter=%7B").text
-    page = boss.get("/admin/statistics?field=firmware&op=lt&value=10.0").text
+    page = boss.get("/admin/statistics/fleet?field=firmware&op=lt&value=10.0").text
     assert "None of these consoles has a history" in page and 'class="plot"' not in page
     assert "There is nothing to compare with" not in page and "only the chart follows the period" in page
     assert not re.search(r"\b(lea|tom)\b", page), "the page of the whole names nobody"
@@ -776,28 +776,28 @@ def test_a_figure_of_another_day_leads_nowhere(tmp_path: Path) -> None:
     app.state.runtime.counts.write(day, _said(1, v23_0_1=1))
     boss = _operator(app)
     boss.follow_redirects = True
-    assert "consoles?filter=" in boss.get("/admin/statistics").text
-    page = boss.get(f"/admin/statistics?from={day}&to={day}").text
+    assert "consoles?filter=" in boss.get("/admin/statistics/fleet").text
+    page = boss.get(f"/admin/statistics/fleet?from={day}&to={day}").text
     assert "23.0.1" in page and "consoles?from" in page and "filter=" not in page
 
 
 def test_the_pages(tmp_path: Path) -> None:
     app = _bridge(tmp_path)
     boss = _operator(app)
-    for path in ("/admin/statistics", "/admin/statistics/consoles"):
+    for path in ("/admin/statistics/fleet", "/admin/statistics/consoles"):
         assert "No console is counted yet" in boss.get(path).text
     _send(_full(app, name="Bedroom <b>"), uses=BOTH, system=SYSTEM, app={"name": "Shelf <b>", "version": "2.7.0"})
-    page = boss.get("/admin/statistics").text
+    page = boss.get("/admin/statistics/fleet").text
     assert "23.0.1" in page and "Shelf &lt;b&gt;" in page and "<b>" not in page
     assert 'href="/admin/statistics/consoles"' in page and "nothing to compare with" in page
     assert not re.search(r"\blea\b", page), "the page of the whole names nobody"
     page = boss.get("/admin/statistics/consoles?sort=firmware&dir=asc").text
     assert 'aria-sort="ascending"' in page and "Bedroom &lt;b&gt;" in page and "<b>" not in page
-    assert "here is the usual view" in boss.get("/admin/statistics?days=nine").text
+    assert "here is the usual view" in boss.get("/admin/statistics/fleet?days=nine").text
     day = datetime.now(UTC).date() - timedelta(days=60)
-    assert "Nothing was counted over this period." in boss.get(f"/admin/statistics?from={day}&to={day}").text
+    assert "Nothing was counted over this period." in boss.get(f"/admin/statistics/fleet?from={day}&to={day}").text
 
 
 def test_who_may_see_them() -> None:
-    for path in ("/admin/statistics", "/admin/statistics/games", "/admin/statistics/consoles"):
+    for path in ("/admin/statistics/fleet", "/admin/statistics/games", "/admin/statistics/consoles"):
         assert may("manager", "GET", path) and not may("observer", "GET", path)

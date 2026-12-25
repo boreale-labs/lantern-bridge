@@ -28,7 +28,7 @@ operator's own limit for all of them together, in Mb/s.
 Under each tier comes what the bridge itself says of it (`lantern_bridge.network`): where the time went, and what it
 finds holds the downloads back. It takes a tier of a minute or more (`--seconds 60`) to say something of the consoles.
 
-`--pages N` pairs N consoles that share their telemetry, opens the administration pages one by one, and prints how long
+`--pages N` pairs N consoles that share their telemetry, writes what a year of downloads leaves behind, opens the administration pages one by one, and prints how long
 each takes and the longest a console waited for an answer meanwhile.
 
 `--json` writes the figures to a file. `--budget` compares them to a budget file (tools/fleet-budget.json) and exits
@@ -60,6 +60,7 @@ from pathlib import Path
 from typing import Any
 
 from lantern.ed25519 import generate_seed, public_key
+from lantern.server.activity import StoredActivity, new_activity_id
 from lantern.server.telemetry import TelemetryRecords
 from lantern.telemetry import week_of
 from lantern.uid import new_uid
@@ -67,7 +68,8 @@ from lantern.uid import new_uid
 from lantern_bridge.admin.presets import PRESETS
 from lantern_bridge.app import make_app
 from lantern_bridge.config import CachePlan, Config, FolderSource, Source, TinfoilSource
-from lantern_bridge.network import MINUTE, STAGES, Network, Span, judge
+from lantern_bridge.fleet import census, units
+from lantern_bridge.network import _PUT, DAY, HOUR, KEPT, MINUTE, STAGES, Network, Span, judge
 
 HERE = Path(__file__).resolve().parent
 TIERS = ("5/2", "25/5", "100/15", "500/50", "2000/150", "5000/400")
@@ -76,6 +78,7 @@ TIERS = ("5/2", "25/5", "100/15", "500/50", "2000/150", "5000/400")
 #: on Wi-Fi, 15 to 106 wired). A recent microSD card writes faster than all of them.
 CONSOLES = {"switch-wifi": 10.0, "switch-wired": 35.0, "switch2-wifi": 30.0, "switch2-wired": 40.0, "full": 0.0}
 GAMES = 300
+NETWORKS = 1000  # the most the bridge tells apart
 BIG, BIG_NAME = 512, "Big Game [0199999999990000][v0].nsp"  # MiB of the file every console downloads
 OPERATOR, PASSWORD = "bench", "correct horse battery staple"
 PAGES = (
@@ -86,7 +89,11 @@ PAGES = (
     "/devices?page=2",
     "/find?q=console",
     "/statistics",
+    "/statistics?days=365",
+    "/statistics/fleet",
+    "/statistics/fleet?days=365",
     "/statistics/games",
+    "/statistics/games?days=365",
     "/statistics/play",
     "/statistics/consoles",
     "/activity",
@@ -170,6 +177,38 @@ def share(
     )
 
 
+def a_year(app: Any, consoles: list[tuple[str, str, str]], *, ids: list[str], rnd: random.Random) -> None:
+    """What a year of downloads leaves in the files of the bridge, as long as each is kept. `consoles`: the account,
+    the name and the id of each device."""
+    runtime = app.state.runtime
+    now = datetime.now(UTC)
+    end = int(now.timestamp())
+    nets = [f"198.{18 + n // 256}.{n % 256}.0/24" for n in range(min(NETWORKS, len(consoles)))]
+    rows = []
+    # In a day every network takes something; in an hour, one in ten does
+    for step, share_of in ((DAY, 1), (HOUR, 10)):
+        for at in range((end - KEPT[step]) // step * step + step, end // step * step, step):
+            there = nets[at // step % share_of :: share_of]
+            rows += [(step, at, "net", net, *Span(sent=1 << 30, requests=9).row()) for net in there]
+            for key in (("all", ""), ("source", "games")):
+                rows.append((step, at, *key, *Span(sent=len(there) << 30, requests=9, seconds=step).row()))
+    runtime.network._write((_PUT, rows))
+    days = [(now.date() - timedelta(days=back)).isoformat() for back in range(90)]
+    with runtime.history._lock, runtime.history._db as db:
+        db.executemany(
+            "INSERT OR REPLACE INTO days VALUES (?, ?, 9, ?, 0)",
+            [(day, f"device:{id_}", rnd.randint(1, 9) << 28) for day in days for _, _, id_ in consoles],
+        )
+    for user, device, id_ in consoles:
+        for title in rnd.sample(ids, 10):
+            at = (now - timedelta(days=rnd.randint(1, 360))).strftime("%Y-%m-%dT%H:%M:%SZ")
+            item = StoredActivity(new_activity_id(), user, "download", at, device, id_, "switch", title)
+            runtime.diary.add(item, "2000")
+    counted = census(units(app.state.admin_pages.lantern.telemetry, "statistics", now))
+    for back in range(364, 0, -1):
+        runtime.counts.write(now.date() - timedelta(days=back), counted)
+
+
 def prepare(work: Path, consoles: int, *, telemetry: bool, shop: str | None, limit: int = 0, kept: bool = True) -> None:
     """A bridge's folder, as if it had been running: the games hashed, an operator, the consoles paired. What the
     client needs goes to `fleet.json`. `shop`: the address of the remote shop that has the big game instead."""
@@ -199,14 +238,17 @@ def prepare(work: Path, consoles: int, *, telemetry: bool, shop: str | None, lim
     if store.create(store.setup_code() or "", OPERATOR, PASSWORD) is not None:
         raise RuntimeError("the operator could not be made")
     accounts.create_user("probe", PRESETS["full"])
-    devices, rnd = [], random.Random(2)
+    devices, paired, rnd = [], [], random.Random(2)
     for n in range(consoles):
         user, name, seed = f"user{n:05d}", f"console{n:05d}", generate_seed()
         accounts.create_user(user, PRESETS["full"])
         token, device = accounts.issue(user, name, PRESETS["full"], key=public_key(seed))
         devices.append({"token": token, "seed": base64.b64encode(seed).decode()})
+        paired.append((user, device.device, device.id))
         if telemetry:
             share(app.state.admin_pages.lantern.telemetry, user, name, device.id, ids=ids, rnd=rnd)
+    if telemetry:
+        a_year(app, paired, ids=ids, rnd=rnd)
     fleet = {
         "probe": accounts.issue("probe", "Probe", PRESETS["full"])[0],
         "devices": devices,

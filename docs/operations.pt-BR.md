@@ -764,9 +764,17 @@ primeira leitura e pelo primeiro pareamento. Depois:
   com o nome da conta e o do dispositivo. Cada pessoa vê em
   `/account/telemetry` o que os seus consoles enviaram, e para por ali: uma
   parte, um app ou tudo. O que é parado é apagado aqui na hora.
+- **Quem baixa o quê.** *Estatísticas* abre em *Downloads*: quanto saiu deste
+  servidor, dia a dia; quais consoles baixaram mais; em que horas e em que
+  dias; para quais redes e de quais fontes; e o que falta: os jogos pedidos,
+  os que têm uma versão mais recente e os que os consoles têm e este servidor
+  não. O servidor sabe por si só quanto cada console baixou. Quais jogos foram
+  baixados só é contado nos consoles cuja pessoa aceitou compartilhar isso, e
+  a página nunca diz qual console baixou qual jogo. O que cada console baixou
+  e as horas ficam guardados por 90 dias; o resto, por 400.
 - **Estatísticas.** *Estatísticas* conta os consoles cuja pessoa também
   aceitou isso: quais sistemas, modelos e apps eles têm, hoje e ao longo de um
-  período (7, 30 ou 90 dias, ou duas datas), comparado com o período anterior
+  período (7, 30, 90 ou 365 dias, ou duas datas), comparado com o período anterior
   se você pedir. *Consoles* os mostra um a um, ordenados pela coluna que você
   escolher, se a pessoa também aceitou que fossem vistos; dos outros, a página
   só diz quantos são. *Jogos e homebrew* diz quantos consoles têm cada jogo e

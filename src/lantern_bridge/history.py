@@ -209,6 +209,18 @@ class History:
             ]
         return sorted((Seen(*r) for r in rows), key=lambda m: -m.last)
 
+    def takers(self, first: str, last: str) -> list[tuple[str, int]]:
+        """What each machine was sent between two days, both included: its key and the bytes, the most first."""
+        if self._db is None:
+            return []
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT key, SUM(sent) AS total FROM days WHERE day BETWEEN ? AND ? GROUP BY key HAVING total > 0 "
+                "ORDER BY total DESC, key",
+                (first, last),
+            ).fetchall()
+        return [(str(key), int(sent)) for key, sent in rows]
+
     def machine(self, key: str) -> tuple[Seen | None, list[Day]]:
         """What is kept of one machine: itself, and its days, oldest first."""
         if self._db is None:
