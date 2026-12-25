@@ -658,6 +658,12 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   *Mijn verlanglijst* op `/account`. Een console die haar verlanglijst met
   deze server synchroniseert, toont dezelfde lijst. In het beheer ziet u die
   niet.
+- **Een spel of een serie volgen.** *Wat ik volg*, op `/account`, meldt iemand
+  de updates en DLC van een spel, of de nieuwe spellen van een serie; een spel
+  van de verlanglijst meldt wanneer het binnenkomt. Ieder kiest waar bij *Mijn
+  meldingen*. Veel bestanden die samen binnenkomen zijn één bericht, en een
+  spel boven de strengste leeftijdsgrens, van het account of van zijn consoles,
+  wordt nooit gemeld.
 - **Vanaf een website.** Een site die spellen toont, kan naar een spel op uw
   server verwijzen, op
   `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. De

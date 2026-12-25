@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ _("What I follow") }}{% endblock %}
+{% block body %}
+{% macro press(what, name, on) %}<button class="ghost small bell" name="do" value="{{ "no" if on else "yes" }}:{{ what }}" aria-label="{{ _("Stop following {name}", name=name) if on else _("Follow {name}", name=name) }}">{% if not on %}{{ icon("bell", 18) }}{% endif %}{{ _("Stop following") if on else _("Follow") }}</button>{% endmacro %}
+{% macro line(name, sort, what, on) %}<tr><td class="lead" dir="auto">{{ name }}</td><td class="wide">{{ sort }}</td><td class="deed">{{ press(what, name, on) }}</td></tr>{% endmacro %}
+<p class="lede">{{ _("Be told when something new comes here for a game or a series, and only for those.") }}</p>
+{% if may %}
+<form method="get" action="/account/follows" role="search" class="toolbar search-follow">
+  <label class="grow"><span class="unseen">{{ _("Search") }}</span> <span class="searchbox"><input type="search" name="q" value="{{ q }}" placeholder="{{ _("A game or a series") if atlas else _("A game") }}" maxlength="100" autocomplete="off" enterkeyhint="search"></span></label>
+  <button>{{ _("Search") }}</button>
+</form>
+{% elif account.state != "active" %}<p class="note" role="status">{{ _("Your account is frozen: you can do this once the person who runs the server thaws it.") }}</p>
+{% endif %}
+{% if found %}
+<section aria-labelledby="found">
+<h2 id="found">{{ _("Found") }}</h2>
+{% if found.series or found.games %}
+<form method="post" action="/account/follows"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="q" value="{{ q }}">
+<table class="list wished followed">
+  <thead><tr><th scope="col">{{ _("Name") }}</th><th scope="col">{{ _("What it is") }}</th><td></td></tr></thead>
+  <tbody>
+  {% for s in found.series %}{{ line(s.name, _n("Series, {count} game here", "Series, {count} games here", s.games), "series:" ~ s.id, s.on) }}
+  {% endfor %}{% for g in found.games %}{{ line(g.name, _("Game"), "game:" ~ g.id, g.on) }}
+  {% endfor %}
+  </tbody>
+</table></form>
+{% if found.more %}<p class="muted small">{{ _("There are more: write more of the name.") }}</p>{% endif %}
+{% else %}<p class="empty card">{{ _("Nothing here has this name. For a game that is not here yet, add it to your wishes: you are told when it arrives.") if wishlist else _("Nothing here has this name.") }}</p>{% endif %}
+</section>
+{% endif %}
+<section aria-labelledby="mine">
+<h2 id="mine">{{ _("What I follow") }}</h2>
+{% if rows %}
+{% if not placed %}<p class="note" role="status">{{ _("You are told nothing for now: no place is chosen for what you follow.") }} <a href="/account/notifications">{{ _("Choose where") }}</a></p>{% endif %}
+<form method="post" action="/account/follows"><input type="hidden" name="csrf" value="{{ session.csrf }}">
+<table class="list wished followed">
+  <thead><tr><th scope="col">{{ _("Name") }}</th><th scope="col">{{ _("What it is") }}</th><td></td></tr></thead>
+  <tbody>
+  {% for r in rows %}<tr><td class="lead" dir="auto">{% if r.link %}<a href="/account/game?{{ r.link }}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</td><td class="wide">{% if r.link %}{{ _("Game") if r.here else _("Game, not on this server") }}{% elif r.games %}{{ _n("Series, {count} game here", "Series, {count} games here", r.games) }}{% else %}{{ _("Series, no game here") }}{% endif %}</td><td class="deed">{{ press(r.follow.what ~ ":" ~ r.follow.id, r.name, true) }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></form>
+{% else %}<p class="empty card">{{ _("You follow nothing yet.") }}{% if may %} {{ _("Search for a name above.") }}{% endif %}</p>{% endif %}
+{% if placed or not rows %}<p class="muted small">{{ _("A game tells of its updates and its DLC, a series of its new games. A game of your wishes tells when it arrives. Many things that come together are one message.") }} <a href="/account/notifications">{{ _("Choose where") }}</a></p>{% endif %}
+</section>
+{% endblock %}

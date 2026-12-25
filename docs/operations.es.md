@@ -659,6 +659,12 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   recordar, *Mis deseados* en `/account`. Una consola que sincroniza sus
   deseados con este servidor muestra la misma lista. Usted no la ve en la
   administración.
+- **Seguir un juego o una serie.** *Lo que sigo*, en `/account`, avisa a una
+  persona de las actualizaciones y los DLC de un juego, o de los juegos nuevos
+  de una serie; un juego de sus deseados avisa cuando llega. Cada persona elige
+  dónde en *Mis notificaciones*. Muchos archivos que llegan juntos son un solo
+  mensaje, y un juego por encima del límite de edad más estricto, el de la
+  cuenta o el de sus consolas, nunca se anuncia.
 - **Llegar desde un sitio web.** Un sitio que muestra juegos puede enlazar a
   uno en su servidor, en
   `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. La

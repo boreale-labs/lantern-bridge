@@ -12,7 +12,7 @@ without it nothing changes: links and codes are handed over by hand, and nobody 
 | *Confirm your address* | The address a person types on their *Security* page |
 | *Choose a new password* | The confirmed address of the account |
 | New sign-in from an unknown browser, password changed, two-factor sign-in turned on, off or reset, address no longer used, account closed | The confirmed address of the account |
-| What a person chose on *My notifications*: a message from the server, the answer to a request, new games, at once or in a daily or weekly summary | The confirmed address of the account |
+| What a person chose on *My notifications*: a message from the server, the answer to a request, new games, what they follow, at once or in a daily or weekly summary | The confirmed address of the account |
 | *Confirm your address*, with a code to type | The address an operator types on *My account* |
 | What an operator chose on *My notifications*: a problem of the bridge that begins or is over, sign-ins blocked, requests and messages, at once or in a summary | The confirmed address of the operator |
 | A message you write to everyone or to consoles you choose, with its text, when you tick *By e-mail too* | Those of its readers who chose messages from the server *At once* |
@@ -67,7 +67,7 @@ another machine, write the key again, and people confirm their address again.
 ## What each one chooses
 
 With a confirmed address, the page *My notifications* of an account has a part *By e-mail*. For messages from the
-server, answers to requests and new games, its person takes *No*, *At once* or *In the summary*. Everything is on *No*
+server, answers to requests, new games and what they follow, its person takes *No*, *At once* or *In the summary*. Everything is on *No*
 at first, and an operator cannot turn it on for them.
 
 - **The summary** leaves every day, or every Monday, at the hour the person picks, in their time zone. It says what
