@@ -374,6 +374,27 @@ en de covers overnemen* aan (`files = false`): de bestanden worden dan op de
 schijf gelezen en RomM wordt alleen om de bladen gevraagd. Met een knop bij
 *Bronnen* wisselt u later van het een naar het ander.
 
+### Een andere bridge, of een Lantern-server
+
+Je bridge kan de games van een andere tonen: die van een familielid, of die van
+jezelf op een andere plek. Kies in *Bronnen* *Een andere bridge, of een
+Lantern-server*, geef het `https://`-adres en druk op *Toevoegen*. De pagina
+toont een code: wie de andere server beheert, keurt die goed in *Koppelingen*,
+voor een account naar keuze. Plak met een uitnodiging de link ervan: er hoeft
+niets goedgekeurd te worden.
+
+Je bridge heeft dan de rechten van dat account en niet meer: een
+leeftijdsgrens, een blokkering of een verborgen game daar telt ook hier, en als
+de toegang wordt ingetrokken, verdwijnen de games meteen uit je bibliotheek.
+Staat de andere server alleen uit, dan blijven de games in de lijst en worden
+de hier bewaarde nog steeds verstuurd.
+
+Een game gaat over één bridge: wat de andere van nog een andere server haalt,
+wordt weggelaten, dus twee bridges kunnen elkaar lezen. Een bridge die voor
+iedereen openstaat (`public`), leest geen andere. De toegang staat verzegeld in
+`links.json`, naast de instellingen. De volledige kopie bevat die, de zip niet:
+maak na het herstellen van een zip opnieuw verbinding.
+
 ## 5. Updates
 
 Er is nog niets uitgebracht, dus een update is een nieuwere ontwikkelimage:

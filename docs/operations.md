@@ -349,6 +349,26 @@ sheets and the covers* (`files = false`): the files are then read on the disk,
 and RomM is asked for the sheets only. A button in *Sources* switches from one
 to the other later.
 
+### Another bridge, or a Lantern server
+
+Your bridge can show the games of another one: that of a relative, or yours in
+another place. In *Sources*, choose *Another bridge, or a Lantern server*, give
+its `https://` address, and press *Add*. The page shows a code: somebody who
+runs the other server approves it in *Pairings*, for the account of their
+choice. With an invitation, paste its link instead: there is nothing to
+approve.
+
+Your bridge then has the rights of that account and no more: an age limit, a
+pause or a hidden game over there counts here, and when the access is taken
+back its games leave your library at once. When the other server is only off,
+its games stay listed, and those kept here are still sent.
+
+A game goes through one bridge only: those the other one takes from yet another
+server are left out, so two bridges can read each other. A bridge open to
+everybody (`public`) reads no other. The access is sealed in `links.json`,
+beside the settings. The complete copy holds it, the zip does not: after
+restoring a zip, connect again.
+
 ## 5. Updates
 
 Nothing is released yet, so an update is a newer development image:

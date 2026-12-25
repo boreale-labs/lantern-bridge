@@ -21,13 +21,14 @@ failed request is not an answer: nothing is kept, and the caller tries again lat
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Collection
-from dataclasses import replace
+from dataclasses import asdict, dataclass, replace
 from pathlib import PurePosixPath
 
 from lantern_bridge import nup, package_facts
 from lantern_bridge import package as pkg
-from lantern_bridge.identify import Identity, build, console_of, identify, name_parts
+from lantern_bridge.identify import VERSION_NAME_MAX, Identity, build, console_of, identify, name_parts
 from lantern_bridge.package_facts import Facts, reconcile
 from lantern_bridge.sources.tinfoil import Shop
 
@@ -43,6 +44,10 @@ HEAD = 16
 #: `odd` (damaged, or it contradicts itself), `version` (an update that does not say its version), `nup` (a ``.nup``
 #: that is not a complete, valid one: `nup_of` says what is wrong).
 UNREAD, SILENT, SEVERAL, ODD, VERSION, NUP = "unread", "silent", "several", "odd", "version", "nup"
+
+
+#: The path of a file of another Lantern server (`sources.lantern`): its hash, then its name.
+_LANTERN = re.compile(r"[0-9a-f]{64}#")
 
 
 class ShopFile:
@@ -68,6 +73,39 @@ class ShopFile:
         self.reads += 1
         self.bytes += length
         return b"".join(self.shop.stream(self.path, offset, length))
+
+
+@dataclass(frozen=True, slots=True)
+class Said:
+    """What another Lantern server says of a game, that the name of a file does not hold. It read the package."""
+
+    version_name: str | None = None
+    installed_size: int | None = None
+    system: str | None = None
+    system_exact: bool = False
+
+
+def remember(source: str, files: Collection[tuple[str, int, Said]]) -> None:
+    """Keep what a Lantern server says of its files: (path, size, what it says)."""
+    store = package_facts.STORE
+    if store is None:
+        return
+    rows = [(_key(source, path), size, 0, Facts(said=asdict(said))) for path, size, said in files]
+    store.put_all([row for row in rows if store.get(*row[:3]) != (True, row[3])])
+
+
+def _as_said(named: Identity, source: str, path: str, size: int, mtime_ns: int) -> Identity:
+    facts = _kept(source, path, size, mtime_ns)[1]
+    said = facts.said if facts is not None else {}
+    version, installed, system = said.get("version_name"), said.get("installed_size"), said.get("system")
+    return replace(
+        named,
+        version_name=version[:VERSION_NAME_MAX] if isinstance(version, str) and version else None,
+        installed_size=installed if isinstance(installed, int) and installed > 0 else None,
+        installed_exact=isinstance(installed, int) and installed > 0,
+        system=system if isinstance(system, str) else None,
+        system_exact=said.get("system_exact") is True,
+    )
 
 
 def _key(source: str, path: str) -> str:
@@ -129,7 +167,7 @@ def identity_of(source: str, path: str, size: int, mtime_ns: int) -> Identity | 
     """What a file of a shop is: what its name says, else what was read of it. Asks the shop nothing."""
     named = identify(path)
     if named is not None:
-        return named
+        return _as_said(named, source, path, size, mtime_ns) if _LANTERN.match(path) else named
     known, facts = _kept(source, path, size, mtime_ns)
     return _judge(path, facts)[0] if known else None
 

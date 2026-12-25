@@ -38,7 +38,7 @@
     {% if tested %}<p class="{{ 'good' if tested.ok else 'note' }}" role="status">{{ tested.text }}</p>{% endif %}
     {% set back, guided = "start", true %}{% include "_add_source.html" %}
   {% endset %}
-  {% if offered %}<details class="more"{% if prefill or tested or wrong %} open{% endif %}><summary>{{ _("Another folder, or a Tinfoil, Ownfoil, AeroFoil or RomM server") }}</summary>
+  {% if offered %}<details class="more"{% if prefill or tested or wrong %} open{% endif %}><summary>{{ _("Another folder, or a Tinfoil, Ownfoil, AeroFoil, RomM or Lantern server") }}</summary>
     {{ form }}
   </details>{% else %}{{ form }}{% endif %}
 {% else %}

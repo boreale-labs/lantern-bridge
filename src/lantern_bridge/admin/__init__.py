@@ -96,6 +96,7 @@ from lantern_bridge.admin import (
     home,
     hooks,
     nav,
+    neighbour,
     netguard,
     network_page,
     opening,
@@ -131,6 +132,7 @@ from lantern_bridge.config import (
     ConfigError,
     FolderSource,
     HomebrewRepo,
+    LanternSource,
     Login,
     RommSource,
     ShopSource,
@@ -280,6 +282,7 @@ _DONE = {
     "passkey_removed": "Passkey removed: it opens nothing any more.",
     "saved": "Saved.",
     "added": "Source added.",
+    "connecting": "The server is being asked to let the bridge in.",
     "removed": "Source removed.",
     "moved": "Source moved.",
     "tied": "Login tied.",
@@ -773,6 +776,7 @@ class Admin:
             _n=counter(lang),
             _h=marked(lang),
             reason=lambda error: words.why(error, tr),
+            settled=words.settled,
             happened=lambda event: words.happened(event.kind, event.detail, tr, counter(lang)),
             leaving=self.leaving(session, tr),
             **(self.second.notices(self.second.person(session)) if session is not None else {}),
@@ -987,6 +991,10 @@ class Admin:
                 row["certificate"] = held.state if (held := self.standing(source)) else None
                 row["password_env"] = source.password_env
                 row["password_set"] = source.password_env in os.environ if source.password_env else None
+                if isinstance(source, LanternSource):
+                    now = neighbour.standing(self.runtime, source)
+                    row["connected"] = now is not None and now.state == "on"
+                    row["version"] = now.version if now is not None else None
                 if isinstance(source, RommSource):
                     row["token_env"] = source.token_env
                     row["files"] = source.files
@@ -3868,6 +3876,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "hauth_env": getattr(x, "hauth_env", None),
                 "hauth_set": bool(getattr(x, "hauth_env", None)) and getattr(x, "hauth_env", "") in os.environ,
                 "certificate": admin.standing(x),
+                "link": neighbour.standing(admin.runtime, x),
             }
             for x in file.sources
         ]
@@ -3925,6 +3934,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         "That repository is already there.",
         "Choose a kind from the list.",
         "That repository is not there.",
+        *neighbour.FIXED,
     }
     _CERTIFICATE = ("once", "pin", "refuse", "forget")
 
@@ -3975,8 +3985,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             guard.forget(source.server, cut=action in ("refuse", "forget"))
         if action == "once":
             guard.trust(source.server, spki)
-        current = admin.reloader.state.runtime if admin.reloader is not None else admin.runtime
-        current.read_now(source.id)
+        current().read_now(source.id)
         return redirect(f"/sources?m=certificate_{action}", request)
 
     def start_view(
@@ -4404,6 +4413,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return FolderSource(
                 id=sid, path=Path(where), writable=f.get("writable") == "on", slow=f.get("slow") == "on"
             )
+        if cls is LanternSource:
+            return LanternSource(id=sid, url=where, pin_spki=f.get("pin_spki") or None)
         if cls is RommSource:
             token = f.get("token_env", "").strip() or None
             if token is not None and not ENV_NAME.match(token):
@@ -4430,24 +4441,46 @@ def mount(app: FastAPI, admin: Admin) -> None:
             "replace": source.id,
         }
 
+    def current() -> Runtime:
+        """The runtime of the settings just applied."""
+        return admin.reloader.state.runtime if admin.reloader is not None else admin.runtime
+
     @router.post("/config/sources")
     async def config_add(request: Request) -> Response:
+        asked: list[tuple[LanternSource, str]] = []
+        gone: list[LanternSource] = []
+
         def edit(config: Config, f: dict[str, str]) -> str | None:
             if f.get("back") == "start" and f.get("replace"):  # told again: the source that gave nothing leaves
+                gone.extend(x for x in config.sources if x.id == f["replace"] and isinstance(x, LanternSource))
                 config.sources[:] = [x for x in config.sources if x.id != f["replace"]]
+            if f.get("kind") == "lantern":
+                f = neighbour.read_form(f)
             if not f.get("id", "").strip():
                 f = {**f, "id": folders.name_for(f.get("where", ""), (x.id for x in config.sources))}
-            config.sources.append(build(f))
+            built = build(f)
+            config.sources.append(built)
+            if isinstance(built, LanternSource):
+                asked.append((built, f["invitation"]))
             return None
 
-        return await change(request, edit, "added", check=unreadable)
+        answer = await change(request, edit, "added", check=unreadable)
+        if answer.status_code >= 400:
+            return answer
+        for source in gone:
+            await asyncio.to_thread(neighbour.let_go, current(), source)
+        for source, invitation in asked:  # its page says what comes next, the guide does not
+            await asyncio.to_thread(neighbour.ask, current(), source, invitation)
+            return redirect("/sources?m=connecting", request)
+        return answer
 
     async def unreadable(f: dict[str, str], t: Any) -> str | None:
         """What to say of a source the form describes and the bridge cannot read, before it is saved. A folder is
         always looked at. A shop is asked for its files by the guide only (elsewhere, one may add a shop that is off),
         and its certificate or its version is settled once it is a source."""
         try:
-            source = build({**f, "id": f.get("id", "").strip() or "new"})
+            told_of = neighbour.read_form(f) if f.get("kind") == "lantern" else f
+            source = build({**told_of, "id": f.get("id", "").strip() or "new"})
         except ConfigError:
             return None  # `change` says what is wrong with it
         if isinstance(source, FolderSource):
@@ -4456,8 +4489,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 return f"{told} {t('In a container, give the path it has inside.')}" if folders.in_container() else told
             ok, _ = await probe_source(source, t)
             return None if ok else t("The bridge is not allowed to open {folder}.", folder=source.path)
-        if f.get("back") != "start":
-            return None
+        if f.get("back") != "start" or isinstance(source, LanternSource):
+            return None  # a Lantern server is asked right after, and its page says what it answers
 
         def ask() -> str | None:
             from lantern_bridge.sources.tinfoil import CertificateBlocked, Outdated, UpstreamError
@@ -4488,7 +4521,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         t = admin.tr(request)
         typed = {k: v for k, v in fields.items() if k != "csrf"}
         try:
-            source = build(fields)
+            source = build(neighbour.read_form(fields) if fields.get("kind") == "lantern" else fields)
         except ConfigError as error:
             return sources_view(request, session, 400, error=t(str(error)), draft=typed)
         ok, text = await probe_source(source, t, Guard())
@@ -4603,14 +4636,23 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     @router.post("/config/sources/{sid}/remove")
     async def config_remove(sid: str, request: Request) -> Response:
+        gone: list[Source] = []
+
         def edit(config: Config, f: dict[str, str]) -> str | None:
             at = find(config, sid)
             if at is None:
                 return "No such source."
-            del config.sources[at]
+            gone.append(config.sources.pop(at))
             return None
 
-        return await change(request, edit, "removed")
+        answer = await change(request, edit, "removed")
+        if answer.status_code < 400:
+            for source in gone:
+                if isinstance(source, LanternSource):
+                    await asyncio.to_thread(neighbour.let_go, current(), source)
+        return answer
+
+    neighbour.routes(router, admin, authed=authed, redirect=redirect, sources_view=sources_view)
 
     @router.post("/config/sources/{sid}/writable")
     async def config_writable(sid: str, request: Request) -> Response:
@@ -4709,14 +4751,18 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 found=found.version,
                 version=Romm.oldest,
             )
+        if found.code == "access":
+            return False, words.why(found.error, t) or found.error
         if found.code == "unreachable":
             return False, f"{t('The shop did not answer')}: {found.error}"
         text = {
             "sheets": "The shop answers; only its sheets and covers are taken.",
             "files": "The shop answers; it lists files.",
             "empty": "The shop answers; it lists no file.",
+            "server": "The server answers. The bridge is not connected to it yet.",
         }[found.code]
-        return True, t(text) + (f" (RomM {found.version})" if found.version else "")
+        made = f"RomM {found.version}" if isinstance(source, RommSource) else found.version
+        return True, t(text) + (f" ({made})" if found.version else "")
 
     # -- accounts --------------------------------------------------------------
 
