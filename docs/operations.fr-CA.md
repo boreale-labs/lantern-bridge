@@ -746,9 +746,8 @@ source, sa première lecture et son premier jumelage. Ensuite :
 - **Ce que c'est.** Une console peut vous parler d'elle-même : son système,
   les jeux et les homebrews installés, et le temps de jeu par semaine. Une app
   qui parle Lantern le demande d'abord à la personne, sur la console, partie
-  par partie, et n'envoie rien avant son accord. C'est activé par défaut ;
-  tant qu'aucune app ne le demande, *Télémétrie* est vide.
-- **Qui la voit.** Vous et les gestionnaires, dans *Télémétrie* et sur la page
+  par partie, et n'envoie rien avant son accord. C'est activé par défaut.
+- **Qui la voit.** Vous et les gestionnaires, dans *Consoles* et sur la page
   de l'appareil, avec le nom du compte et celui de l'appareil. Chaque personne
   voit dans `/account/telemetry` ce que ses consoles ont envoyé, et l'arrête
   là : une partie, une app ou tout. Ce qui est arrêté est effacé ici tout de
@@ -896,7 +895,7 @@ source, sa première lecture et son premier jumelage. Ensuite :
 - **La désactiver.** Avec `enabled = false`, rien n'est demandé aux consoles
   et rien de nouveau n'est pris. Ce qui était gardé ne vous est plus montré ;
   ses propriétaires peuvent encore l'effacer, et un administrateur peut tout
-  effacer depuis *Télémétrie*.
+  effacer depuis *Réglages › Télémétrie*.
 - **Effacement et sauvegarde.** Révoquer ou déconnecter un appareil efface ce
   qu'il a envoyé, et supprimer un compte efface tout ce qui est à lui. Elle
   est dans `telemetry.sqlite3`, que la sauvegarde du pont ne contient pas.

@@ -112,6 +112,6 @@ def test_a_page_about_every_console_is_made_out_of_the_loop(tmp_path: Path, monk
         return plain(*args, **how)
 
     monkeypatch.setattr(telemetry, "consoles", noting)
-    for path in ("devices", "telemetry", ""):
+    for path in ("devices", ""):
         assert boss.get(f"/admin/{path}").status_code == 200
     assert seen == {"pages"}
