@@ -119,6 +119,7 @@ The conformance suite of the specification runs in CI against the bridge, over f
 - [Linked bridges](docs/linked-bridges.md): share games between bridges, choose what each one sees, how much it may take, and who sees what it gives.
 - [Standby](docs/standby.md): another bridge that keeps sealed copies of yours, and takes over when you ask.
 - [Administration pages](docs/administration.md): what each does, and its settings in `config.toml`.
+- [Lists of web sites](docs/site-lists.md): how a site such as Atlas keeps a person's own list of games in their account.
 - [E-mail](docs/mail.md): setting it up, what is sent, what each one chooses, and what is kept.
 - [API](docs/api.md): for scripts and other tools, off by default.
 - [The waiting line](docs/queue.md): when too many consoles download at once, who goes first, the fast passes.

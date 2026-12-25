@@ -37,6 +37,7 @@ from lantern_bridge.family import Family
 from lantern_bridge.feeds.store import FILE as FEEDS_FILE
 from lantern_bridge.feeds.store import FeedStore
 from lantern_bridge.game_requests import GameRequests
+from lantern_bridge.kept_lists import KeptLists, open_lists
 from lantern_bridge.line import Line, Store
 from lantern_bridge.mail import Mail
 from lantern_bridge.mail.store import FILE as MAIL_FILE
@@ -80,6 +81,7 @@ class BridgeAccounts(SqliteAccounts):
         requests: GameRequests | None = None,
         sync: SqliteSync | None = None,
         family: Family | None = None,
+        lists: KeptLists | None = None,
     ) -> None:
         super().__init__(path)
         self.people, self.diary = people, diary
@@ -91,6 +93,7 @@ class BridgeAccounts(SqliteAccounts):
         self.requests = requests  # likewise
         self.sync = sync  # their wishes and what their consoles have installed; likewise
         self.family = family or Family(path.parent)  # who looks after whom; likewise
+        self.lists = lists  # those of their games they made on web sites; likewise
         self.pickups: SqlitePickups | None = None  # the games sent to their consoles; likewise
         self.offline: SqliteOffline | None = None  # the passes of their consoles; the SDK follows the accounts itself
         self.notices, self.push = notices, push  # what they chose to be told of, and on which devices; likewise
@@ -163,6 +166,11 @@ class BridgeAccounts(SqliteAccounts):
                 self.sync.forget(name)
             except sqlite3.Error as error:  # nobody reads it without the account
                 log.error("the synced data of a deleted account is still kept: %s", type(error).__name__)
+        if self.lists is not None:
+            try:
+                self.lists.forget(name)
+            except sqlite3.Error as error:  # an account of the same name made later does not read them
+                log.error("the lists of web sites of a deleted account are still kept: %s", type(error).__name__)
         if self.pickups is not None:
             try:
                 self.pickups.forget(name)
@@ -282,6 +290,8 @@ class BridgeAccounts(SqliteAccounts):
             self.messages.close()
         if self.sync is not None:
             self.sync.close()
+        if self.lists is not None:
+            self.lists.close()
         if self.pickups is not None:
             self.pickups.close()
         if self.offline is not None:
@@ -374,6 +384,7 @@ def opened(state: Path, config_path: Path) -> Iterator[BridgeAccounts]:
         notices=notices,
         push=push,
         sync=open_sync(state),
+        lists=open_lists(state),
     )
     if (state / PICKUPS).exists():  # the bridge makes it, and gives the right to send the first time
         accounts.pickups = open_pickups(state)

@@ -743,6 +743,16 @@ primeira leitura e pelo primeiro pareamento. Depois:
   *Configurações › Sites*, ou `[sites]` com `enabled` e `origins`, diz quais
   sites podem pedir. Fica desativado até você ativar, exceto se a sua
   biblioteca estiver aberta a todos.
+- **Guardar a própria lista para um site.** Quem marca jogos em um site assim
+  (jogados, que tem, desejados) pode fazer com que sua conta aqui guarde essa
+  lista, para encontrá-la nos seus outros dispositivos. A pessoa parte do
+  site, entra na conta e pressiona um botão que o indica; o site então junta a
+  lista desse dispositivo com a guardada aqui. O site recebe essa lista e mais
+  nada, e não lê nada sozinho: a pessoa pressiona o botão a cada vez. Ela vê o
+  que é guardado, e apaga, em *Minha conta*. A mesma configuração diz quais
+  sites podem pedir. As listas ficam em `site-lists.sqlite3` e só dizem
+  respeito a quem as fez: as páginas não as mostram a você. Excluir uma conta
+  apaga as dela, e só a cópia completa as contém.
 - **Desativar.** O link só responde enquanto as páginas próprias das contas
   estiverem ativadas.
 - **Exclusão e backup.** Os desejos, e o que cada console diz ter instalado,

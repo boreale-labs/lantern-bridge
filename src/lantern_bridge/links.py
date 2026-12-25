@@ -29,6 +29,8 @@ if TYPE_CHECKING:
     from lantern_bridge.config import Config
 
 __all__ = [
+    "LIST_PAGE",
+    "NOT_KEPT",
     "NOT_SHARED",
     "PAGE",
     "SHARE",
@@ -36,7 +38,9 @@ __all__ = [
     "SHARE_PAGE",
     "TITLE",
     "ShareLink",
+    "list_query",
     "pages",
+    "read_list_link",
     "read_share_link",
     "read_title",
     "share_query",
@@ -50,8 +54,13 @@ __all__ = [
 TITLE, SHARE = TITLE_PATH, SHARE_PATH
 #: Where they lead: pages of the accounts, whose session has the path `/account`.
 PAGE, SHARE_PAGE = "/account/game", "/account/share"
+#: Where a site keeps the list a person made there (kept_lists.py): no address of the spec, the bridge's own.
+LIST_PAGE = "/account/site-list"
 #: Why a site gets no list.
 NOT_SHARED = "This server does not share its lists of games with that site."
+
+#: Why a site may keep nothing here.
+NOT_KEPT = "This server keeps no list for that site."
 
 
 def pages(config: Config) -> tuple[str, ...]:
@@ -83,3 +92,14 @@ def title_query(platform: str, ids: Sequence[str]) -> str:
 def share_query(asked: ShareLink) -> str:
     """The query `read_share_link` reads back."""
     return urlencode({"platform": asked.platform, "origin": asked.origin, "state": asked.state})
+
+
+def read_list_link(query: str) -> ShareLink | None:
+    """The site that asks to keep a list here and its random value, of the same forms as for `read_share_link`; there is
+    no platform."""
+    return None if "platform=" in query else read_share_link(f"platform=switch&{query}")
+
+
+def list_query(asked: ShareLink) -> str:
+    """The query `read_list_link` reads back."""
+    return urlencode({"origin": asked.origin, "state": asked.state})

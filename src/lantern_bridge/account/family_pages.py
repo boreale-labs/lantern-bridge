@@ -198,6 +198,7 @@ def readers(space: Space, user: User) -> dict[str, Any]:
         "activity": runtime.diary.on,
         "requests": space.asks(user),
         "wishes": space.wants(user) or space.watches(user),
+        "site_lists": space.accounts.lists is not None and bool(space.accounts.lists.of(user)),
         "sent": space.sends.on(user),
         "messages": runtime.messages is not None and "messages" in user.scopes,
         "saves": "saves" in user.scopes and runtime.saves is not None,

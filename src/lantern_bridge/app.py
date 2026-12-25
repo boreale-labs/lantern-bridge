@@ -72,6 +72,8 @@ from lantern_bridge.game_requests import FILE as REQUESTS_FILE
 from lantern_bridge.history import machine_of
 from lantern_bridge.hook_events import Item
 from lantern_bridge.keeping import behind
+from lantern_bridge.kept_lists import FILE as LISTS_FILE
+from lantern_bridge.kept_lists import open_lists
 from lantern_bridge.line import HOW, Line
 from lantern_bridge.logs import LogRing, install
 from lantern_bridge.mail import Mail, returns
@@ -544,6 +546,7 @@ def _build(
         notices=notices.store,
         push=push.store,
         sync=open_sync(state_dir),
+        lists=open_lists(state_dir),
         family=family,
     )
     accounts.pickups = open_pickups(state_dir, accounts)
@@ -559,6 +562,7 @@ def _build(
             ("requests", config.requests.enabled, runtime.requests, REQUESTS_FILE),
             ("wishes", True, accounts.sync, SYNC_FILE),
             ("pickups", config.pickups.enabled, accounts.pickups, PICKUPS_FILE),
+            ("site-lists", config.shares_lists, accounts.lists, LISTS_FILE),
             ("offline", config.offline.days > 0 and seed is not None, accounts.offline, passes.FILE),
             ("app-backups", config.app_backups.enabled, backups, BACKUPS_FOLDER),
         )

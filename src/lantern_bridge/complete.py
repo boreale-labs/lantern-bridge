@@ -63,6 +63,8 @@ ACCOUNTS, TOKENS, FEEDS = "accounts.sqlite3", "api-tokens.sqlite3", "feeds.sqlit
 MAIL, HOOKS, OUTBOX, SENDINGS = "mail.sqlite3", "api-events.sqlite3", "outbox.sqlite3", "sendings.sqlite3"
 NOTICES, SYNC, MESSAGES, INDEX = "notices.sqlite3", "sync.sqlite3", "messages.sqlite3", "index.sqlite3"
 MAINTENANCE, PICKUPS, LINE = "maintenance.sqlite3", "pickups.sqlite3", "line.sqlite3"
+#: The lists of their games people made on web sites (`kept_lists`).
+SITE_LISTS = "site-lists.sqlite3"
 #: What was signed for the days without this bridge (`passes`): a copy would not know the passes given since, and could
 #: never withdraw them. It is left out, and taken away by a restoration: everything is then signed with a new key.
 OFFLINE = "offline.sqlite3"
@@ -77,6 +79,7 @@ DATABASES = (
     "requests.sqlite3",
     SYNC,
     PICKUPS,
+    SITE_LISTS,
     "telemetry.sqlite3",
     NOTICES,
     "push.sqlite3",
