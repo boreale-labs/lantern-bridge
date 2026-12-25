@@ -712,6 +712,18 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   meldingen*. Veel bestanden die samen binnenkomen zijn één bericht, en een
   spel boven de strengste leeftijdsgrens, van het account of van zijn consoles,
   wordt nooit gemeld.
+- **Een spel naar een console verzenden.** Op de pagina van een spel dat u
+  hebt, laat *Naar een console verzenden* iemand een van de eigen consoles
+  kiezen, of allemaal. De console haalt het spel op de volgende keer dat de
+  Lantern-app er open is, en vraagt het voor de download, tenzij daar anders
+  is gekozen. *Verzonden spellen* zegt wat wacht, wat geïnstalleerd is en wat
+  geweigerd of mislukt is, en laat annuleren. De app van de console moet dit
+  kunnen; een eerder gekoppelde console moet opnieuw worden gekoppeld. Een
+  spel wacht hoogstens 30 dagen en gaat nooit voorbij een leeftijdsgrens.
+  *Instellingen › Spellen naar de eigen consoles verzenden* zet alles uit. Wat
+  verzonden is, staat in `pickups.sqlite3` en is alleen van wie het verzond: u
+  ziet het niet. Een account verwijderen wist het zijne, en de back-up bevat
+  er niets van.
 - **Vanaf een website.** Een site die spellen toont, kan naar een spel op uw
   server verwijzen, op
   `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. De

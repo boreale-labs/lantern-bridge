@@ -37,6 +37,7 @@ from lantern_bridge.accounts import BridgeAccounts
 from lantern_bridge.api.tokens import TokensOff
 from lantern_bridge.feeds.store import FeedsOff
 from lantern_bridge.notices import ACCOUNT, Reader
+from lantern_bridge.pickups import LIMITS as SENDS
 from lantern_bridge.runtime import Runtime
 from lantern_bridge.telemetry import without_hidden
 
@@ -410,10 +411,23 @@ class Export:
             "notifications": self._notifications(user),
             "requests": [r.to_json() for r in requests.requests(user.name)] if requests is not None else [],
             "synced": wish_list.document(self.accounts.sync, user.name) if self.accounts.sync is not None else {},
+            "sent_games": self._sent_games(user),
             "saves": saves,
             "app_backups": app_backups,
             "telemetry": self._telemetry(user),
             **_known(email=self._email(user)),
+        }
+
+    def _sent_games(self, user: User) -> dict[str, Any]:
+        """The games sent to the consoles and what became of them, and what each console said it does with one."""
+        store = self.accounts.pickups
+        if store is None:
+            return {}
+        return {
+            "consoles": [
+                {"id": c.device, "platform": c.platform, "accept": c.accept} for c in store.consoles(user.name)
+            ],
+            "games": [p.to_json(SENDS.days) for p in store.pickups(user.name)],
         }
 
     def stream(self, user: User) -> Iterator[bytes]:
