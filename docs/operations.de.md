@@ -1019,6 +1019,9 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   *Einstellungen › Limits* begrenzt sie für alle, zu bestimmten Zeiten, für
   einen Ort, ein Konto oder eine Konsole sowie für das Lesen bei den Shops
   ([mehr](network.md#sharing-the-speed), auf Englisch).
+- Wenn viele Konsolen die Leitung füllen, kommen die, deren App warten kann,
+  nacheinander an die Reihe, statt dass alle langsam laden: Einige laden zügig,
+  die anderen erfahren ihren Platz ([mehr](queue.md), auf Englisch).
 - `lantern-bridge status` gibt aus dem Container heraus den Fortschritt des
   Hashens und den Zustand der Quellen aus: `docker exec bridge lantern-bridge status`.
 - *Diagnose* (Administrator) erzeugt einen Text zum Einfügen in eine

@@ -954,6 +954,9 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   Limites* limita-a para todas, a certas horas, para um local, uma conta ou uma
   consola, e para o que é lido nas lojas ([mais](network.md#sharing-the-speed),
   em inglês).
+- Quando muitas consolas enchem a linha, aquelas cuja aplicação sabe esperar vão
+  à vez em vez de irem todas devagar: algumas transferem bem, as outras sabem o
+  seu lugar ([mais](queue.md), em inglês).
 - `lantern-bridge status` mostra o progresso do cálculo dos hashes e o estado das
   fontes a partir de dentro do contentor:
   `docker exec bridge lantern-bridge status`.

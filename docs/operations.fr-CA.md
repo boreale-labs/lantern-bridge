@@ -1003,6 +1003,10 @@ source, sa première lecture et son premier jumelage. Ensuite :
   *Réglages › Limites* la plafonne pour toutes, à certaines heures, pour un
   lieu, un compte ou une console, et pour ce qui est lu dans les boutiques
   ([détails](network.md#sharing-the-speed), en anglais).
+- Quand beaucoup de consoles remplissent la ligne, celles dont l'application sait
+  attendre passent à tour de rôle au lieu d'aller toutes lentement : quelques-unes
+  téléchargent bien, les autres connaissent leur place
+  ([détails](queue.md), en anglais).
 - `lantern-bridge status` affiche la progression du calcul des empreintes et
   l'état des sources à partir de l'intérieur du conteneur : `docker exec bridge lantern-bridge status`.
 - *Diagnostic* (administrateur) produit un texte à coller dans une demande de

@@ -973,6 +973,9 @@ fuente, su primera lectura y su primera vinculación. Después:
   limita para todas, a ciertas horas, para un lugar, una cuenta o una consola, y
   para lo que se lee en las tiendas ([más](network.md#sharing-the-speed), en
   inglés).
+- Cuando muchas consolas llenan la línea, aquellas cuya aplicación sabe esperar
+  pasan por turnos en lugar de ir todas lento: unas descargan bien y las demás
+  conocen su lugar en la fila ([más](queue.md), en inglés).
 - `lantern-bridge status` muestra el avance del cálculo de hashes y el estado de
   las fuentes desde dentro del contenedor: `docker exec bridge lantern-bridge status`.
 - *Diagnóstico* (administrador) genera un texto para pegar en una solicitud de

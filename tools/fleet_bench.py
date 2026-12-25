@@ -25,6 +25,9 @@ in Gb/s. `--unkept` turns the kept games off: what the shop sends then is what t
 the script prints the speed of the slowest console, of the one in the middle and of the fastest. `--limit` is the
 operator's own limit for all of them together, in Mb/s.
 
+`--waiting N` has N more consoles paired and waiting their turn behind each tier's downloads, as many as may download at
+once: the script prints how long they take to be told their place, and how often they ask.
+
 Under each tier comes what the bridge itself says of it (`lantern_bridge.network`): where the time went, and what it
 finds holds the downloads back. It takes a tier of a minute or more (`--seconds 60`) to say something of the consoles.
 
@@ -67,7 +70,7 @@ from lantern.uid import new_uid
 
 from lantern_bridge.admin.presets import PRESETS
 from lantern_bridge.app import make_app
-from lantern_bridge.config import CachePlan, Config, FolderSource, Source, TinfoilSource
+from lantern_bridge.config import CachePlan, Config, FolderSource, QueuePlan, Source, TinfoilSource
 from lantern_bridge.fleet import census, units
 from lantern_bridge.network import _PUT, DAY, HOUR, KEPT, MINUTE, STAGES, Network, Span, judge
 
@@ -209,9 +212,12 @@ def a_year(app: Any, consoles: list[tuple[str, str, str]], *, ids: list[str], rn
         runtime.counts.write(now.date() - timedelta(days=back), counted)
 
 
-def prepare(work: Path, consoles: int, *, telemetry: bool, shop: str | None, limit: int = 0, kept: bool = True) -> None:
+def prepare(
+    work: Path, consoles: int, *, telemetry: bool, shop: str | None, limit: int = 0, kept: bool = True, turns: int = 0
+) -> None:
     """A bridge's folder, as if it had been running: the games hashed, an operator, the consoles paired. What the
-    client needs goes to `fleet.json`. `shop`: the address of the remote shop that has the big game instead."""
+    client needs goes to `fleet.json`. `shop`: the address of the remote shop that has the big game instead. `turns`:
+    how many may download at once, the others wait."""
     ids = make_games(work / "games")
     sources: list[Source] = [FolderSource("games", work / "games")]
     if shop is None:
@@ -230,6 +236,8 @@ def prepare(work: Path, consoles: int, *, telemetry: bool, shop: str | None, lim
     )
     if limit:
         config.limits.total_mbps = limit
+    if turns:
+        config.queue = QueuePlan(mode="fixed", consoles=turns)
     (work / "config.toml").write_text(config.to_toml(), encoding="utf-8")
     app = make_app(config, work, run=False)
     runtime, accounts, store = app.state.runtime, app.state.accounts, app.state.admin
@@ -354,10 +362,11 @@ def bridge(
     disk: float = 0,
     limit: int = 0,
     kept: bool = True,
+    turns: int = 0,
 ) -> Iterator[tuple[Bridge, Path]]:
     work = Path(tempfile.mkdtemp(prefix="lantern-fleet-"))
     try:
-        prepare(work, consoles, telemetry=telemetry, shop=shop, limit=limit, kept=kept)
+        prepare(work, consoles, telemetry=telemetry, shop=shop, limit=limit, kept=kept, turns=turns)
         running = Bridge(work, disk)
         try:
             yield running, work
@@ -387,6 +396,7 @@ class Load:
     kept: bool = True  # the bridge keeps the games of the shop
     connections: str = "4"  # of a console, or of each in turn
     limit: int = 0  # Mb/s, of the settings
+    waiting: int = 0  # consoles behind those that download
 
 
 def sent_by(shop: str) -> int:
@@ -395,10 +405,11 @@ def sent_by(shop: str) -> int:
 
 
 @contextmanager
-def tier_bridge(client: Path, consoles: int, load: Load) -> Iterator[tuple[Bridge, Path, str | None]]:
+def tier_bridge(client: Path, consoles: int, downloads: int, load: Load) -> Iterator[tuple[Bridge, Path, str | None]]:
     """The bridge of a tier and, for a cold game, the remote shop it is in: its process outlives the bridge's."""
+    turns = downloads if load.waiting else 0
     if not load.cold:
-        with bridge(consoles, disk=load.disk, limit=load.limit) as (running, work):
+        with bridge(consoles, disk=load.disk, limit=load.limit, turns=turns) as (running, work):
             yield running, work, None
         return
     with tempfile.TemporaryDirectory(prefix="lantern-fleet-shop-") as folder:
@@ -408,7 +419,10 @@ def tier_bridge(client: Path, consoles: int, load: Load) -> Iterator[tuple[Bridg
             [str(client), f"-shop={address}", f"-shop-file={Path(folder) / BIG_NAME}", f"-speed={load.shop_line}"]
         )
         try:
-            with bridge(consoles, shop=f"http://{address}", limit=load.limit, kept=load.kept) as (running, work):
+            with bridge(consoles, shop=f"http://{address}", limit=load.limit, kept=load.kept, turns=turns) as (
+                running,
+                work,
+            ):
                 yield running, work, f"http://{address}"
         finally:
             shop.kill()
@@ -419,9 +433,10 @@ def measure(client: Path, tier: str, load: Load) -> dict[str, Any]:
     size, _, cold = tier.partition(" ")
     consoles, downloads = (int(part) for part in size.split("/"))
     load = replace(load, cold=load.cold or cold == "cold")
-    with tier_bridge(client, consoles, load) as (running, work, shop):
+    with tier_bridge(client, consoles + load.waiting, downloads, load) as (running, work, shop):
         # Long enough for every connection to end several pieces, or the figure is that of a moment
         warm, seconds = (4, load.seconds) if downloads < 40 else (10, load.seconds * 4)
+        warm += load.waiting // 50  # the time for them to come
         before, began = running.seconds(), time.perf_counter()
         given = sent_by(shop) if shop else 0  # it was read once already, to be hashed
         done = subprocess.run(
@@ -430,6 +445,7 @@ def measure(client: Path, tier: str, load: Load) -> dict[str, Any]:
                 f"-fleet={work / 'fleet.json'}",
                 f"-base={running.base}",
                 f"-downloads={downloads}",
+                f"-waiting={load.waiting}",
                 f"-piece={load.piece << 20}",
                 f"-speed={load.speed}",
                 f"-line={load.line}",
@@ -553,6 +569,7 @@ def main() -> int:
     parser.add_argument("--disk", type=float, default=0, metavar="MB/S", help="slow the disk of the folders down")
     parser.add_argument("--connections", default="4", help="of a console; 8,1: of every other one")
     parser.add_argument("--limit", type=int, default=0, metavar="MBITS", help="the limit of the settings, in Mb/s")
+    parser.add_argument("--waiting", type=int, default=0, metavar="CONSOLES", help="more of them that wait their turn")
     parser.add_argument("--pages", type=int, metavar="CONSOLES", help="time the administration pages too")
     parser.add_argument("--json", type=Path, help="write the figures to this file")
     parser.add_argument(
@@ -563,7 +580,7 @@ def main() -> int:
     speed = CONSOLES[args.console] if args.console in CONSOLES else float(args.console)
     shop_line = args.shop_line * 125
     load = Load(args.seconds, args.piece, speed, args.line * 125, args.cold, shop_line, args.disk, not args.unkept)
-    load = replace(load, connections=args.connections, limit=args.limit)
+    load = replace(load, connections=args.connections, limit=args.limit, waiting=args.waiting)
     tiers: dict[str, dict[str, Any]] = {}
     with tempfile.TemporaryDirectory(prefix="lantern-fleet-client-") as folder:
         client = build_client(Path(folder))
@@ -573,7 +590,13 @@ def main() -> int:
                 f"{tier:12} {one['mb_s']:6.0f} MB/s, {one['pieces_s']:4.0f} pieces/s, another request waits "
                 f"{one['wait_ms']:5.0f} ms (95 %: {one['wait_p95_ms']:5.0f}), processor {one['cpu_pct']:3.0f} %, "
                 f"{one['memory_mib']} MiB, {one['errors']} errors {one['what'] or ''}"
-                + (f", each byte fetched {one['fetched_times']:.1f} times" if "fetched_times" in one else ""),
+                + (f", each byte fetched {one['fetched_times']:.1f} times" if "fetched_times" in one else "")
+                + (
+                    f"\n{'':12} {load.waiting} more wait: told their place in {one['told_ms']:.1f} ms "
+                    f"(95 %: {one['told_p95_ms']:.1f}; {one['arrived_p95_ms']:.0f} while they all came), {one['asks_s']:.1f} ask a second"
+                    if load.waiting
+                    else ""
+                ),
                 f"\n{'':12} a console gets {one['middle_mb_s']:.3g} MB/s, from {one['slowest_mb_s']:.3g} to {one['fastest_mb_s']:.3g}"
                 f"\n{'':12} it says {one['says']}: "
                 + ", ".join(f"{stage} {part:.0%}" for stage, part in one["stages"].items()),

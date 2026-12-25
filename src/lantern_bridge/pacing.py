@@ -59,8 +59,11 @@ FELL = 0.7  # of the speed it had then: it is tried again at once
 #: What is shared grows by such a part at each measure, up to so many times what goes through.
 STEP, STEP_MOST, OVER, OVER_EASY = 0.01, 0.10, 1.06, 1.25
 
-#: Whose limit holds a console back. `share`: nobody's, the others download too.
-CAUSES = ("console", "account", "place", "total", "share")
+#: Whose limit holds a console back. `share`: nobody's, the others download too; `queue`: it has no turn (line.py).
+CAUSES = ("console", "account", "place", "total", "share", "queue")
+#: The small parts of what the server can send, for who has no turn while others wait: the clients that cannot wait, and
+#: the small files (line.py).
+LATE, SMALL_FILES = "late", "small"
 
 
 def divide(wants: Sequence[float], groups: Sequence[Sequence[int]], rooms: Sequence[float]) -> list[float]:
@@ -379,10 +382,32 @@ class Pacer:
         self._due = self._divided = self._measured = clock()
         self._ends: float | None = None  # when the limit of these hours ends, unix time
         self.spent = 0.0  # seconds spent dividing, for the measurements
+        self.lanes: dict[str, float] = {}  # lane -> bytes a second (line.py)
+        self.lane_of: dict[str, str] = {}  # console -> its lane, for those that have no turn
 
     def configure(self, plan: LimitsPlan) -> None:
         self.limits, self._due = Limits.of(plan), 0.0
         self.shops.rate = plan.shops_mbps * MBPS
+
+    def lane(self, key: str, lane: str | None) -> None:
+        """How the files of a console leave from now on: in a lane, or None, as any other."""
+        if self.lane_of.get(key) == lane:
+            return
+        if lane is None:
+            self.lane_of.pop(key, None)
+        else:
+            self.lane_of[key] = lane
+        self._due = min(self._due, self._divided + SOON)
+
+    def most(self) -> float:
+        """The limit of the whole bridge now, bytes a second; infinite without one."""
+        there = time.localtime(self._wall())
+        return self.limits.whole(there.tm_hour * 60 + there.tm_min)[0] if self.limits else math.inf
+
+    def rate_of(self, key: str) -> float | None:
+        """What a console takes now, bytes a second; None before that means something."""
+        share = self._shares.get(key)
+        return share.rate if share is not None and self.clock() - share.since >= SETTLED else None
 
     # -- while files are sent -------------------------------------------------------------------------
 
@@ -405,7 +430,7 @@ class Pacer:
         share.next = min(starts + count / share.allowed, now + QUIET)
         if starts <= now:
             return 0.0
-        share.held, share.held_by, turn.limited = starts, share.by, share.by != "share"
+        share.held, share.held_by, turn.limited = starts, share.by, share.by not in ("share", "queue")
         return starts - now
 
     def _measure(self, now: float) -> None:
@@ -478,6 +503,7 @@ class Pacer:
                 causes.append(cause)
             return named[cause, name]
 
+        lanes, lane_of = self.lanes, self.lane_of
         crowds = {place: crowd for place, crowd in self._crowds.items() if crowd.room is not None}
         groups: list[list[int]] = []
         wants: list[float] = []
@@ -491,6 +517,8 @@ class Pacer:
                 mine.append(room("place", share.place, place))
             if total < math.inf:
                 mine.append(room("total", "", total))
+            if (lane := lane_of.get(share.key)) is not None and lane in lanes:
+                mine.append(room("queue", lane, lanes[lane]))
             for where in {share.place, ""}:
                 if (crowd := crowds.get(where)) is not None and crowd.room is not None:
                     mine.append(room("share", where, crowd.room))
@@ -528,7 +556,7 @@ class Pacer:
         share = self._shares.get(ASKING.get() or f"addr:{query.address}")
         if share is None or self.clock() - share.held >= LATELY:
             return None
-        if share.held_by == "share":
+        if share.held_by in ("share", "queue"):
             return Pace("busy")
         if share.held_by in ("console", "account"):
             return Pace("limited", "device" if share.held_by == "console" else "account")

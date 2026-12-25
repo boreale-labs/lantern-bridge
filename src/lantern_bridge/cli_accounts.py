@@ -207,6 +207,8 @@ def _delete(args: argparse.Namespace, state: Path) -> None:
     from lantern_bridge.config import AerofoilSource, load, save
     from lantern_bridge.feeds.store import FILE as FEEDS_FILE
     from lantern_bridge.feeds.store import FeedStore
+    from lantern_bridge.line import FILE as LINE
+    from lantern_bridge.line import Store
     from lantern_bridge.mail import Mail
     from lantern_bridge.messages import open_messages
     from lantern_bridge.network import Network
@@ -230,6 +232,7 @@ def _delete(args: argparse.Namespace, state: Path) -> None:
     runtime = Runtime(config, state, library)
     notices, push = NoticeStore(state / NOTICES), DeviceStore(state / DEVICES, Sealer(state))
     mail, network, webhooks = Mail(state), Network(state), Webhooks(state)
+    line = Store(state / LINE)
     webhooks.attach(runtime)
     try:
         accounts = BridgeAccounts(
@@ -248,6 +251,7 @@ def _delete(args: argparse.Namespace, state: Path) -> None:
         )
         with accounts:
             accounts.mail, accounts.network, accounts.webhooks = mail, network, webhooks
+            accounts.line = line
             accounts.pickups = open_pickups(state) if (state / SENDS).exists() else None
             accounts.offline = open_offline(state) if (state / OFFLINE).exists() else None
             mail.configure(config.mail, config.name, accounts)
@@ -265,6 +269,7 @@ def _delete(args: argparse.Namespace, state: Path) -> None:
     finally:
         mail.close()
         network.close()
+        line.close()
         webhooks.close()  # writes down that it is deleted: the bridge sends it
         runtime.close()
         notices.close()

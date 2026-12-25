@@ -465,6 +465,9 @@ docker exec bridge lantern-bridge maintenance off
   某個帳號或單台遊戲機設定上限，
   也可限制從商店讀取的速度（[詳情](network.md#sharing-the-speed)，
   英文）。
+- 當許多遊戲機占滿線路時，應用程式支援等候的遊戲機會輪流下載，而不是全都變慢：
+  一部分以良好的速度下載，其他的會得知自己的排隊位置
+  （[詳情](queue.md)，英文）。
 - `lantern-bridge status` 在容器內印出雜湊計算進度與各來源狀態：
   `docker exec bridge lantern-bridge status`。
 - *診斷*（管理員）產生一段可貼到支援請求中的文字，除非勾選核取方塊，否則不含密碼、

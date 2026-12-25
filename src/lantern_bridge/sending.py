@@ -5,7 +5,7 @@
 The SDK decides everything of the answer (who may have the file, the range, the headers). Its adapter then holds a
 thread for as long as a file waits for its bytes, which is nothing for a disk and very long for a shop. Here a file of
 a shop comes through `game_cache`, whose waiting holds no thread. Both ways are timed, piece by piece (`network`), and
-leave no faster than the console may take them (`pacing`).
+leave no faster than the console may take them (`pacing`). The waiting line (`line`) is told when each begins and ends.
 """
 
 from __future__ import annotations
@@ -27,6 +27,7 @@ from lantern.server.http import FileBody, ProblemError, problem_response
 from starlette.types import Receive, Scope, Send
 
 from lantern_bridge.game_cache import TAKES, GameCache, Remote, Sending
+from lantern_bridge.line import GIVEN, Line, Ticket
 from lantern_bridge.mirroring import BLOBS, CHUNKS, Mirroring
 from lantern_bridge.network import Flow, Network, network_of
 from lantern_bridge.pacing import ASKING, Pacer, Turn
@@ -149,9 +150,18 @@ async def _from(first: bytes, rest: AsyncIterator[bytes]) -> AsyncIterator[bytes
 class Sender:
     """Sends the files that something decided to give: timed, each at its pace, through the cache when they are far."""
 
-    def __init__(self, cache: GameCache, *, network: Network, pacer: Pacer, source_of: Callable[[str], str]) -> None:
-        """`source_of`: the source a file of this machine belongs to, by its path."""
-        self.cache, self.network, self.pacer = cache, network, pacer
+    def __init__(
+        self,
+        cache: GameCache,
+        *,
+        network: Network,
+        pacer: Pacer,
+        source_of: Callable[[str], str],
+        line: Line | None = None,
+    ) -> None:
+        """`source_of`: the source a file of this machine belongs to, by its path. `line`: the waiting line, for the
+        files it was asked about."""
+        self.cache, self.network, self.pacer, self.line = cache, network, pacer, line
         self.owner = lru_cache(maxsize=4096)(source_of)  # asked for each piece of a file, of which a console takes many
         self.threads = CapacityLimiter(READS)
 
@@ -174,9 +184,14 @@ class Sender:
         flow = self.network.flow(machine, client)
         response: Response | None = None
         sends = False
+        ticket: Ticket | None = None
+        begun: tuple[Ticket, int, int] | None = None  # as the line was told
 
         def over() -> None:
-            nonlocal sends
+            nonlocal sends, begun
+            if begun is not None and self.line is not None:
+                (known, start, length), begun = begun, None
+                self.line.end(known, flow, start, length)
             if sends and ended is not None:
                 sends = False
                 ended()
@@ -188,10 +203,12 @@ class Sender:
             asked = time.perf_counter()
 
             def decided() -> tuple[ServerResponse, float]:
-                nonlocal sends
+                nonlocal sends, ticket
                 began = time.perf_counter()
                 ASKING.set(machine)  # in the context of this thread alone
+                GIVEN.set(None)
                 answer = decide(converted)
+                ticket = GIVEN.get()
                 sends = isinstance(answer.body, FileBody)
                 return answer, time.perf_counter() - began
 
@@ -200,7 +217,9 @@ class Sender:
             if not isinstance(body, FileBody):
                 if answer.status in _REFUSED:
                     flow.failed("refused")
-                elif answer.status >= 500 and not (answer.status == 503 and waits()):
+                elif answer.status >= 500 and not (
+                    answer.status == 503 and (waits() or answer.headers.get("Lantern-Pace"))  # it waits its turn
+                ):
                     flow.failed("server")
                 return to_response(answer)
             remote = body.source if isinstance(body.source, Remote) else None
@@ -211,6 +230,9 @@ class Sender:
                 waited=time.perf_counter() - asked - took,
                 took=took,
             )
+            if ticket is not None and self.line is not None:
+                begun = ticket, body.start, body.length
+                self.line.begin(ticket, flow, body.start, body.length)
             place = self.network.names.of(network_of(client))
             turn = self.pacer.turn(machine, account, place, body.length)
             if remote is None:

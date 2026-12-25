@@ -151,5 +151,10 @@
  "The source is added: choose what the consoles see of it.": "La fuente está agregada: elija lo que ven de ella las consolas.",
  "The settings of the source are saved.": "La configuración de la fuente está guardada.",
  "Music and video": "Música y video",
- "Controllers": "Controles"
+ "Controllers": "Controles",
+ "Fast pass given": "Pase rápido otorgado",
+ "Place in the waiting line changed": "Lugar cambiado en la fila de espera",
+ "Place in the waiting line taken away": "Lugar retirado de la fila de espera",
+ "Turn in the waiting line changed": "Orden de paso cambiado en la fila de espera",
+ "first in the line": "primera de la fila"
 }
