@@ -704,6 +704,15 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   Schaltfläche, um es sich zu wünschen, und eine für ihre Merkliste. Das
   Öffnen des Links ändert nichts, und die Website erfährt nichts. Ein Spiel
   über der Altersgrenze eines Kontos sieht aus wie eines, das Sie nicht haben.
+- **Einer Website die eigene Liste senden.** Eine Website wie
+  [Atlas](https://atlas.boreale.dev) kann zeigen, welche Spiele schon auf
+  Ihrem Server sind, sobald die Person ihr ihre Liste gesendet hat: Sie
+  beginnt auf der Website, meldet sich an und drückt eine Schaltfläche, die
+  die Website nennt. Diese erhält die Nummern der Spiele, die die Person
+  sieht, sonst nichts, und behält sie im Browser der Person. *Einstellungen ›
+  Websites* oder `[sites]` mit `enabled` und `origins` legt fest, welche
+  Websites fragen dürfen. Es ist aus, bis Sie es einschalten, außer wenn Ihre
+  Bibliothek für alle offen ist.
 - **Ausschalten.** Der Link antwortet nur, solange die eigenen Seiten der
   Konten eingeschaltet sind.
 - **Löschen und Sicherung.** Die Merklisten und das, was jede Konsole als

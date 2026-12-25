@@ -137,5 +137,10 @@
  "A link on another site can open this page. It only says which game: nothing changes until you press a button here, and the other site is told nothing.": "Un enlace de otro sitio puede abrir esta página. Solo dice qué juego: nada cambia hasta que presione un botón aquí, y el otro sitio no se entera de nada.",
  "Nothing here has this name. For a game that is not here yet, add it to your wishes: you are told when it arrives.": "Aquí nada tiene ese nombre. Si un juego aún no está, agréguelo a sus deseados: recibirá un aviso cuando llegue.",
  "The accounts, the paired consoles, the messages, the settings: all of it. If this machine dies, the bridge comes back on another one, and no console has to pair again.": "Las cuentas, las consolas vinculadas, los mensajes, la configuración: todo. Si esta máquina falla, el puente vuelve en otra y ninguna consola tiene que vincularse de nuevo.",
- "The settings and the hashes only": "Solo la configuración y los hashes"
+ "The settings and the hashes only": "Solo la configuración y los hashes",
+ "A person who is signed in may send a site the list of the games they see here, for it to say which ones this server has. Each time, they press a button that names the site.": "Una persona con la sesión iniciada puede enviar a un sitio la lista de los juegos que ve aquí, para que le diga cuáles tiene este servidor. Cada vez, presiona un botón de una página que nombra el sitio.",
+ "Your list is sent. You can close this page.": "Su lista se envió. Puede cerrar esta página.",
+ "The page that asked is no longer open. Go back to the site and start again: nothing was sent.": "La página que la pidió ya no está abierta. Vuelva al sitio y empiece de nuevo: no se envió nada.",
+ "This did not work, and nothing was sent. Load this page again, then try once more.": "No funcionó, y no se envió nada. Vuelva a cargar esta página e inténtelo otra vez.",
+ "This server does not share its lists of games with that site. The person who runs it chooses the sites in the settings. Nothing was sent.": "Este servidor no comparte sus listas de juegos con ese sitio. La persona que lo administra elige los sitios en los ajustes. No se envió nada."
 }

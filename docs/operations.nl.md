@@ -676,6 +676,14 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   om u erom te vragen en een om het op de verlanglijst te zetten. De link
   openen verandert niets, en de site komt niets te weten. Een spel boven de
   leeftijdsgrens van een account ziet eruit als een spel dat u niet hebt.
+- **De eigen lijst naar een site sturen.** Een site zoals
+  [Atlas](https://atlas.boreale.dev) kan zeggen welke spellen al op uw server
+  staan, zodra iemand haar de eigen lijst stuurt: die begint op de site, meldt
+  zich aan en drukt op een knop die de site noemt. De site krijgt de nummers
+  van de spellen die de persoon ziet, verder niets, en bewaart ze in diens
+  browser. *Instellingen › Websites*, of `[sites]` met `enabled` en `origins`,
+  zegt welke sites erom mogen vragen. Het staat uit tot u het aanzet, tenzij
+  uw bibliotheek voor iedereen open is.
 - **Uitzetten.** De link antwoordt alleen zolang de eigen pagina's van de
   accounts aanstaan.
 - **Wissen en back-up.** De verlanglijsten, en wat elke console zegt te hebben
