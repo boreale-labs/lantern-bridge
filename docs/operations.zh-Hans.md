@@ -135,6 +135,34 @@ Docker 默认的 bridge 网络会将两者都限制在容器内部，因此局�
 - **测试恢复**，每季度至少在另一个文件夹上做一次：恢复到一个空的 `config` 文件夹，
   在那里启动网桥，并检查媒体库和设置。从未恢复过的备份是否可用只能靠猜。
 
+### 完整副本，含账户和配对
+
+上面的 zip 既不含账户，也不含配对。完整副本包含其他途径无法找回的一切，以及本指南中所有
+注明“不在备份中”的内容：账户、配对、令牌、消息、请求、存档、遥测，以及已封存的机密及其
+密钥。磁盘丢失后，桥接器可以在另一台机器上恢复，游戏机无需重新配对。
+
+- **创建您的恢复密钥：** 在 *设置 › 备份* 中，或运行
+  `docker exec bridge lantern-bridge recovery-key`。它只显示一次，桥接器只保存其公开的
+  一半。**没有这个密钥，任何人都读不了副本，包括您自己：** 请存入密码管理器或写在纸上，
+  不要放在这台机器上。
+- **此后，上面的计划会写入完整副本**，名为
+  `lantern-bridge-backup-YYYYMMDD-HHMMSS.age`（[age](https://age-encryption.org/v1)
+  格式）。每份副本都先在临时文件夹中恢复，然后才保留。文件夹中还有
+  `lantern-bridge-access.age`，访问权限变更后一分钟内会重写：请随副本一起带走。
+- **不时用您的密钥试一试：** 同一页面上的 *用我的密钥测试恢复*，或
+  `lantern-bridge restore --check FILE`。不会更改任何内容。
+- **在另一台机器上：** 先停止旧桥接器，把副本和 `lantern-bridge-access.age` 放入新的
+  `config` 文件夹，然后运行：
+  ```sh
+  docker run --rm -it -v ./config:/config lantern-bridge restore /config/FILE.age
+  ```
+  它会要求输入密钥（`--key-file` 从文件读取）。旧桥接器仍在响应时会拒绝恢复；以后若桥接器
+  遇到身份相同的另一个，会在 *首页* 和 `/healthz` 中提示。
+- **恢复之后：** 当时等待发出的内容（电子邮件、Webhook、定时消息）不会再次发出。有
+  `lantern-bridge-access.age` 时，副本之后撤销的权限保持撤销。没有它，桥接器无从得知：
+  它会关闭旧邀请，并在 *首页* 请您查看账户、游戏机和令牌。
+- **不包含：** 游戏、`prod.keys`、反向代理的证书、环境变量，以及桥接器会重新下载或测量的内容。
+
 ## 3. 索引完整性
 
 索引（`index.sqlite3`）保存哈希值；大型媒体库重新计算哈希需要数小时。网桥在启动时
@@ -244,7 +272,8 @@ directory = "/data/games"    # 可选
 
 一款游戏只经过一个网桥：对方从其他服务器取得的游戏会被略过，
 因此两个网桥可以互相读取。对所有人开放的网桥（`public`）不会读取其他网桥。
-访问凭据密封在设置旁边的 `links.json` 中，不包含在任何备份里：恢复后请重新连接。
+访问凭据密封在设置旁边的 `links.json` 中。完整副本包含它，zip 备份不包含：
+从 zip 恢复后请重新连接。
 
 ## 5. 更新
 
@@ -262,6 +291,26 @@ directory = "/data/games"    # 可选
 
 网桥每天向 GitHub 查询一次是否有新版本，并在 *首页* 中提示（`update_check = false` 可
 关闭）。它不会下载任何内容。
+
+### 在服务器上进行维护时
+
+更换磁盘或移动游戏时，请让网桥进入维护状态，而不是停止它。游戏机会收到通知，保留自己的
+游戏库，让下载等待，并在结束后分批自动继续：
+
+```sh
+docker exec bridge lantern-bridge maintenance on --for 2h --text "23 点恢复"
+docker exec bridge lantern-bridge maintenance on --at 21:00 --until 23:00
+docker exec bridge lantern-bridge maintenance status
+docker exec bridge lantern-bridge maintenance off
+```
+
+- 正在进行的下载会继续 15 分钟（`--grace`），然后等待。
+- 维护会在您指定的时间自动结束，除非加上 `--stay`。未指定结束时间时，24 小时后结束。
+  重启不会改变这一点。
+- 页面、`/healthz` 和 API 保持开放；账户拥有 `admin` 权限的游戏机仍可读取游戏库。
+- 期间没有响应的来源不会产生故障记录，结束之前也不会发送提醒。磁盘已满或出现故障时，
+  仍会立即通知。
+- 如有可能，请让网桥保持运行：什么都找不到的游戏机无法知道原因。
 
 ## 6. 管理页面的访问
 

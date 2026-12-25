@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """What the administrators write before it leaves: their drafts, and the messages that wait for their time.
 
-``outbox.sqlite3`` (0600, ``schema`` 1, beside ``messages.sqlite3`` and like it out of the backup: a restoration must
+``outbox.sqlite3`` (0600, ``schema`` 1, beside ``messages.sqlite3``, in the sealed copy alone: a restoration must
 not write to people) holds one row for each message being written: the fields of its form, its image, and once somebody
 sends it the moment it leaves. A message sent at once waits too, for `HOLD` seconds, so that it can be stopped: there is
 one way out, and a message that is stopped is a draft again, whole.

@@ -14,12 +14,14 @@ from lantern.uid import new_uid
 
 from lantern_bridge.admin.i18n import _BASE, CATALOGS
 from lantern_bridge.app import make_app
-from lantern_bridge.config import Config, FolderSource
+from lantern_bridge.config import BackupPlan, Config, FolderSource
 
 PASSWORD = "correct horse battery"
 
 
-def _client(tmp_path: Path, *, lan_only: bool = True, host: str = "127.0.0.1", sources: bool = False) -> TestClient:
+def _client(
+    tmp_path: Path, *, lan_only: bool = True, host: str = "127.0.0.1", sources: bool = False, key: str = ""
+) -> TestClient:
     state = tmp_path / "state"
     games = tmp_path / "games"
     games.mkdir(parents=True, exist_ok=True)
@@ -28,6 +30,7 @@ def _client(tmp_path: Path, *, lan_only: bool = True, host: str = "127.0.0.1", s
         name="Test shelf",
         admin_lan_only=lan_only,
         sources=[FolderSource("games", games)] if sources else [],
+        backup=BackupPlan(key=key) if key else BackupPlan(),
     )
     return TestClient(make_app(config, state, run=False), client=(host, 50000), follow_redirects=False)
 

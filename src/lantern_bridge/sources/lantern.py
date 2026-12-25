@@ -7,9 +7,9 @@ then reads what any app would, with the SDK's client: the list of the games and 
 and the files. Nothing is asked of the other server that it does not already give to a console.
 
 **Its word is followed.** What its account may not see (an age limit, a hidden game) never arrives here. A server that
-asks for time (429, 503 with ``Retry-After``) is left alone that long. A server that answers that the access is over is
-`Withdrawn`: its games leave the library at once. One that does not answer is only down: its games stay listed, and
-those kept here are still served.
+asks for time (429, 503 with ``Retry-After``, a maintenance) is left alone that long. A server that answers that the
+access is over is `Withdrawn`: its games leave the library at once. One that does not answer is only down: its games
+stay listed, and those kept here are still served.
 
 **Its word is not trusted for more than that.** Its hashes are taken from the list, so that a library is not read whole
 to be shown; the bytes are compared with them before they are kept (`game_cache`), and a file that differs is not
@@ -46,6 +46,7 @@ from lantern.errors import (
     AccountFrozen,
     Forbidden,
     Gone,
+    InMaintenance,
     NotFound,
     ProblemError,
     SignatureRefused,
@@ -276,7 +277,7 @@ class LanternShop(SheetShop):
     def _told(self, error: Exception) -> UpstreamError:
         if isinstance(error, TransportError):
             return unreachable(error.__cause__ or error, "the server cannot be reached")
-        if isinstance(error, (SlowDown, Unavailable)):
+        if isinstance(error, (SlowDown, Unavailable, InMaintenance)):
             seconds = min(MOST_PATIENCE, max(1.0, float(error.retry_after or PATIENCE)))
             self._until = time.monotonic() + seconds
             what = "too many requests" if isinstance(error, SlowDown) else "it is busy, or being looked after"

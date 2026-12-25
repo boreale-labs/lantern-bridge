@@ -35,6 +35,11 @@ class Right:
 WORDS: dict[str, Right] = {
     "status.read": Right("See how the bridge is", "Its health, its sources, its tasks, its backups, a newer version."),
     "status.run": Right("Start tasks", "Read the sources again, check the files again, try a source."),
+    "maintenance.write": Right(
+        "Put the bridge in maintenance",
+        "Plan a maintenance, change it or end it.",
+        "It can make every console wait.",
+    ),
     "journal.read": Right("Read the journal", "What happened and who did it, sign-ins and tokens included."),
     "statistics.read": Right("Read the statistics", "Totals of the consoles that share them, without any name."),
     "library.read": Right("Read the library", "The games, updates and add-ons, and what comes or goes."),
@@ -68,7 +73,7 @@ WORDS: dict[str, Right] = {
 }
 #: The rights in the order and the groups of the form.
 GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("Bridge", ("status.read", "status.run", "journal.read", "statistics.read")),
+    ("Bridge", ("status.read", "status.run", "maintenance.write", "journal.read", "statistics.read")),
     ("Library", ("library.read", "library.write", "files.delete")),
     (
         "People",

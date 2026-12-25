@@ -15,6 +15,7 @@ import httpx
 import pytest
 from lantern.models import RatingCap
 
+from lantern_bridge import complete
 from lantern_bridge.config import Config, ConfigError, LanternSource, load, save
 from lantern_bridge.neighbours import FILE, REFUSED, Link, Links
 from lantern_bridge.sealing import Sealer
@@ -342,6 +343,29 @@ def test_a_server_that_asks_for_time_gets_it(two: Two, net: Net, status: int) ->
     near.look()
     assert net.asked == []  # not asked before its time
     assert near.names() == ["Calm Tide"] and 100 < near.runtime.shop_delay("far") <= 120
+
+
+def test_a_maintenance_over_there_is_no_outage(two: Two, net: Net) -> None:
+    near, far = two
+    far.put("Dune Moss", MOSS)
+    far.runtime.cycle()
+    near.look()
+    data = near.take("Calm Tide").content
+    far.app.state.maintenance.plan(lasts=3600)
+    answer = near.take("Dune Moss")
+    assert answer.status_code == 503 and int(answer.headers["Retry-After"]) > 0  # to wait, not to fail
+    assert near.take("Calm Tide").content == data
+    near.look()
+    assert near.names() == ["Calm Tide", "Dune Moss"] and near.runtime.shop_delay("far") > 0
+    assert not [e for e in near.runtime.history.events() if e.kind == "source_down"]
+    far.app.state.maintenance.stop()
+    near.shop("far")._until = 0.0
+    near.look()
+    assert near.error("far") is None and near.take("Dune Moss").status_code == 200
+
+
+def test_the_complete_copy_holds_the_links() -> None:
+    assert FILE in complete.DOCUMENTS
 
 
 def test_a_change_over_there_is_told(two: Two, monkeypatch: pytest.MonkeyPatch) -> None:

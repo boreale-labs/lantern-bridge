@@ -156,6 +156,41 @@ The logo the pages keep goes with the settings.
   an empty `config` folder, start the bridge there, and check the library and
   the settings. A backup you have not restored is a guess.
 
+### Complete copy, with the accounts and the pairings
+
+The zip above holds neither the accounts nor the pairings. A complete copy
+holds all that nothing else gives back, and everything this guide calls "not in
+the backup": accounts, pairings, tokens, messages, requests, saves, telemetry,
+the sealed secrets with their key. After a lost disk, the bridge comes back on
+another machine and no console pairs again.
+
+- **Make your recovery key** in *Settings › Backup*, or with
+  `docker exec bridge lantern-bridge recovery-key`. It is shown once and the
+  bridge keeps only its public half. **Without this key nobody can read the
+  copies, you included:** put it in a password manager or on paper, away from
+  the machine.
+- **From then on the schedule above writes complete copies**, named
+  `lantern-bridge-backup-YYYYMMDD-HHMMSS.age` ([age](https://age-encryption.org/v1)
+  format). Each one is restored in a scratch folder before it is kept. The folder
+  also gets `lantern-bridge-access.age`, rewritten within a minute of a change of
+  access: take it with the copies.
+- **Try it with your key** now and then: *Try a restoration with my key* on the
+  same page, or `lantern-bridge restore --check FILE`. Nothing is changed.
+- **On another machine:** stop the old bridge first, put the copy and
+  `lantern-bridge-access.age` in the new `config` folder, then:
+  ```sh
+  docker run --rm -it -v ./config:/config lantern-bridge restore /config/FILE.age
+  ```
+  It asks for the key (`--key-file` reads it from a file). It refuses while the
+  old bridge still answers, and a bridge that meets its twin later says so on
+  *Home* and in `/healthz`.
+- **After it:** nothing that was waiting to leave (e-mail, webhooks, scheduled
+  messages) leaves again. With `lantern-bridge-access.age`, what was revoked since
+  the copy stays revoked. Without it, the bridge cannot know: it closes the old
+  invitations, and *Home* asks you to look at the accounts, consoles and tokens.
+- **Not in it:** the games, `prod.keys`, your reverse proxy's certificate, the
+  environment variables, and what the bridge downloads or measures again.
+
 ## 3. Index integrity
 
 The index (`index.sqlite3`) holds the hashes; a large library takes hours to
@@ -331,7 +366,8 @@ its games stay listed, and those kept here are still sent.
 A game goes through one bridge only: those the other one takes from yet another
 server are left out, so two bridges can read each other. A bridge open to
 everybody (`public`) reads no other. The access is sealed in `links.json`,
-beside the settings and in no backup: after a restore, connect again.
+beside the settings. The complete copy holds it, the zip does not: after
+restoring a zip, connect again.
 
 ## 5. Updates
 
@@ -354,6 +390,29 @@ downgrade means restoring an archive made by the older version.
 
 The bridge checks GitHub once a day for a newer release and says so on
 *Home* (`update_check = false` turns it off). It downloads nothing.
+
+### While you work on the server
+
+To change a disk or move the games, put the bridge in maintenance rather than
+stop it. The consoles are told, keep their library, let their downloads wait
+and go on by themselves afterwards, a few at a time:
+
+```sh
+docker exec bridge lantern-bridge maintenance on --for 2h --text "Back at 11 pm"
+docker exec bridge lantern-bridge maintenance on --at 21:00 --until 23:00
+docker exec bridge lantern-bridge maintenance status
+docker exec bridge lantern-bridge maintenance off
+```
+
+- What was downloading goes on for 15 minutes (`--grace`), then waits.
+- It is over by itself at the end you give, unless you add `--stay`. Without an
+  end it is over after 24 hours. A restart changes nothing of it.
+- The pages, `/healthz` and the API stay open, and a console whose account has
+  the scope `admin` still reads the library.
+- A source that does not answer meanwhile makes no incident and sends no alert
+  about it before the end. A full or failing disk is still told at once.
+- Keep the bridge running if you can: a console that finds nothing at all cannot
+  know why.
 
 ## 6. Access to the administration pages
 

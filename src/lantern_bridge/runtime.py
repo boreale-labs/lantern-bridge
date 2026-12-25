@@ -90,12 +90,14 @@ from lantern_bridge.sources.tinfoil import (
 )
 from lantern_bridge.split import classify, is_head, parts_of, stat_of
 from lantern_bridge.traffic import Traffic
+from lantern_bridge.twins import Lookout
 from lantern_bridge.updates import Updates
 from lantern_bridge.upstream import AeroSaves, BridgeLibrary, Cheats, Ledger, Logins
 from lantern_bridge.webhooks import Webhooks
 
 if TYPE_CHECKING:  # it reads the accounts, which know the runtime
     from lantern_bridge.group_mail import GroupMail
+    from lantern_bridge.maintenance import Keeper as Maintenances
 
 log = logging.getLogger("lantern_bridge.runtime")
 
@@ -268,6 +270,10 @@ class Runtime:
             config.backup, state_dir, config_path or state_dir / "config.toml", self.history.event
         )
         self.backups = self.archiver if config.backup.enabled else None
+        #: The sources not read yet since a restoration: what they bring then is no news, it was told of before.
+        restored = self.archiver.record.get("restored") or {}
+        self._no_news = {source.id for source in config.sources} if restored.get("quiet") is True else set[str]()
+        self.twins: Lookout | None = None  # set by the server builder, which knows what this process answers
         if self.index_aside is not None:
             log.error("the index was damaged: set aside as %s, rebuilding it", self.index_aside.name)
             self.history.event("index_rebuilt", detail=f"set aside as {self.index_aside.name}")
@@ -291,6 +297,7 @@ class Runtime:
         self.compressor: Compressor | None = None  # set by the application: it outlives a reload
         self.webhooks: Webhooks | None = None  # likewise
         self.mail: Mail | None = None  # likewise
+        self.maintenance: Maintenances | None = None  # likewise
         self.notices: Notices | None = None  # likewise: what people chose to be told of
         self.group_mail: GroupMail | None = None  # likewise: the messages to many that go by e-mail too
         self.tokens: TokenStore | None = None  # those of the API, while the settings have it on; likewise
@@ -333,6 +340,10 @@ class Runtime:
         self._thread: threading.Thread | None = None
         self._remote_threads: list[threading.Thread] = []  # one per shop
         self._atlas_thread: threading.Thread | None = None
+
+    @property
+    def in_maintenance(self) -> bool:
+        return self.maintenance is not None and self.maintenance.active
 
     @property
     def asks(self) -> GameRequests | None:
@@ -445,7 +456,11 @@ class Runtime:
         ):
             for path in paths:
                 self.stats.changes.appendleft((now, source, kind, path.rsplit("#", 1)[-1]))
-        if self.webhooks is not None:
+        if source in self._no_news:
+            self._no_news.discard(source)
+            if not self._no_news:
+                self.archiver.record.amend("restored", quiet=False)
+        elif self.webhooks is not None:
             self.webhooks.scanned(self, source, result)
         if result.added or result.changed or result.removed:
             log.info("source %s: +%d ~%d -%d", source, result.added, result.changed, result.removed)
@@ -1133,12 +1148,19 @@ class Runtime:
             self.cache.start()
         if self.network is not None:
             self.network.start()
+        if self.maintenance is not None:
+            self.maintenance.start()
         if self.announcer is not None:
             self.announcer.start()
         self._services_thread = threading.Thread(
             target=self.services.run, args=(self._stop,), name="lantern-bridge-status", daemon=True
         )
         self._services_thread.start()
+        if self.twins is not None:
+            # it only waits and asks: it ends with the process, and is not waited for
+            threading.Thread(
+                target=self.twins.run, args=(self._stop,), name="lantern-bridge-twins", daemon=True
+            ).start()
         if self.updates is not None:
             self._updates_thread = threading.Thread(
                 target=self.updates.run, args=(self._stop,), name="lantern-bridge-updates", daemon=True
@@ -1171,9 +1193,9 @@ class Runtime:
                 target=self.atlas.run, args=(self._stop, self.wake), name="lantern-bridge-atlas", daemon=True
             )
             self._atlas_thread.start()
-        if self.backups is not None:
+        if self.archiver.plan.enabled or self.archiver.plan.key:
             self._backup_thread = threading.Thread(
-                target=self.backups.run, args=(self._stop,), name="lantern-bridge-backup", daemon=True
+                target=self.archiver.run, args=(self._stop,), name="lantern-bridge-backup", daemon=True
             )
             self._backup_thread.start()
         for source, shop in self.shops.items():

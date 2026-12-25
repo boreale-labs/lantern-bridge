@@ -163,6 +163,43 @@ O logótipo escolhido nas páginas é copiado com as definições.
   para uma pasta `config` vazia, arranque aí a ponte e verifique a biblioteca e
   as definições. Uma cópia de segurança que nunca restaurou é uma incógnita.
 
+### Cópia completa, com as contas e os emparelhamentos
+
+O zip acima não contém nem as contas nem os emparelhamentos. Uma cópia completa
+contém tudo o que mais nada devolve, e tudo o que este guia diz não estar na cópia
+de segurança: contas, emparelhamentos, tokens, mensagens, pedidos, jogos
+guardados, telemetria e os segredos selados com a sua chave. Depois de um disco
+perdido, a ponte volta noutra máquina e nenhuma consola emparelha de novo.
+
+- **Crie a sua chave de recuperação** em *Definições › Cópia de segurança*, ou com
+  `docker exec bridge lantern-bridge recovery-key`. É mostrada uma só vez e a ponte
+  só guarda a sua metade pública. **Sem esta chave ninguém consegue ler as cópias,
+  nem você:** ponha-a num gestor de palavras-passe ou em papel, longe da máquina.
+- **A partir daí, o agendamento acima escreve cópias completas**, com o nome
+  `lantern-bridge-backup-YYYYMMDD-HHMMSS.age` (formato
+  [age](https://age-encryption.org/v1)). Cada uma é restaurada numa pasta
+  provisória antes de ser guardada. A pasta recebe também
+  `lantern-bridge-access.age`, reescrito no minuto que se segue a uma mudança de
+  acesso: leve-o com as cópias.
+- **Experimente com a sua chave** de vez em quando: *Experimentar um restauro com a
+  minha chave* na mesma página, ou `lantern-bridge restore --check FICHEIRO`. Nada
+  é mudado.
+- **Noutra máquina:** pare primeiro a ponte antiga, ponha a cópia e
+  `lantern-bridge-access.age` na nova pasta `config`, e depois:
+  ```sh
+  docker run --rm -it -v ./config:/config lantern-bridge restore /config/FICHEIRO.age
+  ```
+  É pedida a chave (`--key-file` lê-a de um ficheiro). O restauro recusa enquanto a
+  ponte antiga ainda responder, e uma ponte que encontre mais tarde a sua gémea
+  di-lo em *Início* e em `/healthz`.
+- **Depois:** nada do que esperava para sair (e-mails, webhooks, mensagens
+  agendadas) volta a sair. Com `lantern-bridge-access.age`, o que foi revogado
+  desde a cópia continua revogado. Sem ele, a ponte não o pode saber: fecha os
+  convites antigos, e *Início* pede-lhe que veja as contas, as consolas e os
+  tokens.
+- **Não contém:** os jogos, `prod.keys`, o certificado do seu proxy inverso, as
+  variáveis de ambiente e o que a ponte volta a transferir ou a medir.
+
 ## 3. Integridade do índice
 
 O índice (`index.sqlite3`) guarda os hashes; voltar a calculá-los para uma
@@ -344,8 +381,8 @@ continuam a ser enviados.
 Um jogo passa por uma só ponte: os que a outra vai buscar ainda a outro
 servidor ficam de fora, pelo que duas pontes podem ler-se uma à outra. Uma
 ponte aberta a todos (`public`) não lê nenhuma outra. O acesso está selado em
-`links.json`, ao lado das definições e em nenhuma cópia de segurança: depois de
-um restauro, ligue de novo.
+`links.json`, ao lado das definições. A cópia completa contém-no, o zip não:
+depois de restaurar um zip, ligue de novo.
 
 ## 5. Atualizações
 
@@ -371,6 +408,30 @@ anterior implica restaurar um arquivo feito pela versão mais antiga.
 A ponte consulta o GitHub uma vez por dia à procura de uma versão mais recente e
 indica-o em *Início* (`update_check = false` desativa isto). Não transfere
 nada.
+
+### Enquanto trabalha no servidor
+
+Para trocar um disco ou mover os jogos, coloque a ponte em manutenção em vez de a
+parar. As consolas são avisadas, mantêm a sua biblioteca, deixam as transferências
+em espera e continuam sozinhas depois, algumas de cada vez:
+
+```sh
+docker exec bridge lantern-bridge maintenance on --for 2h --text "De volta às 23h"
+docker exec bridge lantern-bridge maintenance on --at 21:00 --until 23:00
+docker exec bridge lantern-bridge maintenance status
+docker exec bridge lantern-bridge maintenance off
+```
+
+- O que estava a ser transferido continua durante 15 minutos (`--grace`) e depois
+  espera.
+- A manutenção termina sozinha na hora que indicar, exceto com `--stay`. Sem fim,
+  termina ao fim de 24 horas. Um reinício não altera nada.
+- As páginas, `/healthz` e a API continuam abertas, e uma consola cuja conta tenha o
+  direito `admin` continua a ler a biblioteca.
+- Uma fonte que não responda entretanto não cria nenhum incidente nem envia alertas
+  antes do fim. Um disco cheio ou com falhas continua a ser assinalado de imediato.
+- Deixe a ponte a funcionar se puder: uma consola que não encontra nada não pode
+  saber porquê.
 
 ## 6. Acesso às páginas de administração
 

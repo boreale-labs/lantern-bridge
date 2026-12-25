@@ -64,7 +64,7 @@ in between. `GET /token` says when the one in use ends.
 The other rights are given one by one with `--right`: `journal.read`,
 `statistics.read`, `library.write`, `files.delete`, `people.read`,
 `people.write`, `people.delete`, `requests.write`, `messages.read`,
-`messages.send`, `settings.read`, `settings.write`.
+`messages.send`, `settings.read`, `settings.write`, `maintenance.write`.
 
 ## Tokens of members
 
@@ -156,7 +156,7 @@ curl -H "Authorization: Bearer $TOKEN" http://bridge.lan:8080/api/bridge/v1/stat
 | Limit | For | `RateLimit` name |
 | --- | --- | --- |
 | 120 requests a minute | a token | `token` |
-| 10 a minute | a token, for what is heavy: a group, invitations, answers to requests, hashing a source or a list of files again, trying a source, changing the settings or the repositories followed | `heavy` |
+| 10 a minute | a token, for what is heavy: a group, invitations, answers to requests, hashing a source or a list of files again, trying a source, changing the settings or the repositories followed, planning a maintenance | `heavy` |
 | 240 a minute | all the tokens of an account together | `account` |
 | 600 a minute | an address, whatever its tokens | `address` |
 | 10 wrong tokens in 5 minutes | an address; a good token still passes, and the journal has a line for it, once a day | |
@@ -256,6 +256,30 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
 
 No member's token opens any of these.
 
+## Put the bridge in maintenance
+
+| Address | Right | What it does |
+| --- | --- | --- |
+| `GET /maintenance` | `status.read` | the maintenance planned or under way: `state` (`none`, `planned`, `active`), `start`, `end`, and how many `downloads` go on |
+| `PUT /maintenance` | `maintenance.write` | puts the bridge in maintenance, now or at `start`, or changes the one there is: `end` or `minutes`, `resume`, `grace_minutes`, `text` |
+| `DELETE /maintenance` | `maintenance.write` | ends it, or calls off the one planned |
+
+```sh
+curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"minutes": 120, "text": {"en": "A larger disk.", "fr": "Un disque plus grand."}}' "$BRIDGE/maintenance"
+```
+
+- **The consoles wait, this API does not**: the script that began the
+  maintenance can end it. `downloads` at 0 says that nothing is read any more.
+- **It is over by itself** at its end (`"resume": false`: only when somebody
+  ends it), and after 24 hours without one.
+- **A `PUT` gives it whole**: what is left out takes its usual value. A
+  `DELETE` with none under way changes nothing.
+- What the consoles and the alerts do meanwhile is in
+  [the operating guide](operations.md#while-you-work-on-the-server).
+
+No member's token changes it.
+
 ## Manage the people
 
 | Address | Right | What it does |
@@ -346,7 +370,7 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
 | `app_backups` | `enabled`, `size_mib`, `kept`, `device_mib`, `account_mib`, `account_kept` |
 | `telemetry` | `enabled`, `sections`, `days`, `messages`, `history`, `history_days` |
 | `rankings` | `enabled`, `lists`, `accounts`, `without` |
-| `backup` | `enabled`, `every`, `hour`, `keep` |
+| `backup` | `enabled`, `every`, `hour`, `keep`, `app_backups` (whether a complete copy holds them) |
 
 - **Only what is given changes.** `null` empties `motd`, `provider` or `text`,
   and nothing else takes it. The bounds are those of the pages; one value that is
@@ -363,7 +387,8 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
   a line for it, with the name of the token. The same settings given again change
   nothing and leave no line.
 - **A backup** goes in the folder of the scheduled ones, with or without a
-  schedule, and is read back before it is kept. The answer is a `202`; `GET
+  schedule, and is read back before it is kept. It is a [complete copy](administration.md#complete-copy) when the
+  bridge has a recovery key (`complete`). The answer is a `202`; `GET
   /backup` says when it is done, and so does `backup` in
   [the stream](#follow-what-happens). It counts among the `keep` archives, and the
   oldest beyond that are deleted: there is one every ten minutes at most.

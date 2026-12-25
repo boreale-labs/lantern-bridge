@@ -169,6 +169,43 @@ Il logo scelto dalle pagine viene salvato con le impostazioni.
   libreria e le impostazioni. Un backup che non hai mai ripristinato è
   un'incognita.
 
+### Copia completa, con gli account e gli abbinamenti
+
+Lo zip qui sopra non contiene né gli account né gli abbinamenti. Una copia
+completa contiene tutto ciò che nient'altro restituisce, e tutto ciò che questa
+guida dice «non nel backup»: account, abbinamenti, token, messaggi, richieste,
+salvataggi, telemetria, i segreti sigillati con la loro chiave. Dopo un disco
+perso, il bridge torna su un'altra macchina e nessuna console si abbina di nuovo.
+
+- **Crea la tua chiave di recupero** in *Impostazioni › Backup*, oppure con
+  `docker exec bridge lantern-bridge recovery-key`. Viene mostrata una sola volta
+  e il bridge ne conserva solo la metà pubblica. **Senza questa chiave nessuno può
+  leggere le copie, nemmeno tu:** mettila in un gestore di password o su carta,
+  lontano dalla macchina.
+- **Da quel momento la pianificazione qui sopra scrive copie complete**, chiamate
+  `lantern-bridge-backup-YYYYMMDD-HHMMSS.age` (formato
+  [age](https://age-encryption.org/v1)). Ognuna viene ripristinata in una cartella
+  provvisoria prima di essere tenuta. La cartella riceve anche
+  `lantern-bridge-access.age`, riscritto entro un minuto da un cambio di accesso:
+  portalo con le copie.
+- **Provala con la tua chiave** di tanto in tanto: *Prova un ripristino con la mia
+  chiave* nella stessa pagina, oppure `lantern-bridge restore --check FILE`. Non
+  cambia nulla.
+- **Su un'altra macchina:** ferma prima il vecchio bridge, metti la copia e
+  `lantern-bridge-access.age` nella nuova cartella `config`, poi:
+  ```sh
+  docker run --rm -it -v ./config:/config lantern-bridge restore /config/FILE.age
+  ```
+  Chiede la chiave (`--key-file` la legge da un file). Rifiuta finché il vecchio
+  bridge risponde ancora, e un bridge che incontra più tardi il suo gemello lo
+  dice in *Home* e in `/healthz`.
+- **Dopo:** niente di ciò che attendeva di partire (e-mail, webhook, messaggi
+  programmati) riparte. Con `lantern-bridge-access.age`, ciò che è stato revocato
+  dopo la copia resta revocato. Senza, il bridge non può saperlo: chiude i vecchi
+  inviti, e *Home* ti chiede di controllare gli account, le console e i token.
+- **Non contiene:** i giochi, `prod.keys`, il certificato del tuo reverse proxy, le
+  variabili d'ambiente e ciò che il bridge riscarica o misura di nuovo.
+
 ## 3. Integrità dell'indice
 
 L'indice (`index.sqlite3`) contiene gli hash; ricalcolarli per una libreria
@@ -353,8 +390,8 @@ continuano a essere inviati.
 Un gioco passa per un solo bridge: quelli che l'altro prende da un altro server
 ancora vengono lasciati fuori, quindi due bridge possono leggersi a vicenda. Un
 bridge aperto a tutti (`public`) non ne legge altri. L'accesso è sigillato in
-`links.json`, accanto alle impostazioni e in nessun backup: dopo un ripristino,
-connetti di nuovo.
+`links.json`, accanto alle impostazioni. La copia completa lo contiene, lo zip
+no: dopo il ripristino di uno zip, connetti di nuovo.
 
 ## 5. Aggiornamenti
 
@@ -381,6 +418,29 @@ creato da quella versione.
 Il bridge controlla su GitHub una volta al giorno se esiste una versione più
 recente e lo segnala in *Home* (`update_check = false` disattiva il
 controllo). Non scarica nulla.
+
+### Mentre lavori sul server
+
+Per cambiare un disco o spostare i giochi, metti il bridge in manutenzione invece
+di fermarlo. Le console vengono avvisate, conservano la loro libreria, lasciano in
+attesa i download e poi riprendono da sole, poche alla volta:
+
+```sh
+docker exec bridge lantern-bridge maintenance on --for 2h --text "Di ritorno alle 23"
+docker exec bridge lantern-bridge maintenance on --at 21:00 --until 23:00
+docker exec bridge lantern-bridge maintenance status
+docker exec bridge lantern-bridge maintenance off
+```
+
+- Ciò che era in download continua per 15 minuti (`--grace`), poi attende.
+- La manutenzione finisce da sola all'ora che indichi, tranne con `--stay`. Senza
+  una fine, termina dopo 24 ore. Un riavvio non cambia nulla.
+- Le pagine, `/healthz` e l'API restano aperte, e una console il cui account ha il
+  permesso `admin` legge ancora la libreria.
+- Una sorgente che nel frattempo non risponde non crea incidenti e non invia avvisi
+  prima della fine. Un disco pieno o guasto viene comunque segnalato subito.
+- Se puoi, lascia acceso il bridge: una console che non trova nulla non può sapere
+  perché.
 
 ## 6. Accesso alle pagine di amministrazione
 

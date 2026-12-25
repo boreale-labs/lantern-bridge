@@ -135,6 +135,34 @@
 - **測試還原**，每季至少在另一個資料夾做一次：還原到空的 `config` 資料夾，在那裡啟動
   橋接器，並檢查媒體庫與設定。從未還原過的備份能不能用只能靠猜。
 
+### 完整副本，含帳號和配對
+
+上面的 zip 既不含帳號，也不含配對。完整副本包含其他途徑無法找回的一切，以及本指南中所有
+註明「不在備份中」的內容：帳號、配對、權杖、訊息、請求、存檔、遙測，以及已封存的機密及其
+金鑰。磁碟遺失後，橋接器可以在另一台機器上還原，遊戲機無需重新配對。
+
+- **建立您的復原金鑰：** 在 *設定 › 備份* 中，或執行
+  `docker exec bridge lantern-bridge recovery-key`。它只顯示一次，橋接器只保存其公開的
+  一半。**沒有這把金鑰，任何人都讀不了副本，包括您自己：** 請存入密碼管理工具或寫在紙上，
+  不要放在這台機器上。
+- **此後，上面的排程會寫入完整副本**，名為
+  `lantern-bridge-backup-YYYYMMDD-HHMMSS.age`（[age](https://age-encryption.org/v1)
+  格式）。每份副本都先在暫存資料夾中還原，然後才保留。資料夾中還有
+  `lantern-bridge-access.age`，存取權變更後一分鐘內會重寫：請隨副本一起帶走。
+- **不時用您的金鑰試一試：** 同一頁面上的 *用我的金鑰測試還原*，或
+  `lantern-bridge restore --check FILE`。不會變更任何內容。
+- **在另一台機器上：** 先停止舊橋接器，把副本和 `lantern-bridge-access.age` 放入新的
+  `config` 資料夾，然後執行：
+  ```sh
+  docker run --rm -it -v ./config:/config lantern-bridge restore /config/FILE.age
+  ```
+  它會要求輸入金鑰（`--key-file` 從檔案讀取）。舊橋接器仍在回應時會拒絕還原；以後若橋接器
+  遇到身分相同的另一個，會在 *首頁* 和 `/healthz` 中提示。
+- **還原之後：** 當時等待送出的內容（電子郵件、Webhook、排程訊息）不會再次送出。有
+  `lantern-bridge-access.age` 時，副本之後撤銷的權限保持撤銷。沒有它，橋接器無從得知：
+  它會關閉舊邀請，並在 *首頁* 請您查看帳號、遊戲機和權杖。
+- **不包含：** 遊戲、`prod.keys`、反向代理的憑證、環境變數，以及橋接器會重新下載或測量的內容。
+
 ## 3. 索引完整性
 
 索引（`index.sqlite3`）保存雜湊值；大型媒體庫重新計算雜湊需要數小時。橋接器在啟動時
@@ -247,7 +275,8 @@ directory = "/data/games"    # 選用
 
 一款遊戲只經過一個橋接器：對方從其他伺服器取得的遊戲會被略過，
 因此兩個橋接器可以互相讀取。對所有人開放的橋接器（`public`）不會讀取其他橋接器。
-存取憑據密封在設定旁邊的 `links.json` 中，不包含在任何備份裡：還原後請重新連線。
+存取憑據密封在設定旁邊的 `links.json` 中。完整複本包含它，zip 備份不包含：
+從 zip 還原後請重新連線。
 
 ## 5. 更新
 
@@ -265,6 +294,26 @@ directory = "/data/games"    # 選用
 
 橋接器每天向 GitHub 查詢一次是否有新版本，並在 *首頁* 上提示（`update_check = false` 可
 關閉）。它不會下載任何東西。
+
+### 在伺服器上進行維護時
+
+更換磁碟或移動遊戲時，請讓橋接器進入維護狀態，而不是停止它。遊戲機會收到通知，保留自己的
+媒體庫，讓下載等待，並在結束後分批自動繼續：
+
+```sh
+docker exec bridge lantern-bridge maintenance on --for 2h --text "23 點恢復"
+docker exec bridge lantern-bridge maintenance on --at 21:00 --until 23:00
+docker exec bridge lantern-bridge maintenance status
+docker exec bridge lantern-bridge maintenance off
+```
+
+- 正在進行的下載會繼續 15 分鐘（`--grace`），然後等待。
+- 維護會在您指定的時間自動結束，除非加上 `--stay`。未指定結束時間時，24 小時後結束。
+  重新啟動不會改變這一點。
+- 頁面、`/healthz` 和 API 保持開放；帳號擁有 `admin` 權限的遊戲機仍可讀取媒體庫。
+- 期間沒有回應的來源不會產生事故記錄，結束之前也不會傳送提醒。磁碟已滿或發生故障時，
+  仍會立即通知。
+- 如果可以，請讓橋接器保持執行：什麼都找不到的遊戲機無法得知原因。
 
 ## 6. 管理頁面的存取
 

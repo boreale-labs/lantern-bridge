@@ -342,17 +342,20 @@ class Book:
         except sqlite3.Error as error:
             log.warning("the history of the services is off: %s", error)
 
-    def write(self, found: Iterable[Service], now: float) -> None:
-        """Notes what changed since the last look. A long time without one is a stop of the bridge."""
+    def write(self, found: Iterable[Service], now: float, planned: Callable[[float], bool] = lambda _at: False) -> None:
+        """Notes what changed since the last look. A long time without one is a stop of the bridge. A trouble that
+        comes while the bridge is in maintenance (`planned`) is no incident: it is one if it is still there after."""
         if self._db is None:
             return
         # What is still being read keeps the state it had: a restart is not a change
-        states = {s.key: s.state for s in found}
+        work = planned(now)
+        states = {s.key: WAIT if work and s.state in _TROUBLE else s.state for s in found}
         with self._db as db:
             (beat,) = db.execute("SELECT at FROM beat").fetchone()
             if now - beat > SHORT:
                 db.execute("UPDATE spells SET ended = ? WHERE ended IS NULL", (beat,))
-                db.execute("INSERT INTO spells VALUES (?, ?, ?, ?)", (BRIDGE, DOWN, beat, now))
+                if not planned(beat):
+                    db.execute("INSERT INTO spells VALUES (?, ?, ?, ?)", (BRIDGE, DOWN, beat, now))
             was = dict(db.execute("SELECT service, state FROM spells WHERE ended IS NULL").fetchall())
             for key in was.keys() | states.keys():
                 state = states.get(key, OFF)
@@ -425,7 +428,8 @@ class Board:
         incidents: list[Incident] = []
         followed = now
         try:
-            self._book.write(found, now)
+            maintenance = self._runtime.maintenance
+            self._book.write(found, now, *([maintenance.covers] if maintenance is not None else []))
             since, incidents, followed = self._book.since(), self._book.incidents(now), self._book.followed(now)
         except sqlite3.Error as error:  # what is now is still said, without its past
             log.warning("the history of the services could not be kept: %s", error)

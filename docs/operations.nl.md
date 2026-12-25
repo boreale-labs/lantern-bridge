@@ -165,6 +165,45 @@ Het logo dat via de pagina's is gekozen, gaat mee met de instellingen.
   een lege map `config`, start de bridge daar en controleer de bibliotheek en de
   instellingen. Een back-up die je niet hebt teruggezet, is een gok.
 
+### Volledige kopie, met de accounts en de koppelingen
+
+De zip hierboven bevat noch de accounts, noch de koppelingen. Een volledige kopie
+bevat alles wat niets anders teruggeeft, en alles waarvan deze gids zegt dat het
+niet in de back-up zit: accounts, koppelingen, tokens, berichten, verzoeken,
+savegames, telemetrie en de verzegelde geheimen met hun sleutel. Na een verloren
+schijf komt de bridge op een andere machine terug en hoeft geen console opnieuw te
+koppelen.
+
+- **Maak uw herstelsleutel** in *Instellingen › Back-up*, of met
+  `docker exec bridge lantern-bridge recovery-key`. Hij wordt één keer getoond en
+  de bridge bewaart alleen de openbare helft. **Zonder deze sleutel kan niemand de
+  kopieën lezen, ook u niet:** zet hem in een wachtwoordbeheerder of op papier,
+  niet op de machine.
+- **Vanaf dan schrijft het schema hierboven volledige kopieën**, met de naam
+  `lantern-bridge-backup-YYYYMMDD-HHMMSS.age` (formaat
+  [age](https://age-encryption.org/v1)). Elke kopie wordt in een tijdelijke map
+  hersteld voordat ze wordt bewaard. In de map komt ook
+  `lantern-bridge-access.age`, dat binnen een minuut na een wijziging van de
+  toegang opnieuw wordt geschreven: neem het mee met de kopieën.
+- **Probeer het af en toe met uw sleutel:** *Een herstel proberen met mijn
+  sleutel* op dezelfde pagina, of `lantern-bridge restore --check BESTAND`. Er
+  verandert niets.
+- **Op een andere machine:** stop eerst de oude bridge, zet de kopie en
+  `lantern-bridge-access.age` in de nieuwe map `config`, en dan:
+  ```sh
+  docker run --rm -it -v ./config:/config lantern-bridge restore /config/BESTAND.age
+  ```
+  Er wordt om de sleutel gevraagd (`--key-file` leest hem uit een bestand). Het
+  herstel weigert zolang de oude bridge nog antwoordt, en een bridge die later haar
+  tweeling tegenkomt, zegt dat op *Start* en in `/healthz`.
+- **Daarna:** niets wat nog moest vertrekken (e-mails, webhooks, geplande
+  berichten) vertrekt opnieuw. Met `lantern-bridge-access.age` blijft ingetrokken
+  wat sinds de kopie is ingetrokken. Zonder dat bestand kan de bridge het niet
+  weten: ze sluit de oude uitnodigingen, en *Start* vraagt u naar de accounts, de
+  consoles en de tokens te kijken.
+- **Zit er niet in:** de spellen, `prod.keys`, het certificaat van uw reverse
+  proxy, de omgevingsvariabelen en wat de bridge opnieuw downloadt of meet.
+
 ## 3. Integriteit van de index
 
 De index (`index.sqlite3`) bevat de hashes; een grote bibliotheek opnieuw hashen
@@ -353,8 +392,8 @@ de hier bewaarde nog steeds verstuurd.
 Een game gaat over één bridge: wat de andere van nog een andere server haalt,
 wordt weggelaten, dus twee bridges kunnen elkaar lezen. Een bridge die voor
 iedereen openstaat (`public`), leest geen andere. De toegang staat verzegeld in
-`links.json`, naast de instellingen en in geen enkele back-up: maak na een
-herstel opnieuw verbinding.
+`links.json`, naast de instellingen. De volledige kopie bevat die, de zip niet:
+maak na het herstellen van een zip opnieuw verbinding.
 
 ## 5. Updates
 
@@ -379,6 +418,29 @@ betekent een archief terugzetten dat met die oudere versie is gemaakt.
 De bridge controleert eens per dag op GitHub of er een nieuwere release is en
 meldt dat op *Start* (`update_check = false` zet dit uit). Hij downloadt
 niets.
+
+### Terwijl je aan de server werkt
+
+Zet de bridge in onderhoud in plaats van hem te stoppen als je een schijf vervangt
+of de games verplaatst. De consoles krijgen bericht, houden hun bibliotheek, laten
+hun downloads wachten en gaan daarna vanzelf verder, een paar tegelijk:
+
+```sh
+docker exec bridge lantern-bridge maintenance on --for 2h --text "Terug om 23.00 uur"
+docker exec bridge lantern-bridge maintenance on --at 21:00 --until 23:00
+docker exec bridge lantern-bridge maintenance status
+docker exec bridge lantern-bridge maintenance off
+```
+
+- Wat aan het downloaden was, gaat nog 15 minuten door (`--grace`) en wacht daarna.
+- Het onderhoud stopt vanzelf op het einde dat je opgeeft, behalve met `--stay`.
+  Zonder einde stopt het na 24 uur. Een herstart verandert daar niets aan.
+- De pagina's, `/healthz` en de API blijven open, en een console waarvan het account
+  het recht `admin` heeft, leest de bibliotheek nog steeds.
+- Een bron die intussen niet antwoordt, geeft geen storing en stuurt vóór het einde
+  geen melding. Een volle of defecte schijf wordt nog steeds meteen gemeld.
+- Laat de bridge draaien als dat kan: een console die helemaal niets vindt, kan niet
+  weten waarom.
 
 ## 6. Toegang tot de beheerpagina's
 

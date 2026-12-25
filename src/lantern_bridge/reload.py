@@ -95,6 +95,7 @@ class Reloadable:
                 self.current.state.pacer.shops.closed.set()  # no thread waits for its turn at a shop any more
                 loop = asyncio.get_running_loop()
                 await loop.run_in_executor(None, self.current.state.compressor.close)  # a job's folder is left clean
+                await loop.run_in_executor(None, self.current.state.maintenance.close)  # it writes in the journal
                 await loop.run_in_executor(None, self._close, self.current)
                 self.current.state.runtime.links.close()  # nobody waits for a server to let the bridge in any more
                 await loop.run_in_executor(None, self.current.state.cache.close)

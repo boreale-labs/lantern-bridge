@@ -33,7 +33,7 @@ from lantern.server.rankings import Download, Rankings
 from lantern.server.title_requests import RequestAnswers, StoredRequest
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from lantern_bridge import channel, health, links, rankings
+from lantern_bridge import channel, health, links, rankings, twins
 from lantern_bridge.about import server_about
 from lantern_bridge.account import pages as own_pages
 from lantern_bridge.account.store import PeopleStore
@@ -65,6 +65,7 @@ from lantern_bridge.hook_events import Item
 from lantern_bridge.keeping import behind
 from lantern_bridge.logs import LogRing, install
 from lantern_bridge.mail import Mail, returns
+from lantern_bridge.maintenance import Keeper
 from lantern_bridge.messages import FILE as MESSAGES_FILE
 from lantern_bridge.messages import open_messages
 from lantern_bridge.metrics import render
@@ -142,9 +143,27 @@ def make_app(
     push = Push(DeviceStore(state_dir / DEVICES_FILE, Sealer(state_dir)), config.name, counter=plural)
     mail = Mail(state_dir)  # shared likewise
     mail.translate = translator  # a message speaks the language of its person
+    keeper = Keeper(state_dir)  # shared: a maintenance, and the downloads it lets end, go on through a settings reload
+    lookout = twins.Lookout(config)  # shared: a change of settings makes no new bridge
     limits = Limits()  # shared: a token that changes the settings is not counted anew
-    alive = (cache, network, pacer, neighbours, limits)  # what goes on through a reload
-    kept = (store, people, ring, compressor, guard, webhooks, notices, push, mail, *alive)
+    kept = (
+        store,
+        people,
+        ring,
+        compressor,
+        guard,
+        webhooks,
+        notices,
+        push,
+        mail,
+        cache,
+        network,
+        pacer,
+        neighbours,
+        lookout,
+        limits,
+        keeper,
+    )
     return Reloadable(
         lambda cfg, shell: _build(cfg, state_dir, path, kept, shell),
         config,
@@ -275,16 +294,35 @@ def _build(
         Network,
         Pacer,
         Links,
+        twins.Lookout,
         Limits,
+        Keeper,
     ],
     shell: Reloadable,
 ) -> FastAPI:
     """One Lantern server for `config`: what a reload makes again. What outlives it is `shared`: the operators'
     and the accounts' sessions, the recent log, the compression jobs, the webhooks, the notices with their
     devices, the e-mail, the kept games, the measurements of the network, the turns of the consoles, the other
-    Lantern servers, what the API counted, and what was seen of the shops' certificates."""
-    (store, people, ring, compressor, guard, webhooks, notices, push, mail, *_) = shared
-    (*_, cache, network, pacer, neighbours, limits) = shared
+    Lantern servers, what the API counted, the maintenance, what was seen of the shops' certificates, and of
+    another bridge of the same identity."""
+    (
+        store,
+        people,
+        ring,
+        compressor,
+        guard,
+        webhooks,
+        notices,
+        push,
+        mail,
+        cache,
+        network,
+        pacer,
+        neighbours,
+        lookout,
+        limits,
+        keeper,
+    ) = shared
     library = BridgeLibrary(base="/api/lantern", cache=cache)
     runtime = Runtime(config, state_dir, library, config_path=config_path, certificates=guard, links=neighbours)
     neighbours.told = runtime.read_now
@@ -325,6 +363,7 @@ def _build(
     app.state.cache = runtime.cache = cache
     app.state.network = runtime.network = accounts.network = network
     app.state.pacer = runtime.pacer = pacer
+    app.state.maintenance = runtime.maintenance = keeper
     app.state.webhooks = webhooks
     webhooks.attach(runtime)
     _move_webhook(config, config_path, webhooks)
@@ -366,6 +405,7 @@ def _build(
         about=server_about(config.about, config_path),
         pair_page=_no_page,  # the bridge's own, below: it signs the operator in and approves
         pace=pacer.told,
+        maintenance=keeper.door,
     )
     lantern.pages_locked = people.locked is not None
     if messages is None and accounts.messages is not None:
@@ -375,6 +415,7 @@ def _build(
         runtime.asks.changed = runtime.pulse.bump
         runtime.asks.hides, runtime.asks.outside = partial(_hidden, runtime, accounts), runtime.atlas_name
         runtime.asks.asked = lambda user: runtime.history.event("requested", user)
+    runtime.twins = lookout
     if config.announce:
         runtime.announcer = Announcer(lantern, config.announce_port)
     if lantern.desk is not None:
@@ -514,6 +555,12 @@ def _build(
         Passwords): their own page, the operators', or the choice when both are there."""
         return pages.change_password(request)
 
+    @app.get(twins.PATH, include_in_schema=False)
+    async def who() -> Response:
+        """Which bridge this is, for one that has the same identity to find out it is not alone (twins.py)."""
+        restored = runtime.archiver.record.restorations
+        return JSONResponse(twins.card(config.uid, lookout.instance, restored), headers={"Cache-Control": "no-store"})
+
     @app.get(links.TITLE, include_in_schema=False)
     async def title_link(request: Request) -> Response:
         """A game chosen on a web site (spec § 24.1): its page among the accounts' own."""
@@ -545,5 +592,12 @@ def _build(
     cache.configure(config.cache)
     network.line, network.names = config.line_mbps * 125_000, Names(config.networks)
     pacer.configure(config.limits)
+    lookout.config = config
     runtime.projection.slowed = pacer.shops.slowed
+    if runtime.notifier is not None:
+        runtime.notifier.waits = lambda: keeper.active
+        runtime.tidy.append(runtime.notifier.turn)
+    runtime.traffic.waits = lambda: keeper.active
+    keeper.tell, keeper.consoles = runtime.history.event, lambda: len(accounts.devices())
+    keeper.turn()
     return app
