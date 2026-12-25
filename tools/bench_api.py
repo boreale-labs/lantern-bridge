@@ -220,6 +220,8 @@ def measure(config: Config, state: Path, sizes: Sequence[int]) -> dict[int, dict
     before = 0
     with serve(app) as port, ThreadPoolExecutor(AT_ONCE) as pool:
         asker = Asker(app, port)
+        for quota in (app.state.api.state.limits.address, app.state.api.state.limits.account):
+            quota.count = 1_000_000  # all of this comes from one address
         first = asker.ask("/library/titles")[0]
         print(f"the first list after a start: {first:.0f} ms")
         for size in sizes:
