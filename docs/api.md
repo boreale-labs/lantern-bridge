@@ -261,7 +261,7 @@ No member's token opens any of these.
 | Address | Right | What it does |
 | --- | --- | --- |
 | `GET /maintenance` | `status.read` | the maintenance planned or under way: `state` (`none`, `planned`, `active`), `start`, `end`, and how many `downloads` go on |
-| `PUT /maintenance` | `maintenance.write` | puts the bridge in maintenance, now or at `start`, or changes the one there is: `end` or `minutes`, `resume`, `grace_minutes`, `text` |
+| `PUT /maintenance` | `maintenance.write` | puts the bridge in maintenance, now or at `start`, or changes the one there is: `end` or `minutes`, `resume`, `grace_minutes`, `text`, `warn_minutes` |
 | `DELETE /maintenance` | `maintenance.write` | ends it, or calls off the one planned |
 
 ```sh
@@ -275,6 +275,8 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json
   ends it), and after 24 hours without one.
 - **A `PUT` gives it whole**: what is left out takes its usual value. A
   `DELETE` with none under way changes nothing.
+- **`warn_minutes`** says how long before the start the people who chose to hear
+  of it are told: 1440, a day, when it is left out, and `null` for never.
 - What the consoles and the alerts do meanwhile is in
   [the operating guide](operations.md#while-you-work-on-the-server).
 

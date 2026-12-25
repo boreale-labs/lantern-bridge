@@ -67,14 +67,15 @@ another machine, write the key again, and people confirm their address again.
 ## What each one chooses
 
 With a confirmed address, the page *My notifications* of an account has a part *By e-mail*. For messages from the
-server, answers to requests, new games and what they follow, its person takes *No*, *At once* or *In the summary*. Everything is on *No*
-at first, and an operator cannot turn it on for them.
+server, answers to requests, new games, what they follow and the maintenances of the server, its person takes *No*,
+*At once* or *In the summary*. Everything is on *No* at first, and an operator cannot turn it on for them.
 
 - **The summary** leaves every day, or every Monday, at the hour the person picks, in their time zone. It says what
   they have not seen yet on the page; when there is nothing, nothing leaves.
 - **What it says.** The names of the games (twelve at most, never one hidden by the strictest age limit, of the account or of any of its consoles), and that
   there is a message, not its text, but for [a message to many](#a-message-to-many) that its operator also sends by
   e-mail: it comes whole, instead of the word that says it is there. The summary only counts it.
+- **A maintenance** comes with its hours and the words of the operator. The summary leaves out one that is over.
 - **Quiet hours** hold what is sent at once, as on a device.
 - **To stop them**, each carries a link to a page with one button, which works without signing in, and the headers that
   let a mail program show its own *Unsubscribe* (`List-Unsubscribe` and `List-Unsubscribe-Post`, RFC 8058). Both stop

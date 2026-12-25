@@ -451,6 +451,9 @@ docker exec bridge lantern-bridge maintenance off
 - Una fuente que no responde mientras tanto no crea ningún incidente ni envía
   alertas antes del final. Un disco lleno o con fallas se sigue avisando de
   inmediato.
+- Quienes lo eligieron en *Mis notificaciones* reciben un aviso un día antes
+  (`--warn 1h`, `--warn never`), otro si cambia el horario, y al final si su consola
+  tuvo que esperar.
 - Deja el puente en marcha si puedes: una consola que no encuentra nada no puede
   saber por qué.
 

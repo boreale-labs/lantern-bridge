@@ -1769,5 +1769,7 @@
  "What slowed the consoles over the four weeks up to each one. The bridge keeps these counts for 400 days, without a name, and only from {least} consoles on.": "O que deixou os consoles lentos nas quatro semanas que terminam em cada uma. A ponte guarda estas contagens por 400 dias, sem nomes e só a partir de {least} consoles.",
  "What slowed the most of them": "O que deixou mais consoles lentos",
  "Slowed by nothing": "Sem nada que os atrase",
- "What slowed the consoles, week by week": "O que deixou os consoles lentos, semana a semana"
+ "What slowed the consoles, week by week": "O que deixou os consoles lentos, semana a semana",
+ "The maintenance should be over soon. You end it yourself.": "A manutenção deve acabar em breve. Você mesmo a encerra.",
+ "They are told once, again if its time changes, and when it is over only if their console had to wait.": "São avisados uma vez, de novo se o horário mudar, e no fim só se o console deles teve de esperar."
 }

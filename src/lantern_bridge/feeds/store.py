@@ -40,10 +40,12 @@ SCHEMA = 1
 MAX_FEEDS = 5  # for one account
 #: What comes to the library, and the answers to the account's requests.
 LIBRARY, REQUESTS = "library", "requests"
+#: When the server is in maintenance.
+MAINTENANCE = "maintenance"
 #: What needs the attention of the operators, for one of them.
 WATCH = "watch"
 #: The right of the account each kind of feed needs, as on a console.
-SCOPES = {LIBRARY: "library", REQUESTS: "requests"}
+SCOPES = {LIBRARY: "library", REQUESTS: "requests", MAINTENANCE: "library"}
 #: What the feed of the library may tell of, as the library names the parts of a game.
 PARTS = ("base", "update", "dlc")
 

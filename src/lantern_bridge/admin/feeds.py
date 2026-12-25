@@ -19,7 +19,7 @@ from fastapi.responses import Response
 from lantern_bridge.admin.auth import AdminSchemaError
 from lantern_bridge.admin.listing import Column, arrange
 from lantern_bridge.feeds import routes
-from lantern_bridge.feeds.store import LIBRARY, REQUESTS, WATCH, Feed, FeedError, FeedsOff
+from lantern_bridge.feeds.store import LIBRARY, MAINTENANCE, REQUESTS, WATCH, Feed, FeedError, FeedsOff
 from lantern_bridge.notices import OPERATOR, Reader
 
 if TYPE_CHECKING:
@@ -32,7 +32,7 @@ if TYPE_CHECKING:
 log = logging.getLogger("lantern_bridge.feeds")
 
 PATH, OWN = "/admin/config/feeds", "/admin/me/feed"
-KINDS = {WATCH: "Needs attention", LIBRARY: "New in the library", REQUESTS: "Game requests"}
+KINDS = {WATCH: "Needs attention", LIBRARY: "New in the library", REQUESTS: "Game requests", MAINTENANCE: "Maintenance"}
 _UNREADABLE = "The feeds cannot be read or written for now."
 
 

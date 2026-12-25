@@ -37,6 +37,7 @@ from lantern_bridge.history import Event
 from lantern_bridge.mail import Mail
 from lantern_bridge.mail import person_of as mail_person
 from lantern_bridge.mail.store import Person
+from lantern_bridge.maintenance_notices import Herald
 from lantern_bridge.notice_mail import MailChannel
 from lantern_bridge.notices import ACCOUNT, DIGEST, MAIL, OPERATOR, Digest, Notices, Reader, subject
 from lantern_bridge.problems import Problem
@@ -351,6 +352,9 @@ def wire(events: Events) -> None:
     runtime.tidy.append(events.tidy)
     accounts.paired = events.paired
     events.operators.opened = events.signed_in
+    if runtime.maintenance is not None and runtime.webhooks is not None:
+        herald = Herald(runtime.maintenance, notices, account=accounts.user, hook=runtime.webhooks.tell)
+        runtime.maintenance.herald = herald.turn
     if runtime.messages is not None:
         runtime.messages.sent = events.sent
     if (desk := events.lantern.desk) is not None:

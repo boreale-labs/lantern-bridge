@@ -8275,6 +8275,18 @@
             "title": "Text",
             "description": "What the consoles show: one text, or one for each language."
           },
+          "warn_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warn Minutes",
+            "description": "How long before the start the people who chose to hear of it are told. Absent: they are not."
+          },
           "downloads": {
             "type": "integer",
             "title": "Downloads",
@@ -9147,6 +9159,21 @@
             ],
             "title": "Text",
             "description": "A few words for the consoles, 512 bytes at most: one text, or one by language (`{\"en\": \"…\"}`)."
+          },
+          "warn_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 527040.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warn Minutes",
+            "description": "How long before the start the people who chose to hear of it are told; `null`: they are not.",
+            "default": 1440
           }
         },
         "additionalProperties": false,

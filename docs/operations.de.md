@@ -475,6 +475,9 @@ docker exec bridge lantern-bridge maintenance off
 - Eine Quelle, die währenddessen nicht antwortet, erzeugt keine Störung und
   meldet sich vor dem Ende nicht. Eine volle oder fehlerhafte Festplatte wird
   weiterhin sofort gemeldet.
+- Wer es unter *Meine Benachrichtigungen* gewählt hat, bekommt einen Tag vorher
+  Bescheid (`--warn 1h`, `--warn never`), noch einmal, wenn sich die Zeit ändert, und
+  am Ende, wenn die eigene Konsole warten musste.
 - Lassen Sie die Bridge möglichst laufen: Eine Konsole, die gar nichts findet,
   kann den Grund nicht kennen.
 

@@ -78,7 +78,13 @@ def test_the_page_offers_e_mail_once_there_is_an_address_and_nothing_is_on(tmp_p
     assert _choose(lea, message="mail").status_code == 303 and not any(app.state.notices.choices(who).values())
     _confirmed(app, box, lea)
     page = lea.get("/account/notifications").text
-    assert set(re.findall(r'name="mail:(\w+)"', page)) == {"message", "request_answered", "followed", "games"}
+    assert set(re.findall(r'name="mail:(\w+)"', page)) == {
+        "message",
+        "request_answered",
+        "followed",
+        "games",
+        "maintenance",
+    }
     assert "lea@example.org" in page and "/account/security#mail" not in page
     assert not any(app.state.notices.choices(who).values())
     app.state.notices.tell("message", {}, to=who, key="1")

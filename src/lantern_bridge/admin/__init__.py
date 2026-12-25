@@ -7101,6 +7101,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             zone=words.zone(now),
             lengths=maintenance_page.LENGTHS,
             graces=graces,
+            warnings=maintenance_page.warnings(form),
+            hearing=len(admin.events.notices.store.readers("account", "maintenance")),
             mirrored=keeper.mirrored(),
             others=any(told for name, told in form.items() if name.startswith("text-")),
             spoken=form.get("spoken") if form.get("spoken") in LANGUAGES else "en",

@@ -2156,7 +2156,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
       await page.getByLabel("Name", { exact: true }).fill(name);
       await page.getByLabel("Address to call").fill(`http://127.0.0.1:${receiver.address().port}/hook/very-secret`);
       const events = page.getByRole("group", { name: "Events" });
-      assert.equal(await events.getByRole("checkbox").count(), 29, "every event can be chosen");
+      assert.equal(await events.getByRole("checkbox").count(), 34, "every event can be chosen");
       assert.ok(await events.getByRole("group", { name: "Library" }).getByLabel("Files added").isChecked());
       await fits("the form");
       await page.getByRole("button", { name: "Add", exact: true }).click();
