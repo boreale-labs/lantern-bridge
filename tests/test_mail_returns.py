@@ -153,12 +153,14 @@ def test_a_long_or_slow_body_is_dropped_without_reading_it_all(tmp_path: Path, m
     head = {"svix-id": "msg_1", "svix-timestamp": str(int(time.time())), "svix-signature": "v1,x"}
     read = 0
 
-    async def go(chunks: int, wait: float = 0.0) -> int:
-        """A call that does not say its length."""
+    async def go(chunks: int, wait: float = 0.0, held: asyncio.Event | None = None) -> int:
+        """A call that does not say its length, whose body comes slowly or once `held` lets it."""
 
         async def receive() -> dict[str, Any]:
             nonlocal read
             await asyncio.sleep(wait)
+            if held is not None:
+                await held.wait()
             read += 1
             return {"type": "http.request", "body": b"x" * 1024, "more_body": read < chunks}
 
@@ -175,7 +177,16 @@ def test_a_long_or_slow_body_is_dropped_without_reading_it_all(tmp_path: Path, m
     read = 0
 
     async def many() -> list[int]:
-        return list(await asyncio.gather(*(go(1, wait=0.1) for _ in range(20))))
+        """Those that got in are still being read when the last one comes, however slow the machine is."""
+        turned_away, answers = asyncio.Event(), []
+
+        async def one() -> None:
+            answers.append(await go(1, held=turned_away))
+            if answers.count(503) == 16:
+                turned_away.set()
+
+        await asyncio.gather(*(one() for _ in range(20)))
+        return answers
 
     answers = asyncio.run(many())
     assert answers.count(503) == 16 and answers.count(400) == 4 and door._reading == 0
