@@ -12,6 +12,7 @@ import re
 import sqlite3
 import time
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -372,7 +373,7 @@ def test_the_rest_waits_for_the_summary_which_says_all_that_goes_on(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     app, box, _ = _mailed(tmp_path)
-    # In half a day, whatever the hour it is: at its usual one it would leave with the e-mail, for a test run just before
+    # In half a day, whatever the hour is: just before its usual one, it would leave with the e-mail
     then = datetime.now(UTC) + timedelta(hours=12)
     app.state.notices.store.set_digest(_boss(app), Digest("day", then.hour * 60 + then.minute), time.time())
     restart = Seen("restart", "wait", "The settings file changed but was not applied", "/admin/config")
