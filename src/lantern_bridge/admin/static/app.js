@@ -820,7 +820,7 @@
         title.id = `finds-${n}`;
         part.setAttribute("aria-labelledby", title.id);
         part.append(title);
-        const lines = group.more ? group.lines.concat({ label: say("everything"), hint: String(group.total), href: group.more, icon: "next" }) : group.lines;
+        const lines = group.more ? group.lines.concat({ label: say("allFound"), hint: String(group.total), href: group.more, icon: "next" }) : group.lines;
         for (const line of lines) {
           const one = make("a");
           one.href = line.href;

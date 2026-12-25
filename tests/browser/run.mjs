@@ -789,7 +789,7 @@ await test("the command box finds titles by name, and the live blocks look old w
   await page.waitForSelector(".side [data-livestate]:not([hidden]):not(.down)", { timeout: 4000 });
   await page.context().setOffline(true);
   await page.waitForSelector("body[data-down]", { timeout: 4000 });
-  assert.ok(Number(await page.locator("[data-live]").first().evaluate((el) => getComputedStyle(el).opacity)) < 1);
+  await page.waitForFunction(() => Number(getComputedStyle(document.querySelector("[data-live]")).opacity) < 1); // it fades
   await page.context().setOffline(false);
   await page.waitForSelector("body:not([data-down])", { timeout: 8000 });
 });
@@ -1187,7 +1187,7 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       assert.deepEqual(token.scopes, ["library"]);
       for (const path of ["", "/games", "/games?q=harbor", "/me", "/activity", "/wishes", "/follows", "/requests", "/messages", "/app-backups", "/telemetry", "/security", "/pair", "/status"]) {
         await own.goto(`${origin}/account${path}`);
-        assert.notEqual(await own.evaluate(() => getComputedStyle(document.querySelector("main")).position), "static", "the page stands over the landscape");
+        assert.ok(await own.evaluate(() => Number(getComputedStyle(document.querySelector(".sky")).zIndex) < 0), `/account${path}: the page stands over the landscape`);
         assert.equal(await own.locator("nav a[aria-current]:visible").first().count(), 1, `/account${path}: the place one is in is marked`);
         assert.ok(await noSideScroll(own), `/account${path} scrolls sideways`);
       }
@@ -1243,7 +1243,7 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       await own.getByRole("link", { name: "Choose again" }).click();
       assert.equal(await own.locator("select[name='mail:message']").inputValue(), "", "it is off on the page too");
       await own.goto(`${origin}/account/me`);
-      await own.locator("main").getByRole("link", { name: /^RSS feeds/ }).click();
+      await own.locator("main").getByRole("link", { name: /RSS feeds/ }).click();
       await own.waitForURL(/\/account\/feeds$/);
       const given = async () => { await own.locator("#made").waitFor(); return own.locator("[data-copy-text]").getAttribute("data-copy-text"); };
       const sure = (name) => own.locator("dialog[open]").getByRole("button", { name }).click();
