@@ -96,6 +96,7 @@ from lantern_bridge.admin import (
     home,
     hooks,
     maintenance_page,
+    mirrors,
     nav,
     neighbour,
     netguard,
@@ -128,6 +129,7 @@ from lantern_bridge.conditions import RuleError, dumps, version_key
 from lantern_bridge.config import KINDS as SOURCE_KINDS
 from lantern_bridge.config import (
     NETWORK_NAME,
+    NOT_A_MIRROR,
     About,
     AerofoilSource,
     Config,
@@ -302,6 +304,7 @@ _DONE = {
     "saved": "Saved.",
     "added": "Source added.",
     "connecting": "The server is being asked to let the bridge in.",
+    **mirrors.DONE,
     "removed": "Source removed.",
     "moved": "Source moved.",
     "tied": "Login tied.",
@@ -424,6 +427,7 @@ _FOLLOWED = (
     "/admin/activity/traffic",
     "/admin/activity/network",
     "/admin/library/kept",
+    "/admin/mirrors",
     "/admin/maintenance",
     "/admin/start",
     "/admin/api/state",
@@ -1082,6 +1086,7 @@ class Admin:
         failed = sum(1 for j in jobs if j.state == "failed" and time.time() - j.finished < 3600)
         busy = sum(1 for j in jobs if j.state in ("queued", "running"))
         put("tasks", failed or busy, "bad" if failed else "info")
+        put("mirrors", len(runtime.mirrors.waiting()) if runtime.mirrors is not None else 0, "wait")
         asks = runtime.asks
         put("requests", len(gather(r for r in asks.requests() if r.status == OPEN)) if asks is not None else 0, "info")
         put("messages", runtime.messages.waiting() if runtime.messages is not None else 0, "wait")
@@ -2555,6 +2560,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             kinds=(
                 ("pinned", t("Pinned"), lambda r: r.why == "pinned"),
                 ("ahead", t("Read ahead"), lambda r: r.why == "update"),
+                ("mirror", t("Copies for other bridges"), lambda r: r.why == "mirror"),
                 ("coming", t("Not here yet"), lambda r: r.state not in ("whole", "local")),
             ),
         )
@@ -3928,6 +3934,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "hauth_set": bool(getattr(x, "hauth_env", None)) and getattr(x, "hauth_env", "") in os.environ,
                 "certificate": admin.standing(x),
                 "link": neighbour.standing(admin.runtime, x),
+                "serving": mirrors.serving(admin.runtime, x),
             }
             for x in file.sources
         ]
@@ -3940,6 +3947,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             active="sources",
             file=file,
             sources=sources,
+            address=mirrors.suggested(admin.address(request)),
             state=admin.state(),
             restart=admin.restart_needed(),
             message=t(done) if done else None,
@@ -3985,6 +3993,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         "That repository is already there.",
         "Choose a kind from the list.",
         "That repository is not there.",
+        NOT_A_MIRROR,
         *neighbour.FIXED,
     }
     _CERTIFICATE = ("once", "pin", "refuse", "forget")
@@ -4704,6 +4713,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         return answer
 
     neighbour.routes(router, admin, authed=authed, redirect=redirect, sources_view=sources_view)
+    mirrors.routes(router, admin, authed=authed, redirect=redirect, done=mirrors.DONE, sources_view=sources_view)
 
     @router.post("/config/sources/{sid}/writable")
     async def config_writable(sid: str, request: Request) -> Response:
@@ -7091,6 +7101,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             zone=words.zone(now),
             lengths=maintenance_page.LENGTHS,
             graces=graces,
+            mirrored=keeper.mirrored(),
             others=any(told for name, told in form.items() if name.startswith("text-")),
             spoken=form.get("spoken") if form.get("spoken") in LANGUAGES else "en",
             downloads=network.downloading() if network is not None else 0,

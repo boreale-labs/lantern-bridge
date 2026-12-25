@@ -100,6 +100,7 @@ def build(root: Path):  # type: ignore[no-untyped-def]
     app.state.runtime.traffic.sent(sent, 4096)  # the last day has something to draw
     app.state.runtime.traffic.end(sent, "")
     play_time(app)
+    mirrors(app)
     downloads(app.state.runtime.network, app.state.accounts.devices())
     asks = app.state.runtime.asks  # one game two people ask for, one asked for alone, one declined
     for number, (user, name) in enumerate(
@@ -109,6 +110,18 @@ def build(root: Path):  # type: ignore[no-untyped-def]
         asks.add(StoredRequest(f"ask{number}", user, "switch", title, "open", utc(), name=name))
     app.state.admin_pages.lantern.answer_request("ask3", "declined", "It is not sold any more.")
     return app
+
+
+def mirrors(app) -> None:  # type: ignore[no-untyped-def]
+    """A machine that asks to be a mirror, and one that is."""
+    found = app.state.mirrors
+    for n, name in enumerate(("Mirror at the club", "Mirror of a friend")):
+        app.state.accounts.issue("guest01", name, presets.PRESETS["guest"])
+        device = next(d for d in app.state.accounts.devices("guest01") if d.device == name)
+        said = {"schema": 1, "url": f"https://mirror{n}.example.org/api/mirror", "room": 1 << 40, "load": "low"}
+        found.note(device, "192.0.2.9", said, uid="0" * 32, key="", hidden=lambda _platform, _title: False)
+        if n:
+            found.set(device.id, "on")
 
 
 def downloads(network, devices) -> None:  # type: ignore[no-untyped-def]

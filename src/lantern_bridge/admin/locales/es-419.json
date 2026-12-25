@@ -137,5 +137,7 @@
  "A link on another site can open this page. It only says which game: nothing changes until you press a button here, and the other site is told nothing.": "Un enlace de otro sitio puede abrir esta página. Solo dice qué juego: nada cambia hasta que presione un botón aquí, y el otro sitio no se entera de nada.",
  "Nothing here has this name. For a game that is not here yet, add it to your wishes: you are told when it arrives.": "Aquí nada tiene ese nombre. Si un juego aún no está, agréguelo a sus deseados: recibirá un aviso cuando llegue.",
  "The accounts, the paired consoles, the messages, the settings: all of it. If this machine dies, the bridge comes back on another one, and no console has to pair again.": "Las cuentas, las consolas vinculadas, los mensajes, la configuración: todo. Si esta máquina falla, el puente vuelve en otra y ninguna consola tiene que vincularse de nuevo.",
- "The settings and the hashes only": "Solo la configuración y los hashes"
+ "The settings and the hashes only": "Solo la configuración y los hashes",
+ "Add a mirror": "Agregar un espejo",
+ "Over there, add this bridge to the sources, then, on its card, ask to serve its files as a mirror. It appears here, and you accept it.": "Allí, agregue este puente a las fuentes y luego, en su ficha, pida servir sus archivos como espejo. Aparece aquí y usted lo acepta."
 }

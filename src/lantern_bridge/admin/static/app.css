@@ -1211,6 +1211,7 @@ table.wheres{width:100%;margin:.6rem 0 1.2rem;border-collapse:collapse}.wheres :
 .sources{list-style:none;margin:0;padding:0}.source{margin:0 0 .8rem}
 .source h2{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .6rem;margin:0;overflow-wrap:anywhere}
 .source .where{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .6rem;margin:.5rem 0}.source .where code{overflow-wrap:anywhere}
+.card.asks{border-inline-start:4px solid var(--warn);margin:0 0 1.4rem}
 .standing{display:flex;flex-wrap:wrap;gap:.5rem 2rem;margin:.8rem 0;padding:0;border:0;background:none}
 .standing dt{font-size:.85rem}.standing dd{overflow-wrap:anywhere}.standing .pill{margin-inline-start:.3rem}
 .deeds{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}.deeds form{margin:0}.source .deeds .last{margin-inline-start:auto}

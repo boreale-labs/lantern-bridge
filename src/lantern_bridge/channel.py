@@ -7,21 +7,30 @@ its people reach it at when the settings say it (a move is then proposed over th
 `linked`: which of its games come from another Lantern server. The reader leaves those, so that no game goes through two
 bridges, and no two bridges ask each other for the same file for ever (`sources.lantern`). A reader that does not look
 is stopped at the file.
+
+``POST /api/link/v1/mirror`` is where a bridge that would serve as a mirror of this one says so, and is told what to
+hold (`mirrors`): the same request signed the same way, by a paired device alone.
 """
 
 from __future__ import annotations
 
+import base64
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from fastapi import FastAPI, Request
 from fastapi.responses import Response
+from lantern import LanternError
+from lantern.limits import load_json
 from lantern.server import LanternApp, ServerRequest, ServerResponse
 from lantern.server.fastapi import to_request, to_response
-from lantern.server.http import ProblemError, json_response, problem_response
+from lantern.server.http import ProblemError, json_response, not_found, problem_response
+from lantern.server.library import Account
 from starlette.concurrency import run_in_threadpool
 
 from lantern_bridge import __version__
-from lantern_bridge.sources.lantern import CHANNEL, CHANNEL_SCHEMA, PLATFORM, SCOPE
+from lantern_bridge.mirrors import Mirrors
+from lantern_bridge.sources.lantern import CHANNEL, CHANNEL_SCHEMA, MIRROR, PLATFORM, SCOPE
 
 if TYPE_CHECKING:
     from lantern_bridge.config import Config
@@ -34,15 +43,23 @@ def address_of(config: Config) -> str | None:
     return next((x.rstrip("/") + "/" for x in known if x.startswith("https://")), None)
 
 
-def mount(app: FastAPI, lantern: LanternApp, runtime: Runtime) -> None:
+#: The largest document a mirror sends: the hashes of all it may hold.
+MAX_SAID = 1 << 20
+
+
+def mount(app: FastAPI, lantern: LanternApp, runtime: Runtime, mirrors: Mirrors) -> None:
+    def caller(request: ServerRequest) -> tuple[Account, Callable[[str, str], bool]]:
+        """Who asks, and what they may not see: what an age limit hides is not named here either."""
+        account = lantern.account(request)
+        lantern.check_signature(request, account)
+        if account.state == "anonymous":
+            raise ProblemError(401, "unauthorized", "Send a token.", headers={"WWW-Authenticate": "Bearer"})
+        lantern.allow(account, SCOPE)
+        return account, lantern.hides(account)
+
     def answer(request: ServerRequest) -> ServerResponse:
         try:
-            account = lantern.account(request)
-            lantern.check_signature(request, account)
-            if account.state == "anonymous":
-                raise ProblemError(401, "unauthorized", "Send a token.", headers={"WWW-Authenticate": "Bearer"})
-            lantern.allow(account, SCOPE)
-            hidden = lantern.hides(account)  # what an age limit hides is not named here either
+            _, hidden = caller(request)
         except ProblemError as error:
             return problem_response(request, error)
         return json_response(
@@ -65,4 +82,29 @@ def mount(app: FastAPI, lantern: LanternApp, runtime: Runtime) -> None:
             return to_response(converted)
         return to_response(await run_in_threadpool(answer, converted))
 
+    def mirrored(request: ServerRequest) -> ServerResponse:
+        try:
+            account, hidden = caller(request)
+            device = mirrors.device(account.device or "")
+            if device is None or lantern.grant_public is None:
+                raise not_found("No mirror is taken here.")
+            try:
+                document = load_json(request.body, limit=MAX_SAID, where="a mirror")
+            except (LanternError, ValueError) as error:
+                raise ProblemError(400, "bad_request", "This is not a JSON document.") from error
+            key = base64.b64encode(lantern.grant_public).decode()
+            said = mirrors.note(device, request.remote, document, uid=lantern.uid, key=key, hidden=hidden)
+            if said is None:
+                raise ProblemError(400, "bad_request", "This is not what a mirror says.")
+        except ProblemError as error:
+            return problem_response(request, error)
+        return json_response(request, said)
+
+    async def mirror(request: Request) -> Response:
+        converted = await to_request(request, MAX_SAID)
+        if isinstance(converted, ServerResponse):
+            return to_response(converted)
+        return to_response(await run_in_threadpool(mirrored, converted))
+
     app.add_api_route(CHANNEL, channel, methods=["GET"], include_in_schema=False)
+    app.add_api_route(MIRROR, mirror, methods=["POST"], include_in_schema=False)

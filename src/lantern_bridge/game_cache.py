@@ -198,6 +198,7 @@ class Order:
     remote: Remote
     worth: float  # the consoles expected to ask for it; infinite: it never makes room
     title_id: str = ""
+    always: bool = False  # at any hour: a copy that others wait for (mirroring.py)
 
 
 @dataclass(frozen=True, slots=True)
@@ -790,8 +791,40 @@ class GameCache:
     # -- what is sent -------------------------------------------------------------------------------------
 
     def send(self, remote: Remote, first: int, length: int, who: str = "") -> Sending:
-        """The bytes of a shop's file for one answer: iterate it, then `close` it. `who`: the console, by any name."""
+        """The bytes of a shop's file for one answer: iterate it, then `close` it. `who`: the console, by any name;
+        without one, nobody counts as having asked for it."""
         return Sending(self, remote, first, length, who)
+
+    def asked(self, sha256: str, who: str) -> None:
+        """This console takes this game, wherever it is: what is hot is known of the folders' games too."""
+        if self._db is not None:
+            self._ask(sha256, who, time.time())
+
+    def score(self, sha256: str) -> float:
+        """How much a game is wanted: the consoles that asked for it lately, or those expected to."""
+        with self._lock:
+            return self._score(sha256, time.time())
+
+    def whole(self, sha256: str) -> bool:
+        """Whether all of a game is here, and it is the file it should be."""
+        with self._lock:
+            game = self._games.get(sha256)
+            return game is not None and game.whole
+
+    def forget(self, games: Collection[str]) -> None:
+        """These go now, whoever asked for them: nobody may have them from here any more."""
+        with self._files:
+            with self._lock:
+                gone = [game for s in games if (game := self._games.pop(s, None)) is not None]
+                for sha256 in games:
+                    self._orders.pop(sha256, None)
+                    self._refused.discard(sha256)
+            self._delete(gone)
+
+    def rested(self, source: str) -> None:
+        """This source answers again: what is ordered of it is read without waiting any more."""
+        with self._lock:
+            self._rests.pop(source, None)
 
     def _ask(self, sha256: str, who: str, now: float) -> None:
         """This console takes this game: it counts once a day."""
@@ -819,7 +852,7 @@ class GameCache:
         if not self.plan.enabled or self._db is None or not remote.size:
             return False
         takes = sending.length >= TAKES
-        if takes:
+        if takes and sending.who:
             self._ask(remote.sha256, sending.who, now)
         with self._lock:
             game = self._games.get(remote.sha256)
@@ -953,7 +986,9 @@ class GameCache:
             left = [o for s, o in self._orders.items() if (g := self._games.get(s)) is None or 0 in g.have]
             if not left:
                 self._now = False
-            going = self.plan.enabled and self._db is not None and self._ready and not self.trouble and self._open_now()
+            if not self._open_now():
+                left = [o for o in left if o.always]
+            going = self.plan.enabled and self._db is not None and self._ready and not self.trouble
         chosen: dict[str, tuple[_Game, Remote]] = {}
         refused: set[str] = set()
         for order in left if going else ():

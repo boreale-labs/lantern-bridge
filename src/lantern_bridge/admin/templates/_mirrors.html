@@ -1,0 +1,51 @@
+{# The mirrors of this bridge, those that ask to be one first, and the servers it is a mirror of (admin/mirrors.py). #}
+{% from "_icons.html" import icon %}
+{% macro deed(m, name, text, look="ghost small", ask="") %}<form method="post" action="/admin/mirrors/{{ m.device }}/{{ name }}"><input type="hidden" name="csrf" value="{{ session.csrf }}">{% if name in ("accept", "resume") %}<input type="hidden" name="url" value="{{ m.moved or m.url }}">{% endif %}<button class="{{ look }}"{% if ask %} data-confirm="{{ ask }}"{% endif %} aria-label="{{ text }}: {{ m.name }}">{{ text }}</button></form>{% endmacro %}
+{% set troubles = {"full": _("Its disk is full: no new copy is made there."), "unwritable": _("It cannot write its copies."), "newer": _("A newer version left its copies there: it does not touch them.")} %}
+{% if not keeps %}<p class="note">{{ _("The kept games are turned off here: a mirror gets only the games of your fast folders, and this bridge cannot be a mirror itself.") }}{% if can("/admin/config/cache") %} <a href="/admin/config/cache">{{ _("Settings") }}</a>{% endif %}</p>{% endif %}
+{% for m in asking %}
+<section class="card asks mirror">
+  <h2>{% if m.moved %}{{ _("{name} has a new address", name=m.name) }}{% else %}{{ _("{name} asks to be a mirror", name=m.name) }}{% endif %}</h2>
+  <p>{% if m.moved %}{{ _("No console is sent there until you accept it.") }}{% else %}{{ _("Accept it only if you know this machine: it will hold whole games of your library, and your consoles will take them there.") }}{% endif %}</p>
+  <dl class="standing">
+    <div><dt>{{ _("Address") }}</dt><dd><code>{{ shown_at(m.moved or m.url) }}</code></dd></div>
+    {% if m.moved %}<div><dt>{{ _("Before") }}</dt><dd><code>{{ shown_at(m.url) }}</code></dd></div>{% endif %}
+    <div><dt>{{ _("Account") }}</dt><dd>{{ m.account }}</dd></div>
+    <div><dt>{{ _("Room for the copies") }}</dt><dd>{{ m.room | size }}</dd></div>
+  </dl>
+  <div class="deeds">{{ deed(m, "accept", _("Accept"), "small") }}{{ deed(m, "refuse", _("Refuse")) }}</div>
+</section>
+{% endfor %}
+{% if found %}
+<ol class="sources">
+  {% for m in found %}{% set now = m.standing %}
+  <li class="card source mirror">
+    <h2>{{ m.name }} {% if now == "on" and m.reached %}<span class="pill ok">{{ _("serves the consoles") }}</span>{% elif now == "on" %}<span class="pill wait">{{ _("getting ready") }}</span>{% elif now == "quiet" %}<span class="pill bad">{{ _("silent") }}</span>{% elif now == "unreached" %}<span class="pill bad">{{ _("unreachable") }}</span>{% elif now == "paused" %}<span class="pill wait">{{ _("paused") }}</span>{% else %}<span class="pill">{{ _("refused") }}</span>{% endif %}</h2>
+    <p class="where"><code>{{ shown_at(m.url) }}</code>{% if m.version %} <span class="dim small">{{ m.version }}</span>{% endif %}</p>
+    {% if now == "on" and not m.reached %}<p class="muted">{{ _("Consoles are sent there once it holds a first copy and this bridge has reached it.") }}</p>
+    {% elif now == "quiet" %}<p class="error">{{ _("It has said nothing for a while: no console is sent there. It comes back by itself.") }}</p>
+    {% elif now == "unreached" %}<p class="error">{{ _("This bridge does not reach it at this address: no console is sent there. Look at its address, its port and its certificate.") }}</p>
+    {% elif now == "paused" %}<p class="muted">{{ _("No console is sent there. It keeps its copies up to date.") }}</p>{% endif %}
+    {% if m.trouble in troubles %}<p class="error">{{ troubles[m.trouble] }}</p>{% endif %}
+    {% if now != "refused" %}<dl class="standing">
+      {% if not m.quiet %}<div><dt>{{ _("Load") }}</dt><dd>{{ {"low": _("low"), "medium": _("medium"), "high": _("high")}[m.load] }}</dd></div>
+      <div><dt>{{ _("Being sent") }}</dt><dd>{{ m.sending | number }}</dd></div>{% endif %}
+      <div><dt>{{ _("Copies") }}</dt><dd>{{ m.held | length | number }}{% if m.size %} · {{ m.size | size }}{% endif %}</dd></div>
+      {% if m.room %}<div><dt>{{ _("Room for the copies") }}</dt><dd>{{ m.room | size }}</dd></div>{% endif %}
+      <div><dt>{{ _("Heard of") }}</dt><dd>{{ m.at | when }}</dd></div>
+      <div><dt>{{ _("Account") }}</dt><dd>{{ m.account }}</dd></div>
+    </dl>{% endif %}
+    <div class="deeds">
+      {% if now == "refused" %}{{ deed(m, "accept", _("Accept")) }}{% elif now == "paused" %}{{ deed(m, "resume", _("Resume")) }}{% else %}{{ deed(m, "pause", _("Pause")) }}{% endif %}
+      {% if now != "refused" %}{{ deed(m, "refuse", _("Refuse"), "danger small", _("Refuse this mirror? It erases its copies.")) }}{% else %}{{ deed(m, "forget", _("Forget")) }}{% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ol>
+{% elif not asking and not served %}<div class="empty card"><p>{{ _("No mirror yet: this bridge gives every game itself.") }}</p></div>{% endif %}
+{% if served %}
+<h2>{{ _("This bridge is a mirror") }}</h2>
+<ol class="sources">
+  {% for link in served %}<li class="card source"><h2>{{ link.name }}</h2>{% include "_mirror_of.html" %}</li>{% endfor %}
+</ol>
+{% endif %}

@@ -44,6 +44,7 @@ if TYPE_CHECKING:
     from lantern_bridge.game_cache import GameCache
     from lantern_bridge.identify import Identity
     from lantern_bridge.library import Projection
+    from lantern_bridge.mirroring import Mirroring
     from lantern_bridge.runtime import Runtime
 
 log = logging.getLogger("lantern_bridge.keeping")
@@ -134,8 +135,8 @@ def behind(records: TelemetryRecords, projection: Projection) -> Mapping[str, in
 
 @dataclass(frozen=True, slots=True)
 class Row:
-    """A game of the cache with what the library says of it. `why`: `pinned`, `update`, `asked` or `seen` (a console
-    took it a while ago)."""
+    """A game of the cache with what the library says of it. `why`: `pinned`, `update`, `asked`, `seen` (a console
+    took it a while ago) or `mirror` (a copy for another bridge)."""
 
     kept: Kept
     title_id: str  # empty for one that left the library
@@ -164,6 +165,8 @@ class Keeper:
         self.pins = Pins(state_dir / FILE)
         #: The consoles that have an older version, by title; the application sets it when the bridge takes telemetry.
         self.behind: Callable[[], Mapping[str, int]] = dict
+        #: The copies this bridge keeps as the mirror of another one; the application sets it.
+        self.mirroring: Mirroring | None = None
         self._looked: tuple[float, Mapping[str, int]] | None = None
         self._lock = threading.Lock()  # one plan at a time: the last one made is the last one given
 
@@ -172,9 +175,14 @@ class Keeper:
         cache = self.runtime.cache
         if cache is not None:
             with self._lock:
-                cache.order(self.orders(cache))
+                orders = self.orders(cache)
+                if self.mirroring is not None:
+                    mine = {order.remote.sha256 for order in orders}
+                    orders += [order for order in self.mirroring.orders() if order.remote.sha256 not in mine]
+                cache.order(orders)
 
-    def _late(self) -> Mapping[str, int]:
+    def late(self) -> Mapping[str, int]:
+        """How many consoles say they have an older version of each game."""
         now = time.monotonic()
         if self._looked is None or now - self._looked[0] >= LOOK_EVERY:
             self._looked = now, self.behind()
@@ -190,7 +198,7 @@ class Keeper:
         config = self.runtime.config.cache
         if not config.ahead or not config.enabled:
             return orders
-        late, now, updates = self._late(), time.time(), []
+        late, now, updates = self.late(), time.time(), []
         for title_id, files in titles.items():
             update = next(((i, r) for i, r in _needed(files, cache) if i.type == "update"), None)
             if update is None or title_id in pinned:
@@ -212,6 +220,10 @@ class Keeper:
         far, pins, rows = projection.far, self.pins.all(), []
         pinned = set(pins)
         for kept in cache.kept() if cache is not None else ():
+            copy = self.mirroring.name(kept.sha256) if self.mirroring is not None else None
+            if copy is not None and (kept.sha256 not in far or kept.asked < 0.5):
+                rows.append(Row(kept, "", copy, "", "", "", "mirror"))
+                continue
             if kept.sha256 not in far:
                 rows.append(Row(kept, "", "", "", "", "", "asked" if kept.asked >= 0.5 else "seen"))
                 continue

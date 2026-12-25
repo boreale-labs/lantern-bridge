@@ -97,6 +97,8 @@ class Reloadable:
                 await loop.run_in_executor(None, self.current.state.compressor.close)  # a job's folder is left clean
                 await loop.run_in_executor(None, self.current.state.maintenance.close)  # it writes in the journal
                 await loop.run_in_executor(None, self._close, self.current)
+                self.current.state.mirroring.close()
+                await loop.run_in_executor(None, self.current.state.mirrors.close)
                 self.current.state.runtime.links.close()  # nobody waits for a server to let the bridge in any more
                 await loop.run_in_executor(None, self.current.state.cache.close)
                 await loop.run_in_executor(None, self.current.state.network.close)

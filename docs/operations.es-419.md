@@ -393,6 +393,13 @@ abierto a todos (`public`) no lee ningún otro. El acceso está sellado en
 `links.json`, junto a la configuración. La copia completa lo contiene, el zip
 no: tras restaurar un zip, vuelve a conectar.
 
+Otro puente también puede ser el **espejo** del tuyo, o el tuyo el del otro:
+guarda copias de los juegos que más piden las consolas y los entrega él mismo.
+En la tarjeta de la fuente, *Servir sus archivos como espejo*; en el puente al
+que pertenecen los juegos, *Fuentes › Espejos* y luego *Aceptar*. Una máquina
+también puede hacer solo eso. Acepta solo una máquina de confianza: guarda
+juegos enteros. [Cómo funcionan los espejos](mirrors.md) (en inglés).
+
 ## 5. Actualizaciones
 
 Todavía no se ha publicado ninguna versión, así que actualizar significa traer
