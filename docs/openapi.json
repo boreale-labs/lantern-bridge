@@ -9732,9 +9732,6 @@
         ],
         "title": "Newer"
       },
-<<<<<<< HEAD
-      "OneMirror": {
-=======
       "Offer": {
         "properties": {
           "accept": {
@@ -9756,51 +9753,22 @@
         "title": "Offer"
       },
       "OfferedHomebrew": {
->>>>>>> origin/main
         "properties": {
           "id": {
             "type": "string",
             "title": "Id",
-<<<<<<< HEAD
-            "description": "The console identity it came in with, among the devices of its account."
-=======
             "description": "Its id in the source."
           },
           "homebrew": {
             "type": "string",
             "title": "Homebrew",
             "description": "The id it has for the consoles."
->>>>>>> origin/main
           },
           "name": {
             "type": "string",
             "title": "Name"
           },
-<<<<<<< HEAD
-          "account": {
-            "type": "string",
-            "title": "Account"
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "waiting",
-              "moved",
-              "on",
-              "starting",
-              "paused",
-              "refused",
-              "silent",
-              "unreached",
-              "wrong"
-            ],
-            "title": "State",
-            "description": "`on`: consoles are sent there. `starting`: it holds nothing yet, or was not reached yet. `waiting`: nobody accepted it. `moved`: it gives another address than the one accepted. `silent`: it says nothing any more. `unreached`: the bridge gets no file at its address. `wrong`: it gave something else than a file it says it holds, and stays out until somebody decides."
-          },
-          "since": {
-=======
           "summary": {
->>>>>>> origin/main
             "anyOf": [
               {
                 "type": "string"
@@ -9809,16 +9777,9 @@
                 "type": "null"
               }
             ],
-<<<<<<< HEAD
-            "title": "Since",
-            "description": "When it stopped serving, for one that should."
-          },
-          "heard": {
-=======
             "title": "Summary"
           },
           "author": {
->>>>>>> origin/main
             "anyOf": [
               {
                 "type": "string"
@@ -9827,12 +9788,7 @@
                 "type": "null"
               }
             ],
-<<<<<<< HEAD
-            "title": "Heard",
-            "description": "When it last said how it does."
-=======
             "title": "Author"
->>>>>>> origin/main
           },
           "version": {
             "anyOf": [
@@ -9845,57 +9801,26 @@
             ],
             "title": "Version"
           },
-<<<<<<< HEAD
-          "load": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "low",
-                  "medium",
-                  "high"
-                ]
-=======
           "category": {
             "anyOf": [
               {
                 "type": "string"
->>>>>>> origin/main
               },
               {
                 "type": "null"
               }
             ],
-<<<<<<< HEAD
-            "title": "Load",
-            "description": "How busy it says it is."
-          },
-          "rate": {
-            "anyOf": [
-              {
-                "type": "integer"
-=======
             "title": "Category"
           },
           "level": {
             "anyOf": [
               {
                 "type": "string"
->>>>>>> origin/main
               },
               {
                 "type": "null"
               }
             ],
-<<<<<<< HEAD
-            "title": "Rate",
-            "description": "Bytes a second it sends now."
-          },
-          "line": {
-            "anyOf": [
-              {
-                "type": "integer"
-=======
             "title": "Level",
             "description": "How well it does, from `valley` to `summit`."
           },
@@ -9903,43 +9828,11 @@
             "anyOf": [
               {
                 "type": "string"
->>>>>>> origin/main
               },
               {
                 "type": "null"
               }
             ],
-<<<<<<< HEAD
-            "title": "Line",
-            "description": "Bytes a second its line can send, when somebody said it."
-          },
-          "sending": {
-            "type": "integer",
-            "title": "Sending",
-            "description": "Files it is sending now."
-          },
-          "consoles": {
-            "type": "integer",
-            "title": "Consoles",
-            "description": "Consoles sent there in the last quarter of an hour."
-          },
-          "copies": {
-            "type": "integer",
-            "title": "Copies",
-            "description": "Files it holds."
-          },
-          "size": {
-            "type": "integer",
-            "title": "Size",
-            "description": "Bytes of its copies."
-          },
-          "room": {
-            "type": "integer",
-            "title": "Room",
-            "description": "Bytes it keeps for copies."
-          },
-          "networks": {
-=======
             "title": "Risk",
             "description": "The gravest risk known: `brick`, `security` or `crash`."
           },
@@ -9955,15 +9848,10 @@
             "title": "Upkeep"
           },
           "consoles": {
->>>>>>> origin/main
             "items": {
               "type": "string"
             },
             "type": "array",
-<<<<<<< HEAD
-            "title": "Networks",
-            "description": "The named networks whose consoles take their games there, nowhere else."
-=======
             "title": "Consoles"
           },
           "installs": {
@@ -9995,7 +9883,6 @@
             ],
             "title": "Problem",
             "description": "Why it is not served, in English."
->>>>>>> origin/main
           },
           "schema": {
             "type": "integer",
@@ -10007,7 +9894,165 @@
         "type": "object",
         "required": [
           "id",
-<<<<<<< HEAD
+          "homebrew",
+          "name",
+          "consoles",
+          "installs",
+          "state"
+        ],
+        "title": "OfferedHomebrew",
+        "description": "A homebrew of a source, and whether the consoles see it."
+      },
+      "OneMirror": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The console identity it came in with, among the devices of its account."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "account": {
+            "type": "string",
+            "title": "Account"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "moved",
+              "on",
+              "starting",
+              "paused",
+              "refused",
+              "silent",
+              "unreached",
+              "wrong"
+            ],
+            "title": "State",
+            "description": "`on`: consoles are sent there. `starting`: it holds nothing yet, or was not reached yet. `waiting`: nobody accepted it. `moved`: it gives another address than the one accepted. `silent`: it says nothing any more. `unreached`: the bridge gets no file at its address. `wrong`: it gave something else than a file it says it holds, and stays out until somebody decides."
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since",
+            "description": "When it stopped serving, for one that should."
+          },
+          "heard": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heard",
+            "description": "When it last said how it does."
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "load": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Load",
+            "description": "How busy it says it is."
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate",
+            "description": "Bytes a second it sends now."
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line",
+            "description": "Bytes a second its line can send, when somebody said it."
+          },
+          "sending": {
+            "type": "integer",
+            "title": "Sending",
+            "description": "Files it is sending now."
+          },
+          "consoles": {
+            "type": "integer",
+            "title": "Consoles",
+            "description": "Consoles sent there in the last quarter of an hour."
+          },
+          "copies": {
+            "type": "integer",
+            "title": "Copies",
+            "description": "Files it holds."
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size",
+            "description": "Bytes of its copies."
+          },
+          "room": {
+            "type": "integer",
+            "title": "Room",
+            "description": "Bytes it keeps for copies."
+          },
+          "networks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Networks",
+            "description": "The named networks whose consoles take their games there, nowhere else."
+          },
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
           "name",
           "account",
           "state",
@@ -10020,16 +10065,6 @@
         ],
         "title": "OneMirror",
         "description": "A mirror, and how it does."
-=======
-          "homebrew",
-          "name",
-          "consoles",
-          "installs",
-          "state"
-        ],
-        "title": "OfferedHomebrew",
-        "description": "A homebrew of a source, and whether the consoles see it."
->>>>>>> origin/main
       },
       "Origin": {
         "properties": {
