@@ -21,7 +21,7 @@ import logging
 import sqlite3
 import threading
 import time
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -364,9 +364,10 @@ class History:
         except sqlite3.Error as error:
             log.warning("the versions could not be dated: %s", error)
 
-    def arrived(self, versions: Iterable[tuple[str, int]]) -> dict[str, bool]:
-        """The library offers these versions (application id, version code) now: those never seen get this date. The
-        applications that have a newer one than ever before, and whether it is their first."""
+    def arrived(self, versions: Iterable[tuple[str, int]], quiet: Collection[tuple[str, int]] = ()) -> dict[str, bool]:
+        """The library offers these versions (application id, version code) now: those never seen get this date, but the
+        `quiet` ones, which are no news and get none. The applications that have a newer one than ever before, and
+        whether it is their first."""
         if self._db is None:
             return {}
         now, versions = time.time(), list(versions)
@@ -374,7 +375,8 @@ class History:
             with self._lock, self._db:
                 newest: dict[str, int] = {}
                 for app_id, code in versions:
-                    newest[app_id] = max(code, newest.get(app_id, 0))
+                    if (app_id, code) not in quiet:
+                        newest[app_id] = max(code, newest.get(app_id, 0))
                 new = {}
                 for app_id, code in newest.items():
                     (known,) = self._db.execute(
@@ -384,7 +386,7 @@ class History:
                         new[app_id] = known is None
                 self._db.executemany(
                     "INSERT OR IGNORE INTO arrivals (app_id, version_code, time) VALUES (?, ?, ?)",
-                    [(app_id, code, now) for app_id, code in versions],
+                    [(app_id, code, None if (app_id, code) in quiet else now) for app_id, code in versions],
                 )
         except sqlite3.Error as error:
             log.warning("the versions could not be dated: %s", error)

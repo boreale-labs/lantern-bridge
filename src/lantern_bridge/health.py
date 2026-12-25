@@ -50,7 +50,10 @@ def run(runtime: Runtime, now: float | None = None) -> list[Check]:
     checks: list[Check] = []
     for source in runtime.config.sources:
         seen = runtime.stats.sources.get(source.id)
-        if seen is not None and seen.degraded:
+        if source.id in runtime.friends and seen is not None and seen.error is not None and seen.error not in SAID:
+            # A friend's bridge may be off at night, and nobody here can do anything about it: only its page says so
+            checks.append(Check(f"source:{source.id}", OK))
+        elif seen is not None and seen.degraded:
             why = seen.error or (f"read took {seen.latency:.0f} s" if seen.latency is not None else "slow")
             checks.append(Check(f"source:{source.id}", WARN, f"degraded: {why}", "failing" if seen.error else "slow"))
         elif seen is None or seen.reachable is None:

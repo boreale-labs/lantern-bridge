@@ -1,0 +1,13 @@
+{# The bridges this one is linked with, one's own then those of others (admin/bridges.py). #}
+{% from "_icons.html" import icon %}
+{% include "_linked.html" %}
+{% macro line(one) %}
+  <li class="{{ one.level }}">{{ icon("ok" if one.level == "ok" else "warn", 22) }}
+    <div class="said"><p class="name"><a href="/admin{{ one.path }}">{{ one.name }}</a>
+      <span class="what">{% if one.share %}{{ _n("It sees {count} game of yours", "It sees {count} games of yours", one.given) }}{% endif %}{% if one.share and one.source %} · {% endif %}{% if one.source %}{% if one.received %}{{ _n("{count} game received", "{count} games received", one.received) }}{% if one.alone %}, {{ _n("{count} that you do not have", "{count} that you do not have", one.alone) }}{% endif %}{% else %}{{ _("No game received") }}{% endif %}{% endif %}</span></p>
+    <span class="how{% if one.level != 'ok' %} wait{% endif %}">{% if one.state == "on" %}{% if one.source and one.seen.scanned %}{{ _h("list read {when}", when=one.seen.scanned | when) }}{% elif one.heard %}{{ _h("came {when}", when=one.heard | when) }}{% else %}{{ _("linked") }}{% endif %}{% elif one.state == "down" %}{{ _("does not answer") }}{% elif one.state == "silent" %}{{ _("not heard of for 30 days") }}{% elif one.state == "off" %}{{ _("not connected") }}{% elif one.state == "reading" %}{{ _("being read") }}{% elif one.source %}{{ _("asks to be let in") }}{% else %}{{ _("has not used its invitation") }}{% endif %}</span></div>{{ icon("next", 18) }}</li>
+{% endmacro %}
+{% set mine, theirs = links | rejectattr("friend") | list, links | selectattr("friend") | list %}
+{% if mine %}<section class="linkset" aria-labelledby="mine"><h2 id="mine">{{ _("My bridges") }}</h2><ul class="topics links" role="list">{% for one in mine %}{{ line(one) }}{% endfor %}</ul></section>{% endif %}
+{% if theirs %}<section class="linkset" aria-labelledby="theirs"><h2 id="theirs">{{ _("Bridges of others") }}</h2><ul class="topics links" role="list">{% for one in theirs %}{{ line(one) }}{% endfor %}</ul></section>{% endif %}
+{% if not links %}<div class="empty card"><p>{{ _("This bridge stands alone. Linked with another one, each can have the games of the other in its own library, as far as you both chose.") }}</p><p><a class="button" href="/admin/bridges/new">{{ _("Link a bridge") }}</a></p></div>{% endif %}

@@ -412,7 +412,7 @@ def build(runtime: Runtime, door: Door, live: Live, admin: Admin, accounts: Brid
         app.add_exception_handler(error, _known)
     routes = Routes(app, door)
     _add_routes(routes, runtime, live)
-    reader = reading.add_routes(routes, runtime, lambda: Pages(door.tokens.cursor_key))
+    reader = reading.add_routes(routes, runtime, accounts, lambda: Pages(door.tokens.cursor_key))
     writing.add_routes(routes, reader, admin)
     kept.add_routes(routes, reader)
     people.add_routes(routes, reader, admin, accounts)

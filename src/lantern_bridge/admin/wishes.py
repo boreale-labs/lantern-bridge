@@ -41,6 +41,7 @@ class Row:
     icon: bool
     due: str | None = None  # the day it comes out, when that is to come
     barred: tuple[str, ...] = ()  # those whose age limit would hide it
+    unshown: tuple[str, ...] = ()  # those who do not see it: only a friend's bridge has it, and shows it to others
     also: tuple[str, ...] = ()  # on the page of one person: the others who wait for it, whom the answer does not reach
 
     @property
@@ -95,11 +96,15 @@ def _row(runtime: Runtime, ask: Ask, title: TitleInfo | None, people: Mapping[st
     sheet = runtime.projection.title(title_id) if ours else None
     due: str | None = None
     barred: tuple[str, ...] = ()
+    unshown: tuple[str, ...] = ()
     if ask.status == OPEN:
         known = atlas.get(title_id) if atlas is not None and ours else None
         due = known.release if known is not None and known.release and known.release > utc()[:10] else None
         rated = sheet.ratings if sheet is not None else ()
         barred = tuple(p for p in ask.people if rated and p in people and ratings.hidden(rated, people[p].rating_cap))
+        if ours and runtime.asks is not None and runtime.projection.borrowed(title_id):
+            known_to = (p for p in ask.people if p in people and p not in barred)
+            unshown = tuple(p for p in known_to if runtime.asks.hides(p, title_id))
     return Row(
         ask,
         name,
@@ -107,6 +112,7 @@ def _row(runtime: Runtime, ask: Ask, title: TitleInfo | None, people: Mapping[st
         title is not None and sheet is not None and sheet.icon is not None,
         due,
         barred,
+        unshown=unshown,
     )
 
 

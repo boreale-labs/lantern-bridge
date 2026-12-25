@@ -1,0 +1,8 @@
+{# How a link stands, both ways. #}
+{% from "_icons.html" import icon %}
+{% if source %}{% set back = "bridges" %}
+{% if one.state == "silent" %}<p class="reading wait">{{ icon("warn", 18) }}<span>{{ _("Not heard of for 30 days: its games are set aside, and come back with it.") }}</span></p>
+{% elif one.state == "down" %}<p class="reading wait">{{ icon("warn", 18) }}<span>{{ _("It does not answer.") }}{% if last %} {{ _h("Last heard of {when}.", when=last | when) }}{% endif %} {% if source.friend %}{{ _("Its games stay listed, and can be downloaded once it is back. After 30 days without a word, they are set aside.") }}{% else %}{{ _("Its games can be downloaded once it is back.") }}{% endif %}</span></p>
+{% elif one.state == "reading" %}<p class="reading info" role="status"><span class="turn" aria-hidden="true"></span><span>{{ _("Its library is being read.") }}</span></p>
+{% else %}{% include "_neighbour.html" %}{% endif %}
+{% else %}<p class="reading {{ 'ok' if one.devices else 'wait' }}">{{ icon("ok" if one.devices else "wait", 18) }}<span>{% if one.devices %}{% if one.heard %}{{ _h("Linked. It last came {when}.", when=one.heard | when) }}{% else %}{{ _("Linked. It did not come to read yet.") }}{% endif %}{% else %}{{ _("Nobody used the invitation yet.") }}{% endif %}</span></p>{% endif %}

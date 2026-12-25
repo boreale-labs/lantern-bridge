@@ -416,6 +416,12 @@ versiegelt in `links.json`, neben den Einstellungen. Die vollständige Kopie
 enthält ihn, das Zip nicht: Verbinden Sie nach der Wiederherstellung eines Zips
 erneut.
 
+Gehört die andere Bridge jemand anderem, sagen Sie es beim Hinzufügen: Ihre
+Spiele sieht niemand, bevor Sie wählen, wer. Die Seite *Verknüpfte Bridges*
+sagt für jede Bridge, was Sie ihr geben, was Sie bekommen und wer es sieht,
+und trennt die Verknüpfung. [So arbeiten verknüpfte
+Bridges](linked-bridges.md) (auf Englisch).
+
 Eine andere Bridge kann auch der **Spiegel** Ihrer Bridge sein, oder Ihre der
 Spiegel der anderen: Sie behält Kopien der Spiele, die die Konsolen am meisten
 anfragen, und gibt sie selbst aus. Auf der Karte der Quelle: *Seine Dateien als

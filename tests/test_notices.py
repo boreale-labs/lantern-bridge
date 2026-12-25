@@ -23,6 +23,7 @@ from lantern.server.accounts import utc
 from lantern.server.messages import StoredMessage
 from lantern.server.title_requests import StoredRequest
 
+from hidden import Hidden
 from lantern_bridge import notice_pages
 from lantern_bridge.admin import presets
 from lantern_bridge.admin.i18n import FR
@@ -406,7 +407,7 @@ def test_an_age_limit_holds_for_new_games(tmp_path: Path) -> None:
     app.state.runtime.cycle(batch=50)
     app.state.runtime.came = {"0100ABCD00020000": True}
     events = app.state.admin_pages.events
-    events.hides = lambda cap, _title: cap is not None
+    events.limit = lambda user: Hidden(user.rating_cap is not None)
     events.games()
     assert _told(app, lea) == [] and app.state.runtime.came == {}
 

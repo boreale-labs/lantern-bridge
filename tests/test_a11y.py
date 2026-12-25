@@ -119,7 +119,7 @@ def test_the_menu_depends_on_the_role_and_marks_where_you_are(tmp_path: Path) ->
     health, off = owner.at("developer"), nav.build("owner", False, tr)
     assert health is not None and health.key == "health" and off.at("developer") is None
     assert (
-        "sources mirrors standby tasks" in owner.rest and "devices" not in owner.rest.split()
+        "sources bridges mirrors standby tasks" in owner.rest and "devices" not in owner.rest.split()
     )  # the Menu button counts the rest
     near = nav.build("owner", True, tr, far=False)  # nothing is kept where every source is a folder of the machine
     assert owner.at("kept") is not None and near.at("kept") is None

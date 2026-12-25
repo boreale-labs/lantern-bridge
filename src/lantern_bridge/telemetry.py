@@ -291,8 +291,8 @@ class Shelf:
         titles = set(wanted) if wanted is not None else None
         self.latest: dict[str, tuple[int, str]] = {}
         for app in projection.library.apps():
-            if titles is not None and app.title_id not in titles:
-                continue
+            if (titles is not None and app.title_id not in titles) or projection.lent(app.id) is not None:
+                continue  # a friend's version is not one this server has for everybody
             held = [(app.version_code, app.version_name)] if app.type in ("base", "update") else []
             held += [(o.version_code, None) for o in app.includes or () if _is_update(o.app_id, app.title_id)]
             for code, name in held:

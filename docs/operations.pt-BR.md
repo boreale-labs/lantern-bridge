@@ -382,6 +382,11 @@ de fora, então duas pontes podem ler uma à outra. Uma ponte aberta a todos
 das configurações. A cópia completa o contém, o zip não: depois de restaurar um
 zip, conecte de novo.
 
+Se essa ponte é de outra pessoa, diga isso ao adicioná-la: ninguém vê os jogos
+dela até você escolher quem. A página *Pontes conectadas* diz, para cada
+ponte, o que você dá, o que recebe e quem vê, e corta a conexão. [Como
+funcionam as pontes conectadas](linked-bridges.md) (em inglês).
+
 Outra ponte também pode ser o **espelho** da sua, ou a sua o da outra: ela
 guarda cópias dos jogos que os consoles mais pedem e os entrega ela mesma. No
 cartão da fonte, *Servir os seus arquivos como espelho*; na ponte a que

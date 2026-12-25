@@ -10,14 +10,12 @@ are read when a list is shown, so that an account's age limit holds there as eve
 from __future__ import annotations
 
 import ipaddress
-import json
 import logging
 import sqlite3
 import time
 from collections.abc import Collection, Mapping, Sequence
 from itertools import islice
 
-from lantern.models import RatingCap
 from lantern.server import LanternApp
 from lantern.server.accounts import Device, User
 from lantern.server.events import NewEvent
@@ -44,6 +42,7 @@ from lantern_bridge.notices import ACCOUNT, DIGEST, MAIL, OPERATOR, Digest, Noti
 from lantern_bridge.problems import Problem
 from lantern_bridge.push import Push
 from lantern_bridge.runtime import Runtime
+from lantern_bridge.sight import Limit
 from lantern_bridge.wish_list import wishes
 
 log = logging.getLogger("lantern_bridge.notices")
@@ -170,14 +169,14 @@ class Events:
         user = self.accounts.user(who.name) if who.kind == ACCOUNT else None
         return user if user is not None and user.created == who.created else None
 
-    def hides(self, cap: RatingCap | None, title_id: str) -> bool:
-        """Whether a game stays out of the notices of an account. They are read away from the consoles, on a screen
-        that is not known: `cap` is the strictest age limit among the account and its consoles."""
-        return self.runtime.projection.hides(title_id, cap)
+    def limit(self, user: User) -> Limit:
+        """What stays out of the notices of an account. They are read away from the consoles, on a screen that is not
+        known: the strictest age limit among the account and its consoles holds."""
+        return self.accounts.limit(user, strictest=True)
 
     def game(self, user: User, title_id: str) -> str | None:
         """The name of a game a notice may give an account."""
-        return None if self.hides(self.accounts.strictest_cap(user), title_id) else self.runtime.game_name(title_id)
+        return None if self.limit(user).hides(title_id) else self.runtime.game_name(title_id)
 
     def asked_for(self, user: User, request: StoredRequest) -> tuple[str, bool] | None:
         """The name of a game an account asked for, and whether its apps can open its sheet; None for a game an age
@@ -185,7 +184,7 @@ class Events:
         ident = request.title_id
         if request.platform != "switch":
             return request.name or ident, False
-        if self.hides(self.accounts.strictest_cap(user), ident):
+        if self.limit(user).hides(ident):
             return None
         here = "library" in user.scopes and self.runtime.projection.title(ident) is not None
         return self.runtime.game_name(ident) or request.name or ident, here
@@ -329,26 +328,26 @@ class Events:
         same = {title: self.shelf.same(title) for title in parts}
         atlas = self.runtime.atlas
         series = {title: {i for i, _ in atlas.series(title)} for title in fresh} if atlas is not None else {}
-        shown: dict[str, list[str]] = {}  # an age limit -> what it lets through: many accounts share one
+        shown: dict[str, dict[str, Collection[str]]] = {}  # a limit -> what it lets through: many accounts share one
         news: list[tuple[Reader, Mapping[str, str], str, int]] = []
         found: list[tuple[Reader, Mapping[str, str], str, int]] = []
         for who in everything | waiting:
             if (user := self.account(who)) is None:
                 continue
-            cap = self.accounts.strictest_cap(user)
-            limit = json.dumps(cap.to_json(), sort_keys=True) if cap is not None else ""
-            if limit not in shown:
-                shown[limit] = [title for title in parts if not self.hides(cap, title)]
+            hiding = self.limit(user)
+            if (limit := hiding.key) not in shown:
+                seen = {i: [p for p in mine if hiding.shows_part(i, p)] for i, mine in parts.items()}
+                shown[limit] = {title: mine for title, mine in seen.items() if mine and not hiding.hides(title)}
             mine: dict[str, Collection[str]] = {}
             if who in waiting:
                 asked = followed.get(who, [])
                 games = {self.shelf.same(i) for what, i in asked if what == GAME}
                 kinds = {i for what, i in asked if what == SERIES}
                 wished = self._wished(user) if fresh else set()
-                for title in shown[limit]:
+                for title, came_there in shown[limit].items():
                     if same[title] in games:
-                        mine[title] = parts[title]
-                    elif BASE in parts[title] and (same[title] in wished or series.get(title, set()) & kinds):
+                        mine[title] = came_there
+                    elif BASE in came_there and (same[title] in wished or series.get(title, set()) & kinds):
                         mine[title] = (BASE,)
             if mine:
                 some = dict(islice(mine.items(), MAX_GAMES))
@@ -357,7 +356,7 @@ class Events:
                 # a game is told once: under what they follow, if that goes wherever the new games go
                 on = store.choices(who)
                 twice = {c for s, c in on if s == "games"} <= {c for s, c in on if s == "followed"}
-                new = [i for i in shown[limit] if BASE in parts[i] and not (twice and i in mine)]
+                new = [i for i, there in shown[limit].items() if BASE in there and not (twice and i in mine)]
                 if new:
                     news.append((who, {"games": "\n".join(new[:MAX_GAMES])}, key, len(new)))
         self.notices.tell_each("games", news)

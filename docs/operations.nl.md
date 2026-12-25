@@ -397,6 +397,11 @@ iedereen openstaat (`public`), leest geen andere. De toegang staat verzegeld in
 `links.json`, naast de instellingen. De volledige kopie bevat die, de zip niet:
 maak na het herstellen van een zip opnieuw verbinding.
 
+Is die bridge van iemand anders, zeg dat dan bij het toevoegen: niemand ziet
+de games ervan tot je kiest wie. De pagina *Gekoppelde bridges* zegt voor elke
+bridge wat je geeft, wat je krijgt en wie het ziet, en verbreekt de koppeling.
+[Hoe gekoppelde bridges werken](linked-bridges.md) (in het Engels).
+
 Een andere bridge kan ook de **mirror** van de jouwe zijn, of de jouwe die van
 de andere: hij bewaart kopieën van de games waar de consoles het meest om
 vragen, en geeft ze zelf. Op de kaart van de bron: *Zijn bestanden als mirror

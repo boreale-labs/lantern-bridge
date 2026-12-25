@@ -389,6 +389,12 @@ l'autre. Un pont ouvert à tous (`public`) n'en lit aucun autre. L'accès est
 scellé dans `links.json`, à côté des réglages. La copie complète le contient,
 le zip non : après la restauration d'un zip, connectez de nouveau.
 
+Si ce pont est à quelqu'un d'autre, dites-le en l'ajoutant : personne ne voit
+ses jeux tant que vous n'avez pas choisi qui. La page *Ponts reliés* dit, pour
+chaque pont, ce que vous lui donnez, ce que vous recevez et qui le voit, et
+coupe le lien. [Comment marchent les ponts reliés](linked-bridges.md) (en
+anglais).
+
 Un autre pont peut aussi être le **miroir** du vôtre, ou le vôtre le sien : il
 garde des copies des jeux que les consoles demandent le plus, et les donne
 lui-même. Sur la carte de la source, *Servir ses fichiers en miroir* ; sur le
