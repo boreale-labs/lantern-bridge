@@ -11,7 +11,8 @@ sent by one thread of its own. A receiver that is slow, dead or lying costs the 
   dead receivers never hold every place;
 - a call that fails is made again after `STEPS`, about 18 hours in all; a destination that fails is left alone a little
   longer each time, up to `REST_MAX`, whatever waits for it;
-- a destination that answers 410, or that has taken nothing for `GIVE_UP` seconds, is turned off.
+- a destination is turned off when it answers 410, when it has taken nothing for `GIVE_UP` seconds, or when it keeps
+  losing more calls than it takes (`hook_store.LOSING_DAYS`). The journal says so, hence whoever chose to be told.
 
 The calls follow Standard Webhooks (https://www.standardwebhooks.com): `webhook-id`, `webhook-timestamp` and
 `webhook-signature`, an HMAC-SHA256 of the two and of the body. The order is not promised; the id tells a double.
@@ -45,7 +46,7 @@ import httpx
 
 from lantern_bridge import __version__, addresses, health
 from lantern_bridge.hook_events import FAMILIES, TEST, Gatherer, Group, Item, body, of_line
-from lantern_bridge.hook_store import FILE, MAX_DESTINATIONS, Delivery, Destination, HookError, Store, check_url
+from lantern_bridge.hook_store import FILE, MAX_DESTINATIONS, OFF, Delivery, Destination, HookError, Store, check_url
 from lantern_bridge.identify import identify
 
 if TYPE_CHECKING:
@@ -66,6 +67,10 @@ STEPS = (5.0, 300.0, 1800.0, 7200.0, 18000.0, 36000.0)
 REST_MAX = 300.0
 RETRY_AFTER_MAX = 36000.0
 GIVE_UP = 5 * 86400.0
+#: Failures in a row that are enough to judge a destination by, before the last try of any call: a dead one for which
+#: much waits is tried so seldom that no call may ever have its last. Below, a first try that fails after days without
+#: an event would be taken for days of failures.
+ENOUGH = 50
 #: Seconds the calls under way have to end when the bridge stops; one that is cut is made again at the next start.
 GRACE = 2.0
 PRUNE = 3600.0
@@ -266,6 +271,17 @@ class Webhooks:
         self.changed()
         return event
 
+    def resume(self, ident: str) -> bool:
+        """Turns a destination on again: it hears of what happens from now on. One the bridge had turned off is sent a
+        trial at once, to know whether it works; True then."""
+        before = self.store.destination(ident)
+        self.store.turn(ident, True)
+        if before is not None and before.off_because is not None:
+            self.test(ident)
+            return True
+        self.changed()
+        return False
+
     def changed(self) -> None:
         """A destination was added or changed, or a delivery is to be made again: looks at once."""
         self._wake()
@@ -426,7 +442,9 @@ class Webhooks:
             except Exception as error:  # noqa: BLE001  (a receiver can do anything: it is a failure like another)
                 log.warning("webhook %s: the call failed: %s", one.id, type(error).__name__)
                 answer = _Answer(None, "failed")
-            self._settle(one, delivery, answer, int((time.monotonic() - began) * 1000))
+            off = self._settle(one, delivery, answer, int((time.monotonic() - began) * 1000))
+            if off is not None:  # those who hear of it may take their time
+                await asyncio.to_thread(self._say_off, one, off)
         except sqlite3.Error as error:  # not written down: it is made again, and the id tells the double
             log.error("webhook %s: the outcome could not be written down: %s", one.id, type(error).__name__)
             await asyncio.sleep(30.0)
@@ -436,21 +454,27 @@ class Webhooks:
                 self._tick.set()
             self._shown()
 
-    def _settle(self, one: Destination, delivery: Delivery, answer: _Answer, ms: int) -> None:
+    def _say_off(self, one: Destination, off: str) -> None:
+        if self._runtime is not None:
+            self._runtime.history.event("webhook_off", one.name, OFF[off])
+
+    def _settle(self, one: Destination, delivery: Delivery, answer: _Answer, ms: int) -> str | None:
+        """Writes down what became of a call; returns why its destination is turned off now, if it is."""
         now = time.time()
         if answer.why is None and answer.code is not None:
             self.store.taken(delivery, answer.code, ms, now)
             log.debug("webhook %s: %s taken (%d, %d ms)", one.id, delivery.type, answer.code, ms)
-            return
+            return None
         gone = answer.code == 410
         last = gone or delivery.attempts >= len(self.steps)
         again = None if last else now + max(self._stretch(self.steps[delivery.attempts]), answer.after or 0.0)
         first = self.steps[0] if self.steps else STEPS[0]
         rest = max(self._stretch(min(first * 2 ** min(one.failures, 10), REST_MAX)), answer.after or 0.0)
         off = "gone" if gone else None
-        if last and one.failing_since is not None and now - one.failing_since >= GIVE_UP:
+        judged = last or one.failures + 1 >= ENOUGH
+        if judged and one.failing_since is not None and now - one.failing_since >= GIVE_UP:
             off = off or "failing"
-        self.store.refused(
+        off = self.store.refused(
             delivery,
             one.url,
             why=answer.why or "status",
@@ -470,7 +494,8 @@ class Webhooks:
             len(self.steps) + 1,
         )
         if off is not None:
-            log.warning("webhook %s is turned off: %s", one.id, off)
+            log.warning("webhook %s is turned off: %s", one.id, OFF[off])
+        return off
 
     def _stretch(self, seconds: float) -> float:
         """A fifth more or less, so that what failed together does not come back together."""
@@ -531,7 +556,7 @@ class Webhooks:
             try:
                 reply = await client.send(request, stream=True)
             except (httpx.ConnectError, httpx.ConnectTimeout) as error:
-                why = "tls" if _is_tls(error) else "connect"
+                why = _no_link(error)
                 continue  # nothing was sent: the next address of the name
             except httpx.TimeoutException:
                 return _Answer(None, "timeout")
@@ -546,9 +571,18 @@ class Webhooks:
         return _Answer(None, why)
 
 
-def _is_tls(error: BaseException | None) -> bool:
+#: What OpenSSL finds wrong with a certificate (X509_V_ERR_...), for what a person can act on.
+_CERTIFICATES = {10: "tls_expired", 62: "tls_name", 18: "tls_unknown", 19: "tls_unknown", 20: "tls_unknown"}
+
+
+def _no_link(error: BaseException | None) -> str:
+    """Why there is no connection: `refused`, a word for its certificate, or `connect` when nothing more is known."""
     while error is not None:
+        if isinstance(error, ssl.SSLCertVerificationError):
+            return _CERTIFICATES.get(error.verify_code, "tls")
         if isinstance(error, ssl.SSLError):
-            return True
+            return "tls"
+        if isinstance(error, ConnectionRefusedError):
+            return "refused"
         error = error.__cause__ or error.__context__
-    return False
+    return "connect"

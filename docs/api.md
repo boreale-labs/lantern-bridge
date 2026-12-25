@@ -332,12 +332,28 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
   shut you out; the pages ask for a password or a code again there, which a script
   cannot give. An answer does not even say how they are set.
 - **Where the bridge writes, calls or sends people**: the folders, the sources, the
-  webhooks, the broker of MQTT, the address of the alerts, the service of the
+  addresses of the webhooks (how they do is [below](#follow-the-webhooks)), the broker of MQTT, the address of the alerts, the service of the
   e-mails and what their links start with, the logo and the addresses of the
   presentation. A link to reset a password must not be made to lead elsewhere.
 - **Secrets**: no key, no password, and not the name of the variable that holds one.
 - **The archive of a backup**, and going back to one: it holds the settings whole.
   Download it from the pages. So do the export, the import and *Undo*.
+
+## Follow the webhooks
+
+| Address | Right | What it does |
+| --- | --- | --- |
+| `GET /webhooks` | `settings.read` | The [webhooks](webhooks.md) and how each one does: `state`, since when, why (`problem`, `code`), what it took and lost over seven days, and `trouble` when somebody is to look at it |
+| `GET /webhooks/{id}` | `settings.read` | One of them |
+| `GET /webhooks/{id}/deliveries` | `settings.read` | What was sent to it, the latest first, with the tries and the next one |
+| `POST /webhooks/{id}/test` | `settings.write` | Sends a test |
+| `POST /webhooks/{id}/deliveries/{n}/again` | `settings.write` | Makes one call again now |
+| `POST /webhooks/{id}/pause` | `settings.write` | Pauses it: what waits is given up |
+| `POST /webhooks/{id}/resume` | `settings.write` | Turns it on again. One the bridge had [turned off](webhooks.md#when-the-bridge-turns-one-off) is sent a test at once, and nothing old |
+
+No answer says where a webhook sends, not even its host, nor its secret, nor what a
+receiver answered beyond the code. Adding one, changing its address and allowing a
+machine of your network stay on the pages.
 
 ## What an answer never says
 
@@ -441,7 +457,7 @@ data: {"schema":1,"type":"source.down","timestamp":"2026-12-24T12:00:00Z","bridg
 | `requests.read` | `request` |
 | `people.read` | `pairing`, `device`, `account` |
 | `messages.read` | `message` (that there is one, never its text) |
-| `settings.read` | `bridge.settings_changed` |
+| `settings.read` | `bridge.settings_changed`, `bridge.webhook_off` |
 | `journal.read` | `bridge.signin_blocked`, `bridge.token_created`, `bridge.token_revoked` |
 
 A member's token opens no stream.

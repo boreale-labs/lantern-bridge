@@ -80,6 +80,7 @@ RIGHTS: dict[str, str] = {kind: _FAMILY_RIGHTS[family] for family, kinds in FAMI
     "bridge.signin_blocked": "journal.read",
     "bridge.token_created": "journal.read",
     "bridge.token_revoked": "journal.read",
+    "bridge.webhook_off": "settings.read",
 }
 
 Send = Callable[[Any], Awaitable[None]]
