@@ -201,19 +201,19 @@ def test_the_games_say_how_many_downloaded_them_and_lead_there(app: Any) -> None
 
 def test_every_page_offers_the_versions_and_takes_one(app: Any) -> None:
     boss, key = _operator(app), f"{MOSS}:0"
-    for path in ("", "/games", "/play"):
+    for path in ("/fleet", "/games", "/play"):
         assert f'<option value="{key}"' in boss.get(f"/admin/statistics{path}").text, path
         page = boss.get(f"/admin/statistics{path}?since={key}").text
         assert "Moss Garden v0 came to this server on" in page and "the usual view" not in page, path
         assert f'value="{key}" selected' in page, path
     assert "No whole week has begun since this version came" in boss.get(f"/admin/statistics/play?since={key}").text
     assert boss.get(f"/admin/statistics/consoles?since={key}").status_code == 200
-    assert "the usual view" in boss.get("/admin/statistics?since=nothing:1").text
+    assert "the usual view" in boss.get("/admin/statistics/fleet?since=nothing:1").text
 
 
 def test_a_version_that_was_there_before_says_that_its_date_is_its_files(app: Any) -> None:
     app.state.runtime.history._db.execute("UPDATE arrivals SET time = NULL")
-    assert "is the date of its file" in _operator(app).get(f"/admin/statistics?since={MOSS}:0").text
+    assert "is the date of its file" in _operator(app).get(f"/admin/statistics/fleet?since={MOSS}:0").text
 
 
 def test_the_filter_of_the_form_is_shown_in_words(app: Any) -> None:
@@ -224,7 +224,7 @@ def test_the_filter_of_the_form_is_shown_in_words(app: Any) -> None:
     assert "Moss Garden v0: not downloaded since" in page and ">mia ·" in page and ">ugo ·" not in page
     page = boss.get("/admin/statistics/games", params=_form(op="done"), follow_redirects=True).text
     assert "Moss Garden: downloaded in the last 7 days" in page and "1 of 4 consoles" in page
-    refused = boss.get("/admin/statistics", params=_form(value="0"))
+    refused = boss.get("/admin/statistics/fleet", params=_form(value="0"))
     assert refused.status_code == 200 and "This time cannot be used" in refused.text
 
 

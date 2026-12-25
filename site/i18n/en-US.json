@@ -125,7 +125,7 @@
   "more_queue_t": "A line when it gets busy",
   "more_queue_x": "Many consoles at once? Those whose app can wait take turns at a good speed, instead of all crawling. Each player sees their place, and you can let someone go first.",
   "more_stats_t": "Statistics, if they agree",
-  "more_stats_x": "Systems, installed games, play time: only the consoles whose player said yes are counted.",
+  "more_stats_x": "Who downloads what, when, and what is missing. For the games and the play time, only the consoles whose player said yes are counted.",
   "more_alerts_t": "Alerts where you are",
   "more_alerts_x": "On your phone or computer, by ntfy, a webhook or Home Assistant: a source that stops answering, a reply, a new game.",
   "more_mail_t": "Letters to your people",

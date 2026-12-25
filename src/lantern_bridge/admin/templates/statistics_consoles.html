@@ -4,8 +4,8 @@
 {% import "_list.html" as lists with context %}
 {% block body %}
 {% include "_statistics.html" %}
-{% if list %}<section class="card viewbar" aria-label="{{ _('Filters') }}">
-  {% set kept, unknown = list.total + list.unlisted, list.unknown %}{% include "_statistics_filters.html" %}
+{% if list %}<section class="card viewbar oneline" aria-label="{{ _('Filters') }}">
+  {% set kept, unknown, oneline = list.total + list.unlisted, list.unknown, true %}{% include "_statistics_filters.html" %}
 </section>{% endif %}
 {% if list and list.total %}
 <p class="muted">{{ _("Each console as it said last, whatever the period.") }} {% if weeks %}{{ _h("The time played goes from {first} to {last}.", first=weeks[0] | string | date, last=(weeks[-1] + week) | string | date) }}{% endif %} <a href="/admin/statistics/play{{ view.query() }}">{{ _("Change these weeks") }}</a>{% if list.unlisted %} {{ _n("{count} more is counted but not shown: its user did not agree to be seen one by one.", "{count} more are counted but not shown: their user did not agree to be seen one by one.", list.unlisted) }}{% endif %}</p>

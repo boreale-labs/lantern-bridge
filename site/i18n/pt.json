@@ -125,7 +125,7 @@
   "more_queue_t": "Uma fila quando há muita gente",
   "more_queue_x": "Muitas consolas ao mesmo tempo? Aquelas cuja aplicação sabe esperar vão à vez, a boa velocidade, em vez de se arrastarem todas. Cada jogador vê o seu lugar, e pode deixar alguém passar à frente.",
   "more_stats_t": "Estatísticas, se concordarem",
-  "more_stats_x": "Sistemas, jogos instalados, tempo de jogo: só contam as consolas cujo jogador disse que sim.",
+  "more_stats_x": "Quem transfere o quê, quando, e o que falta. Nos jogos e no tempo de jogo, só contam as consolas cujo jogador disse que sim.",
   "more_alerts_t": "Alertas onde estiver",
   "more_alerts_x": "No telemóvel ou no computador, por ntfy, um webhook ou Home Assistant: uma fonte que deixa de responder, uma resposta, um jogo novo.",
   "more_mail_t": "E-mails para a sua gente",

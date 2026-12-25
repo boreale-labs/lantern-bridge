@@ -125,7 +125,7 @@
   "more_queue_t": "Een wachtrij als het druk is",
   "more_queue_x": "Veel consoles tegelijk? Die waarvan de app kan wachten gaan om de beurt op goede snelheid, in plaats van allemaal te kruipen. Elke speler ziet zijn plaats, en je kunt iemand voor laten gaan.",
   "more_stats_t": "Statistieken, als ze akkoord zijn",
-  "more_stats_x": "Systemen, geïnstalleerde spellen, speeltijd: alleen consoles waarvan de speler ja heeft gezegd tellen mee.",
+  "more_stats_x": "Wie wat downloadt, wanneer, en wat ontbreekt. Voor spellen en speeltijd tellen alleen consoles waarvan de speler ja heeft gezegd.",
   "more_alerts_t": "Meldingen waar je bent",
   "more_alerts_x": "Op je telefoon of computer, via ntfy, een webhook of Home Assistant: een bron die niet meer antwoordt, een antwoord, een nieuw spel.",
   "more_mail_t": "E-mails aan je mensen",

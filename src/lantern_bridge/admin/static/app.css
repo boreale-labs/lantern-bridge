@@ -189,15 +189,15 @@ td[colspan]{color:var(--mist);text-align:center;padding:1.6rem 1rem}
 [hidden]{display:none!important}
 @media (max-width:40rem){
   .scroll{background:none;border:0;border-radius:0;overflow:visible}
-  table:not(.list,.facts,:has(td[colspan])) thead{display:none}
-  table:not(.list,.facts,:has(td[colspan])),table:not(.list,.facts,:has(td[colspan])) tbody{display:block}
-  table:not(.list,.facts,:has(td[colspan])) tr{display:grid;gap:.15rem .75rem;grid-template-columns:fit-content(45%) minmax(0,1fr);align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:.7rem .9rem;margin-bottom:.75rem}
-  table:not(.list,.facts,:has(td[colspan])) td{display:contents}
-  table:not(.list,.facts,:has(td[colspan])) td:not([data-label]){display:flex;flex-wrap:wrap;gap:.5rem;grid-column:1/-1;margin-top:.4rem;padding:0;border:0}
-  table:not(.list,.facts,:has(td[colspan])) td[data-label]::before{content:attr(data-label);grid-column:1;color:var(--dusk);font:500 .85rem/1.35 var(--body)}
-  table:not(.list,.facts,:has(td[colspan])) td>*{grid-column:2;min-width:0;max-width:100%;overflow-wrap:anywhere}
+  table:not(.list,.facts,.heat,:has(td[colspan])) thead{display:none}
+  table:not(.list,.facts,.heat,:has(td[colspan])),table:not(.list,.facts,.heat,:has(td[colspan])) tbody{display:block}
+  table:not(.list,.facts,.heat,:has(td[colspan])) tr{display:grid;gap:.15rem .75rem;grid-template-columns:fit-content(45%) minmax(0,1fr);align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:.7rem .9rem;margin-bottom:.75rem}
+  table:not(.list,.facts,.heat,:has(td[colspan])) td{display:contents}
+  table:not(.list,.facts,.heat,:has(td[colspan])) td:not([data-label]){display:flex;flex-wrap:wrap;gap:.5rem;grid-column:1/-1;margin-top:.4rem;padding:0;border:0}
+  table:not(.list,.facts,.heat,:has(td[colspan])) td[data-label]::before{content:attr(data-label);grid-column:1;color:var(--dusk);font:500 .85rem/1.35 var(--body)}
+  table:not(.list,.facts,.heat,:has(td[colspan])) td>*{grid-column:2;min-width:0;max-width:100%;overflow-wrap:anywhere}
   td[data-label]>:is(.pill,.badge,code){justify-self:start}td .badge{white-space:normal}
-  table:not(.list,.facts,:has(td[colspan])) td:not([data-label])>*{grid-column:1/-1}
+  table:not(.list,.facts,.heat,:has(td[colspan])) td:not([data-label])>*{grid-column:1/-1}
   .scroll:has(td[colspan]){background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
 }
 
@@ -672,7 +672,7 @@ form[role=search]{max-width:46rem}form[role=search] .grow{flex:1 1 14rem}
 .viewbar details summary{display:inline-flex;align-items:center;padding:.35rem .9rem;border:1px solid var(--line);border-radius:999px;color:var(--mist);font-weight:500;cursor:pointer;list-style:none}
 .viewbar details summary::-webkit-details-marker{display:none}
 .viewbar details summary:hover{color:var(--snow);border-color:var(--mist)}
-.viewbar details[open]{flex-basis:100%;order:1}.viewbar details form{margin:.7rem 0 .3rem;align-items:end}
+.viewbar details form{margin:.7rem 0 .3rem;align-items:end}
 .viewbar .filters .filter{border-color:rgb(var(--aurora-rgb) / .5);color:var(--snow)}.viewbar .filters .filter:hover{border-color:var(--aurora)}
 :root[data-theme="light"] .viewbar .filters .filter{border-color:var(--band-same)}
 .viewbar p+.filters{margin-top:.8rem}.viewbar .filters:last-child{margin-bottom:0}
@@ -695,7 +695,37 @@ form[role=search]{max-width:46rem}form[role=search] .grow{flex:1 1 14rem}
 .plot .newest{fill:var(--band-newest)}.plot .same{fill:var(--band-same)}.plot .older{fill:var(--band-older)}.plot .unknown{fill:var(--band-unknown)}.plot .late{fill:var(--band-late)}.plot .current{fill:var(--band-same)}
 .plot .tick{position:absolute;top:calc(100% + .45rem);left:50%;transform:translateX(-50%);font:500 .72rem/1 var(--mono);color:var(--dusk);white-space:nowrap}
 .plot.weeks .day svg,.plot.weeks .day .gap{max-width:6rem}
-@media (max-width:40rem){.plot.weeks .day:nth-last-child(n+7)~.day .tick.odd,.plot.weeks .day:first-child:nth-last-child(n+7) .tick.odd{display:none}}
+@media (max-width:40rem){.plot .tick.odd{display:none}}
+/* one line: the period, then the filters, each in a panel under its button that covers the page rather than push it */
+.oneline{position:relative}.viewbar .drop>summary{min-height:2.5rem}
+.viewbar .drop>summary::after{content:"";width:.45rem;height:.45rem;margin:-.2rem 0 0 .6rem;border:solid;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.viewbar .drop[open]>summary{color:var(--snow);border-color:var(--aurora)}
+.viewbar .panel{margin-top:.6rem}.viewbar .panel h3{margin:1.1rem 0 0;font-size:.95rem}.viewbar .panel .chips{margin:0;flex-wrap:wrap;overflow:visible}
+.viewbar.card.oneline{overflow:visible;z-index:4;display:flex;flex-wrap:wrap;gap:.4rem .5rem;align-items:center}
+.oneline .filters{margin:0}.oneline>p{flex-basis:100%}
+.oneline .panel{position:absolute;z-index:1;inset-inline-start:0;top:100%;width:max-content;max-width:min(38rem,100vw - 2rem);padding:1rem 1.25rem 1.1rem;background:var(--night);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 18px 50px rgb(0 0 0 / .35)}
+.oneline .filters .panel{max-width:min(46rem,100vw - 2rem)}
+@media (max-width:40rem){.oneline .panel{inset-inline:0;width:auto;max-width:none;top:calc(100% + .3rem)}.oneline .filters .panel{max-height:70vh;overflow:auto}}
+/* what a page answers, before its drawing */
+.answer{display:flex;flex-wrap:wrap;align-items:baseline;gap:.1rem .8rem;margin:1.6rem 0 .2rem;font:600 1.15rem/1.4 var(--display);letter-spacing:-.01em}
+.answer>:first-child{font:700 clamp(2.6rem,6vw,3.6rem)/1.05 var(--display);letter-spacing:-.03em;color:var(--snow);text-decoration:none}
+.answer>a:first-child{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.16em;text-decoration-color:var(--aurora)}.answer>a:first-child:hover{color:var(--aurora)}
+.answer>span{flex:0 1 auto;max-width:min(100%,34rem)}
+.facts-line{color:var(--mist);margin:.2rem 0}.facts-line strong{color:var(--snow)}
+.second{margin-top:3rem}
+.questions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr));gap:0 2.5rem;margin-top:1rem}
+.questions .card{margin:0 0 2.2rem}.questions .heading{margin:0}.questions h2{display:flex;align-items:center;min-height:44px;margin:0}.questions .card>p{margin:.2rem 0 .9rem}.questions .card>p.small{margin:.6rem 0 0}
+.questions .lacks{grid-column:1/-1}
+.questions h3{margin:1.4rem 0 .6rem;font-size:.95rem;color:var(--mist)}.questions ul+p{margin-top:.9rem}
+.picks.bare{background:none;border:0;border-radius:0}.picks.bare li{padding-inline:0}
+.heat{table-layout:fixed;width:100%;border-collapse:separate;border-spacing:3px;margin:.8rem 0 .4rem}
+.heat th{padding:0;font:500 .78rem/1.2 var(--body);color:var(--mist);text-align:start;border:0;background:none;text-transform:none;letter-spacing:0}
+.heat :is(thead td,tbody th){width:6.6rem;padding:0;border:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.heat thead th{font:500 .72rem/1 var(--mono);color:var(--dusk);overflow:visible}
+.heat tbody td{height:1.7rem;padding:0;border:0;border-radius:4px;background:var(--line)}
+.heat tbody td:hover{outline:2px solid var(--snow);outline-offset:0}
+.heat .s1{background:color-mix(in oklab,var(--band-same) 28%,var(--abyss))}.heat .s2{background:color-mix(in oklab,var(--band-same) 52%,var(--abyss))}.heat .s3{background:color-mix(in oklab,var(--band-same) 76%,var(--abyss))}.heat .s4{background:var(--band-newest)}
+.lacks ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:1rem 2rem;list-style:none;margin:.6rem 0 0;padding:0}.lacks li p{margin:0}.lacks li>p:first-child a{color:var(--snow);font-weight:600}
 .overtime details summary{cursor:pointer;color:var(--mist)}.overtime details[open] summary{margin-bottom:.7rem}
 .shares{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr));gap:0 1rem}
 .share ul{display:grid;grid-template-columns:fit-content(60%) minmax(3rem,1fr) max-content;gap:.7rem .9rem;align-items:center;margin:0;padding:0;list-style:none}
@@ -723,7 +753,7 @@ div.ranked{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21
 .level input[type=radio]{margin:.15rem 0 0}
 div.level{flex-wrap:wrap}.level>label{flex:1 1 9rem;min-width:0;display:flex;gap:.7rem;cursor:pointer}.level span{min-width:0;overflow-wrap:anywhere}.level input[type=number]{flex:none;width:6rem}
 .badge{white-space:nowrap}
-@media (forced-colors:active){.plot rect,.split rect,.legend .swatch,.gap{forced-color-adjust:none}}
+@media (forced-colors:active){.plot rect,.split rect,.legend .swatch,.gap,.heat td{forced-color-adjust:none}}
 
 /* -- the frame of the administration pages (base.html, for who is signed in) ------------------------------------------
    A menu at the side from 60rem; under that a bar at the top, one at the bottom, and the same menu as a popover.
@@ -1403,7 +1433,7 @@ td.deed .deeds{justify-content:flex-end}
 .work form[role=search].filters-bar{max-width:60rem}.toolbar.filters-bar .grow{flex:1 1 8rem}.filters-bar select{width:auto;max-width:12rem}
 .work .plot .day:last-child .tick{left:auto;right:0;transform:none}
 @media (max-width:40rem){
-  .work table:not(.list,.facts,:has(td[colspan])) tr{margin:0;padding:.7rem 0;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0}
+  .work table:not(.list,.facts,.heat,:has(td[colspan])) tr{margin:0;padding:.7rem 0;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0}
   .work table.list tr{padding-inline:0}.work table.list tr:has(>.tick){padding-inline-start:2.5rem}.work table.fleet .lead{padding:0}
   .work table.list tbody tr:hover td{background:none;box-shadow:none}
   .work .shelf{gap:0}.work .game{padding:.75rem 0;margin:0;border-radius:0}.work .shelf>li+li{border-top:1px solid var(--line)}
@@ -1618,10 +1648,10 @@ button.ghost.bell[aria-pressed="true"]{border-color:var(--aurora);background:col
 .services>section>ul>li{grid-template-columns:auto minmax(0,1fr) auto 8.5rem}
 .services li>.says{grid-column:-2/-1}.quiet.one{flex-wrap:nowrap}
 .services .ok strong{color:var(--mist);font-weight:500}
-.services .days{display:grid;gap:.15rem;justify-items:end}.days svg{display:block}.days rect{fill:var(--aurora);opacity:.75}.days rect.part{fill:var(--warn);opacity:1}.days rect.down{fill:var(--danger);opacity:1}.days rect.none{fill:var(--dusk);opacity:.5}
+.services .days{display:grid;gap:.15rem;justify-items:end}.services .days svg{display:block}.services .days rect{fill:var(--aurora);opacity:.75}.services .days rect.part{fill:var(--warn);opacity:1}.services .days rect.down{fill:var(--danger);opacity:1}.services .days rect.none{fill:var(--dusk);opacity:.5}
 .services .moments li,.services .moments ol{border-top:0}.services .moments li{padding:0;grid-template-columns:auto minmax(0,1fr)}
 @media (max-width:40rem){.services>section>ul>li{grid-template-columns:auto minmax(0,1fr) auto}.services .days{display:none}.services li:not(.ok)>.days{display:grid;grid-column:2/-1;grid-row:2;justify-items:start}.moments>summary{min-height:44px}}
-@media (forced-colors:active){.days rect{fill:CanvasText;forced-color-adjust:none}}
+@media (forced-colors:active){.services .days rect{fill:CanvasText;forced-color-adjust:none}}
 @media (max-width:40rem){.todo.troubles li:has(>.act){grid-template-columns:auto minmax(0,1fr)}.todo.troubles .act{grid-column:2;max-width:none;justify-content:flex-start;margin:.4rem 0 .3rem}}
 .firsts{margin:.8rem 0 0;padding:0;list-style:none;counter-reset:step}.firsts li{counter-increment:step}.todo .firsts li{display:grid;grid-template-columns:auto minmax(0,1fr);min-height:3rem}
 .firsts li::before{content:counter(step);display:grid;place-items:center;width:1.8rem;height:1.8rem;border:1.5px solid var(--dusk);border-radius:50%;color:var(--mist);font-weight:600;font-size:.9rem}

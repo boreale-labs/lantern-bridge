@@ -125,7 +125,7 @@
   "more_queue_t": "Eine Warteschlange, wenn viel los ist",
   "more_queue_x": "Viele Konsolen auf einmal? Wenn ihre App warten kann, kommen sie nacheinander mit gutem Tempo an die Reihe, statt dass alle schleichen. Jeder sieht seinen Platz, und Sie können jemanden vorlassen.",
   "more_stats_t": "Statistiken, wenn sie zustimmen",
-  "more_stats_x": "Systeme, installierte Spiele, Spielzeit: Es zählen nur Konsolen, deren Spieler Ja gesagt hat.",
+  "more_stats_x": "Wer was herunterlädt, wann und was fehlt. Bei Spielen und Spielzeit zählen nur Konsolen, deren Spieler Ja gesagt hat.",
   "more_alerts_t": "Meldungen, wo Sie sind",
   "more_alerts_x": "Auf Telefon oder Computer, per ntfy, Webhook oder Home Assistant: eine Quelle, die nicht mehr antwortet, eine Antwort, ein neues Spiel.",
   "more_mail_t": "E-Mails an Ihre Leute",

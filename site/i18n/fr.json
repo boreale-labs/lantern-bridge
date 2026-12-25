@@ -125,7 +125,7 @@
   "more_queue_t": "Une file quand il y a du monde",
   "more_queue_x": "Beaucoup de consoles à la fois ? Celles dont l'application sait attendre passent à tour de rôle, à bonne vitesse, au lieu de se traîner toutes. Chaque joueur voit sa place, et vous pouvez faire passer quelqu'un devant.",
   "more_stats_t": "Des statistiques, avec leur accord",
-  "more_stats_x": "Systèmes, jeux installés, temps de jeu : seules comptent les consoles dont le joueur a dit oui.",
+  "more_stats_x": "Qui télécharge quoi, quand, et ce qui manque. Pour les jeux et le temps de jeu, seules comptent les consoles dont le joueur a dit oui.",
   "more_alerts_t": "Des alertes où vous êtes",
   "more_alerts_x": "Sur votre téléphone ou votre ordinateur, par ntfy, un webhook ou Home Assistant : une source qui ne répond plus, une réponse, un nouveau jeu.",
   "more_mail_t": "Des e-mails à vos joueurs",

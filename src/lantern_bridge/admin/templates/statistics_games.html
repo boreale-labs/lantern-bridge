@@ -16,35 +16,37 @@
 {% else %}<p class="empty card">{{ _("None.") if list.said else _("Not known, no app says it.") }}</p>{% endif %}{% endmacro %}
 {% block body %}
 {% include "_statistics.html" %}
-<section class="card viewbar" aria-label="{{ _('Period and filters') }}">
-  {% set spans = shelves.sharing %}{% include "_statistics_period.html" %}
+<section class="card viewbar oneline" aria-label="{{ _('Period and filters') }}">
+  {% set spans, oneline = shelves.sharing, true %}{% include "_statistics_period.html" %}
   {% include "_statistics_filters.html" %}
 </section>
 {% if view.rule and on and not kept %}<p class="empty card">{{ _("No console answers these filters.") }}</p>
 {% elif on and not kept and not (all.games and all.games.bars | selectattr("total") | list) %}<p class="empty card">{{ _("No console is counted yet. An app that can asks its user once, on the console: nothing is sent before they agree.") }}</p>
 {% else %}
-{% if all.games %}<h2>{{ _h("On {day}", day=all.day | string | date) }}</h2>
-<div class="cards">
-  {{ show.tile(all.games.late, _("consoles have an outdated game"), lead(all.games.late)) }}
-  {{ show.tile(all.games.current, _("have no outdated game"), lead(all.games.current)) }}
-  {{ show.tile(all.homebrew.late, _("consoles have an outdated homebrew"), lead(all.homebrew.late)) }}
-  {{ show.tile(all.homebrew.current, _("have no outdated homebrew"), lead(all.homebrew.current)) }}
-</div>
-{% elif not view.rule %}<p class="empty card">{{ _("Nothing was counted over this period.") }}</p>{% endif %}
+{% if view.rule or not all.games %}{% include "_statistics_dates.html" %}{% endif %}
+{% macro state(trend, sayers, rest) %}{% set known = trend.late.count + trend.current.count %}{% if known %}{{ show.answer(trend.late.count, sayers(known) ~ show.change(trend.late), "/admin/statistics/consoles" ~ lead(trend.late) if lead(trend.late) else "") }}
+{% if trend.current.count %}<p class="muted small">{% set to = lead(trend.current) %}{% if to %}<a href="/admin/statistics/consoles{{ to }}">{{ trend.current.count }}</a>{% else %}{{ trend.current.count }}{% endif %} {{ rest }}</p>{% endif %}{% endif %}{% endmacro %}
+{% macro late_games(n) %}{{ _n("of the {count} console that lists its games has an outdated one", "of the {count} consoles that list their games have an outdated one", n) }}{% endmacro %}
+{% macro late_homebrew(n) %}{{ _n("of the {count} console that lists its homebrew has an outdated one", "of the {count} consoles that list their homebrew have an outdated one", n) }}{% endmacro %}
+{% if all.games %}{{ state(all.games, late_games, _("have no outdated game")) }}
+{% if not view.rule %}{% include "_statistics_dates.html" %}
+{{ show.chart(_("Consoles with an outdated game, week by week") if all.games.weekly else _("Consoles with an outdated game, day by day"), all.games, says) }}{% endif %}
+{% elif not view.rule %}<p class="empty card">{{ _("Nothing was counted over this period.") }}</p>
+{% include "_statistics_dates.html" %}{% endif %}
 {% if on and kept %}
 {{ things("games", _("Installed games"), _("Game"), shelves.games, _("{said} of {total} consoles say which games they have.", said=shelves.games.said, total=kept), view.query(page=shelves.games.page - 1, more=view.more), view.query(page=shelves.games.page + 1, more=view.more)) }}
+{% if shelves.sharing %}<p class="dim small">{{ _("Downloaded: how many consoles took it here over the period, among the {count} whose user agreed to have that read.", count=shelves.sharing) }} {% if known and view.window[0].isoformat() < known %}{{ _("Before {when}, this server does not know it all: –, rather than none.", when=(known[:16] | replace("T", " ")) ~ " UTC") }}{% endif %}</p>{% endif %}
+{% endif %}
+{% if all.homebrew and (shelves.homebrew.said or not view.rule) %}<div class="second">{{ state(all.homebrew, late_homebrew, _("have no outdated homebrew")) }}</div>
+{% if not view.rule %}{{ show.chart(_("Consoles with an outdated homebrew, week by week") if all.homebrew.weekly else _("Consoles with an outdated homebrew, day by day"), all.homebrew, says) }}{% endif %}{% endif %}
+{% if on and kept %}
 {{ things("homebrew", _("Homebrew"), _("Homebrew"), shelves.homebrew, _("{said} of {total} consoles say which homebrew they have.", said=shelves.homebrew.said, total=kept), view.query(more=shelves.homebrew.page - 1, page=view.page), view.query(more=shelves.homebrew.page + 1, page=view.page)) }}
 <p class="dim small">{{ _("The lists are what each console said last, whatever the period. The newest version is this server's or, for a game it does not have, the one Atlas knows. –: no newest version is known, so nothing is said to be outdated.") }}</p>
-{% if shelves.sharing %}<p class="dim small">{{ _("Downloaded: how many consoles took it here over the period, among the {count} whose user agreed to have that read.", count=shelves.sharing) }} {% if known and view.window[0].isoformat() < known %}{{ _("Before {when}, this server does not know it all: –, rather than none.", when=(known[:16] | replace("T", " ")) ~ " UTC") }}{% endif %}</p>{% endif %}
 {% endif %}
 {% if view.rule %}<section class="card overtime">
   <h2>{{ _("Over time") }}</h2>
   <p>{{ _("The days are counted without a name, so they cannot be filtered: these figures are those of today.") }} <a href="{{ where }}{{ view.query(rule=none) }}">{{ _("See every console over time") }}</a></p>
-</section>
-{% elif all.games %}
-{{ show.chart(_("Consoles with an outdated game, week by week") if all.games.weekly else _("Consoles with an outdated game, day by day"), all.games, says) }}
-{{ show.chart(_("Consoles with an outdated homebrew, week by week") if all.homebrew.weekly else _("Consoles with an outdated homebrew, day by day"), all.homebrew, says) }}
-{% endif %}
+</section>{% endif %}
 {% endif %}
 <p class="dim small">{{ _("Once a day, the bridge keeps how many consoles had something outdated, never what nor whose they are: these counts stay {days} days, even when a person erases their telemetry.", days=keep) }}</p>
 {% endblock %}

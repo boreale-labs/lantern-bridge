@@ -667,6 +667,14 @@
     langs.addEventListener("keydown", (e) => { if (e.key === "Escape" && langs.open) { e.preventDefault(); langs.open = false; langs.querySelector("summary").focus(); } });
   }
 
+  // -- the panels of the period and of the filters: one at a time, closed as the language menu is ---------------
+  const drops = [...document.querySelectorAll(".oneline .drop")];
+  if (drops.length) {
+    const shut = (but) => { for (const drop of drops) if (drop !== but) drop.open = false; };
+    document.addEventListener("click", (e) => shut(drops.find((drop) => drop.contains(e.target))));
+    for (const drop of drops) drop.addEventListener("keydown", (e) => { if (e.key === "Escape" && drop.open) { e.preventDefault(); drop.open = false; drop.querySelector("summary").focus(); } });
+  }
+
   // -- a form that was edited says so, and nothing it holds is lost without a word: neither by going elsewhere, nor by
   // saving a change that erases something (`data-loses`: what turning it off, or a smaller number, erases) ---------------
   const cards = [...document.querySelectorAll("form[data-dirty]")];

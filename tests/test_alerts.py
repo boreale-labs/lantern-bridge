@@ -12,6 +12,7 @@ import re
 import sqlite3
 import time
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +36,7 @@ from lantern_bridge.notices import (
     OVER,
     PAST,
     SEVERAL,
+    Digest,
     Notices,
     NoticeStore,
     Reader,
@@ -242,10 +244,12 @@ def _find(app: Any, monkeypatch: pytest.MonkeyPatch, *found: Seen, minutes: int 
 
 
 def _mailed(tmp_path: Path, **plan: Any) -> tuple[Any, Box, TestClient]:
-    """The operator boss, with a confirmed address."""
+    """The operator boss, with a confirmed address, whose summary leaves in half a day: never within an `_out`."""
     app, box = _on(tmp_path, PLAN if not plan else _plan(**plan))
     boss = _operator(app)
     _confirm(app, box, boss)
+    now = time.time()
+    app.state.notices.store.set_digest(_boss(app), Digest("day", (int(now // 60) + 720) % 1440), now)
     return app, box, boss
 
 
@@ -371,6 +375,9 @@ def test_the_rest_waits_for_the_summary_which_says_all_that_goes_on(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     app, box, _ = _mailed(tmp_path)
+    # In half a day, whatever the hour is: just before its usual one, it would leave with the e-mail
+    then = datetime.now(UTC) + timedelta(hours=12)
+    app.state.notices.store.set_digest(_boss(app), Digest("day", then.hour * 60 + then.minute), time.time())
     restart = Seen("restart", "wait", "The settings file changed but was not applied", "/admin/config")
     _find(app, monkeypatch, DISK, restart, minutes=11)
     (now,) = _out(app, box)

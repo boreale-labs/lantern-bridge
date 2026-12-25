@@ -986,6 +986,53 @@ class Network:
             )
         }
 
+    def _stretches(self, step: int, since: float) -> Iterable[tuple[int, int]]:
+        """(how long the lines are, from when on to read them): the longest first, up to `step`, then the shorter ones
+        for what is not added up yet."""
+        since = int(since)
+        for below in (s for s in (DAY, HOUR, MINUTE) if s <= step):
+            yield below, since
+            last = self._rows("SELECT MAX(at) FROM spans WHERE step = ? AND at >= ?", below, since)
+            if last and last[0][0] is not None:
+                since = int(str(last[0][0])) + below
+
+    def sent_by(self, kind: str, since: float, until: float) -> Counter[str]:
+        """How many bytes each key of a kind took between two midnights. The file adds them up: a year of a thousand
+        networks is not read line by line."""
+        sums = Counter[str]()
+        for step, start in self._stretches(DAY, since):
+            for key, sent in self._rows(
+                "SELECT key, SUM(sent) FROM spans WHERE step = ? AND at >= ? AND at < ? AND kind = ? GROUP BY key",
+                step,
+                start,
+                int(until),
+                kind,
+            ):
+                sums[str(key)] += int(str(sent))
+        return sums
+
+    def sent_at(self, step: int, since: float, until: float) -> dict[int, int]:
+        """How many bytes left in each day, or each hour (`step`), between these two times. One that is absent is one
+        the bridge was not there for."""
+        sums: dict[int, int] = {}
+        for below, start in self._stretches(step, since):
+            for at, sent in self._rows(
+                "SELECT at / ? * ?, SUM(sent) FROM spans WHERE step = ? AND at >= ? AND at < ? AND kind = 'all' "
+                "GROUP BY 1",
+                step,
+                step,
+                below,
+                start,
+                int(until),
+            ):
+                sums[int(str(at))] = sums.get(int(str(at)), 0) + int(str(sent))
+        return sums
+
+    def began(self) -> float | None:
+        """When the oldest line there is began."""
+        first = [self._rows("SELECT MIN(at) FROM spans WHERE step = ?", step) for step in KEPT]
+        return min((float(str(rows[0][0])) for rows in first if rows and rows[0][0] is not None), default=None)
+
     def by_key(self, kind: str, step: int, since: float, named: Callable[[str], str] = str) -> dict[str, Span]:
         """What each key of a kind did since then, the time not added up yet included. Keys that `named` calls the same
         are one: what was there at once is then that of both."""
