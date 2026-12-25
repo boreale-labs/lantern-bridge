@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% set parent = ("/admin/library/ignored", _("Ignored files")) %}
+{% block title %}{{ _("Which game is this file?") }}{% endblock %}
+{% block body %}
+{% set why = file.why %}
+<p class="file-asked"><code>{{ file_name }}</code><br><span class="dim small">{{ file.source }} · {{ file.size | size }}{% if not before %} · {% include "_why.html" %}{% endif %}</span></p>
+{% if before and before.against %}<p class="error">{{ _("The file now says it is {id}. The choice is not used: remove it, or choose again.", id=before.against) }}</p>{% endif %}
+<form method="get" action="/admin/library/ignored/file" class="row" role="search">
+  <input type="hidden" name="source" value="{{ file.source }}"><input type="hidden" name="path" value="{{ file.path }}">
+  <label class="grow">{{ _("Name of the game") }} <input type="search" name="q" value="{{ query }}" maxlength="100" autocomplete="off"></label>
+  <button class="ghost">{{ _("Search") }}</button>
+</form>
+{% if not atlas %}<p class="dim small">{{ _("Atlas's data is not here: only the games of this library are searched. An id always works.") }}</p>{% endif %}
+<form method="post" action="/admin/library/ignored/file" class="associate">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="source" value="{{ file.source }}"><input type="hidden" name="path" value="{{ file.path }}"><input type="hidden" name="q" value="{{ query }}"><input type="hidden" name="seen" value="{{ file.size }}-{{ file.mtime_ns }}">
+  <fieldset class="card">
+    <legend>{{ _("Suggested from the name of the file: check before you choose") if suggested and games else _("The game") }}</legend>
+    <div class="games">
+      {% for g in games %}
+      <label class="pick"><input type="radio" name="game" value="{{ g.id }}"{% if f.game == g.id %} checked{% endif %}>
+        <span><strong>{{ g.name }}</strong><br><span class="dim small"><code>{{ g.id }}</code>{% if g.latest and g.latest.version %} · {{ _("newest version known") }} v{{ g.latest.version }}{% endif %}</span></span>
+        <span class="badges">{% if g.stated %}<span class="badge">{{ _("named by its header") }}</span>{% endif %}{% if g.listed %}<span class="badge">{{ _("in the library") }}</span>{% endif %}</span></label>
+      {% else %}
+      <p class="dim">{{ _("No game found: try fewer words, or type the id below.") }}</p>
+      {% endfor %}
+    </div>
+    <label>{{ _("Or an id: of the game, or of the file itself") }} <input name="other" value="{{ f.other }}" maxlength="18" autocomplete="off" spellcheck="false" placeholder="0100ABCD00010000"></label>
+  </fieldset>
+  <fieldset class="card">
+    <legend>{{ _("What the file is") }}</legend>
+    <div class="kinds">
+      {% for value, label in [("base", _("The game")), ("update", _("An update")), ("dlc", _("A DLC"))] %}
+      <label class="check"><input type="radio" name="kind" value="{{ value }}"{% if f.kind == value %} checked{% endif %}> {{ label }}</label>
+      {% endfor %}
+    </div>
+    <label class="for-dlc">{{ _("Which DLC: its number (1, 2…) or its whole id") }} <input name="dlc" value="{{ f.dlc }}" maxlength="16" autocomplete="off" spellcheck="false" placeholder="1"></label>
+    <label class="for-update for-dlc">{{ _("Version, as 65536 or v65536") }} <input name="version" value="{{ f.version }}" maxlength="11" inputmode="numeric" autocomplete="off" placeholder="65536"></label>
+  </fieldset>
+  <p class="dim small">{{ _("The file itself is not changed. The choice holds until you remove it, or until the file is replaced by another one.") }}</p>
+  <div class="row"><button>{{ _("Serve it as this game") }}</button> <a class="button ghost" href="/admin/library/ignored">{{ _("Cancel") }}</a></div>
+</form>
+{% endblock %}

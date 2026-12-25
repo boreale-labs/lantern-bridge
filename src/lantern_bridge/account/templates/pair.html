@@ -1,8 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Pair a device") }}{% endblock %}
 {% block body %}
-<h1>{{ _("Pair a device") }}</h1>
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% if entry %}
 <article class="card glow pairing">
   <h2>{{ entry.device }}</h2>

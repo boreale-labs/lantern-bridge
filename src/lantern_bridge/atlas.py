@@ -30,6 +30,7 @@ import os
 import re
 import threading
 import time
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -106,6 +107,11 @@ class Entry:
                 seen.add(label.casefold())
                 out.append(label)
         return out
+
+    @property
+    def kinds(self) -> list[str]:
+        """Its genres among Lantern's, or Wikidata's own words when they say none of these."""
+        return genres_of(self.genres) or list(self.genres)
 
     @property
     def rating(self) -> int | None:
@@ -395,14 +401,29 @@ class Atlas:
         key = title_id.upper()
         if key in built:
             return built[key]
-        raw = games.get(key)
-        if raw is None:  # a regional edition has the sheet of the game it is an edition of
-            canonical = self.sides["editions"].data.get(key)
-            raw = games.get(canonical) if canonical else None
+        raw = self._raw(games, key)
         if raw is None:
             return None
         entry = built[key] = _entry(raw)
         return entry
+
+    def _raw(self, games: dict[str, dict[str, Any]], key: str) -> dict[str, Any] | None:
+        """What the file says of a game; a regional edition has the sheet of the game it is an edition of."""
+        raw = games.get(key)
+        if raw is None and (canonical := self.sides["editions"].data.get(key)):
+            raw = games.get(canonical)
+        return raw
+
+    def series(self, title_id: str) -> list[tuple[str, str]]:
+        """The series a game belongs to, each with its Wikidata id and its name."""
+        raw = self._raw(self._state[0], title_id.upper())
+        listed = raw.get("series") if raw is not None else None
+        return [
+            (item[0], name)
+            for item in (listed if isinstance(listed, list) else [])
+            for name in _labels([item])
+            if isinstance(item[0], str) and _QID.fullmatch(item[0])
+        ]
 
     def edition_of(self, title_id: str) -> str | None:
         """The id of the game Atlas knows this title by, when it is an edition of another id."""
@@ -416,6 +437,12 @@ class Atlas:
         if found is None and (canonical := self.edition_of(key)) is not None:
             found = self.sides["names"].data.get(canonical)
         return found if isinstance(found, str) else None
+
+    def names(self) -> Iterator[tuple[str, str]]:
+        """Every game known by a name, as (title id, name): titledb's, then Atlas's own; an id may come twice."""
+        yield from self.sides["names"].data.items()
+        for title_id, raw in self._state[0].items():
+            yield title_id, raw["name"]
 
     def _facts(self, title_id: str) -> dict[str, Any]:
         data = self.sides["versions"].data

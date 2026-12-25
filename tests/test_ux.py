@@ -3,22 +3,13 @@
 from __future__ import annotations
 
 import time
-from pathlib import Path
 
-from lantern_bridge.admin import _when
-from lantern_bridge.admin.i18n import FR
-from test_admin import _admin, _client
+from lantern_bridge.admin.words import when
 
 
 def test_a_moment_keeps_its_exact_time_and_gives_the_script_something_to_read() -> None:
-    assert _when(None) == "-" and _when(0) == "-"
-    html = str(_when(time.time() - 90))
-    assert 'class="ago"' in html and 'datetime="' in html and 'title="' in html
+    assert when(None) == "–" and when(0) == "–"  # noqa: RUF001
+    html = str(when(time.time() - 90))
+    assert 'class="ago"' in html and 'datetime="' in html
     exact = time.strftime("%Y-%m-%d %H:%M", time.localtime(time.time() - 90))
-    assert exact in html  # without the script, the exact time is what is read
-
-
-def test_settings_have_one_bar_for_every_edited_card_and_a_search_box(tmp_path: Path) -> None:
-    page = _admin(_client(tmp_path, sources=True)).get("/admin/config").text
-    assert "data-saveall" in page and 'id="settings-search"' in page and "Save all" in page
-    assert "Save all" in FR and "Find a setting…" in FR
+    assert exact in html and "UTC" in html  # without the script, the server's time is read, with its zone

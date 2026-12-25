@@ -1,0 +1,24 @@
+{# The drafts, what waits for its time and what did not leave, in one list (outgoing.py), then the templates. #}
+{% extends "base.html" %}
+{% import "_list.html" as lists with context %}
+{% block title %}{{ _("To send") }}{% endblock %}
+{% block action %}{% if on %}<a class="button" href="/admin/messages/new">{{ icon("plus", 18) }}{{ _("New message") }}</a>{% endif %}{% endblock %}
+{% block body %}
+<p class="lede">{{ _("What you are writing, and the messages that leave later. Your drafts are yours alone; the other administrators see what waits, and can stop it.") }}</p>
+{% if not on %}<p class="empty card">{{ _("Messages are off.") }} <a href="/admin/config/messages">{{ _("Settings") }}</a></p>
+{% else %}
+{% if not usable %}<p class="error" role="alert">{{ _("The drafts cannot be used: the log of the bridge says why.") }}</p>{% endif %}
+{{ lists.bar(list, _("A word or a name")) }}
+<div id="results"><div id="live" data-live="{{ list.query(fragment=1, page=list.page) }}">{% include "_outbox.html" %}</div></div>
+<p class="dim small">{{ _("A draft nobody touches is erased after {days} days.", days=days) }} {{ _("A complete copy of the bridge, which is sealed, keeps what it held until newer ones replace it.") }}</p>
+<section class="card templates" id="templates" aria-labelledby="templates-title">
+  <h2 id="templates-title">{{ _("Templates") }}</h2>
+  <p class="muted">{{ _("To start a message from. To change one, use it, then keep it under the same name.") }}</p>
+  {% if templates %}<ul class="plainlist">{% for one in templates %}
+    <li><a href="/admin/messages/new?template={{ one.key | urlencode }}">{{ one.name }}</a>
+      <form method="post" action="/admin/messages/templates"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost small" name="remove" value="{{ one.key }}" aria-label="{{ _('Remove the template {name}', name=one.name) }}" data-confirm="{{ _('Remove the template {name}?', name=one.name) }}">{{ _("Remove") }}</button></form></li>{% endfor %}
+  </ul>{% else %}<p class="muted">{{ _("No template left.") }}</p>{% endif %}
+  {% if changed %}<form method="post" action="/admin/messages/templates"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost" name="restore" value="1"{% if templates %} data-confirm="{{ _('Put the first templates back as they were? Those you added stay.') }}"{% endif %}>{{ _("Put the first templates back") }}</button></form>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

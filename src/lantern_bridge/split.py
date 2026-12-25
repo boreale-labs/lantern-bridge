@@ -153,16 +153,22 @@ def read_range(root: Path, parts: list[Part], first: int, length: int) -> Iterat
                 yield chunk
 
 
-def sha256_of(root: Path, path: str) -> str:
-    """The SHA-256 of a file of a source, of the parts end to end for the first part of a cut package."""
-    digest = hashlib.sha256()
+def read_all(root: Path, path: str) -> Iterator[bytes]:
+    """The bytes of a file of a source, in order; the parts end to end for the first part of a cut package."""
     if not is_head(path):
         from lantern_bridge import nup
 
-        return nup.sha256_of(root.joinpath(*path.split("/")))
+        yield from nup.read_all(root.joinpath(*path.split("/")))
+        return
     parts = parts_of(root, path)
     if parts is None:
         raise FileNotFoundError(path)
-    for chunk in read_range(root, parts, 0, total(parts)[0]):
+    yield from read_range(root, parts, 0, total(parts)[0])
+
+
+def sha256_of(root: Path, path: str) -> str:
+    """The SHA-256 of a file of a source, of the parts end to end for the first part of a cut package."""
+    digest = hashlib.sha256()
+    for chunk in read_all(root, path):
         digest.update(chunk)
     return digest.hexdigest()

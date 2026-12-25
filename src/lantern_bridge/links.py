@@ -1,0 +1,85 @@
+# SPDX-FileCopyrightText: 2026 JigSawFr
+# SPDX-License-Identifier: MIT
+"""What a web site may link to (Lantern spec § 24): the page of a game chosen on that site, and the page where a person
+sends that site the list of the games they see here.
+
+The addresses are written by somebody else, so nothing of them is trusted: only a platform, title ids, a site and a
+random value of the right form come out of them, and every name, image and address the pages show is the bridge's own.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import TYPE_CHECKING
+from urllib.parse import urlencode
+
+from lantern.links import (
+    SHARE_PATH,
+    SHARED_LIMIT,
+    TITLE_PATH,
+    ShareLink,
+    read_share_link,
+    read_title_link,
+    shared_titles,
+)
+from lantern.profiles import title_id_ok
+from lantern.vocabulary import PLATFORM
+
+if TYPE_CHECKING:
+    from lantern_bridge.config import Config
+
+__all__ = [
+    "NOT_SHARED",
+    "PAGE",
+    "SHARE",
+    "SHARED_LIMIT",
+    "SHARE_PAGE",
+    "TITLE",
+    "ShareLink",
+    "pages",
+    "read_share_link",
+    "read_title",
+    "share_query",
+    "shared_titles",
+    "shares",
+    "title_query",
+    "valid",
+]
+
+#: The addresses § 24 fixes, at the root of the server.
+TITLE, SHARE = TITLE_PATH, SHARE_PATH
+#: Where they lead: pages of the accounts, whose session has the path `/account`.
+PAGE, SHARE_PAGE = "/account/game", "/account/share"
+#: Why a site gets no list.
+NOT_SHARED = "This server does not share its lists of games with that site."
+
+
+def pages(config: Config) -> tuple[str, ...]:
+    """What the handshake says of these pages (`pages`)."""
+    return ("title", "share") if config.shares_lists else ("title",)
+
+
+def shares(config: Config, origin: str) -> bool:
+    """Whether the person who runs the server lets people send their list to that site (L-24.2-1)."""
+    return config.shares_lists and origin in config.sites.origins
+
+
+def read_title(query: str) -> tuple[str, tuple[str, ...]] | None:
+    """The platform and the title ids an address asks for; None when either is missing, given twice or malformed.
+    Any other parameter is passed over."""
+    asked = read_title_link(query)
+    return (asked.platform, asked.title_ids) if asked is not None else None
+
+
+def valid(platform: str, title_id: str) -> bool:
+    return PLATFORM.match(platform) is not None and title_id_ok(platform, title_id)
+
+
+def title_query(platform: str, ids: Sequence[str]) -> str:
+    """The query `read_title` reads back."""
+    return urlencode({"platform": platform, "title_id": ",".join(ids)}, safe=",")
+
+
+def share_query(asked: ShareLink) -> str:
+    """The query `read_share_link` reads back."""
+    return urlencode({"platform": asked.platform, "origin": asked.origin, "state": asked.state})

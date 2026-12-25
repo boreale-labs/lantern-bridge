@@ -1,0 +1,10 @@
+{% extends "settings_base.html" %}
+{% import "_settings.html" as ui with context %}
+{% block pane %}
+{{ ui.open() }}
+  {{ ui.toggle("pickups", file.pickups.enabled) }}
+  <p class="dim small now">{{ _("A console asks before each game, unless its owner chose otherwise there. People only send to their own consoles, and never past an age limit.") }}</p>
+  <p class="dim small">{{ _("What a person sends, and to which console, is theirs: no page of the administration shows it.") }}</p>
+  <p class="dim small now">{{ _("Turned off, nobody can send a game and no page speaks of it. What waits is kept until you turn it on again.") }}</p>
+{{ ui.close() }}
+{% endblock %}

@@ -1,0 +1,11 @@
+{# Between another site (the sign-in at a provider, a game chosen on a web site) and the pages: it goes on by itself, and has a link for who waits. #}
+{% extends "alone.html" %}
+{# no-referrer after a sign-in: the address that leads here holds the provider's code #}
+{% block referrer %}{{ referrer }}{% endblock %}
+{% block head %}<meta http-equiv="refresh" content="0;url={{ target }}">
+{% endblock %}
+{% block title %}{{ title }} · {{ name }}{% endblock %}
+{% block body %}
+<h1>{{ title }}</h1>
+<p class="do"><a class="go" href="{{ target }}">{{ _("Continue") }}</a></p>
+{% endblock %}

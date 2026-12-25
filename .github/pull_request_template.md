@@ -14,7 +14,7 @@ docs(github): …
 ## 🔧 What changes
 
 <!--
-The sources touched (folder, tinfoil, ownfoil, aerofoil), the SDK's version
+The sources touched (folder, tinfoil, ownfoil, aerofoil, romm), the SDK's version
 and the specification's draft this follows.
 -->
 

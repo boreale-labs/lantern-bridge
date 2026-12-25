@@ -9,8 +9,8 @@ pairing, and the answer carries what the handshake already gives anyone who reac
 
 The announcement tells the HTTPS port a client must use, which is the port of the reverse proxy in front of the
 bridge, not the one the bridge listens on (``announce_port``, 443 by default). Docker's default network hides the
-LAN from the container: the multicast never leaves it, so the bridge says so in its log and the README says how to
-publish the announcement (host network).
+LAN from the container: the multicast never leaves it, so the bridge says so in its log and
+docs/administration.md says how to publish the announcement (host network).
 
 Nothing here is needed to serve: a failure to bind, to find an address or to import the DNS-SD package is logged and
 the bridge goes on without that half.

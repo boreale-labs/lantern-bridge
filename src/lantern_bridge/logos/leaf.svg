@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- A leaf. Its PNG, which the bridge serves, is this drawing at 256 pixels a side. -->
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3FB56B"/><stop offset="1" stop-color="#13705A"/></linearGradient></defs>
+  <rect width="256" height="256" fill="url(#g)"/>
+  <path d="M190 66c-84-4-126 30-124 78 1 32 28 48 56 44 48-6 70-52 68-122z" fill="#F6F9FF"/><path d="M58 198c22-46 52-76 94-96" fill="none" stroke="#1E8560" stroke-width="10" stroke-linecap="round"/><path d="M98 146l-2-26M122 122l30 2" stroke="#1E8560" stroke-width="8" stroke-linecap="round"/>
+</svg>

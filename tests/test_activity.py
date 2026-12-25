@@ -5,12 +5,14 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 from lantern.uid import new_uid
 
 from lantern_bridge.app import make_app
 from lantern_bridge.config import Config, FolderSource, load
-from lantern_bridge.traffic import Traffic
+from lantern_bridge.history import History
+from lantern_bridge.traffic import Paired, Traffic
 from test_admin import _admin, _client
 
 
@@ -52,20 +54,54 @@ def test_the_table_of_machines_does_not_grow_without_end() -> None:
     assert len(traffic.clients) == 200 and traffic.totals.requests == 250
 
 
+def test_a_big_fleet_stays_in_the_table_whatever_addresses_call(tmp_path: Path) -> None:
+    history = History(tmp_path / "activity.sqlite3")
+    traffic = Traffic(history=history, identify=lambda token: Paired(token, f"Switch {token}", "ana"))
+    for n in range(500):
+        traffic.end(traffic.begin("10.0.0.1", "GET", "/x", None, f"Bearer d{n}"), "")
+    assert len(traffic._who) == 500  # nobody's token is looked up again for the next piece
+    for n in range(300):
+        traffic.end(traffic.begin(f"10.1.{n // 250}.{n % 250}", "GET", "/x", None), "")
+    devices = [key for key in traffic.clients if key.startswith("device:")]
+    assert len(devices) == 500 and len(traffic.clients) == 700
+    traffic.close()
+    history.close()
+    again = Traffic(history=History(tmp_path / "activity.sqlite3"))
+    assert len([key for key in again.clients if key.startswith("device:")]) == 500 and len(again.clients) == 700
+
+
+def test_the_tokens_remembered_are_bounded_and_the_oldest_goes(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("lantern_bridge.traffic.TOKENS", 3)
+    asked: list[str] = []
+
+    def identify(token: str) -> Paired:
+        asked.append(token)
+        return Paired(token, token, "ana")
+
+    traffic = Traffic(identify=identify)
+    for token in ("a", "b", "c", "d", "d", "c", "a"):
+        traffic.who("10.0.0.1", f"Bearer {token}")
+    assert asked == ["a", "b", "c", "d", "a"]
+
+
 def test_the_activity_page_and_its_live_block(tmp_path: Path) -> None:
     client = _admin(_public(tmp_path))
     client.get("/api/lantern/v1/apps", headers={"User-Agent": "TestSwitch/1.0"})
     page = client.get("/admin/activity")
     assert (
         page.status_code == 200
-        and "Transfers in progress" in page.text
-        and 'data-live="/admin/activity?fragment=1"' in page.text
+        and "Nothing is happening right now." in page.text  # one line, and no empty table
+        and "Transfers in progress" not in page.text
+        and 'data-live="/admin/activity?fragment=now"' in page.text
+        and "Last request:" in page.text
     )
-    assert "TestSwitch/1.0" in page.text
-    fragment = client.get("/admin/activity?fragment=1")
-    assert "<html" not in fragment.text and "Machines seen" in fragment.text
+    fragment = client.get("/admin/activity?fragment=now")
+    assert "<html" not in fragment.text and "Nothing is happening" in fragment.text and "Journal" not in fragment.text
+    traffic = client.get("/admin/activity/traffic").text
+    assert "TestSwitch/1.0" in traffic and 'data-live="/admin/activity/traffic?fragment=1"' in traffic
+    assert "<html" not in client.get("/admin/activity/traffic?fragment=1").text
     client.post("/admin/lang", data={"lang": "fr", "next": "/admin/activity"})
-    assert "Transferts en cours" in client.get("/admin/activity").text
+    assert "Rien ne se passe en ce moment." in client.get("/admin/activity").text
     assert _client(tmp_path / "other").get("/admin/activity").status_code == 303  # needs the administrator
 
 
@@ -99,11 +135,11 @@ def test_the_developer_page_shows_requests_timings_and_raw_json(tmp_path: Path) 
 def test_the_developer_setting_is_saved_and_off_by_default(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path, sources=True))
     path = tmp_path / "state" / "config.toml"
-    page = client.get("/admin/config")
+    page = client.get("/admin/config/general")
     token = page.text.split('name="csrf" value="')[1].split('"')[0]
     assert "developer = false" in client.app.state.runtime.config.to_toml()  # type: ignore[attr-defined]
     done = client.post(
-        "/admin/config/settings",
+        "/admin/config/general",
         data={"csrf": token, "name": "Shelf", "remote_rate": "10", "developer": "on", "admin_lan_only": "on"},
     )
     assert done.status_code in (200, 303) and load(path).developer is True
@@ -131,10 +167,10 @@ def test_a_paired_device_is_told_by_its_token_not_by_its_address(tmp_path: Path)
     config = Config(uid=new_uid(), name="Test shelf", sources=[FolderSource("games", games)])
     app = make_app(config, tmp_path / "state", run=False)
     traffic: Traffic = app.state.runtime.traffic
-    traffic.identify = lambda token: ("dev1", "Switch of Ana · ana") if token == "good" else None
-    assert traffic.who("10.0.0.7", "Bearer good") == ("device:dev1", "Switch of Ana · ana")
-    assert traffic.who("10.0.0.7", "Bearer other") == ("addr:10.0.0.7", "")
-    assert traffic.who("10.0.0.7", None) == ("addr:10.0.0.7", "")
+    traffic.identify = lambda token: Paired("dev1", "Switch of Ana · ana", "ana") if token == "good" else None
+    assert traffic.who("10.0.0.7", "Bearer good") == ("device:dev1", "Switch of Ana · ana", "ana")
+    assert traffic.who("10.0.0.7", "Bearer other") == ("addr:10.0.0.7", "", "")
+    assert traffic.who("10.0.0.7", None) == ("addr:10.0.0.7", "", "")
     assert "good" not in repr(traffic._who)  # the token itself is never kept
 
 
@@ -192,7 +228,12 @@ def test_the_scans_say_what_they_found(tmp_path: Path) -> None:
     }  # the newest scan comes first
     assert ("added", "Night [0100BBBB00000000][v0].nsp") in seen
     page = client.get("/admin/activity")
-    assert "Recent changes" in page.text and "Aurora Quest" in page.text and "removed" in page.text
+    # the line of a scan opens on the names of its files, which the journal itself does not keep
+    line = page.text.split('class="ev scan"', 1)[1].split("</li>\n", 1)[0]
+    assert "1 file changed, 1 file removed" in line and "Aurora Quest" in line and line.count("<code>") == 2
+    assert all("Aurora" not in e.detail for e in runtime.history.events())
+    runtime.stats.changes.clear()  # the bridge started again
+    assert "<details" not in client.get("/admin/activity?fragment=journal").text
 
 
 def test_the_check_of_a_title_tells_what_a_console_would_meet(tmp_path: Path) -> None:
@@ -242,9 +283,9 @@ def test_a_token_makes_any_request_the_librarys(tmp_path: Path) -> None:
 def test_the_activity_page_and_the_metrics_say_how_many_are_apart(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path))
     client.get("/.well-known/lantern")
-    assert "1 simple requests, apart" in client.get("/admin/activity").text
+    assert "1 simple request, apart" in client.get("/admin/activity/traffic").text
     client.post("/admin/lang", data={"lang": "fr", "next": "/admin/activity"})
-    assert "1 requêtes simples, à part" in client.get("/admin/activity").text
+    assert "1 requête simple, à part" in client.get("/admin/activity/traffic").text
 
 
 def test_a_transfer_in_progress_shows_its_share_and_the_page_draws_the_rates(tmp_path: Path) -> None:
@@ -253,20 +294,20 @@ def test_a_transfer_in_progress_shows_its_share_and_the_page_draws_the_rates(tmp
     transfer = traffic.begin("10.0.0.7", "GET", "/api/lantern/v1/files/x", None)
     transfer.total = 1000
     traffic.sent(transfer, 250)
-    page = client.get("/admin/activity?fragment=1").text
+    page = client.get("/admin/activity?fragment=now").text
     assert 'max="1000" value="250"' in page  # its share of the announced length
     assert 'data-spark="0"' in page and 'data-spark="1"' in page and "data-sample=" in page
     transfer.total = 0  # no length announced: no bar, and nothing divides by zero
-    assert 'max="0"' not in client.get("/admin/activity?fragment=1").text
+    assert 'max="0"' not in client.get("/admin/activity?fragment=now").text
     traffic.end(transfer, "")
 
 
 def test_the_command_box_finds_titles_by_name_and_only_for_a_signed_in_session(tmp_path: Path) -> None:
     client = _dev(tmp_path)  # signed in already
-    assert client.get("/admin/library/find?q=zzzz").json() == []
-    assert client.get("/admin/library/find?q=").status_code == 200
+    assert client.get("/admin/find?q=zzzz").json() == []
+    assert client.get("/admin/find?q=").json() == []
     anonymous = TestClient(client.app, client=("127.0.0.1", 50001), follow_redirects=False)
-    assert anonymous.get("/admin/library/find?q=a").status_code == 401
+    assert anonymous.get("/admin/find?q=a").status_code == 401
 
 
 def test_the_bridge_keeps_the_last_day_and_the_last_minute_of_its_traffic() -> None:
@@ -294,5 +335,21 @@ def test_the_last_day_is_cut_to_a_day() -> None:
 def test_the_activity_page_draws_the_last_day_and_seeds_the_curve(tmp_path: Path) -> None:
     client = _admin(_public(tmp_path))
     client.get("/api/lantern/v1/apps", headers={"User-Agent": "TestSwitch/1.0"})
-    page = client.get("/admin/activity?fragment=1").text
+    page = client.get("/admin/activity/traffic").text
     assert 'class="card daychart"' in page and "<rect" in page and "data-seed=" in page
+
+
+def test_a_transfer_is_read_by_the_name_of_its_title_and_of_its_console(tmp_path: Path) -> None:
+    client = _dev(tmp_path)
+    runtime = client.app.state.runtime  # type: ignore[attr-defined]
+    (tmp_path / "games" / "Aurora Quest [0100AAAA00000000][v0].nsp").write_bytes(b"base")
+    runtime.cycle(batch=5)
+    runtime.browser.forget()
+    address = runtime.projection.library.apps()[0].file.rpartition("/")[2]
+    transfer = runtime.traffic.begin("10.0.0.7", "GET", f"/api/lantern/v1/files/{address}", None)
+    transfer.label = "Living room"
+    page = client.get("/admin/activity").text
+    assert "Aurora Quest" in page and address not in page and "Living room" in page
+    assert "Nothing is happening right now." not in page
+    transfer.path = "/api/lantern/v1/files/unknown"
+    assert "files/unknown" in client.get("/admin/activity").text  # an address that says nothing is shown as it is

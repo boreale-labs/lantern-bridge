@@ -5,8 +5,14 @@
 The traffic is counters only (requests, bytes sent, errors) by day and by machine; no path, no query, no token,
 no body. The journal is the events worth a line (a scan that found changes, a source gone and back, a device
 paired, a setting saved...): a kind, a subject (a source id, an account) and a short detail, never a path or a
-title. A day older than `KEEP_DAYS` is dropped. The file is its own (``activity.sqlite3``) and carries its schema
-number, so a newer one is left alone and the pages simply start from nothing.
+title. A day older than `KEEP_DAYS` is dropped.
+
+Beside them, and kept for good, is when this server first offered each version of the library (`arrivals`): its
+application id, its version code and the time, nothing about anybody. A file's own date says when it was made, not
+when it could be taken here.
+
+The file is its own (``activity.sqlite3``) and carries its schema
+number: a newer one is left alone and the pages simply start from nothing; an older one is emptied.
 """
 
 from __future__ import annotations
@@ -15,7 +21,7 @@ import logging
 import sqlite3
 import threading
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -24,8 +30,16 @@ log = logging.getLogger(__name__)
 
 SCHEMA = 2
 KEEP_DAYS = 90
-MAX_MACHINES = 200
-MAX_EVENTS = 1000
+MAX_ADDRESSES = 200  # machines known by their address alone
+MAX_DEVICES = 10_000  # paired devices, beside them
+MAX_EVENTS = 50_000
+PRUNE_EVERY = 1000  # lines written between two looks at the size of the journal
+_MOST = (("key LIKE 'device:%'", MAX_DEVICES), ("key NOT LIKE 'device:%'", MAX_ADDRESSES))
+
+
+def machine_of(account: str, device: str = "") -> str:
+    """How a console is written down: its name and its account. No name of an account has a space."""
+    return f"{device} · {account}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,7 +47,7 @@ class Delta:
     """What one machine did since the last flush."""
 
     key: str  # "device:<id>" for a paired device, "addr:<address>" otherwise
-    label: str  # the device's name and account, or empty
+    label: str  # the device's name and account (`machine_of`), or empty
     address: str
     agent: str
     first: float
@@ -76,9 +90,17 @@ def today(now: float | None = None) -> str:
     return datetime.fromtimestamp(time.time() if now is None else now, UTC).strftime("%Y-%m-%d")
 
 
+def drop_tables(db: sqlite3.Connection) -> None:
+    """Empties a file of an older schema, which nothing reads any more: it starts afresh."""
+    names = db.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").fetchall()
+    for (name,) in names:
+        db.execute(f'DROP TABLE "{name}"')
+
+
 class History:
     def __init__(self, path: Path) -> None:
         self._lock = threading.Lock()
+        self._written = 0
         #: Called with each line written to the journal (MQTT, the notifier); one that fails never reaches the caller.
         self.listeners: list[Callable[[Event], None]] = []
         self._db: sqlite3.Connection | None = None
@@ -89,6 +111,8 @@ class History:
                 log.warning("%s is of a newer version: the activity history is off", path.name)
                 db.close()
                 return
+            if version < SCHEMA:
+                drop_tables(db)
             db.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS days (day TEXT, key TEXT, requests INTEGER, sent INTEGER, errors INTEGER,
@@ -100,10 +124,6 @@ class History:
                 CREATE INDEX IF NOT EXISTS events_ts ON events (ts);
                 """
             )
-            # Taking up a schema-1 file (no `actor` column) happens once and goes before the first release, with the
-            # other schema-1 takeovers (plans/lantern/suivi.md).
-            if "actor" not in {row[1] for row in db.execute("PRAGMA table_info(events)")}:
-                db.execute("ALTER TABLE events ADD COLUMN actor TEXT NOT NULL DEFAULT ''")
             db.execute(f"PRAGMA user_version = {SCHEMA}")
             self._db = db
             self._prune()
@@ -120,10 +140,12 @@ class History:
         cutoff = today(time.time() - KEEP_DAYS * 86400)
         with self._lock, self._db:
             self._db.execute("DELETE FROM days WHERE day < ?", (cutoff,))
-            self._db.execute(
-                "DELETE FROM machines WHERE key NOT IN (SELECT key FROM machines ORDER BY last DESC LIMIT ?)",
-                (MAX_MACHINES,),
-            )
+            for kind, most in _MOST:
+                self._db.execute(
+                    f"DELETE FROM machines WHERE {kind} AND key NOT IN "  # noqa: S608  (one of the two constants)
+                    f"(SELECT key FROM machines WHERE {kind} ORDER BY last DESC LIMIT ?)",
+                    (most,),
+                )
             self._db.execute("DELETE FROM events WHERE ts < ?", (time.time() - KEEP_DAYS * 86400,))
             self._db.execute(
                 "DELETE FROM events WHERE rowid NOT IN (SELECT rowid FROM events ORDER BY ts DESC LIMIT ?)",
@@ -176,34 +198,77 @@ class History:
         if self._db is None:
             return []
         with self._lock:
+            rows = [
+                row
+                for kind, most in _MOST
+                for row in self._db.execute(
+                    "SELECT key, label, address, agent, first, last, requests, sent "  # noqa: S608  (likewise)
+                    f"FROM machines WHERE {kind} ORDER BY last DESC LIMIT ?",
+                    (most,),
+                )
+            ]
+        return sorted((Seen(*r) for r in rows), key=lambda m: -m.last)
+
+    def takers(self, first: str, last: str) -> list[tuple[str, int]]:
+        """What each machine was sent between two days, both included: its key and the bytes, the most first."""
+        if self._db is None:
+            return []
+        with self._lock:
             rows = self._db.execute(
-                "SELECT key, label, address, agent, first, last, requests, sent "
-                "FROM machines ORDER BY last DESC LIMIT ?",
-                (MAX_MACHINES,),
+                "SELECT key, SUM(sent) AS total FROM days WHERE day BETWEEN ? AND ? GROUP BY key HAVING total > 0 "
+                "ORDER BY total DESC, key",
+                (first, last),
             ).fetchall()
-        return [Seen(*r) for r in rows]
+        return [(str(key), int(sent)) for key, sent in rows]
+
+    def machine(self, key: str) -> tuple[Seen | None, list[Day]]:
+        """What is kept of one machine: itself, and its days, oldest first."""
+        if self._db is None:
+            return None, []
+        with self._lock:
+            row = self._db.execute(
+                "SELECT key, label, address, agent, first, last, requests, sent FROM machines WHERE key = ?", (key,)
+            ).fetchone()
+            days = self._db.execute(
+                "SELECT day, requests, sent, errors FROM days WHERE key = ? ORDER BY day", (key,)
+            ).fetchall()
+        return Seen(*row) if row is not None else None, [Day(*d) for d in days]
 
     def event(
         self, kind: str, subject: str = "", detail: str = "", now: float | None = None, *, actor: str = ""
     ) -> None:
         """Adds a line to the journal (nothing happens when the file is off)."""
+        self.event_each(kind, (subject,), detail, now, actor=actor)
+
+    def event_each(
+        self, kind: str, subjects: Sequence[str], detail: str = "", now: float | None = None, *, actor: str = ""
+    ) -> None:
+        """The same line for each of many, in one write to the disk."""
         if self._db is None:
             return
+        at = time.time() if now is None else now
+        lines = [Event(at, kind[:32], subject[:64], detail[:300], actor[:64]) for subject in subjects]
         try:
             with self._lock, self._db:
-                self._db.execute(
+                self._db.executemany(
                     "INSERT INTO events (ts, kind, subject, detail, actor) VALUES (?,?,?,?,?)",
-                    (time.time() if now is None else now, kind[:32], subject[:64], detail[:300], actor[:64]),
+                    [(x.ts, x.kind, x.subject, x.detail, x.actor) for x in lines],
                 )
         except sqlite3.Error as error:
             log.warning("the journal could not be written: %s", error)
             return
-        line = Event(time.time() if now is None else now, kind[:32], subject[:64], detail[:300], actor[:64])
-        for listener in list(self.listeners):
+        before, self._written = self._written, self._written + len(lines)
+        if before // PRUNE_EVERY != self._written // PRUNE_EVERY:  # a busy bridge that never restarts
             try:
-                listener(line)
-            except Exception:
-                log.exception("a journal listener failed")
+                self._prune()
+            except sqlite3.Error as error:
+                log.warning("the old lines of the journal could not be dropped: %s", error)
+        for line in lines:
+            for listener in list(self.listeners):
+                try:
+                    listener(line)
+                except Exception:
+                    log.exception("a journal listener failed")
 
     def events(self, limit: int = 200, kind: str = "") -> list[Event]:
         """The latest events, newest first."""
@@ -222,10 +287,165 @@ class History:
                 ).fetchall()
         return [Event(*r) for r in rows]
 
-    def forget(self, key: str) -> None:
-        if self._db is not None:
+    def about(self, subject: str, kinds: Iterable[str]) -> list[Event]:
+        """The events of these kinds about one subject, newest first."""
+        return [e for _, e in self.lines(kinds=kinds, subject=subject, limit=MAX_EVENTS)]
+
+    @staticmethod
+    def _where(
+        kinds: Iterable[str] | None, subject: str, since: float | None, until: float | None
+    ) -> tuple[str, list[str | float]]:
+        parts, args = ["1"], list[str | float]()
+        if kinds is not None:
+            parts.append(f"kind IN ({','.join('?' * len(some := list(kinds)))})")
+            args += some
+        for part, value in (("subject = ?", subject[:64] or None), ("ts >= ?", since), ("ts < ?", until)):
+            if value is not None:
+                parts.append(part)
+                args.append(value)
+        return " AND ".join(parts), args
+
+    def lines(
+        self,
+        *,
+        kinds: Iterable[str] | None = None,
+        subject: str = "",
+        since: float | None = None,
+        until: float | None = None,
+        before: int | None = None,
+        limit: int = 200,
+    ) -> list[tuple[int, Event]]:
+        """The lines that fit, the last written first, each with its number: `before` one, to go on from there. A number
+        only serves to go on; it is not a name for the line."""
+        if self._db is None:
+            return []
+        where, args = self._where(kinds, subject, since, until)
+        if before is not None:
+            where, args = f"{where} AND rowid < ?", [*args, before]
+        with self._lock:
+            rows = self._db.execute(
+                f"SELECT rowid, ts, kind, subject, detail, actor FROM events WHERE {where} "  # noqa: S608
+                "ORDER BY rowid DESC LIMIT ?",
+                (*args, limit),
+            ).fetchall()
+        return [(row[0], Event(*row[1:])) for row in rows]
+
+    def count_events(
+        self,
+        *,
+        kinds: Iterable[str] | None = None,
+        subject: str = "",
+        since: float | None = None,
+        until: float | None = None,
+    ) -> int:
+        """How many lines fit."""
+        if self._db is None:
+            return 0
+        where, args = self._where(kinds, subject, since, until)
+        with self._lock:
+            (count,) = self._db.execute(f"SELECT COUNT(*) FROM events WHERE {where}", args).fetchone()  # noqa: S608
+        return int(count)
+
+    def start_arrivals(self, there: Callable[[], Iterable[tuple[str, int]]]) -> None:
+        """Before the first scan: the versions `there` already when the dates begin have none (NULL), once."""
+        if self._db is None:
+            return
+        try:
             with self._lock, self._db:
-                self._db.execute("DELETE FROM machines WHERE key = ?", (key,))
+                if self._db.execute("SELECT 1 FROM sqlite_master WHERE name = 'arrivals'").fetchone():
+                    return
+                known = list(there())
+                self._db.execute("BEGIN IMMEDIATE")  # the table and what it starts with, or neither
+                self._db.execute(
+                    "CREATE TABLE arrivals (app_id TEXT NOT NULL, version_code INTEGER NOT NULL, time REAL, "
+                    "PRIMARY KEY (app_id, version_code)) WITHOUT ROWID"
+                )
+                self._db.executemany("INSERT OR IGNORE INTO arrivals (app_id, version_code) VALUES (?, ?)", known)
+        except sqlite3.Error as error:
+            log.warning("the versions could not be dated: %s", error)
+
+    def arrived(self, versions: Iterable[tuple[str, int]], quiet: Collection[tuple[str, int]] = ()) -> dict[str, bool]:
+        """The library offers these versions (application id, version code) now: those never seen get this date, but the
+        `quiet` ones, which are no news and get none. The applications that have a newer one than ever before, and
+        whether it is their first."""
+        if self._db is None:
+            return {}
+        now, versions = time.time(), list(versions)
+        try:
+            with self._lock, self._db:
+                newest: dict[str, int] = {}
+                for app_id, code in versions:
+                    if (app_id, code) not in quiet:
+                        newest[app_id] = max(code, newest.get(app_id, 0))
+                new = {}
+                for app_id, code in newest.items():
+                    (known,) = self._db.execute(
+                        "SELECT MAX(version_code) FROM arrivals WHERE app_id = ?", (app_id,)
+                    ).fetchone()
+                    if known is None or code > known:
+                        new[app_id] = known is None
+                self._db.executemany(
+                    "INSERT OR IGNORE INTO arrivals (app_id, version_code, time) VALUES (?, ?, ?)",
+                    [(app_id, code, None if (app_id, code) in quiet else now) for app_id, code in versions],
+                )
+        except sqlite3.Error as error:
+            log.warning("the versions could not be dated: %s", error)
+            return {}
+        return new
+
+    def arrival(self, app_id: str, code: int) -> float | None:
+        """Since when this version can be had here; None when it never could, or was there before the dates."""
+        if self._db is None:
+            return None
+        with self._lock:
+            if not self._dated():
+                return None
+            row = self._db.execute(
+                "SELECT time FROM arrivals WHERE app_id = ? AND version_code = ?", (app_id, code)
+            ).fetchone()
+        return row[0] if row is not None else None
+
+    def latest_arrivals(self, count: int) -> list[tuple[str, int, float]]:
+        """The last versions to come here that have a date, the newest first: application id, version code, time."""
+        if self._db is None:
+            return []
+        with self._lock:
+            if not self._dated():
+                return []
+            return self._db.execute(
+                "SELECT app_id, version_code, time FROM arrivals WHERE time IS NOT NULL "
+                "ORDER BY time DESC, app_id, version_code LIMIT ?",
+                (count,),
+            ).fetchall()
+
+    def arrivals(self) -> dict[tuple[str, int], float]:
+        """When each version that has a date came here: (application id, version code) -> time."""
+        if self._db is None:
+            return {}
+        with self._lock:
+            if not self._dated():
+                return {}
+            rows = self._db.execute("SELECT app_id, version_code, time FROM arrivals WHERE time IS NOT NULL").fetchall()
+        return {(app_id, code): at for app_id, code, at in rows}
+
+    def _dated(self) -> bool:
+        """Whether the dates have begun: the table is made with the first scan."""
+        found = self._db.execute("SELECT 1 FROM sqlite_master WHERE name = 'arrivals'") if self._db else None
+        return found is not None and found.fetchone() is not None
+
+    def forget(self, account: str) -> None:
+        """An account is deleted: its consoles go, those not paired any more too, with their addresses. What was sent
+        each day still counts, and the journal keeps its lines."""
+        if self._db is None:
+            return
+        tail = machine_of(account)
+        try:
+            with self._lock, self._db:
+                self._db.execute(
+                    "DELETE FROM machines WHERE key LIKE 'device:%' AND substr(label, -length(?)) = ?", (tail, tail)
+                )
+        except sqlite3.Error as error:
+            log.error("the consoles of a deleted account are still kept: %s", type(error).__name__)
 
     def close(self) -> None:
         if self._db is not None:

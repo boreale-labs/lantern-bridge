@@ -1,0 +1,10 @@
+{# The homebrew of a console: `sheet`. #}
+{% if sheet.homebrew %}
+<div class="scroll"><table class="list">
+  <thead><tr><th scope="col">{{ _("Homebrew") }}</th><th scope="col">{{ _("Version") }}</th><th scope="col">{{ _("Update") }}</th></tr></thead>
+  <tbody>
+  {% for h in sheet.homebrew %}<tr><td class="lead">{{ h.name or h.id }}{% if h.manual %} <span class="dim small">{{ _("copied by hand") }}</span>{% endif %}</td><td class="{{ '' if h.version else 'none' }}">{{ h.version or "–" }}</td><td class="{{ '' if h.newer or h.known else 'none' }}">{% if h.newer %}<span class="badge wait">{{ _("{version} is here", version=h.newer) }}</span>{% elif h.known %}<span class="dim">{{ _("up to date") }}</span>{% else %}–{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p class="dim">{{ _("None.") }}</p>{% endif %}

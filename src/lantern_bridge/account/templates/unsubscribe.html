@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Stop these messages") }}{% endblock %}
+{% block head %}{% include "shared/_still.html" %}{% endblock %}{% block notices %}{% endblock %}
+{% block body %}
+<div class="auth">
+{% if not whose %}
+<h1>{{ _("This link no longer serves") }}</h1>
+<p class="lede">{{ _("The address was changed or erased since. Sign in to choose what comes by e-mail.") }}</p>
+<p><a class="button" href="{{ side }}/notifications">{{ _("My notifications") }}</a></p>
+{% elif done %}
+<h1>{{ _("These messages are stopped") }}</h1>
+<p class="lede" role="status">{{ _("The operator {account} gets no more e-mails, not even when something is wrong on the bridge.", account=whose) if operator else _("You no longer get the notifications nor the summary of the account {account}. Only what concerns its security still comes.", account=whose) }}</p>
+<p><a class="button ghost" href="{{ side }}/notifications">{{ _("Choose again") }}</a></p>
+{% else %}
+<h1>{{ _("Stop these messages") }}</h1>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<p class="lede">{{ _("The operator {account} will get no more e-mails, not even when something is wrong on the bridge.", account=whose) if operator else _("The account {account} will no longer get its notifications nor its summary by e-mail. What concerns its security still comes.", account=whose) }}</p>
+<form method="post" class="stack"><button>{{ _("Stop them all") }}</button></form>
+<p><a href="{{ side }}/notifications">{{ _("Or choose which ones to keep") }}</a></p>
+{% endif %}
+</div>
+{% endblock %}

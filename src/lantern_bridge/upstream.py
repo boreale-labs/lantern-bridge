@@ -1,14 +1,14 @@
 # SPDX-FileCopyrightText: 2026 JigSawFr
 # SPDX-License-Identifier: MIT
-"""What an AeroFoil keeps for the accounts: saves, cheats and requests.
+"""The library the server gives, and what an AeroFoil keeps for the accounts: saves and cheats (their requests:
+game_requests.py).
 
-Lantern's server keeps its own copy (a folder of backups, a library of cheat sets, a table of requests) and
+Lantern's server keeps its own copy (a folder of backups, a library of cheat sets) and
 mirrors it to the AeroFoil, so that CyberFoil and the AeroFoil's own pages see the same things:
 
 - saves go both ways: a backup made through Lantern is uploaded, one that only the AeroFoil has is imported;
 - cheats are read from the AeroFoil, and a set written through Lantern is written there too (the login must
-  be an administrator's);
-- a request is made on the AeroFoil too, and its answer (closed, denied) comes back as ``done`` or ``declined``.
+  be an administrator's).
 
 Which AeroFoil user an account acts as comes from the source's ``logins``; an account with none acts as the
 service account, if the source has one. Nothing is mirrored for an account that has neither.
@@ -16,8 +16,14 @@ service account, if the source has one. Nothing is mirrored for an account that 
 
 from __future__ import annotations
 
+import base64
+import contextlib
+import dataclasses
+import hashlib
+import hmac
 import logging
 import os
+import secrets
 import sqlite3
 import threading
 import time
@@ -26,15 +32,18 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from lantern._generated.models import CheatSet, Save
+from lantern._generated.models import CheatSet, ChunksRef, Homebrew, Save
 from lantern.digest import sha256_hex
+from lantern.homebrew import packages_of
 from lantern.server import MemoryLibrary
+from lantern.server.events import LibraryChange
 from lantern.server.files import FileRef
 from lantern.server.http import ProblemError
+from lantern.server.library import LIBRARY_FAMILIES
 from lantern.server.saves import ZIP_STARTS, FileSaveStore, UploadSession, new_save_id
-from lantern.server.title_requests import StoredRequest
 
 from lantern_bridge.config import AerofoilSource
+from lantern_bridge.game_cache import GameCache, Pieces
 from lantern_bridge.sources.aerofoil import AeroFoil, UpstreamSave
 from lantern_bridge.sources.tinfoil import UpstreamError
 
@@ -50,8 +59,6 @@ MIRRORED = ("account", "device")
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS pair (user TEXT, save_id TEXT, title TEXT, kind TEXT, up_id TEXT,
                                  PRIMARY KEY (user, save_id));
-CREATE TABLE IF NOT EXISTS ask (id TEXT PRIMARY KEY, user TEXT, platform TEXT, title_id TEXT, name TEXT,
-                                status TEXT, created TEXT, updated TEXT, reason TEXT, asked INTEGER);
 """
 
 
@@ -60,7 +67,7 @@ def _iso(seconds: int) -> str:
 
 
 class Ledger:
-    """Which local backup is which backup of the AeroFoil, and the requests (SQLite, one writer)."""
+    """Which local backup is which backup of the AeroFoil (SQLite, one writer)."""
 
     def __init__(self, path: Path) -> None:
         self._db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
@@ -106,8 +113,6 @@ class AeroSaves:
         self.inner = FileSaveStore(folder)
         self.logins, self.ledger, self.every = logins, ledger, every
         self._seen: dict[str, float] = {}
-        #: Told of each backup an account's device sent (never of one brought over from the AeroFoil).
-        self.kept: Callable[[str, Save], object] | None = None
 
     # Mirroring.
 
@@ -190,8 +195,6 @@ class AeroSaves:
 
     def keep(self, user: str, save: Save, data: bytes) -> None:
         self.inner.keep(user, save, data)
-        if self.kept is not None:
-            self.kept(user, save)
         self._push(user, save, data)
 
     def drop(self, user: str, save_id: str) -> bool:
@@ -223,8 +226,6 @@ class AeroSaves:
     def keep_upload(self, upload_id: str, save: Save) -> None:
         session = self.inner.upload(upload_id)
         self.inner.keep_upload(upload_id, save)
-        if session is not None and self.kept is not None:
-            self.kept(session.user, save)
         ref = self.inner.archive(session.user, save.save_id) if session is not None else None
         if session is not None and ref is not None:
             self._push(session.user, save, _bytes(ref))
@@ -241,105 +242,94 @@ def _bytes(ref: FileRef) -> bytes:
     return ref.data if ref.data is not None else Path(ref.path).read_bytes()
 
 
-class AeroRequests:
-    """Requests for games, kept in the ledger and made on the AeroFoil too. It is a RequestStore."""
-
-    def __init__(self, logins: Logins, ledger: Ledger) -> None:
-        self.logins, self.ledger = logins, ledger
-        #: Told of each request an account made.
-        self.asked: Callable[[StoredRequest], object] | None = None
-
-    @staticmethod
-    def _row(r: tuple[object, ...]) -> StoredRequest:
-        s = [x if isinstance(x, str) else None for x in r]
-        return StoredRequest(
-            id=str(r[0]),
-            user=str(r[1]),
-            platform=str(r[2]),
-            title_id=str(r[3]),
-            name=s[4],
-            status=str(r[5]),
-            created=str(r[6]),
-            updated=s[7],
-            reason=s[8],
-        )
-
-    _COLUMNS = "id, user, platform, title_id, name, status, created, updated, reason"
-
-    def requests(self, user: str | None = None) -> list[StoredRequest]:
-        sql = f"SELECT {self._COLUMNS} FROM ask"  # noqa: S608 (a constant list of columns)
-        args: tuple[str, ...] = ()
-        if user is not None:
-            sql, args = sql + " WHERE user=?", (user,)
-        return [self._row(r) for r in self.ledger.run(sql + " ORDER BY created", *args)]
-
-    def add(self, request: StoredRequest) -> None:
-        asked = 0
-        shop = self.logins.of(request.user)
-        if shop is not None:
-            try:
-                shop.ask(request.title_id.upper(), request.name)
-                asked = 1
-            except UpstreamError as error:
-                log.warning("the request for %s is kept here only: %s", request.title_id, error)
-        self.ledger.run(
-            f"INSERT OR REPLACE INTO ask ({self._COLUMNS}, asked) VALUES (?,?,?,?,?,?,?,?,?,?)",  # noqa: S608
-            request.id,
-            request.user,
-            request.platform,
-            request.title_id,
-            request.name,
-            request.status,
-            request.created,
-            request.updated,
-            request.reason,
-            asked,
-        )
-        if self.asked is not None:
-            self.asked(request)
-
-    def set_status(
-        self, request_id: str, status: str, *, reason: str | None = None, updated: str | None = None
-    ) -> StoredRequest | None:
-        self.ledger.run("UPDATE ask SET status=?, reason=?, updated=? WHERE id=?", status, reason, updated, request_id)
-        rows = self.ledger.run(f"SELECT {self._COLUMNS} FROM ask WHERE id=?", request_id)  # noqa: S608
-        return self._row(rows[0]) if rows else None
-
-    def remove(self, user: str, request_id: str) -> StoredRequest | None:
-        rows = self.ledger.run(f"SELECT {self._COLUMNS} FROM ask WHERE id=? AND user=?", request_id, user)  # noqa: S608
-        if not rows:
-            return None
-        self.ledger.run("DELETE FROM ask WHERE id=?", request_id)
-        return self._row(rows[0])
-
-    def forget(self, user: str) -> None:
-        self.ledger.run("DELETE FROM ask WHERE user=?", user)
-
-    def pull(self, answer: Callable[[str, str, str | None], object]) -> None:
-        """Hands `answer(id, "done"|"declined", reason)` the open requests the AeroFoil has decided
-        (``closed``: the title came; ``denied``)."""
-        for user in sorted({r.user for r in self.requests() if r.status == "open"}):
-            shop = self.logins.of(user)
-            if shop is None:
-                continue
-            try:
-                decided = {u.title_id: u.status for u in shop.requests()}
-            except UpstreamError as error:
-                log.warning("the requests of %s cannot be read from the AeroFoil: %s", user, error)
-                continue
-            for r in self.requests(user):
-                verdict = {"closed": "done", "denied": "declined"}.get(decided.get(r.title_id.upper(), ""))
-                if r.status == "open" and verdict is not None:
-                    answer(r.id, verdict, "Declined on the AeroFoil." if verdict == "declined" else None)
-
-
 class BridgeLibrary(MemoryLibrary):
-    """A MemoryLibrary whose cheat sets, written by a client, are written to the AeroFoil first."""
+    """A MemoryLibrary whose cheat sets, written by a client, are written to the AeroFoil first, and whose chunk
+    indexes (SPEC.md § 22) are made from the digests `cache` keeps rather than held in memory.
 
-    def __init__(self, *args: Any, **kw: Any) -> None:
+    `addresses`: the secret the addresses of the files are made from. Two libraries with the same one give the same file
+    the same address, so that a console goes on with its download when the settings change."""
+
+    def __init__(self, *args: Any, cache: GameCache | None = None, addresses: bytes | None = None, **kw: Any) -> None:
+        if cache is not None:
+            kw["families"] = frozenset(kw.get("families", LIBRARY_FAMILIES)) | {"deltas"}
         super().__init__(*args, **kw)
+        self.cache = cache
+        self._addresses = addresses or secrets.token_bytes(32)
         self.shop: AeroFoil | None = None
         self.written: Callable[[CheatSet], None] | None = None
+
+    def add_file(self, file: FileRef) -> str:
+        """Serves a file under an id nobody can guess, always the same one for the same bytes at the same place."""
+        made = hmac.digest(self._addresses, f"{file.sha256} {file.path}".encode("utf-8", "surrogateescape"), "sha256")
+        file_id = "f_" + base64.urlsafe_b64encode(made[:12]).decode("ascii")
+        with self._lock:
+            self._files[file_id] = file
+        return self.file_url(file_id)
+
+    # The chunk indexes.
+
+    def _cut(self, file: FileRef) -> ChunksRef | None:
+        """The `chunks` of a file whose digests are known; nothing is read here."""
+        ref = self.cache.chunks_of(file.sha256, file.size) if self.cache is not None else None
+        if ref is None:
+            return None
+        return ChunksRef(url=f"{self.base}/v1/chunks/sha256/{file.sha256}", size=ref.size, sha256=ref.sha256)
+
+    def chunk_index(self, sha256: str) -> bytes | None:
+        return self.cache.chunk_index(sha256) if self.cache is not None else None
+
+    def add_homebrew(self, entry: Homebrew, files: dict[str, FileRef] | None = None) -> Homebrew:
+        """A homebrew is small, and on the bridge's own disk: what is not known of it is read now."""
+        for file in (files or {}).values():
+            if self.cache is not None and file.path and not self.cache.knows(file.sha256):
+                whole, pieces = hashlib.sha256(), Pieces()
+                with contextlib.suppress(OSError), Path(file.path).open("rb") as handle:
+                    while data := handle.read(1 << 20):
+                        whole.update(data)
+                        pieces.update(data)
+                if whole.hexdigest() == file.sha256:
+                    self.cache.learn(file.sha256, file.size, pieces.digests())
+        return super().add_homebrew(entry, files)
+
+    def remove_homebrew(self, platform: str, homebrew_id: str) -> bool:
+        """Serves a homebrew no longer, nor its files; whether it was there."""
+        with self._lock:
+            entry = self._homebrew.pop((platform, homebrew_id), None)
+            if entry is None:
+                return False
+            named = {p.file for other in self._homebrew.values() for p in packages_of(other)}
+            for package in packages_of(entry):
+                if package.file not in named:
+                    self._files.pop(package.file.rsplit("/", 1)[-1], None)
+            self._changed(LibraryChange("homebrew", platform, ratings=tuple(entry.ratings or ())))
+        return True
+
+    def _unsaid(self) -> dict[str, ChunksRef]:
+        """The apps listed before their digests were known, and what is to be said of each."""
+        found = {}
+        for app in self.apps():
+            if app.chunks is None and (ref := self._cut(FileRef("", app.size, app.sha256))) is not None:
+                found[app.id] = ref
+        return found
+
+    @property
+    def unsaid(self) -> int:
+        return len(self._unsaid())
+
+    def announce_chunks(self) -> int:
+        """Says at once all the chunk indexes learned since their app was listed: the ids and the addresses of the
+        files stay, and the clients are told of one change. Returns how many."""
+        with self._lock:
+            found = self._unsaid()
+            for app_id, ref in found.items():
+                app = self._apps[app_id] = dataclasses.replace(self._apps[app_id], chunks=ref)
+                if self._journal is not None:
+                    self._journal.record("added", app_id, app.platform)
+            if found:
+                self._changed(LibraryChange("apps", PLATFORM))
+        return len(found)
+
+    # The cheats.
 
     def write_cheat(self, **kw: Any) -> CheatSet:
         build = kw.get("build_id")

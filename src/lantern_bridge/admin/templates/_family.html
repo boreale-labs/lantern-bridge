@@ -1,0 +1,20 @@
+{# Who looks after an account, on its Access page (admin/family_page.py). `family`: what `shown` gives. #}
+<section class="card" id="family" aria-labelledby="family-title">
+  <h2 id="family-title">{{ _("Family") }}</h2>
+  {% if family.children %}
+  <p>{{ _("Looks after these accounts, from their own pages:") }}</p>
+  <ul class="berth" role="list">{% for name in family.children %}<li><span class="avatar" aria-hidden="true">{{ name[:1] | upper }}</span><span class="name"><a href="/admin/accounts/{{ name }}/access#family">{{ name }}</a></span></li>{% endfor %}</ul>
+  {% elif family.why_not %}<p class="muted">{{ _(family.why_not) }}</p>
+  {% else %}
+  <p class="muted">{{ _("For a child's account, name the parents. From their own pages, they set its age limit within their own, pause it, answer what it asks for, and see its consoles and its downloads. They read neither its messages nor its wishes, and its own pages say who they are.") }}</p>
+  {% if family.locked %}<p class="note" role="status">{{ _("The file of the families cannot be read: nobody looks after an account for now. The logs say why.") }}</p>
+  {% else %}
+  {% if family.parents %}<ul class="berth" role="list">{% for name in family.parents %}<li><span class="avatar" aria-hidden="true">{{ name[:1] | upper }}</span><span class="name"><a href="/admin/accounts/{{ name }}">{{ name }}</a></span>{% if editable %}<form method="post" action="/admin/accounts/{{ account.name }}/family"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="deed" value="drop"><input type="hidden" name="person" value="{{ name }}"><button class="ghost small" aria-label="{{ _('Remove {name}', name=name) }}">{{ _("Remove") }}</button></form>{% endif %}</li>{% endfor %}</ul>{% endif %}
+  {% if editable and family.full %}<p class="dim small">{{ _("Six accounts look after this one already: remove one first.") }}</p>
+  {% elif editable %}
+  <form method="get" action="/admin/accounts/{{ account.name }}/access#family" role="search" class="row"><label class="grow">{{ _("Find an account to add") }} <input type="search" name="parent" value="{{ family.q }}" maxlength="100" autocomplete="off" enterkeyhint="search"></label><button class="ghost">{{ _("Search") }}</button></form>
+  {% if family.q %}{% if family.found %}<ul class="berth" role="list">{% for name in family.found %}<li><span class="avatar" aria-hidden="true">{{ name[:1] | upper }}</span><span class="name">{{ name }}</span><form method="post" action="/admin/accounts/{{ account.name }}/family"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="person" value="{{ name }}"><button class="small" aria-label="{{ _('Add {name}', name=name) }}">{{ _("Add") }}</button></form></li>{% endfor %}</ul>{% if family.more %}<p class="dim small">{{ _n("{count} more: type more of the name.", "{count} more: type more of the name.", family.more) }}</p>{% endif %}{% else %}<p class="dim">{{ _("No other account has this name, or somebody looks after it already.") }}</p>{% endif %}{% endif %}
+  {% endif %}
+  {% endif %}
+  {% endif %}
+</section>

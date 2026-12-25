@@ -1,0 +1,18 @@
+{# Where a game stands on the person's own consoles (`g.on`, a game.Consoles): what there is to do first, a few of them,
+   then the others under a fold. #}
+{% macro berth(c) %}<li class="{{ "late" if c.late else "way" if c.place or c.coming else "has" if c.version is not none else "" }}">
+  {{ icon("consoles", 20) }}
+  <span class="who"><strong dir="auto">{{ c.name }}</strong><small>{% if c.version is not none %}<span dir="ltr">{{ c.version | version }}</span>{% if c.minutes %} · {{ _n("{time} played in {count} week", "{time} played in {count} weeks", c.weeks, time=(c.minutes * 60) | playtime) }}{% endif %}{% elif c.took %}{{ _h("Last download {when}", when=c.took | stamp) }}{% endif %}</small></span>
+  <span class="said">{% if c.place %}{% if c.place.state == "turn" %}{{ _("It is its turn") }}{% elif not c.there %}{{ _("Its turn came and it was asleep or away. Wake it up: it is the next one.") }}{% else %}{% if c.place.position == 1 %}{{ _("It is the next one") }}{% elif c.place.position %}{{ _("Place {number}", number=c.place.position | number) }}{% else %}{{ _("It waits its turn") }}{% endif %}{% if c.place.wait %} · {{ _("in about {time}", time=c.place.wait | duration) }}{% endif %}{% endif %}
+  {%- elif c.late %}{{ _("Update to install") }}
+  {%- elif c.coming %}{{ _("Already on its way") }}
+  {%- elif c.lacks %}{{ _n("{count} DLC to add", "{count} DLC to add", c.lacks) }}
+  {%- elif c.version is not none %}{{ _("up to date") }}{% endif %}{% if c.lacks and c.late and not c.place %} · {{ _n("{count} DLC to add", "{count} DLC to add", c.lacks) }}{% endif %}</span>
+</li>{% endmacro %}
+<section class="stands" aria-labelledby="on-{{ g.id }}">
+  <h2 id="on-{{ g.id }}">{{ _("On your consoles") }}</h2>
+  {% if g.on.rows %}<ul class="berthed">{% for c in g.on.shown %}{{ berth(c) }}{% endfor %}</ul>
+  {% if g.on.folded %}<details class="fold"><summary>{{ _n("{count} other console", "{count} other consoles", (g.on.folded | length) + g.on.more) }}</summary><ul class="berthed">{% for c in g.on.folded %}{{ berth(c) }}{% endfor %}</ul>{% if g.on.more %}<p class="muted small">{{ _n("and {count} more", "and {count} more", g.on.more) }}</p>{% endif %}</details>{% endif %}{% endif %}
+  {% if g.on.without %}<p class="muted">{{ _n("{count} of your consoles does not have it.", "{count} of your consoles do not have it.", g.on.without) if g.on.rows else _("None of your consoles has it.") }}</p>{% endif %}
+  {% if g.on.silent %}<p class="muted small">{{ _n("{count} of your consoles does not say which games it has: you choose it in its Lantern app.", "{count} of your consoles do not say which games they have: you choose it in their Lantern app.", g.on.silent) }}</p>{% endif %}
+</section>

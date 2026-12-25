@@ -1,0 +1,124 @@
+{# Of the accounts' pages and of the administration alike (notice_pages.py). `base` is "/account" or "/admin". #}
+{% extends "base.html" %}
+{% block title %}{{ _("My notifications") }}{% endblock %}
+{% block body %}
+{% macro line(x) %}<li{% if not x.seen %} class="fresh"{% endif %}><a href="{{ x.said.page }}">{{ x.said.body }}</a>{% if not x.seen %} <span class="pill ok">{{ _("new") }}</span>{% endif %}<span class="when dim small">{{ x.at | stamp }}</span>{% if x.wrong %}{% for text, since in x.wrong %}<span class="under muted small">{{ text }} · {{ since | stamp }}</span>{% endfor %}{% elif x.from %}<span class="under muted small">{{ x.from | stamp }}{% if x.to %} – {{ x.to | stamp }}{% endif %}{% if x.note %} · <bdi>{{ x.note }}</bdi>{% endif %}</span>{% elif x.names %}<span class="under muted small">{% for n in x.names %}<bdi>{{ n }}</bdi>{% if not loop.last %}, {% endif %}{% endfor %}{% if x.more %}…{% endif %}</span>{% elif x.agent %}<span class="under muted small">{{ _("New sign-in") }}: {{ x.agent | browser }}</span>{% endif %}</li>{% endmacro %}
+<p class="lede">{{ _("What this server tells you, and where. Nothing is on until you turn it on.") }}</p>
+{% if not usable %}<p class="note" role="status">{{ _("Notifications are off: their file cannot be used. The logs of the server say why.") }}</p>{% else %}
+{% if lines %}
+<div class="notices-head"><h2>{{ _("What you were told") }}</h2>
+<form method="post" action="{{ base }}/notifications/clear"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost small" data-confirm="{{ _('Empty this list?') }}">{{ _("Empty the list") }}</button></form></div>
+<ul class="notices card">
+  {% for x in lines[:20] %}{{ line(x) }}{% endfor %}
+</ul>
+{% if lines | length > 20 %}<details class="more"><summary>{{ _("Older ones") }}</summary><ul class="notices card">{% for x in lines[20:] %}{{ line(x) }}{% endfor %}</ul></details>{% endif %}
+{% endif %}
+
+<section class="card push" id="push" data-push data-csrf="{{ session.csrf }}" data-base="{{ base }}" aria-labelledby="push-title">
+  <h2 id="push-title">{{ _("This device") }}</h2>
+  {% if not pushes %}<p>{{ _("This server cannot send notifications to devices now. Its logs say why.") }}</p>
+  {% else %}
+  <noscript><p>{{ _("Your browser needs scripts to take notifications.") }}</p></noscript>
+  <div data-when="off" hidden>
+    <p>{{ _("Be told here even when no page is open. The message says little, for a locked screen shows it to everybody: the names stay on this page.") }}</p>
+    <p class="who-row"><button type="button" data-push-on>{{ _("Turn on notifications on this device") }}</button></p>
+  </div>
+  <div data-when="on" hidden>
+    <p class="who-row"><span class="pill ok">{{ _("on") }}</span> {{ _("This device takes notifications.") }}</p>
+    <p class="who-row"><button type="button" class="ghost" data-push-off>{{ _("Turn off on this device") }}</button></p>
+  </div>
+  <div data-when="denied" hidden><p>{{ _("This browser refuses notifications from this site. Allow them in the settings of the site (the icon to the left of the address), then come back here.") }}</p></div>
+  <div data-when="phone" hidden>
+    <p>{{ _("On an iPhone or an iPad, only a page put on the Home Screen may send notifications. It takes a minute:") }}</p>
+    <ol class="ways">
+      <li>{{ _("In Safari, open the share menu (the square with an arrow).") }}</li>
+      <li>{{ _("Choose “Add to Home Screen”, then “Add”.") }}</li>
+      <li>{{ _("Open this server from its new icon, and sign in again: the icon has a session of its own.") }}</li>
+      <li>{{ _("Come back to this page there, and turn notifications on.") }}</li>
+    </ol>
+    <p class="dim small">{{ _("It needs iOS or iPadOS 16.4 or later.") }}</p>
+  </div>
+  <div data-when="old" hidden><p>{{ _("This iPhone or iPad needs iOS or iPadOS 16.4 or later to take notifications.") }}</p></div>
+  <div data-when="insecure" hidden>
+    <p>{{ _("Notifications cannot be turned on from this address. Browsers allow them only on an address that starts with https:// and has a certificate they trust, so that nobody on the way can send you false ones.") }}</p>
+    <p>{% if base == "/admin" %}{{ _("Give this server an https address with a recognised certificate, through a reverse proxy for instance. An address made of numbers (an IP address) rarely has one.") }} <a href="{{ help }}" rel="noopener">{{ _("How to do it") }}</a>{% else %}{{ _("Ask the person who runs this server for its https address, and open it.") }}{% endif %}</p>
+  </div>
+  <div data-when="none" hidden><p>{{ _("This browser cannot take notifications. A recent Chrome, Edge, Firefox or Safari can.") }}</p></div>
+  <p class="error" role="alert" data-push-error hidden data-failed="{{ _('Notifications could not be turned on: the push service of the browser did not answer. Try again in a moment.') }}" data-expired="{{ _('Your session has ended: sign in again.') }}"></p>
+  <details class="more"><summary>{{ _("How a notification travels") }}</summary><p class="muted small">{{ _("The server sends it encrypted through the push service of your browser (Google, Mozilla, Apple or Microsoft), which sees that a message goes by, not what it says. No account is needed there.") }}</p></details>
+  {% endif %}
+</section>
+
+<form method="post" action="{{ base }}/notifications" class="card wants" data-dirty autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <h2>{{ _("What to tell me, and where") }}</h2>
+  <p class="muted small">{{ _("What reaches a device is kept on this page too, for 30 days. An empty row tells you nothing.") }}</p>
+  <table class="wheres facts">
+    <thead><tr><td></td>{% for key, label in columns %}<th scope="col" id="to-{{ key }}">{{ _(label) }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for s in subjects %}
+      <tr><th scope="row" id="of-{{ s.key }}">{{ _(s.label) }}{% if s.urgent %} <span class="pill wait">{{ _("urgent") }}</span>{% endif %}</th>
+      {% for key, label in columns %}<td>{% if carries(s, key) %}<label class="box"><input type="checkbox" name="{{ key }}:{{ s.key }}" aria-labelledby="of-{{ s.key }} to-{{ key }}"{% if on[(s.key, key)] %} checked{% endif %}></label>{% endif %}</td>{% endfor %}</tr>{% endfor %}
+    </tbody>
+  </table>
+  {% if pushes and not devices %}<p class="muted small">{{ _("No device takes notifications yet: turn them on above, on each device you want.") }}</p>{% endif %}
+  {% if mailed %}
+  <h3 id="by-mail">{{ _("By e-mail") }}</h3>
+  {% if not address %}<p>{{ _("Your account has no confirmed address yet.") }} <a href="{{ mail_page }}">{{ _("Add my address") }}</a></p>
+  {% else %}
+  {% if base == "/admin" %}<p class="muted small">{{ _("To {address}. A message says what is wrong, and has a link that stops them all. It names nobody and no game, and opens nothing: you sign in as ever.", address=address.address) }} {{ _("While the e-mails cannot leave, what is wrong comes on your devices instead, if one takes notifications.") }}</p>
+  {% else %}<p class="muted small">{{ _("To {address}. A message names the games, and has a link that stops them all. What concerns the security of your account comes by itself, whatever you choose here.", address=address.address) }} {{ _("A message the operators send to many people may come with its whole text.") }}</p>{% endif %}
+  {% if address.stopped %}<p class="note" role="status">{{ _("Nothing you choose here comes by e-mail for now: this address refused a message.") if address.stopped == "refused" else _("Nothing you choose here comes by e-mail for now: a message was reported as spam from this address.") }} <a href="{{ mail_page }}">{{ _("Confirm it again") }}</a></p>{% endif %}
+  <div class="by-mail">
+    {% for s in mailed %}
+    <div class="setting"><label for="m-{{ s.key }}">{{ _(s.label) }}</label><select id="m-{{ s.key }}" name="mail:{{ s.key }}"><option value="">{{ _("No") }}</option><option value="mail"{% if on[(s.key, "mail")] %} selected{% endif %}>{{ _("At once") }}</option><option value="digest"{% if on[(s.key, "digest")] %} selected{% endif %}>{{ _("In the summary") }}</option></select></div>
+    {% endfor %}
+    <div class="rhythm">
+      <div class="form-grid">
+        <label>{{ _("The summary leaves") }} <select name="every"><option value="day"{% if digest.every == "day" %} selected{% endif %}>{{ _("Every day") }}</option><option value="week"{% if digest.every == "week" %} selected{% endif %}>{{ _("Every week (Monday)") }}</option></select></label>
+        <label>{{ _("At what time") }} <input type="time" name="at" value="{{ clock(digest.minute) }}" required></label>
+      </div>
+      <p class="hint muted small">{{ _("It tells what you have not seen on this page yet. When there is nothing, nothing leaves.") }}</p>
+    </div>
+  </div>
+  {% endif %}
+  {% endif %}
+  {% if consoles %}
+  <h3 id="by-console">{{ _("In the apps of my consoles") }}</h3>
+  <p class="muted small">{{ _("A quiet message in the Lantern apps of your consoles: no alert, no count, never over a game. It is in the language you last asked for a game in. The messages of the operators reach them anyway.") }}</p>
+  {% if not reached %}<p class="note" role="status">{{ _("None of your consoles reads the messages of this server yet. Pair one again from its app, and allow the messages.") }}</p>{% endif %}
+  {% for s in consoles %}
+  <div class="setting toggle"><input type="checkbox" role="switch" id="c-{{ s.key }}" name="console:{{ s.key }}"{% if on[(s.key, "console")] %} checked{% endif %}><label for="c-{{ s.key }}">{{ _(s.label) }}</label></div>
+  {% endfor %}
+  {% endif %}
+  <h3>{{ _("Quiet hours") }}</h3>
+  <div class="setting toggle"><input type="checkbox" role="switch" id="f-quiet" name="quiet" aria-describedby="h-quiet"{% if quiet.on %} checked{% endif %}><label for="f-quiet">{{ _("Do not disturb me every day between two times") }}</label><p class="hint" id="h-quiet">{{ _("What happens then waits for the end, and comes as one notification.") }}</p></div>
+  <div class="depends">
+    <div class="form-grid">
+      <label>{{ _("From") }} <input type="time" name="start" value="{{ clock(hours.start) }}" required></label>
+      <label>{{ _("To") }} <input type="time" name="end" value="{{ clock(hours.end) }}" required></label>
+    </div>
+    <div class="setting toggle"><input type="checkbox" role="switch" id="f-urgent" name="urgent"{% if hours.urgent %} checked{% endif %}><label for="f-urgent">{{ _("Let what is urgent through") }}</label></div>
+  </div>
+  <div class="form-grid"><label>{{ _("Time zone") }} <input name="zone" value="{{ quiet.zone }}" maxlength="64" spellcheck="false" required{% if quiet.zone == "UTC" %} data-zone{% endif %}></label></div>
+  <div class="savebar"><p class="dim small" data-dirty-note role="status" hidden>{{ _("Unsaved changes.") }}</p><a class="button ghost" href="{{ base }}/notifications" data-discard hidden>{{ _("Discard") }}</a><button>{{ _("Save") }}</button></div>
+</form>
+
+{% if devices %}
+<h2>{{ _("My devices that take notifications") }}</h2>
+{% for d in devices %}
+<article class="card own-device takes" data-device="{{ d.id }}">
+  <h3><bdi>{{ d.name }}</bdi> <span class="pill ok" data-here hidden>{{ _("this device") }}</span></h3>
+  <p class="muted small">{{ _("Added") }} {{ iso(d.added) | stamp }} · {{ _("Last used") }} {{ iso(d.used) | stamp }}</p>
+  <div class="ends">
+    <form method="post" action="{{ base }}/notifications/devices/{{ d.id }}/test"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost small" aria-label="{{ _('Send a test to {name}', name=d.name) }}">{{ _("Send a test") }}</button></form>
+    <details class="more"><summary>{{ _("Rename") }}</summary>
+      <form method="post" action="{{ base }}/notifications/devices/{{ d.id }}/rename" class="row"><input type="hidden" name="csrf" value="{{ session.csrf }}"><label>{{ _("Name") }} <input name="name" value="{{ d.name }}" maxlength="64" required></label><button class="ghost">{{ _("Save") }}</button></form>
+    </details>
+    <form method="post" action="{{ base }}/notifications/devices/{{ d.id }}/remove" class="apart"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="danger small" aria-label="{{ _('Remove {name}', name=d.name) }}" data-confirm="{{ _('Remove this device? It takes no notification any more.') }}">{{ _("Remove") }}</button></form>
+  </div>
+</article>
+{% endfor %}
+{% endif %}
+{% endif %}
+<script src="{{ base }}/static/push.js" defer></script>
+{% endblock %}

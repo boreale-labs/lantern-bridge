@@ -15,7 +15,7 @@ def test_no_device_yet_says_how_to_pair_one(tmp_path: Path) -> None:
 
 def test_no_invitation_says_how_to_use_one(tmp_path: Path) -> None:
     page = _admin(_client(tmp_path, sources=True)).get("/admin/invitations").text
-    assert "No open invitation." in page and "give its code to the person" in page
+    assert "No open invitation." in page and 'href="/admin/invitations/new"' in page
 
 
 def test_a_search_with_no_result_offers_to_clear_the_filters(tmp_path: Path) -> None:
@@ -37,8 +37,8 @@ def test_an_unknown_title_offers_a_search_for_its_id(tmp_path: Path) -> None:
 
 def test_the_new_texts_have_their_french() -> None:
     for text in (
-        "Open Lantern on the console and pick this server, then accept its request in",
-        "Create one above and give its code to the person, who types it in Lantern when adding this server.",
+        "Open Lantern on the console and pick this server, then accept its request here.",
+        "Used, revoked and expired ones leave this list.",
         "Clear the filters",
         "It may have been renamed or removed from its folder.",
         "Search the library for",

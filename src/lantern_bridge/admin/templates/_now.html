@@ -1,0 +1,36 @@
+{# What goes on, one block for each thing that does, and one line when nothing does. The figures are for the screen across
+   the room (`tvonly`): the Traffic page has them otherwise. #}
+<div class="tvonly">{% include "_rates.html" %}</div>
+{% if queue and queue.waiting %}<p class="note" role="status">{{ _n("{count} console waits its turn", "{count} consoles wait their turn", queue.waiting) }} <a href="/admin/activity/queue">{{ _("See the line") }}</a></p>{% endif %}
+{% if transfers %}
+<h2>{{ _("Transfers in progress") }}</h2>
+<div class="scroll"><table class="list">
+  <thead><tr><th>{{ _("Machine") }}</th><th>{{ _("File") }}</th><th>{{ _("Sent") }}</th><th>{{ _("Rate") }}</th><th>{{ _("For") }}</th></tr></thead>
+  <tbody>
+  {% for t in transfers %}
+  <tr><td class="lead"><span class="beat" aria-hidden="true"></span>{{ t.label or t.client }}{% if t.label %} <span class="dim">{{ t.client }}</span>{% endif %}</td><td class="wide">{% if t.id in sent_files %}{{ sent_files[t.id][0] }} <span class="dim small">{{ {"base": _("Game"), "update": _("Update"), "dlc": _("DLC")}.get(sent_files[t.id][1], "") }}</span>{% else %}<code>{{ t.method }} {{ t.path[-48:] }}</code>{% endif %}</td><td data-label="{{ _('Sent') }}">{{ t.sent | size }}{% if t.total %} / {{ t.total | size }}<progress class="mini working" max="{{ t.total }}" value="{{ [t.sent, t.total] | min }}" aria-label="{{ _('Sent') }}: {{ sent_files[t.id][0] if t.id in sent_files else t.path[-48:] }}"></progress>{% endif %}</td><td>{{ t.rate | size }}/s{% if t.total and t.rate and t.total > t.sent %}<br><span class="dim small">{{ _("about {time} left", time=((t.total - t.sent) / t.rate) | duration) }}</span>{% endif %}</td><td data-label="{{ _('For') }}">{{ (now - t.started) | duration }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endif %}
+{% if jobs %}
+<h2>{{ _("Conversions") }} <a class="small" href="/admin/tasks">{{ _("Tasks") }}</a></h2>
+<div class="scroll"><table class="list">
+  <thead><tr><th scope="col">{{ _("File") }}</th><th scope="col">{{ _("Task") }}</th><th scope="col">{{ _("Progress") }}</th></tr></thead>
+  <tbody>
+  {% for j in jobs %}
+  <tr><td class="lead file"><code>{{ j.name }}</code></td><td>{{ _("Compress to {format}", format=j.target | upper) if j.action == "compress" else _("Decompress to {format}", format=j.target | upper) }}</td><td class="wide">{% include "_jobprogress.html" %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endif %}
+{% if state.pending %}
+<h2>{{ _("Hashing") }}</h2>
+<div class="card working">
+  <progress class="working" max="{{ state.total or 1 }}" value="{{ state.hashed }}" aria-label="{{ _('Hashing') }}"></progress>
+  <p>{{ _n("{done} of {count} file hashed", "{done} of {count} files hashed", state.total, done=state.hashed | number) }} · {{ _("{size} to go", size=state.pending_bytes | size) }}{% if state.rate %} · {{ state.rate | size }}/s{% endif %}{% if state.eta %} · {{ _("time left") }} {{ state.eta | duration }}{% endif %}</p>
+</div>
+{% endif %}
+{% if not (transfers or jobs or state.pending) %}
+<p class="quiet"><span class="idle" aria-hidden="true"></span><strong>{{ _("Nothing is happening right now.") }}</strong>{% if latest %} <span class="dim">{{ _("Last request:") }} {{ latest.last | when }} · {{ latest.name }}</span>{% endif %}</p>
+{% endif %}

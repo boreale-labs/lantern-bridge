@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% import "_account_head.html" as head with context %}
+{% import "_request.html" as asks with context %}
+{% set parent = ("/admin/accounts", _("Accounts")) %}
+{% block title %}{{ account.name }}{% endblock %}
+{% block heading %}{{ head.heading() }}{% endblock %}
+{% block tabs %}{{ head.strip() }}{% endblock %}
+{% block body %}
+{{ head.summary() }}
+{% if "requests" not in account.scopes %}<p class="note">{{ _("This account does not have the right to ask for games.") }} <a href="/admin/accounts/{{ account.name }}/access">{{ _("Access") }}</a></p>{% endif %}
+{% if waiting %}<h2>{{ _("To decide") }}</h2>
+<ul class="picks asks">{% for r in waiting %}{{ asks.line(r, loop.nextitem or loop.previtem) }}{% endfor %}</ul>{% endif %}
+{% if answered %}<h2>{{ _("Answered") }}</h2>
+<ul class="picks asks">{% for r in answered %}{{ asks.line(r) }}{% endfor %}</ul>{% endif %}
+{% if not waiting and not answered %}<p class="empty card">{{ _("{name} has not asked for a game yet.", name=account.name) }}</p>{% endif %}
+{% endblock %}

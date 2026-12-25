@@ -50,7 +50,8 @@ class Identity:
     includes: tuple[tuple[str, int], ...] = ()
     #: How the identity is known: `name` (the file name only), `sure` (the package says the same as the name),
     #: `package` (the name says nothing, the package does) or `conflict` (the name says another file than the
-    #: package: the package wins and `problem` says what differs). See `package_facts.reconcile`.
+    #: package: the package wins and `problem` says what differs), see `package_facts.reconcile`; or `hand` (neither
+    #: says, a person did: `associations`).
     confidence: str = "name"
     problem: str = ""
     #: What the contents take once installed, when the package was read (None: not read).
@@ -60,6 +61,11 @@ class Identity:
     #: `*.cnmt.xml` states it, else a floor from the ticket's key generation. Served as `min_system`.
     system: str | None = None
     system_exact: bool = False
+
+    @property
+    def versions(self) -> tuple[tuple[str, int], ...]:
+        """Every version the file holds (application id, version code), its own first."""
+        return ((self.app_id, self.version_code), *self.includes)
 
     @property
     def priority(self) -> int:

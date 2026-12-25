@@ -1,0 +1,9 @@
+{# What the status pages say of a maintenance (`said`, a maintenance_page.Bar). Who is not signed in reads that there is one,
+   not until when nor why (Lantern spec § 4.4). `wording`: the operator's words. #}
+{% if said %}<div class="note plain works-said">
+  <p><strong>{% if said.active %}{{ _("In maintenance") }}{% else %}{{ _h("Maintenance planned: {when}.", when=said.window.start | due) }}{% endif %}</strong></p>
+  <p>{% if said.active %}{{ _("Somebody is working on the server. The consoles wait and keep their library: games and downloads come back by themselves.") }}{% else %}{{ _("Games and downloads will wait meanwhile, then go on by themselves.") }}{% endif %}</p>
+  {% if session %}{% if wording %}<p dir="auto" class="told">{{ wording }}</p>{% endif %}
+  {% if said.window.end is not none and not said.late %}<p>{{ _h("Expected end: {when}.", when=said.window.end | due) }}</p>{% endif %}
+  {% if silent is defined and silent("maintenance") %}<p>{{ _("Do you want to be told when it changes, and when the server is back?") }} <a href="/account/notifications">{{ _("Choose how") }}</a></p>{% endif %}{% endif %}
+</div>{% endif %}

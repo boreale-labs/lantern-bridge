@@ -1,0 +1,7 @@
+{# Each webhook and how it does; its whole line leads to its page. #}
+{% from "_icons.html" import icon %}
+{% if rows %}<ul class="topics hooks">
+  {% for one, health, how, latest in rows %}<li><span class="lit{{ ' no' if not one.enabled }}{{ ' warn' if how.level in ('wait', 'bad') }}" aria-hidden="true"></span><div class="said"><p class="name"><a href="{{ path }}/{{ one.id }}">{{ one.name }}</a><span class="what">{{ one.host }} · {{ _n("{count} event", "{count} events", one.types | length) }}</span></p><span class="how{{ ' wait' if how.level in ('wait', 'bad') }}">{{ _(how.text, code=how.code) if how.code else _(how.text) }}{% if health.since and how.level %} <span class="under">{% if one.off_because %}{{ _h("Since {time}", time=health.since | when) }}{% else %}{{ _h("Nothing gets through since {time}", time=health.since | when) }}{% endif %}</span>{% endif %}</span></div>{% include "_webhook_lately.html" %}{{ icon("next", 18) }}</li>
+  {% endfor %}
+</ul>
+{% elif usable %}<div class="empty card"><p>{{ _("No webhook yet: nothing is sent anywhere.") }}</p></div>{% endif %}

@@ -1,0 +1,76 @@
+{# The waiting line as it is now (queue_page.py): in words, in figures, who has their turn, then who waits in their order.
+   What is done of a place is in a box of its own (`askbox`), which stays open while the rest moves. #}
+{% import "_list.html" as lists with context %}
+{% set acts = can("/admin/activity/queue", "POST") %}{% set per = line.least | size %}
+{% macro who(c) %}{% if c.name and can("/admin/devices/" ~ c.row.device, "GET") %}<a href="/admin/devices/{{ c.row.device }}">{{ c.name }}</a>{% else %}{{ c.name or _("A console that is not paired") }}{% endif %}{% if c.account %} <span class="dim">{{ c.account }}</span>{% endif %}{% endmacro %}
+{% macro wants(c) %}{% if c.games %}<span dir="auto">{{ c.games | join(", ") }}</span>{% if c.others %} <span class="dim">{{ _n("and {count} other", "and {count} others", c.others) }}</span>{% endif %}{% else %}–{% endif %}{% endmacro %}
+{% macro hidden(c) %}<input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="place" value="{{ c.row.key }}"><input type="hidden" name="next" value="{{ list.query(page=list.page) }}">{% endmacro %}
+{% macro deeds(c, n) %}{% set box = "seat-" ~ n %}{% set name = c.name or _("A console that is not paired") %}
+<div class="deeds">{% if c.pushable %}<form method="post" action="/admin/activity/queue">{{ hidden(c) }}<button class="ghost small" name="do" value="pass" aria-label="{{ _('Fast pass') ~ ": " ~ name }}">{{ _("Fast pass") }}</button></form>{% endif %}<button type="button" class="ghost small dots" popovertarget="{{ box }}" aria-label="{{ _('More about {name}', name=name) }}">⋯</button></div>
+<div class="askbox" id="{{ box }}" role="dialog" aria-modal="true" aria-labelledby="{{ box }}-t" popover><form method="post" action="/admin/activity/queue">{{ hidden(c) }}
+  <h2 id="{{ box }}-t">{{ name }}</h2>
+  <div class="moves">{% if c.row.state == "waiting" %}
+    <button class="ghost" name="do" value="first">{{ _("Make it the next one") }}</button>
+    <button class="ghost" name="do" value="last">{{ _("Put it after the others") }}</button>
+    <button class="ghost" name="do" value="remove">{{ _("Take its place away") }}</button>
+  {% else %}<p>{{ _("It goes after those who wait. What is on its way to it still arrives.") }}</p>
+    <button class="ghost" name="do" value="remove">{{ _("End its turn") }}</button>{% endif %}
+    {% if c.row.device %}<a href="/admin/devices/{{ c.row.device }}/access#queue">{{ _("Always first or last") }}</a>{% endif %}
+  </div>
+  <div class="row"><button type="button" class="ghost" popovertarget="{{ box }}" popovertargetaction="hide" autofocus>{{ _("Cancel") }}</button></div>
+</form></div>{% endmacro %}
+
+{% if line.mode == "off" %}
+<div class="empty card"><p>{{ _("Nobody ever waits: every console downloads at once, and they share what the connection can send.") }}</p>{% if can("/admin/config/queue", "GET") %}<p><a class="button" href="/admin/config/queue">{{ _("Settings") }}</a></p>{% endif %}</div>
+{% else %}
+<section class="verdict{% if line.waiting %} tight{% endif %}" aria-labelledby="queue">
+  <h2 id="queue">{% if line.waiting %}{{ _n("{count} console waits its turn", "{count} consoles wait their turn", line.waiting) }}{% else %}{{ _("Nobody waits") }}{% endif %}</h2>
+  <p>{% if line.mode == "fixed" and at_once %}{{ _n("{count} console downloads at a time, the next one waits.", "{count} consoles download at a time, the next one waits.", at_once) }}
+  {% elif line.waiting %}{{ _n("{count} console downloads meanwhile, with {rate}/s at least. Each of the others begins by itself.", "{count} consoles download meanwhile, with {rate}/s at least each. The others begin by themselves.", line.turns, rate=per) }}
+  {% elif at_once %}{{ _n("Here, {count} console can have {rate}/s at once: the next one waits.", "Here, {count} consoles can have {rate}/s each at once: the next one waits.", at_once, rate=per) }}
+  {% else %}{{ _("There is room for everybody.") }}{% endif %}
+  {% if line.since and line.waiting %}<span class="dim">{{ _("For {time} now.", time=line.since | duration) }}</span>{% endif %}</p>
+  {% if can("/admin/config/queue", "GET") %}<p><a class="button small ghost" href="/admin/config/queue">{{ _("Settings") }}</a></p>{% endif %}
+</section>
+
+<section class="cards">
+  <div class="tile"><span class="n">{{ line.turns | number }}</span><span class="what">{{ _n("console downloading", "consoles downloading", line.turns) }}</span></div>
+  <div class="tile"><span class="n">{{ line.waiting | number }}</span><span class="what">{{ _n("console waiting", "consoles waiting", line.waiting) }}</span></div>
+  <div class="tile"><span class="n">{{ rate | size }}/s</span><span class="what">{{ _("sent, of {line}/s at most", line=line.capacity | size) if line.capacity else _("sent now") }}</span></div>
+  <div class="tile"><span class="n">{% if not line.waiting %}{{ _("none") }}{% elif line.wait %}{{ line.wait | duration }}{% else %}–{% endif %}</span><span class="what">{{ _("to wait for one that comes now") }}</span></div>
+</section>
+
+{% if having %}
+<h2>{{ _("Downloading now") }}</h2>
+<div class="scroll"><table class="list queued">
+  <thead><tr><th scope="col">{{ _("Console") }}</th><th scope="col">{{ _("Game") }}</th><th scope="col">{{ _("Progress") }}</th><th scope="col" class="num">{{ _("Rate") }}</th><th scope="col" class="num">{{ _("Time left") }}</th>{% if acts %}<td></td>{% endif %}</tr></thead>
+  <tbody>{% for c in having %}
+  <tr><td class="lead">{{ who(c) }}</td><td class="game-of{{ '' if c.games else ' none' }}">{{ wants(c) }}</td><td class="wide">{% if c.done is not none %}<span class="howfar"><progress class="mini" max="100" value="{{ (c.done * 100) | round(1) }}" aria-label="{{ _('Progress') }}: {{ c.name }}"></progress> {{ c.done | part }}</span>{% endif %}</td><td class="num{{ '' if c.row.rate else ' none' }}">{% if c.row.rate %}{{ c.row.rate | size }}/s{% else %}–{% endif %}</td><td class="num{{ '' if c.ends else ' none' }}" data-label="{{ _('Time left') }}">{{ c.ends | duration if c.ends else "–" }}</td>{% if acts %}<td class="deed">{{ deeds(c, "t" ~ loop.index) }}</td>{% endif %}</tr>{% endfor %}
+  </tbody>
+</table></div>
+{% if more %}<p class="small"><a href="/admin/activity/network#consoles">{{ _n("{count} other, on the page Network", "{count} others, on the page Network", more) }}</a></p>{% endif %}
+{% endif %}
+
+{% if line.waiting or list.narrowed %}
+<h2 id="waiting">{{ _("Waiting their turn") }}</h2>
+{{ lists.kinds(list, _("Consoles")) }}
+{% if waiting %}<div class="scroll"><table class="list queued">
+  <thead><tr><th scope="col" class="num">{{ _("Place") }}</th><th scope="col">{{ _("Console") }}</th><th scope="col">{{ _("Game") }}</th><th scope="col">{{ _("Its turn in about") }}</th>{% if acts %}<td></td>{% endif %}</tr></thead>
+  <tbody>{% for c in waiting %}
+  <tr><td class="spot num">{{ c.row.position | number if c.row.position else "–" }}</td><td class="lead">{{ who(c) }}</td><td class="game-of{{ '' if c.games else ' none' }}">{{ wants(c) }}</td><td class="wide" {%- if not c.away and c.row.wait %} data-label="{{ _('Its turn in about') }}"{% endif %}>{% if c.away %}<span class="pill wait">{{ _("Not there") }}</span> <span class="dim">{{ _("its place is kept for {time}", time=c.row.kept | duration) }}</span>{% else %}{{ c.row.wait | duration if c.row.wait else _("not known yet") }}{% endif %}{% if c.always == "fast" %} <span class="pill ok">{{ _("Before the others") }}</span>{% elif c.row.rank == "fast" %} <span class="pill ok">{{ _("Fast pass") }}</span>{% elif c.row.linked %} <span class="pill">{{ _("another bridge") }}</span>{% elif c.row.rank == "last" %} <span class="pill">{{ _("After the others") }}</span>{% endif %}{% if c.row.old %} <span class="dim">{{ _("its app does not know the line: it downloads very slowly meanwhile") }}</span>{% endif %}</td>{% if acts %}<td class="deed">{{ deeds(c, "w" ~ loop.index) }}</td>{% endif %}</tr>{% endfor %}
+  </tbody>
+</table></div>
+{{ lists.pager(list) }}
+{% else %}{{ lists.nothing(list) }}{% endif %}
+{% endif %}
+{% endif %}
+
+{% if ranks %}
+<h2 id="always">{{ _("Always first or last") }}</h2>
+<div class="scroll"><table class="list queued">
+  <thead><tr><th scope="col">{{ _("Who") }}</th><th scope="col">{{ _("Turn") }}</th>{% if acts %}<td></td>{% endif %}</tr></thead>
+  <tbody>{% for kind, key, name, account, rank in ranks %}{% set page = ("/admin/devices/" if kind == "console" else "/admin/accounts/") ~ key %}
+  <tr><td class="lead">{% if can(page, "GET") %}<a href="{{ page }}">{{ name }}</a>{% else %}{{ name }}{% endif %} <span class="dim">{{ account if kind == "console" else _("Account") }}</span></td><td>{{ _("Before the others") if rank == "fast" else _("After the others") }}</td>{% if acts %}<td class="deed"><form method="post" action="{{ page }}/queue"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="back" value="queue"><button class="ghost small" name="rank" value="usual" aria-label="{{ _('Like everybody') ~ ": " ~ name }}">{{ _("Like everybody") }}</button></form></td>{% endif %}</tr>{% endfor %}
+  </tbody>
+</table></div>
+{% endif %}

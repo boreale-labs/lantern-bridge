@@ -1,0 +1,10 @@
+{# "Since a version", in the panel of a period: `view`, `where`, `versions` (arrivals.Arrival). #}
+{% set own = ("from", "to", "days", "weeks", "week_from", "week_to", "since") %}
+{% macro noted(one) %}{% if one.source == "file" %} · {{ _("date of the file") }}{% elif one.source == "published" %} · {{ _("published") }}{% endif %}{% endmacro %}
+{% set listed = versions | map(attribute="key") | list %}
+{% if versions or view.since %}<h3>{{ _("Since a version") }}</h3>
+  <form method="get" action="{{ where }}" class="row">
+    <label class="first">{{ _("Version") }} <select name="since">{% if view.since and view.since.key not in listed %}<option value="{{ view.since.key }}" selected>{{ view.since.name }} {{ view.since.version }}</option>{% endif %}{% for one in versions %}<option value="{{ one.key }}"{% if view.since and view.since.key == one.key %} selected{% endif %}>{{ one.name }} {{ one.version }} · {{ one.at.date() }}{{ noted(one) }}</option>{% endfor %}</select></label>
+    {% for name, value in view.asked(page=1).items() if name not in own %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+    <button class="small">{{ _("Show") }}</button>
+  </form>{% endif %}

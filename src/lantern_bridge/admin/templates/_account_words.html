@@ -1,0 +1,2 @@
+{# An account in a line, from `held` (account_values): what it may do, in words. #}
+{{ preset_labels[held.preset] }}{% if held.age %}, {{ _("up to age {age}", age=held.age) }}{% if held.hide_unrated %} ({{ _("unrated hidden") }}){% endif %}{% endif %}

@@ -1,179 +1,50 @@
-  <p class="note bridge-status">{{bridge_status}}</p>
-  <p><a href="operations/">{{ops_link}}</a></p>
+  <section class="section">{{facts}}</section>
 
-  <section class="section" id="sources">
-    <h2>{{bridge_sources_title}}</h2>
-    <p class="section-lede">{{bridge_sources_lede}}</p>
-    <ul class="cards cards-small sources">
-      <li class="card"><h3>{{bridge_src_folders_t}}</h3><p>{{bridge_src_folders_x}}</p></li>
-      <li class="card"><h3>{{bridge_src_tinfoil_t}}</h3><p>{{bridge_src_tinfoil_x}}</p></li>
-      <li class="card"><h3>{{bridge_src_ownfoil_t}}</h3><p>{{bridge_src_ownfoil_x}}</p></li>
-      <li class="card"><h3>{{bridge_src_aerofoil_t}}</h3><p>{{bridge_src_aerofoil_x}}</p></li>
-    </ul>
-    <h3 class="cmp-title">{{cmp_title}}</h3>
-    {{compat}}
-  </section>
-
-  <section class="section" id="how">
-    <h2>{{bridge_how_title}}</h2>
-    <p class="section-lede">{{bridge_how_lede}}</p>
-    <ol class="steps">
-      <li><h3>{{bridge_how_1_t}}</h3><p>{{bridge_how_1_x}}</p></li>
-      <li><h3>{{bridge_how_2_t}}</h3><p>{{bridge_how_2_x}}</p></li>
-      <li><h3>{{bridge_how_3_t}}</h3><p>{{bridge_how_3_x}}</p></li>
-    </ol>
-  </section>
-
-  <section class="section" id="admin">
-    <h2>{{shots_title}}</h2>
-    <p class="section-lede">{{shots_lede}}</p>
-    <div class="shots" tabindex="0" role="region" aria-label="{{shots_title}}">
-      <figure><img src="{{root}}assets/shots/overview.jpg" alt="" width="1200" height="760" loading="lazy" decoding="async"><figcaption>{{shots_overview}}</figcaption></figure>
-      <figure><img src="{{root}}assets/shots/library.jpg" alt="" width="1200" height="760" loading="lazy" decoding="async"><figcaption>{{shots_library}}</figcaption></figure>
-      <figure><img src="{{root}}assets/shots/sources.jpg" alt="" width="1200" height="760" loading="lazy" decoding="async"><figcaption>{{shots_sources}}</figcaption></figure>
-      <figure><img src="{{root}}assets/shots/activity.jpg" alt="" width="1200" height="760" loading="lazy" decoding="async"><figcaption>{{shots_activity}}</figcaption></figure>
-      <figure><img src="{{root}}assets/shots/events.jpg" alt="" width="1200" height="760" loading="lazy" decoding="async"><figcaption>{{shots_events}}</figcaption></figure>
-      <figure><img src="{{root}}assets/shots/config.jpg" alt="" width="1200" height="760" loading="lazy" decoding="async"><figcaption>{{shots_config}}</figcaption></figure>
+  <section class="section split" id="try">
+    <div class="section-head">
+      <h2>{{try_title}}</h2>
+      <p>{{try_text}}</p>
+      {{sources}}
     </div>
-    <div class="shots shots-phone" tabindex="0" role="region" aria-label="{{shots_title}}">
-      <figure><img src="{{root}}assets/shots/phone-overview.jpg" alt="" width="390" height="844" loading="lazy" decoding="async"><figcaption>{{shots_phone_overview}}</figcaption></figure>
-      <figure><img src="{{root}}assets/shots/phone-library.jpg" alt="" width="390" height="844" loading="lazy" decoding="async"><figcaption>{{shots_phone_library}}</figcaption></figure>
-    </div>
+    {{shelf}}
   </section>
 
-  <section class="section" id="accounts">
-    <h2>{{accounts_title}}</h2>
-    <p class="section-lede">{{accounts_lede}}</p>
-    <ul class="cards cards-small sources accounts">
-      <li class="card"><h3>{{acc_ops_t}}</h3><p>{{acc_ops_x}}</p></li>
-      <li class="card"><h3>{{acc_players_t}}</h3><p>{{acc_players_x}}</p></li>
-      <li class="card"><h3>{{acc_own_t}}</h3><p>{{acc_own_x}}</p></li>
-      <li class="card"><h3>{{acc_consoles_t}}</h3><p>{{acc_consoles_x}}</p></li>
-      <li class="card"><h3>{{acc_signin_t}}</h3><p>{{acc_signin_x}}</p></li>
-      <li class="card"><h3>{{acc_about_t}}</h3><p>{{acc_about_x}}</p></li>
-    </ul>
-    <div class="shots" tabindex="0" role="region" aria-label="{{accounts_title}}">
-      <figure><img src="{{root}}assets/shots/accounts.jpg" alt="" width="1200" height="760" loading="lazy" decoding="async"><figcaption>{{shots_accounts}}</figcaption></figure>
-      <figure><img src="{{root}}assets/shots/console.jpg" alt="" width="1200" height="760" loading="lazy" decoding="async"><figcaption>{{shots_console}}</figcaption></figure>
-      <figure><img src="{{root}}assets/shots/operators.jpg" alt="" width="1200" height="760" loading="lazy" decoding="async"><figcaption>{{shots_operators}}</figcaption></figure>
-    </div>
+  <section class="section" id="path">
+    <div class="section-head"><h2>{{path_title}}</h2><p>{{path_text}}</p></div>
+    {{path}}
   </section>
 
-  <section class="section" id="simulator" hidden
-    data-name-folders="{{bridge_src_folders_t}}" data-name-tinfoil="{{bridge_src_tinfoil_t}}" data-name-ownfoil="{{bridge_src_ownfoil_t}}" data-name-aerofoil="{{bridge_src_aerofoil_t}}"
-    data-seen="{{sim_seen}}" data-empty="{{sim_empty}}" data-extras="{{sim_extras}}" data-extra-ownfoil="{{sim_x_ownfoil}}" data-extra-aerofoil="{{sim_x_aerofoil}}" data-extra-none="{{sim_x_none}}">
-    <h2>{{sim_title}}</h2>
-    <p class="section-lede">{{sim_lede}}</p>
-    <div class="sim-sources" role="group" aria-label="{{sim_pick}}"></div>
-    <div class="sim">
-      <div><h3>{{sim_in}}</h3><div class="sim-in"></div></div>
-      <div><h3>{{sim_out}}</h3><ul class="sim-out" aria-live="polite"></ul></div>
-    </div>
-    <div class="sim-extras"></div>
-    <details class="sim-json"><summary>{{sim_json}}</summary><pre tabindex="0"><code class="language-json"></code></pre></details>
+  <section class="section" id="features">
+    <div class="section-head"><h2>{{lib_title}}</h2><p>{{lib_text}}</p></div>
+    {{shot_library}}
   </section>
 
-  <section class="section" id="identify" hidden
-    data-kind-base="{{idf_kind_base}}" data-kind-update="{{idf_kind_update}}" data-kind-dlc="{{idf_kind_dlc}}"
-    data-f-title="{{idf_f_title}}" data-f-app="{{idf_f_app}}" data-f-ver="{{idf_f_ver}}"
-    data-no-format="{{idf_no_format}}" data-no-id="{{idf_no_id}}" data-count="{{idf_count}}" data-empty="{{idf_empty}}">
-    <h2>{{idf_title}}</h2>
-    <p class="section-lede">{{idf_lede}}</p>
-    <div class="idf">
-      <label class="gen-field"><span>{{idf_label}}</span>
-        <textarea rows="7" spellcheck="false">Frostline Tales [0100ABCD00010000][v0].nsp
-Frostline Tales [0100ABCD00010800][v196608].nsz
-Moss &amp; Ember - Night Garden [0100ABCD00021001][v0].xci
-Cinder Harbor (2025).nsp
-Paper Comet [0100ABCD00040000].zip
-shelf/Tidepool Racers [0100ABCD00050000][v65536].xcz
-Tidepool Racers - Big Pack [0100ABCD00051001][v0].nsp.00</textarea>
-      </label>
-      <p class="idf-count" aria-live="polite"></p>
-      <ul class="idf-out"></ul>
-    </div>
+  <section class="section split middle">
+    <div class="section-head"><h2>{{ply_title}}</h2><p>{{ply_text}}</p></div>
+    {{shot_player}}
   </section>
 
-  <section class="section" id="run">
-    <h2>{{bridge_run_title}}</h2>
-    <p class="section-lede">{{bridge_run_lede}}</p>
-    <ol class="steps start-steps">
-      <li>
-        <h3>{{bridge_run_1_t}}</h3>
-        <p>{{bridge_run_1_x}}</p>
-        <pre tabindex="0"><code>git clone --recurse-submodules https://github.com/boreale-labs/lantern-bridge
-cd lantern-bridge &amp;&amp; uv sync
-uv run lantern-bridge serve --port 8080</code></pre>
-      </li>
-      <li>
-        <h3>{{bridge_run_2_t}}</h3>
-        <p>{{bridge_run_2_x}}</p>
-        <pre tabindex="0"><code>curl -s http://127.0.0.1:8080/.well-known/lantern</code></pre>
-      </li>
-    </ol>
-    <p class="note">{{bridge_run_note}}</p>
+  <section class="section split middle flip">
+    <div class="section-head"><h2>{{inv_title}}</h2><p>{{inv_text}}</p></div>
+    {{shot_invitation}}
   </section>
 
-  <section class="section" id="generator" hidden>
-    <h2>{{gen_title}}</h2>
-    <p class="section-lede">{{gen_lede}}</p>
-    <form class="gen" autocomplete="off">
-      <div class="gen-grid">
-        <label class="gen-field"><span>{{gen_name}}</span><input name="name" type="text" value="Lantern Bridge" maxlength="60"></label>
-        <label class="gen-field"><span>{{gen_port}}</span><input name="port" type="number" value="8080" min="1" max="65535" inputmode="numeric"></label>
-        <label class="gen-field gen-wide"><span>{{gen_games}}</span><input name="games" type="text" value="/srv/games" spellcheck="false"></label>
-      </div>
-      <fieldset class="gen-shops">
-        <legend>{{gen_shops}}</legend>
-        <div class="gen-shop" data-shop="tinfoil">
-          <label class="gen-check"><input type="checkbox" name="use-tinfoil"> <span>{{bridge_src_tinfoil_t}}</span></label>
-          <div class="gen-more" hidden>
-            <label class="gen-field"><span>{{gen_url}}</span><input name="url-tinfoil" type="url" placeholder="http://192.168.1.20:8000" spellcheck="false"></label>
-            <label class="gen-field"><span>{{gen_user}}</span><input name="user-tinfoil" type="text" spellcheck="false"></label>
-          </div>
-        </div>
-        <div class="gen-shop" data-shop="ownfoil">
-          <label class="gen-check"><input type="checkbox" name="use-ownfoil"> <span>{{bridge_src_ownfoil_t}}</span></label>
-          <div class="gen-more" hidden>
-            <label class="gen-field"><span>{{gen_url}}</span><input name="url-ownfoil" type="url" placeholder="http://192.168.1.20:8465" spellcheck="false"></label>
-            <label class="gen-field"><span>{{gen_user}}</span><input name="user-ownfoil" type="text" spellcheck="false"></label>
-          </div>
-        </div>
-        <div class="gen-shop" data-shop="aerofoil">
-          <label class="gen-check"><input type="checkbox" name="use-aerofoil"> <span>{{bridge_src_aerofoil_t}}</span></label>
-          <div class="gen-more" hidden>
-            <label class="gen-field"><span>{{gen_url}}</span><input name="url-aerofoil" type="url" placeholder="http://192.168.1.20:5000" spellcheck="false"></label>
-            <label class="gen-field"><span>{{gen_user}}</span><input name="user-aerofoil" type="text" spellcheck="false"></label>
-          </div>
-        </div>
-      </fieldset>
-    </form>
-    <div class="gen-out">
-      <div><h3>{{gen_compose}}</h3><pre tabindex="0"><code class="language-yaml"></code></pre></div>
-      <div><h3>{{gen_config}}</h3><pre tabindex="0"><code class="language-toml"></code></pre></div>
-    </div>
-    <p class="note">{{gen_note}}</p>
+  <section class="section split middle">
+    <div class="section-head"><h2>{{msg_title}}</h2><p>{{msg_text}}</p></div>
+    {{shot_messages}}
   </section>
 
-  <section class="section" id="trust">
-    <h2>{{bridge_trust_title}}</h2>
-    <ul class="cards cards-small trust">
-      <li class="card"><h3>{{bridge_trust_1_t}}</h3><p>{{bridge_trust_1_x}}</p></li>
-      <li class="card"><h3>{{bridge_trust_2_t}}</h3><p>{{bridge_trust_2_x}}</p></li>
-      <li class="card"><h3>{{bridge_trust_3_t}}</h3><p>{{bridge_trust_3_x}}</p></li>
-      <li class="card"><h3>{{bridge_trust_4_t}}</h3><p>{{bridge_trust_4_x}}</p></li>
-    </ul>
+  <section class="section split">
+    <div class="section-head"><h2>{{more_title}}</h2></div>
+    {{more}}
   </section>
 
-  <section class="section" id="faq">
-    <h2>{{faq_title}}</h2>
-    {{faq}}
+  <section class="section split" id="questions">
+    <div class="section-head"><h2>{{q_title}}</h2></div>
+    {{questions}}
   </section>
 
-  <section>
-    <div class="cta">
-      <h2>{{bridge_cta_title}}</h2>
-      <p>{{bridge_cta}}</p>
-      <div class="actions"><a class="button" href="{{repo}}">{{bridge_cta_link}}</a> <a class="button ghost" href="{{sdk}}">{{bridge_cta_sdk}}</a></div>
-    </div>
-  </section>
+  <div class="ground"><section class="section">
+    <div class="section-head"><h2>{{end_title}}</h2><p>{{end_text}}</p></div>
+    <div class="actions"><a class="button primary" href="{{repo}}">{{home_follow}}</a><a class="button" href="start/">{{nav_start}}</a></div>
+  </section></div>

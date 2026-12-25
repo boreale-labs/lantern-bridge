@@ -1,0 +1,18 @@
+{# The person's consoles in the waiting line (`Line.mine`): the place of each, about how long, and their fast passes. Empty
+   when none of them waits. Never who else waits, nor how many. #}
+{% if seats %}
+<section class="own-line" aria-labelledby="line">
+  <h2 id="line">{{ _("Waiting line") }}</h2>
+  <p>{{ _("Many games are being downloaded at the moment, so each console has its turn. Yours begins by itself: leave it on.") }}</p>
+  <ul>{% for device, here, place in seats %}
+    <li>
+      <div class="what"><strong>{{ device.device }}</strong>
+      {% if place.state == "turn" %}<span class="pill ok">{{ _("It is its turn") }}</span>
+      {% elif not here %}<span class="pill wait">{{ _("Not there") }}</span> <span>{{ _("Its turn came and it was asleep or away. Wake it up: it is the next one.") }}</span>
+      {% else %}<span>{% if place.position == 1 %}{{ _("It is the next one") }}{% elif place.position %}{{ _("Place {number}", number=place.position | number) }}{% else %}{{ _("It waits its turn") }}{% endif %}{% if place.wait %} · {{ _("in about {time}", time=place.wait | duration) }}{% endif %}</span>{% if place.priority %} <span class="pill ok">{{ _("Before the others") }}</span>{% endif %}{% endif %}</div>
+      {% if place.state == "waiting" and here and not place.priority and place.passes %}<form method="post" action="/account/line/{{ device.id }}/pass"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost small" aria-label="{{ _('Use a fast pass') ~ ": " ~ device.device }}">{{ _("Use a fast pass") }}</button></form>{% endif %}
+    </li>{% endfor %}
+  </ul>
+  {% if passes is not none %}<p class="dim small">{{ _n("{count} fast pass left this week: with it, a console goes before the others, once.", "{count} fast passes left this week: with one, a console goes before the others, once.", passes) if passes else _("No fast pass left this week. New ones come on Monday.") }}</p>{% endif %}
+</section>
+{% endif %}

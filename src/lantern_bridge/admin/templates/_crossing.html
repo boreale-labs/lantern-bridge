@@ -1,0 +1,32 @@
+{# The bridge over the lake, with what crosses it (`top`, an Opening) in each of the `looks`: the shapes are in _place.html,
+   which the page includes once. It says nothing of its own to who does not see it: the page has it in words. #}
+<div class="place" aria-hidden="true">
+  {% for look, at in looks %}{% set name = look.name %}{% set box = look.box | join(" ") %}{% set wide = name == "wide" %}
+  <svg class="{{ name }}" viewBox="{{ box }}" data-part="{{ name }}">
+    <g mask="url(#b-water)" class="b-mirror"><use href="#{{ name }}-place" transform="matrix(1 0 0 -1 0 990)"/></g>
+    <g id="{{ name }}-place">
+      <use href="#{{ name }}-land"/>
+      <use href="#{{ name }}-library"{% if top.dark %} class="out"{% endif %}/>
+      {% for house in top.houses %}<use href="#{{ name }}-house-{{ loop.index0 }}"{% if not house.lit %} class="out"{% endif %}/>{% endfor %}
+      <use href="#{{ name }}-arch"/>
+      {% for x in look.lamps %}{% set on = not top.dark and x <= look.left + (look.right - look.left) * top.lit %}{% if on %}<circle class="b-glow" cx="{{ x }}" cy="465" r="30"/>{% endif %}<rect class="b-light{% if not on %} out{% endif %}" x="{{ x - 3.5 }}" y="460" width="7" height="11" rx="2.5"/>{% endfor %}
+    </g>
+    {% if wide %}{% if top.games %}<text class="b-text{% if top.dark %} b-few{% endif %}" x="{{ look.library }}" y="520">{{ _("{count} of {total} games", count=top.here | number, total=top.games | number) if top.dark else _n("{count} game", "{count} games", top.games) }}</text>{% endif %}
+    {% for house in top.houses if house.name %}<text class="b-text{% if not house.lit %} b-quiet{% endif %}" x="{{ look.houses[loop.index0] }}" y="520">{{ short(house.name, 14 if top.houses | length < 3 else 10) }}</text>{% endfor %}{% endif %}
+  </svg>
+  {% for load in top.loads %}{% set x = at[loop.index0] %}{% set t = titles.get(load.id) %}{% set tall = (look.size * 1.28) | round | int %}
+  <svg class="{{ name }} load" viewBox="{{ box }}" data-part="{{ name }}-{{ load.key }}" data-load="{{ x }}">
+    <g transform="translate({{ x }} 0)">
+      <circle class="b-glow" cx="0" cy="456" r="{{ look.size * 1.25 }}"/>
+      <g class="b-cover tone-{{ t.tone if t else 4 }}">
+        <rect class="b-tile" x="{{ -look.size / 2 }}" y="{{ 471 - tall }}" width="{{ look.size }}" height="{{ tall }}"/>
+        <text class="b-letters" y="{{ 471 - tall / 2 + 6 }}">{{ t.initials if t else load.name[:1] | upper }}</text>
+        {% if load.id in covers %}<image href="/admin/library/{{ load.id }}/image/icon" x="{{ -look.size / 2 }}" y="{{ 471 - tall }}" width="{{ look.size }}" height="{{ tall }}" preserveAspectRatio="xMidYMid slice"/>{% endif %}
+      </g>
+      <rect class="b-edge" x="{{ -look.size / 2 }}" y="{{ 471 - tall }}" width="{{ look.size }}" height="{{ tall }}" rx="{{ look.size * 0.17 }}"/>
+      <text class="b-text" y="520">{{ (load.share * 100) | round(0, "floor") | percent }}</text>
+      {% if wide and load.to %}<text class="b-text b-quiet" y="{{ 545 + 23 * (loop.index0 % 2) if at | length > 1 else 545 }}">{{ _("to {console}", console=short(load.to, 14)) }}</text>{% endif %}
+    </g>
+  </svg>
+  {% endfor %}{% endfor %}
+</div>

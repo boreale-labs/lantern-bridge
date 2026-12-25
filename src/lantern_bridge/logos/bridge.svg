@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- A bridge over the water. Its PNG, which the bridge serves, is this drawing at 256 pixels a side. -->
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#00A98F"/><stop offset="1" stop-color="#1C5FB8"/></linearGradient></defs>
+  <rect width="256" height="256" fill="url(#g)"/>
+  <path d="M52 146h152" fill="none" stroke="#F6F9FF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M92 146V84M164 146V84" fill="none" stroke="#F6F9FF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M52 126Q80 118 92 84Q128 158 164 84Q176 118 204 126" fill="none" stroke="#F6F9FF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M62 178q11-10 22 0t22 0 22 0 22 0 22 0 22 0" fill="none" stroke="#F6F9FF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/>
+</svg>

@@ -10,18 +10,20 @@ but a few seconds of cache.
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import threading
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
 from lantern.server.file_index import SqliteIndex
 
 from lantern_bridge.atlas import Latest
+from lantern_bridge.finding import plain, words
 from lantern_bridge.identify import SWITCH_1, SWITCH_2, console_of
 from lantern_bridge.library import Projection
-from lantern_bridge.nup import identify_row
+from lantern_bridge.rows import identify_row
 from lantern_bridge.split import logical
 
 TYPES = ("base", "update", "dlc")
@@ -29,6 +31,11 @@ TYPES = ("base", "update", "dlc")
 CONSOLES = (SWITCH_1, SWITCH_2)
 #: What else the library can be narrowed to: the titles that have cheats (they come from an AeroFoil).
 CHEATS = "cheats"
+
+
+def file_id(source: str, path: str) -> str:
+    """What the API calls a file of the index: the same while it stays in its place, and nothing of that place."""
+    return "f_" + hashlib.sha256(f"{source}\0{path}".encode()).hexdigest()[:16]
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,6 +55,9 @@ class FileInfo:
     #: The oldest system version the package asks for; `system_exact` when it states it, else a floor (`Identity`).
     system: str | None = None
     system_exact: bool = False
+    by_hand: bool = False  # a person said which game it is (`associations`)
+    #: The version as the game writes it (3.0.0), when its package says it: `version` is only the code it carries.
+    version_name: str | None = None
 
 
 @dataclass(slots=True)
@@ -100,6 +110,12 @@ class TitleInfo:
     @property
     def latest(self) -> int:
         return max((f.version for f in self.files if f.type in ("base", "update")), default=0)
+
+    @property
+    def latest_name(self) -> str | None:
+        """The version `latest` is, as the game writes it, when one of its files says it."""
+        mine = (f for f in self.files if f.type in ("base", "update") and f.version == self.latest)
+        return next((f.version_name for f in mine if f.version_name), None)
 
     def count(self, kind: str) -> int:
         return sum(1 for f in self.files if f.type == kind)
@@ -267,7 +283,7 @@ def build(index: SqliteIndex, projection: Projection) -> Catalog:
     titles: dict[str, TitleInfo] = {}
     bases: dict[str, str] = {}
     for row in index.rows():
-        identity = identify_row(projection.roots.get(row.source), row.path, row.size, row.mtime_ns)
+        identity = identify_row(projection.roots.get(row.source), row.path, row.size, row.mtime_ns, shop=row.source)
         if identity is None:  # the scan keeps only what the names identify; a leftover row is ignored
             continue
         title = titles.setdefault(identity.title_id, TitleInfo(identity.title_id, identity.name))
@@ -288,6 +304,8 @@ def build(index: SqliteIndex, projection: Projection) -> Catalog:
                 problem=identity.problem,
                 system=identity.system,
                 system_exact=identity.system_exact,
+                by_hand=identity.confidence == "hand",
+                version_name=identity.version_name,
             )
         )
     for title_id, title in titles.items():
@@ -307,8 +325,10 @@ class Browser:
         self._lock = threading.Lock()
         self._built = 0.0
         self._catalog: Catalog | None = None
+        self.forgotten = 0  # how many times it was: who keeps something made of it looks here
 
     def catalog(self) -> Catalog:
+        """The catalogue, at most a few seconds old."""
         with self._lock:
             now = time.monotonic()
             if self._catalog is None or now - self._built > self.ttl:
@@ -319,6 +339,7 @@ class Browser:
     def forget(self) -> None:
         with self._lock:
             self._catalog = None
+            self.forgotten += 1
 
 
 SORTS = ("name", "size", "version")
@@ -337,8 +358,56 @@ def _by_name(title: TitleInfo) -> tuple[str, str]:
     return (title.name.lower(), title.title_id)
 
 
+def named(title: TitleInfo, asked: list[str]) -> bool:
+    """Whether the name has all these words (`finding.words`), in any order, or the id this one."""
+    name = plain(title.name)
+    return all(w in name for w in asked) or (len(asked) == 1 and asked[0] in title.title_id.lower())
+
+
 #: The way each sort goes when the pages do not say: names from A, the biggest and the newest first.
 FIRST_DOWN = {"name": False, "size": True, "version": True}
+
+
+def chooser(
+    *,
+    q: str = "",
+    kind: str = "",
+    source: str = "",
+    state: str = "",
+    genre: str = "",
+    console: str = "",
+    flagged: Iterable[str] = (),
+    with_cheats: Iterable[str] = (),
+    alone: Iterable[str] = (),
+) -> Callable[[TitleInfo], bool]:
+    """Whether a title is one of those asked for, for the pages and the API alike."""
+    asked = words(q)
+    to_check = frozenset(flagged)
+    lonely = frozenset(alone)
+    cheated = frozenset(with_cheats)
+
+    def keep(title: TitleInfo) -> bool:
+        if asked and not named(title, asked):
+            return False
+        if kind in TYPES and kind not in title.types:
+            return False
+        if kind == CHEATS and title.title_id not in cheated:
+            return False
+        if source and source not in title.sources:
+            return False
+        if genre and genre not in title.genres:
+            return False
+        if console in CONSOLES and title.console != console:
+            return False
+        if state == "pending" and not title.pending:
+            return False
+        if state == "check" and title.title_id not in to_check:
+            return False
+        if state == "unmirrored" and title.title_id not in lonely:
+            return False
+        return not (state == "hashed" and title.pending)
+
+    return keep
 
 
 def search(
@@ -356,30 +425,20 @@ def search(
     per_page: int = PAGE,
     flagged: Iterable[str] = (),
     with_cheats: Iterable[str] = (),
+    alone: Iterable[str] = (),
 ) -> Page:
     """Filter, sort and cut the titles; an unknown value of a filter is no filter."""
-    needle = q.strip().lower()
-    to_check = frozenset(flagged)
-    cheated = frozenset(with_cheats)
-
-    def keep(title: TitleInfo) -> bool:
-        if needle and needle not in title.name.lower() and needle not in title.title_id.lower():
-            return False
-        if kind in TYPES and kind not in title.types:
-            return False
-        if kind == CHEATS and title.title_id not in cheated:
-            return False
-        if source and source not in title.sources:
-            return False
-        if genre and genre not in title.genres:
-            return False
-        if console in CONSOLES and title.console != console:
-            return False
-        if state == "pending" and not title.pending:
-            return False
-        if state == "check" and title.title_id not in to_check:
-            return False
-        return not (state == "hashed" and title.pending)
+    keep = chooser(
+        q=q,
+        kind=kind,
+        source=source,
+        state=state,
+        genre=genre,
+        console=console,
+        flagged=flagged,
+        with_cheats=with_cheats,
+        alone=alone,
+    )
 
     found: Iterable[TitleInfo] = (t for t in catalog.titles.values() if keep(t))
     sort = sort if sort in SORTS else "name"
@@ -389,6 +448,11 @@ def search(
     else:  # a tie goes by name, from A, whichever way the figures go
         sign = -1 if down else 1
         ordered = sorted(found, key=lambda t: (sign * (t.size if sort == "size" else t.latest), *_by_name(t)))
+    return cut(ordered, page, per_page)
+
+
+def cut(ordered: list[TitleInfo], page: int, per_page: int = PAGE) -> Page:
+    """One page of these titles: the nearest there is to the one asked for."""
     pages = max(1, -(-len(ordered) // per_page))
     page = min(max(1, page), pages)
     return Page(ordered[(page - 1) * per_page : page * per_page], len(ordered), page, pages)

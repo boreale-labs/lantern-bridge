@@ -9,7 +9,20 @@ from pathlib import Path
 
 import pytest
 
-from lantern_bridge.admin.i18n import CATALOGS, FLAGS, FR, HTML_LANG, LANGUAGES, NAMES, flag, match, pick, translator
+from lantern_bridge.admin.i18n import (
+    CATALOGS,
+    FEW,
+    FLAGS,
+    FR,
+    HTML_LANG,
+    LANGUAGES,
+    NAMES,
+    counter,
+    flag,
+    match,
+    pick,
+    translator,
+)
 from test_admin import _admin, _client
 
 BASES = {"fr-CA": "fr", "es-419": "es", "pt-BR": "pt"}  # variants: only what differs from their base
@@ -29,7 +42,10 @@ def test_there_are_boreales_fifteen_languages_each_with_a_flag_and_a_name() -> N
 @pytest.mark.parametrize("code", WHOLE)
 def test_a_whole_catalog_has_every_text_the_french_has(code: str) -> None:
     catalog = CATALOGS[code]
-    assert set(catalog) == set(FR), (code, sorted(set(FR) ^ set(catalog))[:5])
+    few = {text for text in catalog if text.endswith(FEW)}
+    assert not few or code == "ru", (code, few)  # only Russian has a third form
+    assert {text.removesuffix(FEW) for text in few} <= set(FR), code
+    assert set(catalog) - few == set(FR), (code, sorted(set(FR) ^ (set(catalog) - few))[:5])
     for text, shown in catalog.items():
         assert shown.strip(), (code, text)
         assert _fields(shown) == _fields(text), (code, text)  # a {placeholder} is kept as it is
@@ -42,6 +58,26 @@ def test_a_variant_only_holds_what_differs_from_its_base(code: str) -> None:
     for text, shown in CATALOGS[code].items():
         assert text in FR and _fields(shown) == _fields(text), (code, text)
         assert shown != base.get(text), (code, text)  # same as the base: it should not be here
+
+
+def test_a_count_takes_the_form_of_its_language() -> None:
+    def games(lang: str, count: int) -> str:
+        return counter(lang)("{count} game", "{count} games", count)
+
+    assert [games("en", n) for n in (0, 1, 2)] == ["0 games", "1 game", "2 games"]
+    assert [games("fr", n) for n in (0, 1, 2)] == ["0 jeu", "1 jeu", "2 jeux"]
+    assert [games("ru", n) for n in (1, 3, 5, 11, 21, 22)] == [
+        "1 игра",
+        "3 игры",
+        "5 игр",
+        "11 игр",
+        "21 игра",
+        "22 игры",
+    ]
+    assert games("ja", 1) == games("ja", 2).replace("2", "1") and games("en", 12480) == "12,480 games"
+    # A text without a third form of its own is the plural's, never English.
+    shown = counter("ru")("{count} device is paired", "{count} devices are paired", 3)
+    assert shown == "Сопряжено устройств: 3"
 
 
 def test_a_text_falls_back_to_the_base_then_to_english() -> None:

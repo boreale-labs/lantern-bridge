@@ -1,0 +1,59 @@
+{# What a console shows of the message being written, in the four ways it can, then what is worth knowing before it goes.
+   Drawn by static/console.css, whose measures docs/message-preview.md describes. Asked again as one types (editor.js);
+   the image is drawn there by the script, in each `data-picture`: it was not sent yet. #}
+{% from "_icons.html" import icon %}
+{% macro runs(all) %}{% for r in all %}{% if r.bold and bold(r.text) %}<strong>{{ r.text }}</strong>{% else %}{{ r.text }}{% endif %}{% endfor %}{% endmacro %}
+{% macro flat(all) %}{% if not bold(all | map(attribute="text") | join) %} flat{% endif %}{% endmacro %}
+{% macro mark() %}{% if logo %}<img class="logo" src="{{ logo }}" alt="">{% else %}<i class="logo{% if not bold(name[:1]) %} flat{% endif %}">{{ name[:1] | upper }}</i>{% endif %}{% endmacro %}
+{% macro picture() %}{% if pictured %}<span class="pic" data-picture>{% if look.draft.image %}<img src="/admin/messages/image/{{ look.draft.image }}" alt="">{% endif %}</span>{% endif %}{% endmacro %}
+{% macro lines(blocks) %}{% for b in blocks %}{% if b.kind == "list" %}<ul>{% for i in b["items"] %}<li>{{ runs(i.runs) }}</li>{% endfor %}</ul>{% else %}{% if b.kind == "heading" %}<p class="head{{ flat(b.runs) }}">{% for r in b.runs %}{{ r.text }}{% endfor %}</p>{% else %}<p>{{ runs(b.runs) }}</p>{% endif %}{% endif %}{% endfor %}{% endmacro %}
+{% macro words_of(headed) %}{% if look.empty %}<p class="ghosted">{{ _("Your message appears here.") }}</p>{% elif look.draft.rich %}{{ lines(look.draft.rich[1:] if headed else look.draft.rich) }}{% else %}<p>{{ look.draft.body }}</p>{% endif %}{% endmacro %}
+{% macro top(title, before="") %}<div class="head-bar"><span class="mark"></span>{% if before %}<span class="before">{{ before }}</span><span class="before">›</span>{% endif %}{{ title }}</div>{% endmacro %}
+{% macro foot(all) %}<div class="foot"><span class="time">21:42</span>{{ keys(all) }}</div>{% endmacro %}
+{% macro keys(all) %}<span class="keys">{% for key, text in all %}<span><b>{{ key }}</b>{{ text }}</span>{% endfor %}</span>{% endmacro %}
+{% macro pads() %}{% set found = buttons(look.draft) %}{% if found %}<div class="pads">{% for a in found if a.kind != "answer" %}<span class="pad{% if a.kind == "get_title" %} gets{% endif %}">{{ a.text }}</span>{% endfor %}{% for a in found if a.kind == "answer" %}<span class="asked">{% for c in a.choices %}<span class="pad">{{ c.label }}</span>{% endfor %}</span>{% endfor %}</div>{% endif %}{% endmacro %}
+{% set first = look.title or _("Your message appears here.") %}
+{% set shown = form.display or "brief" %}
+{% set screens = offered.displays or ("list",) %}
+<div class="screens" data-size="{{ look.size }}">
+  {% for view in ("poster", "banner", "brief", "list") if view in screens or view == "list" %}
+  <div class="console {{ view }}" data-view="{{ view }}"{% if view != (shown if shown in screens else "list") %} hidden{% endif %}><div class="screen">
+    {% if view == "poster" %}
+    {{ picture() }}
+    <div class="text{% if not pictured %} wide{% endif %}" dir="auto">
+      <p class="from">{{ mark() }}{{ name }}{% if look.draft.author %} · {{ look.draft.author }}{% endif %}</p>
+      {% if look.headed %}<p class="title{{ flat(look.draft.rich[0].runs) }}">{% for r in look.draft.rich[0].runs %}{{ r.text }}{% endfor %}</p>{% endif %}
+      <div class="words">{{ words_of(look.headed) }}</div>
+      {{ pads() }}
+    </div>
+    {{ foot((("Y", _("Reduce this server")), ("B", _("Close")), ("A", _("OK")))) }}
+    {% elif view == "list" %}
+    {{ top(_("Messages"), _("Home")) }}
+    <div class="talk-head">{{ mark() }}<div><p class="title{% if not bold(name) %} flat{% endif %}">{{ name }}</p><p class="line">{{ _("Only your account and the people who run this server can read them.") }}</p></div></div>
+    <div class="talk-area"><div class="bubble{% if look.draft.level == 'important' %} important{% endif %}" dir="auto">
+      <p class="from">{% if form.to != "one" or look.draft.level == "important" %}{{ icon("warn" if look.draft.level == "important" else "bell", 16) }}{% endif %}<span>{{ _("To everyone") if form.to != "one" else _("Administrators") }}{% if look.draft.author %} · {{ look.draft.author }}{% endif %} · 21:42</span> <span class="tag fresh">{{ _("new") }}</span>{% if look.draft.level == "important" %} <span class="tag">{{ _("important") }}</span>{% endif %}</p>
+      <div class="words">{% if look.empty %}{{ words_of(false) }}{% else %}{{ lines(listed) }}{% endif %}</div>
+      {{ picture() }}
+      {% if cut %}<p class="all">{{ _("Read it all") }}</p>{% endif %}
+      {{ pads() }}
+    </div></div>
+    <div class="answer">{{ icon("pencil") }}<span>{{ _("Write a message") }}</span></div>
+    {{ foot((("B", _("Back")),)) }}
+    {% else %}
+    <div class="head-bar"><span class="mark"></span><span class="in-pulka">Pulka</span><span class="in-playguard">PlayGuard</span></div>
+    {% if view == "banner" %}
+    <div class="card-in{% if look.draft.level == 'important' %} important{% endif %}" dir="auto">{{ picture() }}<div class="said"><p class="title{% if not bold(first) %} flat{% endif %}">{{ first }}</p><p class="line">{{ name }}{% if look.rest %} · {{ look.rest }}{% endif %}</p></div><span class="pad on">{{ _("See") }}</span><span class="pad">{{ _("Close") }}</span></div>
+    {% else %}
+    <div class="notice" dir="auto">{{ mark() }}<div><p>{{ name }}</p><p class="line">{{ first | truncate(brief, true, "…", 0) }}</p></div></div>
+    {% endif %}
+    <p class="next{% if not bold(_("Continue")) %} flat{% endif %}">{{ _("Continue") }}</p><div class="covers"><i></i><i></i><i></i><i></i></div>
+    {{ foot((("B", _("Back")), ("A", _("OK")))) }}
+    {% endif %}
+  </div></div>
+  {% endfor %}
+</div>
+<ul class="checks" data-checks>
+  {% for c in look.checks %}<li class="is-{{ c.level }}"{% if c.field %} data-field="{{ c.field }}"{% endif %}>{{ icon({"todo": "todo", "warn": "warn", "ok": "check"}[c.level], 20) }}<span><b>{{ _(c.text, name=c.name) if c.name else _(c.text) }}</b>{% if c.more %} {{ _(c.more) }}{% endif %}</span></li>{% endfor %}
+  {% if barred %}<li class="is-warn">{{ icon("warn", 20) }}<span><b>{{ _("Cannot read messages yet: {names}", names=barred | join(", ")) }}</b> <a href="/admin/messages#rights">{{ _("Give the right") }}</a></span></li>{% endif %}
+  {% if frozen %}<li class="is-warn">{{ icon("warn", 20) }}<span><b>{{ _("Frozen: {names}", names=frozen | join(", ")) }}</b> {{ _("They read it once you thaw them.") }}</span></li>{% endif %}
+</ul>

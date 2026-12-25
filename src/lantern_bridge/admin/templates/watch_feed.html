@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% set parent = ("/admin/me", _("My account")) %}
+{% block title %}{{ _("My RSS feed") }}{% endblock %}
+{% block body %}
+<p class="lede">{{ _("What needs attention on the bridge, in the feed reader you use.") }}</p>
+{% if address %}
+<section class="card give" aria-labelledby="made">
+  <h2 id="made">{{ _("The address of your feed") }}</h2>
+  <div>
+    <p>{{ _("Copy it into your feed reader now: it is not shown again.") }}</p>
+    <p class="given"><code>{{ address }}</code> <button type="button" class="ghost small" data-copy-text="{{ address }}">{{ icon("copy", 16) }}{{ _("Copy") }}</button></p>
+  </div>
+</section>
+{% endif %}
+{% if not on %}<p class="note" role="status">{{ _("The RSS feeds are off.") }}{% if can("/admin/config/feeds") %} <a href="/admin/config/feeds">{{ _("Settings") }}</a>{% endif %}</p>
+{% elif not safe %}<p class="note" role="status">{{ _("A feed answers over HTTPS only: open these pages at an https address to make yours.") }}</p>{% endif %}
+{% if feed %}
+<div class="scroll"><table class="list feeds">
+  <thead><tr><th scope="col">{{ _("Feed") }}</th><th scope="col">{{ _("Address made") }}</th><th scope="col">{{ _("Last read") }}</th><td></td></tr></thead>
+  <tbody><tr><td class="lead">{{ _("Needs attention") }}</td><td data-label="{{ _('Address made') }}">{{ feed.renewed | when }}</td><td data-label="{{ _('Last read') }}">{% if read %}{{ read | date }}{% else %}{{ _("never") }}{% endif %}</td><td class="deed"><div class="deeds">{% if on and safe %}<form method="post" action="/admin/me/feed/renew"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost small" data-confirm="{{ _('Give this feed a new address? The old one stops at once, and your feed reader needs the new one.') }}">{{ _("New address") }}</button></form>{% endif %}<form method="post" action="/admin/me/feed/delete"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost small" data-confirm="{{ _('Delete this feed? Its address stops at once.') }}">{{ _("Delete") }}</button></form></div></td></tr></tbody>
+</table></div>
+{% elif on and safe %}
+<form method="post" action="/admin/me/feed" class="card">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <h2>{{ _("Needs attention") }}</h2>
+  <p>{{ _("A source that does not answer, a backup that failed or is missing, a disk nearly full, e-mails that do not leave, consoles and requests that wait, a newer version: what the home page shows you.") }}</p>
+  <button>{{ _("Create the feed") }}</button>
+</form>
+{% endif %}
+<h2>{{ _("Good to know") }}</h2>
+<ul class="tips">
+  <li>{{ _("Each problem is one entry, however long it lasts. The entry changes when the problem is over.") }}</li>
+  <li>{{ _("The feed names no person, no console and no game, and holds no path, address or error. It gives the names of your sources.") }}</li>
+  <li>{{ _("Whoever has the address of a feed reads it, without signing in. It opens nothing else. If it got out, give the feed a new one.") }}</li>
+  {% if lan_only %}<li>{{ _("These pages are open on the local network only, and so is this feed: an online feed reader does not reach it.") }}</li>{% endif %}
+  <li>{{ _("The feeds are written in the language this page had when their address was made.") }}</li>
+</ul>
+{% endblock %}

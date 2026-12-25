@@ -1,0 +1,42 @@
+{# The controls of the settings pages: {% raw %}{% import "_settings.html" as ui with context %}{% endraw %}. A setting is named once, in settings.py
+   (`fields`): its label, its hint and its bounds come from there. What was typed comes back when the form was refused, and what
+   is wrong is said under its field. A setting that only counts while a switch is on goes in the `depends` box right after it. #}
+{% macro typing(name, now) %}{{ typed[name] if typed is not none and name in typed else now }}{% endmacro %}
+{% macro about(name, hint="") %}{% set text = hint or (_(fields[name].hint) if fields[name].hint else "") %}
+{% if text %}<p class="hint" id="h-{{ name }}">{{ text }}</p>{% endif %}
+{% if wrong and wrong[0] == name %}<p class="error small" id="e-{{ name }}">{{ wrong[1] }}</p>{% endif %}{% endmacro %}
+{% macro attrs(name, hint="") %}id="f-{{ name }}"{% set bad = wrong and wrong[0] == name %}{% if bad or hint or fields[name].hint %} aria-describedby="{{ "e-" ~ name if bad }}{{ " " if bad and (hint or fields[name].hint) }}{{ "h-" ~ name if hint or fields[name].hint }}"{% endif %}{% if bad %} aria-invalid="true" autofocus{% endif %}{% if locked %} disabled{% endif %} name="{{ name }}"{% endmacro %}
+{# `loses`: what turning it off, or a smaller number, erases at once; `opens`: what turning it on does. Asked before it is saved. #}
+{% macro toggle(name, now, loses="", opens="") %}<div class="setting toggle">
+  <input type="checkbox" role="switch" {{ attrs(name) }}{% if ((name in typed) if typed is not none else now) %} checked{% endif %}{% if loses %} data-loses="{{ loses }}"{% endif %}{% if opens %} data-opens="{{ opens }}"{% endif %}>
+  <label for="f-{{ name }}">{{ _(fields[name].label) }}</label>
+  {{ about(name) }}
+</div>{% endmacro %}
+{% macro number(name, now, step=1, loses="") %}<div class="setting">
+  <label for="f-{{ name }}">{{ _(fields[name].label) }}</label>
+  <input type="number" inputmode="{{ 'decimal' if step != 1 else 'numeric' }}" {{ attrs(name) }} min="{{ fields[name].least | int }}" max="{{ fields[name].most | int }}" step="{{ step }}" value="{{ typing(name, now) }}" required{% if loses %} data-loses="{{ loses }}"{% endif %}>
+  {{ about(name) }}
+</div>{% endmacro %}
+{# `moves`: what any change of it erases. #}
+{% macro text(name, now, type="text", placeholder="", hint="", required=false, loses="", moves="") %}<div class="setting wide">
+  <label for="f-{{ name }}">{{ _(fields[name].label) }}</label>
+  <input type="{{ type }}" {{ attrs(name, hint) }} value="{{ typing(name, now) }}"{% if fields[name].most %} maxlength="{{ fields[name].most }}"{% endif %}{% if placeholder %} placeholder="{{ placeholder }}"{% endif %}{% if required %} required{% endif %}{% if loses %} data-loses="{{ loses }}"{% endif %}{% if moves %} data-moves="{{ moves }}"{% endif %} spellcheck="false">
+  {{ about(name, hint) }}
+</div>{% endmacro %}
+{# A key or a password: what is kept is never given back, nor what was just typed. `kept`: there is one. #}
+{% macro secret(name, kept) %}<div class="setting wide">
+  <label for="f-{{ name }}">{{ _(fields[name].label) }}{% if kept %} <span class="pill ok">{{ _("kept") }}</span>{% endif %}</label>
+  <input type="password" {{ attrs(name) }} maxlength="{{ fields[name].most }}" autocomplete="new-password" spellcheck="false"{% if kept %} placeholder="{{ _('Leave empty to keep the one there is') }}"{% endif %}>
+  {{ about(name) }}
+</div>{% endmacro %}
+{# `options`: (value, text), or (value, text, switch) for one that only counts while the switch of that name is on: the script
+   takes it out of the list with it, and chooses the last of those left when it was the one chosen. #}
+{% macro choice(name, now, options, loses="") %}<div class="setting">
+  <label for="f-{{ name }}">{{ _(fields[name].label) }}</label>
+  <select {{ attrs(name) }}{% if loses %} data-loses="{{ loses }}"{% endif %}>{% for one in options %}<option value="{{ one[0] }}"{% if typing(name, now) == one[0] | string %} selected{% endif %}{% if one | length > 2 %} data-needs="f-{{ one[2] }}"{% endif %}>{{ one[1] }}</option>{% endfor %}</select>
+  {{ about(name) }}
+</div>{% endmacro %}
+{% macro open(action="") %}<form method="post" action="{{ action or topic.href }}" class="card" autocomplete="off" data-dirty{% if typed is not none %} data-unsaved{% endif %}>
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">{% endmacro %}
+{% macro close(label="") %}{% if not locked %}<div class="savebar"><p class="dim small" data-dirty-note role="status" hidden>{{ _("Unsaved changes.") }}</p><a class="button ghost" href="{{ topic.href }}" data-discard hidden>{{ _("Discard") }}</a><button>{{ label or _("Save") }}</button></div>{% endif %}
+</form>{% endmacro %}

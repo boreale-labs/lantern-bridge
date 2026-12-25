@@ -1,0 +1,4 @@
+{# What the page of the services asks for again while it is open. #}
+{% set operator = false %}
+<p class="lede">{{ _h("Checked {when}. This page follows the bridge by itself.", when=board.at | when) }}</p>
+{% include "shared/_services.html" %}

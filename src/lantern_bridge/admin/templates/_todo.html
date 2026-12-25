@@ -1,15 +1,36 @@
+{# What waits for the administrator. The title above it (_opening.html) is made of the same list. #}
+{% from "_icons.html" import icon %}
+{% set words = {"bad": _("failing"), "wait": _("to check")} %}
+{% if top.mood == "new" %}
+<section class="todo" aria-labelledby="steps-title">
+  <h2 id="steps-title">{{ _("Setup guide") }}</h2>
+  <p class="more">{{ _("Three steps to see your games on your console. You can leave this page and come back.") }}</p>
+  <ol class="firsts">
+    {% for step in (_("Choose where your games are"), _("Let the bridge read them"), _("Connect a console")) %}<li>{{ step }}</li>
+    {% endfor %}
+  </ol>
+</section>
+{% endif %}
 {% if todo %}
 <section class="todo" aria-labelledby="todo-title">
   <h2 id="todo-title">{{ _("Needs your attention") }} <span class="count">{{ todo | length }}</span></h2>
   <ul>
-    {% for t in todo %}
-    <li class="{{ t.level }}">
-      <span class="pill {{ t.level if t.level != 'info' else 'ok' }}">{{ _("failing") if t.level == "bad" else _("to check") if t.level == "wait" else _("for your information") }}</span>
-      <span class="what">{{ _(t.text) }}{% if t.detail %} <span class="dim small">{{ t.detail }}</span>{% endif %}</span>
-      {% if t.scan and can("/admin/scan", "POST") %}<form method="post" action="/admin/scan"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="source" value="{{ t.scan }}"><button class="ghost small" name="action" value="scan">{{ _("Read again") }}</button></form>{% endif %}
-      {% if t.href and (t.external or can(t.href)) %}<a href="{{ t.href }}"{% if t.external %} rel="noreferrer"{% endif %}>{{ _(t.link) }}</a>{% endif %}
+    {% for t in todo %}{% set main = "" if loop.first and top.mood not in ("down", "new") else "ghost" %}{% set code %}<span class="id">{{ t.fields.code }}</span>{% endset %}
+    <li class="{{ t.level }}{% if t.news %} new{% endif %}">
+      {{ icon(t.level if t.level != "info" else t.icon or "info", 22) }}
+      <div class="what">
+        <p dir="auto" id="todo-{{ loop.index }}">{% if t.level in words %}<span class="sr">{{ words[t.level] }}: </span>{% endif %}{{ _(t.text, **t.fields) }}</p>
+        {% if t.note or t.detail or t.at %}<p class="more" dir="auto">{% if t.note %}<span>{{ (_(t.note) | escape).format(code=code) }}</span>{% endif %}{% if t.detail %}{% set why = reason(t.detail) if t.level in words and not t.private else "" %}<span class="said"{% if why %} title="{{ t.detail }}"{% endif %}>{{ why or t.detail | truncate(160) }}</span>{% endif %}{% if t.at %}<span>{{ t.at | when }}</span>{% endif %}</p>{% endif %}
+      </div>
+      <div class="act">
+        {% if t.scan and can("/admin/scan", "POST") %}<form method="post" action="/admin/scan"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="source" value="{{ t.scan }}"><button class="{{ main }}" name="action" value="scan">{{ _("Read again") }}</button></form>{% endif %}
+        {% if t.href and can(t.href) %}<a class="button {{ main }}" href="{{ t.href }}" aria-describedby="todo-{{ loop.index }}">{{ _(t.link) }}</a>{% endif %}
+        {% if t.news and can("/admin/news", "POST") %}<form method="post" action="/admin/news"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost" name="id" value="{{ t.news }}">{{ _("Got it") }}</button></form>{% endif %}
+      </div>
     </li>
     {% endfor %}
   </ul>
 </section>
+{% elif top.mood != "new" %}
+<p class="clear">{{ icon("ok") }}<span>{{ _("Nothing is waiting for you.") }}</span></p>
 {% endif %}

@@ -1,0 +1,17 @@
+{% import "_list.html" as lists with context %}
+{% from "_icons.html" import icon %}
+{{ lists.kinds(list, _("To send")) }}
+{% if list.rows %}
+<div class="scroll"><table class="list">
+  <thead><tr>{{ lists.th(list, "words") }}{{ lists.th(list, "to") }}{{ lists.th(list, "when") }}<th scope="col"><span class="unseen">{{ _("Actions") }}</span></th></tr></thead>
+  <tbody>
+  {% for row in list.rows %}{% set one = row.item %}<tr><td class="lead" dir="auto"><a href="{{ row.href }}">{{ row.words }}</a>{% if row.state == "missed" %} <span class="pill bad">{{ _("did not leave") }}</span>{% elif row.state == "waiting" %} <span class="pill ok">{{ _("planned") }}</span>{% else %} <span class="pill">{{ _("draft") }}</span>{% endif %}{% if one.missed %} <span class="under">{{ _(one.missed) }}</span>{% endif %}</td>
+    <td>{{ row.to }}</td>
+    <td class="pair">{% if row.state == "draft" %}<span class="line">{{ _("Changed") }}</span> <span class="line">{{ one.changed | when }}</span>{% elif row.state == "waiting" %}<span class="line">{{ _("Leaves") }}</span> <span class="line">{{ one.leaves | when }}</span>{% else %}<span class="line">{{ _("Was to leave") }}</span> <span class="line">{{ one.leaves | when }}</span>{% endif %}{% if one.owner != session.name %} <span class="line dim">{{ _("by {name}", name=one.owner) }}</span>{% endif %}</td>
+    <td class="deed"><form method="post" action="/admin/messages/outbox/{{ {"missed": "send", "waiting": "stop", "draft": "erase"}[row.state] }}"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="id" value="{{ one.id }}">{% if row.state == "missed" %}<button class="small" aria-label="{{ _('Send now: {name}', name=row.words) }}">{{ _("Send now") }}</button>{% elif row.state == "waiting" %}<button class="ghost small" aria-label="{{ _('Stop: {name}', name=row.words) }}">{{ _("Stop") }}</button>{% else %}<button class="ghost small" aria-label="{{ _('Erase the draft: {name}', name=row.words) }}" data-confirm="{{ _('Erase this draft?') }} {{ row.words }}">{{ _("Erase") }}</button>{% endif %}</form></td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{{ lists.pager(list) }}
+{% elif list.narrowed %}{{ lists.nothing(list) }}
+{% else %}<div class="empty card"><p>{{ _("Nothing waits to leave, and you have no draft.") }}</p><p class="dim small">{{ _("What you write is kept here until you send it.") }}</p></div>{% endif %}

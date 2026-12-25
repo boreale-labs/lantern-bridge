@@ -1,16 +1,43 @@
 {% extends "base.html" %}
+{% set parent = ("/admin/library", _("Library")) %}
 {% block title %}{{ _("Ignored files") }}{% endblock %}
 {% block body %}
-<p class="crumb"><a href="/admin/library">← {{ _("Library") }}</a></p>
-<h1>{{ _("Ignored files") }}</h1>
-<p class="lede">{{ _("Packages in the folders that the library leaves out: the title id is missing from their name. Rename them as Name [0100ABCD00010000][v0].nsp and they join the library at the next scan.") }}</p>
-<div class="scroll"><table>
-  <thead><tr><th>{{ _("File") }}</th><th>{{ _("Source") }}</th><th>{{ _("Size") }}</th></tr></thead>
+{% set may_choose = can("/admin/library/ignored/file") and not locked %}
+<p class="lede">{{ _("Files the library leaves out, and why. A package with no title id joins it at the next scan once it is renamed as Name [0100ABCD00010000][v0].nsp.") }}{% if may_choose %} {{ _("Or say here which game it is: the file is left as it is.") }}{% endif %}</p>
+{% if locked %}<p class="error" role="alert">{{ _("The file of the games chosen by hand cannot be used: it is damaged, or a newer bridge wrote it. It is left as it is, and those files are ignored until then.") }}</p>{% endif %}
+{% macro link(source, path) %}/admin/library/ignored/file?{{ {"source": source, "path": path} | urlencode }}{% endmacro %}
+{% if chosen %}
+<h2 id="chosen">{{ _("Chosen by hand") }} <span class="badge">{{ chosen | length }}</span></h2>
+<ul class="filelist">
+  {% for c in chosen %}
+  <li class="filerow">
+    <div class="fmain">
+      <strong>{% if c.listed %}<a href="/admin/library/{{ c.game.title_id }}">{{ c.name }}</a>{% else %}{{ c.name }}{% endif %}</strong>
+      <span class="dim small fname"><code>{{ c.one.path.rsplit("#", 1)[-1] }}</code></span>
+      {% if c.state == "against" %}<span class="error small">{{ _("The file now says it is {id}. The choice is not used: remove it, or choose again.", id=c.one.against) }}</span>{% endif %}
+    </div>
+    <div class="fmeta">
+      <span class="badge">{{ {"base": _("Game"), "update": _("Update"), "dlc": "DLC"}[c.game.type] }}{% if c.game.type == "update" %} v{{ c.one.version }}{% endif %}</span>
+      <code class="small">{{ c.one.app_id }}</code>
+      <span class="dim">{{ c.one.source }}</span>
+      {% if c.state == "served" %}<span class="pill ok">{{ _("hashed") }}</span>{% elif c.state == "waiting" %}<span class="pill wait">{{ _("waiting") }}</span>{% elif c.state == "away" %}<span class="pill">{{ _("file not found") }}</span>{% else %}<span class="pill bad">{{ _("contradicted") }}</span>{% endif %}
+    </div>
+    {% if may_choose %}<div class="factions">
+      {% if c.state != "away" %}<a class="button ghost small" href="{{ link(c.one.source, c.one.path) }}">{{ _("Choose again") }}</a>{% endif %}
+      <form method="post" action="/admin/library/ignored/forget"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="source" value="{{ c.one.source }}"><input type="hidden" name="path" value="{{ c.one.path }}"><button class="ghost small" data-confirm="{{ _('Forget this choice? The file leaves the library, unless it says itself which game it is.') }}">{{ _("Remove") }}</button></form>
+    </div>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+<h2>{{ _("Ignored") }} <span class="badge">{{ files | length }}</span></h2>
+{% endif %}
+<div class="scroll"><table class="list">
+  <thead><tr><th scope="col">{{ _("File") }}</th><th scope="col">{{ _("Source") }}</th><th scope="col" class="num">{{ _("Size") }}</th><th scope="col">{{ _("Why") }}</th>{% if may_choose %}<td></td>{% endif %}</tr></thead>
   <tbody>
-  {% for source, path, size in files %}
-  <tr><td><code>{{ path }}</code></td><td>{{ source }}</td><td>{{ size | size }}</td></tr>
+  {% for source, path, size, why, detail, key in files %}
+  <tr><td class="lead file"><code>{{ path }}</code></td><td>{{ source }}</td><td class="num">{{ size | size }}</td><td class="wide">{% include "_why.html" %}</td>{% if may_choose %}<td class="deed">{% if key %}<a class="button ghost small" href="{{ link(source, key) }}">{{ _("Choose the game") }}</a>{% endif %}</td>{% endif %}</tr>
   {% else %}
-  <tr><td colspan="3">{{ _("Every package of the folders is in the library.") }}</td></tr>
+  <tr><td colspan="{{ 5 if may_choose else 4 }}">{{ _("Every package is in the library.") }}</td></tr>
   {% endfor %}
   </tbody>
 </table></div>

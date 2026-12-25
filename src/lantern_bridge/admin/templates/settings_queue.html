@@ -1,0 +1,27 @@
+{% extends "settings_base.html" %}
+{% import "_settings.html" as ui with context %}
+{# `at_once`, `capacity`, `least`, `paired`: what the saved settings give here (queue_page.given). #}
+{% block pane %}
+{% set now = file.queue %}
+<p>{{ _("Too many downloads at once are slow for everybody. With a waiting line, some consoles go at a good speed, the others wait their turn, and each begins by itself.") }}</p>
+{% if now.mode != "off" %}<p class="note plain" role="status">{% if now.mode == "fixed" %}{{ _n("{count} console downloads at a time, the next one waits.", "{count} consoles download at a time, the next one waits.", now.consoles) }}{% elif at_once %}{{ _n("Here, {count} console can have {rate}/s at once: the next one waits.", "Here, {count} consoles can have {rate}/s each at once: the next one waits.", at_once, rate=least | size) }}{% if paired <= at_once %} {{ _n("With {count} paired console, nobody has to wait.", "With {count} paired consoles, nobody has to wait.", paired) }}{% endif %}{% else %}{{ _("The bridge does not know yet what your connection can send: it learns it from the downloads.") }}{% if can("/admin/config/speed", "GET") %} <a href="/admin/config/speed#f-line_mbps">{{ _("Say what your connection can send") }}</a>{% endif %}{% endif %}{% if can("/admin/activity/queue", "GET") %} <a href="/admin/activity/queue">{{ _("See the line") }}</a>{% endif %}</p>{% endif %}
+{{ ui.open() }}
+  <div class="by-line">
+  {{ ui.choice("queue_mode", now.mode, [("auto", _("When the connection is full")), ("fixed", _("Past a number of consoles")), ("off", _("Never"))]) }}
+  <div class="only-fixed">{{ ui.number("queue_consoles", now.consoles) }}</div>
+  <div class="not-off">
+    <div class="only-auto">{{ ui.number("queue_least_mbps", now.least_mbps) }}</div>
+    {{ ui.number("queue_turn_minutes", now.turn_minutes) }}
+    {{ ui.number("queue_passes_a_week", now.passes_a_week) }}
+    {{ ui.toggle("queue_tell_place", now.tell_place) }}
+    <details class="more"{% if wrong and wrong[0] in ("queue_keep_minutes", "queue_small_mib", "queue_small_percent", "queue_pass_percent") %} open{% endif %}><summary>{{ _("Finer settings") }}</summary>
+      {{ ui.number("queue_keep_minutes", now.keep_minutes) }}
+      {{ ui.number("queue_small_mib", now.small_mib) }}
+      {{ ui.number("queue_small_percent", now.small_percent) }}
+      {{ ui.number("queue_pass_percent", now.pass_percent) }}
+    </details>
+  </div>
+  </div>
+{{ ui.close() }}
+<p class="muted">{{ _("To have somebody always go first, or always last, open the access page of their account or of their console.") }}</p>
+{% endblock %}

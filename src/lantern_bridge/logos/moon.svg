@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- A moon and stars. Its PNG, which the bridge serves, is this drawing at 256 pixels a side. -->
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1B1F4B"/><stop offset="1" stop-color="#5A3E9B"/></linearGradient></defs>
+  <rect width="256" height="256" fill="url(#g)"/>
+  <path d="M146 66a66 66 0 1 0 46 100a54 54 0 0 1-46-100z" fill="#FFE29A"/><path d="m176 78 5 13 13 5-13 5-5 13-5-13-13-5 13-5z" fill="#F6F9FF"/><circle cx="160" cy="132" r="5" fill="#F6F9FF"/><circle cx="196" cy="124" r="4" fill="#F6F9FF"/>
+</svg>

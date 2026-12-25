@@ -1,0 +1,13 @@
+{# What this server has of a game (`g.offer`, a game.Offer), and the room it takes on a console. #}
+{% set o = g.offer %}
+<section class="offer" aria-labelledby="here-{{ g.id }}">
+  <h2 id="here-{{ g.id }}">{{ _("What this server has") }}</h2>
+  {% if o.parts | length > 1 and o.size %}<svg class="weights" viewBox="0 0 1000 10" preserveAspectRatio="none" aria-hidden="true">{% for kind, at, wide in o.shares %}<rect class="{{ kind }}" x="{{ at }}" width="{{ wide }}" height="10"/>{% endfor %}</svg>{% endif %}
+  <ul class="parts">{% for p in o.parts %}{% set coded = p.version[:1] == "v" %}<li class="{{ p.kind }}"><span class="what"><strong>{% if p.kind == "update" and coded %}{% set said = p.version | version %}{{ said[:1] | upper }}{{ said[1:] }}{% else %}{{ {"base": _("Game"), "update": _("Update"), "dlc": _("DLC")}[p.kind] }}{% endif %}</strong>{% if p.kind == "dlc" and p.count > 1 %} <span class="dim">× {{ p.count | number }}</span>{% elif p.version and not coded %} <span dir="ltr">{{ p.version }}</span>{% endif %}{% if p.day %}<small>{{ _h("Here since {when}", when=p.day | date) }}</small>{% endif %}</span><span class="num">{{ p.size | size }}</span></li>{% endfor %}</ul>
+  <dl class="facts-list needs">
+    <dt>{{ _("Room on the console") }}</dt><dd>{{ o.room | size if o.exact else _("{size} at least", size=o.room | size) }}{% if o.update %} <small>{{ _("for the update alone: {size}", size=o.update.room | size) }}</small>{% endif %}</dd>
+    {% if o.system %}<dt>{{ _("System") }}</dt><dd>{{ _("{version} or later", version=o.system) }}</dd>{% endif %}
+  </dl>
+  {% if o.newer %}<p class="muted">{{ _("A newer version is out. This server does not have it yet.") }}</p>{% endif %}
+  {% if g.lent %}<p class="muted">{{ _("This game comes from the server of somebody else: it may be away for a time.") }}</p>{% endif %}
+</section>

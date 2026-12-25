@@ -27,12 +27,13 @@ def test_an_import_shows_the_changes_first_and_applies_on_the_second_step(tmp_pa
     client, csrf = _setup(tmp_path)
     text = client.get("/admin/config/export").text.replace("public = false", "public = true")
     first = client.post("/admin/config/import", data={"csrf": csrf, "toml": text})
-    assert first.status_code == 200 and "public: false -&gt; true" in first.text
+    assert first.status_code == 200 and "Open library" in first.text and ">on</strong>" in first.text
+    assert "Anyone who can reach this server will read the whole library, without pairing." in first.text
     assert not load(tmp_path / "state" / "config.toml").public  # nothing is written by the preview
     second = client.post("/admin/config/import", data={"csrf": csrf, "toml": text, "confirm": "1"})
     assert second.status_code == 303
     assert load(tmp_path / "state" / "config.toml").public
-    journal = client.get("/admin/events?kind=settings").text
+    journal = client.get("/admin/activity?kind=bridge").text
     assert "imported" in journal and "public: false -&gt; true" in journal
 
 

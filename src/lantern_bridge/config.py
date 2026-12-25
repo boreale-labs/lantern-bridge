@@ -12,14 +12,21 @@ import os
 import re
 import tomllib
 from copy import deepcopy
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
+from datetime import date
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
 import tomli_w
+from lantern.grants import mirror_ok
+from lantern.http import plain_http_allowed
+from lantern.links import site_origin_ok
 from lantern.server import ServerAbout
 from lantern.uid import check_uid, new_uid
+
+from lantern_bridge.age import AgeError, checked_public
+from lantern_bridge.api.rights import MEMBER_RIGHTS, ordered
 
 SCHEMA = 1
 DEFAULT_NAME = "Lantern bridge"
@@ -43,6 +50,8 @@ class FolderSource:
     #: Off unless the settings say so: the bridge then never writes in the folder (a read-only volume is fine).
     #: On, the pages may delete a file of it and compress it.
     writable: bool = False
+    #: The folder is far (a NAS over a slow network): its games go through the bridge's own disk, as a shop's do.
+    slow: bool = False
 
     @property
     def location(self) -> str:
@@ -117,7 +126,51 @@ class AerofoilSource(ShopSource):
     index_key_file: str | None = None
 
 
-Source = FolderSource | TinfoilSource | OwnfoilSource | AerofoilSource
+@dataclass(frozen=True, slots=True)
+class RommSource(ShopSource):
+    """A RomM: its REST API lists the Switch files and gives the sheets and the covers.
+
+    It is read with a client API token (rights ``roms.read`` and ``platforms.read``), never a user and a password;
+    ``token_env`` names the environment variable that holds it. With ``files`` off, only its sheets and covers are
+    read: the files come from another source, such as RomM's own folder mounted beside the bridge.
+    """
+
+    token_env: str | None = None
+    files: bool = True
+
+
+@dataclass(frozen=True, slots=True)
+class LanternSource(ShopSource):
+    """Another Lantern server, such as the bridge of a relative. The bridge is let in there as a console is: its token
+    is in ``links.json``, sealed (`lantern_bridge.neighbours`), and nothing of it is here."""
+
+    #: Where the consoles of that server reach this bridge, when it serves as its mirror (`lantern_bridge.mirroring`).
+    mirror: str | None = None
+    #: Whether a sealed copy of this bridge is left there (`lantern_bridge.standby`): "light", or "whole" with what the
+    #: consoles' apps keep here.
+    copies: str | None = None
+    #: Whether it is somebody else's bridge. Its games come after all the others, are seen by whoever was chosen
+    #: (`lantern_bridge.shares`), and are told of nowhere outside: no feed, no web site, no webhook.
+    friend: bool = False
+
+
+Source = FolderSource | TinfoilSource | OwnfoilSource | AerofoilSource | RommSource | LanternSource
+#: What a copy left with another bridge holds.
+COPIES = ("light", "whole")
+#: The kinds of source, by the name they have in the file.
+KINDS: dict[str, type[Source]] = {
+    "folder": FolderSource,
+    "tinfoil": TinfoilSource,
+    "ownfoil": OwnfoilSource,
+    "aerofoil": AerofoilSource,
+    "romm": RommSource,
+    "lantern": LanternSource,
+}
+
+
+def kind_of(source: Source) -> str:
+    """The name of a source's kind, as the file has it."""
+    return next(name for name, kind in KINDS.items() if type(source) is kind)
 
 
 @dataclass(slots=True)
@@ -202,6 +255,11 @@ class BackupPlan:
     directory: str | None = None
     # Everything this version does not know, kept to be written back.
     extra: dict[str, Any] = field(default_factory=dict, repr=False)
+    # The public key (`age1…`) the archives are sealed for: they are then complete copies, accounts and pairings
+    # included (see complete.py). None: the archives hold neither, and are not sealed.
+    key: str | None = None
+    # Whether a complete copy holds what the consoles' apps keep here, which may be large.
+    app_backups: bool = True
 
     def table(self) -> dict[str, Any]:
         table: dict[str, Any] = {
@@ -213,6 +271,10 @@ class BackupPlan:
         }
         if self.directory is not None:
             table["directory"] = self.directory
+        if self.key is not None:
+            table["key"] = self.key
+        if not self.app_backups:
+            table["app_backups"] = False
         return table
 
 
@@ -234,10 +296,337 @@ class AccountPages:
 ACTIVITY_DAYS = 90  # at most
 
 
+#: Who may have to sign in with a second factor after their password.
+SECOND_FOR = ("nobody", "operators", "everyone")
+SECOND_DAYS = 90  # of grace, at most
+
+
+@dataclass(slots=True)
+class TwoFactor:
+    """Who must sign in with a second factor (`[two_factor]`). Anybody may turn theirs on, whatever this says."""
+
+    required: str = "nobody"  # one of SECOND_FOR
+    days: int = 14  # given to people to set it up when this is turned on
+    starts: date | None = None  # the day it became, or becomes, compulsory; None: at once
+    # Everything this version does not know, kept to be written back.
+    extra: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def table(self) -> dict[str, Any]:
+        table = {**self.extra, "required": self.required, "days": self.days}
+        if self.starts is not None:
+            table["starts"] = self.starts.isoformat()
+        return table
+
+
+#: Who reads the status page, from the widest: whoever reaches the server, who signed in to an account, the operators.
+STATUS_READERS = ("everyone", "accounts", "admins")
+
+
+@dataclass(slots=True)
+class ApiPlan:
+    """The API for scripts and other tools, under `/api/bridge/v1` (see the package `api`). Off by default."""
+
+    enabled: bool = False
+    # True: it answers only where the administration pages may (`admin_allow`, `admin_hosts`). False: everywhere, over
+    # HTTPS outside the local network.
+    lan_only: bool = True
+    # The rights the holder of an account may give to tokens of their own. Empty: members have no tokens.
+    member_rights: tuple[str, ...] = ()
+    # Everything this version does not know, kept to be written back.
+    extra: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def table(self) -> dict[str, Any]:
+        return {
+            **self.extra,
+            "enabled": self.enabled,
+            "lan_only": self.lan_only,
+            "member_rights": list(self.member_rights),
+        }
+
+
+@dataclass(slots=True)
+class FeedsPlan:
+    """The feeds people follow in a feed reader, made on their own pages (see the package `feeds`). Off by default."""
+
+    enabled: bool = False
+    # Everything this version does not know, kept to be written back.
+    extra: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def table(self) -> dict[str, Any]:
+        return {**self.extra, "enabled": self.enabled}
+
+
+@dataclass(slots=True)
+class Messages:
+    """What people and the administrators write to each other (see messages.py), and its limits: they are said to the
+    apps, which show them."""
+
+    enabled: bool = True
+    # What the administrators may add to a text: formatting, an image, buttons, a priority, how it is shown.
+    # The apps are told of it only while it is on.
+    rich: bool = True
+    # Whether the people who agree may say which messages they saw. Off, what was said is erased with the agreements.
+    views: bool = True
+    days: int = 90  # a message is erased after
+    kept: int = 500  # in each conversation, and as many announcements
+    per_minute: int = 10  # what one account may write, all its devices together
+    per_day: int = 100
+    # Everything this version does not know, kept to be written back.
+    extra: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def table(self) -> dict[str, Any]:
+        limits = {key: getattr(self, key) for key in MESSAGE_LIMITS}
+        return {**self.extra, "enabled": self.enabled, "rich": self.rich, "views": self.views, **limits}
+
+
+#: The most each limit may be; the least is 1.
+MESSAGE_LIMITS = {"days": 365, "kept": 5000, "per_minute": 60, "per_day": 1000}
+
+
+@dataclass(slots=True)
+class AppBackups:
+    """What the consoles' apps keep of their own data, encrypted before it leaves them (see app_backups.py), and how
+    much of it."""
+
+    enabled: bool = True  # false: no new one; those kept are still given and erased
+    size_mib: int = 8  # the largest one
+    kept: int = 10  # of one app on one console: the oldest goes
+    device_mib: int = 128  # what one console keeps, all its apps together
+    account_mib: int = 256  # what one account keeps, all its consoles together
+    account_kept: int = 200  # and how many
+    # Everything this version does not know, kept to be written back.
+    extra: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def table(self) -> dict[str, Any]:
+        return {**self.extra, "enabled": self.enabled, **{key: getattr(self, key) for key in APP_BACKUP_LIMITS}}
+
+
+#: The most each limit may be; the least is 1. 64 MiB for one backup is the specification's (§ 9.5).
+APP_BACKUP_LIMITS = {
+    "size_mib": 64,
+    "kept": 100,
+    "device_mib": 102_400,
+    "account_mib": 102_400,
+    "account_kept": 5000,
+}
+
+
+@dataclass
+class GameRequestsPlan:
+    """The games people may ask for (see game_requests.py)."""
+
+    enabled: bool = True  # false: nobody can ask, and no page shows them; those kept wait, and go with their account
+    # Everything this version does not know, kept to be written back.
+    extra: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def table(self) -> dict[str, Any]:
+        return {**self.extra, "enabled": self.enabled}
+
+
+@dataclass
+class PickupsPlan:
+    """The games people send to their own consoles (see pickups.py)."""
+
+    enabled: bool = True  # false: nothing can be sent nor taken, and no page speaks of it; what waits is kept
+    # Everything this version does not know, kept to be written back.
+    extra: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def table(self) -> dict[str, Any]:
+        return {**self.extra, "enabled": self.enabled}
+
+
+#: The most days a pass may last (SPEC.md § 27), and how many when nobody chose.
+PASS_MOST, PASS_DAYS = 30, 7
+
+
+@dataclass
+class OfflinePlan:
+    """The passes that let the consoles take their games from a mirror while this bridge is down (see passes.py)."""
+
+    days: int = PASS_DAYS  # how long a pass is good, and what is withdrawn may last at a mirror cut off; 0: no pass
+    peers: bool = False  # whether the consoles of this server may give each other games too
+    # Everything this version does not know, kept to be written back.
+    extra: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def table(self) -> dict[str, Any]:
+        return {**self.extra, "days": self.days, "peers": self.peers}
+
+
+#: The site whose games' pages may say that this server has a game (Atlas): the one the list starts with.
+ATLAS_SITE = "https://atlas.boreale.dev"
+SITES_MOST = 20
+
+
+@dataclass
+class SitesPlan:
+    """The web sites a person may send the list of the games they see here to (spec § 24.2)."""
+
+    enabled: bool | None = None  # None: nobody chose, so as the library itself: open to everyone, or not
+    origins: tuple[str, ...] = (ATLAS_SITE,)
+    # Everything this version does not know, kept to be written back.
+    extra: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def table(self) -> dict[str, Any]:
+        said = {} if self.enabled is None else {"enabled": self.enabled}
+        return {**self.extra, **said, "origins": list(self.origins)}
+
+
+#: How the e-mail leaves: Resend's API, or any server that speaks SMTP.
+MAIL_WAYS = ("resend", "smtp")
+#: How the connection to an SMTP server is protected: from its first byte, by STARTTLS, or not at all.
+MAIL_SECURITY = ("tls", "starttls", "none")
+#: An address as the bridge writes to it: ASCII, the domain of another alphabet in its `xn--` form.
+_MAILBOX = re.compile(
+    r"[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*"
+    r"@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z][A-Za-z0-9-]{0,61}[A-Za-z0-9]"
+)
+_HOST_NAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9._-]{0,251}[A-Za-z0-9])?|\[?[0-9A-Fa-f:]{2,45}\]?")
+
+
+def parse_mailbox(raw: str) -> str | None:
+    """An e-mail address, tidied; None for what is not one the bridge writes to."""
+    local, at, domain = raw.strip().rpartition("@")
+    try:
+        domain = domain.encode("idna").decode() if at and not domain.isascii() else domain
+    except UnicodeError:
+        return None
+    address = f"{local}@{domain.lower()}"
+    return address if len(address) <= 254 and len(local) <= 64 and _MAILBOX.fullmatch(address) else None
+
+
+#: The most `mail.chosen_a_day` may be.
+CHOSEN_A_DAY = 100_000
+
+
+@dataclass
+class MailPlan:
+    """E-mail (see the package `mail`). Off by default. The key of Resend and the password of an SMTP server are not
+    here: the pages take them, and they are kept sealed."""
+
+    enabled: bool = False
+    way: str = "resend"
+    sender: str = ""  # the address the messages come from
+    name: str = ""  # the name beside it; empty: the bridge's
+    reply_to: str = ""
+    # Where people reach the bridge, for the links of the messages: never taken from a request, whose sender could
+    # then make a link lead elsewhere.
+    site: str = ""
+    host: str = ""
+    port: int = 587
+    security: str = "starttls"
+    user: str = ""
+    # How many of the messages people choose to get may leave a day; 0: all. Resend's free plan takes 100 a day: the
+    # rest is for the links and what concerns security.
+    chosen_a_day: int = 80
+    # Everything this version does not know, kept to be written back.
+    extra: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def table(self) -> dict[str, Any]:
+        return {
+            **self.extra,
+            **{k: getattr(self, k) for k in ("enabled", "way", "sender", "name", "reply_to", "site")},
+            **{k: getattr(self, k) for k in ("host", "port", "security", "user", "chosen_a_day")},
+        }
+
+
+def parse_mail(raw: object) -> MailPlan:
+    if raw is None:
+        return MailPlan()
+    if not isinstance(raw, dict):
+        raise ConfigError("`mail` must be a table")
+    plan = MailPlan()
+    for key in (
+        "enabled",
+        "way",
+        "sender",
+        "name",
+        "reply_to",
+        "site",
+        "host",
+        "port",
+        "security",
+        "user",
+        "chosen_a_day",
+    ):
+        value = raw.get(key, getattr(plan, key))
+        if type(value) is not type(getattr(plan, key)):
+            raise ConfigError(f"`mail.{key}` is not of the right kind")
+        setattr(plan, key, value.strip() if isinstance(value, str) else value)
+    plan.extra = {k: v for k, v in raw.items() if not hasattr(plan, k)}
+    if plan.way not in MAIL_WAYS:
+        raise ConfigError('`mail.way` must be "resend" or "smtp"')
+    if plan.security not in MAIL_SECURITY:
+        raise ConfigError('`mail.security` must be "tls", "starttls" or "none"')
+    if not 1 <= plan.port <= 65535:
+        raise ConfigError("`mail.port` must be a port number (1 to 65535)")
+    if not 0 <= plan.chosen_a_day <= CHOSEN_A_DAY:
+        raise ConfigError(f"`mail.chosen_a_day` must be between 0 and {CHOSEN_A_DAY}")
+    if len(plan.name) > 64 or not (plan.name.isprintable() or not plan.name):
+        raise ConfigError("`mail.name` must be a line of 64 characters at most")
+    if len(plan.user) > 254 or not (plan.user.isprintable() or not plan.user):
+        raise ConfigError("`mail.user` must be a line of 254 characters at most")
+    for key in ("sender", "reply_to"):
+        if said := getattr(plan, key):
+            if (address := parse_mailbox(said)) is None:
+                raise ConfigError(f"`mail.{key}` must be an e-mail address")
+            setattr(plan, key, address)
+    if plan.site:
+        plan.site = _https_url(plan.site, "mail.site", path_ok=False)
+    if plan.host and not _HOST_NAME.fullmatch(plan.host):
+        raise ConfigError("`mail.host` must be the name or the address of a server")
+    if plan.user and plan.security == "none":
+        raise ConfigError('`mail.security` cannot be "none" with a user: the password would travel in clear')
+    if plan.enabled and not (plan.sender and plan.site and (plan.way == "resend" or plan.host)):
+        raise ConfigError("`mail` needs `sender`, `site` and, for SMTP, `host`")
+    return plan
+
+
+#: What a console may say of itself (Lantern spec § 5.10); the bridge asks for all of it unless told otherwise.
+TELEMETRY_SECTIONS = ("system", "apps", "homebrew", "play", "transfers")
+#: How long a console's history may be kept, in days; 0 keeps it without an end.
+HISTORY_DAYS = (90, 730)
+#: The rankings of games (rankings.py), and how many accounts a game may be asked to have before it is in one.
+RANKINGS = ("most-played", "rising", "most-installed", "most-downloaded")
+RANKING_ACCOUNTS = (1, 1000)
+
+
+@dataclass(slots=True)
+class TelemetryPlan:
+    """What the consoles may say of themselves, each only once its user agreed (see telemetry.py)."""
+
+    enabled: bool = True  # false: nothing is taken any more; what is kept can still be erased
+    sections: tuple[str, ...] = TELEMETRY_SECTIONS  # a section taken out is erased at once
+    days: int = 180  # without news of a console, before what it sent is erased
+    messages: bool = True  # whether a message may go to the consoles chosen by what they share (see targeting.py)
+    history: bool = True  # whether a person may also have what changed on their console kept; false erases it
+    history_days: int = 365  # how long; 0: without an end, and then `days` does not erase that console either
+    rankings: bool = True  # whether the games of those who agree make lists that every account sees; false erases them
+    rankings_accounts: int = 10  # how many accounts a game needs to be in one; a lower number is agreed to again
+    rankings_kinds: tuple[str, ...] = RANKINGS  # the lists given
+    rankings_without: tuple[str, ...] = ()  # the title ids that no list shows
+    # Everything this version does not know, kept to be written back.
+    extra: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def table(self) -> dict[str, Any]:
+        return {
+            **self.extra,
+            "enabled": self.enabled,
+            "sections": list(self.sections),
+            "days": self.days,
+            "messages": self.messages,
+            "history": self.history,
+            "history_days": self.history_days,
+            "rankings": self.rankings,
+            "rankings_accounts": self.rankings_accounts,
+            "rankings_kinds": list(self.rankings_kinds),
+            "rankings_without": list(self.rankings_without),
+        }
+
+
 @dataclass(slots=True)
 class About:
     """What the server says of itself to anyone who reaches it, before any pairing (see about.py). Nothing unless the
-    operator writes it."""
+    operator saves it."""
 
     provider: str | None = None
     text: str | None = None
@@ -275,6 +664,153 @@ def parse_about(raw: object) -> About:
     return About(**found, extra={k: v for k, v in raw.items() if k not in ABOUT_KEYS})
 
 
+def parse_messages(raw: object) -> Messages:
+    if raw is None:
+        return Messages()
+    if not isinstance(raw, dict):
+        raise ConfigError("`messages` must be a table")
+    enabled = raw.get("enabled", True)
+    if not isinstance(enabled, bool):
+        raise ConfigError("`messages.enabled` must be true or false")
+    rich = raw.get("rich", True)
+    if not isinstance(rich, bool):
+        raise ConfigError("`messages.rich` must be true or false")
+    views = raw.get("views", True)
+    if not isinstance(views, bool):
+        raise ConfigError("`messages.views` must be true or false")
+    limits: dict[str, int] = {}
+    for key, most in MESSAGE_LIMITS.items():
+        value = raw.get(key, getattr(Messages(), key))
+        if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= most:
+            raise ConfigError(f"`messages.{key}` must be a number from 1 to {most}")
+        limits[key] = value
+    extra = {k: v for k, v in raw.items() if k not in ("enabled", "rich", "views", *MESSAGE_LIMITS)}
+    return Messages(enabled, rich, views, **limits, extra=extra)
+
+
+def parse_app_backups(raw: object) -> AppBackups:
+    if raw is None:
+        return AppBackups()
+    if not isinstance(raw, dict):
+        raise ConfigError("`app_backups` must be a table")
+    enabled = raw.get("enabled", True)
+    if not isinstance(enabled, bool):
+        raise ConfigError("`app_backups.enabled` must be true or false")
+    limits: dict[str, int] = {}
+    for key, most in APP_BACKUP_LIMITS.items():
+        value = raw.get(key, getattr(AppBackups(), key))
+        if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= most:
+            raise ConfigError(f"`app_backups.{key}` must be a number from 1 to {most}")
+        limits[key] = value
+    if not limits["size_mib"] <= limits["device_mib"] <= limits["account_mib"]:
+        raise ConfigError("`app_backups`: one backup fits in what a console keeps, and a console in its account")
+    extra = {k: v for k, v in raw.items() if k != "enabled" and k not in APP_BACKUP_LIMITS}
+    return AppBackups(enabled, **limits, extra=extra)
+
+
+def parse_requests(raw: object) -> GameRequestsPlan:
+    if raw is None:
+        return GameRequestsPlan()
+    if not isinstance(raw, dict):
+        raise ConfigError("`requests` must be a table")
+    enabled = raw.get("enabled", True)
+    if not isinstance(enabled, bool):
+        raise ConfigError("`requests.enabled` must be true or false")
+    return GameRequestsPlan(enabled, extra={k: v for k, v in raw.items() if k != "enabled"})
+
+
+def parse_pickups(raw: object) -> PickupsPlan:
+    if raw is None:
+        return PickupsPlan()
+    if not isinstance(raw, dict):
+        raise ConfigError("`pickups` must be a table")
+    enabled = raw.get("enabled", True)
+    if not isinstance(enabled, bool):
+        raise ConfigError("`pickups.enabled` must be true or false")
+    return PickupsPlan(enabled, extra={k: v for k, v in raw.items() if k != "enabled"})
+
+
+def parse_offline(raw: object) -> OfflinePlan:
+    if raw is None:
+        return OfflinePlan()
+    if not isinstance(raw, dict):
+        raise ConfigError("`offline` must be a table")
+    days, peers = raw.get("days", PASS_DAYS), raw.get("peers", False)
+    if isinstance(days, bool) or not isinstance(days, int) or not 0 <= days <= PASS_MOST:
+        raise ConfigError(f"`offline.days` must be a whole number from 0 to {PASS_MOST}")
+    if not isinstance(peers, bool):
+        raise ConfigError("`offline.peers` must be true or false")
+    return OfflinePlan(days, peers, extra={k: v for k, v in raw.items() if k not in ("days", "peers")})
+
+
+def parse_sites(raw: object) -> SitesPlan:
+    if raw is None:
+        return SitesPlan()
+    if not isinstance(raw, dict):
+        raise ConfigError("`sites` must be a table")
+    enabled, origins = raw.get("enabled"), raw.get("origins", [ATLAS_SITE])
+    if enabled is not None and not isinstance(enabled, bool):
+        raise ConfigError("`sites.enabled` must be true or false")
+    if not isinstance(origins, list) or not all(isinstance(o, str) and site_origin_ok(o) for o in origins):
+        raise ConfigError("`sites.origins` must be a list of addresses such as https://games.example.org")
+    if len(origins) > SITES_MOST:
+        raise ConfigError(f"`sites.origins` holds {SITES_MOST} addresses at most")
+    extra = {k: v for k, v in raw.items() if k not in ("enabled", "origins")}
+    return SitesPlan(enabled, tuple(dict.fromkeys(origins)), extra)
+
+
+def parse_telemetry(raw: object) -> TelemetryPlan:
+    if raw is None:
+        return TelemetryPlan()
+    if not isinstance(raw, dict):
+        raise ConfigError("`telemetry` must be a table")
+    enabled = raw.get("enabled", True)
+    if not isinstance(enabled, bool):
+        raise ConfigError("`telemetry.enabled` must be true or false")
+    sections = raw.get("sections", list(TELEMETRY_SECTIONS))
+    if not isinstance(sections, list) or not sections or any(s not in TELEMETRY_SECTIONS for s in sections):
+        raise ConfigError(f"`telemetry.sections` must list one or more of {', '.join(TELEMETRY_SECTIONS)}")
+    days = raw.get("days", TelemetryPlan().days)
+    if isinstance(days, bool) or not isinstance(days, int) or not 30 <= days <= 366:
+        raise ConfigError("`telemetry.days` must be a number from 30 to 366")
+    messages = raw.get("messages", True)
+    if not isinstance(messages, bool):
+        raise ConfigError("`telemetry.messages` must be true or false")
+    history = raw.get("history", True)
+    if not isinstance(history, bool):
+        raise ConfigError("`telemetry.history` must be true or false")
+    kept, (least, most) = raw.get("history_days", TelemetryPlan().history_days), HISTORY_DAYS
+    if isinstance(kept, bool) or not isinstance(kept, int) or not (kept == 0 or least <= kept <= most):
+        raise ConfigError(f"`telemetry.history_days` must be a number from {least} to {most}, or 0 for no end")
+    rankings = raw.get("rankings", True)
+    if not isinstance(rankings, bool):
+        raise ConfigError("`telemetry.rankings` must be true or false")
+    accounts, (fewest, top) = raw.get("rankings_accounts", TelemetryPlan().rankings_accounts), RANKING_ACCOUNTS
+    if isinstance(accounts, bool) or not isinstance(accounts, int) or not fewest <= accounts <= top:
+        raise ConfigError(f"`telemetry.rankings_accounts` must be a number from {fewest} to {top}")
+    kinds = raw.get("rankings_kinds", list(RANKINGS))
+    if not isinstance(kinds, list) or not kinds or any(k not in RANKINGS for k in kinds):
+        raise ConfigError(f"`telemetry.rankings_kinds` must list one or more of {', '.join(RANKINGS)}")
+    without = raw.get("rankings_without", [])
+    if not isinstance(without, list) or not all(isinstance(t, str) and _TITLE_ID.fullmatch(t) for t in without):
+        raise ConfigError("`telemetry.rankings_without` must list title ids, of 16 hexadecimal digits")
+    known = {f.name for f in fields(TelemetryPlan)} - {"extra"}
+    extra = {k: v for k, v in raw.items() if k not in known}
+    return TelemetryPlan(
+        enabled,
+        tuple(s for s in TELEMETRY_SECTIONS if s in sections),
+        days,
+        messages,
+        history,
+        kept,
+        rankings,
+        accounts,
+        tuple(k for k in RANKINGS if k in kinds),
+        tuple(dict.fromkeys(t.upper() for t in without)),
+        extra=extra,
+    )
+
+
 def parse_account_pages(raw: object) -> AccountPages:
     if raw is None:
         return AccountPages()
@@ -286,6 +822,229 @@ def parse_account_pages(raw: object) -> AccountPages:
     if isinstance(days, bool) or not isinstance(days, int) or not 0 <= days <= ACTIVITY_DAYS:
         raise ConfigError(f"`account_pages.activity_days` must be a number of days from 0 to {ACTIVITY_DAYS}")
     return AccountPages(enabled, days, {k: v for k, v in raw.items() if k not in {"enabled", "activity_days"}})
+
+
+def parse_two_factor(raw: object) -> TwoFactor:
+    if raw is None:
+        return TwoFactor()
+    if not isinstance(raw, dict):
+        raise ConfigError("`two_factor` must be a table")
+    required, days, starts = raw.get("required", "nobody"), raw.get("days", 14), raw.get("starts")
+    if required not in SECOND_FOR:
+        raise ConfigError('`two_factor.required` must be "nobody", "operators" or "everyone"')
+    if isinstance(days, bool) or not isinstance(days, int) or not 0 <= days <= SECOND_DAYS:
+        raise ConfigError(f"`two_factor.days` must be a number of days from 0 to {SECOND_DAYS}")
+    try:
+        day = date.fromisoformat(starts) if isinstance(starts, str) else starts
+    except ValueError:
+        day = starts
+    if day is not None and type(day) is not date:
+        raise ConfigError("`two_factor.starts` must be a day, like 2027-01-31")
+    return TwoFactor(required, days, day, {k: v for k, v in raw.items() if k not in {"required", "days", "starts"}})
+
+
+def parse_api(raw: object) -> ApiPlan:
+    if raw is None:
+        return ApiPlan()
+    if not isinstance(raw, dict):
+        raise ConfigError("`api` must be a table")
+    enabled, lan_only = raw.get("enabled", False), raw.get("lan_only", True)
+    for key, value in (("enabled", enabled), ("lan_only", lan_only)):
+        if not isinstance(value, bool):
+            raise ConfigError(f"`api.{key}` must be true or false")
+    rights = parse_list(raw.get("member_rights"), "api.member_rights")
+    if unknown := sorted(set(rights) - set(MEMBER_RIGHTS)):
+        raise ConfigError(f"`api.member_rights` takes {', '.join(MEMBER_RIGHTS)}, not {', '.join(unknown)}")
+    known = {"enabled", "lan_only", "member_rights"}
+    return ApiPlan(enabled, lan_only, ordered(rights), {k: v for k, v in raw.items() if k not in known})
+
+
+@dataclass(slots=True)
+class CachePlan:
+    """The games of the shops kept on the bridge's own disk (`[cache]`)."""
+
+    enabled: bool = True
+    gib: int = 0  # the room they may take; 0: a fifth of what is free
+    directory: str | None = None  # None: `cache` in the state folder
+    extra: dict[str, Any] = field(default_factory=dict)
+    ahead: bool = True  # the updates many consoles will ask for are read before they do
+    # What is read before anybody asks is between these hours of the machine's local time; the same twice: at any hour.
+    ahead_from: int = 1
+    ahead_to: int = 7
+
+    def table(self) -> dict[str, Any]:
+        table = {
+            **self.extra,
+            "enabled": self.enabled,
+            "gib": self.gib,
+            "ahead": self.ahead,
+            "ahead_from": self.ahead_from,
+            "ahead_to": self.ahead_to,
+        }
+        if self.directory is not None:
+            table["directory"] = self.directory
+        return table
+
+
+#: The fastest line one may declare, in Mb/s.
+LINE_MBPS = 1_000_000
+#: The longest name of a network, in characters, and how many ranges of addresses may have one.
+NETWORK_NAME, NETWORK_RANGES = 40, 200
+#: The most room the games of the shops may be given, in GiB.
+CACHE_GIB = 1_000_000
+
+
+def parse_cache(raw: object) -> CachePlan:
+    if raw is None:
+        return CachePlan()
+    if not isinstance(raw, dict):
+        raise ConfigError("`cache` must be a table")
+    enabled, gib, directory = raw.get("enabled", True), raw.get("gib", 0), raw.get("directory")
+    if not isinstance(enabled, bool):
+        raise ConfigError("`cache.enabled` must be true or false")
+    if isinstance(gib, bool) or not isinstance(gib, int) or not 0 <= gib <= CACHE_GIB:
+        raise ConfigError(f"`cache.gib` must be a whole number from 0 to {CACHE_GIB}")
+    if directory is not None and (
+        not isinstance(directory, str) or "\0" in directory or not Path(directory.strip()).is_absolute()
+    ):
+        raise ConfigError("`cache.directory` must be the whole path of a folder")
+    ahead, hours = raw.get("ahead", True), (raw.get("ahead_from", 1), raw.get("ahead_to", 7))
+    if not isinstance(ahead, bool):
+        raise ConfigError("`cache.ahead` must be true or false")
+    for key, hour in zip(("ahead_from", "ahead_to"), hours, strict=True):
+        if isinstance(hour, bool) or not isinstance(hour, int) or not 0 <= hour <= 23:
+            raise ConfigError(f"`cache.{key}` must be an hour from 0 to 23")
+    known = {"enabled", "gib", "directory", "ahead", "ahead_from", "ahead_to"}
+    extra = {k: v for k, v in raw.items() if k not in known}
+    return CachePlan(enabled, gib, directory.strip() if isinstance(directory, str) else None, extra, ahead, *hours)
+
+
+@dataclass(slots=True)
+class LimitsPlan:
+    """How fast the consoles may take their games (`[limits]`), in Mb/s; 0: no limit. None of them by default."""
+
+    total_mbps: int = 0  # all of them together
+    account_mbps: int = 0  # the consoles of an account together
+    console_mbps: int = 0
+    shops_mbps: int = 0  # what is read at the shops while consoles download
+    # `{"start": "18:00", "end": "23:00", "mbps": 160}`: all of them together, by the clock of the machine.
+    hours: list[dict[str, Any]] = field(default_factory=list)
+    places: dict[str, int] = field(default_factory=dict)  # by the name of a network
+    extra: dict[str, Any] = field(default_factory=dict)
+
+    def table(self) -> dict[str, Any]:
+        table = dict(self.extra) | {key: getattr(self, key) for key in LIMITS if getattr(self, key)}
+        if self.hours:
+            table["hours"] = [dict(one) for one in self.hours]
+        if self.places:
+            table["places"] = dict(self.places)
+        return table
+
+
+LIMITS = ("total_mbps", "account_mbps", "console_mbps", "shops_mbps")
+#: Bytes a second in one Mb/s.
+MBPS = 125_000
+#: The most stretches of the day with a limit of their own.
+LIMIT_HOURS = 12
+
+
+def parse_limits(raw: object) -> LimitsPlan:
+    if raw is None:
+        return LimitsPlan()
+    if not isinstance(raw, dict):
+        raise ConfigError("`limits` must be a table")
+
+    def mbps(value: object, key: str, least: int) -> int:
+        if isinstance(value, bool) or not isinstance(value, int) or not least <= value <= LINE_MBPS:
+            raise ConfigError(f"`limits.{key}` must be a whole number from {least} to {LINE_MBPS}")
+        return value
+
+    plan = LimitsPlan()
+    for key in LIMITS:
+        setattr(plan, key, mbps(raw.get(key, 0), key, 0))
+    hours, places = raw.get("hours", []), raw.get("places", {})
+    if not isinstance(hours, list) or not all(isinstance(one, dict) for one in hours) or len(hours) > LIMIT_HOURS:
+        raise ConfigError(f"`limits.hours` must be a list of {LIMIT_HOURS} tables at most")
+    for one in hours:
+        times = [one.get("start"), one.get("end")]
+        if not all(isinstance(t, str) and re.fullmatch(r"([01][0-9]|2[0-3]):[0-5][0-9]", t) for t in times):
+            raise ConfigError("`limits.hours` takes a `start` and an `end` such as 18:00")
+        if times[0] == times[1]:
+            raise ConfigError("`limits.hours`: a `start` and its `end` must differ")
+        plan.hours.append({"start": times[0], "end": times[1], "mbps": mbps(one.get("mbps"), "hours.mbps", 1)})
+    if not isinstance(places, dict):
+        raise ConfigError("`limits.places` must be a table: the name of a network, and its limit")
+    plan.places = {str(name): mbps(value, f"places.{name}", 1) for name, value in places.items()}
+    plan.extra = {k: v for k, v in raw.items() if k not in {*LIMITS, "hours", "places"}}
+    return plan
+
+
+@dataclass(slots=True)
+class QueuePlan:
+    """The waiting line (`[queue]`, line.py): some consoles download well while the others wait their turn."""
+
+    mode: str = "auto"  # one of QUEUE_MODES
+    consoles: int = 20  # at once, in the mode "fixed"
+    least_mbps: int = 32  # what each console has at least, in Mb/s: under that, the next one waits
+    turn_minutes: int = 20  # after which a console with much left goes behind, when others wait
+    keep_minutes: int = 15  # a place is kept for a console that says nothing
+    small_mib: int = 256  # files up to that size never wait
+    small_percent: int = 10  # of what the server can send, for them while others wait
+    passes_a_week: int = 0  # fast passes each account may use by itself
+    pass_percent: int = 50  # of the turns, the most that go to the passes while others wait
+    tell_place: bool = True  # each console is told its place and about how long
+    extra: dict[str, Any] = field(default_factory=dict)
+
+    def table(self) -> dict[str, Any]:
+        usual = QueuePlan()
+        keys = ("mode", *QUEUE_BOUNDS, "tell_place")
+        return dict(self.extra) | {key: getattr(self, key) for key in keys if getattr(self, key) != getattr(usual, key)}
+
+
+#: `auto`: the line opens when the server's line is full; `fixed`: past a number of consoles; `off`: never.
+QUEUE_MODES = ("auto", "fixed", "off")
+QUEUE_BOUNDS = {
+    "consoles": (1, 10_000),
+    "least_mbps": (1, 1000),
+    "turn_minutes": (5, 1440),
+    "keep_minutes": (5, 1440),
+    "small_mib": (0, 4096),
+    "small_percent": (1, 50),
+    "passes_a_week": (0, 1000),
+    "pass_percent": (25, 67),
+}
+
+
+def parse_queue(raw: object) -> QueuePlan:
+    if raw is None:
+        return QueuePlan()
+    if not isinstance(raw, dict):
+        raise ConfigError("`queue` must be a table")
+    plan = QueuePlan()
+    plan.mode = raw.get("mode", plan.mode)
+    if plan.mode not in QUEUE_MODES:
+        raise ConfigError('`queue.mode` must be "auto", "fixed" or "off"')
+    for key, (least, most) in QUEUE_BOUNDS.items():
+        value = raw.get(key, getattr(plan, key))
+        if isinstance(value, bool) or not isinstance(value, int) or not least <= value <= most:
+            raise ConfigError(f"`queue.{key}` must be a whole number from {least} to {most}")
+        setattr(plan, key, value)
+    plan.tell_place = raw.get("tell_place", True)
+    if not isinstance(plan.tell_place, bool):
+        raise ConfigError("`queue.tell_place` must be true or false")
+    plan.extra = {k: v for k, v in raw.items() if k not in {"mode", *QUEUE_BOUNDS, "tell_place"}}
+    return plan
+
+
+def parse_feeds(raw: object) -> FeedsPlan:
+    if raw is None:
+        return FeedsPlan()
+    if not isinstance(raw, dict):
+        raise ConfigError("`feeds` must be a table")
+    enabled = raw.get("enabled", False)
+    if not isinstance(enabled, bool):
+        raise ConfigError("`feeds.enabled` must be true or false")
+    return FeedsPlan(enabled, {k: v for k, v in raw.items() if k != "enabled"})
 
 
 BACKUP_EVERY = ("daily", "weekly")
@@ -311,8 +1070,26 @@ def parse_backup(raw: object) -> BackupPlan:
     directory = raw.get("directory")
     if directory is not None and (not isinstance(directory, str) or not directory.strip() or "\0" in directory):
         raise ConfigError("`backup.directory` must be a folder")
-    extra = {k: v for k, v in raw.items() if k not in {"enabled", "every", "hour", "keep", "directory"}}
-    return BackupPlan(enabled, every, hour, keep, directory.strip() if isinstance(directory, str) else None, extra)
+    key = raw.get("key")
+    if key is not None:
+        try:
+            key = checked_public(key if isinstance(key, str) else "")
+        except AgeError as error:
+            raise ConfigError("`backup.key` must be the public recovery key (age1…)") from error
+    app_backups = raw.get("app_backups", True)
+    if not isinstance(app_backups, bool):
+        raise ConfigError("`backup.app_backups` must be true or false")
+    known = {"enabled", "every", "hour", "keep", "directory", "key", "app_backups"}
+    return BackupPlan(
+        enabled,
+        every,
+        hour,
+        keep,
+        directory.strip() if isinstance(directory, str) else None,
+        {k: v for k, v in raw.items() if k not in known},
+        key,
+        app_backups,
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -323,6 +1100,34 @@ class HomebrewRepo:
     asset: str | None = None  # a pattern naming the asset to serve, when the release has several
     kind: str | None = None  # app, game, port, emulator, tool, overlay, sysmodule or theme
     prerelease: bool = False  # True: the latest release counts even when it is marked as a pre-release
+
+
+#: The homebrew source every bridge starts with (https://github.com/boreale-labs/Bivouac).
+BIVOUAC = "https://boreale-labs.github.io/Bivouac/api/1/source.json"
+HOMEBREW_MODES = ("chosen", "all")
+
+
+@dataclass(frozen=True, slots=True)
+class HomebrewSource:
+    """A homebrew source in the open format (see open_source.py), read once a day and known by its address."""
+
+    url: str
+    enabled: bool = True  # False: it stays in the list, and is neither read nor served
+    mode: str = "chosen"  # chosen: what an administrator ticked; all: everything `level` and `risky` let through
+    level: str = "trail"  # with `all`, the lowest level served, or "" for any
+    risky: bool = False  # with `all`: also the homebrew with a known risk
+    consoles: tuple[str, ...] = ()  # switch, switch2; none: both
+    local: bool = False  # its host is a machine of this network: agreed to when it was added
+
+    def table(self) -> dict[str, Any]:
+        """As the settings file says it: what is not the default."""
+        table: dict[str, Any] = {"url": self.url}
+        for key in ("enabled", "mode", "level", "risky", "local"):
+            if getattr(self, key) != type(self).__dataclass_fields__[key].default:
+                table[key] = getattr(self, key)
+        if self.consoles:
+            table["consoles"] = list(self.consoles)
+        return table
 
 
 @dataclass(slots=True)
@@ -363,12 +1168,41 @@ class Config:
     mqtt: Mqtt | None = None
     # The scheduled backup: off by default.
     backup: BackupPlan = field(default_factory=BackupPlan)
+    # The games of the shops, kept here once a console asked for them: on by default.
+    cache: CachePlan = field(default_factory=CachePlan)
     # The accounts' own pages.
     account_pages: AccountPages = field(default_factory=AccountPages)
+    two_factor: TwoFactor = field(default_factory=TwoFactor)
+    # Who reads the status page of the services (one of STATUS_READERS). The operators always do.
+    status_page: str = "accounts"
+    # The API for scripts and other tools: off by default.
+    api: ApiPlan = field(default_factory=ApiPlan)
+    feeds: FeedsPlan = field(default_factory=FeedsPlan)
+    messages: Messages = field(default_factory=Messages)
+    app_backups: AppBackups = field(default_factory=AppBackups)
+    # What people may ask for.
+    requests: GameRequestsPlan = field(default_factory=GameRequestsPlan)
+    # What people may send to their own consoles.
+    pickups: PickupsPlan = field(default_factory=PickupsPlan)
+    # What the consoles may still take while this bridge is down.
+    offline: OfflinePlan = field(default_factory=OfflinePlan)
+    # The web sites a person may send their list of games to.
+    sites: SitesPlan = field(default_factory=SitesPlan)
+    telemetry: TelemetryPlan = field(default_factory=TelemetryPlan)
+    # E-mail: off by default.
+    mail: MailPlan = field(default_factory=MailPlan)
     # Sign-in through a trusted proxy or an OpenID Connect provider; None: the operators' passwords only.
     sign_in: SignIn | None = None
     # Megabytes free on the volume of the state below which the health says to look (it fails below 20).
     low_disk_mb: int = 500
+    # What the server's own connection can send, in Mb/s, for the page of the network; 0: unknown. It limits nothing.
+    line_mbps: int = 0
+    # What the operator calls the networks the consoles download from, by range (`192.168.20.0/24` -> `Club`).
+    networks: dict[str, str] = field(default_factory=dict)
+    # How fast the consoles may take their games: as fast as they can by default.
+    limits: LimitsPlan = field(default_factory=LimitsPlan)
+    # When some of them wait their turn: by itself, once the line is full.
+    queue: QueuePlan = field(default_factory=QueuePlan)
     # Files hashed at once, from the folders (0: the machine decides, see `hashing.workers`). Hashing is the SHA-256
     # of OpenSSL, which already uses the processor's own instructions; more files at once use more cores.
     hash_threads: int = 0
@@ -381,8 +1215,6 @@ class Config:
     announce: bool = True
     # The HTTPS port clients are told to use: the reverse proxy's, not the one the bridge listens on.
     announce_port: int = 443
-    # An address that gets a POST when scans found changes (a Home Assistant webhook, ntfy, any tool). None: no call.
-    webhook: str | None = None
     # An address that gets a short text when something needs a person (a source down or back, a newer release): an
     # ntfy topic, a Gotify or Home Assistant notify hook, any tool that takes a POST. None: no call.
     notify: str | None = None
@@ -390,10 +1222,26 @@ class Config:
     # GitHub repositories whose releases are served as homebrew, and the environment variable holding a GitHub token
     # (optional: without it GitHub allows 60 reads an hour, with it 5 000).
     homebrew: list[HomebrewRepo] = field(default_factory=list)
+    # The homebrew sources read once a day, each offering what the administrators choose of it. Bivouac is always one.
+    homebrew_sources: list[HomebrewSource] = field(default_factory=lambda: [HomebrewSource(BIVOUAC)])
     github_token_env: str | None = None
     # Everything this version does not know, kept to be written back.
     _extra: dict[str, Any] = field(default_factory=dict, repr=False)
     _extra_sources: dict[str, dict[str, Any]] = field(default_factory=dict, repr=False)
+
+    @property
+    def shares_lists(self) -> bool:
+        """Whether people may send a web site their list of games: as the operator chose, else only when the library
+        is open to everyone anyway."""
+        return self.public if self.sites.enabled is None else self.sites.enabled
+
+    def left(self, key: str) -> Any:
+        """What the file holds under a key this version no longer has, for what replaces it; None when it does not."""
+        return self._extra.get(key)
+
+    def drop(self, key: str) -> None:
+        """That key leaves the file the next time it is written."""
+        self._extra.pop(key, None)
 
     def to_toml(self) -> str:
         data = deepcopy(self._extra)
@@ -408,10 +1256,20 @@ class Config:
         data["atlas_images"] = self.atlas_images
         data["atlas_images_mib"] = self.atlas_images_mib
         data["metrics"] = self.metrics
+        data["status_page"] = self.status_page
         data["update_check"] = self.update_check
         data["announce"] = self.announce
         data["announce_port"] = self.announce_port
         data["low_disk_mb"] = self.low_disk_mb
+        if self.line_mbps:
+            data["line_mbps"] = self.line_mbps
+        if self.networks:
+            names = dict.fromkeys(self.networks.values())
+            data["networks"] = [{"name": n, "ranges": [r for r, of in self.networks.items() if of == n]} for n in names]
+        if self.limits != LimitsPlan():
+            data["limits"] = self.limits.table()
+        if queue := self.queue.table():
+            data["queue"] = queue
         if self.hash_threads:
             data["hash_threads"] = self.hash_threads
         if self.compress_threads:
@@ -428,11 +1286,26 @@ class Config:
             data["mqtt"] = self.mqtt.table()
         if self.backup != BackupPlan():
             data["backup"] = self.backup.table()
+        data["cache"] = self.cache.table()
         data["account_pages"] = self.account_pages.table()
+        if self.two_factor != TwoFactor():
+            data["two_factor"] = self.two_factor.table()
+        if self.api != ApiPlan():
+            data["api"] = self.api.table()
+        if self.feeds != FeedsPlan():
+            data["feeds"] = self.feeds.table()
+        data["messages"] = self.messages.table()
+        data["app_backups"] = self.app_backups.table()
+        data["requests"] = self.requests.table()
+        data["pickups"] = self.pickups.table()
+        data["offline"] = self.offline.table()
+        if self.sites != SitesPlan():
+            data["sites"] = self.sites.table()
+        data["telemetry"] = self.telemetry.table()
+        if self.mail != MailPlan():
+            data["mail"] = self.mail.table()
         if self.sign_in is not None:
             data["sign_in"] = deepcopy(self.sign_in.table)
-        if self.webhook is not None:
-            data["webhook"] = self.webhook
         if self.notify is not None:
             data["notify"] = self.notify
         if self.github_token_env is not None:
@@ -447,6 +1320,8 @@ class Config:
                 }
                 for r in self.homebrew
             ]
+        if self.homebrew_sources != [HomebrewSource(BIVOUAC)]:
+            data["homebrew_sources"] = [one.table() for one in self.homebrew_sources]
         data["sources"] = [{**self._extra_sources.get(s.id, {}), **_source_table(s)} for s in self.sources]
         return tomli_w.dumps(data)
 
@@ -456,9 +1331,14 @@ def _source_table(source: Source) -> dict[str, Any]:
         folder: dict[str, Any] = {"id": source.id, "kind": "folder", "path": str(source.path)}
         if source.writable:
             folder["writable"] = True
+        if source.slow:
+            folder["slow"] = True
         return folder
-    kind = {OwnfoilSource: "ownfoil", AerofoilSource: "aerofoil"}.get(type(source), "tinfoil")
-    table: dict[str, Any] = {"id": source.id, "kind": kind, "url": source.url}
+    table: dict[str, Any] = {"id": source.id, "kind": kind_of(source), "url": source.url}
+    if isinstance(source, RommSource) and source.token_env is not None:
+        table["token_env"] = source.token_env
+    if isinstance(source, RommSource) and not source.files:
+        table["files"] = False
     if source.user is not None:
         table["user"] = source.user
     if source.password_env is not None:
@@ -469,6 +1349,12 @@ def _source_table(source: Source) -> dict[str, Any]:
         table["pin_spki"] = source.pin_spki
     if source.refuse_spki is not None:
         table["refuse_spki"] = source.refuse_spki
+    if isinstance(source, LanternSource) and source.mirror is not None:
+        table["mirror"] = source.mirror
+    if isinstance(source, LanternSource) and source.copies is not None:
+        table["copies"] = source.copies
+    if isinstance(source, LanternSource) and source.friend:
+        table["friend"] = True
     if isinstance(source, AerofoilSource) and source.index_key_file is not None:
         table["index_key_file"] = source.index_key_file
     if isinstance(source, AerofoilSource) and source.logins:
@@ -496,6 +1382,36 @@ def parse_list(raw: object, key: str, *, networks: bool = False) -> list[str]:
     return items
 
 
+def network_range(text: str) -> str:
+    """A range of addresses as the measurements see it: an address, or less than a /24 (/64 in IPv6), stands for the
+    whole of it. ValueError when it is none."""
+    from ipaddress import ip_network
+
+    wide = ip_network(text.strip(), strict=False)
+    least = 24 if wide.version == 4 else 64
+    return str(wide if wide.prefixlen <= least else wide.supernet(new_prefix=least))
+
+
+def parse_named_networks(raw: object) -> dict[str, str]:
+    """`[[networks]]`: a `name` and its `ranges` -> the name of each range."""
+    if raw is None:
+        return {}
+    if not isinstance(raw, list) or not all(isinstance(one, dict) for one in raw):
+        raise ConfigError("`networks` must be a list of tables, each with a `name` and its `ranges`")
+    names: dict[str, str] = {}
+    for one in raw:
+        name = one.get("name")
+        if not isinstance(name, str) or not name.strip().isprintable() or not 0 < len(name.strip()) <= NETWORK_NAME:
+            raise ConfigError(f"`networks`: a `name` must be a plain text of 1 to {NETWORK_NAME} characters")
+        for item in parse_list(one.get("ranges"), "networks.ranges", networks=True):
+            if (wide := network_range(item)) in names and names[wide] != name.strip():
+                raise ConfigError(f"`networks`: {wide} has two names")
+            names[wide] = name.strip()
+    if len(names) > NETWORK_RANGES:
+        raise ConfigError(f"`networks` holds {NETWORK_RANGES} ranges at most")
+    return names
+
+
 def parse_motd(raw: object) -> str | None:
     """The message of the day, tidied on one line, or None (an empty text is none)."""
     if raw is None:
@@ -506,6 +1422,9 @@ def parse_motd(raw: object) -> str | None:
     if len(text) > MOTD_LENGTH or not text.isprintable():
         raise ConfigError(f"`motd` must be a plain text of {MOTD_LENGTH} characters at most")
     return text or None
+
+
+NOT_A_MIRROR = "The address of a mirror is https, or http to an address of a private network."
 
 
 def parse_tls(certificate: object, spki: object) -> tuple[str | None, str | None]:
@@ -527,6 +1446,19 @@ def parse_spki(raw: object, what: str) -> str:
     return spki
 
 
+def mirror_address(raw: object) -> str:
+    """Where consoles reach this machine as a mirror: https, or http at an address of a private network."""
+    address = raw.strip() if isinstance(raw, str) else ""
+    try:
+        parts = urlsplit(address)
+        fine = len(address) <= 400 and mirror_ok(address) and not (parts.query or parts.fragment)
+    except ValueError:
+        fine = False
+    if not fine:
+        raise ConfigError(NOT_A_MIRROR)
+    return f"{parts.scheme.lower()}://{parts.netloc}{parts.path.rstrip('/')}/"
+
+
 def _certificate_keys(sid: str, raw: dict[str, Any]) -> tuple[str | None, str | None]:
     """The pinned and the refused key of a shop (`pin_spki`, `refuse_spki`)."""
     pin, refuse = (
@@ -540,7 +1472,7 @@ def _certificate_keys(sid: str, raw: dict[str, Any]) -> tuple[str | None, str | 
     return pin, refuse
 
 
-def parse_webhook(raw: object, key: str = "webhook") -> str | None:
+def parse_address(raw: object, key: str) -> str | None:
     """The address that gets a POST, or None (an empty text is none)."""
     if raw is None or raw == "":
         return None
@@ -588,6 +1520,7 @@ def parse_mqtt(raw: object) -> Mqtt | None:
     return Mqtt(host.strip(), port, user, env, prefix, tls, {k: v for k, v in raw.items() if k not in own})
 
 
+_TITLE_ID = re.compile(r"^[0-9A-Fa-f]{16}$")
 _HEADER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,63}$")
 _CLAIM = re.compile(r"^[A-Za-z0-9_:./-]{1,64}$")
 _ENV = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -693,14 +1626,14 @@ def _logins(sid: str, raw: dict[str, Any]) -> tuple[Login, ...]:
     return tuple(out)
 
 
-def _parse_url(sid: str, url: object) -> str:
+def _parse_url(sid: str, url: object, instead: str = "`user` and `password_env`") -> str:
     if not isinstance(url, str) or not url:
         raise ConfigError(f"source {sid!r}: `url` is required")
     parsed = urlsplit(url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise ConfigError(f"source {sid!r}: `url` must be an http or https address")
     if parsed.username or parsed.password:
-        raise ConfigError(f"source {sid!r}: no credentials in the `url`: use `user` and `password_env`")
+        raise ConfigError(f"source {sid!r}: no credentials in the `url`: use {instead}")
     return url
 
 
@@ -731,9 +1664,14 @@ def _parse(data: dict[str, Any]) -> Config:
         "announce",
         "announce_port",
         "low_disk_mb",
+        "line_mbps",
+        "networks",
+        "limits",
+        "queue",
         "hash_threads",
         "compress_threads",
         "homebrew",
+        "homebrew_sources",
         "github_token_env",
         "admin_allow",
         "admin_hosts",
@@ -744,9 +1682,21 @@ def _parse(data: dict[str, Any]) -> Config:
         "about",
         "mqtt",
         "backup",
+        "cache",
         "account_pages",
+        "two_factor",
+        "status_page",
+        "api",
+        "feeds",
+        "messages",
+        "app_backups",
+        "requests",
+        "pickups",
+        "offline",
+        "sites",
+        "telemetry",
+        "mail",
         "sign_in",
-        "webhook",
         "notify",
         "sources",
     }
@@ -786,6 +1736,9 @@ def _parse(data: dict[str, Any]) -> Config:
     low_disk = data.get("low_disk_mb", 500)
     if isinstance(low_disk, bool) or not isinstance(low_disk, int) or not 20 <= low_disk <= 10_000_000:
         raise ConfigError("`low_disk_mb` must be a number of megabytes, 20 or more")
+    line = data.get("line_mbps", 0)
+    if isinstance(line, bool) or not isinstance(line, int) or not 0 <= line <= LINE_MBPS:
+        raise ConfigError(f"`line_mbps` must be a whole number from 0 to {LINE_MBPS}")
     threads: dict[str, int] = {}
     for key in ("hash_threads", "compress_threads"):
         count = data.get(key, 0)
@@ -793,6 +1746,7 @@ def _parse(data: dict[str, Any]) -> Config:
             raise ConfigError(f"`{key}` must be a number of threads from 0 (automatic) to 64")
         threads[key] = count
     homebrew = _homebrew(data.get("homebrew"))
+    homebrew_sources = _homebrew_sources(data.get("homebrew_sources"))
     token_env = data.get("github_token_env")
     if token_env is not None and (not isinstance(token_env, str) or not token_env.strip()):
         raise ConfigError("`github_token_env` must name an environment variable")
@@ -814,9 +1768,22 @@ def _parse(data: dict[str, Any]) -> Config:
     mqtt = parse_mqtt(data.get("mqtt"))
     backup = parse_backup(data.get("backup"))
     account_pages = parse_account_pages(data.get("account_pages"))
+    two_factor = parse_two_factor(data.get("two_factor"))
+    status_page = data.get("status_page", "accounts")
+    if status_page not in STATUS_READERS:
+        raise ConfigError('`status_page` must be "everyone", "accounts" or "admins"')
+    api = parse_api(data.get("api"))
+    feeds = parse_feeds(data.get("feeds"))
+    messages = parse_messages(data.get("messages"))
+    app_backups = parse_app_backups(data.get("app_backups"))
+    requests = parse_requests(data.get("requests"))
+    pickups = parse_pickups(data.get("pickups"))
+    offline = parse_offline(data.get("offline"))
+    sites = parse_sites(data.get("sites"))
+    telemetry = parse_telemetry(data.get("telemetry"))
+    mail = parse_mail(data.get("mail"))
     sign_in = parse_sign_in(data.get("sign_in"), trusted_proxies)
-    webhook = parse_webhook(data.get("webhook"))
-    notify = parse_webhook(data.get("notify"), "notify")
+    notify = parse_address(data.get("notify"), "notify")
     sources: list[Source] = []
     extra_sources: dict[str, dict[str, Any]] = {}
     raw_sources = data.get("sources", [])
@@ -836,8 +1803,53 @@ def _parse(data: dict[str, Any]) -> Config:
             writable = raw.get("writable", False)
             if not isinstance(writable, bool):
                 raise ConfigError(f"source {sid!r}: `writable` must be true or false")
-            sources.append(FolderSource(id=sid, path=Path(path), writable=writable))
-            own = {"id", "kind", "path", "writable"}
+            slow = raw.get("slow", False)
+            if not isinstance(slow, bool):
+                raise ConfigError(f"source {sid!r}: `slow` must be true or false")
+            sources.append(FolderSource(id=sid, path=Path(path), writable=writable, slow=slow))
+            own = {"id", "kind", "path", "writable", "slow"}
+        elif kind == "romm":
+            if raw.get("user") is not None or raw.get("password_env") is not None:
+                raise ConfigError(
+                    f"source {sid!r}: a RomM is read with a token (`token_env`), not with `user` and `password_env`"
+                )
+            token = raw.get("token_env")
+            if token is not None and (not isinstance(token, str) or not token):
+                raise ConfigError(f"source {sid!r}: `token_env` must be a non-empty string")
+            files = raw.get("files", True)
+            if not isinstance(files, bool):
+                raise ConfigError(f"source {sid!r}: `files` must be true or false")
+            pin, refuse = _certificate_keys(sid, raw)
+            url = _parse_url(sid, raw.get("url"), "`token_env`")
+            sources.append(RommSource(id=sid, url=url, pin_spki=pin, refuse_spki=refuse, token_env=token, files=files))
+            own = {"id", "kind", "url", "token_env", "files", "pin_spki", "refuse_spki"}
+        elif kind == "lantern":
+            if any(raw.get(key) is not None for key in ("user", "password_env", "token_env", "hauth_env")):
+                raise ConfigError(f"source {sid!r}: a Lantern server lets the bridge in by a code, from the pages")
+            url = _parse_url(sid, raw.get("url"), "the pages")
+            if not plain_http_allowed(url):
+                raise ConfigError(f"source {sid!r}: a Lantern server is reached over https")
+            pin, refuse = _certificate_keys(sid, raw)
+            mirror = raw.get("mirror")
+            if mirror is not None:
+                try:
+                    mirror = mirror_address(mirror)
+                except ConfigError as error:
+                    raise ConfigError(f"source {sid!r}: {error}") from None
+            copies = raw.get("copies")
+            if copies is not None and copies not in COPIES:
+                raise ConfigError(f"source {sid!r}: `copies` must be one of {', '.join(COPIES)}")
+            friend = raw.get("friend", False)
+            if not isinstance(friend, bool):
+                raise ConfigError(f"source {sid!r}: `friend` must be true or false")
+            if friend and (mirror is not None or copies is not None):
+                raise ConfigError(f"source {sid!r}: a friend's bridge has no mirror here, and no copy of this one")
+            sources.append(
+                LanternSource(
+                    id=sid, url=url, pin_spki=pin, refuse_spki=refuse, mirror=mirror, copies=copies, friend=friend
+                )
+            )
+            own = {"id", "kind", "url", "pin_spki", "refuse_spki", "mirror", "copies", "friend"}
         elif kind in ("tinfoil", "ownfoil", "aerofoil"):
             user, env = raw.get("user"), raw.get("password_env")
             for key, value in (("user", user), ("password_env", env)):
@@ -902,13 +1914,31 @@ def _parse(data: dict[str, Any]) -> Config:
         metrics=metrics,
         mqtt=mqtt,
         backup=backup,
+        cache=parse_cache(data.get("cache")),
         account_pages=account_pages,
+        two_factor=two_factor,
+        status_page=status_page,
+        api=api,
+        feeds=feeds,
+        messages=messages,
+        app_backups=app_backups,
+        requests=requests,
+        pickups=pickups,
+        offline=offline,
+        sites=sites,
+        telemetry=telemetry,
+        mail=mail,
         sign_in=sign_in,
         update_check=update_check,
         announce=announce,
         announce_port=announce_port,
         low_disk_mb=low_disk,
+        line_mbps=line,
+        networks=parse_named_networks(data.get("networks")),
+        limits=parse_limits(data.get("limits")),
+        queue=parse_queue(data.get("queue")),
         homebrew=homebrew,
+        homebrew_sources=homebrew_sources,
         github_token_env=token_env.strip() if isinstance(token_env, str) else None,
         hash_threads=threads["hash_threads"],
         compress_threads=threads["compress_threads"],
@@ -919,7 +1949,6 @@ def _parse(data: dict[str, Any]) -> Config:
         tls_spki=tls_spki,
         motd=motd,
         about=about,
-        webhook=webhook,
         notify=notify,
         sources=sources,
         _extra=extra,
@@ -960,6 +1989,40 @@ def _homebrew(raw: object) -> list[HomebrewRepo]:
             raise ConfigError(f"homebrew {name}: `prerelease` must be true or false")
         repos.append(HomebrewRepo(name, asset.strip() if asset else None, kind, pre))
     return repos
+
+
+def _homebrew_sources(raw: object) -> list[HomebrewSource]:
+    """The sources of the settings, Bivouac among them: it is turned off, never forgotten."""
+    from lantern_bridge.open_source import CONSOLES, LEVELS, SourceError, typed
+
+    if raw is None:
+        return [HomebrewSource(BIVOUAC)]
+    if not isinstance(raw, list) or not all(isinstance(row, dict) for row in raw):
+        raise ConfigError("`homebrew_sources` must be a list of tables (`[[homebrew_sources]]`)")
+    found: list[HomebrewSource] = []
+    for row in raw:
+        try:
+            url = typed(str(row.get("url", "")))
+        except SourceError as error:
+            raise ConfigError(f"homebrew_sources: {error}") from error
+        if url in {one.url for one in found}:
+            raise ConfigError(f"homebrew_sources: {url} is there twice")
+        mode, level, consoles = row.get("mode", "chosen"), row.get("level", "trail"), row.get("consoles", [])
+        for key in ("enabled", "risky", "local"):
+            if not isinstance(row.get(key, False), bool):
+                raise ConfigError(f"homebrew_sources {url}: `{key}` must be true or false")
+        if mode not in HOMEBREW_MODES:
+            raise ConfigError(f"homebrew_sources {url}: `mode` must be one of {', '.join(HOMEBREW_MODES)}")
+        if level not in ("", *LEVELS):
+            raise ConfigError(f"homebrew_sources {url}: `level` must be one of {', '.join(LEVELS)}, or empty")
+        if not isinstance(consoles, list) or not all(one in CONSOLES for one in consoles):
+            raise ConfigError(f"homebrew_sources {url}: `consoles` must be a list of {', '.join(CONSOLES)}")
+        chosen = tuple(one for one in CONSOLES if one in consoles)
+        enabled, risky, local = row.get("enabled", True), row.get("risky", False), row.get("local", False)
+        found.append(HomebrewSource(url, enabled, mode, level, risky, chosen, local))
+    if not any(one.url == BIVOUAC for one in found):
+        found.append(HomebrewSource(BIVOUAC))
+    return sorted(found, key=lambda one: one.url != BIVOUAC)  # the others in the order of the file
 
 
 def parse_text(text: str, uid: str | None = None) -> Config:

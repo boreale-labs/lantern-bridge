@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Telemetry") }}{% endblock %}
+{% block body %}
+<p class="lede">{{ _("What your consoles say of themselves to this server, because you agreed to it in an app: their system, their games, their homebrew, the time played by week and how fast they download from here.") }}</p>
+<p class="note plain">{{ _("The people who run this server read it, with the name of your account and of your device. Everybody who uses this account sees this page.") }}</p>
+{% if on or downloads %}<details class="more"><summary>{{ _("What else it may be used for, if you agreed to it") }}</summary>
+{% if on %}<p class="muted">{{ _("If you agreed to it, your consoles are also counted with the others. These counts name nobody; the server keeps them for {days} days, even after you stop or erase.", days=keep) }}</p>{% endif %}
+{% if downloads %}<p class="muted">{{ _("If you agreed to it, what a console downloaded here is read too, to count it and to choose consoles by it. It is the list of your Activity page: erase it there and it is no longer read.") }}</p>{% endif %}
+{% if on and chooses %}<p class="muted">{{ _("If you agreed to it, the people who run this server may also choose by it whom to write to. Each of these messages says so, and you can stop it here: what is announced to everyone still reaches you.") }} {{ _("Such a message may go on, for up to 90 days, to the consoles that come to match what was asked; you receive it once at most. The server keeps what was asked, never your name with it, until the message is erased, and counts how many consoles have changed since.") }}</p>{% endif %}
+{% if on and ranks %}<p class="muted">{{ _("If you agreed to it, your games also count in the lists of the most played, rising and most installed games, which every account of this server sees. They give an order, never a name nor a number.") }}{% if ranks_downloads %} {{ _("If you also agreed to have your downloads read, they count in the list of the most downloaded games.") }}{% endif %} {{ _("A game needs {count} accounts to be in a list.", count=ranks) if ranks > 2 else _("Few accounts are enough for a game to be in a list: others may guess that it is you.") }} {{ _("Once you stop, your games leave the lists at the next count, within a week.") }}</p>{% endif %}
+</details>{% endif %}
+{% if not on %}<p class="note" role="status">{{ _("This server takes no telemetry any more. What it still has is below, for you to erase.") if shared else _("This server takes no telemetry.") }}</p>
+{% elif "account" not in account.scopes %}<p class="note" role="status">{{ _("Your account may not share telemetry: no app will ask you for it.") }}</p>{% endif %}
+{% for entry, sheet in shared %}
+<article class="card">
+  <h2>{{ entry.device }} · {{ sheet.apps[entry.homebrew][0] }}</h2>
+  <p class="muted">{{ _("Received") }} {{ entry.received | stamp }} · {{ entry.size | size }}</p>
+  {% if sheet.speed %}<p><strong>{{ _("Download speed") }}{% if sheet.speed.downloads %} · {{ sheet.speed.main.rate | size }}/s{% endif %}</strong><br>{{ _(sheet.speed.finding) }}{% if sheet.speed.advice %} {{ _(sheet.speed.advice) }}{% endif %}</p>{% endif %}
+  {% if entry.sections %}<details class="more"><summary>{{ _("See what was sent") }}</summary>{% include "shared/_telemetry.html" %}</details>{% endif %}
+  {% set history = histories.get((entry.console, entry.homebrew)) %}
+  {% if history %}<details class="more"{% if whole %} open{% endif %}><summary><span>{{ _h("See the history of this console, kept since {day}", day=history.since | string | date) }}</span></summary>{% include "shared/_history.html" %}</details>
+  {% elif keeps %}<p class="dim small">{{ _("No history of this console is kept: you did not choose it in the app, or you stopped it.") }}</p>{% endif %}
+  <form method="post" action="/account/telemetry/stop"><fieldset class="stops"><legend>{{ _("Stop sharing one part") }}</legend><div class="row">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <input type="hidden" name="console" value="{{ entry.console }}">
+    <input type="hidden" name="homebrew" value="{{ entry.homebrew }}">
+    {% for s in entry.sections %}<button class="ghost small" name="section" value="{{ s }}" aria-label="{{ _('Stop:') }} {{ _(words[s]) }}" data-yes="{{ _('Stop') }}" data-confirm="{{ _('Stop sharing this and erase it here? The app will not send it again unless you agree again there.') }}">{{ _(words[s]) }}</button>
+    {% endfor %}{% if "downloads" in entry.uses %}<button class="ghost small" name="section" value="downloads" aria-label="{{ _('Stop:') }} {{ _('Downloads') }}" data-yes="{{ _('Stop') }}" data-confirm="{{ _('Stop having what this console downloaded read? Your Activity page keeps its list. The app will not offer it again unless you agree again there.') }}">{{ _("Downloads") }}</button>
+    {% endif %}{% if history %}<button class="ghost small" name="section" value="history" aria-label="{{ _('Stop:') }} {{ _('History') }}" data-yes="{{ _('Stop') }}" data-confirm="{{ _('Stop the history of this console and erase it here? The rest goes on. Taken up again, it starts from nothing.') }}">{{ _("History") }}</button>
+    {% endif %}{% if "rankings" in entry.uses and entry.uses | select("in", ("view", "statistics", "messages")) | list %}<button class="ghost small" name="section" value="rankings" aria-label="{{ _('Stop:') }} {{ _('Rankings') }}" data-yes="{{ _('Stop') }}" data-confirm="{{ _('Stop counting your games in the rankings from this app? The rest goes on. They leave the lists at the next count, within a week.') }}">{{ _("Rankings") }}</button>
+    {% endif %}{% if "messages" in entry.uses and entry.uses | select("in", ("view", "statistics", "rankings")) | list %}<button class="ghost small" name="section" value="messages" aria-label="{{ _('Stop:') }} {{ _('Being chosen for messages') }}" data-yes="{{ _('Stop') }}" data-confirm="{{ _('Stop being chosen for a message by what this app shares? The rest goes on.') }}">{{ _("Being chosen for messages") }}</button>
+    {% endif %}<button class="danger small" name="section" value="" data-confirm="{{ _('Stop everything from this app and erase it here? The app will not send it again unless you agree again there.') }}">{{ _("Stop it all") }}</button>
+  </div></fieldset></form>
+</article>
+{% else %}{% if on %}<p class="empty card">{{ _("Nothing. An app that can share it asks you first, on the console, and sends nothing before you agree.") }}</p>{% endif %}
+{% endfor %}
+{% if shared | length > 1 %}
+<form method="post" action="/account/telemetry/stop">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <button class="danger" name="all" value="1" data-confirm="{{ _('Stop all telemetry, from every console, and erase it here?') }}">{{ _("Stop and erase everything") }}</button>
+</form>
+{% endif %}
+{% if shared %}<p class="dim small">{{ _("It is also erased {days} days after a console's last sending, when you sign the device out, or with your account.", days=days) }}{% if endless %} {{ _("A console whose history has no end stays, however long it is silent, until you stop it.") }}{% endif %}</p>{% endif %}
+{% endblock %}

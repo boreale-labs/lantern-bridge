@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """The specification's conformance suite, run against the bridge as a user runs it.
 
-The bridge is started on a folder of fictional packages; a device is paired
+The bridge is started on a folder of fictional packages, then on a RomM (a fake one) that holds them; a device is paired
 with a token bound to its key, so that the suite can go as far as the
 levels the bridge offers. The suite lives in the SDK's own submodule
 (``git submodule update --init --recursive``); without it, this test skips.
@@ -10,6 +10,7 @@ levels the bridge offers. The suite lives in the SDK's own submodule
 
 from __future__ import annotations
 
+import os
 import socket
 import subprocess
 import sys
@@ -17,12 +18,16 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
 from lantern.server import SqliteAccounts
 from lantern.server.accounts import SCOPES
 from lantern.signatures import DeviceKey
+
+from fake_romm import TOKEN as ROMM_TOKEN
+from fake_romm import FakeRomm
 
 pytestmark = pytest.mark.conformance
 
@@ -51,16 +56,30 @@ def _get(url: str) -> bool:
         return False
 
 
-@pytest.fixture
-def bridge(tmp_path: Path) -> Iterator[tuple[str, Path]]:
+@contextmanager
+def _source(kind: str, tmp_path: Path) -> Iterator[str]:
+    """The settings of a source that holds the packages."""
+    if kind == "romm":
+        with FakeRomm({f"roms/switch/{name}": data for name, data in PACKAGES.items()}).served() as url:
+            yield f'url = "{url}"\ntoken_env = "CONFORMANCE_ROMM_TOKEN"'
+        return
     games = tmp_path / "games"
     games.mkdir()
     for name, data in PACKAGES.items():
         (games / name).write_bytes(data)
+    yield f'path = "{games}"'
+
+
+@pytest.fixture(params=["folder", "romm"])
+def bridge(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[tuple[str, Path]]:
+    with _source(request.param, tmp_path) as source:
+        yield from _bridge(tmp_path, f'kind = "{request.param}"\n{source}')
+
+
+def _bridge(tmp_path: Path, source: str) -> Iterator[tuple[str, Path]]:
     config = tmp_path / "config.toml"
     config.write_text(
-        f'name = "Conformance shelf"\natlas = false\n\n[[sources]]\nid = "games"\nkind = "folder"\npath = "{games}"\n',
-        encoding="utf-8",
+        f'name = "Conformance shelf"\natlas = false\n\n[[sources]]\nid = "games"\n{source}\n', encoding="utf-8"
     )
     key = DeviceKey.generate()
     (tmp_path / "device.key").write_text(key.seed_b64() + "\n", encoding="ascii")
@@ -72,6 +91,7 @@ def bridge(tmp_path: Path) -> Iterator[tuple[str, Path]]:
         [sys.executable, "-m", "lantern_bridge", "serve", "--config", str(config), "--port", str(port)],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
+        env={**os.environ, "CONFORMANCE_ROMM_TOKEN": ROMM_TOKEN},
     )
     url = f"http://127.0.0.1:{port}/"
     try:
@@ -123,5 +143,5 @@ def test_the_bridge_reaches_lantern_core(bridge: tuple[str, Path]) -> None:
     print(result.stdout)
     assert result.returncode == 0, "\n".join(line for line in result.stdout.splitlines() if line.startswith("FAIL"))
     reached = next(line for line in result.stdout.splitlines() if line.startswith("Levels reached"))
-    for level in ("Lantern Core", "+titles", "+homebrew"):
+    for level in ("Lantern Core", "+titles", "+homebrew", "+account", "+messages", "+app_backups", "+telemetry"):
         assert level in reached, reached

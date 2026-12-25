@@ -1,23 +1,55 @@
 {% extends "base.html" %}
 {% block title %}{{ _("My account") }}{% endblock %}
 {% block body %}
-<h1>{{ _("My account") }}</h1>
 <p class="lede">{{ session.name }} · {{ roles[session.role] if session.role in roles else session.role }}</p>
-{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% if session.source != "local" %}
 <div class="card"><p>{{ _("Your password is managed by your single sign-on.") }}</p></div>
 {% else %}
-<form method="post" action="/admin/me" class="card">
+<form method="post" action="/admin/me" class="card" id="change-password">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   <h2>{{ _("Change my password") }}</h2>
+  <input class="unseen" id="username" name="username" type="text" autocomplete="username" value="{{ session.name }}" readonly tabindex="-1" aria-hidden="true">
   <div class="form-grid">
-    <label>{{ _("Current password") }} <input name="current" type="password" autocomplete="current-password" required></label>
-    <label>{{ _("New password") }} <input name="password" type="password" minlength="10" autocomplete="new-password" required></label>
-    <label>{{ _("New password again") }} <input name="again" type="password" minlength="10" autocomplete="new-password" required></label>
+    <label>{{ _("Current password") }} <input id="current-password" name="current" type="password" autocomplete="current-password" required></label>
+    <label>{{ _("New password") }} <input id="new-password" name="password" type="password" minlength="10" passwordrules="minlength: 10; allowed: ascii-printable;" autocomplete="new-password" required></label>
+    <label>{{ _("New password again") }} <input id="confirm-password" name="again" type="password" minlength="10" passwordrules="minlength: 10; allowed: ascii-printable;" autocomplete="new-password" required></label>
   </div>
   <p class="dim small">{{ _("Your other sessions end when the password changes.") }}</p>
   <button>{{ _("Save") }}</button>
 </form>
+{% include "_passkeys.html" %}
+{% include "_second.html" %}
 {% endif %}
+{% if writes or mailbox %}
+<section class="card" aria-labelledby="mail">
+  <h2 id="mail">{{ _("E-mail address") }}</h2>
+  {% if mailbox %}<p>{{ _h("What you chose goes to {address}.", address=mailbox.address) }} <a href="/admin/notifications#by-mail">{{ _("My notifications") }}</a></p>{% endif %}
+  {% if mailbox and mailbox.stopped %}<p class="note" role="status">{{ _("Nothing you choose here comes by e-mail for now: this address refused a message.") if mailbox.stopped == "refused" else _("Nothing you choose here comes by e-mail for now: a message was reported as spam from this address.") }}</p>{% endif %}
+  <p class="dim small">{{ _("Optional: to be told when something is wrong on the bridge. It never replaces your password, and nobody else sees it.") }}</p>
+  <div class="stack">
+  {% if writes %}
+  {% if awaited %}<form method="post" action="/admin/me/email/code">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <div class="form-grid"><label>{{ _("Code sent to {address}", address=awaited) }} <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" spellcheck="false" required></label></div>
+    <button>{{ _("Confirm this address") }}</button>
+  </form>{% endif %}
+  <form method="post" action="/admin/me/email">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <div class="form-grid"><label>{{ _("New address") if mailbox or awaited else _("Your address") }} <input name="address" type="email" maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false" required></label></div>
+    <button{% if awaited %} class="ghost"{% endif %}>{{ _("Send me a code") }}</button>
+  </form>
+  {% endif %}
+  {% if mailbox %}<form method="post" action="/admin/me/email/remove">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <button class="danger" data-confirm="{{ _('Erase my address? No e-mail tells you any more when something is wrong.') }}">{{ _("Erase my address") }}</button>
+  </form>{% endif %}
+  </div>
+</section>
+{% endif %}
+{% if feeds_on %}<section class="card" aria-labelledby="feed-title">
+  <h2 id="feed-title">{{ _("My RSS feed") }}</h2>
+  <p>{{ _("What needs attention on the bridge, in the feed reader you use.") }}</p>
+  <p><a class="button ghost" href="/admin/me/feed">{{ _("Open") }}</a></p>
+</section>{% endif %}
 {% endblock %}
+{% block scripts %}{% if passkeys is not none %}<script src="/admin/static/passkeys.js" defer></script>{% endif %}{% endblock %}

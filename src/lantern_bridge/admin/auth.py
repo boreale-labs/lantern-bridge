@@ -13,18 +13,24 @@ Four roles, each able to everything the one before can: ``observer`` (looks at a
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
 import secrets
 import threading
 import time
-from dataclasses import dataclass
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
+
+from lantern_bridge.passkeys import Keyring
+from lantern_bridge.sealing import Sealer
+from lantern_bridge.second import Gate
 
 SCHEMA = 2
 SESSION_SECONDS = 8 * 3600
@@ -69,7 +75,7 @@ def password_matches(hashed: str, password: str) -> bool:
         return False
 
 
-def _entry(name: str, role: str, password: str) -> dict[str, Any]:
+def _made(name: str, role: str, password: str) -> dict[str, Any]:
     # ``kdf`` names how ``hash`` was made; an entry without it is scrypt (``salt`` and ``scrypt`` beside ``hash``).
     return {"name": name, "role": role, "kdf": "argon2id", "hash": _ARGON2.hash(password), "created": time.time()}
 
@@ -97,6 +103,8 @@ class Session:
     #: "local" (an operator of the bridge, with a password), "proxy" or "oidc" (a name and a role given from outside:
     #: it says nothing about the operators, whose names it may share).
     source: str = "local"
+    #: When this person last proved who they are, for the changes that ask it again.
+    gate: Gate = field(default_factory=Gate, repr=False)
 
 
 def short(token: str) -> str:
@@ -104,35 +112,17 @@ def short(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()[:12]
 
 
-class AdminStore:
+class AdminStore(Keyring[str]):
+    kind = "operator"
+
     def __init__(self, path: Path) -> None:
         self.path = path
+        self.sealer = Sealer(path.parent)
         self._lock = threading.RLock()
         self._sessions: dict[str, Session] = {}
         self._setup_code: str | None = None
-        self._take_up()
-
-    def _take_up(self) -> None:
-        """Takes up a file of schema 1 (one administrator and an optional observer, at the top) as schema 2 (a
-        list of operators): the administrator becomes the owner. Written once, the old keys gone; this goes
-        when no file of schema 1 is left to open (the bridge has had no release yet)."""
-        try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
-        except (FileNotFoundError, ValueError):
-            return
-        if not isinstance(data, dict) or isinstance(data.get("schema"), bool) or data.get("schema", 1) != 1:
-            return
-        operators: list[dict[str, Any]] = []
-        if data.get("name"):
-            keep = {k: data[k] for k in ("name", "salt", "hash", "scrypt") if k in data}
-            operators.append({**keep, "role": "owner", "created": time.time()})
-        observer = data.get("observer")
-        if isinstance(observer, dict) and observer.get("name"):
-            operators.append({**observer, "role": "observer", "created": time.time()})
-        for key in ("name", "salt", "hash", "scrypt", "observer"):
-            data.pop(key, None)
-        data["operators"] = operators
-        self._write(data)
+        #: Told of each session that opens, by whichever way in.
+        self.opened: Callable[[Session], None] | None = None
 
     def _read(self) -> dict[str, Any]:
         try:
@@ -148,7 +138,7 @@ class AdminStore:
         schema = data.get("schema", SCHEMA)
         if not isinstance(schema, int) or isinstance(schema, bool) or schema < 1 or schema > SCHEMA:
             raise AdminSchemaError(f"{self.path} has schema {schema!r}, this version reads up to {SCHEMA}")
-        return dict(data)
+        return dict(data) if schema == SCHEMA else {}  # an older one is not read: the next owner's file replaces it
 
     @property
     def locked(self) -> str | None:
@@ -174,6 +164,29 @@ class AdminStore:
         found = data.get("operators")
         return [e for e in found if isinstance(e, dict) and e.get("name")] if isinstance(found, list) else []
 
+    # -- the second factor and the passkeys (see `Kept`, `Keyring`) ------------
+
+    def _people(self) -> list[dict[str, Any]]:
+        return self._entries(self._read())
+
+    def _entry(self, who: str) -> dict[str, Any] | None:
+        return next((e for e in self._entries(self._read()) if e["name"] == who), None)
+
+    @contextlib.contextmanager
+    def _editing(self, who: str) -> Iterator[dict[str, Any] | None]:
+        with self._lock:
+            data = self._read()
+            entries = self._entries(data)
+            found = next((e for e in entries if e["name"] == who), None)
+            before = json.dumps(found)
+            yield found
+            if found is not None and json.dumps(found) != before:
+                data["operators"] = entries
+                self._write(data)
+
+    def _end_sessions(self, who: str, entry: dict[str, Any], keep: str | None) -> None:
+        self._drop(who, keep)
+
     @property
     def configured(self) -> bool:
         return any(e.get("role") == "owner" for e in self._entries(self._read()))
@@ -198,18 +211,19 @@ class AdminStore:
             return f"Pick a password of at least {MIN_LENGTH} characters."
         return None
 
-    def create(self, code: str, name: str, password: str) -> str | None:
-        """Make the owner; the error to show, or None when it is done."""
-        name = name.strip()
+    def create(self, code: str, name: str, password: str) -> tuple[str, str] | None:
+        """Make the owner; the field that is wrong ("" for none of them) and what to say, or None when it is done. The
+        code counts as it was typed: neither the case, the spaces nor the dash matter."""
+        name, code = name.strip(), "".join(c for c in code.upper() if c.isascii() and c.isalnum())
         with self._lock:
             if self.configured:
-                return "An administrator exists already."
-            if self._setup_code is None or not secrets.compare_digest(code.strip().upper(), self._setup_code):
-                return "That is not the setup code."
+                return "", "An administrator exists already."
+            if self._setup_code is None or not secrets.compare_digest(code, self._setup_code.replace("-", "")):
+                return "code", "That is not the setup code."
             if problem := self._problem(name, password):
-                return problem
+                return "name" if self._problem(name, "." * MIN_LENGTH) else "password", problem
             data = self._read()
-            data["operators"] = [*self._entries(data), _entry(name, "owner", password)]
+            data["operators"] = [*self._entries(data), _made(name, "owner", password)]
             self._write(data)
             self._setup_code = None
             return None
@@ -239,7 +253,7 @@ class AdminStore:
                     return
                 for key in ("salt", "scrypt"):
                     found.pop(key, None)
-                found.update({k: v for k, v in _entry(name, "", password).items() if k in ("kdf", "hash")})
+                found.update({k: v for k, v in _made(name, "", password).items() if k in ("kdf", "hash")})
                 data["operators"] = entries
                 self._write(data)
             except (OSError, AdminSchemaError):
@@ -285,7 +299,7 @@ class AdminStore:
                 return problem
             if any(str(e["name"]).casefold() == name.casefold() for e in entries):
                 return "An operator has that name already."
-            data["operators"] = [*entries, _entry(name, role, password)]
+            data["operators"] = [*entries, _made(name, role, password)]
             self._write(data)
             return None
 
@@ -299,7 +313,7 @@ class AdminStore:
             if role not in ROLES:
                 return "Choose a role from the list."
             if found.get("role") == "owner" and role != "owner" and self._owners(entries) < 2:
-                return "The last owner keeps that role."
+                return "This is the only owner: make someone else an owner first."
             found["role"] = role
             data["operators"] = entries
             self._write(data)
@@ -320,7 +334,7 @@ class AdminStore:
                 return f"Pick a password of at least {MIN_LENGTH} characters."
             for key in ("salt", "scrypt"):
                 found.pop(key, None)
-            found.update({k: v for k, v in _entry(name, "", password).items() if k in ("kdf", "hash")})
+            found.update({k: v for k, v in _made(name, "", password).items() if k in ("kdf", "hash")})
             data["operators"] = entries
             self._write(data)
             self._drop(name, keep)
@@ -342,7 +356,7 @@ class AdminStore:
             if found is None:
                 return "No such operator."
             if found.get("role") == "owner" and self._owners(entries) < 2:
-                return "The last owner keeps that role."
+                return "This is the only owner: make someone else an owner first."
             data["operators"] = [e for e in entries if e is not found]
             self._write(data)
             self._drop(name, None)
@@ -375,6 +389,8 @@ class AdminStore:
                 found["last"] = session.signed
                 data["operators"] = entries
                 self._write(data)
+        if self.opened is not None:
+            self.opened(session)
         return token, session
 
     def session(self, token: str | None, touch: bool = True) -> Session | None:

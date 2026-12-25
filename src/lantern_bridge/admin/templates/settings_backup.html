@@ -1,0 +1,84 @@
+{% extends "settings_base.html" %}
+{% import "_settings.html" as ui with context %}
+{% from "_icons.html" import icon %}
+{% block pane %}
+{% macro command(text) %}{% set cut = text.partition("lantern-bridge restore") %}{{ cut[0] }}<code>{{ cut[1] }}</code>{{ cut[2] }}{% endmacro %}
+{% macro hidden() %}<input type="hidden" name="csrf" value="{{ session.csrf }}">{% endmacro %}
+{% if restored %}
+<form method="post" action="/admin/config/backup/seen" class="card">
+  {{ hidden() }}
+  <h2>{{ _("This bridge comes from a copy") }}</h2>
+  <p>{{ _h("It is as it was on {day}. What was taken back after that may be open again: look at the accounts, the consoles and the API tokens. The invitations of then were closed.", day=restored.made | when) }}</p>
+  <button>{{ _("I have looked") }}</button>
+</form>
+{% endif %}
+{% if given is defined and given %}
+<section class="card" aria-labelledby="new-key">
+  <h2 id="new-key">{{ _("Your recovery key") }}</h2>
+  <p>{{ _("It is shown once, and the bridge does not keep it. Put it in a password manager, or on paper, away from this machine.") }}</p>
+  <p class="given"><code class="secret">{{ given }}</code></p>
+  <div class="row"><button type="button" class="ghost" data-copy-text="{{ given }}">{{ icon("copy", 16) }}{{ _("Copy") }}</button>
+  <a class="button ghost" download="lantern-bridge-recovery-key.txt" href="data:text/plain;charset=utf-8,{{ ("# " ~ name ~ " · lantern-bridge\n" ~ given ~ "\n") | urlencode }}">{{ _("Save it as a file") }}</a></div>
+  {% if file.backup.key %}<p class="dim small">{{ _("The copies made until now still take the key they had.") }}</p>{% endif %}
+  <form method="post" action="/admin/config/backup/key" autocomplete="off">
+    {{ hidden() }}<input type="hidden" name="given" value="{{ given }}">
+    <p><label for="key-again">{{ _("Paste it back, to be sure that you have it") }}</label><br><input id="key-again" name="key" autocapitalize="none" spellcheck="false" autocomplete="off" required></p>
+    <button>{{ _("Use this key") }}</button> <a class="button ghost" href="/admin/config/backup">{{ _("Cancel") }}</a>
+  </form>
+</section>
+{% else %}
+<section class="card copies" aria-labelledby="complete">
+  <h2 id="complete">{{ _("Complete copy") }}</h2>
+  <p>{{ _("The accounts, the paired consoles, the messages, the settings: all of it. If this machine dies, the bridge comes back on another one, and no console has to pair again.") }}</p>
+  {% if not file.backup.key %}
+  <p class="muted">{{ _("The copy is sealed with a recovery key that only you have. Without that key nobody can read it: not a thief, not the bridge, not you.") }}</p>
+  <form method="post" action="/admin/config/backup/key/new">{{ hidden() }}<button>{{ icon("key", 16) }}{{ _("Make my recovery key") }}</button></form>
+  {% else %}
+  {% set holds = copied.holds or {} %}
+  <dl class="copy">
+    <div><dt>{{ _("Last copy") }}</dt><dd>{% if running %}{{ _("Being made…") }}{% elif copied.at %}{{ copied.at | when }} <span class="dim">{{ copied.size | size }}</span>{% else %}{{ _("No backup made yet.") }}{% endif %}{% if failed %} <span class="error">{{ _("The last attempt failed:") }} {{ failed }}</span>{% endif %}</dd></div>
+    {% if copied.at %}
+    <div><dt>{{ _("It holds") }}</dt><dd><ul><li>{{ _n("{count} account", "{count} accounts", holds.accounts or 0) }}</li><li>{{ _n("{count} paired console", "{count} paired consoles", holds.consoles or 0) }}</li><li>{{ _n("{count} message", "{count} messages", holds.messages or 0) }}</li><li>{{ _n("{count} app backup", "{count} app backups", holds.app_backups or 0) }}</li></ul></dd></div>
+    <div><dt>{{ _("Restoration tried") }}</dt><dd>{% if checked.at %}{{ checked.at | when }} <span class="dim">{{ _("by the bridge, right after writing it") }}</span>{% endif %}</dd></div>
+    <div><dt>{{ _("With your key") }}</dt><dd>{% if opened.at %}{{ opened.at | when }}{% else %}{{ _("Not yet: try it once, to be sure that the key you kept is the right one.") }}{% endif %}</dd></div>
+    {% endif %}
+  </dl>
+  {% if same_disk %}<p class="note">{{ _("The copies are on the same disk as the bridge: if it dies, they die with it. Choose a folder on another disk below, or download a copy from time to time.") }}</p>{% endif %}
+  <div class="row">
+    <form method="post" action="/admin/config/backup/now">{{ hidden() }}<button{% if running %} disabled{% endif %}>{{ _("Make a copy now") }}</button></form>
+    <form method="post" action="/admin/config/backup/copy">{{ hidden() }}<button class="ghost" data-again>{{ _("Download a copy") }}</button></form>
+  </div>
+  <details><summary>{{ _("Try a restoration with my key") }}</summary>
+    <p class="muted">{{ _("The bridge restores its last copy in a scratch folder and changes nothing. The key is not kept.") }}</p>
+    <form method="post" action="/admin/config/backup/check" autocomplete="off">{{ hidden() }}
+      <p><label for="key-check">{{ _("Recovery key") }}</label><br><input id="key-check" name="key" type="password" autocapitalize="none" spellcheck="false" autocomplete="off" required></p>
+      <button class="ghost">{{ _("Try it") }}</button></form></details>
+  <details><summary>{{ _("Come back on another machine") }}</summary>
+    <p>{{ command(_("Stop this bridge if it still runs, put the copy on the other machine and run: lantern-bridge restore FILE. It asks for the recovery key.")) }}</p>
+    <p class="muted">{{ _("Not in the copy: the games, the console keys (prod.keys), the certificate of your reverse proxy, and what the bridge downloads again by itself.") }}</p></details>
+  <details><summary>{{ _("Change the recovery key") }}</summary>
+    <p class="muted">{{ _("The copies made until now still take the key they had.") }}</p>
+    <form method="post" action="/admin/config/backup/key/new">{{ hidden() }}<button class="ghost">{{ _("Make another key") }}</button></form></details>
+  {% endif %}
+</section>
+{% endif %}
+<form method="post" action="/admin/config/backup" class="card">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <h2>{{ _("The settings and the hashes only") }}</h2>
+  <p class="muted">{{ command(_("A zip with the settings and the hashes the bridge worked out (the pairings are not in it: a device pairs again). To restore it, stop the bridge and run: lantern-bridge restore FILE.")) }}</p>
+  <button class="ghost" data-again>{{ _("Download a backup") }}</button>
+</form>
+{{ ui.open("/admin/config/backup/schedule") }}
+  <h2>{{ _("Scheduled backup") }}</h2>
+  <p class="muted">{% if file.backup.key %}{{ _("The bridge writes a complete copy by itself, restores it in a scratch folder (and drops it if that fails), then keeps only the newest ones.") }}{% else %}{{ _("The bridge writes a backup by itself, reads it back as a restoration would (and drops it if that fails), then keeps only the newest ones. It is the same archive as above, and it stays on this machine.") }}{% endif %}</p>
+  {% if backups is not none %}<p class="dim small" role="status">{% set last = backups.last() %}{% if last %}{{ _("Last backup:") }} {{ last | when }} · {{ _n("{count} archive kept", "{count} archives kept", backups.count()) }}{% else %}{{ _("No backup made yet.") }}{% endif %}{% if backups.error %} · <span class="error">{{ _("The last attempt failed:") }} {{ backups.error }}</span>{% endif %}</p>{% endif %}
+  {{ ui.toggle("enabled", file.backup.enabled) }}
+  <div class="depends">
+    {{ ui.choice("every", file.backup.every, (("daily", _("Every day")), ("weekly", _("Every week (Monday)")))) }}
+    {{ ui.number("hour", file.backup.hour) }}
+    {{ ui.number("keep", file.backup.keep, loses=_("The oldest archives are deleted at the next backup.")) }}
+    {{ ui.text("directory", file.backup.directory or "") }}
+    {% if file.backup.key %}{{ ui.toggle("apps_too", file.backup.app_backups) }}<p class="dim small size">{{ _("They take {size} now.", size=apps_size | size) }}</p>{% endif %}
+  </div>
+{{ ui.close() }}
+{% endblock %}

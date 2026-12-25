@@ -28,7 +28,6 @@ def _shelf(tmp_path: Path) -> TestClient:
         name="Test shelf",
         atlas=False,
         update_check=False,
-        webhook=HOOK,
         notify=NTFY,
         mqtt=Mqtt(host="broker.example.org", user="me", password_env="MQTT_PW"),
         sources=[
@@ -39,6 +38,7 @@ def _shelf(tmp_path: Path) -> TestClient:
     client = _admin(
         TestClient(make_app(config, tmp_path / "state", run=False), client=("127.0.0.1", 50000), follow_redirects=False)
     )
+    client.app.state.webhooks.store.add("Home", HOOK, {"library.added"})  # type: ignore[attr-defined]
     client.app.state.runtime.cycle(batch=5)  # type: ignore[attr-defined]
     return client
 
@@ -49,7 +49,7 @@ def test_the_report_says_what_a_support_request_needs(tmp_path: Path) -> None:
     assert "Sources (2):" in text and "- games: folder" in text and "- shop: ownfoil" in text
     assert "1 of 1 files hashed" in text or "files hashed" in text
     assert "Health:" in text and "- ok:" in text and "Settings: applied" in text
-    assert "MQTT: on" in text and "webhook: set" in text and "notifications: set" in text
+    assert "MQTT: on" in text and "webhooks: 1" in text and "notifications: set" in text
 
 
 def test_the_short_report_holds_nothing_private(tmp_path: Path) -> None:
@@ -90,6 +90,6 @@ def test_the_page_copies_toggles_and_is_for_the_administrator(tmp_path: Path) ->
     assert 'data-copy-text="lantern-bridge' in page and "/admin/diagnostic?full=1" in page
     assert "/admin/diagnostic.json" in page and "issues/new" in page
     assert 'href="/admin/diagnostic"' in client.get("/admin/diagnostic?full=1").text  # and back to the short one
-    assert 'href="/admin/diagnostic"' in client.get("/admin/").text  # it is in the Manage menu
+    assert 'href="/admin/diagnostic"' in client.get("/admin/status").text  # a tab of the menu's entry
     client.post("/admin/lang", data={"lang": "fr", "next": "/admin/diagnostic"})
     assert "état de ce pont en texte" in client.get("/admin/diagnostic").text

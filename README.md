@@ -1,395 +1,102 @@
 <div align="center">
 
-<img src=".github/readme/banner.png" alt="Lantern Bridge" width="100%">
-
-### Lantern Bridge — Present your game libraries to Lantern.
-
-**Lantern · Ownfoil · AeroFoil · Tinfoil**
-
-[![ci](https://github.com/boreale-labs/lantern-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/boreale-labs/lantern-bridge/actions/workflows/ci.yml)
-[![Coming soon](https://img.shields.io/badge/status-coming%20soon-blue.svg)](#-releases)
-[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSES/MIT.txt)
-
-[**Documentation**](https://bridge.lantern.boreale.dev/?utm_source=github&utm_medium=readme) ·
-[**Specification**](https://lantern.boreale.dev/?utm_source=github&utm_medium=readme) ·
-[**SDK**](https://github.com/boreale-labs/lantern-sdk) ·
-[**Features**](#-features) ·
-[**Quick&nbsp;start**](#-quick-start) ·
-[**Releases**](#-releases)
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset=".github/readme/banner-light.webp">
+  <img src=".github/readme/banner-dark.webp" alt="Lantern Bridge: your game libraries, served over Lantern" width="760">
+</picture>
 
 </div>
 
----
+# Lantern Bridge
 
-A gateway that presents a library which does not speak [Lantern](https://github.com/boreale-labs/lantern) yet (an [Ownfoil](https://github.com/a1ex4/ownfoil) or [AeroFoil](https://github.com/luketanti/aerofoil) server, any Tinfoil shop, or plain folders of games) as a Lantern server, so that Lantern clients can browse it, download from it and sync with it. It runs next to your library, changes nothing in it, and is built on the [Lantern SDK](https://github.com/boreale-labs/lantern-sdk)'s Python server toolkit.
+A self-hosted gateway that presents existing game libraries as one [Lantern](https://lantern.boreale.dev/?utm_source=github&utm_medium=readme) server: plain folders, Ownfoil, AeroFoil, RomM or any Tinfoil shop. Python, built on the [Lantern SDK](https://github.com/boreale-labs/lantern-sdk), with an administration in the browser.
+
+[![Coming soon](https://img.shields.io/badge/status-coming%20soon-blue.svg)](#requirements)
+[![ci](https://github.com/boreale-labs/lantern-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/boreale-labs/lantern-bridge/actions/workflows/ci.yml)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSES/MIT.txt)
+
+[Getting started](https://bridge.lantern.boreale.dev/start/?utm_source=github&utm_medium=readme) · [Sources](docs/sources.md) · [Administration](docs/administration.md) · [Running it in production](docs/operations.md)
 
 > [!WARNING]
-> **Coming soon.** Nothing is released yet. To try it, use the development image, `ghcr.io/boreale-labs/lantern-bridge:dev`, which follows every change and can break (see [In a container](#-in-a-container)), or a checkout (see [Development](#-development)). It follows the latest draft of the specification until 1.0.
+> **Coming soon.** Nothing is released yet. The development image, `ghcr.io/boreale-labs/lantern-bridge:dev`, follows `main` and can break.
 
-## ✨ Features
+## Requirements
 
-- 🗂️ **Sources** — plain folders, any Tinfoil shop, Ownfoil (its GraphQL API and live changes) and AeroFoil (saves, cheats, requests, content rating), several at once, merged by SHA-256.
-- #️⃣ **Hashes** — Lantern asks for the SHA-256 of every file. The recommended way is to mount the games read-only in the bridge, which hashes them on disk and serves them itself; a remote mode, slower and documented as a fallback, hashes what it downloads once.
-- 🔐 **Pairing and tokens** — everything the SDK's toolkit does: pairing with a code or a QR code, device-bound tokens, invitations, a rating cap carried by the token.
-- 👤 **Pages for each account** — a person signs in at `/account`, sees their devices and their activity, and approves a new device for themselves, without the administration.
-- 🖥️ **A small web interface** — status of the sources and of the hashing queue, devices to approve, live logs, configuration.
-- 📡 **Found on its own** — on the local network the bridge answers Lantern's discovery datagram (UDP 47115) and announces itself with DNS-SD (`_lantern._tcp`), so a console or a phone lists it without an address typed.
-- 🛡️ **Distrustful of its upstream** — it follows no URL outside the origin it was configured with, and caps what it reads.
-- 🧪 **Tested against the specification's conformance suite**, over fake upstreams, in CI.
+- Docker on `linux/amd64` or `linux/arm64`, or Python 3.12 and [uv](https://docs.astral.sh/uv/) from a checkout.
+- A client that speaks Lantern, such as [Pulka](https://github.com/boreale-labs/Pulka) (coming soon too).
 
-## 🚀 Quick start
-
-Nothing is released yet, so the bridge runs from a checkout (Python 3.12 or later, [uv](https://docs.astral.sh/uv/)). It serves the Switch packages of the folders you list in `config.toml` (created on the first run, with the server's uid), once they are hashed; any Lantern client, or `curl`, can shake hands with it:
-
-```sh
-git clone --recurse-submodules https://github.com/boreale-labs/lantern-bridge
-cd lantern-bridge && uv sync
-uv run lantern-bridge serve --port 8080
-curl http://127.0.0.1:8080/.well-known/lantern
-```
-
-A folder is a source in `config.toml`, and its files are named `Name [0100ABCD00010000][v0].nsp`:
-
-```toml
-[[sources]]
-id = "games"
-kind = "folder"
-path = "/games"
-```
-
-A package cut in parts to fit a FAT32 card is read as one file: `Name [0100ABCD00010000][v0].nsp.00`, `.nsp.01`… (also for `.xci`, `.nsz` and `.xcz`, and the old `.xc0`, `.xc1`… and `.ns0`… suffixes), or a folder named like the package (`Name [0100ABCD00010000][v0].nsp/`) holding the files `00`, `01`… (the console's concatenation file; its archive bit is not read, the name is enough). The parts count as one title in the library: the size is the sum, the SHA-256 is the one of the parts end to end, and a download (ranges included) is read across them, so the console receives the whole package. The parts must run from 0 without a gap, in the same folder; a set with a gap is not served and is listed among the files the names do not identify. Only the first part is a row of the index. Such a package cannot be converted (nsz) from the pages.
-
-`lantern-bridge status` shows the hashing progress, and `lantern-bridge rehash` computes it again.
-
-`lantern-bridge inspect <file>` (`--json` for a machine) lists what a game package says of itself without any key: for a NSP, NSZ, XCI or XCZ (the first part of a cut one), the format, the files it holds and how many are NCA, the cartridge partitions and whether a XCI is trimmed, each ticket's title id and key generation (which gives the system version the game asks for at least), the id, type and version of the `*.cnmt.xml` files that tools like NSC_Builder add, the display version, titles and languages of a `*.nacp.xml`, the system version a `*.cnmt.xml` asks for (`RequiredSystemVersion`, as `18.1.0`; without one, the floor a ticket's key generation implies, marked as such), and the size the game takes once installed (the NCA as they are; for a NCZ, where its sections end once decompressed, read from two numbers per section: the key and the counter that follow them are never read). The reader never opens an NCA (so no name, publisher or icon is taken from inside a game), a ticket's key block, the encrypted part of a cartridge header or the key of a NCZ section, and refuses a hostile header (a huge count, a name with `..`, a size that overflows) instead of following it.
-
-**The package says who a file is, before its name does.** When a game is hashed, the bridge reads its ticket and its `*.cnmt.xml`: the id and version they state are the file's. A file whose name carries no `[id]` (ignored until now) is a game of the library by what it holds; a name that says another id or another version than the package is served as the package says, and listed among the things to check (`/admin/library/checks`, "The name says another file than the package"). A plain package without ticket nor xml keeps its name. What was read is kept in `packages.sqlite3` (`schema` 1) beside the index, so that a file that did not change is not read again; a file from a newer bridge is read as absent and never written over. The installed size is given to the clients (`installed_size`) when it is exact, and the display version of a `*.nacp.xml` (`version_name`, the version people read, never compared). The system version a game asks for is given too (`min_system`, spec § 6.1), so that a client warns a console on an older system before the download: `exact` when a `*.cnmt.xml` states it (a client may then refuse the game), otherwise the minimum a ticket's key generation implies, which is only ever a warning. The page of a title shows it beside each file (`≈` for a minimum). The console a game is made for (`consoles`, Switch 1 or Switch 2) is not given: a package states it only in a part that takes a key to open, the bridge has none, and the specification forbids guessing it from the id or the name; for a client, absent means not known.
-
-A device has to be **paired** before it reads anything (only the handshake is open). `lantern-bridge invite` prints a code for a new device (`--user`, `--devices`, `--hours`, `--admin`), which the device enters in its Lantern client. To let anyone who can reach the server read it instead, set `public = true` in `config.toml`; that is not recommended outside a network you trust.
-
-### 🛒 A Tinfoil shop as a source
-
-```toml
-[[sources]]
-id = "shop"
-kind = "tinfoil"
-url = "http://nas.lan:8465/"
-user = "me"                 # optional; the password is read from this variable, never from the file
-password_env = "SHOP_PASSWORD"
-```
-
-The bridge reads the shop's JSON index (and the directories it names), then reads each file **once**, in the background and at `remote_rate` megabytes per second (10 by default, `0` for no limit), to compute its SHA-256, and relays the shop's bytes afterwards, ranges included. The first pass therefore moves the whole library through the bridge: **mounting the games read-only in the bridge and using a `folder` source is faster and recommended**. The shop is treated as untrusted: the bridge follows nothing outside its origin, caps what it reads and ignores names that would leave a folder. A file present in a folder and in a shop is one app, served by the folder.
-
-#### A shop with a self-signed certificate
-
-A shop on `https://` is read only if its certificate passes the usual check. Otherwise (self-signed, expired, made for another name…) the bridge sends it **nothing, not even the login**, and the *Sources* page shows the fingerprint of its key (SHA-256 of the certificate's public key, the form Lantern uses) with three choices: trust it until the bridge restarts, pin it, or refuse it. Refusing is the default, and every choice can be changed there. The last two are kept with the source, and can be written by hand:
-
-```toml
-pin_spki = "<64 hexadecimal digits>"      # accept this key, and only this one
-# refuse_spki = "<64 hexadecimal digits>" # or: never accept it, and stop asking
-```
-
-With an accepted key, the certificate is compared at the end of each TLS handshake, before a byte of the request is written; another key, even under a recognised certificate, blocks the shop and the bridge asks again. A certificate renewed with the same key stays accepted. Without a decision the usual check applies: it is never turned off for all shops. This applies to `tinfoil`, `ownfoil` and `aerofoil` sources; it is a rule of the bridge, outside the Lantern specification (which covers a client and its Lantern server).
-
-### 🦊 An Ownfoil as a source
-
-```toml
-[[sources]]
-id = "ownfoil"
-kind = "ownfoil"
-url = "http://nas.lan:8465/"
-user = "me"                 # optional; the password is read from this variable, never from the file
-password_env = "OWNFOIL_PASSWORD"
-```
-
-The bridge asks Ownfoil's GraphQL API (`/api/graphql`) for what it holds: each file (identified by Ownfoil, not guessed from a name), then the **sheets** (name, summary, description, developer, publisher, release date, genres, languages) and the **images** (icon, banner and screenshots Ownfoil stores itself), which the bridge serves on its own address. An image Ownfoil only points to elsewhere is not fetched, and a file is taken for an image only if its first bytes say so. The files themselves are read once to be hashed and relayed afterwards, like a Tinfoil shop's: **mounting the games read-only and adding a `folder` source is faster**, and the folder then serves the files while Ownfoil keeps giving the sheets.
-
-If the account may read Ownfoil's live feed (`/api/ws`, administrators only), the bridge reads the shop again as soon as a task of Ownfoil ends, instead of waiting for the next regular read (every five minutes). Without it, nothing is lost.
-
-### 🪂 An AeroFoil as a source
-
-```toml
-[[sources]]
-id = "aero"
-kind = "aerofoil"
-url = "http://aerofoil:8465/"
-user = "bridge"            # the service account
-password_env = "AEROFOIL_PASSWORD"
-
-[[sources.logins]]         # optional: Lantern account "alice" acts as this AeroFoil user
-account = "alice"
-user = "alice"
-password_env = "AEROFOIL_ALICE"
-```
-
-The shop is read like any Tinfoil shop (the bridge introduces itself as a Tinfoil client, which AeroFoil needs to
-answer its index). An AeroFoil reached over HTTPS that checks its host (Tinfoil's `Hauth`) also needs
-`hauth_env = "AEROFOIL_HAUTH"`: the variable holds the value AeroFoil stored from its first administrator
-connection (*Settings › Shop*), and the `url` must use the host name AeroFoil is set up with. The *Add a source* form has a field for it too. On top of it, the first `aerofoil` source of the file also gives:
-
-- **Saves.** The bridge keeps its own copy of each account's backups and mirrors it both ways: a backup made
-  through Lantern is uploaded (`account` and `device` kinds, as AeroFoil's save types), and one that only
-  AeroFoil has (from CyberFoil, say) is brought over, zip archives only. A backup deleted on one side is
-  deleted on the other. The bridge turns encrypted backups off, since AeroFoil keeps plain archives.
-- **Cheats.** The cheat sets of AeroFoil appear as Lantern cheat sets. A client with the `cheats.write` scope
-  writes through to AeroFoil, whose login must then be an administrator's, or the write is refused.
-- **Requests.** A request is also made on AeroFoil, and when AeroFoil closes it (`done`) or denies it
-  (`declined`), the account is told.
-
-A stock AeroFoil needs three settings for this to work (checked against a running AeroFoil 2.6, without its Lantern support):
-
-- *Settings › Shop › Encrypt the shop* must be **off**, or encrypted for a key of the bridge's (below): AeroFoil encrypts its index for Tinfoil's key by default, and the bridge cannot read that (the source then says the index is encrypted).
-- Each account needs *shop access*, and *backup access* for the saves; the cheat writes need an administrator.
-- AeroFoil takes a Basic login for the shop, the saves and the cheat files, but keeps the cheat list, cheat writes and requests behind a web session, so for those the bridge signs in through the `/login` form with the same user and password and keeps the session cookie. AeroFoil's failed-login protection applies to it like to any browser, so a wrong password repeated will lock the bridge's address out.
-
-A Lantern account with no `logins` entry acts as the service account; with neither, nothing is mirrored for it.
-The age-rating ceiling is not read from AeroFoil: set it on the Lantern token.
-
-#### An AeroFoil that keeps its index encrypted
-
-If the shop's encryption has to stay on, the bridge can have a key of its own, which AeroFoil then encrypts for:
-
-```sh
-lantern-bridge aerofoil-key -o /config/aerofoil-index.pem
-```
-
-It writes the private key (readable by you only, never over an existing file) and prints the public key: paste it in AeroFoil under *Settings › Shop › Public key*, keep the encryption on, and name the file in the source:
-
-```toml
-index_key_file = "/config/aerofoil-index.pem"
-```
-
-**Tinfoil can then no longer read that AeroFoil**: the key is one for the whole shop, and Tinfoil's private key is in the console. Use it only when the bridge (so Lantern clients) is what reads the library. The key is not in the backup of the bridge's settings; keep a copy of the file, as without it the source reads nothing.
-
-### 🖥️ Administration pages
-
-Open `http://<host>:8080/admin/`. The first time, the server writes a one-time **setup code** in its log (look for `setup code`); enter it with the name and password you want for the owner. Then sign in to see the hashing progress and the sources, approve or refuse the devices that ask to pair, revoke a device, follow the logs live, and:
-
-- **Library**: every title the bridge knows, as a shelf or a dense list (search, kind: games, updates, DLC and, when an AeroFoil gives some, the titles that have cheats; source, console, hashing state, sort), each title tagged Switch 1 or Switch 2 from its title id (`01…` or `04…`; a Switch 2 Edition that keeps its Switch 1 id shows as Switch 1; an unknown prefix shows nothing), and the exports carry it as `console` and a page per title: its games, updates and DLC, its files by source with their SHA-256, its cheats, what Atlas says of it, and a button to hash one file or the whole title again (`lantern-bridge rehash --title <id>` does the same). In the list, the Name, Version and Size headers sort both ways, and ticking titles opens a bar to hash them again together or to export them (CSV; the page's filters can be exported too, `/admin/library/export?format=csv&q=…`). The pages are paged, so a catalog of tens of thousands of titles stays light. A folder source can be opened to changes with `writable = true` (a checkbox when adding it, a button on the Sources page; off by default, and then the volume can stay read-only): the title page then offers to delete a file from the disk, with a confirmation, and the journal notes it (a count, never a name). Only a plain file of that folder, listed for that title, can be deleted: a link is never followed out of the folder. In the list, the Name, Version and Size headers sort both ways, and ticking titles opens a bar to hash them again together or to export them (CSV; the page's filters can be exported too, `/admin/library/export?format=csv&q=…`). The pages are paged, so a catalog of tens of thousands of titles stays light.
-- **Activity**: the transfers in progress, the machines that called the library, the rates and the hashing, live. Simple requests (the container's health check on `/.well-known/lantern`, a browser on `/` or `/favicon.ico`, a scanner's guesses) are counted apart and never make a machine or a rate; a request with a token is always the library's. (The live blocks arrive over one server-sent stream each, `/admin/live`, sent when the content changes; the server looks again at once when something happens (a pass ends, a file is hashed, a journal line is written, a request starts or ends), every second while a transfer or a rate is moving, and every five seconds otherwise; a browser without `EventSource` asks again every two seconds.)
-- **Developer** (off unless `developer = true`): the last requests, the slowest hashing, a title as raw JSON, a few actions.
-- **Sources**: add, remove, reorder and test a folder or a shop.
-- **Settings**: the name, the presentation and the logo, the hashing rate and the access mode, the notifications, the integrations, MQTT, a backup and its schedule, with a contents bar, a search box, and one Save all bar that appears when cards were edited. The page writes `config.toml` (keeping the keys it does not know); the bridge applies it as soon as it is saved, **with no restart**: it builds a new server from the file, swaps it in (the administrator stays signed in, a download in progress finishes on the old one), and the settings file is watched, so a hand edit is applied within a few seconds too. A file that does not load, or a server that cannot start, leaves the running one as it is and the pages say why. Only the address and port the server listens on (`--host`, `--port`) need a restart.
-- **Sources**: add, remove, reorder and test a folder or a shop; each shows its state (reachable, **degraded**, unreachable) and, for a shop, how long its last read took.
-- **Settings**: the name, the hashing rate and the access mode, the notifications, the integrations, MQTT and a backup, with a contents bar, a search box, and one Save all bar that appears when cards were edited. The page writes `config.toml` (keeping the keys it does not know); the bridge applies it as soon as it is saved, **with no restart**: it builds a new server from the file, swaps it in (the administrator stays signed in, a download in progress finishes on the old one), and the settings file is watched, so a hand edit is applied within a few seconds too. A file that does not load, or a server that cannot start, leaves the running one as it is and the pages say why. Only the address and port the server listens on (`--host`, `--port`) need a restart.
-- **Dots on the menu**: a small count marks where something needs a look (the overview, a source that does not answer, a device waiting to pair, titles to check, a failed conversion; red when broken, amber when worth a look) or is going on (transfers, conversions in progress). The Manage button sums its pages. They update live; the read-only account sees only its own pages' dots.
-- **Sessions** (under Manage): who is signed in to the pages, from where (address and browser) and since when, with a button to end one (yours included) or all the others at once; a session ends by itself after a while without use. A sign-in that is blocked after too many wrong passwords is a line of the journal (no address in it), and so is a session ended from the page.
-- **Export and import** (in *Settings*): the settings as one TOML file to keep or give to another bridge (no password in it: a source only names the variable that holds it). To import, choose a file or paste its text: the page lists what would change, and nothing is written until you confirm. The bridge keeps its own identity (`uid`) whatever the file says, and the import is a line of the journal like any save.
-- **Install and alerts**: the pages carry a manifest and icons, so a browser can install them as an app (from its menu), and a small service worker that keeps nothing (the pages are private and always read from the bridge). In *Settings*, *Alerts on this device* turns on notifications for this browser: when a source stops answering, a device waits to pair or a conversion fails, the page that is open (a tab, or the installed app) shows an alert. A browser that supports Web Push also gets them while no page is open (a source down or back, a newer release, a conversion done): the bridge sends a message encrypted for that browser (RFC 8291) and signed with its own key (VAPID, RFC 8292) through the push service of the browser (Google, Mozilla, Apple or Microsoft), which sees that a message goes by but not what it says; nothing else is reached (a subscription for any other address is refused), and a title or a path never travels. It needs the pages to be served over HTTPS (or from `localhost`), and it is opt-in per browser: turning alerts off there removes its subscription. The key and the subscriptions live in `push.json` in the configuration folder (0600, not in the backup: a copy of them would be a secret to guard); delete the file and every browser has to turn alerts on again.
-- **Speed** (in *Settings*): hashing already uses the processor's own SHA-256 instructions when it has them (OpenSSL picks them), and `hash_threads` sets how many files are hashed at once (0: half the cores, one to four; one or two is kinder to a spinning disk or a share). `compress_threads` caps the threads nsz converts with (0: its own choice, every core for a block compression). *Diagnostic* says what the machine offers. There is no graphics-card path: neither SHA-256 nor nsz has one.
-- **Homebrew** (under Manage): add the address of a GitHub repository (or `owner/name`) and the bridge serves its latest release as homebrew, like Sphaira does: it reads the repository through GitHub's API with the ETag of the last answer (an unchanged release costs one light read, and a repository is read every six hours), downloads the `.nro` (or the only `.zip`, or the asset a pattern names) once, keeps it by its SHA-256, and serves it again after a restart without reading GitHub. A project can describe itself with a `lantern.json` among the assets of its release (`id`, `name`, `kind`, `summary`, `description`, `author`, `license`, `tags`, `genres`, `language`); without it the bridge takes the name from the repository, the summary, licence and topics from GitHub, and the version from the tag. The console a program is built for (`consoles`, spec § 6.1) is given when the program itself states it, in its first 4 KiB, and for a zip when all its programs state the same; most Switch 1 programs state nothing. An entry kept by an older bridge gets it at its next release, or with *Read now*. A zip carries its own manifest of files, and one that writes outside `/switch/<id>/`, `/atmosphere/` or `/switch/.overlays/` is refused with a sentence, as the specification asks. Only public repositories and addresses of GitHub are read, and an asset over 256 MiB is refused. Without a token GitHub allows 60 reads an hour; name an environment variable holding one with `github_token_env` for 5 000.
-- **Diagnostic**: the state of the bridge as text to paste in a support request (versions, access, sources and their state, integrations on or off, health, the number of warnings), with no password, token, address or path unless you tick *Include addresses, paths and messages*; even then the webhook and notification addresses (they may carry a secret) and any login in an address are left out. `/admin/diagnostic.json` is the same for a machine, to be shared: a shop's host and port but never its path (it may hold a secret), no folder path, no error text, and the time and level of the recent problems without their messages.
-- **Accounts**: add an account, change its rights, freeze it or delete it, and see its devices and invitations; with an `aerofoil` source, the AeroFoil user it acts as (only the name of the variable holding the password is kept). See *Accounts and rights* below.
-- **Invitations**: a code that pairs a device without approval, for 1, 7 or 30 days and a number of devices.
-- **Diagnostic**: a JSON file with versions, sources, counts and recent warnings, and no secret.
-
-The pages wear Boréale's night, in the fifteen languages of Boréale (the browser's language, or the menu with flags in the header: English, French and Canadian French, German, Spanish and Latin American Spanish, Italian, Dutch, Portuguese and Brazilian Portuguese, Russian, Japanese, Korean, Simplified and Traditional Chinese; a text a language lacks falls back to its base, then to English), with the fonts served from the bridge. The theme is automatic (it follows the browser's own light or dark preference, and when that changes), with a light and a dark choice one click away in the header (a choice of that browser, kept in a cookie). The header keeps the everyday pages in view and puts the settings ones under "Manage", and both keep to WCAG AA contrast.
-
-The pages answer the local network only (private and loopback addresses). Three settings in `config.toml` fit them to a proxy or a stricter network:
-
-- `admin_allow = ["192.168.1.0/24"]` narrows the allowed addresses to those networks (the machine itself always may).
-- `trusted_proxies = ["172.18.0.0/16"]` names the reverse proxies whose `X-Forwarded-For` and `X-Forwarded-Proto` are believed (read from the right, so a client cannot write its own address); the checks above, the sign-in limits and the cookie's `Secure` flag then follow the real client and HTTPS. Without it those headers are ignored.
-- `admin_hosts = ["bridge.example.org"]` lists the names the pages answer to (the `Host` header); without it they answer to addresses, one-word names and local ones (`bridge.lan`), which a DNS rebinding page cannot be called. Behind a proxy with a real domain, list it.
-
-`trusted_proxies` also gives the consoles the right address: without it, a bridge behind a proxy that ends the TLS hands out an `http://` QR code and refuses the signed calls of the devices it paired.
-
-Mind that Docker's userland proxy (and Docker Desktop) can show every request as coming from the gateway, a private address: `admin_allow` then protects nothing, and the password is the defence. Publish the port with the default bridge network on Linux, or put a proxy in front and name it in `trusted_proxies`. Wrong passwords are counted per address (5 in 5 minutes) and per name (30 in 15 minutes); a session ends after 30 idle minutes (8 hours at most) and keeps at most 8 live streams. The session cookie is `HttpOnly` and `SameSite=Strict`, and `Secure` over HTTPS. `/metrics`, when the settings turn it on, follows the same rule (the local network only, whatever `admin_lan_only` says). The browser loads nothing from elsewhere.
-
-What an administrator types is trusted: a source's address, the webhook and the notification address are called from the bridge, `localhost` and a cloud's metadata address included (redirects are not followed). Keep the pages on a network you trust. The backup holds the settings (names of environment variables, never their values), the index and the journal, nothing secret.
-
-**Atlas.** By default (`atlas = true`) the bridge fetches one public file once a day, [Atlas](https://atlas.boreale.dev)'s `platforms/switch/games.json` (CC0: names, release dates, developers, publishers, genres, series and modes from Wikidata, themes, keywords, perspectives and the rating from IGDB, Steam's rating), from the jsDelivr CDN (`cdn.jsdelivr.net`, Atlas's documented address) and, when that does not answer, from `raw.githubusercontent.com`. It keeps the file in its state directory (`atlas.json`) and reads it lazily: a game's entry is built the first time its sheet is asked for. It fills in what a source leaves empty, field by field (the order for a game's texts is the source of the configuration, then Atlas, then the file name; a publisher missing from a source's sheet is Atlas's even when the summary is the source's), and the title's page says where each field comes from (`lantern-bridge` keeps this in its own state, the sheet Lantern serves does not carry it; the developer-mode check of a title prints it as JSON): the genres, developer, publisher and release date, the players (from the modes), the tags (genres, themes, perspectives, series and keywords, 32 at most) and the game's Wikidata item (`atlas`, when Atlas publishes it for the game). Three small files beside it (`names.json`, `versions.json`, `editions.json`, built from titledb) are fetched the same way, each kept in its own copy (`atlas-names.json`, `atlas-versions.json`, `atlas-editions.json`) and each optional: `names.json` gives a game's name when neither the source nor Atlas's games file does (the order for the name is the source, Atlas, titledb, then the file name), `versions.json` gives the languages and the most players when nothing better says, and the newest version of each game, so the Library shows an **update out** badge, the title's page a **Newest version known** card, the overview an information line and the developer-mode check a note when a game has a newer version than the library holds, even when the library holds no update at all, and `editions.json` makes a regional edition (another id of the same game) take the entry, name, languages and versions of the game it is an edition of. A newer `schema` than the bridge reads is treated as absent. Nothing about your library is sent: it is a plain `GET`. Set `atlas = false` (or untick it in the settings) and the bridge contacts nothing outside your sources.
-
-**Covers and artworks from Atlas.** Atlas also names the IGDB image of a game's cover (`igdb_cover`) and of an artwork (`igdb_art`). By default (`atlas_images = true`, needs `atlas`) the bridge takes each one **once**, the first time the sheet of a title it serves is made, and serves it itself from `/v1/media/<sha256>` (the content-addressed media of the specification, SPEC.md § 7.1): the cover becomes the sheet's `icon` and the artwork its `banner`, only when no source gives one (a source's image always wins), and the title's page says `atlas` for them. A console or a phone never calls IGDB, so nothing about your network reaches it. The bridge's own requests are plain `GET`s to one address, `images.igdb.com` (no redirect followed), one at a time with a pause between two, and what comes back is judged by its first bytes, never by what the server says, and is refused above 2 MiB. The images are kept in `atlas-images/` of the state directory, named by content, with an `index.json` (`schema` 1; a newer one is read as absent and not written over); the folder holds `atlas_images_mib` MiB at most (512 by default, 16 to 10240), and over it the images used longest ago leave first. An image IGDB does not have is asked for again after a week, one that failed after a day. IGDB's terms for its images are for you to read: the bridge is meant for your own server, for your own library. Set `atlas_images = false` (or untick it in the settings) to keep Atlas's text without its images.
-
-**MQTT.** Give the bridge a broker (*Settings › MQTT broker*, or a `[mqtt]` table: `host`, `port`, `user`, `password_env`, `prefix`, `tls`) and it publishes under `<prefix>/<uid>` (`lantern-bridge` unless you change it): `state`, a retained JSON document of `schema` 1 every 30 seconds (status and checks, titles, files hashed and waiting, traffic, each source up or not, degraded or not, and how long its last read took, whether the index is sound or was rebuilt, and, with scheduled backups on, when the last one was written and whether the last attempt worked; no path and no name of a device), `problems` (how many checks are not good), `event` (one JSON line per journal entry as it happens, not retained: no path, no title), and `availability` (`online`, and `offline` as its last will). An order on `order/rescan` reads every source again now. Home Assistant's [Boréale integration](https://github.com/boreale-labs/boreale-ha) reads these topics.
-
-**Webhook.** Set an address in *Settings* (or `webhook` in `config.toml`) and the bridge sends it one POST of JSON when scans found changes, at most every ten seconds: `schema` 1, `event` `scan`, the bridge (id, name, version) and, per source, how many files were `added`, `changed` or `removed`. No path and no title. A call that fails is logged and not repeated. A secret the receiver wants goes in the address's path (no credentials in the address).
-
-**Notifications.** Set an address in *Settings* (or `notify` in `config.toml`) and the bridge sends it a short text when a source stops answering (priority high), when it is back, and when a newer release is out: a POST of plain text with ntfy-style `Title`, `Priority` and `Tags` headers, which ntfy reads as is (`https://ntfy.sh/your-topic`). No path and no title of your library is in it; a call that fails is logged and not repeated.
-
-**Compressing and decompressing.** In a folder open to changes (`writable = true`), a file of a title can be converted from its page (*Convert…*): NSP to NSZ and XCI to XCZ, or back. The bridge does not compress anything itself: it runs the [`nsz`](https://github.com/nicoboss/nsz) tool, one task at a time, which needs your own console keys. It comes with the bridge (a dependency, and so in the image); you only put your `prod.keys` in the configuration folder (the one with `config.toml`); the bridge never reads them, and the page says what is missing. Choose the level (3 to 22, 18 by default) and the mode (solid, the smallest; or block, readable without decompressing). The result is written next to the original, never over a file of the same name, and the original is kept unless you tick *Delete the original afterwards*: it then goes only once the tool finished and verified the contents. The form shows the size the result should have for the level and mode chosen (from the conversions already done here when there are some, else typical figures, which vary a lot with the game). The *Tasks* page (under Manage) and the Activity page show the queue with a real progress bar (the tool's own, read from its machine-readable output), the percent, the time left, the speed and the step, then what was saved; a Cancel button stops one; a task that fails or is cancelled leaves the folder as it was, and a settings reload does not stop it.
-
-**NUP files.** A `.nup` (NX Package, the container of decrypted Switch and Switch 2 dumps) in a folder is served like a package, as an app of format `nup` with the token `requires: ["sd-launcher"]`: no console installs it, a launcher the user put on the SD card runs it, and a client places it in `/Games/` (Lantern spec, Annex A.1). Its identity comes from the file, never from its name: the title id, the version code, the name and the display version are read from its header, and `includes` lists the updates and add-ons it holds (so a client does not offer the platform's update over it); a NUP of an update alone is an app of type `update`. Only a complete, valid file is hashed and offered: one still being copied, broken or in the wrong version waits, and *Library › NUP files* says why. The pages list every NUP with its console (Switch 1 or Switch 2, from the title id), title, version and contents. A NUP split into parts for a FAT32 card (`Name.nup.001`, `.002`… in the same folder, numbers without a gap) is one file of the library: the bridge reads its header across the parts, hashes them end to end, and serves them as a single file of the whole size, so the client sees the same NUP whether it is split or not (the same NUP split and unsplit is one app). It is offered only when all its parts are there: the header gives the full size, so a missing or unfinished part waits. There is no setting for it: the bridge serves what it finds.
-
-**Backup.** *Settings › Backup* downloads a zip, and `lantern-bridge backup -o file.zip` writes one (the bridge may run): the settings (`config.toml`, no secret in it: passwords are read from the environment) with the logo the pages keep, the index with the hashes already computed and the activity history. Pairings are not in it, so a device pairs again. To restore, stop the bridge and run `lantern-bridge restore file.zip` (in a container, with the file in the `./config` volume: `docker run --rm -v ./config:/config lantern-bridge restore file.zip`); it refuses an archive of a newer schema, and keeps what it replaces beside it as `.before-restore`.
-
-**Scheduled backup.** Off by default, because it writes to the disk: turn it on in *Settings › Scheduled backup*, or in `config.toml`:
-
-```toml
-[backup]
-enabled = true
-every = "daily"      # or "weekly" (Mondays)
-hour = 3             # local time of the machine, 0 to 23
-keep = 7             # archives kept, 1 to 365
-directory = "backups" # optional; relative to the settings' folder, which is the default
-```
-
-At the hour, the bridge writes the same archive as above to `lantern-bridge-backup-YYYYMMDD-HHMMSS.zip` (first as a hidden `.partial` file), then **reads it back as a restoration would**: the manifest and its `schema`, the settings, the integrity of the zip and of each database (`PRAGMA integrity_check`). Only a good archive is kept, and only then are the oldest ones beyond `keep` deleted; the schedule only ever deletes files named like its own, so nothing else in the folder is touched. A bridge that was off at the hour makes the missed backup when it starts. A failure leaves the old archives alone, is tried again an hour later, and shows as a `backup_failed` line of the journal (also sent to the notification address), a `backup` warning in the health (`/healthz` goes to `warn`) and an item of the overview's list of what needs a look; a bridge whose last archive is two days old (two weeks for a weekly one) warns too. Each good one is a `backup_done` line. The archives are on this machine like the files they copy: send them elsewhere (a synchronized folder, a NAS) if the disk is what you fear. They hold no secret (see above).
-
-**Announcement.** On by default; *Settings › Integrations* (`announce = false`) turns it off. The bridge answers Lantern's "who is there" datagram on UDP 47115 and advertises itself over multicast DNS as `_lantern._tcp` (spec § 4.1), so Lantern clients list it without an address typed. It says only its name and its uid, and only to addresses of local networks; a client still trusts it only through TLS and pairing. The port it announces is the HTTPS port clients must use, that is your reverse proxy's: `announce_port = 443` by default, set it if the proxy answers elsewhere. In a container, Docker's default network keeps the multicast inside: use the host network (`network_mode: host`, or `--network host`) for the announcement to reach the LAN, or leave it off and type the address.
-
-**Updates.** On by default; *Settings › Updates* (`update_check = false`) turns it off. The bridge reads GitHub's latest release once a day and says on the overview when it is newer (and `update` in the MQTT state). It sends only the request, so GitHub sees the machine's address as for any download, and it downloads and installs nothing.
-
-**Disk space.** The overview shows the room left on the volume of each folder, and the health warns when the volume of the state (the index) has less than `low_disk_mb` free (500 MiB by default, *Settings*; it fails below 20 MiB). A folder full of games is not a fault, so a folder's room is shown and not judged.
-
-**Integrity of the index.** The index (`index.sqlite3`, the SHA-256 of every file served) is checked when the bridge starts and then once a day: SQLite's own `quick_check`, and the rules a row must follow (a size is not negative, a hash is 64 lowercase hexadecimal digits). A file that fails at start is never served: it is set aside beside the state as `index.sqlite3.corrupt-<date>` (kept for you to look at, delete it when you are done), an empty index is created and the next pass reads the sources again and hashes the files again (the journal says *Index rebuilt*, and the health warns until the next start). A damage found while the bridge runs fails the health (`index`, the journal says *Index damaged*, and ntfy and Web Push tell you when they are on); restart the bridge to rebuild. A newer schema is not a damage: that file is left as it is.
-
-**Changing the settings safely.** Each save keeps the file it replaces beside it (`config.toml.previous`, one level, same permissions); *Settings › Undo the last change* brings it back, and pressing it again brings the change back. *Try it first*, under *Add a source*, reads a folder or asks a shop for its listing without saving anything, and a refused form keeps what was typed. *Setup guide* (`/admin/start`) walks an empty bridge through its first source, its first read and its first pairing.
-
-**Journal.** *Journal* lists what happened to the bridge, newest first: it started, a scan found changes (`+added ~changed -removed` for a source), a source stopped answering and came back (the turn, not every pass), a newer release came out, settings were saved or taken back, a device was paired, refused or revoked, a backup was restored (`lantern-bridge restore` writes that line itself), a scheduled backup was made or failed. Each line made from the pages carries the operator who did it (shown after the line, with its own column in the downloads and an `actor` key in the MQTT event); the bridge's own lines, a scan or a source going down, have none. A device paired, refused, changed or revoked names its account and its device. It can be downloaded as CSV or JSON (cells that a spreadsheet would run as a formula are quoted). It is kept in `activity.sqlite3` for 90 days (1000 lines at most), holds no path and no title, and is for managers and above. It is in the backup with the rest of that file. Every save of the settings (and every undo) leaves a line that says who made it (the account and its role), from which address, and what changed: a switch or a number as `public: false -> true`, a text (a name, an address, a path) only by its name, and a source that comes or goes by its id, so that no value that may be private reaches the journal.
-**Slow or unstable shops.** Each shop is read in a thread of its own: a shop that is slow, or never answers, does not hold back the folders, the other shops or the pages (a pass waits five seconds for the shops it starts and takes what they found at the next one). A read that fails makes the source *degraded*; three failures in a row make it *down* (`source_down`, the alerts). A failed shop is read again after 30 seconds, then 1, 2, 4 minutes… up to 30, each wait stretched or shrunk by a fifth at random, and a shop that answers but takes more than 15 seconds is degraded too. The Sources page, `/healthz` (a warning), `/metrics` (`source_degraded`, `source_read_seconds`) and MQTT (`degraded`, `latency` of each source) show it; the journal gets `source_degraded` and `source_recovered`, and no alert is sent for a degraded source.
-
-**Journal.** *Journal* lists what happened to the bridge, newest first: it started, a scan found changes (`+added ~changed -removed` for a source), a source stopped answering and came back, or turned slow or unstable (`source_degraded`) and recovered (`source_recovered`) (the turn, not every pass), a newer release came out, settings were saved or taken back, a device was paired, refused or revoked, a backup was restored (`lantern-bridge restore` writes that line itself). Each line made from the pages carries the operator who did it (shown after the line, with its own column in the downloads and an `actor` key in the MQTT event); the bridge's own lines, a scan or a source going down, have none. A device paired, refused, changed or revoked names its account and its device. It can be downloaded as CSV or JSON (cells that a spreadsheet would run as a formula are quoted). It is kept in `activity.sqlite3` for 90 days (1000 lines at most), holds no path and no title, and is for managers and above. It is in the backup with the rest of that file. Every save of the settings (and every undo) leaves a line that says who made it (the account and its role), from which address, and what changed: a switch or a number as `public: false -> true`, a text (a name, an address, a path) only by its name, and a source that comes or goes by its id, so that no value that may be private reaches the journal.
-
-**Operators and roles.** The first account, made with the setup code, is the owner. *Operators* (the owner's page) adds the others, each with one of four roles, every role able to do what the ones before it can:
-
-| Role | Opens |
-|---|---|
-| Read-only | the overview, the library (with its checks and exports) and the activity |
-| Manager | also the journal, the pairings, the devices, the accounts and the invitations: who may use the bridge and with which consoles |
-| Administrator | also the sources, the settings, the tasks, the logs, the diagnostic and the developer page, and the AeroFoil login of an account (it names a secret) |
-| Owner | also the operators, the backup, and the export and import of the settings |
-
-A role is checked on the server for every request, not only hidden in the menu, and a page that nothing names needs an administrator. Changing a role, setting a password or removing an operator acts on the sessions already open, at once. Everybody changes their own password from *My account* (a link in the footer), which ends their other sessions; too many wrong guesses of the current password are slowed down like a wrong sign-in. An owner who lost the password runs `lantern-bridge operator reset <name>` on the machine that runs the bridge (it asks for the new password twice, without showing it, or reads one line on the standard input; `lantern-bridge operator list` lists the operators). The last owner cannot be demoted or removed.
-
-**Signing in through a proxy or a provider.** Besides the operators' own passwords, the pages can let in the people of an authentication proxy (Authelia, Authentik, oauth2-proxy…) or of an OpenID Connect provider. Both are set in `config.toml` (the pages do not edit them), and both turn a person's **groups** into a role; someone none of whose groups is listed does not get in (the journal says *Sign-in refused*, with their name):
-
-```toml
-[sign_in]
-local = true                      # false: no password form (the proxy or the provider must be on)
-logout_url = "https://sso.example.org/logout"   # where "Sign out" goes for those signed in from outside
-
-[sign_in.roles]                   # group -> owner | admin | manager | observer; the highest one counts
-"lantern-owners" = "owner"
-"lantern-family" = "manager"
-
-[sign_in.proxy]                   # the proxy puts the user and the groups in headers
-enabled = true
-user_header = "Remote-User"       # the defaults
-groups_header = "Remote-Groups"   # "a,b,c"
-
-[sign_in.oidc]                    # or, without a proxy, the provider itself (authorization code with PKCE)
-enabled = true
-issuer = "https://sso.example.org"
-client_id = "lantern-bridge"
-secret_env = "LANTERN_OIDC_SECRET"   # the variable holding the client secret (none: a public client)
-public_url = "https://lantern.example.org"   # this bridge as the browser sees it; the provider's redirect address is <public_url>/admin/login/oidc/callback
-groups_claim = "groups"           # and name_claim = "preferred_username", scopes = "openid profile email groups"
-```
-
-The proxy's headers are believed **only** from an address of `trusted_proxies` (and the mode refuses to start without one): keep the bridge reachable only through the proxy, and have the proxy remove any `Remote-User` a client sends. They are read again at every request, so a person whose groups change, or who leaves, loses the role at once. With a provider, the role is the one of the sign-in, until the session ends (the owner can end sessions from *Sessions*); groups the identity token does not carry are read from the provider's user information. The identity token comes straight from the provider's token endpoint over TLS and is not checked for a signature (OpenID Connect Core 3.1.3.7); its issuer, audience, expiry and nonce are. A person signed in from outside is not an operator of the bridge: they have no password here, and a name they share with an operator gives them nothing of that operator's. Whatever is set, `lantern-bridge operator reset` stays the way back for an owner who locked themselves out.
-
-**Accounts and consoles from a terminal.** For an installation without a browser, or a script, the same store as the pages (the bridge may run): `lantern-bridge account list|create|freeze|unfreeze|delete` (`create <name> --preset full|child|guest --age 12 --hide-unrated`; `delete <name> --yes` takes the account's consoles, invitations and what is kept for it, and its AeroFoil login, with it) and `lantern-bridge device list|suspend|resume|revoke` (`device list --account <name>`; `suspend|resume|revoke <id>` with the id the list shows). `list` prints a table, or JSON of `schema` 1 with `--json`; neither shows a token or its hash. Each change is a line of the journal whose actor is `(command line)`. Add `--config <file>` when the bridge's files are not in the current folder (in a container: `docker exec <container> lantern-bridge account list`).
-
-**Approving a device.** A device that pairs shows a code, a QR code and the short fingerprint of the server's key. The QR code opens `/pair`, which shows the code and the server's key to compare with the device, then leads to the administration: the operator signs in (a manager at least), sees the device, what it asks for, the code and the server's key, and approves or refuses. Opening the page approves nothing; a code works once, for ten minutes, and ten wrong codes from an address close the page to it for a while. From where the administration does not answer (`admin_lan_only`, `admin_hosts`), `/pair` shows the server's key and says what to do, never whether the code is a good one.
-
-The bridge does not end the TLS, so name the certificate your proxy serves in `config.toml` for the pages to show its key; the file is read again each time, so a renewal is followed:
-
-```toml
-tls_certificate = "/certs/fullchain.pem"   # the PEM file, or instead the SHA-256 of the key (hex):
-# tls_spki = "3f9a1c07…"   # openssl x509 -in cert.pem -pubkey -noout | openssl pkey -pubin -outform der | sha256sum
-```
-
-**The accounts' own pages.** On an account's page, *Make a link* gives a link that works once, within seven days. The person opens it, chooses a password or signs in through your OpenID Connect provider, and from then on signs in at `/account`. There they see their devices (rename one, sign one out), their rights and their activity, change their password, and sign their other browsers out. They approve a device for themselves: its QR code leads to *Sign in with my account*, the page shows the device's code and the server's key to compare, and only the rights the account holds can be given (never `admin`, which an operator approves). *I run this server* on the same page keeps the operator's way. *Remove the access* closes the pages to that account; its devices stay paired.
-
-- An account never opens `/admin/`: its sessions (24 hours, 2 hours idle), cookies, form tokens and sign-in limits are its own.
-- The pages answer wherever the library does, over HTTPS; `http://` only from the machine itself. Serve a certificate browsers accept: [the operating guide](docs/operations.md#the-accounts-own-pages) says how. After a browser's warning, nobody should type a password: use an invitation code, or approve the device yourself.
-- With OpenID Connect, register `<public_url>/account/login/oidc/callback` as well at the provider. The person is linked by the provider's own identifier when they use the link, so a name given again to somebody else does not open the account.
-- The activity holds the devices paired and signed out, the downloads (with their titles), the save backups and the requests, for 30 days. It holds no address. The person can erase it, everybody who shares the account sees the same list, and deleting the account erases it. The administration pages do not show it, but it is a file on your machine (`diary.sqlite3`), and the page tells people so.
-
-```toml
-[account_pages]
-enabled = true       # false: /account does not answer
-activity_days = 30   # 0 to 90; 0 keeps nothing
-```
-
-The access of each account (a hashed password or the provider's identifier) is in `people.json`. Neither file is in the backup: after a restore, give new links.
-
-**Message of the day.** *Settings › Server* (`motd`) sets a short text the Lantern apps show in their catalog. Anyone who reaches the server can read it, without pairing.
-
-**Presentation and logo.** *Settings › Presentation* says who provides the server, in what the Lantern apps read before anyone pairs (`about`, Lantern spec § 4.2). Nothing is filled in by itself: what you leave empty is not published.
-
-```toml
-[about]
-provider = "Camille"                                  # a person or a group; a nickname is enough
-text = "The family's shelf."
-website = "https://shelf.example.org"
-account_url = "https://shelf.example.org/account"     # the bridge's own /account page, or another one
-icon = "logo.png"                                     # a relative path is read from the settings' folder
-```
-
-- The logo is a still PNG or JPEG, square, 64 to 512 pixels a side, 256 KiB at most: the same rules as the apps', which refuse any other. The page accepts a larger image (WebP too): the browser makes it a square of 512 pixels at most and drops its metadata, place included, before sending it. The bridge then checks its headers, and never decodes it.
-- A logo sent from the page is kept in `server-icon/` beside the settings, under its SHA-256, and goes with the backup. The one before stays until the next change, so that *Undo the last change* finds it. A file you name yourself in `config.toml` is not in the backup, and is read when the settings are applied: after replacing it, restart the bridge or give it another name.
-- A logo that cannot be used is left out of the handshake, with a line in the log and the reason on the page; the library is served all the same.
-- A name and a logo prove nothing: a device still compares the fingerprint when it pairs.
-
-**Accounts and rights.** An account is what the devices paired with it act as: none of them goes beyond it. A form sets its rights as a preset, or scope by scope:
-
-| Preset | Scopes |
-|---|---|
-| Full | library, saves, cheats, requests, sync |
-| Child | the same without cheats, and an age limit (12 when the field is left empty) |
-| Guest | the library only |
-| Custom | the scopes ticked, `cheats.write` and `admin` only for an administrator |
-
-The age limit is a rating cap for the whole account, applied at once to its devices already paired (where a device has a cap of its own, the stricter holds); *Hide what has no rating* hides the unrated. Changing the rights cuts the devices' scopes back with it. *Freeze* keeps the devices paired and answers them as a frozen account until you thaw it. *Delete* removes the account with its devices, invitations, save backups, requests and sync data, and its AeroFoil login. A manager may do all this, but neither give nor change a scope it may not give: an account holding `admin` or `cheats.write` is for an administrator. When a pairing is approved, or an invitation made, for an account that does not exist yet, the form's preset makes it; an account that exists keeps its own rights.
-
-**Consoles.** *Devices* lists the consoles paired with the bridge, and each has a page: its account, its scopes, the age limit in force (the stricter of its own and its account's), when it paired and was last used, the short fingerprint of its key, the address and the program it last called from, and how much it asked for and was sent. From there you can give it a name of your own, take rights away (untick a scope, or give it an age limit of its own: it never gains more than it was paired with), suspend it, or revoke it. A suspended console stays paired and is answered as a frozen account until you lift the suspension, which a revocation does not allow (it has to pair again). When a pairing waits for approval, its code and the fingerprint of the console's key are shown to compare with the ones the console displays.
-
-### 🐳 In a container
-
-Mount the folders read-only: the hashes are then computed in place, which is the recommended way. The configuration and the state (index, pairings) live in `/config`.
+## Run it
 
 ```sh
 mkdir -p config && sudo chown 10001:10001 config && chmod 0700 config
-docker run -p 8080:8080 -v ./config:/config -v /srv/games:/games:ro ghcr.io/boreale-labs/lantern-bridge:dev
+docker run --name lantern-bridge -p 8080:8080 -v ./config:/config -v /srv/games:/games:ro ghcr.io/boreale-labs/lantern-bridge:dev
 ```
 
-To pair a device: `docker exec <container> lantern-bridge invite`. The image runs as an unprivileged user (uid and gid 10001), so `./config` must be writable by it.
+`/srv/games` is the folder of games, mounted read-only. Open `http://<host>:8080/admin/` and enter the one-time setup code printed in the log. Consoles only accept `https://`: [how to add it](https://bridge.lantern.boreale.dev/start/?utm_source=github&utm_medium=readme#https). [Image tags and a locked-down compose file](docs/container.md)
 
-The images are for `linux/amd64` and `linux/arm64`:
+## Sources
 
-| Tag | What it is |
+Several at once, merged by SHA-256. Every file is hashed before it is served.
+
+| Source | What is read |
 |---|---|
-| `dev` | the last change merged: to try what is new, and it can break |
-| `sha-<commit>` | one commit of `dev` (the first seven characters), kept for 30 days: to choose when to update, or to go back |
-| `stable`, `latest`, `X.Y.Z`, `X.Y` | the releases, from the first one on: none exists yet |
+| `folder` | packages on the disk, hashed in place (recommended) |
+| `ownfoil` | [Ownfoil](https://github.com/a1ex4/ownfoil)'s files, sheets and images, through its GraphQL API |
+| `aerofoil` | [AeroFoil](https://github.com/luketanti/aerofoil)'s files, saves, cheats and requests |
+| `romm` | [RomM](https://github.com/rommapp/romm) 5.3 or later: Switch games, sheets and covers |
+| `lantern` | another bridge, or any Lantern server: its games, sheets and covers, within the rights it gives |
+| `tinfoil` | any shop with a Tinfoil index |
 
-To build it yourself, from a checkout with its `sdk/` submodule: `docker build -t lantern-bridge .`
+The files of a source are not modified, unless a folder is opened to changes (`writable = true`) to convert packages. AeroFoil also receives the saves, cheats and requests that clients send. [Configuration of each source](docs/sources.md)
 
-The bridge writes nowhere but `/config`, so the container can be locked down; the CI runs the image this way on every change:
+## Features
 
-```yaml
-# compose.yaml
-services:
-  bridge:
-    image: ghcr.io/boreale-labs/lantern-bridge:dev
-    ports: [ "8080:8080" ]
-    volumes:
-      - ./config:/config
-      - /srv/games:/games:ro
-    read_only: true
-    tmpfs: [ /tmp ]
-    cap_drop: [ ALL ]
-    security_opt: [ "no-new-privileges:true" ]
-    restart: unless-stopped
-```
+- **Accounts and devices**: pairing by code, QR code or invitation; rights and an age limit per account; [the parents of a child](docs/administration.md#families), who set its age limit, pause it and answer what it asks for, from their own pages; each token bound to the device's key.
+- **Administration** at `/admin/`: library, sources, activity, logs, settings, four operator roles, two-factor sign-in, passkeys, OpenID Connect or proxy sign-in. By default it answers the local network only.
+- **Homebrew**: what you choose from [Bivouac](https://boreale-labs.github.io/Bivouac/) or another list in the same open format, known risks first; each file is taken once from its author, checked, and served to every console from here. The releases of a GitHub repository too ([how](docs/administration.md#homebrew-sources)).
+- **People's pages** at `/account`: the library with their updates, their devices, activity and messages, the games and series they follow, the games they send to a console to be downloaded there, a page that says who can read what, and a status page that says which services work. RSS feeds, if you turn them on.
+- **Messages** to and from the people who use the server, with buttons and answers.
+- **Statistics and rankings**: who downloads what, when, and what is missing; the games and the time played only from the consoles whose user agreed.
+- **E-mail**, off until you set it: invitations, forgotten passwords and what changes on an account, and the notifications or the summary each person chooses, what goes wrong for the operators who ask, and your messages to many when you say so, through Resend or any SMTP server; an address that refuses them gets no more ([how](docs/mail.md)).
+- **Integrations**: MQTT, [webhooks](docs/webhooks.md) for Home Assistant, n8n or a script, ntfy, Prometheus, Web Push (operators and accounts, on phones and computers), metadata from [Atlas](https://github.com/boreale-labs/Atlas); one page with the state of each and [recipes](docs/administration.md#connections) to paste in Home Assistant, Grafana, Homepage, Homarr and Uptime Kuma.
+- **Backups** on a schedule: the settings alone, or [everything](docs/administration.md#complete-copy), accounts and pairings included, sealed with a recovery key only you have, to come back on another machine; and storage for the encrypted backups of client apps.
+- **Discovery** on the LAN: Lantern's datagram (UDP 47115) and DNS-SD.
 
-## 📦 Releases
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="site/assets/shots/library-light.webp">
+  <img src="site/assets/shots/library-dark.webp" alt="The library page of the administration, with six made-up games" width="100%">
+</picture>
 
-Coming soon: nothing is released yet. A release will be made by this repository's CI from a tag, with release-please, and published on [the releases page](https://github.com/boreale-labs/lantern-bridge/releases).
+<table>
+<tr>
+<td width="33%">
 
-## 📖 Documentation
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="site/assets/shots/player-light.webp">
+  <img src="site/assets/shots/player-dark.webp" alt="The games of a member on their own pages, with what is new and what waits for an update" width="100%">
+</picture>
 
-The [Lantern Bridge site](https://bridge.lantern.boreale.dev/?utm_source=github&utm_medium=readme) (15 languages) walks through the sources, pairing and the administration pages; the details above live in this README until they move to `docs/`. To run the bridge in production (hardened install, backups and restores, the index, sources that stop answering, updates, access to the pages), read [docs/operations.md](docs/operations.md) (English; [français](docs/operations.fr.md), [Deutsch](docs/operations.de.md), [Español](docs/operations.es.md), [Español (Latinoamérica)](docs/operations.es-419.md), [Italiano](docs/operations.it.md), [Nederlands](docs/operations.nl.md), [Português](docs/operations.pt.md), [Português (Brasil)](docs/operations.pt-BR.md), [Русский](docs/operations.ru.md), [日本語](docs/operations.ja.md), [한국어](docs/operations.ko.md), [简体中文](docs/operations.zh-Hans.md), [繁體中文](docs/operations.zh-Hant.md), [Français (Canada)](docs/operations.fr-CA.md)). The protocol is on [lantern.boreale.dev](https://lantern.boreale.dev/?utm_source=github&utm_medium=readme).
+</td>
+<td width="33%">
 
-## 🤝 Contributing
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="site/assets/shots/invitation-light.webp">
+  <img src="site/assets/shots/invitation-dark.webp" alt="An invitation: the address of the server and the code to type" width="100%">
+</picture>
 
-[CONTRIBUTING.md](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md)
+</td>
+<td width="33%">
 
-Issues and pull requests go on this repository. A change to the protocol itself is proposed in [the specification's repository](https://github.com/boreale-labs/lantern). A security flaw is reported privately, as [SECURITY.md](SECURITY.md) says.
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="site/assets/shots/messages-light.webp">
+  <img src="site/assets/shots/messages-dark.webp" alt="A message with an image and three answers" width="100%">
+</picture>
 
-## 🧑‍💻 Development
+</td>
+</tr>
+</table>
+
+## Development
 
 ```sh
 git clone --recurse-submodules https://github.com/boreale-labs/lantern-bridge   # sdk/ is the Lantern SDK
@@ -403,7 +110,31 @@ uv run lantern-bridge serve --port 8080   # then: curl http://127.0.0.1:8080/.we
 
 Python 3.12 or later. The Lantern SDK is the `sdk/` submodule, fixed on a commit (`git submodule update --init` after a pull). [CONTRIBUTING.md](CONTRIBUTING.md) says how to propose a change; a security flaw is reported privately, as [SECURITY.md](SECURITY.md) says.
 
-## 🧭 How it's made
+The conformance suite of the specification runs in CI against the bridge, over fake upstreams.
+
+## Documentation
+
+- [Sources](docs/sources.md): each kind of source, and how a file is identified.
+- [Mirrors](docs/mirrors.md): other machines that keep copies of the most wanted games, and give them to the consoles, also while the bridge is down.
+- [Linked bridges](docs/linked-bridges.md): share games between bridges, choose what each one sees, how much it may take, and who sees what it gives.
+- [Standby](docs/standby.md): another bridge that keeps sealed copies of yours, and takes over when you ask.
+- [Administration pages](docs/administration.md): what each does, and its settings in `config.toml`.
+- [E-mail](docs/mail.md): setting it up, what is sent, what each one chooses, and what is kept.
+- [API](docs/api.md): for scripts and other tools, off by default.
+- [The waiting line](docs/queue.md): when too many consoles download at once, who goes first, the fast passes.
+- [Where the downloads slow down](docs/network.md): what holds them back, what a console can take, the metrics.
+- [RSS feeds](docs/feeds.md): new games, answers to requests, maintenances and what needs an operator's attention, in a feed reader.
+- [In a container](docs/container.md): images, compose file, pairing from the command line.
+
+The [Lantern Bridge site](https://bridge.lantern.boreale.dev/?utm_source=github&utm_medium=readme) (15 languages) walks through the sources, pairing and the administration pages. To run the bridge in production (hardened install, backups and restores, the index, sources that stop answering, updates, access to the pages), read [docs/operations.md](docs/operations.md) (English; [français](docs/operations.fr.md), [Deutsch](docs/operations.de.md), [Español](docs/operations.es.md), [Español (Latinoamérica)](docs/operations.es-419.md), [Italiano](docs/operations.it.md), [Nederlands](docs/operations.nl.md), [Português](docs/operations.pt.md), [Português (Brasil)](docs/operations.pt-BR.md), [Русский](docs/operations.ru.md), [日本語](docs/operations.ja.md), [한국어](docs/operations.ko.md), [简体中文](docs/operations.zh-Hans.md), [繁體中文](docs/operations.zh-Hant.md), [Français (Canada)](docs/operations.fr-CA.md)). The protocol is on [lantern.boreale.dev](https://lantern.boreale.dev/?utm_source=github&utm_medium=readme).
+
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md)
+
+Issues and pull requests go on this repository. A change to the protocol itself is proposed in [the specification's repository](https://github.com/boreale-labs/lantern). A security flaw is reported privately, as [SECURITY.md](SECURITY.md) says.
+
+## How it's made
 
 [![Human-led, AI-assisted](https://raw.githubusercontent.com/boreale-labs/boreale/main/branding/badge-ai.svg)](https://boreale.dev/how/?utm_source=github&utm_medium=readme)
 
@@ -418,6 +149,6 @@ assistants as part of the toolbox.
 
 Nothing in the bridge calls an AI service. More on [boreale.dev](https://boreale.dev/how/?utm_source=github&utm_medium=readme).
 
-## 📜 License and credits
+## License and credits
 
 **MIT**, see [`LICENSES/MIT.txt`](LICENSES/MIT.txt); every file says its licence ([REUSE](https://reuse.software/)). Maintained by [JigSawFr](https://github.com/JigSawFr), part of [Boréale](https://boreale.dev/?utm_source=github&utm_medium=readme).

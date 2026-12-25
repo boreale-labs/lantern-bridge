@@ -1,0 +1,22 @@
+{# One console as its apps describe it: `sheet` (telemetry.Sheet) and `words`, the names of the sections. The accounts' own page shows it, where the templates of the administration are under shared/. #}
+<div class="cards facts">
+  {% if sheet.version %}<div class="tile"><span class="n small">{{ sheet.version }}</span><span class="what">{{ _("Firmware") }}</span></div>{% endif %}
+  {% if sheet.custom %}<div class="tile"><span class="n small">{{ sheet.custom_version or "–" }}</span><span class="what">{{ sheet.custom }}</span></div>{% endif %}
+  {% if sheet.installed is not none %}<div class="tile"><span class="n small">{{ sheet.installed }}</span><span class="what">{{ _("games installed") }}</span></div>{% endif %}
+  {% if sheet.minutes is not none %}<div class="tile"><span class="n small">{{ (sheet.minutes * 60) | playtime }}</span><span class="what">{{ _n("played in {count} week", "played in {count} weeks", sheet.weeks) }}</span></div>{% endif %}
+</div>
+{% if sheet.model %}<p class="muted"><span class="dim">{{ _("Model") }}</span> {{ sheet.model }}</p>{% endif %}
+{% if sheet.modules %}<p class="muted"><span class="dim">{{ _("In the background") }}</span> {% for name, version in sheet.modules %}{{ name }}{% if version %} {{ version }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+{% if sheet.games is not none %}
+<h3>{{ _("Games") }}</h3>
+{% include ["_telemetry_games.html", "shared/_telemetry_games.html"] %}
+{% endif %}
+{% if sheet.homebrew is not none %}
+<h3>{{ _("Homebrew") }}</h3>
+{% include ["_telemetry_homebrew.html", "shared/_telemetry_homebrew.html"] %}
+{% endif %}
+{% if sheet.speed %}
+<h3>{{ _("Download speed") }}</h3>
+{% include ["_telemetry_speed.html", "shared/_telemetry_speed.html"] %}
+{% endif %}
+{% include ["_telemetry_silent.html", "shared/_telemetry_silent.html"] %}

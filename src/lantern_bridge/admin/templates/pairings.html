@@ -1,10 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Pairings") }}{% endblock %}
 {% block body %}
-<h1 id="pairings" data-waiting="{{ waiting | length }}">{{ _("Pairings") }}</h1>
+<div id="pairings" data-waiting="{{ waiting | length }}" hidden></div>
 <p class="lede">{{ _("A device that asks to pair shows a code. Check that it is the code on its screen, then approve it for an account.") }}</p>
-{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 <datalist id="users">{% for u in users %}<option value="{{ u }}">{% endfor %}</datalist>
 {% for p in waiting %}
 {% include "_pairing.html" %}

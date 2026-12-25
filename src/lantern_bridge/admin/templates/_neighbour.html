@@ -1,0 +1,38 @@
+{# How the bridge stands with another Lantern server (admin/neighbour.py): its request, or what there is to know. #}
+{% from "_icons.html" import icon %}
+{% set to = "/admin/config/sources/" ~ s.id %}
+{% macro csrf() %}<input type="hidden" name="csrf" value="{{ session.csrf }}">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}{% endmacro %}
+<div class="neighbour">
+{% if link.state == "asking" %}
+  <p class="reading info" role="status"><span class="turn" aria-hidden="true"></span><span>{{ _("The bridge asks this server to let it in.") }}</span></p>
+{% elif link.state == "waiting" %}
+  <p class="reading info" role="status"><span class="turn" aria-hidden="true"></span><span>{{ _("The request waits on the other server: somebody who runs it approves it there, for the account of their choice.") }}</span></p>
+  <dl class="compare">
+    <div><dt>{{ _("Code") }}</dt><dd><code class="code">{{ link.code }}</code></dd></div>
+    {% if link.fingerprint %}<div><dt>{{ _("The other server's key") }}</dt><dd><code class="code">{{ link.fingerprint }}</code></dd></div>{% endif %}
+  </dl>
+  <p class="dim small">{% if link.fingerprint %}{{ _("Their page must show this very code and this key.") }} {% endif %}{{ _("Expires") }} {{ link.until | when }}</p>
+  <div class="deeds">
+    {% if link.approve %}<a class="button" href="{{ link.approve }}" rel="noreferrer noopener">{{ _("Approve it, if you run that server too") }}</a>{% endif %}
+    <form method="post" action="{{ to }}/connect/stop">{{ csrf() }}<button class="ghost">{{ _("Give up") }}</button></form>
+  </div>
+{% else %}
+  {% if link.error %}{% set known = reason(link.error) %}{% if known or not settled(link.error) %}<p class="error" role="alert">{{ known or link.error }}</p>{% endif %}{% endif %}
+  {% if link.state == "off" %}
+  <div class="deeds">
+    <form method="post" action="{{ to }}/connect">{{ csrf() }}<button>{{ _("Ask to be let in") }}</button></form>
+  </div>
+  <details><summary>{{ _("I have an invitation") }}</summary>
+    <form method="post" action="{{ to }}/connect" class="row">{{ csrf() }}
+      <label>{{ _("Its link or its code") }} <input name="invitation" maxlength="500" required autocomplete="off" spellcheck="false"></label>
+      <button class="ghost">{{ _("Use it") }}</button></form>
+  </details>
+  {% else %}
+  <p class="reading ok">{{ icon("ok", 18) }}<span>{{ _("Connected to {name}.", name=link.name or s.id) }}{% if link.passed_on %} <span class="dim">{{ _n("{count} of its games comes from yet another server: connect the bridge to that one to have it.", "{count} of its games come from yet another server: connect the bridge to that one to have them.", link.passed_on) }}</span>{% endif %}</span></p>
+  {% if link.moved %}
+  <div class="note plain moved"><p>{{ _("This server says its address is now:") }} <code>{{ link.moved }}</code></p>
+    <form method="post" action="{{ to }}/address">{{ csrf() }}<input type="hidden" name="to" value="{{ link.moved }}"><button class="ghost small">{{ _("Use this address") }}</button></form></div>
+  {% endif %}
+  {% endif %}
+{% endif %}
+</div>

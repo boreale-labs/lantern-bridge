@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Traffic") }}{% endblock %}
+{% block body %}
+<p class="lede">{{ _("How much the library sends, and to which machines.") }}</p>
+<div id="live" data-live="{{ machines.query(fragment=1, page=machines.page) }}">{% include "_traffic.html" %}</div>
+{% endblock %}

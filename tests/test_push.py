@@ -1,13 +1,17 @@
 # SPDX-FileCopyrightText: 2026 JigSawFr
 # SPDX-License-Identifier: MIT
-"""Push: the message a browser can read, the key that signs it, who it may be sent to, and the file that keeps it."""
+"""Push: the message a browser can read, the key that signs it, who it may be sent to, and the file that keeps the
+devices."""
 
 from __future__ import annotations
 
 import json
 import logging
 import os
+import sqlite3
 import stat
+import time
+from collections.abc import Callable
 from pathlib import Path
 
 import httpx
@@ -15,11 +19,22 @@ import pytest
 from Crypto.Hash import SHA256
 from Crypto.PublicKey import ECC
 from Crypto.Signature import DSS
-from fastapi.testclient import TestClient
 
-from lantern_bridge.history import Event
-from lantern_bridge.push import KINDS, SCHEMA, Push, _raw, allowed, b64d, b64e, decrypt, encrypt, vapid_header
-from test_admin import _admin, _client, _csrf
+from lantern_bridge.admin.i18n import counter
+from lantern_bridge.notices import ACCOUNT, SEVERAL, Reader
+from lantern_bridge.push import (
+    MAX_DEVICES,
+    DeviceStore,
+    Push,
+    _raw,
+    allowed,
+    b64d,
+    b64e,
+    decrypt,
+    encrypt,
+    vapid_header,
+)
+from lantern_bridge.sealing import Sealer
 
 ENDPOINT = "https://fcm.googleapis.com/fcm/send/abc123"
 
@@ -120,203 +135,205 @@ def test_no_other_address_is_reached(endpoint: str) -> None:
     assert not allowed(endpoint)
 
 
-def _push(tmp_path: Path, calls: list[httpx.Request], status: int = 201, **kw: object) -> Push:
+LEA = Reader(ACCOUNT, "lea", "2026-12-01T00:00:00Z")
+ZOE = Reader(ACCOUNT, "zoe", "2026-12-01T00:00:00Z")
+
+
+def _push(tmp_path: Path, calls: list[httpx.Request], status: int | Callable[[], int] = 201, **kw: object) -> Push:
     def handler(request: httpx.Request) -> httpx.Response:
         calls.append(request)
-        return httpx.Response(status)
+        return httpx.Response(status() if callable(status) else status)
 
-    return Push(tmp_path / "push.json", "Test shelf", client=httpx.Client(transport=httpx.MockTransport(handler)), **kw)  # type: ignore[arg-type]
+    store = DeviceStore(tmp_path / "push.sqlite3", Sealer(tmp_path))
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    return Push(store, "Test shelf", client=client, counter=counter, **kw)  # type: ignore[arg-type]
 
 
-def _subscribe(push: Push, endpoint: str = ENDPOINT, lang: str = "en") -> tuple[ECC.EccKey, bytes]:
+def _subscribe(
+    push: Push, who: Reader = LEA, endpoint: str = ENDPOINT, lang: str = "en"
+) -> tuple[ECC.EccKey, bytes, str]:
     key, public, auth = _browser()
-    assert push.subscribe(endpoint, b64e(public), b64e(auth), lang)
-    return key, auth
+    kept = push.subscribe(
+        who, endpoint, b64e(public), b64e(auth), title="Chrome, Android", lang=lang, origin="https://bridge.example.org"
+    )
+    assert kept is not None
+    return key, auth, kept[0]
 
 
-def test_the_key_is_made_once_and_kept_in_a_versioned_file(tmp_path: Path) -> None:
+def _until(true: Callable[[], object]) -> None:
+    end = time.monotonic() + 5
+    while not true():
+        assert time.monotonic() < end, "it never came"
+        time.sleep(0.01)
+
+
+def test_the_key_and_the_devices_survive_a_restart_and_the_file_gives_none_of_them(tmp_path: Path) -> None:
     push = _push(tmp_path, [])
-    path = tmp_path / "push.json"
-    assert path.exists()
-    data = json.loads(path.read_text())
-    assert data["schema"] == SCHEMA == 1 and data["subscriptions"] == []
     key = push.public_key()
-    assert len(b64d(key)) == 65
-    assert _push(tmp_path, []).public_key() == key  # the same after a restart
-    _subscribe(push)
-    assert _push(tmp_path, []).count() == 1  # and so are the subscriptions
+    assert key is not None and len(b64d(key)) == 65
+    _, auth, ident = _subscribe(push)
+    push.close()
+    again = _push(tmp_path, [])
+    assert again.public_key() == key
+    (device,) = again.store.of(LEA)
+    assert (device.id, device.endpoint, device.auth) == (ident, ENDPOINT, b64e(auth))
+    assert ENDPOINT not in repr(device) and b64e(auth) not in repr(device)
+    raw = b"".join(p.read_bytes() for p in tmp_path.glob("push.sqlite3*"))
+    assert b"googleapis" not in raw and b64e(auth).encode() not in raw  # sealed
 
 
 @pytest.mark.skipif(os.name == "nt", reason="POSIX permissions")
-def test_the_file_is_private_when_it_is_made_and_when_it_is_written_again(tmp_path: Path) -> None:
+def test_the_file_is_private(tmp_path: Path) -> None:
     push = _push(tmp_path, [])
-    path = tmp_path / "push.json"
-    assert stat.S_IMODE(path.stat().st_mode) == 0o600
-    _subscribe(push)  # written again
-    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    _subscribe(push)
+    assert {stat.S_IMODE(p.stat().st_mode) for p in tmp_path.glob("*") if p.is_file()} == {0o600}
 
 
 def test_a_file_of_a_newer_schema_is_left_alone_and_push_stays_off(tmp_path: Path) -> None:
-    path = tmp_path / "push.json"
-    newer = json.dumps({"schema": 2, "vapid": {"private": "x"}, "subscriptions": [], "future": True})
-    path.write_text(newer)
+    path = tmp_path / "push.sqlite3"
+    with sqlite3.connect(path) as db:
+        db.execute("PRAGMA user_version = 2")
+        db.execute("CREATE TABLE later (x)")
+    before = path.read_bytes()
     push = _push(tmp_path, [])
-    assert push.newer and not push.on
-    assert not push.subscribe(ENDPOINT, "x", "y")
-    with pytest.raises(RuntimeError):
-        push.public_key()
-    push.on_event(Event(1.0, "source_down", "games", ""))  # nothing is sent, nothing fails
-    assert path.read_text() == newer  # never written over
+    assert not push.on and push.public_key() is None and not push.ready(LEA)
+    assert push.subscribe(LEA, ENDPOINT, "x", "y", title="") is None
+    push.send(LEA, "message", {}, "k")  # nothing is sent, nothing fails
+    assert path.read_bytes() == before
 
 
-def test_what_a_file_holds_beside_what_is_known_is_kept_when_it_is_written(tmp_path: Path) -> None:
-    _push(tmp_path, [])
-    path = tmp_path / "push.json"
-    data = json.loads(path.read_text())
-    data["note"] = {"from": "a later version"}
-    path.write_text(json.dumps(data))
+def test_without_the_key_that_sealed_them_the_devices_start_again(tmp_path: Path) -> None:
     push = _push(tmp_path, [])
+    before = push.public_key()
     _subscribe(push)
-    assert json.loads(path.read_text())["note"] == {"from": "a later version"}
-
-
-def test_a_file_that_cannot_be_read_is_not_written_over(tmp_path: Path) -> None:
-    path = tmp_path / "push.json"
-    path.write_text("{ not json")
-    push = _push(tmp_path, [])
-    assert not push.on
-    assert path.read_text() == "{ not json"
+    push.close()
+    (tmp_path / "seal.key").unlink()
+    again = _push(tmp_path, [])
+    assert again.public_key() not in (None, before) and again.store.of(LEA) == [] and not again.ready(LEA)
 
 
 def test_a_subscription_must_be_a_real_one(tmp_path: Path) -> None:
     push = _push(tmp_path, [])
     _, public, auth = _browser()
-    assert not push.subscribe("https://evil.example/x", b64e(public), b64e(auth))
-    assert not push.subscribe(ENDPOINT, b64e(b"\x04" + bytes(64)), b64e(auth))  # not on the curve
-    assert not push.subscribe(ENDPOINT, b64e(public), b64e(b"short"))
-    assert not push.subscribe(ENDPOINT, "!!!", b64e(auth))
-    assert push.count() == 0
-    assert push.subscribe(ENDPOINT, b64e(public), b64e(auth))
-    assert push.subscribe(ENDPOINT, b64e(public), b64e(auth))  # the same address is renewed, not doubled
-    assert push.count() == 1
-    for n in range(40):  # the table does not grow without end: the oldest make room
-        _subscribe(push, f"https://fcm.googleapis.com/fcm/send/{n}")
-    assert push.count() == 20
-    assert push.unsubscribe(f"https://fcm.googleapis.com/fcm/send/{39}") and not push.unsubscribe(ENDPOINT)
+
+    def keep(endpoint: str, p256dh: str, secret: str) -> tuple[str, bool] | None:
+        return push.subscribe(LEA, endpoint, p256dh, secret, title="x")
+
+    assert keep("https://evil.example/x", b64e(public), b64e(auth)) is None
+    assert keep(ENDPOINT, b64e(b"\x04" + bytes(64)), b64e(auth)) is None  # not on the curve
+    assert keep(ENDPOINT, b64e(public), b64e(b"short")) is None
+    assert keep(ENDPOINT, "!!!", b64e(auth)) is None
+    assert not push.ready(LEA)
+    first = keep(ENDPOINT, b64e(public), b64e(auth))
+    assert first is not None and first[1]
+    assert keep(ENDPOINT, b64e(public), b64e(auth)) == (first[0], False)  # renewed, not doubled
 
 
-def test_a_line_of_the_journal_reaches_each_device_in_its_language_and_nothing_else_does(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture
-) -> None:
+def test_a_person_has_so_many_devices_and_the_one_not_heard_of_makes_room(tmp_path: Path) -> None:
+    push = _push(tmp_path, [])
+    for n in range(MAX_DEVICES + 3):
+        _subscribe(push, endpoint=f"https://fcm.googleapis.com/fcm/send/{n}")
+    _subscribe(push, ZOE, "https://fcm.googleapis.com/fcm/send/zoe")
+    kept = {d.endpoint.rsplit("/", 1)[1] for d in push.store.of(LEA)}
+    assert len(kept) == MAX_DEVICES and "0" not in kept and str(MAX_DEVICES + 2) in kept
+    assert len(push.store.of(ZOE)) == 1
+
+
+def test_a_device_is_its_persons_alone(tmp_path: Path) -> None:
+    push = _push(tmp_path, [])
+    _, _, ident = _subscribe(push)
+    assert not push.store.drop(ZOE, ident) and not push.store.rename(ZOE, ident, "mine")
+    again = Reader(ACCOUNT, "lea", "2026-12-24T00:00:00Z")  # the name, given again to somebody else
+    assert push.store.of(again) == [] and not push.store.owns(again, ENDPOINT) and push.store.owns(LEA, ENDPOINT)
+    assert push.store.rename(LEA, ident, "My phone") and push.store.of(LEA)[0].name == "My phone"
+    _subscribe(push, ZOE)  # somebody else turns them on in the same browser: it is theirs now
+    assert push.store.of(LEA) == [] and len(push.store.of(ZOE)) == 1
+    push.store.forget_name(ACCOUNT, "zoe")
+    assert push.store.everyone() == []
+
+
+def test_each_device_is_told_in_its_language_without_a_name(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
     calls: list[httpx.Request] = []
-    words = {"fr": {"Source down": "Source en panne"}}
-    push = _push(tmp_path, calls, translate=lambda lang, text: words.get(lang, {}).get(text, text))
-    english = _subscribe(push, "https://fcm.googleapis.com/fcm/send/en", "en")
-    french = _subscribe(push, "https://updates.push.services.mozilla.com/wpush/v2/fr", "fr")
+    push = _push(tmp_path, calls)
+    english = _subscribe(push, endpoint="https://fcm.googleapis.com/fcm/send/en")
+    french = _subscribe(push, endpoint="https://updates.push.services.mozilla.com/wpush/v2/fr", lang="fr")
+    _subscribe(push, ZOE, "https://fcm.googleapis.com/fcm/send/zoe")
     with caplog.at_level(logging.DEBUG):
-        push.on_event(Event(1.0, "scan", "games", "+1 ~0 -0"))  # not worth a buzz
-        push.on_event(Event(2.0, "source_down", "games", "a path that must not travel"))
+        push.send(LEA, "games", {"games": "0100ABCD00020000", "name": "Moss Garden", "count": "2"}, "k")
+        _until(lambda: len(calls) == 2)
         push.close()
-    assert len(calls) == 2
     by_host = {request.url.host: request for request in calls}
-    for host, (key, auth), body in (
-        ("fcm.googleapis.com", english, "Source down: games"),
-        ("updates.push.services.mozilla.com", french, "Source en panne: games"),
+    for host, (key, auth, _), lang in (
+        ("fcm.googleapis.com", english, "en"),
+        ("updates.push.services.mozilla.com", french, "fr"),
     ):
         request = by_host[host]
-        assert request.headers["content-encoding"] == "aes128gcm" and request.headers["urgency"] == "high"
+        assert request.headers["content-encoding"] == "aes128gcm" and request.headers["urgency"] == "normal"
         assert request.headers["authorization"].startswith("vapid t=") and int(request.headers["ttl"]) > 0
-        message = json.loads(decrypt(request.content, key, auth))
-        assert message == {"title": "Test shelf", "body": body, "tag": "lb-sources", "url": "/admin/events"}
-        assert "path that must not travel" not in json.dumps(message)  # the detail of a line stays home
+        text = decrypt(request.content, key, auth).decode()
+        message = json.loads(text)
+        assert message == {
+            "web_push": 8030,
+            "notification": {
+                "title": "Test shelf",
+                "body": counter(lang)("A new game is in the library.", "{count} new games are in the library.", 2),
+                "navigate": "https://bridge.example.org/account/notifications",
+                "lang": lang,
+                "tag": "lb-games",
+            },
+        }
+        assert "Moss Garden" not in text and "0100ABCD" not in text
     assert "fcm/send/en" not in caplog.text and "wpush/v2/fr" not in caplog.text  # an address is a capability
 
 
-def test_a_subscription_the_browser_dropped_is_forgotten_and_a_failure_is_only_noted(tmp_path: Path) -> None:
-    gone: list[httpx.Request] = []
-    push = _push(tmp_path, gone, status=410)
-    _subscribe(push)
-    push.on_event(Event(1.0, "update", "", "9.9.9"))
+def test_what_is_urgent_says_so_and_several_things_are_one_notification(tmp_path: Path) -> None:
+    calls: list[httpx.Request] = []
+    push = _push(tmp_path, calls)
+    key, auth, _ = _subscribe(push)
+    push.send(LEA, "security", {"count": "1"}, "a")
+    _until(lambda: len(calls) == 1)
+    push.send(LEA, SEVERAL, {"count": "3"}, "b")
+    _until(lambda: len(calls) == 2)
     push.close()
-    assert push.count() == 0  # a 410 says it is over
+    assert [r.headers["urgency"] for r in calls] == ["high", "normal"]
+    said = json.loads(decrypt(calls[1].content, key, auth))["notification"]
+    assert said["body"] == "3 things are new." and said["navigate"].endswith("/account/notifications")
 
-    broken: list[httpx.Request] = []
-    push = _push(tmp_path, broken, status=503)
+
+def test_a_device_the_browser_dropped_is_removed(tmp_path: Path) -> None:
+    push = _push(tmp_path, [], status=410)
     _subscribe(push)
-    push.on_event(Event(1.0, "update", "", "9.9.9"))
+    push.send(LEA, "message", {"count": "1"}, "k")
+    _until(lambda: not push.ready(LEA))
+
+
+def test_a_push_service_that_fails_is_tried_again_and_the_device_kept(tmp_path: Path) -> None:
+    calls: list[httpx.Request] = []
+    push = _push(tmp_path, calls, status=lambda: 503 if len(calls) < 3 else 201, steps=(0.01, 0.01, 0.01))
+    _subscribe(push)
+    push.send(LEA, "message", {"count": "1"}, "k")
+    _until(lambda: push.store.of(LEA)[0].told)
+    assert len(calls) == 3 and push.error is None
+    calls.clear()
+    push = _push(tmp_path, calls, status=503, steps=(0.01,))
+    push.send(LEA, "message", {"count": "1"}, "k")
+    _until(lambda: len(calls) == 2)
     push.close()
-    assert push.count() == 1 and push.error == "503"  # a push service that fails is not a reason to forget
+    assert len(calls) == 2 and push.error == "503"
 
 
-def test_every_kind_that_speaks_has_a_text_the_pages_already_have() -> None:
-    from lantern_bridge.admin.i18n import FR
-    from lantern_bridge.push import TAGS
-
-    assert set(KINDS) == set(TAGS)
-    for words, _urgency in KINDS.values():
-        assert words in FR  # no text of its own to translate
-
-
-def _signed_in(tmp_path: Path) -> TestClient:
-    return _admin(_client(tmp_path, sources=True))
-
-
-def test_the_pages_give_the_key_and_keep_or_drop_a_subscription(tmp_path: Path) -> None:
-    client = _signed_in(tmp_path)
-    push = client.app.state.runtime.push  # type: ignore[attr-defined]
-    assert client.get("/admin/push/key").json() == {"key": push.public_key()}
-    csrf = _csrf(client.get("/admin/config").text)
-    _, public, auth = _browser()
-    form = {"csrf": csrf, "endpoint": ENDPOINT, "p256dh": b64e(public), "auth": b64e(auth)}
-    assert client.post("/admin/push/subscribe", data={**form, "csrf": "wrong"}).status_code == 403
-    assert client.post("/admin/push/subscribe", data={**form, "endpoint": "https://127.0.0.1/x"}).status_code == 400
-    assert push.count() == 0
-    client.cookies.set("lb_lang", "fr", path="/admin")
-    assert client.post("/admin/push/subscribe", data=form).status_code == 204 and push.count() == 1
-    assert push._subs[0]["lang"] == "fr"  # the device is told in the language of its page
-    assert client.post("/admin/push/unsubscribe", data={"csrf": csrf, "endpoint": ENDPOINT}).status_code == 204
-    assert push.count() == 0
-    assert "endpoint" not in client.get("/admin/config").text  # an address is never shown in a page
-
-
-def test_nobody_signed_out_can_use_the_routes(tmp_path: Path) -> None:
-    client = _client(tmp_path, sources=True)
-    assert client.get("/admin/push/key").status_code in (303, 307, 401, 403)
-    assert client.post("/admin/push/subscribe", data={"endpoint": ENDPOINT}).status_code in (303, 307, 401, 403)
-
-
-def test_the_bridge_listens_to_its_journal_with_it(tmp_path: Path) -> None:
-    client = _signed_in(tmp_path)
-    runtime = client.app.state.runtime  # type: ignore[attr-defined]
-    assert runtime.push.on_event in runtime.history.listeners
-    assert (tmp_path / "state" / "push.json").exists() or runtime.push.path.exists()
-
-
-def test_a_folder_that_cannot_be_written_leaves_push_off_and_the_bridge_running(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def refuse(*_: object) -> None:
-        raise PermissionError("read-only")
-
-    monkeypatch.setattr("lantern_bridge.push.os.replace", refuse)  # the same as a folder nobody can write in
-    push = Push(tmp_path / "push.json", "Test shelf")
-    assert not push.on and not list(tmp_path.glob(".push-*"))  # off, and no leftover file
-    push.on_event(Event(1.0, "source_down", "games", ""))  # nothing to do, nothing fails
-
-
-def test_a_subscription_that_cannot_be_kept_is_refused_and_not_half_made(tmp_path: Path) -> None:
-    push = _push(tmp_path, [])
+@pytest.mark.parametrize(
+    ("status", "said"), [(201, None), (410, "gone"), (429, "busy"), (500, "busy"), (403, "failed")]
+)
+def test_a_trial_says_how_it_went(tmp_path: Path, status: int, said: str | None) -> None:
+    push = _push(tmp_path, [], status=status)
     _subscribe(push)
-    (tmp_path / "push.json").unlink()
-    (tmp_path / "push.json").mkdir()  # a folder where the file goes: it cannot be replaced
-    _, public, auth = _browser()
-    assert not push.subscribe("https://fcm.googleapis.com/fcm/send/other", b64e(public), b64e(auth))
-    assert push.count() == 1  # what was kept is still what is kept
-    assert not push.unsubscribe(ENDPOINT) and push.count() == 1
+    assert push.test(push.store.of(LEA)[0], "It works.", "/account/notifications") == said
+    assert push.ready(LEA) == (status != 410)
 
 
-def test_an_event_after_the_bridge_was_swapped_is_not_an_error(tmp_path: Path) -> None:
+def test_after_it_closed_a_notice_is_not_an_error(tmp_path: Path) -> None:
     push = _push(tmp_path, [])
     _subscribe(push)
     push.close()
-    push.on_event(Event(1.0, "source_down", "games", ""))  # the pool is shut: told nothing, raises nothing
+    push.send(LEA, "message", {"count": "1"}, "k")

@@ -1,35 +1,42 @@
 # SPDX-FileCopyrightText: 2026 JigSawFr
 # SPDX-License-Identifier: MIT
-"""Web Push: a notification on a device while no page of the bridge is open.
+"""Web Push: a notification on a device while no page of the bridge is open. The first channel of `notices.py`.
 
-A browser that allowed alerts also subscribes to its push service (the one of its maker: Google, Mozilla, Apple,
-Microsoft) and gives the bridge the address of the subscription and two keys. When the journal gets a line worth a
-buzz, the bridge sends the push service a message that only that browser can read: encrypted with the browser's
-own keys (RFC 8291, `aes128gcm`) and signed with the bridge's VAPID key (RFC 8292), so that nobody else can push
-to the subscription. The push service sees that a message goes by, never what it says.
+A browser somebody turned notifications on in subscribes to its push service (the one of its maker: Google, Mozilla,
+Apple, Microsoft) and gives the bridge the address of the subscription and two keys. The bridge then sends the push
+service messages that only that browser can read: encrypted with the browser's own keys (RFC 8291, `aes128gcm`) and
+signed with the bridge's VAPID key (RFC 8292), so that nobody else can push to the subscription. No account anywhere
+is needed. The push service sees that a message goes by, never what it says.
 
-`push.json` (0600, `schema` 1) holds the VAPID key and the subscriptions. The address of a subscription is a
-capability: with the keys it lets anyone push to that browser. It is never logged, never shown in a page and never
-put in a backup. A file of a newer schema is left alone and push stays off.
+`push.sqlite3` (0600, `schema` 1 as `user_version`, sealed in the copies) holds the VAPID key and the devices, each with
+whose it is. The key, and what a device gave, are sealed (`sealing.py`): the address of a subscription is a
+capability, which lets anyone who has the keys push to that browser. It is never logged and never shown in a page. A
+file of a newer schema is left alone and push stays off.
 
 Only the push services of the browsers are called (a subscription for another host is refused): the address comes
 from a browser, and the bridge must not become a way to reach any address of its network.
+
+A message has the form of Safari's declarative push (`web_push` 8030), which shows it even when it did not wake our
+service worker; for the other browsers, `sw.js` reads the same form.
 """
 
 from __future__ import annotations
 
 import base64
 import contextlib
+import hashlib
+import heapq
+import itertools
 import json
 import logging
 import os
-import tempfile
+import secrets
+import sqlite3
 import threading
 import time
-from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Callable, Iterator, Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
@@ -41,34 +48,28 @@ from Crypto.PublicKey import ECC
 from Crypto.Random import get_random_bytes
 from Crypto.Signature import DSS
 
-from lantern_bridge.history import Event
+from lantern_bridge.notices import Reader, words
+from lantern_bridge.sealing import Sealer, SealError
+from lantern_bridge.webhooks import retry_after
 
 log = logging.getLogger("lantern_bridge.push")
 
+FILE = "push.sqlite3"
 SCHEMA = 1
 TIMEOUT = 8.0
 #: The push services of the browsers; a host is allowed when it is one of these or a subdomain of one.
 SERVICES = ("fcm.googleapis.com", "push.services.mozilla.com", "notify.windows.com", "push.apple.com")
-MAX_SUBSCRIPTIONS = 20
+MAX_DEVICES = 10  # of one person: past it, the one not heard of for the longest makes room
 MAX_ENDPOINT = 1024
-#: Who is told, in the words the pages already have (the journal's own labels), and how urgent it is.
-KINDS = {
-    "source_down": ("Source down", "high"),
-    "source_up": ("Source back", "normal"),
-    "update": ("Newer version out", "low"),
-    "index_corrupt": ("Index damaged", "high"),
-    "converted": ("File converted", "low"),
-}
-#: The tag of the alert, shared with the ones the open pages show, so that one replaces the other.
-TAGS = {
-    "source_down": "lb-sources",
-    "source_up": "lb-sources",
-    "update": "lb-update",
-    "converted": "lb-tasks",
-    "index_corrupt": "lb-index",
-}
+MAX_NAME = 64
 VAPID_SUBJECT = "https://github.com/boreale-labs/lantern-bridge"  # RFC 8292: a contact the push service can look at
-TTL = 3600  # seconds a push service keeps a message for a device that is off
+TTL = 86400  # seconds a push service keeps a message for a device that is off
+TTL_URGENT = 4 * 3600
+WORKERS = 4
+#: Seconds before each new try, when a push service is busy or cannot be reached.
+STEPS = (60.0, 600.0, 3600.0)
+RETRY_MAX = 6 * 3600.0
+MAX_WAITING = 20_000
 
 
 def b64e(raw: bytes) -> str:
@@ -172,198 +173,461 @@ def allowed(endpoint: str, services: tuple[str, ...] = SERVICES) -> bool:
     return any(host == s or host.endswith("." + s) for s in services)
 
 
+def subscription(endpoint: str, p256dh: str, auth: str, services: tuple[str, ...] = SERVICES) -> bool:
+    """Whether a browser may have given this: the address of a push service, a real key, a secret of the right size."""
+    if not allowed(endpoint, services):
+        return False
+    try:
+        _point(b64d(p256dh))
+        return len(b64d(auth)) == 16
+    except (ValueError, TypeError):
+        return False
+
+
+@dataclass(frozen=True, slots=True)
+class Device:
+    """A browser that takes notifications."""
+
+    id: str
+    who: Reader
+    name: str
+    lang: str
+    added: float
+    seen: float  # when it last opened the page
+    told: float | None  # when a push service last took a message for it
+    origin: str  # the address of the bridge as this browser knows it
+    endpoint: str = field(repr=False)
+    p256dh: str = field(repr=False)
+    auth: str = field(repr=False)
+
+    @property
+    def used(self) -> float:
+        return max(self.seen, self.told or 0.0)
+
+
+_TABLES = """
+CREATE TABLE IF NOT EXISTS vapid (one INTEGER PRIMARY KEY CHECK (one = 1), key TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS devices (id TEXT PRIMARY KEY, mark TEXT NOT NULL UNIQUE, kind TEXT NOT NULL,
+    name TEXT NOT NULL, created TEXT NOT NULL, title TEXT NOT NULL, lang TEXT NOT NULL, origin TEXT NOT NULL,
+    added REAL NOT NULL, seen REAL NOT NULL, told REAL, sealed TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS devices_reader ON devices (kind, name, created);
+"""
+_DEVICE = "id, kind, name, created, title, lang, origin, added, seen, told, sealed"
+
+
+def _mark(endpoint: str) -> str:
+    return hashlib.sha256(endpoint.encode()).hexdigest()
+
+
+class DeviceStore:
+    """The devices and the key. Safe from several threads, and beside another process (the command line)."""
+
+    def __init__(self, path: Path, sealer: Sealer) -> None:
+        self._sealer = sealer
+        self._lock = threading.RLock()
+        self._db: sqlite3.Connection | None = None
+        self._vapid: ECC.EccKey | None = None
+        db: sqlite3.Connection | None = None
+        try:
+            os.close(os.open(path, os.O_RDWR | os.O_CREAT, 0o600))
+            db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
+            if db.execute("PRAGMA user_version").fetchone()[0] > SCHEMA:
+                log.warning("push is off: %s was written by a newer version", path.name)
+                db.close()
+                return
+            db.execute("PRAGMA secure_delete = ON")
+            db.executescript(_TABLES)
+            db.execute(f"PRAGMA user_version = {SCHEMA}")
+        except (OSError, sqlite3.Error) as error:
+            log.warning("push is off: %s cannot be used (%s)", path.name, type(error).__name__)
+            if db is not None:
+                db.close()
+            return
+        self._db = db
+
+    @property
+    def usable(self) -> bool:
+        return self._db is not None
+
+    @contextlib.contextmanager
+    def _write(self) -> Iterator[sqlite3.Connection]:
+        with self._lock:
+            if self._db is None:
+                raise sqlite3.OperationalError("the file is not usable")
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                yield self._db
+            except BaseException:
+                self._db.execute("ROLLBACK")
+                raise
+            self._db.execute("COMMIT")
+
+    def key(self) -> ECC.EccKey | None:
+        """The VAPID key, made at the first need. None when it cannot be kept, or no longer be read: the devices were
+        subscribed with it, so another one is not put in its place while they are there."""
+        with self._lock:
+            if self._vapid is not None or self._db is None:
+                return self._vapid
+            try:
+                row = self._db.execute("SELECT key FROM vapid").fetchone()
+                if row is not None:
+                    kept = self._sealer.open(str(row[0]), "push:vapid")
+                    if kept is not None:
+                        self._vapid = ECC.construct(curve="P-256", d=int.from_bytes(b64d(kept), "big"))
+                        return self._vapid
+                    log.warning(
+                        "the key of the notifications does not open any more: every device has to be added again"
+                    )
+                made = ECC.generate(curve="P-256")
+                sealed = self._sealer.seal(b64e(int(made.d).to_bytes(32, "big")), "push:vapid")
+                with self._write() as db:  # what was subscribed with the lost key takes nothing any more
+                    db.execute("DELETE FROM devices")
+                    db.execute("INSERT OR REPLACE INTO vapid VALUES (1, ?)", (sealed,))
+            except (sqlite3.Error, SealError, ValueError) as error:
+                log.warning("push is off: its key cannot be kept (%s)", type(error).__name__)
+                return None
+            self._vapid = made
+            return made
+
+    def _device(self, row: tuple[object, ...]) -> Device | None:
+        ident = str(row[0])
+        opened = self._sealer.open(str(row[10]), f"push:device:{ident}")
+        if opened is None:
+            return None
+        endpoint, p256dh, auth = json.loads(opened)
+        return Device(
+            id=ident,
+            who=Reader(str(row[1]), str(row[2]), str(row[3])),
+            name=str(row[4]),
+            lang=str(row[5]),
+            origin=str(row[6]),
+            added=float(str(row[7])),
+            seen=float(str(row[8])),
+            told=float(str(row[9])) if row[9] is not None else None,
+            endpoint=endpoint,
+            p256dh=p256dh,
+            auth=auth,
+        )
+
+    def of(self, who: Reader) -> list[Device]:
+        """The devices of a person, the last added first."""
+        with self._lock:
+            if self._db is None:
+                return []
+            rows = self._db.execute(
+                f"SELECT {_DEVICE} FROM devices WHERE kind = ? AND name = ? AND created = ? ORDER BY added DESC",  # noqa: S608
+                (who.kind, who.name, who.created),
+            ).fetchall()
+        return [d for d in map(self._device, rows) if d is not None]
+
+    def has(self, who: Reader) -> bool:
+        with self._lock:
+            return self._db is not None and (
+                self._db.execute(
+                    "SELECT 1 FROM devices WHERE kind = ? AND name = ? AND created = ? LIMIT 1",
+                    (who.kind, who.name, who.created),
+                ).fetchone()
+                is not None
+            )
+
+    def standing(self) -> tuple[int, float | None]:
+        """How many devices there are, and when one was last told something."""
+        with self._lock:
+            if self._db is None:
+                return 0, None
+            count, told = self._db.execute("SELECT count(*), max(told) FROM devices").fetchone()
+        return count, told
+
+    def everyone(self) -> list[Reader]:
+        with self._lock:
+            rows = self._db.execute("SELECT DISTINCT kind, name, created FROM devices").fetchall() if self._db else []
+        return [Reader(*row) for row in rows]
+
+    def keep(
+        self, who: Reader, endpoint: str, p256dh: str, auth: str, *, title: str, lang: str, origin: str
+    ) -> tuple[str, bool]:
+        """Adds the device of a subscription, or renews it; its id, and whether it is new to this person. A browser is
+        one person's at a time: the last to turn notifications on in it."""
+        now, mark = time.time(), _mark(endpoint)
+        ident = "nd_" + secrets.token_urlsafe(9)
+        with self._write() as db:
+            before = db.execute("SELECT id, kind, name, created, title, added FROM devices WHERE mark = ?", (mark,))
+            row = before.fetchone()
+            same = row is not None and (row[1], row[2], row[3]) == (who.kind, who.name, who.created)
+            if same:
+                ident, title = row[0], row[4]
+            sealed = self._sealer.seal(json.dumps([endpoint, p256dh, auth]), f"push:device:{ident}")
+            db.execute("DELETE FROM devices WHERE mark = ?", (mark,))
+            db.execute(
+                "INSERT INTO devices (id, mark, kind, name, created, title, lang, origin, added, seen, sealed) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                (
+                    ident,
+                    mark,
+                    who.kind,
+                    who.name,
+                    who.created,
+                    title[:MAX_NAME],
+                    lang[:12],
+                    origin[:300],
+                    row[5] if same else now,
+                    now,
+                    sealed,
+                ),
+            )
+            db.execute(
+                "DELETE FROM devices WHERE id IN (SELECT id FROM devices WHERE kind = ? AND name = ? AND created = ? "
+                "ORDER BY MAX(seen, COALESCE(told, 0)) DESC LIMIT -1 OFFSET ?)",
+                (who.kind, who.name, who.created, MAX_DEVICES),
+            )
+        return ident, not same
+
+    def owns(self, who: Reader, endpoint: str) -> bool:
+        """Whether this subscription is one of theirs."""
+        with self._lock:
+            return self._db is not None and (
+                self._db.execute(
+                    "SELECT 1 FROM devices WHERE mark = ? AND kind = ? AND name = ? AND created = ?",
+                    (_mark(endpoint), who.kind, who.name, who.created),
+                ).fetchone()
+                is not None
+            )
+
+    def rename(self, who: Reader, ident: str, title: str) -> bool:
+        with self._write() as db:
+            done = db.execute(
+                "UPDATE devices SET title = ? WHERE id = ? AND kind = ? AND name = ? AND created = ?",
+                (title[:MAX_NAME], ident, who.kind, who.name, who.created),
+            )
+        return done.rowcount > 0
+
+    def drop(self, who: Reader, ident: str) -> bool:
+        with self._write() as db:
+            done = db.execute(
+                "DELETE FROM devices WHERE id = ? AND kind = ? AND name = ? AND created = ?",
+                (ident, who.kind, who.name, who.created),
+            )
+        return done.rowcount > 0
+
+    def there(self, device: Device) -> bool:
+        with self._lock:
+            return self._db is not None and (
+                self._db.execute("SELECT 1 FROM devices WHERE id = ?", (device.id,)).fetchone() is not None
+            )
+
+    def gone(self, device: Device) -> None:
+        """The browser dropped the subscription."""
+        with self._write() as db:
+            db.execute("DELETE FROM devices WHERE id = ? AND mark = ?", (device.id, _mark(device.endpoint)))
+
+    def told(self, device: Device) -> None:
+        with self._write() as db:
+            db.execute("UPDATE devices SET told = ? WHERE id = ?", (time.time(), device.id))
+
+    def forget(self, who: Reader) -> None:
+        with self._write() as db:
+            db.execute(
+                "DELETE FROM devices WHERE kind = ? AND name = ? AND created = ?", (who.kind, who.name, who.created)
+            )
+
+    def forget_name(self, kind: str, name: str) -> None:
+        with self._write() as db:
+            db.execute("DELETE FROM devices WHERE kind = ? AND name = ?", (kind, name))
+
+    def close(self) -> None:
+        with self._lock:
+            if self._db is not None:
+                self._db.close()
+                self._db = None
+
+
+@dataclass(order=True, slots=True)
+class _Job:
+    due: float
+    turn: int
+    device: Device = field(compare=False)
+    body: bytes = field(compare=False)
+    topic: str = field(compare=False)
+    urgent: bool = field(compare=False)
+    tries: int = field(compare=False, default=0)
+
+
 class Push:
+    """The channel. One for the life of the bridge: what is on its way goes on through a settings reload."""
+
+    key = "push"
+    label = "On my devices"
+
     def __init__(
         self,
-        path: Path,
+        store: DeviceStore,
         name: str,
         *,
         client: httpx.Client | None = None,
         services: tuple[str, ...] = SERVICES,
-        translate: Callable[[str, str], str] | None = None,
+        steps: tuple[float, ...] = STEPS,
+        counter: Callable[[str], Callable[..., str]] = lambda _lang: (
+            lambda one, many, n: (one if n == 1 else many).format(count=n)
+        ),
     ) -> None:
         # httpx logs the address of every request at INFO; the address of a subscription is a capability (see above)
         logging.getLogger("httpx").setLevel(logging.WARNING)
-        self.path = path
-        self.name = name
-        self.services = services
+        self.store = store
+        self.name = name  # the bridge's, the title of every notification
+        self.services, self.steps = services, steps
+        self.counter = counter  # the texts, in the language of each device (`i18n.counter`)
         self._client = client or httpx.Client(timeout=TIMEOUT, follow_redirects=False)
-        self.translate: Callable[[str, str], str] = translate or (lambda _lang, text: text)
-        self._lock = threading.Lock()
-        self._pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="push")
-        self._extra: dict[str, Any] = {}  # what a newer version of this file wrote beside what is known is kept
-        self._subs: list[dict[str, Any]] = []
-        self._key: ECC.EccKey | None = None
-        self.newer = False  # a file of a newer schema: left alone, push stays off
+        self._jobs: list[_Job] = []
+        self._turns = itertools.count()
+        self._ready = threading.Condition()
+        self._closing = False
+        self._threads: list[threading.Thread] = []
         self.error: str | None = None
-        self._load()
-
-    # -- the file ----------------------------------------------------------------------------------------------
-
-    def _load(self) -> None:
-        try:
-            data = json.loads(self.path.read_text())
-        except FileNotFoundError:
-            data = None
-        except (OSError, ValueError) as error:
-            log.warning("push.json could not be read, push stays off: %s", type(error).__name__)
-            self.newer = True  # unreadable is treated like newer: it is not written over
-            return
-        if data is None:
-            key = ECC.generate(curve="P-256")
-            try:
-                self._save(key, [])
-            except OSError as error:
-                log.warning("push.json could not be written, push stays off: %s", type(error).__name__)
-                self.newer = True  # nowhere to keep a key or a subscription: off, and the bridge goes on
-                return
-            self._key = key
-            return
-        if not isinstance(data, dict) or not isinstance(data.get("schema"), int) or data["schema"] > SCHEMA:
-            self.newer = True
-            return
-        try:
-            self._key = ECC.construct(curve="P-256", d=int.from_bytes(b64d(data["vapid"]["private"]), "big"))
-        except (KeyError, TypeError, ValueError):
-            log.warning("push.json holds no usable key, push stays off")
-            self.newer = True
-            return
-        self._extra = {k: v for k, v in data.items() if k not in ("schema", "vapid", "subscriptions")}
-        self._subs = [s for s in data.get("subscriptions", []) if isinstance(s, dict) and "endpoint" in s]
-
-    def _save(self, key: ECC.EccKey, subs: list[dict[str, Any]]) -> None:
-        """Writes the file whole (a new one beside it, then in its place). OSError when it cannot."""
-        body = {
-            **self._extra,
-            "schema": SCHEMA,
-            "vapid": {"private": b64e(int(key.d).to_bytes(32, "big"))},
-            "subscriptions": subs,
-        }
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        fd, tmp = tempfile.mkstemp(dir=self.path.parent, prefix=".push-")
-        try:
-            with os.fdopen(fd, "w") as out:
-                json.dump(body, out, indent=1)
-            os.chmod(tmp, 0o600)
-            os.replace(tmp, self.path)
-        except OSError:
-            with contextlib.suppress(OSError):
-                os.unlink(tmp)
-            raise
-
-    # -- the subscriptions -------------------------------------------------------------------------------------
 
     @property
     def on(self) -> bool:
-        return self._key is not None and not self.newer
+        return self.store.key() is not None
 
-    def public_key(self) -> str:
-        """The key a browser subscribes with (`applicationServerKey`), in base64url."""
-        if self._key is None or self.newer:
-            raise RuntimeError("push is off")
-        return b64e(_raw(self._key))
+    def public_key(self) -> str | None:
+        """The key a browser subscribes with (`applicationServerKey`), in base64url; None when push is off."""
+        key = self.store.key()
+        return b64e(_raw(key)) if key is not None else None
 
-    def count(self) -> int:
-        with self._lock:
-            return len(self._subs)
-
-    def subscribe(self, endpoint: str, p256dh: str, auth: str, lang: str = "en", agent: str = "") -> bool:
-        """Keeps a subscription (or renews the one of the same address). False when it is not acceptable."""
-        if not self.on or not allowed(endpoint, self.services):
-            return False
+    def subscribe(
+        self, who: Reader, endpoint: str, p256dh: str, auth: str, *, title: str, lang: str = "en", origin: str = ""
+    ) -> tuple[str, bool] | None:
+        """Keeps a device (or renews it): its id and whether it is new. None when it is not acceptable."""
+        if not self.on or not subscription(endpoint, p256dh, auth, self.services):
+            return None
         try:
-            _point(b64d(p256dh))
-            if len(b64d(auth)) != 16:
-                return False
-        except (ValueError, TypeError):
-            return False
-        with self._lock:
-            subs = [s for s in self._subs if s["endpoint"] != endpoint]
-            if len(subs) >= MAX_SUBSCRIPTIONS:
-                subs = subs[-(MAX_SUBSCRIPTIONS - 1) :]  # the oldest make room
-            subs.append(
-                {
-                    "endpoint": endpoint,
-                    "p256dh": p256dh,
-                    "auth": auth,
-                    "lang": lang[:12],
-                    "agent": agent[:80],
-                    "added": int(time.time()),
-                }
+            return self.store.keep(who, endpoint, p256dh, auth, title=title, lang=lang, origin=origin)
+        except (sqlite3.Error, SealError) as error:
+            log.warning("a device could not be kept: %s", type(error).__name__)
+            return None
+
+    # -- the channel ---------------------------------------------------------------------------------------------
+
+    def ready(self, who: Reader) -> bool:
+        return self.on and self.store.has(who)
+
+    def send(self, who: Reader, subject: str, facts: Mapping[str, str], key: str) -> None:
+        for device in self.store.of(who):
+            said = words(who, subject, facts, self.counter(device.lang))
+            self._put(
+                _Job(
+                    0.0,
+                    next(self._turns),
+                    device,
+                    self._body(device, f"{said.body} {said.span}".rstrip(), said.page, subject),
+                    f"lb-{subject}",
+                    said.urgent,
+                )
             )
-            return self._keep(subs)
 
-    def unsubscribe(self, endpoint: str) -> bool:
-        with self._lock:
-            kept = [s for s in self._subs if s["endpoint"] != endpoint]
-            if len(kept) == len(self._subs):
-                return False
-            return self._keep(kept)
+    def _body(self, device: Device, text: str, page: str, tag: str) -> bytes:
+        shown = {
+            "title": self.name,
+            "body": text,
+            "navigate": device.origin + page,
+            "lang": device.lang,
+            "tag": f"lb-{tag}",
+        }
+        return json.dumps({"web_push": 8030, "notification": shown}, ensure_ascii=False).encode()
 
-    def _keep(self, subs: list[dict[str, Any]]) -> bool:
-        """Writes `subs` and, only when that worked, takes them as the subscriptions (the lock is held)."""
-        if self._key is None:
-            return False
-        try:
-            self._save(self._key, subs)
-        except OSError as error:
-            log.warning("push.json could not be written: %s", type(error).__name__)
-            return False
-        self._subs = subs
-        return True
+    def test(self, device: Device, text: str, page: str) -> str | None:
+        """Sends a trial and waits for the answer of the push service: None when it took it, else why not (`gone`
+        when the browser dropped the subscription, `busy`, or `failed`)."""
+        code, _ = self._call(_Job(0.0, 0, device, self._body(device, text, page, "test"), "lb-test", True))
+        if code in (404, 410):
+            return "gone"
+        if code is not None and code < 300:
+            return None
+        return "busy" if code is None or code == 429 or code >= 500 else "failed"
 
-    # -- sending -----------------------------------------------------------------------------------------------
+    # -- sending -------------------------------------------------------------------------------------------------
 
-    def text(self, event: Event, lang: str) -> dict[str, str]:
-        what = self.translate(lang, KINDS[event.kind][0])
-        body = f"{what}: {event.subject}" if event.subject else what
-        return {"title": self.name, "body": body, "tag": TAGS[event.kind], "url": "/admin/events"}
-
-    def on_event(self, event: Event) -> None:
-        """A line of the journal: told to every subscription, without holding the one that wrote it."""
-        if event.kind not in KINDS or not self.on:
-            return
-        with self._lock:
-            subs = [dict(s) for s in self._subs]
-        for sub in subs:
-            try:
-                self._pool.submit(self._send, sub, event)
-            except RuntimeError:  # the bridge is being swapped for a new one: this one tells nothing more
+    def _put(self, job: _Job) -> None:
+        with self._ready:
+            if self._closing:
                 return
+            if len(self._jobs) >= MAX_WAITING:
+                log.warning("too many notifications wait: one is left in the list only")
+                return
+            heapq.heappush(self._jobs, job)
+            if len(self._threads) < WORKERS:
+                worker = threading.Thread(target=self._work, name="lantern-bridge-push", daemon=True)
+                self._threads.append(worker)
+                worker.start()
+            self._ready.notify()
 
-    def _send(self, sub: dict[str, Any], event: Event) -> None:
-        if self._key is None:
-            return
+    def _work(self) -> None:
+        while True:
+            with self._ready:
+                while not self._jobs or self._jobs[0].due > time.monotonic():
+                    if self._closing:
+                        return
+                    self._ready.wait(max(self._jobs[0].due - time.monotonic(), 0.01) if self._jobs else None)
+                job = heapq.heappop(self._jobs)
+            try:
+                self._deliver(job)
+            except Exception:
+                log.exception("a notification could not be sent")
+
+    def _deliver(self, job: _Job) -> None:
+        if job.tries and not self.store.there(job.device):
+            return  # taken away while it waited
+        code, after = self._call(job)
+        if (code is None or code == 429 or code >= 500) and job.tries < len(self.steps):
+            wait = max(self.steps[job.tries], after or 0.0)
+            if wait <= RETRY_MAX:
+                job.tries, job.due = job.tries + 1, time.monotonic() + wait
+                self._put(job)
+
+    def _call(self, job: _Job) -> tuple[int | None, float | None]:
+        """One call to a push service: its answer (None: there was none) and the seconds it asks to wait."""
+        device, key = job.device, self.store.key()
+        if key is None:
+            return 503, None
         try:
-            message = encrypt(
-                json.dumps(self.text(event, sub.get("lang", "en")), separators=(",", ":")).encode(),
-                b64d(sub["p256dh"]),
-                b64d(sub["auth"]),
-            )
             reply = self._client.post(
-                sub["endpoint"],
-                content=message,
+                device.endpoint,
+                content=encrypt(job.body, b64d(device.p256dh), b64d(device.auth)),
                 headers={
-                    "Authorization": vapid_header(self._key, sub["endpoint"]),
+                    "Authorization": vapid_header(key, device.endpoint),
                     "Content-Encoding": "aes128gcm",
                     "Content-Type": "application/octet-stream",
-                    "TTL": str(TTL),
-                    "Urgency": KINDS[event.kind][1],
+                    "TTL": str(TTL_URGENT if job.urgent else TTL),
+                    "Urgency": "high" if job.urgent else "normal",
+                    "Topic": job.topic,  # a newer one takes the place of one the device did not get yet
                 },
             )
-        except (httpx.HTTPError, ValueError, TypeError, KeyError) as error:
+        except (httpx.HTTPError, ValueError) as error:
             self.error = type(error).__name__
             log.warning("a push was not sent: %s", self.error)  # the address is a capability: it is not logged
-            return
-        if reply.status_code in (404, 410):  # the browser dropped the subscription
-            self.unsubscribe(sub["endpoint"])
-            return
-        if reply.status_code >= 300:
-            self.error = str(reply.status_code)
-            log.warning("a push service refused a message: %s", reply.status_code)
-            return
-        self.error = None
+            return None, None
+        code = reply.status_code
+        try:
+            if code in (404, 410):  # the browser dropped the subscription
+                self.store.gone(device)
+                log.info("a device that no longer takes notifications was removed")
+            elif code >= 300:
+                self.error = str(code)
+                log.warning("a push service refused a message: %s", code)
+            else:
+                self.error = None
+                self.store.told(device)
+        except sqlite3.Error as error:
+            log.warning("the devices could not be updated: %s", type(error).__name__)
+        return code, retry_after(reply.headers.get("Retry-After"), time.time())
 
     def close(self) -> None:
-        self._pool.shutdown(wait=True, cancel_futures=False)
+        """Sends what can leave now, and ends. What waits for a new try is still in the lists of the pages."""
+        with self._ready:
+            self._closing = True
+            self._jobs = [j for j in self._jobs if j.due <= time.monotonic()]
+            heapq.heapify(self._jobs)
+            self._ready.notify_all()
+        for thread in self._threads:
+            thread.join(timeout=TIMEOUT + 2)
         self._client.close()
+        self.store.close()

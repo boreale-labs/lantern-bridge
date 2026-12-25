@@ -1,36 +1,16 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Sources") }}{% endblock %}
+{% block action %}<a class="button" href="#add">{{ icon("plus", 18) }}{{ _("Add a source") }}</a>{% endblock %}
 {% block body %}
-<h1>{{ _("Sources") }}</h1>
-<p class="lede">{{ _("Where the bridge reads its games from: folders on this machine, or Tinfoil, Ownfoil and AeroFoil shops.") }}</p>
+<p class="lede">{{ _("Where the bridge reads its games from: folders on this machine, or Tinfoil, Ownfoil, AeroFoil, RomM and Lantern servers.") }}</p>
 {% if restart %}<p class="note" role="status">{{ _("The settings file changed but was not applied: the bridge keeps running with the settings it has.") }}{% if reload_error %} <code>{{ reload_error }}</code>{% endif %}</p>{% endif %}
-{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% if can_undo %}<form method="post" action="/admin/config/undo" class="row"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="back" value="sources"><button class="ghost small" data-confirm="{{ _('Bring back the settings from before the last change?') }}">{{ _("Undo the last change") }}</button></form>{% endif %}
 {% if tested %}<p class="{{ 'good' if tested.ok else 'note' }}" role="status"><strong>{{ tested.id }}</strong>: {{ tested.text }}</p>{% endif %}
 
 <div data-live="/admin/sources?fragment=certificates">{% include "_certificates.html" %}</div>
-<p class="muted">{{ _("When two sources have the same file, the first one in this list serves it (a folder before a shop).") }}</p>
-<div class="scroll"><table>
-  <thead><tr><th>#</th><th>{{ _("Source") }}</th><th>{{ _("Kind") }}</th><th>{{ _("Location") }}</th><th>{{ _("Login") }}</th><th></th></tr></thead>
-  <tbody>
-  {% for s in sources %}
-  <tr>
-    <td>{{ loop.index }}</td><td><strong>{{ s.id }}</strong></td><td><span class="pill">{{ s.kind }}</span></td><td><code>{{ s.location }}</code>{% if s.writable %} <span class="pill wait" title="{{ _('The pages may delete and compress files in this folder.') }}">{{ _("can change files") }}</span>{% endif %}</td>
-    <td>{% if s.user %}<code>{{ s.user }}</code> <span class="pill {{ 'ok' if s.password_set else 'bad' }}">{{ s.password_env }}{{ '' if s.password_set else ' – ' ~ _('not set') }}</span>{% else %}<span class="dim">–</span>{% endif %}{% if s.hauth_env %} <span class="pill {{ 'ok' if s.hauth_set else 'bad' }}" title="Hauth">{{ s.hauth_env }}{{ '' if s.hauth_set else ' – ' ~ _('not set') }}</span>{% endif %}</td>
-    <td class="row">
-      <form method="post" action="/admin/config/sources/{{ s.id }}/test"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="back" value="sources"><button class="ghost small">{{ _("Test") }}</button></form>
-      {% if s.writable is not none %}<form method="post" action="/admin/config/sources/{{ s.id }}/writable"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="back" value="sources"><input type="hidden" name="allow" value="{{ '0' if s.writable else '1' }}"><button class="ghost small"{% if not s.writable %} data-confirm="{{ _('Let the pages delete and compress files in this folder? The volume must be mounted for writing.') }}"{% endif %}>{{ _("Stop changing files") if s.writable else _("Allow changing files") }}</button></form>{% endif %}
-      <form method="post" action="/admin/config/sources/{{ s.id }}/up"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="back" value="sources"><button class="ghost small" aria-label="{{ _('Move up') }}"{% if loop.first %} disabled{% endif %}>↑</button></form>
-      <form method="post" action="/admin/config/sources/{{ s.id }}/down"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="back" value="sources"><button class="ghost small" aria-label="{{ _('Move down') }}"{% if loop.last %} disabled{% endif %}>↓</button></form>
-      <form method="post" action="/admin/config/sources/{{ s.id }}/remove"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="back" value="sources"><button class="danger small" data-confirm="{{ _('Remove this source from the settings?') }}">{{ _("Remove") }}</button></form>
-    </td>
-  </tr>
-  {% else %}
-  <tr><td colspan="6">{{ _("No source configured yet.") }}</td></tr>
-  {% endfor %}
-  </tbody>
-</table></div>
+{% if sources | length > 1 %}<p class="muted">{{ _("When two sources have the same file, the first one in this list serves it (a folder before a shop).") }}</p>{% endif %}
+{% if sources %}<div data-live="/admin/sources?fragment=state">{% include "_sources.html" %}</div>
+{% else %}<p class="empty card">{{ _("No source configured yet.") }}</p>{% endif %}
 
 {% set back = "sources" %}{% include "_add_source.html" %}
 {% endblock %}

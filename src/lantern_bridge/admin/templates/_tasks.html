@@ -1,14 +1,14 @@
 {% if compress_status != "ready" %}<p class="note" role="status">{{ _("Compression needs the nsz tool and your own prod.keys in the configuration folder.") }} {{ _("The nsz tool is not installed.") if compress_status == "no_tool" else _("No prod.keys in the configuration folder.") }}</p>{% endif %}
-<div class="scroll"><table>
-  <thead><tr><th>{{ _("File") }}</th><th>{{ _("Task") }}</th><th>{{ _("State") }}</th><th>{{ _("Progress") }}</th><th></th></tr></thead>
+<div class="scroll"><table class="list">
+  <thead><tr><th scope="col">{{ _("File") }}</th><th scope="col">{{ _("Task") }}</th><th scope="col">{{ _("State") }}</th><th scope="col">{{ _("Progress") }}</th><td></td></tr></thead>
   <tbody>
   {% for j in jobs %}
   <tr>
-    <td><a href="/admin/library/{{ j.title_id }}"><code>{{ j.name }}</code></a><br><span class="dim small">{{ j.source }}</span></td>
-    <td>{{ _("Compress to {format}", format=j.target | upper) if j.action == "compress" else _("Decompress to {format}", format=j.target | upper) }}{% if j.delete_original %}<br><span class="dim small">{{ _("then the original is deleted") }}</span>{% endif %}</td>
-    <td><span class="pill {{ 'ok' if j.state == 'done' else 'wait' if j.state in ('queued', 'running') else 'bad' }}{{ ' live' if j.state == 'running' }}">{{ {"queued": _("queued"), "running": _("running"), "done": _("done"), "failed": _("failed"), "cancelled": _("cancelled")}[j.state] }}</span>{% if j.message %}<br><span class="dim small">{{ _(j.message) }}</span>{% endif %}</td>
-    <td>{% include "_jobprogress.html" %}</td>
-    <td>{% if j.state in ("queued", "running") %}<form method="post" action="/admin/tasks/{{ j.id }}/cancel"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost small" data-confirm="{{ _('Cancel this task?') }}">{{ _("Cancel") }}</button></form>{% endif %}</td>
+    <td class="lead file"><a href="/admin/library/{{ j.title_id }}"><code>{{ j.name }}</code></a> <span class="under">{{ j.source }}</span></td>
+    <td>{{ _("Compress to {format}", format=j.target | upper) if j.action == "compress" else _("Decompress to {format}", format=j.target | upper) }}{% if j.delete_original %}<span class="under"> {{ _("then the original is deleted") }}</span>{% endif %}</td>
+    <td><span class="pill {{ 'ok' if j.state == 'done' else 'wait' if j.state in ('queued', 'running') else 'bad' }}{{ ' live' if j.state == 'running' }}">{{ {"queued": _("queued"), "running": _("running"), "done": _("done"), "failed": _("failed"), "cancelled": _("cancelled")}[j.state] }}</span>{% if j.message %}<span class="under"> {{ _(j.message) }}</span>{% endif %}</td>
+    <td class="wide">{% include "_jobprogress.html" %}</td>
+    <td class="deed">{% if j.state in ("queued", "running") %}<form method="post" action="/admin/tasks/{{ j.id }}/cancel"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost small" data-confirm="{{ _('Cancel this task?') }}">{{ _("Cancel") }}</button></form>{% endif %}</td>
   </tr>
   {% else %}
   <tr><td colspan="5">{{ _("No task yet. Open a title in a folder that can change files, and choose Convert.") }}</td></tr>

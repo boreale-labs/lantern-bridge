@@ -30,7 +30,7 @@ def test_the_journal_line_has_the_account_the_address_and_the_change(tmp_path: P
     client = _admin(_client(tmp_path, sources=True))
     csrf = _csrf(client.get("/admin/config").text)
     form = {"csrf": csrf, "remote_rate": "10", "admin_lan_only": "on", "name": "Audited"}
-    assert client.post("/admin/config/settings", data=form).status_code in (200, 303)
-    page = client.get("/admin/events?kind=settings").text
+    assert client.post("/admin/config/general", data=form).status_code in (200, 303)
+    page = client.get("/admin/activity?kind=bridge").text
     assert "boss" in page and "(owner)" in page
     assert "name" in page and "Audited" not in page.split("<h1>")[1].split("</nav>")[1]  # the value stays out

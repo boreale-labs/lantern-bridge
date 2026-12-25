@@ -1,0 +1,87 @@
+{# The maintenance: the form that plans it, begins it or changes it, beside what a console shows (maintenance_page.py). The
+   bar above, which every page has, ends it. Without script the hour is the server's and the preview stands still. #}
+{% extends "base.html" %}
+{% block title %}{{ _("Maintenance") }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/admin/static/editor.css">
+<link rel="stylesheet" href="/admin/static/console.css">{% endblock %}
+{% block scripts %}<script src="/admin/static/when.js" defer></script><script src="/admin/static/maintenance.js" defer></script>{% endblock %}
+{% macro bad(field) %}{% if wrong and wrong.field == field %} aria-invalid="true" aria-describedby="fault-{{ field }}"{% endif %}{% endmacro %}
+{% macro fault(field) %}{% if wrong and wrong.field == field %}<p class="fault" id="fault-{{ field }}" role="alert">{{ icon("todo", 18) }}<span>{{ _(wrong | string) }}</span></p>{% endif %}{% endmacro %}
+{% block body %}
+<p class="lede">{{ _("While you work on the server, the consoles wait: they keep their library, and go on by themselves afterwards. These pages stay open.") }}</p>
+{% if locked %}<p class="note">{{ _("No maintenance can be planned: its file cannot be used. The logs say why.") }}</p>
+{% else %}
+<div data-live="/admin/maintenance?fragment=1">{% include "_maintenance_now.html" %}</div>
+<form method="post" action="/admin/maintenance" class="compose" data-maintenance data-dirty{% if wrong %} data-unsaved{% endif %}{% if window %} data-end="{{ (window.end or 0) | int }}" data-start="{{ window.start | int if going else 0 }}" data-lasts="{{ (window.end - window.start) | int if window.end is not none else 0 }}"{% endif %}>
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <input type="hidden" name="seen" value="{{ window.id if window else 0 }}">
+  <input type="hidden" name="spoken" value="{{ spoken }}">
+  <div class="writing">
+    {% if not going %}<section class="card" aria-labelledby="starts">
+      <h2 id="starts">{{ _("When it starts") }}</h2>
+      <div class="seg" role="radiogroup" aria-labelledby="starts">
+        <label><input type="radio" name="leaves" value="now"{% if form.leaves != "later" %} checked{% endif %}><span>{{ _("Now") }}</span></label>
+        <label><input type="radio" name="leaves" value="later"{% if form.leaves == "later" %} checked{% endif %}><span>{{ _("Later") }}</span></label>
+      </div>
+      <div class="later part" data-when data-at="{{ form.at }}" data-says="{{ _('It starts {when}.') }}" data-twice="{{ _('The clocks go back that day and show this time twice: it starts the first time.') }}">
+        <div class="chips quick" data-quick hidden role="group" aria-label="{{ _('Suggested times') }}"></div>
+        <label>{{ _("Day and time") }} <input type="datetime-local" name="when" value="{{ when }}"{{ bad("when") }}></label>
+        {{ fault("when") }}
+        <p class="under" data-said>{{ _("This is the time of the bridge ({zone}).", zone=zone) }}</p>
+      </div>
+    </section>{% endif %}
+    <section class="card" aria-labelledby="lasts">
+      <h2 id="lasts">{{ _("How long, from now") if going else _("How long it lasts") }}</h2>
+      <div class="seg" role="radiogroup" aria-labelledby="lasts">
+        {% if window and window.end is not none and (not going or window.end > now) and form.lasts == "keep" %}<label><input type="radio" name="lasts" value="keep" checked><span>{{ _("As planned") }}</span></label>{% endif %}
+        {% for minutes in lengths %}<label><input type="radio" name="lasts" value="{{ minutes }}"{% if form.lasts == minutes | string %} checked{% endif %}><span>{{ (minutes * 60) | duration if minutes else _("No end") }}</span></label>{% endfor %}
+      </div>
+      {{ fault("lasts") }}
+      <label class="check part with-end"><input type="checkbox" name="resume" value="1"{% if form.resume %} checked{% endif %}><span>{{ _("It ends by itself, and the consoles come back") }}</span></label>
+      <p class="under with-end">{{ _("Otherwise you end it yourself, a day after that hour at most.") }}</p>
+      <p class="under without-end">{{ _("You end it yourself, a day after its start at most.") }}</p>
+    </section>
+    <section class="card" aria-labelledby="words">
+      <h2 id="words">{{ _("A few words for the players") }}</h2>
+      <label>{{ _("What the consoles show (optional)") }}<input name="text" dir="auto" maxlength="512" autocomplete="off" value="{{ form.text }}" placeholder="{{ _('A larger disk, for more games.') }}"{{ bad("text") }}></label>
+      {{ fault("text") }}
+      <details class="more part"{% if wrong and wrong.field.startswith("text-") or others %} open{% endif %}>
+        <summary>{{ _("In other languages") }}</summary>
+        <p class="under">{{ _("Each player reads theirs. One you leave empty reads another of your texts.") }}</p>
+        <div class="tongues">{% for code, name, flag in languages if code != spoken %}{% set field = "text-" ~ code %}<label><span><span class="flag" aria-hidden="true">{{ flag }}</span> {{ name }}</span><input name="{{ field }}" lang="{{ code }}" dir="auto" maxlength="512" autocomplete="off" value="{{ form[field] }}"{{ bad(field) }}></label>{{ fault(field) }}{% endfor %}</div>
+      </details>
+    </section>
+    <section class="card" aria-labelledby="ending">
+      <h2 id="ending">{{ _("Downloads under way") }}</h2>
+      <label class="short">{{ _("They may go on for") }} <select name="grace">{% for minutes in graces %}<option value="{{ minutes }}"{% if form.grace == minutes | string %} selected{% endif %}>{{ (minutes * 60) | duration if minutes else _("Not at all") }}</option>{% endfor %}</select></label>
+      <p class="under">{{ _("Counted from the start. Then they wait too, and go on afterwards from where they were.") }}</p>
+      {% if mirrored %}<p class="under">{{ _("The mirrors go on giving the copies they hold.") }}</p>{% endif %}
+    </section>
+    <section class="card" aria-labelledby="telling">
+      <h2 id="telling">{{ _("Tell the players") }}</h2>
+      <label class="short">{{ _("Those who asked to hear of it are told") }} <select name="warn"{{ bad("warn") }}>{% for minutes, name in warnings.items() %}<option value="{{ minutes }}"{% if form.warn == minutes %} selected{% endif %}>{{ _(name) if name else _("{time} before", time=(minutes | int * 60) | duration) }}</option>{% endfor %}</select></label>
+      {{ fault("warn") }}
+      <p class="under">{% if hearing %}{{ _n("{count} person asked to hear of it.", "{count} people asked to hear of it.", hearing) }}{% else %}{{ _("Nobody asked to hear of it yet: each one chooses it on their page of notifications.") }}{% endif %} {{ _("They are told once, again if its time changes, and when it is over only if their console had to wait.") }}</p>
+    </section>
+    <div class="go">
+      {% if window %}<button>{{ _("Save") }}</button>
+      {% else %}<button><span class="now">{{ _("Put in maintenance") }}</span><span class="later">{{ _("Plan the maintenance") }}</span></button>{% endif %}
+    </div>
+    {% if last %}<p class="under">{{ _h("The last one: {when}, for {time}.", when=last[0] | when, time=(last[1] - last[0]) | duration) }}</p>{% endif %}
+  </div>
+  <aside class="seeing" aria-labelledby="preview-title">
+    <section class="card preview">
+      <div class="over"><h2 id="preview-title">{{ _("What a console shows") }}</h2></div>
+      <div class="console brief" data-preview><div class="screen">
+        <div class="head-bar"><span class="mark"></span>Pulka</div>
+        <div class="card-in important" dir="auto"><div class="said"><p class="title">{{ _("In maintenance") }}</p><p class="line">{{ name }}<span data-back data-says="{{ _('Back around {time}') }}" hidden></span></p><p class="words" data-words{% if not form.text %} hidden{% endif %}>{{ form.text }}</p></div></div>
+        <p class="next">{{ _("Continue") }}</p><div class="covers"><i></i><i></i><i></i><i></i></div>
+        <div class="foot"><span class="time">21:42</span><span class="keys"><span><b>B</b>{{ _("Back") }}</span><span><b>A</b>{{ _("OK") }}</span></span></div>
+      </div></div>
+      <p class="under">{{ _("Each app draws it its own way. One that does not know maintenance yet only shows your words, or that the server is unavailable.") }}</p>
+      {% if consoles %}<p class="under">{{ _n("{count} paired console", "{count} paired consoles", consoles) }} · {{ _("Afterwards they come back one after the other, over {time}.", time=back_over | duration) }}</p>{% endif %}
+    </section>
+  </aside>
+</form>
+{% endif %}
+{% endblock %}

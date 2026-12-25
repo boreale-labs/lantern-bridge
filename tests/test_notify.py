@@ -7,7 +7,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from lantern_bridge.config import Config, ConfigError, load, parse_webhook, save
+from lantern_bridge.config import Config, ConfigError, load, parse_address, save
 from lantern_bridge.history import Event
 from lantern_bridge.notify import Notifier
 from test_admin import _admin, _client
@@ -68,22 +68,22 @@ def test_the_address_is_a_setting_and_is_checked(tmp_path: Path) -> None:
     save(path, Config(uid=UID))
     assert "notify" not in path.read_text() and load(path).notify is None
     with pytest.raises(ConfigError, match="`notify`"):
-        parse_webhook("ftp://nope", "notify")
+        parse_address("ftp://nope", "notify")
     with pytest.raises(ConfigError, match="`notify`"):
-        parse_webhook("https://user:pw@example.org/", "notify")
+        parse_address("https://user:pw@example.org/", "notify")
 
 
 def test_the_settings_page_sets_it_and_the_runtime_listens(tmp_path: Path) -> None:
     import re
 
     client = _admin(_client(tmp_path, sources=True))
-    page = client.get("/admin/config")
+    page = client.get("/admin/config/notifications")
     assert 'name="notify"' in page.text
     csrf = re.search(r'name="csrf" value="([^"]+)"', page.text).group(1)  # type: ignore[union-attr]
     form = {"csrf": csrf, "name": "Shelf", "remote_rate": "10", "admin_lan_only": "on", "low_disk_mb": "500"}
-    assert client.post("/admin/config/settings", data={**form, "notify": URL}).status_code == 303
+    assert client.post("/admin/config/notifications", data={**form, "notify": URL}).status_code == 303
     assert load(tmp_path / "state" / "config.toml").notify == URL
-    assert client.post("/admin/config/settings", data={**form, "notify": "ftp://nope"}).status_code == 400
+    assert client.post("/admin/config/notifications", data={**form, "notify": "ftp://nope"}).status_code == 400
     runtime = client.app.state.runtime  # type: ignore[attr-defined]
     assert runtime.notifier is not None and runtime.config.notify == URL  # applied at once, with no restart
 

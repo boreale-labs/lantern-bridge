@@ -2,15 +2,20 @@
 # SPDX-License-Identifier: MIT
 """A backup of the settings and of what the bridge worked out, and its restoration.
 
-The archive is a zip with `manifest.json` (`schema` 1: the bridge's version, the time, the id), `config.toml`, and
-the two databases, copied through SQLite's own backup so they are consistent while the bridge runs:
-`index.sqlite3` (the hashes: hours of work on a large library) and `activity.sqlite3` (the days and the devices
-seen); and the server's logo, when the pages keep one (`server-icon/…`). Pairings and accounts are not in it: a
-device pairs again, and a copy of tokens is a secret to guard.
+The archive is a zip with `manifest.json` (`schema` 1: the bridge's version, the time, the id), `config.toml`, and the
+three databases, copied through SQLite's own backup so they are consistent while the bridge runs: `index.sqlite3` (the
+hashes: hours of work on a large library) and `activity.sqlite3` (the days, the devices seen, when each version
+arrived) and `statistics.sqlite3` (how many consoles had what each day, of nobody in particular); `associations.json`,
+the games chosen by hand for the files that do not say theirs; `message-templates.json`, the texts to start a message
+from; `pinned-games.json`, the games always kept here; and the server's logo, when the pages keep one
+(`server-icon/…`). Pairings and accounts are not in it: a copy of them is a secret to guard, so they are only in the
+complete copy, which is sealed (complete.py).
 
 A scheduled backup (`[backup]` in the settings, off by default) writes the same archive to a folder, reads it back
 as a restoration would (`verify`: the manifest, the settings, each database's integrity) before keeping it, and
-only then deletes the oldest ones beyond `keep`. A failure is a line of the journal and a warning of the health.
+only then deletes the oldest ones beyond `keep`. With a recovery key in the settings, what the schedule writes is the
+complete copy instead, in the same folder and under the same rules. A failure is a line of the journal and a warning of
+the health.
 
 A restoration is done with the bridge stopped (`lantern-bridge restore FILE`): it refuses an archive of a newer
 schema or with a name it does not know, and keeps what it replaces beside it as `<name>.before-restore`.
@@ -36,15 +41,18 @@ from pathlib import Path
 from lantern_bridge import __version__
 from lantern_bridge.about import KEPT
 from lantern_bridge.config import BackupPlan, ConfigError, load
+from lantern_bridge.copies import Record
 
 log = logging.getLogger("lantern_bridge.backup")
 
 SCHEMA = 1
-DATABASES = ("index.sqlite3", "activity.sqlite3")
+DATABASES = ("index.sqlite3", "activity.sqlite3", "statistics.sqlite3")
+#: The files the pages write in the state folder that no scan gives back.
+CHOICES = ("associations.json", "message-templates.json", "pinned-games.json", "homebrew-choices.json")
 MANIFEST = "manifest.json"
 CONFIG = "config.toml"
 #: What an archive may hold (and the logo, `about.KEPT`), nothing else is written to disk.
-NAMES = frozenset({MANIFEST, CONFIG, *DATABASES})
+NAMES = frozenset({MANIFEST, CONFIG, *CHOICES, *DATABASES})
 #: The most an archive may unpack to (a sanity limit against a bad file, not a limit of the bridge).
 MAX_BYTES = 64 << 30
 
@@ -92,6 +100,10 @@ def make(state_dir: Path, config_path: Path, dest: Path, now: float | None = Non
                 copy = Path(scratch) / name
                 _copy_database(source, copy)
                 archive.write(copy, name)
+                names.append(name)
+        for name in CHOICES:
+            with contextlib.suppress(FileNotFoundError):  # written whole then renamed: always consistent
+                archive.write(state_dir / name, name)
                 names.append(name)
     return names
 
@@ -159,7 +171,7 @@ def verify(archive_path: Path) -> list[str]:
                     raise BackupError(f"{name} cannot be read: {error}") from error
                 if result is None or result[0] != "ok":
                     raise BackupError(f"{name} fails its integrity check")
-        return [name for name in (MANIFEST, CONFIG, *DATABASES, *_logos(infos)) if name in infos]
+        return [name for name in (MANIFEST, CONFIG, *CHOICES, *DATABASES, *_logos(infos)) if name in infos]
 
 
 def restore(archive_path: Path, state_dir: Path, config_path: Path) -> list[str]:
@@ -167,7 +179,7 @@ def restore(archive_path: Path, state_dir: Path, config_path: Path) -> list[str]
     with _open(archive_path) as archive:
         infos = _validated(archive)
         done: list[str] = []
-        for name in (CONFIG, *DATABASES, *_logos(infos)):
+        for name in (CONFIG, *CHOICES, *DATABASES, *_logos(infos)):
             if name not in infos:
                 continue
             # the logo goes beside the settings that name it
@@ -195,7 +207,9 @@ def restore(archive_path: Path, state_dir: Path, config_path: Path) -> list[str]
 
 PREFIX = "lantern-bridge-backup-"
 #: Only files of this form are ever listed or deleted by the schedule.
-_ARCHIVE = re.compile(rf"{PREFIX}\d{{8}}-\d{{6}}\.zip")
+_ARCHIVE = re.compile(rf"{PREFIX}\d{{8}}-\d{{6}}\.(zip|age)")
+#: One is made at a time, whoever asked for it: a server put in place of another shares it.
+_MAKING = threading.Lock()
 RETRY = 3600.0  # seconds before a failed scheduled backup is tried again
 
 
@@ -214,7 +228,7 @@ def archives(directory: Path) -> list[Path]:
 
 
 def prune(directory: Path, keep: int) -> list[str]:
-    """Deletes the oldest scheduled archives beyond `keep`; returns their names."""
+    """Deletes the oldest scheduled archives, sealed or not, beyond `keep`; returns their names."""
     gone: list[str] = []
     for path in archives(directory)[: max(0, len(archives(directory)) - max(1, keep))]:
         try:
@@ -256,13 +270,15 @@ class Scheduled:
         self._event = event
         self.error: str | None = None
         self.failed: float | None = None
+        self.record = Record(state_dir)
+        self._access: str | None = None  # what the accesses beside the copies were made of
 
     def last(self) -> float | None:
-        """When the newest archive was written (read from its name)."""
-        found = archives(self.directory)
+        """When the newest archive was written (from its name). With a recovery key, only a complete copy counts."""
+        found = [p for p in archives(self.directory) if self.plan.key is None or p.suffix == ".age"]
         if not found:
             return None
-        stamp = found[-1].name.removeprefix(PREFIX).removesuffix(".zip")  # the name carries the local time
+        stamp = Path(found[-1].name).stem.removeprefix(PREFIX)  # the name carries the local time
         try:
             return time.mktime(time.strptime(stamp, "%Y%m%d-%H%M%S"))
         except (ValueError, OverflowError):
@@ -278,35 +294,100 @@ class Scheduled:
         last = self.last()
         return last is None or last < last_slot(self.plan, now)
 
+    @property
+    def running(self) -> bool:
+        return _MAKING.locked()
+
     def run_once(self, now: float | None = None) -> str | None:
         """Makes one backup; returns the archive's name, or None after a failure (said in `error` and the journal)."""
+        with _MAKING:
+            return self._make(now)
+
+    def start(self, actor: str) -> threading.Thread | None:
+        """Makes one now, beside, for `actor`; None when one is being made already."""
+        if not _MAKING.acquire(blocking=False):
+            return None
+
+        def work() -> None:
+            try:
+                self._make(actor=actor)
+            finally:
+                _MAKING.release()
+
+        thread = threading.Thread(target=work, name="lantern-bridge-backup-asked", daemon=True)
+        try:
+            thread.start()
+        except RuntimeError:  # no thread to be had
+            _MAKING.release()
+            raise
+        return thread
+
+    def _make(self, now: float | None = None, actor: str = "") -> str | None:
         stamp = time.time() if now is None else now
-        name = f"{PREFIX}{time.strftime('%Y%m%d-%H%M%S', time.localtime(stamp))}.zip"
+        ending = "age" if self.plan.key else "zip"
+        name = f"{PREFIX}{time.strftime('%Y%m%d-%H%M%S', time.localtime(stamp))}.{ending}"
         final = self.directory / name
         partial = self.directory / f".{name}.partial"
         try:
             self.directory.mkdir(parents=True, exist_ok=True)
-            make(self.state_dir, self.config_path, partial, now=stamp)
-            verify(partial)
-            os.replace(partial, final)
+            if self.plan.key:
+                holds = self._complete(partial, self.plan.key, stamp)
+                size = partial.stat().st_size
+                os.replace(partial, final)
+                entry = {"at": stamp, "name": name, "size": size, "holds": holds}
+                self.record.set(copy=entry, checked={"at": time.time() if now is None else now, "name": name})
+            else:
+                make(self.state_dir, self.config_path, partial, now=stamp)
+                verify(partial)
+                os.replace(partial, final)
         except (BackupError, ConfigError, OSError, sqlite3.Error, zipfile.BadZipFile) as error:
             with contextlib.suppress(OSError):
                 partial.unlink(missing_ok=True)
             self.error, self.failed = str(error) or type(error).__name__, stamp
-            log.warning("the scheduled backup failed: %s", self.error)
+            log.warning("the backup failed: %s", self.error)
             if self._event is not None:
-                self._event("backup_failed", detail=self.error)
+                self._event("backup_failed", detail=self.error, actor=actor)
             return None
         self.error = self.failed = None
         gone = prune(self.directory, self.plan.keep)
-        log.info("a scheduled backup was written: %s (%d old one(s) deleted)", name, len(gone))
+        log.info("a backup was written: %s (%d old one(s) deleted)", name, len(gone))
         if self._event is not None:
-            self._event("backup_done", subject=name, detail=f"{len(archives(self.directory))} kept")
+            self._event("backup_done", subject=name, detail=f"{len(archives(self.directory))} kept", actor=actor)
         return name
 
+    def _complete(self, partial: Path, key: str, stamp: float) -> dict[str, int]:
+        """A complete copy, then its restoration in a scratch folder; what it holds."""
+        from lantern_bridge import complete  # here: it reads this module
+
+        opens = complete.make(
+            self.state_dir, self.config_path, partial, key, app_backups=self.plan.app_backups, now=stamp
+        )
+        return dict(complete.check(partial, self.state_dir, file_key=opens).copy.holds)
+
+    def refresh_access(self) -> bool:
+        """Writes the accesses beside the copies when they changed; whether it did."""
+        from lantern_bridge import complete
+
+        if self.plan.key is None:
+            return False
+        try:
+            now = complete.access_digest(self.state_dir)
+            if now == self._access and (self.directory / complete.ACCESS).exists():
+                return False
+            complete.write_access(self.state_dir, self.config_path, self.directory, self.plan.key)
+        except (ConfigError, OSError, sqlite3.Error) as error:
+            log.warning("the accesses beside the copies could not be written: %s", error)
+            return False
+        self._access = now
+        return True
+
     def run(self, stop: threading.Event) -> None:
-        """The background loop: looks every minute whether a backup is due."""
+        """The background loop: looks every minute whether a backup is due, and whether the accesses changed."""
+        from lantern_bridge import complete
+
+        complete.sweep(self.state_dir)
         while not stop.is_set():
-            if self.due():
+            self.refresh_access()
+            if self.plan.enabled and self.due():
                 self.run_once()
             stop.wait(60.0)

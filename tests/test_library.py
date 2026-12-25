@@ -172,7 +172,7 @@ def test_a_package_the_name_does_not_identify_is_listed_as_ignored(tmp_path: Pat
     (games / "mystery game.nsp").write_bytes(b"1234")
     (games / "notes.txt").write_bytes(b"not a package")
     client.app.state.runtime.cycle(batch=5)  # type: ignore[attr-defined]
-    assert "1 files ignored" in client.get("/admin/library").text
+    assert "1 file ignored" in client.get("/admin/library").text
     page = client.get("/admin/library/ignored")
     assert page.status_code == 200 and "mystery game.nsp" in page.text and "notes.txt" not in page.text
     (games / "mystery game.nsp").rename(games / "Mystery [0100BBBB00000000][v0].nsp")
@@ -393,7 +393,8 @@ def test_the_title_page_is_a_sheet_with_a_box_for_the_game_its_updates_dlc_and_c
         assert f'id="{box}"' in page, box
     assert page.index('id="base"') < page.index('id="update"') < page.index('id="dlc"') < page.index('id="cheats"')
     assert "v65536" in page and "<code>0100AAAA00001001</code>" in page and "AB12" in page
-    assert '<details class="fold" id="files">' in page and "SHA-256" in page  # the technical table stays, folded
+    # what is technical is under its own file, folded, and no file is listed twice
+    assert page.count('<details class="more">') == page.count('class="filerow"') - 1 and "SHA-256" in page
     zebra = client.get("/admin/library/0100BBBB00000000").text
     assert 'id="base"' in zebra and 'id="update"' not in zebra and 'id="cheats"' not in zebra  # no empty box
 

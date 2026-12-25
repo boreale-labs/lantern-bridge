@@ -1,47 +1,36 @@
 {% extends "base.html" %}
+{% import "_list.html" as lists with context %}
 {% block title %}{{ _("Accounts") }}{% endblock %}
+{% block action %}<a class="button" href="/admin/invitations/new">{{ icon("plus", 18) }}{{ _("Invite someone") }}</a>{% endblock %}
 {% block body %}
-<h1>{{ _("Accounts") }}</h1>
-<p class="lede">{{ _("The accounts of this bridge. Saves and requests of an account are kept for it, and copied to an AeroFoil user when it has one.") }}</p>
-{% if message %}<p class="good" role="status" data-toast>{{ message }}</p>{% endif %}
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<p class="lede">{{ _("The people this bridge serves, what each may do and the consoles they use.") }}</p>
 {% if restart %}<p class="note" role="status">{{ _("The settings file changed but was not applied: the bridge keeps running with the settings it has.") }}{% if reload_error %} <code>{{ reload_error }}</code>{% endif %}</p>{% endif %}
-{% if aero %}<p class="muted">{{ _("AeroFoil source") }}: <strong>{{ aero.id }}</strong> · {{ _("service account") }}: {% if aero.user %}<code>{{ aero.user }}</code>{% else %}<span class="dim">{{ _("none") }}</span>{% endif %}</p>{% endif %}
-<div class="scroll"><table>
-  <thead><tr><th>{{ _("Account") }}</th><th>{{ _("Rights") }}</th><th>{{ _("Age limit") }}</th><th>{{ _("Devices") }}</th>{% if aero %}<th>{{ _("Acts on the AeroFoil as") }}</th>{% endif %}</tr></thead>
+{% if aero %}<p class="muted">{{ _("AeroFoil source") }}: <strong>{{ aero.id }}</strong> · {{ _("service account") }}: {% if aero.user %}<code>{{ aero.user }}</code>{% else %}<span class="dim">{{ _("none") }}</span>{% endif %}. {{ _("What an account saves and asks for is copied to its AeroFoil user.") }}</p>{% endif %}
+{{ lists.bar(list, _("A name or a console")) }}
+<div id="results">
+{{ lists.kinds(list, _("Rights")) }}
+{% if list.rows %}
+<div class="scroll"><table class="list">
+  <thead><tr>{{ lists.tick_all() }}{{ lists.th(list, "name") }}<th scope="col">{{ _("Rights") }}</th>{{ lists.th(list, "devices") }}{{ lists.th(list, "last") }}{% if aero %}<th scope="col">{{ _("Acts on the AeroFoil as") }}</th>{% endif %}</tr></thead>
   <tbody>
-  {% for a in rows %}
+  {% for a in list.rows %}
   <tr>
-    <td><a href="/admin/accounts/{{ a.name }}"><strong>{{ a.name }}</strong></a>{% if a.state != "active" %} <span class="pill wait">{{ _("frozen") }}</span>{% endif %}</td>
-    <td title="{{ a.scopes | join(', ') }}">{{ preset_labels[a.preset] }}</td><td>{% if a.age is not none %}{{ a.age }}{% if a.hide_unrated %} <span class="dim small">({{ _("unrated hidden") }})</span>{% endif %}{% else %}<span class="dim">–</span>{% endif %}</td><td>{{ a.devices }}</td>
-    {% if aero %}<td>
-      {% if a.login %}
-        <code>{{ a.login.user }}</code> <span class="pill {{ 'ok' if a.login.set else 'bad' }}">{{ a.login.password_env }}{{ '' if a.login.set else ' – ' ~ _('not set') }}</span>
-        <form class="inline" method="post" action="/admin/accounts/{{ a.name }}/login/remove"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="link">{{ _("Remove") }}</button></form>
-      {% else %}
-        <span class="dim">{{ _("the service account") if aero.user else _("nobody: nothing is copied") }}</span>
-        <form method="post" action="/admin/accounts/{{ a.name }}/login" class="row">
-          <input type="hidden" name="csrf" value="{{ session.csrf }}">
-          <label>{{ _("AeroFoil user") }} <input name="user" maxlength="128" required></label>
-          <label>{{ _("Variable holding its password") }} <input name="password_env" maxlength="128" placeholder="AEROFOIL_{{ a.name | upper }}" required pattern="[A-Za-z_][A-Za-z0-9_]*"></label>
-          <button class="ghost small">{{ _("Tie") }}</button>
-        </form>
-      {% endif %}
-    </td>{% endif %}
+    {{ lists.tick(a.name, a.name) }}
+    <td class="lead"><span class="who-row"><span class="avatar" aria-hidden="true">{{ a.name[:1] | upper }}</span><a href="/admin/accounts/{{ a.name }}">{{ a.name }}</a>{% if a.bridge %} <a class="badge" href="/admin/bridges/to/{{ a.name }}">{{ _("linked bridge") }}</a>{% endif %}{% if a.state != "active" %} <span class="pill wait">{{ _("frozen") }}</span>{% endif %}{% if a.looked_after %} <span class="pill">{{ _("looked after") }}</span>{% endif %}{% if a.mail %} <span class="pill wait">{{ _("E-mails stopped") }}</span>{% endif %}</span></td>
+    <td>{{ preset_labels[a.preset] }}{% if a.age is not none %}, {{ _("up to age {age}", age=a.age) }}{% if a.hide_unrated %} <span class="dim small">({{ _("unrated hidden") }})</span>{% endif %}{% endif %}{% if a.preset == "custom" %}<br><span class="dim small">{{ rights(a.scopes) }}</span>{% endif %}</td>
+    <td{% if not a.devices %} class="none"{% endif %}>{% if a.devices %}{{ a.devices[:2] | join(", ") }}{% if a.devices | length > 2 %} <span class="dim nobr">{{ _("and {count} more", count=a.devices | length - 2) }}</span>{% endif %}{% else %}<span class="dim">{{ _("none") }}</span>{% endif %}</td>
+    <td class="{{ '' if a.last else 'none' }}" data-label="{{ _('Last seen') }}">{% if a.last %}{{ a.last.timestamp() | when }}{% else %}<span class="dim">{{ _("not yet") }}</span>{% endif %}</td>
+    {% if aero %}<td data-label="AeroFoil">{% if a.login %}<code>{{ a.login.user }}</code>{% if not a.login.set %} <span class="pill bad">{{ _("not set") }}</span>{% endif %}{% else %}<span class="dim">{{ _("the service account") if aero.user else _("nobody") }}</span>{% endif %}</td>{% endif %}
   </tr>
-  {% else %}
-  <tr><td colspan="5">{{ _("No account yet: add one below, approve a pairing or send an invitation.") }}</td></tr>
   {% endfor %}
   </tbody>
 </table></div>
-<p class="dim">{{ _("Passwords are never stored here: only the name of the environment variable that holds one.") }}</p>
-<form method="post" action="/admin/accounts" class="card">
-  <input type="hidden" name="csrf" value="{{ session.csrf }}">
-  <h2>{{ _("Add an account") }}</h2>
-  <div class="form-grid">
-    <label>{{ _("Name") }} <input name="name" maxlength="64" pattern="[A-Za-z0-9._-]{1,64}" autocomplete="off" required></label>
-  </div>
-  {% include "_account_fields.html" %}
-  <button>{{ _("Add") }}</button>
-</form>
+{% call lists.group(list, every) %}
+  <button class="ghost small" name="do" value="freeze" data-asks="{{ _('Freeze the selected accounts ({count})? Their devices can do nothing until you thaw them.', count='{n}') }}">{{ _("Freeze") }}</button>
+  <button class="ghost small" name="do" value="thaw">{{ _("Thaw") }}</button>
+{% endcall %}
+{{ lists.pager(list) }}
+{% elif list.narrowed %}{{ lists.nothing(list) }}
+{% else %}<div class="empty card"><p>{{ _("No account yet: invite someone, or approve the console that asks to pair.") }}</p></div>{% endif %}
+</div>
 {% endblock %}
