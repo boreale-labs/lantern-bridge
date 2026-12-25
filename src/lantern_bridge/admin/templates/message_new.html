@@ -7,7 +7,7 @@
 {% block title %}{{ _("New message") }}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="/admin/static/editor.css">
 <link rel="stylesheet" href="/admin/static/console.css">{% endblock %}
-{% block scripts %}<script src="/admin/static/editor.js" defer></script>{% endblock %}
+{% block scripts %}<script src="/admin/static/when.js" defer></script><script src="/admin/static/editor.js" defer></script>{% endblock %}
 {% block body %}
 {% import "_editor.html" as edit with context %}
 {% if not on %}<p class="empty card">{{ _("Messages are off.") }} <a href="/admin/config/messages">{{ _("Settings") }}</a></p>

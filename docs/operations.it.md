@@ -423,7 +423,11 @@ controllo). Non scarica nulla.
 
 Per cambiare un disco o spostare i giochi, metti il bridge in manutenzione invece
 di fermarlo. Le console vengono avvisate, conservano la loro libreria, lasciano in
-attesa i download e poi riprendono da sole, poche alla volta:
+attesa i download e poi riprendono da sole, poche alla volta.
+
+Iniziala, prevedila o terminala nella pagina *Stato e log › Manutenzione*:
+quanto dura, qualche parola per i giocatori e quante console stanno scaricando.
+Finché dura, ogni pagina lo dice in alto. Il comando fa lo stesso:
 
 ```sh
 docker exec bridge lantern-bridge maintenance on --for 2h --text "Di ritorno alle 23"

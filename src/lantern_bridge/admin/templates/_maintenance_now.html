@@ -1,0 +1,5 @@
+{# How many consoles are being sent a file, and what becomes of them: what to look at before one touches a disk. #}
+{% from "_icons.html" import icon %}
+{% set until = window.start + window.grace if going else none %}
+<p class="sending-now{% if downloads %} some{% endif %}">{{ icon("transfer" if downloads else "check", 20) }}<span><strong>{% if downloads %}{{ _n("{count} console is downloading now.", "{count} consoles are downloading now.", downloads) }}{% else %}{{ _("No console is downloading now.") }}{% endif %}</strong>
+{% if going %}{% if now < until %}{{ _h("The downloads begun before may go on: {when} at most.", when=until | due) }}{% elif not downloads %}{{ _("You can work on the disks.") }}{% endif %}{% endif %}</span></p>

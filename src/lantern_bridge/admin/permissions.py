@@ -46,7 +46,11 @@ _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
         # An admin's: saying which game an ignored file is (the page of the ignored files is everybody's to read)
         (r"/admin/library/ignored/.+", "admin", False),
         # What an observer looks at, and cannot change.
-        (r"/admin(/find|/api/state|/api/badges|/activity(/traffic|/network)?|/live|/status)?", "observer", True),
+        (
+            r"/admin(/find|/api/state|/api/badges|/activity(/traffic|/network)?|/live|/status|/maintenance/bar)?",
+            "observer",
+            True,
+        ),
         (r"/admin/(library|static)(/.*)?", "observer", True),
     )
 )

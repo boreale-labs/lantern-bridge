@@ -348,6 +348,10 @@ zip には含まれません。zip から復元した後は、接続し直して
 します。本体には通知が届き、ライブラリは残り、ダウンロードは待機します。終わると、
 少しずつ順番に自動で再開します。
 
+開始、予定、終了は*状態とログ › メンテナンス*のページで行えます。長さ、プレイヤーへのひとこと、
+ダウンロード中の本体の数がわかります。その間は、どのページの上にも表示されます。
+コマンドでも同じことができます。
+
 ```sh
 docker exec bridge lantern-bridge maintenance on --for 2h --text "23 時に再開します"
 docker exec bridge lantern-bridge maintenance on --at 21:00 --until 23:00

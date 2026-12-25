@@ -296,11 +296,13 @@ The access of each account (a hashed password or the provider's identifier) is i
 
 ## Maintenance
 
-`lantern-bridge maintenance on|off|status` lets the consoles wait while you work on the server, without stopping the bridge: they are told, keep their library, and go on by themselves afterwards. `on` begins now or `--at` an hour, until `--until` an hour or `--for` a length (`90m`, `2h`, `1d`); run again, it changes the maintenance there is. `--text "Back at 11 pm"` is what the consoles show, `--text-in fr="De retour à 23 h"` the same in a language. `status --json` prints JSON of `schema` 1. The bridge follows within two seconds, or is in maintenance when it starts.
+*Health and logs › Maintenance* lets the consoles wait while you work on the server, without stopping the bridge: they are told, keep their library, and go on by themselves afterwards. Choose now or an hour to come, how long, whether it ends by itself, a few words for the players (one text, or one a language) and how long the downloads under way may still go on. The page says how many consoles are downloading, and shows the words as a console does. Meanwhile, and a day before one that is planned, every page of the administration says so at its top, with *30 more minutes* and *End it*. Only administrators begin, change or end one; the others read it.
+
+`lantern-bridge maintenance on|off|status` does the same without the pages. `on` begins now or `--at` an hour, until `--until` an hour or `--for` a length (`90m`, `2h`, `1d`); run again, it changes the maintenance there is. `--text "Back at 11 pm"` is what the consoles show, `--text-in fr="De retour à 23 h"` the same in a language. `status --json` prints JSON of `schema` 1. The bridge follows within two seconds, or is in maintenance when it starts.
 
 - The consoles come back over a minute, and one second more for each ten consoles past 600, so that a big bridge is not asked for everything at once.
 - It is kept in `maintenance.sqlite3`, which is not in the backup. Restoring a [complete copy](#complete-copy) ends the one of then; one planned for later still comes. Its start, its end and each change are lines of the journal, with who did it.
-- Changing the settings during one does not end it, but what was still downloading then waits for the end like the rest.
+- Changing the settings during one neither ends it nor stops the downloads that may still go on.
 - The rest is in [the operating guide](operations.md#while-you-work-on-the-server), and for a script or Home Assistant in [the API](api.md#put-the-bridge-in-maintenance).
 
 ## The status page
@@ -314,7 +316,7 @@ status_page = "accounts"   # "everyone", "accounts" or "admins"
 - It holds no address, path, version, person's name or error text. A source is *Source 1*, *Source 2*, in the order of your settings. The operators read the same page at `/admin/status`, with the names and a link to the details.
 - It says what the health checks say, no more: `/healthz`, *Home* and this page never disagree. A service that is turned off is listed as not used, never as down.
 - The bridge looks at its services every 30 seconds, whoever reads: a thousand people on the page cost no more than one.
-- An incident is what lasted five minutes or more. The time the bridge itself was stopped is one too. What stops during a [maintenance](#maintenance) is none. They are kept 90 days in `status.sqlite3` (services, states and times, nothing else), which is not in the backup.
+- An incident is what lasted five minutes or more. The time the bridge itself was stopped is one too. What stops during a [maintenance](#maintenance) is none. The page says that one is under way or planned, until when and your words; without an account, only that one is under way. They are kept 90 days in `status.sqlite3` (services, states and times, nothing else), which is not in the backup.
 - When the accounts' pages are closed (`[account_pages]` with `enabled = false`), only the operators have it.
 
 ## Messages

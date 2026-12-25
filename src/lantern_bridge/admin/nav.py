@@ -192,6 +192,7 @@ def build(role: str | None, developer: bool, _: Callable[..., str], *, far: bool
                     _("Health and logs"),
                     "health",
                     ("status", _("Status"), "status"),
+                    ("maintenance", _("Maintenance"), "maintenance"),
                     ("diagnostic", _("Diagnostic"), "diagnostic"),
                     ("logs", _("Logs"), "logs"),
                     *([("developer", _("Developer"), "developer")] if developer else []),
