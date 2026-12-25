@@ -55,6 +55,8 @@
   <div class="tile"><span class="n">{% if whole.asked %}{{ whole.asked.within(0.5) | milliseconds }}{% else %}–{% endif %}</span><span class="what">{{ _("before the bridge answers") }}{% if whole.asked %} · {{ _("1 in 20 waits longer than {time}", time=whole.asked.within(0.95) | milliseconds) }}{% endif %}</span></div>
 </section>
 
+{% include "_network_told.html" %}
+
 <h2 id="past">{{ _("How it went") }}</h2>
 <nav class="chips" aria-label="{{ _('Period') }}">{% for key, name in (("day", _("24 hours")), ("week", _n("{count} day", "{count} days", 7)), ("quarter", _n("{count} day", "{count} days", 90))) %}<a href="/admin/activity/network{% if key != 'day' %}?period={{ key }}{% endif %}#past"{% if key == period %} aria-current="true"{% endif %}>{{ name }}</a>{% endfor %}</nav>
 {% if not usable %}<p class="note">{{ _("The measurements cannot be kept: only the last minutes are known. The log says why.") }}</p>{% endif %}

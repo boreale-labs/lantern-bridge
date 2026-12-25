@@ -37,6 +37,9 @@ from lantern.telemetry import MAIN_USES, week_of, week_start
 from lantern_bridge.config import TELEMETRY_SECTIONS, TelemetryPlan
 from lantern_bridge.library import Projection
 from lantern_bridge.rankings import PLATFORM, given
+from lantern_bridge.speeds import SECTION as SPEEDS
+from lantern_bridge.speeds import Speed
+from lantern_bridge.speeds import read as read_speed
 
 log = logging.getLogger("lantern_bridge.telemetry")
 
@@ -48,7 +51,13 @@ SILENT_DAYS, SILENCE = 30, "silence"
 _SWEEP = 3600.0
 _WEEKS = 4  # how many weeks of play a sheet adds up
 #: The words of the pages for what a document holds (translated there).
-SECTION_NAMES = {"system": "System", "apps": "Games", "homebrew": "Homebrew", "play": "Play time"}
+SECTION_NAMES = {
+    "system": "System",
+    "apps": "Games",
+    "homebrew": "Homebrew",
+    "play": "Play time",
+    "transfers": "Download speed",
+}
 MODELS = {
     "switch": "Switch",
     "switch-lite": "Switch Lite",
@@ -91,6 +100,7 @@ class BridgeTelemetry(SqliteTelemetry):
 
     def __init__(self, path: Path) -> None:
         super().__init__(path)
+        self.erased = 0  # goes up when the speeds of a console may have gone, so that their count is made again
         self._made: dict[tuple[str, str, str], tuple[tuple[object, ...], Any]] = {}
 
     def made[T](
@@ -108,10 +118,12 @@ class BridgeTelemetry(SqliteTelemetry):
 
     def drop(self, key: tuple[str, str, str], ended: str | None = None) -> None:
         super().drop(key, ended)
+        self.erased += 1
         self._let_go(lambda held: held[:2] == key[:2])
 
     def forget(self, user: str) -> None:
         super().forget(user)
+        self.erased += 1
         self._let_go(lambda held: held[0] == user)
 
     def _let_go(self, which: Callable[[tuple[str, str, str]], bool]) -> None:
@@ -131,7 +143,14 @@ class BridgeTelemetry(SqliteTelemetry):
                 note: JSONObject = {"day": back, "part": SILENCE, "since": old.received[:10]}
                 history = replace(history, changes=(*changes, note, *history.changes[len(changes) :]))
                 entry = replace(entry, history_size=len(compact(history.to_json()).encode()))
+        if not _counted(entry) and any(e.key == entry.key and _counted(e) for e in self.entries(entry.user)):
+            self.erased += 1  # stopped
         return super().save(entry, document, history)
+
+
+def _counted(entry: StoredTelemetry) -> bool:
+    """Whether its speeds are counted with those of the others."""
+    return SPEEDS in entry.sections and "statistics" in entry.uses
 
 
 def days_between(first: str, last: str) -> int:
@@ -212,6 +231,7 @@ class Sheet:
     weeks: int = 0
     partial: bool = False  # one of these weeks is not covered whole
     by_week: dict[str, int] = field(default_factory=dict)  # the minutes of each week covered, `2026-W52`
+    speed: Speed | None = None  # how fast it downloads from here, and what slows it (speeds.py)
     refused: list[str] = field(default_factory=list)
     unknown: list[str] = field(default_factory=list)  # neither sent nor refused
 
@@ -408,6 +428,9 @@ def sheet(
         out.minutes, out.weeks = sum(played.values()), len(weeks)
         out.by_week = _by_week(found.play)
         out.partial = bool(set(weeks) & set(found.play.partial or ()))
+    if (found := last(SPEEDS)) is not None and found.transfers is not None:
+        said = last("system")
+        out.speed = read_speed(found.transfers, said.system.model if said is not None and said.system else None)
     listed = last("apps")
     apps = listed.apps or [] if listed is not None else []
     if projection is not None:
@@ -417,9 +440,9 @@ def sheet(
         if (found := last("homebrew")) is not None:
             out.homebrew = _homebrew(found, shelf)
     missing = [s for s in wanted if last(s) is None]
-    said = {s for entry, _ in kept for s in (*entry.refused, *entry.stopped)}
-    out.refused = [s for s in missing if s in said]
-    out.unknown = [s for s in missing if s not in said]
+    kept_back = {s for entry, _ in kept for s in (*entry.refused, *entry.stopped)}
+    out.refused = [s for s in missing if s in kept_back]
+    out.unknown = [s for s in missing if s not in kept_back]
     return out
 
 

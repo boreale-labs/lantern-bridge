@@ -179,7 +179,7 @@ class AppBackupsSettings(Topic):
 
 class TelemetrySettings(Topic):
     enabled: bool | None = Field(None, description="Whether people may be asked to share what their console says.")
-    sections: list[Literal["system", "apps", "homebrew", "play"]] | None = Field(
+    sections: list[Literal["system", "apps", "homebrew", "play", "transfers"]] | None = Field(
         None, min_length=1, description="What they are asked for."
     )
     days: int | None = _within("telemetry_days", description="Without news of a console, before it is erased.")

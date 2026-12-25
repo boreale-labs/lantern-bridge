@@ -9,7 +9,7 @@
   <div class="depends">
     <fieldset data-some class="setting ticks-of" id="f-telemetry_sections" aria-describedby="{{ "e-telemetry_sections " if wrong and wrong[0] == "telemetry_sections" }}h-telemetry_sections">
       <legend>{{ _(fields.telemetry_sections.label) }}</legend>
-      <div class="ticks">{% for s, label in (("system", _("System")), ("apps", _("Games")), ("homebrew", _("Homebrew")), ("play", _("Play time"))) %}<label class="check"><input type="checkbox" name="telemetry_{{ s }}"{% if ((("telemetry_" ~ s) in typed) if typed is not none else (s in file.telemetry.sections)) %} checked{% endif %}{% if locked %} disabled{% endif %} data-loses="{{ _("Erased at once, for every console:") }}" data-name="{{ label }}"> {{ label }}</label>{% endfor %}</div>
+      <div class="ticks">{% for s, label in (("system", _("System")), ("apps", _("Games")), ("homebrew", _("Homebrew")), ("play", _("Play time")), ("transfers", _("Download speed"))) %}<label class="check"><input type="checkbox" name="telemetry_{{ s }}"{% if ((("telemetry_" ~ s) in typed) if typed is not none else (s in file.telemetry.sections)) %} checked{% endif %}{% if locked %} disabled{% endif %} data-loses="{{ _("Erased at once, for every console:") }}" data-name="{{ label }}"> {{ label }}</label>{% endfor %}</div>
       {{ ui.about("telemetry_sections") }}
     </fieldset>
     {{ ui.number("telemetry_days", file.telemetry.days, loses=_(erases.OLD_TELEMETRY)) }}

@@ -67,7 +67,7 @@
   "faq_10_q": "Posso usar uma loja com certificado autoassinado?",
   "faq_10_a": "Sim, depois de decidir. A ponte mostra a impressão digital da chave da loja e não envia nada, nem sequer as credenciais, até que a aceite até ao próximo reinício, a fixe ou a recuse. Se uma chave fixada mudar, a loja é bloqueada e a ponte volta a perguntar. A verificação habitual dos certificados nunca é desligada para as outras lojas.",
   "faq_11_q": "Porque é que uma transferência é lenta?",
-  "faq_11_a": "A ponte diz-lho. A página Rede segue cada transferência da loja até à consola e indica o que a trava: uma loja lenta, o disco, o processador da ponte, a sua ligação ou o Wi-Fi da consola. Guarda apenas números: nunca que jogo, nem um endereço completo. Dê um nome às suas redes, e ela diz em que local. Quando várias consolas transferem, dividem a velocidade de forma justa, e pode definir um limite para certas horas, um local, uma conta ou uma consola.",
+  "faq_11_a": "A ponte diz-lho. A página Rede segue cada transferência da loja até à consola e indica o que a trava: uma loja lenta, o disco, o processador da ponte, a sua ligação ou o Wi-Fi da consola. As consolas cujo utilizador aceita dizem também o que as atrasa do lado delas. Guarda apenas números: nunca que jogo, nem um endereço completo. Dê um nome às suas redes, e ela diz em que local. Quando várias consolas transferem, dividem a velocidade de forma justa, e pode definir um limite para certas horas, um local, uma conta ou uma consola.",
   "ops_description": "Como executar a ponte em produção: instalação reforçada, cópias de segurança e restauro, o índice, as fontes que deixam de responder, as atualizações e o acesso às páginas.",
   "nav_does": "O que faz",
   "nav_start": "Primeiros passos",

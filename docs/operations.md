@@ -669,10 +669,17 @@ and its first pairing. Then:
   still do, and how many are not known: silent since the message, or no longer
   shared. That is what changed after the message, not proof that the message is
   why. It works whether people share what they saw or not.
+- **Download speeds.** An app can also share how fast the console downloads
+  from here (`transfers`): over four weeks at most, how many downloads of 200
+  MB or more, their speed, Wi-Fi or cable, the storage, and what slowed them.
+  Never the game nor the day. *Activity › Network* then says whether the
+  consoles, their place or this server slow most of them, and what helps; under
+  three answers, it draws no conclusion. The person sees the same on their
+  page.
 - **Settings.** `[telemetry]` holds `enabled`, `sections` (`system`, `apps`,
-  `homebrew`, `play`: the bridge asks for nothing else, and a part you take
-  out is erased for every console) and `days` (180 by default, 30 to 366: what
-  a console sent is erased that long after its last sending).
+  `homebrew`, `play`, `transfers`: the bridge asks for nothing else, and a part
+  you take out is erased for every console) and `days` (180 by default, 30 to
+  366: what a console sent is erased that long after its last sending).
 - **A console's history.** A person can also choose, in the app, to have the
   history of their console kept: each change of its system, games and
   homebrew, dated by the day this server learned of it, and the time played by

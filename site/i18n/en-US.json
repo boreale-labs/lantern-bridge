@@ -67,7 +67,7 @@
   "faq_10_q": "Can I use a shop with a self-signed certificate?",
   "faq_10_a": "Yes, once you have decided. The bridge shows the fingerprint of the shop's key and sends nothing, not even the login, until you trust it until the next restart, pin it or refuse it. If a pinned key changes, the shop is blocked and the bridge asks again. The usual check of certificates is never turned off for the other shops.",
   "faq_11_q": "Why is a download slow?",
-  "faq_11_a": "The bridge tells you. The Network page follows each download from the shop to the console and names what holds it back: a slow shop, the disk, the bridge's processor, your connection, or the console's own Wi-Fi. It keeps figures only: never which game, nor a whole address. Give your networks a name, and it says at which place. When several consoles download, they share the speed fairly, and you can set a limit for some hours, a place, an account or a console.",
+  "faq_11_a": "The bridge tells you. The Network page follows each download from the shop to the console and names what holds it back: a slow shop, the disk, the bridge's processor, your connection, or the console's own Wi-Fi. Consoles whose user agrees also say what slows them on their side. It keeps figures only: never which game, nor a whole address. Give your networks a name, and it says at which place. When several consoles download, they share the speed fairly, and you can set a limit for some hours, a place, an account or a console.",
   "ops_description": "How to run the bridge in production: a hardened install, backups and restores, the index, sources that stop answering, updates, and access to the pages.",
   "nav_does": "What it does",
   "nav_start": "Getting started",
