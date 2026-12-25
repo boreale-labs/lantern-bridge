@@ -804,9 +804,18 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   dispositivo, con el nombre de la cuenta y el del dispositivo. Cada persona
   ve en `/account/telemetry` lo que enviaron sus consolas, y lo detiene allí:
   una parte, una app o todo. Lo que se detiene se borra aquí de inmediato.
+- **Quién descarga qué.** *Estadísticas* se abre en *Descargas*: cuánto salió
+  de este servidor, día a día; qué consolas descargaron más; a qué horas y qué
+  días; hacia qué redes y desde qué fuentes; y lo que falta: los juegos que se
+  piden, los que tienen una versión más reciente y los que están en las
+  consolas y no en este servidor. El servidor sabe por sí mismo cuánto
+  descargó cada consola. Qué juegos se descargaron solo se cuenta en las
+  consolas cuya persona aceptó compartirlo, y la página nunca dice qué consola
+  descargó qué juego. Lo que descargó cada consola y las horas se guardan 90
+  días; el resto, 400.
 - **Estadísticas.** *Estadísticas* cuenta las consolas cuya persona también
   aceptó eso: qué sistemas, modelos y apps tienen, hoy y durante un período
-  (7, 30 o 90 días, o dos fechas), comparado con el período anterior si lo
+  (7, 30, 90 o 365 días, o dos fechas), comparado con el período anterior si lo
   pide. *Consolas* las muestra una por una, ordenadas por la columna que
   elija, si la persona también aceptó que se vean; de las demás, la página
   solo dice cuántas hay. *Juegos y homebrew* dice cuántas consolas tienen cada

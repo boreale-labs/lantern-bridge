@@ -734,17 +734,18 @@ def fleet(app) -> None:  # type: ignore[no-untyped-def]
         if 40 <= back <= 41:  # the bridge was off
             continue
         grown = 79 - back
-        total = 5 + grown // 9
-        newest, older = max(0, (grown - 58) // 4), max(3, 5 - grown // 22)
+        total, quiet = 9 + grown // 6, 5 + grown // 20  # `quiet`: those that do not say their system
+        newest, older = max(0, (grown - 58) // 5), max(3, 5 - grown // 22)
         counts = {
             ("consoles", "", ""): total,
             ("stale", "", ""): 1 if back % 30 > 20 else 0,
             ("firmware", "", "23.1.0"): newest,
-            ("firmware", "", "23.0.1"): total - newest - older,
+            ("firmware", "", "23.0.1"): total - quiet - newest - older,
+            ("firmware", "", ""): quiet,
             ("firmware", "", "22.1.0"): older,
-            ("custom", "Atmosphère", "1.12.0"): total - older - 1,
+            ("custom", "Atmosphère", "1.12.0"): max(1, total - quiet - older - 1),
             ("custom", "Atmosphère", "1.11.1"): older,
-            ("custom", "", ""): 1,
+            ("custom", "", ""): quiet + 1,
             ("model", "Switch OLED", ""): total // 2,
             ("model", "Switch", ""): total - total // 2 - 1,
             ("model", "Switch Lite", ""): 1,
@@ -752,8 +753,10 @@ def fleet(app) -> None:  # type: ignore[no-untyped-def]
             ("app", watch, "1.4.2"): total // 2,
             ("module", agent, "1.4.2"): total // 2,
         }
-        for what, late in (("games", total // 2 + (back * 5 % 7) // 3), ("homebrew", total // 4 + back % 2)):
-            counts |= {(what, "late", ""): late, (what, "current", ""): total - late - 1, (what, "unknown", ""): 1}
+        said = total - quiet - 2
+        for what, late in (("games", said // 2 + (back * 5 % 7) // 3), ("homebrew", said // 4 + back % 2)):
+            counts |= {(what, "late", ""): late, (what, "current", ""): max(0, said - late)}
+            counts[what, "unknown", ""] = quiet + 2
         app.state.runtime.counts.write(today - timedelta(days=back), {k: n for k, n in counts.items() if n or not k[2]})
     people = ("ines", "otto", "yuki", "lena", "marco", "sofia", "emil", "rosa", "hugo", "nora")
     for number, user in enumerate(people):
@@ -1023,7 +1026,7 @@ def network(app, state: str) -> None:  # type: ignore[no-untyped-def]
             states={what if sent > 8 * MB else "quiet": max(1, seconds // 60)},
         )  # fmt: skip
 
-    rows = []
+    rows, left_each_day = [], dict[int, int]()
     for step, count in ((86400, 90), (3600, 168), (60, 1440)):
         last = end // step * step
         for back in range(count, 0, -1):
@@ -1036,6 +1039,10 @@ def network(app, state: str) -> None:  # type: ignore[no-untyped-def]
                 load = 0.2 + 0.4 * ((at // 86400 * 5) % 7) / 6
             what = "line" if load > 0.8 else "shop" if at // 3600 % 29 == 0 else "consoles"
             whole = span(step, load, what, max(1, int(load * len(devices))))
+            if step != 60:  # the minutes are of an evening that is full, the days are not
+                whole.sent, whole.remote, whole.read = (n // 24 for n in (whole.sent, whole.remote, whole.read))
+            if step == 86400:
+                left_each_day[at] = whole.sent
             rows.append((step, at, "all", "", *whole.row()))
             if step != 60:
                 for key, part in (("192.168.1.0/24", 0.55), ("192.168.20.0/24", 0.3), ("203.0.113.0/24", 0.15)):
@@ -1072,6 +1079,24 @@ def network(app, state: str) -> None:  # type: ignore[no-untyped-def]
             share = pacer.turn(f"device:{device.id}", "", "", 1 << 30)._share
             share.held, share.held_by, share.allowed = math.inf, "place" if n % 3 == 1 else "total", 20 * MBPS
     net._write((_PUT, rows))
+    app.state.runtime.history._db.execute("DELETE FROM days")  # those of `activity` are of consoles nobody paired
+    parts = [1 / (n + 1.4) for n in range(len(devices))]
+    for at, sent in left_each_day.items():
+        took = [
+            Delta(
+                f"device:{device.id}",
+                device.device,
+                "192.168.1.20",
+                "Lantern/0.5",
+                at,
+                at + 60,
+                40,
+                int(sent * part),
+                0,
+            )
+            for device, part in zip(devices, (part / sum(parts) for part in parts), strict=True)
+        ]
+        app.state.runtime.history.add(took, day=time.strftime("%Y-%m-%d", time.gmtime(at)))
     shared_speeds(app, taking)
     slowed_weeks(app)
     runtime, records = app.state.runtime, app.state.admin_pages.lantern.telemetry

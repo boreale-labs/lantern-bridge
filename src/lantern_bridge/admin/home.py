@@ -162,22 +162,26 @@ def lines(
     return out
 
 
-def most_taken(units: Sequence[Unit], shelf: Shelf, now: datetime) -> tuple[list[Pick], int]:
-    """What the most consoles downloaded in the last seven days, and how many consoles share what they download: the
-    others are not in it, and a download nobody can date is not counted. When none of what they took has a name (the
-    library is still to be read), there is nothing to show, rather than "nothing was downloaded"."""
+def most_taken(
+    units: Sequence[Unit], shelf: Shelf, until: datetime, since: datetime | None = None, shown: int = SHOWN
+) -> tuple[list[Pick], int]:
+    """What the most consoles downloaded, in the seven days before `until` unless `since` says otherwise, and how many
+    consoles share what they download: the others are not in it, and a download nobody can date is not counted. When
+    none of what they took has a name (the library is still to be read), there is nothing to show, rather than
+    "nothing was downloaded"."""
     sharing = [unit.taken for unit in units if unit.taken is not None]
+    since = since or until - WEEK
     counts: Counter[str] = Counter()
     for taken in sharing:
         for what in {line.what for line in taken.lines}:
-            if happened(taken.log(what), now - WEEK, now):
+            if happened(taken.log(what), since, until):
                 counts[what] += 1
     names = {id_: entry.name for id_, entry in shelf.homebrew.items()}
     named = ((id_, shelf.title(id_) or names.get(id_), n) for id_, n in counts.items())
     picks = [Pick(id_, name, n) for id_, name, n in named if name]
     if counts and not picks:
         return [], 0
-    return sorted(picks, key=lambda p: (-p.count, p.name.casefold(), p.id))[:SHOWN], len(sharing)
+    return sorted(picks, key=lambda p: (-p.count, p.name.casefold(), p.id))[:shown], len(sharing)
 
 
 def lately(runtime: Runtime, now: datetime) -> list[Pick]:

@@ -797,9 +797,18 @@ son premier appairage. Ensuite :
   voit dans `/account/telemetry` ce que ses consoles ont envoyé, et l'arrête
   là : une partie, une app ou tout. Ce qui est arrêté est effacé ici tout de
   suite.
+- **Qui télécharge quoi.** *Statistiques* s'ouvre sur *Téléchargements* :
+  combien est parti de ce serveur, jour après jour ; quelles consoles ont le
+  plus pris ; à quelles heures et quels jours ; vers quels réseaux et depuis
+  quelles sources ; et ce qui manque : les jeux demandés, ceux qui ont une
+  version plus récente, et ceux que les consoles ont et pas ce serveur. Le
+  serveur sait de lui-même combien chaque console a pris. Les jeux pris ne
+  sont comptés que sur les consoles dont la personne a accepté de le partager,
+  et la page ne dit jamais quelle console a pris quel jeu. Ce que chaque
+  console a pris et les heures sont gardés 90 jours, le reste 400.
 - **Statistiques.** *Statistiques* compte les consoles dont la personne a
   aussi accepté cela : quels systèmes, modèles et apps elles ont, aujourd'hui
-  et sur une période (7, 30 ou 90 jours, ou deux dates), comparés à la période
+  et sur une période (7, 30, 90 ou 365 jours, ou deux dates), comparés à la période
   précédente si vous le demandez. *Consoles* les liste une par une, triées par
   la colonne de votre choix, pour celles dont la personne a aussi accepté
   qu'on les voie ; la page dit seulement combien il y en a d'autres. *Jeux et

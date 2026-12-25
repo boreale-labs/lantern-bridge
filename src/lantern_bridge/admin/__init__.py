@@ -92,6 +92,7 @@ from lantern_bridge import (
     views,
 )
 from lantern_bridge.admin import (
+    answers,
     attention,
     bridges,
     compiled,
@@ -161,6 +162,7 @@ from lantern_bridge.config import (
 )
 from lantern_bridge.connections import SIGNIN
 from lantern_bridge.delivery import Delivery
+from lantern_bridge.downloads import USE as DOWNLOADS
 from lantern_bridge.downloads import Downloads
 from lantern_bridge.game_requests import DECLINED, DONE, OPEN, REASON_BYTES, gather
 from lantern_bridge.hashing import sha_instructions, workers
@@ -6663,11 +6665,54 @@ def mount(app: FastAPI, admin: Admin) -> None:
         session, _, refused = await authed(request)
         if refused is not None or session is None:
             return refused or redirect("/login", request)
-        return await apart(partial(statistics_page, request, session))
+        return await apart(partial(answers_page, request, session))
 
-    def statistics_page(request: Request, session: Session) -> Response:
+    def answers_page(request: Request, session: Session) -> Response:
+        """Who downloads what, when and from where, and what is missing. It takes the period of the other pages and
+        keeps their filters for them: what left the server is not known by firmware nor by game."""
         now = datetime.now(UTC)
         read = statistics_view(request, "/statistics", now)
+        if isinstance(read, Response):
+            return read
+        view, _, arrivals = read
+        records = admin.lantern.telemetry if admin.config.telemetry.enabled else None
+        shelf = telemetry.Shelf.of(admin.runtime.projection)
+        units = fleet.units(records, "statistics", now, shelf, shared_downloads()) if records is not None else []
+        accounts = admin.lantern.accounts
+        paired = {d.id: (d.device, d.user) for d in accounts.devices()} if accounts is not None else {}
+        found = answers.answer(view, admin.runtime, units, shelf, named=paired.get, today=now.date())
+        return admin.page(
+            request,
+            "statistics.html",
+            session,
+            active="statistics",
+            tab="answers",
+            where="/admin/statistics",
+            on=records is not None,
+            # Nothing left yet, and nothing was asked: a period would only choose among nothing
+            bare=not found.sent and not request.url.query,
+            view=view,
+            all=found,
+            asks=records is not None and DOWNLOADS in records.settings.uses and admin.runtime.diary.on,
+            zone=words.zone(now.timestamp()),
+            titles=admin.runtime.browser.catalog().titles,
+            icons=icons_of(pick.id for pick in found.what),
+            today=now.date(),
+            oldest=now.date() - timedelta(days=fleet.KEEP_DAYS - 1),
+            periods=fleet.PERIODS,
+            versions=versions(arrivals, units, now),
+        )
+
+    @router.get("/statistics/fleet")
+    async def statistics_fleet(request: Request) -> Response:
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        return await apart(partial(fleet_page, request, session))
+
+    def fleet_page(request: Request, session: Session) -> Response:
+        now = datetime.now(UTC)
+        read = statistics_view(request, "/statistics/fleet", now)
         if isinstance(read, Response):
             return read
         view, error, arrivals = read
@@ -6686,11 +6731,11 @@ def mount(app: FastAPI, admin: Admin) -> None:
             figures = fleet.overview(view, admin.runtime.counts, live)
         return admin.page(
             request,
-            "statistics.html",
+            "statistics_fleet.html",
             session,
             active="statistics",
             tab="fleet",
-            where="/admin/statistics",
+            where="/admin/statistics/fleet",
             on=records is not None,
             # Nobody to count, and nothing was asked: a period and filters would only choose among nothing
             bare=not units and not request.url.query and not any(bar.total for bar in figures.bars),

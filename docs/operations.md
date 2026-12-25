@@ -754,9 +754,18 @@ and its first pairing. Then:
   page, with the name of the account and of the device. Each person sees at
   `/account/telemetry` what their consoles sent, and stops it there: one part,
   one app or everything. What is stopped is erased here at once.
+- **Who downloads what.** *Statistics* opens on *Downloads*: how much left
+  this server, day by day; which consoles took the most; at what hours and on
+  which days; to which networks and from which sources; and what is missing:
+  the games people ask for, those that have a newer version, and those the
+  consoles have and this server has not. The server knows how much each
+  console took by itself. Which games were taken is counted only on the
+  consoles whose user agreed to share it, and the page never says which
+  console took which game. What each console took and the hours are kept 90
+  days, the rest 400.
 - **Statistics.** *Statistics* counts the consoles whose user agreed to that
   too: which systems, models and apps they have, today and over a period (7,
-  30 or 90 days, or two dates), compared with the period before if you ask.
+  30, 90 or 365 days, or two dates), compared with the period before if you ask.
   *Consoles* lists them one by one, sorted by any column, for those who also
   agreed to be seen; the page only says how many others there are. *Games and
   homebrew* tells how many consoles have each game and each homebrew, and how
