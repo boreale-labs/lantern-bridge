@@ -19,7 +19,7 @@ from collections.abc import Awaitable, Callable, MutableMapping
 from dataclasses import dataclass, field, replace
 from typing import Any, NamedTuple
 
-from lantern_bridge.history import MAX_ADDRESSES, MAX_DEVICES, Delta, History
+from lantern_bridge.history import MAX_ADDRESSES, MAX_DEVICES, Delta, History, machine_of
 from lantern_bridge.logs import hide_feeds
 from lantern_bridge.pulse import Pulse
 from lantern_bridge.sending import ACCOUNT, MACHINE
@@ -373,6 +373,16 @@ class Traffic:
             pending, self._pending = self._pending, {}
             self._flushed = time.monotonic()
         self.history.add(Delta(key, *values) for key, values in pending.items())
+
+    def forget(self, account: str) -> None:
+        """An account is deleted: its consoles are no longer among the machines seen."""
+        self.flush(force=True)  # what waits to be written would bring them back
+        tail = machine_of(account)
+        with self._lock:
+            for key in [k for k, c in self.clients.items() if k.startswith("device:") and c.label.endswith(tail)]:
+                del self.clients[key]
+        if self.history is not None:
+            self.history.forget(account)
 
     def close(self) -> None:
         self.flush(force=True)
