@@ -9,7 +9,7 @@
   <div class="first" data-live="/admin/?fragment=todo">{% include "_todo.html" %}</div>
   <div class="beside">
     <section class="now" aria-labelledby="state-title">
-      <div class="heading"><h2 id="state-title">{{ _("State of the bridge") }}</h2>{% if sources and can("/admin/scan", "POST") %}<form method="post" action="/admin/scan" class="scan"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="link" name="action" value="scan">{{ _("Scan now") }}</button></form>{% endif %}</div>
+      <div class="heading"><h2 id="state-title">{{ _("State of the bridge") }}</h2>{% if can("/admin/status") %}<a href="/admin/status">{{ _("Health") }}</a>{% endif %}{% if sources and can("/admin/scan", "POST") %}<form method="post" action="/admin/scan" class="scan"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="link" name="action" value="scan">{{ _("Scan now") }}</button></form>{% endif %}</div>
       <div data-live="/admin/?fragment=state">{% include "_state.html" %}</div>
     </section>
     {% if sharing %}

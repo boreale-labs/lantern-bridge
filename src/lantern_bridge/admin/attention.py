@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlencode
@@ -58,6 +58,7 @@ class Item:
     news: str = ""  # what an update brought: the page shows a button that settles it
     icon: str = ""  # a name of _icons.html; the level has its own
     private: bool = False  # it names a person or a console: only for who may open `href`
+    key: str = ""  # the check it comes from, by which `problems.py` knows since when it is so
 
 
 def _since(stamp: str) -> float | None:
@@ -126,7 +127,7 @@ def _source(runtime: Runtime, name: str, level: str, detail: str) -> Item:
 def checks(runtime: Runtime) -> list[tuple[health.Check, Item]]:
     """The checks that are not right, each with what it asks for (`problems.py` reads them too)."""
     wrong = [check for check in health.run(runtime) if check.status != health.OK]
-    return [(check, item) for check in wrong if (item := _asked(runtime, check)) is not None]
+    return [(check, replace(item, key=check.name)) for check in wrong if (item := _asked(runtime, check)) is not None]
 
 
 def _asked(runtime: Runtime, check: health.Check) -> Item | None:

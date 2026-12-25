@@ -181,7 +181,7 @@
   // One server-sent stream per followed address: the server sends the body when it changes. Without
   // EventSource (or when the stream cannot open) the same address is asked again every two seconds, as a person's own is.
   // What it returns stops it.
-  const follow = (url, apply) => {
+  const follow = (url, apply, every = 2000) => {
     let timer = 0, source = null;
     const stop = () => { clearInterval(timer); if (source) source.close(); status(url, true); };
     const poll = () => {
@@ -192,7 +192,7 @@
           .then((r) => (r.ok && !r.redirected ? r.text() : Promise.reject(r.status))) // redirected: to the sign-in page
           .then((text) => { status(url, true); apply(text); })
           .catch(() => status(url, false));
-      }, 2000);
+      }, every);
     };
     if (!window.EventSource || !url.startsWith("/admin/")) { poll(); return stop; } // a person's own pages have no stream
     source = new EventSource(`/admin/live?u=${encodeURIComponent(url)}`);
@@ -496,7 +496,7 @@
       put(live, html);
       const next = at && (at.matches("li") ? document.getElementById(at.id) : live.querySelector("[data-copy-text], [aria-current] h2[tabindex]"));
       if (next) next.focus({ preventScroll: true });
-    });
+    }, Number(live.dataset.every || 2) * 1000); // what is looked at every 30 seconds need not be asked for at every one
   });
   const followed = new Map([...document.querySelectorAll("#results")].map((el) => [el, listen(el)]));
   for (const live of document.querySelectorAll("[data-live]")) {
@@ -793,7 +793,7 @@
       if (q.length < 2) { found = []; list.removeAttribute("aria-busy"); render(); return; }
       list.setAttribute("aria-busy", "true");
       wait = setTimeout(() => {
-        fetch(`/admin/find?q=${encodeURIComponent(q)}`, { credentials: "same-origin" })
+        fetch(`${document.body.dataset.finder}?q=${encodeURIComponent(q)}`, { credentials: "same-origin" })
           .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
           .then((groups) => { if (mine === asked) { found = groups; list.removeAttribute("aria-busy"); render(true); } })
           .catch(() => { if (mine === asked) { found = []; list.removeAttribute("aria-busy"); render(true); } });

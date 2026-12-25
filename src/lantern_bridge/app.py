@@ -638,7 +638,7 @@ def _build(
         """A page for a browser; any other client (a console's app included) keeps the plain 404 it always had."""
         if "text/html" not in request.headers.get("accept", ""):
             raise HTTPException(404)
-        return pages.home(request, health.overall(health.run(runtime)))
+        return pages.home(request, runtime.services.look().state)
 
     icon = (resources.files("lantern_bridge.admin") / "static" / "bridge.svg").read_bytes()
 

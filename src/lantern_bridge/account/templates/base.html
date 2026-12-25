@@ -16,7 +16,7 @@
 </head>
 {# The page of the services is a page like the others, also for who is not signed in. #}
 {% set within = session or active == "status" %}
-<body class="{{ "signed work" if within else "door" }}" data-cancel="{{ _('Cancel') }}" data-confirm-label="{{ _('Confirm') }}" data-copy="{{ _('Copy') }}" data-copied="{{ _('Copied') }}" data-show="{{ _('Show') }}" data-hide="{{ _('Hide') }}" data-working="{{ _('Working…') }}">
+<body class="{{ "signed work" if within else "door" }}" data-cancel="{{ _('Cancel') }}" data-confirm-label="{{ _('Confirm') }}" data-copy="{{ _('Copy') }}" data-copied="{{ _('Copied') }}" data-show="{{ _('Show') }}" data-hide="{{ _('Hide') }}" data-working="{{ _('Working…') }}"{% if session %} data-finder="/account/find" data-pages='{{ places.pages | tojson }}' data-search="{{ _('Search') }}" data-find="{{ _('Search the pages, your games and your consoles') }}" data-close="{{ _('Close') }}" data-pages-name="{{ _('Pages') }}" data-actions="{{ _('Actions') }}" data-all-found="{{ _('Show everything') }}" data-nothing="{{ _('Nothing matches “{text}”.', text='{text}') }}"{% endif %}>
 <a class="skip" href="#content">{{ _("Skip to content") }}</a>
 {% block sky %}{% if within %}<div class="sky" aria-hidden="true"></div>{% endif %}{% endblock %}
 {% from "_icons.html" import icon %}
@@ -26,6 +26,7 @@
   <a class="brand" href="/account"><img src="/account/static/bridge.svg" alt="" width="34" height="34"><span>{{ name }}<small>{{ account.name if account else "Lantern" }}</small></span></a>
   {# The four places, once signed in: at the top of a wide screen, at the bottom of a phone (.tabbar, below). #}
   {% if session %}<nav class="spots" aria-label="{{ _('Pages') }}">{% for p in places.all %}{{ spot(p, 18) }}{% endfor %}</nav>
+  <button type="button" class="tap seek" data-palette-open aria-label="{{ _('Search') }}" aria-keyshortcuts="Control+K Meta+K" hidden>{{ icon("search") }}</button>
   {% else %}<div class="tools">
     {% include "_language.html" %}
     {% set next_theme = {"auto": "light", "light": "dark", "dark": "auto"}[mode] %}
@@ -47,6 +48,7 @@
 {% block body %}{% endblock %}
 </main>
 {% if session %}<nav class="tabbar" aria-label="{{ _('Shortcuts') }}">{% for p in places.all %}{{ spot(p, 24) }}{% endfor %}</nav>{% endif %}
+{% if session %}<div id="finds-icons" hidden>{% for one in ("home", "library", "messages", "me", "consoles", "requests", "bell", "key", "activity", "archive", "feed", "health", "plus", "next") %}<span data-icon="{{ one }}">{{ icon(one, 18) }}</span>{% endfor %}</div>{% endif %}
 <div id="toasts" role="region" aria-live="polite" aria-label="{{ _('Notifications') }}"></div>
 <footer>{{ name }}{% if server_key %} · {{ _("This server's key") }} <code>{{ server_key }}</code>{% endif %}</footer>
 <script src="/account/static/app.js" defer></script>
