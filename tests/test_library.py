@@ -393,7 +393,8 @@ def test_the_title_page_is_a_sheet_with_a_box_for_the_game_its_updates_dlc_and_c
         assert f'id="{box}"' in page, box
     assert page.index('id="base"') < page.index('id="update"') < page.index('id="dlc"') < page.index('id="cheats"')
     assert "v65536" in page and "<code>0100AAAA00001001</code>" in page and "AB12" in page
-    assert '<details class="fold" id="files">' in page and "SHA-256" in page  # the technical table stays, folded
+    # what is technical is under its own file, folded, and no file is listed twice
+    assert page.count('<details class="more">') == page.count('class="filerow"') - 1 and "SHA-256" in page
     zebra = client.get("/admin/library/0100BBBB00000000").text
     assert 'id="base"' in zebra and 'id="update"' not in zebra and 'id="cheats"' not in zebra  # no empty box
 

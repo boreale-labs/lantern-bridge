@@ -973,7 +973,7 @@
       fetch(href, { credentials: "same-origin" }).then((r) => (r.ok ? r.text() : Promise.reject(r.status))).then((html) => {
         if (shown !== index) return; // the arrows went on
         const doc = new DOMParser().parseFromString(html, "text/html");
-        const parts = [...doc.querySelectorAll("main > .hero, main > .shots, main > .atlas")];
+        const parts = [...doc.querySelectorAll("main .hero, main .shots, main .atlas")];
         if (!parts.length) { location.href = href; return; }
         body.replaceChildren(...parts.map((p) => document.importNode(p, true)));
         body.removeAttribute("aria-busy");
