@@ -393,6 +393,13 @@ bridge aperto a tutti (`public`) non ne legge altri. L'accesso è sigillato in
 `links.json`, accanto alle impostazioni. La copia completa lo contiene, lo zip
 no: dopo il ripristino di uno zip, connetti di nuovo.
 
+Un altro bridge può anche essere il **mirror** del tuo, o il tuo il suo:
+conserva copie dei giochi che le console chiedono di più e li dà lui stesso.
+Sulla scheda della sorgente, *Servi i suoi file come mirror*; sul bridge a cui
+appartengono i giochi, *Sorgenti › Mirror*, poi *Accetta*. Una macchina può
+anche fare solo questo. Accetta solo una macchina di cui ti fidi: conserva
+giochi interi. [Come funzionano i mirror](mirrors.md) (in inglese).
+
 ## 5. Aggiornamenti
 
 Non è ancora stata pubblicata alcuna versione, quindi un aggiornamento è

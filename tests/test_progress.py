@@ -134,7 +134,9 @@ def test_the_menu_marks_where_something_needs_a_look_or_is_going_on(
     runtime = client.app.state.runtime  # type: ignore[attr-defined]
     assert _badges(client) == {}  # a quiet bridge shows no dot
     page = client.get("/admin/").text
-    assert page.count("data-badge=") >= 6 and re.search(r'data-badge="sources tasks" hidden', page)  # in place, hidden
+    assert page.count("data-badge=") >= 6 and re.search(
+        r'data-badge="sources mirrors tasks" hidden', page
+    )  # in place, hidden
     client.post("/api/lantern/v1/pairing", json={"schema": 1, "device": "Den", "scopes": ["library"]})
     assert _badges(client)["pairings"] == {"n": 1, "level": "wait"}  # a device waits for you
     # the menu sums the pages of an entry
@@ -157,7 +159,7 @@ def test_the_menu_marks_where_something_needs_a_look_or_is_going_on(
     runtime.stats.sources["games"].reachable = False
     assert _badges(client)["sources"] == {"n": 1, "level": "bad"} and _badges(client)["overview"]["level"] == "bad"
     html = client.get("/admin/").text
-    assert re.search(r'<span class="dot bad" data-badge="sources tasks">2</span>', html)
+    assert re.search(r'<span class="dot bad" data-badge="sources mirrors tasks">2</span>', html)
 
 
 def test_the_menu_dots_are_live_and_the_read_only_account_sees_only_its_own(tmp_path: Path) -> None:

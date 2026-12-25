@@ -87,6 +87,8 @@ DATABASES = (
     "problems.sqlite3",
 )
 PEOPLE, ADMIN = "people.json", "admin.json"
+#: What the grants are signed with: the mirrors know its public half, and go on after a restoration.
+SECRETS = "secrets.json"
 DOCUMENTS = (
     PEOPLE,
     ADMIN,
@@ -96,6 +98,8 @@ DOCUMENTS = (
     "message-templates.json",
     "pinned-games.json",
     "links.json",
+    "mirrors.json",
+    SECRETS,
 )
 #: The saves of the AeroFoil source, and what the consoles' apps keep here: files that do not change once written, named
 #: by an index. What is still being sent (`saves/uploads`) is not one.
@@ -109,7 +113,8 @@ ACCESS_DATABASES, ACCESS_DOCUMENTS = (ACCOUNTS, TOKENS, FEEDS), (PEOPLE, ADMIN)
 LEFT_OUT = (
     "cache", "cache.sqlite3", "atlas.json", "atlas-*.json", "atlas-images", "shop-images", "homebrew",
     "network.sqlite3", "status.sqlite3", "compress-ratios.json", "backups", "copies.json", "config.toml.previous",
-    "prod.keys", "keys.txt",
+    "prod.keys", "keys.txt", "secrets.json.lock",
+    "mirroring.json",  # the copies of another bridge, which says again what it wants
 )  # fmt: skip
 
 _PART = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9._-]*")
