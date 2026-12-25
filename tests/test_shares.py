@@ -15,7 +15,7 @@ from lantern.models import Rating, RatingCap, Title
 from lantern.uid import new_uid
 
 from lantern_bridge.account.shelf import Asked
-from lantern_bridge.config import Config, ConfigError, FolderSource, LanternSource, load, save
+from lantern_bridge.config import Config, ConfigError, FolderSource, LanternSource, Source, load, save
 from lantern_bridge.feeds.content import Contents
 from lantern_bridge.shares import EVERYTHING, FILE, GAMES, NOTHING, SILENCE, SOURCES, Readers, Share, Shares, named
 from lantern_bridge.sources.lantern import SILENT
@@ -247,6 +247,7 @@ def test_a_friends_game_is_told_nowhere_outside(pair: tuple[Bridge, Bridge]) -> 
     far.put("Night Owl", "0100ABCD00090000")
     near.put("Red Kite", "0100ABCD000B0000")
     told: list[Any] = []
+    assert near.runtime.webhooks is not None
     near.runtime.webhooks.tell = lambda kind, *items, **how: told.append((kind, items))  # type: ignore
     near.runtime.webhooks.keep_all = True
     far.runtime.cycle()
@@ -359,7 +360,7 @@ def test_the_name_of_an_account_is_made_of_what_was_typed() -> None:
 
 
 def test_the_settings_say_whose_bridge_it_is(tmp_path: Path) -> None:
-    sources = [FolderSource("f", tmp_path), LanternSource("far", "https://far/", friend=True)]
+    sources: list[Source] = [FolderSource("f", tmp_path), LanternSource("far", "https://far/", friend=True)]
     config = Config(uid=new_uid(), sources=sources)
     save(tmp_path / "config.toml", config)
     found = load(tmp_path / "config.toml").sources[1]

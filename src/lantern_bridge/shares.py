@@ -30,7 +30,7 @@ log = logging.getLogger("lantern_bridge.shares")
 
 FILE = "shares.json"
 SCHEMA = 1
-#: Bridges this one gives to at most, and as many it reads.
+#: Bridges this one gives to at most.
 MOST = 8
 #: Games chosen one by one for a bridge.
 MOST_TITLES = 5000
@@ -52,6 +52,7 @@ class Share:
     titles: frozenset[str] = frozenset()
     source: str = ""  # the source this same bridge is here, when each gives to the other
     made: float = 0.0
+    friend: bool = True  # whether it is somebody else's; one's own is listed apart
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,6 +129,7 @@ class Shares:
                 _strings(row.get("titles")),
                 str(row.get("source") or ""),
                 _number(row.get("made")),
+                row.get("friend") is not False,
             )
             for account, row in self._given.items()
         }
@@ -179,6 +181,7 @@ class Shares:
                 "titles": sorted(share.titles),
                 "source": share.source or None,
                 "made": round(share.made),
+                "friend": share.friend,
             }
             self._write({**self._given, share.account: row}, self._received)
 

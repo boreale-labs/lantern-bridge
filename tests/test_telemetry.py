@@ -372,7 +372,7 @@ def test_play_counts_the_last_four_weeks_the_document_covers(tmp_path: Path) -> 
 def test_a_version_this_server_has_beyond_the_console_is_said(tmp_path: Path) -> None:
     from types import SimpleNamespace as Has
 
-    game = Has(title_id=QUEST, app_id=QUEST, type="base", version_code=0, version_name=None)
+    game = Has(id="a_1", title_id=QUEST, app_id=QUEST, type="base", version_code=0, version_name=None)
     game.includes = [
         Has(app_id="0100ABCD00010800", version_code=131072),
         Has(app_id="0100ABCD00011001", version_code=9**9),

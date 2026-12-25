@@ -1603,3 +1603,30 @@ button.ghost.bell[aria-pressed="true"]{border-color:var(--aurora);background:col
 .plain{margin:0;padding-inline-start:1.2rem}.plain li{margin:.25rem 0}
 .offer .deeds{align-items:end}.shots a{flex:none;display:block}
 .work .risks>ul:not(.shelf)>li{display:block}.risks li p{margin:.35rem 0 0}.risks.grave h2 .i{color:var(--danger)}.offer code,.where{overflow-wrap:anywhere}
+
+/* -- the linked bridges (admin/bridges.py): the drawing, one's own and those of others, then one link and its two ways ---- */
+.across.linked figcaption{grid-template-columns:repeat(3,minmax(0,1fr))}.across.linked figcaption p{text-align:center}
+.across.linked figcaption p:first-child{text-align:start}.across.linked figcaption p:last-child{text-align:end}
+.linkset{margin:0 0 1.6rem}.linkset h2{margin:0 0 .6rem;font-size:1.3rem;letter-spacing:-.03em}
+.links li.ok>.i:first-child{color:var(--aurora)}.links li.wait>.i:first-child{color:var(--warn)}.links li.bad>.i:first-child{color:var(--danger)}
+.links .how{max-width:14rem}
+.linkstate{margin:0 0 1.2rem}.linkstate>p{margin:0}.linkstate>.neighbour{margin:0;padding:0;border:0}
+.twoways{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));gap:1.2rem;align-items:start;margin:0 0 1.2rem}
+.twoways>.card{margin:0}.twoways form.card{display:grid;gap:1rem}.twoways form.card>:is(h2,p,.ways){margin:0}.twoways form.card>button{justify-self:start}
+.twoways>section.card{display:flex;flex-direction:column;height:100%}.twoways>section.card>p:last-child{margin:auto 0 0;padding-top:1rem}
+.button.full{display:flex;justify-content:center}
+.ways>legend:not(.sr){margin-bottom:.5rem;font-weight:500}
+.sums{display:block;padding:0;border:0;background:none;margin:.4rem 0 0}.sums>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.1rem 1rem;padding:.65rem 0}.sums>div+div{border-top:1px solid var(--line)}
+.sums dt{color:var(--mist)}.sums dd{margin:0;font-weight:600;text-align:end;overflow-wrap:anywhere}
+.ways.two{grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr))}form>.check:has(+button){margin-block:.8rem 1.1rem}
+.somesources{display:flex;flex-wrap:wrap;gap:.4rem 1.4rem;margin:.2rem 0 1rem;padding:0;border:0}.somesources legend{margin-bottom:.4rem;font-weight:500}
+form:has(.ways):not(:has(input[value="sources"]:checked))>.somesources,.card:has(input[name="who"]):not(:has(input[value="some"]:checked))>.somepeople{display:none}
+.card hr{margin:1.1rem 0;border:0;border-top:1px dashed var(--line)}.somepeople{margin-top:1.4rem}.somepeople h3{margin:0 0 .6rem}
+.card .count{margin-inline-start:.3rem;color:var(--mist);font:500 1rem/1 var(--body)}
+.berth{list-style:none;margin:.8rem 0;padding:0}.berth li{display:flex;align-items:center;gap:.9rem;min-height:56px;padding:.4rem 0}.berth li+li{border-top:1px solid var(--line)}
+.berth .name{flex:1;min-width:0;font-weight:500;overflow-wrap:anywhere}.berth form{margin:0;flex:none}.berth .cover{width:2.6rem;border-radius:8px;flex:none}.berth .cover span{font-size:.85rem}
+.given code.long{overflow-wrap:anywhere;font-size:.85rem}
+.between{margin:2rem 0 1.6rem}.truths{list-style:none;margin:.6rem 0 0;padding:0}
+.truths li{display:flex;gap:1rem;align-items:center;padding:.8rem 0}.truths li+li{border-top:1px solid var(--line)}
+.truths .i{flex:none;color:var(--aurora)}.truths p{display:grid;margin:0}.truths strong{font-weight:600}.truths span{color:var(--mist);font-size:.93rem}
+.cutlink p{margin:.7rem 0 0;max-width:44rem}

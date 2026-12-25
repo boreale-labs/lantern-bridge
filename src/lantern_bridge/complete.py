@@ -88,6 +88,8 @@ DATABASES = (
     "problems.sqlite3",
 )
 PEOPLE, ADMIN = "people.json", "admin.json"
+#: What each linked bridge may see: its account never goes anywhere without it.
+SHARES = "shares.json"
 #: What the grants are signed with: the mirrors know its public half, and go on after a restoration.
 SECRETS = "secrets.json"
 DOCUMENTS = (
@@ -101,6 +103,7 @@ DOCUMENTS = (
     "homebrew-choices.json",
     "links.json",
     "mirrors.json",
+    SHARES,
     "deposits.json",
     SECRETS,
 )
@@ -110,7 +113,7 @@ APP_BACKUPS = "app-backups"
 FOLDERS = {"saves": "archives", APP_BACKUPS: "data"}
 KEY = sealing.FILE
 #: Who may come in, and with what.
-ACCESS_DATABASES, ACCESS_DOCUMENTS = (ACCOUNTS, TOKENS, FEEDS), (PEOPLE, ADMIN)
+ACCESS_DATABASES, ACCESS_DOCUMENTS = (ACCOUNTS, TOKENS, FEEDS), (PEOPLE, ADMIN, SHARES)
 
 #: Left out on purpose. The first part is found or fetched again, the second is the operator's to keep.
 LEFT_OUT = (

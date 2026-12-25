@@ -93,6 +93,7 @@ from lantern_bridge import (
 )
 from lantern_bridge.admin import (
     attention,
+    bridges,
     compiled,
     console,
     feeds,
@@ -320,6 +321,7 @@ _DONE = {
     "saved": "Saved.",
     "added": "Source added.",
     "connecting": "The server is being asked to let the bridge in.",
+    **bridges.DONE,
     **mirrors.DONE,
     **standby.DONE,
     "removed": "Source removed.",
@@ -449,6 +451,7 @@ _FOLLOWED = (
     "/admin/activity/traffic",
     "/admin/activity/network",
     "/admin/library/kept",
+    "/admin/bridges",
     "/admin/mirrors",
     "/admin/standby",
     "/admin/maintenance",
@@ -465,7 +468,7 @@ _FOLLOWED = (
     hooks.PATH,
 )
 #: What becomes of an invitation, or of a webhook, followed on its own page.
-_ONE = re.compile(r"/admin/(invitations/i_|config/webhooks/wh_|messages/sent/)[A-Za-z0-9_-]{1,64}")
+_ONE = re.compile(r"/admin/(invitations/i_|config/webhooks/wh_|messages/sent/|bridges/(to|from)/)[A-Za-z0-9._-]{1,64}")
 
 
 def picture(found: ServerResponse | None) -> Response:
@@ -763,6 +766,12 @@ class Admin:
 
     def aerofoil(self, config: Config) -> AerofoilSource | None:
         return next((s for s in config.sources if isinstance(s, AerofoilSource)), None)
+
+    def consoles(self) -> list[Device]:
+        """The consoles of people: a bridge that is given games is none."""
+        accounts: Any = self.lantern.accounts
+        found: list[Device] = accounts.consoles() if accounts is not None else []
+        return found
 
     # -- plumbing ------------------------------------------------------------
 
@@ -2068,14 +2077,14 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     def opening_of(items: Sequence[attention.Item], *, named: bool) -> dict[str, Any]:
         """The title of the home page and what its drawing shows. `named`: this role may know the consoles."""
-        runtime, accounts = admin.runtime, admin.lantern.accounts
+        runtime = admin.runtime
         traffic, catalog = runtime.traffic, runtime.browser.catalog()
         sources = [s.id for s in admin.config.sources]
         mine = [s for s in sources if s not in runtime.friends]  # a friend's bridge may be off: it is no trouble here
         down = [s for s in mine if (seen := runtime.stats.sources.get(s)) is not None and seen.reachable is False]
         mood, cause = opening.mood(items, sources, down)
         crossings = traffic.crossings()
-        devices = [d for d in accounts.devices() if not d.suspended] if accounts is not None else []
+        devices = [d for d in admin.consoles() if not d.suspended]
         names = {f"device:{d.id}": d.device for d in devices}
         going = [c for c in crossings if not c.done]
         loads = admin.loads(crossings, names, named=named)
@@ -2123,7 +2132,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             admin.runtime,
             desk.waiting() if desk is not None else [],
             admin.restart_needed(),
-            paired=len(accounts.devices()) if accounts is not None else None,
+            paired=len(admin.consoles()) if accounts is not None else None,
         )
         return [
             i
@@ -3961,6 +3970,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
     ) -> Response:
         if draft and draft.get("back") == "start":  # the form of the setup guide: what is wrong is said there
             return start_view(request, session, status, tested=tested, error=error, draft=draft)
+        if draft and draft.get("back") == "bridges":  # likewise, on the page that links a bridge
+            return linking(request, session, status, error=error, typed=draft)
         t = admin.tr(request)
         blocks = {"certificates": "_certificates.html", "state": "_sources.html"}
         file, broken = written()
@@ -4115,7 +4126,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         stats = runtime.stats
         found = attention.guide(
             state,
-            paired=len(accounts.devices()) if accounts is not None else 0,
+            paired=len(admin.consoles()),
             saved=bool(file.sources),
             held=admin.restart_needed(),
             public=admin.config.public,
@@ -4523,7 +4534,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 id=sid, path=Path(where), writable=f.get("writable") == "on", slow=f.get("slow") == "on"
             )
         if cls is LanternSource:
-            return LanternSource(id=sid, url=where, pin_spki=f.get("pin_spki") or None)
+            friend = f.get("friend") == "on" or f.get("whose") == "friend"
+            return LanternSource(id=sid, url=where, pin_spki=f.get("pin_spki") or None, friend=friend)
         if cls is RommSource:
             token = f.get("token_env", "").strip() or None
             if token is not None and not ENV_NAME.match(token):
@@ -4556,7 +4568,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     @router.post("/config/sources")
     async def config_add(request: Request) -> Response:
-        asked: list[tuple[LanternSource, str]] = []
+        asked: list[tuple[LanternSource, str, dict[str, str]]] = []
         gone: list[LanternSource] = []
 
         def edit(config: Config, f: dict[str, str]) -> str | None:
@@ -4570,7 +4582,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             built = build(f)
             config.sources.append(built)
             if isinstance(built, LanternSource):
-                asked.append((built, f["invitation"]))
+                asked.append((built, f["invitation"], f))
             return None
 
         answer = await change(request, edit, "added", check=unreadable)
@@ -4578,8 +4590,11 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return answer
         for source in gone:
             await asyncio.to_thread(neighbour.let_go, current(), source)
-        for source, invitation in asked:  # its page says what comes next, the guide does not
+        for source, invitation, f in asked:  # its page says what comes next, the guide does not
             await asyncio.to_thread(neighbour.ask, current(), source, invitation)
+            if f.get("back") == "bridges":
+                await asyncio.to_thread(bridges.tie, current(), f.get("account", ""), source.id)
+                return redirect(f"/bridges/from/{source.id}?m=connecting", request)
             return redirect("/sources?m=connecting", request)
         return answer
 
@@ -4767,6 +4782,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         return answer
 
     neighbour.routes(router, admin, authed=authed, redirect=redirect, sources_view=sources_view)
+    linking = bridges.routes(router, admin, authed=authed, redirect=redirect, done=_DONE, current=current)
     mirrors.routes(router, admin, authed=authed, redirect=redirect, done=mirrors.DONE, sources_view=sources_view)
     standby.routes(router, admin, authed=authed, redirect=redirect, done=standby.DONE, why=words.why)
 
@@ -4915,6 +4931,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 {
                     "name": user.name,
                     "state": user.state,
+                    "bridge": admin.runtime.shares.of(user.name),
                     "scopes": list(user.scopes),
                     "preset": presets.preset_of(user.scopes),
                     "age": user.rating_cap.age if user.rating_cap is not None else None,
@@ -6577,7 +6594,6 @@ def mount(app: FastAPI, admin: Admin) -> None:
         else:
             live = (now.date(), fleet.census(units)) if records is not None else None
             figures = fleet.overview(view, admin.runtime.counts, live)
-        accounts = admin.lantern.accounts
         return admin.page(
             request,
             "statistics.html",
@@ -6600,7 +6616,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             versions=versions(arrivals, units, now),
             keep=fleet.KEEP_DAYS,
             write_to=write_to(view, now.date()),
-            paired=len(accounts.devices()) if accounts else 0,
+            paired=len(admin.consoles()),
         )
 
     @router.get("/statistics/games")
