@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import json
 import math
 import os
@@ -336,6 +337,32 @@ def test_settings_changed_meanwhile_do_not_end_it(tmp_path: Path) -> None:
     said = console.get("/.well-known/lantern").json()
     assert said["name"] == "Another name" and said["maintenance"]["active"]
     assert console.get(LIBRARY).status_code == 503 and admin.get(LIBRARY).status_code == 200
+
+
+def test_a_download_goes_on_when_the_settings_change_meanwhile(tmp_path: Path) -> None:
+    app, console, _ = _hall(tmp_path)
+    (one,) = console.get(LIBRARY).json()["items"]
+    whole = console.get(one["file"]).content
+    keeper = app.state.maintenance
+    clock = keeper.clock = keeper.door._clock = Clock(time.time() + 1)
+    keeper.plan(lasts=HOUR, grace=600)
+    path = app.state.admin_pages.config_path
+    config = app.state.runtime.config
+    config.name = "Another name"
+    save(path, config)
+    app.state.runtime.config = dataclasses.replace(config, name="Before")
+    asyncio.run(app.reload())
+    assert app.state.runtime.config.name == "Another name"
+
+    early = console.get(one["file"], headers={"range": "bytes=10-19"})  # the library is not read again yet
+    assert early.status_code == 503 and early.json()["code"] == "unavailable" and early.headers["retry-after"] == "3"
+    app.state.runtime.cycle(batch=5)
+    later = console.get(one["file"], headers={"range": "bytes=10-19"})
+    assert later.status_code == 206 and later.content == whole[10:20]
+    assert console.get(LIBRARY).status_code == 503
+    assert console.get("/api/lantern/v1/files/f_nothing").status_code == 404
+    clock.now += 601
+    assert console.get(one["file"], headers={"range": "bytes=20-29"}).status_code == 503
 
 
 def test_the_streams_of_the_server_in_place_hear_of_it(tmp_path: Path) -> None:

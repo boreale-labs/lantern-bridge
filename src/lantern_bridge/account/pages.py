@@ -50,6 +50,7 @@ from lantern_bridge.admin import (
     OLD_FORM,
     Admin,
     is_loopback,
+    maintenance_page,
     netguard,
     opening,
     pair_code,
@@ -1222,7 +1223,12 @@ def mount(app: FastAPI, space: Space) -> None:
             _, _, refused = await authed(request)
             return refused or redirect("/login")
         board = await asyncio.to_thread(space.runtime.services.look)
-        return space.page(request, "status.html", who, active="status", board=board)
+        # Whoever is not signed in learns that a maintenance is under way, and nothing else of it (spec § 4.4)
+        said = maintenance_page.bar(space.runtime.maintenance)
+        if who is None and said is not None and not said.active:
+            said = None
+        wording = maintenance_page.words(said.window.text, space.admin.lang(request)) if who and said else ""
+        return space.page(request, "status.html", who, active="status", board=board, said=said, wording=wording)
 
     @router.post("/requests/withdraw")
     async def withdraw(request: Request) -> Response:
