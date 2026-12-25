@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{# What a parent sees and does for a child's account (account/family_pages.py). #}
+{% set parent = ("/account/family", _("My family")) %}{% set child = user %}{% set there = "/account/family/" ~ child.name %}
+{% macro hidden() %}<input type="hidden" name="csrf" value="{{ session.csrf }}">{% endmacro %}
+{% block title %}{{ child.name }}{% endblock %}
+{% block heading %}{{ child.name }}{% if child.state != "active" %} <span class="pill wait">{{ _("paused") if paused_child else _("frozen") }}</span>{% endif %}{% endblock %}
+{% block body %}
+<p class="lede">{% if paused_child %}{{ _("Paused by {name}: its consoles can do nothing here for now.", name=paused_child) }}{% elif child.state != "active" %}{{ _("The person who runs the server froze this account: only they can thaw it.") }}{% elif online %}{{ _("Online now: {names}", names=online | join(", ")) }}{% elif last %}{{ _("Last seen") }} {{ last.timestamp() | when }}{% else %}{{ _("not seen yet") }}{% endif %}{% if others %} · {{ _("also looked after by {names}", names=others | join(", ")) }}{% endif %}</p>
+{% if requests %}
+<section class="card" aria-labelledby="asks"><h2 id="asks">{{ _("Games to decide") }} <span class="count">{{ requests | length | number }}</span></h2>
+  <ul class="pleas" role="list">
+  {% for r in requests %}<li id="ask-{{ loop.index }}">
+    <div class="what"><strong dir="auto" id="game-{{ loop.index }}">{{ r.name }}</strong><small>{{ _("Asked for") }} {{ r.at | stamp }}</small>
+      {% if r.above %}<span class="hint">{{ _("Above the age limit of this account: it would stay hidden once added.") }}</span>{% endif %}
+      {% if r.agreed %}<span class="hint ok">{{ icon("check", 18) }}{{ _("{name} agreed. The person who runs the server decides.", name=r.agreed) }}</span>{% endif %}</div>
+    <div class="act">
+      {% if not r.agreed %}<form method="post" action="{{ there }}/answer">{{ hidden() }}<input type="hidden" name="id" value="{{ r.id }}"><button name="answer" value="yes" id="yes-{{ loop.index }}" aria-labelledby="yes-{{ loop.index }} game-{{ loop.index }}">{{ _("I agree") }}</button></form>{% endif %}
+      <button type="button" class="ghost" popovertarget="no-{{ loop.index }}" id="n-{{ loop.index }}" aria-labelledby="n-{{ loop.index }} game-{{ loop.index }}">{{ _("Decline") }}</button>
+      <div class="askbox" id="no-{{ loop.index }}" role="dialog" aria-modal="true" aria-labelledby="no-{{ loop.index }}-t" popover><form method="post" action="{{ there }}/answer">{{ hidden() }}<input type="hidden" name="id" value="{{ r.id }}">
+        <h2 id="no-{{ loop.index }}-t" dir="auto">{{ _("Decline {game}", game=r.name) }}</h2>
+        <p class="muted">{{ _("For {names}. This answer is final.", names=child.name) }}</p>
+        <label for="why-{{ loop.index }}">{{ _("A word to explain (optional)") }}</label>
+        <textarea id="why-{{ loop.index }}" name="reason" rows="3" maxlength="{{ longest }}" autofocus></textarea>
+        <div class="row"><button type="button" class="ghost" popovertarget="no-{{ loop.index }}" popovertargetaction="hide">{{ _("Cancel") }}</button><button name="answer" value="no">{{ _("Decline") }}</button></div>
+      </form></div>
+    </div></li>
+  {% endfor %}</ul>
+  <p class="dim small">{{ _("Agreeing does not add the game: the person who runs the server sees your word beside the request, and decides.") }}</p>
+</section>
+{% endif %}
+<section class="card" aria-labelledby="limit"><h2 id="limit">{{ _("Age limit") }}</h2>
+  <p>{% if age is not none and sees is not none %}{{ _n("Up to age {age}: {name} sees {count} of the {total} games you see.", "Up to age {age}: {name} sees {count} of the {total} games you see.", sees, age=age, name=child.name, total=of | number) }}{% elif age is not none %}{{ _("Up to age {age}.", age=age) }}{% else %}{{ _("No limit for now: {name} sees every game the server gives this account.", name=child.name) }}{% endif %}</p>
+  <form method="post" action="{{ there }}/limit" class="aged" data-dirty>{{ hidden() }}
+    <label>{{ _("Age limit") }} <input name="age" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" required value="{{ typed if typed is not none and typed is defined else age if age is not none else "" }}" autocomplete="off"{% if typed is defined and typed is not none %} aria-invalid="true" autofocus{% endif %}></label>
+    <label class="check"><input type="checkbox" name="hide_unrated"{% if hide_unrated or must_hide %} checked{% endif %}{% if must_hide %} disabled{% endif %}> {{ _("Hide what has no rating") }}</label>
+    <button>{{ _("Save") }}</button>
+  </form>
+  <p class="dim small">{{ _("It follows the age ratings of the games (PEGI, ESRB…).") }}{% if most_age is not none %} {{ _("Your own limit is {age}: you cannot give more.", age=most_age) }}{% endif %}</p>
+</section>
+<section aria-labelledby="consoles"><h2 id="consoles">{{ _("Consoles") }}</h2>
+{% if devices %}<ul class="berth" role="list">{% for row in devices %}{% set d = row.device %}<li>{{ icon("consoles") }}<span class="name">{{ d.device }}<small>{% if d.suspended %}{{ _("suspended") }}{% elif row.online %}{{ _("online") }}{% elif d.last_used %}{{ _("Last used") }} {{ d.last_used | stamp }}{% else %}{{ _("not used yet") }}{% endif %}</small></span><span class="lit{% if not row.online or d.suspended %} no{% endif %}" aria-hidden="true"></span></li>{% endfor %}</ul>
+{% else %}<p class="empty card">{{ _("No console is paired with this account yet.") }}</p>{% endif %}</section>
+<section aria-labelledby="lately"><h2 id="lately">{{ _("Latest downloads") }}</h2>
+{% if lines %}<div class="scroll"><table class="list"><thead><tr><th scope="col">{{ _("Title") }}</th><th scope="col">{{ _("Device") }}</th><th scope="col">{{ _("When") }}</th></tr></thead><tbody>
+  {% for one in lines %}<tr><td class="lead" dir="auto">{{ one.name or one.title_id or one.homebrew or _("Unknown file") }}</td><td class="{{ '' if one.device else 'none' }}">{{ one.device or "–" }}</td><td>{{ one.time | stamp }}</td></tr>
+  {% endfor %}</tbody></table></div>
+{% else %}<p class="empty card">{{ _n("Nothing over the last {count} day.", "Nothing over the last {count} days.", days) if kept else _("This server keeps no activity.") }}</p>{% endif %}</section>
+{% if child.state == "active" or paused_child %}
+<form method="post" action="{{ there }}/pause" class="card pausing">{{ hidden() }}<h2>{{ _("Pause") }}</h2>
+  <p class="muted">{{ _("Its consoles stay paired, but download nothing and see no game here until you lift the pause. Games already on a console still work.") }}</p>
+  {% if paused_child %}<button name="pause" value="off">{{ _("Lift the pause") }}</button>{% else %}<button name="pause" value="on" class="ghost" data-confirm="{{ _('Pause {name}? Its downloads stop at once.', name=child.name) }}">{{ _("Pause") }}</button>{% endif %}
+</form>
+{% endif %}
+<p class="note plain kinnote">{{ icon("eye", 18) }}<span>{{ _("The pages of {name} say that you look after this account and what you can read: not its messages, its wishes, nor its backups.", name=child.name) }}</span></p>
+{% endblock %}

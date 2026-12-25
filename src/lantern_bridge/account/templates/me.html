@@ -18,7 +18,8 @@
 <h2>{{ _("My rights") }}</h2>
 <div class="card">
   <ul class="rights">{% for text in rights %}<li>{{ _(text) }}</li>{% endfor %}</ul>
-  {% if age is not none %}<p>{{ _("Age limit") }}: {{ age }}</p>{% endif %}
+  {% if age is not none %}<div id="age"><h3>{{ _("Games up to age {age}", age=age) }}</h3>
+  <p>{{ _("Games rated above it are not shown to you, here or on your consoles.") }}{% if account.rating_cap.unrated == "hide" %} {{ _("Neither are those whose age is not known.") }}{% endif %} {{ _("To change it, ask {names}, or the person who runs the server.", names=cared.parents | map(attribute=0) | join(", ")) if cared else _("To change it, ask the person who runs the server.") }}</p></div>{% endif %}
   <p class="muted small">{{ _("Account opened") }} {{ account.created | stamp }}. {{ _("The person who runs the server sets these rights; no device goes beyond them.") }}</p>
 </div>
 <h2>{{ _("My data") }}</h2>

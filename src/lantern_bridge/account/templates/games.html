@@ -5,10 +5,11 @@
 {% macro address(page=1, only=asked.only) %}/account/games?{{ {"q": asked.q, "genre": asked.genre, "console": asked.console, "only": only, "sort": asked.sort if asked.sort != "name" else "", "page": page if page > 1 else ""}.items() | selectattr(1) | list | urlencode }}{% endmacro %}
 {% block body %}
 {% include "_trouble.html" %}
+{% if account.rating_cap and account.rating_cap.age is not none %}<p class="lede">{{ _("The games here are those up to age {age}.", age=account.rating_cap.age) }} <a href="/account/me#age">{{ _("Who decides it?") }}</a></p>{% endif %}
 {% if total %}
 <form class="toolbar finder" method="get" action="/account/games" role="search" data-autosubmit data-results="shelf" data-lost="{{ _('The bridge does not answer: the list has not changed.') }}">
   <label class="grow"><span class="unseen">{{ _("Search a game") }}</span> <span class="searchbox"><input type="search" name="q" id="q" value="{{ asked.q }}" placeholder="{{ _('Search a game') }}" maxlength="100" autocomplete="off" enterkeyhint="search"><kbd class="key" aria-hidden="true">/</kbd></span></label>
-  {% if genres | length > 1 %}<label><span class="unseen">{{ _("Genre") }}</span> <select name="genre"><option value="">{{ _("All genres") }}</option>{% for g in genres %}<option value="{{ g }}"{% if asked.genre == g %} selected{% endif %}>{{ g }}</option>{% endfor %}</select></label>{% endif %}
+  {% if genres | length > 1 %}<label><span class="unseen">{{ _("Genre") }}</span> <select name="genre"><option value="">{{ _("All genres") }}</option>{% for g, label in genres | genres %}<option value="{{ g }}"{% if asked.genre == g %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>{% endif %}
   {% if consoles | length > 1 %}<label><span class="unseen">{{ _("Console") }}</span> <select name="console"><option value="">{{ _("All consoles") }}</option>{% for c in consoles %}<option value="{{ c }}"{% if asked.console == c %} selected{% endif %}>{{ "Switch 2" if c == "switch2" else "Switch 1" }}</option>{% endfor %}</select></label>{% endif %}
   <label><span class="unseen">{{ _("Sort") }}</span> <select name="sort">{% for key, label in (("name", _("Name")), ("new", _("Newest")), ("size", _("Size"))) %}<option value="{{ key }}"{% if asked.sort == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
   {% if asked.only %}<input type="hidden" name="only" value="{{ asked.only }}">{% endif %}

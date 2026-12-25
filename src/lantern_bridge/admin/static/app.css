@@ -1755,3 +1755,14 @@ form:has(.ways):not(:has(input[value="sources"]:checked))>.somesources,.card:has
 .cutlink p{margin:.7rem 0 0;max-width:44rem}
 .monthly{max-width:34rem;margin:1.1rem 0 1.2rem;font-variant-numeric:tabular-nums}.monthly p{margin:0}.monthly strong{font-size:1.7rem;font-weight:600;letter-spacing:-.03em}
 .monthly p>span{color:var(--mist)}.monthly progress{display:block;height:.55rem;margin:.5rem 0 .6rem}.monthly progress.spent{--fill:var(--warn)}
+
+/* The families: who looks after an account, what a parent answers and sets, and who can read what. */
+.kinnote.note.note{background:none;border:0;display:flex;padding-inline:0;gap:.7rem;align-items:flex-start;max-width:56rem}.kinnote>.i{flex:none;margin-top:.15rem;color:var(--aurora)}.kinnote a{white-space:nowrap}
+.pleas{list-style:none;margin:0;padding:0}.pleas li{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;padding:.8rem 0;border-top:1px solid var(--line)}.pleas li:first-child{border-top:0}
+.pleas .what{flex:1 1 14rem;min-width:0;display:grid;gap:.15rem;overflow-wrap:anywhere}.pleas small,.berth small{display:block;color:var(--mist);font-weight:400;font-size:.88rem}
+.pleas .hint{font-size:.92rem;color:var(--warn)}.pleas .hint.ok{color:var(--mist)}.hint.ok .i{vertical-align:-.25em;margin-inline-end:.3rem;color:var(--aurora)}
+.pleas .act{display:flex;flex-wrap:wrap;gap:.5rem}.pleas .act form{margin:0}
+form.aged{display:flex;flex-wrap:wrap;align-items:flex-end;gap:.8rem 1.4rem}form.aged input[name=age]{width:5.5rem}form.aged label{margin:0}form.aged .check{min-height:44px;display:flex;align-items:center}
+.kin .avatar{flex:none}.berth .i{flex:none;color:var(--dusk)}.pausing h2{margin-top:0}
+.reads{max-width:60rem}.sight{display:flex;gap:.6rem;align-items:flex-start}.sight .i{flex:none;margin-top:.12rem;color:var(--aurora)}.sight.no,.sight.no .i{color:var(--mist)}
+@media (max-width:640px){.reads.list tbody td{flex:1 1 100%}form.aged .check{flex:1 1 100%}.pleas .act{flex:1 1 100%}.pleas .act>:is(form,button){flex:1 1 0;min-width:0}.pleas .act form>button{width:100%}}

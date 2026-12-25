@@ -41,6 +41,7 @@ class Account(BaseModel):
     scopes: list[str] = Field(description="What it may do, as the Lantern protocol names it.")
     rating_cap: AgeLimit | None = Field(default=None, description="Its age limit, on all its consoles.")
     devices: int = Field(description="How many consoles it has.")
+    looked_after_by: list[str] = Field(description="The accounts that look after this one, from their pages.")
     created: str
     last_used: str | None = Field(default=None, description="When one of its consoles last came.")
     protected: bool = Field(description="It holds a right only an administrator may give: no token changes it.")

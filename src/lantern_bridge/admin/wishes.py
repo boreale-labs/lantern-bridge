@@ -44,6 +44,8 @@ class Row:
     unshown: tuple[str, ...] = ()  # those who do not see it: only a friend's bridge has it, and shows it to others
     also: tuple[str, ...] = ()  # on the page of one person: the others who wait for it, whom the answer does not reach
 
+    agreed: tuple[str, ...] = ()  # those of a family who said yes to it, for the accounts they look after
+
     @property
     def initials(self) -> str:
         return TitleInfo(self.ask.title_id, self.name).initials
@@ -71,9 +73,9 @@ class Row:
 
 
 def rows(runtime: Runtime, requests: Sequence[StoredRequest], people: Mapping[str, User]) -> list[Row]:
-    titles = runtime.browser.catalog().titles
+    titles, agreed = runtime.browser.catalog().titles, runtime.family.agreed()
     return [
-        _row(runtime, ask, titles.get(ask.title_id.upper()) if ask.platform == "switch" else None, people)
+        _row(runtime, ask, titles.get(ask.title_id.upper()) if ask.platform == "switch" else None, people, agreed)
         for ask in gather(requests)
     ]
 
@@ -89,7 +91,9 @@ def shared(found: Sequence[Row], every: Sequence[StoredRequest], person: str) ->
     ]
 
 
-def _row(runtime: Runtime, ask: Ask, title: TitleInfo | None, people: Mapping[str, User]) -> Row:
+def _row(
+    runtime: Runtime, ask: Ask, title: TitleInfo | None, people: Mapping[str, User], agreed: Mapping[str, str]
+) -> Row:
     title_id, atlas = ask.title_id.upper(), runtime.atlas
     ours = ask.platform == "switch"  # what the library and Atlas know of
     name = title.name if title is not None else (runtime.game_name(title_id) if ours else None) or ask.name or title_id
@@ -113,6 +117,7 @@ def _row(runtime: Runtime, ask: Ask, title: TitleInfo | None, people: Mapping[st
         due,
         barred,
         unshown=unshown,
+        agreed=tuple(sorted({agreed[r.id] for r in ask.requests if r.id in agreed})) if ask.status == OPEN else (),
     )
 
 

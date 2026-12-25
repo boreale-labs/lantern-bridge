@@ -94,6 +94,8 @@ DATABASES = (
 PEOPLE, ADMIN = "people.json", "admin.json"
 #: What each linked bridge may see: its account never goes anywhere without it.
 SHARES = "shares.json"
+#: Who looks after whose account.
+FAMILY = "family.json"
 #: What the grants are signed with. A restoration has it drawn again (`OFFLINE`): the mirrors learn it by themselves.
 SECRETS = "secrets.json"
 DOCUMENTS = (
@@ -108,6 +110,7 @@ DOCUMENTS = (
     "links.json",
     "mirrors.json",
     SHARES,
+    FAMILY,
     "deposits.json",
     SECRETS,
 )
@@ -117,7 +120,7 @@ APP_BACKUPS = "app-backups"
 FOLDERS = {"saves": "archives", APP_BACKUPS: "data"}
 KEY = sealing.FILE
 #: Who may come in, and with what.
-ACCESS_DATABASES, ACCESS_DOCUMENTS = (ACCOUNTS, TOKENS, FEEDS), (PEOPLE, ADMIN, SHARES)
+ACCESS_DATABASES, ACCESS_DOCUMENTS = (ACCOUNTS, TOKENS, FEEDS), (PEOPLE, ADMIN, SHARES, FAMILY)
 
 #: Left out on purpose. The first part is found or fetched again, the second is the operator's to keep.
 LEFT_OUT = (

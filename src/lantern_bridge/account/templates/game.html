@@ -60,7 +60,7 @@
     <dl class="facts-list">
       {% if s and s.release %}<dt>{{ _("Release") }}</dt><dd>{{ s.release | date if s.release | length == 10 else s.release }}</dd>{% endif %}
       {% if g.players %}<dt>{{ _("Players") }}</dt><dd>{{ "1" if g.players == 1 else "1–%d" | format(g.players) }}</dd>{% endif %}
-      {% if s and s.genres %}<dt>{{ _("Genre") }}</dt><dd>{% for one in s.genres %}<a href="/account/games?{{ {"genre": one} | urlencode }}">{{ one }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
+      {% if s and s.genres %}<dt>{{ _("Genre") }}</dt><dd>{% for one in s.genres %}<a href="/account/games?{{ {"genre": one} | urlencode }}">{{ one | genre }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
       {% if g.series %}<dt>{{ _("Series") }}</dt><dd>{{ g.series | map(attribute="name") | join(", ") }}</dd>{% endif %}
       {% if s and s.ratings %}<dt>{{ _("Age rating") }}</dt><dd>{% for r in s.ratings %}{{ r.system }} {{ r.rating }}{% if not loop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
       {% if t.console %}<dt>{{ _("Console") }}</dt><dd>{{ "Switch 2" if t.console == "switch2" else "Switch 1" }}</dd>{% endif %}

@@ -45,6 +45,7 @@ from lantern_bridge.config import (
     ShopSource,
 )
 from lantern_bridge.connections import NTFY, Connections
+from lantern_bridge.family import Family
 from lantern_bridge.fleet import FILE as COUNTS
 from lantern_bridge.fleet import Counts
 from lantern_bridge.game_cache import GameCache, Pieces
@@ -219,6 +220,7 @@ class Runtime:
         *,
         links: Links | None = None,
         shares: Shares | None = None,
+        family: Family | None = None,
         connections: Connections | None = None,
     ) -> None:
         self.config = config
@@ -268,6 +270,8 @@ class Runtime:
         self.friends = frozenset(s.id for s in config.sources if isinstance(s, LanternSource) and s.friend)
         #: What is shared with other bridges, and who sees what they share; the application's own, likewise.
         self.shares = shares or Shares(state_dir)
+        #: Who looks after whose account; the application's own, likewise.
+        self.family = family or Family(state_dir)
         self.projection = Projection(
             library,
             self.index,

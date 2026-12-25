@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{# Who can read what of this account (account/family_pages.py): only what this server does for it is said. To add a row,
+   check first what the administration shows of it. #}
+{% block title %}{{ _("Who can read what") }}{% endblock %}
+{% block body %}
+<p class="lede">{{ _("Everybody who signs in to this account sees all of it. This is what the others can read, or not.") }}</p>
+{% if parents %}<p class="note plain kinnote">{{ icon("accounts", 18) }}<span>{{ _("Looks after this account: {names}.", names=parents | join(", ")) }} {{ _("They set its age limit, can pause it, and answer the games it asks for.") }}</span></p>{% endif %}
+{% macro cell(label, text, sees) %}<td data-label="{{ label }}"><span class="sight{% if not sees %} no{% endif %}">{{ icon("eye" if sees else "out-of-sight", 18) }}<span>{{ text }}</span></span></td>{% endmacro %}
+{% set family = _("Who looks after it") %}{% set server = _("Who runs the server") %}
+{% macro row(what, theirs, ours) %}<tr><td class="lead">{{ what }}</td>{% if parents %}{{ cell(family, theirs or _("Nothing"), theirs) }}{% endif %}{{ cell(server, ours[0], ours[1]) }}</tr>{% endmacro %}
+<div class="scroll"><table class="list reads">
+  <thead><tr><th scope="col">{{ _("What") }}</th>{% if parents %}<th scope="col">{{ family }}</th>{% endif %}<th scope="col">{{ server }}</th></tr></thead>
+  <tbody>
+  {{ row(_("Consoles"), _("Their names, and when they were last here"), (_("Their names, and when they were last here"), true)) }}
+  {{ row(_("Downloads"), _("The latest ones, with the games") if activity else "", (_("How much each console takes, and the game only while it downloads"), true)) }}
+  {% if requests %}{{ row(_("Game requests"), _("All those that wait for an answer"), (_("All of them"), true)) }}{% endif %}
+  {% if wishes %}{{ row(_("Wishes, and what I follow"), "", (_("Nothing"), false)) }}{% endif %}
+  {% if sent %}{{ row(_("Games sent to my consoles"), "", (_("Nothing"), false)) }}{% endif %}
+  {% if messages %}{{ row(_("Messages"), "", (_("What this account writes, and which messages were seen if you agreed to it"), true)) }}{% endif %}
+  {% if saves %}{{ row(_("Save backups"), "", (_("Nothing"), false)) }}{% endif %}
+  {% if apps %}{{ row(_("App backups"), "", (_("How many there are and their size, never what is in them"), true)) }}{% endif %}
+  {% if telemetry %}{{ row(_("Telemetry"), "", (_("What your consoles share, once you agreed to it in an app"), true)) }}{% endif %}
+  {% if mail %}{{ row(_("E-mail address"), "", (_("That there is one, never the address"), true)) }}{% endif %}
+  {% if feeds %}{{ row(_("My RSS feeds"), "", (_("That they exist, never their address"), true)) }}{% endif %}
+  {{ row(_("Password and passkeys"), "", (_("That they are set, never what they are"), true)) }}
+  </tbody>
+</table></div>
+<p class="muted">{{ _("The other accounts of this server read nothing of this one.") }} {{ _("This is what the pages show. The person who runs the server also holds the machine, and could open the files kept there: only the app backups are encrypted on your console before they leave it.") }}</p>
+{% endblock %}

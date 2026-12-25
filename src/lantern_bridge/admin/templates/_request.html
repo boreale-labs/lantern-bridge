@@ -12,6 +12,7 @@
     {% if r.also %}<span class="more">{{ _("Also asked by {names}", names=r.also | join(", ")) }}</span>{% endif %}
     {% if r.ask.reason %}<span class="more" dir="auto">{{ _("Your answer: {text}", text=_(r.ask.reason) if r.ask.reason == "Declined on the AeroFoil." else r.ask.reason) }}</span>{% endif %}
     {% if r.ask.status == "open" %}
+    {% if r.agreed %}<span class="hint ok">{{ icon("check", 18) }}{{ _("{names} agreed, as the family.", names=r.agreed | join(", ")) }}</span>{% endif %}
     {% if r.listed %}<span class="hint">{{ _("Already in the library.") }}</span>{% endif %}
     {% if r.due %}<span class="hint">{{ (_("Comes out on {day}, according to Atlas.") | escape).format(day=r.due | date) }}</span>{% endif %}
     {% if r.barred %}<span class="hint">{{ _("Above the age limit of {names}: it will stay hidden from them.", names=r.barred | join(", ")) }}</span>{% endif %}

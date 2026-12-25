@@ -98,6 +98,7 @@ from lantern_bridge.admin import (
     compiled,
     connections_page,
     console,
+    family_page,
     feeds,
     health_page,
     home,
@@ -5064,6 +5065,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                     "last": max((at for d in held if (at := last_used(d)) is not None), default=None),
                     "login": shown_login(login) if login else None,
                     "mail": stopped.get((user.name, user.created), ""),
+                    "looked_after": admin.runtime.family.care(user) is not None,
                 }
             )
         return arrange(
@@ -5082,6 +5084,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                     (key, t(name), lambda a, key=key: a["preset"] == key)
                     for key, name in (("full", "Full"), ("child", "Child"), ("guest", "Guest"), ("custom", "Custom"))
                 ),
+                ("family", t("Looked after"), lambda a: a["looked_after"]),
                 ("frozen", t("Frozen"), lambda a: a["state"] != "active"),
                 *([("mail", t("E-mails stopped"), lambda a: bool(a["mail"]))] if stopped else []),
             ],
@@ -5168,6 +5171,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             "held": account_values(user),
             "last": max((at for d in devices if (at := last_used(d)) is not None), default=None),
             "editable": not presets.holds_more_than(user.scopes, session.role),
+            "cared": admin.runtime.family.care(user),
         }
         if tab == "consoles":
             shown |= {
@@ -5189,6 +5193,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "mailbox": admin.runtime.mail.mailbox(user) if admin.runtime.mail is not None else None,
                 "aero": aero,
                 "ranked": queue_page.rank_of(admin, "account", name),
+                "family": family_page.shown(
+                    admin.runtime, accounts.users(), user, request.query_params.get("parent", "")[:100]
+                ),
                 "login": next((shown_login(x) for x in aero.logins if x.account == name), None) if aero else None,
             }
         return admin.page(
@@ -5201,6 +5208,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             message=admin.tr(request)(done) if done else None,
             error=error,
         )
+
+    family_page.routes(router, admin, authed=authed, redirect=redirect, view=account_view)
 
     def described(fields: dict[str, str], role: str) -> tuple[tuple[str, ...], Any, str | None]:
         """The scopes and the rating cap a form asks for, and the fixed text of what is wrong with it."""

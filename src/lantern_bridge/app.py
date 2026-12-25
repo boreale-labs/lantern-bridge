@@ -62,6 +62,7 @@ from lantern_bridge.connections import MAIL, METRICS, MQTT, NTFY, SIGNIN, Connec
 from lantern_bridge.delivery import Delivery
 from lantern_bridge.deposits import Deposits
 from lantern_bridge.downloads import Downloads
+from lantern_bridge.family import Family
 from lantern_bridge.feeds import routes as feeds
 from lantern_bridge.feeds.store import FILE as FEEDS_FILE
 from lantern_bridge.feeds.store import FeedStore
@@ -165,6 +166,7 @@ def make_app(
     deposits.raised = standins.raised
     neighbours = Links(state_dir, Sealer(state_dir))  # shared: a server being asked to let the bridge in goes on
     shares = Shares(state_dir)  # shared: what is given to other bridges, and who sees what they give
+    family = Family(state_dir)  # shared: who looks after whose account
     webhooks = Webhooks(state_dir, port=port)  # shared: what waits to be sent goes on through a settings reload
     # The subscriptions of before had no owner, and told every operator of everything: they are dropped, and each
     # browser is turned on again by its person. This line goes with the first release after 0.1.0.
@@ -194,6 +196,7 @@ def make_app(
         line,
         neighbours,
         shares,
+        family,
         lookout,
         limits,
         keeper,
@@ -233,6 +236,10 @@ def _wire_sights(runtime: Runtime, lantern: _Server, accounts: BridgeAccounts, s
         runtime.shares.settle([user.name for user in accounts.users()], runtime.friends)
     except OSError as error:
         logging.getLogger("lantern_bridge.shares").error("%s cannot be written: %s", runtime.shares.path.name, error)
+    try:
+        runtime.family.settle(accounts.users())
+    except OSError as error:
+        logging.getLogger("lantern_bridge.family").error("%s cannot be written: %s", runtime.family.path.name, error)
 
 
 def _no_page(_: ServerRequest) -> ServerResponse:
@@ -461,6 +468,7 @@ def _build(
         Line,
         Links,
         Shares,
+        Family,
         twins.Lookout,
         Limits,
         Keeper,
@@ -496,6 +504,7 @@ def _build(
         line,
         neighbours,
         shares,
+        family,
         lookout,
         limits,
         keeper,
@@ -517,6 +526,7 @@ def _build(
         links=neighbours,
         connections=connections,
         shares=shares,
+        family=family,
     )
     neighbours.told = runtime.read_now
     backups = open_app_backups(state_dir, config.app_backups)
@@ -534,6 +544,7 @@ def _build(
         notices=notices.store,
         push=push.store,
         sync=open_sync(state_dir),
+        family=family,
     )
     accounts.pickups = open_pickups(state_dir, accounts)
     accounts.sights = Sights(runtime.projection, shares, scopes=accounts.rights)
