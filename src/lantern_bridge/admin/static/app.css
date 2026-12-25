@@ -1420,3 +1420,7 @@ table.tokens .more>summary{font-size:.88rem;min-height:36px}table.tokens .lead{m
 .room{margin:0 0 1.4rem;max-width:46rem}.room .much{margin:0 0 .5rem}.room .much strong{font-size:1.25rem}.room .muted{margin:.6rem 0 0}
 .room .coming{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem 1rem;margin-top:.9rem}.room .coming :is(p,form){margin:0}
 table.keeps progress.mini{margin-inline-start:auto}
+/* the game a web site led to */
+.picked{margin:1rem 0}.picked .cover.big{width:min(9rem,34vw)}.picked .about{flex:1 1 auto;gap:.6rem;align-content:start}.picked :is(p,h2,form){margin:0}.picked h2{font-size:clamp(1.35rem,1.1rem + 1.2vw,1.8rem);overflow-wrap:anywhere}
+.picked .do{margin-top:.4rem}.picked~.muted{max-width:62ch}.picked button{min-width:min(100%,12rem)}
+@media (max-width:40rem){.picked{align-items:center;text-align:center;gap:1rem}.picked .about{justify-items:center;width:100%}.picked .do{width:100%}.picked .do form,.picked button{width:100%}}

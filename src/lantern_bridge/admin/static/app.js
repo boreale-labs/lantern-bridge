@@ -1137,6 +1137,30 @@
     select.addEventListener("change", update);
     update();
   }
+  // -- a button of a page another site can lead to: off until it was in view for half a second, so that a click begun
+  // on the page before, or a window brought up under the pointer, does nothing --
+  const held = document.querySelectorAll("[data-wait]");
+  if (held.length && "IntersectionObserver" in window) {
+    const timers = new Map(), shown = new Set();
+    const start = (button) => {
+      if (timers.has(button) || !shown.has(button) || document.hidden || !document.hasFocus()) return;
+      timers.set(button, setTimeout(() => { button.disabled = false; }, 500));
+    };
+    const stop = (button) => {
+      clearTimeout(timers.get(button));
+      timers.delete(button);
+      if (!button.hasAttribute("aria-busy")) button.disabled = true;
+    };
+    const eye = new IntersectionObserver((entries) => {
+      for (const { target, intersectionRatio } of entries) {
+        if (intersectionRatio >= 0.99) { shown.add(target); start(target); } else { shown.delete(target); stop(target); }
+      }
+    }, { threshold: [0, 0.99] });
+    for (const button of held) { button.disabled = true; eye.observe(button); }
+    window.addEventListener("focus", () => held.forEach(start));
+    window.addEventListener("blur", () => held.forEach(stop));
+    document.addEventListener("visibilitychange", () => held.forEach(document.hidden ? stop : start));
+  }
   document.addEventListener("submit", (e) => {
     const form = e.target;
     if (form.method !== "post" || (e.submitter && e.submitter.formTarget === "_blank")) return; // this page stays as it is
