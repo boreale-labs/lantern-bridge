@@ -10,8 +10,8 @@ language (tools/demo_texts.json); with DEMO_PICTURES=<folder>, the games have th
 drawings of site/assets/covers/) and the message its picture (race-night.png). With DEMO_NETWORK=line (or shop, bridge,
 consoles, quiet…, as network.STATES), the page Network has a quarter of downloads, held back there now. With
 DEMO_CONSOLES=<number>, noah has that many consoles more to send games to.
-DEMO_MIRRORS=1, two machines are mirrors and a third asks to be one. With DEMO_STANDBY=copies, runs, closed or back, the
-page of the standby shows that moment.
+DEMO_MIRRORS=1, three machines are mirrors, one of which stopped, and a fourth asks to be one. With
+DEMO_STANDBY=copies, runs, closed or back, the page of the standby shows that moment.
 """
 
 from __future__ import annotations
@@ -129,25 +129,32 @@ def build(root: Path):  # type: ignore[no-untyped-def]
 
 
 def mirrors(app) -> None:  # type: ignore[no-untyped-def]
-    """Made-up mirrors: one at a club, one at a friend's, and one that waits to be accepted."""
-    found, accounts = app.state.mirrors, app.state.accounts
+    """Made-up mirrors: one that a network has for itself, one that is busy, one that stopped, and one that waits to be
+    accepted."""
+    found, accounts, now = app.state.mirrors, app.state.accounts, time.monotonic()
     accounts.create_user("mirrors", ["library"])
     files = [a.sha256 for a in app.state.runtime.projection.library.apps()]
-    for name, host, load, held, size, sending in (
-        ("Club", "club.example.org", "medium", files[:12], 214, 37),
-        ("Harbor", "harbor.example.org", "low", files[:7], 96, 4),
-        ("Lighthouse", "lighthouse.example.org", "low", [], 0, 0),
+    for name, host, held, size, sending, line, part, consoles in (
+        ("Club", "club.example.org", files[:12], 214, 21, 300, 0.41, 24),
+        ("Harbor", "harbor.example.org", files[:9], 148, 38, 125, 0.91, 41),
+        ("Old mill", "mill.example.org", files[:7], 96, 0, 60, 0.0, 0),
+        ("Lighthouse", "lighthouse.example.org", [], 0, 0, 0, 0.0, 0),
     ):
         accounts.issue("mirrors", name, ["library"])
         device = next(d for d in accounts.devices("mirrors") if d.device == name)
-        said = {"schema": 1, "url": f"https://{host}/api/mirror", "version": "0.1.0", "load": load, "room": 900 << 30}
-        said |= {"size": size << 30, "sending": sending, "held": held}
+        said = {"schema": 1, "url": f"https://{host}/api/mirror", "version": "0.1.0", "room": 900 << 30, "held": held}
+        said |= {"size": size << 30, "sending": sending, "load": "medium" if part > 0.5 else "low"}
+        said |= {"capacity": line * 1_000_000, "rate": int(line * part * 1_000_000)}
         for state in ("on", None):
             found.note(device, "192.0.2.9", said, uid="0" * 32, key="", hidden=lambda _platform, _title: False)
             if state and held:
                 found.set(device.id, state)
         one = next(m for m in found.all() if m.device == device.id)
-        one.reached = True if held else None
+        one.reached = one.proved = (name != "Old mill") if held else None
+        one.checked, one.took, one.looked = time.time() - 95, 0.031, now
+        one.named = {f"{n}": (now, 6e6) for n in range(consoles)}
+        if name == "Club" and app.state.runtime.config.networks:
+            found.plan(device.id, ["Club"], 0)
 
 
 def spare(app, moment: str) -> None:  # type: ignore[no-untyped-def]

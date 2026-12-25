@@ -74,6 +74,7 @@ _FAMILY_RIGHTS = {
     "task": "status.read",
     "backup": "status.read",
     "bridge": "status.read",
+    "mirror": "status.read",
 }
 #: The right each event asks for: the one that reads the same thing elsewhere in the API.
 RIGHTS: dict[str, str] = {kind: _FAMILY_RIGHTS[family] for family, kinds in FAMILIES.items() for kind in kinds} | {

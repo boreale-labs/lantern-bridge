@@ -397,6 +397,7 @@ def build(runtime: Runtime, door: Door, live: Live, admin: Admin, accounts: Brid
     from lantern_bridge.api import (
         kept,
         maintenance,
+        mirrors,
         people,
         reading,
         settings,
@@ -418,6 +419,7 @@ def build(runtime: Runtime, door: Door, live: Live, admin: Admin, accounts: Brid
     if runtime.maintenance is not None:  # the application always gives one
         maintenance.add_routes(routes, runtime, runtime.maintenance)
     webhooks.add_routes(routes, reader)
+    mirrors.add_routes(routes, runtime)
     app.state.live, app.state.limits = live, door.limits
 
     described = b""

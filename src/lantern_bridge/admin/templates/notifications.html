@@ -82,6 +82,14 @@
   </div>
   {% endif %}
   {% endif %}
+  {% if consoles %}
+  <h3 id="by-console">{{ _("In the apps of my consoles") }}</h3>
+  <p class="muted small">{{ _("A quiet message in the Lantern apps of your consoles: no alert, no count, never over a game. It is in the language you last asked for a game in. The messages of the operators reach them anyway.") }}</p>
+  {% if not reached %}<p class="note" role="status">{{ _("None of your consoles reads the messages of this server yet. Pair one again from its app, and allow the messages.") }}</p>{% endif %}
+  {% for s in consoles %}
+  <div class="setting toggle"><input type="checkbox" role="switch" id="c-{{ s.key }}" name="console:{{ s.key }}"{% if on[(s.key, "console")] %} checked{% endif %}><label for="c-{{ s.key }}">{{ _(s.label) }}</label></div>
+  {% endfor %}
+  {% endif %}
   <h3>{{ _("Quiet hours") }}</h3>
   <div class="setting toggle"><input type="checkbox" role="switch" id="f-quiet" name="quiet" aria-describedby="h-quiet"{% if quiet.on %} checked{% endif %}><label for="f-quiet">{{ _("Do not disturb me every day between two times") }}</label><p class="hint" id="h-quiet">{{ _("What happens then waits for the end, and comes as one notification.") }}</p></div>
   <div class="depends">

@@ -57,6 +57,7 @@ PATIENCE = 5.0
 FAMILY_NAMES: Mapping[str, str] = {
     "library": "Library",
     "source": "Sources",
+    "mirror": "Mirrors",
     "request": "Game requests",
     "pairing": "Pairings",
     "device": "Consoles",
@@ -76,6 +77,8 @@ EVENT_NAMES: Mapping[str, str] = {
     "source.up": "Source back",
     "source.degraded": "Source degraded",
     "source.recovered": "Source recovered",
+    "mirror.down": "Mirror down",
+    "mirror.up": "Mirror back",
     "request.created": "New game request",
     "request.answered": "Game request answered",
     "pairing.waiting": "Device waiting to pair",

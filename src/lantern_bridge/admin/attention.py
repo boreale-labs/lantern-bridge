@@ -28,6 +28,7 @@ from lantern_bridge.api.tokens import TokensOff
 from lantern_bridge.config import ShopSource
 from lantern_bridge.copies import when
 from lantern_bridge.game_requests import OPEN, gather
+from lantern_bridge.mirrors import SILENCE, UNREACHED, WRONG
 
 if TYPE_CHECKING:
     from lantern.server.pairing import Pending
@@ -103,6 +104,24 @@ def _restored(runtime: Runtime) -> list[Item]:
     return [Item(WAIT, text, note=note, at=made, href="/admin/config/backup", link="Settings")]
 
 
+def _mirror(runtime: Runtime, device: str, level: str, code: str) -> Item | None:
+    found = runtime.mirrors.accepted() if runtime.mirrors is not None else []
+    one = next((m for m in found if m.device == device), None)
+    if one is None:
+        return None
+    text, note, link = _ILL[code]
+    return Item(level, text, {"name": one.name}, note=note, at=one.since, href=MIRRORS, link=link, private=True)
+
+
+#: Why no console is sent to a mirror: what is said, what it means, and the words of the button.
+MIRRORS, _MEANWHILE = "/admin/mirrors", "This bridge gives the games itself meanwhile."
+_ILL = {
+    SILENCE: ("The mirror {name} says nothing any more", _MEANWHILE, "Look at the mirror"),
+    UNREACHED: ("The mirror {name} cannot be reached", _MEANWHILE, "Look at the mirror"),
+    WRONG: ("The mirror {name} gave something else than a game it holds", "No console is sent there.", "Decide"),
+}
+
+
 def _source(runtime: Runtime, name: str, level: str, detail: str) -> Item:
     source = next((s for s in runtime.config.sources if s.id == name), None)
     held = runtime.certificate(source) if isinstance(source, ShopSource) else None
@@ -137,6 +156,8 @@ def _asked(runtime: Runtime, check: health.Check) -> Item | None:
     detail = check.detail
     if kind == "source":
         return _source(runtime, name, level, detail)
+    if kind == "mirror":
+        return _mirror(runtime, name, level, check.code)
     if kind == "scan":
         seen = runtime.stats.sources.get(name)
         text = "The source {name} has not been read for a while"

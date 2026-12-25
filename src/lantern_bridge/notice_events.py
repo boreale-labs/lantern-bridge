@@ -28,9 +28,10 @@ from lantern.server.title_requests import StoredRequest
 
 from lantern_bridge.accounts import BridgeAccounts
 from lantern_bridge.admin.auth import AdminSchemaError, AdminStore, Session
-from lantern_bridge.admin.i18n import counter
+from lantern_bridge.admin.i18n import counter, pick
 from lantern_bridge.admin.permissions import may
 from lantern_bridge.alerts import ALERTS, TROUBLE, Alerts
+from lantern_bridge.console_notes import ConsoleChannel
 from lantern_bridge.feeds.store import WATCH
 from lantern_bridge.follows import BASE, GAME, SERIES, Shelf, came, part_of
 from lantern_bridge.group_mail import GroupMail
@@ -103,6 +104,9 @@ class Events:
         self.lantern, self.accounts, self.operators = lantern, accounts, operators
         self.mail = mail
         self.letters = MailChannel(mail, user=self.account, game=self.game, counter=counter)
+        self.consoles = ConsoleChannel(
+            lantern, user=self.account, reads=self.reads, game=self.asked_for, lang=self.tongue, counter=counter
+        )
         self.group = GroupMail(mail, notices.store, lantern=lantern, accounts=accounts, may=self.reads)
         self.alerts = self.letters.alerts = Alerts(runtime.problems, notices, self.sees)
         self.shelf = Shelf(runtime)
@@ -177,6 +181,26 @@ class Events:
         """The name of a game a notice may give an account."""
         return None if self.hides(self.accounts.strictest_cap(user), title_id) else self.runtime.game_name(title_id)
 
+    def asked_for(self, user: User, request: StoredRequest) -> tuple[str, bool] | None:
+        """The name of a game an account asked for, and whether its apps can open its sheet; None for a game an age
+        limit hides."""
+        ident = request.title_id
+        if request.platform != "switch":
+            return request.name or ident, False
+        if self.hides(self.accounts.strictest_cap(user), ident):
+            return None
+        here = "library" in user.scopes and self.runtime.projection.title(ident) is not None
+        return self.runtime.game_name(ident) or request.name or ident, here
+
+    def tongue(self, who: Reader, user: User) -> str:
+        """The language to write to an account in: the one it last asked for a game in, else that of its address or of
+        the browser that takes its notifications."""
+        if (known := self.notices.store.tongue(who)) is not None:
+            return known
+        if (box := self.mail.mailbox(user)) is not None:
+            return box.lang
+        return next((d.lang for d in self.push.store.of(who)), "en")
+
     def stop_mail(self, user: User | Person) -> None:
         """No e-mail this account, or this operator, chose leaves any more, those that wait included."""
         who = Reader(OPERATOR, user.shown, user.created) if isinstance(user, Person) else reader_of(user)
@@ -206,6 +230,20 @@ class Events:
         facts = {"games" if event.kind in _GAMES else "name": name} if name else {}
         key = event.detail if event.kind == "update" else f"{event.ts}:{event.subject}"
         self.notices.tell(event.kind, facts, key=key)
+
+    def asked(self, name: str, wish: str | None) -> None:
+        """An account asked for a game, on a console or on its page; `wish`: the languages it asked in. The first time,
+        it is to be told of the answer."""
+        user, asks = self.accounts.user(name), self.runtime.asks
+        if user is None or asks is None or not self.notices.usable:
+            return
+        try:
+            if wish:
+                self.notices.store.set_tongue(reader_of(user), pick(None, wish))
+            if len(asks.requests(name)) == 1:
+                self.notices.welcome(reader_of(user), "request_answered")
+        except sqlite3.Error as error:
+            log.warning("what an account wants to be told of could not be kept: %s", type(error).__name__)
 
     def answered(self, requests: Sequence[StoredRequest]) -> None:
         users = {name: self.accounts.user(name) for name in {r.user for r in requests}}
@@ -360,6 +398,7 @@ def wire(events: Events) -> None:
     notices.may = events.may
     notices.register(events.push)
     notices.register(events.letters)
+    notices.register(events.consoles)
     events.push.name = runtime.config.name
     runtime.notices, runtime.group_mail = notices, events.group
     events.mail.still = events.group.still

@@ -20,7 +20,7 @@ from lantern.grants import make_grant
 from lantern_bridge import mirroring as other_end
 from lantern_bridge.config import ConfigError, LanternSource, mirror_address, parse_text
 from lantern_bridge.mirroring import BLOBS, FILE, Mirroring, Origin, Role, read_copies
-from lantern_bridge.mirrors import Mirror, Mirrors, read_said
+from lantern_bridge.mirrors import SURE, Mirror, Mirrors, read_said
 from neighbourhood import Bridge, Net, net, sha
 
 __all__ = ["net"]
@@ -288,9 +288,12 @@ def test_a_mirror_the_bridge_cannot_reach_or_hear_is_not_named(pair: Pair) -> No
     pair.accept()
     pair.full(pair.zoe)
     pair.net.off.add("far")
+    assert pair.mirrors.probe(pair.mirror) and pair.mirrors.probe(pair.mirror)  # one failure is no outage
+    assert "sources" in pair.grant(pair.zoe) and pair.mirrors._wait(pair.mirror) == SURE
     assert not pair.mirrors.probe(pair.mirror)
     assert pair.mirror.standing == "unreached" and "sources" not in pair.grant(pair.zoe)
     pair.net.off.clear()
+    assert not pair.mirrors.probe(pair.mirror) and not pair.mirrors.probe(pair.mirror)  # nor one success its end
     assert pair.mirrors.probe(pair.mirror) and "sources" in pair.grant(pair.zoe)
     pair.mirror.heard -= 3600
     assert pair.mirror.standing == "quiet" and "sources" not in pair.grant(pair.zoe)
@@ -415,16 +418,11 @@ def test_a_console_is_sent_next_door_first_and_never_far_from_its_own_network(pa
         asked = SourceQuery(sha(data), len(data), "switch", address, Account())
         return [s.url.split("/")[2] for s in mirrors.sources(asked)]
 
-    assert named("198.51.100.77") == ["club", "home", "other", "busy"] or named("198.51.100.77") == [
-        "club",
-        "other",
-        "home",
-        "busy",
-    ]
+    assert named("198.51.100.77") in (["club", "home", "other", "busy"], ["club", "other", "home", "busy"])
     assert named("192.168.1.20") == ["home"]  # next to it; the others are far for whoever is at home
     assert named("10.0.0.3") == []  # no mirror there: the bridge itself is the nearest
     mirrors._found["club"].load = "high"
-    assert named("198.51.100.77")[-1] == "club"  # it can take no more
+    assert named("203.0.113.77")[-2:] in (["busy", "club"], ["club", "busy"])  # they can take no more
     orders = {tuple(named(f"192.0.2.{n}")[:2]) for n in range(40)}
     assert len(orders) == 2  # as busy, they share the consoles
     mirrors._found["club"].load, mirrors._found["home"].address = "low", "198.51.100.5"

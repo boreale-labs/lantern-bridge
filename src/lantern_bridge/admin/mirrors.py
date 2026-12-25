@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
@@ -19,7 +20,7 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, Request
 from fastapi.responses import Response
 
-from lantern_bridge.config import Config, ConfigError, LanternSource, Source, mirror_address
+from lantern_bridge.config import LINE_MBPS, Config, ConfigError, LanternSource, Source, mirror_address
 from lantern_bridge.mirroring import BASE
 
 if TYPE_CHECKING:
@@ -30,6 +31,7 @@ if TYPE_CHECKING:
 log = logging.getLogger("lantern_bridge.admin")
 
 CHANGED = "This mirror changed since the page was drawn: look at it again."
+WRONG_LINE = "What its line can send is a whole number of Mb/s."
 NOT_WRITTEN = "This could not be saved: the disk of the server does not take it."
 
 #: What each gesture makes of a mirror (None: forgotten), the word of the journal, and what the page says then.
@@ -39,11 +41,14 @@ _DEEDS: dict[str, tuple[str | None, str, str]] = {
     "resume": ("on", "mirror_accepted", "mirror_on"),
     "refuse": ("refused", "mirror_refused", "mirror_refused"),
     "forget": (None, "mirror_removed", "mirror_forgotten"),
+    "again": ("again", "mirror_emptied", "mirror_again"),
 }
 DONE = {
     "mirror_on": "Accepted: its copies come, then the consoles are sent there.",
     "mirror_paused": "Paused: no console is sent there any more. It keeps its copies.",
     "mirror_refused": "Refused: it erases its copies.",
+    "mirror_again": "It erases its copies and takes them again. This bridge gives the games itself meanwhile.",
+    "mirror_planned": "Saved: the next consoles are sent accordingly.",
     "mirror_forgotten": "Forgotten. If that machine still asks, it waits here again.",
     "mirror_of": "Saved. Somebody now accepts this bridge as a mirror over there.",
     "mirror_of_none": "This bridge is no longer a mirror of that server: the copies are erased.",
@@ -131,6 +136,10 @@ def routes(
             open_to_all=runtime.config.public,
             itself=admin.address(request) or str(request.base_url).rstrip("/"),
             shown_at=place,
+            networks=sorted({*runtime.config.networks.values(), *(name for m in found for name in m.places)}),
+            taken={name: m.name for m in found if m.state == "on" for name in m.places},
+            named=set(runtime.config.networks.values()),
+            most_mbps=LINE_MBPS,
             message=t(said) if said else None,
             error=t(error) if error else None,
         )
@@ -140,6 +149,27 @@ def routes(
         """The machines that give this bridge's games in its place, and the servers it does that for."""
         session, _, refused = await authed(request)
         return refused if refused is not None else await asyncio.to_thread(view, request, session)
+
+    @router.post("/mirrors/{device}/plan")
+    async def plan(device: str, request: Request) -> Response:
+        """Says what the line of a mirror can send, and the networks whose consoles are sent there and nowhere else."""
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        mirrors, names = admin.runtime.mirrors, set(admin.runtime.config.networks.values())
+        typed = fields.get("mbps", "").strip() or "0"
+        if not re.fullmatch(r"[0-9]{1,9}", typed) or int(typed) > LINE_MBPS:
+            return await asyncio.to_thread(view, request, session, 400, WRONG_LINE)
+        places = [name for key, name in fields.items() if key.startswith("place-") and name in names]
+        try:
+            kept = await asyncio.to_thread(mirrors.plan, device, places, int(typed)) if mirrors is not None else None
+        except OSError as error:
+            log.error("the mirrors could not be written: %s", error)
+            return await asyncio.to_thread(view, request, session, 500, NOT_WRITTEN)
+        if kept is None:
+            return await asyncio.to_thread(view, request, session, 409, CHANGED)
+        admin.runtime.history.event("mirror_changed", kept.account, kept.name, actor=session.name)
+        return redirect("/mirrors?m=mirror_planned", request)
 
     @router.post("/mirrors/{device}/{deed}")
     async def decide(device: str, deed: str, request: Request) -> Response:
@@ -155,7 +185,12 @@ def routes(
         if state == "on" and fields.get("url") != (one.moved or one.url):
             return await asyncio.to_thread(view, request, session, 409, CHANGED)
         try:
-            kept = await asyncio.to_thread(mirrors.set, device, state) if state is not None else mirrors.remove(device)
+            if state is None:
+                kept = mirrors.remove(device)
+            elif state == "again":
+                kept = mirrors.again(device)
+            else:
+                kept = await asyncio.to_thread(mirrors.set, device, state)
         except OSError as error:
             log.error("the mirrors could not be written: %s", error)
             return await asyncio.to_thread(view, request, session, 500, NOT_WRITTEN)

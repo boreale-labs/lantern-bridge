@@ -39,7 +39,9 @@ def now(runtime: Runtime, pairings: Sequence[Pending], restart: bool) -> tuple[l
             unsure |= {f"source:{source}", f"scan:{source}"}
             continue
         page = item.href.partition("#")[0] or "/admin/sources"
-        found.append(Seen(check.name, item.level, item.text, page, str(item.fields.get("name", ""))))
+        found.append(
+            Seen(check.name, item.level, item.text, page, str(item.fields.get("name", "")), private=item.private)
+        )
     if restart:
         found.append(Seen("restart", WAIT, "The settings file changed but was not applied", "/admin/config"))
     updates = runtime.updates

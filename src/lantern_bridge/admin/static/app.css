@@ -1213,6 +1213,11 @@ table.wheres{width:100%;margin:.6rem 0 1.2rem;border-collapse:collapse}.wheres :
 .source .where{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .6rem;margin:.5rem 0}.source .where code{overflow-wrap:anywhere}
 .card.asks{border-inline-start:4px solid var(--warn);margin:0 0 1.4rem}
 .standing{display:flex;flex-wrap:wrap;gap:.5rem 2rem;margin:.8rem 0;padding:0;border:0;background:none}
+.mirror .line{display:grid;gap:.35rem;max-width:26rem;margin:.8rem 0;font-variant-numeric:tabular-nums}.mirror .line progress{height:.45rem}
+.mirror .line.tight progress{--fill:var(--warn)}
+.mirror .placed{display:flex;align-items:start;gap:.5rem;margin:.6rem 0}.mirror .placed svg{flex:none;margin-top:.15rem;color:var(--aurora)}
+.plan{margin:0 0 .9rem}.plan>summary{min-height:32px}.plan form{display:grid;gap:.6rem;justify-items:start;margin:.6rem 0 .2rem}
+.plan input[type=number]{max-width:12rem}.plan fieldset{display:grid;gap:.35rem;margin:.4rem 0 0;padding:0;border:0}.plan legend{padding:0}.plan .hint{margin:0}
 .standing dt{font-size:.85rem}.standing dd{overflow-wrap:anywhere}.standing .pill{margin-inline-start:.3rem}
 .deeds{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}.deeds form{margin:0}.source .deeds .last{margin-inline-start:auto}
 td.deed .deeds{justify-content:flex-end}
