@@ -14,7 +14,8 @@
     {% if t %}
     <p><span class="pill ok">{{ _("On this server") }}</span></p>
     <p class="dim">{% for part in g.parts %}{{ _(part) }}{% if not loop.last %} · {% endif %}{% endfor %}{% if g.size %} · {{ g.size | size }}{% endif %}</p>
-    <p>{{ _("To install it, open the Lantern app of your console: the game is there.") }}</p>
+    {% if not (g.send and g.send.all) %}<p>{{ _("To install it, open the Lantern app of your console: the game is there.") }}</p>{% endif %}
+    {% include "_send.html" %}
     {% else %}
     <p><span class="pill">{{ _("Not on this server") }}</span>{% if g.asked %} <span class="pill wait">{{ _("Asked for: waiting for an answer") }}</span>{% endif %}</p>
     {% if g.can.ask and not g.asked %}<p>{{ _("You can ask the person who runs the server for it, or keep it in your wishes.") if g.can.wish else _("You can ask the person who runs the server for it.") }}</p>{% endif %}
@@ -22,7 +23,7 @@
     {% if account.state != "active" %}<p class="note" role="status">{{ _("Your account is frozen: you can do this once the person who runs the server thaws it.") }}</p>{% endif %}
     {% if g.can.wish or g.can.ask %}<div class="do">
       {% if g.can.ask and not g.asked %}<form method="post" action="/account/game/ask">{{ about() }}<button name="id" value="{{ g.id }}" data-wait>{{ _("Ask for this game") }}</button></form>{% endif %}
-      {% if g.can.wish %}<form method="post" action="/account/game/wish">{{ about() }}<input type="hidden" name="wished" value="{{ "no" if g.wished else "yes" }}"><button name="id" value="{{ g.id }}"{% if g.wished or (g.can.ask and not g.asked) %} class="ghost"{% endif %} data-wait>{{ _("Remove from my wishes") if g.wished else _("Add to my wishes") }}</button></form>{% endif %}
+      {% if g.can.wish %}<form method="post" action="/account/game/wish">{{ about() }}<input type="hidden" name="wished" value="{{ "no" if g.wished else "yes" }}"><button name="id" value="{{ g.id }}"{% if g.wished or g.send or (g.can.ask and not g.asked) %} class="ghost"{% endif %} data-wait>{{ _("Remove from my wishes") if g.wished else _("Add to my wishes") }}</button></form>{% endif %}
     </div>{% endif %}
     {% if g.can.follow %}<form method="post" action="/account/game/follow" class="follow">{{ about() }}
       <p class="muted small">{{ _("Be told when something new comes here:") }}</p>

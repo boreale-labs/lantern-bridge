@@ -62,7 +62,7 @@ ACCESS = "lantern-bridge-access.age"
 ACCOUNTS, TOKENS, FEEDS = "accounts.sqlite3", "api-tokens.sqlite3", "feeds.sqlite3"
 MAIL, HOOKS, OUTBOX, SENDINGS = "mail.sqlite3", "api-events.sqlite3", "outbox.sqlite3", "sendings.sqlite3"
 NOTICES, SYNC, MESSAGES, INDEX = "notices.sqlite3", "sync.sqlite3", "messages.sqlite3", "index.sqlite3"
-MAINTENANCE = "maintenance.sqlite3"
+MAINTENANCE, PICKUPS = "maintenance.sqlite3", "pickups.sqlite3"
 DATABASES = (
     ACCOUNTS,
     TOKENS,
@@ -73,6 +73,7 @@ DATABASES = (
     OUTBOX,
     "requests.sqlite3",
     SYNC,
+    PICKUPS,
     "telemetry.sqlite3",
     NOTICES,
     "push.sqlite3",
@@ -598,6 +599,11 @@ def _settle_sync(db: sqlite3.Connection, now: float) -> int:
     return 0
 
 
+def _settle_pickups(db: sqlite3.Connection, now: float) -> int:
+    """A game that waited then may be installed since, or its person may have taken it back: no console gets it now."""
+    return db.execute("DELETE FROM pickups WHERE state IN ('waiting', 'seen', 'queued')").rowcount
+
+
 def _settle_maintenance(db: sqlite3.Connection, now: float) -> int:
     """Who restores the bridge wants it to work: the maintenance of then is over, one planned for later still comes."""
     db.execute("UPDATE windows SET ended = ? WHERE ended IS NULL AND start <= ?", (now, now))
@@ -611,6 +617,7 @@ _SETTLED: dict[str, tuple[str, Callable[[sqlite3.Connection, float], int]]] = {
     SENDINGS: ("sendings", _settle_sendings),
     NOTICES: ("lines", _settle_notices),
     SYNC: ("accounts", _settle_sync),
+    PICKUPS: ("pickups", _settle_pickups),
     MAINTENANCE: ("windows", _settle_maintenance),
 }
 

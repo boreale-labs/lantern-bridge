@@ -23,6 +23,7 @@ from lantern import ratings
 from lantern._base import JSONObject
 from lantern.models import App
 from lantern.server import LanternApp, ServerRequest, ServerResponse
+from lantern.server.events import NewEvent, Recorded
 from lantern.server.fastapi import include
 from lantern.server.http import not_found
 from lantern.server.library import Account, Library
@@ -76,6 +77,9 @@ from lantern_bridge.notices import FILE as NOTICES_FILE
 from lantern_bridge.notices import Notices, NoticeStore
 from lantern_bridge.outbox import Postman
 from lantern_bridge.pacing import Pacer
+from lantern_bridge.pickups import FILE as PICKUPS_FILE
+from lantern_bridge.pickups import LIMITS as PICKUP_LIMITS
+from lantern_bridge.pickups import OVER, open_pickups
 from lantern_bridge.push import FILE as DEVICES_FILE
 from lantern_bridge.push import DeviceStore, Push
 from lantern_bridge.reload import Reloadable
@@ -219,6 +223,7 @@ class _Server(LanternApp):
         self.runtime, self.history = runtime, runtime.history
         self.pages_locked = False  # the accounts' pages answer nothing: their file cannot be read
         self.told: Callable[[Sequence[StoredRequest]], None] | None = None  # of the answers, by the notices
+        self.moved: Callable[[Sequence[NewEvent]], None] | None = None  # of the games sent, likewise
 
     def _ranked(self) -> tuple[Rankings | None, dict[tuple[str, str], App]]:
         """Before the library is read, those already counted: the lists of the week would be counted on an empty one,
@@ -255,6 +260,14 @@ class _Server(LanternApp):
         if said.answered and self.told is not None:
             self.told(said.answered)
         return said
+
+    def emit_all(self, events: Sequence[NewEvent]) -> list[Recorded]:
+        """What became of the games sent goes by here: a console's word, and the thirty days that end."""
+        recorded = super().emit_all(events)
+        over = [e for e in events if e.event == "pickup" and e.data.get("state") in OVER]
+        if self.moved is not None and over:
+            self.moved(over)
+        return recorded
 
     def handshake(self, account: Account, languages: Sequence[str] = ()) -> JSONObject:
         """`pages`: what a web site may link to (spec § 24), the same for every caller."""
@@ -342,6 +355,7 @@ def _build(
         push=push.store,
         sync=open_sync(state_dir),
     )
+    accounts.pickups = open_pickups(state_dir, accounts)
     kept = config.messages
     messages = accounts.messages if kept.enabled else None
     runtime.unusable = {
@@ -350,6 +364,7 @@ def _build(
             ("messages", kept.enabled, accounts.messages, MESSAGES_FILE),
             ("requests", config.requests.enabled, runtime.requests, REQUESTS_FILE),
             ("wishes", True, accounts.sync, SYNC_FILE),
+            ("pickups", config.pickups.enabled, accounts.pickups, PICKUPS_FILE),
             ("app-backups", config.app_backups.enabled, backups, BACKUPS_FOLDER),
         )
         if on and store is None
@@ -387,6 +402,8 @@ def _build(
         requests=runtime.asks,
         messages=messages,
         sync=accounts.sync,
+        pickups=accounts.pickups,
+        pickup_limits=PICKUP_LIMITS,
         message_limits=MessageLimits(per_minute=kept.per_minute, per_day=kept.per_day, kept=kept.kept, days=kept.days),
         message_parts=dataclasses.replace(MessageParts() if kept.rich else MessageParts.none(), views=kept.views),
         app_backups=backups,
@@ -407,6 +424,7 @@ def _build(
         pace=pacer.told,
         maintenance=keeper.door,
     )
+    lantern.pickups_on = config.pickups.enabled
     lantern.pages_locked = people.locked is not None
     if messages is None and accounts.messages is not None:
         accounts.messages.untarget()  # nobody is chosen any more while they are off, and the SDK does not see them
@@ -506,7 +524,7 @@ def _build(
     wire(events)
     going = messages.sendings.going_on if messages is not None else list
     runtime.tidy.append(lambda: events.group.settle({one.id for one in going()}))
-    lantern.told = events.answered
+    lantern.told, lantern.moved = events.answered, events.moved
     pages.events = events
     desk = lantern.desk
     runtime.tidy.append(watcher(runtime, desk.waiting if desk is not None else list, pages.restart_needed))

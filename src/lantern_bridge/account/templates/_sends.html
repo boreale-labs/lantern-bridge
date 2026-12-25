@@ -1,0 +1,35 @@
+{# What became of the games sent, read again by itself while the page is open. Each console has its crossing: the lamp
+   leaves the bridge, and the window of the house lights up once the game is there. The words beside it say the same. #}
+{% macro crossing(row) %}{% set x = [8, 42, 76, 110][row.step] %}<svg class="voyage {{ row.look }}" viewBox="0 0 142 34" width="142" height="34" aria-hidden="true"><path class="arch" d="M8 24q17-19 34 0q17-19 34 0q17-19 34 0"/><path class="deck" d="M8 24h102M8 24v7M42 24v7M76 24v7M110 24v7"/>{% if row.step %}<path class="gone" d="M8 24h{{ x - 8 }}"/>{% endif %}<path class="house" d="M114 31V17l12-9 12 9v14z"/><path class="pane" d="M122 18h8v7h-8z"/>{% if row.look in ("wait", "go") %}<circle class="halo" cx="{{ x }}" cy="24" r="8"/><circle class="lamp" cx="{{ x }}" cy="24" r="4"/>{% elif row.look != "ok" %}<circle class="stop" cx="{{ x }}" cy="24" r="6"/><path class="cross" d="M{{ x - 2 }} 22l4 4m0-4l-4 4"/>{% endif %}</svg>{% endmacro %}
+{% macro hidden() %}<input type="hidden" name="csrf" value="{{ session.csrf }}">{% endmacro %}
+{% set shows = {"way": _("On the way"), "done": _("Installed"), "not": _("Not taken")} %}
+{% if not one and many %}<nav class="chips" aria-label="{{ _("Show") }}"><a href="/account/sent"{% if not show %} aria-current="true"{% endif %}>{{ _("All") }} <b>{{ many.values() | sum | number }}</b></a>{% for key, label in shows.items() %}<a href="/account/sent?show={{ key }}"{% if show == key %} aria-current="true"{% endif %}>{{ label }} <b{% if not many[key] %} data-none{% endif %}>{{ many[key] | number }}</b></a>{% endfor %}</nav>{% endif %}
+{% if games %}
+<ul class="sends">
+{% for item in games %}{% set g = item.game %}
+<li class="tone-{{ item.title.tone if item.title else 4 }}">
+  <div class="of">
+    <span class="cover" aria-hidden="true"><span>{{ item.title.initials if item.title else g.name[:1] | upper }}</span>{% if item.icon %}<img src="/account/game/{{ g.title_id }}/image" alt="">{% endif %}</span>
+    <div class="what">
+      <h2 dir="auto">{% if item.link %}<a href="/account/game?{{ item.link }}">{{ g.name }}</a>{% else %}{{ g.name }}{% endif %}</h2>
+      {% if g.rows | length > 1 %}<p class="fates">{% for key, count in g.counts %}<span>{{ shows[key] }} <b>{{ count | number }}</b></span>{% endfor %}</p>{% endif %}
+    </div>
+    {% if g.open > 1 %}<form method="post" action="/account/sent/withdraw">{{ hidden() }}<button class="ghost small" name="game" value="{{ g.key }}" data-confirm="{{ _n("Cancel {game} on the {count} console that has not installed it? One that began finishes.", "Cancel {game} on the {count} consoles that have not installed it? Those that began finish.", g.open, game=g.name) }}">{{ _("Cancel everywhere") }}</button></form>{% endif %}
+  </div>
+  <ul class="crossings">
+  {% for r in item.rows %}<li>
+    <div class="who"><strong dir="auto">{{ r.console }}</strong><small>{{ r.pickup.updated | stamp }}{% if r.pickup.by %} · {{ _("sent from {device}", device=r.pickup.by) }}{% endif %}</small></div>
+    {{ crossing(r) }}
+    <p class="said {{ r.look }}">{{ _(r.words) }}{% if r.why %} <small>{{ _(r.why) }}</small>{% endif %}</p>
+    <div class="act">{% if r.again and item.link %}<form method="post" action="/account/sent/again">{{ hidden() }}<button class="ghost small" name="id" value="{{ r.pickup.id }}" aria-label="{{ _("Send {game} to {console} again", game=g.name, console=r.console) }}">{{ _("Send again") }}</button></form>{% endif %}<form method="post" action="/account/sent/withdraw">{{ hidden() }}{% if r.pickup.open %}<input type="hidden" name="open" value="yes"><button class="ghost small" name="id" value="{{ r.pickup.id }}" aria-label="{{ _("Cancel {game} on {console}", game=g.name, console=r.console) }}"{% if r.pickup.state == "queued" %} data-confirm="{{ _("{console} has {game} in its downloads: if it already began, it finishes.", console=r.console, game=g.name) }}"{% endif %}>{{ _("Cancel") }}</button>{% else %}<button class="ghost small" name="id" value="{{ r.pickup.id }}" aria-label="{{ _("Remove {game} on {console} from this page", game=g.name, console=r.console) }}">{{ _("Remove") }}</button>{% endif %}</form></div>
+  </li>{% endfor %}
+  </ul>
+  {% if not one and g.rows | length > item.rows | length %}<p class="rest"><a href="/account/sent?{{ {"game": g.key} | urlencode }}">{{ _n("See the {count} console", "See the {count} consoles", g.rows | length) }}</a></p>{% endif %}
+</li>
+{% endfor %}
+</ul>
+<div class="listfoot">
+  {% if not one and (many["done"] or many["not"]) %}<form method="post" action="/account/sent/withdraw">{{ hidden() }}<button class="ghost small" name="over" value="1">{{ _("Remove what is over") }}</button></form>{% else %}<span></span>{% endif %}
+  {% if last > 1 %}{% set to = "/account/sent?" ~ (kept ~ "&" if kept else "") ~ "p=" %}<nav class="steps-nav" aria-label="{{ _("Pages") }}">{% if number > 1 %}<a class="button ghost small" href="{{ to ~ (number - 1) }}">{{ _("Previous") }}</a>{% endif %}<span class="dim">{{ number }} / {{ last }}</span>{% if number < last %}<a class="button ghost small" href="{{ to ~ (number + 1) }}">{{ _("Next") }}</a>{% endif %}</nav>{% endif %}
+</div>
+{% else %}<div class="empty card"><p>{{ _("Nothing here for now.") if show else _("You sent no game yet.") }}</p>{% if not show %}<p class="muted">{{ _("On the page of a game, press “Send to a console”: it is there when you turn the console on.") }}</p>{% endif %}</div>{% endif %}

@@ -21,6 +21,7 @@ from lantern import ratings
 from lantern.models import RatingCap
 from lantern.server import LanternApp
 from lantern.server.accounts import Device, User
+from lantern.server.events import NewEvent
 from lantern.server.messages import StoredMessage
 from lantern.server.pairing import Pending
 from lantern.server.title_requests import StoredRequest
@@ -144,6 +145,8 @@ class Events:
             return False
         if key == "request_answered":
             return self.runtime.asks is not None and "requests" in user.scopes
+        if key == "sent_game":
+            return self.lantern.pickups_on and self.accounts.pickups is not None and "pickups" in user.scopes
         return key not in ("games", "followed") or "library" in user.scopes
 
     def sees(self, who: Reader, problem: Problem) -> bool:
@@ -211,6 +214,18 @@ class Events:
                 (reader_of(user), {"games": r.title_id}, f"{r.id}:{r.status}:{r.updated}", 1)
                 for r in requests
                 if (user := users[r.user]) is not None
+            ],
+        )
+
+    def moved(self, events: Sequence[NewEvent]) -> None:
+        """What became of the games people sent to their consoles, once nothing more comes of them."""
+        users = {name: self.accounts.user(name) for name in {e.user for e in events if e.user is not None}}
+        self.notices.tell_each(
+            "sent_game",
+            [
+                (reader_of(user), {"games": e.title_id or ""}, f"{e.data['id']}:{e.data['state']}", 1)
+                for e in events
+                if e.user is not None and (user := users[e.user]) is not None
             ],
         )
 

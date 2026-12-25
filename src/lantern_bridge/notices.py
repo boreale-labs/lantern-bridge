@@ -119,6 +119,15 @@ SUBJECTS: tuple[Subject, ...] = (
         first=True,
     ),
     Subject(
+        "sent_game",
+        ACCOUNT,
+        "What becomes of the games you send to your consoles",
+        "There is news of a game you sent to a console.",
+        "There is news of the games you sent to your consoles.",
+        "/account/sent",
+        first=True,
+    ),
+    Subject(
         "games",
         ACCOUNT,
         "New games in the library",

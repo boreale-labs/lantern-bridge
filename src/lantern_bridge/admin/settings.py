@@ -55,6 +55,7 @@ from lantern_bridge.config import (
     parse_messages,
     parse_motd,
     parse_mqtt,
+    parse_pickups,
     parse_requests,
     parse_telemetry,
     parse_two_factor,
@@ -689,6 +690,20 @@ GROUPS: tuple[tuple[str, tuple[Topic, ...]], ...] = (
                 ),
             ),
             Topic(
+                "pickups",
+                "Games sent to a console",
+                "transfer",
+                "What people may have their own consoles download",
+                (
+                    Field(
+                        "pickups",
+                        "Games sent to a console",
+                        "pickups.enabled",
+                        "People send a game from their pages to their consoles, which come for it at their next visit.",
+                    ),
+                ),
+            ),
+            Topic(
                 "app-backups",
                 "App backups",
                 "archive",
@@ -1104,6 +1119,10 @@ def _requests(config: Config, f: Mapping[str, str]) -> None:
     config.requests = parse_requests({**config.requests.table(), "enabled": "requests" in f})
 
 
+def _pickups(config: Config, f: Mapping[str, str]) -> None:
+    config.pickups = parse_pickups({**config.pickups.table(), "enabled": "pickups" in f})
+
+
 def _app_backups(config: Config, f: Mapping[str, str]) -> None:
     limits = {k: number(f, f"app_backup_{k}", getattr(config.app_backups, k)) for k in APP_BACKUP_LIMITS}
     if limits["size_mib"] > limits["device_mib"]:
@@ -1212,6 +1231,7 @@ EDITS: dict[str, Callable[[Config, Mapping[str, str]], None]] = {
     "two-factor": _two_factor,
     "messages": _messages,
     "requests": _requests,
+    "pickups": _pickups,
     "app-backups": _app_backups,
     "telemetry": _telemetry,
     "rankings": _rankings,
@@ -1267,6 +1287,7 @@ def states(
         "sessions": (n("{count} open", "{count} open", sessions), ""),
         "messages": switch(config.messages.enabled),
         "requests": switch(config.requests.enabled),
+        "pickups": switch(config.pickups.enabled),
         "app-backups": switch(config.app_backups.enabled),
         "telemetry": switch(config.telemetry.enabled),
         "rankings": switch(config.telemetry.enabled and bool(rankings.given(config.telemetry, days))),

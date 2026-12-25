@@ -23,6 +23,7 @@ from lantern.models import RatingCap
 from lantern.server import SqliteAccounts
 from lantern.server.accounts import Device, User, utc
 from lantern.server.activity import StoredActivity, new_activity_id
+from lantern.server.sqlite_pickups import SqlitePickups
 from lantern.server.sqlite_sync import SqliteSync
 from lantern.server.sqlite_telemetry import SqliteTelemetry
 
@@ -40,6 +41,8 @@ from lantern_bridge.messages import BridgeMessages, open_messages
 from lantern_bridge.network import Network
 from lantern_bridge.notices import ACCOUNT, NoticeStore
 from lantern_bridge.notices import FILE as NOTICES
+from lantern_bridge.pickups import FILE as PICKUPS
+from lantern_bridge.pickups import open_pickups
 from lantern_bridge.push import FILE as DEVICES
 from lantern_bridge.push import DeviceStore
 from lantern_bridge.runtime import Runtime
@@ -80,6 +83,7 @@ class BridgeAccounts(SqliteAccounts):
         self.feeds = feeds  # likewise
         self.requests = requests  # likewise
         self.sync = sync  # their wishes and what their consoles have installed; likewise
+        self.pickups: SqlitePickups | None = None  # the games sent to their consoles; likewise
         self.notices, self.push = notices, push  # what they chose to be told of, and on which devices; likewise
         self.webhooks: Webhooks | None = None  # told of the accounts and devices, whoever changes them
         self.network: Network | None = None  # what it measured of a device goes with it
@@ -141,6 +145,11 @@ class BridgeAccounts(SqliteAccounts):
                 self.sync.forget(name)
             except sqlite3.Error as error:  # nobody reads it without the account
                 log.error("the synced data of a deleted account is still kept: %s", type(error).__name__)
+        if self.pickups is not None:
+            try:
+                self.pickups.forget(name)
+            except sqlite3.Error as error:  # nobody reads them without the account, and the next sweep erases them
+                log.error("the games sent by a deleted account are still kept: %s", type(error).__name__)
         if self.telemetry is not None:
             try:
                 self.telemetry.forget(name)
@@ -202,6 +211,8 @@ class BridgeAccounts(SqliteAccounts):
             self.messages.close()
         if self.sync is not None:
             self.sync.close()
+        if self.pickups is not None:
+            self.pickups.close()
         if self.telemetry is not None:
             self.telemetry.close()
         self.tokens.close()
@@ -282,6 +293,8 @@ def opened(state: Path, config_path: Path) -> Iterator[BridgeAccounts]:
         push=push,
         sync=open_sync(state),
     )
+    if (state / PICKUPS).exists():  # the bridge makes it, and gives the right to send the first time
+        accounts.pickups = open_pickups(state)
     if (state / MAIL_FILE).exists():
         accounts.mail = Mail(state)  # writes down what the bridge sends
         if config is not None:

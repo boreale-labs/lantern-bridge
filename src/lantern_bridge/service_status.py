@@ -225,6 +225,13 @@ def _people(runtime: Runtime, checks: Checks) -> list[Service]:
         ("messages", "Messages", config.messages.enabled, "Messages go through.", "/admin/messages"),
         ("requests", "Game requests", config.requests.enabled, "You can ask for a game.", "/admin/requests"),
         (
+            "pickups",
+            "Games sent to a console",
+            config.pickups.enabled,
+            "You can send a game to your consoles.",
+            "/admin/config/pickups",
+        ),
+        (
             "app-backups",
             "App backups",
             config.app_backups.enabled,

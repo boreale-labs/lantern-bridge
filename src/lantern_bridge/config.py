@@ -410,6 +410,18 @@ class GameRequestsPlan:
         return {**self.extra, "enabled": self.enabled}
 
 
+@dataclass
+class PickupsPlan:
+    """The games people send to their own consoles (see pickups.py)."""
+
+    enabled: bool = True  # false: nothing can be sent nor taken, and no page speaks of it; what waits is kept
+    # Everything this version does not know, kept to be written back.
+    extra: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def table(self) -> dict[str, Any]:
+        return {**self.extra, "enabled": self.enabled}
+
+
 #: How the e-mail leaves: Resend's API, or any server that speaks SMTP.
 MAIL_WAYS = ("resend", "smtp")
 #: How the connection to an SMTP server is protected: from its first byte, by STARTTLS, or not at all.
@@ -656,6 +668,17 @@ def parse_requests(raw: object) -> GameRequestsPlan:
     if not isinstance(enabled, bool):
         raise ConfigError("`requests.enabled` must be true or false")
     return GameRequestsPlan(enabled, extra={k: v for k, v in raw.items() if k != "enabled"})
+
+
+def parse_pickups(raw: object) -> PickupsPlan:
+    if raw is None:
+        return PickupsPlan()
+    if not isinstance(raw, dict):
+        raise ConfigError("`pickups` must be a table")
+    enabled = raw.get("enabled", True)
+    if not isinstance(enabled, bool):
+        raise ConfigError("`pickups.enabled` must be true or false")
+    return PickupsPlan(enabled, extra={k: v for k, v in raw.items() if k != "enabled"})
 
 
 def parse_telemetry(raw: object) -> TelemetryPlan:
@@ -996,6 +1019,8 @@ class Config:
     app_backups: AppBackups = field(default_factory=AppBackups)
     # What people may ask for.
     requests: GameRequestsPlan = field(default_factory=GameRequestsPlan)
+    # What people may send to their own consoles.
+    pickups: PickupsPlan = field(default_factory=PickupsPlan)
     telemetry: TelemetryPlan = field(default_factory=TelemetryPlan)
     # E-mail: off by default.
     mail: MailPlan = field(default_factory=MailPlan)
@@ -1093,6 +1118,7 @@ class Config:
         data["messages"] = self.messages.table()
         data["app_backups"] = self.app_backups.table()
         data["requests"] = self.requests.table()
+        data["pickups"] = self.pickups.table()
         data["telemetry"] = self.telemetry.table()
         if self.mail != MailPlan():
             data["mail"] = self.mail.table()
@@ -1457,6 +1483,7 @@ def _parse(data: dict[str, Any]) -> Config:
         "messages",
         "app_backups",
         "requests",
+        "pickups",
         "telemetry",
         "mail",
         "sign_in",
@@ -1539,6 +1566,7 @@ def _parse(data: dict[str, Any]) -> Config:
     messages = parse_messages(data.get("messages"))
     app_backups = parse_app_backups(data.get("app_backups"))
     requests = parse_requests(data.get("requests"))
+    pickups = parse_pickups(data.get("pickups"))
     telemetry = parse_telemetry(data.get("telemetry"))
     mail = parse_mail(data.get("mail"))
     sign_in = parse_sign_in(data.get("sign_in"), trusted_proxies)
@@ -1664,6 +1692,7 @@ def _parse(data: dict[str, Any]) -> Config:
         messages=messages,
         app_backups=app_backups,
         requests=requests,
+        pickups=pickups,
         telemetry=telemetry,
         mail=mail,
         sign_in=sign_in,

@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     from lantern_bridge.alerts import Alerts, Told
 
 #: What an account may have there; an operator, all that they may be told of.
-SUBJECTS = ("message", "request_answered", "followed", "games")
+SUBJECTS = ("message", "request_answered", "sent_game", "followed", "games")
 #: Games named under one sentence.
 NAMED = 12
 

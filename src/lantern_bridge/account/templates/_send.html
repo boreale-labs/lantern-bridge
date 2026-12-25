@@ -1,0 +1,41 @@
+{# Sending a game to one's own consoles, on the page of the game (sends.py): one button for who has one console, else a list
+   to choose from. Nothing is sent without a press here (`data-wait`: see game.html). #}
+{% from "_icons.html" import icon %}
+{% set s = g.send %}
+{% macro what() %}<input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="platform" value="{{ platform }}"><input type="hidden" name="ids" value="{{ ids }}"><input type="hidden" name="id" value="{{ g.id }}"><input type="hidden" name="draw" value="{{ s.draw }}">{% endmacro %}
+{% macro last(place) %}{% if place.online %}{{ _("online") }}{% elif place.last %}{{ (_("Last used {when}") | escape).format(when=place.last | stamp) }}{% else %}{{ _("not used yet") }}{% endif %}{% endmacro %}
+{% macro light(place) %}<span class="lit{% if not place.online %} no{% endif %}" aria-hidden="true"></span>{% endmacro %}
+{% if s %}
+<div class="sendto"{% if loop.first %} id="send"{% endif %}>
+{% if s.one and s.one.free %}
+  <form method="post" action="/account/game/send">{{ what() }}<button class="sender" name="to.{{ s.one.id }}" value="1" data-wait>{{ icon("send", 18) }}<span>{{ _("Send to {console}", console=s.one.name) }}</span></button></form>
+  <p class="dim small">{{ _("It comes for the game by itself the next time its Lantern app is open.") if s.one.accept == "auto" else _("It asks you there the next time its Lantern app is open.") }}</p>
+{% elif s.one %}
+  <p class="alone">{{ light(s.one) }}<strong dir="auto">{{ s.one.name }}</strong> <span class="dim">{{ _(why[s.one.state]) }}</span></p>
+{% elif s.all %}
+  <details class="chooser"{% if s.opened %} open{% endif %}>
+    <summary class="button sender">{{ icon("send", 18) }}<span>{{ _("Send to a console") }}</span></summary>
+    <div class="berths">
+    {% if s.search or s.text %}<form method="get" action="/account/game#send" role="search" class="toolbar">
+      <input type="hidden" name="platform" value="{{ platform }}"><input type="hidden" name="title_id" value="{{ ids }}"><input type="hidden" name="to" value="{{ g.id }}">
+      <label class="grow"><span class="unseen">{{ _("Search") }}</span> <span class="searchbox"><input type="search" name="console" value="{{ s.text }}" placeholder="{{ _("The name of a console") }}" maxlength="64" autocomplete="off" enterkeyhint="search"></span></label>
+      <button class="ghost">{{ _("Search") }}</button>
+    </form>{% endif %}
+    <form method="post" action="/account/game/send">{{ what() }}<input type="hidden" name="console" value="{{ s.text }}">
+      {% if s.rows %}<ul>
+      {% for p in s.rows %}<li{% if not p.free %} class="off"{% endif %}><label><input type="checkbox"{% if p.free %} name="to.{{ p.id }}" value="1"{% if loop.first %} checked{% endif %}{% else %} disabled{% endif %}><span class="who"><strong dir="auto">{{ p.name }}</strong><small>{% if p.free %}{{ last(p) }}{% else %}{{ _(why[p.state]) }}{% endif %}</small></span>{{ light(p) }}</label></li>
+      {% endfor %}
+      </ul>{% else %}<p class="muted">{{ _("No console of yours has this name.") }}</p>{% endif %}
+      {% if s.more %}<p class="muted small">{{ _n("{count} more console: search for its name.", "{count} more consoles: search for their name.", s.more) }}</p>{% endif %}
+      {% if s.free %}<div class="do"><button data-wait>{{ _("Send") }}</button>{% if s.free > 1 %}<button class="ghost" name="all" value="1" data-wait data-confirm="{{ _n("Send {game} to {count} console?", "Send {game} to {count} consoles?", s.free, game=called) }}">{{ _n("Send to the {count} found", "Send to the {count} found", s.free) if s.text else _n("Send to my {count} console", "Send to my {count} consoles", s.free) }}</button>{% endif %}</div>{% endif %}
+      <p class="muted small">{{ _("A console comes for its games the next time its Lantern app is open, and asks before it downloads one unless you chose otherwise there.") }}</p>
+      {% if s.silent %}<p class="muted small">{{ _n("{count} device is not listed: its app takes no game sent from here yet. Update it, then pair it again.", "{count} devices are not listed: their app takes no game sent from here yet. Update it, then pair them again.", s.silent) }}</p>{% endif %}
+    </form></div>
+  </details>
+{% elif s.silent %}
+  <p class="dim small">{{ _("You can send games to a console from here once its app takes them: update it, then pair it again.") }}</p>
+{% else %}
+  <p class="dim small">{{ _("Pair a console to send games to it from here.") }} <a href="/account/pair">{{ _("Pair a device") }}</a></p>
+{% endif %}
+</div>
+{% endif %}

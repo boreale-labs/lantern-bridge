@@ -455,6 +455,7 @@ RIGHTS = {
     "account": "Their account and activity",
     "messages": "Messages",
     "app_backups": "App backups",
+    "pickups": "Sending games to their consoles",
     "cheats.write": "Writing cheats",
     "admin": "Administration from an app",
 }
