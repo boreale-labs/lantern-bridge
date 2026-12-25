@@ -47,7 +47,7 @@ pin_spki = "<64 hexadecimal digits>"      # accept this key, and only this one
 # refuse_spki = "<64 hexadecimal digits>" # or: never accept it, and stop asking
 ```
 
-With an accepted key, the certificate is compared at the end of each TLS handshake, before a byte of the request is written; another key, even under a recognised certificate, blocks the shop and the bridge asks again. A certificate renewed with the same key stays accepted. Without a decision the usual check applies: it is never turned off for all shops. This applies to `tinfoil`, `ownfoil`, `aerofoil` and `romm` sources; it is a rule of the bridge, outside the Lantern specification (which covers a client and its Lantern server).
+With an accepted key, the certificate is compared at the end of each TLS handshake, before a byte of the request is written; another key, even under a recognised certificate, blocks the shop and the bridge asks again. A certificate renewed with the same key stays accepted. Without a decision the usual check applies: it is never turned off for all shops. This applies to `tinfoil`, `ownfoil`, `aerofoil`, `romm` and `lantern` sources; it is a rule of the bridge, outside the Lantern specification (which covers a client and its Lantern server). For a `lantern` source, the link of an invitation may carry the key, which is then pinned.
 
 ## An Ownfoil as a source
 
@@ -148,9 +148,30 @@ The images are read from RomM's own address only, never from the addresses it no
 
 If you cannot make a token, RomM's own Tinfoil feed can be added as a `tinfoil` source instead (`url = "http://nas.lan:8080/api/feeds/tinfoil"`, with the user and the password of that account); it gives no date, so a file replaced at the same size is not seen, and one platform per address.
 
+## Another Lantern server as a source
+
+The bridge of a relative, your own in another place, or any server that speaks [Lantern](https://lantern.boreale.dev/?utm_source=github&utm_medium=docs):
+
+```toml
+[[sources]]
+id = "lakeside"
+kind = "lantern"
+url = "https://games.example.org/"
+```
+
+**It is let in as a console is.** Adding the source on the page asks the server at once: the page shows a code, that somebody approves over there for the account of their choice. With the link or the code of an invitation there is nothing to approve. A source written in the file by hand waits for *Ask to be let in* on the *Sources* page. The bridge asks for the right to see the library and no other. The token, and the key every request is signed with, are sealed in `links.json` of the state directory (with `seal.key`): never in the settings, their export, a log or a backup, so connect again after a restore. Removing the source gives the access back.
+
+**What the account may do over there is what counts.** An age limit, a hidden game or an account that is suspended have their effect here by the next read. When the access is taken back, its games leave the library at once, those kept on the bridge included. When the server does not answer, its games stay listed and those kept here are still sent. A server that asks for time (`429`, `503` with `Retry-After`) is left alone that long, and consoles are told the same.
+
+**What is read.** The list with its hashes, so a library is shown without reading a single file; what a console takes is compared with the hash before it is kept, and a file that differs is not served any more until it was read whole and found right. *Hash again* reads every file of the source. Changes are followed: the server says when something is new. Its sheets and images fill what no other source of yours says. Four pieces at most are read at a time from one server. Saves, cheats, requests, messages and rankings are not read, and nothing is sent about your people or your consoles: the other server sees one device, your bridge.
+
+**A game goes through one bridge, never two.** A bridge says which of its games come from another Lantern server, and these are not taken from it; it also refuses them to a bridge that asks. Two bridges can therefore read each other, and three in a ring, with no file going round. To have the games of a third server, connect the bridge to it. A bridge does not read itself, and one open to everybody (`public = true`) reads no Lantern server: it would give the games of somebody else to anybody.
+
+**When it moves.** A bridge whose settings give its address (*Settings › E-mail*, or `public_url` of OpenID Connect) says it to those that read it. The page then offers *Use this address*; the token is sent there only once you accept and the same server answered. An address changed in the file by hand needs a new connection, since a token only goes to the address that gave it.
+
 ## The games of the shops, kept on the bridge
 
-A shop is far and slow, and the bridge is near the consoles: what a console takes from a shop (`tinfoil`, `ownfoil`, `aerofoil`, `romm`) is read there once, kept on the bridge's disk, and sent from there to everybody. The files of a `folder` source are here already and are never copied, unless the folder is [slow](#a-slow-folder).
+A shop is far and slow, and the bridge is near the consoles: what a console takes from a shop (`tinfoil`, `ownfoil`, `aerofoil`, `romm`, `lantern`) is read there once, kept on the bridge's disk, and sent from there to everybody. The files of a `folder` source are here already and are never copied, unless the folder is [slow](#a-slow-folder).
 
 ```toml
 [cache]

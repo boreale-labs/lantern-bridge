@@ -156,6 +156,7 @@ class Remote:
     source: str
     read: Callable[[int, int], Iterator[bytes]]  # (first, length), from the shop
     changed: Callable[[], object] = lambda: None  # told when the shop's file is not the one that was hashed
+    most: int = READS  # the pieces read at once from this source
 
     def __call__(self, first: int, length: int) -> Iterator[bytes]:
         return self.read(first, length)
@@ -250,6 +251,7 @@ class _Lane:
     wanted: deque[_Fetch] = field(default_factory=deque)
     ahead: deque[_Fetch] = field(default_factory=deque)
     active: int = 0
+    most: int = READS
     fill: tuple[_Game, Remote] | None = None
     filling: int = 0  # of `active`, those of an ordered game
 
@@ -933,7 +935,7 @@ class GameCache:
             for lane in self._lanes.values():
                 lane.fill = None
             for source, one in chosen.items():
-                self._lanes.setdefault(source, _Lane()).fill = one
+                self._lanes.setdefault(source, _Lane(most=one[1].most)).fill = one
             self._pump()
 
     def _place(self, remote: Remote, now: float) -> _Game | None:
@@ -1004,7 +1006,7 @@ class GameCache:
             else:
                 state = self._want(game, n, sending.remote)
             if ahead and sending.grows and not game.whole:
-                lane = self._lanes.setdefault(sending.remote.source, _Lane())
+                lane = self._lanes.setdefault(sending.remote.source, _Lane(most=sending.remote.most))
                 for m in range(n + 1, min(n + 1 + AHEAD, len(game.have))):
                     if not game.have[m] and m not in game.fetches:
                         game.fetches[m] = fetch = _Fetch(game, m, sending.remote, wanted=False)
@@ -1015,7 +1017,7 @@ class GameCache:
     # -- what is read from the shops ------------------------------------------------------------------------
 
     def _want(self, game: _Game, n: int, remote: Remote) -> _Fetch:
-        lane = self._lanes.setdefault(remote.source, _Lane())
+        lane = self._lanes.setdefault(remote.source, _Lane(most=remote.most))
         fetch = game.fetches.get(n)
         if fetch is None:
             fetch = game.fetches[n] = _Fetch(game, n, remote, wanted=True)
@@ -1034,9 +1036,14 @@ class GameCache:
     def _pump(self) -> None:
         """Starts what may be read now (`_lock` is held)."""
         for lane in self._lanes.values():
-            while lane.wanted and lane.active < READS and self._active < MOST_READS:
+            while lane.wanted and lane.active < lane.most and self._active < MOST_READS:
                 self._start(lane, lane.wanted.popleft())
-            while lane.ahead and not lane.wanted and lane.active < READS_AHEAD and self._active < MOST_READS:
+            while (
+                lane.ahead
+                and not lane.wanted
+                and lane.active < min(READS_AHEAD, lane.most)
+                and self._active < MOST_READS
+            ):
                 fetch = lane.ahead.popleft()
                 if fetch.game.readers:
                     self._start(lane, fetch)

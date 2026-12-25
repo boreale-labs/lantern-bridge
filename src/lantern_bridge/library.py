@@ -24,11 +24,12 @@ from lantern.server.library import MemoryLibrary
 
 from lantern_bridge.atlas import Atlas, Entry, genres_of
 from lantern_bridge.atlas_images import AtlasImages
-from lantern_bridge.game_cache import Remote
+from lantern_bridge.game_cache import READS, Remote
 from lantern_bridge.identify import Identity
 from lantern_bridge.nup import is_first_part, part_files, read_parts
 from lantern_bridge.rows import identify_row
 from lantern_bridge.shop_images import TYPES, ShopImages
+from lantern_bridge.sources.lantern import LanternShop
 from lantern_bridge.sources.sheets import Picture, Sheet, SheetShop
 from lantern_bridge.sources.tinfoil import Shop, UpstreamError
 from lantern_bridge.split import is_head, parts_of, read_range
@@ -92,6 +93,8 @@ class Projection:
         self.roots = roots
         self.shops = shops if shops is not None else {}
         self.order = {source: n for n, source in enumerate(order)}
+        self.linked = {source for source, shop in self.shops.items() if isinstance(shop, LanternShop)}
+        self._linked_files: set[str] = set()  # the library's ids of the files served from one of them
         self.slow: set[str] = set()  # the folders that are far: their files are served as those of a shop
         self.far: dict[str, tuple[Identity, Remote]] = {}  # hash -> what is served from a shop, or a slow folder
         self._shown: dict[str, tuple[Row, Identity]] = {}  # app id -> the row that serves it
@@ -141,6 +144,16 @@ class Projection:
     def relayed(self) -> set[str]:
         """The hashes of the files served from a shop, or from a slow folder."""
         return set(self.far)
+
+    def passes_on(self, file_id: str) -> bool:
+        """Whether a file of the library is served from another Lantern server."""
+        return file_id in self._linked_files
+
+    def passed_on(self) -> dict[str, str]:
+        """The apps served from another Lantern server, with their title: no other bridge takes them from here."""
+        return {
+            app: identity.title_id for app, (row, identity) in list(self._shown.items()) if row.source in self.linked
+        }
 
     def title(self, title_id: str) -> Title | None:
         """The sheet the library gives a title now."""
@@ -205,7 +218,9 @@ class Projection:
             def changed() -> None:
                 self.replaced(source, path)
 
-            return FileRef("", row.size, sha256, read=Remote(sha256, row.size, source, read, changed))
+            return FileRef(
+                "", row.size, sha256, read=Remote(sha256, row.size, source, read, changed, shop.most or READS)
+            )
         return None
 
     def refresh(self) -> tuple[int, int]:
@@ -263,6 +278,9 @@ class Projection:
             for app_id, (_, identity, ref) in wanted.items()
             if app_id in self._shown and isinstance(ref.read, Remote)
         }
+        if self.linked and (added or removed):
+            linked = self.passed_on()
+            self._linked_files = {a.file.rpartition("/")[2] for a in self.library.apps() if a.id in linked}
         if listed:
             self.arrived(listed)
         if self._refresh_titles() or added or removed:
@@ -278,9 +296,10 @@ class Projection:
         return out
 
     def _sheets_of(self, title_id: str) -> list[tuple[str, Sheet]]:
-        """The sheets the sources give for a game, in the order of the configuration, each with its source."""
+        """The sheets the sources give for a game, each with its source: in the order of the configuration, those of
+        other Lantern servers after all the others, since a person here chose nothing of them."""
         found = [(source, sheets[title_id]) for source, sheets in list(self.sheets.items()) if title_id in sheets]
-        return sorted(found, key=lambda f: self.order.get(f[0], len(self.order)))
+        return sorted(found, key=lambda f: (f[0] in self.linked, self.order.get(f[0], len(self.order))))
 
     def _image(self, source: str, picture: Picture | None) -> Image | None:
         if picture is None:

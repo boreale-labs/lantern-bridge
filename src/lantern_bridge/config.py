@@ -19,6 +19,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import tomli_w
+from lantern.http import plain_http_allowed
 from lantern.server import ServerAbout
 from lantern.uid import check_uid, new_uid
 
@@ -135,7 +136,13 @@ class RommSource(ShopSource):
     files: bool = True
 
 
-Source = FolderSource | TinfoilSource | OwnfoilSource | AerofoilSource | RommSource
+@dataclass(frozen=True, slots=True)
+class LanternSource(ShopSource):
+    """Another Lantern server, such as the bridge of a relative. The bridge is let in there as a console is: its token
+    is in ``links.json``, sealed (`lantern_bridge.neighbours`), and nothing of it is here."""
+
+
+Source = FolderSource | TinfoilSource | OwnfoilSource | AerofoilSource | RommSource | LanternSource
 #: The kinds of source, by the name they have in the file.
 KINDS: dict[str, type[Source]] = {
     "folder": FolderSource,
@@ -143,6 +150,7 @@ KINDS: dict[str, type[Source]] = {
     "ownfoil": OwnfoilSource,
     "aerofoil": AerofoilSource,
     "romm": RommSource,
+    "lantern": LanternSource,
 }
 
 
@@ -1546,6 +1554,15 @@ def _parse(data: dict[str, Any]) -> Config:
             url = _parse_url(sid, raw.get("url"), "`token_env`")
             sources.append(RommSource(id=sid, url=url, pin_spki=pin, refuse_spki=refuse, token_env=token, files=files))
             own = {"id", "kind", "url", "token_env", "files", "pin_spki", "refuse_spki"}
+        elif kind == "lantern":
+            if any(raw.get(key) is not None for key in ("user", "password_env", "token_env", "hauth_env")):
+                raise ConfigError(f"source {sid!r}: a Lantern server lets the bridge in by a code, from the pages")
+            url = _parse_url(sid, raw.get("url"), "the pages")
+            if not plain_http_allowed(url):
+                raise ConfigError(f"source {sid!r}: a Lantern server is reached over https")
+            pin, refuse = _certificate_keys(sid, raw)
+            sources.append(LanternSource(id=sid, url=url, pin_spki=pin, refuse_spki=refuse))
+            own = {"id", "kind", "url", "pin_spki", "refuse_spki"}
         elif kind in ("tinfoil", "ownfoil", "aerofoil"):
             user, env = raw.get("user"), raw.get("password_env")
             for key, value in (("user", user), ("password_env", env)):

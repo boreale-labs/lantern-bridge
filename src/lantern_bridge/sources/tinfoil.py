@@ -51,6 +51,22 @@ class Outdated(UpstreamError):
     """The server runs a version older than the bridge reads: nothing is taken from it until it is updated."""
 
 
+class Later(UpstreamError):
+    """The server asks to be left alone for `seconds`: too many requests, or its maintenance."""
+
+    def __init__(self, message: str, seconds: float) -> None:
+        super().__init__(message)
+        self.seconds = seconds
+
+
+class Withdrawn(UpstreamError):
+    """The server answered that the bridge may not read it (any more): what came from it is not given either."""
+
+
+class Unlinked(Withdrawn):
+    """The bridge was never let in, or not at this address: a person has to connect it."""
+
+
 def unreachable(error: BaseException, what: str) -> UpstreamError:
     """The error for a call httpx could not make: `what` and its kind, or why the certificate was not accepted."""
     cause: BaseException | None = error
@@ -190,6 +206,8 @@ class Shop:
     version: str | None = None
     outdated: bool = False
     left_out: Sequence[LeftOut] = ()
+    #: The most pieces of files read from it at once; None: as many as the cache takes from any shop.
+    most: int | None = None
     #: The packages of the last scan that nothing identifies yet: their name does not, and `known` neither.
     unnamed: Sequence[Entry] = ()
 
@@ -231,6 +249,10 @@ class Shop:
     def check(self, path: str, reply: httpx.Response) -> None:
         """Looks at the answer for a file before its first byte is passed on (UpstreamError when it is not the
         file); a shop whose addresses are the files' own has nothing to look at."""
+
+    def digest(self, path: str) -> str | None:
+        """The SHA-256 the shop gives for a file, for a kind whose word is taken; None: the file is read to know it."""
+        return None
 
     def close(self) -> None:
         if self._owns:

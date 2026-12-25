@@ -24,6 +24,7 @@ from lantern._base import JSONObject
 from lantern.models import App
 from lantern.server import LanternApp, ServerRequest, ServerResponse
 from lantern.server.fastapi import include
+from lantern.server.http import not_found
 from lantern.server.library import Account, Library
 from lantern.server.message_parts import MessageParts
 from lantern.server.messages import MessageLimits
@@ -32,7 +33,7 @@ from lantern.server.rankings import Download, Rankings
 from lantern.server.title_requests import RequestAnswers, StoredRequest
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from lantern_bridge import health, links, rankings
+from lantern_bridge import channel, health, links, rankings
 from lantern_bridge.about import server_about
 from lantern_bridge.account import pages as own_pages
 from lantern_bridge.account.store import PeopleStore
@@ -65,6 +66,7 @@ from lantern_bridge.mail import Mail, returns
 from lantern_bridge.messages import FILE as MESSAGES_FILE
 from lantern_bridge.messages import open_messages
 from lantern_bridge.metrics import render
+from lantern_bridge.neighbours import Links
 from lantern_bridge.network import Names, Network
 from lantern_bridge.notice_events import Events, wire
 from lantern_bridge.notices import FILE as NOTICES_FILE
@@ -79,6 +81,7 @@ from lantern_bridge.sealing import Sealer
 from lantern_bridge.sending import include_files
 from lantern_bridge.sendings import Follower, stop_all
 from lantern_bridge.sources.certificates import Guard
+from lantern_bridge.sources.lantern import VIA
 from lantern_bridge.targeting import USE as CHOSEN
 from lantern_bridge.targeting import follow_up
 from lantern_bridge.telemetry import Shelf, open_telemetry, settings_of, sweeper
@@ -127,6 +130,7 @@ def make_app(
     pacer = Pacer()  # shared: the files on their way go on, at the speed of the new settings
     pacer.usual = lambda key: known.rate if (known := network.usual(key)) is not None else None
     guard = Guard()  # shared: a certificate trusted until the bridge stops stays so through a settings reload
+    neighbours = Links(state_dir, Sealer(state_dir))  # shared: a server being asked to let the bridge in goes on
     webhooks = Webhooks(state_dir, port=port)  # shared: what waits to be sent goes on through a settings reload
     # The subscriptions of before had no owner, and told every operator of everything: they are dropped, and each
     # browser is turned on again by its person. This line goes with the first release after 0.1.0.
@@ -136,7 +140,7 @@ def make_app(
     push = Push(DeviceStore(state_dir / DEVICES_FILE, Sealer(state_dir)), config.name, counter=plural)
     mail = Mail(state_dir)  # shared likewise
     mail.translate = translator  # a message speaks the language of its person
-    kept = (store, people, ring, compressor, guard, webhooks, notices, push, mail, cache, network, pacer)
+    kept = (store, people, ring, compressor, guard, webhooks, notices, push, mail, cache, network, pacer, neighbours)
     return Reloadable(
         lambda cfg, shell: _build(cfg, state_dir, path, kept, shell),
         config,
@@ -232,6 +236,12 @@ class _Server(LanternApp):
             doc["pages"] = [*links.PAGES]
         return doc
 
+    def h_file(self, request: ServerRequest, account: Account, args: Sequence[str]) -> ServerResponse:
+        """A game goes through one bridge, never two (`sources.lantern`): another one does not get it from here."""
+        if request.header(VIA) and self.runtime.projection.passes_on(args[0]):
+            raise not_found("This file comes from another server: ask that one.")
+        return super().h_file(request, account, args)
+
     def offered(self, family: str) -> bool:
         """The apps' backups, once closed to new ones, stay as long as somebody has some to take back or erase."""
         if family == "app_backups" and isinstance(store := self.app_backups, BridgeAppBackups):
@@ -244,17 +254,30 @@ def _build(
     state_dir: Path,
     config_path: Path,
     shared: tuple[
-        AdminStore, PeopleStore, LogRing, Compressor, Guard, Webhooks, Notices, Push, Mail, GameCache, Network, Pacer
+        AdminStore,
+        PeopleStore,
+        LogRing,
+        Compressor,
+        Guard,
+        Webhooks,
+        Notices,
+        Push,
+        Mail,
+        GameCache,
+        Network,
+        Pacer,
+        Links,
     ],
     shell: Reloadable,
 ) -> FastAPI:
     """One Lantern server for `config`: what a reload makes again. What outlives it is `shared`: the operators'
     and the accounts' sessions, the recent log, the compression jobs, the webhooks, the notices with their
-    devices, the e-mail, the kept games, the measurements of the network, the turns of the consoles, and
-    what was seen of the shops' certificates."""
-    store, people, ring, compressor, guard, webhooks, notices, push, mail, cache, network, pacer = shared
+    devices, the e-mail, the kept games, the measurements of the network, the turns of the consoles, the other
+    Lantern servers, and what was seen of the shops' certificates."""
+    store, people, ring, compressor, guard, webhooks, notices, push, mail, cache, network, pacer, neighbours = shared
     library = BridgeLibrary(base="/api/lantern")
-    runtime = Runtime(config, state_dir, library, config_path=config_path, certificates=guard)
+    runtime = Runtime(config, state_dir, library, config_path=config_path, certificates=guard, links=neighbours)
+    neighbours.told = runtime.read_now
     backups = open_app_backups(state_dir, config.app_backups)
     telemetry = open_telemetry(state_dir)
     accounts = BridgeAccounts(
@@ -348,6 +371,7 @@ def _build(
         _tell_of_pairings(lantern.desk, webhooks)
     include_files(app, lantern, cache, network=network, pacer=pacer, source_of=runtime.source_of)
     include(app, lantern)
+    channel.mount(app, lantern, runtime)
 
     def identify(token: str) -> Paired | None:
         device = accounts.device_of(token)

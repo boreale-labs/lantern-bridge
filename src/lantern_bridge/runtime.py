@@ -32,7 +32,15 @@ from lantern_bridge.atlas_images import AtlasImages
 from lantern_bridge.backup import Scheduled
 from lantern_bridge.catalog import Browser
 from lantern_bridge.compress import Compressor
-from lantern_bridge.config import AerofoilSource, Config, FolderSource, OwnfoilSource, RommSource, ShopSource
+from lantern_bridge.config import (
+    AerofoilSource,
+    Config,
+    FolderSource,
+    LanternSource,
+    OwnfoilSource,
+    RommSource,
+    ShopSource,
+)
 from lantern_bridge.fleet import FILE as COUNTS
 from lantern_bridge.fleet import Counts
 from lantern_bridge.game_cache import GameCache, Pieces
@@ -45,6 +53,7 @@ from lantern_bridge.library import Projection
 from lantern_bridge.mail import Mail
 from lantern_bridge.messages import BridgeMessages
 from lantern_bridge.mqtt import Publisher
+from lantern_bridge.neighbours import Links
 from lantern_bridge.network import Network
 from lantern_bridge.news import News
 from lantern_bridge.notices import Notices
@@ -57,15 +66,26 @@ from lantern_bridge.problems import Watch
 from lantern_bridge.pulse import Pulse
 from lantern_bridge.releases import Releases
 from lantern_bridge.rows import identify_row, known_facts, own_identity
+from lantern_bridge.sealing import Sealer
 from lantern_bridge.service_status import Board
 from lantern_bridge.shop_images import ShopImages
 from lantern_bridge.sources import shopkey
 from lantern_bridge.sources.aerofoil import AeroFoil
 from lantern_bridge.sources.certificates import Door, Guard, Standing, standing
+from lantern_bridge.sources.lantern import LanternShop
 from lantern_bridge.sources.ownfoil import Ownfoil
 from lantern_bridge.sources.romm import Romm
 from lantern_bridge.sources.sheets import Live, SheetShop
-from lantern_bridge.sources.tinfoil import CertificateBlocked, LeftOut, Outdated, Shop, UpstreamError
+from lantern_bridge.sources.tinfoil import (
+    CertificateBlocked,
+    Later,
+    LeftOut,
+    Outdated,
+    Shop,
+    Unlinked,
+    UpstreamError,
+    Withdrawn,
+)
 from lantern_bridge.split import classify, is_head, parts_of, stat_of
 from lantern_bridge.traffic import Traffic
 from lantern_bridge.updates import Updates
@@ -87,6 +107,8 @@ REMOTE_EVERY = 300.0
 CHANGED_EVERY = 10.0
 #: Seconds before a file that could not be hashed over the network is tried again.
 REMOTE_RETRY = 900.0
+#: The same for a file that is not the one its server says it is: it was read whole to know it.
+DIFFERENT_RETRY = 86400.0
 #: The longest the headers of a shop's unnamed files are read in one go, before a file is hashed.
 HEADERS_FOR = 60.0
 #: Requests failed in a row after which a shop's headers are left until its list is read again.
@@ -102,6 +124,10 @@ DOWN_AFTER = 3
 #: time stretched or shrunk by a fifth so that shops that failed together do not come back together.
 RETRY_FIRST = 30.0
 RETRY_MAX = 1800.0
+
+
+class _Different(UpstreamError):
+    """A file whose bytes are not those of the hash its server gives."""
 
 
 @dataclass(slots=True)
@@ -170,10 +196,14 @@ class Runtime:
         library: MemoryLibrary,
         config_path: Path | None = None,
         certificates: Guard | None = None,
+        *,
+        links: Links | None = None,
     ) -> None:
         self.config = config
         #: What was seen of the shops' certificates; the application's own, so that it outlives a reload.
         self.certificates = certificates or Guard()
+        #: The other Lantern servers the bridge was let in; the application's own, likewise.
+        self.links = links or Links(state_dir, Sealer(state_dir))
         self.state_dir = state_dir
         self.news = News(state_dir, first=not (state_dir / "index.sqlite3").exists())
         self.index, self.index_aside = open_sound(state_dir / "index.sqlite3")
@@ -355,6 +385,15 @@ class Runtime:
             if source.token_env and not token:
                 log.warning("source %s: the variable that holds its token is not set", source.id)
             return Romm(source.url, token=token or None, files=source.files, door=door)
+        if isinstance(source, LanternSource):
+            return LanternShop(
+                source.url,
+                source=source.id,
+                link=partial(self.links.get, source.id),
+                uid=self.config.uid,
+                public=self.config.public,
+                door=door,
+            )
         if isinstance(source, OwnfoilSource):
             return Ownfoil(source.url, user=user, password=password, door=door)
         return Shop(source.url, user=user, password=password, hauth=hauth, door=door)
@@ -462,13 +501,19 @@ class Runtime:
             error = outcome.error or UpstreamError("the shop could not be read")
             state.failures += 1
             self._shop_delay[source] = self._backoff(state.failures)
-            log.warning(
+            if isinstance(error, Later):  # it says itself when to come back
+                self._shop_delay[source] = max(RETRY_FIRST, error.seconds)
+            log.log(
+                logging.INFO if isinstance(error, Unlinked) else logging.WARNING,
                 "source %s cannot be read (%d in a row, next try in %.0f s): %s",
                 source,
                 state.failures,
                 self._shop_delay[source],
                 error,
             )
+            if isinstance(error, Withdrawn):
+                self._withdraw(source, state, error)
+                return
             # A certificate to decide on, or a server to update, is no hiccup: the shop is down at once.
             if state.failures >= DOWN_AFTER or isinstance(error, CertificateBlocked | Outdated):
                 state.degraded = False  # down says more than degraded: the journal gets the one event
@@ -478,6 +523,7 @@ class Runtime:
                 self._degrade(source, state, str(error))
             return
         result = self.index.sync(source, outcome.entries)
+        self._adopt(source)
         shop_headers.keep_only(source, [e.path for e in (*outcome.entries, *outcome.unnamed)])
         self._check_associations(source, {e.path: (e.size, e.mtime_ns) for e in (*outcome.entries, *outcome.unnamed)})
         self._unnamed(source, outcome.unnamed)
@@ -494,6 +540,35 @@ class Runtime:
         self._degrade(source, state, f"the shop took {outcome.seconds:.0f} s to answer" if slow else None)
         self._note(source, result)
         self._remote_wake[source].set()
+
+    def _withdraw(self, source: str, state: SourceState, error: Withdrawn) -> None:
+        """The server does not let the bridge in, or no longer: what came from it leaves the library now."""
+        result = self.index.sync(source, ())
+        self.projection.sheets.pop(source, None)
+        self._unnamed(source, ())
+        state.degraded = False
+        if isinstance(error, Unlinked):  # nobody was cut off: it waits for a person
+            state.reachable, state.error = False, str(error)
+        else:
+            self._reach(source, state, error)
+        self._note(source, result)
+
+    def _adopt(self, source: str) -> None:
+        """Take the hashes a Lantern server gives for its files: reading a whole library to list it would take days. A
+        file somebody asked to check again (`rehash`) is read all the same."""
+        shop = self.shops[source]
+        found = [
+            (sha256, source, path)
+            for path, sha256 in ((r.path, shop.digest(r.path)) for r in self.index.pending(-1, (source,)))
+            if sha256 is not None
+        ]
+        if not found:
+            return
+        with self.index._file.transaction() as db:  # the SDK takes them one by one, each written to the disk
+            db.executemany(
+                "UPDATE files SET sha256 = ? WHERE source = ? AND path = ? AND sha256 IS NULL AND priority >= 0", found
+            )
+        log.debug("source %s: took the hashes of %d files", source, len(found))
 
     def _unnamed(self, source: str, unnamed: Sequence[Entry]) -> None:
         """The files of a shop nothing identifies: those to read are queued, all are shown with the reason."""
@@ -806,9 +881,12 @@ class Runtime:
                             self._stop.wait(ahead)
                 if total != row.size:
                     raise UpstreamError("the file is smaller than the shop said")
+                if self.shops[row.source].digest(row.path) not in (None, digest.hexdigest()):
+                    raise _Different("the file is not the one the server says it is")
             except UpstreamError as error:
                 log.warning("source %s: %s cannot be hashed: %s", row.source, row.path.rsplit("#", 1)[-1], error)
-                self._remote_failed[(row.source, row.path)] = time.monotonic() + REMOTE_RETRY
+                retry = DIFFERENT_RETRY if isinstance(error, _Different) else REMOTE_RETRY
+                self._remote_failed[(row.source, row.path)] = time.monotonic() + retry
                 continue
             finally:
                 with self._remote_lock:

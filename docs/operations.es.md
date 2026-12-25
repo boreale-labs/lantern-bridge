@@ -329,6 +329,26 @@ las fichas y las portadas* (`files = false`): los archivos se leen entonces en
 el disco y a RomM solo se le piden las fichas. Un botón en *Fuentes* permite
 cambiar de una opción a otra más tarde.
 
+### Otro puente, o un servidor Lantern
+
+Su puente puede mostrar los juegos de otro: el de un familiar, o el suyo en
+otro lugar. En *Fuentes*, elija *Otro puente, o un servidor Lantern*, indique
+su dirección `https://` y pulse *Añadir*. La página muestra un código: quien
+gestiona el otro servidor lo aprueba en *Vinculaciones*, para la cuenta que
+elija. Con una invitación, pegue su enlace: no hay nada que aprobar.
+
+Su puente tiene entonces los derechos de esa cuenta y ninguno más: un límite de
+edad, una suspensión o un juego oculto allí cuenta también aquí, y cuando se
+retira el acceso sus juegos salen de su biblioteca al momento. Si el otro
+servidor solo está apagado, sus juegos siguen en la lista, y los guardados aquí
+se siguen enviando.
+
+Un juego pasa por un solo puente: los que el otro toma de otro servidor más se
+dejan fuera, así que dos puentes pueden leerse el uno al otro. Un puente
+abierto a todos (`public`) no lee ningún otro. El acceso está sellado en
+`links.json`, junto a la configuración y en ninguna copia de seguridad: tras
+una restauración, vuelva a conectar.
+
 ## 5. Actualizaciones
 
 Todavía no se ha publicado ninguna versión, así que actualizar consiste en

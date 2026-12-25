@@ -329,6 +329,27 @@ Se la cartella di RomM è già una sorgente, aggiungi anche RomM e seleziona
 allora sul disco e a RomM si chiedono solo le schede. Un pulsante in *Sorgenti*
 permette di passare dall'uno all'altro in seguito.
 
+### Un altro bridge, o un server Lantern
+
+Il tuo bridge può mostrare i giochi di un altro: quello di un familiare, o il
+tuo in un altro posto. In *Sorgenti*, scegli *Un altro bridge, o un server
+Lantern*, dai il suo indirizzo `https://` e premi *Aggiungi*. La pagina mostra
+un codice: chi gestisce l'altro server lo approva in *Abbinamenti*, per
+l'account che preferisce. Con un invito, incolla invece il suo link: non c'è
+nulla da approvare.
+
+Il tuo bridge ha allora i diritti di quell'account e nessun altro: un limite di
+età, una sospensione o un gioco nascosto lì valgono anche qui, e quando
+l'accesso viene tolto i suoi giochi lasciano subito la tua libreria. Se l'altro
+server è solo spento, i suoi giochi restano in elenco, e quelli conservati qui
+continuano a essere inviati.
+
+Un gioco passa per un solo bridge: quelli che l'altro prende da un altro server
+ancora vengono lasciati fuori, quindi due bridge possono leggersi a vicenda. Un
+bridge aperto a tutti (`public`) non ne legge altri. L'accesso è sigillato in
+`links.json`, accanto alle impostazioni e in nessun backup: dopo un ripristino,
+connetti di nuovo.
+
 ## 5. Aggiornamenti
 
 Non è ancora stata pubblicata alcuna versione, quindi un aggiornamento è

@@ -58,6 +58,9 @@ class Facts:
     #: A ``.nup`` of a shop only: what it says of itself (`nup.NupInfo.record`), or `problem`, why it is not a valid
     #: one. Added to `schema` 1.
     nup: dict[str, Any] = field(default_factory=dict)
+    #: A file of another Lantern server only: what that server says of it beside its name (`shop_headers.Said`). Added
+    #: to `schema` 1.
+    said: dict[str, Any] = field(default_factory=dict)
 
     def dump(self) -> str:
         return json.dumps(asdict(self), separators=(",", ":"))
@@ -76,6 +79,7 @@ class Facts:
                 problems=tuple(str(p) for p in raw.get("problems", ())),
                 doubt=str(raw.get("doubt", "")),
                 nup=dict(raw.get("nup") or {}),
+                said=dict(raw.get("said") or {}),
             )
         except (ValueError, KeyError, TypeError, AttributeError):
             return None
@@ -266,6 +270,25 @@ class Store:
                 self._db.commit()
             except sqlite3.Error as error:
                 log.warning("the facts of %s cannot be kept: %s", file, error)
+
+    def put_all(self, rows: list[tuple[str, int, int, Facts]]) -> None:
+        """`put` for many files at once."""
+        with self._lock:
+            if len(self._memory) + len(rows) >= 200_000:
+                self._memory.clear()
+            for file, size, mtime_ns, facts in rows:
+                self._memory[file] = (size, mtime_ns, facts)
+                self._missing.pop(file, None)
+            if self._db is None or self.readonly or not rows:
+                return
+            try:
+                self._db.executemany(
+                    "INSERT OR REPLACE INTO facts VALUES (?, ?, ?, ?)",
+                    [(file, size, mtime_ns, facts.dump()) for file, size, mtime_ns, facts in rows],
+                )
+                self._db.commit()
+            except sqlite3.Error as error:
+                log.warning("the facts of %d files cannot be kept: %s", len(rows), error)
 
     def forget(self, files: list[str]) -> None:
         with self._lock:

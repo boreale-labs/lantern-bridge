@@ -321,6 +321,26 @@ as fichas e as capas* (`files = false`): os ficheiros são então lidos no disco
 e ao RomM só se pedem as fichas. Um botão em *Fontes* permite mudar de uma
 opção para a outra mais tarde.
 
+### Outra ponte, ou um servidor Lantern
+
+A sua ponte pode mostrar os jogos de outra: a de um familiar, ou a sua noutro
+lugar. Em *Fontes*, escolha *Outra ponte, ou um servidor Lantern*, indique o
+endereço `https://` e prima *Adicionar*. A página mostra um código: quem gere o
+outro servidor aprova-o em *Emparelhamentos*, para a conta que escolher. Com um
+convite, cole antes a ligação dele: não há nada a aprovar.
+
+A sua ponte tem então os direitos dessa conta e mais nenhuns: um limite de
+idade, uma suspensão ou um jogo oculto lá conta também aqui, e quando o acesso
+é retirado os jogos saem logo da sua biblioteca. Se o outro servidor está
+apenas desligado, os jogos continuam na lista, e os que estão guardados aqui
+continuam a ser enviados.
+
+Um jogo passa por uma só ponte: os que a outra vai buscar ainda a outro
+servidor ficam de fora, pelo que duas pontes podem ler-se uma à outra. Uma
+ponte aberta a todos (`public`) não lê nenhuma outra. O acesso está selado em
+`links.json`, ao lado das definições e em nenhuma cópia de segurança: depois de
+um restauro, ligue de novo.
+
 ## 5. Atualizações
 
 Ainda nenhuma versão foi publicada, por isso uma atualização é uma imagem de

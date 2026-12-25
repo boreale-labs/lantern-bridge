@@ -338,6 +338,27 @@ prendre que les fiches et les jaquettes* (`files = false`) : les fichiers se
 lisent alors sur le disque, et seules les fiches sont demandées à RomM. Un
 bouton de *Sources* permet de passer de l'un à l'autre plus tard.
 
+### Un autre pont, ou un serveur Lantern
+
+Votre pont peut montrer les jeux d'un autre : celui d'un proche, ou le vôtre
+ailleurs. Dans *Sources*, choisissez *Un autre pont, ou un serveur Lantern*,
+donnez son adresse `https://` et appuyez sur *Ajouter*. La page montre un code
+: quelqu'un qui gère l'autre serveur l'approuve dans *Appairages*, pour le
+compte de son choix. Avec une invitation, collez plutôt son lien : il n'y a
+rien à approuver.
+
+Votre pont a alors les droits de ce compte et pas plus : une limite d'âge, une
+suspension ou un jeu caché là-bas compte ici, et quand l'accès est retiré, ses
+jeux quittent aussitôt votre bibliothèque. Quand l'autre serveur est seulement
+éteint, ses jeux restent listés, et ceux qui sont gardés ici continuent d'être
+envoyés.
+
+Un jeu ne passe que par un seul pont : ceux que l'autre prend à un autre
+serveur encore sont laissés de côté, et deux ponts peuvent donc se lire l'un
+l'autre. Un pont ouvert à tous (`public`) n'en lit aucun autre. L'accès est
+scellé dans `links.json`, à côté des réglages et dans aucune sauvegarde : après
+une restauration, connectez de nouveau.
+
 ## 5. Mises à jour
 
 Aucune version n'est encore publiée : une mise à jour consiste donc à récupérer

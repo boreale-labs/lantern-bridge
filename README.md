@@ -44,6 +44,7 @@ Several at once, merged by SHA-256. Every file is hashed before it is served.
 | `ownfoil` | [Ownfoil](https://github.com/a1ex4/ownfoil)'s files, sheets and images, through its GraphQL API |
 | `aerofoil` | [AeroFoil](https://github.com/luketanti/aerofoil)'s files, saves, cheats and requests |
 | `romm` | [RomM](https://github.com/rommapp/romm) 5.3 or later: Switch games, sheets and covers |
+| `lantern` | another bridge, or any Lantern server: its games, sheets and covers, within the rights it gives |
 | `tinfoil` | any shop with a Tinfoil index |
 
 The files of a source are not modified, unless a folder is opened to changes (`writable = true`) to convert packages. AeroFoil also receives the saves, cheats and requests that clients send. [Configuration of each source](docs/sources.md)

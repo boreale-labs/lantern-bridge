@@ -94,8 +94,8 @@ class Check(BaseModel):
     status: Literal["ok", "warn", "fail"]
     problem: str | None = Field(
         None,
-        description="Why it is not ok: `unread`, `unreachable`, `certificate`, `failing`, `slow`, `stale`, `damaged`, "
-        "`rebuilt`, `unreadable`, `low`, `full` or `none`. More may come.",
+        description="Why it is not ok: `unread`, `unreachable`, `certificate`, `access`, `failing`, `slow`, `stale`, "
+        "`damaged`, `rebuilt`, `unreadable`, `low`, `full` or `none`. More may come.",
     )
 
 
