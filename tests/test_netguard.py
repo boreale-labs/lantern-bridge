@@ -17,14 +17,40 @@ PROXY = parse_networks(["172.18.0.0/16"])
 
 
 def test_the_forwarded_address_is_believed_only_from_a_trusted_proxy_and_read_from_the_right() -> None:
-    assert client_address("172.18.0.2", "192.168.1.9", PROXY) == "192.168.1.9"
-    assert client_address("203.0.113.5", "192.168.1.9", PROXY) == "203.0.113.5"  # not a proxy of ours: ignored
+    assert client_address("172.18.0.2", ["192.168.1.9"], PROXY) == "192.168.1.9"
+    assert client_address("203.0.113.5", ["192.168.1.9"], PROXY) == "203.0.113.5"  # not a proxy of ours: ignored
     # a client that writes its own first hop cannot pass for another: the rightmost untrusted one counts
-    assert client_address("172.18.0.2", "10.0.0.1, 198.51.100.7", PROXY) == "198.51.100.7"
-    assert client_address("172.18.0.2", "198.51.100.7, 172.18.0.3", PROXY) == "198.51.100.7"
-    assert client_address("172.18.0.2", "172.18.0.9", PROXY) == "172.18.0.9"
-    assert client_address("172.18.0.2", "not an address", PROXY) == "172.18.0.2"
-    assert client_address("172.18.0.2", None, PROXY) == "172.18.0.2" and client_address(None, None, PROXY) == "?"
+    assert client_address("172.18.0.2", ["10.0.0.1, 198.51.100.7"], PROXY) == "198.51.100.7"
+    assert client_address("172.18.0.2", ["198.51.100.7, 172.18.0.3"], PROXY) == "198.51.100.7"
+    assert client_address("172.18.0.2", ["172.18.0.9"], PROXY) == "172.18.0.9"
+    assert client_address("172.18.0.2", [], PROXY) == "172.18.0.2" and client_address(None, [], PROXY) == "?"
+    assert client_address("172.18.0.2", ["", " , "], PROXY) == "172.18.0.2"
+
+
+def test_the_lines_of_a_proxy_that_adds_its_own_are_one_list() -> None:
+    assert client_address("172.18.0.2", ["192.168.1.9", "198.51.100.7"], PROXY) == "198.51.100.7"
+    assert client_address("172.18.0.2", ["198.51.100.7", "172.18.0.3"], PROXY) == "198.51.100.7"
+
+
+@pytest.mark.parametrize(
+    ("written", "address"),
+    [
+        ("198.51.100.7:4711", "198.51.100.7"),
+        ("[2001:db8::7]:4711", "2001:db8::7"),
+        ("[2001:db8::7]", "2001:db8::7"),
+        ("2001:db8::7", "2001:db8::7"),
+        ('"198.51.100.7"', "198.51.100.7"),
+        ("::ffff:198.51.100.7", "198.51.100.7"),
+        ("192.168.1.9, 198.51.100.7:4711", "198.51.100.7"),
+        ("198.51.100.7, 172.18.0.3:80", "198.51.100.7"),
+        ("not an address", "?"),
+        ("192.168.1.9, unknown", "?"),
+    ],
+)
+def test_a_forwarded_address_is_read_as_proxies_write_it_and_never_becomes_the_proxys(
+    written: str, address: str
+) -> None:
+    assert client_address("172.18.0.2", [written], PROXY) == address
 
 
 def test_https_is_taken_from_the_proxy_only_when_it_is_trusted() -> None:

@@ -30,18 +30,35 @@ def within(text: str | None, networks: Sequence[Network]) -> bool:
     return address is not None and any(address in network for network in networks)
 
 
-def client_address(peer: str | None, forwarded: str | None, trusted: Sequence[Network]) -> str:
+def _forwarded(text: str) -> str | None:
+    """An address as a proxy writes it: some add its port (`192.0.2.7:4711`, `[2001:db8::7]:4711`)."""
+    host = text.strip().strip('"')
+    if host.startswith("["):
+        host = host[1:].partition("]")[0]
+    elif host.count(":") == 1:
+        host = host.partition(":")[0]
+    address = _address(host)
+    mapped = address.ipv4_mapped if isinstance(address, ipaddress.IPv6Address) else None
+    return str(mapped or address) if address is not None else None
+
+
+def client_address(peer: str | None, forwarded: Sequence[str], trusted: Sequence[Network]) -> str:
     """The address of the client. `X-Forwarded-For` is believed only when the peer is a proxy we trust, and read
-    from the right: the first address that is not one of ours is the client; a client cannot write past it."""
-    if not within(peer, trusted) or not forwarded:
+    from the right: the first address that is not one of ours is the client; a client cannot write past it.
+
+    `forwarded` is every line of that header, in order: they are one list (RFC 9110 § 5.3), and a proxy may add its own
+    line rather than go on with the one it was given. An address that cannot be read is nobody's (`?`), never the
+    proxy's own, which is on the local network."""
+    chain = [part for part in ",".join(forwarded).split(",") if part.strip()]
+    if not within(peer, trusted) or not chain:
         return peer or "?"
-    chain = [part.strip() for part in forwarded.split(",") if part.strip()]
+    address = None
     for part in reversed(chain):
-        if _address(part) is None:
-            return peer or "?"  # not an address: believe nothing of it
-        if not within(part, trusted):
-            return part
-    return chain[0]
+        if (address := _forwarded(part)) is None:
+            return "?"
+        if not within(address, trusted):
+            return address
+    return address or "?"
 
 
 def counted_by(address: str) -> str:

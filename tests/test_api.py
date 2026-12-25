@@ -117,6 +117,17 @@ def test_open_to_the_outside_it_asks_for_https(tmp_path: Path) -> None:
     assert client.get(STATUS, headers=forged).status_code == 403
 
 
+def test_a_caller_from_outside_stays_outside_however_the_proxy_says_it(tmp_path: Path) -> None:
+    client = _client(tmp_path, host="172.18.0.2", trusted_proxies=["172.18.0.0/16"])
+    held = list(_made(client).items())
+    for lines in (["8.8.8.8"], ["192.168.1.5", "8.8.8.8"], ["8.8.8.8:4711"], ["192.168.1.5", "unknown"]):
+        said = [("X-Forwarded-For", line) for line in lines]
+        assert _code(client.get(STATUS, headers=[*held, *said])) == (403, "forbidden")
+        assert client.get("/admin/login", headers=said).status_code == 403
+    inside = [*held, ("X-Forwarded-For", "192.168.1.5")]
+    assert client.get(STATUS, headers=inside).status_code == 200
+
+
 def test_a_stranger_cannot_say_it_came_over_https(tmp_path: Path) -> None:
     client = _client(tmp_path, host="8.8.8.8", base="http://bridge.example.org", lan_only=False)
     headers = _made(client) | {"X-Forwarded-Proto": "https", "X-Forwarded-For": "127.0.0.1"}
