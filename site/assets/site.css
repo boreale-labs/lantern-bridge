@@ -138,6 +138,9 @@
 .journey > li > h3 { margin: 22px 0 10px; font: 600 1rem/1.4 var(--display); letter-spacing: 0; }
 .journey > li > h3 + :is(pre, .code-wrap) { margin-top: 0; }
 .journey > li > :is(pre, .code-wrap) + p { margin-top: 18px; }
+/* On the page about sending a game: the names of the buttons, as each app writes them, and the pictures of the pages. */
+.names em { color: var(--text); font-style: normal; font-weight: 600; }
+.journey .shot { max-width: 700px; margin-top: 14px; }
 .address { max-width: 24rem; margin-top: 18px; }
 .inner main > .section:first-child { padding-top: clamp(32px, 4vw, 56px); }
 

@@ -7,6 +7,7 @@ its folder), on GitHub Pages (Settings › Pages › Source: GitHub Actions, cus
 | --- | --- |
 | Home (`/`) | What it changes for someone who has a server already, then their own case: they turn on the places where their games are and see the library it makes. The way of a game from their shelf to the console; what the bridge does, a promise and its screenshot each; what else it does, five questions. Under nine phone screens in every language: what is added there takes the place of something. |
 | Getting started (`/start/`) | The two files, written in the page from what the reader has, then the three steps to a paired console. Below, for who hesitates: without Docker, which file names are recognised, what each source gives, trust. |
+| From Atlas to a console (`/send/`) | For a player rather than an operator: the five steps from a game on Atlas to its download on the console, with two pictures of a person's own pages. Atlas and Pulka lead here. The buttons it names are in `<em>`, as each app writes them (`tests/test_site_send.py` holds the bridge's own). |
 | Operating guide (`/operations/`) | `docs/operations.md` and its translations, with their chapters beside them. |
 
 It says what the bridge does today, plainly that nothing is released yet, and names no draft of the specification: the
@@ -15,7 +16,7 @@ text changes with the bridge.
 | Path | What it is |
 | --- | --- |
 | `site/template.html` | What is around every page, in boreale-site's landscape (`library/boreale-site/docs/design.md`). `{{key}}` is the key's text in the language's catalog. |
-| `site/home.html`, `site/start.html`, `site/lost.html` | The pages. |
+| `site/home.html`, `site/start.html`, `site/send.html`, `site/lost.html` | The pages. |
 | `site/i18n/<language>.json` | Their texts, in the fifteen languages. What Boréale's sites share (the menus, the footer) is `library/boreale-site`'s. |
 | `site/assets/site.css` | What the landscape does not have: the shelf, the forms, the code, the guide. |
 | `site/assets/*.js` | `shelf.js` (the home page's shelf), `config.js` (the two files), `identify.js` (the bridge's naming rule, held to it by `tests/test_site_identify.py`), `toc.js`, `code.js` (the copy buttons), `lang-key.js`. Every page reads without them. |
@@ -34,7 +35,7 @@ Draw them again when one of those changes (Playwright for Python, and the packag
 
 ## The screenshots
 
-A change to the library, a person's games, an invitation or the sent messages takes them again, in every language and
+A change to the library, a person's games, the page of a game, the games sent, an invitation or the sent messages takes them again, in every language and
 both themes, whole and cut for a phone:
 
 ```bash
