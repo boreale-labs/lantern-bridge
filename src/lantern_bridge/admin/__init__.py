@@ -60,9 +60,11 @@ from lantern_bridge import (
     __version__,
     about,
     actions,
+    age,
     associations,
     backup,
     build,
+    complete,
     composer,
     console_history,
     effects,
@@ -261,10 +263,15 @@ _NOT_THE_SAME = "The consoles are not the same any more: look at the list again,
 #: What a settings page says after it saved (a fixed word in the address, never a text).
 #: Where a sign-in leads when its address says so (`?to=`).
 _AHEAD = {"start": "/start", "password": "/me"}
+#: What was typed as a recovery key is not one.
+BAD_KEY = "This is not a recovery key, or a letter of it is wrong."
 _NOT_KEPT = "This could not be saved: the disk of the server does not take it."
 _DONE = {
     "code_sent": "A code is on its way to this address. Type it below.",
     "email_removed": "Your address is erased.",
+    "copy_key": "The recovery key is set. The first complete copy is being made.",
+    "copy_now": "A complete copy is being made.",
+    "copy_opens": "The last copy was restored in a scratch folder with your key: all of it is there.",
     "second_off": "Two-factor sign-in is off.",
     "second_reset": "Two-factor sign-in is reset: they sign in with their password alone, and are told so.",
     "passkeys_reset": "Done: they sign in with their password alone, and are told so.",
@@ -3639,6 +3646,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             }
         elif key == "api":
             extra = tokens_of(request, session)
+        elif key == "backup":
+            extra = copies_of(file)
         elif key == "feeds":
             extra = {"feeds_on": admin.config.feeds.enabled, **feeds.everyone(admin, request)}
         return admin.page(
@@ -3660,6 +3669,27 @@ def mount(app: FastAPI, admin: Admin) -> None:
             **extra,
             **more,
         )
+
+    def copies_of(file: Config) -> dict[str, Any]:
+        """What the page of the backup says of the complete copies, and of the one this bridge comes from."""
+        held = admin.runtime.archiver
+        record = held.record
+        restored = record.get("restored") or {}
+        try:
+            place = held.directory if held.directory.exists() else admin.config_path.parent
+            same = place.stat().st_dev == admin.runtime.state_dir.stat().st_dev
+        except OSError:
+            same = False
+        return {
+            "copied": record.get("copy") or {},
+            "checked": record.get("checked") or {},
+            "opened": record.get("opened") or {},
+            "restored": restored if restored.get("access") is None and restored.get("seen") is False else {},
+            "running": held.running,
+            "failed": held.error,
+            "same_disk": same,
+            "apps_size": complete.size_of(admin.runtime.state_dir) if file.backup.key is not None else 0,
+        }
 
     def mailing(request: Request, file: Config) -> dict[str, Any]:
         """What the page of the e-mail shows around its form: whether a key is kept, and what became of the messages."""
@@ -4245,6 +4275,113 @@ def mount(app: FastAPI, admin: Admin) -> None:
             headers=_HEADERS,
             background=BackgroundTask(Path(scratch.name).unlink, missing_ok=True),
         )
+
+    @router.post("/config/backup/key/new")
+    async def config_backup_key_new(request: Request) -> Response:
+        """A recovery key, shown once. Nothing is kept of it: the one that is pasted back is the one that serves."""
+        session, _, refused = await authed(request)
+        if refused is not None:
+            return refused
+        return topic_page(request, session, "backup", given=age.new_key())
+
+    @router.post("/config/backup/key")
+    async def config_backup_key(request: Request) -> Response:
+        session, fields, refused = await authed(request)
+        if refused is not None:
+            return refused
+        try:
+            public = age.public_of(age.private_in(fields.get("key", "")))
+        except age.AgeError:
+            text = admin.tr(request)(BAD_KEY)
+            return topic_page(request, session, "backup", 400, error=text, given=fields.get("given") or None)
+
+        def edit(config: Config) -> str | None:
+            config.backup.key, config.backup.enabled = public, True
+            return None
+
+        try:
+            usable("directory", lambda: backup.folder(admin.file().backup, admin.config_path))
+            await admin.change(edit, session, "recovery key")
+        except (ConfigError, OSError) as error:
+            return topic_page(request, session, "backup", 400, problem=error)
+        # the runtime made from the new settings: the one of these pages still writes without a key
+        runtime = admin.reloader.state.runtime if admin.reloader is not None else admin.runtime
+        runtime.archiver.start(session.name if session is not None else "")
+        return redirect("/config/backup?m=copy_key", request)
+
+    @router.post("/config/backup/now")
+    async def config_backup_now(request: Request) -> Response:
+        session, _, refused = await authed(request)
+        if refused is not None:
+            return refused
+        admin.runtime.archiver.start(session.name if session is not None else "")
+        return redirect("/config/backup?m=copy_now", request)
+
+    @router.post("/config/backup/copy")
+    async def config_backup_copy(request: Request) -> Response:
+        """A complete copy to take away, checked like those of the schedule."""
+        session, _, refused = await authed(request)
+        if refused is not None:
+            return refused
+        plan, state = admin.config.backup, admin.runtime.state_dir
+        if plan.key is None:
+            return redirect("/config/backup", request)
+        scratch = tempfile.NamedTemporaryFile(prefix="lantern-bridge-", suffix=".age", delete=False)  # noqa: SIM115
+        scratch.close()
+        path, key = Path(scratch.name), plan.key
+
+        def copy() -> None:
+            try:
+                opens = complete.make(state, admin.config_path, path, key, app_backups=plan.app_backups)
+                complete.check(path, state, file_key=opens)
+            except BaseException:
+                path.unlink(missing_ok=True)
+                raise
+
+        try:
+            await asyncio.to_thread(copy)
+        except (backup.BackupError, ConfigError, OSError, sqlite3.Error) as error:
+            return topic_page(request, session, "backup", 400, error=str(error))
+        log.info("a complete copy was downloaded")
+        return FileResponse(
+            path,
+            media_type="application/octet-stream",
+            filename=f"lantern-bridge-backup-{time.strftime('%Y%m%d-%H%M%S')}.age",
+            headers=_HEADERS,
+            background=BackgroundTask(path.unlink, missing_ok=True),
+        )
+
+    @router.post("/config/backup/check")
+    async def config_backup_check(request: Request) -> Response:
+        """The last copy, restored in a scratch folder with the operator's own key, which is not kept."""
+        session, fields, refused = await authed(request)
+        if refused is not None:
+            return refused
+        t, held = admin.tr(request), admin.runtime.archiver
+        copies = [path for path in backup.archives(held.directory) if path.suffix == ".age"]
+        if not copies:
+            return topic_page(request, session, "backup", 400, error=t("No backup made yet."))
+        try:
+            private = age.private_in(fields.get("key", ""))
+            await asyncio.to_thread(complete.check, copies[-1], admin.runtime.state_dir, private)
+        except age.AgeError:
+            return topic_page(request, session, "backup", 400, error=t(BAD_KEY))
+        except complete.OtherKey:
+            text = t("This key does not open the last copy: it was sealed for another one.")
+            return topic_page(request, session, "backup", 400, error=text)
+        except (backup.BackupError, OSError, sqlite3.Error) as error:
+            return topic_page(request, session, "backup", 400, error=f"{t('The last attempt failed:')} {error}")
+        held.record.set(opened={"at": time.time(), "name": copies[-1].name})
+        return redirect("/config/backup?m=copy_opens", request)
+
+    @router.post("/config/backup/seen")
+    async def config_backup_seen(request: Request) -> Response:
+        """Somebody looked at who may come in, after a restoration that could not know."""
+        _, _, refused = await authed(request)
+        if refused is not None:
+            return refused
+        admin.runtime.archiver.record.amend("restored", seen=True)
+        return redirect("/config/backup", request)
 
     @router.post("/config/backup/schedule")
     async def config_backup_schedule(request: Request) -> Response:

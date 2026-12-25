@@ -5290,6 +5290,11 @@
             "title": "Kept",
             "description": "How many there are."
           },
+          "complete": {
+            "type": "boolean",
+            "title": "Complete",
+            "description": "Whether they hold the accounts and the pairings too, sealed for the recovery key of the operator."
+          },
           "problem": {
             "anyOf": [
               {
@@ -5307,7 +5312,8 @@
         "required": [
           "scheduled",
           "running",
-          "kept"
+          "kept",
+          "complete"
         ],
         "title": "Backup",
         "description": "The backups the bridge keeps on its machine."
@@ -5369,6 +5375,18 @@
             ],
             "title": "Keep",
             "description": "Archives kept; the oldest ones are deleted."
+          },
+          "app_backups": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Backups",
+            "description": "Whether a complete copy holds the backups of the consoles' apps too."
           }
         },
         "additionalProperties": false,

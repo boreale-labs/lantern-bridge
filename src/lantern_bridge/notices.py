@@ -20,7 +20,7 @@ themselves, for a mailbox is no locked screen.
 What goes wrong on the bridge (``alerts.py``) is told when it begins and when it is over, under a subject that has the
 words for both. Its lines hold the ids of the problems, not their words: whoever shows one says how they stand now.
 
-`notices.sqlite3` (0600, `schema` 1 as its `user_version`, in no backup) holds the choices, the quiet hours, when the
+`notices.sqlite3` (0600, `schema` 1 as `user_version`, sealed in the copies) holds the choices, quiet hours, when the
 summaries leave, the lines of the last `KEEP_DAYS` days, what each person follows (``follows.py``) and what came to the
 library and is not told yet. A file of a newer schema is left alone and nobody is told
 anything.
