@@ -88,7 +88,8 @@ def test_what_goes_wrong_is_said(pair: Pair, desk: Desk) -> None:
     pair.accept()
     pair.full(pair.zoe)
     pair.net.off.add("far")
-    pair.mirrors.probe(pair.mirror)
+    for _ in range(3):
+        pair.mirrors.probe(pair.mirror)
     assert "does not reach it at this address" in desk.page()
     pair.mirror.heard -= 3600
     assert "It has said nothing for a while" in desk.page()

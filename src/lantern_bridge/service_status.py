@@ -10,7 +10,7 @@ in a `Service`; the id of a source is there for the operators only (`source`), t
 pages read what it last saw: a thousand visitors ask nothing of the disk nor of a source. It writes each change of
 state in ``status.sqlite3``, from which come "since when", the incidents and the last thirty days, kept 90 days.
 
-A new kind of service (a mirror, say) is one more function in `_READERS`; a route of an API gives `Board.look()`.
+A new kind of service is one more function in `_READERS`; a route of an API gives `Board.look()`.
 """
 
 from __future__ import annotations
@@ -60,6 +60,8 @@ _TURNS = frozenset(
         "backup_done",
         "backup_failed",
         "webhook_off",
+        "mirror_down",
+        "mirror_up",
         "maintenance_started",
         "maintenance_ended",
     )
@@ -78,7 +80,7 @@ class Service:
     state: str
     text: str = ""  # English: what it means for the reader
     n: int = 0
-    source: str = ""  # the id of a source, for the operators only
+    source: str = ""  # the id of a source or the name of a mirror, for the operators only
     href: str = ""  # the page of the administration that has the details
     inside: bool = False  # when it is off, only the operators are told
     since: float | None = None
@@ -220,6 +222,25 @@ def _library(runtime: Runtime, checks: Checks) -> list[Service]:
     return [downloads, library, *each]
 
 
+def _mirrors(runtime: Runtime, checks: Checks) -> list[Service]:
+    """The machines that give games in the place of this one. Without them games still come, from here."""
+    said = {
+        OK: "It gives games in the place of the bridge.",
+        PART: "It does not work for now: the bridge gives the games itself.",
+        WAIT: "It is getting ready.",
+        OFF: "",
+    }
+    found = runtime.mirrors.accepted() if runtime.mirrors is not None else []
+    out = []
+    for n, one in enumerate(found, 1):
+        checked = checks.get(f"mirror:{one.device}")
+        state = OFF if checked is None else PART if checked != health.OK else OK if one.reached else WAIT
+        name = "Mirror {n}" if len(found) > 1 else "Mirror"
+        key = f"mirror:{one.device}"
+        out.append(Service(key, _GAMES, name, state, said[state], n, one.name, "/admin/mirrors", inside=True))
+    return out
+
+
 def _checked(  # noqa: PLR0917 (a line of a table, in the order of the page)
     key: str, group: int, name: str, status: str | None, good: str, bad: str, href: str, *, inside: bool = False
 ) -> Service:
@@ -349,7 +370,7 @@ def _behind(runtime: Runtime, checks: Checks) -> list[Service]:
     ]
 
 
-_READERS: tuple[Callable[[Runtime, Checks], list[Service]], ...] = (_web, _library, _people, _extras, _behind)
+_READERS: tuple[Callable[[Runtime, Checks], list[Service]], ...] = (_web, _library, _mirrors, _people, _extras, _behind)
 
 
 def services(runtime: Runtime, now: float | None = None) -> list[Service]:

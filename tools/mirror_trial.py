@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Mirrors tried with real processes: a bridge, another bridge that mirrors it, and a machine that does only that.
 
-    uv run python tools/mirror_trial.py [--consoles 40] [--rate 8] [--only copies,crowd,slow,changed,revoked,down,full]
+    uv run python tools/mirror_trial.py [--consoles 40] [--rate 8] [--only copies,crowd,uneven,place,wrong,…]
 
 Each part prints what it measured, and the whole ends with an error when something is not as it has to be. The consoles
 are `curl` processes of this machine, each held to `--rate` MB/s: figures say who sends what, and how long things take,
@@ -35,7 +35,7 @@ from lantern_bridge.config import CachePlan, Config, FolderSource, LanternSource
 
 MB = 1_000_000
 GAMES, SIZE, CONSOLES = 4, 48 * MB, 40
-PARTS = ("copies", "crowd", "slow", "changed", "revoked", "down", "full")
+PARTS = ("copies", "crowd", "uneven", "place", "wrong", "slow", "changed", "revoked", "down", "full")
 
 
 def until(done: Callable[[], Any], most: float, what: str) -> float:
@@ -142,9 +142,9 @@ class Bridge(Machine):
         answer = self.api(f"/grants/sha256/{app['sha256']}", console)
         return dict(answer.json()) if answer.status_code == 200 else {}
 
-    def named(self, app: dict[str, Any]) -> list[str]:
-        """The addresses the consoles are given for this game, the best first."""
-        return [s["url"].partition("/api/")[0] for s in self.grant(app).get("sources", [])]
+    def named(self, app: dict[str, Any], console: int = 0) -> list[str]:
+        """The addresses a console is given for this game, the best first."""
+        return [s["url"].partition("/api/")[0] for s in self.grant(app, console).get("sources", [])]
 
     def accept(self, *, most: float = 30) -> float:
         """Accepts every mirror that asks; how long until one did."""
@@ -160,6 +160,20 @@ class Bridge(Machine):
             if self.send(f"/mirrors/{device}/accept", url=url).status_code != 303:
                 raise RuntimeError("the mirror could not be accepted")
         return took
+
+    def device(self, name: str) -> str:
+        """The id of an accepted mirror, as the page gives it."""
+        found = re.search(
+            rf'/admin/mirrors/([^/"]+)/(?:pause|resume).{{0,400}}?aria-label="[^"]*: {name}"', self.page(), re.DOTALL
+        )
+        if found is None:
+            raise RuntimeError(f"{name} is not on the page of the mirrors")
+        return found[1]
+
+    def plan(self, name: str, mbps: int, *places: str) -> None:
+        fields = {f"place-{n}": place for n, place in enumerate(places)}
+        if self.send(f"/mirrors/{self.device(name)}/plan", mbps=str(mbps), **fields).status_code != 303:
+            raise RuntimeError("the line of the mirror could not be said")
 
     def page(self) -> str:
         return self.web.get("/admin/mirrors?fragment=1").text
@@ -245,6 +259,55 @@ class Trial:
             took=f"{took:.1f} s",
         )
 
+    def uneven(self) -> None:
+        """Consoles that all ask at once, for two mirrors whose lines have three and one shares left."""
+        app = self.apps["Game 3"]
+        self.home.plan("far", 15_000)
+        self.home.plan("Lone", 5_000)
+        first = Counter(self.home.named(app, n)[0] for n in range(CONSOLES))
+        self.home.plan("far", 0)
+        self.home.plan("Lone", 0)
+        far = first[self.far.base]
+        self.need(0.55 * CONSOLES <= far < CONSOLES, f"{far} of {CONSOLES} consoles went to three quarters of the room")
+        self.say("uneven", consoles=CONSOLES, far=far, lone=first[self.lone.base], room="3 to 1")
+
+    def place(self) -> None:
+        """A network that has its own mirror: only that one is named, then the bridge alone when it stops."""
+        app = self.apps["Game 0"]
+        self.home.plan("Lone", 0, "Here")
+        self.need(self.home.named(app) == [self.lone.base], "only the mirror of the network is named")
+        self.home.send(f"/mirrors/{self.home.device('Lone')}/pause")
+        self.need(self.home.named(app) == [self.far.base], "a mirror that is paused leaves its network to the others")
+        url = f"{self.lone.base}/api/mirror"
+        self.home.send(f"/mirrors/{self.home.device('Lone')}/resume", url=url)
+        self.home.plan("Lone", 0)
+        until(lambda: len(self.home.named(app)) == 2, 60, "both are named again")
+        self.say("place", named="its own only", paused="the others")
+
+    def wrong(self) -> None:
+        """A mirror whose disk gives something else: left out at the first look, then back once it copied all again."""
+        app = self.apps["Game 0"]
+        copies = [
+            f for f in (self.lone.folder / "state" / "cache").rglob("*") if f.is_file() and f.stat().st_size == SIZE
+        ]
+        self.need(len(copies) == GAMES, f"{len(copies)} copies are there")
+        for one in copies:
+            with one.open("r+b") as file:
+                file.write(bytes(SIZE))
+        self.home.kill()
+        began = time.monotonic()
+        self.home.serve()  # it looks at every mirror as it starts
+        until(lambda: "left out" in self.home.page(), 90, "the mirror is left out")
+        out = time.monotonic() - began
+        self.need(self.lone.base not in self.home.named(app), "no console is sent there")
+        began = time.monotonic()
+        self.home.send(f"/mirrors/{self.home.device('Lone')}/again")
+        until(lambda: all(self.lone.base in self.home.named(a) for a in self.apps.values()), 240, "it is named again")
+        grant = self.home.grant(app)
+        url = next(s["url"] for s in grant["sources"] if s["url"].startswith(self.lone.base))
+        self.need(right(curl(url, f"Lantern-Grant: {grant['grant']}"), app), "its new copies are right")
+        self.say("wrong", left_out_after=f"{out:.1f} s", back_after=f"{time.monotonic() - began:.1f} s")
+
     def slow(self) -> None:
         """A mirror whose line is full is named last, then as before."""
         app = self.apps["Game 1"]
@@ -292,11 +355,9 @@ class Trial:
 
     def revoked(self) -> None:
         """A mirror that is not let in any more is named to nobody at once, and erases what it had."""
-        page = self.home.page()
-        found = re.search(r'/admin/mirrors/([^/"]+)/pause.{0,300}?aria-label="[^"]*: Lone"', page, re.DOTALL)
-        self.need(found, "the lone mirror is on the page")
+        device = self.home.device("Lone")
         began = time.monotonic()
-        command = [sys.executable, "-m", "lantern_bridge", "device", "revoke", found[1] if found else ""]
+        command = [sys.executable, "-m", "lantern_bridge", "device", "revoke", device]
         subprocess.run([*command, "--config", str(self.home.path)], check=True, capture_output=True)
         app = self.apps["Game 0"]
         named = until(lambda: self.lone.base not in self.home.named(app), 20, "it is named no more")

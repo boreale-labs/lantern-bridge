@@ -111,6 +111,13 @@ def render(runtime: Runtime) -> str:
             ('{state="far"}', chunks.far),
         )
         metric("chunk_indexes_left_bytes", "gauge", "Bytes still to read again for that.", ("", chunks.left_bytes))
+    if runtime.mirrors is not None and (mirrors := runtime.mirrors.accepted()):
+        serving = [m for m in mirrors if m.standing == "on" and m.reached]
+        metric("mirrors", "gauge", "Mirrors that were accepted.", ("", len(mirrors)))
+        metric("mirrors_serving", "gauge", "Mirrors the consoles are sent to now.", ("", len(serving)))
+        metric("mirrors_sending", "gauge", "Files they are sending.", ("", sum(m.sending for m in serving)))
+        sent = sum(m.rate or 0 for m in serving)
+        metric("mirrors_sent_bytes_per_second", "gauge", "What they send, by their own word.", ("", sent))
     metric("requests_total", "counter", "Library requests answered since the start.", ("", traffic.totals.requests))
     metric(
         "simple_requests_total",

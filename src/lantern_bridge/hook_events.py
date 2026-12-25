@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from lantern_bridge.history import Event as Line
+from lantern_bridge.mirrors import WHY as MIRROR_WHY
 
 SCHEMA = 1
 GATHER = 10.0
@@ -31,6 +32,7 @@ MAX_TEXT = 200
 FAMILIES: Mapping[str, tuple[str, ...]] = {
     "library": ("library.added", "library.updated", "library.removed"),
     "source": ("source.down", "source.up", "source.degraded", "source.recovered"),
+    "mirror": ("mirror.down", "mirror.up"),
     "request": ("request.created", "request.answered"),
     "pairing": ("pairing.waiting",),
     "device": ("device.paired", "device.revoked"),
@@ -67,6 +69,8 @@ TEST = "webhook.test"
 Value = str | int | None
 Item = dict[str, Value]
 
+MIRROR_CODES = {text: code for code, text in MIRROR_WHY.items()}
+
 #: The lines of the journal that are events, and what is taken from each. The others are told by what does them
 #: (`webhooks.py`), which hears of more than the pages do.
 _LINES: Mapping[str, tuple[str, Callable[[Line], Item]]] = {
@@ -74,6 +78,8 @@ _LINES: Mapping[str, tuple[str, Callable[[Line], Item]]] = {
     "source_up": ("source.up", lambda line: {"source": line.subject}),
     "source_degraded": ("source.degraded", lambda line: {"source": line.subject}),
     "source_recovered": ("source.recovered", lambda line: {"source": line.subject}),
+    "mirror_down": ("mirror.down", lambda line: {"mirror": line.subject, "why": MIRROR_CODES.get(line.detail)}),
+    "mirror_up": ("mirror.up", lambda line: {"mirror": line.subject}),
     "requested": ("request.created", lambda line: {"account": line.subject}),
     "message": ("message.received", lambda line: {"account": line.subject}),
     "message_answered": (

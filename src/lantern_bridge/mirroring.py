@@ -459,12 +459,15 @@ class Mirroring:
             "version": __version__,
             "url": base_of(role.url),
             "load": origin.busy,
+            "rate": int(self._rate[2]),
             "room": standing.room,
             "size": sum(c.size for c in held),
             "sending": self.active,
             "edition": origin.edition,
             "mark": now,
         }
+        if line := self.line():
+            document["capacity"] = line
         if standing.trouble:
             document["trouble"] = standing.trouble
         if role.spki is not None:

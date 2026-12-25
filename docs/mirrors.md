@@ -7,6 +7,8 @@ Back to the [README](../README.md). A mirror is a machine that keeps copies of w
 - [With a machine that does only that](#with-a-machine-that-does-only-that)
 - [What a mirror holds](#what-a-mirror-holds)
 - [Where a console is sent](#where-a-console-is-sent)
+- [One mirror for a network](#one-mirror-for-a-network)
+- [Whether a mirror works](#whether-a-mirror-works)
 - [Who may have a file](#who-may-have-a-file)
 - [When something is wrong](#when-something-is-wrong)
 - [Files](#files)
@@ -94,11 +96,39 @@ What is hot, and what this machine has at hand: the pinned games, the new update
 
 ## Where a console is sent
 
-Mirrors on the console's own network come first, by the names you gave in *Settings › Networks*; then the others, the least busy first. As busy as each other, they share the consoles, those of one place included. A mirror on the network of the console that can take no more comes last.
+Mirrors on the console's own network come first, by the names you gave in *Settings › Networks*; then the others; and last those that can take no more, near or far.
+
+Between mirrors that would do as well, **each gets consoles by what its line has left**: what it can send, less what it says it is sending, less what the consoles sent there a moment ago will take, each at its usual speed. With 300 Mb/s left on one and 100 on another, three consoles in four go to the first. A hundred consoles that ask in the same second are therefore spread, not all sent to the one that was free a minute ago. A console that asks again usually finds the same mirror.
+
+What a line can send, a mirror says itself: `--line`, or *Settings › Speed and disk* of the bridge that is one. *Its line and its networks*, on the card of the mirror, says it in its place. When nobody said it, its load alone counts.
 
 **A console on a private network is only sent to a mirror on the same named network.** At home, the bridge is nearer than any mirror elsewhere. Behind a reverse proxy or in a container, give [the proxy's address](operations.md) in `trusted_proxies`: otherwise every console seems to come from the private network of the proxy, and none is sent far.
 
-A mirror is named only after you accepted it, once your bridge itself has taken the first bytes of a file at its address, and while it says something every minute.
+A mirror is named only after you accepted it, once your bridge itself has taken a piece of a file at its address, and while it says something every minute.
+
+## One mirror for a network
+
+*Its line and its networks* also lists the [networks you named](network.md): tick one, and its consoles take their games at that mirror **and nowhere else**. It is for a club or a school that has its own mirror and a thin line to the rest of the world, or for a private network whose consoles your bridge would not send out.
+
+- When that mirror stops, is full of other files or was not given this one yet, your bridge gives the game itself; the other mirrors are not named. While it is *paused*, the network has the others again.
+- Ticked at two mirrors, a network has both, which share its consoles.
+- A network that gets another name keeps its mirror. One that loses its name loses it.
+- The bridge has no groups of accounts: a mirror is given to a place, not to people.
+
+## Whether a mirror works
+
+Every five minutes, your bridge does what a console does: it takes a piece of 256 KiB, anywhere in a file the mirror says it holds, and compares it with its own.
+
+| What it finds | What it does |
+|---|---|
+| nothing comes | it looks again 15 seconds later; after three failures in a row, no console is sent there |
+| it comes again | after three good looks in a row, consoles are sent there again |
+| the mirror says it is busy | nothing: it is there |
+| something else than the file | your bridge reads its own copy again whole. If that one is right, the mirror is **left out** until you decide |
+
+A mirror that is left out does not come back by itself. *Copy everything again* has it erase its copies and take them again, after which it is looked at afresh; *Refuse* ends it. Nothing wrong was installed: a console checks what it gets, and takes the file elsewhere.
+
+A mirror that stops is told of like any other trouble, once it has lasted ten minutes: *Something is wrong* in *My notifications* and the notification address. It is also on the home page, on the [status page](administration.md) (where it never says that the server is down: the bridge gives the games itself), in the journal, and as `mirror.down` and `mirror.up` for the [webhooks](webhooks.md) and the [API](api.md#act-on-the-mirrors). A mirror you paused is told of by nothing.
 
 ## Who may have a file
 
@@ -117,7 +147,8 @@ During a [maintenance](administration.md#maintenance), the mirrors go on giving 
 | *Sources › Mirrors* says | What to look at |
 |---|---|
 | getting ready | it copies, or no copy was asked for yet: the first ones come when consoles download something |
-| unreachable | your bridge does not get the first bytes of a file at its address: the port, the certificate, the reverse proxy. A bridge that cannot reach a mirror on its own network by its public address says this too |
+| left out | it gave something else than a file it says it holds: a failing disk, or a machine that is not to be trusted. *Copy everything again*, or *Refuse* |
+| unreachable | your bridge does not get a piece of a file at its address: the port, the certificate, the reverse proxy. A bridge that cannot reach a mirror on its own network by its public address says this too |
 | silent | nothing for three minutes and a half: the machine, or its line, is off. It comes back by itself |
 | has a new address | nobody is sent there until you accept the new one |
 | its disk is full | less than a tenth is free, or `--gib` is too low |
@@ -130,6 +161,6 @@ On the mirror's side, *The clock of this machine and the one of the server diffe
 
 | File | Where | What it holds |
 |---|---|---|
-| `mirrors.json` | your bridge | the mirrors you accepted or refused, and their address (0600, `schema` 1); in the [complete copy](operations.md#complete-copy-with-the-accounts-and-the-pairings) |
+| `mirrors.json` | your bridge | the mirrors you accepted or refused, their address, what you said of their line and their networks, and which are left out (0600, `schema` 1); in the [complete copy](operations.md#complete-copy-with-the-accounts-and-the-pairings) |
 | `secrets.json` | your bridge | the secret the grants are signed with; likewise |
 | `mirroring.json` | the mirror | whose mirror it is, the public key of that bridge and the list of the copies (0600, `schema` 1); found again when it is lost |

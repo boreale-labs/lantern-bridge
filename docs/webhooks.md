@@ -107,6 +107,7 @@ n8n lets a Code node use `crypto` only when its environment has `NODE_FUNCTION_A
 | `message` | `message.received`, `message.answered` | `account`, `to` (`message` or `announcement`) |
 | `maintenance` | `maintenance.planned`, `maintenance.changed` (its start or its end), `maintenance.started`, `maintenance.ended`, `maintenance.cancelled` | `start`, `end` (`null` without one) |
 | `task` | `task.finished`, `task.failed` | `task`, `source`, `title_id`, `to` |
+| `mirror` | `mirror.down`, `mirror.up` | `mirror` (its name), and `why` when it is down: `silent`, `unreached` or `wrong` |
 | `backup` | `backup.done`, `backup.failed` | nothing more |
 | `bridge` | `bridge.started`, `bridge.update_available`, `bridge.health_changed`, `bridge.settings_changed`, `bridge.signin_blocked`, `bridge.token_created`, `bridge.token_revoked`, `bridge.webhook_off` | `version`, `status` and `before`, `token` or `webhook` (its name) |
 

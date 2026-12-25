@@ -46,6 +46,8 @@ _ADVICE = {
     "cache": "Check that the folder exists and that the bridge may write in it.",
     "index": "The bridge reads the files again by itself: leave it on until it is done.",
     "mqtt": "Check that the broker is on, then its address and its login.",
+    "mirror": "Check that the machine of the mirror is on, and that this bridge can reach its address.",
+    "wrong": "Look at the disk of its machine, then have it copy everything again, or refuse it.",
 }
 
 
@@ -103,6 +105,8 @@ class Around:
 def _kind(item: Item, runtime: Runtime) -> tuple[str, str]:
     """What the check looks at, a source being down or slow, and which source."""
     kind, _, name = item.key.partition(":")
+    if kind == "mirror":
+        return "wrong" if item.link == "Decide" else kind, ""
     if kind != "source":
         return kind, name if kind == "scan" else ""
     seen = runtime.stats.sources.get(name)
@@ -122,7 +126,7 @@ def troubles(runtime: Runtime, items: Sequence[Item], around: Around) -> list[Tr
         if item.level == INFO:
             continue
         kind, source = _kind(item, runtime)
-        since = began.get(item.key, item.at if item.key == "" else None)
+        since = began.get(item.key, item.at if not item.key or kind in ("mirror", "wrong") else None)
         if kind in ("down", "slow"):
             since = down_since(runtime.history, source, "source_down" if kind == "down" else "source_degraded") or since
         out.append(
