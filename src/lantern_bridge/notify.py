@@ -45,6 +45,7 @@ class Notifier:
         self.url, self.name = url, name
         self._client = client or httpx.Client(timeout=TIMEOUT, follow_redirects=False)
         self.error: str | None = None
+        self.noted: Callable[[str | None], None] = lambda error: None  # told how each call went; set by the runtime
         self.waits: Callable[[], bool] = lambda: False  # whether the bridge is in maintenance; set by the application
         self._held: dict[str, Event] = {}  # source -> that it is down
         self._lock = threading.Lock()
@@ -105,8 +106,10 @@ class Notifier:
                 else str(error.response.status_code)
             )
             log.warning("the notification was not taken: %s", self.error)
+            self.noted(self.error)
             return
         self.error = None
+        self.noted(None)
 
     def close(self) -> None:
         self._client.close()

@@ -96,6 +96,8 @@ PAGES = (
     "/library",
     "/library/kept",
     "/mirrors",
+    "/config",
+    "/connections",
 )
 
 

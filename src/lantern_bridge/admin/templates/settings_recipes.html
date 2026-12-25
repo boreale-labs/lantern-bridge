@@ -1,0 +1,25 @@
+{% extends "settings_base.html" %}
+{# One program a fold (recipes.py): what one gets, what it needs of the settings, the steps, then the text to paste. #}
+{% block pane %}
+<p class="lede">{{ _("What to paste in the programs you already have. The address of this bridge is in it.") }}</p>
+{% if stand_in %}<p class="note">{{ _("Replace {address} by the address of this bridge on your network, or open this page by that address: this one only works on this very machine.", address=stand_in) }}</p>{% endif %}
+<div class="recipes">
+  {% for x in recipes %}<details name="recipe" id="{{ x.key }}">
+    <summary><span class="name">{{ x.name }}<span class="what">{{ _(x.what) }}</span></span>{{ icon("next", 18) }}</summary>
+    <div class="inside">
+      {% if x.needs %}<ul class="needs">
+        {% for one in x.needs %}<li{% if one.met %} class="met"{% endif %}>{{ icon("check" if one.met else "next", 18) }}<a href="{{ one.href }}">{{ _(one.text) }}</a>{% if one.met is false %} <span class="pill wait">{{ _("to turn on") }}</span>{% endif %}</li>
+        {% endfor %}
+      </ul>{% endif %}
+      <ol>{% for step in x.steps %}<li>{{ _(step) }}</li>{% endfor %}</ol>
+      {% for one in x.pastes %}<div class="paste{% if "\n" not in one.text %} line{% endif %}">
+        <p class="where"><span translate="no">{{ one.where }}</span><button type="button" class="ghost small" data-copy-text="{{ one.text }}" aria-label="{{ _('Copy {name}', name=one.where) }}">{{ icon("copy", 16) }}{{ _("Copy") }}</button></p>
+        <pre translate="no" dir="ltr" tabindex="0" aria-label="{{ one.where }}">{{ one.text }}</pre>
+      </div>{% endfor %}
+      {% if x.more %}<p>{% if x.more[1].startswith("/") %}<a class="button ghost small" href="{{ x.more[1] }}" download>{{ icon("archive", 16) }}{{ _(x.more[0]) }}</a>{% else %}<a href="{{ x.more[1] }}">{{ _(x.more[0]) }}</a>{% endif %}</p>{% endif %}
+      <p class="muted tried">{{ _("Tried with {name} {version}.", name=x.name, version=x.tried) }}</p>
+    </div>
+  </details>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -130,766 +130,806 @@ SECOND_SAID = {
     "everyone": "The operators and the accounts",
 }
 
-GROUPS: tuple[tuple[str, tuple[Topic, ...]], ...] = (
-    (
-        "Server",
+#: Every page, in no order: `SUBJECTS` says where each one is found.
+_ALL: tuple[Topic, ...] = (
+    Topic(
+        "connections",
+        "Overview",
+        "plug",
+        "Everything this bridge talks to, how it does, and a try of each",
+        (),
+        "connections",
+    ),
+    Topic(
+        "recipes",
+        "Recipes",
+        "copy",
+        "Ready to paste in Home Assistant, Grafana, Homepage, Homarr and Uptime Kuma",
+        (),
+        "connections/recipes",
+    ),
+    Topic(
+        "general",
+        "General",
+        "settings",
+        "The name of the bridge, its message, its updates",
         (
-            Topic(
-                "general",
-                "General",
-                "settings",
-                "The name of the bridge, its message, its updates",
-                (
-                    Field(
-                        "name", "Name shown to devices", "name", "Shown in the library list of the Lantern apps.", 1, 64
-                    ),
-                    Field(
-                        "motd",
-                        "Message shown in the apps (optional)",
-                        "motd",
-                        "Anyone who reaches the server can read it, without pairing.",
-                        0,
-                        500,
-                    ),
-                    Field(
-                        "announce",
-                        "Announce on the local network",
-                        "announce",
-                        "Consoles and phones find this bridge without typing its address. "
-                        "Only its name and its identifier are said.",
-                    ),
-                    Field(
-                        "update_check",
-                        "Look for new versions",
-                        "update_check",
-                        "Reads GitHub's latest release once a day and says here when it is newer. "
-                        "Nothing is downloaded.",
-                    ),
-                    Field(
-                        "developer",
-                        "Developer mode",
-                        "developer",
-                        "Adds a page with the requests, the raw JSON and the timings, in Health and logs.",
-                    ),
-                ),
+            Field("name", "Name shown to devices", "name", "Shown in the library list of the Lantern apps.", 1, 64),
+            Field(
+                "motd",
+                "Message shown in the apps (optional)",
+                "motd",
+                "Anyone who reaches the server can read it, without pairing.",
+                0,
+                500,
             ),
-            Topic(
-                "about",
-                "Presentation",
-                "image",
-                "The logo and the text the apps show before anyone pairs",
-                (
-                    Field("icon", "Logo", "about.icon"),
-                    Field(
-                        "provider",
-                        "Provided by",
-                        "about.provider",
-                        "The person or the group behind this server. A nickname is enough.",
-                        0,
-                        128,
-                    ),
-                    Field("text", "Description", "about.text", "", 0, 2000),
-                    Field("website", "Website", "about.website", "An address that starts with https://.", 0, 2048),
-                    Field(
-                        "account_url",
-                        "Page where people manage their account",
-                        "about.account_url",
-                        "The /account page of this bridge, at the address people reach it by.",
-                        0,
-                        2048,
-                    ),
-                ),
+            Field(
+                "announce",
+                "Announce on the local network",
+                "announce",
+                "Consoles and phones find this bridge without typing its address. "
+                "Only its name and its identifier are said.",
             ),
-            Topic(
-                "speed",
-                "Speed and disk",
-                "gauge",
-                "How hard the bridge works, and the room it keeps free",
-                (
-                    Field(
-                        "hash_threads",
-                        "Files checked at the same time",
-                        "hash_threads",
-                        "0 lets the bridge choose; take 1 or 2 for a hard disk or a network share. Checking a "
-                        "file reads it whole, to know what it is.",
-                        0,
-                        64,
-                    ),
-                    Field(
-                        "remote_rate",
-                        "Reading speed over the network (MiB/s)",
-                        "remote_rate",
-                        "So that network shares stay usable while their files are checked. 0: no limit.",
-                        0,
-                        1000,
-                    ),
-                    Field(
-                        "compress_threads",
-                        "Processor threads for a conversion",
-                        "compress_threads",
-                        "0 uses every core; write fewer to keep some for the rest.",
-                        0,
-                        64,
-                    ),
-                    Field(
-                        "low_disk_mb",
-                        "Warn below this free space (MiB)",
-                        "low_disk_mb",
-                        "On the disk where the bridge keeps its index: Home says when less than this is left.",
-                        20,
-                        10_000_000,
-                    ),
-                    Field(
-                        "line_mbps",
-                        "What your connection can send (Mb/s)",
-                        "line_mbps",
-                        "The upload speed of the server's line, or of its network port if everybody is at home. The "
-                        "page Network then says when it is full. It limits nothing; 0 means you do not know.",
-                        0,
-                        LINE_MBPS,
-                    ),
-                ),
+            Field(
+                "update_check",
+                "Look for new versions",
+                "update_check",
+                "Reads GitHub's latest release once a day and says here when it is newer. Nothing is downloaded.",
             ),
-            Topic(
-                "networks",
-                "Networks",
-                "wifi",
-                "What you call the places the consoles download from",
-                (
-                    Field(
-                        "networks",
-                        "Names of the networks",
-                        "networks",
-                        "A home, a club, a town: the page Network then says it instead of the addresses. Two ranges "
-                        "with the same name count as one network.",
-                    ),
-                ),
-            ),
-            Topic(
-                "limits",
-                "Limits",
-                "gauge",
-                "How fast the consoles may download, together and one by one",
-                (
-                    Field(
-                        "limit_total",
-                        "All the consoles together (Mb/s)",
-                        "limits.total_mbps",
-                        "What you leave to the games on your connection. 0: no limit.",
-                        0,
-                        LINE_MBPS,
-                    ),
-                    Field(
-                        "limit_hours",
-                        "At some hours",
-                        "limits.hours",
-                        "All the consoles together, by the clock of this machine: the lowest limit wins. Empty the "
-                        "speed to take a line away.",
-                        1,
-                        LINE_MBPS,
-                    ),
-                    Field(
-                        "limit_places",
-                        "By place",
-                        "limits.places",
-                        "The consoles of a network that has a name, together. Empty: no limit.",
-                        1,
-                        LINE_MBPS,
-                    ),
-                    Field(
-                        "limit_account",
-                        "Each account (Mb/s)",
-                        "limits.account_mbps",
-                        "Its consoles together. 0: no limit.",
-                        0,
-                        LINE_MBPS,
-                    ),
-                    Field(
-                        "limit_console",
-                        "Each console (Mb/s)",
-                        "limits.console_mbps",
-                        "0: no limit. Under 80, even a Switch on Wi-Fi is slower than it could be.",
-                        0,
-                        LINE_MBPS,
-                    ),
-                    Field(
-                        "limit_shops",
-                        "Reading at the shops (Mb/s)",
-                        "limits.shops_mbps",
-                        "All the shops together, for the games the consoles ask for. 0: no limit.",
-                        0,
-                        LINE_MBPS,
-                    ),
-                ),
-            ),
-            Topic(
-                "cache",
-                "Kept games",
-                "library",
-                "What the consoles take from your shops: read there once, then sent from here",
-                (
-                    Field(
-                        "cache",
-                        "Keep the games of the shops here",
-                        "cache.enabled",
-                        "A game a console asks for is read once at its shop, checked, then sent from here to "
-                        "everybody, even while it is arriving. The files of your folders are here already.",
-                    ),
-                    Field(
-                        "cache_gib",
-                        "The most room they take (GiB)",
-                        "cache.gib",
-                        "0 lets the bridge choose: a fifth of what is free. A tenth of the disk always stays free. "
-                        "When there is no room left, the games the fewest consoles asked for lately go first.",
-                        0,
-                        CACHE_GIB,
-                    ),
-                    Field(
-                        "cache_directory",
-                        "Folder (empty: next to the settings)",
-                        "cache.directory",
-                        "The whole path of a folder of this machine, on a fast disk. The bridge makes its own folder "
-                        "in it, and touches nothing else.",
-                    ),
-                    Field(
-                        "cache_ahead",
-                        "Take the new updates before anybody asks",
-                        "cache.ahead",
-                        "When an update comes for a game that three consoles or more have, it is read here at night, "
-                        "so that nobody waits for the shop.",
-                    ),
-                    Field(
-                        "cache_ahead_from",
-                        "Read ahead from (hour)",
-                        "cache.ahead_from",
-                        "The updates and the pinned games that are not here yet are read between these two hours, on "
-                        "the clock of this machine. The same hour twice: at any time. The speed is the one of Speed "
-                        "and disk.",
-                        0,
-                        23,
-                    ),
-                    Field("cache_ahead_to", "Until (hour)", "cache.ahead_to", "", 0, 23),
-                ),
-            ),
-            Topic(
-                "atlas",
-                "Game details",
-                "library",
-                "Genres, dates, players and covers, from Atlas",
-                (
-                    Field(
-                        "atlas",
-                        "Complete the games with Atlas",
-                        "atlas",
-                        "Genres, developer, publisher, release date, players and tags. "
-                        "The bridge fetches one public file once a day.",
-                    ),
-                    Field(
-                        "atlas_images",
-                        "Covers and artworks",
-                        "atlas_images",
-                        "Takes the images Atlas names from IGDB once, then serves them from here: "
-                        "no console or phone ever calls IGDB.",
-                    ),
-                    Field("atlas_images_mib", "Largest size of the images (MiB)", "atlas_images_mib", "", 16, 10240),
-                ),
+            Field(
+                "developer",
+                "Developer mode",
+                "developer",
+                "Adds a page with the requests, the raw JSON and the timings, in Health and logs.",
             ),
         ),
     ),
-    (
-        "Alerts and connections",
+    Topic(
+        "about",
+        "Presentation",
+        "image",
+        "The logo and the text the apps show before anyone pairs",
         (
-            Topic(
-                "notifications",
-                "Notifications",
-                "bell",
-                "On this device and on your phone",
-                (
-                    Field(
-                        "notify",
-                        "Phone alerts (ntfy)",
-                        "notify",
-                        "The address of your ntfy topic: you get a message when a source stops answering or a "
-                        "new version of the bridge is out. No path and no title of your library is in it.",
-                        0,
-                        512,
-                    ),
-                ),
+            Field("icon", "Logo", "about.icon"),
+            Field(
+                "provider",
+                "Provided by",
+                "about.provider",
+                "The person or the group behind this server. A nickname is enough.",
+                0,
+                128,
             ),
-            Topic(
-                "mail",
-                "E-mail",
-                "mail",
-                "What people get by e-mail: invitations, a forgotten password, a new sign-in",
-                (
-                    Field("mail_enabled", "Write to people by e-mail", "mail.enabled"),
-                    Field("mail_way", "Service", "mail.way"),
-                    Field(
-                        "mail_key",
-                        "Key of Resend",
-                        "mail.key",
-                        "A key that can only send is enough. It is kept sealed on this server and never shown again.",
-                        0,
-                        512,
-                    ),
-                    Field(
-                        "mail_events",
-                        "Signing secret of the webhook",
-                        "mail.events",
-                        "Resend shows it on the page of the webhook; it starts with whsec_. It is kept sealed on this "
-                        "server and never shown again.",
-                        0,
-                        256,
-                    ),
-                    Field("mail_host", "Server", "mail.host", "Its name, such as smtp.example.org.", 0, 253),
-                    Field("mail_port", "Port of the server", "mail.port", "", 1, 65535),
-                    Field("mail_security", "Encryption", "mail.security"),
-                    Field("mail_user", "User of the server", "mail.user", "Empty when it asks for none.", 0, 254),
-                    Field(
-                        "mail_password",
-                        "Password of the server",
-                        "mail.password",
-                        "It is kept sealed on this server and never shown again.",
-                        0,
-                        512,
-                    ),
-                    Field(
-                        "mail_sender",
-                        "Sender's address",
-                        "mail.sender",
-                        "Its domain must be yours, and known to the service.",
-                        0,
-                        254,
-                    ),
-                    Field("mail_name", "Sender's name", "mail.name", "Empty: the name of the server.", 0, 64),
-                    Field(
-                        "mail_reply_to",
-                        "Address for the answers",
-                        "mail.reply_to",
-                        "Optional: where an answer goes. People see it.",
-                        0,
-                        254,
-                    ),
-                    Field(
-                        "mail_site",
-                        "Address of this server",
-                        "mail.site",
-                        "Where people open it, in https://: the links of the messages start with it.",
-                        0,
-                        256,
-                    ),
-                    Field(
-                        "mail_chosen_a_day",
-                        "Chosen messages a day, at most",
-                        "mail.chosen_a_day",
-                        "The notifications and summaries people ask for. The others wait for the next day, and the "
-                        "rest of your service's allowance stays free for links and security. 0: no limit.",
-                        0,
-                        CHOSEN_A_DAY,
-                    ),
-                ),
+            Field("text", "Description", "about.text", "", 0, 2000),
+            Field("website", "Website", "about.website", "An address that starts with https://.", 0, 2048),
+            Field(
+                "account_url",
+                "Page where people manage their account",
+                "about.account_url",
+                "The /account page of this bridge, at the address people reach it by.",
+                0,
+                2048,
             ),
-            Topic(
-                "integrations",
-                "Integrations",
-                "plug",
-                "Home Assistant through MQTT, Prometheus",
-                (
-                    Field(
-                        "host",
-                        "Host",
-                        "mqtt.host",
-                        "The name or address of the broker on your network. Empty: nothing is published.",
-                        0,
-                        253,
-                    ),
-                    Field("port", "Port", "mqtt.port", "Usually 1883, or 8883 with TLS.", 1, 65535),
-                    Field("tls", "Encrypt the connection (TLS)", "mqtt.tls"),
-                    Field("user", "User", "mqtt.user", "Leave empty for a broker that asks for no login.", 0, 128),
-                    Field(
-                        "password_env",
-                        "Password variable",
-                        "mqtt.password_env",
-                        "The name of an environment variable that holds the password, never the password itself.",
-                        0,
-                        128,
-                    ),
-                    Field(
-                        "prefix",
-                        "Topic prefix",
-                        "mqtt.prefix",
-                        "Topics start with this, then the bridge's id. Change it only to keep several bridges apart.",
-                        0,
-                        128,
-                    ),
-                    Field(
-                        "metrics",
-                        "Metrics for Prometheus",
-                        "metrics",
-                        "The address /metrics answers to the local network, in the Prometheus format.",
-                    ),
-                ),
+        ),
+    ),
+    Topic(
+        "speed",
+        "Speed and disk",
+        "gauge",
+        "How hard the bridge works, and the room it keeps free",
+        (
+            Field(
+                "hash_threads",
+                "Files checked at the same time",
+                "hash_threads",
+                "0 lets the bridge choose; take 1 or 2 for a hard disk or a network share. Checking a "
+                "file reads it whole, to know what it is.",
+                0,
+                64,
             ),
-            Topic(
+            Field(
+                "remote_rate",
+                "Reading speed over the network (MiB/s)",
+                "remote_rate",
+                "So that network shares stay usable while their files are checked. 0: no limit.",
+                0,
+                1000,
+            ),
+            Field(
+                "compress_threads",
+                "Processor threads for a conversion",
+                "compress_threads",
+                "0 uses every core; write fewer to keep some for the rest.",
+                0,
+                64,
+            ),
+            Field(
+                "low_disk_mb",
+                "Warn below this free space (MiB)",
+                "low_disk_mb",
+                "On the disk where the bridge keeps its index: Home says when less than this is left.",
+                20,
+                10_000_000,
+            ),
+            Field(
+                "line_mbps",
+                "What your connection can send (Mb/s)",
+                "line_mbps",
+                "The upload speed of the server's line, or of its network port if everybody is at home. The "
+                "page Network then says when it is full. It limits nothing; 0 means you do not know.",
+                0,
+                LINE_MBPS,
+            ),
+        ),
+    ),
+    Topic(
+        "networks",
+        "Networks",
+        "wifi",
+        "What you call the places the consoles download from",
+        (
+            Field(
+                "networks",
+                "Names of the networks",
+                "networks",
+                "A home, a club, a town: the page Network then says it instead of the addresses. Two ranges "
+                "with the same name count as one network.",
+            ),
+        ),
+    ),
+    Topic(
+        "limits",
+        "Limits",
+        "gauge",
+        "How fast the consoles may download, together and one by one",
+        (
+            Field(
+                "limit_total",
+                "All the consoles together (Mb/s)",
+                "limits.total_mbps",
+                "What you leave to the games on your connection. 0: no limit.",
+                0,
+                LINE_MBPS,
+            ),
+            Field(
+                "limit_hours",
+                "At some hours",
+                "limits.hours",
+                "All the consoles together, by the clock of this machine: the lowest limit wins. Empty the "
+                "speed to take a line away.",
+                1,
+                LINE_MBPS,
+            ),
+            Field(
+                "limit_places",
+                "By place",
+                "limits.places",
+                "The consoles of a network that has a name, together. Empty: no limit.",
+                1,
+                LINE_MBPS,
+            ),
+            Field(
+                "limit_account",
+                "Each account (Mb/s)",
+                "limits.account_mbps",
+                "Its consoles together. 0: no limit.",
+                0,
+                LINE_MBPS,
+            ),
+            Field(
+                "limit_console",
+                "Each console (Mb/s)",
+                "limits.console_mbps",
+                "0: no limit. Under 80, even a Switch on Wi-Fi is slower than it could be.",
+                0,
+                LINE_MBPS,
+            ),
+            Field(
+                "limit_shops",
+                "Reading at the shops (Mb/s)",
+                "limits.shops_mbps",
+                "All the shops together, for the games the consoles ask for. 0: no limit.",
+                0,
+                LINE_MBPS,
+            ),
+        ),
+    ),
+    Topic(
+        "cache",
+        "Kept games",
+        "library",
+        "What the consoles take from your shops: read there once, then sent from here",
+        (
+            Field(
+                "cache",
+                "Keep the games of the shops here",
+                "cache.enabled",
+                "A game a console asks for is read once at its shop, checked, then sent from here to "
+                "everybody, even while it is arriving. The files of your folders are here already.",
+            ),
+            Field(
+                "cache_gib",
+                "The most room they take (GiB)",
+                "cache.gib",
+                "0 lets the bridge choose: a fifth of what is free. A tenth of the disk always stays free. "
+                "When there is no room left, the games the fewest consoles asked for lately go first.",
+                0,
+                CACHE_GIB,
+            ),
+            Field(
+                "cache_directory",
+                "Folder (empty: next to the settings)",
+                "cache.directory",
+                "The whole path of a folder of this machine, on a fast disk. The bridge makes its own folder "
+                "in it, and touches nothing else.",
+            ),
+            Field(
+                "cache_ahead",
+                "Take the new updates before anybody asks",
+                "cache.ahead",
+                "When an update comes for a game that three consoles or more have, it is read here at night, "
+                "so that nobody waits for the shop.",
+            ),
+            Field(
+                "cache_ahead_from",
+                "Read ahead from (hour)",
+                "cache.ahead_from",
+                "The updates and the pinned games that are not here yet are read between these two hours, on "
+                "the clock of this machine. The same hour twice: at any time. The speed is the one of Speed "
+                "and disk.",
+                0,
+                23,
+            ),
+            Field("cache_ahead_to", "Until (hour)", "cache.ahead_to", "", 0, 23),
+        ),
+    ),
+    Topic(
+        "atlas",
+        "Game details",
+        "library",
+        "Genres, dates, players and covers, from Atlas",
+        (
+            Field(
+                "atlas",
+                "Complete the games with Atlas",
+                "atlas",
+                "Genres, developer, publisher, release date, players and tags. "
+                "The bridge fetches one public file once a day.",
+            ),
+            Field(
+                "atlas_images",
+                "Covers and artworks",
+                "atlas_images",
+                "Takes the images Atlas names from IGDB once, then serves them from here: "
+                "no console or phone ever calls IGDB.",
+            ),
+            Field("atlas_images_mib", "Largest size of the images (MiB)", "atlas_images_mib", "", 16, 10240),
+        ),
+    ),
+    Topic(
+        "notifications",
+        "Notifications",
+        "bell",
+        "On this device and on your phone",
+        (
+            Field(
+                "notify",
+                "Phone alerts (ntfy)",
+                "notify",
+                "The address of your ntfy topic: you get a message when a source stops answering or a "
+                "new version of the bridge is out. No path and no title of your library is in it.",
+                0,
+                512,
+            ),
+        ),
+    ),
+    Topic(
+        "mail",
+        "E-mail",
+        "mail",
+        "What people get by e-mail: invitations, a forgotten password, a new sign-in",
+        (
+            Field("mail_enabled", "Write to people by e-mail", "mail.enabled"),
+            Field("mail_way", "Service", "mail.way"),
+            Field(
+                "mail_key",
+                "Key of Resend",
+                "mail.key",
+                "A key that can only send is enough. It is kept sealed on this server and never shown again.",
+                0,
+                512,
+            ),
+            Field(
+                "mail_events",
+                "Signing secret of the webhook",
+                "mail.events",
+                "Resend shows it on the page of the webhook; it starts with whsec_. It is kept sealed on this "
+                "server and never shown again.",
+                0,
+                256,
+            ),
+            Field("mail_host", "Server", "mail.host", "Its name, such as smtp.example.org.", 0, 253),
+            Field("mail_port", "Port of the server", "mail.port", "", 1, 65535),
+            Field("mail_security", "Encryption", "mail.security"),
+            Field("mail_user", "User of the server", "mail.user", "Empty when it asks for none.", 0, 254),
+            Field(
+                "mail_password",
+                "Password of the server",
+                "mail.password",
+                "It is kept sealed on this server and never shown again.",
+                0,
+                512,
+            ),
+            Field(
+                "mail_sender",
+                "Sender's address",
+                "mail.sender",
+                "Its domain must be yours, and known to the service.",
+                0,
+                254,
+            ),
+            Field("mail_name", "Sender's name", "mail.name", "Empty: the name of the server.", 0, 64),
+            Field(
+                "mail_reply_to",
+                "Address for the answers",
+                "mail.reply_to",
+                "Optional: where an answer goes. People see it.",
+                0,
+                254,
+            ),
+            Field(
+                "mail_site",
+                "Address of this server",
+                "mail.site",
+                "Where people open it, in https://: the links of the messages start with it.",
+                0,
+                256,
+            ),
+            Field(
+                "mail_chosen_a_day",
+                "Chosen messages a day, at most",
+                "mail.chosen_a_day",
+                "The notifications and summaries people ask for. The others wait for the next day, and the "
+                "rest of your service's allowance stays free for links and security. 0: no limit.",
+                0,
+                CHOSEN_A_DAY,
+            ),
+        ),
+    ),
+    Topic(
+        "integrations",
+        "Integrations",
+        "plug",
+        "Home Assistant through MQTT, Prometheus",
+        (
+            Field(
+                "host",
+                "Host",
+                "mqtt.host",
+                "The name or address of the broker on your network. Empty: nothing is published.",
+                0,
+                253,
+            ),
+            Field("port", "Port", "mqtt.port", "Usually 1883, or 8883 with TLS.", 1, 65535),
+            Field("tls", "Encrypt the connection (TLS)", "mqtt.tls"),
+            Field("user", "User", "mqtt.user", "Leave empty for a broker that asks for no login.", 0, 128),
+            Field(
+                "password_env",
+                "Password variable",
+                "mqtt.password_env",
+                "The name of an environment variable that holds the password, never the password itself.",
+                0,
+                128,
+            ),
+            Field(
+                "prefix",
+                "Topic prefix",
+                "mqtt.prefix",
+                "Topics start with this, then the bridge's id. Change it only to keep several bridges apart.",
+                0,
+                128,
+            ),
+            Field(
+                "metrics",
+                "Metrics for Prometheus",
+                "metrics",
+                "The address /metrics answers to the local network, in the Prometheus format.",
+            ),
+        ),
+    ),
+    Topic(
+        "api",
+        "API",
+        "code",
+        "For scripts and other tools, with tokens of limited rights",
+        (
+            Field(
                 "api",
                 "API",
-                "code",
-                "For scripts and other tools, with tokens of limited rights",
-                (
-                    Field(
-                        "api",
-                        "API",
-                        "api.enabled",
-                        "Scripts and other tools ask the bridge how it is and follow what happens, each with a token.",
-                    ),
-                    Field(
-                        "api_lan_only",
-                        "The API answers on the local network only",
-                        "api.lan_only",
-                        "Turned off, it also answers from outside, over HTTPS only.",
-                    ),
-                    Field(
-                        "api_member_rights",
-                        "What the tokens of the accounts may do",
-                        "api.member_rights",
-                        "Tick something, and whoever has an account makes tokens of their own, from their page. That "
-                        "token never does more than its account. Nothing ticked: they have none.",
-                    ),
-                ),
+                "api.enabled",
+                "Scripts and other tools ask the bridge how it is and follow what happens, each with a token.",
             ),
-            Topic(
-                "webhooks",
-                "Webhooks",
-                "hook",
-                "Tells Home Assistant, n8n or a script when something happens",
-                path="config/webhooks",
+            Field(
+                "api_lan_only",
+                "The API answers on the local network only",
+                "api.lan_only",
+                "Turned off, it also answers from outside, over HTTPS only.",
             ),
-            Topic(
+            Field(
+                "api_member_rights",
+                "What the tokens of the accounts may do",
+                "api.member_rights",
+                "Tick something, and whoever has an account makes tokens of their own, from their page. That "
+                "token never does more than its account. Nothing ticked: they have none.",
+            ),
+        ),
+    ),
+    Topic(
+        "webhooks",
+        "Webhooks",
+        "hook",
+        "Tells Home Assistant, n8n or a script when something happens",
+        path="config/webhooks",
+    ),
+    Topic(
+        "feeds",
+        "RSS feeds",
+        "feed",
+        "What people and operators follow in a feed reader",
+        (
+            Field(
                 "feeds",
                 "RSS feeds",
-                "feed",
-                "What people and operators follow in a feed reader",
-                (
-                    Field(
-                        "feeds",
-                        "RSS feeds",
-                        "feeds.enabled",
-                        "On their own page, people make feeds of what comes to the library and of the answers to their "
-                        "requests, for the feed reader they use. Operators make one of what needs attention.",
-                    ),
-                ),
+                "feeds.enabled",
+                "On their own page, people make feeds of what comes to the library and of the answers to their "
+                "requests, for the feed reader they use. Operators make one of what needs attention.",
             ),
         ),
     ),
-    (
-        "People",
+    Topic(
+        "access",
+        "Access",
+        "key",
+        "Who reaches the library, these pages and the accounts' own",
         (
-            Topic(
-                "access",
-                "Access",
-                "key",
-                "Who reaches the library, these pages and the accounts' own",
-                (
-                    Field(
-                        "public",
-                        "Open library",
-                        "public",
-                        "Anyone who reaches the server reads the library, without pairing.",
-                    ),
-                    Field(
-                        "admin_lan_only",
-                        "These pages answer on the local network only",
-                        "admin_lan_only",
-                        "From elsewhere, nobody can even try a password.",
-                    ),
-                    Field(
-                        "account_pages",
-                        "Pages for the accounts",
-                        "account_pages.enabled",
-                        "At /account, a person you gave a link to sees their devices and approves a new one, "
-                        "from wherever the library answers, over HTTPS only.",
-                    ),
-                    Field(
-                        "activity_days",
-                        "Days an account's activity is kept, for its own page (0: nothing is kept)",
-                        "account_pages.activity_days",
-                        "",
-                        0,
-                        ACTIVITY_DAYS,
-                    ),
-                    Field(
-                        "status_page",
-                        "Who sees the status page",
-                        "status_page",
-                        "At /status, it says which services work and since when, without any address, file, version "
-                        "or name. The operators always see it here, with the details.",
-                    ),
-                ),
+            Field(
+                "public",
+                "Open library",
+                "public",
+                "Anyone who reaches the server reads the library, without pairing.",
             ),
-            Topic(
-                "two-factor",
-                "Two-factor sign-in",
-                "health",
-                "Who must type a code after their password",
-                (
-                    Field(
-                        "second_for",
-                        "Who must use it",
-                        "two_factor.required",
-                        "Anyone can turn it on for themselves. A person who signs in with your single sign-on is not "
-                        "asked: that service checks them.",
-                    ),
-                    Field(
-                        "second_days",
-                        "Days given to set it up",
-                        "two_factor.days",
-                        "Counted from the day you save this. After that, nothing else opens before it is set up.",
-                        0,
-                        SECOND_DAYS,
-                    ),
-                ),
+            Field(
+                "admin_lan_only",
+                "These pages answer on the local network only",
+                "admin_lan_only",
+                "From elsewhere, nobody can even try a password.",
             ),
-            Topic("operators", "Operators", "accounts", "Who signs in to these pages, and their role", (), "operators"),
-            Topic("sessions", "Sessions", "devices", "Who is signed in now, and from where", (), "sessions"),
-            Topic(
+            Field(
+                "account_pages",
+                "Pages for the accounts",
+                "account_pages.enabled",
+                "At /account, a person you gave a link to sees their devices and approves a new one, "
+                "from wherever the library answers, over HTTPS only.",
+            ),
+            Field(
+                "activity_days",
+                "Days an account's activity is kept, for its own page (0: nothing is kept)",
+                "account_pages.activity_days",
+                "",
+                0,
+                ACTIVITY_DAYS,
+            ),
+            Field(
+                "status_page",
+                "Who sees the status page",
+                "status_page",
+                "At /status, it says which services work and since when, without any address, file, version "
+                "or name. The operators always see it here, with the details.",
+            ),
+        ),
+    ),
+    Topic(
+        "two-factor",
+        "Two-factor sign-in",
+        "health",
+        "Who must type a code after their password",
+        (
+            Field(
+                "second_for",
+                "Who must use it",
+                "two_factor.required",
+                "Anyone can turn it on for themselves. A person who signs in with your single sign-on is not "
+                "asked: that service checks them.",
+            ),
+            Field(
+                "second_days",
+                "Days given to set it up",
+                "two_factor.days",
+                "Counted from the day you save this. After that, nothing else opens before it is set up.",
+                0,
+                SECOND_DAYS,
+            ),
+        ),
+    ),
+    Topic("operators", "Operators", "accounts", "Who signs in to these pages, and their role", (), "operators"),
+    Topic("sessions", "Sessions", "devices", "Who is signed in now, and from where", (), "sessions"),
+    Topic(
+        "messages",
+        "Messages",
+        "messages",
+        "What people and you may write to each other",
+        (
+            Field(
                 "messages",
                 "Messages",
-                "messages",
-                "What people and you may write to each other",
-                (
-                    Field(
-                        "messages",
-                        "Messages",
-                        "messages.enabled",
-                        "People write to you from their Lantern app or their own page, and you answer or announce "
-                        "something to everyone.",
-                    ),
-                    Field(
-                        "messages_rich",
-                        "Rich messages",
-                        "messages.rich",
-                        "Your messages may have formatting, an image, buttons, a priority and a way to be shown.",
-                    ),
-                    Field(
-                        "messages_views",
-                        "Who saw a message",
-                        "messages.views",
-                        "People may choose to say which of your messages they saw.",
-                    ),
-                    Field("message_days", "Days a message is kept", "messages.days", "", 1, MESSAGE_LIMITS["days"]),
-                ),
+                "messages.enabled",
+                "People write to you from their Lantern app or their own page, and you answer or announce "
+                "something to everyone.",
             ),
-            Topic(
+            Field(
+                "messages_rich",
+                "Rich messages",
+                "messages.rich",
+                "Your messages may have formatting, an image, buttons, a priority and a way to be shown.",
+            ),
+            Field(
+                "messages_views",
+                "Who saw a message",
+                "messages.views",
+                "People may choose to say which of your messages they saw.",
+            ),
+            Field("message_days", "Days a message is kept", "messages.days", "", 1, MESSAGE_LIMITS["days"]),
+        ),
+    ),
+    Topic(
+        "requests",
+        "Game requests",
+        "requests",
+        "The games people may ask you for",
+        (
+            Field(
                 "requests",
                 "Game requests",
-                "requests",
-                "The games people may ask you for",
-                (
-                    Field(
-                        "requests",
-                        "Game requests",
-                        "requests.enabled",
-                        "People ask for a game from their Lantern app, and see your answer there.",
-                    ),
-                ),
-            ),
-            Topic(
-                "pickups",
-                "Games sent to a console",
-                "transfer",
-                "What people may have their own consoles download",
-                (
-                    Field(
-                        "pickups",
-                        "Games sent to a console",
-                        "pickups.enabled",
-                        "People send a game from their pages to their consoles, which come for it at their next visit.",
-                    ),
-                ),
-            ),
-            Topic(
-                "sites",
-                "Web sites",
-                "site",
-                "The sites people may send their list of games to",
-                (
-                    Field(
-                        "sites",
-                        "Sharing with web sites",
-                        "sites.enabled",
-                        "A person who is signed in may send a site the list of the games they see here, for it to say "
-                        "which ones this server has. Each time, they press a button that names the site.",
-                    ),
-                    Field(
-                        "site_origins",
-                        "Sites allowed",
-                        "sites.origins",
-                        "One address a line. The list goes to these sites only.",
-                    ),
-                ),
-            ),
-            Topic(
-                "app-backups",
-                "App backups",
-                "archive",
-                "What the consoles' apps may keep here, encrypted",
-                (
-                    Field(
-                        "app_backups",
-                        "App backups",
-                        "app_backups.enabled",
-                        "The consoles' apps may keep backups of their own data here, encrypted on the console: "
-                        "the bridge cannot read them.",
-                    ),
-                    Field(
-                        "app_backup_size_mib",
-                        "Largest backup (MiB)",
-                        "app_backups.size_mib",
-                        "",
-                        1,
-                        APP_BACKUP_LIMITS["size_mib"],
-                    ),
-                    Field(
-                        "app_backup_kept",
-                        "Backups kept of each app on each console",
-                        "app_backups.kept",
-                        "The oldest makes room for the new one.",
-                        1,
-                        APP_BACKUP_LIMITS["kept"],
-                    ),
-                    Field(
-                        "app_backup_device_mib",
-                        "Space for one console (MiB)",
-                        "app_backups.device_mib",
-                        "Once it is full, a new backup is refused until some are erased.",
-                        1,
-                        APP_BACKUP_LIMITS["device_mib"],
-                    ),
-                    Field(
-                        "app_backup_account_mib",
-                        "Space for one account (MiB)",
-                        "app_backups.account_mib",
-                        "Once it is full, a new backup is refused until some are erased.",
-                        1,
-                        APP_BACKUP_LIMITS["account_mib"],
-                    ),
-                    Field(
-                        "app_backup_account_kept",
-                        "Backups kept for one account",
-                        "app_backups.account_kept",
-                        "",
-                        1,
-                        APP_BACKUP_LIMITS["account_kept"],
-                    ),
-                ),
-            ),
-            Topic(
-                "telemetry",
-                "Telemetry",
-                "statistics",
-                "What the consoles may say of themselves, once people agree",
-                (
-                    Field(
-                        "telemetry",
-                        "Telemetry",
-                        "telemetry.enabled",
-                        "The apps may ask people to share what their console says of itself, for you to see it: "
-                        "nothing is sent before they agree.",
-                    ),
-                    Field(
-                        "telemetry_sections",
-                        "What people are asked for",
-                        "telemetry.sections",
-                        "What you untick is erased at once, for every console.",
-                    ),
-                    Field(
-                        "telemetry_days",
-                        "Days without news before a console's telemetry is erased",
-                        "telemetry.days",
-                        "",
-                        30,
-                        366,
-                    ),
-                    Field(
-                        "telemetry_messages",
-                        "Write to chosen consoles",
-                        "telemetry.messages",
-                        "The telemetry helps you choose who gets a message. Only the people who agreed to this "
-                        "too are included, and every such message says so.",
-                    ),
-                    Field(
-                        "telemetry_history",
-                        "History of the consoles",
-                        "telemetry.history",
-                        "People may also have the history of their console kept: what changed, by day, "
-                        "and the time played by week.",
-                    ),
-                    Field(
-                        "telemetry_history_days",
-                        "How long a history is kept",
-                        "telemetry.history_days",
-                        "Made shorter, what is older is erased at once. Made longer, each person keeps the old "
-                        "duration until they agree to the new one. Kept forever, a history stays until its owner "
-                        "stops it, even without news of the console.",
-                        *HISTORY_DAYS,
-                    ),
-                ),
-            ),
-            Topic(
-                "rankings",
-                "Rankings",
-                "ranking",
-                "The popular games of this server, shown in the apps",
-                (
-                    Field(
-                        "telemetry_rankings",
-                        "Rankings",
-                        "telemetry.rankings",
-                        "The apps may show every account which games are popular on this server, counted from the "
-                        "people who agreed to it.",
-                    ),
-                    Field("telemetry_rankings_kinds", "Lists to show", "telemetry.rankings_kinds"),
-                    Field(
-                        "telemetry_rankings_accounts",
-                        "How many accounts a game needs to be in a list",
-                        "telemetry.rankings_accounts",
-                        "The apps tell each person this number before they agree. If you lower it, everybody is asked "
-                        "again, and whoever has not answered is not counted. If you raise it, nobody is asked and the "
-                        "lists are counted again at once.",
-                        *RANKING_ACCOUNTS,
-                    ),
-                ),
+                "requests.enabled",
+                "People ask for a game from their Lantern app, and see your answer there.",
             ),
         ),
     ),
-    (
-        "Safekeeping",
+    Topic(
+        "pickups",
+        "Games sent to a console",
+        "transfer",
+        "What people may have their own consoles download",
         (
-            Topic(
-                "backup",
-                "Backup",
-                "archive",
-                "One now, or by itself every day or week",
-                (
-                    Field("enabled", "Back up on a schedule", "backup.enabled"),
-                    Field("every", "How often", "backup.every"),
-                    Field("hour", "Hour (0 to 23)", "backup.hour", "By the clock of this machine.", 0, 23),
-                    Field("keep", "Archives to keep", "backup.keep", "The oldest ones are deleted.", 1, 365),
-                    Field("directory", "Folder (empty: backups next to the settings)", "backup.directory"),
-                    Field("apps_too", "Copy the apps' backups too", "backup.app_backups"),
-                ),
-            ),
-            Topic(
-                "transfer",
-                "Export and import",
-                "transfer",
-                "The settings as one file, to keep or for another bridge",
+            Field(
+                "pickups",
+                "Games sent to a console",
+                "pickups.enabled",
+                "People send a game from their pages to their consoles, which come for it at their next visit.",
             ),
         ),
+    ),
+    Topic(
+        "sites",
+        "Web sites",
+        "site",
+        "The sites people may send their list of games to",
+        (
+            Field(
+                "sites",
+                "Sharing with web sites",
+                "sites.enabled",
+                "A person who is signed in may send a site the list of the games they see here, for it to say "
+                "which ones this server has. Each time, they press a button that names the site.",
+            ),
+            Field(
+                "site_origins",
+                "Sites allowed",
+                "sites.origins",
+                "One address a line. The list goes to these sites only.",
+            ),
+        ),
+    ),
+    Topic(
+        "app-backups",
+        "App backups",
+        "archive",
+        "What the consoles' apps may keep here, encrypted",
+        (
+            Field(
+                "app_backups",
+                "App backups",
+                "app_backups.enabled",
+                "The consoles' apps may keep backups of their own data here, encrypted on the console: "
+                "the bridge cannot read them.",
+            ),
+            Field(
+                "app_backup_size_mib",
+                "Largest backup (MiB)",
+                "app_backups.size_mib",
+                "",
+                1,
+                APP_BACKUP_LIMITS["size_mib"],
+            ),
+            Field(
+                "app_backup_kept",
+                "Backups kept of each app on each console",
+                "app_backups.kept",
+                "The oldest makes room for the new one.",
+                1,
+                APP_BACKUP_LIMITS["kept"],
+            ),
+            Field(
+                "app_backup_device_mib",
+                "Space for one console (MiB)",
+                "app_backups.device_mib",
+                "Once it is full, a new backup is refused until some are erased.",
+                1,
+                APP_BACKUP_LIMITS["device_mib"],
+            ),
+            Field(
+                "app_backup_account_mib",
+                "Space for one account (MiB)",
+                "app_backups.account_mib",
+                "Once it is full, a new backup is refused until some are erased.",
+                1,
+                APP_BACKUP_LIMITS["account_mib"],
+            ),
+            Field(
+                "app_backup_account_kept",
+                "Backups kept for one account",
+                "app_backups.account_kept",
+                "",
+                1,
+                APP_BACKUP_LIMITS["account_kept"],
+            ),
+        ),
+    ),
+    Topic(
+        "telemetry",
+        "Telemetry",
+        "statistics",
+        "What the consoles may say of themselves, once people agree",
+        (
+            Field(
+                "telemetry",
+                "Telemetry",
+                "telemetry.enabled",
+                "The apps may ask people to share what their console says of itself, for you to see it: "
+                "nothing is sent before they agree.",
+            ),
+            Field(
+                "telemetry_sections",
+                "What people are asked for",
+                "telemetry.sections",
+                "What you untick is erased at once, for every console.",
+            ),
+            Field(
+                "telemetry_days",
+                "Days without news before a console's telemetry is erased",
+                "telemetry.days",
+                "",
+                30,
+                366,
+            ),
+            Field(
+                "telemetry_messages",
+                "Write to chosen consoles",
+                "telemetry.messages",
+                "The telemetry helps you choose who gets a message. Only the people who agreed to this "
+                "too are included, and every such message says so.",
+            ),
+            Field(
+                "telemetry_history",
+                "History of the consoles",
+                "telemetry.history",
+                "People may also have the history of their console kept: what changed, by day, "
+                "and the time played by week.",
+            ),
+            Field(
+                "telemetry_history_days",
+                "How long a history is kept",
+                "telemetry.history_days",
+                "Made shorter, what is older is erased at once. Made longer, each person keeps the old "
+                "duration until they agree to the new one. Kept forever, a history stays until its owner "
+                "stops it, even without news of the console.",
+                *HISTORY_DAYS,
+            ),
+        ),
+    ),
+    Topic(
+        "rankings",
+        "Rankings",
+        "ranking",
+        "The popular games of this server, shown in the apps",
+        (
+            Field(
+                "telemetry_rankings",
+                "Rankings",
+                "telemetry.rankings",
+                "The apps may show every account which games are popular on this server, counted from the "
+                "people who agreed to it.",
+            ),
+            Field("telemetry_rankings_kinds", "Lists to show", "telemetry.rankings_kinds"),
+            Field(
+                "telemetry_rankings_accounts",
+                "How many accounts a game needs to be in a list",
+                "telemetry.rankings_accounts",
+                "The apps tell each person this number before they agree. If you lower it, everybody is asked "
+                "again, and whoever has not answered is not counted. If you raise it, nobody is asked and the "
+                "lists are counted again at once.",
+                *RANKING_ACCOUNTS,
+            ),
+        ),
+    ),
+    Topic(
+        "backup",
+        "Backup",
+        "archive",
+        "One now, or by itself every day or week",
+        (
+            Field("enabled", "Back up on a schedule", "backup.enabled"),
+            Field("every", "How often", "backup.every"),
+            Field("hour", "Hour (0 to 23)", "backup.hour", "By the clock of this machine.", 0, 23),
+            Field("keep", "Archives to keep", "backup.keep", "The oldest ones are deleted.", 1, 365),
+            Field("directory", "Folder (empty: backups next to the settings)", "backup.directory"),
+            Field("apps_too", "Copy the apps' backups too", "backup.app_backups"),
+        ),
+    ),
+    Topic(
+        "transfer",
+        "Export and import",
+        "transfer",
+        "The settings as one file, to keep or for another bridge",
     ),
 )
 
-TOPICS: dict[str, Topic] = {topic.key: topic for _, topics in GROUPS for topic in topics}
+
+@dataclass(frozen=True, slots=True)
+class Subject:
+    """A few pages about one thing: a line of the first page and of the menu at the side, its pages as tabs."""
+
+    label: str
+    icon: str
+    topics: tuple[Topic, ...]
+
+    @property
+    def href(self) -> str:
+        return self.topics[0].href
+
+    def strip(self, key: str, t: Callable[..., str]) -> list[tuple[str, str, bool, str]]:
+        """The tabs as _parts.html draws them."""
+        return [(t(x.label), x.href, x.key == key, "") for x in self.topics]
+
+
+def _subject(label: str, icon: str, *keys: str) -> Subject:
+    found = {topic.key: topic for topic in _ALL}
+    return Subject(label, icon, tuple(found[key] for key in keys))
+
+
+SUBJECTS: tuple[Subject, ...] = (
+    _subject("General", "settings", "general", "about"),
+    _subject("Games", "library", "atlas", "cache"),
+    _subject("Speed and network", "gauge", "speed", "limits", "networks"),
+    _subject("Connections", "plug", "connections", "integrations", "api", "webhooks", "feeds", "sites", "recipes"),
+    _subject("Alerts and e-mail", "bell", "notifications", "mail"),
+    _subject("Access and security", "key", "access", "two-factor", "operators", "sessions"),
+    _subject("What people can do", "messages", "messages", "requests", "pickups"),
+    _subject("What the consoles share", "statistics", "telemetry", "rankings", "app-backups"),
+    _subject("Backup and transfer", "archive", "backup", "transfer"),
+)
+
+TOPICS: dict[str, Topic] = {topic.key: topic for subject in SUBJECTS for topic in subject.topics}
+#: What only counts with a shop or a slow folder among the sources, and what only counts with the telemetry.
+_FAR = frozenset({"cache", "remote_rate", "limit_shops"})
+_COUNTED = frozenset(field.name for field in TOPICS["rankings"].fields)
+
+
+def needless(config: Config, *, far: bool) -> frozenset[str]:
+    """The pages and the fields that would change nothing as this bridge is set: they are not offered. Their addresses
+    still answer, and what the file holds of them stays."""
+    return (frozenset() if far else _FAR) | (frozenset() if config.telemetry.enabled else _COUNTED)
+
+
 #: The topics that are pages of settings.py's own, under /admin/config.
 PAGES = tuple(topic.key for topic in TOPICS.values() if not topic.path)
 FIELDS: dict[str, Field] = {field.name: field for topic in TOPICS.values() for field in topic.fields}
@@ -1112,6 +1152,8 @@ def _access(config: Config, f: Mapping[str, str]) -> None:
     )
     if f.get("status_page") in STATUS_READERS:
         config.status_page = f["status_page"]
+    if not config.account_pages.enabled and config.status_page == "accounts":
+        config.status_page = "admins"  # nobody can sign in to an account any more: never open to more people by itself
 
 
 def _two_factor(config: Config, f: Mapping[str, str]) -> None:
@@ -1293,9 +1335,10 @@ def states(
     n: Callable[..., str],
     webhooks: int = 0,
     stuck: bool = False,
+    connections: tuple[str, str] | None = None,
 ) -> dict[str, tuple[str, str]]:
     """How each topic stands, in a few words, and `wait` when it needs a look. `failed`: the last backup did; `stuck`:
-    one of the webhooks waits for somebody."""
+    one of the webhooks waits for somebody; `connections`: how they all are (connections_page.py)."""
 
     def switch(on: bool) -> tuple[str, str]:
         return (t("on") if on else t("off"), "")
@@ -1339,6 +1382,8 @@ def states(
     }
     if failed:
         said["backup"] = (t("the last one failed"), "wait")
+    if connections is not None:
+        said["connections"] = connections
     if stuck:
         said["webhooks"] = (t("to check"), "wait")
     return said
@@ -1354,9 +1399,11 @@ class Found:
         return self.topic.href + (f"#f-{self.field.name}" if self.field is not None else "")
 
 
-def search(asked: str, topics: Sequence[Topic], t: Callable[..., str]) -> list[Found]:
+def search(
+    asked: str, topics: Sequence[Topic], t: Callable[..., str], hidden: frozenset[str] = frozenset()
+) -> list[Found]:
     """The settings whose words, in the reader's language or in English, or whose key in the file hold every word of
-    `asked`: those whose name says it first, then those whose explanation does."""
+    `asked`: those whose name says it first, then those whose explanation does. `hidden`: see `needless`."""
     sought = words(asked)
     whole = " ".join(sought)
     if not sought:
@@ -1368,7 +1415,7 @@ def search(asked: str, topics: Sequence[Topic], t: Callable[..., str]) -> list[F
                 yield 0, Found(topic, None)
             for field in (
                 None,
-                *(x for x in topic.fields if x.label != topic.label),
+                *(x for x in topic.fields if x.label != topic.label and x.name not in hidden),
             ):  # a page's own switch is the page
                 if field is None and whole in (plain(t(topic.label)), plain(topic.label)):
                     continue

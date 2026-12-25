@@ -193,6 +193,7 @@ def build(role: str | None, developer: bool, _: Callable[..., str], *, far: bool
                     *(
                         (f"config-{x.key}", _(x.label), x.href.removeprefix("/admin/"))
                         for x in settings.TOPICS.values()
+                        if far or x.key != "cache"  # as the page Kept games, above
                     ),
                 ),
                 entry(
