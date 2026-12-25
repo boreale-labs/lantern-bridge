@@ -56,6 +56,12 @@
       <label class="short">{{ _("They may go on for") }} <select name="grace">{% for minutes in graces %}<option value="{{ minutes }}"{% if form.grace == minutes | string %} selected{% endif %}>{{ (minutes * 60) | duration if minutes else _("Not at all") }}</option>{% endfor %}</select></label>
       <p class="under">{{ _("Counted from the start. Then they wait too, and go on afterwards from where they were.") }}</p>
     </section>
+    <section class="card" aria-labelledby="telling">
+      <h2 id="telling">{{ _("Tell the players") }}</h2>
+      <label class="short">{{ _("Those who asked to hear of it are told") }} <select name="warn"{{ bad("warn") }}>{% for minutes, name in warnings.items() %}<option value="{{ minutes }}"{% if form.warn == minutes %} selected{% endif %}>{{ _(name) if name else _("{time} before", time=(minutes | int * 60) | duration) }}</option>{% endfor %}</select></label>
+      {{ fault("warn") }}
+      <p class="under">{% if hearing %}{{ _n("{count} person asked to hear of it.", "{count} people asked to hear of it.", hearing) }}{% else %}{{ _("Nobody asked to hear of it yet: each one chooses it on their page of notifications.") }}{% endif %} {{ _("They are told once, again if its time changes, and when it is over only if their console had to wait.") }}</p>
+    </section>
     <div class="go">
       {% if window %}<button>{{ _("Save") }}</button>
       {% else %}<button><span class="now">{{ _("Put in maintenance") }}</span><span class="later">{{ _("Plan the maintenance") }}</span></button>{% endif %}

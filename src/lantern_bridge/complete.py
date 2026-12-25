@@ -601,6 +601,8 @@ def _settle_sync(db: sqlite3.Connection, now: float) -> int:
 def _settle_maintenance(db: sqlite3.Connection, now: float) -> int:
     """Who restores the bridge wants it to work: the maintenance of then is over, one planned for later still comes."""
     db.execute("UPDATE windows SET ended = ? WHERE ended IS NULL AND start <= ?", (now, now))
+    if any(row[1] == "state" for row in db.execute("PRAGMA table_info(windows)")):
+        db.execute("UPDATE windows SET state = NULL WHERE ended IS NOT NULL")  # nobody is told of its end
     return 0
 
 

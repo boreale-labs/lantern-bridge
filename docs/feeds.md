@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 
 # RSS feeds
 
-A person can follow the server in the feed reader they already use: what comes to the library, and the answers to the games they asked for. An operator can follow [what needs attention](#what-needs-attention). Off by default: turn it on in *Settings › RSS feeds*, or in `config.toml`:
+A person can follow the server in the feed reader they already use: what comes to the library, the answers to the games they asked for, and when the server is in maintenance. An operator can follow [what needs attention](#what-needs-attention). Off by default: turn it on in *Settings › RSS feeds*, or in `config.toml`:
 
 ```toml
 [feeds]
@@ -20,6 +20,7 @@ On *My account › My RSS feeds* (`/account/feeds`), choose a feed and copy its 
 
 - **New in the library**: the new games, updates and DLC, or only some of these. What comes for one game within an hour is one entry.
 - **Answers to my requests**: a game that was asked for is there, or the request was declined, with the reason given.
+- **Maintenance of the server**: one entry for each [maintenance](administration.md#maintenance), from when people are told of it until thirty days after it. Its title and its hours change with it: planned, under way, over or called off.
 
 An account has five feeds at most. The address is shown once. *New address* replaces it: the old one stops at once, and the reader that gets the new one shows nothing twice. A feed is written in the language the page had when its address was made. Ten minutes after the sign-in, making or renewing an address asks for the password or the code again.
 

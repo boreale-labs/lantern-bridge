@@ -326,13 +326,14 @@ class Export:
                 {"subject": x.subject, "count": x.count, "time": _at(x.at), **self._facts(user, x.facts)}
                 for x in notices.lines(who)
             ],
+            **_known(waits_for_maintenance=True if who in notices.waited() else None),
         }
 
     def _facts(self, user: User, facts: Mapping[str, str]) -> dict[str, Any]:
         """What a notice was about, without the titles the age limit hides now."""
         games = [i for i in facts.get("games", "").split("\n") if i and not self.hides(user, i)]
         names = [n for n in facts.get("name", "").split("\n") if n]
-        return _known(title_ids=games or None, names=names or None, browser=facts.get("agent"))
+        return _known(title_ids=games or None, names=names or None, browser=facts.get("agent"), **_times(facts))
 
     # -- the archive -------------------------------------------------------------------
 
@@ -432,3 +433,13 @@ class _Pipe:
         data = bytes(self._data)
         self._data.clear()
         return data
+
+
+def _times(facts: Mapping[str, str]) -> dict[str, Any]:
+    """The maintenance a notice was about."""
+    start, end = facts.get("start"), facts.get("end")
+    return {
+        "maintenance": facts.get("what") if "id" in facts else None,
+        "start": _at(float(start)) if start else None,
+        "end": _at(float(end)) if end else None,
+    }

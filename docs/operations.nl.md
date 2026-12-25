@@ -444,6 +444,9 @@ docker exec bridge lantern-bridge maintenance off
   het recht `admin` heeft, leest de bibliotheek nog steeds.
 - Een bron die intussen niet antwoordt, geeft geen storing en stuurt vóór het einde
   geen melding. Een volle of defecte schijf wordt nog steeds meteen gemeld.
+- Wie dat bij *Mijn meldingen* heeft gekozen, krijgt een dag ervoor bericht
+  (`--warn 1h`, `--warn never`), opnieuw als de tijd verandert, en na afloop als de
+  eigen console moest wachten.
 - Laat de bridge draaien als dat kan: een console die helemaal niets vindt, kan niet
   weten waarom.
 

@@ -434,6 +434,9 @@ docker exec bridge lantern-bridge maintenance off
   direito `admin` continua a ler a biblioteca.
 - Uma fonte que não responda entretanto não cria nenhum incidente nem envia alertas
   antes do fim. Um disco cheio ou com falhas continua a ser assinalado de imediato.
+- Quem o escolheu em *As minhas notificações* é avisado um dia antes (`--warn 1h`,
+  `--warn never`), de novo se o horário mudar, e no fim se a sua consola teve de
+  esperar.
 - Deixe a ponte a funcionar se puder: uma consola que não encontra nada não pode
   saber porquê.
 

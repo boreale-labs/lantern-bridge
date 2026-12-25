@@ -415,6 +415,9 @@ docker exec bridge lantern-bridge maintenance off
   the scope `admin` still reads the library.
 - A source that does not answer meanwhile makes no incident and sends no alert
   about it before the end. A full or failing disk is still told at once.
+- Those who chose it in *My notifications* are told a day before (`--warn 1h`,
+  `--warn never`), again if the hours change, and that it is over if their console
+  had to wait.
 - Keep the bridge running if you can: a console that finds nothing at all cannot
   know why.
 
