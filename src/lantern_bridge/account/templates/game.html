@@ -1,9 +1,11 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {# Where a link of a web site leads (spec § 24.1). A button stays off until it was in view for half a second
    (data-wait), so that a click meant for the page before does nothing here. #}
 {% block title %}{{ _("The game you chose") }}{% endblock %}
 {% block body %}
 {% macro about() %}<input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="platform" value="{{ platform }}"><input type="hidden" name="ids" value="{{ ids }}">{% endmacro %}
+{% macro follow(what, label, on) %}<button class="ghost small bell" name="do" value="{{ "no" if on else "yes" }}:{{ what }}" data-wait aria-pressed="{{ "true" if on else "false" }}">{{ icon("check" if on else "bell", 18) }}{{ label }}</button>{% endmacro %}
 {% for g in games %}{% set t = g.title %}{% set called = g.name or _("This game") %}
 <section class="hero picked tone-{{ t.tone if t else 4 }}">
   <span class="cover big" aria-hidden="true"><span>{{ t.initials if t else called[:1] | upper }}</span>{% if g.icon %}<img src="/account/game/{{ g.id }}/image" alt="">{% endif %}</span>
@@ -22,6 +24,10 @@
       {% if g.can.ask and not g.asked %}<form method="post" action="/account/game/ask">{{ about() }}<button name="id" value="{{ g.id }}" data-wait>{{ _("Ask for this game") }}</button></form>{% endif %}
       {% if g.can.wish %}<form method="post" action="/account/game/wish">{{ about() }}<input type="hidden" name="wished" value="{{ "no" if g.wished else "yes" }}"><button name="id" value="{{ g.id }}"{% if g.wished or (g.can.ask and not g.asked) %} class="ghost"{% endif %} data-wait>{{ _("Remove from my wishes") if g.wished else _("Add to my wishes") }}</button></form>{% endif %}
     </div>{% endif %}
+    {% if g.can.follow %}<form method="post" action="/account/game/follow" class="follow">{{ about() }}
+      <p class="muted small">{{ _("Be told when something new comes here:") }}</p>
+      <div class="deeds">{{ follow("game:" ~ g.id, _("Updates and DLC of this game") if t else _("This game, once it is here"), g.followed) }}{% for s in g.series %}{{ follow("series:" ~ s.id, _("New games of the series {name}", name=s.name), s.on) }}{% endfor %}</div>
+    </form>{% endif %}
     {% if g.wished %}<p class="dim small"><a href="/account/wishes">{{ _("It is in your wishes.") }}</a></p>{% endif %}
     {% if g.asked %}<p class="dim small"><a href="/account/requests">{{ _("See my requests") }}</a></p>{% endif %}
   </div>

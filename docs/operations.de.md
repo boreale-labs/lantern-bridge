@@ -691,6 +691,12 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   merken möchte: *Meine Merkliste* unter `/account`. Eine Konsole, die ihre
   Merkliste mit diesem Server synchronisiert, zeigt dieselbe Liste. In der
   Verwaltung sehen Sie sie nicht.
+- **Einem Spiel oder einer Serie folgen.** *Was ich verfolge* unter `/account`
+  meldet einer Person die Updates und DLC eines Spiels oder die neuen Spiele
+  einer Serie; ein Spiel ihrer Merkliste meldet, wenn es eintrifft. Wo, wählt
+  jede Person unter *Meine Benachrichtigungen*. Viele Dateien, die zusammen
+  eintreffen, sind eine Nachricht, und ein Spiel über der strengsten
+  Altersgrenze, der des Kontos oder seiner Konsolen, wird nie gemeldet.
 - **Von einer Website kommend.** Eine Website, die Spiele zeigt, kann auf
   eines davon auf Ihrem Server verlinken, unter
   `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. Die

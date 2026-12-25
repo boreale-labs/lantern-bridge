@@ -618,6 +618,12 @@ and its first pairing. Then:
 - **The wishes.** Each person has a list of games they want to remember, *My
   wishes* on `/account`. A console that syncs its wishes with this server
   shows the same list. You do not see it in the administration.
+- **Following a game or a series.** *What I follow*, on `/account`, tells a
+  person of the updates and DLC of a game, or of the new games of a series; a
+  game of their wishes tells when it arrives. Each one chooses where on *My
+  notifications*. Many files that arrive together are one message, and a game
+  above the strictest age limit, of the account or of its consoles, is never
+  told.
 - **Coming from a web site.** A site that shows games can link to one on your
   server, at
   `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. The

@@ -25,6 +25,7 @@ from lantern.server.pairing import Limiter
 
 from lantern_bridge.admin.i18n import counter
 from lantern_bridge.alerts import Alerts
+from lantern_bridge.follows import named
 from lantern_bridge.mail.store import Mailbox
 from lantern_bridge.notices import (
     APP,
@@ -141,8 +142,7 @@ def add(router: APIRouter, side: Side) -> None:
     def told(request: Request, person: Person, line: Line) -> dict[str, Any]:
         """A line of the list, with the names no locked screen shows."""
         said = words(person.who, line.subject, {**line.facts, "count": str(line.count)}, counter(side.lang(request)))
-        games = line.facts.get("games", "").split("\n")
-        names = [n for n in (side.game(person.signed, i) for i in games if i) if n] if games != [""] else []
+        names = named(line.facts, lambda i: side.game(person.signed, i), side.tr(request))
         names += [n for n in line.facts.get("name", "").split("\n") if n]
         wrong = side.alerts.said(person.who, line.facts, side.tr(request)) if side.alerts is not None else []
         return {

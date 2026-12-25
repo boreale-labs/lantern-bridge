@@ -640,6 +640,12 @@ primeira leitura e pelo primeiro pareamento. Depois:
 - **Os desejos.** Cada pessoa tem uma lista de jogos que quer lembrar, *Meus
   desejos* em `/account`. Um console que sincroniza os desejos com este
   servidor mostra a mesma lista. Você não a vê na administração.
+- **Seguir um jogo ou uma série.** *O que sigo*, em `/account`, avisa uma
+  pessoa das atualizações e dos DLCs de um jogo, ou dos novos jogos de uma
+  série; um jogo dos seus desejos avisa quando chega. Cada um escolhe onde em
+  *Minhas notificações*. Muitos arquivos que chegam juntos são uma só mensagem,
+  e um jogo acima do limite de idade mais rigoroso, da conta ou dos seus
+  consoles, nunca é anunciado.
 - **Vir de um site.** Um site que mostra jogos pode apontar para um deles no
   seu servidor, em
   `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. A

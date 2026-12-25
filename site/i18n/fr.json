@@ -123,7 +123,7 @@
   "more_alerts_t": "Des alertes où vous êtes",
   "more_alerts_x": "Sur votre téléphone ou votre ordinateur, par ntfy, un webhook ou Home Assistant : une source qui ne répond plus, une réponse, un nouveau jeu.",
   "more_mail_t": "Des e-mails à vos joueurs",
-  "more_mail_x": "Une invitation, un mot de passe oublié, une nouvelle connexion, et le résumé des nouveaux jeux que chacun choisit : par e-mail, avec Resend ou votre serveur de messagerie. Si une adresse les refuse, le serveur cesse d'y écrire. Vos messages à tous peuvent aussi partir par e-mail.",
+  "more_mail_x": "Une invitation, un mot de passe oublié, une nouvelle connexion, et le résumé des nouveaux jeux que chacun choisit : par e-mail, avec Resend ou votre serveur de messagerie. Si une adresse les refuse, le serveur cesse d'y écrire. Vos messages à tous peuvent aussi partir par e-mail. Et qui suit une série ou un jeu est prévenu quand du nouveau arrive.",
   "more_signin_t": "Votre propre connexion",
   "more_signin_x": "Authelia, Authentik ou tout fournisseur OpenID Connect.",
   "more_self_t": "Sa propre sauvegarde",
