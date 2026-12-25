@@ -112,6 +112,9 @@ def zone(stamp: float) -> str:
     return f"UTC{'+' if minutes > 0 else '-'}{hours}" + (f":{rest:02d}" if rest else "")
 
 
+_NEAR = 72000.0  # twenty hours: an hour said alone is read as the next one there is
+
+
 def iso(stamp: float) -> str:
     return datetime.fromtimestamp(stamp, UTC).isoformat(timespec="seconds")
 
@@ -143,6 +146,12 @@ def clock(stamp: float) -> Markup:
 
 def hour(stamp: float) -> Markup:
     return _time("hour", stamp, time.strftime("%H:%M", time.localtime(stamp)))
+
+
+def due(stamp: float) -> Markup:
+    """A moment to come that a sentence ends with: the hour alone when no other day can be meant."""
+    near = abs(stamp - time.time()) < _NEAR
+    return _time("due", stamp, time.strftime("%H:%M" if near else "%Y-%m-%d %H:%M", time.localtime(stamp)))
 
 
 def day(stamp: float) -> Markup:
@@ -608,6 +617,7 @@ def install(env: Environment) -> None:
         stamp=moment,
         clock=clock,
         hour=hour,
+        due=due,
         day=day,
         date=date,
         tick=tick,

@@ -1008,6 +1008,13 @@ html:not(.js) [data-copy-text]{display:none}
 .templates form:last-child{margin-top:1rem}.templates li form:last-child{margin:0}
 @media (max-width:40rem){.leaving form,.leaving button{flex:1 1 100%;width:100%}}
 
+/* -- the maintenance: the bar on every page while there is one (_maintenance_bar.html), what the status pages say of it -- */
+.works{border-color:var(--line)}.works.on{border-color:var(--warn)}.works>.i{flex:none;color:var(--mist)}.works.on>.i{color:var(--warn)}
+.works button{min-height:44px}
+.app:not(.work) .works-bar:has(.works){padding-top:1.6rem}.works p>a{white-space:nowrap}
+.works-said{margin-bottom:1.2rem}.works-said p{margin:0}.works-said p+p{margin-top:.35rem}.works-said .told{overflow-wrap:anywhere}
+@media (max-width:40rem){.works>.i{display:none}.works p{flex-basis:100%}.works{align-items:stretch}.works form{display:flex;flex:1 1 8rem}.works form button{width:100%}}
+
 /* -- the settings (settings.py): every topic on one page, then one page a topic ----------------------------------------
    `.topics` is a list one goes through: an icon, a name with its line, how it stands, an arrow; the whole row is the link.
    `.setting` is one setting: its name and, at its right, a switch or a short value; `wide` puts a long one under its name.

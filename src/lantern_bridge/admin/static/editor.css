@@ -154,3 +154,11 @@ dialog.larger .card{margin:0;background:none}
   .editor,.way,.btn,.sendbar,.seg{border-color:CanvasText}
 }
 @media (prefers-contrast:more){.editor,.way,.btn,.seg,.drop{border-color:var(--mist)}}
+
+/* the page of the maintenance (templates/maintenance.html) */
+.sending-now{display:flex;gap:.6rem;align-items:start;margin:0 0 1rem;color:var(--mist)}.sending-now .i{flex:none;margin-top:.15rem;color:var(--mist)}.sending-now.some .i{color:var(--aurora)}.sending-now strong{color:var(--snow)}
+.compose:has([name=lasts][value="0"]:checked) .with-end,.compose:not(:has([name=lasts][value="0"]:checked)) .without-end{display:none}
+.tongues{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr));gap:.8rem 1rem;margin-top:.8rem}
+.compose .short select{max-width:16rem}
+.preview .card-in .words{color:var(--fg);margin-top:calc(6*var(--u))}
+@media (max-width:40rem){.compose[data-maintenance] .go button{width:100%}}

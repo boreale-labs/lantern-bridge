@@ -83,7 +83,7 @@ const since = ["statistics", "statistics/play", "statistics/games"].map((path) =
 
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
   await test(`${label}: every page fits the width`, size, async (page) => {
-    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", ...topics, "config/api/new", "operators", "me", "me/feed", "sessions", "status", "diagnostic", "messages", "messages/new", "messages/with/noah", "messages/consoles", "messages/sent", "messages/outbox", "requests", "requests?kind=declined", "accounts", "accounts/noah", "accounts/noah/requests", "accounts/noah/access", "accounts?kind=mail", "devices", "activity/traffic", "activity/network", "activity?kind=bridge", "invitations", "invitations/new", "invitations/new?user=noah", "sources", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since]) {
+    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", ...topics, "config/api/new", "operators", "me", "me/feed", "sessions", "status", "maintenance", "diagnostic", "messages", "messages/new", "messages/with/noah", "messages/consoles", "messages/sent", "messages/outbox", "requests", "requests?kind=declined", "accounts", "accounts/noah", "accounts/noah/requests", "accounts/noah/access", "accounts?kind=mail", "devices", "activity/traffic", "activity/network", "activity?kind=bridge", "invitations", "invitations/new", "invitations/new?user=noah", "sources", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since]) {
       await page.goto(`${BASE}/${path}`);
       assert.ok(await noSideScroll(page), `${path || "overview"} scrolls sideways`);
       const wide = await page.evaluate(() => [...document.querySelectorAll(".scroll:has(>table.list)")].filter((el) => el.scrollWidth > el.clientWidth + 1).length);
@@ -2181,6 +2181,53 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     } finally {
       receiver.close();
     }
+  });
+}
+
+for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
+  await test(`${label}: a maintenance is planned, begun, said on every open page, made longer and ended`, size, async (page) => {
+    const other = await page.context().newPage(); // another page, open all along
+    await other.goto(`${BASE}/library`);
+    const bar = (where) => where.locator(".works");
+    const fits = async (where, what) => {
+      assert.ok(await noSideScroll(where), `${what} scrolls sideways`);
+      if (label !== "phone") return;
+      const small = await where.evaluate(() => [...document.querySelectorAll(".works button, .go button")].filter((el) => el.checkVisibility() && el.getBoundingClientRect().height < 44).length);
+      assert.equal(small, 0, `${what}: under 44 px`);
+    };
+    await page.goto(`${BASE}/maintenance`);
+    assert.ok(await page.getByLabel("Day and time").isHidden(), "the hour is for later only");
+    await page.getByRole("radio", { name: "Later" }).check();
+    assert.match(await page.locator("[data-said]").innerText(), /^It starts .+\. .+/);
+    await page.getByLabel("What the consoles show (optional)").fill("A larger disk.");
+    const drawn = page.locator("[data-preview]");
+    assert.equal(await drawn.locator("[data-words]").innerText(), "A larger disk.");
+    assert.match(await drawn.locator("[data-back]").innerText(), /Back around .+/);
+    await page.getByRole("radio", { name: "No end" }).check();
+    assert.ok(await drawn.locator("[data-back]").isHidden(), "nobody knows when");
+    await page.getByRole("radio", { name: "2 h" }).check();
+    await fits(page, "the form");
+    await page.getByRole("button", { name: "Plan the maintenance" }).click();
+    await bar(page).getByText("Maintenance planned:").waitFor();
+    assert.ok(await page.getByRole("radio", { name: "2 h" }).isChecked());
+
+    await page.getByRole("radio", { name: "Now" }).check();
+    await page.getByRole("button", { name: "Save" }).click();
+    await bar(page).getByText("In maintenance: the consoles wait.").waitFor();
+    await bar(other).getByText("In maintenance: the consoles wait.").waitFor(); // without loading it again
+    await fits(page, "the page"), await fits(other, "the bar");
+
+    await page.getByLabel("What the consoles show (optional)").fill("Nearly done.");
+    await bar(other).getByRole("button", { name: "30 more minutes" }).click();
+    await other.locator("#toasts").getByText("It lasts 30 minutes longer.").waitFor();
+    assert.ok(new URL(other.url()).pathname.endsWith("/library"), "one stays where one was");
+    await bar(other).getByRole("button", { name: "End it" }).click();
+    await other.locator("dialog[open] button[value=yes]").click();
+    await other.locator("#toasts").getByText("The maintenance is over: the consoles come back.").waitFor();
+    assert.equal(await bar(other).count(), 0);
+    await bar(page).waitFor({ state: "detached" });
+    assert.equal(await page.getByLabel("What the consoles show (optional)").inputValue(), "Nearly done.", "what was typed stays");
+    await other.close();
   });
 }
 

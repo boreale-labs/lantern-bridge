@@ -90,7 +90,7 @@ class BridgeAccounts(SqliteAccounts):
         self.mail: Mail | None = None  # keeps their addresses, and tells them they are deleted
         self.paired: Callable[[Device], None] | None = None  # told of each new device, by the notices
         self._files: dict[str, tuple[str, str, tuple[Content, ...]]] = {}  # file id -> title id, part, versions
-        self._read = 0.0
+        self._read, self._edition = 0.0, 0  # when they were, and of which library
         if diary is not None:
             diary.born = self._born
             diary.keep([(u.name, u.created) for u in self.users()])  # one deleted while the bridge was off
@@ -249,10 +249,11 @@ class BridgeAccounts(SqliteAccounts):
 
     def behind(self, runtime: Runtime, file_id: str) -> tuple[str, str, tuple[Content, ...]] | None:
         """What is behind a file's address: a title's or a homebrew's id, the part of it, and the versions the file
-        holds (more than one when an update is merged into the game). The addresses are read again when one is new (at
-        most every second)."""
-        if file_id not in self._files and time.monotonic() - self._read > 1:
-            self._read = time.monotonic()
+        holds (more than one when an update is merged into the game). The addresses are read again when one is new, or
+        when the library changed (at most every second)."""
+        edition = runtime.projection.edition
+        if (file_id not in self._files or edition != self._edition) and time.monotonic() - self._read > 1:
+            self._read, self._edition = time.monotonic(), edition
             library = runtime.projection.library
             found = {}
             for app in library.apps():
