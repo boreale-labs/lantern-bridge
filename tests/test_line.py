@@ -559,6 +559,23 @@ def test_looking_takes_no_place(folder: Path) -> None:
     assert world.line.look(world.caller(world.consoles[0])).state == "turn"
 
 
+def test_a_page_says_what_asking_now_would_give_and_takes_no_place(folder: Path) -> None:
+    world = _busy(folder, "mia1")
+    place = world.line.outlook("lea")
+    look = world.line.look(world.caller(Console("lea1", "lea")))
+    assert place is not None and (place.position, place.wait) == (look.position, look.wait)
+    assert world.waiting() == ["mia1"]
+    free = World(folder / "free", Console("first", "zoe"), mode="fixed", consoles=5).run(1)
+    assert free.line.outlook("lea") is None
+
+
+def test_which_consoles_wait_for_a_file(folder: Path) -> None:
+    world = _busy(folder, "mia1", "noah1")
+    files = {sha256 for seat in world.line._seats.values() for sha256 in seat.parts}
+    assert list(world.line.after("mia", files)) == ["mia1"] and world.line.after("mia", {"0" * 64}) == {}
+    assert world.line.after("", files) == {}
+
+
 # -- the file --------------------------------------------------------------------------------------------------------
 
 

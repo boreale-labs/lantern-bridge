@@ -718,6 +718,12 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   *As minhas notificações*. Muitos ficheiros que chegam juntos são uma só
   mensagem, e um jogo acima do limite de idade mais rigoroso, da conta ou das
   suas consolas, nunca é anunciado.
+- **A página de um jogo.** Em `/account`, diz primeiro qual das suas consolas
+  tem o jogo, em que versão, e o que falta instalar; depois, o espaço que ocupa
+  e quanto tempo uma consola esperaria. Só conhece as consolas cuja app Lantern
+  lho diz. A sua, na biblioteca, diz quantas consolas têm o jogo e quantas o
+  descarregaram em 30 dias, nunca quais nem de quem, e leva à página dele no
+  Atlas.
 - **Enviar um jogo para uma consola.** Na página de um jogo que tem, *Enviar
   para uma consola* deixa escolher uma das próprias consolas, ou todas. A
   consola vem buscar o jogo da próxima vez que a sua aplicação Lantern estiver

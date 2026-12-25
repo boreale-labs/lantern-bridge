@@ -122,6 +122,14 @@ def standing(records: TelemetryRecords | None) -> Rankings | None:
     return records.rankings({})
 
 
+def most_downloaded(records: TelemetryRecords | None) -> tuple[str, ...]:
+    """The games in this week's list of the most downloaded, as every account is shown it; nothing while there is
+    none, or too few to be a list."""
+    found = standing(records)
+    games = tuple(title_id for _, title_id in found.kinds.get(DOWNLOADED, ()))[:MOST_APPS] if found is not None else ()
+    return games if len(games) >= FEWEST_APPS else ()
+
+
 def agreed(records: TelemetryRecords) -> int:
     """How many accounts are counted: those with a console whose user agreed, to this number or a lower one."""
     return len({entry.user for entry in records.entries(use=USE)})

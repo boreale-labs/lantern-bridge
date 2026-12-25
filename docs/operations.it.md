@@ -731,6 +731,12 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   in *Le mie notifiche*. Molti file arrivati insieme sono un solo messaggio, e
   un gioco oltre il limite di età più severo, dell'account o delle sue console,
   non viene mai annunciato.
+- **La pagina di un gioco.** Su `/account` dice prima quale delle loro console
+  ha il gioco, in quale versione, e che cosa resta da installare, poi lo spazio
+  che occupa e quanto aspetterebbe una console. Conosce solo le console la cui
+  app Lantern glielo dice. La tua, nella libreria, dice quante console hanno il
+  gioco e quante l'hanno scaricato in 30 giorni, mai quali né di chi, e porta
+  alla sua pagina su Atlas.
 - **Inviare un gioco a una console.** Nella pagina di un gioco che ha, *Invia
   a una console* fa scegliere una delle proprie console, o tutte. La console
   viene a prendere il gioco la prossima volta che la sua app Lantern è aperta,

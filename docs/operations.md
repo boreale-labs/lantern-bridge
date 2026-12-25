@@ -688,6 +688,12 @@ and its first pairing. Then:
   notifications*. Many files that arrive together are one message, and a game
   above the strictest age limit, of the account or of its consoles, is never
   told.
+- **The page of a game.** On `/account` it says first which of their consoles
+  has the game, in which version, and what is left to install, then the space
+  it takes and how long a console would wait. It knows only the consoles whose
+  Lantern app tells it. Yours, in *Library*, says how many consoles have the
+  game and how many downloaded it over 30 days, never which ones nor whose,
+  and *From Atlas* leads to its page there.
 - **Sending a game to a console.** On the page of a game you have, *Send to a
   console* lets a person choose one of their own consoles, or all of them. The
   console comes for the game the next time its Lantern app is open, and asks

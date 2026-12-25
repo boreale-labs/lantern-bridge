@@ -119,6 +119,7 @@ from lantern_bridge.admin import (
     shore,
     signin,
     standby,
+    title_page,
     tokens,
     wishes,
     words,
@@ -139,8 +140,8 @@ from lantern_bridge.arrivals import Arrival, Arrivals
 from lantern_bridge.catalog import FIRST_DOWN, KINDS, SORTS, Catalog, TitleInfo, search
 from lantern_bridge.compress import CONVERSIONS
 from lantern_bridge.conditions import RuleError, dumps, version_key
-from lantern_bridge.config import KINDS as SOURCE_KINDS
 from lantern_bridge.config import (
+    ATLAS_SITE,
     NETWORK_NAME,
     NOT_A_MIRROR,
     About,
@@ -163,6 +164,7 @@ from lantern_bridge.config import (
     parse_text,
     save,
 )
+from lantern_bridge.config import KINDS as SOURCE_KINDS
 from lantern_bridge.connections import SIGNIN
 from lantern_bridge.delivery import Delivery
 from lantern_bridge.downloads import USE as DOWNLOADS
@@ -2593,36 +2595,51 @@ def mount(app: FastAPI, admin: Admin) -> None:
             found[f"{f.source}/{f.path}"] = {"table": table, "default": default}
         return found
 
-    def title_view(request: Request, session: Session | None, title_id: str, done: str | None = None) -> Response:
-        title = admin.runtime.browser.catalog().titles.get(title_id.upper())
+    def title_view(request: Request, session: Session, title_id: str, done: str | None = None) -> Response:
+        """Not to be called from the loop: what it counts takes longer the more consoles there are."""
+        from lantern_bridge.accounts import BridgeAccounts  # here: that module reads this package
+
+        runtime, atlas = admin.runtime, admin.runtime.atlas
+        title = runtime.browser.catalog().titles.get(title_id.upper())
         if title is None:
             return admin.page(request, "missing.html", session, status=404, active="library", title_id=title_id[:32])
-        cheats = [c for c in admin.runtime.projection.library.cheats() if c.title_id.upper() == title.title_id]
-        sheet = admin.runtime.projection.title(title.title_id)
+        cheats = [c for c in runtime.projection.library.cheats() if c.title_id.upper() == title.title_id]
+        sheet = runtime.projection.title(title.title_id)
+        asked, records = None, admin.lantern.telemetry if admin.config.telemetry.enabled else None
+        if records is not None and may(session.role, "GET", "/admin/statistics/games"):
+            now, shelf = datetime.now(UTC), telemetry.Shelf.of(runtime.projection)
+            units = fleet.units(records, "statistics", now, shelf, shared_downloads())
+            asked = title_page.demand(units, title.title_id, now)
+        accounts, linked = admin.lantern.accounts, [share.account for share in runtime.shares.given()]
         return admin.page(
             request,
             "title.html",
             session,
             active="library",
             title=title,
-            issues=admin.runtime.browser.catalog().flagged().get(title.title_id, []),
+            issues=runtime.browser.catalog().flagged().get(title.title_id, []),
             sheet=sheet,
-            provenance=admin.runtime.projection.provenance.get(title.title_id, {}),
+            provenance=runtime.projection.provenance.get(title.title_id, {}),
             field_labels={k: admin.tr(request)(v) for k, v in _SHEET_FIELDS.items()},
             has_image=bool(sheet is not None and sheet.icon is not None),
             shots=len(sheet.screenshots or []) if sheet is not None else 0,
             cheats=cheats,
-            timings=admin.runtime.stats.timings,
+            timings=runtime.stats.timings,
             open_folders={x.id for x in admin.config.sources if isinstance(x, FolderSource) and x.writable},
             conversions=CONVERSIONS,
             hints=convert_hints(title, admin.lang(request)),
-            compress_status=admin.runtime.compressor.status() if admin.runtime.compressor is not None else "no_tool",
-            atlas=admin.runtime.atlas.get(title.title_id) if admin.runtime.atlas is not None else None,
-            far=admin.runtime.cache is not None
-            and admin.runtime.config.cache.enabled
-            and admin.runtime.keeper.holds(title.title_id),
-            pinned=title.title_id in admin.runtime.keeper.pins.all(),
-            edition_of=admin.runtime.atlas.edition_of(title.title_id) if admin.runtime.atlas is not None else None,
+            compress_status=runtime.compressor.status() if runtime.compressor is not None else "no_tool",
+            atlas=atlas.get(title.title_id) if atlas is not None else None,
+            far=runtime.cache is not None and runtime.config.cache.enabled and runtime.keeper.holds(title.title_id),
+            pinned=title.title_id in runtime.keeper.pins.all(),
+            edition_of=atlas.edition_of(title.title_id) if atlas is not None else None,
+            demand=asked,
+            ongoing=title_page.ongoing(runtime, title, admin.behind),
+            reach=title_page.reach(accounts, title.title_id, linked) if isinstance(accounts, BridgeAccounts) else None,
+            rated=runtime.projection.rated(title.title_id),
+            copies=title_page.copies(runtime, title),
+            atlas_site=ATLAS_SITE,
+            friends=sorted(runtime.projection.friends.intersection(title.sources)),
             message=admin.tr(request)(_DONE[done]) if done else None,
         )
 
@@ -2693,12 +2710,12 @@ def mount(app: FastAPI, admin: Admin) -> None:
         return RedirectResponse(f"/admin/library/{ident}?m={done}", status_code=303, headers=_HEADERS)
 
     @router.get("/library/{title_id}")
-    async def title_page(title_id: str, request: Request) -> Response:
+    async def title_sheet(title_id: str, request: Request) -> Response:
         session, _, refused = await authed(request)
-        if refused is not None:
-            return refused
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
         done = request.query_params.get("m")
-        return title_view(request, session, title_id, done if done in _DONE else None)
+        return await apart(partial(title_view, request, session, title_id, done if done in _DONE else None))
 
     @router.post("/library/{title_id}/rehash")
     async def title_rehash(title_id: str, request: Request) -> Response:
@@ -2716,7 +2733,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         else:
             wanted = sorted(mine)
         actions.rehash_files(admin.runtime, wanted, title.title_id, actor=session.name)
-        return title_view(request, session, title.title_id, "queued")
+        return await apart(partial(title_view, request, session, title.title_id, "queued"))
 
     @router.post("/library/{title_id}/delete")
     async def title_delete(title_id: str, request: Request) -> Response:

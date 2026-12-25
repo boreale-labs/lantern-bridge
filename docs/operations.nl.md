@@ -737,6 +737,13 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   meldingen*. Veel bestanden die samen binnenkomen zijn één bericht, en een
   spel boven de strengste leeftijdsgrens, van het account of van zijn consoles,
   wordt nooit gemeld.
+- **De pagina van een game.** Op `/account` zegt die eerst welke van hun
+  consoles de game heeft, in welke versie, en wat er nog te installeren is, dan
+  de ruimte die hij inneemt en hoe lang een console zou wachten. Ze kent alleen
+  de consoles waarvan de Lantern-app het doorgeeft. Jouw pagina, in de
+  bibliotheek, zegt hoeveel consoles de game hebben en hoeveel hem in 30 dagen
+  hebben gedownload, nooit welke of van wie, en leidt naar zijn pagina op
+  Atlas.
 - **Een spel naar een console verzenden.** Op de pagina van een spel dat u
   hebt, laat *Naar een console verzenden* iemand een van de eigen consoles
   kiezen, of allemaal. De console haalt het spel op de volgende keer dat de
