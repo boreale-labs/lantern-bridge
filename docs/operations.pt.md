@@ -751,6 +751,16 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   Sites*, ou `[sites]` com `enabled` e `origins`, diz que sites podem pedi-la.
   Está desativado até o ativar, exceto se a sua biblioteca estiver aberta a
   todos.
+- **Guardar a própria lista para um site.** Quem marca jogos num site destes
+  (jogados, que tem, desejados) pode fazer com que a sua conta aqui guarde
+  essa lista, para a encontrar nos seus outros dispositivos. Parte do site,
+  inicia sessão e carrega num botão que o indica; o site junta então a lista
+  desse dispositivo com a guardada aqui. O site recebe essa lista e mais nada,
+  e não lê nada por si: a pessoa carrega no botão de cada vez. Vê o que é
+  guardado, e apaga-o, em *A minha conta*. A mesma definição diz que sites
+  podem pedi-lo. As listas estão em `site-lists.sqlite3` e só dizem respeito a
+  quem as fez: as páginas não lhas mostram. Eliminar uma conta apaga as suas,
+  e só a cópia completa as contém.
 - **Desativar.** A ligação só responde enquanto as páginas próprias das contas
   estiverem ativadas.
 - **Apagar e cópia de segurança.** Os desejos, e o que cada consola diz ter

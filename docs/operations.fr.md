@@ -759,6 +759,17 @@ son premier appairage. Ensuite :
   navigateur. *Réglages › Sites web*, ou `[sites]` avec `enabled` et
   `origins`, dit quels sites peuvent demander. C'est désactivé tant que vous
   ne l'activez pas, sauf si votre bibliothèque est ouverte à tous.
+- **Garder sa propre liste pour un site.** Une personne qui marque des jeux
+  sur un tel site (joués, possédés, souhaités) peut faire garder cette liste
+  par son compte ici, pour la retrouver sur ses autres appareils. Elle part du
+  site, se connecte et appuie sur un bouton qui le nomme ; le site réunit
+  alors la liste de cet appareil et celle gardée ici. Le site reçoit cette
+  liste et rien d'autre, et ne lit rien de lui-même : la personne appuie sur
+  le bouton à chaque fois. Elle voit ce qui est gardé, et l'efface, dans *Mon
+  compte*. Le même réglage dit quels sites peuvent demander. Les listes sont
+  dans `site-lists.sqlite3` et ne regardent que leur auteur : les pages ne
+  vous les montrent pas. Supprimer un compte efface les siennes, et seule la
+  copie complète les contient.
 - **Tout désactiver.** Le lien ne répond que si les pages personnelles des
   comptes sont activées.
 - **Effacement et sauvegarde.** Les souhaits, et ce que chaque console dit

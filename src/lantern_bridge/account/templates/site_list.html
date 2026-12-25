@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{# Where a web site keeps the list a person made there, for their other devices (kept_lists.py). It names the whole host,
+   and nothing is read or kept before the button, which stays off until it was in view for half a second (data-wait).
+   site-list.js does the rest. #}
+{% block title %}{{ _("Your games on your other devices") }}{% endblock %}
+{% block body %}
+<section class="card sending-list" data-site-list="{{ asked.origin }}" data-state="{{ asked.state }}" data-csrf="{{ session.csrf }}">
+  <p class="site"><strong dir="ltr">{{ site }}</strong></p>
+  {% if usable %}
+  <div data-asking>
+    <p>{{ _("This site asks to keep here the list of your games that you made there, so that you find it on your other devices.") }}</p>
+    <ul class="gives">
+      <li>{% if kept %}{{ _("Games your account keeps from this site: {count}.", count=kept.games | number) }} {{ _h("Last change: {day}.", day=kept.updated | day) }} {{ _("The site joins the two lists.") }}{% else %}{{ _("Your account keeps nothing from this site yet.") }}{% endif %}</li>
+      <li>{{ _("The site gets this list and nothing else: not your name, your consoles nor the games of this server.") }}</li>
+      <li>{{ _("It is done once, now. You are asked again each time.") }}</li>
+      <li>{{ _("You can erase what is kept here at any time, in My account.") }}</li>
+    </ul>
+    <div class="do"><button type="button" data-send data-wait>{{ _("Join and keep my list") }}</button><button type="button" class="ghost" data-leave>{{ _("Not now") }}</button></div>
+  </div>
+  <p role="status" class="good" data-sent hidden tabindex="-1">{{ _("Your list is up to date, here and on the site. You can close this page.") }}</p>
+  <p role="alert" class="note" data-lost hidden tabindex="-1">{{ _("The page that asked is no longer open. Go back to the site and start again: nothing is lost.") }}</p>
+  <p role="alert" class="error" data-failed hidden tabindex="-1">{{ _("This did not work. Go back to the site and start again: nothing is lost.") }}</p>
+  {% else %}
+  <p>{{ _("This account cannot keep a list for now.") }}</p>
+  {% endif %}
+</section>
+{% endblock %}
+{% block scripts %}{% if usable %}<script src="/account/static/site-list.js" defer></script>{% endif %}{% endblock %}

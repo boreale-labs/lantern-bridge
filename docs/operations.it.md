@@ -764,6 +764,17 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   *Impostazioni › Siti web*, o `[sites]` con `enabled` e `origins`, dice quali
   siti possono chiederla. È disattivato finché non lo attiva, a meno che la
   sua libreria sia aperta a tutti.
+- **Conservare la propria lista per un sito.** Chi segna dei giochi su un sito
+  di questo tipo (giocati, posseduti, desiderati) può far conservare quella
+  lista dal proprio account qui, per ritrovarla sugli altri dispositivi. Parte
+  dal sito, accede e preme un pulsante che lo nomina; il sito unisce allora la
+  lista di quel dispositivo con quella conservata qui. Il sito riceve quella
+  lista e nient'altro, e non legge nulla da solo: la persona preme il pulsante
+  ogni volta. Vede ciò che è conservato, e lo cancella, in *Il mio account*.
+  La stessa impostazione dice quali siti possono chiederlo. Le liste sono in
+  `site-lists.sqlite3` e riguardano solo chi le ha fatte: le pagine non gliele
+  mostrano. Eliminare un account cancella le sue, e solo la copia completa le
+  contiene.
 - **Disattivare.** Il link risponde solo finché le pagine personali degli
   account sono attive.
 - **Cancellazione e backup.** I desideri, e ciò che ogni console dice di avere

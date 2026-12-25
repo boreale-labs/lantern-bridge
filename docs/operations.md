@@ -719,6 +719,16 @@ and its first pairing. Then:
   they see, nothing else, and keeps them in their browser. *Settings › Web
   sites*, or `[sites]` with `enabled` and `origins`, says which sites may ask.
   It is off until you turn it on, unless your library is open to everyone.
+- **Keeping their own list for a site.** A person who marks games on such a
+  site (played, owned, wanted) may have their account here keep that list, to
+  find it on their other devices. They start from the site, sign in and press
+  a button that names it; the site then joins the list of this device with the
+  one kept here. The site gets that list and nothing else, and reads nothing
+  by itself: a person presses the button each time. They see what is kept, and
+  erase it, under *My account*. The same setting says which sites may ask. The
+  lists are in `site-lists.sqlite3`, for their owner only: the pages do not
+  show them to you. Deleting an account erases its own, and only the [complete
+  copy](administration.md#complete-copy) holds them.
 - **Turning it off.** The link answers only while the accounts' own pages are
   on.
 - **Erasing and backup.** The wishes, and what each console says it has

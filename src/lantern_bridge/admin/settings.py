@@ -826,13 +826,14 @@ _ALL: tuple[Topic, ...] = (
                 "Sharing with web sites",
                 "sites.enabled",
                 "A person who is signed in may send a site the list of the games they see here, for it to say "
-                "which ones this server has. Each time, they press a button that names the site.",
+                "which ones this server has. Their account may also keep the list of their games they made on that "
+                "site, for their other devices. Each time, they press a button that names the site.",
             ),
             Field(
                 "site_origins",
                 "Sites allowed",
                 "sites.origins",
-                "One address a line. The list goes to these sites only.",
+                "One address a line. The lists go to these sites only.",
             ),
         ),
     ),

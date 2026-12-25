@@ -28,5 +28,11 @@
   <p class="muted">{{ _("It also holds the network address each device last used. Everybody who uses this account can download it.") }}</p>
   <p><a class="button ghost" href="/account/export">{{ _("Download a copy") }}</a></p>
 </div>
+{% if site_lists %}<h2>{{ _("My lists from web sites") }}</h2>
+<div class="card">
+  <p>{{ _("The games you marked on a site, kept here so that you find them on your other devices.") }}</p>
+  <ul class="rights">{% for x in site_lists %}<li><strong dir="ltr">{{ x.site }}</strong> · {{ _n("{count} game", "{count} games", x.games) }} · {{ x.updated | day }}
+    <form method="post" action="/account/site-list/erase"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost small" name="site" value="{{ x.origin }}" aria-label="{{ _('Erase the list of {site}', site=x.site) }}">{{ _("Erase") }}</button></form></li>{% endfor %}</ul>
+</div>{% endif %}
 <form method="post" action="/account/logout" class="leave"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button class="ghost">{{ icon("out") }}{{ _("Sign out") }}</button></form>
 {% endblock %}

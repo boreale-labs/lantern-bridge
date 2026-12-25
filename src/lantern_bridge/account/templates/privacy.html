@@ -15,6 +15,7 @@
   {{ row(_("Downloads"), _("The latest ones, with the games") if activity else "", (_("How much each console takes, and the game only while it downloads"), true)) }}
   {% if requests %}{{ row(_("Game requests"), _("All those that wait for an answer"), (_("All of them"), true)) }}{% endif %}
   {% if wishes %}{{ row(_("Wishes, and what I follow"), "", (_("Nothing"), false)) }}{% endif %}
+  {% if site_lists %}{{ row(_("My lists from web sites"), "", (_("Nothing"), false)) }}{% endif %}
   {% if sent %}{{ row(_("Games sent to my consoles"), "", (_("Nothing"), false)) }}{% endif %}
   {% if messages %}{{ row(_("Messages"), "", (_("What this account writes, and which messages were seen if you agreed to it"), true)) }}{% endif %}
   {% if saves %}{{ row(_("Save backups"), "", (_("Nothing"), false)) }}{% endif %}

@@ -250,6 +250,11 @@ _REFUSALS: dict[str | int, tuple[str, str]] = {
         "This server does not share its lists of games with that site. The person who runs it chooses the sites in "
         "the settings. Nothing was sent.",
     ),
+    links.NOT_KEPT: (
+        "Not kept for this site",
+        "This server keeps no list for that site. The person who runs it chooses the sites in the settings. Nothing "
+        "was changed.",
+    ),
     400: ("This link does not work", "Its address is not complete, or was changed. Nothing was done."),
     closing.CLOSED: (
         "This server is closed",
@@ -287,6 +292,7 @@ _STATIC = {
     "passkeys.js": "text/javascript",
     "push.js": "text/javascript",
     "share.js": "text/javascript",
+    "site-list.js": "text/javascript",
     "theme.js": "text/javascript",
     "when.js": "text/javascript",
     "bridge.svg": "image/svg+xml",
