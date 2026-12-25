@@ -9,8 +9,10 @@ else than what is sent; a field without a value is left out.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 from collections.abc import Callable, Coroutine
+from contextlib import AbstractAsyncContextManager
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Annotated, Any, Literal
 
@@ -28,8 +30,10 @@ from starlette.types import Message
 
 from lantern_bridge import build as this_build
 from lantern_bridge import health
+from lantern_bridge.admin import netguard
 from lantern_bridge.api import BASE
 from lantern_bridge.api.door import Caller, Door, Gate, problem
+from lantern_bridge.api.limits import HEAVY, Limits
 from lantern_bridge.api.live import EventStream, Live
 from lantern_bridge.api.paging import Pages
 
@@ -43,6 +47,10 @@ if TYPE_CHECKING:
 DESCRIPTION = "/openapi.json"
 #: The most bytes the body of a request may hold.
 MOST_BODY = 64 << 10
+#: What a 304 repeats of the answer it stands for.
+_KEPT = ("ETag", "Cache-Control", "Vary", "RateLimit-Policy", "RateLimit")
+#: Seconds it may take to come.
+BODY_TIME = 15.0
 
 
 def stamp(seconds: float) -> str:
@@ -143,10 +151,16 @@ class Event(Document):
 async def _bounded(request: Request) -> Request:
     """The request with its body read, never past `MOST_BODY`."""
     body = b""
-    async for chunk in request.stream():
-        body += chunk
-        if len(body) > MOST_BODY:
-            raise ProblemError(413, "too_large", f"The body of a request is {MOST_BODY} bytes at most.")
+    try:
+        async with asyncio.timeout(BODY_TIME):
+            async for chunk in request.stream():
+                body += chunk
+                if len(body) > MOST_BODY:
+                    raise ProblemError(413, "too_large", f"The body of a request is {MOST_BODY} bytes at most.")
+    except TimeoutError:
+        raise ProblemError(
+            408, "too_slow", f"The body of a request has {BODY_TIME:.0f} seconds to come.", title="Too slow"
+        ) from None
     given = False
 
     async def receive() -> Message:
@@ -159,35 +173,54 @@ async def _bounded(request: Request) -> Request:
     return Request(request.scope, receive)
 
 
+def _etag(body: bytes) -> str:
+    return f'"{hashlib.sha256(body).hexdigest()[:32]}"'
+
+
+def _known_etag(request: Request, etag: str) -> bool:
+    """Whether the caller has this document already."""
+    known = [t.strip().removeprefix("W/") for t in ",".join(request.headers.getlist("if-none-match")).split(",")]
+    return etag in known or "*" in known
+
+
 class _Route(APIRoute):
-    """A route of the API. The door comes before anything of the request is read, its body included; a route that was
-    given no check opens to nobody. Its documents carry an ETag: asked again with it, one that did not change costs a
-    304."""
+    """A route of the API. The door comes before anything of the request is read, its body included; a route that
+    was given no check opens to nobody. A filter it does not know is refused: misspelt and passed over, it would
+    answer with everything, or do more than was asked. Its documents carry an ETag: asked again with it, one that
+    did not change costs a 304."""
 
     check: Callable[[Request], Caller] | None = None
     right: str | None = None
-    members = False
+    members = heavy = False
+    turns: Callable[[str], AbstractAsyncContextManager[None]]
 
     def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
         handler = super().get_route_handler()
+        filters = {field.alias for field in self.dependant.query_params}
 
         async def guarded(request: Request) -> Response:
             if self.check is None:
                 raise RuntimeError(f"{self.path} asks for no right")
-            request.state.caller = await run_in_threadpool(self.check, request)
-            answer = await handler(request if request.method == "GET" else await _bounded(request))
+            request.state.caller = caller = await run_in_threadpool(self.check, request)
+            for name in request.query_params:
+                if name not in filters:
+                    raise ProblemError(400, "bad_request", f"{name[:32]!a}: this address has no such filter.")
+                if len(request.query_params.getlist(name)) > 1:
+                    raise ProblemError(400, "bad_request", f"{name}: give it once.")
+            whole = request if request.method == "GET" else await _bounded(request)
+            async with self.turns(caller.token.id):
+                answer = await handler(whole)
+            answer.headers.update(caller.counted.headers())
             if isinstance(answer, EventStream):
                 return answer  # it says its own, and has no end to be known by
             answer.headers.setdefault("Cache-Control", "private, no-cache")
             answer.headers.setdefault("Vary", "Authorization")
             if request.method != "GET" or answer.status_code != 200:
                 return answer
-            etag = f'"{hashlib.sha256(bytes(answer.body)).hexdigest()[:32]}"'
-            answer.headers["ETag"] = etag
-            known = [t.strip().removeprefix("W/") for t in request.headers.get("if-none-match", "").split(",")]
-            if etag not in known and "*" not in known:
+            answer.headers["ETag"] = etag = _etag(bytes(answer.body))
+            if not _known_etag(request, etag):
                 return answer
-            return Response(status_code=304, headers={k: answer.headers[k] for k in ("ETag", "Cache-Control", "Vary")})
+            return Response(status_code=304, headers={k: answer.headers[k] for k in _KEPT if k in answer.headers})
 
         return guarded
 
@@ -207,10 +240,12 @@ class Routes:
         *,
         members: bool = False,
         stream: bool = False,
+        heavy: bool = False,
         status: int = 200,
     ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
         """A route. `right`: the one it asks for, or None for one any good token opens. `members`: see
-        `Door.needs`. `stream`: it answers events, whose data are of this model. `status`: 202 for what
+        `Door.needs`. `stream`: it answers events, whose data are of this model. `heavy`: it makes the
+        bridge work long, or reaches many at once, and a token has few of them a minute. `status`: 202 for what
         goes on after the answer. The function's name is the operation's, the first line of its text the summary."""
 
         def added(function: Callable[..., Any]) -> Callable[..., Any]:
@@ -223,7 +258,14 @@ class Routes:
                 operation_id=function.__name__,
                 summary=summary.rstrip("."),
                 description="\n\n".join(
-                    x for x in (" ".join(more.split()), asks, "Open to members' tokens." if members else "") if x
+                    x
+                    for x in (
+                        " ".join(more.split()),
+                        asks,
+                        "Open to members' tokens." if members else "",
+                        f"At most {HEAVY[0]} of these a minute." if heavy else "",
+                    )
+                    if x
                 ),
                 response_model=None if stream else model,
                 status_code=status,
@@ -235,8 +277,9 @@ class Routes:
             )
             route = self.app.router.routes[-1]
             assert isinstance(route, _Route)  # noqa: S101
-            route.check = self.door.needs(right, members=members)
-            route.right, route.members = right, members
+            route.check = self.door.needs(right, members=members, heavy=heavy)
+            route.turns = self.door.limits.turns.turn
+            route.right, route.members, route.heavy = right, members, heavy
             return function
 
         return added
@@ -364,10 +407,23 @@ def build(runtime: Runtime, door: Door, live: Live, admin: Admin, accounts: Brid
     kept.add_routes(routes, reader)
     people.add_routes(routes, reader, admin, accounts)
     settings.add_routes(routes, runtime, admin)
-    app.state.live = live
+    app.state.live, app.state.limits = live, door.limits
 
-    async def description(_: Request) -> Response:
-        return JSONResponse(_describe(app), headers={"Cache-Control": "no-cache"})
+    described = b""
+
+    async def description(request: Request) -> Response:
+        """The same for everybody, without a token: it is written once."""
+        nonlocal described
+        try:
+            counted = door.limits.describe(netguard.counted_by(door.address(request)))
+        except ProblemError as error:
+            return problem(error)
+        if not described:
+            described = bytes(JSONResponse(_describe(app)).body)
+        headers = {"Cache-Control": "no-cache", "ETag": _etag(described), **counted.headers()}
+        if _known_etag(request, headers["ETag"]):
+            return Response(status_code=304, headers=headers)
+        return Response(described, headers=headers, media_type="application/json")
 
     app.add_route(DESCRIPTION, description, include_in_schema=False)  # the same for everybody, and public in docs/
     app.openapi = lambda: _describe(app)  # type: ignore[method-assign]
@@ -375,13 +431,27 @@ def build(runtime: Runtime, door: Door, live: Live, admin: Admin, accounts: Brid
 
 
 def mount(
-    app: FastAPI, config: Config, runtime: Runtime, admin: Admin, accounts: BridgeAccounts, *, webhooks: Webhooks
+    app: FastAPI,
+    config: Config,
+    runtime: Runtime,
+    admin: Admin,
+    accounts: BridgeAccounts,
+    *,
+    webhooks: Webhooks,
+    limits: Limits | None = None,
 ) -> FastAPI | None:
     """Puts the API in the bridge when the settings turn it on. Off, there is nothing at its address."""
     webhooks.keep(config.api.enabled)
     if not config.api.enabled:
         return None
-    door = Door(accounts.tokens, accounts, config.api.member_rights, admin.client)
+    door = Door(
+        accounts.tokens,
+        accounts,
+        config.api.member_rights,
+        admin.client,
+        limits=limits,
+        blocked=lambda: runtime.history.event("signin_blocked", detail="too many wrong tokens (API)"),
+    )
     api = build(runtime, door, Live(webhooks, door), admin, accounts)
     app.mount(BASE, Gate(api, config, admin))
     return api

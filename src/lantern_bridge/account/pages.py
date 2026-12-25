@@ -14,7 +14,6 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import dataclasses
-import ipaddress
 import json
 import logging
 import re
@@ -51,6 +50,7 @@ from lantern_bridge.admin import (
     OLD_FORM,
     Admin,
     is_loopback,
+    netguard,
     opening,
     pair_code,
     picture,
@@ -182,19 +182,6 @@ class _Linking:
     expires: float
 
 
-def _by(address: str) -> str:
-    """What a limit counts by: an address, or the network of an IPv6 one (its owner has all of its /64)."""
-    try:
-        found = ipaddress.ip_address(address.partition("%")[0])
-    except ValueError:
-        return address
-    if isinstance(found, ipaddress.IPv6Address):
-        if found.ipv4_mapped is not None:
-            return str(found.ipv4_mapped)
-        return str(ipaddress.ip_network((found, 64), strict=False))
-    return str(found)
-
-
 def _host(header: str | None) -> str:
     text = (header or "").strip().lower()
     return text[1:].partition("]")[0] if text.startswith("[") else text.partition(":")[0]
@@ -258,7 +245,7 @@ class Space:
         return self.mail is not None and self.mail.on
 
     def key(self, request: Request) -> str:
-        return _by(self.admin.client(request))
+        return netguard.counted_by(self.admin.client(request))
 
     def signed(self, request: Request) -> tuple[PersonSession, User] | None:
         """The session of this browser and its account as it is now (deleted, or made again: nobody)."""
