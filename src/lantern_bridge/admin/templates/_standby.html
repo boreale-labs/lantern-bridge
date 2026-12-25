@@ -1,0 +1,90 @@
+{# Who gives the games, the copies this bridge leaves and those it holds (admin/standby.py). #}
+{% from "_icons.html" import icon %}
+{% macro deed(to, text, look="ghost small", ask="", fields={}) %}<form method="post" action="/admin/standby/{{ to }}"><input type="hidden" name="csrf" value="{{ session.csrf }}">{% for k, v in fields.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}<button class="{{ look }}"{% if ask %} data-confirm="{{ ask }}"{% endif %}>{{ text }}</button></form>{% endmacro %}
+{% include "_across.html" %}
+{% if stands_for %}<p class="note plain">{{ _("This bridge runs on the machine of {name}, in the place of its own. Its people and their consoles find everything as it was.", name=stands_for.name) }}</p>{% endif %}
+{% if closed and closed.why == "leaving" %}
+<section class="card">
+  <h2>{{ _("This bridge hands its place back") }}</h2>
+  <p>{{ _("Its own machine asked for it. A last copy goes there, then this one stops for good. If that machine gives up, this one opens again by itself.") }}</p>
+</section>
+{% elif closed %}
+<section class="card">
+  <h2>{{ _("Another machine took the place of this bridge") }}</h2>
+  <p>{{ _("It gives the games since then. This one is closed, so that the two do not each go their own way: your consoles ask only the other one.") }}</p>
+  <dl class="standing">
+    {% if closed.name %}<div><dt>{{ _("It runs at") }}</dt><dd>{{ closed.name }}</dd></div>{% endif %}
+    {% if closed.address %}<div><dt>{{ _("Address") }}</dt><dd><code>{{ closed.address }}</code></dd></div>{% endif %}
+    {% if closed.heard %}<div><dt>{{ _("Heard of") }}</dt><dd>{{ closed.heard | when }}</dd></div>{% endif %}
+  </dl>
+  {% if failed %}<p class="error" role="alert">{{ failed }}</p>{% endif %}
+  {% if coming %}
+  <h3>{{ _("It comes back here") }}</h3>
+  <ol class="crossing" role="list">
+    {% set at = {"asked": 0, "taking": 1, "ready": 2}[coming.step] %}
+    {% for text in (_("The other machine closes and makes a last copy"), _("The copy comes here"), _("This bridge starts again with it")) %}<li class="{{ "done" if loop.index0 < at else "now" if loop.index0 == at }}"{% if loop.index0 == at %} aria-current="step"{% endif %}>{{ text }}{% if loop.index0 == 1 and at == 1 %} <progress max="100" value="{{ (coming.share * 100) | int }}">{{ coming.share | percent }}</progress>{% endif %}</li>{% endfor %}
+  </ol>
+  {% if holder and holder.error %}<p class="error">{{ said_of(holder.error) }}</p>{% endif %}
+  {% if weary and coming.step == "asked" %}<p class="note plain">{{ _("The last copy does not come: the other machine may be off. The latest one can be used; what was done there since would be lost.") }}{% if holder and holder.last %} {{ _h("It was made {when}.", when=holder.last.at | when) }}{% endif %}</p>{% endif %}
+  <div class="deeds">{% if weary and coming.step == "asked" and holder and holder.last %}{{ deed("back/latest", _("Use the latest copy"), "small") }}{% endif %}{% if coming.step != "ready" %}{{ deed("back/stop", _("Give up")) }}{% endif %}</div>
+  {% endif %}
+</section>
+{% endif %}
+{% if strays %}
+<section class="card">
+  <h2>{{ _("Made here before the other machine took over") }}</h2>
+  <p>{{ _("The other machine never had these. Nothing is mixed in without you: take back what you want.") }}</p>
+  <ul class="strays" role="list">
+    {% for s in strays %}<li>
+      <div class="what"><strong>{% if s.kind == "account" %}{{ _("The account {name}", name=s.name) }}{% elif s.kind == "console" %}{{ _("The console {name}", name=s.name) }}{% else %}{{ _("A backup of {name}", name=s.name) }}{% endif %}</strong>
+      <span class="muted">{% if s.kind != "account" %}{{ s.user }} · {% endif %}{{ s.at | when }}{% if s.size %} · {{ s.size | size }}{% endif %}{% if s.backups %} · {{ _n("{count} app backup", "{count} app backups", s.backups) }}{% endif %}</span></div>
+      <div class="deeds">{{ deed("strays", _("Take back"), "small", fields={"id": s.id, "deed": "take"}) }}{{ deed("strays", _("Leave"), fields={"id": s.id, "deed": "leave"}) }}</div>
+    </li>{% endfor %}
+  </ul>
+  {% if strays | length > 1 %}<div class="deeds">{{ deed("strays", _("Leave all the rest"), ask=_("Leave everything that is still in this list?"), fields={"deed": "all"}) }}</div>{% endif %}
+</section>
+{% endif %}
+{% if not closed %}
+{% for h in asking %}{% set d = h.deposit %}
+<section class="card asks">
+  <h2>{{ _("{name} asks to leave its copies here", name=d.name) }}</h2>
+  <p>{{ _("They are sealed: this machine cannot read them without the recovery key of that bridge. They take some room on its disk.") }}</p>
+  <dl class="standing"><div><dt>{{ _("Account") }}</dt><dd>{{ d.account }}</dd></div>{% if d.address %}<div><dt>{{ _("Address") }}</dt><dd><code>{{ d.address }}</code></dd></div>{% endif %}</dl>
+  <div class="deeds">{{ deed("held/" ~ d.device ~ "/accept", _("Accept"), "small") }}{{ deed("held/" ~ d.device ~ "/refuse", _("Refuse")) }}</div>
+</section>
+{% endfor %}
+{% if held %}
+<section class="card">
+  <h2>{{ _("Bridges whose copies are here") }}</h2>
+  <ol class="sources">
+  {% for h in held %}{% set d, run = h.deposit, h.run %}{% set runs = run and run.state == "on" %}
+    <li class="card source">
+      <h3>{{ d.name }} {% if d.state == "refused" %}<span class="pill bad">{{ _("refused") }}</span>{% elif runs %}<span class="pill {{ "ok" if run.ready else "wait" }}">{{ _("runs here") if run.ready else _("starting") }}</span>{% elif d.quiet %}<span class="pill bad">{{ _("silent") }}</span>{% else %}<span class="pill ok">{{ _("well") }}</span>{% endif %}</h3>
+      {% if runs %}
+      <p>{{ _h("This machine gives its games in its place, since {when}.", when=run.since | when) }}{% if d.coming %} <strong>{{ _("Its own machine is back and asks for its place: this one hands it over.") }}</strong>{% endif %}</p>
+      <dl class="standing"><div><dt>{{ _("Here") }}</dt><dd><a href="http://{{ machine }}:{{ run.port }}/admin/" rel="noreferrer"><code>http://{{ machine }}:{{ run.port }}</code></a></dd></div>{% if d.address %}<div><dt>{{ _("Its people look for it at") }}</dt><dd><code>{{ d.address }}</code></dd></div>{% endif %}</dl>
+      {% if d.address %}<p class="note plain">{{ _("Its consoles come once that name leads to this machine, port {port}: change it where the name is kept, or in your reverse proxy.", port=run.port) }} <a href="https://github.com/boreale-labs/lantern-bridge/blob/main/docs/standby.md#the-address">{{ _("How (in English)") }}</a></p>{% endif %}
+      {% if run.missing %}<p class="note">{{ _("Its settings read secrets this machine does not have. Give them to this bridge as environment variables, then start it again:") }} {% for name in run.missing %}<code>{{ name }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+      {% if run.failures > 2 %}<p class="error">{{ _("It does not stay up: the logs of this bridge say why. It is started again by itself.") }}</p>{% endif %}
+      {% elif d.state == "on" and d.quiet %}<p class="error">{{ _("It has said nothing for a while. If its machine is gone, you can start it here from its last copy.") }}</p>{% endif %}
+      {% if run and run.state == "stopped" %}<p class="muted">{{ _("It ran here in its place, and was stopped.") }}</p>{% elif run and run.state == "back" %}<p class="muted">{{ _("It ran here in its place until its own machine came back.") }}</p>{% endif %}
+      {% if d.state != "refused" %}<dl class="standing">
+        <div><dt>{{ _("Last complete copy") }}</dt><dd>{% if h.latest %}{{ h.latest | when }}{% else %}{{ _("none yet") }}{% endif %}</dd></div>
+        {% if h.size %}<div><dt>{{ _("Room taken") }}</dt><dd>{{ h.size | size }}</dd></div>{% endif %}
+        {% if d.at %}<div><dt>{{ _("Heard of") }}</dt><dd>{{ d.at | when }}</dd></div>{% endif %}
+        <div><dt>{{ _("Account") }}</dt><dd>{{ d.account }}</dd></div>
+      </dl>{% endif %}
+      <div class="deeds">
+        {% if runs %}{{ deed("run/" ~ d.device ~ "/stop", _("Stop it"), ask=_("Stop it? Its consoles find nobody until its own machine is back, or you start it again.")) }}
+        {% else %}
+        {% if run and run.state == "stopped" %}{{ deed("run/" ~ d.device ~ "/start", _("Start it again"), "small") }}{% elif h.latest and d.state == "on" %}<a class="button small{% if not d.quiet %} ghost{% endif %}" href="/admin/standby/take/{{ d.device }}">{{ _("Start it here…") }}</a>{% endif %}
+        {% if run %}{{ deed("run/" ~ d.device ~ "/erase", _("Erase what ran here"), ask=_("Erase what ran here? What was done on it and is in no copy is lost.")) }}{% endif %}
+        {% if d.state == "refused" %}{{ deed("held/" ~ d.device ~ "/accept", _("Accept")) }}{{ deed("held/" ~ d.device ~ "/forget", _("Forget")) }}{% elif not run %}{{ deed("held/" ~ d.device ~ "/refuse", _("Refuse"), "danger small", _("Refuse its copies? Those that are here are erased.")) }}{% endif %}
+        {% endif %}
+      </div>
+    </li>
+  {% endfor %}
+  </ol>
+</section>
+{% endif %}
+{% endif %}

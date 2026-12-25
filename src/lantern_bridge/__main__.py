@@ -419,30 +419,67 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command != "serve":
         build_parser().print_help()
         return 0
+    return _serve(args)
+
+
+def _serve(args: argparse.Namespace) -> int:
+    """Runs the bridge until it is stopped. It starts again by itself, in the same process, when it closes for another
+    one or takes its place back (`standby`): what it then puts in place is moved while nothing is open."""
+    import threading
+
     import uvicorn
 
+    from lantern_bridge import nearby
     from lantern_bridge.app import make_app
 
-    try:
-        config = load_or_create(args.config)
-    except ConfigError as error:
-        print(f"lantern-bridge: {error}", file=sys.stderr)
-        return 1
-    uvicorn.run(
-        make_app(
+    running: list[uvicorn.Server] = []
+
+    def stop() -> None:
+        if running:
+            running[-1].should_exit = True
+
+    def follow() -> None:
+        """A bridge another one started ends with it, however that one ends."""
+        while sys.stdin.buffer.read(1):
+            pass
+        ended.set()
+        stop()
+
+    ended = threading.Event()
+    if nearby.HOST is not None:
+        threading.Thread(target=follow, name="lantern-bridge-host", daemon=True).start()
+    while True:
+        try:
+            config = load_or_create(args.config)
+        except ConfigError as error:
+            print(f"lantern-bridge: {error}", file=sys.stderr)
+            return 1
+        app = make_app(
             config,
             args.config.resolve().parent,
             json_logs=args.json_logs,
             config_path=args.config.resolve(),
             port=args.port,
-        ),
-        host=args.host,
-        port=args.port,
+            host=args.host,
+        )
+        standby = app.state.standby
         # A page or a script that follows what happens never ends by itself. Under the ten seconds Docker gives, for
         # the stores to be closed properly.
-        timeout_graceful_shutdown=7,
-    )
-    return 0
+        patience = 7 if nearby.HOST is None else 2
+        server = uvicorn.Server(uvicorn.Config(app, host=args.host, port=args.port, timeout_graceful_shutdown=patience))
+        running[:] = [server]
+        standby.restart = stop
+        if ended.is_set():
+            return 0
+        try:
+            server.run()
+        except KeyboardInterrupt:
+            return 0
+        if not server.started:
+            return 3  # as uvicorn's own command does
+        if not standby.again or ended.is_set():
+            return 0
+        standby.settle()
 
 
 if __name__ == "__main__":

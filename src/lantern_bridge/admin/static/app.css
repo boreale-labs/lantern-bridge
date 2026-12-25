@@ -1237,6 +1237,29 @@ td.deed .deeds{justify-content:flex-end}
 @media (max-width:30rem){.services .says{max-width:9.5rem}}
 @media (forced-colors:active){.lamp{background:Highlight;forced-color-adjust:none}.lamp:is(.down>*,.past>*){background:none;border-color:CanvasText}}
 
+/* -- the standby (standby.html): two machines on their shores, the bridge between them, and the copies that cross it --- */
+.across{--far:#1d4d66;--near:#112b46;--deep:#12344d;margin:0 0 1.6rem;overflow:hidden;border:1px solid var(--line);border-radius:var(--radius);background:linear-gradient(#0a1730,#0f2a4c 48%,#1c536d 76%,var(--deep) 76.1%,#0b1c33)}
+:root[data-theme="light"] .across{--far:#c3bfdb;--near:#95a4c7;--deep:#c9cbe0;background:linear-gradient(#cfdff4,#ecdfee 45%,#ffdccb 76%,var(--deep) 76.1%,#e6e8f3)}
+.across svg{display:block;overflow:visible;clip-path:inset(0 -100vw);width:100%;height:clamp(9.5rem,24vw,15rem)}
+.a-far{fill:var(--far)}.a-near{fill:var(--near)}.a-water{fill:var(--deep);opacity:.55}.a-fold{fill:none;stroke:var(--wall);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.across .out{--lit:var(--unlit);--glows:0}
+.across figcaption{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;padding:.8rem 1.1rem .9rem;background:var(--surface);border-top:1px solid var(--line)}
+.across figcaption p{display:grid;align-content:start;gap:.1rem;margin:0;overflow-wrap:anywhere}.across figcaption p:last-child{text-align:end}
+.across figcaption strong{font:600 1.1rem/1.3 var(--display);letter-spacing:-.02em}.across figcaption span{color:var(--mist);font-size:.95rem}.across figcaption .ok{color:var(--aurora)}
+.a-copies>g{animation:a-cross 4.5s ease-in-out infinite}.a-copies.right>g:nth-child(2),.a-copies.left>g:nth-child(2){animation-delay:.6s}.a-copies.right>g:nth-child(3),.a-copies.left>g:first-child{animation-delay:1.2s}
+@keyframes a-cross{0%,55%,100%{opacity:.35}20%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.a-copies>g{animation:none}}
+@media (prefers-contrast:more),(forced-colors:active),print{.across svg{display:none}}
+.ways{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.6rem;margin:.8rem 0;padding:0;border:0}
+.source h3{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .6rem;margin:0;font-size:1.15rem;overflow-wrap:anywhere}
+.keyform{display:grid;gap:1.1rem;max-width:34rem}.keyform>button{justify-self:start}.keyform input[type=number]{max-width:9rem}
+.strays{list-style:none;margin:1rem 0;padding:0}.strays li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem 1rem;padding:.75rem 0}.strays li+li{border-top:1px solid var(--line)}
+.strays .what{display:grid;min-width:0;overflow-wrap:anywhere}
+.crossing{list-style:none;margin:.8rem 0;padding:0;display:grid;gap:.5rem}.crossing li{position:relative;padding-inline-start:1.7rem;color:var(--mist)}
+.crossing li::before{content:"";position:absolute;inset-inline-start:.2rem;top:.45rem;width:.7rem;height:.7rem;border:2px solid var(--dusk);border-radius:50%}
+.crossing .now{color:var(--snow);font-weight:600}.crossing .now::before{border-color:var(--aurora);box-shadow:0 0 0 .25rem rgb(var(--aurora-rgb) / .18)}.crossing .done::before{border-color:var(--aurora);background:var(--aurora)}
+.crossing progress{display:block;max-width:24rem;margin-top:.4rem}
+
 /* -- a console's page (device.html, shore.py): the landscape at its full height, and on its shore a bar for each week
    the console was played, beside its house, lit while it is here. The drawing stands in the page, its foot where the
    picture's lake starts; without the picture (more contrast asked for, print) it is still a chart. --------------- */

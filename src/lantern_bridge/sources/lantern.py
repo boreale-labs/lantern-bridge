@@ -32,7 +32,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from math import inf
 from typing import TYPE_CHECKING, Any
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 import httpx
 from lantern import DocumentError, LanternError
@@ -62,7 +62,7 @@ from lantern.models import App, Handshake, Image, Title
 from lantern.server.file_index import Entry
 from lantern.signatures import DeviceKey
 
-from lantern_bridge import __version__, shop_headers
+from lantern_bridge import __version__, nearby, shop_headers
 from lantern_bridge.identify import build, identify, name_parts
 from lantern_bridge.nup import is_nup
 from lantern_bridge.sources.certificates import Door
@@ -89,6 +89,10 @@ CHANNEL = "/api/link/v1"
 CHANNEL_SCHEMA = 1
 #: Where a bridge that serves the files of another one speaks with it (see `lantern_bridge.mirroring`).
 MIRROR = "/api/link/v1/mirror"
+#: Where a bridge leaves its sealed copies with another one, and takes them back (see `lantern_bridge.standby`).
+LEFT = "/api/link/v1/copy"
+#: Bytes of a copy in one request: a line that breaks loses no more.
+PIECE = 4 << 20
 #: Sent with each request for a file: the uid of the bridge that reads.
 VIA = "Lantern-Bridge-Via"
 #: Sent besides with a request for a copy a mirror keeps: it is answered from the disk of the bridge, or not at all.
@@ -128,6 +132,7 @@ FROZEN = "the account of the bridge is suspended on this server"
 NO_LIBRARY = "the server does not let the bridge see its library"
 NO_FILE = "the server does not have this file any more"
 NO_MIRRORS = "the server is not a bridge that takes mirrors"
+NO_COPIES = "the server is not a bridge that keeps copies"
 #: Nobody was cut off: the bridge waits for a person to connect it.
 WAITS = (NOT_LINKED, OTHER_ADDRESS, OTHER_SERVER)
 #: What only a person can settle, said as it is by the pages, which translate it.
@@ -220,7 +225,8 @@ class LanternShop(SheetShop):
         client: httpx.Client | None = None,
         door: Door | None = None,
     ) -> None:
-        super().__init__(url, client=client, door=door)
+        super().__init__(url, client=client or nearby.client(url, TIMEOUT), door=door)
+        self._owns = client is None
         self.source, self._link, self.uid, self.public = source, link, uid, public
         self.neighbour = Neighbour()
         self.software: str | None = None  # what runs there, when it says so to anybody
@@ -308,12 +314,19 @@ class LanternShop(SheetShop):
 
     @contextmanager
     def _open(
-        self, api: LanternClient, url: str, headers: dict[str, str], body: JSONObject | None = None
+        self,
+        api: LanternClient,
+        url: str,
+        headers: dict[str, str],
+        body: JSONObject | None = None,
+        raw: bytes | None = None,
     ) -> Iterator[Response]:
-        """The answer to a signed GET of an address of the server, whatever is there; to a POST with a `body`."""
+        """The answer to a signed GET of an address of the server, whatever is there; to a POST with a `body`, to a PUT
+        with bytes."""
         with self.asking():
             for attempt in (0, 1):
-                request = api.core.prepare("GET" if body is None else "POST", url, body, headers)
+                method = "PUT" if raw is not None else "GET" if body is None else "POST"
+                request = api.core.prepare(method, url, body, headers, raw=raw)
                 with api.transport.send(request, timeout=float(TIMEOUT.read or 30)) as answer:
                     if answer.status < 300:
                         yield answer
@@ -563,15 +576,40 @@ class LanternShop(SheetShop):
 
     def tell(self, document: JSONObject) -> Any:
         """What this bridge says as a mirror of the server, and the document it answers. `NotThere`: it takes none."""
+        return self._say(MIRROR, document, NO_MIRRORS)
+
+    def _say(self, path: str, document: JSONObject, none: str) -> Any:
         api = self.api()
         try:
-            with self._open(api, api.core.root + MIRROR, {"Accept-Encoding": "identity"}, document) as answer:
-                return load_json(answer.read(MAX_CHANNEL), limit=MAX_CHANNEL, where="the mirrors' channel")
+            with self._open(api, api.core.root + path, {"Accept-Encoding": "identity"}, document) as answer:
+                return load_json(answer.read(MAX_CHANNEL), limit=MAX_CHANNEL, where="the channel of the bridges")
         except UpstreamError as error:
             why = error.__cause__
             if isinstance(why, ProblemError) and why.status in (404, 405):
-                raise NotThere(NO_MIRRORS) from why
+                raise NotThere(none) from why
             raise
+
+    # -- the copies of this bridge that it keeps -------------------------------------------------------------
+
+    def report(self, document: JSONObject) -> Any:
+        """What this bridge says of itself where it leaves its copies, and the answer. `NotThere`: it takes none."""
+        return self._say(LEFT, document, NO_COPIES)
+
+    def leave(self, sha256: str, piece: bytes, **said: str | int) -> Any:
+        """One piece of a sealed copy, and how much of it the server now holds."""
+        api = self.api()
+        url = f"{api.core.root}{LEFT}/{sha256}?{urlencode(said)}"
+        headers = {"Accept-Encoding": "identity", "Content-Type": "application/octet-stream"}
+        with self._open(api, url, headers, raw=piece) as answer:
+            return load_json(answer.read(MAX_CHANNEL), limit=MAX_CHANNEL, where="the copies")
+
+    def take_back(self, sha256: str, offset: int) -> bytes:
+        """The next piece of a copy the server keeps for this bridge."""
+        api = self.api()
+        with self._open(
+            api, f"{api.core.root}{LEFT}/{sha256}?offset={offset}", {"Accept-Encoding": "identity"}
+        ) as answer:
+            return answer.read(PIECE)
 
     def on_origin(self, address: str) -> str:
         """An address the server gives, whole; ValueError or LanternError when it is not one of its own."""

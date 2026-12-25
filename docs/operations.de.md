@@ -422,6 +422,13 @@ dann *Annehmen*. Ein Rechner kann auch nur das tun. Nehmen Sie nur einen
 Rechner an, dem Sie vertrauen: Er behält ganze Spiele. [So arbeiten
 Spiegel](mirrors.md) (auf Englisch).
 
+Zwei Bridges können auch füreinander **einspringen**: Jede lässt bei der
+anderen eine versiegelte Kopie von sich, und fällt eine Maschine aus, startet
+die andere deren Bridge wieder, mit denselben Konten und Konsolen. Wählen Sie
+unter *Quellen › Ersatz*, was Sie dort lassen, und lassen Sie es dort annehmen.
+Niemand übernimmt von selbst: Es braucht Ihren Wiederherstellungsschlüssel
+(Abschnitt 2). [So funktioniert der Ersatz](standby.md) (auf Englisch).
+
 ## 5. Updates
 
 Noch ist nichts veröffentlicht, ein Update ist also ein neueres

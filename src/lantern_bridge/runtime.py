@@ -99,8 +99,11 @@ from lantern_bridge.upstream import AeroSaves, BridgeLibrary, Cheats, Ledger, Lo
 from lantern_bridge.webhooks import Webhooks
 
 if TYPE_CHECKING:  # it reads the accounts, which know the runtime
+    from lantern_bridge.deposits import Deposits
     from lantern_bridge.group_mail import GroupMail
     from lantern_bridge.maintenance import Keeper as Maintenances
+    from lantern_bridge.standby import Standby
+    from lantern_bridge.standin import StandIns
 
 log = logging.getLogger("lantern_bridge.runtime")
 
@@ -294,6 +297,9 @@ class Runtime:
         self.cache: GameCache | None = None  # the shops' games kept here; set by the application, likewise
         self.mirrors: Mirrors | None = None  # the machines the consoles are sent to; set by the application, likewise
         self.mirroring: Mirroring | None = None  # the bridges this one is a mirror of; likewise
+        self.standby: Standby | None = None  # where this one leaves its copies; likewise
+        self.deposits: Deposits | None = None  # the bridges that leave theirs here; likewise
+        self.standins: StandIns | None = None  # those that run here in the place of another; likewise
         self.hashing = False  # files of the folders are being hashed now
         self.chunk_reader = ChunkReader(self)  # reads again the files hashed before their pieces were
         self._chunk_thread: threading.Thread | None = None

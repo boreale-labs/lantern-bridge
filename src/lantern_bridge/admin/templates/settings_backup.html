@@ -8,7 +8,7 @@
 <form method="post" action="/admin/config/backup/seen" class="card">
   {{ hidden() }}
   <h2>{{ _("This bridge comes from a copy") }}</h2>
-  <p>{{ _("It is as it was on {day}. What was taken back after that may be open again: look at the accounts, the consoles and the API tokens. The invitations of then were closed.", day=restored.made | when) }}</p>
+  <p>{{ _h("It is as it was on {day}. What was taken back after that may be open again: look at the accounts, the consoles and the API tokens. The invitations of then were closed.", day=restored.made | when) }}</p>
   <button>{{ _("I have looked") }}</button>
 </form>
 {% endif %}

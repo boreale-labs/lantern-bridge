@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Start {name} here", name=one.deposit.name) }}{% endblock %}
+{% block body %}
+<h2>{{ _("Start {name} here", name=one.deposit.name) }}</h2>
+<p class="lede">{{ _h("Its bridge starts on this machine as it was in its last copy, made {when}: the same accounts, the same consoles, nothing to pair again. What was done on it after that is not here.", when=one.latest | when) }}</p>
+{% if there %}<p class="note">{{ _("That bridge still answers. If it is only slow, or being updated, leave it: two at once would each go their own way.") }}</p>{% endif %}
+<form method="post" action="/admin/standby/take/{{ one.deposit.device }}" class="card keyform" autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <label class="field" for="take-key"><span>{{ _("Recovery key of {name}", name=one.deposit.name) }}</span><span class="reveal"><input id="take-key" name="key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required aria-describedby="key-hint"><button type="button" class="link" data-reveal="take-key">{{ _("Show") }}</button></span><span class="hint" id="key-hint">{{ _("Its owner has it. It is used once, and written nowhere.") }}</span></label>
+  <label class="field" for="take-port"><span>{{ _("Port on this machine") }}</span><input id="take-port" name="port" type="number" min="1" max="65535" value="{{ port }}" required aria-describedby="port-hint"><span class="hint" id="port-hint">{{ _("It gets a port of its own, beside this bridge. In a container, publish that port too.") }}</span></label>
+  {% if there %}<label class="check"><input type="checkbox" name="insist" required> {{ _("I know that it still answers: take its place all the same") }}</label>{% endif %}
+  <div class="deeds"><button>{{ _("Start it here") }}</button> <a class="button ghost" href="/admin/standby">{{ _("Cancel") }}</a></div>
+</form>
+{% endblock %}

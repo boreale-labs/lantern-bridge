@@ -387,6 +387,13 @@ pertencem os jogos, *Fontes › Espelhos* e depois *Aceitar*. Uma máquina tamb�
 pode fazer só isso. Aceite apenas uma máquina de confiança: ela guarda jogos
 inteiros. [Como funcionam os espelhos](mirrors.md) (em inglês).
 
+Duas pontes também podem **substituir-se** uma à outra: cada uma deixa na outra
+uma cópia selada de si própria e, no dia em que uma máquina quebra, a outra
+reinicia a ponte dela, com as mesmas contas e consoles. Escolha o que deixa em
+*Fontes › Reserva*, e peça que o aceitem lá. Ninguém assume sozinho: é preciso
+ter a sua chave de recuperação (seção 2). [Como funciona a reserva](standby.md)
+(em inglês).
+
 ## 5. Atualizações
 
 Nenhuma versão foi lançada ainda, então uma atualização é uma imagem de

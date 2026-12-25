@@ -101,6 +101,7 @@ def build(root: Path):  # type: ignore[no-untyped-def]
     app.state.runtime.traffic.end(sent, "")
     play_time(app)
     mirrors(app)
+    copies(app)
     downloads(app.state.runtime.network, app.state.accounts.devices())
     asks = app.state.runtime.asks  # one game two people ask for, one asked for alone, one declined
     for number, (user, name) in enumerate(
@@ -122,6 +123,18 @@ def mirrors(app) -> None:  # type: ignore[no-untyped-def]
         found.note(device, "192.0.2.9", said, uid="0" * 32, key="", hidden=lambda _platform, _title: False)
         if n:
             found.set(device.id, "on")
+
+
+def copies(app) -> None:  # type: ignore[no-untyped-def]
+    """A bridge that leaves its copies here, and still answers."""
+    left, name = app.state.deposits, "Bridge of a friend"
+    app.state.accounts.issue("guest01", name, presets.PRESETS["guest"])
+    device = next(d for d in app.state.accounts.devices("guest01") if d.device == name)
+    said = {"schema": 1, "uid": "1" * 32, "machine": "2" * 16, "number": 0, "name": name, "key": "", "version": "1"}
+    left.note(device, {**said, "address": "https://friend.example.org"}, uid="0" * 32, name="Test shelf")
+    left.set(device.id, "on").heard = float("inf")  # it never goes silent
+    (left.folder / device.id).mkdir(parents=True)
+    (left.folder / device.id / f"copy-{int(time.time())}-{'a' * 64}.age").write_bytes(b"sealed")
 
 
 def downloads(network, devices) -> None:  # type: ignore[no-untyped-def]
