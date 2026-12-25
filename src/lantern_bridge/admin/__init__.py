@@ -1109,7 +1109,7 @@ class Admin:
 
     def client(self, request: Request) -> str:
         """The address of the client: behind a trusted proxy, the one it forwards."""
-        return netguard.client_address(self.peer(request), request.headers.get("x-forwarded-for"), self.proxies)
+        return netguard.client_address(self.peer(request), request.headers.getlist("x-forwarded-for"), self.proxies)
 
     def secure(self, request: Request) -> bool:
         """Whether the browser speaks HTTPS (itself, or through a trusted proxy that ends it)."""
