@@ -22,8 +22,9 @@ from lantern_bridge import keeping
 from lantern_bridge.compress import CONVERSIONS, QueueFull
 from lantern_bridge.config import FolderSource, RommSource, Source
 from lantern_bridge.identify import build as build_identity
+from lantern_bridge.sources.lantern import LanternShop
 from lantern_bridge.sources.romm import Romm
-from lantern_bridge.sources.tinfoil import CertificateBlocked, Outdated, UpstreamError
+from lantern_bridge.sources.tinfoil import CertificateBlocked, Outdated, UpstreamError, Withdrawn
 from lantern_bridge.split import is_head, parts_of
 
 if TYPE_CHECKING:
@@ -299,7 +300,9 @@ def forget_game(runtime: Runtime, source: str, path: str, *, actor: str = "") ->
 @dataclass(frozen=True, slots=True)
 class Trial:
     """What came of trying a source. `code`: `files`, `empty` (it answers and lists no file) or `sheets` (only its
-    sheets are taken) when it can be read; else `unreadable`, `certificate`, `outdated` or `unreachable`."""
+    sheets are taken) when it can be read; `server` for a Lantern server that answers and that the bridge is not
+    connected to; else `unreadable`, `certificate`, `outdated`, `access` (it does not let the bridge in) or
+    `unreachable`."""
 
     code: str
     version: str = ""  # of a RomM
@@ -307,7 +310,7 @@ class Trial:
 
     @property
     def ok(self) -> bool:
-        return self.code in ("files", "empty", "sheets")
+        return self.code in ("files", "empty", "sheets", "server")
 
 
 def try_source(runtime: Runtime, source: Source, guard: Guard | None = None) -> Trial:
@@ -321,6 +324,9 @@ def try_source(runtime: Runtime, source: Source, guard: Guard | None = None) -> 
         return str(shop.version) if isinstance(shop, Romm) else ""
 
     try:
+        if isinstance(shop, LanternShop) and (guard is not None or runtime.links.get(source.id) is None):
+            shop.greet()
+            return Trial("server", shop.software or "")
         first = next(iter(shop.listing()), None)
     except CertificateBlocked:
         if guard is None:
@@ -329,7 +335,7 @@ def try_source(runtime: Runtime, source: Source, guard: Guard | None = None) -> 
     except Outdated:
         return Trial("outdated", version())
     except UpstreamError as error:
-        return Trial("unreachable", error=str(error))
+        return Trial("access" if isinstance(error, Withdrawn) else "unreachable", error=str(error))
     finally:
         shop.close()
     if isinstance(source, RommSource) and not source.files:

@@ -391,6 +391,29 @@ false`): Die Dateien werden dann von der Festplatte gelesen, und RomM wird nur
 nach den Datenblättern gefragt. Eine Schaltfläche unter *Quellen* wechselt
 später zwischen beidem.
 
+### Eine andere Bridge oder ein Lantern-Server
+
+Ihre Bridge kann die Spiele einer anderen zeigen: die eines Angehörigen oder
+Ihre eigene an einem anderen Ort. Wählen Sie unter *Quellen* *Eine andere
+Bridge oder ein Lantern-Server*, geben Sie die `https://`-Adresse an und
+drücken Sie *Hinzufügen*. Die Seite zeigt einen Code: Wer den anderen Server
+betreibt, genehmigt ihn dort unter *Kopplungen* für ein Konto seiner Wahl. Mit
+einer Einladung fügen Sie stattdessen deren Link ein: Dann gibt es nichts zu
+genehmigen.
+
+Ihre Bridge hat dann die Rechte dieses Kontos und nicht mehr: Eine
+Altersgrenze, eine Sperre oder ein verstecktes Spiel dort gilt auch hier, und
+wird der Zugang entzogen, verlassen seine Spiele sofort Ihre Bibliothek. Ist
+der andere Server nur ausgeschaltet, bleiben seine Spiele aufgeführt, und die
+hier aufbewahrten werden weiter gesendet.
+
+Ein Spiel geht nur über eine einzige Bridge: Was die andere von einem weiteren
+Server bezieht, wird ausgelassen, daher können zwei Bridges einander lesen.
+Eine für alle offene Bridge (`public`) liest keine andere. Der Zugang liegt
+versiegelt in `links.json`, neben den Einstellungen. Die vollständige Kopie
+enthält ihn, das Zip nicht: Verbinden Sie nach der Wiederherstellung eines Zips
+erneut.
+
 ## 5. Updates
 
 Noch ist nichts veröffentlicht, ein Update ist also ein neueres

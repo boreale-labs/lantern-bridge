@@ -130,7 +130,7 @@
   "more_self_x": "Programmato, con gli account e gli abbinamenti, sigillato con una chiave che hai solo tu.",
   "q_title": "Buono a sapersi",
   "q_server_q": "Devo cambiare server?",
-  "q_server_a": "No. Ownfoil, AeroFoil o RomM (5.3 o successivo) continua come prima: il ponte gli gira accanto e lo legge. Legge anche ogni negozio con un indice Tinfoil, e semplici cartelle, senza altri server.",
+  "q_server_a": "No. Ownfoil, AeroFoil o RomM (5.3 o successivo) continua come prima: il ponte gli gira accanto e lo legge. Legge anche ogni negozio con un indice Tinfoil, e semplici cartelle, senza altri server. Legge anche un altro Lantern Bridge, per esempio quello di un familiare.",
   "q_open_q": "Devo aprirlo a Internet?",
   "q_open_a": "No. Funziona sulla tua rete locale, dove le console possono trovarlo senza digitare un indirizzo, e per impostazione predefinita solo quella rete raggiunge le sue pagine di amministrazione. Aprirlo verso l'esterno è una tua scelta: la guida all'uso spiega come.",
   "q_apps_q": "Quali app sanno leggerlo?",

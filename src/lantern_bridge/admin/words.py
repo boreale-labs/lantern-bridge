@@ -18,8 +18,10 @@ from jinja2.runtime import Context
 from lantern.server.accounts import parse_time
 from markupsafe import Markup, escape
 
+from lantern_bridge import neighbours
 from lantern_bridge.admin.presets import PRESETS
 from lantern_bridge.hook_store import OFF
+from lantern_bridge.sources import lantern
 
 #: What stands for a figure or a moment nobody knows.
 NONE = "–"  # noqa: RUF001
@@ -184,12 +186,45 @@ _WHY = (
     (re.compile(r"the shop answered 40[13]|the AeroFoil refused the login"), "It refuses the login: check it."),
     (re.compile(r"the shop answered \d+"), "It answers with an error."),
     (re.compile(r"the shop cannot be (?:reached|read).*", re.DOTALL), "It does not answer."),
+    (re.compile(r"the server cannot be reached.*", re.DOTALL), "It does not answer."),
+    (re.compile(r"the server answered \d+|the server does not take .*"), "It answers with an error."),
+    (re.compile(r"the server asked for time.*"), "It asks for time: the bridge comes back a little later."),
+    (re.compile(r"the server's (?:answer cannot be read|list has no end).*"), "What it sends is not a list of games."),
     (re.compile(r"the (?:GraphQL answer|index|encrypted index) is not .*"), "What it sends is not a list of games."),
 )
 
 
+#: What the bridge says itself of another Lantern server: a sentence each, which says all there is to say.
+_SETTLED = {
+    lantern.NOT_LINKED: "The bridge is not connected to this server yet.",
+    lantern.OTHER_ADDRESS: "The address of this server changed: connect the bridge to it again.",
+    lantern.OTHER_SERVER: "Another server answers at this address: connect the bridge to it again.",
+    lantern.ITSELF: "This address is the one of this bridge.",
+    lantern.OPEN_TO_ALL: "This bridge is open to everybody: it does not take the games of another server while it is.",
+    lantern.NO_LONGER: "This server does not let the bridge in any more.",
+    lantern.FROZEN: "The account this bridge has on this server is suspended.",
+    lantern.NO_LIBRARY: "The account this bridge has on this server may not see its library.",
+    neighbours.REFUSED: "The code was refused over there, or it is too old: ask again.",
+    neighbours.NOT_KEPT: "The connection could not be written: see the logs.",
+    neighbours.CERTIFICATE: "The certificate of this server is not accepted: decide on it, then connect again.",
+    neighbours.STOPPED: "",
+}
+
+
+def settled(error: str) -> bool:
+    """Whether the words of `why` leave nothing out."""
+    return error in _SETTLED
+
+
+def sentence(error: str) -> str:
+    """The English of the page for what is `settled`."""
+    return _SETTLED[error]
+
+
 def why(error: str, tr: Callable[..., str]) -> str:
     """Why a source is not read, in the language of the page; empty when only its own words can say it."""
+    if error in _SETTLED:
+        return tr(_SETTLED[error]) if _SETTLED[error] else ""
     return next((tr(text) for pattern, text in _WHY if pattern.fullmatch(error)), "")
 
 

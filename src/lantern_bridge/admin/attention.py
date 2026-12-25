@@ -19,7 +19,7 @@ from urllib.parse import urlencode
 from lantern.server.accounts import parse_time, utc
 
 from lantern_bridge import health, hook_health
-from lantern_bridge.admin import hooks
+from lantern_bridge.admin import hooks, words
 from lantern_bridge.admin.outgoing import headline
 from lantern_bridge.admin.tokens import SOON
 from lantern_bridge.api.tokens import TokensOff
@@ -113,6 +113,9 @@ def _source(runtime: Runtime, name: str, level: str, detail: str) -> Item:
     seen = runtime.stats.sources.get(name)
     if seen is None or seen.reachable is None:
         return Item(level, "The source {name} has not been read yet", fields, scan=name)
+    if seen.error is not None and words.settled(seen.error) and not seen.reachable:
+        text, note = "The server {name} does not let the bridge in", words.sentence(seen.error)
+        return Item(level, text, fields, note=note, href="/admin/sources", link="Look at the source")
     if seen.degraded:
         why = detail.removeprefix("degraded: ")
         return Item(level, "The source {name} is slow or unstable", fields, detail=why, scan=name)
