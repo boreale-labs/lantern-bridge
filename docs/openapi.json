@@ -7879,6 +7879,125 @@
         ],
         "title": "Library"
       },
+      "LimitHours": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "title": "End"
+          },
+          "mbps": {
+            "type": "integer",
+            "title": "Mbps"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "mbps"
+        ],
+        "title": "LimitHours"
+      },
+      "LimitsSettings": {
+        "properties": {
+          "total_mbps": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Mbps",
+            "description": "All the consoles together, in Mb/s; 0: no limit."
+          },
+          "hours": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/LimitHours"
+                },
+                "type": "array",
+                "maxItems": 12
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours",
+            "description": "The same at some hours, by the clock of the machine, such as from `18:00` to `23:00`."
+          },
+          "places": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object",
+                "maxProperties": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Places",
+            "description": "The consoles of a network together, by the name it was given."
+          },
+          "account_mbps": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Mbps",
+            "description": "The consoles of an account together; 0: no limit."
+          },
+          "console_mbps": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Console Mbps",
+            "description": "Each console; 0: no limit."
+          },
+          "shops_mbps": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shops Mbps",
+            "description": "What is read at the shops; 0: no limit."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "LimitsSettings"
+      },
       "MailChange": {
         "properties": {
           "chosen_a_day": {
@@ -9390,6 +9509,9 @@
           "speed": {
             "$ref": "#/components/schemas/SpeedSettings"
           },
+          "limits": {
+            "$ref": "#/components/schemas/LimitsSettings"
+          },
           "cache": {
             "$ref": "#/components/schemas/CacheSettings"
           },
@@ -9429,6 +9551,7 @@
           "general",
           "about",
           "speed",
+          "limits",
           "cache",
           "atlas",
           "mail",
@@ -9470,6 +9593,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/SpeedSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "limits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LimitsSettings"
               },
               {
                 "type": "null"

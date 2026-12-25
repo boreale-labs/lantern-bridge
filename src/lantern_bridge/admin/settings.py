@@ -25,6 +25,8 @@ from lantern_bridge.config import (
     CACHE_GIB,
     CHOSEN_A_DAY,
     HISTORY_DAYS,
+    LIMIT_HOURS,
+    LIMITS,
     LINE_MBPS,
     MESSAGE_LIMITS,
     NETWORK_NAME,
@@ -40,6 +42,7 @@ from lantern_bridge.config import (
     CachePlan,
     Config,
     ConfigError,
+    LimitsPlan,
     network_range,
     parse_about,
     parse_account_pages,
@@ -56,7 +59,9 @@ from lantern_bridge.config import (
     parse_telemetry,
     parse_two_factor,
 )
+from lantern_bridge.pacing import renamed
 
+HOUR = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]")
 ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
@@ -252,6 +257,63 @@ GROUPS: tuple[tuple[str, tuple[Topic, ...]], ...] = (
                         "networks",
                         "A home, a club, a town: the page Network then says it instead of the addresses. Two ranges "
                         "with the same name count as one network.",
+                    ),
+                ),
+            ),
+            Topic(
+                "limits",
+                "Limits",
+                "gauge",
+                "How fast the consoles may download, together and one by one",
+                (
+                    Field(
+                        "limit_total",
+                        "All the consoles together (Mb/s)",
+                        "limits.total_mbps",
+                        "What you leave to the games on your connection. 0: no limit.",
+                        0,
+                        LINE_MBPS,
+                    ),
+                    Field(
+                        "limit_hours",
+                        "At some hours",
+                        "limits.hours",
+                        "All the consoles together, by the clock of this machine: the lowest limit wins. Empty the "
+                        "speed to take a line away.",
+                        1,
+                        LINE_MBPS,
+                    ),
+                    Field(
+                        "limit_places",
+                        "By place",
+                        "limits.places",
+                        "The consoles of a network that has a name, together. Empty: no limit.",
+                        1,
+                        LINE_MBPS,
+                    ),
+                    Field(
+                        "limit_account",
+                        "Each account (Mb/s)",
+                        "limits.account_mbps",
+                        "Its consoles together. 0: no limit.",
+                        0,
+                        LINE_MBPS,
+                    ),
+                    Field(
+                        "limit_console",
+                        "Each console (Mb/s)",
+                        "limits.console_mbps",
+                        "0: no limit. Under 80, even a Switch on Wi-Fi is slower than it could be.",
+                        0,
+                        LINE_MBPS,
+                    ),
+                    Field(
+                        "limit_shops",
+                        "Reading at the shops (Mb/s)",
+                        "limits.shops_mbps",
+                        "All the shops together, for the games the consoles ask for. 0: no limit.",
+                        0,
+                        LINE_MBPS,
                     ),
                 ),
             ),
@@ -874,7 +936,41 @@ def _networks(config: Config, f: Mapping[str, str]) -> None:
             raise Refused("networks", "{range} has two names: keep one.", range=wide)
     if len(names) > NETWORK_RANGES:
         raise Refused("networks", "{most} networks can have a name at most.", most=NETWORK_RANGES)
+    config.limits.places = renamed(config.limits.places, config.networks, names)
     config.networks = names
+
+
+def _limits(config: Config, f: Mapping[str, str]) -> None:
+    """The stretches of the day are lines of the form (`start-<n>`, `end-<n>`, `hours-<n>`), and so are the places
+    (`place-<n>`, `places-<n>`): one without a speed is left out."""
+    now = config.limits
+    plan = LimitsPlan(hours=now.hours, places=now.places, extra=now.extra)
+    for key in LIMITS:
+        setattr(plan, key, number(f, "limit_" + key.removesuffix("_mbps"), getattr(now, key)))
+
+    def speeds(table: str) -> list[tuple[str, int]]:
+        """The lines that have a speed: their number, and it."""
+        field, found = FIELDS["limit_" + table], []
+        for key in f:
+            if re.fullmatch(table + r"-[0-9]{1,3}", key) and (said := f[key].strip()) not in ("", "0"):
+                if not re.fullmatch(r"[0-9]{1,9}", said) or not field.least <= int(said) <= field.most:
+                    raise Refused(field.name, NUMBER, least=int(field.least), most=int(field.most))
+                found.append((key.rpartition("-")[2], int(said)))
+        return found
+
+    if "hours-0" in f:
+        plan.hours = []
+        for n, mbps in speeds("hours"):
+            start, end = f.get("start-" + n, "").strip(), f.get("end-" + n, "").strip()
+            if not (HOUR.fullmatch(start) and HOUR.fullmatch(end)) or start == end:
+                raise Refused("limit_hours", "Write when it starts and when it ends: two different times.")
+            plan.hours.append({"start": start, "end": end, "mbps": mbps})
+        if len(plan.hours) > LIMIT_HOURS:
+            raise Refused("limit_hours", "{most} lines at most.", most=LIMIT_HOURS)
+    if "places-0" in f:
+        # Those of a network that lost its name are not on the page: they go
+        plan.places = {f["place-" + n]: mbps for n, mbps in speeds("places") if "place-" + n in f}
+    config.limits = plan
 
 
 def _atlas(config: Config, f: Mapping[str, str]) -> None:
@@ -1101,6 +1197,7 @@ EDITS: dict[str, Callable[[Config, Mapping[str, str]], None]] = {
     "about": _about,
     "speed": _speed,
     "networks": _networks,
+    "limits": _limits,
     "cache": _cache,
     "atlas": _atlas,
     "notifications": _notifications,
@@ -1143,6 +1240,7 @@ def states(
     days = config.account_pages.activity_days if config.account_pages.enabled else 0
     room = t("{count} GiB at most", count=config.cache.gib) if config.cache.gib else t("Automatic")
     linked = [name for name, on in (("MQTT", config.mqtt is not None), ("Prometheus", config.metrics)) if on]
+    limits = sum(map(bool, config.limits.table().values()))
     every = t("Every day") if config.backup.every == "daily" else t("Every week (Monday)")
     said = {
         "general": (config.name, ""),
@@ -1151,6 +1249,7 @@ def states(
         "networks": (n("{count} name", "{count} names", len(set(config.networks.values()))), "")
         if config.networks
         else (t("No name yet"), ""),
+        "limits": (n("{count} limit", "{count} limits", limits), "") if limits else (t("As fast as they can"), ""),
         "cache": (room, "") if config.cache.enabled else switch(False),
         "atlas": switch(config.atlas),
         "notifications": switch(bool(config.notify)),

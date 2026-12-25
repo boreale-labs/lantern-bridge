@@ -2,13 +2,15 @@
 # SPDX-License-Identifier: MIT
 """Where the time of the downloads goes, and what holds the consoles back.
 
-Each answer that sends a file is a `Flow`. It says where its time went, in five `STAGES`:
+Each answer that sends a file is a `Flow`. It says where its time went, in six `STAGES`:
 
 - ``wait``: for a thread, and for the loop that serves everybody. High when the bridge has too much to do;
 - ``decide``: who asks, may they, which file (the signature and the database);
 - ``disk``: reading a folder, or a game kept here;
 - ``shop``: waiting for the bytes of a remote source;
-- ``send``: handing the bytes over, which waits for the server's line, the way there and the console itself.
+- ``send``: handing the bytes over, which waits for the server's line, the way there and the console itself; and, when
+  something on that way is full, for the other consoles (pacing.py);
+- ``held``: waiting for a limit of the settings.
 
 A console asks for a game piece by piece, and the system keeps a few megabytes on their way: the bridge is done with a
 piece long before the console is. So each time is compared with how long the console was downloading (`Span.busy`), the
@@ -56,11 +58,11 @@ MINUTE, HOUR, DAY = 60, 3600, 86400
 KEPT = {MINUTE: 48 * HOUR, HOUR: 90 * DAY, DAY: 400 * DAY}
 #: A console's usual speed is forgotten when it took nothing for that long.
 USUAL_KEPT = 90 * DAY
-STAGES = ("wait", "decide", "disk", "shop", "send")
+STAGES = ("wait", "decide", "disk", "shop", "send", "held")
 #: How a download ends badly: the console left, was refused, a shop did not give the file, the bridge failed.
 ERRORS = ("cut", "refused", "source", "server")
 #: What holds the downloads back, as `judge` says it. `fine`: nothing here; `quiet`: nothing is sent.
-TIGHT = ("bridge", "cold", "shop", "disk", "decide", "line", "shared")
+TIGHT = ("limit", "bridge", "cold", "shop", "disk", "decide", "line", "shared")
 STATES = (*TIGHT, "console", "consoles", "fine", "quiet")
 
 SETTLE = 1.0  # seconds between two times a flow is added up
@@ -167,6 +169,7 @@ class Span:
     first: Times = field(default_factory=Times)  # until the first byte
     asked: Times = field(default_factory=Times)  # how long another request waits
     states: dict[str, int] = field(default_factory=dict)  # minutes by verdict
+    held: float = 0.0  # seconds spent waiting for a limit of the settings
 
     def add(self, other: Span) -> None:
         for name, value in zip(_SUMS, _READ(other), strict=True):  # most are nothing: a piece says little
@@ -183,7 +186,7 @@ class Span:
     @property
     def spent(self) -> float:
         """The seconds of all the stages: many downloads at once make many seconds in one."""
-        return self.wait + self.decide + self.disk + self.shop + self.send
+        return self.wait + self.decide + self.disk + self.shop + self.send + self.held
 
     def share(self, stage: str) -> float:
         """The part of the time of the downloads; that of `send` has what the bridge does not see of the way out.
@@ -194,9 +197,9 @@ class Span:
         """
         whole = max(self.spent, self.busy)
         spent = whole - self.spent + self.send if stage == "send" else float(getattr(self, stage))
-        held = self.decide + self.disk + self.shop
-        if held and stage != "send" and self.load < CALM_CPU:
-            spent = 0.0 if stage == "wait" else spent * (1 + self.wait / held)
+        threads = self.decide + self.disk + self.shop
+        if threads and stage not in ("send", "held") and self.load < CALM_CPU:
+            spent = 0.0 if stage == "wait" else spent * (1 + self.wait / threads)
         return spent / whole if whole else 0.0
 
     @property
@@ -275,6 +278,7 @@ class Minute:
     cpu: float  # processor seconds of the process when it began
     spans: dict[Key, Span] = field(default_factory=dict)
     who: dict[Key, set[str]] = field(default_factory=dict)  # the machines seen, never kept
+    slowed: set[str] = field(default_factory=set)  # those held back: this minute says nothing of what they can take
     state: str = "quiet"
     where: str = ""  # as in `Now`
 
@@ -385,6 +389,8 @@ def judge(
     to the consoles. `line` is in bytes a second, 0 when nobody said what it can do; `nets`: console -> its network."""
     if whole.sent < LEAST:
         return "quiet"
+    if whole.share("held") > HALF:
+        return "limit"
     if whole.load >= BUSY_CPU and (
         (whole.asked.within(0.95) or 0.0) >= BUSY_WAIT or whole.share("wait") + whole.share("decide") > HALF
     ):
@@ -428,7 +434,19 @@ def learn(known: Usual | None, rate: float, now: float) -> Usual:
 class Flow:
     """One answer that sends a file. Only the loop touches it; `end` may be called twice."""
 
-    __slots__ = ("_counts", "_ended", "_keys", "_network", "_settled", "_span", "began", "length", "machine", "remote")
+    __slots__ = (
+        "_counts",
+        "_ended",
+        "_keys",
+        "_network",
+        "_settled",
+        "_slowed",
+        "_span",
+        "began",
+        "length",
+        "machine",
+        "remote",
+    )
 
     def __init__(self, network: Network, machine: str, address: str) -> None:
         self._network, self.machine = network, machine
@@ -437,6 +455,7 @@ class Flow:
             self._keys.append(("console", machine))
         self._span, self.remote, self.length = Span(), False, 0
         self.began = self._settled = time.perf_counter()
+        self._slowed = False
         self._ended = self._counts = False  # what sends no file, and was not refused one, leaves no trace
         network._opened(self)
 
@@ -469,6 +488,14 @@ class Flow:
         if time.perf_counter() - self._settled >= SETTLE:
             self._settle()
 
+    def held(self, took: float, *, limited: bool) -> None:
+        """The next bytes waited for their turn: for a limit of the settings, or else for the other consoles."""
+        if limited:
+            self._span.held += took
+        else:
+            self._span.send += took
+        self._slowed = True
+
     def failed(self, how: str) -> None:
         """One of `ERRORS`."""
         setattr(self._span, how, getattr(self._span, how) + 1)
@@ -488,7 +515,8 @@ class Flow:
         span, self._span = self._span, Span()
         self._settled = time.perf_counter()
         if self._counts:
-            self._network._add(self._keys, span, self.machine)
+            self._network._add(self._keys, span, self.machine, slowed=self._slowed)
+        self._slowed = False
 
 
 class Network:
@@ -525,6 +553,9 @@ class Network:
                 db.close()
                 return None
             db.executescript(_TABLES)
+            if "held" not in {row[1] for row in db.execute("PRAGMA table_info(spans)")}:
+                # Added to a file made before the limits. This line goes with the first release after 0.1.0.
+                db.execute('ALTER TABLE spans ADD COLUMN "held" NOT NULL DEFAULT 0')
             db.execute(f"PRAGMA user_version = {SCHEMA}")
             db.commit()
             self._usual = {
@@ -616,9 +647,11 @@ class Network:
             found = spans.setdefault(key, Span())
         return found
 
-    def _add(self, keys: Iterable[Key], span: Span, machine: str) -> None:
+    def _add(self, keys: Iterable[Key], span: Span, machine: str, *, slowed: bool = False) -> None:
         with self._lock:
             self._turn()
+            if slowed:
+                self._minute.slowed.add(machine)
             for key in keys:
                 self._span(key).add(span)
                 self._minute.who.setdefault(key, set()).add(machine)
@@ -742,7 +775,9 @@ class Network:
             return
         now = minute.at + MINUTE
         for key, span in consoles.items():
-            if spoke(span) and span.share("send") >= HALF and nets.get(key, "") not in slow:
+            if key in minute.slowed or nets.get(key, "") in slow:
+                continue
+            if spoke(span) and span.share("send") >= HALF:
                 with self._lock:
                     self._usual[key] = learn(self._usual.get(key), span.pace, now)
                     self._learned.add(key)

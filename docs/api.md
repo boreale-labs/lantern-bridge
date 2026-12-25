@@ -293,6 +293,7 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
 | `general` | `name`, `motd`, `announce`, `update_check`, `developer` |
 | `about` | `provider`, `text` |
 | `speed` | `hash_threads`, `remote_rate`, `compress_threads`, `low_disk_mb`, `line_mbps` |
+| `limits` | `total_mbps`, `hours` (`start`, `end`, `mbps`), `places` (by the name of the network), `account_mbps`, `console_mbps`, `shops_mbps` |
 | `cache` | `enabled`, `gib`, `ahead`, `ahead_from`, `ahead_to` |
 | `atlas` | `enabled`, `images`, `images_mib` |
 | `mail` | `chosen_a_day`; `enabled` is only read |
