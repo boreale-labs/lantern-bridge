@@ -26,6 +26,7 @@
   {% if mailbox %}<p>{{ _h("What you chose goes to {address}.", address=mailbox.address) }} <a href="/admin/notifications#by-mail">{{ _("My notifications") }}</a></p>{% endif %}
   {% if mailbox and mailbox.stopped %}<p class="note" role="status">{{ _("Nothing you choose here comes by e-mail for now: this address refused a message.") if mailbox.stopped == "refused" else _("Nothing you choose here comes by e-mail for now: a message was reported as spam from this address.") }}</p>{% endif %}
   <p class="dim small">{{ _("Optional: to be told when something is wrong on the bridge. It never replaces your password, and nobody else sees it.") }}</p>
+  <div class="stack">
   {% if writes %}
   {% if awaited %}<form method="post" action="/admin/me/email/code">
     <input type="hidden" name="csrf" value="{{ session.csrf }}">
@@ -42,6 +43,7 @@
     <input type="hidden" name="csrf" value="{{ session.csrf }}">
     <button class="danger" data-confirm="{{ _('Erase my address? No e-mail tells you any more when something is wrong.') }}">{{ _("Erase my address") }}</button>
   </form>{% endif %}
+  </div>
 </section>
 {% endif %}
 {% if feeds_on %}<section class="card" aria-labelledby="feed-title">
