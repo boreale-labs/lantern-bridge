@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% set parent = ("/admin/homebrew/source/" ~ shelf.key, shelf.name) %}
+{% import "_homebrew.html" as brew with context %}
+{% block title %}{{ app.row.name }}{% endblock %}
+{% block head %}<p class="crumb"><a href="{{ parent[0] }}">{{ icon("back", 16) }}{{ parent[1] }}</a></p>{% endblock %}
+{% set old = app.row.upkeep in ("unmaintained", "archived") or (sheet and sheet.upkeep in ("unmaintained", "archived")) %}
+{% set grave = sheet.grave if sheet else [] %}
+{% block body %}
+<section class="hero tone-{{ tone(app.row.id) }}">
+  {{ brew.cover(app, true) }}
+  <div class="about">
+    <h1>{{ app.row.name }}</h1>
+    <p>{{ app.summary }}</p>
+    <p class="muted">{% if app.row.author %}<a href="{{ parent[0] }}?q={{ quote(app.row.author) }}">{{ app.row.author }}</a> · {% endif %}{{ app.row.version }}{% if app.row.date %} · {{ app.row.date | date }}{% endif %}{% if app.row.size %} · {{ app.row.size | size }}{% endif %}</p>
+    <p class="badges">{{ brew.badges(app) }}{% if names.category(app.row.category) %}<span class="badge">{{ names.category(app.row.category) }}</span>{% endif %}{{ brew.state(app) }}</p>
+  </div>
+</section>
+{% if problem %}<p class="error" role="alert">{{ problem }}</p>{% endif %}
+
+{% if sheet and sheet.risks %}
+<section class="card risks{% if grave %} grave{% endif %}" aria-labelledby="risks">
+  <h2 id="risks">{{ icon("warn", 22) }}{{ _("Known risks") }}</h2>
+  <ul>
+    {% for r in sheet.risks %}<li>
+      <strong class="{{ r.kind if r.kind in ('brick', 'security', 'crash') else 'crash' }}">{{ names.risk(r.kind) }}</strong>{% if names.danger(r.kind) %} <span class="dim small">{{ names.danger(r.kind) }}</span>{% endif %}
+      <p>{{ said(r.what) }}</p>
+      {% if r.protect %}<p><b>{{ _("To protect yourself:") }}</b> {{ said(r.protect) }}</p>{% endif %}
+      {% if r.source %}<p class="small"><a href="{{ r.source }}" rel="noreferrer">{{ _("Who says so") }}</a>{% if r.quote %} <q lang="en">{{ r.quote }}</q>{% endif %}</p>{% endif %}
+    </li>{% endfor %}
+  </ul>
+</section>
+{% elif sheet and sheet.risks is none %}<p class="lined risk-unknown">{{ icon("info", 18) }}{{ _("Nobody has looked for its risks: that does not mean there are none.") }}</p>
+{% elif sheet %}<p class="lined muted">{{ icon("ok", 18) }}{{ _("{name} looked for its risks and found none.", name=shelf.name) }}</p>{% endif %}
+
+{% if old or after %}
+<section class="card replaced">
+  <h2>{{ _("Its author no longer maintains it") if old else _("Another one takes its place") }}</h2>
+  {% if after %}<p>{{ _("To use instead:") }}</p>{{ brew.links(after) }}{% else %}<p class="muted">{{ _("Its source names no replacement; the similar ones are below.") if similar else _("Its source names no replacement.") }}</p>{% endif %}
+</section>
+{% endif %}
+
+{% if sheet %}
+<section class="card offer" id="offer">
+  {% if app.state == "held" %}{% set new = [] %}{% for kind in app.held %}{% set _x = new.append(names.risk(kind)) %}{% endfor %}<h2>{{ _("Withdrawn from the consoles") }}</h2>
+  <p>{{ _("A risk became known after it was chosen: {risks}. Offer it again only if you accept it.", risks=new | join(", ")) }}</p>
+  {% elif app.state == "offered" %}<h2>{{ _("Offered to the consoles") }}</h2>
+  <p class="muted">{{ _("Its file is here, checked: every console takes it from this bridge.") }}{% if app.why %} {{ names.why(app.why) }}{% endif %}</p>
+  {% elif app.state == "coming" %}<h2>{{ _("On its way") }}</h2><p class="muted" role="status">{{ _("The bridge takes the file from its author. Come back in a moment.") }}</p>
+  {% elif app.state == "failed" %}<h2>{{ _("Not served") }}</h2><p class="error">{{ names.why(app.why) }}{% if served and served.path %} <code>{{ served.path }}</code>{% endif %}</p>
+  {% elif app.state == "followed" %}<h2>{{ _("Offered from GitHub") }}</h2><p class="muted">{{ _("The settings already follow its repository: that one is served.") }}</p>
+  {% elif not app.installs %}<h2>{{ _("It is installed by hand") }}</h2><p class="muted">{{ names.why(app.why) }}</p>
+  {% else %}<h2>{{ _("Offer it to the consoles") }}</h2>{% endif %}
+  <div class="deeds">
+  {% if app.state in ("none", "held") and app.installs or (app.state == "held") %}
+    <form method="post" action="/admin/homebrew/source/{{ shelf.key }}/{{ app.row.id }}">
+      <input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="offer" value="1">
+      {% if grave %}<p><label class="check"><input type="checkbox" name="read" value="{{ grave | join(' ') }}" required> {{ _("I have read these risks, and accept them for everyone who uses this server") }}</label></p>{% endif %}
+      <button{% if grave %} class="danger"{% endif %}>{{ _("Offer it all the same") if grave else _("Offer it") }}</button>
+    </form>
+  {% endif %}
+  {% if app.state in ("offered", "coming", "failed", "held") %}
+    <form method="post" action="/admin/homebrew/source/{{ shelf.key }}/{{ app.row.id }}"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="offer" value="0"><button class="ghost">{{ _("Leave it out") if app.state == "held" else _("Stop offering it") }}</button></form>
+  {% endif %}
+  {% for f in sheet.files if f.page and f.console in consoles %}{% if loop.first %}<a class="button ghost" href="{{ f.page }}" rel="noreferrer">{{ _("Its author's page") }}</a>{% endif %}{% endfor %}
+  </div>
+</section>
+
+{% if sheet.shots %}
+<section class="shots" aria-label="{{ _('Screenshots') }}">
+  {% for one in sheet.shots %}<a href="/admin/homebrew/source/{{ shelf.key }}/{{ app.row.id }}/shot/{{ loop.index0 }}"><img src="/admin/homebrew/source/{{ shelf.key }}/{{ app.row.id }}/shot/{{ loop.index0 }}?small" alt="{{ _('{name}, capture {n}', name=app.row.name, n=loop.index) }}" loading="lazy"></a>{% endfor %}
+</section>
+{% endif %}
+
+{% if sheet.features or sheet.know %}
+<section class="card">
+  <h2>{{ _("What it does") }}</h2>
+  {% if sheet.features %}<ul class="plain">{% for one in sheet.features %}<li>{{ said(one) }}</li>{% endfor %}</ul>{% endif %}
+  {% for one in sheet.know %}<p class="muted">{{ said(one) }}</p>{% endfor %}
+</section>
+{% endif %}
+
+{% if needs or sheet.needs %}
+<section class="card"><h2>{{ _("What it needs") }}</h2>{% for one in sheet.needs %}<p>{{ said(one) }}</p>{% endfor %}{% if needs %}{{ brew.links(needs) }}{% endif %}</section>
+{% endif %}
+{% if clashes %}<section class="card"><h2>{{ _("Does not get along with") }}</h2>{{ brew.links(clashes) }}</section>{% endif %}
+{% if beside %}<section class="card"><h2>{{ _("Works with") }}</h2>{{ brew.links(beside) }}</section>{% endif %}
+{% endif %}
+
+{% if similar %}
+<section class="card"><h2>{{ _("Similar, the best rated first") }}</h2>
+<ul class="shelf brews">{% for one in similar %}{{ brew.card(one) }}{% endfor %}</ul></section>
+{% endif %}
+
+{% if sheet %}
+<section class="card"><h2>{{ _("The details") }}</h2>
+  <dl>
+    {% for f in sheet.files if f.console in consoles %}<dt>{{ consoles[f.console] }}</dt><dd>{{ f.version }}{% if f.size %} · {{ f.size | size }}{% endif %}{% if f.firmware[0] %} · {{ _("firmware {version} or later", version=f.firmware[0]) }}{% endif %}</dd>{% endfor %}
+    {% if names.level(sheet.level) %}<dt>{{ _("Level") }}</dt><dd>{{ names.level(sheet.level) }}. <span class="dim">{{ names.level_text(sheet.level) }}</span></dd>{% endif %}
+    {% if sheet.license and sheet.license | lower != "other" %}<dt>{{ _("Licence") }}</dt><dd>{{ sheet.license }}</dd>{% endif %}
+    {% if sheet.repository %}<dt>{{ _("Its project") if sheet.closed else _("Source code") }}</dt><dd><a href="{{ sheet.repository }}" rel="noreferrer">{{ sheet.repository | replace("https://", "") }}</a></dd>{% endif %}
+    {% if sheet.docs %}<dt>{{ _("Documentation") }}</dt><dd><a href="{{ sheet.docs }}" rel="noreferrer">{{ sheet.docs | replace("https://", "") }}</a></dd>{% endif %}
+    <dt>{{ _("From") }}</dt><dd>{{ shelf.name }} ({{ shelf.host }})</dd>
+  </dl>
+</section>
+{% endif %}
+{% endblock %}

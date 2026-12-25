@@ -96,6 +96,7 @@ from lantern_bridge.admin import (
     console,
     feeds,
     home,
+    homebrew_page,
     hooks,
     maintenance_page,
     mirrors,
@@ -352,6 +353,11 @@ _DONE = {
     "homebrew_added": "The repository is added: its latest release is read in a moment.",
     "homebrew_removed": "The repository is removed.",
     "homebrew_checking": "Reading GitHub again.",
+    "homebrew_source_added": "The source is added: choose what the consoles see of it.",
+    "homebrew_source_set": "The settings of the source are saved.",
+    "homebrew_source_removed": "The source is removed.",
+    "homebrew_source_checking": "Reading the source again.",
+    "homebrew_left_out": "The consoles no longer see it.",
     "request_added": "Marked as added: whoever asked can see it.",
     "request_declined": "Declined: whoever asked can see your answer.",
     "request_gone": "This request was already answered or withdrawn.",
@@ -1088,9 +1094,10 @@ class Admin:
         down = sum(1 for state in runtime.stats.sources.values() if state.reachable is False)
         slow = sum(1 for state in runtime.stats.sources.values() if state.degraded)
         put("sources", down or slow, "bad" if down else "wait")
-        put(
-            "homebrew", sum(1 for row in (runtime.releases.status() if runtime.releases else []) if row["error"]), "bad"
-        )
+        service = runtime.homebrew_sources
+        risky, unread = (len(service.held()), len(service.failing())) if service is not None else (0, 0)
+        wrong = sum(1 for row in (runtime.releases.status() if runtime.releases else []) if row["error"])
+        put("homebrew", wrong + risky + unread, "bad" if wrong or risky else "wait")
         jobs = runtime.compressor.jobs() if runtime.compressor is not None else []
         failed = sum(1 for j in jobs if j.state == "failed" and time.time() - j.finished < 3600)
         busy = sum(1 for j in jobs if j.state in ("queued", "running"))
@@ -3578,7 +3585,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if isinstance(problem, OSError):
             return f"{problem.strerror or problem}"
         text = str(problem)
-        return str(t(text)) if text in _FIXED or text in releases.FIXED or text in about.FIXED else text
+        known = text in _FIXED or text in releases.FIXED or text in about.FIXED or text in homebrew_page.FIXED
+        return str(t(text)) if known else text
 
     def last_change(t: Any) -> list[settings.Change]:
         """What taking the last change back would change; nothing when there is none."""
@@ -4655,13 +4663,18 @@ def mount(app: FastAPI, admin: Admin) -> None:
             active="homebrew",
             rows=rows,
             kinds=releases.KINDS,
+            **homebrew_page.context(admin, file.homebrew_sources, t),
             token_set=bool(file.github_token_env and file.github_token_env in os.environ),
             message=t(done) if done else None,
             error=error,
         )
 
+    homebrew_page.mount(
+        router, admin, authed=authed, redirect=redirect, home=homebrew_view, done=_DONE, headers=_HEADERS
+    )
+
     @router.get("/homebrew")
-    async def homebrew_page(request: Request) -> Response:
+    async def homebrew_home(request: Request) -> Response:
         session, _, refused = await authed(request)
         if refused is not None:
             return refused
@@ -7112,6 +7125,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             zone=words.zone(now),
             lengths=maintenance_page.LENGTHS,
             graces=graces,
+            warnings=maintenance_page.warnings(form),
+            hearing=len(admin.events.notices.store.readers("account", "maintenance")),
             mirrored=keeper.mirrored(),
             others=any(told for name, told in form.items() if name.startswith("text-")),
             spoken=form.get("spoken") if form.get("spoken") in LANGUAGES else "en",

@@ -11,12 +11,16 @@ Its id is made of the game and of when the first of them came, dates the journal
 
 The feed of the operators holds what needs attention (``problems.py``), an entry for each problem, which says when it
 is over. An operator reads there what the home page would show them, without a name.
+
+A maintenance is one entry too, from when people are told of it (``maintenance_notices.py``) until thirty days after.
 """
 
 from __future__ import annotations
 
 import json
+import sqlite3
 import threading
+import time
 from collections import OrderedDict
 from dataclasses import dataclass
 from itertools import islice
@@ -24,14 +28,17 @@ from typing import TYPE_CHECKING
 
 from lantern import ratings
 from lantern.models import RatingCap
+from lantern.server.about import in_language, language_of
 from lantern.server.accounts import User, parse_time
 
 from lantern_bridge.admin.i18n import counter, translator
 from lantern_bridge.admin.permissions import may
 from lantern_bridge.admin.words import duration, number
 from lantern_bridge.feeds.atom import Entry
-from lantern_bridge.feeds.store import LIBRARY, Feed
+from lantern_bridge.feeds.store import LIBRARY, MAINTENANCE, Feed
 from lantern_bridge.game_requests import DECLINED, OPEN
+from lantern_bridge.mail.texts import moment
+from lantern_bridge.maintenance import Kept, MaintenanceOff
 from lantern_bridge.problems import Problem
 
 if TYPE_CHECKING:
@@ -41,6 +48,7 @@ if TYPE_CHECKING:
 ENTRIES = 50
 TOGETHER = 3600.0  # seconds between the first and the last thing of one entry
 _DATED = 2000  # the last versions that came, looked at to find fifty entries
+_MONTH = 30 * 86400.0
 _KEPT = 64  # lists of the library kept ready: one for each choice, language and age limit
 
 
@@ -63,6 +71,8 @@ class Contents:
 
     def entries(self, feed: Feed, user: User) -> list[Entry]:
         """What the feed of this account says now, the newest first."""
+        if feed.kind == MAINTENANCE:
+            return self.maintenances(feed.lang)
         cap = self.accounts.strictest_cap(user)
         return self.library(feed.parts, feed.lang, cap) if feed.kind == LIBRARY else self.answers(feed, cap)
 
@@ -136,6 +146,17 @@ class Contents:
             out.append(Entry(f"request {r.id}", title, text, at, at, "/account/requests"))
         return sorted(out, key=lambda e: (-e.updated, e.key))[:ENTRIES]
 
+    # -- the maintenances ------------------------------------------------------------------------
+
+    def maintenances(self, lang: str) -> list[Entry]:
+        """Those people were told of, the same entry from the first word to the last."""
+        keeper = self.runtime.maintenance
+        try:
+            kept = keeper.store.told(time.time() - _MONTH) if keeper is not None else []
+        except (MaintenanceOff, sqlite3.Error, ValueError):
+            return []
+        return [_maintenance(one, lang) for one in kept if "at" in one.state][:ENTRIES]
+
     # -- what needs attention --------------------------------------------------------------------
 
     def watched(self, role: str, lang: str) -> list[Entry]:
@@ -170,6 +191,25 @@ def _problem(problem: Problem, role: str, lang: str) -> Entry:
         text = t("The pages of the bridge say more.")
     page = seen.page if may(role, "GET", seen.page) else "/admin"
     return Entry(f"problem {problem.id}", title, text, problem.began, problem.changed, page)
+
+
+def _maintenance(one: Kept, lang: str) -> Entry:
+    t, window, changed = translator(lang), one.window, float(one.state["changed"])
+    if one.ended is not None:
+        title, changed = t("Maintenance over") if window.begun else t("Maintenance called off"), one.ended
+    elif window.begun:
+        title, changed = t("In maintenance"), max(changed, window.start)
+    else:
+        title = t("Maintenance planned")
+    if window.end is not None:
+        said = [t("From {began} to {ended}", began=moment(window.start), ended=moment(one.ended or window.end))]
+    else:
+        said = [t("Since {when}", when=moment(window.start)) if window.begun else moment(window.start)]
+    if window.text and one.ended is None:
+        said.append(in_language(window.text, language_of(window.text, [lang], "en")))
+    return Entry(
+        f"maintenance {window.id}", title, " · ".join(said), one.state["at"], changed, "/account/notifications"
+    )
 
 
 def _told(came: _Came, name: str, kept: list[tuple[str, str, float]], parts: tuple[str, ...], lang: str) -> Entry:

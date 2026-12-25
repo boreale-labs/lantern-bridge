@@ -72,6 +72,8 @@ quebrar, ou a partir de um clone do repositório (veja o README).
   (`atlas`) são configuráveis. O Atlas vem ligado por padrão e faz um `GET`
   diário para `raw.githubusercontent.com`; defina `atlas = false` se a ponte não
   puder contatar nada fora das suas fontes.
+  A ponte também lê uma vez por dia a lista de homebrew do Bivouac: *Desativar*
+  em *Homebrew* interrompe isso.
 
 ### Anúncio por trás do Docker
 
@@ -394,6 +396,32 @@ reinicia a ponte dela, com as mesmas contas e consoles. Escolha o que deixa em
 ter a sua chave de recuperação (seção 2). [Como funciona a reserva](standby.md)
 (em inglês).
 
+### Homebrew do Bivouac e de outras fontes
+
+*Homebrew* lê uma vez por dia o
+[Bivouac](https://boreale-labs.github.io/Bivouac/), uma lista pública de
+homebrew. Nada dela chega aos consoles antes de você escolher: *Escolher
+homebrew* mostra cada um com os riscos conhecidos primeiro, o nível, do que
+precisa e o que usar no lugar quando o autor parou. O que pode danificar um
+console ou abri-lo a outras pessoas só é oferecido depois que você marca que
+leu o motivo.
+
+A ponte pega cada arquivo uma só vez com o autor, confere o tamanho e o
+SHA-256, guarda e serve a todos os consoles a partir do próprio disco. Um
+arquivo que não é o descrito não é servido. Se mais tarde um risco grave for
+conhecido, o homebrew é retirado dos consoles e *Início* avisa: você decide.
+
+*O que oferece por si só* pode oferecer tudo a partir de um nível; os que têm
+um risco conhecido ficam de fora, a menos que você diga o contrário.
+*Desativar* para a leitura e mantém as suas escolhas.
+
+*Adicionar uma fonte* aceita o endereço de qualquer outra fonte no mesmo
+formato aberto. A página mostra primeiro o nome e o host: só quem a publica
+responde por ela. Um endereço da sua própria rede é recusado, a menos que você
+diga que é seu. Alguns homebrew são instalados manualmente, porque os arquivos
+vão para onde um servidor não pode escrever: a página avisa. As suas escolhas
+ficam em `homebrew-choices.json`, que os dois backups contêm.
+
 ## 5. Atualizações
 
 Nenhuma versão foi lançada ainda, então uma atualização é uma imagem de
@@ -442,6 +470,8 @@ docker exec bridge lantern-bridge maintenance off
   permissão `admin` continua lendo a biblioteca.
 - Uma fonte que não responde nesse meio-tempo não cria incidente nem envia alertas
   antes do fim. Um disco cheio ou com falhas continua sendo avisado na hora.
+- Quem escolheu isso em *Minhas notificações* é avisado um dia antes (`--warn 1h`,
+  `--warn never`), de novo se o horário mudar, e no fim se o console teve de esperar.
 - Deixe a ponte ligada se puder: um console que não encontra nada não tem como saber
   o motivo.
 

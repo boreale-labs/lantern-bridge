@@ -69,6 +69,8 @@ break, or from a checkout (see the README).
   (`atlas`) are configurable. Atlas is on by default and makes one daily
   `GET` to `raw.githubusercontent.com`; set `atlas = false` if the bridge
   must contact nothing outside your sources.
+  The bridge also reads Bivouac's list of homebrew once a day: *Turn off* in
+  *Homebrew* stops it.
 
 ### Announcement behind Docker
 
@@ -383,6 +385,32 @@ bridge again, with the same accounts and consoles. Choose what you leave in
 itself: it takes your recovery key (section 2). [How the standby
 works](standby.md).
 
+### Homebrew from Bivouac and other sources
+
+*Homebrew* reads [Bivouac](https://boreale-labs.github.io/Bivouac/), a public
+list of homebrew, once a day. Nothing of it reaches the consoles before you
+choose it: *Choose homebrew* shows each one with its known risks first, its
+level, what it needs, and what to use instead when its author has stopped. One
+that may damage a console or open it to others is offered only once you tick
+that you have read why.
+
+The bridge takes each file once from its author, checks its size and its
+SHA-256, keeps it, and serves it to every console from its own disk. A file
+that is not the one described is not served. If a serious risk becomes known
+later, the homebrew is withdrawn from the consoles and *Home* says so: you
+decide.
+
+*What it offers by itself* can offer everything from a level up; those with a
+known risk stay out unless you say otherwise. *Turn off* stops the reading and
+keeps your choices.
+
+*Add a source* takes the address of any other source in the same open format.
+The page first shows its name and its host: nobody but its publisher answers
+for it. An address in your own network is refused unless you say that it is
+yours. Some homebrew is installed by hand, because its files go where a server
+may not write: its page says so. Your choices are in `homebrew-choices.json`,
+which both backups hold.
+
 ## 5. Updates
 
 Nothing is released yet, so an update is a newer development image:
@@ -429,6 +457,9 @@ docker exec bridge lantern-bridge maintenance off
   the scope `admin` still reads the library.
 - A source that does not answer meanwhile makes no incident and sends no alert
   about it before the end. A full or failing disk is still told at once.
+- Those who chose it in *My notifications* are told a day before (`--warn 1h`,
+  `--warn never`), again if the hours change, and that it is over if their console
+  had to wait.
 - Keep the bridge running if you can: a console that finds nothing at all cannot
   know why.
 

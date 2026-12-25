@@ -75,6 +75,8 @@ y puede fallar, o desde un clon del repositorio (consulta el README).
   se pueden configurar. Atlas está activado por defecto y hace un `GET` diario a
   `raw.githubusercontent.com`; define `atlas = false` si el puente no debe
   contactar nada fuera de tus fuentes.
+  El puente también lee una vez al día la lista de homebrew de Bivouac:
+  *Desactivar* en *Homebrew* lo detiene.
 
 ### El anuncio detrás de Docker
 
@@ -402,10 +404,35 @@ juegos enteros. [Cómo funcionan los espejos](mirrors.md) (en inglés).
 
 Dos puentes también pueden **sustituirse** el uno al otro: cada uno deja en el
 otro una copia sellada de sí mismo, y el día en que una máquina falla, la otra
-vuelve a iniciar su puente, con las mismas cuentas y consolas. Elija lo que
-deja en *Fuentes › Relevo*, y haga que lo acepten allí. Nadie toma el relevo
-por sí solo: hace falta su clave de recuperación (sección 2). [Cómo funciona el
+vuelve a iniciar su puente, con las mismas cuentas y consolas. Elige lo que
+dejas en *Fuentes › Relevo*, y haz que lo acepten allí. Nadie toma el relevo
+por sí solo: hace falta tu clave de recuperación (sección 2). [Cómo funciona el
 relevo](standby.md) (en inglés).
+
+### Homebrew de Bivouac y de otras fuentes
+
+*Homebrew* lee una vez al día
+[Bivouac](https://boreale-labs.github.io/Bivouac/), una lista pública de
+homebrew. Nada de ella llega a las consolas antes de que lo elijas: *Elegir
+homebrew* muestra cada uno con sus riesgos conocidos primero, su nivel, lo que
+necesita y qué usar en su lugar cuando su autor lo dejó. El que puede dañar una
+consola o abrirla a otros solo se ofrece cuando marcas que leíste por qué.
+
+El puente toma cada archivo una sola vez de su autor, comprueba su tamaño y su
+SHA-256, lo guarda y lo sirve a todas las consolas desde su propio disco. Un
+archivo que no es el descrito no se sirve. Si más tarde se conoce un riesgo
+grave, el homebrew se retira de las consolas e *Inicio* lo dice: tú decides.
+
+*Lo que ofrece por sí sola* permite ofrecer todo a partir de un nivel; los que
+tienen un riesgo conocido quedan fuera salvo que digas lo contrario.
+*Desactivar* detiene la lectura y conserva lo que elegiste.
+
+*Agregar una fuente* acepta la dirección de cualquier otra fuente en el mismo
+formato abierto. La página muestra primero su nombre y su host: solo responde
+de ella quien la publica. Una dirección de tu propia red se rechaza salvo que
+digas que es tuya. Algunos homebrew se instalan a mano, porque sus archivos van
+donde un servidor no puede escribir: su página lo dice. Lo que elegiste está en
+`homebrew-choices.json`, que contienen los dos respaldos.
 
 ## 5. Actualizaciones
 
@@ -458,6 +485,9 @@ docker exec bridge lantern-bridge maintenance off
 - Una fuente que no responde mientras tanto no crea ningún incidente ni envía
   alertas antes del final. Un disco lleno o con fallas se sigue avisando de
   inmediato.
+- Quienes lo eligieron en *Mis notificaciones* reciben un aviso un día antes
+  (`--warn 1h`, `--warn never`), otro si cambia el horario, y al final si su consola
+  tuvo que esperar.
 - Deja el puente en marcha si puedes: una consola que no encuentra nada no puede
   saber por qué.
 
