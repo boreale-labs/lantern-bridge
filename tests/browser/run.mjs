@@ -1216,8 +1216,8 @@ await test("a conversion that fails lights a dot in the menu, readable in both t
   await page.locator("details.convert summary").first().click();
   await page.locator("details.convert form button").last().click();
   await page.waitForURL(/tasks/);
-  await page.waitForSelector(".side [data-badge=\"sources mirrors standby tasks\"]:not([hidden])", { timeout: 6000 });
-  await page.waitForSelector(".side [data-badge=\"sources mirrors standby tasks\"].bad", { timeout: 6000 }); // queued, then failed: info turns red
+  await page.waitForSelector(".side [data-badge=\"sources bridges mirrors standby tasks\"]:not([hidden])", { timeout: 6000 });
+  await page.waitForSelector(".side [data-badge=\"sources bridges mirrors standby tasks\"].bad", { timeout: 6000 }); // queued, then failed: info turns red
   assert.equal((await page.locator(".tabs [data-badge=tasks]").first().innerText()).trim(), "1");
   for (const theme of ["dark", "light"]) {
     await page.evaluate((t) => { document.documentElement.dataset.mode = t; document.documentElement.dataset.theme = t; }, theme);
