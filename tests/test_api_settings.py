@@ -318,6 +318,26 @@ def test_a_backup_asked_for_while_one_is_made_is_the_same(tmp_path: Path) -> Non
     assert _made(app)["kept"] == 0
 
 
+def test_a_backup_that_ends_while_it_is_told_is_not_told_as_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = _open(tmp_path)
+    held = app.state.runtime.archiver
+    read = held.last
+
+    def last() -> float | None:
+        before: float | None = read()
+        if backup._MAKING.locked():
+            held._make()
+            backup._MAKING.release()
+        return before
+
+    monkeypatch.setattr(held, "last", last)
+    assert backup._MAKING.acquire(blocking=False)
+    assert _do(app, "GET", "/backup")["running"] is True
+    assert _made(app)["last"]
+
+
 def test_an_asked_backup_drops_the_oldest_beyond_what_is_kept(tmp_path: Path) -> None:
     app = _open(tmp_path, backup=BackupPlan(keep=2))
     folder = app.state.runtime.archiver.directory
