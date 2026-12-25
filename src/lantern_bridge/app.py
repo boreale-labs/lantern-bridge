@@ -399,7 +399,6 @@ def _build(
         lantern=lantern,
         accounts=accounts,
         operators=store,
-        hides=pages.space.hides,
     )
     wire(events)
     going = messages.sendings.going_on if messages is not None else list
@@ -408,6 +407,7 @@ def _build(
     pages.events = events
     desk = lantern.desk
     runtime.tidy.append(watcher(runtime, desk.waiting if desk is not None else list, pages.restart_needed))
+    runtime.tidy.append(events.alerts.turn)  # after them: it tells what they just saw
     mount(app, pages)
     own_pages.mount(app, pages.space)
     feeds.mount(app, pages.space)

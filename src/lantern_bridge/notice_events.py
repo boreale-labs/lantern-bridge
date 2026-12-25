@@ -13,38 +13,38 @@ import ipaddress
 import logging
 import sqlite3
 import time
-from collections.abc import Callable, Sequence
-from datetime import UTC, datetime
+from collections.abc import Sequence
 
+from lantern import ratings
+from lantern.models import RatingCap
 from lantern.server import LanternApp
 from lantern.server.accounts import Device, User
 from lantern.server.messages import StoredMessage
 from lantern.server.pairing import Pending
 from lantern.server.title_requests import StoredRequest
 
-from lantern_bridge import health
 from lantern_bridge.accounts import BridgeAccounts
 from lantern_bridge.admin.auth import AdminSchemaError, AdminStore, Session
 from lantern_bridge.admin.i18n import counter
 from lantern_bridge.admin.permissions import may
+from lantern_bridge.alerts import ALERTS, TROUBLE, Alerts
 from lantern_bridge.feeds.store import WATCH
 from lantern_bridge.group_mail import GroupMail
 from lantern_bridge.history import Event
 from lantern_bridge.mail import Mail
 from lantern_bridge.mail import person_of as mail_person
+from lantern_bridge.mail.store import Person
 from lantern_bridge.notice_mail import MailChannel
-from lantern_bridge.notices import ACCOUNT, DIGEST, MAIL, OPERATOR, Notices, Reader, subject
+from lantern_bridge.notices import ACCOUNT, DIGEST, MAIL, OPERATOR, Digest, Notices, Reader, subject
+from lantern_bridge.problems import Problem
 from lantern_bridge.push import Push
 from lantern_bridge.runtime import Runtime
 
 log = logging.getLogger("lantern_bridge.notices")
 
-#: The lines of the journal the operators may be told of, each under the subject of its name.
+#: The lines of the journal the operators may be told of, each under the subject of its name. What goes wrong is not
+#: one of them: alerts.py follows it from its beginning to its end.
 JOURNAL = (
-    "source_down",
-    "source_up",
-    "backup_failed",
-    "index_corrupt",
     "signin_blocked",
     "requested",
     "message",
@@ -88,13 +88,13 @@ class Events:
         lantern: LanternApp,
         accounts: BridgeAccounts,
         operators: AdminStore,
-        hides: Callable[[User, str], bool],
     ) -> None:
         self.notices, self.push, self.runtime = notices, push, runtime
-        self.lantern, self.accounts, self.operators, self.hides = lantern, accounts, operators, hides
+        self.lantern, self.accounts, self.operators = lantern, accounts, operators
         self.mail = mail
         self.letters = MailChannel(mail, user=self.account, game=self.game, counter=counter)
         self.group = GroupMail(mail, notices.store, lantern=lantern, accounts=accounts, may=self.reads)
+        self.alerts = self.letters.alerts = Alerts(runtime.problems, notices, self.sees)
         self._swept = 0.0
 
     # -- who ------------------------------------------------------------------------------------------------------
@@ -134,6 +134,13 @@ class Events:
             return self.runtime.asks is not None and "requests" in user.scopes
         return key != "games" or "library" in user.scopes
 
+    def sees(self, who: Reader, problem: Problem) -> bool:
+        """Whether an operator may know of a problem, as the home page and their feed tell it."""
+        try:
+            return not problem.seen.private or may(self.role(who), "GET", problem.seen.page)
+        except AdminSchemaError:
+            return False
+
     def reads(self, user: User) -> bool:
         """Whether an account may read the messages of the server on its pages."""
         there = self.runtime.config.account_pages.enabled and self.runtime.messages is not None
@@ -144,14 +151,34 @@ class Events:
         user = self.accounts.user(who.name) if who.kind == ACCOUNT else None
         return user if user is not None and user.created == who.created else None
 
-    def game(self, user: User, title_id: str) -> str | None:
-        """The name of a game an account may see."""
-        return None if self.hides(user, title_id) else self.runtime.game_name(title_id)
+    def hides(self, cap: RatingCap | None, title_id: str) -> bool:
+        """Whether a game stays out of the notices of an account. They are read away from the consoles, on a screen
+        that is not known: `cap` is the strictest age limit among the account and its consoles."""
+        sheet = self.runtime.projection.title(title_id)
+        return ratings.hidden(sheet.ratings if sheet is not None else None, cap)
 
-    def stop_mail(self, user: User) -> None:
-        """No e-mail this account chose leaves any more, those that wait included."""
-        self.notices.store.mute(reader_of(user), (MAIL, DIGEST))
+    def game(self, user: User, title_id: str) -> str | None:
+        """The name of a game a notice may give an account."""
+        return None if self.hides(self.accounts.strictest_cap(user), title_id) else self.runtime.game_name(title_id)
+
+    def stop_mail(self, user: User | Person) -> None:
+        """No e-mail this account, or this operator, chose leaves any more, those that wait included."""
+        who = Reader(OPERATOR, user.shown, user.created) if isinstance(user, Person) else reader_of(user)
+        self.notices.store.mute(who, (MAIL, DIGEST))
         self.mail.store.drop_chosen(mail_person(user))
+
+    def begin_mail(self, who: Reader) -> None:
+        """An operator confirmed an address, and chose nothing for it yet: what is wrong and urgent comes at once, the
+        rest of what is wrong in a summary each day. Their page shows it, and changes it."""
+        choices = self.notices.choices(who)
+        if any(on for (_, where), on in choices.items() if where in (MAIL, DIGEST)):
+            return
+        for key in ALERTS:
+            where = DIGEST if key == TROUBLE else MAIL
+            if (key, where) in choices:
+                self.notices.set(who, key, where, True)
+        self.notices.store.set_digest(who, Digest("day"), time.time())
+        self.notices.wake()
 
     # -- what happens ---------------------------------------------------------------------------------------------
 
@@ -219,7 +246,8 @@ class Events:
         came = [i for i in dict.fromkeys(f"{int(app_id, 16):016X}" for app_id in new) if i in titles]
         for who in self.notices.store.readers(ACCOUNT, "games") if came else ():
             user = self.accounts.user(who.name)
-            mine = [i for i in came if not self.hides(user, i)] if user is not None else []
+            cap = self.accounts.strictest_cap(user) if user is not None else None
+            mine = [i for i in came if not self.hides(cap, i)] if user is not None else []
             if mine:
                 self.notices.tell(
                     "games", {"games": "\n".join(mine[:MAX_GAMES])}, to=who, key=f"{time.time()}", count=len(mine)
@@ -228,8 +256,6 @@ class Events:
     def tidy(self) -> None:
         """At each pass: what no line of the journal says, and what is left of people who are gone."""
         self.games()
-        if any(c.name == "disk" and c.status != health.OK for c in health.run(self.runtime)):
-            self.notices.tell("disk_full", {}, key=datetime.now(UTC).date().isoformat())  # once a day while it lasts
         now = time.time()
         if now - self._swept < 3600:
             return
@@ -238,6 +264,9 @@ class Events:
         for who in self.push.store.everyone():
             if not self.may(who, None):
                 self.push.store.forget(who)
+        for person in self.mail.store.operators():
+            if not self.may(Reader(OPERATOR, person.shown, person.created), None):
+                self.mail.store.forget(person.name)
         for feed in self.accounts.feeds.everyone() if self.accounts.feeds.locked is None else ():
             if feed.kind == WATCH and not self.may(Reader(OPERATOR, feed.account, feed.account_created), None):
                 self.accounts.feeds.remove(feed.id)

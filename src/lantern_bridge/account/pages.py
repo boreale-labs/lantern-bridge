@@ -67,6 +67,7 @@ from lantern_bridge.fleet import KEEP_DAYS
 from lantern_bridge.game_requests import OPEN
 from lantern_bridge.mail import FAILS as MAIL_FAILS
 from lantern_bridge.mail import RESET
+from lantern_bridge.mail.store import Person as Letters
 from lantern_bridge.messages import PER_PAGE, Desk, refusal, typed
 from lantern_bridge.notice_events import network, reader_of
 from lantern_bridge.notices import Notices
@@ -424,6 +425,8 @@ def mount(app: FastAPI, space: Space) -> None:
     admin, people, accounts = space.admin, space.people, space.accounts
 
     async def opened(request: Request) -> None:
+        if request.url.path.startswith("/account/unsubscribe/"):
+            return  # what stops an e-mail always works, for the operators too
         if not space.config.account_pages.enabled:
             raise HTTPException(404)
         if people.locked is not None:
@@ -891,11 +894,17 @@ def mount(app: FastAPI, space: Space) -> None:
         same = who is not None and who[1].name == user.name
         return redirect("/security?m=address_confirmed" if same else "/login?confirmed=1")
 
+    def stopping(request: Request, whose: User | Letters | None, status: int = 200, **shown: Any) -> Response:
+        operator = isinstance(whose, Letters)
+        name = whose.shown if isinstance(whose, Letters) else whose.name if whose is not None else ""
+        shown |= {"whose": name, "operator": operator, "side": "/admin" if operator else "/account"}
+        return space.page(request, "unsubscribe.html", status=status, **shown)
+
     @router.get("/unsubscribe/{code}")
     async def stop_form(request: Request, code: str) -> Response:
         """Where the link under a chosen message leads. Opening it stops nothing: a mail server may look at links."""
         user = space.mail.stopped_by(code) if space.mail is not None else None
-        return space.page(request, "unsubscribe.html", status=200 if user else 404, whose=user, done=False)
+        return stopping(request, user, status=200 if user else 404, done=False)
 
     @router.post("/unsubscribe/{code}")
     async def stop_post(request: Request, code: str) -> Response:
@@ -903,14 +912,14 @@ def mount(app: FastAPI, space: Space) -> None:
         and no form of ours (RFC 8058): the code is all it takes, and stopping these messages all it does."""
         user = space.mail.stopped_by(code) if space.mail is not None else None
         if user is None:
-            return space.page(request, "unsubscribe.html", status=404, whose=None, done=False)
+            return stopping(request, user, status=404, done=False)
         try:
             admin.events.stop_mail(user)
         except MAIL_FAILS:
             error = admin.tr(request)(_NOT_NOW)
-            return space.page(request, "unsubscribe.html", status=503, whose=user, done=False, error=error)
-        log.info("an account stopped the e-mails it had chosen")
-        return space.page(request, "unsubscribe.html", whose=user, done=True)
+            return stopping(request, user, status=503, done=False, error=error)
+        log.info("somebody stopped the e-mails they had chosen")
+        return stopping(request, user, done=True)
 
     # -- the account ------------------------------------------------------------------------
 

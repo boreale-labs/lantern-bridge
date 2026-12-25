@@ -3,8 +3,8 @@
 """What needs the operators' attention, over time: when each problem began, changed and ended.
 
 The home page (``admin/attention.py``) says what is wrong now. ``admin/watching.py`` gives it here with each pass, for
-whoever is told away from the pages: the operators' feed (``feeds/``) reads `Watch.listed()`, and `Watch.look()` gives
-back what just changed.
+whoever is told away from the pages: the operators' feed (``feeds/``) reads `Watch.listed()`, their notifications and
+e-mails (``alerts.py``) what goes on and what they were told of it, and `Watch.look()` gives back what just changed.
 
 A problem is one line for as long as it lasts, however often it is met. It ends once it was gone for `SETTLED`
 seconds, and one that comes back within `AGAIN` is the same one: a source that flickers makes one line, not fifty.
@@ -70,6 +70,14 @@ class Problem:
         return f"{self.seen.key} {int(self.began)}"
 
 
+@dataclass(frozen=True, slots=True)
+class Alert:
+    """What the operators were told of a problem, for as long as it matters (``alerts.py``)."""
+
+    subjects: tuple[str, ...] = ()  # those under which it was told, and not yet told to be over
+    ends: tuple[float, ...] = ()  # when it was told to be over, in the last day
+
+
 # -- what became of it -----------------------------------------------------------------------------------------------
 
 
@@ -85,6 +93,7 @@ class Watch:
         self.path = path
         self._lock = threading.RLock()
         self._gone: dict[str, float] = {}  # key -> since when a problem that goes on is not met any more
+        self._met: set[str] = set()  # those of the last look
         self._db: sqlite3.Connection | None = None
         self.locked: str | None = None  # why the file cannot be used
         try:
@@ -104,6 +113,9 @@ class Watch:
                 "CREATE TABLE IF NOT EXISTS problems (key TEXT NOT NULL, level TEXT NOT NULL, text TEXT NOT NULL, "
                 "name TEXT NOT NULL, count INTEGER NOT NULL, page TEXT NOT NULL, private INTEGER NOT NULL, "
                 "began REAL NOT NULL, changed REAL NOT NULL, ended REAL, PRIMARY KEY (key, began))"
+            )
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS alerts (key TEXT PRIMARY KEY, subjects TEXT NOT NULL, ends TEXT NOT NULL)"
             )
             db.execute(f"PRAGMA user_version = {SCHEMA}")
             db.commit()
@@ -126,6 +138,7 @@ class Watch:
         at = time.time() if at is None else at
         met = {one.key: one for one in found}
         with self._lock:
+            self._met = set(met)
             going = {p.seen.key: p for p in self._read("ended IS NULL")}
             kept: list[Problem] = []  # as they were but for a number: nobody is told
             told: list[Problem] = []
@@ -168,6 +181,42 @@ class Watch:
         """Those that go on, then those that ended in the last thirty days, each the latest first."""
         with self._lock:
             return self._read("1 ORDER BY ended IS NOT NULL, changed DESC, key LIMIT ?", MOST)
+
+    # -- what the operators are told of them -----------------------------------------------------------------------
+
+    def going(self) -> list[tuple[Problem, bool]]:
+        """Those that are not over, the latest first, each with whether the last look met it: one that flickers, or
+        that cannot be told yet, goes on without being met."""
+        with self._lock:
+            found = self._read("ended IS NULL ORDER BY changed DESC, key")
+            return [(p, p.seen.key in self._met) for p in found]
+
+    def last(self, key: str) -> Problem | None:
+        """The last problem of this key."""
+        with self._lock:
+            return next(iter(self._read("key = ? ORDER BY began DESC LIMIT 1", key)), None)
+
+    def find(self, ident: str) -> Problem | None:
+        """The problem of this `Problem.id`; None once it was erased."""
+        key, _, began = ident.rpartition(" ")
+        if not began.isdecimal():
+            return None
+        with self._lock:
+            return next(iter(self._read("key = ? AND CAST(began AS INTEGER) = ?", key, int(began))), None)
+
+    def alerts(self) -> dict[str, Alert]:
+        with self._lock:
+            rows = self._ready().execute("SELECT key, subjects, ends FROM alerts").fetchall()
+        return {key: Alert(tuple(subjects.split()), tuple(map(float, ends.split()))) for key, subjects, ends in rows}
+
+    def note(self, key: str, alert: Alert) -> None:
+        """Keeps what was told of a problem; one with nothing in it is forgotten."""
+        with self._lock, self._ready() as db:
+            if alert == Alert():
+                db.execute("DELETE FROM alerts WHERE key = ?", (key,))
+            else:
+                said = (key, " ".join(alert.subjects), " ".join(map(str, alert.ends)))
+                db.execute("INSERT OR REPLACE INTO alerts VALUES (?,?,?)", said)
 
     def close(self) -> None:
         with self._lock:

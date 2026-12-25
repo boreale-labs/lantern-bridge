@@ -791,6 +791,15 @@ son premier appairage. Ensuite :
   par e-mail* : ceux qui ont choisi les messages tout de suite en reçoivent
   alors le texte. La page dit d'avance combien ils sont et combien de jours il
   faut ; *Messages envoyés* dit où en est l'envoi et l'arrête.
+- **Quand quelque chose ne va pas.** Un opérateur est prévenu une fois quand un
+  problème commence et une fois quand il est fini : tout de suite pour un disque
+  presque plein, une sauvegarde ratée ou un index abîmé, au bout de dix minutes
+  pour une source qui ne répond pas. Une simple coupure brève ne prévient
+  personne. Pour le recevoir par e-mail, chaque opérateur donne une adresse dans
+  *Mon compte* et tape le code reçu : ce qui est urgent arrive alors tout de
+  suite, le reste dans un résumé quotidien, et *Mes notifications* change les
+  deux. Quand c'est l'e-mail qui ne marche pas, ses appareils sont prévenus à la
+  place.
 - **Ce qui sort du pont.** La notification part, chiffrée, par le service d'envoi du
   navigateur (Google, Mozilla, Apple ou Microsoft) : le pont doit pouvoir le joindre par
   Internet. Les appareils sont dans `push.sqlite3`, les choix dans `notices.sqlite3`, la

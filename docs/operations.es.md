@@ -796,6 +796,14 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   quienes eligieron los mensajes al momento reciben entonces el texto. La página
   dice antes cuántos son y cuántos días hacen falta, y *Mensajes enviados* dice
   por dónde va el envío y lo detiene.
+- **Cuando algo va mal.** Se avisa a cada operador una vez cuando empieza un
+  problema y otra cuando termina: al momento si el disco está casi lleno, falla
+  una copia de seguridad o el índice está dañado; a los diez minutos si una fuente
+  no responde. Un corte breve no avisa a nadie. Para recibirlo por correo, cada
+  operador indica una dirección en *Mi cuenta* y escribe el código recibido: lo
+  urgente llega entonces al momento, el resto en un resumen diario, y *Mis
+  notificaciones* cambia ambas cosas. Cuando lo que falla es el correo, se avisa a
+  sus dispositivos.
 - **Qué sale del puente.** La notificación pasa, cifrada, por el servicio de envío
   del navegador (Google, Mozilla, Apple o Microsoft): el puente debe poder
   alcanzarlo por Internet. Los dispositivos están en `push.sqlite3`, las

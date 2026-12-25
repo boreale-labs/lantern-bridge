@@ -23,7 +23,7 @@ from lantern.server.accounts import utc
 from lantern.server.messages import StoredMessage
 from lantern.server.title_requests import StoredRequest
 
-from lantern_bridge import health, notice_pages
+from lantern_bridge import notice_pages
 from lantern_bridge.admin import presets
 from lantern_bridge.admin.i18n import FR
 from lantern_bridge.notice_events import network
@@ -270,30 +270,16 @@ def test_the_operators_are_told_of_what_their_role_may_see(tmp_path: Path) -> No
     assert {s.key for s in notices.subjects(eve)} < {s.key for s in notices.subjects(_boss(app))}
     assert "message" not in {s.key for s in notices.subjects(eve)}
     for who in (eve, _boss(app)):
-        _want(app, who, "message", "source_down")
+        _want(app, who, "message", "converted")
     history.event("message", "lea", "Kitchen Switch")
     history.event("scan", "games", "+1 ~0 -0")
-    history.event("source_down", "games", "a reason that stays home")
-    assert _told(app, _boss(app)) == [("source_down", 1), ("message", 1)]
-    assert _told(app, eve) == []  # the sources are an admin's page
+    history.event("converted", "0100ABCD00020000", "a reason that stays home")
+    assert _told(app, _boss(app)) == [("converted", 1), ("message", 1)]
+    assert _told(app, eve) == []  # neither page is an observer's
     assert "stays home" not in str(notices.store.lines(_boss(app)))
     store.remove("eve")
     app.state.admin_pages.events.tidy()
     assert notices.store.everyone() == [_boss(app)]
-
-
-def test_a_full_disk_is_told_once_a_day(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    app = _bridge(tmp_path)
-    _operator(app)
-    _want(app, _boss(app), "disk_full")
-    events = app.state.admin_pages.events
-    monkeypatch.setattr(health, "run", lambda _runtime: [health.Check("disk", health.OK)])
-    events.tidy()
-    assert _told(app, _boss(app)) == []
-    monkeypatch.setattr(health, "run", lambda _runtime: [health.Check("disk", health.WARN, "low")])
-    events.tidy()
-    events.tidy()
-    assert _told(app, _boss(app)) == [("disk_full", 1)]
 
 
 def test_a_device_that_waits_to_pair_is_told_without_its_code(tmp_path: Path) -> None:
@@ -418,7 +404,7 @@ def test_an_age_limit_holds_for_new_games(tmp_path: Path) -> None:
     app.state.runtime.cycle(batch=50)
     app.state.runtime.new_games = ["0100ABCD00020000"]
     events = app.state.admin_pages.events
-    events.hides = lambda user, _title: user.rating_cap is not None
+    events.hides = lambda cap, _title: cap is not None
     events.games()
     assert _told(app, lea) == [] and app.state.runtime.new_games == []
 
