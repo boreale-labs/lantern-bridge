@@ -9,6 +9,12 @@
     {% if s.kind == "romm" and s.server and s.server.outdated %}<p class="error">{{ _("This RomM is version {found}, and the bridge needs {version} or later: update RomM. Until then, nothing is read from it.", found=s.server.version, version=s.server.oldest) }}</p>{% endif %}
     {% if now and now.error and not unmet and (now.degraded or now.reachable is false) %}{% set known = reason(now.error) %}<p class="error">{% if known %}{{ known }}{% if not settled(now.error) %} <span class="dim small">({{ now.error }})</span>{% endif %}{% else %}{{ now.error }}{% endif %}</p>{% endif %}
     {% if s.link %}{% set link = s.link %}{% include "_neighbour.html" %}{% endif %}
+    {% if s.serving %}{% set link = s.serving %}{% include "_mirror_of.html" %}
+    {% elif s.link and s.link.state == "on" %}<details class="neighbour"><summary>{{ _("Serve its files as a mirror") }}</summary>
+      <p class="muted">{{ _("This bridge then keeps copies of what the consoles of that server ask for the most, and gives them in its place. Your own games always go first. Somebody accepts it over there.") }}</p>
+      <form method="post" action="/admin/config/sources/{{ s.id }}/mirror" class="row"><input type="hidden" name="csrf" value="{{ session.csrf }}">
+        <label>{{ _("The address where those consoles reach this bridge") }} <input type="url" name="mirror" maxlength="400" required value="{{ address }}" placeholder="https://bridge.example.org" autocomplete="off" spellcheck="false"></label>
+        <button class="ghost">{{ _("Serve as a mirror") }}</button></form></details>{% endif %}
     <dl class="standing">
       {% if now and not unmet %}<div><dt>{{ _("Last read") }}</dt><dd>{{ now.scanned | when }}</dd></div>
       <div><dt>{{ _("Hashed") }}</dt><dd>{{ now.hashed | number }}</dd></div>

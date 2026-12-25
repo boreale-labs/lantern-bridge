@@ -36,6 +36,7 @@ from urllib.parse import urlsplit
 
 import httpx
 from lantern import DocumentError, LanternError
+from lantern._base import JSONObject
 from lantern.chunks import FIXED, FIXED_SIZE
 from lantern.client import LanternClient
 from lantern.client.core import ERROR_BODY, retry_signature
@@ -86,8 +87,12 @@ log = logging.getLogger("lantern_bridge.lantern")
 #: Where a bridge says to another what only a bridge needs (see `lantern_bridge.channel`).
 CHANNEL = "/api/link/v1"
 CHANNEL_SCHEMA = 1
+#: Where a bridge that serves the files of another one speaks with it (see `lantern_bridge.mirroring`).
+MIRROR = "/api/link/v1/mirror"
 #: Sent with each request for a file: the uid of the bridge that reads.
 VIA = "Lantern-Bridge-Via"
+#: Sent besides with a request for a copy a mirror keeps: it is answered from the disk of the bridge, or not at all.
+COPY = "Lantern-Bridge-Copy"
 AGENT = f"lantern-bridge/{__version__}"
 PLATFORM = "switch"
 SCOPE = "library"
@@ -122,6 +127,7 @@ NO_LONGER = "the server does not let the bridge in any more"
 FROZEN = "the account of the bridge is suspended on this server"
 NO_LIBRARY = "the server does not let the bridge see its library"
 NO_FILE = "the server does not have this file any more"
+NO_MIRRORS = "the server is not a bridge that takes mirrors"
 #: Nobody was cut off: the bridge waits for a person to connect it.
 WAITS = (NOT_LINKED, OTHER_ADDRESS, OTHER_SERVER)
 #: What only a person can settle, said as it is by the pages, which translate it.
@@ -133,6 +139,10 @@ SAID = (
     FROZEN,
     NO_LIBRARY,
 )
+
+
+class NotThere(UpstreamError):
+    """The server does not know what it is asked."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -297,17 +307,19 @@ class LanternShop(SheetShop):
         return UpstreamError(f"the server's answer cannot be read ({type(error).__name__})")
 
     @contextmanager
-    def _open(self, api: LanternClient, url: str, headers: dict[str, str]) -> Iterator[Response]:
-        """The answer to a signed GET of an address of the server, whatever is there."""
+    def _open(
+        self, api: LanternClient, url: str, headers: dict[str, str], body: JSONObject | None = None
+    ) -> Iterator[Response]:
+        """The answer to a signed GET of an address of the server, whatever is there; to a POST with a `body`."""
         with self.asking():
             for attempt in (0, 1):
-                request = api.core.prepare("GET", url, None, headers)
+                request = api.core.prepare("GET" if body is None else "POST", url, body, headers)
                 with api.transport.send(request, timeout=float(TIMEOUT.read or 30)) as answer:
                     if answer.status < 300:
                         yield answer
                         return
-                    body = answer.read(ERROR_BODY)
-                    error = api.core.error("a file", answer.status, answer.headers, body)
+                    refusal = answer.read(ERROR_BODY)
+                    error = api.core.error("a file", answer.status, answer.headers, refusal)
                 if not retry_signature(api.core, error, request, attempt):
                     raise error
 
@@ -441,11 +453,13 @@ class LanternShop(SheetShop):
         """What the server says of the pieces of a file (SPEC.md § 22), when it cuts it as the cache does. It proves
         nothing: whoever lies about a file lies about its pieces too."""
         file = self._files.get(path)
-        if file is None or not file.cut:
-            return None
+        return self.pieces_of(file.sha256, file.size) if file is not None and file.cut else None
+
+    def pieces_of(self, sha256: str, size: int) -> bytes | None:
+        """The digests the server gives of the pieces of a file, by its hash."""
         try:
             with self.asking():
-                index = self.api().chunk_index_of(file.sha256, file.size, platform=PLATFORM)
+                index = self.api().chunk_index_of(sha256, size, platform=PLATFORM)
         except UpstreamError as error:
             log.debug("source %s: the digests of the pieces of a game cannot be read: %s", self.source, error)
             return None
@@ -504,19 +518,32 @@ class LanternShop(SheetShop):
         file = self._files.get(path)
         if file is None:
             raise Later("the server's list is not read yet", 5.0) if self._apps is None else UpstreamError(NO_FILE)
-        left = file.size - first if length is None else min(length, file.size - first)
+        try:
+            yield from self.bytes_of(file.url, file.sha256, file.size, first, length)
+        except UpstreamError as error:
+            if isinstance(error, Withdrawn) or isinstance(error.__cause__, (NotFound, Gone)):
+                self._read_whole = -inf  # what was listed is not true any more
+                self._changed()
+            raise
+
+    def bytes_of(
+        self, url: str, sha256: str, size: int, first: int = 0, length: int | None = None, *, copy: bool = False
+    ) -> Iterator[bytes]:
+        """Bytes of a file of the server, by its address there. `copy`: they are for a copy a mirror keeps."""
+        left = size - first if length is None else min(length, size - first)
         if left <= 0:
             return
         last, api = first + left - 1, self.api()
+        headers = {**range_headers(first, last), VIA: self.uid, **({COPY: "1"} if copy else {})}
         try:
-            with self._open(api, file.url, {**range_headers(first, last), VIA: self.uid}) as answer:
+            with self._open(api, url, headers) as answer:
                 check_range(
                     answer.status,
                     answer.headers,
                     start=first,
                     end=last,
-                    size=file.size,
-                    sha256=file.sha256,
+                    size=size,
+                    sha256=sha256,
                     what="a file",
                 )
                 for data in answer.iter_bytes():
@@ -527,13 +554,28 @@ class LanternShop(SheetShop):
                     if not left:
                         return
         except UpstreamError as error:
-            if isinstance(error, Withdrawn) or isinstance(error.__cause__, (NotFound, Gone)):
-                self._read_whole = -inf  # what was listed is not true any more
-                self._changed()
             if isinstance(error.__cause__, (NotFound, Gone)):
-                raise UpstreamError(NO_FILE) from error
+                raise UpstreamError(NO_FILE) from error.__cause__
             raise
         raise UpstreamError("the server closed the file early")
+
+    # -- as its mirror ---------------------------------------------------------------------------------------
+
+    def tell(self, document: JSONObject) -> Any:
+        """What this bridge says as a mirror of the server, and the document it answers. `NotThere`: it takes none."""
+        api = self.api()
+        try:
+            with self._open(api, api.core.root + MIRROR, {"Accept-Encoding": "identity"}, document) as answer:
+                return load_json(answer.read(MAX_CHANNEL), limit=MAX_CHANNEL, where="the mirrors' channel")
+        except UpstreamError as error:
+            why = error.__cause__
+            if isinstance(why, ProblemError) and why.status in (404, 405):
+                raise NotThere(NO_MIRRORS) from why
+            raise
+
+    def on_origin(self, address: str) -> str:
+        """An address the server gives, whole; ValueError or LanternError when it is not one of its own."""
+        return self.api().core.on_origin(address, "a file")
 
     # -- its changes -----------------------------------------------------------------------------------------
 

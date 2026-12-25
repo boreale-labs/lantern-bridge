@@ -395,6 +395,14 @@ iedereen openstaat (`public`), leest geen andere. De toegang staat verzegeld in
 `links.json`, naast de instellingen. De volledige kopie bevat die, de zip niet:
 maak na het herstellen van een zip opnieuw verbinding.
 
+Een andere bridge kan ook de **mirror** van de jouwe zijn, of de jouwe die van
+de andere: hij bewaart kopieën van de games waar de consoles het meest om
+vragen, en geeft ze zelf. Op de kaart van de bron: *Zijn bestanden als mirror
+geven*; op de bridge waarvan de games zijn: *Bronnen › Mirrors*, dan
+*Accepteren*. Een machine kan ook alleen dat doen. Accepteer alleen een machine
+die je vertrouwt: er staan hele games op. [Hoe mirrors werken](mirrors.md) (in
+het Engels).
+
 ## 5. Updates
 
 Er is nog niets uitgebracht, dus een update is een nieuwere ontwikkelimage:
@@ -552,9 +560,12 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   tot 90; 0 bewaart niets) en `enabled` (`false` sluit de pagina's). Van elke
   download bevat de lijst ook de versies en wanneer elke versie voor het laatst
   is gedownload; de pagina zegt dat. De beheerpagina's tonen deze lijst niet,
-  maar hij staat in `diary.sqlite3`, dat u kunt openen: vertel het de mensen die
-  de server gebruiken. Met hun toestemming leest *Statistieken* de downloads
-  erin (zie *Telemetrie*).
+  maar hij staat in `diary.sqlite3`, dat u kunt openen: vertel het de mensen
+  die de server gebruiken. Met hun toestemming leest *Statistieken* de
+  downloads erin (zie *Telemetrie*). Dezelfde pagina toont elke persoon hoeveel
+  de eigen consoles ontvingen, hoe snel en wat ze aan de kant van de server
+  tegenhield, over 24 uur, 7 dagen of zo lang de activiteit wordt bewaard; de
+  activiteit wissen wist dit ook.
 - **Een kopie van de eigen gegevens.** *Een kopie downloaden*, op hun pagina,
   geeft alles wat de bridge over het account bewaart in een ZIP-bestand:
   apparaten, activiteit, berichten, verzoeken, back-ups van savegames,
@@ -843,7 +854,9 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   Nooit het spel of de dag. *Activiteit › Netwerk* zegt dan of de consoles, hun
   plek of deze server de meeste vertraagt, en wat helpt; bij minder dan drie
   antwoorden trekt de pagina geen conclusie. De persoon ziet hetzelfde op de
-  eigen pagina.
+  eigen pagina. De pagina toont ook het verloop week na week: de bridge bewaart
+  400 dagen het aantal consoles per oorzaak, zonder naam en pas vanaf drie
+  consoles.
 - **Instellingen.** `[telemetry]` bevat `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`, `transfers`: de bridge vraagt niets anders, en
   een deel dat u weghaalt wordt voor alle consoles gewist) en `days` (standaard

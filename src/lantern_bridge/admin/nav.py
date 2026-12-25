@@ -128,7 +128,14 @@ def build(role: str | None, developer: bool, _: Callable[..., str], *, far: bool
                     # What a far source sent is only kept where there is one
                     *([("kept", _("Kept games"), "library/kept")] if far else []),
                 ),
-                entry("sources", sources, "sources", ("sources", sources, "sources"), ("tasks", _("Tasks"), "tasks")),
+                entry(
+                    "sources",
+                    sources,
+                    "sources",
+                    ("sources", sources, "sources"),
+                    ("mirrors", _("Mirrors"), "mirrors"),
+                    ("tasks", _("Tasks"), "tasks"),
+                ),
             ],
         ),
         (

@@ -1,0 +1,135 @@
+# Mirrors: other machines that give your games
+
+Back to the [README](../README.md). A mirror is a machine that keeps copies of what your consoles ask for the most, and gives them in the place of your bridge: at a friend's, at a club, on a rented server with a fast line. One mirror serves many consoles. Your bridge goes on giving everything itself, so a console that finds no mirror loses nothing.
+
+- [How it works](#how-it-works)
+- [With another bridge](#with-another-bridge)
+- [With a machine that does only that](#with-a-machine-that-does-only-that)
+- [What a mirror holds](#what-a-mirror-holds)
+- [Where a console is sent](#where-a-console-is-sent)
+- [Who may have a file](#who-may-have-a-file)
+- [When something is wrong](#when-something-is-wrong)
+- [Files](#files)
+
+## How it works
+
+The shops and the slow folders are far; the bridge keeps [the games people ask for](sources.md#the-games-of-the-shops-kept-on-the-bridge) on its own disk; a mirror copies those, and only those.
+
+1. A console asks your bridge for the right to a file: a *grant*, signed for that file and a few minutes.
+2. The answer names up to eight mirrors that hold it, the best first, each with how busy it is.
+3. The console takes the file from the one it chooses, showing its grant, and from your bridge when none will do.
+
+The console's app has to know mirrors ([Lantern spec](https://lantern.boreale.dev/?utm_source=github&utm_medium=docs), § 19). One that does not takes everything from the bridge, as before.
+
+## With another bridge
+
+1. On the other bridge, add yours to its *Sources*, as [another Lantern server](sources.md#another-lantern-server-as-a-source), and have it let in.
+2. On the card of that source, open *Serve its files as a mirror*, and give the address **your consoles** reach that bridge at.
+3. On your bridge, *Sources › Mirrors* shows it with its address. *Accept*: its copies come, then consoles are sent there.
+
+In the settings file of the other bridge, the second step is one line:
+
+```toml
+[[sources]]
+id = "home"
+kind = "lantern"
+url = "https://games.example.org/"
+mirror = "https://bridge.example.net/"   # where the consoles of that server reach this bridge
+```
+
+It needs its [kept games](sources.md#the-games-of-the-shops-kept-on-the-bridge) turned on: the copies share their folder and their room. The games its own consoles ask for always go first, and copies make room for them. Two bridges can be the mirror of each other.
+
+## With a machine that does only that
+
+No library, no accounts, no pages: a folder and an address.
+
+```sh
+lantern-bridge mirror --bridge https://games.example.org --url https://mirror.example.net --host 0.0.0.0
+```
+
+Its log shows a code to approve in *Pairings*, for an account that has the right to see the library. It is then on *Sources › Mirrors*, to be accepted. With the link of an invitation instead of the address of the bridge, there is no code to approve.
+
+| Option | What it says |
+|---|---|
+| `--bridge` | the address of the bridge, or the link of an invitation it made |
+| `--url` | where the consoles reach this machine: `https://`, or `http://` at an address of a private network |
+| `--invitation` | the code of an invitation, without its link |
+| `--name` | what the bridge calls it (`Mirror`) |
+| `--state`, `--folder` | where its access is kept (`./mirror`), and where the copies go (inside it) |
+| `--gib` | the most room for the copies; without it, the disk but a tenth |
+| `--rate` | the most it reads at the bridge, in MiB a second |
+| `--line` | what its line can send, in Mb/s: it then knows when it is busy |
+| `--spki`, `--bridge-spki` | the SHA-256 of the key of its certificate, or of the bridge's, when no authority vouches for it |
+| `--host`, `--port`, `--json-logs` | as for `serve` (`127.0.0.1`, `8080`) |
+
+Each may be a variable instead: `LANTERN_MIRROR_BRIDGE`, `LANTERN_MIRROR_URL`, `LANTERN_MIRROR_GIB`… In a container:
+
+```yaml
+services:
+  mirror:
+    image: ghcr.io/boreale-labs/lantern-bridge:dev
+    command: [ "mirror", "--host", "0.0.0.0", "--state", "/config", "--json-logs" ]
+    environment:
+      LANTERN_MIRROR_BRIDGE: https://games.example.org
+      LANTERN_MIRROR_URL: https://mirror.example.net
+      LANTERN_MIRROR_LINE: "1000"
+    ports: [ "8080:8080" ]
+    volumes: [ "./mirror:/config" ]
+    healthcheck:
+      test: [ "CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/healthz', timeout=4)" ]
+    restart: unless-stopped
+```
+
+Put a reverse proxy with a certificate in front, as for a bridge. It must pass `Range` and `Lantern-Grant`, and not keep the files itself.
+
+## What a mirror holds
+
+What is hot, and what this machine has at hand: the pinned games, the new updates many consoles should ask for, and what was taken lately, the most wanted first, as many as there is room for. Every minute the mirror says what it holds, how busy it is and how much room it has, and hears what is wanted.
+
+- A game of a shop is copied only once it is whole on the bridge. Nothing is read at a shop for a mirror.
+- A game that comes from another Lantern server is copied from the bridge's own disk or not at all, and a mirror gives its copies to consoles, never to another mirror. No file goes round.
+- The rights of the account the mirror was let in with count: an age limit, or a hidden game, keeps games from it.
+- Each part is compared with its SHA-256 as it arrives, and the whole with its own, before anybody is sent there.
+- A file that left the library, or was replaced, is deleted from the mirror at the next exchange.
+
+## Where a console is sent
+
+Mirrors on the console's own network come first, by the names you gave in *Settings › Networks*; then the others, the least busy first. As busy as each other, they share the consoles, those of one place included. A mirror on the network of the console that can take no more comes last.
+
+**A console on a private network is only sent to a mirror on the same named network.** At home, the bridge is nearer than any mirror elsewhere. Behind a reverse proxy or in a container, give [the proxy's address](operations.md) in `trusted_proxies`: otherwise every console seems to come from the private network of the proxy, and none is sent far.
+
+A mirror is named only after you accepted it, once your bridge itself has taken the first bytes of a file at its address, and while it says something every minute.
+
+## Who may have a file
+
+The grant is the only key. It says one file, by its SHA-256, and ends after a few minutes; the mirror checks its signature with the public key of your bridge, which it keeps. It asks nothing of your bridge for that, and so goes on while your bridge is down, and after a restart of its own. It cannot make a grant: that takes the secret of your bridge, in `secrets.json`, which never leaves it.
+
+An account that is frozen, or a console that is revoked, gets no new grant. One already given lasts until it ends: ten minutes at most.
+
+**A mirror holds whole games**, in clear, on a disk that is not yours: accept only a machine you trust. It learns the address of a console and the file it takes, for as long as it sends it, and writes neither down.
+
+*Pause* sends no more consoles there, and keeps the copies. *Refuse* has them erased. Revoking the device of the mirror, in *Consoles*, does both: no console is sent there from that moment, and it erases its copies when it hears it. A mirror that is cut off, or that does not play fair, erases nothing: that is why it matters whom you accept.
+
+During a [maintenance](administration.md#maintenance), the mirrors go on giving what they hold.
+
+## When something is wrong
+
+| *Sources › Mirrors* says | What to look at |
+|---|---|
+| getting ready | it copies, or no copy was asked for yet: the first ones come when consoles download something |
+| unreachable | your bridge does not get the first bytes of a file at its address: the port, the certificate, the reverse proxy. A bridge that cannot reach a mirror on its own network by its public address says this too |
+| silent | nothing for three minutes and a half: the machine, or its line, is off. It comes back by itself |
+| has a new address | nobody is sent there until you accept the new one |
+| its disk is full | less than a tenth is free, or `--gib` is too low |
+
+On the mirror's side, *The clock of this machine and the one of the server differ* means that grants would seem over, or not begun: set both by a time server.
+
+`tools/mirror_trial.py` tries all this with real processes: two bridges and a lone mirror, forty consoles, a bridge that is cut, a full mirror, a full disk, an access taken back and a file replaced.
+
+## Files
+
+| File | Where | What it holds |
+|---|---|---|
+| `mirrors.json` | your bridge | the mirrors you accepted or refused, and their address (0600, `schema` 1); in the [complete copy](operations.md#complete-copy-with-the-accounts-and-the-pairings) |
+| `secrets.json` | your bridge | the secret the grants are signed with; likewise |
+| `mirroring.json` | the mirror | whose mirror it is, the public key of that bridge and the list of the copies (0600, `schema` 1); found again when it is lost |

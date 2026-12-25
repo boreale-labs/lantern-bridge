@@ -393,6 +393,13 @@ abierto a todos (`public`) no lee ningún otro. El acceso está sellado en
 `links.json`, junto a la configuración. La copia completa lo contiene, el zip
 no: tras restaurar un zip, vuelve a conectar.
 
+Otro puente también puede ser el **espejo** del tuyo, o el tuyo el del otro:
+guarda copias de los juegos que más piden las consolas y los entrega él mismo.
+En la tarjeta de la fuente, *Servir sus archivos como espejo*; en el puente al
+que pertenecen los juegos, *Fuentes › Espejos* y luego *Aceptar*. Una máquina
+también puede hacer solo eso. Acepta solo una máquina de confianza: guarda
+juegos enteros. [Cómo funcionan los espejos](mirrors.md) (en inglés).
+
 ## 5. Actualizaciones
 
 Todavía no se ha publicado ninguna versión, así que actualizar significa traer
@@ -554,9 +561,12 @@ fuente, su primera lectura y su primera vinculación. Después:
   predeterminada, de 0 a 90; 0 no guarda nada) y `enabled` (`false` cierra las
   páginas). De cada descarga, la lista contiene también las versiones y cuándo
   se descargó cada una por última vez; la página lo dice. Las páginas de
-  administración no muestran esta lista, pero está en `diary.sqlite3`, que usted
-  puede abrir: dígaselo a quienes usan el servidor. Con su acuerdo,
-  *Estadísticas* lee las descargas que contiene (véase *Telemetría*).
+  administración no muestran esta lista, pero está en `diary.sqlite3`, que
+  usted puede abrir: dígaselo a quienes usan el servidor. Con su acuerdo,
+  *Estadísticas* lee las descargas que contiene (véase *Telemetría*). La misma
+  página muestra a cada persona cuánto recibieron sus consolas, a qué velocidad
+  y qué las frenó del lado del servidor, en 24 horas, 7 días o todo el tiempo
+  que se conserva; borrar la actividad también borra esto.
 - **Una copia de sus datos.** *Descargar una copia*, en su página, da todo lo
   que el puente guarda sobre la cuenta en un archivo ZIP: dispositivos,
   actividad, mensajes, solicitudes, copias de partidas, copias de apps y
@@ -843,7 +853,9 @@ fuente, su primera lectura y su primera vinculación. Después:
   almacenamiento y qué las frenó. Nunca el juego ni el día. *Actividad › Red*
   dice entonces si son las consolas, su lugar o este servidor lo que frena a la
   mayoría, y qué ayuda; con menos de tres respuestas, no concluye nada. La
-  persona ve lo mismo en su página.
+  persona ve lo mismo en su página. La página muestra también la evolución
+  semana a semana: el puente conserva 400 días el número de consolas por causa,
+  sin nombres y solo a partir de tres consolas.
 - **Configuración.** `[telemetry]` contiene `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`, `transfers`: el puente no pide nada más, y una
   parte que se quita se borra para todas las consolas) y `days` (180 de forma
