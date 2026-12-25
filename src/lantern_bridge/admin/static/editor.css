@@ -162,3 +162,4 @@ dialog.larger .card{margin:0;background:none}
 .compose .short select{max-width:16rem}
 .preview .card-in .words{color:var(--fg);margin-top:calc(6*var(--u))}
 @media (max-width:40rem){.compose[data-maintenance] .go button{width:100%}}
+@media (max-width:20rem){.sendbar{grid-template-columns:minmax(0,1fr)}.sendbar :is(.kept,.link,[data-see],[data-send]){grid-column:1;grid-row:auto}}

@@ -971,6 +971,31 @@ await test("push: the service worker shows what the bridge sends, and leads only
   ]);
 });
 
+// a phone whose letters are twice as big holds as many of them as one half as wide
+for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone, letters twice as big", { width: 195, height: 400 }]]) {
+  await test(`${label}: nothing is over another, nor beside the screen`, size, async (page) => {
+    for (const path of ["/", "/mirrors", "/sources", "/homebrew", "/standby", "/devices", "/statistics", "/config/networks", "/notifications"]) {
+      await page.goto(BASE + path);
+      const wide = await page.evaluate(() => {
+        const edge = document.documentElement.clientWidth + 1;
+        if (document.documentElement.scrollWidth <= edge) return "";
+        return [...document.querySelectorAll("body *")].filter((one) => one.getBoundingClientRect().right > edge).slice(-3).map((one) => one.outerHTML.slice(0, 120)).join(" | ");
+      });
+      assert.equal(wide, "", `${path} is wider than the screen`);
+      const wrong = await page.evaluate(() => {
+        const box = (one) => one.getBoundingClientRect();
+        const over = [...document.querySelectorAll("dl.standing")].some((list) => {
+          const all = [...list.children].map(box);
+          return all.some((a, i) => all.slice(i + 1).some((b) => a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1));
+        });
+        const thin = [...document.querySelectorAll(".todo .what")].some((one) => box(one).width < 100);
+        return `${over ? "figures over each other" : ""}${thin ? "a word a line" : ""}`;
+      });
+      assert.equal(wrong, "", path);
+    }
+  });
+}
+
 for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone", { width: 390, height: 800 }]]) {
   await test(`${label}: a mirror is accepted at the address the page shows, paused, and refused once that is confirmed`, size, async (page) => {
     await page.goto(`${BASE}/mirrors`);
@@ -1036,7 +1061,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     await page.getByLabel("Find a game to share").fill("harbor");
     await page.keyboard.press("Enter");
     await page.getByRole("button", { name: "Share Night Harbor" }).click();
-    await page.getByRole("button", { name: "Stop sharing Night Harbor" }).waitFor();
+    await page.getByRole("button", { name: "Remove Night Harbor" }).waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "the page is wider than the screen");
     await page.goto(`${BASE}/bridges`);
     await page.locator("main").getByRole("link", { name: new RegExp(name) }).first().click();
@@ -1059,7 +1084,7 @@ await test("phone: a game another bridge asked for is shared from its line, from
   assert.equal(await line.count(), 0, "a game it sees now is no longer to decide");
   assert.ok(await noSideScroll(page));
   await page.goto(`${BASE}/bridges/to/holiday-home`);
-  await page.getByRole("button", { name: "Stop sharing Kite Race" }).waitFor();
+  await page.getByRole("button", { name: "Remove Kite Race" }).waitFor();
 });
 
 await test("notifications: a choice and the quiet hours are kept, and a phone shows them whole", { width: 390, height: 800 }, async (page) => {
@@ -1404,7 +1429,7 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       const [waiting] = (await pickups("?console=current&state=open")).items;
       await pickups(`/${waiting.id}/state`, "PUT", { state: "seen" });
       await own.getByText("Shown on the console").waitFor();
-      await own.getByRole("button", { name: /^Cancel / }).click();
+      await own.getByRole("button", { name: /^Cancel: / }).click();
       await landed(own, /m=send_cancelled/);
       assert.equal((await pickups("?console=current&state=open")).items.length, 0, "the console still finds it");
       await own.getByText("You sent no game yet.").waitFor();
@@ -2327,7 +2352,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     const ranked = page.locator("div.ranked ol").first().locator("li");
     assert.equal(await ranked.count(), 3);
     assert.equal(await page.locator("div.ranked section").filter({ hasText: "Most downloaded" }).locator("li").count(), 3);
-    await page.getByRole("button", { name: "Remove Kite Race from the rankings" }).first().click();
+    await page.getByRole("button", { name: "Remove: Kite Race" }).first().click();
     await page.getByText("Removed: no list shows this game any more.").waitFor();
     assert.equal(await page.locator("div.ranked li").filter({ hasText: "Kite Race" }).count(), 0);
     assert.ok(await noSideScroll(page), "the page scrolls sideways");

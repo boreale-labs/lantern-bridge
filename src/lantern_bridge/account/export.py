@@ -36,6 +36,7 @@ from lantern_bridge.account.store import PeopleStore
 from lantern_bridge.accounts import BridgeAccounts
 from lantern_bridge.api.tokens import TokensOff
 from lantern_bridge.feeds.store import FeedsOff
+from lantern_bridge.follows import GAME, Follow
 from lantern_bridge.notices import ACCOUNT, Reader
 from lantern_bridge.pickups import LIMITS as SENDS
 from lantern_bridge.runtime import Runtime
@@ -331,7 +332,7 @@ class Export:
             **_known(summary={"every": digest.every, "at": _clock(digest.minute)} if digest is not None else None),
             **_known(request_language=notices.tongue(who)),
             "follows": [
-                {"kind": f.what, "id": f.id, "name": f.label, "since": _at(f.at)} for f in notices.follows(who)
+                {"kind": f.what, "id": f.id, **self._label(user, f), "since": _at(f.at)} for f in notices.follows(who)
             ],
             "devices": [
                 {"name": d.name, "added": _at(d.added), "last_used": _at(d.used), "language": d.lang}
@@ -343,6 +344,10 @@ class Export:
             ],
             **_known(waits_for_maintenance=True if who in notices.waited() else None),
         }
+
+    def _label(self, user: User, one: Follow) -> dict[str, Any]:
+        """The name it was followed under, unless it is a game the age limit hides now."""
+        return {} if one.what == GAME and self.hides(user, one.id) else {"name": one.label}
 
     def _facts(self, user: User, facts: Mapping[str, str]) -> dict[str, Any]:
         """What a notice was about, without the titles the age limit hides now."""

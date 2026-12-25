@@ -6,7 +6,9 @@ from __future__ import annotations
 import io
 import json
 import re
+from html import unescape
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -149,6 +151,33 @@ def test_every_role_is_refused_what_is_above_it_and_only_that(tmp_path: Path) ->
                 reply = client.post(path, data={"csrf": csrf})
             refused = reply.status_code == 403 and "Not for this account" in reply.text
             assert refused == (ROLES.index(role) < ROLES.index(needed)), (role, method, path, reply.status_code)
+
+
+def test_no_page_leads_a_role_to_what_it_is_refused(tmp_path: Path) -> None:
+    """Every link of every page an observer and a manager reach, on a bridge with a game, an account and a console."""
+    team = _team(tmp_path)
+    app: Any = team["owner"].app
+    (tmp_path / "games" / "Moss Garden [0100ABCD00020000][v0].nsp").write_bytes(b"moss" * 100)
+    for _ in range(2):
+        app.state.runtime.cycle()
+    app.state.runtime.browser.forget()
+    app.state.accounts.create_user("lea", ["library", "requests", "messages"])
+    app.state.accounts.issue("lea", "Living room", ["library"])
+    for role in ("observer", "manager"):
+        left, read = ["/admin/", "/admin/library?q=nothing-like-this", "/admin/library?missing=yes"], set[str]()
+        while left and len(read) < 150:
+            path = left.pop(0)
+            if path in read:
+                continue
+            read.add(path)
+            reply = team[role].get(path)
+            assert reply.status_code in (200, 303, 404), (role, path)
+            for written in re.findall(r'href="(/admin[^"]*)"', reply.text):
+                link = unescape(written).split("#")[0]
+                assert may(role, "GET", link), f"{path} leads the {role} to {link}"
+                if not re.search(r"/(static|logout|export|image)\b", link) and link.count("=") < 2:
+                    left.append(link)
+        assert "/admin/library/0100ABCD00020000" in read, role
 
 
 def test_each_role_sees_its_own_menu(tmp_path: Path) -> None:

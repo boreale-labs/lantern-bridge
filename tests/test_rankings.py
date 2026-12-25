@@ -404,7 +404,7 @@ def test_a_game_is_taken_out_and_put_back_by_an_administrator(tmp_path: Path) ->
     done = _post(boss, f"{PAGE}/remove", PAGE, game=BIRCH)
     assert done.headers["location"].endswith("/statistics/rankings?m=ranking_removed")
     page = boss.get(PAGE).text
-    assert "The library is being read" not in page and page.count("Remove Amber") == 1, "the lists stay meanwhile"
+    assert "The library is being read" not in page and page.count("Remove: Amber") == 1, "the lists stay meanwhile"
     app.state.runtime.cycle(batch=50)
     page = boss.get(f"{PAGE}?m=ranking_removed").text
     assert "no list shows this game any more" in page and "Put Birch back in the rankings" in page

@@ -88,9 +88,16 @@ PAGES = (
     "",
     "/maintenance",
     "/accounts",
+    "/accounts/probe",
     "/accounts/probe/access?parent=p",  # who looks after an account, searched among them all
     "/devices",
     "/devices?page=2",
+    "/devices?kind=quiet",
+    "/devices/{console}",
+    "/devices/{console}/access",
+    "/pairings",
+    "/invitations",
+    "/requests",
     "/find?q=console",
     "/statistics",
     "/statistics?days=365",
@@ -100,18 +107,52 @@ PAGES = (
     "/statistics/games?days=365",
     "/statistics/play",
     "/statistics/consoles",
+    "/statistics/rankings",
+    "/statistics/messages",
     "/activity",
     "/activity/traffic",
     "/activity/network",
     "/activity/queue",
+    "/messages",
+    "/messages/new",
+    "/messages/sent",
+    "/messages/outbox",
     "/messages/consoles",
     "/library",
     "/library/0100000000000000",  # the page of one game
     "/library/kept",
+    "/homebrew",
+    "/app-backups",
+    "/sources",
+    "/bridges",
     "/mirrors",
+    "/standby",
+    "/tasks",
+    "/status",
+    "/diagnostic",
     "/config",
     "/connections",
 )
+#: Those of an account that looks after another.
+OWN_PAGES = (
+    "/account",
+    "/account/games",
+    "/account/games?q=game",
+    "/account/find?q=game",
+    "/account/game?platform=switch&title_id=0100000000000000",
+    "/account/family",
+    "/account/family/user00000",
+    "/account/requests",
+    "/account/wishes",
+    "/account/follows",
+    "/account/sent",
+    "/account/activity",
+    "/account/messages",
+    "/account/notifications",
+    "/account/telemetry",
+    "/account/status",
+)
+EVERY_PAGE = (*(("/admin", path) for path in PAGES), *(("", path) for path in OWN_PAGES))
 
 
 def make_games(folder: Path) -> list[str]:
@@ -260,8 +301,15 @@ def prepare(
             share(app.state.admin_pages.lantern.telemetry, user, name, device.id, ids=ids, rnd=rnd)
     if telemetry:
         a_year(app, paired, ids=ids, rnd=rnd)
+    token, probe = accounts.issue("probe", "Probe", PRESETS["full"])
+    people, person = app.state.people, accounts.user("probe")
+    if people.use_link(people.make_link(person), password=PASSWORD) is not None:
+        raise RuntimeError("the account could not be given its password")
+    if devices:
+        runtime.family.give(accounts.user("user00000"), person)
     fleet = {
-        "probe": accounts.issue("probe", "Probe", PRESETS["full"])[0],
+        "probe": token,
+        "console": paired[0][2] if paired else probe.id,
         "devices": devices,
     }
     (work / "fleet.json").write_text(json.dumps(fleet), encoding="utf-8")
@@ -492,12 +540,15 @@ def own_words(work: Path, line: float) -> dict[str, Any]:
 def measure_pages(consoles: int) -> dict[str, dict[str, float]]:
     """Milliseconds to make each page (the best of three), and the longest a console waited while it was made."""
     figures: dict[str, dict[str, float]] = {}
-    with bridge(consoles, telemetry=True) as (running, _):
-        browser = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-        form = urllib.parse.urlencode({"name": OPERATOR, "password": PASSWORD}).encode()
-        with browser.open(running.base + "/admin/login", form) as answer:
-            if "login" in answer.url:
-                raise RuntimeError("the operator could not sign in")
+    with bridge(consoles, telemetry=True) as (running, work):
+        console = json.loads((work / "fleet.json").read_text(encoding="utf-8"))["console"]
+        pages = [(site, site + path.format(console=console), path or "/") for site, path in EVERY_PAGE]
+        browsers = {}
+        for site, name in (("/admin", OPERATOR), ("", "probe")):
+            browsers[site] = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+            form = urllib.parse.urlencode({"name": name, "password": PASSWORD}).encode()
+            with browsers[site].open(f"{running.base}{site or '/account'}/login", form) as answer:
+                answer.read()
         waits: list[float] = []
         over = threading.Event()
 
@@ -508,17 +559,19 @@ def measure_pages(consoles: int) -> dict[str, dict[str, float]]:
         asking = threading.Thread(target=probe)
         asking.start()
         try:
-            for path in PAGES:
+            for site, address, path in pages:
                 times = []
                 waits.clear()
                 for _ in range(3):
                     began = time.perf_counter()
-                    with browser.open(running.base + "/admin" + path, timeout=300) as answer:
+                    with browsers[site].open(running.base + address, timeout=300) as answer:
                         answer.read()
+                        if "login" in answer.url:
+                            raise RuntimeError(f"{path} asks to sign in")
                     times.append((time.perf_counter() - began) * 1000)
                 time.sleep(0.1)  # the probe that waited for the last one
-                figures[path or "/"] = {"ms": min(times), "console_waits_ms": max(waits, default=0.0)}
-                print(f"{path or '/':24} {min(times):7.0f} ms, a console waits {max(waits, default=0.0):7.0f} ms")
+                figures[path] = {"ms": min(times), "console_waits_ms": max(waits, default=0.0)}
+                print(f"{path:44} {min(times):7.0f} ms, a console waits {max(waits, default=0.0):7.0f} ms")
         finally:
             over.set()
             asking.join()

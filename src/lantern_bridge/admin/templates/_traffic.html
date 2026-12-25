@@ -8,7 +8,7 @@
   {% for c in machines.rows %}
   <tr><td class="lead">{% if c.label %}{{ c.label }} <span class="dim">{{ c.address }}</span>{% else %}{{ c.address }}{% endif %}</td><td class="dim program{{ '' if c.agent else ' none' }}">{{ c.agent or "–" }}</td><td>{{ c.last | when }}</td><td class="num" data-label="{{ _('Requests') }}">{{ c.requests | number }}</td><td class="num" data-label="{{ _('Sent') }}">{{ c.sent | size }}</td></tr>
   {% else %}
-  <tr><td colspan="5">{{ _("No machine has called the library since the bridge started.") }} <a class="button small ghost" href="/admin/devices">{{ _("Paired devices") }}</a></td></tr>
+  <tr><td colspan="5">{{ _("No machine has called the library since the bridge started.") }}{% if can("/admin/devices") %} <a class="button small ghost" href="/admin/devices">{{ _("Paired devices") }}</a>{% endif %}</td></tr>
   {% endfor %}
   </tbody>
 </table></div>

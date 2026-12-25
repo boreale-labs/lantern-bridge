@@ -476,7 +476,8 @@ class Space:
                 out.append({"follow": f, "name": one.name if one is not None and games else f.label, "games": games})
                 continue
             here = f.id in titles and seen(f.id)
-            name = titles[f.id].name if here else self.runtime.atlas_name(f.id) or f.label
+            told = f.id if self.hides(user, f.id) else f.label  # not even the name it was followed under
+            name = titles[f.id].name if here else self.runtime.atlas_name(f.id) or told
             link = links.title_query("switch", (f.id,))
             out.append({"follow": f, "name": name, "here": here, "link": link})
         return out
@@ -1814,8 +1815,10 @@ def mount(app: FastAPI, space: Space) -> None:
             switch = w.platform == "switch"
             title = space.here_for(user, w.title_id) if switch else None
             known = title.name if title is not None else space.runtime.atlas_name(w.title_id) if switch else None
+            if known is None and not (switch and space.hides(user, w.title_id)):  # not even the one it was kept under
+                known = w.name
             link = links.title_query(w.platform, [w.title_id]) if links.valid(w.platform, w.title_id) else None
-            rows.append({"wish": w, "name": known or w.name or w.title_id, "here": title is not None, "link": link})
+            rows.append({"wish": w, "name": known or w.title_id, "here": title is not None, "link": link})
         on = store is not None
         browses = space.browses(who[1])
         return space.page(

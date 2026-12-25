@@ -4,9 +4,11 @@ keeps it paired, and the key to compare at pairing."""
 from __future__ import annotations
 
 import re
+from datetime import UTC, datetime, timedelta, tzinfo
 from pathlib import Path
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 from lantern import signatures as sig
 from lantern.models import RatingCap
@@ -155,3 +157,41 @@ def test_a_pairing_shows_the_key_to_compare_with_the_console(tmp_path: Path) -> 
     assert sig.short_fingerprint(KEY.public) in page and re.search(
         r"[0-9A-F]{4} [0-9A-F]{4} [0-9A-F]{4} [0-9A-F]{4}", page
     )
+
+
+def test_a_mirror_or_another_bridge_is_no_console(tmp_path: Path) -> None:
+    client = _admin(_client(tmp_path))
+    accounts = _accounts(client)
+    _console(client)
+    ids = {}
+    for name, kind in (("Attic", "mirror"), ("Cellar", "standby")):
+        accounts.create_user(name.lower(), ["library"])
+        ids[kind] = accounts.issue(name.lower(), name, ["library"])[1].id
+    accounts.others = {kind: (lambda found=found: [found]) for kind, found in ids.items()}
+    assert [d.device for d in accounts.consoles()] == ["Living room"]
+    assert accounts.machines(accounts.devices()) == {found: kind for kind, found in ids.items()}
+    every = client.get("/admin/devices").text  # they are paired, and may be revoked there as any device
+    assert all(name in every for name in ("Living room", "Attic", "Cellar"))
+    assert '<span class="pill">mirror</span>' in every and '<span class="pill">standby</span>' in every
+    silent, machines = (client.get(f"/admin/devices?kind={kind}").text for kind in ("silent", "machines"))
+    assert "Living room" in silent and "Attic" not in silent and "Cellar" not in silent
+    assert "Living room" not in machines and "Attic" in machines and "Cellar" in machines
+    for kind, page in (("mirror", "/admin/mirrors"), ("standby", "/admin/standby")):
+        shown = client.get(f"/admin/devices/{ids[kind]}").text
+        assert "not a console" in shown and f'class="button" href="{page}"' in shown
+        assert "This console shares nothing" not in shown
+
+
+def test_a_console_paired_lately_is_not_one_nobody_uses(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    client = _admin(_client(tmp_path))
+    _console(client)
+    assert "Living room" not in client.get("/admin/devices?kind=quiet").text
+    later = datetime.now(UTC) + timedelta(days=31)
+
+    class Later(datetime):
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> datetime:  # type: ignore[override]
+            return later
+
+    monkeypatch.setattr("lantern_bridge.admin.datetime", Later)
+    assert "Living room" in client.get("/admin/devices?kind=quiet").text

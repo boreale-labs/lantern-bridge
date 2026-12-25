@@ -109,7 +109,7 @@ def test_a_link_from_the_invitation_to_the_games(far: Desk, near: Desk) -> None:
     near.bridge.look()
     assert near.bridge.names() == ["Calm Tide", "Paper Comet"]
     shown = far.page(page)
-    assert "1 of 2" in shown and "Stop sharing Calm Tide" in shown and "Bridge near" in shown
+    assert "1 of 2" in shown and "Remove Calm Tide" in shown and "Bridge near" in shown
     assert "Calm Tide" not in far.page(f"{page}?game=tide").partition("<hr>")[0].partition('id="games"')[2]
     far.send("/bridges/to/chez-zoe/games", title=TIDE, deed="drop")
     near.bridge.look()

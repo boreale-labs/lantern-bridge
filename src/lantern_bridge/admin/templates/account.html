@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% import "_account_head.html" as person with context %}
 {% set parent = ("/admin/accounts", _("Accounts")) %}
+{% block tab %}{{ _("Consoles") }} · {% endblock %}
 {% block title %}{{ account.name }}{% endblock %}
 {% block heading %}{{ person.heading() }}{% endblock %}
 {% block action %}{% if editable %}<a class="button" href="/admin/invitations/new?user={{ account.name }}">{{ icon("plus", 18) }}{{ _("Add a console") }}</a>{% endif %}{% endblock %}

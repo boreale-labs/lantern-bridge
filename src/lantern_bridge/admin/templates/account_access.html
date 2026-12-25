@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% import "_account_head.html" as person with context %}
 {% set parent = ("/admin/accounts", _("Accounts")) %}
+{% block tab %}{{ _("Access") }} · {% endblock %}
 {% block title %}{{ account.name }}{% endblock %}
 {% block heading %}{{ person.heading() }}{% endblock %}
 {% block tabs %}{{ person.strip() }}{% endblock %}

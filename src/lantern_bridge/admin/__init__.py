@@ -786,7 +786,7 @@ class Admin:
         return next((s for s in config.sources if isinstance(s, AerofoilSource)), None)
 
     def consoles(self) -> list[Device]:
-        """The consoles of people: a bridge that is given games is none."""
+        """The consoles of people: another bridge or a mirror is none."""
         accounts: Any = self.lantern.accounts
         found: list[Device] = accounts.consoles() if accounts is not None else []
         return found
@@ -2985,7 +2985,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             heard=heard,
             told_weeks=await run_in_threadpool(speeds.weeks, admin.runtime.counts) if heard is not None else [],
             asked=asked,
-            devices=len(paired),
+            devices=len(admin.consoles()),
         )
 
     @router.get("/activity/export")
@@ -3234,10 +3234,17 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return refused
         return await apart(partial(devices_page, request, session))
 
+    def machines(devices: Iterable[Device]) -> dict[str, str]:
+        """Those that are another bridge or a mirror, and which: they are paired as a console is, and are none."""
+        accounts: Any = admin.lantern.accounts
+        found: dict[str, str] = accounts.machines(devices) if accounts is not None else {}
+        return found
+
     def devices_listed(
         request: Request, asked: Mapping[str, str]
-    ) -> tuple[Listing[Device], set[str], dict[str, telemetry.Sheet]]:
-        """The consoles this search and this filter find, those that are here now, and what each says of itself."""
+    ) -> tuple[Listing[Device], set[str], dict[str, telemetry.Sheet], dict[str, str]]:
+        """The devices this search and this filter find, those that are here now, what each console says of itself, and
+        which of them are no console."""
         accounts, t, here = admin.lantern.accounts, admin.tr(request), admin.runtime.traffic.here()
         sheets = {e.device_id: s for s in told() for e in s.entries}
 
@@ -3252,8 +3259,19 @@ def mount(app: FastAPI, admin: Admin) -> None:
             sheet = sheets.get(device.id)
             return [v for v in (sheet.model, sheet.version, sheet.custom) if v] if sheet is not None else []
 
+        every = accounts.devices() if accounts else []
+        others = machines(every)
+
+        def console(keep: Callable[[Device], bool]) -> Callable[[Device], bool]:
+            return lambda d: d.id not in others and keep(d)
+
+        def unused(device: Device) -> bool:
+            """For thirty days; one paired since then had no time to be."""
+            paired = parse_time(device.created)
+            return not used_since(device, 30) and (paired is None or paired < datetime.now(UTC) - timedelta(days=30))
+
         listed: Listing[Device] = arrange(
-            accounts.devices() if accounts else [],
+            every,
             asked,
             "/admin/devices",
             {
@@ -3267,20 +3285,21 @@ def mount(app: FastAPI, admin: Admin) -> None:
             default="account",
             text=lambda d: " ".join((d.device, d.user, *made(d))),
             kinds=[
-                ("online", t("Online"), lambda d: d.id in here),
-                ("late", t("Outdated games"), lambda d: bool(late(d))),
-                ("used", t("Used this week"), lambda d: used_since(d, 7)),
-                ("quiet", t("Not used for 30 days"), lambda d: not used_since(d, 30)),
-                ("silent", t("Shares nothing"), lambda d: d.id not in sheets),
+                ("online", t("Online"), console(lambda d: d.id in here)),
+                ("late", t("Outdated games"), console(lambda d: bool(late(d)))),
+                ("used", t("Used this week"), console(lambda d: used_since(d, 7))),
+                ("quiet", t("Not used for 30 days"), console(unused)),
+                ("silent", t("Shares nothing"), console(lambda d: d.id not in sheets)),
                 ("suspended", t("Suspended"), lambda d: d.suspended),
+                ("machines", t("Bridges and mirrors"), lambda d: d.id in others),
             ],
         )
-        return listed, here, sheets
+        return listed, here, sheets, others
 
     def devices_page(
         request: Request, session: Session | None, status: int = 200, error: str | None = None
     ) -> Response:
-        listed, here, sheets = devices_listed(request, request.query_params)
+        listed, here, sheets, others = devices_listed(request, request.query_params)
         done = _DONE.get(request.query_params.get("m", ""))
         return admin.page(
             request,
@@ -3293,6 +3312,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             used=last_used,
             online=here,
             sheets=sheets,
+            machines=others,
             message=admin.tr(request)(done) if done else None,
             error=error,
         )
@@ -3440,6 +3460,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             seen=admin.runtime.traffic.clients.get(f"device:{device_id}"),
             app_backups=kept_for(found.user, device_id),
             app_names=app_names(admin.runtime.projection.library),
+            kind=machines([found]).get(found.id),
             in_force=in_force.age if in_force is not None else None,
             ranked=queue_page.rank_of(admin, "console", device_id),
             **about,

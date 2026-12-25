@@ -239,6 +239,11 @@ class Deposits:
             found = list(self._found.values())
         return sorted(found, key=lambda m: (m.state != "waiting", m.added, m.name))
 
+    def ids(self) -> list[str]:
+        """The devices of the bridges that leave their copies here, or asked to."""
+        with self._lock:
+            return list(self._found)
+
     def get(self, device_id: str) -> Deposit | None:
         with self._lock:
             return self._found.get(device_id)
