@@ -166,6 +166,45 @@ El logotipo elegido desde las páginas se respalda con la configuración.
   biblioteca y la configuración. Un respaldo que no has restaurado es una
   suposición.
 
+### Copia completa, con las cuentas y las vinculaciones
+
+El zip anterior no contiene ni las cuentas ni las vinculaciones. Una copia
+completa contiene todo lo que nada más devuelve, y todo lo que esta guía dice que
+no está en el respaldo: cuentas, vinculaciones, tokens, mensajes,
+solicitudes, partidas guardadas, telemetría y los secretos sellados con su clave.
+Si se pierde el disco, el puente vuelve en otra máquina y ninguna consola se
+vincula de nuevo.
+
+- **Cree su clave de recuperación** en *Ajustes › Copia de seguridad*, o con
+  `docker exec bridge lantern-bridge recovery-key`. Se muestra una sola vez y el
+  puente solo guarda su mitad pública. **Sin esta clave nadie puede leer las
+  copias, tampoco usted:** guárdela en un gestor de contraseñas o en papel, lejos
+  de la máquina.
+- **Desde entonces, la programación anterior escribe copias completas**, llamadas
+  `lantern-bridge-backup-YYYYMMDD-HHMMSS.age` (formato
+  [age](https://age-encryption.org/v1)). Cada una se restaura en una carpeta
+  provisional antes de conservarse. La carpeta recibe también
+  `lantern-bridge-access.age`, reescrito en el minuto que sigue a un cambio de
+  acceso: lléveselo con las copias.
+- **Pruébela con su clave** de vez en cuando: *Probar una restauración con mi
+  clave* en la misma página, o `lantern-bridge restore --check ARCHIVO`. No se
+  cambia nada.
+- **En otra máquina:** detenga primero el puente antiguo, ponga la copia y
+  `lantern-bridge-access.age` en la nueva carpeta `config`, y luego:
+  ```sh
+  docker run --rm -it -v ./config:/config lantern-bridge restore /config/ARCHIVO.age
+  ```
+  Pide la clave (`--key-file` la lee de un archivo). Se niega mientras el puente
+  antiguo siga respondiendo, y un puente que encuentra a su gemelo más tarde lo
+  dice en *Inicio* y en `/healthz`.
+- **Después:** nada de lo que esperaba salir (correos, webhooks, mensajes
+  programados) vuelve a salir. Con `lantern-bridge-access.age`, lo que se revocó
+  desde la copia sigue revocado. Sin él, el puente no puede saberlo: cierra las
+  invitaciones antiguas, e *Inicio* le pide que revise las cuentas, las consolas
+  y los tokens.
+- **No contiene:** los juegos, `prod.keys`, el certificado de su proxy inverso,
+  las variables de entorno y lo que el puente vuelve a descargar o a medir.
+
 ## 3. Integridad del índice
 
 El índice (`index.sqlite3`) guarda los hashes; volver a calcularlos en una

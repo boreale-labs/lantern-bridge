@@ -3,7 +3,7 @@
 """The games a person wishes for (Lantern spec § 20, the collection `wishes`), the same on their pages and on every
 console of theirs that syncs them.
 
-The store is the SDK's (``sync.sqlite3``, not in the backup). It also holds what each console says it has installed,
+The store is the SDK's (``sync.sqlite3``, in the sealed copy). It also holds what each console says it has installed,
 once its person agreed to that on the console. What the pages change goes through the SDK's own route, so that it is
 merged and told to the consoles as a change made on one of them.
 """

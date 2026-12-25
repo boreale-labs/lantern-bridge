@@ -3,8 +3,8 @@
 """Where the webhooks are kept (`api-events.sqlite3`): the events of the last days, the destinations, and what was sent
 to each.
 
-The file is for its owner only (0600) and in no backup: it holds the secret each destination checks the calls with, and
-the address of a destination is often a secret itself (Home Assistant's is), so neither is ever logged. It carries its
+The file is for its owner only (0600), sealed in the copies: it holds the secret each destination checks the calls with,
+and the address of a destination is often a secret itself (Home Assistant's is), so neither is ever logged. It has its
 schema number: one of a newer bridge is left alone, and there are no webhooks then.
 
 It stays small whatever happens: `KEEP_DAYS` of events or `MAX_EVENTS` of them, the first reached, and `MAX_WAITING`

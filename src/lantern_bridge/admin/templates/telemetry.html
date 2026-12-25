@@ -25,5 +25,5 @@
 </div>
 {% else %}<p class="empty card">{{ _("No console shares anything yet. An app that can asks its user once, on the console: nothing is sent before they agree.") }}</p>{% endif %}
 {% if usable and on %}<p class="muted">{{ _("The bridge asks for:") }} {% for s in plan.sections %}{{ _(words[s]) }}{% if not loop.last %}, {% endif %}{% endfor %}.{% if plan.history %} {{ _("How long a history is kept") }}: {% if months %}{{ _n("{count} month", "{count} months", months) }}{% elif plan.history_days %}{{ _n("{count} day", "{count} days", plan.history_days) }}{% else %}{{ _("Without an end") | lower }}{% endif %}.{% endif %}{% if can("/admin/config") %} <a href="/admin/config/telemetry">{{ _("Settings") }}</a>{% endif %}</p>
-<p class="dim small">{{ _("Kept until its owner stops it, the device is revoked, the account is deleted, or {days} days pass without news. The bridge's own backup does not hold it.", days=plan.days) }}</p>{% endif %}
+<p class="dim small">{{ _("Kept until its owner stops it, the device is revoked, the account is deleted, or {days} days pass without news.", days=plan.days) }} {{ _("A complete copy of the bridge, which is sealed, keeps what it held until newer ones replace it.") }}</p>{% endif %}
 {% endblock %}

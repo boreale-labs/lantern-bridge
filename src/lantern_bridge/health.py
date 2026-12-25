@@ -33,7 +33,7 @@ OLD_ATLAS = 21 * 86400.0
 
 @dataclass(frozen=True, slots=True)
 class Check:
-    #: "source:<id>", "scan:<id>", "disk", "index", "atlas", "cache", "backup", "homebrew", "mqtt", "alerts",
+    #: "source:<id>", "scan:<id>", "disk", "index", "atlas", "cache", "backup", "twin", "homebrew", "mqtt", "alerts",
     #: "mail", "store-<key>"
     name: str
     status: str
@@ -97,6 +97,9 @@ def run(runtime: Runtime, now: float | None = None) -> list[Check]:
     schedule = runtime.backups
     if schedule is not None:
         checks.append(_backup_check(schedule, now))
+    twin = runtime.twins.twin if runtime.twins is not None else None
+    if twin is not None:
+        checks.append(Check("twin", WARN, f"another bridge has the identity of this one, at {twin.address}", "twin"))
     return checks + _links(runtime)
 
 

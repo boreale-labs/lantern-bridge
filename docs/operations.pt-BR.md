@@ -159,6 +159,44 @@ O logotipo escolhido pelas páginas vai junto com as configurações.
   biblioteca e as configurações. Um backup que você nunca restaurou é uma
   aposta.
 
+### Cópia completa, com as contas e os pareamentos
+
+O zip acima não contém nem as contas nem os pareamentos. Uma cópia completa contém
+tudo o que nada mais devolve, e tudo o que este guia diz não estar no backup:
+contas, pareamentos, tokens, mensagens, solicitações, saves, telemetria e os
+segredos lacrados com a sua chave. Depois de um disco perdido, a ponte volta em
+outra máquina e nenhum console precisa parear de novo.
+
+- **Crie a sua chave de recuperação** em *Configurações › Backup*, ou com
+  `docker exec bridge lantern-bridge recovery-key`. Ela é mostrada uma única vez e
+  a ponte só guarda a metade pública. **Sem esta chave ninguém consegue ler as
+  cópias, nem você:** coloque-a em um gerenciador de senhas ou no papel, longe da
+  máquina.
+- **A partir daí, o agendamento acima grava cópias completas**, com o nome
+  `lantern-bridge-backup-YYYYMMDD-HHMMSS.age` (formato
+  [age](https://age-encryption.org/v1)). Cada uma é restaurada em uma pasta
+  temporária antes de ser guardada. A pasta recebe também
+  `lantern-bridge-access.age`, regravado no minuto seguinte a uma mudança de
+  acesso: leve-o com as cópias.
+- **Teste com a sua chave** de vez em quando: *Testar uma restauração com a minha
+  chave* na mesma página, ou `lantern-bridge restore --check ARQUIVO`. Nada é
+  alterado.
+- **Em outra máquina:** pare primeiro a ponte antiga, coloque a cópia e
+  `lantern-bridge-access.age` na nova pasta `config`, e depois:
+  ```sh
+  docker run --rm -it -v ./config:/config lantern-bridge restore /config/ARQUIVO.age
+  ```
+  A chave é pedida (`--key-file` a lê de um arquivo). A restauração recusa enquanto
+  a ponte antiga ainda responder, e uma ponte que encontrar a sua gêmea mais tarde
+  avisa em *Início* e em `/healthz`.
+- **Depois:** nada do que esperava para sair (e-mails, webhooks, mensagens
+  agendadas) sai de novo. Com `lantern-bridge-access.age`, o que foi revogado desde
+  a cópia continua revogado. Sem ele, a ponte não tem como saber: ela fecha os
+  convites antigos, e *Início* pede que você veja as contas, os consoles e os
+  tokens.
+- **Não contém:** os jogos, `prod.keys`, o certificado do seu proxy reverso, as
+  variáveis de ambiente e o que a ponte baixa ou mede de novo.
+
 ## 3. Integridade do índice
 
 O índice (`index.sqlite3`) guarda os hashes; recalcular os hashes de uma

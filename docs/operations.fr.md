@@ -159,6 +159,45 @@ Le logo choisi depuis les pages est sauvegardé avec les réglages.
   dossier `config` vide, démarrez-y le pont, et vérifiez la bibliothèque et les
   réglages. Une sauvegarde jamais restaurée ne prouve rien.
 
+### Copie complète, avec les comptes et les appairages
+
+L'archive zip ci-dessus ne contient ni les comptes ni les appairages. Une copie
+complète contient tout ce que rien d'autre ne rend, et tout ce que ce guide dit
+« pas dans la sauvegarde » : comptes, appairages, jetons, messages, demandes,
+sauvegardes de jeux, télémétrie, secrets scellés avec leur clé. Après un disque
+perdu, le pont revient sur une autre machine et aucune console ne s'appaire de
+nouveau.
+
+- **Créez votre clé de récupération** dans *Réglages › Sauvegarde*, ou avec
+  `docker exec bridge lantern-bridge recovery-key`. Elle est montrée une seule
+  fois et le pont n'en garde que la moitié publique. **Sans cette clé, personne
+  ne peut lire les copies, vous compris :** rangez-la dans un gestionnaire de mots
+  de passe ou sur papier, loin de la machine.
+- **Dès lors, la planification ci-dessus écrit des copies complètes**, nommées
+  `lantern-bridge-backup-AAAAMMJJ-HHMMSS.age` (format
+  [age](https://age-encryption.org/v1)). Chacune est restaurée dans un dossier
+  provisoire avant d'être gardée. Le dossier reçoit aussi
+  `lantern-bridge-access.age`, réécrit dans la minute qui suit un changement
+  d'accès : emportez-le avec les copies.
+- **Essayez avec votre clé** de temps en temps : *Essayer une restauration avec ma
+  clé* sur la même page, ou `lantern-bridge restore --check FICHIER`. Rien n'est
+  changé.
+- **Sur une autre machine :** arrêtez d'abord l'ancien pont, mettez la copie et
+  `lantern-bridge-access.age` dans le nouveau dossier `config`, puis :
+  ```sh
+  docker run --rm -it -v ./config:/config lantern-bridge restore /config/FICHIER.age
+  ```
+  La clé est demandée (`--key-file` la lit dans un fichier). La restauration
+  refuse tant que l'ancien pont répond encore, et un pont qui rencontre son jumeau
+  plus tard le dit sur *Accueil* et dans `/healthz`.
+- **Ensuite :** rien de ce qui attendait de partir (e-mails, webhooks, messages
+  programmés) ne repart. Avec `lantern-bridge-access.age`, ce qui a été révoqué
+  depuis la copie le reste. Sans lui, le pont ne peut pas le savoir : il ferme les
+  anciennes invitations, et *Accueil* vous demande de regarder les comptes, les
+  consoles et les jetons.
+- **Pas dedans :** les jeux, `prod.keys`, le certificat de votre proxy inverse, les
+  variables d'environnement, et ce que le pont retélécharge ou mesure de nouveau.
+
 ## 3. Intégrité de l'index
 
 L'index (`index.sqlite3`) contient les empreintes ; une grosse bibliothèque prend des

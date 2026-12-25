@@ -12,6 +12,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from lantern_bridge import age
 from lantern_bridge.admin import settings
 from lantern_bridge.admin.i18n import FR, counter, translator
 from lantern_bridge.admin.words import browser
@@ -52,7 +53,7 @@ def test_every_text_of_the_settings_has_its_french() -> None:
 
 
 def test_a_page_has_a_control_for_each_of_its_fields_with_its_words(tmp_path: Path) -> None:
-    client = _admin(_client(tmp_path, sources=True))
+    client = _admin(_client(tmp_path, sources=True, key=age.public_of(age.new_key())))
     for topic in settings.TOPICS.values():
         page = client.get(topic.href).text
         assert f"<h1>{topic.label}</h1>" in page and f'href="{topic.href}" aria-current="page"' in page
