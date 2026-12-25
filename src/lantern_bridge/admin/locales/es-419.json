@@ -151,5 +151,8 @@
  "The source is added: choose what the consoles see of it.": "La fuente está agregada: elija lo que ven de ella las consolas.",
  "The settings of the source are saved.": "La configuración de la fuente está guardada.",
  "Music and video": "Música y video",
- "Controllers": "Controles"
+ "Controllers": "Controles",
+ "Added one by one, below.": "Agregadas una a una, abajo.",
+ "Find an account to add": "Buscar una cuenta para agregar",
+ "Add {name}": "Agregar {name}"
 }
