@@ -22,7 +22,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from lantern_bridge import addresses, hook_store, webhooks
+from lantern_bridge import addresses, hook_health, hook_store, webhooks
+from lantern_bridge.admin import watching
 from lantern_bridge.app import make_app
 from lantern_bridge.config import Config, FolderSource, load, save
 from lantern_bridge.hook_events import FAMILIES, ITEMS, MAX_BODY, NAMING, TYPES, Gatherer, Item, body, of_line
@@ -371,7 +372,7 @@ def test_https_asks_for_the_certificate_of_the_name(engine: Made, tmp_path: Path
     one.start()
     one.tell("backup.done", {})
     _until(lambda: _states(one, right.id) == [DONE] and _states(one, wrong.id) == [FAILED])
-    assert one.store.deliveries(wrong.id)[0].why == "tls" and len(secure.calls) == 1
+    assert one.store.deliveries(wrong.id)[0].why == "tls_name" and len(secure.calls) == 1
     assert sorted(map(str, asked)) == ["other.test", "receiver.test"]
     secure.close()
 
@@ -464,6 +465,140 @@ def test_days_of_failures_turn_a_destination_off(engine: Made) -> None:
     _failed(one, to.id)
     assert [d.off_because for d in one.in_trouble()] == ["failing"]
     assert sorted(_states(one, to.id)) == [DROPPED, FAILED, FAILED]  # what waited is given up with it
+
+
+def _lived(one: Webhooks, ident: str, days: dict[int, tuple[int, int]]) -> None:
+    """What became of its calls, as so many days ago: how many it took, and how many were lost."""
+    now = time.time()
+    with one.store._write() as db:
+        db.execute("UPDATE destinations SET since = 0 WHERE id = ?", (ident,))
+        for ago, (taken, lost) in days.items():
+            for n in range(taken + lost):
+                at, state = now - ago * 86400 - (0 if ago else 60) + n, DONE if n < taken else FAILED
+                seq = db.execute(
+                    "INSERT INTO events (id, type, ts, body) VALUES (?, 'backup.done', ?, '{}')", (f"{ago}-{n}", at)
+                ).lastrowid
+                db.execute(
+                    "INSERT INTO deliveries (event, destination, state, next_at, last_at) VALUES (?,?,?,0,?)",
+                    (seq, ident, state, at),
+                )
+
+
+@pytest.mark.parametrize(
+    ("days", "off"),
+    [
+        (dict.fromkeys(range(1, 6), (1, 2)), "losing"),  # some get through, most do not, day after day
+        (dict.fromkeys(range(1, 6), (2, 1)), None),  # more are taken than lost
+        ({6: (3, 0), 5: (3, 0), 1: (0, 40)}, None),  # a bad day, however much is lost in it
+        (dict.fromkeys(range(1, 5), (0, 9)), None),  # a single outage has its own delay
+    ],
+)
+def test_one_that_keeps_losing_its_calls_is_turned_off(
+    engine: Made, days: dict[int, tuple[int, int]], off: str | None
+) -> None:
+    one = engine(steps=())
+    to = one.store.add("Home", "http://receiver.test/", ["backup.done"], [HERE])
+    _lived(one, to.id, days)
+    one.store.record("backup.done", time.time(), "{}")
+    _failed(one, to.id)
+    found = one.store.destination(to.id)
+    assert found is not None and (found.off_because, found.enabled) == (off, off is None)
+    if off is None:
+        return
+    assert (found.off_why, found.off_code) == ("status", 500) and found.off_at is not None
+    one.resume(to.id)  # what was lost before is forgiven: the next failure is not the last straw
+    one.store.record("backup.done", time.time(), "{}")
+    _failed(one, to.id)
+    again = one.store.destination(to.id)
+    assert again is not None and again.enabled and again.off_at is None
+
+
+def test_a_dead_one_for_which_much_waits_is_turned_off_too(engine: Made) -> None:
+    """It is tried every five minutes whatever waits: none of its calls may have its last try in days."""
+    one = engine(steps=webhooks.STEPS)
+    to = one.store.add("Home", "http://receiver.test/", ["backup.done"], [HERE])
+    for _ in range(3):
+        one.store.record("backup.done", time.time(), "{}")
+    _failed(one, to.id)
+
+    def lately(failures: int) -> None:
+        with one.store._write() as db:
+            db.execute(
+                "UPDATE destinations SET failures = ?, failing_since = ?", (failures, time.time() - webhooks.GIVE_UP)
+            )
+
+    lately(1)
+    _failed(one, to.id)
+    assert one.in_trouble() == []  # nothing happened for days, then a first try fails: it may be back in a minute
+    lately(webhooks.ENOUGH)
+    _failed(one, to.id)
+    assert [d.off_because for d in one.in_trouble()] == ["failing"]
+
+
+def test_how_one_does_is_said_in_a_word(engine: Made) -> None:
+    one = engine(steps=(60.0,))
+    to = one.store.add("Home", "http://receiver.test/", ["backup.done"], [HERE])
+
+    def how(later: float = 0.0) -> tuple[str, bool]:
+        found = one.store.destination(to.id)
+        assert found is not None
+        said = hook_health.look(one.store, found, time.time() + later)
+        return said.state, said.trouble
+
+    assert how() == ("idle", False)
+    one.store.record("backup.done", time.time(), "{}")
+    _failed(one, to.id)
+    assert how() == ("failing", False) and how(hook_health.LASTING + 1) == ("failing", True)
+    one.store.turn(to.id, False)
+    assert how() == ("paused", False)
+    one.store.turn(to.id, True)
+    _lived(one, to.id, {3: (1, hook_health.FEW)})
+    assert how() == ("losing", True)
+    _lived(one, to.id, {2: (hook_health.FEW, 0)})
+    one.store.record("backup.done", time.time(), "{}")
+    found, home = one.store.next_for(to.id, time.time()), one.store.destination(to.id)
+    assert found is not None and home is not None
+    one._settle(home, found[0], webhooks._Answer(204, None), 12)
+    assert how() == ("ok", False)
+
+
+def test_another_try_does_not_wait(engine: Made, receiver: Receiver) -> None:
+    receiver.answers, receiver.headers = [503], {"Retry-After": "3600"}
+    one = engine()
+    to = one.store.add("Home", receiver.url(), ["backup.done"], [HERE])
+    one.start()
+    one.tell("backup.done", {})
+    _until(lambda: receiver.calls and one.store.deliveries(to.id)[0].attempts == 1)
+    assert one.store.again(one.store.deliveries(to.id)[0].id, to.id)
+    one.changed()
+    _until(lambda: _states(one, to.id) == [DONE])
+    assert one.store.deliveries(to.id)[0].attempts == 2
+
+
+def test_nobody_listening_is_said_as_such(engine: Made) -> None:
+    with socket.create_server((HERE, 0)) as taken:
+        port = taken.getsockname()[1]
+    one = engine(steps=(), timeout=9.0)  # Windows asks again for two seconds before it gives up
+    to = one.store.add("Home", f"http://receiver.test:{port}/", ["backup.done"], [HERE])
+    one.start()
+    one.tell("backup.done", {})
+    _until(lambda: _states(one, to.id) == [FAILED])
+    assert one.store.deliveries(to.id)[0].why == "refused"
+
+
+def test_a_file_written_before_is_given_what_it_lacks(tmp_path: Path) -> None:
+    path = tmp_path / hook_store.FILE
+    store = Store(path)
+    to = store.add("Home", "https://example.org/", ["backup.done"])
+    store.close()
+    with sqlite3.connect(path) as db:
+        for column in hook_store._LATER:
+            db.execute(f"ALTER TABLE destinations DROP COLUMN {column}")
+    db.close()
+    store = Store(path)
+    (kept,) = store.destinations()
+    assert kept.id == to.id and (kept.since, kept.taken_at, kept.off_at) == (0.0, None, None)
+    store.close()
 
 
 def test_a_receiver_that_hangs_is_left_after_a_while(engine: Made, receiver: Receiver) -> None:
@@ -756,6 +891,24 @@ def test_the_journal_gives_no_detail_away(tmp_path: Path) -> None:
     }
     assert "secret" not in json.dumps(said) and "10.0.0.5" not in json.dumps(said) and "root" not in json.dumps(said)
     assert all(of_line(line) is None for line in history.events(kind="scan"))
+    _close(app)
+
+
+def test_one_that_is_turned_off_is_told_to_all_who_watch(tmp_path: Path, receiver: Receiver) -> None:
+    app, one, _ = _bridge(tmp_path)
+    receiver.answers = [410]
+    one._resolve = lambda _host, _port: [HERE]
+    to = one.store.add("Lamp", receiver.url(), ["backup.done"], [HERE])
+    one.start()
+    one.test(to.id)
+    history = app.state.runtime.history
+    _until(lambda: history.events(kind="webhook_off"))
+    (line,) = history.events(kind="webhook_off")
+    assert (line.subject, line.detail) == ("Lamp", hook_store.OFF["gone"])
+    found = of_line(line)
+    assert found == ("bridge.webhook_off", {"webhook": "Lamp"})
+    (seen,) = [p for p in watching.now(app.state.runtime, [], False)[0] if p.key.startswith("webhooks")]
+    assert (seen.key, seen.count, seen.private, seen.name) == ("webhooks", 1, True, "")
     _close(app)
 
 

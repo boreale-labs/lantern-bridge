@@ -142,7 +142,7 @@ def test_only_the_use_the_bridge_makes_is_announced(tmp_path: Path) -> None:
     console = _full(_bridge(tmp_path))
     family, said = _offer(console)
     asked = {
-        "sections": ["system", "apps", "homebrew", "play"],
+        "sections": ["system", "apps", "homebrew", "play", "transfers"],
         "uses": ["view", "statistics", "messages", "rankings", "downloads", "history"],
     }
     assert family == 1 and said == asked
@@ -355,7 +355,7 @@ def test_not_known_is_neither_refused_nor_empty(tmp_path: Path) -> None:
     app = _bridge(tmp_path)
     found = _sheet(app, _document(homebrew=[]), refused=("play",))
     assert found.homebrew == [] and found.games is None and found.minutes is None
-    assert found.refused == ["play"] and found.unknown == ["system", "apps"]
+    assert found.refused == ["play"] and found.unknown == ["system", "apps", "transfers"]
 
 
 def test_play_counts_the_last_four_weeks_the_document_covers(tmp_path: Path) -> None:

@@ -15,4 +15,8 @@
 <h3>{{ _("Homebrew") }}</h3>
 {% include ["_telemetry_homebrew.html", "shared/_telemetry_homebrew.html"] %}
 {% endif %}
+{% if sheet.speed %}
+<h3>{{ _("Download speed") }}</h3>
+{% include ["_telemetry_speed.html", "shared/_telemetry_speed.html"] %}
+{% endif %}
 {% include ["_telemetry_silent.html", "shared/_telemetry_silent.html"] %}

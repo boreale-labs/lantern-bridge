@@ -511,7 +511,7 @@ def parse_mail(raw: object) -> MailPlan:
 
 
 #: What a console may say of itself (Lantern spec § 5.10); the bridge asks for all of it unless told otherwise.
-TELEMETRY_SECTIONS = ("system", "apps", "homebrew", "play")
+TELEMETRY_SECTIONS = ("system", "apps", "homebrew", "play", "transfers")
 #: How long a console's history may be kept, in days; 0 keeps it without an end.
 HISTORY_DAYS = (90, 730)
 #: The rankings of games (rankings.py), and how many accounts a game may be asked to have before it is in one.

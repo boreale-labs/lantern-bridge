@@ -20,6 +20,7 @@ from markupsafe import Markup, escape
 
 from lantern_bridge import neighbours
 from lantern_bridge.admin.presets import PRESETS
+from lantern_bridge.hook_store import OFF
 from lantern_bridge.sources import lantern
 
 #: What stands for a figure or a moment nobody knows.
@@ -239,6 +240,7 @@ EVENTS = {
     "restored": "Backup restored",
     "backup_done": "Backup made",
     "backup_failed": "Backup failed",
+    "webhook_off": "Webhook turned off",
     "index_rebuilt": "Index rebuilt",
     "index_corrupt": "Index damaged",
     "deleted": "File deleted",
@@ -369,7 +371,7 @@ FAMILIES = (
             "passkey_removed",
         ),
     ),
-    ("bridge", "Bridge", ("started", "update", "settings", "restored", "backup_done", "backup_failed")),
+    ("bridge", "Bridge", ("started", "update", "settings", "restored", "backup_done", "backup_failed", "webhook_off")),
 )
 #: The kinds whose subject is the id of a title, and those whose subject is an account.
 OF_A_TITLE = frozenset(
@@ -397,6 +399,7 @@ _SAID = {
     "declined": "declined",
     "announcement": "to an announcement",
     "a trial": "a trial",
+    **{text: text for text in OFF.values()},  # why a webhook was turned off
     "to everyone": "to everyone",
     "cut half-way": "stopped before everyone had it",
     "too many wrong passwords": "too many wrong passwords",

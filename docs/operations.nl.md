@@ -765,11 +765,18 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   bericht, of niet meer gedeeld. Dat is wat er na het bericht is veranderd,
   geen bewijs dat het bericht de oorzaak is. Het werkt of mensen nu delen wat
   ze zagen of niet.
+- **Downloadsnelheid.** Een app kan ook delen hoe snel de console hiervandaan
+  downloadt (`transfers`): over hoogstens vier weken hoeveel downloads van 200
+  MB of meer, hun snelheid, wifi of kabel, de opslag en wat ze vertraagde.
+  Nooit het spel of de dag. *Activiteit › Netwerk* zegt dan of de consoles, hun
+  plek of deze server de meeste vertraagt, en wat helpt; bij minder dan drie
+  antwoorden trekt de pagina geen conclusie. De persoon ziet hetzelfde op de
+  eigen pagina.
 - **Instellingen.** `[telemetry]` bevat `enabled`, `sections` (`system`,
-  `apps`, `homebrew`, `play`: de bridge vraagt niets anders, en een deel dat u
-  weghaalt wordt voor alle consoles gewist) en `days` (standaard 180, van 30
-  tot 366: wat een console verzond, wordt zo lang na de laatste verzending
-  gewist).
+  `apps`, `homebrew`, `play`, `transfers`: de bridge vraagt niets anders, en
+  een deel dat u weghaalt wordt voor alle consoles gewist) en `days` (standaard
+  180, van 30 tot 366: wat een console verzond, wordt zo lang na de laatste
+  verzending gewist).
 - **De geschiedenis van een console.** Iemand kan er in de app ook voor kiezen
   de geschiedenis van de eigen console te laten bewaren: elke wijziging van
   systeem, spellen en homebrew, met de dag waarop deze server ervan hoorde, en

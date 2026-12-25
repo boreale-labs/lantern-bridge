@@ -64,7 +64,7 @@ Give the bridge a broker (*Settings › Integrations*, or a `[mqtt]` table: `hos
 
 ## Webhooks
 
-In *Settings › Webhooks* the bridge calls Home Assistant, n8n or a script of yours when something happens: each one with its own events, its own secret, and the list of what was sent. [webhooks.md](webhooks.md) says how to add one, with ready recipes for both, what a call holds and how to check it.
+In *Settings › Webhooks* the bridge calls Home Assistant, n8n or a script of yours when something happens: each one with its own events, its own secret, and the list of what was sent. A failure that lasts shows on *Home* with its reason, and [one that is dead or keeps failing is turned off](webhooks.md#when-the-bridge-turns-one-off) by itself. [webhooks.md](webhooks.md) says how to add one, with ready recipes for both, what a call holds and how to check it.
 
 ## Notifications
 
@@ -323,26 +323,27 @@ account_kept = 200   # and how many (1 to 5000)
 
 ## Telemetry
 
-A console can say things of itself to the server (Lantern spec § 5.10): its system, the games and the homebrew installed, the time played by week. An app asks its user on the console first, part by part, and sends nothing before they agree. *Telemetry*, in the administration, shows what each console said last, and so does the page of its device: the managers and the administrators see it, a read-only operator does not.
+A console can say things of itself to the server (Lantern spec § 5.10): its system, the games and the homebrew installed, the time played by week, how fast it downloads from here. An app asks its user on the console first, part by part, and sends nothing before they agree. *Telemetry*, in the administration, shows what each console said last, and so does the page of its device: the managers and the administrators see it, a read-only operator does not.
 
 - The person sees at `/account/telemetry` what was sent, word for word, and stops there one part, one app or everything. What is stopped is erased at once, and the app has to ask again. The right is `account`, in the presets *Full* and *Child*.
 - The bridge asks for several things: to *see* it, to *count* the console with the others, to *choose* by it whom to write to, and to count its games in the *rankings* (all below). A person may agree to one without the others. What an app did not say reads as not known, and what the person kept to themselves as not shared.
 - *History* is a choice of its own: for who makes it, the bridge also keeps what changed on the console, by the day it learned of it, and the time played by week beyond the 12 weeks an app sends. It is on the console's page and at `/account/telemetry`, where stopping it erases it. A longer `history_days` waits for the person to agree again; without an end, a silent console is not erased either.
 - Turned off, no console is asked and nothing is taken; the histories are erased. What is kept stays hidden from the operators; its owners can erase it, or an administrator erases it all from *Telemetry*.
+- *Download speeds* (`transfers`) hold, over four weeks at most, how many downloads of 200 MB and one minute or more, their usual speed by link and by storage, and what slowed them: never the game nor the day. The device's page and `/account/telemetry` say in one sentence whether anything slows this console, and what helps; [*Activity › Network*](network.md#what-the-consoles-say) puts them together. No history keeps them.
 - It is in `telemetry.sqlite3`, for the bridge's user only. It is erased `days` days after a console's last sending, with the device, and with the account. It is in the person's *Download a copy*, never in the logs nor in the bridge's backup.
 
 ```toml
 [telemetry]
-enabled = true                                    # false: the apps are told nothing of it
-sections = ["system", "apps", "homebrew", "play"] # what the bridge asks for; one taken out is erased
-days = 180                                        # without news of a console (30 to 366)
-messages = true                                   # false: nobody is chosen by it for a message, and no app asks for that
-history = true                                    # false: no history is offered, and those kept are erased
-history_days = 365                                # how long one is kept (90 to 730), 0 for no end
-rankings = true                                   # false: no list of the popular games, and those kept are erased
-rankings_accounts = 10                            # how many accounts a game needs to be in one (1 to 1000)
+enabled = true                                                 # false: the apps are told nothing of it
+sections = ["system", "apps", "homebrew", "play", "transfers"] # what the bridge asks for; one taken out is erased
+days = 180                                                     # without news of a console (30 to 366)
+messages = true                                                # false: nobody is chosen by it for a message, and no app asks for that
+history = true                                                 # false: no history is offered, and those kept are erased
+history_days = 365                                             # how long one is kept (90 to 730), 0 for no end
+rankings = true                                                # false: no list of the popular games, and those kept are erased
+rankings_accounts = 10                                         # how many accounts a game needs to be in one (1 to 1000)
 rankings_kinds = ["most-played", "rising", "most-installed", "most-downloaded"]
-rankings_without = []                             # title ids no list shows
+rankings_without = []                                          # title ids no list shows
 ```
 
 ## Statistics

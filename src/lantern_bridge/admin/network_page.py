@@ -14,9 +14,13 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from lantern.server.telemetry import TelemetryRecords
+
+from lantern_bridge import speeds
 from lantern_bridge.config import LIMIT_HOURS, Config
-from lantern_bridge.network import DAY, HOUR, TIGHT, Names, Network, Now, Span
+from lantern_bridge.network import DAY, HOUR, TIGHT, Names, Network, Now, Span, network_of
 from lantern_bridge.pacing import Held
+from lantern_bridge.traffic import Traffic
 
 KEPT = 20.0
 #: The periods of the page: its name in the address -> how long a bar is, in seconds, and how many there are.
@@ -162,6 +166,24 @@ class Reader:
             if found is None or not same or time.monotonic() - found[0] >= KEPT:
                 found = self._past[period] = (time.monotonic(), network, read(network, period, time.time()))
             return found[2]
+
+
+def told(reader: speeds.Reader, records: TelemetryRecords, network: Network, traffic: Traffic) -> speeds.Fleet:
+    """What the consoles say of their downloads, all together. Reads files: not for the loop."""
+    names = network.names
+
+    def place(device_id: str) -> str:
+        seen = traffic.clients.get(f"device:{device_id}")
+        return names.of(network_of(seen.address)) if seen is not None else ""
+
+    def line_full() -> bool:
+        whole = Span()
+        for _, span in network.bars(DAY, speeds.DAYS, time.time()):
+            if span is not None:
+                whole.add(span)
+        return speeds.often_full(whole.states)
+
+    return reader.fleet(records, (names,), place, line_full)
 
 
 def limits(config: Config, typed: Mapping[str, str] | None) -> dict[str, Any]:

@@ -53,6 +53,12 @@
     {% include "_history.html" %}
   </section>
   {% endif %}
+  {% if sheet.speed and view != "history" %}
+  <section>
+    <h2 id="speed">{{ _("Download speed") }}</h2>
+    {% include "_telemetry_speed.html" %}
+  </section>
+  {% endif %}
   {% include "_telemetry_silent.html" %}
   {% if weeks and view != "history" %}
   <details class="fold"><summary>{{ _("Play time by week") }}</summary>
