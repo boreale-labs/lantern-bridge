@@ -405,6 +405,13 @@ de jours est dans *Réglages › Quand ce pont est en panne*. Après une
 restauration, les laissez-passer déjà donnés ne valent plus rien. [Ce que les
 consoles trouvent encore](mirrors.md#while-your-bridge-is-down) (en anglais).
 
+Deux ponts peuvent aussi se **remplacer** l'un l'autre : chacun laisse chez
+l'autre une copie scellée de lui-même, et le jour où une machine tombe en
+panne, l'autre redémarre son pont, avec les mêmes comptes et les mêmes
+consoles. Choisissez ce que vous laissez dans *Sources › Secours*, et faites-le
+accepter là-bas. Personne ne prend le relais tout seul : il faut votre clé de
+récupération (section 2). [Comment marche le secours](standby.md) (en anglais).
+
 ### Les homebrews de Bivouac et d'autres sources
 
 *Homebrew* lit une fois par jour

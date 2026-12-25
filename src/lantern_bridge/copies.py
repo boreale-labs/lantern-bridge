@@ -2,9 +2,11 @@
 # SPDX-License-Identifier: MIT
 """What the bridge knows of its complete copies (complete.py), in ``copies.json`` (0600, ``schema`` 1) beside the state.
 
-Four entries, each there once it happened: ``copy``, the last one made and what it holds; ``checked``, the last one the
+Five entries, each there once it happened: ``copy``, the last one made and what it holds; ``checked``, the last one the
 bridge restored in a scratch folder right after writing it; ``opened``, the last one somebody opened with the recovery
-key itself; ``restored``, the copy this very bridge comes from. The file is in no copy: it says what happened here.
+key itself; ``restored``, the copy this very bridge comes from; ``kept``, when
+somebody decided that this one goes on although another had taken its place (`standby`). The file is in no copy: it
+says what happened here.
 
 A file of a newer schema, or one that cannot be read, is taken for one that is not there and is never written over.
 """
@@ -76,8 +78,8 @@ class Record:
     @property
     def restorations(self) -> int:
         """How many restorations separate this bridge from the first of its name: the younger of two has more."""
-        count = (self.get("restored") or {}).get("count")
-        return count if isinstance(count, int) and not isinstance(count, bool) and count > 0 else 0
+        said = [(self.get(name) or {}).get("count") for name in ("restored", "kept")]
+        return max((n for n in said if isinstance(n, int) and not isinstance(n, bool) and n > 0), default=0)
 
     def amend(self, name: str, **fields: Any) -> None:
         """Changes some fields of an entry that is there."""

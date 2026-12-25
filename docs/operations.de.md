@@ -432,6 +432,13 @@ Zahl der Tage steht unter *Einstellungen › Wenn diese Bridge ausfällt*. Nach
 einer Wiederherstellung sind alle früheren Passierscheine wertlos. [Was die
 Konsolen noch finden](mirrors.md#while-your-bridge-is-down) (auf Englisch).
 
+Zwei Bridges können auch füreinander **einspringen**: Jede lässt bei der
+anderen eine versiegelte Kopie von sich, und fällt eine Maschine aus, startet
+die andere deren Bridge wieder, mit denselben Konten und Konsolen. Wählen Sie
+unter *Quellen › Ersatz*, was Sie dort lassen, und lassen Sie es dort annehmen.
+Niemand übernimmt von selbst: Es braucht Ihren Wiederherstellungsschlüssel
+(Abschnitt 2). [So funktioniert der Ersatz](standby.md) (auf Englisch).
+
 ### Homebrew von Bivouac und anderen Quellen
 
 *Homebrew* liest einmal täglich

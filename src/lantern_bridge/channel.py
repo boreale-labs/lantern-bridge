@@ -9,18 +9,22 @@ bridges, and no two bridges ask each other for the same file for ever (`sources.
 is stopped at the file.
 
 ``POST /api/link/v1/mirror`` is where a bridge that would serve as a mirror of this one says so, and is told what to
-hold (`mirrors`): the same request signed the same way, by a paired device alone.
+hold (`mirrors`): the same request signed the same way, by a paired device alone. So is ``/api/link/v1/copy``, where a
+bridge leaves its sealed copies: a ``POST`` says how it is and hears whether another took its place, a ``PUT`` brings a
+piece of a copy, and a ``GET`` gives one back to the device that left it (`deposits`).
 """
 
 from __future__ import annotations
 
 import base64
+import logging
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from fastapi import FastAPI, Request
 from fastapi.responses import Response
 from lantern import LanternError
+from lantern.http import Headers
 from lantern.limits import load_json
 from lantern.server import LanternApp, ServerRequest, ServerResponse
 from lantern.server.fastapi import to_request, to_response
@@ -29,12 +33,16 @@ from lantern.server.library import Account
 from starlette.concurrency import run_in_threadpool
 
 from lantern_bridge import __version__
+from lantern_bridge.deposits import ACCESS, COPY, Deposits, is_hash
 from lantern_bridge.mirrors import Mirrors
-from lantern_bridge.sources.lantern import CHANNEL, CHANNEL_SCHEMA, MIRROR, PLATFORM, SCOPE
+from lantern_bridge.sources.lantern import CHANNEL, CHANNEL_SCHEMA, LEFT, MIRROR, PIECE, PLATFORM, SCOPE
 
 if TYPE_CHECKING:
     from lantern_bridge.config import Config
     from lantern_bridge.runtime import Runtime
+
+
+log = logging.getLogger("lantern_bridge.deposits")
 
 
 def address_of(config: Config) -> str | None:
@@ -47,7 +55,7 @@ def address_of(config: Config) -> str | None:
 MAX_SAID = 1 << 20
 
 
-def mount(app: FastAPI, lantern: LanternApp, runtime: Runtime, mirrors: Mirrors) -> None:
+def mount(app: FastAPI, lantern: LanternApp, runtime: Runtime, mirrors: Mirrors, deposits: Deposits) -> None:
     def caller(request: ServerRequest) -> tuple[Account, Callable[[str, str], bool]]:
         """Who asks, and what they may not see: what an age limit hides is not named here either."""
         account = lantern.account(request)
@@ -106,5 +114,78 @@ def mount(app: FastAPI, lantern: LanternApp, runtime: Runtime, mirrors: Mirrors)
             return to_response(converted)
         return to_response(await run_in_threadpool(mirrored, converted))
 
+    def reported(request: ServerRequest) -> ServerResponse:
+        try:
+            device = deposits.device(caller(request)[0].device or "")
+            if device is None:
+                raise not_found("No copy is taken here.")
+            try:
+                document = load_json(request.body, limit=lantern.body_limit, where="a bridge")
+            except (LanternError, ValueError) as error:
+                raise ProblemError(400, "bad_request", "This is not a JSON document.") from error
+            said = deposits.note(device, document, uid=lantern.uid, name=runtime.config.name)
+            if said is None:
+                raise ProblemError(400, "bad_request", "This is not what a bridge says.")
+        except ProblemError as error:
+            return problem_response(request, error)
+        return json_response(request, said)
+
+    def piece(request: ServerRequest) -> ServerResponse:
+        """A piece of a copy that comes, or goes back."""
+        try:
+            device = deposits.device(caller(request)[0].device or "")
+            one = deposits.get(device.id) if device is not None and not device.suspended else None
+            sha256 = request.path.rpartition("/")[2]
+            if one is None or one.state != "on" or not is_hash(sha256):
+                raise not_found("No copy is taken here.")
+
+            def number(key: str) -> int:
+                value = request.query.get(key, "0")
+                if not value.isascii() or not value.isdigit() or len(value) > 18:
+                    raise ProblemError(400, "bad_request", f"`{key}` is a number.")
+                return int(value)
+
+            offset = number("offset")
+            if request.method != "PUT":
+                if (data := deposits.piece(one, sha256, offset)) is None:
+                    raise not_found("This copy is not here.")
+                headers = {"Content-Type": "application/octet-stream", "Content-Length": str(len(data))}
+                return ServerResponse(200, Headers({**headers, "Cache-Control": "no-store"}), data)
+            kind = request.query.get("kind", "")
+            if kind not in (COPY, ACCESS):
+                raise ProblemError(400, "bad_request", "`kind` says what this is.")
+            if (number("number"), request.query.get("machine", "")) != (one.number, one.holder):
+                raise ProblemError(409, "conflict", "Another bridge took the place of this one.")
+            said = deposits.take(
+                one,
+                sha256,
+                offset,
+                request.body,
+                kind=kind,
+                size=number("size"),
+                at=number("at"),
+                last=request.query.get("last") == "1",
+            )
+        except ProblemError as error:
+            return problem_response(request, error)
+        except OSError as error:
+            log.error("a copy could not be written: %s", error.strerror or type(error).__name__)
+            return problem_response(request, ProblemError(503, "unavailable", headers={"Retry-After": "600"}))
+        return json_response(request, said)
+
+    async def report(request: Request) -> Response:
+        converted = await to_request(request, lantern.body_limit)
+        if isinstance(converted, ServerResponse):
+            return to_response(converted)
+        return to_response(await run_in_threadpool(reported, converted))
+
+    async def copy(request: Request) -> Response:
+        converted = await to_request(request, PIECE)
+        if isinstance(converted, ServerResponse):
+            return to_response(converted)
+        return to_response(await run_in_threadpool(piece, converted))
+
+    app.add_api_route(LEFT, report, methods=["POST"], include_in_schema=False)
+    app.add_api_route(LEFT + "/{sha256}", copy, methods=["GET", "PUT"], include_in_schema=False)
     app.add_api_route(CHANNEL, channel, methods=["GET"], include_in_schema=False)
     app.add_api_route(MIRROR, mirror, methods=["POST"], include_in_schema=False)

@@ -132,7 +132,7 @@
   "more_self_x": "Programmée, comptes et appairages compris, scellée avec une clé que vous seul avez.",
   "q_title": "Bon à savoir",
   "q_server_q": "Dois‑je changer de serveur ?",
-  "q_server_a": "Non. Ownfoil, AeroFoil ou RomM (5.3 ou plus récent) continue comme avant : le pont tourne à côté et le lit. Il lit aussi toute boutique à l'index Tinfoil, et de simples dossiers, sans autre serveur. Il lit aussi un autre Lantern Bridge, celui d'un proche par exemple. Chacun peut garder des copies des jeux les plus demandés de l'autre, et les donner à sa place.",
+  "q_server_a": "Non. Ownfoil, AeroFoil ou RomM (5.3 ou plus récent) continue comme avant : le pont tourne à côté et le lit. Il lit aussi toute boutique à l'index Tinfoil, et de simples dossiers, sans autre serveur. Il lit aussi un autre Lantern Bridge, celui d'un proche par exemple. Chacun peut garder des copies des jeux les plus demandés de l'autre, et les donner à sa place. Chacun peut aussi garder une copie scellée de l'autre, et le redémarrer le jour où sa machine tombe en panne.",
   "q_open_q": "Faut‑il l'ouvrir à Internet ?",
   "q_open_a": "Non. Il marche sur votre réseau local, où vos consoles peuvent le trouver sans adresse à taper, et par défaut seul ce réseau atteint ses pages d'administration. L'ouvrir vers l'extérieur reste votre choix : le guide d'exploitation dit comment.",
   "q_apps_q": "Quelles apps savent le lire ?",

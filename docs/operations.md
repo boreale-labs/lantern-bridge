@@ -385,6 +385,13 @@ that does not reach your bridge. The number of days is in *Settings › While
 this bridge is down*. After a restoration, every pass given before is worth
 nothing. [What the consoles still find](mirrors.md#while-your-bridge-is-down).
 
+Two bridges can also **stand in** for each other: each leaves a sealed copy of
+itself with the other, and the day a machine breaks, the other starts its
+bridge again, with the same accounts and consoles. Choose what you leave in
+*Sources › Standby*, and have it accepted over there. Nothing takes over by
+itself: it takes your recovery key (section 2). [How the standby
+works](standby.md).
+
 ### Homebrew from Bivouac and other sources
 
 *Homebrew* reads [Bivouac](https://boreale-labs.github.io/Bivouac/), a public

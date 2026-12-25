@@ -39,7 +39,13 @@ def test_the_bridge_says_which_one_it_is(tmp_path: Path) -> None:
     Record(tmp_path / "state").set(restored={"count": 2})
     said = _browser(app).get(twins.PATH)
     config = app.state.runtime.config
-    assert said.json() == {"schema": 1, "uid": config.uid, "instance": app.state.runtime.twins.instance, "restored": 2}
+    assert said.json() == {
+        "schema": 1,
+        "uid": config.uid,
+        "instance": app.state.runtime.twins.instance,
+        "restored": 2,
+        "closed": False,
+    }
     assert said.headers["cache-control"] == "no-store"
     client = _asking(lambda _: httpx.Response(200, content=said.content))
     there = Config(uid=config.uid, mail=MailPlan(site=SITE), announce=False)

@@ -32,6 +32,7 @@ from fastapi import FastAPI
 
 from lantern_bridge.admin import compiled
 from lantern_bridge.config import Config, ConfigError, load
+from lantern_bridge.standby import FIRST
 
 log = logging.getLogger("lantern_bridge.reload")
 
@@ -54,6 +55,9 @@ class Reloadable:
         self._lock: asyncio.Lock | None = None
         self._seen = self._stamp()
         self._tasks: set[asyncio.Task[None]] = set()
+        #: What answers in the place of a bridge that is closed; None from it: the bridge itself does (`closing`).
+        self.door: Callable[[Any], Any] = lambda _scope: None
+        self._live = False  # the runtime runs; it does not while the bridge is closed
 
     # -- the application ---------------------------------------------------------------------------
 
@@ -65,6 +69,9 @@ class Reloadable:
     async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
         if scope["type"] == "lifespan":
             await self._lifespan(receive, send)
+            return
+        if (instead := self.door(scope)) is not None:
+            await instead(scope, receive, send)
             return
         app = self.current
         key = id(app)
@@ -81,8 +88,7 @@ class Reloadable:
             if message["type"] == "lifespan.startup":
                 try:
                     if self.run:
-                        await asyncio.get_running_loop().run_in_executor(None, self.current.state.runtime.fill)
-                        self.current.state.runtime.start()
+                        await self._start()
                         pages = self.current.state.admin_pages
                         compiled.ahead(pages.env, pages.space.env)
                         watcher = asyncio.create_task(self._watch())
@@ -97,6 +103,8 @@ class Reloadable:
                         await watcher
                 for task in list(self._tasks):
                     await task
+                await asyncio.get_running_loop().run_in_executor(None, self.current.state.standby.close)
+                await asyncio.get_running_loop().run_in_executor(None, self.current.state.standins.close)
                 self.current.state.pacer.shops.closed.set()  # no thread waits for its turn at a shop any more
                 loop = asyncio.get_running_loop()
                 await loop.run_in_executor(None, self.current.state.compressor.close)  # a job's folder is left clean
@@ -112,6 +120,18 @@ class Reloadable:
                 await loop.run_in_executor(None, self._quiet, self.current)
                 await send({"type": "lifespan.shutdown.complete"})
                 return
+
+    async def _start(self) -> None:
+        """Another bridge may have taken the place of this one while it was away: it asks first, and not for long."""
+        state = self.current.state
+        first = asyncio.get_running_loop().run_in_executor(None, state.standby.first)
+        await asyncio.wait({first}, timeout=FIRST)
+        self._live = state.standby.closed is None
+        if self._live:
+            await asyncio.get_running_loop().run_in_executor(None, state.runtime.fill)
+            state.runtime.start()
+            state.standins.start()
+        state.standby.start(self._live)
 
     @staticmethod
     def _quiet(app: FastAPI) -> None:
@@ -168,7 +188,7 @@ class Reloadable:
                 return self.error
             await loop.run_in_executor(None, old.state.runtime.halt)
             try:
-                if self.run:
+                if self._live:
                     await loop.run_in_executor(None, new.state.runtime.fill, old.state.runtime)
                     await loop.run_in_executor(None, new.state.runtime.start)
             except Exception as error:
@@ -178,7 +198,7 @@ class Reloadable:
                 self.error = f"{type(error).__name__}: {error}"
                 await loop.run_in_executor(None, self._close, new)
                 new = await loop.run_in_executor(None, self._build, old.state.runtime.config, self)
-                if self.run:
+                if self._live:
                     await loop.run_in_executor(None, new.state.runtime.fill, old.state.runtime)
                     await loop.run_in_executor(None, new.state.runtime.start)
             else:

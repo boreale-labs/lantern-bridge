@@ -397,6 +397,13 @@ fica em *Configurações › Quando esta ponte está fora do ar*. Depois de uma
 restauração, os passes dados antes não valem mais nada. [O que os consoles
 ainda encontram](mirrors.md#while-your-bridge-is-down) (em inglês).
 
+Duas pontes também podem **substituir-se** uma à outra: cada uma deixa na outra
+uma cópia selada de si própria e, no dia em que uma máquina quebra, a outra
+reinicia a ponte dela, com as mesmas contas e consoles. Escolha o que deixa em
+*Fontes › Reserva*, e peça que o aceitem lá. Ninguém assume sozinho: é preciso
+ter a sua chave de recuperação (seção 2). [Como funciona a reserva](standby.md)
+(em inglês).
+
 ### Homebrew do Bivouac e de outras fontes
 
 *Homebrew* lê uma vez por dia o

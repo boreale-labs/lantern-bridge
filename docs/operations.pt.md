@@ -401,6 +401,13 @@ do seu, num espelho que não alcança a sua ponte. O número de dias está em
 passes dados antes já não valem nada. [O que as consolas ainda
 encontram](mirrors.md#while-your-bridge-is-down) (em inglês).
 
+Duas pontes também podem **substituir-se** uma à outra: cada uma deixa na outra
+uma cópia selada de si própria e, no dia em que uma máquina avaria, a outra
+volta a iniciar a ponte dela, com as mesmas contas e consolas. Escolha o que
+deixa em *Fontes › Reserva*, e peça que o aceitem lá. Ninguém assume sozinho: é
+precisa a sua chave de recuperação (secção 2). [Como funciona a
+reserva](standby.md) (em inglês).
+
 ### Homebrew do Bivouac e de outras fontes
 
 *Homebrew* lê uma vez por dia o

@@ -410,6 +410,13 @@ giorni è in *Impostazioni › Quando questo bridge è fermo*. Dopo un ripristin
 i lasciapassare dati prima non valgono più nulla. [Cosa trovano ancora le
 console](mirrors.md#while-your-bridge-is-down) (in inglese).
 
+Due bridge possono anche **sostituirsi** a vicenda: ognuno lascia presso
+l'altro una copia sigillata di sé, e il giorno in cui una macchina si guasta,
+l'altra riavvia il suo bridge, con gli stessi account e le stesse console.
+Scegli che cosa lasciare in *Sorgenti › Riserva*, e fallo accettare là. Nessuno
+subentra da solo: serve la tua chiave di recupero (sezione 2). [Come funziona
+la riserva](standby.md) (in inglese).
+
 ### Homebrew da Bivouac e da altre sorgenti
 
 *Homebrew* legge una volta al giorno

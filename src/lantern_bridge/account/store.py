@@ -167,6 +167,15 @@ class PeopleStore(Keyring[User]):
             if token == keep and session.name == who.name and session.created == who.created:
                 session.stamp = entry["stamp"]
 
+    def take_over(self, other: Path, name: str) -> None:
+        """Takes what another file says of an account, when this one says nothing of it (`standby`)."""
+        found = [e for e in PeopleStore(other)._people() if e["name"] == name]
+        with self._lock:
+            data = self._read()
+            entries = self._entries(data)
+            if found and all(e["name"] != name for e in entries):
+                self._write(data, [*entries, found[0]])
+
     # -- what an operator does -------------------------------------------------
 
     @property

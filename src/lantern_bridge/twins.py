@@ -37,9 +37,9 @@ FORGET = 3
 _MOST = 4096  # bytes of an answer
 
 
-def card(uid: str, instance: str, restored: int) -> dict[str, Any]:
-    """What a bridge answers at `PATH`."""
-    return {"schema": SCHEMA, "uid": uid, "instance": instance, "restored": restored}
+def card(uid: str, instance: str, restored: int, closed: bool = False) -> dict[str, Any]:
+    """What a bridge answers at `PATH`. `closed`: another one took its place, and it serves nobody (`standby`)."""
+    return {"schema": SCHEMA, "uid": uid, "instance": instance, "restored": restored, "closed": closed}
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,7 +63,7 @@ def addresses(config: Config) -> list[str]:
 
 
 def ask(address: str, uid: str, client: httpx.Client) -> Twin | None:
-    """The bridge of this id at an address; None when there is none, or when it does not say."""
+    """The bridge of this id that serves at an address; None when there is none, or when it does not say."""
     try:
         with client.stream("GET", address.rstrip("/") + PATH) as reply:
             if reply.status_code != 200:
@@ -76,7 +76,7 @@ def ask(address: str, uid: str, client: httpx.Client) -> Twin | None:
         said = httpx.Response(200, content=body).json()
     except (httpx.HTTPError, httpx.InvalidURL, ValueError):
         return None
-    if not isinstance(said, dict) or said.get("uid") != uid:
+    if not isinstance(said, dict) or said.get("uid") != uid or said.get("closed") is True:
         return None
     schema, instance, restored = said.get("schema"), said.get("instance"), said.get("restored")
     if not isinstance(schema, int) or isinstance(schema, bool) or not 1 <= schema <= SCHEMA:

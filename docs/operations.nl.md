@@ -413,6 +413,13 @@ niet bereikt doorgaan tot haar pas afloopt. Het aantal dagen staat in
 gegeven passen waardeloos. [Wat de consoles nog
 vinden](mirrors.md#while-your-bridge-is-down) (in het Engels).
 
+Twee bridges kunnen ook voor elkaar **invallen**: elke bridge laat bij de
+andere een verzegelde kopie van zichzelf achter, en op de dag dat een machine
+uitvalt, start de andere haar bridge weer, met dezelfde accounts en consoles.
+Kies wat je achterlaat in *Bronnen › Reserve*, en laat het daar accepteren.
+Niemand neemt het vanzelf over: je herstelsleutel is nodig (sectie 2). [Hoe de
+reserve werkt](standby.md) (in het Engels).
+
 ### Homebrew van Bivouac en andere bronnen
 
 *Homebrew* leest één keer per dag
