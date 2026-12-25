@@ -35,6 +35,7 @@ from lantern_bridge.notices import (
     OVER,
     PAST,
     SEVERAL,
+    Digest,
     Notices,
     NoticeStore,
     Reader,
@@ -242,10 +243,12 @@ def _find(app: Any, monkeypatch: pytest.MonkeyPatch, *found: Seen, minutes: int 
 
 
 def _mailed(tmp_path: Path, **plan: Any) -> tuple[Any, Box, TestClient]:
-    """The operator boss, with a confirmed address."""
+    """The operator boss, with a confirmed address, whose summary leaves in half a day: never within an `_out`."""
     app, box = _on(tmp_path, PLAN if not plan else _plan(**plan))
     boss = _operator(app)
     _confirm(app, box, boss)
+    now = time.time()
+    app.state.notices.store.set_digest(_boss(app), Digest("day", (int(now // 60) + 720) % 1440), now)
     return app, box, boss
 
 
