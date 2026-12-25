@@ -320,8 +320,7 @@ approve.
 Your bridge then has the rights of that account and no more: an age limit, a
 pause or a hidden game over there counts here, and when the access is taken
 back its games leave your library at once. When the other server is only off,
-its games stay listed, and those [kept
-here](#the-games-of-the-shops-kept-on-the-bridge) are still sent.
+its games stay listed, and those kept here are still sent.
 
 A game goes through one bridge only: those the other one takes from yet another
 server are left out, so two bridges can read each other. A bridge open to
