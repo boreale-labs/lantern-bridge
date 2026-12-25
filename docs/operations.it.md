@@ -561,6 +561,24 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   quando, e la risposta, in `requests.sqlite3`. Eliminare un account cancella
   le sue richieste. Il backup non ne contiene nessuna.
 
+### Desideri, e giochi scelti su un sito
+
+- **I desideri.** Ogni persona ha una lista di giochi da ricordare, *I miei
+  desideri* su `/account`. Una console che sincronizza i desideri con questo
+  server mostra la stessa lista. Nell'amministrazione lei non la vede.
+- **Arrivare da un sito.** Un sito che presenta giochi può rimandare a uno di
+  essi sul suo server, all'indirizzo
+  `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. La
+  persona accede e trova il gioco: se il server lo ha, un pulsante per
+  chiederglielo e uno per aggiungerlo ai suoi desideri. Aprire il link non
+  cambia nulla, e il sito non viene a sapere nulla. Un gioco oltre il limite
+  di età di un account appare come un gioco che lei non ha.
+- **Disattivare.** Il link risponde solo finché le pagine personali degli
+  account sono attive.
+- **Cancellazione e backup.** I desideri, e ciò che ogni console dice di avere
+  installato, sono in `sync.sqlite3`. Eliminare un account cancella i suoi. Il
+  backup non ne contiene nessuno.
+
 ### Backup delle app
 
 - **Che cosa sono.** Un'app della console (un homebrew che parla Lantern) può

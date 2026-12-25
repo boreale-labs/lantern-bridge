@@ -565,6 +565,25 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   cuándo, y la respuesta, en `requests.sqlite3`. Al eliminar una cuenta se
   borran sus peticiones. La copia de seguridad no contiene ninguna.
 
+### Deseados y juegos elegidos en un sitio web
+
+- **Los deseados.** Cada persona tiene una lista de juegos que quiere
+  recordar, *Mis deseados* en `/account`. Una consola que sincroniza sus
+  deseados con este servidor muestra la misma lista. Usted no la ve en la
+  administración.
+- **Llegar desde un sitio web.** Un sitio que muestra juegos puede enlazar a
+  uno en su servidor, en
+  `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. La
+  persona inicia sesión y encuentra el juego: si su servidor lo tiene, un
+  botón para pedírselo y otro para añadirlo a sus deseados. Abrir el enlace no
+  cambia nada, y el sitio no se entera de nada. Un juego por encima del límite
+  de edad de una cuenta se muestra como uno que usted no tiene.
+- **Desactivarlo.** El enlace solo responde mientras las páginas propias de
+  las cuentas estén activadas.
+- **Borrado y copia de seguridad.** Los deseados, y lo que cada consola dice
+  tener instalado, están en `sync.sqlite3`. Al eliminar una cuenta se borran
+  los suyos. La copia de seguridad no contiene ninguno.
+
 ### Copias de apps
 
 - **Qué son.** Una app de la consola (un homebrew que habla Lantern) puede

@@ -525,6 +525,24 @@ and its first pairing. Then:
   the answer, in `requests.sqlite3`. Deleting an account erases its requests.
   The backup does not hold any of them.
 
+### Wishes, and games chosen on a web site
+
+- **The wishes.** Each person has a list of games they want to remember, *My
+  wishes* on `/account`. A console that syncs its wishes with this server
+  shows the same list. You do not see it in the administration.
+- **Coming from a web site.** A site that shows games can link to one on your
+  server, at
+  `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. The
+  person signs in and finds the game: whether your server has it, a button to
+  ask you for it and one to add it to their wishes. Opening the link changes
+  nothing, and the site is told nothing. A game above the age limit of an
+  account looks like a game you do not have.
+- **Turning it off.** The link answers only while the accounts' own pages are
+  on.
+- **Erasing and backup.** The wishes, and what each console says it has
+  installed, are in `sync.sqlite3`. Deleting an account erases its own. The
+  backup does not hold any of them.
+
 ### App backups
 
 - **What they are.** An app on a console (a homebrew that speaks Lantern) may
