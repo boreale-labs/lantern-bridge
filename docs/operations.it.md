@@ -712,6 +712,14 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   chiederglielo e uno per aggiungerlo ai suoi desideri. Aprire il link non
   cambia nulla, e il sito non viene a sapere nulla. Un gioco oltre il limite
   di età di un account appare come un gioco che lei non ha.
+- **Inviare la propria lista a un sito.** Un sito come
+  [Atlas](https://atlas.boreale.dev) può dire quali giochi sono già sul suo
+  server, una volta che la persona gli ha inviato la propria lista: parte dal
+  sito, accede e preme un pulsante che nomina il sito. Questo riceve i numeri
+  dei giochi che la persona vede, nient'altro, e li conserva nel suo browser.
+  *Impostazioni › Siti web*, o `[sites]` con `enabled` e `origins`, dice quali
+  siti possono chiederla. È disattivato finché non lo attiva, a meno che la
+  sua libreria sia aperta a tutti.
 - **Disattivare.** Il link risponde solo finché le pagine personali degli
   account sono attive.
 - **Cancellazione e backup.** I desideri, e ciò che ogni console dice di avere
