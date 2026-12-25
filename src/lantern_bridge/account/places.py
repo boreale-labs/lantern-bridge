@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: MIT
 """Where things are in the accounts' own pages: four places, each with its pages.
 
-Home (the consoles and what is new), the games (the library, the wishes, the requests), the messages, and one's own
-account, whose first page lists the others. A phone shows the four at the bottom of the screen, a wide one at the top.
+Home (the consoles and what is new), the games (the library, the wishes, the games sent to a console, the
+requests), the messages, and one's own account, whose first page lists the others. A phone shows the four at the bottom
+of the screen, a wide one at the top.
 To add a page: a `Tab` of a place here, or of `mine` for what is about the account, and its key as `active`.
 """
 
@@ -69,6 +70,7 @@ def build(has: Collection[str], _: Callable[..., str]) -> Places:
         Tab("games", _("Library"), "/account/games"),
         Tab("wishes", _("My wishes"), "/account/wishes"),
         Tab("follows", _("What I follow"), "/account/follows"),
+        Tab("sent", _("Sent to my consoles"), "/account/sent"),
         Tab("requests", _("Game requests"), "/account/requests"),
     )
     messages = held(Tab("messages", _("Messages"), "/account/messages"))

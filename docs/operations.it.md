@@ -705,6 +705,18 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   in *Le mie notifiche*. Molti file arrivati insieme sono un solo messaggio, e
   un gioco oltre il limite di età più severo, dell'account o delle sue console,
   non viene mai annunciato.
+- **Inviare un gioco a una console.** Nella pagina di un gioco che ha, *Invia
+  a una console* fa scegliere una delle proprie console, o tutte. La console
+  viene a prendere il gioco la prossima volta che la sua app Lantern è aperta,
+  e chiede prima di scaricarlo, a meno che lì non sia stato scelto altrimenti.
+  *I miei invii* dice che cosa aspetta, che cosa è installato e che cosa è
+  stato rifiutato o non è riuscito, e permette di annullare. L'app della
+  console deve saperlo fare; una console abbinata prima va abbinata di nuovo.
+  Un gioco aspetta al massimo 30 giorni e non supera mai un limite di età.
+  *Impostazioni › Inviare giochi alle proprie console* disattiva tutto. Gli
+  invii sono in `pickups.sqlite3` e riguardano solo chi li ha fatti: lei non
+  li vede. Eliminare un account cancella i suoi, e il backup non ne contiene
+  nessuno.
 - **Arrivare da un sito.** Un sito che presenta giochi può rimandare a uno di
   essi sul suo server, all'indirizzo
   `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. La

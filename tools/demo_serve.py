@@ -9,6 +9,7 @@ DEMO_LANGUAGE=fr, what a person would have typed (the bridge's name, a console's
 language (tools/demo_texts.json); with DEMO_PICTURES=<folder>, the games have their covers (<name>.png, the
 drawings of site/assets/covers/) and the message its picture (race-night.png). With DEMO_NETWORK=line (or shop, bridge,
 consoles, quiet…, as network.STATES), the page Network has a quarter of downloads, held back there now. With
+DEMO_CONSOLES=<number>, noah has that many consoles more to send games to.
 DEMO_MIRRORS=1, three machines are mirrors, one of which stopped, and a fourth asks to be one.
 """
 
@@ -39,6 +40,7 @@ from lantern.server.accounts import utc
 from lantern.server.activity import StoredActivity, new_activity_id
 from lantern.server.app_backups import new_backup_id
 from lantern.server.library import Account, make_package
+from lantern.server.pickups import StoredConsole, StoredPickup, new_pickup_id
 from lantern.server.title_requests import StoredRequest
 from lantern.telemetry import week_of
 from lantern.uid import new_uid
@@ -260,6 +262,7 @@ def people(app) -> None:  # type: ignore[no-untyped-def]
     rich_message(app)
     wished(app)
     followed(app)
+    sent_games(app)
 
 
 def wished(app) -> None:  # type: ignore[no-untyped-def]
@@ -281,6 +284,34 @@ def wished(app) -> None:  # type: ignore[no-untyped-def]
             runtime.requests.add(StoredRequest(f"demo{number}{user}", user, "switch", title, "open", at, name=name))
     lantern.answer_request("demo3noah", "declined", "It is not sold any more.")
     lantern.answer_request("demo4mia", "done")
+
+
+def sent_games(app) -> None:  # type: ignore[no-untyped-def]
+    """What noah sent to their consoles, and how far each game went."""
+    accounts, now = app.state.accounts, datetime.now(UTC)
+    store, scopes = accounts.pickups, accounts.user("noah").scopes
+    for n in range(int(os.environ.get("DEMO_CONSOLES", "0"))):
+        accounts.issue("noah", f"Club console {n + 1:04d}", scopes, key=sig.DeviceKey(n.to_bytes(32, "big")).public)
+    devices = accounts.devices("noah")
+    for device in devices:
+        store.set_console(
+            "noah", StoredConsole(device.id, "switch", "auto" if device.device == "Living room" else "ask")
+        )
+    ids = {d.device: d.id for d in devices}
+    everywhere = [(6, name, "waiting", None, 0.4) for name in ids if name.startswith("Club")][:900]
+    for number, console, state, reason, days in (
+        (7, "Travel Lite", "failed", "space", 9),
+        (5, "Travel Lite", "declined", None, 6),
+        (8, "Living room", "installed", None, 5),
+        *everywhere,
+        (6, "Living room", "installed", None, 0.4),
+        (6, "Travel Lite", "queued", None, 0.3),
+        (9, "Travel Lite", "waiting", None, 0.01),
+    ):
+        name, at = next(name for name, n, *_ in GAMES if n == number), utc(now - timedelta(days=days))
+        title = f"0100ABCD{number:04X}0000"
+        one = StoredPickup(new_pickup_id(), "noah", "switch", title, ids[console], state, at, at, name, reason)
+        store.leave([one], None)
 
 
 def snow() -> bytes:

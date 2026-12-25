@@ -741,6 +741,19 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   jede Person unter *Meine Benachrichtigungen*. Viele Dateien, die zusammen
   eintreffen, sind eine Nachricht, und ein Spiel über der strengsten
   Altersgrenze, der des Kontos oder seiner Konsolen, wird nie gemeldet.
+- **Ein Spiel an eine Konsole senden.** Auf der Seite eines Spiels, das Sie
+  haben, wählt eine Person mit *An eine Konsole senden* eine ihrer eigenen
+  Konsolen oder alle. Die Konsole holt das Spiel, sobald ihre Lantern-App das
+  nächste Mal offen ist, und fragt vor dem Download, sofern dort nichts
+  anderes gewählt wurde. *Gesendete Spiele* zeigt, was wartet, was installiert
+  ist und was abgelehnt wurde oder fehlschlug; dort lässt es sich auch
+  abbrechen. Die App der Konsole muss das können; eine früher gekoppelte
+  Konsole muss neu gekoppelt werden. Ein Spiel wartet höchstens 30 Tage und
+  überschreitet nie eine Altersgrenze. *Einstellungen › Spiele an die eigenen
+  Konsolen senden* schaltet alles aus. Die Sendungen liegen in
+  `pickups.sqlite3` und gehen nur die Person selbst an: Sie sehen sie nicht.
+  Wird ein Konto gelöscht, werden seine gelöscht, und die Sicherung enthält
+  nichts davon.
 - **Von einer Website kommend.** Eine Website, die Spiele zeigt, kann auf
   eines davon auf Ihrem Server verlinken, unter
   `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. Die

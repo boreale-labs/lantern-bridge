@@ -79,7 +79,7 @@ const left = async (page) => {
   await page.locator("#toasts").getByText("Message sent.").waitFor();
 };
 
-const topics = ["general", "about", "speed", "networks", "limits", "cache", "atlas", "notifications", "mail", "integrations", "api", "webhooks", "webhooks/new", "feeds", "access", "sites", "two-factor", "messages", "requests", "app-backups", "telemetry", "rankings", "backup", "transfer"].map((key) => `config/${key}`);
+const topics = ["general", "about", "speed", "networks", "limits", "cache", "atlas", "notifications", "mail", "integrations", "api", "webhooks", "webhooks/new", "feeds", "access", "sites", "two-factor", "messages", "requests", "pickups", "app-backups", "telemetry", "rankings", "backup", "transfer"].map((key) => `config/${key}`);
 const since = ["statistics", "statistics/play", "statistics/games"].map((path) => `${path}?since=0100AAAA00000000%3A0`);
 
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
@@ -507,7 +507,7 @@ await test("the journal follows the server: a new line slides in by itself", { w
 
 await test("settings: a box finds a setting on any page, and leads to it", { width: 1280, height: 800 }, async (page) => {
   await page.goto(`${BASE}/config`);
-  assert.equal(await page.locator(".topics li").count(), 25, "a page a topic, the operators and the sessions");
+  assert.equal(await page.locator(".topics li").count(), 26, "a page a topic, the operators and the sessions");
   await page.fill("#q", "webhook");
   await page.waitForFunction(() => document.querySelectorAll("#results .topics li").length === 2); // the page, and the secret of Resend's
   assert.ok(await page.locator("#results a[href*='/config/mail']").isVisible(), "a setting of another page is found by its name");
@@ -1219,7 +1219,7 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       const asked = await (await fetch(`${origin}/api/lantern/v1/pairing`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ schema: 1, device: `${name}'s console`, scopes: ["library", "saves"] }),
+        body: JSON.stringify({ schema: 1, device: `${name}'s console`, scopes: ["library", "saves", "pickups"] }),
       })).json();
       await own.goto(asked.verify_complete);
       await own.getByRole("link", { name: "Sign in with my account" }).click();
@@ -1233,8 +1233,8 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       await landed(own, /\/account\?m=paired$/);
       await new Promise((resolve) => setTimeout(resolve, asked.interval * 1000));
       const token = await (await fetch(new URL(asked.poll, origin))).json();
-      assert.deepEqual(token.scopes, ["library"]);
-      for (const path of ["", "/games", "/games?q=harbor", "/me", "/activity", "/wishes", "/follows", "/requests", "/messages", "/app-backups", "/telemetry", "/security", "/pair", "/status"]) {
+      assert.deepEqual(token.scopes, ["library", "pickups"]);
+      for (const path of ["", "/games", "/games?q=harbor", "/me", "/activity", "/wishes", "/follows", "/sent", "/requests", "/messages", "/app-backups", "/telemetry", "/security", "/pair", "/status"]) {
         await own.goto(`${origin}/account${path}`);
         assert.ok(await own.evaluate(() => Number(getComputedStyle(document.querySelector(".sky")).zIndex) < 0), `/account${path}: the page stands over the landscape`);
         assert.equal(await own.locator("nav a[aria-current]:visible").first().count(), 1, `/account${path}: the place one is in is marked`);
@@ -1272,6 +1272,28 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       await own.getByRole("button", { name: /^Remove .* from my wishes$/ }).click();
       await landed(own, /\/account\/wishes\?m=wish_removed/);
       await own.getByText("You have no wish yet.").waitFor();
+      // a game is sent to the console, which takes it; the page of what was sent follows by itself
+      const pickups = async (path, method = "GET", body = undefined) =>
+        (await fetch(`${origin}/api/lantern/v1/pickups${path}`, {
+          method,
+          headers: { Authorization: `Bearer ${token.token}`, "Content-Type": "application/json", "Lantern-Platform": "switch" },
+          body: body && JSON.stringify({ schema: 1, ...body }),
+        })).json();
+      assert.equal((await pickups("/consoles/current", "PUT", { accept: "ask" })).accept, "ask");
+      await own.goto(`${origin}/account/game?platform=switch&title_id=0100BBBB00000000`);
+      await own.waitForFunction(() => !document.querySelector(".sendto [data-wait]").disabled);
+      assert.ok(await noSideScroll(own), "the way to a console scrolls sideways");
+      await own.getByRole("button", { name: `Send to ${name}'s console` }).click();
+      await landed(own, /\/account\/sent\?m=game_sent/);
+      await own.getByText("Waits for the console").waitFor();
+      assert.ok(await noSideScroll(own), "the page of what was sent scrolls sideways");
+      const [waiting] = (await pickups("?console=current&state=open")).items;
+      await pickups(`/${waiting.id}/state`, "PUT", { state: "seen" });
+      await own.getByText("Shown on the console").waitFor();
+      await own.getByRole("button", { name: /^Cancel / }).click();
+      await landed(own, /m=send_cancelled/);
+      assert.equal((await pickups("?console=current&state=open")).items.length, 0, "the console still finds it");
+      await own.getByText("You sent no game yet.").waitFor();
       // the list of games, sent to the site that asked: one message, to it alone, and the window closes
       const asks = `${origin}/.well-known/lantern-share?platform=switch&origin=https%3A%2F%2Fgames.example.org&state=n5Yw0Kq2Zr8Tb1Lx7cVd3f`;
       await context.unroute(site);

@@ -10224,6 +10224,25 @@
         "title": "Pairings",
         "description": "The consoles that wait to be let in. Their codes are on their screens only."
       },
+      "PickupsSettings": {
+        "properties": {
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled",
+            "description": "Whether people may send games to their own consoles."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PickupsSettings"
+      },
       "Pin": {
         "properties": {
           "schema": {
@@ -11038,6 +11057,9 @@
           "requests": {
             "$ref": "#/components/schemas/RequestsSettings"
           },
+          "pickups": {
+            "$ref": "#/components/schemas/PickupsSettings"
+          },
           "app_backups": {
             "$ref": "#/components/schemas/AppBackupsSettings"
           },
@@ -11064,6 +11086,7 @@
           "feeds",
           "messages",
           "requests",
+          "pickups",
           "app_backups",
           "telemetry",
           "rankings",
@@ -11178,6 +11201,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/RequestsSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pickups": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PickupsSettings"
               },
               {
                 "type": "null"

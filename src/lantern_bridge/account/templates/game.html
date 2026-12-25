@@ -21,7 +21,8 @@
     <p><span class="pill ok">{{ _("On this server") }}</span></p>
     {% if g.on %}<ul class="where">{% for one in g.on %}<li>{{ icon("consoles", 18) }}<span><strong>{{ one.device }}</strong> <span dir="ltr">{{ one.version }}</span>{% if one.late %} <span class="state late">{{ _("Update to install") }}{% if one.newer %} <span dir="ltr">{{ one.newer }}</span>{% endif %}</span>{% else %} <span class="dim">{{ _("up to date") }}</span>{% endif %}</span></li>{% endfor %}</ul>{% endif %}
     <p class="dim">{% for part in g.parts %}{{ _(part) }}{% if not loop.last %} · {% endif %}{% endfor %}{% if g.size %} · {{ g.size | size }}{% endif %}</p>
-    {% if not g.on or g.on | selectattr("late") | list %}<p>{{ _("To install it, open the Lantern app of your console: the game is there.") }}</p>{% endif %}
+    {% if not (g.send and g.send.all) and (not g.on or g.on | selectattr("late") | list) %}<p>{{ _("To install it, open the Lantern app of your console: the game is there.") }}</p>{% endif %}
+    {% include "_send.html" %}
     {% else %}
     <p><span class="pill">{{ _("Not on this server") }}</span>{% if g.asked %} <span class="pill wait">{{ _("Asked for: waiting for an answer") }}</span>{% endif %}</p>
     {% if g.can.ask and not g.asked %}<p>{{ _("You can ask the person who runs the server for it, or keep it in your wishes.") if g.can.wish else _("You can ask the person who runs the server for it.") }}</p>{% endif %}

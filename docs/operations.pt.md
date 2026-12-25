@@ -694,6 +694,18 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   *As minhas notificações*. Muitos ficheiros que chegam juntos são uma só
   mensagem, e um jogo acima do limite de idade mais rigoroso, da conta ou das
   suas consolas, nunca é anunciado.
+- **Enviar um jogo para uma consola.** Na página de um jogo que tem, *Enviar
+  para uma consola* deixa escolher uma das próprias consolas, ou todas. A
+  consola vem buscar o jogo da próxima vez que a sua aplicação Lantern estiver
+  aberta, e pergunta antes de o transferir, a não ser que o dono tenha
+  escolhido outra coisa lá. *Os meus envios* diz o que espera, o que está
+  instalado e o que foi recusado ou falhou, e permite cancelar. A aplicação da
+  consola tem de o saber fazer; uma consola emparelhada antes tem de ser
+  emparelhada de novo. Um jogo espera 30 dias no máximo e nunca passa um
+  limite de idade. *Definições › Enviar jogos para as suas consolas* desativa
+  tudo. Os envios estão em `pickups.sqlite3` e só dizem respeito a quem os
+  fez: não os vê. Eliminar uma conta apaga os dela, e a cópia de segurança não
+  contém nenhum.
 - **Vir de um site.** Um site que mostra jogos pode apontar para um deles no
   seu servidor, em
   `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. A
