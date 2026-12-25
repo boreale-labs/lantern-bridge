@@ -12,7 +12,7 @@ import pytest
 from argon2 import PasswordHasher
 from jinja2.bccache import Bucket, BytecodeCache
 
-from lantern_bridge import outbox
+from lantern_bridge import open_source, outbox
 from lantern_bridge.admin import auth
 
 # Tests of what a page says or of what is counted, the same on every system. With SKIP_PORTABLE=1 (Windows on a pull
@@ -85,3 +85,14 @@ jinja2.Environment.__init__ = _environment_with_cache  # type: ignore[method-ass
 def _at_once(monkeypatch: pytest.MonkeyPatch) -> None:
     """A message leaves as it is sent, without the seconds to cancel it: test_outbox.py puts them back."""
     monkeypatch.setattr(outbox, "HOLD", 0.0)
+
+
+@pytest.fixture(autouse=True)
+def _no_homebrew_source(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every bridge reads Bivouac by itself: in the tests its host is not found, and nothing leaves this machine."""
+
+    def lost(host: str, port: int) -> list[str]:
+        raise OSError("no name is looked up in the tests")
+
+    monkeypatch.setattr(open_source, "_resolve", lost)
+    monkeypatch.setattr(open_source, "_goes_through_a_proxy", lambda: False)

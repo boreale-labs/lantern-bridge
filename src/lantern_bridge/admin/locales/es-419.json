@@ -137,5 +137,13 @@
  "A link on another site can open this page. It only says which game: nothing changes until you press a button here, and the other site is told nothing.": "Un enlace de otro sitio puede abrir esta página. Solo dice qué juego: nada cambia hasta que presione un botón aquí, y el otro sitio no se entera de nada.",
  "Nothing here has this name. For a game that is not here yet, add it to your wishes: you are told when it arrives.": "Aquí nada tiene ese nombre. Si un juego aún no está, agréguelo a sus deseados: recibirá un aviso cuando llegue.",
  "The accounts, the paired consoles, the messages, the settings: all of it. If this machine dies, the bridge comes back on another one, and no console has to pair again.": "Las cuentas, las consolas vinculadas, los mensajes, la configuración: todo. Si esta máquina falla, el puente vuelve en otra y ninguna consola tiene que vincularse de nuevo.",
- "The settings and the hashes only": "Solo la configuración y los hashes"
+ "The settings and the hashes only": "Solo la configuración y los hashes",
+ "Add it only if you trust {host}. Nothing of it is offered to the consoles before you choose it.": "Agréguela solo si confía en {host}. No se ofrece nada de ella a las consolas antes de que usted lo elija.",
+ "Add this source": "Agregar esta fuente",
+ "The settings already follow its repository: that one is served.": "La configuración ya sigue su repositorio: ese es el que se sirve.",
+ "This source is not in the settings, or it is turned off.": "Esta fuente no está en la configuración, o está desactivada.",
+ "The source is added: choose what the consoles see of it.": "La fuente está agregada: elija lo que ven de ella las consolas.",
+ "The settings of the source are saved.": "La configuración de la fuente está guardada.",
+ "Music and video": "Música y video",
+ "Controllers": "Controles"
 }

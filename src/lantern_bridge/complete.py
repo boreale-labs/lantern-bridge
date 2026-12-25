@@ -95,6 +95,7 @@ DOCUMENTS = (
     "associations.json",
     "message-templates.json",
     "pinned-games.json",
+    "homebrew-choices.json",
     "links.json",
 )
 #: The saves of the AeroFoil source, and what the consoles' apps keep here: files that do not change once written, named

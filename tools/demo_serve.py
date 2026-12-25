@@ -25,6 +25,7 @@ import zlib
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import demo_homebrew
 import uvicorn
 from lantern import e2e
 from lantern import signatures as sig
@@ -203,6 +204,7 @@ def people(app) -> None:  # type: ignore[no-untyped-def]
     lantern = app.state.admin_pages.lantern
     telemetry(app)
     brews(app)
+    demo_homebrew.fill(app, "save-lagoon", "pocket-shelf", "fern-files", "root-kit-bag")
     fleet(app)
     downloads(app)
     lantern.telemetry.store.keep_rankings(None)  # those of the first look at the library, before anybody agreed

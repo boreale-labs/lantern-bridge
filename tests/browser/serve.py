@@ -29,6 +29,9 @@ from lantern_bridge.mail.store import COMPLAINT, REFUSED
 from lantern_bridge.network import _PUT, ALL, Minute, Span
 from lantern_bridge.notices import ACCOUNT, MAIL, Reader
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+import demo_homebrew
+
 PASSWORD = "correct horse battery staple"
 TITLES = {"Aurora Quest": "0100AAAA00000000", "Night Harbor": "0100BBBB00000000", "Kite Race": "0100CCCC00000000"}
 
@@ -63,6 +66,7 @@ def build(root: Path):  # type: ignore[no-untyped-def]
     store = app.state.admin
     assert store.create(store.setup_code() or "", "boss", PASSWORD) is None
     app.state.runtime.cycle(batch=50)
+    demo_homebrew.fill(app, "save-lagoon", "root-kit-bag")
     for name in ("noah", "mia"):  # one for each width of the accounts' own pages
         person = person_of(app.state.accounts.create_user(name, presets.PRESETS["full"]))
         app.state.mail.store.tie(person, f"{name}@example.org", "en", time.time())

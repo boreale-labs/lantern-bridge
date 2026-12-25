@@ -49,6 +49,7 @@ from lantern_bridge.game_cache import GameCache, Pieces
 from lantern_bridge.game_requests import GameRequests, open_requests
 from lantern_bridge.hashing import IGNORED_LIMIT, hash_many, scan_packages, workers
 from lantern_bridge.history import History
+from lantern_bridge.homebrew_sources import HomebrewSources
 from lantern_bridge.identify import identify, name_parts
 from lantern_bridge.index_check import EVERY, open_sound, problems
 from lantern_bridge.library import Projection
@@ -286,6 +287,16 @@ class Runtime:
             token = os.environ.get(config.github_token_env or "") if config.github_token_env else None
             self.releases = Releases(state_dir, library, list(config.homebrew), token=token or None)
         self._releases_thread: threading.Thread | None = None
+        self.homebrew_sources: HomebrewSources | None = None  # Bivouac, and those the administrators added
+        if isinstance(library, BridgeLibrary):
+            self.homebrew_sources = HomebrewSources(
+                state_dir,
+                library,
+                config.homebrew_sources,
+                followed=lambda: [one.repo for one in config.homebrew],
+                event=self.history.event,
+            )
+        self._sources_thread: threading.Thread | None = None
         self.projection.slow = {s.id for s in config.sources if isinstance(s, FolderSource) and s.slow}
         self.projection.replaced = lambda source, path: self.rehash([(source, path)])
         self.cache: GameCache | None = None  # the shops' games kept here; set by the application, likewise
@@ -1190,6 +1201,14 @@ class Runtime:
                 target=self.releases.run, args=(self._stop,), name="lantern-bridge-homebrew", daemon=True
             )
             self._releases_thread.start()
+        if self.homebrew_sources is not None and any(one.enabled for one in self.config.homebrew_sources):
+            self._sources_thread = threading.Thread(
+                target=self.homebrew_sources.run,
+                args=(self._stop,),
+                name="lantern-bridge-homebrew-sources",
+                daemon=True,
+            )
+            self._sources_thread.start()
         if self.atlas is not None:
             self._atlas_thread = threading.Thread(
                 target=self.atlas.run, args=(self._stop, self.wake), name="lantern-bridge-atlas", daemon=True
@@ -1233,6 +1252,8 @@ class Runtime:
         self._wake.set()
         for wake in self._remote_wake.values():
             wake.set()
+        if self.homebrew_sources is not None:
+            self.homebrew_sources.wake()
         for thread in (
             self._thread,
             *self._remote_threads,
@@ -1241,6 +1262,7 @@ class Runtime:
             self._backup_thread,
             self._updates_thread,
             self._releases_thread,
+            self._sources_thread,
             self._services_thread,
             *self._watchers,
         ):
@@ -1256,6 +1278,8 @@ class Runtime:
             self.atlas.close()
         if self.releases is not None:
             self.releases.close()
+        if self.homebrew_sources is not None:
+            self.homebrew_sources.close()
         self.services.close()
         self.problems.close()
         self.traffic.close()

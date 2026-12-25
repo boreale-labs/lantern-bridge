@@ -13,7 +13,7 @@ import pytest
 
 from lantern_bridge.admin.permissions import may
 from lantern_bridge.app import make_app
-from lantern_bridge.config import AppBackups, Config, Messages, TelemetryPlan
+from lantern_bridge.config import BIVOUAC, AppBackups, Config, HomebrewSource, Messages, TelemetryPlan
 from lantern_bridge.news import FILE, NEWS, News
 from test_account_pages import _bridge, _operator, _post
 
@@ -58,6 +58,7 @@ def test_what_is_turned_off_is_not_news(tmp_path: Path) -> None:
         app_backups=AppBackups(enabled=False),
         telemetry=TelemetryPlan(enabled=False),
         messages=Messages(rich=False, views=False),
+        homebrew_sources=[HomebrewSource(BIVOUAC, enabled=False)],
     )
     assert news.waiting(config) == []
     config.app_backups.enabled = True

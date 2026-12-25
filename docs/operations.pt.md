@@ -75,6 +75,8 @@ alteração e pode falhar, ou a partir de um clone do repositório (ver o README
   (`atlas`) são configuráveis. O Atlas está ativo por predefinição e faz um
   `GET` diário a `raw.githubusercontent.com`; defina `atlas = false` se a ponte
   não puder contactar nada fora das suas fontes.
+  A ponte também lê uma vez por dia a lista de homebrew do Bivouac: *Desativar*
+  em *Homebrew* para essa leitura.
 
 ### Anúncio atrás do Docker
 
@@ -383,6 +385,32 @@ servidor ficam de fora, pelo que duas pontes podem ler-se uma à outra. Uma
 ponte aberta a todos (`public`) não lê nenhuma outra. O acesso está selado em
 `links.json`, ao lado das definições. A cópia completa contém-no, o zip não:
 depois de restaurar um zip, ligue de novo.
+
+### Homebrew do Bivouac e de outras fontes
+
+*Homebrew* lê uma vez por dia o
+[Bivouac](https://boreale-labs.github.io/Bivouac/), uma lista pública de
+homebrew. Nada dela chega às consolas antes de o escolher: *Escolher homebrew*
+mostra cada um com os riscos conhecidos primeiro, o nível, do que precisa e o
+que usar em vez dele quando o autor parou. O que pode danificar uma consola ou
+abri-la a outros só é proposto depois de assinalar que leu porquê.
+
+A ponte obtém cada ficheiro uma só vez junto do autor, verifica o tamanho e o
+SHA-256, guarda-o e serve-o a todas as consolas a partir do seu próprio disco.
+Um ficheiro que não é o descrito não é servido. Se mais tarde for conhecido um
+risco grave, o homebrew é retirado das consolas e *Início* di-lo: a decisão é
+sua.
+
+*O que propõe por si só* pode propor tudo a partir de um nível; os que têm um
+risco conhecido ficam de fora, salvo indicação em contrário. *Desativar* para a
+leitura e mantém as suas escolhas.
+
+*Adicionar uma fonte* aceita o endereço de qualquer outra fonte no mesmo
+formato aberto. A página mostra primeiro o nome e o anfitrião: só quem a
+publica responde por ela. Um endereço da sua própria rede é recusado, salvo se
+disser que é seu. Algum homebrew instala-se à mão, porque os seus ficheiros vão
+para onde um servidor não pode escrever: a página di-lo. As suas escolhas estão
+em `homebrew-choices.json`, que as duas cópias de segurança contêm.
 
 ## 5. Atualizações
 

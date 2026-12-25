@@ -113,6 +113,14 @@ NEWS = (
         "Kept games",
         lambda config: config.cache.enabled and any(isinstance(source, ShopSource) for source in config.sources),
     ),
+    New(
+        "homebrew_sources",
+        "New: you can choose homebrew for the consoles from Bivouac, a list read again every day. Nothing is offered "
+        "before you choose it, and the known risks are said first. You can turn the source off.",
+        "/admin/homebrew",
+        "Homebrew",
+        lambda config: any(source.enabled for source in config.homebrew_sources),
+    ),
 )
 
 

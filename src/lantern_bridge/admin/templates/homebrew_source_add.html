@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% set parent = ("/admin/homebrew", _("Homebrew")) %}
+{% block title %}{{ _("Add a source") }}{% endblock %}
+{% block head %}<p class="crumb"><a href="{{ parent[0] }}">{{ icon("back", 16) }}{{ parent[1] }}</a></p><h1>{{ _("Add a source") }}</h1>{% endblock %}
+{% block body %}
+{% if source %}
+<section class="card cert wait">
+  <h2>{{ source.name }}</h2>
+  {% if source.about %}<p>{{ source.about }}</p>{% endif %}
+  <dl>
+    <dt>{{ _("Its host") }}</dt><dd><strong>{{ host }}</strong></dd>
+    <dt>{{ _("Its address") }}</dt><dd class="whole"><code>{{ url }}</code></dd>
+    <dt>{{ _("Homebrew") }}</dt><dd>{{ source.count() | number }}</dd>
+    {% if source.home %}<dt>{{ _("Its site") }}</dt><dd><a href="{{ source.home }}" rel="noreferrer">{{ source.home }}</a></dd>{% endif %}
+  </dl>
+  <p><strong>{{ _("Neither Bivouac nor this bridge checks this source: whoever publishes it answers for what is in it.") }}</strong> {{ _("Add it only if you trust {host}. Nothing of it is offered to the consoles before you choose it.", host=host) }}</p>
+  <form method="post" action="/admin/homebrew/sources/add" class="deeds">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="url" value="{{ url }}">{% if local %}<input type="hidden" name="local" value="on">{% endif %}
+    <button>{{ _("Add this source") }}</button> <a class="button ghost" href="/admin/homebrew">{{ _("Cancel") }}</a>
+  </form>
+</section>
+{% else %}
+<form method="post" action="/admin/homebrew/sources/read" class="card">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <label>{{ _("Address of the source") }} <input name="url" type="text" inputmode="url" value="{{ url }}" required maxlength="300" autocomplete="off" spellcheck="false" placeholder="https://homebrew.example.org/source.json"></label>
+  {% if ask or local %}<p><label class="check"><input type="checkbox" name="local"{% if local %} checked{% endif %}> {{ _("It is a machine of my own network, and I trust it") }}</label></p>{% endif %}
+  <button>{{ _("Read it") }}</button>
+</form>
+{% endif %}
+{% endblock %}

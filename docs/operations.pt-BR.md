@@ -72,6 +72,8 @@ quebrar, ou a partir de um clone do repositório (veja o README).
   (`atlas`) são configuráveis. O Atlas vem ligado por padrão e faz um `GET`
   diário para `raw.githubusercontent.com`; defina `atlas = false` se a ponte não
   puder contatar nada fora das suas fontes.
+  A ponte também lê uma vez por dia a lista de homebrew do Bivouac: *Desativar*
+  em *Homebrew* interrompe isso.
 
 ### Anúncio por trás do Docker
 
@@ -379,6 +381,32 @@ de fora, então duas pontes podem ler uma à outra. Uma ponte aberta a todos
 (`public`) não lê nenhuma outra. O acesso fica lacrado em `links.json`, ao lado
 das configurações. A cópia completa o contém, o zip não: depois de restaurar um
 zip, conecte de novo.
+
+### Homebrew do Bivouac e de outras fontes
+
+*Homebrew* lê uma vez por dia o
+[Bivouac](https://boreale-labs.github.io/Bivouac/), uma lista pública de
+homebrew. Nada dela chega aos consoles antes de você escolher: *Escolher
+homebrew* mostra cada um com os riscos conhecidos primeiro, o nível, do que
+precisa e o que usar no lugar quando o autor parou. O que pode danificar um
+console ou abri-lo a outras pessoas só é oferecido depois que você marca que
+leu o motivo.
+
+A ponte pega cada arquivo uma só vez com o autor, confere o tamanho e o
+SHA-256, guarda e serve a todos os consoles a partir do próprio disco. Um
+arquivo que não é o descrito não é servido. Se mais tarde um risco grave for
+conhecido, o homebrew é retirado dos consoles e *Início* avisa: você decide.
+
+*O que oferece por si só* pode oferecer tudo a partir de um nível; os que têm
+um risco conhecido ficam de fora, a menos que você diga o contrário.
+*Desativar* para a leitura e mantém as suas escolhas.
+
+*Adicionar uma fonte* aceita o endereço de qualquer outra fonte no mesmo
+formato aberto. A página mostra primeiro o nome e o host: só quem a publica
+responde por ela. Um endereço da sua própria rede é recusado, a menos que você
+diga que é seu. Alguns homebrew são instalados manualmente, porque os arquivos
+vão para onde um servidor não pode escrever: a página avisa. As suas escolhas
+ficam em `homebrew-choices.json`, que os dois backups contêm.
 
 ## 5. Atualizações
 

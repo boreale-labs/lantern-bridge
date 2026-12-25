@@ -76,6 +76,8 @@ ogni modifica e può non funzionare, o da un checkout (vedi il README).
   ed esegue un `GET` al giorno verso `raw.githubusercontent.com`; imposta
   `atlas = false` se il bridge non deve contattare nulla al di fuori delle tue
   sorgenti.
+  Il bridge legge anche, una volta al giorno, l'elenco di homebrew di Bivouac:
+  *Disattivare* in *Homebrew* lo ferma.
 
 ### L'annuncio dietro Docker
 
@@ -392,6 +394,33 @@ ancora vengono lasciati fuori, quindi due bridge possono leggersi a vicenda. Un
 bridge aperto a tutti (`public`) non ne legge altri. L'accesso è sigillato in
 `links.json`, accanto alle impostazioni. La copia completa lo contiene, lo zip
 no: dopo il ripristino di uno zip, connetti di nuovo.
+
+### Homebrew da Bivouac e da altre sorgenti
+
+*Homebrew* legge una volta al giorno
+[Bivouac](https://boreale-labs.github.io/Bivouac/), un elenco pubblico di
+homebrew. Nulla arriva alle console prima che tu lo scelga: *Scegli homebrew*
+mostra ciascuno con prima i rischi noti, poi il livello, che cosa gli serve e
+che cosa usare al suo posto quando l'autore ha smesso. Quello che può
+danneggiare una console o aprirla ad altri viene proposto solo dopo che hai
+spuntato di averne letto il motivo.
+
+Il bridge prende ogni file una sola volta dal suo autore, ne controlla la
+dimensione e lo SHA-256, lo conserva e lo serve a tutte le console dal proprio
+disco. Un file che non è quello descritto non viene servito. Se più tardi si
+viene a sapere di un rischio grave, l'homebrew viene ritirato dalle console e
+*Home* lo dice: decidi tu.
+
+*Che cosa propone da sola* può proporre tutto da un livello in su; quelli con
+un rischio noto restano fuori, salvo che tu dica altrimenti. *Disattivare*
+ferma la lettura e conserva le tue scelte.
+
+*Aggiungi una sorgente* accetta l'indirizzo di qualsiasi altra sorgente nello
+stesso formato aperto. La pagina mostra prima il nome e l'host: ne risponde
+solo chi la pubblica. Un indirizzo della tua rete viene rifiutato, a meno che
+tu dica che è tuo. Alcuni homebrew si installano a mano, perché i loro file
+vanno dove un server non può scrivere: lo dice la loro pagina. Le tue scelte
+sono in `homebrew-choices.json`, contenuto in entrambi i backup.
 
 ## 5. Aggiornamenti
 

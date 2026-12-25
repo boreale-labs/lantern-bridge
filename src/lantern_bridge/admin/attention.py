@@ -161,6 +161,12 @@ def _asked(runtime: Runtime, check: health.Check) -> Item | None:
     if kind == "homebrew":
         text = "The homebrew repositories cannot be read"
         return Item(level, text, detail=detail, href="/admin/homebrew", link="Homebrew")
+    if kind == "homebrew-risks":
+        text = "A serious risk is now known for a homebrew: the consoles no longer see it"
+        return Item(level, text, href="/admin/homebrew", link="Homebrew")
+    if kind == "homebrew-sources":
+        text = "The homebrew source {name} cannot be read: what was read before stays"
+        return Item(level, text, {"name": check.code}, detail=detail, href="/admin/homebrew", link="Homebrew")
     if kind == "mqtt":
         text = "The broker does not answer, or refuses the bridge"
         return Item(level, text, detail="MQTT", href="/admin/config/integrations", link="Settings")

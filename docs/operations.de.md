@@ -77,6 +77,8 @@ fehlerhaft sein kann, oder aus einem Checkout (siehe README).
   täglich ein `GET` an `raw.githubusercontent.com` aus; setzen Sie
   `atlas = false`, wenn die Bridge außerhalb Ihrer Quellen nichts kontaktieren
   darf.
+  Die Bridge liest außerdem einmal täglich die Homebrew-Liste von Bivouac:
+  *Ausschalten* unter *Homebrew* beendet das.
 
 ### Ankündigung hinter Docker
 
@@ -413,6 +415,34 @@ Eine für alle offene Bridge (`public`) liest keine andere. Der Zugang liegt
 versiegelt in `links.json`, neben den Einstellungen. Die vollständige Kopie
 enthält ihn, das Zip nicht: Verbinden Sie nach der Wiederherstellung eines Zips
 erneut.
+
+### Homebrew von Bivouac und anderen Quellen
+
+*Homebrew* liest einmal täglich
+[Bivouac](https://boreale-labs.github.io/Bivouac/), eine öffentliche Liste von
+Homebrew. Nichts davon erreicht die Konsolen, bevor Sie es auswählen: *Homebrew
+auswählen* zeigt jedes mit seinen bekannten Risiken zuerst, dann seine Stufe,
+was es braucht und was stattdessen zu verwenden ist, wenn der Autor aufgehört
+hat. Was eine Konsole beschädigen oder für andere öffnen kann, wird erst
+angeboten, wenn Sie ankreuzen, dass Sie den Grund gelesen haben.
+
+Die Bridge holt jede Datei einmal bei ihrem Autor, prüft Größe und SHA-256,
+behält sie und stellt sie allen Konsolen von der eigenen Festplatte bereit.
+Eine Datei, die nicht der Beschreibung entspricht, wird nicht bereitgestellt.
+Wird später ein ernstes Risiko bekannt, wird das Homebrew von den Konsolen
+zurückgezogen, und *Start* meldet es: Sie entscheiden.
+
+*Was sie von selbst anbietet* kann alles ab einer Stufe anbieten; Homebrew mit
+bekanntem Risiko bleibt draußen, sofern Sie nichts anderes sagen. *Ausschalten*
+beendet das Lesen und behält Ihre Auswahl.
+
+*Quelle hinzufügen* nimmt die Adresse jeder anderen Quelle im selben offenen
+Format. Die Seite zeigt zuerst ihren Namen und ihren Host: Nur wer sie
+veröffentlicht, steht für sie ein. Eine Adresse in Ihrem eigenen Netzwerk wird
+abgelehnt, es sei denn, Sie sagen, dass sie Ihnen gehört. Manches Homebrew wird
+von Hand installiert, weil seine Dateien dorthin gehören, wo ein Server nicht
+schreiben darf: Seine Seite sagt es. Ihre Auswahl steht in
+`homebrew-choices.json`, das beide Sicherungen enthalten.
 
 ## 5. Updates
 
