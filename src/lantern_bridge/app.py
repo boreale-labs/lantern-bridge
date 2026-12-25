@@ -34,12 +34,12 @@ from lantern.server.rankings import Download, Rankings
 from lantern.server.title_requests import RequestAnswers, StoredRequest
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from lantern_bridge import channel, health, links, rankings, twins
+from lantern_bridge import channel, health, links, rankings, speeds, twins
 from lantern_bridge.about import server_about
 from lantern_bridge.account import pages as own_pages
 from lantern_bridge.account.store import PeopleStore
 from lantern_bridge.accounts import BridgeAccounts
-from lantern_bridge.admin import Admin, mount, netguard
+from lantern_bridge.admin import Admin, mount, netguard, network_page
 from lantern_bridge.admin.auth import AdminStore
 from lantern_bridge.admin.i18n import LANGUAGES, translator
 from lantern_bridge.admin.i18n import counter as plural
@@ -452,6 +452,8 @@ def _build(
         runtime.tidy.append(rankings.ranker(lantern.rankings))
         runtime.keeper.behind = partial(behind, lantern.telemetry, runtime.projection)
         runtime.tidy.append(counter(lantern.telemetry, runtime.counts, lambda: Shelf.of(runtime.projection)))
+        told = partial(network_page.told, speeds.Reader(), lantern.telemetry, network, runtime.traffic)
+        runtime.tidy.append(speeds.weekly(lantern.telemetry, runtime.counts, told))
     if (kept_messages := accounts.messages) is not None:
         records, sendings = lantern.telemetry, kept_messages.sendings
         if messages is None or records is None or CHOSEN not in records.settings.uses:

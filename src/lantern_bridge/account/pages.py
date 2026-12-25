@@ -40,7 +40,7 @@ from lantern.server.pairing import Limiter, Pending
 from lantern.server.title_requests import StoredRequest
 
 from lantern_bridge import composer, console_history, links, notice_pages, tls, wish_list
-from lantern_bridge.account import export, places
+from lantern_bridge.account import export, own_network, places
 from lantern_bridge.account.diary import Line
 from lantern_bridge.account.shelf import NEW_DAYS, ONLY, SORTS, Asked, On, Shelves, on_consoles
 from lantern_bridge.account.store import SESSION_SECONDS, PeopleStore, PersonSession, too_short
@@ -1257,6 +1257,7 @@ def mount(app: FastAPI, space: Space) -> None:
             return refused or redirect("/login")
         lines, records = space.activity(who[1]), space.lantern.telemetry
         typed = request.query_params.get("p", "1")
+        period = own_network.asked(request.query_params.get("period", ""), space.runtime.diary.kept_days)
         last = max(1, (len(lines) + _PAGE - 1) // _PAGE)
         number = min(last, max(1, int(typed))) if typed.isascii() and typed.isdigit() and len(typed) < 6 else 1
         return space.page(
@@ -1264,6 +1265,10 @@ def mount(app: FastAPI, space: Space) -> None:
             "activity.html",
             who,
             active="activity",
+            network=own_network.read(space.runtime.diary, space.runtime.network, who[1], period, time.time()),
+            period=period,
+            periods=own_network.offered(space.runtime.diary.kept_days),
+            telemetry=space.shares(who[1]),
             lines=lines[(number - 1) * _PAGE : number * _PAGE],
             number=number,
             last=last,
