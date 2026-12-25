@@ -12,9 +12,11 @@ operators, then by everybody here, or by the accounts chosen. Those of one's own
 **How much.** What each bridge takes is counted by month, by the clock of this machine, and may have a limit: past it
 its downloads are refused until the next one begins, and the rest goes on.
 
-``shares.json`` (0600, `schema` 1) holds both, and when each friend's bridge was last heard of. A file that cannot be
-read, or comes from a newer version, is left as it is, and nothing is then shown that it might have closed: no friend's
-game to anybody, and nothing at all to an account that has the library as its only right, as every link does.
+**What is asked.** The games an operator asked of a friend's bridge, and what it answered (`asking`).
+
+``shares.json`` (0600, `schema` 1) holds all of it, and when each friend's bridge was last heard of. A file that cannot
+be read, or comes from a newer version, is left as it is, and nothing is then shown that it might have closed: no
+friend's game to anybody, and nothing at all to an account that has the library as its only right, as every link does.
 """
 
 from __future__ import annotations
@@ -25,7 +27,7 @@ import os
 import threading
 import time
 from collections.abc import Collection, Iterable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -40,6 +42,8 @@ SCHEMA = 1
 MOST = 8
 #: Games chosen one by one for a bridge.
 MOST_TITLES = 5000
+#: Games asked of one bridge at once.
+MOST_ASKED = 50
 #: The largest limit of a month, in GiB.
 MOST_GIB = CACHE_GIB
 #: What is shared, as the file says it.
@@ -78,6 +82,17 @@ NOBODY = Readers()
 
 
 @dataclass(frozen=True, slots=True)
+class Asked:
+    """A game asked of a friend's bridge."""
+
+    title_id: str
+    name: str
+    at: float  # when somebody asked it
+    status: str = ""  # what it answered: `open`, `done` or `declined`; empty: it was not told yet
+    reason: str = ""  # its word, when it declined
+
+
+@dataclass(frozen=True, slots=True)
 class Volume:
     """What a bridge took of this one, in bytes."""
 
@@ -112,6 +127,24 @@ def _number(value: object) -> float:
     return float(value) if isinstance(value, int | float) and not isinstance(value, bool) else 0.0
 
 
+def _asked(value: object) -> dict[str, Asked]:
+    rows = (
+        [r for r in value if isinstance(r, dict) and isinstance(r.get("title_id"), str)]
+        if isinstance(value, list)
+        else []
+    )
+    return {
+        r["title_id"]: Asked(
+            r["title_id"],
+            str(r.get("name") or ""),
+            _number(r.get("at")),
+            str(r.get("status") or ""),
+            str(r.get("reason") or ""),
+        )
+        for r in rows
+    }
+
+
 def _whole(value: object) -> int:
     return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else 0
 
@@ -133,6 +166,7 @@ class Shares:
         self._received: dict[str, dict[str, Any]] = {}  # source -> likewise
         self._shares: dict[str, Share] = {}
         self._readers: dict[str, Readers] = {}
+        self._wanted: dict[str, dict[str, Asked]] = {}
         self._meter = threading.Lock()  # held for nothing else than a sum: the loop that sends the files takes it
         self._taken: dict[tuple[str, str], int] = {}  # (account, month) -> bytes that are not in the file yet
         self._wrote = -_WRITTEN  # when they were written last
@@ -187,6 +221,7 @@ class Shares:
             source: Readers(row.get("everyone") is True, _strings(row.get("accounts")))
             for source, row in self._received.items()
         }
+        self._wanted = {source: _asked(row.get("asked")) for source, row in self._received.items()}
 
     def _write(
         self,
@@ -229,6 +264,10 @@ class Shares:
     def of(self, account: str | None) -> Share | None:
         """What this account is given when it is a bridge's; None for a person's."""
         return self._shares.get(account) if account else None
+
+    def accounts(self) -> frozenset[str]:
+        """The accounts that are bridges."""
+        return frozenset(self._shares)
 
     def close(self) -> None:
         """The bridge stops."""
@@ -348,6 +387,46 @@ class Shares:
         """Whether nothing was heard of this friend's bridge for so long that its games are set aside."""
         last = self.last_heard(source)
         return last > 0 and (time.time() if now is None else now) - last > SILENCE
+
+    def asked(self, source: str) -> dict[str, Asked]:
+        """What was asked of this friend's bridge, by title id."""
+        return dict(self._wanted.get(source, {}))
+
+    def owed(self, source: str) -> bool:
+        """Whether this friend's bridge still has to be told that what was asked changed."""
+        return self._received.get(source, {}).get("owed") is True
+
+    def ask(self, source: str, title_id: str, name: str) -> bool:
+        """Notes a game to ask of a friend's bridge; False when that many wait there already."""
+        with self._lock:
+            asked = self.asked(source)
+            if title_id not in asked and len(asked) >= MOST_ASKED:
+                return False
+            if title_id not in asked:
+                self._note_asked(source, {**asked, title_id: Asked(title_id, name, round(time.time()))}, owed=True)
+            return True
+
+    def keep_asked(self, source: str, titles: Collection[str]) -> None:
+        """Asks for none but these any more."""
+        with self._lock:
+            asked = self.asked(source)
+            left = {k: v for k, v in asked.items() if k in titles}
+            if left != asked:
+                self._note_asked(source, left, owed=True)
+
+    def answered(self, source: str, told: Collection[str], said: Mapping[str, tuple[str, str]]) -> None:
+        """What a friend's bridge answered, once it was told that these games are asked of it."""
+        with self._lock:
+            asked = self.asked(source)
+            now = {k: replace(v, status=said[k][0], reason=said[k][1]) if k in said else v for k, v in asked.items()}
+            owed = asked.keys() != set(told)  # somebody asked for another one, or took one back, meanwhile
+            if now != asked or owed != self.owed(source):
+                self._note_asked(source, now, owed=owed)
+
+    def _note_asked(self, source: str, asked: Mapping[str, Asked], *, owed: bool) -> None:
+        rows = self._received.get(source, {}).get("asked")
+        before = {r.get("title_id"): r for r in rows if isinstance(r, dict)} if isinstance(rows, list) else {}
+        self._note(source, asked=[{**before.get(k, {}), **asdict(asked[k])} for k in sorted(asked)], owed=owed)
 
     def forget_source(self, source: str) -> None:
         """A source left the settings, or is no friend's any more. What is given to that bridge stays."""

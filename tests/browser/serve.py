@@ -159,12 +159,14 @@ def copies(app) -> None:  # type: ignore[no-untyped-def]
 
 
 def linked(app) -> None:  # type: ignore[no-untyped-def]
-    """Another bridge, given two games, which has not come yet."""
+    """Another bridge, given two games, which asks for the third."""
     name = "Holiday home"
     app.state.runtime.shares.keep(
         Share("holiday-home", name, what=GAMES, titles=frozenset(sorted(TITLES.values())[:2]), friend=False)
     )
     app.state.accounts.create_user("holiday-home", presets.PRESETS["guest"])
+    wished = StoredRequest("ask-bridge", "holiday-home", "switch", TITLES["Kite Race"], "open", utc(), name="Kite Race")
+    app.state.runtime.asks.add(wished)
 
 
 def downloads(network, devices) -> None:  # type: ignore[no-untyped-def]

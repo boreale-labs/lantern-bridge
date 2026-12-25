@@ -696,6 +696,10 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   sozinho quando o jogo chega à biblioteca.
 - **Quem pode pedir.** Uma conta com o direito de pedir jogos: as predefinições
   *Completo* e *Criança* têm-no, *Convidado* não.
+- **Pedir a um amigo.** *Pedir a um amigo* passa um pedido à ponte de outra
+  pessoa, um de cada vez: ela lê o nome do jogo e o da sua ponte, nunca quem o
+  pediu. Uma ponte ligada que lhe pede um jogo tem a sua própria linha. [Como
+  funciona](linked-bridges.md#ask-a-friend-for-a-game) (em inglês).
 - **Desativar.** `enabled = false` em `[requests]`, ou *Definições › Pedidos de
   jogos*: já ninguém pode pedir e as páginas desaparecem. O que foi pedido fica
   guardado até voltar a ativar.

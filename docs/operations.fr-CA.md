@@ -734,6 +734,11 @@ source, sa première lecture et son premier jumelage. Ensuite :
   ferme toute seule quand le jeu arrive dans la bibliothèque.
 - **Qui peut demander.** Un compte qui a le droit de demander des jeux : les
   préréglages *Complet* et *Enfant* l'ont, *Invité* non.
+- **Demander à un proche.** *Demander à un proche* passe une demande au pont de
+  quelqu'un d'autre, une à la fois : il lit le nom du jeu et celui de votre
+  pont, jamais qui l'a demandé. Un pont relié qui vous demande un jeu a sa
+  propre ligne. [Comment ça marche](linked-bridges.md#ask-a-friend-for-a-game)
+  (en anglais).
 - **Tout désactiver.** `enabled = false` dans `[requests]`, ou *Réglages ›
   Demandes de jeux* : plus personne ne peut demander et les pages
   disparaissent. Ce qui a été demandé est gardé jusqu'à ce que vous réactiviez.

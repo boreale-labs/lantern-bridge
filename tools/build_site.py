@@ -5,7 +5,8 @@
 
 In the fifteen languages of Boréale's sites (English at the root, each other
 language in its folder): the home page (site/home.html), getting started
-(start/, site/start.html), the operating guide (operations/, written from
+(start/, site/start.html), sending a game from Atlas to a console (send/,
+site/send.html), the operating guide (operations/, written from
 docs/operations*.md) and the page not found. site/template.html is the page
 around them, in boreale-site's landscape (its docs/design.md); each {{key}} is
 the key's text in the language's catalog, site/i18n/<language>.json. What Boréale's sites share
@@ -79,6 +80,7 @@ def page_footer(language: str, catalog: dict, root: str) -> str:
                 [
                     (catalog["nav_does"], f"{here}#features"),
                     (catalog["nav_start"], f"{here}start/"),
+                    (catalog["send_title"], f"{here}send/"),
                     (catalog["nav_guide"], f"{here}operations/"),
                 ],
             ),
@@ -208,6 +210,7 @@ def shot(name: str, alt: str, language: str, root: str) -> str:
 
 MORE = ("brew", "requests", "send", "queue", "stats", "alerts", "mail", "self")
 HOME_QUESTIONS = ("q_server", "q_open", "q_change", "q_apps", "q_net")
+SEND_QUESTIONS = ("send_off", "send_auto", "send_none", "send_age", "send_atlas")
 START_QUESTIONS = ("faq_2", "faq_3", "faq_5", "faq_11", "faq_10", "faq_9", "faq_6", "faq_8")
 
 
@@ -216,8 +219,7 @@ def questions(catalog: dict, keys: tuple[str, ...]) -> str:
     return (
         '<div class="questions">'
         + "".join(
-            f"<details><summary>{html.escape(catalog[f'{key}_q'])}</summary>"
-            f"<p>{html.escape(catalog[f'{key}_a'])}</p></details>"
+            f"<details><summary>{html.escape(catalog[f'{key}_q'])}</summary><p>{catalog[f'{key}_a']}</p></details>"
             for key in keys
         )
         + "</div>"
@@ -246,7 +248,16 @@ def home_values(language: str, catalog: dict, root: str) -> dict:
             f"shot_{name}": shot(name, catalog[f"{key}_alt"], language, root)
             for name, key in (("library", "lib"), ("player", "ply"), ("invitation", "inv"), ("messages", "msg"))
         },
-        "more": landscape.rows([(catalog[f"more_{k}_t"], catalog[f"more_{k}_x"]) for k in MORE], phone="fold"),
+        "more": landscape.rows(
+            [
+                (
+                    catalog[f"more_{k}_t"],
+                    catalog[f"more_{k}_x"] + (f' <a href="send/">{catalog["send_how"]}</a>' if k == "send" else ""),
+                )
+                for k in MORE
+            ],
+            phone="fold",
+        ),
         "questions": questions(catalog, HOME_QUESTIONS),
         "scripts": script(root, "count") + script(root, "shelf"),
         "structured": structured_data(language, catalog),
@@ -387,6 +398,28 @@ def start_values(catalog: dict, root: str) -> dict:
     }
 
 
+# ---- From Atlas to a console.
+
+
+def send_values(language: str, catalog: dict, root: str) -> dict:
+    soon = [key for key in ("bridge", "pulka") if SITES[key]["status"] == "soon" and key not in VERSIONS]
+    return {
+        "title": f"{catalog['send_title']} · Lantern Bridge",
+        "description": html.escape(catalog["send_description"], quote=True),
+        "hero": inner_hero(catalog["send_title"], catalog["send_lede"]),
+        # Said until both have a release.
+        "soon": f'<p class="hint">{catalog["send_soon"]}</p>' if soon else "",
+        "needs": landscape.facts(
+            [(catalog[f"send_need_{k}_t"], catalog[f"send_need_{k}_x"]) for k in ("account", "console", "atlas")]
+        ),
+        "shot_send": shot("send", catalog["send_pick_alt"], language, root),
+        "shot_sent": shot("sent", catalog["send_after_alt"], language, root),
+        "questions": questions(catalog, SEND_QUESTIONS),
+        "atlas": f"{SITES['atlas']['url']}{folder(language)}explore/",
+        "scripts": script(root, "count"),
+    }
+
+
 # ---- The operating guide.
 
 
@@ -426,8 +459,8 @@ def copy_script(catalog: dict, root: str) -> str:
 
 
 def page_html(template: str, language: str, catalog: dict, path: str | None, guide: str = "") -> str:
-    """A page: `path` in its language's folder, "" the home page, "start/", "operations/" (`guide`, its Markdown), or
-    None, the page not found."""
+    """A page: `path` in its language's folder, "" the home page, "start/", "send/", "operations/" (`guide`, its
+    Markdown), or None, the page not found."""
     root = "../" * ((language != ENGLISH) + bool(path))
     if path is None:
         root = boreale.urlparse(SITE_URL).path  # 404.html is served at any depth
@@ -464,6 +497,9 @@ def page_html(template: str, language: str, catalog: dict, path: str | None, gui
     elif path == "start/":
         values.update(start_values(catalog, root))
         values["body"] = fill((SITE / "start.html").read_text(encoding="utf-8"), values)
+    elif path == "send/":
+        values.update(send_values(language, catalog, root))
+        values["body"] = fill((SITE / "send.html").read_text(encoding="utf-8"), values)
     elif path == "operations/":
         values.update(guide_values(catalog, root, guide))
     else:
@@ -535,7 +571,7 @@ def main() -> None:
     for language, _, _, _ in LANGUAGES:
         guide = "operations.md" if language == ENGLISH else f"operations.{language}.md"
         guide = (ROOT / "docs" / guide).read_text(encoding="utf-8")
-        for path in ("", "start/", "operations/", None):
+        for path in ("", "start/", "send/", "operations/", None):
             target = out / folder(language) / ("404.html" if path is None else f"{path}index.html")
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(page_html(template, language, catalogs[language], path, guide), encoding="utf-8")

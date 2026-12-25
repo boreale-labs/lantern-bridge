@@ -112,6 +112,7 @@ from lantern_bridge.admin import (
     network_page,
     opening,
     outgoing,
+    passing,
     presets,
     queue_page,
     recipes,
@@ -132,6 +133,7 @@ from lantern_bridge.admin.listing import Column, Listing, arrange
 from lantern_bridge.admin.opening import Load
 from lantern_bridge.admin.permissions import confirmed, may
 from lantern_bridge.admin.settings import ENV_NAME
+from lantern_bridge.admin.watching import requests as waiting_requests
 from lantern_bridge.api import BASE as API_BASE
 from lantern_bridge.api.tokens import LIFETIMES, TokenError, TokensOff, TokenStore
 from lantern_bridge.app_backups import app_names
@@ -168,7 +170,7 @@ from lantern_bridge.connections import SIGNIN
 from lantern_bridge.delivery import Delivery
 from lantern_bridge.downloads import USE as DOWNLOADS
 from lantern_bridge.downloads import Downloads
-from lantern_bridge.game_requests import DECLINED, DONE, OPEN, REASON_BYTES, gather
+from lantern_bridge.game_requests import DECLINED, DONE, OPEN, REASON_BYTES
 from lantern_bridge.hashing import sha_instructions, workers
 from lantern_bridge.history import MAX_EVENTS, Event
 from lantern_bridge.identify import build as build_identity
@@ -332,6 +334,7 @@ _DONE = {
     "added": "Source added.",
     "connecting": "The server is being asked to let the bridge in.",
     **bridges.DONE,
+    **passing.DONE,
     **mirrors.DONE,
     **standby.DONE,
     **queue_page.DONE,
@@ -1159,8 +1162,7 @@ class Admin:
         put("tasks", failed or busy, "bad" if failed else "info")
         put("mirrors", len(runtime.mirrors.waiting()) if runtime.mirrors is not None else 0, "wait")
         put("standby", len(attention.standby_items(runtime)), "wait")
-        asks = runtime.asks
-        put("requests", len(gather(r for r in asks.requests() if r.status == OPEN)) if asks is not None else 0, "info")
+        put("requests", waiting_requests(runtime), "info")
         put("messages", runtime.messages.waiting() if runtime.messages is not None else 0, "wait")
         put("messages-outbox", len(runtime.messages.outbox.missed()) if runtime.messages is not None else 0, "wait")
         # Only the pages the role may open carry a dot
@@ -4907,6 +4909,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     neighbour.routes(router, admin, authed=authed, redirect=redirect, sources_view=sources_view)
     linking = bridges.routes(router, admin, authed=authed, redirect=redirect, done=_DONE, current=current)
+    passing.routes(router, admin, authed=authed, redirect=redirect)
     mirrors.routes(router, admin, authed=authed, redirect=redirect, done=mirrors.DONE, sources_view=sources_view)
     queue_page.routes(router, admin, authed=authed, redirect=redirect, back=back_to_list)
     standby.routes(router, admin, authed=authed, redirect=redirect, done=standby.DONE, why=words.why)
@@ -6503,7 +6506,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return Response("No such account.", 404, headers=_HEADERS)
         found = wishes.rows(admin.runtime, store.requests(name or None) if store is not None else [], people)
         if name and store is not None:
-            found = wishes.shared(found, store.requests(), name)
+            found = wishes.shared(found, store.requests(), name, admin.runtime.shares.accounts())
         fragment = bool(request.query_params.get("fragment")) and request.method == "GET"
         done = _DONE.get(request.query_params.get("m", ""))
         template, more = "_requests.html" if fragment else "requests.html", {"active": "requests"}

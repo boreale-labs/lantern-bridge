@@ -13,6 +13,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from lantern.server.title_requests import StoredRequest
 
 from lantern_bridge.admin import answers
 from lantern_bridge.admin.answers import Bar, scale
@@ -22,6 +23,7 @@ from lantern_bridge.config import TelemetryPlan
 from lantern_bridge.fleet import View, read_view, with_condition
 from lantern_bridge.history import Delta, History
 from lantern_bridge.network import _PUT, DAY, HOUR, MINUTE, Network, Span
+from lantern_bridge.shares import Share
 from test_account_pages import _bridge, _operator
 from test_fleet import _people
 from test_since import ALL, HAS, _took, _whole
@@ -185,6 +187,28 @@ def test_who_took_the_most_and_what_is_not_a_console(tmp_path: Path) -> None:
         _answer(app, _view(**{"from": str(TODAY - timedelta(days=200)), "to": str(TODAY - timedelta(days=120))})).who
         is None
     )
+
+
+def test_a_linked_bridge_is_no_console(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    _full(app)
+    accounts = app.state.accounts
+    accounts.create_user("lou", ["library"])
+    accounts.issue("lou", "Bridge of Lou", ["library"])
+    app.state.runtime.shares.keep(Share("lou", "Lou"))
+    (bridge,), (console,) = accounts.devices("lou"), accounts.devices("lea")
+    _console_took(app, f"device:{bridge.id}", 1, 9 * GB)
+    who = _answer(app, _view(days="7")).who
+    assert who is not None and (who.count, who.takers, who.bridges) == (0, [], 9 * GB)
+    _console_took(app, f"device:{console.id}", 1, 2 * GB)
+    who = _answer(app, _view(days="7")).who
+    assert who is not None and (who.count, who.total, who.most, who.bridges) == (1, 2 * GB, 2 * GB, 9 * GB)
+    # What it asks for is not missing here
+    app.state.runtime.asks.add(StoredRequest("r_1", "lou", "switch", QUEST, "open", "2026-12-24T10:00:00Z"))
+    assert all(one.kind != "asked" for one in _answer(app, _view(days="7")).missing)
+    _left(app, 1, 11 * GB)
+    page = _text(_operator(app).get("/admin/statistics?days=7").text)
+    assert "Sent to linked bridges: 9" in page and "Bridge of Lou" not in page
 
 
 def test_the_busiest_hours_are_those_of_the_clock_of_the_server(tmp_path: Path) -> None:

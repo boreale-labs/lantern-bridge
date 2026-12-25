@@ -666,6 +666,10 @@ and its first pairing. Then:
   the library.
 - **Who can ask.** An account with the right to ask for games: the presets
   *Full* and *Child* have it, *Guest* does not.
+- **Asking a friend.** *Ask a friend* passes a request on to the bridge of
+  somebody else, one at a time: it reads the name of the game and that of your
+  bridge, never who asked. A linked bridge that asks you for a game has its own
+  line. [How it works](linked-bridges.md#ask-a-friend-for-a-game).
 - **Turning it off.** `enabled = false` in `[requests]`, or *Settings › Game
   requests*: nobody can ask any more and the pages leave. What was asked is
   kept until you turn it on again.

@@ -708,6 +708,11 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   chiude da sola quando il gioco arriva nella libreria.
 - **Chi può chiedere.** Un account con il diritto di chiedere giochi: i profili
   *Completo* e *Bambino* lo hanno, *Ospite* no.
+- **Chiedere a un amico.** *Chiedi a un amico* passa una richiesta al bridge di
+  un'altra persona, una alla volta: legge il nome del gioco e quello del suo
+  bridge, mai chi l'ha chiesto. Un bridge collegato che le chiede un gioco ha
+  la sua riga. [Come funziona](linked-bridges.md#ask-a-friend-for-a-game) (in
+  inglese).
 - **Disattivarle.** `enabled = false` in `[requests]`, o *Impostazioni ›
   Richieste di giochi*: nessuno può più chiedere e le pagine spariscono. Ciò
   che è stato chiesto resta finché non le riattivi.

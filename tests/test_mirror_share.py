@@ -303,8 +303,13 @@ def test_a_mirror_that_is_busy_is_there(ready: Pair, monkeypatch: pytest.MonkeyP
 
 
 def test_a_mirror_says_its_rate_and_its_line(ready: Pair) -> None:
+    far = ready.mirroring
+    far._rate = time.monotonic(), far.sent(), 0.0  # looked at just now: what it sends is not counted again
     ready.turn()
-    assert ready.mirror.rate == 0 and ready.mirror.capacity == ready.mirroring.line()
+    assert ready.mirror.rate == 0 and ready.mirror.capacity == far.line()
+    far._rate = time.monotonic() - 10, far.sent() - 10 * MB, 0.0  # ten seconds ago, and 10 MB sent since
+    ready.turn()
+    assert ready.mirror.rate == pytest.approx(MB, rel=0.1)
     assert "mirrors_serving 1" in metrics.render(ready.home.runtime)
 
 

@@ -743,6 +743,11 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   Bibliothek ankommt.
 - **Wer fragen darf.** Ein Konto mit dem Recht, sich Spiele zu wünschen: Die
   Vorlagen *Voll* und *Kind* haben es, *Gast* nicht.
+- **Freunde fragen.** *Freunde fragen* gibt einen Wunsch an die Bridge einer
+  anderen Person weiter, immer nur einen: Sie liest den Namen des Spiels und
+  den Ihrer Bridge, nie, wer es sich gewünscht hat. Eine verknüpfte Bridge, die
+  Sie nach einem Spiel fragt, hat ihre eigene Zeile. [So funktioniert
+  es](linked-bridges.md#ask-a-friend-for-a-game) (auf Englisch).
 - **Ausschalten.** `enabled = false` in `[requests]` oder *Einstellungen ›
   Spielwünsche*: Niemand kann mehr fragen, und die Seiten verschwinden.
   Bestehende Wünsche bleiben, bis Sie wieder einschalten.

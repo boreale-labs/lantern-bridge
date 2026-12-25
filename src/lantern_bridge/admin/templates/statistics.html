@@ -34,7 +34,7 @@
 </section>
 {% endif %}
 <div class="questions">
-{% if all.sent and all.who and all.who.count %}{% set who = all.who %}<section class="card share" aria-labelledby="who">
+{% if all.sent and all.who and (all.who.count or all.who.bridges) %}{% set who = all.who %}<section class="card share" aria-labelledby="who">
   <div class="heading"><h2 id="who">{{ _("Who downloads") }}</h2>{% if can("/admin/devices") %}<a href="/admin/devices">{{ _("Consoles") }}</a>{% endif %}</div>
   {% if who.count > 1 %}<p>{% if who.count >= 8 and who.half * 4 <= who.count %}{{ _n("{count} console out of {total} took half of it.", "{count} consoles out of {total} took half of it.", who.half, total=who.count) }}{% else %}{{ _("The first one took {part} of it.", part=(who.most / who.total) | part) }}{% endif %}</p>{% endif %}
   <ul>
@@ -42,6 +42,7 @@
     {% endfor %}
   </ul>
   {% if who.count > who.takers | length %}<p class="dim small">{{ _("The first {count} of {total}.", count=who.takers | length, total=who.count) }}</p>{% endif %}
+  {% if who.bridges %}<p class="dim small">{{ _("Sent to linked bridges: {size}.", size=who.bridges | size) }}{% if can("/admin/bridges") %} <a href="/admin/bridges">{{ _("Linked bridges") }}</a>{% endif %}</p>{% endif %}
   {% if who.unpaired %}<p class="dim small">{{ _("Sent to machines without a pairing: {size}.", size=who.unpaired | size) }}</p>{% endif %}
   {{ kept(90, who.first) }}
 </section>{% endif %}
