@@ -242,6 +242,7 @@ class Romm(SheetShop):
     gives the sheets: the files are read from another source."""
 
     oldest = ".".join(map(str, OLDEST))
+    rates = True
 
     def __init__(
         self,
@@ -579,6 +580,10 @@ class Romm(SheetShop):
             else sheet
             for title_id, sheet in sheets.items()
         }
+
+    def unrated(self) -> frozenset[str]:
+        """The games whose providers know an age that RomM did not give when it was asked."""
+        return frozenset(self._unrated.keys() - self._ratings.keys())
 
     # Bytes.
 

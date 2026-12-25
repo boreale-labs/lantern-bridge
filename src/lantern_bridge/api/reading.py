@@ -241,8 +241,8 @@ def allows(runtime: Runtime, account: User | None) -> Callable[[str], bool]:
         return lambda _: True
 
     def allowed(title_id: str) -> bool:
-        sheet = runtime.projection.title(title_id)
-        return sheet is not None and not ratings.hidden(sheet.ratings, account.rating_cap)
+        there = runtime.projection.title(title_id) is not None
+        return there and not runtime.projection.hides(title_id, account.rating_cap)
 
     return allowed
 

@@ -626,8 +626,7 @@ class Space:
 
     def hides(self, user: User, title_id: str) -> bool:
         """Whether the account's age limit hides this title now."""
-        sheet = self.runtime.projection.title(title_id)
-        return ratings.hidden(sheet.ratings if sheet is not None else None, user.rating_cap)
+        return self.runtime.projection.hides(title_id, user.rating_cap)
 
     def grantable(self, entry: Pending, user: User) -> tuple[str, ...]:
         return tuple(s for s in entry.scopes if s in user.scopes and s != OPERATORS_ONLY)

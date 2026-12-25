@@ -214,8 +214,9 @@ def make_app(
 
 def _hidden(runtime: Runtime, accounts: BridgeAccounts, name: str, title_id: str) -> bool:
     """Whether the age limit of this account hides this title now."""
-    user, sheet = accounts.user(name), runtime.projection.title(title_id)
-    return user is not None and sheet is not None and ratings.hidden(sheet.ratings, user.rating_cap)
+    user, projection = accounts.user(name), runtime.projection
+    there = user is not None and projection.title(title_id) is not None
+    return user is not None and there and projection.hides(title_id, user.rating_cap)
 
 
 def _no_page(_: ServerRequest) -> ServerResponse:
@@ -293,6 +294,14 @@ class _Server(LanternApp):
         self.told: Callable[[Sequence[StoredRequest]], None] | None = None  # of the answers, by the notices
         self.asked: Callable[[str, str | None], None] | None = None  # who asks for a game, and in which languages
         self.moved: Callable[[Sequence[NewEvent]], None] | None = None  # of the games sent, likewise
+
+    def hides(self, account: Account) -> Callable[[str, str], bool]:
+        """What the SDK hides, and the games whose age no source could tell yet."""
+        cap, projection = account.rating_cap, self.runtime.projection
+        if cap is None:
+            return super().hides(account)
+        elsewhere = ratings.hidden((), cap)  # the bridge has games of one platform: no other has a rating
+        return lambda platform, title_id: projection.hides(title_id, cap) if platform == "switch" else elsewhere
 
     def _ranked(self) -> tuple[Rankings | None, dict[tuple[str, str], App]]:
         """Before the library is read, those already counted: the lists of the week would be counted on an empty one,

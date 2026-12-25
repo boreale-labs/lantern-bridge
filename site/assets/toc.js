@@ -4,7 +4,7 @@
 (function () {
   const fold = document.querySelector('.toc details');
   if (!fold) return;
-  const wide = window.matchMedia('(min-width: 1000px)');
+  const wide = window.matchMedia('(min-width: 62.5em)');
   const set = () => { fold.open = wide.matches; };
   set();
   wide.addEventListener('change', set);

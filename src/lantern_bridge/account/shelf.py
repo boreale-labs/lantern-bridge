@@ -21,7 +21,6 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from lantern import ratings
 from lantern.server.accounts import User
 
 from lantern_bridge.arrivals import Arrivals, game_of
@@ -116,11 +115,7 @@ class Shelves:
     def _shelf(self, user: User) -> Shelf:
         projection, cap = self.runtime.projection, user.rating_cap
 
-        def seen(title_id: str) -> bool:
-            sheet = projection.title(title_id)
-            return not ratings.hidden(sheet.ratings if sheet is not None else None, cap)
-
-        titles = {k: t for k, t in self._all.items() if cap is None or seen(k)}
+        titles = {k: t for k, t in self._all.items() if not projection.hides(k, cap)}
         return Shelf(
             titles,
             {k: plain(t.name) for k, t in titles.items()},

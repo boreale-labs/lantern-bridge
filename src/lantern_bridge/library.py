@@ -13,15 +13,18 @@ import logging
 import os
 import re
 import time
-from collections.abc import Callable, Collection, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 
-from lantern._generated.models import App, AppIncludes, Image, MinSystem, Players, Rating, Title
+from lantern import ratings as age_ratings
+from lantern._generated.models import App, AppIncludes, Image, MinSystem, Players, Rating, RatingCap, Title
 from lantern.server.events import LibraryChange
 from lantern.server.file_index import Row, SqliteIndex
 from lantern.server.files import FileRef
 from lantern.server.library import MemoryLibrary
 
+from lantern_bridge.ages import Ages
 from lantern_bridge.atlas import Atlas, Entry, genres_of
 from lantern_bridge.atlas_images import AtlasImages
 from lantern_bridge.game_cache import READS, Remote
@@ -63,6 +66,11 @@ def _players(known: Entry | None) -> Players | None:
     return Players(min=fewest, max=most, online=online)
 
 
+def _only_ages(known: Mapping[str, tuple[tuple[str, str], ...]]) -> dict[str, Sheet]:
+    """Sheets that say an age and nothing else."""
+    return {title_id: Sheet(title_id, ratings=ratings) for title_id, ratings in known.items() if ratings}
+
+
 def _min_system(identity: Identity) -> MinSystem | None:
     """The oldest system the package asks of the console (SPEC.md § 6.1), `exact` only when the package states it
     (L-6.1-7); nothing when the package was not read or says none, nor for a value that is not a dotted version (a
@@ -87,6 +95,8 @@ class Projection:
         roots: dict[str, Path],
         shops: dict[str, Shop] | None = None,
         order: Sequence[str] = (),
+        *,
+        ages: Ages | None = None,
     ) -> None:
         self.library = library
         self.index = index
@@ -110,6 +120,18 @@ class Projection:
         self.slowed: Callable[[Iterator[bytes]], Iterator[bytes]] = lambda pieces: pieces
         self.atlas: Atlas | None = None  # what Atlas says of a game, when the setting is on
         self.sheets: dict[str, dict[str, Sheet]] = {}  # source -> title id -> what the source says of the game
+        self._ages = ages
+        self._rating = [s for s, shop in self.shops.items() if isinstance(shop, SheetShop) and shop.rates]
+        self._asked: set[str] = set()  # the sources whose sheets were read, not only remembered
+        self._answered: dict[str, bool] = {}  # source -> whether the last read of its sheets worked
+        self._unrated: dict[str, frozenset[str]] = {}  # source -> the games whose age it could not give then
+        self._settled: dict[str, set[str]] = {}  # source -> the games it was asked the age of
+        self._unaged: frozenset[str] = frozenset()  # the games whose age is not known yet
+        self._held_back: set[str] = set()  # those of them an age limit kept from somebody
+        for source in self._rating if ages is not None else ():
+            known = ages.of(source) if ages is not None else {}
+            self._settled[source] = set(known)
+            self.sheets[source] = _only_ages(known)
         self._pictures: dict[tuple[str, str], Image] = {}  # (source, address) -> the image as the library serves it
         self._picture_versions: dict[tuple[str, str], str] = {}  # the version of each image held
         self._picture_retry: dict[tuple[str, str], float] = {}
@@ -170,6 +192,79 @@ class Projection:
     def title(self, title_id: str) -> Title | None:
         """The sheet the library gives a title now."""
         return self._titles.get(title_id)
+
+    def hides(self, title_id: str, cap: RatingCap | None) -> bool:
+        """Whether an age limit hides a game. One whose age is not known yet is hidden from every account that has a
+        limit, also from one that is shown the games with no rating: nobody can say yet that it has none."""
+        if cap is None:
+            return False
+        if title_id in self._unaged:
+            self._held_back.add(title_id)
+            return True
+        sheet = self._titles.get(title_id)
+        return age_ratings.hidden(sheet.ratings if sheet is not None else None, cap)
+
+    def told(self, source: str, sheets: dict[str, Sheet] | None, unrated: Collection[str] = ()) -> None:
+        """The sheets a source gave just now; None when they could not be read: those it gave before still hold.
+        `unrated`: the games whose age it could not give. The one known before still holds too."""
+        if sheets is None:
+            self._answered[source] = False
+            return
+        before = self.sheets.get(source, {})
+        for title_id in unrated:
+            if title_id in sheets and title_id in before and not sheets[title_id].ratings:
+                sheets[title_id] = replace(sheets[title_id], ratings=before[title_id].ratings)
+        self._unrated[source] = frozenset(unrated)
+        self.sheets[source] = sheets
+        self._asked.add(source)
+        self._answered[source] = True  # last: who reads it finds the sheets
+
+    def left(self, source: str) -> None:
+        """A source took its access back: its sheets go. The ages stay, for the games another source has too."""
+        said = self.sheets.pop(source, {})
+        if kept := {title_id: sheet.ratings for title_id, sheet in said.items() if sheet.ratings}:
+            self.sheets[source] = _only_ages(kept)
+
+    def _settle(self, answered: Mapping[str, bool], offered: Mapping[str, set[str]]) -> None:
+        """Which games still have an age nobody could tell. `answered`: what was read of the sources before the sheets
+        were made; `offered`: the sources that have a file of each game."""
+        missing: set[str] = set()
+        for source in self._rating:
+            if answered.get(source):
+                self._settled[source] = set(self._titles)
+            settled, unrated = self._settled.setdefault(source, set()), self._unrated.get(source, frozenset())
+            missing.update(
+                title_id
+                for title_id, title in self._titles.items()
+                if not title.ratings
+                and (title_id not in settled or title_id in unrated)
+                # another server speaks of its own games only
+                and (source not in self.linked or source in offered.get(title_id, ()))
+            )
+        self._unaged = frozenset(missing)
+        held, self._held_back = self._held_back, set()
+        self._held_back |= held & missing
+        self._announce(held - missing)
+        if self._ages is not None:
+            self._ages.keep({source: self._known_ages(source) for source in self._rating})
+
+    def _known_ages(self, source: str) -> dict[str, tuple[tuple[str, str], ...]]:
+        """What a source said of the age of the games it was asked about."""
+        sheets, unrated = self.sheets.get(source, {}), self._unrated.get(source, frozenset())
+        said = {t: sheets[t].ratings if t in sheets else () for t in self._settled.get(source, ())}
+        return {t: ratings for t, ratings in said.items() if ratings or t not in unrated}
+
+    def _announce(self, titles: Collection[str]) -> None:
+        """Say again, in the journal the consoles follow, the apps of games an age limit held back while their age was
+        not known: a console that asked meanwhile was not told of them. (The SDK has no call for it.)"""
+        journal = self.library._journal
+        if not titles or journal is None:
+            return
+        with self.library._lock:
+            for app in self.library.apps():
+                if app.title_id in titles:
+                    journal.record("added", app.id, app.platform)
+                    self.library._changed(LibraryChange("apps", app.platform, app.title_id))
 
     def _rank(self, row: Row) -> tuple[int, int, str]:
         far = 2 if row.source not in self.roots else 1 if row.source in self.slow else 0
@@ -252,12 +347,15 @@ class Projection:
 
     def refresh(self) -> tuple[int, int]:
         """Add what became listable, remove what is gone or served better elsewhere; returns (added, removed)."""
+        answered = dict(self._answered)
         groups: dict[str, list[tuple[Row, Identity, FileRef]]] = {}
+        offered: dict[str, set[str]] = {}
         for row in self.index.hashed():
             identity = identify_row(self.roots.get(row.source), row.path, row.size, row.mtime_ns, shop=row.source)
             ref = self._file(row, row.sha256) if row.sha256 is not None else None
             if row.sha256 is not None and identity is not None and ref is not None:
                 groups.setdefault(row.sha256, []).append((row, identity, ref))
+                offered.setdefault(identity.title_id, set()).add(row.source)
         wanted: dict[str, tuple[Row, Identity, FileRef]] = {}
         for sha256, candidates in groups.items():
             wanted["a_" + sha256[:12]] = min(candidates, key=lambda c: self._rank(c[0]))
@@ -267,6 +365,8 @@ class Projection:
                 self.library.remove_app(app_id)
                 del self._shown[app_id]
                 removed += 1
+        # An app is listed before its sheet is made: until then nobody knows its age.
+        self._unaged |= {identity.title_id for _, identity, _ in wanted.values()} - self._titles.keys()
         added = 0
         listed: list[tuple[str, int]] = []
         for app_id, (row, identity, ref) in wanted.items():
@@ -312,15 +412,23 @@ class Projection:
             self._linked_files = {a.file.rpartition("/")[2] for a in self.library.apps() if a.id in linked}
         if listed:
             self.arrived(listed)
-        if self._refresh_titles() or added or removed:
+        changed, unaged = self._refresh_titles(), self._unaged
+        self._settle(answered, offered)
+        if changed or added or removed or self._unaged != unaged:
             self.edition += 1
+            self._change = object()
         return added, removed
 
     def take_over(self, before: Projection, same: Collection[str]) -> None:
         """Start from what another library said of the games: the sheets of its sources, and the images of those that
         are the `same` still. Without them, the games would lose their pictures and their age ratings until each
         source is read again."""
-        self.sheets = {source: sheets for source, sheets in list(before.sheets.items()) if source in self.shops}
+        self.sheets |= {source: sheets for source, sheets in list(before.sheets.items()) if source in self.shops}
+        self._asked = before._asked & self.shops.keys()
+        for source in self._rating:
+            if source in same:
+                self._settled[source] = set(before._settled.get(source, ()))
+                self._unrated[source] = before._unrated.get(source, frozenset())
         for key, image in list(before._pictures.items()):
             if key[0] in same and self._hold(before, image):
                 self._pictures[key] = image
@@ -544,7 +652,7 @@ class Projection:
         for key in [k for k in self._picture_retry if k not in named]:
             del self._picture_retry[key]
         shops = {source for source, shop in self.shops.items() if isinstance(shop, SheetShop)}
-        if self.shop_images is not None and not self._swept and shops <= set(self.sheets):
+        if self.shop_images is not None and not self._swept and shops <= self._asked:
             self._swept = True
             self.shop_images.sweep(())
 
