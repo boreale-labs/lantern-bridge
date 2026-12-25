@@ -119,7 +119,7 @@
   "more_brew_t": "还有 homebrew",
   "more_brew_x": "您从 Bivouac 中选择，已知风险会首先说明。桥接器只获取一次每个文件，校验后提供给所有主机。",
   "more_requests_t": "游戏请求",
-  "more_requests_x": "玩家提出想要的游戏，您来答复，他们会看到。",
+  "more_requests_x": "玩家提出想要的游戏，您来答复，他们会看到，在主机上也能看到。",
   "more_stats_t": "统计，须经同意",
   "more_stats_x": "系统、已安装的游戏、游玩时间：只统计玩家已同意的主机。",
   "more_alerts_t": "在您常用的地方提醒",

@@ -21,9 +21,9 @@ What goes wrong on the bridge (``alerts.py``) is told when it begins and when it
 words for both. Its lines hold the ids of the problems, not their words: whoever shows one says how they stand now.
 
 `notices.sqlite3` (0600, `schema` 1 as `user_version`, sealed in the copies) holds the choices, quiet hours, when the
-summaries leave, the lines of the last `KEEP_DAYS` days, what each person follows (``follows.py``), whose consoles a
-maintenance stopped (``maintenance_notices.py``), and what came to the library and is not told yet. A file of a newer
-schema is left alone and nobody is told anything.
+summaries leave, the lines of the last `KEEP_DAYS` days, what each person follows (``follows.py``), the language they
+last asked for a game in (``console_notes.py``), whose consoles a maintenance stopped (``maintenance_notices.py``), and
+what came to the library and is not told yet. A file of a newer schema is left alone and nobody is told anything.
 """
 
 from __future__ import annotations
@@ -68,6 +68,8 @@ ACCOUNT, OPERATOR = "account", "operator"
 APP = "app"
 #: E-mail, one message each time or in the summary. Both go through the channel of the first key.
 MAIL, DIGEST = "mail", "digest"
+#: The Lantern apps of a person's consoles (console_notes.py).
+CONSOLE = "console"
 #: What a channel is given when several subjects leave together.
 SEVERAL = "several"
 
@@ -537,10 +539,12 @@ CREATE TABLE IF NOT EXISTS follows (kind TEXT, name TEXT, created TEXT, what TEX
 CREATE TABLE IF NOT EXISTS came (title TEXT, part TEXT, at REAL NOT NULL, PRIMARY KEY (title, part)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS waited (kind TEXT, name TEXT, created TEXT, at REAL NOT NULL,
     PRIMARY KEY (kind, name, created)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS tongues (kind TEXT, name TEXT, created TEXT, lang TEXT NOT NULL,
+    PRIMARY KEY (kind, name, created)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS vouched (name TEXT, source TEXT, role TEXT NOT NULL, at REAL NOT NULL,
     PRIMARY KEY (name, source)) WITHOUT ROWID;
 """
-_OWNED = ("choices", "quiet", "digests", "lines", "told", "browsers", "follows", "waited")
+_OWNED = ("choices", "quiet", "digests", "lines", "told", "browsers", "follows", "waited", "tongues")
 _WHO = "kind = ? AND name = ? AND created = ?"
 
 
@@ -640,6 +644,16 @@ class NoticeStore:
                 "INSERT OR REPLACE INTO quiet VALUES (?,?,?,?,?,?,?)",
                 (*_key(who), quiet.start, quiet.end, quiet.zone, int(quiet.urgent)),
             )
+
+    def tongue(self, who: Reader) -> str | None:
+        """The language they last asked for a game in."""
+        rows = self._read(f"SELECT lang FROM tongues WHERE {_WHO}", _key(who))  # noqa: S608
+        return str(rows[0][0]) if rows else None
+
+    def set_tongue(self, who: Reader, lang: str) -> None:
+        if self.tongue(who) != lang:
+            with self._write() as db:
+                db.execute("INSERT OR REPLACE INTO tongues VALUES (?,?,?,?)", (*_key(who), lang))
 
     def digest(self, who: Reader) -> Digest | None:
         """When their summary leaves; None for who has none."""
@@ -1081,15 +1095,24 @@ class Notices:
     def wait_for(self, who: Reader, one: Follow, most: int) -> bool:
         """Somebody follows something. The first time, they are told of it here and on their devices, unless they chose
         otherwise; their page shows it, and changes it. False when they follow too much already."""
-        key = "followed"
-        first = not self.store.follows(who) and not any(s == key for s, _ in self.store.choices(who))
+        first = not self.store.follows(who)
         if not self.store.follow(who, one, most):
             return False
-        for where in self.places if first else ():
-            channel = self.channels.get(where)
-            if where == APP or (channel is not None and not isinstance(channel, Writer) and channel.ready(who)):
-                self.set(who, key, where, True)
+        if first:
+            self.welcome(who, "followed")
         return True
+
+    def welcome(self, who: Reader, key: str) -> None:
+        """Somebody did for the first time what this subject is about: they are told of it here, in the apps of their
+        consoles when it goes there, and on their devices, unless they chose something for it. Never by e-mail."""
+        found = subject(who.kind, key)
+        if found is None or any(s == key for s, _ in self.store.choices(who)):
+            return
+        for where in self.places:
+            if where in (MAIL, DIGEST) or not self.carries(found, where):
+                continue
+            if where in (APP, CONSOLE) or self.channels[where].ready(who):
+                self.set(who, key, where, True)
 
     # -- telling ---------------------------------------------------------------------------------------------------
 

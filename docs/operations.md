@@ -888,7 +888,8 @@ and its first pairing. Then:
   source down or back, a disk that fills up, a failed backup, a damaged index,
   blocked sign-ins, a new sign-in, a device to pair, messages, requests,
   conversions, a newer bridge. The message on the screen names nobody and no
-  game; the names are on the page, for 30 days.
+  game; the names are on the page, for 30 days. The answer to a request can also be written
+  to their consoles, as a quiet message in the Lantern app.
 - **HTTPS is needed.** Browsers accept notifications only from an `https://`
   address whose certificate they trust. On `http://` or on an IP address the
   page says so instead of offering a button that fails.

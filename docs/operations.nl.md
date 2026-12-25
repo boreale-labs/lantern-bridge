@@ -951,7 +951,9 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   volloopt, een mislukte back-up, een beschadigde index, geblokkeerde
   aanmeldingen, een nieuwe aanmelding, een te koppelen apparaat, berichten,
   verzoeken, conversies, een nieuwere bridge. De tekst op het scherm noemt niemand
-  en geen spel; de namen staan 30 dagen op de pagina.
+  en geen spel; de namen staan 30 dagen op de pagina. Het antwoord op
+  een verzoek kan ook op hun consoles verschijnen, als een stil bericht in de
+  Lantern-app.
 - **HTTPS is nodig.** Browsers aanvaarden meldingen alleen van een
   `https://`-adres met een certificaat dat ze vertrouwen. Op `http://` of een
   IP-adres zegt de pagina dat, in plaats van een knop te tonen die mislukt.

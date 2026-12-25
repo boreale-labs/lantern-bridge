@@ -948,7 +948,9 @@ fuente, su primera lectura y su primera vinculación. Después:
   un respaldo fallido, un índice dañado, inicios de sesión bloqueados, un inicio
   de sesión nuevo, un dispositivo por emparejar, mensajes, solicitudes,
   conversiones, una versión más reciente del puente. El texto en pantalla no
-  nombra a nadie ni ningún juego; los nombres están en la página, 30 días.
+  nombra a nadie ni ningún juego; los nombres están en la página, 30 días. La
+  respuesta a una solicitud también puede llegar a sus consolas, como un mensaje
+  silencioso en la app Lantern.
 - **Se necesita HTTPS.** Los navegadores solo aceptan notificaciones de una
   dirección `https://` con un certificado en el que confían. En `http://` o en
   una dirección IP, la página lo dice en lugar de ofrecer un botón que falla.
