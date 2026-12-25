@@ -9,6 +9,9 @@ account was made, so that another account of the same name later takes nothing o
 A feed that gets a new address stays the same feed: its `id`, which its document carries, does not change, and a
 reader that is given the new address shows nothing twice.
 
+The feed of what needs attention (`WATCH`) belongs to an operator instead: the name they sign in with, and the moment
+they were added, or the provider that vouches for them (`notices.Reader`).
+
 The file is not in the bridge's backup. One of a newer schema is left alone, and no feed then opens.
 """
 
@@ -26,6 +29,7 @@ import time
 from collections.abc import Collection, Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Protocol
 
 from lantern.server.accounts import User
 
@@ -36,6 +40,8 @@ SCHEMA = 1
 MAX_FEEDS = 5  # for one account
 #: What comes to the library, and the answers to the account's requests.
 LIBRARY, REQUESTS = "library", "requests"
+#: What needs the attention of the operators, for one of them.
+WATCH = "watch"
 #: The right of the account each kind of feed needs, as on a console.
 SCOPES = {LIBRARY: "library", REQUESTS: "requests"}
 #: What the feed of the library may tell of, as the library names the parts of a game.
@@ -43,6 +49,16 @@ PARTS = ("base", "update", "dlc")
 
 _SECRET = re.compile(r"[A-Za-z0-9_-]{43}")
 _COLUMNS = "id, account, account_created, kind, parts, lang, created, renewed, used"
+
+
+class Owner(Protocol):
+    """An account, or an operator (`WATCH`)."""
+
+    @property
+    def name(self) -> str: ...
+
+    @property
+    def created(self) -> str: ...
 
 
 class FeedError(ValueError):
@@ -138,21 +154,29 @@ class FeedStore:
             raise FeedError("Choose at least one thing to be told of.")
         if owner.state != "active" or SCOPES[kind] not in owner.scopes:
             raise FeedError("Your account may not have this feed.")
+        return self._make(owner, kind, tuple(p for p in PARTS if p in parts), lang)
+
+    def watch(self, operator: Owner, *, lang: str) -> tuple[str, Feed]:
+        """The feed of what needs attention, for an operator: they have one."""
+        return self._make(operator, WATCH, (), lang)
+
+    def _make(self, owner: Owner, kind: str, parts: tuple[str, ...], lang: str) -> tuple[str, Feed]:
         secret, now = secrets.token_urlsafe(32), int(time.time())
         made = Feed(
             id="f_" + secrets.token_hex(16),
             account=owner.name,
             account_created=owner.created,
             kind=kind,
-            parts=tuple(p for p in PARTS if p in parts),
+            parts=parts,
             lang=lang,
             created=now,
             renewed=now,
             used=None,
         )
         with self._write() as db:
-            db.execute(  # those of an older account of that name
-                "DELETE FROM feeds WHERE account = ? AND account_created <> ?", (owner.name, owner.created)
+            db.execute(  # those of an older account, or operator, of that name
+                "DELETE FROM feeds WHERE account = ? AND account_created <> ? AND (kind = ?) = ?",
+                (owner.name, owner.created, WATCH, kind == WATCH),
             )
             mine = self.of(owner)
             if any((f.kind, f.parts) == (made.kind, made.parts) for f in mine):
@@ -176,7 +200,7 @@ class FeedStore:
             )
         return secret, made
 
-    def renew(self, owner: User, ident: str, *, lang: str) -> tuple[str, Feed] | None:
+    def renew(self, owner: Owner, ident: str, *, lang: str) -> tuple[str, Feed] | None:
         """A new address for a feed of this account; the old one stops at once. None when there is no such feed."""
         secret, now = secrets.token_urlsafe(32), int(time.time())
         with self._write() as db:
@@ -189,7 +213,7 @@ class FeedStore:
             )
         return secret, replace(found, renewed=now, lang=lang, used=None)
 
-    def delete(self, owner: User, ident: str) -> bool:
+    def delete(self, owner: Owner, ident: str) -> bool:
         with self._write() as db:
             done = db.execute(
                 "DELETE FROM feeds WHERE id = ? AND account = ? AND account_created = ?",
@@ -201,11 +225,18 @@ class FeedStore:
         """Ends every feed of a deleted account."""
         if self._db is not None:
             with self._write() as db:
-                db.execute("DELETE FROM feeds WHERE account = ?", (account,))
+                db.execute("DELETE FROM feeds WHERE account = ? AND kind <> ?", (account, WATCH))
+
+    def remove(self, ident: str) -> Feed | None:
+        """Ends any feed, whoever it belongs to; None when there is no such feed."""
+        with self._write() as db:
+            row = db.execute(f"SELECT {_COLUMNS} FROM feeds WHERE id = ?", (ident,)).fetchone()  # noqa: S608
+            db.execute("DELETE FROM feeds WHERE id = ?", (ident,))
+        return _feed(row) if row is not None else None
 
     # -- reading them ----------------------------------------------------------------------------
 
-    def of(self, owner: User) -> list[Feed]:
+    def of(self, owner: Owner) -> list[Feed]:
         """The feeds of an account, the oldest first."""
         with self._lock:
             rows = (
@@ -217,6 +248,12 @@ class FeedStore:
                 )
                 .fetchall()
             )
+        return [_feed(row) for row in rows]
+
+    def everyone(self) -> list[Feed]:
+        """Every feed, the oldest first."""
+        with self._lock:
+            rows = self._ready().execute(f"SELECT {_COLUMNS} FROM feeds ORDER BY created, rowid").fetchall()  # noqa: S608
         return [_feed(row) for row in rows]
 
     def find(self, secret: str) -> Feed | None:

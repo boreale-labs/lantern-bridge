@@ -27,6 +27,8 @@ from lantern_bridge.accounts import BridgeAccounts
 from lantern_bridge.admin.auth import AdminSchemaError, AdminStore, Session
 from lantern_bridge.admin.i18n import counter
 from lantern_bridge.admin.permissions import may
+from lantern_bridge.feeds.store import WATCH
+from lantern_bridge.group_mail import GroupMail
 from lantern_bridge.history import Event
 from lantern_bridge.mail import Mail
 from lantern_bridge.mail import person_of as mail_person
@@ -92,6 +94,7 @@ class Events:
         self.lantern, self.accounts, self.operators, self.hides = lantern, accounts, operators, hides
         self.mail = mail
         self.letters = MailChannel(mail, user=self.account, game=self.game, counter=counter)
+        self.group = GroupMail(mail, notices.store, lantern=lantern, accounts=accounts, may=self.reads)
         self._swept = 0.0
 
     # -- who ------------------------------------------------------------------------------------------------------
@@ -103,7 +106,7 @@ class Events:
         found = next((o for o in self.operators.operators() if o.name == session.name), None)
         return Reader(OPERATOR, session.name, str(found.created) if found is not None else "")
 
-    def _role(self, who: Reader) -> str | None:
+    def role(self, who: Reader) -> str | None:
         if who.created in ("proxy", "oidc"):
             return self.notices.store.vouched(who.name, who.created, time.time())
         found = next((o for o in self.operators.operators() if o.name == who.name), None)
@@ -113,7 +116,7 @@ class Events:
         """Whether they may know of it now: a right taken back silences it at once. None: whether they are there."""
         if who.kind == OPERATOR:
             try:
-                role = self._role(who)
+                role = self.role(who)
             except AdminSchemaError:  # the operators cannot be read: nobody is told, and nothing is erased
                 return key is None
             found = subject(OPERATOR, key) if key is not None else None
@@ -123,13 +126,18 @@ class Events:
             return False
         if key is None:
             return True
+        if key == "message":
+            return self.reads(user)
         if not self.runtime.config.account_pages.enabled or user.state != "active":
             return False
-        if key == "message":
-            return self.runtime.messages is not None and "messages" in user.scopes
         if key == "request_answered":
             return self.runtime.asks is not None and "requests" in user.scopes
         return key != "games" or "library" in user.scopes
+
+    def reads(self, user: User) -> bool:
+        """Whether an account may read the messages of the server on its pages."""
+        there = self.runtime.config.account_pages.enabled and self.runtime.messages is not None
+        return there and user.state == "active" and "messages" in user.scopes
 
     def account(self, who: Reader) -> User | None:
         """The account of a reader; None once it is gone, or another one of its name."""
@@ -171,9 +179,10 @@ class Events:
         """The operators sent a message: told to whoever sees it, but for one sent quietly."""
         if message.level == "quiet" and self.lantern.message_parts.quiet:
             return
+        facts = {"mailed": message.id} if self.group.covers(message) else {}
         for who in self.notices.store.readers(ACCOUNT, "message"):
             if message.user in (None, who.name) and any(m.id == message.id for m in self.lantern.messages_of(who.name)):
-                self.notices.tell("message", {}, to=who, key=message.id)
+                self.notices.tell("message", facts, to=who, key=message.id)
 
     def paired(self, device: Device) -> None:
         user = self.accounts.user(device.user)
@@ -229,6 +238,9 @@ class Events:
         for who in self.push.store.everyone():
             if not self.may(who, None):
                 self.push.store.forget(who)
+        for feed in self.accounts.feeds.everyone() if self.accounts.feeds.locked is None else ():
+            if feed.kind == WATCH and not self.may(Reader(OPERATOR, feed.account, feed.account_created), None):
+                self.accounts.feeds.remove(feed.id)
 
 
 def wire(events: Events) -> None:
@@ -238,7 +250,8 @@ def wire(events: Events) -> None:
     notices.register(events.push)
     notices.register(events.letters)
     events.push.name = runtime.config.name
-    runtime.notices = notices
+    runtime.notices, runtime.group_mail = notices, events.group
+    events.mail.still = events.group.still
     runtime.history.listeners.append(events.on_line)
     runtime.tidy.append(events.tidy)
     accounts.paired = events.paired

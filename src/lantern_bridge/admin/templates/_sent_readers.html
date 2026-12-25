@@ -1,0 +1,7 @@
+{% import "_list.html" as lists with context %}
+{% import "_readers.html" as people with context %}
+{{ lists.kinds(list, _("Who received it")) }}
+{% if list.rows %}{{ people.table(list.rows, views, whole.asks is not none, list) }}
+{{ lists.pager(list) }}
+{% elif list.narrowed %}{{ lists.nothing(list) }}{% endif %}
+{{ people.unnamed(hidden) }}

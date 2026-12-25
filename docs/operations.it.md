@@ -256,6 +256,17 @@ file delle cartelle non vengono mai copiati.
 - **Quando non c'è più spazio.** Escono per primi i giochi chiesti di recente da
   meno console, mai uno in corso di download. Un gioco meno richiesto di tutti
   quelli conservati viene trasmesso senza essere conservato.
+- **Sempre qui.** Si può fissare un gioco nella sua pagina della *Libreria*: il
+  gioco, il suo ultimo aggiornamento e i suoi DLC si leggono prima che qualcuno
+  li chieda e non lasciano mai il posto ad altri. *Libreria › Giochi conservati*
+  dice che cosa c'è qui, e perché.
+- **Nuovi aggiornamenti.** L'aggiornamento di un gioco che tre o più console
+  possiedono si legge qui di notte, tra l'1 e le 7, così nessuno aspetta lo
+  shop. Altre ore si indicano con `ahead_from` e `ahead_to` (la stessa due
+  volte: in qualsiasi momento), oppure `ahead = false`.
+- **Una cartella lenta.** Una cartella su un NAS con una rete lenta può essere
+  trattata come uno shop: *Questa cartella è lenta* in *Sorgenti*, o
+  `slow = true` nel suo `[[sources]]`.
 - **Dove.** In `cache/`, nella cartella di stato. Se molte console scaricano da
   questo server, meglio una cartella su un disco veloce (in un container, va
   prima montata) che una condivisione di rete.
@@ -266,6 +277,9 @@ file delle cartelle non vengono mai copiati.
 [cache]
 enabled = true
 gib = 0                      # 0: un quinto di ciò che è libero
+ahead = true                 # i nuovi aggiornamenti, prima che qualcuno li chieda
+ahead_from = 1               # tra queste ore
+ahead_to = 7
 directory = "/data/games"    # facoltativo
 ```
 
@@ -782,6 +796,10 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   destinatario ne segnala uno come spam, non ne riceve più finché la persona non
   lo conferma di nuovo o tu non lo consenti nella pagina di accesso
   dell'account.
+  Quando scrivi a tutti o a console scelte, spunta *Anche per e-mail*: chi ha
+  scelto i messaggi subito ne riceve allora il testo. La pagina dice prima
+  quanti sono e quanti giorni servono; *Messaggi inviati* dice a che punto è
+  l'invio e lo interrompe.
 - **Che cosa esce dal bridge.** La notifica passa, cifrata, per il servizio di
   invio del browser (Google, Mozilla, Apple o Microsoft): il bridge deve poterlo
   raggiungere via Internet. I dispositivi sono in `push.sqlite3`, le scelte in

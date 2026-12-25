@@ -28,7 +28,7 @@ import tempfile
 import threading
 import time
 import unicodedata
-from collections.abc import AsyncIterator, Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import AsyncIterator, Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from datetime import UTC, date, datetime, timedelta
@@ -69,6 +69,7 @@ from lantern_bridge import (
     fleet,
     folders,
     health,
+    keeping,
     notice_pages,
     outbox,
     passkeys,
@@ -87,6 +88,7 @@ from lantern_bridge import (
 from lantern_bridge.admin import (
     attention,
     console,
+    feeds,
     home,
     hooks,
     nav,
@@ -151,6 +153,7 @@ from lantern_bridge.mail import domain as mail_domain
 from lantern_bridge.mail import returns as mail_returns
 from lantern_bridge.mail import texts as mail_texts
 from lantern_bridge.mail import ways as mail_ways
+from lantern_bridge.mail.mailings import Mailing
 from lantern_bridge.message_templates import PLACE
 from lantern_bridge.messages import BridgeMessages, Conversation, Desk, refusal
 from lantern_bridge.outbox import Item, OutboxError
@@ -162,7 +165,7 @@ from lantern_bridge.second import STEP_SECONDS, Step
 from lantern_bridge.second_pages import COOKIE as STEP_COOKIE
 from lantern_bridge.second_pages import LATE, Person, Side
 from lantern_bridge.second_pages import mount as mount_second
-from lantern_bridge.sendings import MOST, SPANS, mark_of
+from lantern_bridge.sendings import MOST, SPANS, Sending, mark_of
 from lantern_bridge.sources.certificates import Guard, Standing
 from lantern_bridge.sources.romm import Romm
 from lantern_bridge.traffic import Client, Crossing
@@ -174,10 +177,11 @@ if TYPE_CHECKING:
 log = logging.getLogger("lantern_bridge.admin")
 
 _BODY_LIMIT = 8192
+_TOO_QUIET = "A quiet message tells nobody it is there: choose another priority, or leave the e-mail out."
 #: The answer to a game names the request of each person who asked for it: some 17 bytes each, so more than 7,000.
 _ANSWER_LIMIT = 128 << 10
 #: The forms that may bring an image for a message.
-_COMPOSER = re.compile(r"/admin/messages/(new|preview|draft|consoles|outbox/erase|with/[^/]+)")
+_COMPOSER = re.compile(r"/admin/messages/(new|preview|draft|mail|consoles|outbox/erase|with/[^/]+)")
 _COOKIE = "lb_session"
 _THEME_COOKIE = "lb_theme"
 #: The account this browser last tried a message on: its operator's own, most likely.
@@ -271,6 +275,7 @@ _DONE = {
     "converting": "Queued: the conversion starts when the ones before it are done.",
     "ended": "The session was ended.",
     "token_revoked": "The token is revoked: it opens nothing any more.",
+    "feed_deleted": "The feed is deleted: nothing answers at its address any more.",
     "operator_added": "Operator added.",
     "operator_changed": "Operator changed.",
     "operator_removed": "Operator removed.",
@@ -306,6 +311,7 @@ _DONE = {
     "message_sent": "Message sent.",
     "goes_on": "It goes on: see below whom it reached so far.",
     "sending_stopped": "Stopped: nobody else receives it.",
+    "mailing_stopped": "Stopped: nobody else gets the e-mail.",
     "scheduled": "It is planned: see below when it leaves.",
     "stopped": "Nobody received it. It is a draft again.",
     "too_late": "Too late: this message has left.",
@@ -323,6 +329,9 @@ _DONE = {
     "message_rights": "Right given. The devices already paired have to pair again to get it.",
     "associated": "Associated: the file joins the library once it is hashed.",
     "dissociated": "Removed: the file goes back to the ignored files at the next read of its source.",
+    "pinned": "Pinned: it stays here, and what is missing of it is read in the hours of the settings.",
+    "unpinned": "No longer pinned: it stays while consoles ask for it.",
+    "read_ahead": "What is missing is being read now.",
     "certificate_once": "Trusted until the bridge restarts: the shop is being read.",
     "certificate_pin": "This key is pinned: the shop is being read.",
     "certificate_refuse": "Refused: the bridge sends nothing to this shop.",
@@ -378,6 +387,7 @@ _FOLLOWED = (
     "/admin/activity",
     "/admin/activity/traffic",
     "/admin/activity/network",
+    "/admin/library/kept",
     "/admin/start",
     "/admin/api/state",
     "/admin/api/badges",
@@ -390,7 +400,7 @@ _FOLLOWED = (
     hooks.PATH,
 )
 #: What becomes of an invitation, or of a webhook, followed on its own page.
-_ONE = re.compile(r"/admin/(invitations/i_|config/webhooks/wh_)[A-Za-z0-9_-]{1,64}")
+_ONE = re.compile(r"/admin/(invitations/i_|config/webhooks/wh_|messages/sent/)[A-Za-z0-9_-]{1,64}")
 
 
 def picture(found: ServerResponse | None) -> Response:
@@ -1772,7 +1782,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         request: Request, session: Session, status: int = 200, error: str | None = None, message: str | None = None
     ) -> Response:
         own = passkey_card(side, request, session)
-        return admin.page(request, "me.html", session, status=status, active="", error=error, message=message, **own)
+        shown = {"error": error, "message": message, "feeds_on": admin.config.feeds.enabled, **own}
+        return admin.page(request, "me.html", session, status=status, active="", **shown)
 
     @router.get("/me")
     async def me_get(request: Request) -> Response:
@@ -2381,9 +2392,78 @@ def mount(app: FastAPI, admin: Admin) -> None:
             hints=convert_hints(title, admin.lang(request)),
             compress_status=admin.runtime.compressor.status() if admin.runtime.compressor is not None else "no_tool",
             atlas=admin.runtime.atlas.get(title.title_id) if admin.runtime.atlas is not None else None,
+            far=admin.runtime.cache is not None
+            and admin.runtime.config.cache.enabled
+            and admin.runtime.keeper.holds(title.title_id),
+            pinned=title.title_id in admin.runtime.keeper.pins.all(),
             edition_of=admin.runtime.atlas.edition_of(title.title_id) if admin.runtime.atlas is not None else None,
             message=admin.tr(request)(_DONE[done]) if done else None,
         )
+
+    @router.get("/library/kept")
+    async def library_kept(request: Request) -> Response:
+        """The games of the far sources that are on the bridge's own disk, and why each is."""
+        session, _, refused = await authed(request)
+        if refused is not None:
+            return refused
+        t, cache, keeper = admin.tr(request), admin.runtime.cache, admin.runtime.keeper
+        rows = await run_in_threadpool(keeper.rows)
+        listed: Listing[keeping.Row] = arrange(
+            rows,
+            request.query_params,
+            "/admin/library/kept",
+            {
+                "name": Column(t("Game"), lambda r: r.name or None),
+                "wanted": Column(t("Why it is here"), lambda r: max(r.kept.worth, r.kept.asked), down=True),
+                "size": Column(t("On the disk"), lambda r: r.kept.held or None, down=True),
+                "used": Column(t("Last taken"), lambda r: r.kept.used, down=True),
+            },
+            default="-wanted",
+            text=lambda r: f"{r.name} {r.title_id} {r.version}",
+            kinds=(
+                ("pinned", t("Pinned"), lambda r: r.why == "pinned"),
+                ("ahead", t("Read ahead"), lambda r: r.why == "update"),
+                ("coming", t("Not here yet"), lambda r: r.state not in ("whole", "local")),
+            ),
+        )
+        plan = admin.runtime.config.cache
+        done = _DONE.get(request.query_params.get("m", ""))
+        return admin.page(
+            request,
+            "_kept.html" if request.query_params.get("fragment") else "kept.html",
+            session,
+            active="kept",
+            list=listed,
+            kept=cache.standing() if cache is not None else None,
+            far=admin.runtime.far,
+            hours=(f"{plan.ahead_from:02}:00", f"{plan.ahead_to:02}:00"),
+            message=t(done) if done else None,
+        )
+
+    @router.post("/library/kept/now")
+    async def library_kept_now(request: Request) -> Response:
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        await run_in_threadpool(partial(actions.fill, admin.runtime, actor=session.name))
+        return redirect("/library/kept?m=read_ahead", request)
+
+    @router.post("/library/{title_id}/keep")
+    async def title_keep(title_id: str, request: Request) -> Response:
+        """Pins a game, or lets go of it."""
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        on, ident = fields.get("keep") == "1", title_id.upper()
+        try:
+            await run_in_threadpool(partial(actions.pin, admin.runtime, ident, on, actor=session.name))
+        except actions.Refused as error:
+            status = {"failed": 500, "full": 409}.get(error.code, 404)
+            return Response(admin.tr(request)(error.text), status, headers=_HEADERS)
+        done = "pinned" if on else "unpinned"
+        if fields.get("back") == "kept":
+            return back_to_list(fields, "/admin/library/kept", done)
+        return RedirectResponse(f"/admin/library/{ident}?m={done}", status_code=303, headers=_HEADERS)
 
     @router.get("/library/{title_id}")
     async def title_page(title_id: str, request: Request) -> Response:
@@ -3446,7 +3526,6 @@ def mount(app: FastAPI, admin: Admin) -> None:
             extra = {
                 "erases": settings,
                 "kept": cache.standing() if cache is not None else None,
-                "shops": bool(admin.runtime.shops),
             }
         elif key == "atlas":
             extra = {"atlas_info": admin.runtime.atlas, "images_info": admin.runtime.atlas_images}
@@ -3460,6 +3539,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             }
         elif key == "api":
             extra = tokens_of(request, session)
+        elif key == "feeds":
+            extra = {"feeds_on": admin.config.feeds.enabled, **feeds.everyone(admin, request)}
         return admin.page(
             request,
             f"settings_{key.replace('-', '_')}.html",
@@ -3491,7 +3572,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         try:
             letters = mail.store.recent(20)
             shown |= {"kept": mail.has_secret(file.mail), "letters": letters, "counts": mail.store.counts()}
-            shown["held"] = mail.store.chosen_waiting() if mail.on and mail.share_used else 0
+            held = mail.on and mail.share_used
+            shown["held"] = mail.store.chosen_waiting() + mail.mailings.waiting() if held else 0
             shown |= {"listens": mail.listens, "stopped": len(mail.store.stopped()), **mail.door.standing()}
         except sqlite3.Error:
             shown["unusable"] = True
@@ -3644,6 +3726,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "kind": kind_of(x),
                 "location": x.location,
                 "writable": getattr(x, "writable", None),
+                "slow": getattr(x, "slow", None),
                 "user": getattr(x, "user", None),
                 "password_env": getattr(x, "password_env", None),
                 "password_set": bool(getattr(x, "password_env", None)) and getattr(x, "password_env", "") in os.environ,
@@ -3963,6 +4046,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         return await change(request, edit, "mail_forgotten", "mail")
 
     hooks.routes(router, admin, authed=authed, redirect=redirect, frame=frame)
+    feeds.mount(router, admin, authed=authed, redirect=redirect, done=_DONE)
 
     @router.post("/config/notifications/test")
     async def config_notify_test(request: Request) -> Response:
@@ -4080,7 +4164,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if cls is None:
             raise ConfigError("this kind of source is not supported")
         if kind == "folder":
-            return FolderSource(id=sid, path=Path(where), writable=f.get("writable") == "on")
+            return FolderSource(
+                id=sid, path=Path(where), writable=f.get("writable") == "on", slow=f.get("slow") == "on"
+            )
         if cls is RommSource:
             token = f.get("token_env", "").strip() or None
             if token is not None and not ENV_NAME.match(token):
@@ -4299,6 +4385,20 @@ def mount(app: FastAPI, admin: Admin) -> None:
             if at is None or not isinstance(folder, FolderSource):
                 return "No such source."
             config.sources[at] = dataclasses.replace(folder, writable=f.get("allow") == "1")
+            return None
+
+        return await change(request, edit, "saved")
+
+    @router.post("/config/sources/{sid}/slow")
+    async def config_slow(sid: str, request: Request) -> Response:
+        """Says that a folder is far, so that its games are kept here, or that it is not."""
+
+        def edit(config: Config, f: dict[str, str]) -> str | None:
+            at = find(config, sid)
+            folder = config.sources[at] if at is not None else None
+            if at is None or not isinstance(folder, FolderSource):
+                return "No such source."
+            config.sources[at] = dataclasses.replace(folder, slow=f.get("slow") == "1")
             return None
 
         return await change(request, edit, "saved")
@@ -4853,10 +4953,18 @@ def mount(app: FastAPI, admin: Admin) -> None:
             outgoing.moment(fields, datetime.now(UTC))
         except composer.ComposeError as error:
             unsaid.append(composer.Check("todo", str(error), field=error.field))
+        if too_quiet(fields):
+            unsaid.append(composer.Check("todo", _TOO_QUIET, field="mail"))
         if unsaid:
             look = dataclasses.replace(look, checks=(*unsaid, *(c for c in look.checks if c.level != "ok")))
         if places := PLACE.findall(f"{fields.get('title', '')}\n{fields.get('body', '')}"):
             told = composer.Check("warn", "Still to fill in: {name}", name=", ".join(dict.fromkeys(places)))
+            look = dataclasses.replace(look, checks=(*look.checks, told))
+        takes, shown_for = fields.get("mail_days", ""), fields.get("days") or str(admin.config.messages.days)
+        known = re.fullmatch(r"[0-9]{1,5}", takes) is not None and shown_for.isdecimal()
+        if fields.get("mail") and named is None and known and int(takes) > int(shown_for):
+            more = "Show it for longer: once it is over, nobody else gets the e-mail."
+            told = composer.Check("warn", "It is over before everyone has the e-mail", more)
             look = dataclasses.replace(look, checks=(*look.checks, told))
         people = [u for u in users().values() if named in (None, u.name)] if fields.get("to") != "consoles" else []
         pictured = bool(look.draft.get("image") or fields.get("pictured") or fields.get("image_data"))
@@ -4875,6 +4983,21 @@ def mount(app: FastAPI, admin: Admin) -> None:
             "barred": [u.name for u in people if "messages" not in u.scopes and u.state == "active"],
             "frozen": [u.name for u in people if u.state != "active"],
         }
+
+    def too_quiet(fields: Mapping[str, str]) -> bool:
+        """Whether a form asks for an e-mail of a message that is to tell nobody it is there."""
+        return bool(fields.get("mail")) and fields.get("to") != "one" and fields.get("level") == "quiet"
+
+    def by_mail(names: Collection[str] | None = None) -> dict[str, Any]:
+        """What the editor says of the e-mails of a message to these accounts, None for everyone: nothing when the
+        bridge sends none."""
+        group = admin.runtime.group_mail
+        with contextlib.suppress(sqlite3.Error):
+            if group is not None and group.on:
+                found = group.audience(names)
+                free = group.mail.plan.way == "resend" and 0 < group.mail.plan.chosen_a_day <= 100
+                return {"by_mail": found, "spread": group.spread(found.count), "free_plan": free}
+        return {}
 
     def users() -> dict[str, User]:
         accounts = admin.lantern.accounts
@@ -4985,6 +5108,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "blank": not outbox.something(given),
                 "faults": faults,
                 "blocks": composer.read_blocks(composer.typed_text(given)),
+                **({} if "found" in more else by_mail()),
                 "message": said or (t(done) if done else None),
                 "error": t(str(wrong)) if wrong is not None else None,
                 **composing(request, form),
@@ -5050,6 +5174,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 full=store is not None and len(store.sendings.going_on()) >= MOST,
                 most=MOST,
                 rule=dumps(aim.rule) if aim.rule is not None else "",
+                **by_mail(set(found.users)),
                 **context,
             )
         return admin.page(
@@ -5199,6 +5324,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if store is None:
             raise composer.ComposeError("Messages are off.")
         at = outgoing.moment(fields, now)
+        if too_quiet(fields):
+            raise composer.ComposeError(_TOO_QUIET, "mail")
         composer.keep_image(admin.lantern, fields)
         admin.delivery.compose(fields)
         box, ident = store.outbox, fields.setdefault("client_id", secrets.token_urlsafe(18))
@@ -5500,16 +5627,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
             said, q, "/admin/messages/sent", {}, text=lambda g: g[0].body, per_page=views.PER_PAGE
         )
         shown_rows, people = listed.rows, users()
-        group = next((g for g in said if any(m.id == q.get("of") for m in g)), shown_rows[0] if shown_rows else None)
+        opened = one_of(said, q.get("of", ""))
+        group = opened or (shown_rows[0] if shown_rows else None)
         chosen = group[0] if group else None
         kept = {one.id: one for one in store.sendings.every()} if store is not None and chooses() else {}
         ours = {g[0].id: kept[of[g[0].id]] for g in [*shown_rows, group or []] if g and of.get(g[0].id) in kept}
         mine = ours.get(chosen.id) if chosen is not None else None
-        needs = effects.shares(mine.rule if mine is not None else None)
-        hidden = targeting.unnamed(admin.lantern.telemetry, group or (), store.targets(), needs) if store else set()
-        whole = (
-            views.follow(store, group[0], people, *group[1:], unnamed=hidden) if store is not None and group else None
-        )
+        whole = followed(store, group, people, mine) if store is not None and group else None
         records, reminded = admin.lantern.telemetry, []
         if store is not None and group and records is not None and chooses():
             back = reminders.echo(store, group, store.targets())
@@ -5527,6 +5651,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             arrivals = Arrivals(admin.runtime.history, admin.runtime.projection)
             for one in (*going, *([mine] if mine is not None else [])):
                 names |= fleet.choices(one.rule, consoles, shelf, arrivals).names
+        mailed, posting = mailed_of(said, of, [*shown_rows, group or []])
         done = _DONE.get(q.get("m", ""))
         return admin.page(
             request,
@@ -5535,6 +5660,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             active="messages-sent",
             message=admin.tr(request)(done) if done else None,
             going=going[::-1],
+            mailed=mailed,
+            posting=posting,
             became=became,
             mine=mine,
             choices={"names": names},
@@ -5542,15 +5669,114 @@ def mount(app: FastAPI, admin: Admin) -> None:
             views=admin.config.messages.views,
             rows=[views.follow(store, g[0], people, *g[1:]) for g in shown_rows] if store is not None else [],
             whole=whole,
+            opened=chosen.id
+            if opened and chosen is not None
+            else "",  # the newest stays the newest when one more leaves
             reminders=reminded,
             reminds=chooses(),
             shown={**dataclasses.asdict(chosen), "image": {"sha256": chosen.image} if chosen.image else None}
             if chosen is not None
             else None,
             list=listed,
+            few=views.FEW,
             days=admin.config.messages.days,
             **composing(request, None),
         )
+
+    def one_of(said: list[list[StoredMessage]], ident: str) -> list[StoredMessage] | None:
+        """The sending a message is of; None once it is erased."""
+        return next((g for g in said if any(m.id == ident for m in g)), None)
+
+    def followed(
+        store: BridgeMessages, group: list[StoredMessage], people: Mapping[str, User], mine: Sending | None
+    ) -> views.Sent:
+        """A sending and its accounts, without the names no page may say. `mine`: how its consoles were chosen."""
+        needs = effects.shares(mine.rule if mine is not None else None)
+        hidden = targeting.unnamed(admin.lantern.telemetry, group, store.targets(), needs)
+        return views.follow(store, group[0], people, *group[1:], unnamed=hidden)
+
+    @router.get("/messages/sent/{ident}")
+    async def messages_readers(request: Request, ident: str) -> Response:
+        """The accounts a message was sent to: who saw it, and who answered what."""
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        return await apart(partial(readers_page, request, session, ident))
+
+    def readers_page(request: Request, session: Session, ident: str) -> Response:
+        store, q, t = admin.runtime.messages, request.query_params, admin.tr(request)
+        said, of = said_by(store) if store is not None else ([], {})
+        group = one_of(said, ident)
+        if store is None or group is None:
+            return redirect("/messages/sent", request)
+        sending = of.get(group[0].id)
+        mine = next((one for one in store.sendings.every() if one.id == sending), None) if chooses() else None
+        whole = followed(store, group, users(), mine)
+        seen, asks = admin.config.messages.views, whole.asks is not None
+        if not (seen or asks):  # nothing is known of any of them
+            return redirect(f"/messages/sent?of={ident}", request)
+        columns: dict[str, Column[views.Reader]] = {"account": Column(t("Account"), lambda r: r.user)}
+        kinds: list[tuple[str, str, Callable[[views.Reader], bool]]] = []
+        if seen:
+            columns["seen"] = Column(t("Seen"), lambda r: r.seen, down=True)
+            kinds += [
+                ("seen", t("Seen"), lambda r: r.state == views.SEEN),
+                ("not_yet", t("Not seen yet"), lambda r: r.state == views.NOT_YET),
+                ("unknown", t("Not known whether they saw it"), lambda r: r.state in (views.LATER, views.UNSHARED)),
+            ]
+        if asks:
+            columns["answer"] = Column(t("Answer"), lambda r: r.answer)
+            kinds += [
+                ("answered", t("With an answer"), lambda r: r.answer is not None),
+                ("silent", t("Without an answer"), lambda r: r.answer is None),
+            ]
+        named = [r for r in whole.readers if r.named]
+        listed = arrange(
+            named,
+            q,
+            f"/admin/messages/sent/{ident}",
+            columns,
+            default="account",
+            text=lambda r: f"{r.user} {r.answer or ''}",
+            kinds=kinds,
+        )
+        return admin.page(
+            request,
+            "_sent_readers.html" if q.get("fragment") else "sent_readers.html",
+            session,
+            active="messages-sent",
+            list=listed,
+            whole=whole,
+            views=seen,
+            hidden=len(whole.readers) - len(named),
+        )
+
+    def mailed_of(
+        said: list[list[StoredMessage]], of: Mapping[str, str], shown: list[list[StoredMessage]]
+    ) -> tuple[dict[str, Mailing], list[tuple[Mailing, str, int]]]:
+        """How far the e-mails of the messages shown are, by the id of the first of each, then those still on their
+        way, whichever they are: with the title of their message, and how many days they take."""
+        group = admin.runtime.group_mail
+        if group is None:
+            return {}, []
+        ident = {g[0].id: of.get(g[0].id) or g[0].client_id or "" for g in said}
+        titles = {ident[g[0].id]: views.first_words(g[0]) for g in said}
+        with contextlib.suppress(sqlite3.Error):
+            found = group.progress({ident[g[0].id] for g in shown if g})
+            leaving = [(one, titles.get(one.id, ""), group.days(one)) for one in group.running()]
+            return {g[0].id: found[ident[g[0].id]] for g in shown if g and ident[g[0].id] in found}, leaving
+        return {}, []
+
+    def stop_mailing(ident: str, session: Session) -> bool:
+        """Nobody else gets the e-mail of a message. Whether anybody still waited for it."""
+        group, one = admin.runtime.group_mail, None
+        with contextlib.suppress(*MAIL_FAILS):
+            one = group.stop(ident) if group is not None else None
+        if one is None or not one.out:
+            return False
+        detail = f"by e-mail: {one.sent} of {one.total}"
+        admin.runtime.history.event("mailing_stopped", "", detail, actor=session.name)
+        return True
 
     @router.get("/messages/consoles")
     async def messages_consoles(request: Request) -> Response:
@@ -5624,7 +5850,37 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if store is not None and one is not None and store.sendings.end(ident):
             detail = f"stopped, accounts: {len(store.sendings.marks(ident))}"
             admin.runtime.history.event("sending_ended", "", detail, actor=session.name)
+            stop_mailing(ident, session)
         return redirect("/messages/sent?m=sending_stopped", request)
+
+    @router.post("/messages/sent/mail/stop")
+    async def messages_mail_stop(request: Request) -> Response:
+        """The e-mails of a message stop; the message itself stays where it is."""
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        await apart(partial(stop_mailing, fields.get("id", ""), session))
+        return redirect("/messages/sent?m=mailing_stopped", request)
+
+    @router.post("/messages/mail")
+    async def messages_mail(request: Request) -> Response:
+        """The e-mail of the message being written, as the operator would get it: nothing leaves."""
+        session, fields, refused = await authed(request)
+        store, group = admin.runtime.messages, admin.runtime.group_mail
+        if refused is not None or session is None or store is None or group is None:
+            return refused or Response(status_code=404, headers=_HEADERS)
+        with contextlib.suppress(composer.ComposeError):
+            composer.keep_image(admin.lantern, fields)
+        size = admin.lantern.message_limits.size
+        draft = composer.look(fields, admin.lantern.message_parts, admin.shelf(), size).draft
+        image = store.image_data(name) if (name := fields.get("image", "")) else None
+        letter = group.show(draft, image, trial_of(request, session) or session.name, admin.lang(request))
+        html = letter.html
+        for name, data in letter.images.items():
+            shown = f"data:image/{mail_ways.picture_kind(data)};base64,{base64.b64encode(data).decode()}"
+            html = html.replace(f"cid:{name}", shown)
+        policy = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox"
+        return HTMLResponse(html, headers={**_HEADERS, "Content-Security-Policy": policy})
 
     @router.post("/messages/preview")
     async def messages_preview(request: Request) -> Response:

@@ -2,10 +2,11 @@
 # SPDX-License-Identifier: MIT
 """The games of the shops, kept on the bridge's own disk: read once there, sent to everybody from here.
 
-A shop is far and slow, and thirty consoles that ask for its new game must not read it thirty times. What a console
-asks for is taken from the shop in pieces of `PIECE` bytes, written to a file named by the SHA-256 of the game, and
-sent from that file; whoever asks for a piece that is on its way waits for that same piece. The files of a folder are
-already here and never pass through this.
+"Shop" is said here of every source that is far: a real one, or a folder the settings say is slow. A shop is far and
+slow, and thirty consoles that ask for its new game must not read it thirty times. What a console asks for is taken
+from the shop in pieces of `PIECE` bytes, written to a file named by the SHA-256 of the game, and sent from that file;
+whoever asks for a piece that is on its way waits for that same piece. The files of the other folders are already here
+and never pass through this.
 
 **What is sent was checked.** While a shop's file is hashed, the SHA-256 of each piece is worked out too (`Pieces`) and
 kept in `cache.sqlite3`: a piece that arrives is compared with it before anybody gets it, and read back once when the
@@ -18,6 +19,17 @@ on as it arrives, and the answer is cut if it proves wrong.
 its weight every `HALF_LIFE`. The games with the lowest count go first; one being sent never does; and a game asked for
 less than all those kept is passed on without being kept. The room has a limit (`limit`), and a tenth of the disk is
 always left free, whatever it is.
+
+**What is read before anybody asks.** `order` says which games are wanted here in any case, and what each is worth
+(keeping.py): those somebody pinned, which never make room, and the updates many consoles will ask for. They are read
+in the hours the settings allow, two pieces at a time from a shop and at the speed of the settings, and only while no
+console waits for anything else of that shop.
+
+**What cannot be kept is still read once** when several consoles take it together: they share its pieces in memory
+(`_Passing`), for a game larger than the room, a full disk, or a cache that is off.
+
+**A game that is here never waits for one that is not.** Whatever waits for a shop, or for room to be made, does so
+outside the threads that serve the rest (`_cold`).
 
 Threads: `_lock` is held for a moment at a time, by the event loop too; `_files` is held while files are made and
 deleted, never by the event loop. `_files` is always taken first. Everything on the disk may be lost or damaged at any
@@ -35,12 +47,14 @@ import sqlite3
 import threading
 import time
 from collections import deque
-from collections.abc import AsyncIterator, Callable, Collection, Generator, Iterator
+from collections.abc import AsyncIterator, Callable, Collection, Generator, Iterator, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
+from math import inf
 from pathlib import Path
 from typing import BinaryIO
 
+from anyio import CapacityLimiter, to_thread
 from starlette.concurrency import run_in_threadpool
 
 from lantern_bridge.config import CachePlan
@@ -66,6 +80,15 @@ SHARE = 0.20
 READS, READS_AHEAD = 16, 8
 #: The most read at once from all the shops, those started for a console that waited too long included.
 MOST_READS = 64
+#: Pieces read before anybody asks, at the same time: from one shop, and from all of them.
+FILLS, MOST_FILLS = 2, 8
+#: Seconds a shop that failed one of those is left alone.
+REST = 900.0
+#: Pieces held in memory for the consoles that take together a game that cannot be kept, and the seconds one that
+#: nobody reads stays there.
+PASSING, PASSING_FOR = 32, 30.0
+#: Threads that may wait at once for a shop, or for room: they are not those that send what is here.
+COLD = 256
 #: Pieces read ahead of a console that takes a game, and the least it asks for at once to be one: less is a look at the
 #: header, which makes nothing be kept.
 AHEAD, TAKES = 4, 256 << 10
@@ -95,6 +118,11 @@ CREATE TABLE IF NOT EXISTS asked (sha256 TEXT PRIMARY KEY, count REAL NOT NULL, 
 CREATE TABLE IF NOT EXISTS dropped (sha256 TEXT PRIMARY KEY, at REAL NOT NULL, have BLOB NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS place (folder TEXT NOT NULL);
 """
+
+
+def fading(age: float) -> float:
+    """What a count of `age` seconds ago is still worth: half of it every `HALF_LIFE`."""
+    return float(0.5 ** (max(0.0, age) / HALF_LIFE))
 
 
 class Pieces:
@@ -133,6 +161,40 @@ class Remote:
         return self.read(first, length)
 
 
+@dataclass(frozen=True, slots=True)
+class Order:
+    """A game that is wanted here before anybody asks for it."""
+
+    remote: Remote
+    worth: float  # the consoles expected to ask for it; infinite: it never makes room
+    title_id: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class Kept:
+    """A game that is here, on its way, or ordered; for the pages."""
+
+    sha256: str
+    size: int
+    held: int
+    whole: bool
+    asked: float  # the consoles that asked for it lately, a count that fades
+    worth: float  # what it was ordered for, 0 when it was not
+    used: float | None  # unix time a console last took of it, or it was begun
+    filling: bool  # being read before anybody asks
+    no_room: bool = False  # ordered, and there is no room for it
+
+
+@dataclass(eq=False, slots=True)
+class _Passing:
+    """A piece of a game that cannot be kept, in memory for those that take it together."""
+
+    data: bytearray = field(default_factory=bytearray)
+    done: Future[None] = field(default_factory=Future)  # never fails: `error` says what went wrong
+    error: Exception | None = None
+    used: float = 0.0  # monotonic
+
+
 @dataclass(eq=False, slots=True)
 class _Fetch:
     """A piece on its way from a shop."""
@@ -141,6 +203,7 @@ class _Fetch:
     n: int
     remote: Remote
     wanted: bool  # a console waits for it; else it is read ahead
+    fill: bool = False  # it was read before any console asked for the game
     started: bool = False
     arrived: int = 0  # bytes of it written so far
     done: Future[None] = field(default_factory=Future)  # never fails: `error` says what went wrong
@@ -172,7 +235,7 @@ class _Game:
     @property
     def held(self) -> int:
         """What it takes on the disk."""
-        there = sum(self.have)
+        there = self.have.count(1)
         return there * PIECE - (PIECE - self.length(len(self.have) - 1) if there and self.have[-1] else 0)
 
     def digest(self, n: int) -> bytes:
@@ -181,11 +244,14 @@ class _Game:
 
 @dataclass(eq=False, slots=True)
 class _Lane:
-    """What is to be read from one shop: first what a console waits for, then what is read ahead."""
+    """What is to be read from one shop: first what a console waits for, then what is read ahead of it, and only when
+    there is nothing else the game ordered for later."""
 
     wanted: deque[_Fetch] = field(default_factory=deque)
     ahead: deque[_Fetch] = field(default_factory=deque)
     active: int = 0
+    fill: tuple[_Game, Remote] | None = None
+    filling: int = 0  # of `active`, those of an ordered game
 
 
 @dataclass(frozen=True, slots=True)
@@ -201,6 +267,11 @@ class Standing:
     read: int  # from the shops for that
     dropped: int  # games that made room for others
     again: int  # of `read`, what had been here and made room less than `MISSED_FOR` ago
+    early: int  # of `read`, what was read before anybody asked
+    waiting: int  # games ordered and not whole yet, those without room apart
+    no_room: int  # games ordered that there is no room for
+    filling: bool  # one of them is being read now
+    open: bool  # the hours allow it now
     folder: Path
     trouble: str = ""  # "unwritable", "full" or "newer"
 
@@ -247,7 +318,8 @@ class Sending:
 
     async def __aiter__(self) -> AsyncIterator[bytes]:
         """The bytes, as they can be sent. Raises UpstreamError when they cannot all be had."""
-        await run_in_threadpool(self.cache._enter, self)
+        if await run_in_threadpool(self.cache._enter, self):
+            await self.cache._cold(self.cache._settle, self)
         at, end = self.first, self.first + self.length
         ahead = self.length >= TAKES
         while at < end:
@@ -343,20 +415,55 @@ class Sending:
             raise Mismatch("a piece was given before it proved wrong")
 
     async def _passed_on(self, at: int, stop: int) -> AsyncIterator[bytes]:
-        """From the shop to the console, kept nowhere."""
-        self._relay = iter(self.remote.read(at, stop - at))
+        """From the shop to the console, kept nowhere; with others that take the same game now, read once for all."""
+        cache, together = self.cache, self.length >= TAKES
+        cache._passes(self.remote.sha256, 1 if together else 0)
         try:
-            while True:
-                data, took = await run_in_threadpool(self._next, self._relay)
-                self.shop += took
-                if data is None:
-                    break
-                self.cache._count(sent=len(data))
-                self.cache._was_read(self.remote, at // PIECE, len(data), took)
-                at += len(data)
-                yield data
+            while at < stop:
+                piece = cache._pass(self.remote, at // PIECE) if together else None
+                pieces = self._shared(piece, at, stop) if piece is not None else self._alone(at, stop, together)
+                before = at
+                async for data in pieces:
+                    at += len(data)
+                    cache._count(sent=len(data))
+                    yield data
+                if at == before:
+                    raise UpstreamError("the shop closed the file early")
         finally:
             self._hang_up()
+            cache._passes(self.remote.sha256, -1 if together else 0)
+
+    async def _alone(self, at: int, stop: int, together: bool) -> AsyncIterator[bytes]:
+        """Straight from the shop, up to the piece where somebody else takes the game too."""
+        self._relay = iter(self.remote.read(at, stop - at))
+        while True:
+            data, took = await self.cache._cold(self._next, self._relay)
+            self.shop += took
+            if data is None:
+                break
+            n = at // PIECE
+            self.cache._was_read(self.remote, n, len(data), took)
+            at += len(data)
+            edge = (n + 1) * PIECE
+            if together and at >= edge and self.cache._crowded(self.remote.sha256):
+                yield data
+                break
+            yield data
+        self._hang_up()
+
+    async def _shared(self, piece: _Passing, at: int, stop: int) -> AsyncIterator[bytes]:
+        """One piece from memory, as it arrives there."""
+        start = at - at % PIECE
+        done, stop = asyncio.wrap_future(piece.done), min(stop, start + PIECE)
+        while at < stop:
+            data = bytes(piece.data[at - start : min(at + CHUNK, stop) - start])
+            if data:
+                at += len(data)
+                yield data
+            elif done.done():
+                raise piece.error or UpstreamError("the shop closed the file early")
+            else:
+                await self._wait(done, 0.5)
 
     @staticmethod
     def _next(relay: Iterator[bytes]) -> tuple[bytes | None, float]:
@@ -394,13 +501,25 @@ class GameCache:
         self._lanes: dict[str, _Lane] = {}
         self._active = 0
         self._room = 0
-        self._sent = self._read = self._dropped = self._again = 0
+        self._sent = self._read = self._dropped = self._again = self._early = 0
+        self._orders: dict[str, Order] = {}  # the most wanted first
+        self._refused: set[str] = set()  # those there is no room for
+        self._ready = False  # the orders are those of the settings and the library of now
+        #: Nothing makes room before the first orders are there: they say what must stay (the application sets it).
+        self.waits = False
+        self._now = False  # what is ordered is read at any hour, until all of it is here
+        self._fills = 0
+        self._rests: dict[str, float] = {}  # shop -> until when nothing ordered is read there (monotonic)
+        self.pace = 0  # bytes a second at most for what is ordered; 0: no limit
+        self._crowd: dict[str, int] = {}  # game -> the answers that pass it on now
+        self._passing: dict[tuple[str, int], _Passing] = {}
+        self._limit: tuple[asyncio.AbstractEventLoop, CapacityLimiter] | None = None
         self._missed: dict[str, tuple[float, bytes]] = {}  # games that made room: when, and the pieces they had
         #: Told of each read at a shop: its source, the bytes, the seconds, whether they had been here (network.py).
         self.meter: Callable[..., None] | None = None
         self._lock = threading.Lock()
         self._files = threading.RLock()
-        self._pool = ThreadPoolExecutor(MOST_READS, thread_name_prefix="lantern-bridge-cache-read")
+        self._pool = ThreadPoolExecutor(MOST_READS + PASSING, thread_name_prefix="lantern-bridge-cache-read")
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
         self._db_lock = threading.Lock()
@@ -458,6 +577,9 @@ class GameCache:
     def configure(self, plan: CachePlan) -> None:
         """Follow the settings. Turned off, or moved to another folder, what was kept is deleted: a shop has it."""
         folder = Path(plan.directory) / "lantern-bridge-cache" if plan.directory else self.state_dir / FOLDER
+        with self._lock:  # the shops may be others now: what was ordered still stays, and is not read before new orders
+            self._ready = False
+            self._rests.clear()
         with self._files:
             if self._db is None:
                 self.plan, self.folder = plan, folder
@@ -555,17 +677,27 @@ class GameCache:
         self._room = max(0, min(limit, spare))
         self.trouble = "full" if spare < PIECE else ""
 
-    def _score(self, sha256: str, now: float) -> float:
+    def _lately(self, sha256: str, now: float) -> float:
+        """The consoles that asked for it, those of a while ago counting for less."""
         count, at = self._asked.get(sha256, (0.0, now))
-        return count * float(0.5 ** (max(0.0, now - at) / HALF_LIFE))
+        return count * fading(now - at)
+
+    def lately(self, sha256: str) -> float:
+        with self._lock:
+            return self._lately(sha256, time.time())
+
+    def _score(self, sha256: str, now: float) -> float:
+        order = self._orders.get(sha256)
+        return max(self._lately(sha256, now), order.worth if order is not None else 0.0)
 
     @staticmethod
     def _busy(game: _Game, now: float) -> bool:
         return game.readers > 0 or bool(game.fetches) or now - game.used < BUSY
 
-    def _make_room(self, sha256: str, size: int, now: float) -> bool:
+    def _make_room(self, sha256: str, size: int, now: float, *, early: bool = False) -> bool:
         """Whether `size` bytes of this game fit, once games asked for less have gone. A game being taken counts for
-        its whole size: the rest of it is coming."""
+        its whole size: the rest of it is coming. `early`: nobody asked yet, so one worth as much stays; two that do
+        not fit together would else take each other's place for ever."""
         with self._lock:
             others = [game for game in self._games.values() if game.sha256 != sha256]
             total = size + sum(game.size if game.reserved and self._busy(game, now) else game.held for game in others)
@@ -574,7 +706,9 @@ class GameCache:
             for listed, score, _, game in sorted(idle, key=lambda i: i[:3]):
                 if total <= self._room:
                     break
-                if self._busy(game, now) or (listed and score > mine):
+                if self._busy(game, now) or self.waits:
+                    continue
+                if listed and (score > mine or score == inf or (early and score == mine)):
                     continue
                 leaving.append(game)
                 total -= game.held
@@ -632,11 +766,18 @@ class GameCache:
             self._asked[sha256] = (self._score(sha256, now) + 1, now)
             self._asked_dirty.add(sha256)
 
-    def _enter(self, sending: Sending) -> None:
-        """Finds the game an answer reads, or makes its place; without room, `sending.game` stays None."""
+    async def _cold[*A, R](self, work: Callable[[*A], R], *args: *A) -> R:
+        """In a thread that may wait for long, of a number apart from those that send what is here."""
+        loop = asyncio.get_running_loop()
+        if self._limit is None or self._limit[0] is not loop:
+            self._limit = loop, CapacityLimiter(COLD)
+        return await to_thread.run_sync(work, *args, limiter=self._limit[1])
+
+    def _enter(self, sending: Sending) -> bool:
+        """Finds the game an answer reads; True when a place is to be made for it, or for the rest of it."""
         remote, now = sending.remote, time.time()
         if not self.plan.enabled or self._db is None or not remote.size:
-            return
+            return False
         takes = sending.length >= TAKES
         if takes:
             self._ask(remote.sha256, sending.who, now)
@@ -647,8 +788,11 @@ class GameCache:
                 game.readers += 1
                 game.used, game.dirty, game.remote = now, True, remote
                 sending.game = game
-        if sending.grows or not takes:
-            return
+        return takes and not sending.grows
+
+    def _settle(self, sending: Sending) -> None:
+        """Makes the place of a game; without room, `sending.game` stays None. It may wait for files to be deleted."""
+        remote, now, game = sending.remote, time.time(), sending.game
         with self._files:
             fits = not self.trouble and self._make_room(remote.sha256, remote.size, now)
             if game is not None:  # begun, and left for a while: the rest of it is kept too if it fits
@@ -681,6 +825,150 @@ class GameCache:
         digests = bytearray(proven if proven is not None else 32 * count)
         return _Game(remote.sha256, remote.size, bytearray(count), digests, proven is not None)
 
+    # -- what cannot be kept ---------------------------------------------------------------------------------
+
+    def _passes(self, sha256: str, more: int) -> None:
+        if more:
+            with self._lock:
+                self._crowd[sha256] = self._crowd.get(sha256, 0) + more
+                if not self._crowd[sha256]:
+                    del self._crowd[sha256]
+
+    def _crowded(self, sha256: str) -> bool:
+        with self._lock:
+            return self._crowd.get(sha256, 0) > 1
+
+    def _pass(self, remote: Remote, n: int) -> _Passing | None:
+        """A piece for all those that take this game now; None for one alone, or when too many are in memory."""
+        key, now = (remote.sha256, n), time.monotonic()
+        with self._lock:
+            piece = self._passing.get(key)
+            if piece is not None and piece.error is None:
+                piece.used = now
+                return piece
+            if self._crowd.get(remote.sha256, 0) < 2 or self._stop.is_set():
+                return None
+            if len(self._passing) >= PASSING:
+                idle = [(p.used, k) for k, p in self._passing.items() if p.done.done()]
+                if not idle:
+                    return None
+                del self._passing[min(idle)[1]]
+            piece = self._passing[key] = _Passing(used=now)
+        self._pool.submit(self._hold, remote, n, piece)
+        return piece
+
+    def _hold(self, remote: Remote, n: int, piece: _Passing) -> None:
+        length, began = min(PIECE, remote.size - n * PIECE), time.perf_counter()
+        for _ in (1, 2):
+            piece.error = None
+            try:
+                have = len(piece.data)  # what was given stays given: only the rest is asked for again
+                for data in remote.read(n * PIECE + have, length - have):
+                    if self._stop.is_set():
+                        raise UpstreamError("the bridge is stopping")
+                    piece.data += data[: length - len(piece.data)]
+                if len(piece.data) < length:
+                    raise UpstreamError("the shop closed the file early")
+                break
+            except UpstreamError as caught:
+                piece.error = caught
+            except Exception as caught:  # whoever waits for it has to be told, whatever happened
+                log.debug("source %s: a piece cannot be read", remote.source, exc_info=True)
+                piece.error = UpstreamError(f"the shop cannot be read ({type(caught).__name__})")
+        self._was_read(remote, n, len(piece.data), time.perf_counter() - began)
+        piece.done.set_result(None)
+
+    def _let_pass(self) -> None:
+        """The pieces nobody reads any more leave the memory."""
+        now = time.monotonic()
+        with self._lock:
+            for key in [k for k, p in self._passing.items() if p.done.done() and now - p.used > PASSING_FOR]:
+                del self._passing[key]
+
+    # -- what is ordered -------------------------------------------------------------------------------------
+
+    def order(self, orders: Sequence[Order]) -> None:
+        """What is wanted here before anybody asks, the most wanted first. It replaces what was ordered before."""
+        with self._lock:
+            self._orders = {order.remote.sha256: order for order in orders}
+            self._refused &= set(self._orders)
+            self._ready, self.waits = True, False
+
+    def now(self) -> None:
+        """Read what is ordered now, whatever the hour, until all of it is here."""
+        with self._lock:
+            self._now = True
+            self._rests.clear()
+
+    def _open_now(self) -> bool:
+        first, last, hour = self.plan.ahead_from, self.plan.ahead_to, time.localtime().tm_hour
+        if self._now or first == last:
+            return True
+        return first <= hour < last if first < last else hour >= first or hour < last
+
+    def fill(self) -> None:
+        """Gives each shop the next ordered game to read, when the hour allows it."""
+        now = time.time()
+        with self._lock:
+            left = [o for s, o in self._orders.items() if (g := self._games.get(s)) is None or 0 in g.have]
+            if not left:
+                self._now = False
+            going = self.plan.enabled and self._db is not None and self._ready and not self.trouble and self._open_now()
+        chosen: dict[str, tuple[_Game, Remote]] = {}
+        refused: set[str] = set()
+        for order in left if going else ():
+            source = order.remote.source
+            if source in chosen or self._rests.get(source, 0.0) > time.monotonic():
+                continue
+            game = self._place(order.remote, now)
+            if game is None:
+                refused.add(order.remote.sha256)
+            else:
+                chosen[source] = game, order.remote
+        with self._lock:
+            if going:
+                self._refused = refused
+                if left and len(refused) == len(left):
+                    self._now = False
+            for lane in self._lanes.values():
+                lane.fill = None
+            for source, one in chosen.items():
+                self._lanes.setdefault(source, _Lane()).fill = one
+            self._pump()
+
+    def _place(self, remote: Remote, now: float) -> _Game | None:
+        """The place of an ordered game; None without room for it."""
+        with self._files:
+            if not self._make_room(remote.sha256, remote.size, now, early=True):
+                return None
+            with self._lock:
+                game = self._games.get(remote.sha256)
+            if game is None:
+                game = self._begin(remote)
+                if game is None:
+                    return None
+                game.used = now
+                with self._lock:
+                    self._games[remote.sha256] = game
+            game.reserved, game.remote = True, remote
+            return game
+
+    def _next_fill(self, lane: _Lane) -> _Fetch | None:
+        """The next piece of the game a shop is to give before anybody asks (`_lock` is held)."""
+        if lane.fill is None:
+            return None
+        game, remote = lane.fill
+        n = -1
+        if self._games.get(game.sha256) is game and game.sha256 in self._orders:
+            n = game.have.find(0)
+            while n >= 0 and n in game.fetches:
+                n = game.have.find(0, n + 1)
+        if n < 0:
+            lane.fill = None
+            return None
+        fetch = game.fetches[n] = _Fetch(game, n, remote, wanted=False, fill=True)
+        return fetch
+
     def _holds(self, game: _Game) -> bool:
         with self._lock:
             return self._games.get(game.sha256) is game
@@ -695,12 +983,13 @@ class GameCache:
         with self._lock:
             self._sent += sent
 
-    def _was_read(self, remote: Remote, n: int, count: int, took: float) -> None:
+    def _was_read(self, remote: Remote, n: int, count: int, took: float, *, early: bool = False) -> None:
         """A shop gave `count` bytes of the piece `n`."""
         with self._lock:
             at, had = self._missed.get(remote.sha256, (0.0, b""))
             again = n < len(had) and bool(had[n]) and time.time() - at <= MISSED_FOR
             self._read += count
+            self._early += count if early else 0
             self._again += count if again else 0
         if self.meter is not None:
             self.meter(remote.source, count, took, again=again)
@@ -753,6 +1042,17 @@ class GameCache:
                     self._start(lane, fetch)
                 else:  # nobody takes it any more
                     self._end(fetch, UpstreamError("nobody waits for it"))
+            while (
+                not lane.wanted
+                and not lane.ahead
+                and lane.filling < FILLS
+                and self._fills < MOST_FILLS
+                and self._active < MOST_READS
+                and (filled := self._next_fill(lane)) is not None
+            ):
+                lane.filling += 1
+                self._fills += 1
+                self._start(lane, filled)
 
     def _start(self, lane: _Lane, fetch: _Fetch) -> None:
         fetch.started = True
@@ -761,9 +1061,16 @@ class GameCache:
         try:
             self._pool.submit(self._fetch, lane, fetch)
         except RuntimeError:  # the bridge is stopping
-            lane.active -= 1
-            self._active -= 1
+            self._over(lane, fetch)
+            lane.fill = None
             self._end(fetch, UpstreamError("the bridge is stopping"))
+
+    def _over(self, lane: _Lane, fetch: _Fetch) -> None:
+        lane.active -= 1
+        self._active -= 1
+        if fetch.fill:
+            lane.filling -= 1
+            self._fills -= 1
 
     @staticmethod
     def _end(fetch: _Fetch, error: Exception | None) -> None:
@@ -808,11 +1115,13 @@ class GameCache:
                 game.checked.add(fetch.n)
                 if not game.proven:
                     game.digests[fetch.n * 32 : fetch.n * 32 + 32] = digest
-                elif all(game.have):
+                elif 0 not in game.have:
                     game.whole = True
                 game.dirty = True
-            lane.active -= 1
-            self._active -= 1
+            self._over(lane, fetch)
+            if fetch.fill and error is not None:  # this shop is left alone for a while, the consoles apart
+                lane.fill = None
+                self._rests[fetch.remote.source] = time.monotonic() + REST
             self._end(fetch, error)
             self._pump()
 
@@ -824,7 +1133,7 @@ class GameCache:
             self.trouble = "full"
             raise OSError(28, "the disk is almost full")
         digest, fetch.arrived = hashlib.sha256(), 0
-        began = time.perf_counter()
+        began, held = time.perf_counter(), 0.0
         pieces = fetch.remote.read(n * PIECE, length)
         with self.path(game.sha256).open("r+b", buffering=0) as file:
             file.seek(n * PIECE)
@@ -837,12 +1146,26 @@ class GameCache:
                 while view:
                     view = view[file.write(view) :]
                 fetch.arrived += len(part)
-        self._was_read(fetch.remote, n, fetch.arrived, time.perf_counter() - began)
+                if fetch.fill:
+                    held += self._slow_down(fetch, time.perf_counter() - began)
+        self._was_read(fetch.remote, n, fetch.arrived, time.perf_counter() - began - held, early=fetch.fill)
         if fetch.arrived != length:
             raise UpstreamError("the shop closed the file early")
         if game.proven and digest.digest() != game.digest(n):
             raise Mismatch("the shop sent another file than the one that was hashed")
         return digest.digest()
+
+    def _slow_down(self, fetch: _Fetch, took: float) -> float:
+        """Keeps to the pace of what nobody waits for, until a console does; the seconds spent on that."""
+        spent = 0.0
+        while self.pace and not fetch.wanted and not self._stop.is_set():
+            left = fetch.arrived * max(1, self._fills) / self.pace - took - spent
+            if left <= 0:
+                break
+            began = time.perf_counter()
+            self._stop.wait(min(left, 0.25))
+            spent += time.perf_counter() - began
+        return spent
 
     # -- checks ------------------------------------------------------------------------------------------------
 
@@ -940,13 +1263,15 @@ class GameCache:
                 if time.monotonic() - tended >= TEND_EVERY:
                     tended = time.monotonic()
                     self.tend()
+                self.fill()
+                self._let_pass()
                 self.prove()
             except Exception:
                 log.exception("the kept games could not be looked after; trying again")
 
     def prove(self) -> None:
         with self._lock:
-            waiting = [g for g in self._games.values() if not g.proven and not g.fetches and all(g.have)]
+            waiting = [g for g in self._games.values() if not g.proven and not g.fetches and 0 not in g.have]
         for game in waiting:
             self._prove(game)
 
@@ -985,7 +1310,7 @@ class GameCache:
                 total = sum(g.held for g in self._games.values()) - sum(g.held for g in leaving)
                 rest = [g for g in self._games.values() if g not in leaving and not self._busy(g, now)]
                 for game in sorted(rest, key=lambda g: (g.gone is None, self._score(g.sha256, now), g.used)):
-                    if total <= self._room:
+                    if total <= self._room or self.waits:
                         break
                     leaving.append(game)
                     made_room.append(game)
@@ -1018,13 +1343,43 @@ class GameCache:
             return Standing(
                 on=self.plan.enabled,
                 games=whole,
-                parts=sum(any(g.have) for g in self._games.values()) - whole,
+                parts=sum(1 in g.have for g in self._games.values()) - whole,
                 held=sum(g.held for g in self._games.values()),
                 room=self._room,
                 sent=self._sent,
                 read=self._read,
                 dropped=self._dropped,
                 again=self._again,
+                early=self._early,
+                waiting=sum(
+                    s not in self._refused and ((g := self._games.get(s)) is None or 0 in g.have) for s in self._orders
+                ),
+                no_room=len(self._refused),
+                filling=self._fills > 0,
+                open=self._open_now(),
                 folder=self.folder,
                 trouble=self.trouble,
             )
+
+    def kept(self) -> list[Kept]:
+        """The games here, and those ordered that are not here yet."""
+        now = time.time()
+        with self._lock:
+            filling = {lane.fill[0].sha256 for lane in self._lanes.values() if lane.fill is not None}
+            sizes = {s: o.remote.size for s, o in self._orders.items()} | {
+                g.sha256: g.size for g in self._games.values() if 1 in g.have or g.sha256 in filling
+            }
+            return [
+                Kept(
+                    s,
+                    size,
+                    game.held if (game := self._games.get(s)) is not None else 0,
+                    game is not None and game.whole,
+                    self._lately(s, now),
+                    self._orders[s].worth if s in self._orders else 0.0,
+                    game.used if game is not None else None,
+                    s in filling,
+                    s in self._refused,
+                )
+                for s, size in sizes.items()
+            ]

@@ -83,7 +83,7 @@ const since = ["statistics", "statistics/play", "statistics/games"].map((path) =
 
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
   await test(`${label}: every page fits the width`, size, async (page) => {
-    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", ...topics, "config/api/new", "operators", "sessions", "status", "diagnostic", "messages", "messages/new", "messages/with/noah", "messages/consoles", "messages/sent", "messages/outbox", "requests", "requests?kind=declined", "accounts", "accounts/noah", "accounts/noah/requests", "accounts/noah/access", "accounts?kind=mail", "devices", "activity/traffic", "activity/network", "activity?kind=bridge", "invitations", "invitations/new", "invitations/new?user=noah", "sources", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since]) {
+    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", ...topics, "config/api/new", "operators", "me", "me/feed", "sessions", "status", "diagnostic", "messages", "messages/new", "messages/with/noah", "messages/consoles", "messages/sent", "messages/outbox", "requests", "requests?kind=declined", "accounts", "accounts/noah", "accounts/noah/requests", "accounts/noah/access", "accounts?kind=mail", "devices", "activity/traffic", "activity/network", "activity?kind=bridge", "invitations", "invitations/new", "invitations/new?user=noah", "sources", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since]) {
       await page.goto(`${BASE}/${path}`);
       assert.ok(await noSideScroll(page), `${path || "overview"} scrolls sideways`);
       const wide = await page.evaluate(() => [...document.querySelectorAll(".scroll:has(>table.list)")].filter((el) => el.scrollWidth > el.clientWidth + 1).length);
@@ -91,6 +91,24 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
       const tall = await page.evaluate(() => Math.max(0, ...[...document.querySelectorAll("table.list tbody tr")].map((el) => el.offsetHeight)));
       assert.ok(tall < 400, `a row of ${path || "overview"} is ${tall} px high`);
     }
+  });
+
+  await test(`${label}: an operator makes the feed of what needs attention, and ends it from the settings`, size, async (page) => {
+    await page.goto(`${BASE}/me/feed`);
+    await page.getByRole("button", { name: "Create the feed" }).click();
+    const address = await page.locator(".given code").innerText();
+    assert.match(address, /\/feeds\/[\w-]{43}\.atom$/);
+    assert.ok(await noSideScroll(page), "the address scrolls sideways");
+    const read = await page.request.get(address);
+    assert.equal(read.status(), 200);
+    assert.match(await read.text(), /Needs attention on/);
+    await page.goto(`${BASE}/config/feeds`);
+    assert.ok(!(await page.content()).includes(address), "the list never gives an address");
+    assert.ok(await noSideScroll(page), "the list scrolls sideways");
+    await page.locator("#feeds").getByRole("button", { name: "Delete the feed of boss" }).click();
+    await page.locator("dialog[open]").getByRole("button", { name: "Delete" }).click();
+    await page.locator("#toasts").getByText("The feed is deleted").waitFor();
+    assert.equal((await page.request.get(address)).status(), 404);
   });
 
   await test(`${label}: a token of the API is made, asked twice when it can do harm, shown once and revoked`, size, async (page) => {
@@ -404,7 +422,7 @@ await test("desktop: the search shortcut", { width: 1280, height: 800 }, async (
 
 await test("light theme: the text of every page has an AA contrast", { width: 1200, height: 900 }, async (page) => {
   await page.context().addCookies([{ name: "lb_theme", value: "light", url: `${BASE}/` }]);
-  for (const path of ["", "library", "library?view=list", "library/0100AAAA00000000", "activity", "activity/traffic", "activity/network", "activity/network?period=quarter", "devices", "pairings", "config", ...topics, "config/api/new", "operators", "sessions", "sources", "logs", "diagnostic", "statistics", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since, "statistics?field=firmware&op=ge&value=23.0.1", "statistics?field=firmware&op=ge&value=no", "statistics/messages", "requests", "messages", "messages/sent", "messages/consoles", "messages/consoles?field=firmware&op=ge&value=20.0.0"]) {
+  for (const path of ["", "library", "library?view=list", "library/0100AAAA00000000", "activity", "activity/traffic", "activity/network", "activity/network?period=quarter", "devices", "pairings", "config", ...topics, "config/api/new", "operators", "me", "me/feed", "sessions", "sources", "logs", "diagnostic", "statistics", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since, "statistics?field=firmware&op=ge&value=23.0.1", "statistics?field=firmware&op=ge&value=no", "statistics/messages", "requests", "messages", "messages/sent", "messages/consoles", "messages/consoles?field=firmware&op=ge&value=20.0.0"]) {
     await page.goto(`${BASE}/${path}`);
     const bad = await page.evaluate(() => {
       const lum = (c) => { const a = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]; };
@@ -1287,6 +1305,40 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
 }
 
 for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
+  await test(`${label}: a message to everyone goes by e-mail too, seen before it leaves, then stopped`, size, async (page) => {
+    await page.goto(`${BASE}/messages/new`);
+    const part = page.locator("#by-mail"), box = part.getByRole("checkbox");
+    await part.getByText(/^3 people of \d+ get the e-mail\.$/).waitFor();
+    assert.ok(!await box.isChecked(), "nothing goes by e-mail unless one asks");
+    await page.getByLabel("One person").check({ force: true });
+    assert.ok(await part.isHidden(), "it is there for one person");
+    await page.getByLabel("Everyone").check({ force: true });
+    await box.check();
+    await write(page, `The server moves tonight, ${label}.`);
+    await page.getByLabel("Quiet", { exact: true }).check({ force: true });
+    await page.locator("[data-main]").click();
+    await part.getByText("A quiet message tells nobody it is there").waitFor();
+    await page.getByLabel("Normal", { exact: true }).check({ force: true });
+    const [seen] = await Promise.all([page.context().waitForEvent("page"), part.getByRole("button", { name: "See the e-mail" }).click()]);
+    await seen.getByText(`The server moves tonight, ${label}.`).waitFor();
+    assert.ok(await noSideScroll(seen), "the e-mail scrolls sideways");
+    await seen.close();
+    assert.ok(await noSideScroll(page), "the editor scrolls sideways");
+    await page.locator("[data-main]").click(); // the page is still there, and still sends
+    await left(page);
+    await page.goto(`${BASE}/messages/sent`);
+    const going = page.locator("#leaving .going").filter({ hasText: label });
+    await going.getByText("0 of 3 sent").waitFor(); // nobody listens where the tests write
+    assert.ok(await noSideScroll(page), "what was sent scrolls sideways");
+    await going.getByRole("button", { name: "Stop" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Stop" }).click();
+    await page.locator("#toasts, [role=status]").getByText("nobody else gets the e-mail").first().waitFor();
+    assert.equal(await going.count(), 0, "it still leaves");
+    await page.locator("#by-mail").getByText("Left out: 3").waitFor();
+  });
+}
+
+for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
   await test(`${label}: the editor keeps what is written, says what is missing beside it, and works from the keyboard`, size, async (page) => {
     const refused = [];
     page.on("console", (line) => line.type() === "error" && refused.push(line.text()));
@@ -1434,6 +1486,34 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     await page.locator("[data-forget]").click();
     await page.locator("dialog[open]").getByRole("button", { name: "Erase the draft" }).click();
     await page.waitForURL(/draft_erased/);
+  });
+
+  await test(`${label}: the message just sent takes the place of the one before it, and its accounts have a page`, size, async (page) => {
+    const send = async (words) => {
+      await page.goto(`${BASE}/messages/new`);
+      await page.fill("[name=title]", words);
+      await write(page, `All of ${words}.`);
+      await page.locator("[data-main]").click();
+      await page.waitForURL(/messages\/sent$/);
+      await left(page);
+      await page.locator("#whole").getByText(`All of ${words}.`).waitFor();
+    };
+    await send(`First ${label}`);
+    await send(`Second ${label}`); // the page came while the first one was the newest
+    await page.locator("table.sent").getByRole("link", { name: `First ${label}` }).click();
+    await page.locator("#whole").getByText(`All of First ${label}.`).waitFor();
+    assert.equal(await page.locator("#whole table.list tbody tr").count(), 8);
+    assert.ok(await noSideScroll(page), "the message scrolls sideways");
+    await page.getByRole("link", { name: /^See every account \(\d+\)$/ }).click();
+    await page.waitForURL(/messages\/sent\/[\w-]+$/);
+    const rows = page.locator("#results tbody tr");
+    assert.ok(await rows.count() > 8);
+    assert.ok(await noSideScroll(page), "the accounts scroll sideways");
+    await page.getByRole("searchbox").fill("noah");
+    await page.waitForFunction(() => document.querySelectorAll("#results tbody tr").length === 1);
+    assert.match(await rows.innerText(), /noah/);
+    await page.goto(`${BASE}/messages/sent`);
+    await page.locator("#whole").getByText(`All of Second ${label}.`).waitFor();
   });
 
   // the answers take their time, and come while the person presses the button

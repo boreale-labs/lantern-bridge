@@ -253,6 +253,17 @@ sus carpetas nunca se copian.
 - **Cuando no queda espacio.** Salen primero los juegos que menos consolas han
   pedido últimamente, nunca uno que se esté descargando. Un juego menos pedido
   que todos los guardados se transmite sin guardarse.
+- **Siempre aquí.** Fije un juego en su página de la *Biblioteca*: el juego, su
+  última actualización y sus DLC se leen antes de que nadie los pida y nunca
+  dejan sitio a otros. *Biblioteca › Juegos guardados* dice qué hay aquí y por
+  qué.
+- **Actualizaciones nuevas.** La actualización de un juego que tienen tres
+  consolas o más se lee aquí por la noche, entre la 1 y las 7, para que nadie
+  espere a la tienda. Indique otras horas con `ahead_from` y `ahead_to` (la
+  misma dos veces: en cualquier momento), o `ahead = false`.
+- **Una carpeta lenta.** Una carpeta en un NAS con una red lenta puede tratarse
+  como una tienda: *Esta carpeta es lenta* en *Fuentes*, o `slow = true` en su
+  `[[sources]]`.
 - **Dónde.** En `cache/`, en la carpeta de estado. Si muchas consolas descargan
   de su servidor, indique una carpeta en un disco rápido (en un contenedor,
   móntela antes) y no un recurso de red.
@@ -264,6 +275,9 @@ sus carpetas nunca se copian.
 [cache]
 enabled = true
 gib = 0                      # 0: una quinta parte de lo libre
+ahead = true                 # las actualizaciones nuevas, antes de que nadie las pida
+ahead_from = 1               # entre estas horas
+ahead_to = 7
 directory = "/data/games"    # opcional
 ```
 
@@ -783,6 +797,10 @@ su primera fuente, su primera lectura y su primera vinculación. Después:
   cuántos salen al día. Una dirección que rechaza un mensaje, o cuyo
   destinatario marca uno como spam, no recibe más hasta que la persona la
   confirme de nuevo o tú lo permitas en la página de acceso de la cuenta.
+  Cuando escribas a todos o a consolas elegidas, marca *También por correo*:
+  quienes eligieron los mensajes al momento reciben entonces el texto. La página
+  dice antes cuántos son y cuántos días hacen falta, y *Mensajes enviados* dice
+  por dónde va el envío y lo detiene.
 - **Qué sale del puente.** La notificación pasa, cifrada, por el servicio de envío
   del navegador (Google, Mozilla, Apple o Microsoft): el puente debe poder
   alcanzarlo por Internet. Los dispositivos están en `push.sqlite3`, las

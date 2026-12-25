@@ -42,6 +42,9 @@ WRITES: dict[tuple[str, str], tuple[str, dict[str, Any] | None]] = {
     ("PUT", REPO): ("library.write", {}),
     ("DELETE", REPO): ("library.write", None),
     ("POST", "/library/homebrew/check"): ("status.run", None),
+    ("PUT", f"/cache/pins/{MOSS}"): ("library.write", None),
+    ("DELETE", f"/cache/pins/{MOSS}"): ("library.write", None),
+    ("POST", "/cache/read"): ("status.run", None),
 }
 
 

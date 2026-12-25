@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import html
 import json
 import re
 import zipfile
@@ -336,3 +337,43 @@ def test_a_message_is_tried_on_ones_own_account_before_it_goes_to_everyone(tmp_p
     assert re.search(r"<option selected>lea", boss.get("/admin/messages/new").text)  # this browser remembers it
     assert _post(boss, "/admin/messages/new", "/admin/messages/new", **form).status_code == 303
     assert len(tom.get(f"{API}/messages").json()["items"]) == 1
+
+
+def test_the_newest_stays_open_until_one_is_chosen(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    boss = _operator(app)
+    old = _write(app, "Old\nmore of the old one")
+    page = boss.get("/admin/messages/sent").text
+    follows = html.unescape(re.findall(r'data-live="([^"]+)"', page)[0])
+    chosen = html.unescape(re.findall(r'data-live="([^"]+)"', boss.get(f"/admin/messages/sent?of={old.id}").text)[0])
+    _write(app, "New\nmore of the new one")
+    assert [text in boss.get(follows).text for text in ("more of the new one", "more of the old one")] == [True, False]
+    assert [text in boss.get(chosen).text for text in ("more of the new one", "more of the old one")] == [False, True]
+
+
+def test_the_accounts_of_a_message_have_their_own_page(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    store, boss = app.state.runtime.messages, _operator(app)
+    names = [f"a{n:03d}" for n in range(60)]
+    for name in names:
+        app.state.accounts.create_user(name, presets.PRESETS["full"])
+        if name < "a040":
+            store.share_views(name, True)
+    sent = _write(app, "Hello")
+    for name in names[:30]:
+        store.saw(name, [sent.id], f"2999-01-01T00:00:{name[2:]}Z")
+
+    def shown(page: str) -> list[str]:
+        return re.findall(r'href="/admin/messages/with/(a\d+)"', page)
+
+    page, own = boss.get("/admin/messages/sent").text, f"/admin/messages/sent/{sent.id}"
+    assert shown(page) == names[: views.FEW] and f'href="{own}"' in page and "See every account (61)" in page
+    page = boss.get(own).text
+    assert shown(page) == names[:25] and "1 to 25 of 61" in page
+    assert shown(boss.get(f"{own}?page=3").text) == names[50:]
+    assert shown(boss.get(f"{own}?q=a01").text) == names[10:20]
+    assert shown(boss.get(f"{own}?kind=not_yet").text) == names[30:40]
+    assert shown(boss.get(f"{own}?kind=unknown").text) == names[40:]
+    assert shown(boss.get(f"{own}?sort=-seen").text) == names[29:4:-1]
+    assert "With an answer" not in page and "<html" not in boss.get(f"{own}?fragment=1").text
+    assert boss.get("/admin/messages/sent/none").headers["location"] == "/admin/messages/sent"

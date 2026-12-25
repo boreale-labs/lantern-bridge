@@ -65,7 +65,7 @@
   <h3 id="by-mail">{{ _("By e-mail") }}</h3>
   {% if not address %}<p>{{ _("Your account has no confirmed address yet.") }} <a href="{{ base }}/security#mail">{{ _("Add my address") }}</a></p>
   {% else %}
-  <p class="muted small">{{ _("To {address}. A message names the games, and has a link that stops them all. What concerns the security of your account comes by itself, whatever you choose here.", address=address.address) }}</p>
+  <p class="muted small">{{ _("To {address}. A message names the games, and has a link that stops them all. What concerns the security of your account comes by itself, whatever you choose here.", address=address.address) }} {{ _("A message the operators send to many people may come with its whole text.") }}</p>
   {% if address.stopped %}<p class="note" role="status">{{ _("Nothing you choose here comes by e-mail for now: this address refused a message.") if address.stopped == "refused" else _("Nothing you choose here comes by e-mail for now: a message was reported as spam from this address.") }} <a href="{{ base }}/security#mail">{{ _("Confirm it again") }}</a></p>{% endif %}
   <div class="by-mail">
     {% for s in mailed %}

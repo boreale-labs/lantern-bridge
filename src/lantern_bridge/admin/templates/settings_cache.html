@@ -1,26 +1,15 @@
 {% extends "settings_base.html" %}
 {% import "_settings.html" as ui with context %}
 {% block pane %}
-{% if kept is not none and kept.on %}
-<section class="card" aria-labelledby="kept-now">
-  <h2 id="kept-now">{{ _("Kept now") }}</h2>
-  {% if kept.trouble == "newer" %}<p class="error">{{ _("A newer version of the bridge left its kept games here, and this one does not touch them. Nothing is kept: each game is read at its shop.") }}</p>
-  {% elif kept.trouble == "unwritable" %}<p class="error">{{ _("The bridge cannot write in {folder}. Nothing is kept: each game is read at its shop.", folder=kept.folder) }}</p>
-  {% else %}
-  {% if kept.trouble == "full" %}<p class="error">{{ _("The disk is nearly full: no new game is kept until there is room.") }}</p>{% endif %}
-  {% if not shops %}<p class="muted">{{ _("None of your sources is a shop: there is nothing to keep.") }}</p>{% endif %}
-  <progress max="{{ [kept.room, kept.held, 1] | max }}" value="{{ kept.held }}" aria-hidden="true"></progress>
-  <p>{{ _("{size} of {room}", size=kept.held | size, room=kept.room | size) }} · {{ _n("{count} whole game", "{count} whole games", kept.games) }}{% if kept.parts %} · {{ _n("{count} in part", "{count} in part", kept.parts) }}{% endif %}</p>
-  {% if kept.spared is not none %}<p class="muted">{{ _("Since the bridge started, it sent {sent} of the shops' games and read {read} there: {percent} came from here.", sent=kept.sent | size, read=kept.read | size, percent=(kept.spared * 100) | percent) }}</p>{% endif %}
-  {% if kept.dropped %}<p class="muted">{{ _n("{count} game made room for others.", "{count} games made room for others.", kept.dropped) }}</p>{% endif %}
-  {% endif %}
-</section>
-{% endif %}
+{% if kept is not none and kept.on %}<p><a href="/admin/library/kept">{{ _("See what is kept, and why") }}</a> <span class="dim">{{ _("{size} of {room}", size=kept.held | size, room=kept.room | size) }}</span></p>{% endif %}
 {{ ui.open() }}
   {{ ui.toggle("cache", file.cache.enabled, loses=_(erases.CACHE_GOES)) }}
   <div class="depends">
     {{ ui.number("cache_gib", file.cache.gib) }}
     {{ ui.text("cache_directory", file.cache.directory or "", placeholder="/data/games", moves=_(erases.CACHE_GOES) if file.cache.enabled else "") }}
+    {{ ui.toggle("cache_ahead", file.cache.ahead) }}
+    {{ ui.number("cache_ahead_from", file.cache.ahead_from) }}
+    {{ ui.number("cache_ahead_to", file.cache.ahead_to) }}
   </div>
 {{ ui.close() }}
 {% endblock %}

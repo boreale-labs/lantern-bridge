@@ -117,8 +117,15 @@ class LimitsSettings(Topic):
 
 
 class CacheSettings(Topic):
-    enabled: bool | None = Field(None, description="Whether the games of the shops are kept here.")
+    enabled: bool | None = Field(None, description="Whether the games of the shops and the slow folders are kept here.")
     gib: int | None = _within("cache_gib", description="The most room they take; 0 lets the bridge choose.")
+    ahead: bool | None = Field(None, description="Whether the new updates are read before the consoles ask for them.")
+    ahead_from: int | None = _within(
+        "cache_ahead_from", description="The hour from which files are read ahead, on the clock of the machine."
+    )
+    ahead_to: int | None = _within(
+        "cache_ahead_to", description="The hour at which that stops; the same as `ahead_from`: at any time."
+    )
 
 
 class AtlasSettings(Topic):
@@ -289,6 +296,9 @@ KEYS = {
     "limits.shops_mbps": "limits.shops_mbps",
     "cache.enabled": "cache.enabled",
     "cache.gib": "cache.gib",
+    "cache.ahead": "cache.ahead",
+    "cache.ahead_from": "cache.ahead_from",
+    "cache.ahead_to": "cache.ahead_to",
     "atlas.enabled": "atlas",
     "atlas.images": "atlas_images",
     "atlas.images_mib": "atlas_images_mib",

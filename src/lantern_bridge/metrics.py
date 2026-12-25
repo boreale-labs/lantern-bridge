@@ -98,6 +98,9 @@ def render(runtime: Runtime) -> str:
         metric("kept_sent_bytes_total", "counter", "Bytes of the shops' games sent since the start.", ("", kept.sent))
         metric("kept_read_bytes_total", "counter", "Bytes read at the shops for that.", ("", kept.read))
         metric("kept_dropped_total", "counter", "Kept games that made room for others.", ("", kept.dropped))
+        metric("kept_early_bytes_total", "counter", "Bytes read before anybody asked.", ("", kept.early))
+        metric("kept_waiting", "gauge", "Files to read ahead that are not here whole yet.", ("", kept.waiting))
+        metric("kept_no_room", "gauge", "Files to read ahead that there is no room for.", ("", kept.no_room))
     metric("requests_total", "counter", "Library requests answered since the start.", ("", traffic.totals.requests))
     metric(
         "simple_requests_total",

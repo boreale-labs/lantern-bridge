@@ -66,6 +66,19 @@ def test_a_hand_edit_of_the_file_is_applied_when_the_server_looks(tmp_path: Path
     assert asyncio.run(shell.reload()) is None  # type: ignore[attr-defined]  # nothing changed: nothing swapped
 
 
+def test_the_pages_that_follow_the_old_server_are_told_at_once(tmp_path: Path) -> None:
+    client, path = _app(tmp_path)
+    shell = client.app
+    _rename(path, "Second name")
+
+    async def follow() -> None:
+        with shell.state.runtime.pulse.listen() as changed:  # type: ignore[attr-defined]  # as their live stream does
+            assert await shell.reload() is None  # type: ignore[attr-defined]
+            await asyncio.wait_for(changed.wait(), 1)
+
+    asyncio.run(follow())
+
+
 def test_a_file_that_does_not_load_leaves_the_server_as_it_is_and_says_why(tmp_path: Path) -> None:
     client, path = _app(tmp_path)
     admin = _admin(client)

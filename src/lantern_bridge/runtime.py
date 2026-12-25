@@ -18,11 +18,12 @@ from dataclasses import dataclass, field, replace
 from functools import partial
 from itertools import islice
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from lantern.server import MemoryLibrary
 from lantern.server.file_index import Entry, Row, SyncResult
 
-from lantern_bridge import __version__, associations, package_facts, shop_headers
+from lantern_bridge import __version__, associations, keeping, package_facts, shop_headers
 from lantern_bridge.account.diary import Diary
 from lantern_bridge.announce import Announcer
 from lantern_bridge.api.tokens import TokenStore
@@ -51,6 +52,8 @@ from lantern_bridge.notify import Notifier
 from lantern_bridge.nup import NupError, NupInfo, is_nup, read_nup
 from lantern_bridge.outbox import Postman
 from lantern_bridge.pacing import Pacer
+from lantern_bridge.problems import FILE as PROBLEMS
+from lantern_bridge.problems import Watch
 from lantern_bridge.pulse import Pulse
 from lantern_bridge.releases import Releases
 from lantern_bridge.rows import identify_row, known_facts, own_identity
@@ -68,6 +71,9 @@ from lantern_bridge.traffic import Traffic
 from lantern_bridge.updates import Updates
 from lantern_bridge.upstream import AeroSaves, BridgeLibrary, Cheats, Ledger, Logins
 from lantern_bridge.webhooks import Webhooks
+
+if TYPE_CHECKING:  # it reads the accounts, which know the runtime
+    from lantern_bridge.group_mail import GroupMail
 
 log = logging.getLogger("lantern_bridge.runtime")
 
@@ -241,14 +247,17 @@ class Runtime:
             token = os.environ.get(config.github_token_env or "") if config.github_token_env else None
             self.releases = Releases(state_dir, library, list(config.homebrew), token=token or None)
         self._releases_thread: threading.Thread | None = None
+        self.projection.slow = {s.id for s in config.sources if isinstance(s, FolderSource) and s.slow}
         self.projection.replaced = lambda source, path: self.rehash([(source, path)])
         self.cache: GameCache | None = None  # the shops' games kept here; set by the application, likewise
+        self.keeper = keeping.Keeper(self, state_dir)  # which of them are read before anybody asks
         self.network: Network | None = None  # where the time of the downloads goes; likewise
         self.pacer: Pacer | None = None  # how fast each console may take its games; likewise
         self.compressor: Compressor | None = None  # set by the application: it outlives a reload
         self.webhooks: Webhooks | None = None  # likewise
         self.mail: Mail | None = None  # likewise
         self.notices: Notices | None = None  # likewise: what people chose to be told of
+        self.group_mail: GroupMail | None = None  # likewise: the messages to many that go by e-mail too
         self.tokens: TokenStore | None = None  # those of the API, while the settings have it on; likewise
         self.pulse = Pulse()  # what the pages' live blocks wait on
         self.history.listeners.append(lambda _event: self.pulse.bump())
@@ -263,6 +272,7 @@ class Runtime:
         self.unusable: dict[str, str] = {}
         self.services = Board(self)  # what the status page says
         self._services_thread: threading.Thread | None = None
+        self.problems = Watch(state_dir / PROBLEMS)  # what needs attention, over time; looked at with each pass
         # The first AeroFoil of the configuration keeps the saves and cheats, and is told of the requests.
         self.ledger: Ledger | None = None
         self.saves: AeroSaves | None = None
@@ -890,6 +900,7 @@ class Runtime:
         self.listed = True
         if self.cache is not None:
             self.cache.listed(self.projection.relayed(), {row.sha256 for row in self.index.hashed() if row.sha256})
+            self.keeper.plan()
         self.pulse.bump()
         return done + taken
 
@@ -989,6 +1000,11 @@ class Runtime:
         )
         self.browser.forget()
         self.wake()
+
+    @property
+    def far(self) -> bool:
+        """Whether some source is far: its games are then kept here."""
+        return bool(self.shops or self.projection.slow)
 
     def source_of(self, path: str) -> str:
         """The source of a file of this machine; `homebrew` for those the bridge fetches itself."""
@@ -1114,6 +1130,7 @@ class Runtime:
         if self.releases is not None:
             self.releases.close()
         self.services.close()
+        self.problems.close()
         self.traffic.close()
         self.history.close()
         self.counts.close()

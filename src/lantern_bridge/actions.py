@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from lantern_bridge import keeping
 from lantern_bridge.compress import CONVERSIONS, QueueFull
 from lantern_bridge.config import FolderSource, RommSource, Source
 from lantern_bridge.identify import build as build_identity
@@ -78,6 +79,35 @@ def make_backup(runtime: Runtime, *, actor: str = "") -> int:
     if held.start(actor) is not None:
         log.info("a backup was asked for")
     return 0
+
+
+# -- the kept games -------------------------------------------------------------------------------------
+
+
+def pin(runtime: Runtime, title_id: str, on: bool, *, actor: str = "") -> bool:
+    """Keeps a game here whatever happens, or lets go of it; whether that changed anything."""
+    keeper = runtime.keeper
+    if on and not keeper.holds(title_id):
+        raise Refused("gone", "No shop and no slow folder has this game: there is nothing to keep.")
+    if on and title_id not in keeper.pins.all() and len(keeper.pins.all()) >= keeping.MOST:
+        raise Refused("full", "Too many games are pinned: unpin some first.")
+    try:
+        changed = keeper.pins.set(title_id, on)
+    except OSError as error:
+        log.warning("%s cannot be written: %s", keeper.pins.path.name, error.strerror or error)
+        raise Refused("failed", "The list of the pinned games cannot be written.") from error
+    if changed:
+        keeper.plan()
+        runtime.history.event("pinned" if on else "unpinned", title_id, actor=actor)
+    return changed
+
+
+def fill(runtime: Runtime, *, actor: str = "") -> None:
+    """Reads what is to be kept ahead now, without waiting for the hours of the settings."""
+    if runtime.cache is not None and not _asked(runtime, "fill"):
+        runtime.keeper.plan()
+        runtime.cache.now()
+        runtime.history.event("read_ahead", actor=actor)
 
 
 # -- reading and hashing -------------------------------------------------------------------------------

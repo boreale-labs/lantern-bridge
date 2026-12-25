@@ -242,6 +242,17 @@ das suas pastas nunca são copiados.
 - **Quando não há mais espaço.** Saem primeiro os jogos que menos consoles
   pediram ultimamente, nunca um que esteja sendo baixado. Um jogo menos pedido
   do que todos os guardados é transmitido sem ser guardado.
+- **Sempre aqui.** Fixe um jogo na página dele na *Biblioteca*: o jogo, a sua
+  atualização mais recente e os seus DLC são lidos antes que alguém os peça e
+  nunca dão lugar a outros. *Biblioteca › Jogos guardados* diz o que está aqui,
+  e por quê.
+- **Novas atualizações.** A atualização de um jogo que três ou mais consoles têm
+  é lida aqui à noite, entre 1 e 7 horas, para que ninguém espere pela loja.
+  Informe outras horas com `ahead_from` e `ahead_to` (a mesma duas vezes: a
+  qualquer momento), ou `ahead = false`.
+- **Uma pasta lenta.** Uma pasta em um NAS com uma rede lenta pode ser tratada
+  como uma loja: *Esta pasta é lenta* em *Fontes*, ou `slow = true` no seu
+  `[[sources]]`.
 - **Onde.** Em `cache/`, na pasta de estado. Se muitos consoles baixam do seu
   servidor, informe uma pasta em um disco rápido (em um contêiner, monte-a
   primeiro), e não um compartilhamento de rede.
@@ -252,6 +263,9 @@ das suas pastas nunca são copiados.
 [cache]
 enabled = true
 gib = 0                      # 0: um quinto do que está livre
+ahead = true                 # as novas atualizações, antes que alguém as peça
+ahead_from = 1               # entre estas horas
+ahead_to = 7
 directory = "/data/games"    # opcional
 ```
 
@@ -758,6 +772,10 @@ primeira leitura e pelo primeiro pareamento. Depois:
   por dia. Um endereço que recusa uma mensagem, ou cujo destinatário marca uma
   como spam, não recebe mais nenhuma até a pessoa confirmá-lo de novo ou você
   permitir na página de acesso da conta.
+  Quando escrever a todos ou a consoles escolhidos, marque *Também por e-mail*:
+  quem escolheu as mensagens na hora recebe então o texto. A página diz antes
+  quantos são e quantos dias leva; *Mensagens enviadas* mostra em que ponto está
+  o envio e o interrompe.
 - **O que sai da ponte.** A notificação passa, criptografada, pelo serviço de envio
   do navegador (Google, Mozilla, Apple ou Microsoft): a ponte precisa alcançá-lo
   pela Internet. Os dispositivos ficam em `push.sqlite3`, as escolhas em

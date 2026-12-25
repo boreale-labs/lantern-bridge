@@ -263,6 +263,17 @@ dossiers ne sont jamais copiés.
   ces derniers temps partent d'abord, jamais un jeu en cours de téléchargement.
   Un jeu moins demandé que tous ceux qui sont gardés est transmis sans être
   gardé.
+- **Toujours ici.** Épinglez un jeu sur sa page de la *Bibliothèque* : le jeu,
+  sa dernière mise à jour et ses DLC sont lus avant qu'on les demande, et ne
+  laissent jamais leur place. *Bibliothèque › Jeux gardés* dit ce qui est ici,
+  et pourquoi.
+- **Nouvelles mises à jour.** La mise à jour d'un jeu que trois consoles ou plus
+  possèdent est lue ici la nuit, entre 1 h et 7 h, pour que personne n'attende
+  la boutique. Donnez d'autres heures avec `ahead_from` et `ahead_to` (deux fois
+  la même : à tout moment), ou `ahead = false`.
+- **Un dossier lent.** Un dossier sur un NAS au bout d'un réseau lent peut être
+  gardé comme une boutique : *Ce dossier est lent* dans *Sources*, ou
+  `slow = true` dans son `[[sources]]`.
 - **Où.** Dans `cache/`, dans le dossier d'état. Si beaucoup de consoles
   téléchargent chez vous, donnez un dossier sur un disque rapide (dans un
   conteneur, montez-le d'abord) plutôt qu'un partage réseau.
@@ -273,6 +284,9 @@ dossiers ne sont jamais copiés.
 [cache]
 enabled = true
 gib = 0                      # 0 : un cinquième de ce qui est libre
+ahead = true                 # les nouvelles mises à jour, avant qu'on les demande
+ahead_from = 1               # entre ces heures
+ahead_to = 7
 directory = "/data/games"    # facultatif
 ```
 
@@ -806,6 +820,10 @@ source, sa première lecture et son premier jumelage. Ensuite :
   ou dont le destinataire en signale un comme indésirable, n'en reçoit plus
   jusqu'à ce que la personne la confirme de nouveau, ou que vous l'autorisiez
   dans l'onglet *Accès* du compte.
+  Quand vous écrivez à tout le monde ou à des consoles choisies, cochez *Aussi
+  par e-mail* : ceux qui ont choisi les messages tout de suite en reçoivent
+  alors le texte. La page dit d'avance combien ils sont et combien de jours il
+  faut; *Messages envoyés* dit où en est l'envoi et l'arrête.
 - **Ce qui sort du pont.** La notification part, chiffrée, par le service d'envoi du
   navigateur (Google, Mozilla, Apple ou Microsoft) : le pont doit pouvoir le joindre par
   Internet. Les appareils sont dans `push.sqlite3`, les choix dans `notices.sqlite3`, la

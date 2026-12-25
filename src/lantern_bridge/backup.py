@@ -7,7 +7,7 @@ three databases, copied through SQLite's own backup so they are consistent while
 hashes: hours of work on a large library) and `activity.sqlite3` (the days, the devices seen, when each version
 arrived) and `statistics.sqlite3` (how many consoles had what each day, of nobody in particular); `associations.json`,
 the games chosen by hand for the files that do not say theirs; `message-templates.json`, the texts to start a message
-from; and the server's logo, when the pages keep one
+from; `pinned-games.json`, the games always kept here; and the server's logo, when the pages keep one
 (`server-icon/…`). Pairings and accounts are not in it: a device pairs again, and a copy of tokens is a secret to
 guard.
 
@@ -45,7 +45,7 @@ log = logging.getLogger("lantern_bridge.backup")
 SCHEMA = 1
 DATABASES = ("index.sqlite3", "activity.sqlite3", "statistics.sqlite3")
 #: The files the pages write in the state folder that no scan gives back.
-CHOICES = ("associations.json", "message-templates.json")
+CHOICES = ("associations.json", "message-templates.json", "pinned-games.json")
 MANIFEST = "manifest.json"
 CONFIG = "config.toml"
 #: What an archive may hold (and the logo, `about.KEPT`), nothing else is written to disk.

@@ -39,6 +39,7 @@ from lantern_bridge.admin import Admin, mount, netguard
 from lantern_bridge.admin.auth import AdminStore
 from lantern_bridge.admin.i18n import LANGUAGES, translator
 from lantern_bridge.admin.i18n import counter as plural
+from lantern_bridge.admin.watching import watcher
 from lantern_bridge.announce import Announcer
 from lantern_bridge.api import routes as api
 from lantern_bridge.api.tokens import FILE as TOKENS_FILE
@@ -56,6 +57,7 @@ from lantern_bridge.fleet import counter
 from lantern_bridge.game_cache import GameCache
 from lantern_bridge.game_requests import FILE as REQUESTS_FILE
 from lantern_bridge.hook_events import Item
+from lantern_bridge.keeping import behind
 from lantern_bridge.logs import LogRing, install
 from lantern_bridge.mail import Mail, returns
 from lantern_bridge.messages import FILE as MESSAGES_FILE
@@ -115,6 +117,7 @@ def make_app(
         logging.getLogger("lantern_bridge.account").warning("the accounts' own pages are off: %s", locked)
     compressor = Compressor(state_dir)  # shared: a job goes on through a settings reload
     cache = GameCache(state_dir)  # shared: the games of the shops kept here, and what is being read of them
+    cache.waits = True  # until the library says which games are pinned
     network = Network(state_dir)  # shared: a minute being measured does not end with a settings reload
     cache.meter = network.read
     pacer = Pacer()  # shared: the files on their way go on, at the speed of the new settings
@@ -336,6 +339,7 @@ def _build(
     if lantern.telemetry is not None:
         runtime.tidy.append(sweeper(lantern.telemetry))
         runtime.tidy.append(rankings.ranker(lantern.rankings))
+        runtime.keeper.behind = partial(behind, lantern.telemetry, runtime.projection)
         runtime.tidy.append(counter(lantern.telemetry, runtime.counts, lambda: Shelf.of(runtime.projection)))
     if (kept_messages := accounts.messages) is not None:
         records, sendings = lantern.telemetry, kept_messages.sendings
@@ -352,6 +356,7 @@ def _build(
                         now,
                         shelf=Shelf.of(runtime.projection),
                         downloads=Downloads(runtime.diary, accounts) if runtime.diary.on else None,
+                        wrote=lambda ident, user: runtime.group_mail and runtime.group_mail.address(ident, [user]),
                     ),
                     news=lambda: max((e.seq for e in records.entries(use=CHOSEN)), default=0),
                     tell=lambda kind, detail: runtime.history.event(kind, "", detail),
@@ -402,8 +407,12 @@ def _build(
         hides=pages.space.hides,
     )
     wire(events)
+    going = messages.sendings.going_on if messages is not None else list
+    runtime.tidy.append(lambda: events.group.settle({one.id for one in going()}))
     lantern.told = events.answered
     pages.events = events
+    desk = lantern.desk
+    runtime.tidy.append(watcher(runtime, desk.waiting if desk is not None else list, pages.restart_needed))
     mount(app, pages)
     own_pages.mount(app, pages.space)
     feeds.mount(app, pages.space)
@@ -470,6 +479,7 @@ def _build(
         return PlainTextResponse(render(runtime), media_type="text/plain; version=0.0.4; charset=utf-8")
 
     # last: a server that cannot be built changes nothing of what is kept
+    cache.pace = int(config.remote_rate * (1 << 20))
     cache.configure(config.cache)
     network.line, network.names = config.line_mbps * 125_000, Names(config.networks)
     pacer.configure(config.limits)

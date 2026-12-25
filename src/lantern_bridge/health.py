@@ -88,7 +88,7 @@ def run(runtime: Runtime, now: float | None = None) -> list[Check]:
             checks.append(Check("atlas", WARN, why, "stale"))
         else:
             checks.append(Check("atlas", OK))
-    if runtime.cache is not None and runtime.shops:
+    if runtime.cache is not None and runtime.far:
         kept = runtime.cache.standing()
         if kept.on:  # without it the games are read at the shops each time: slower, never broken
             wrong = kept.trouble if kept.trouble in WRONG else ""

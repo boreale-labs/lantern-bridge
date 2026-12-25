@@ -1139,7 +1139,7 @@
   }
   document.addEventListener("submit", (e) => {
     const form = e.target;
-    if (form.method !== "post") return;
+    if (form.method !== "post" || (e.submitter && e.submitter.formTarget === "_blank")) return; // this page stays as it is
     setTimeout(() => {
       for (const button of form.querySelectorAll("button:not([type=button])")) {
         button.disabled = true;

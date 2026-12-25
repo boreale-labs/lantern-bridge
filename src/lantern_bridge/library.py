@@ -10,6 +10,7 @@ disappears when it is gone or changed, and is never hashed again here.
 from __future__ import annotations
 
 import logging
+import os
 import re
 import time
 from collections.abc import Callable, Iterator, Sequence
@@ -35,6 +36,8 @@ from lantern_bridge.split import is_head, parts_of, read_range
 log = logging.getLogger("lantern_bridge.library")
 
 _DOTTED = re.compile(r"[0-9]{1,5}(\.[0-9]{1,5}){1,3}", re.ASCII)
+#: How much of a file of a slow folder is read at once.
+_READ = 1 << 20
 #: Seconds before an image that cannot be read is tried again.
 PICTURE_RETRY = 900.0
 #: Images refused in a row after which a shop is left alone until the next pass.
@@ -72,7 +75,8 @@ class Projection:
     """Keeps a ``MemoryLibrary`` equal to the hashed rows of an ``SqliteIndex``.
 
     The same bytes (the same SHA-256) under several paths or sources are one app, served by the best source:
-    a folder before a shop, then the order of the configuration, then the path. A file of a shop is relayed.
+    a folder before a slow one, a slow one before a shop, then the order of the configuration, then the path. A file of
+    a shop, or of a slow folder, is relayed.
     """
 
     def __init__(
@@ -88,6 +92,8 @@ class Projection:
         self.roots = roots
         self.shops = shops if shops is not None else {}
         self.order = {source: n for n, source in enumerate(order)}
+        self.slow: set[str] = set()  # the folders that are far: their files are served as those of a shop
+        self.far: dict[str, tuple[Identity, Remote]] = {}  # hash -> what is served from a shop, or a slow folder
         self._shown: dict[str, tuple[Row, Identity]] = {}  # app id -> the row that serves it
         self._refused: dict[str, tuple[Row, Identity]] = {}  # what the library refused, so that it is said once
         self._titles: dict[str, Title] = {}
@@ -133,18 +139,43 @@ class Projection:
         return shown is not None and shown[0] == row
 
     def relayed(self) -> set[str]:
-        """The hashes of the files served from a shop."""
-        return {row.sha256 for row, _ in list(self._shown.values()) if row.sha256 and row.source in self.shops}
+        """The hashes of the files served from a shop, or from a slow folder."""
+        return set(self.far)
 
     def title(self, title_id: str) -> Title | None:
         """The sheet the library gives a title now."""
         return self._titles.get(title_id)
 
     def _rank(self, row: Row) -> tuple[int, int, str]:
-        return (row.source not in self.roots, self.order.get(row.source, len(self.order)), row.path)
+        far = 2 if row.source not in self.roots else 1 if row.source in self.slow else 0
+        return (far, self.order.get(row.source, len(self.order)), row.path)
 
     def _file(self, row: Row, sha256: str) -> FileRef | None:
-        """How the bytes of a row are served: from its folder, or relayed from its shop."""
+        """How the bytes of a row are served: from its folder, or relayed from its shop or its slow folder."""
+        ref = self._plain(row, sha256)
+        if ref is None or row.source not in self.slow:
+            return ref
+        file, inside, source, path = Path(ref.path), ref.read, row.source, row.path
+
+        def read(first: int, length: int) -> Iterator[bytes]:
+            try:
+                if inside is not None:
+                    yield from inside(first, length)
+                    return
+                with file.open("rb") as handle:
+                    if os.fstat(handle.fileno()).st_size != row.size:
+                        raise UpstreamError("the file changed since it was hashed")
+                    handle.seek(first)
+                    while length and (data := handle.read(min(_READ, length))):
+                        length -= len(data)
+                        yield data
+            except OSError as error:
+                raise UpstreamError(f"the folder cannot be read ({error.strerror or type(error).__name__})") from error
+
+        remote = Remote(sha256, row.size, source, read, lambda: self.replaced(source, path))
+        return FileRef("", row.size, sha256, read=remote)
+
+    def _plain(self, row: Row, sha256: str) -> FileRef | None:
         if (root := self.roots.get(row.source)) is not None:
             file = root / row.path
             if is_head(row.path):  # a package cut in parts: one file, read across them
@@ -227,6 +258,11 @@ class Projection:
             self._shown[app_id] = (row, identity)
             listed.extend(identity.versions)
             added += 1
+        self.far = {
+            ref.sha256: (identity, ref.read)
+            for app_id, (_, identity, ref) in wanted.items()
+            if app_id in self._shown and isinstance(ref.read, Remote)
+        }
         if listed:
             self.arrived(listed)
         if self._refresh_titles() or added or removed:

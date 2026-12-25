@@ -237,6 +237,16 @@ copied.
 - **When there is no room left.** The games the fewest consoles asked for lately
   go first, and never one that is being downloaded. A game asked for less than
   all the kept ones is passed on without being kept.
+- **Always here.** Pin a game on its page in *Library*: the game, its newest
+  update and its DLC are read before anybody asks, and never make room for
+  others. *Library › Kept games* lists what is here, and why.
+- **New updates.** An update for a game that three consoles or more have is read
+  here at night, between 1 and 7, so that nobody waits for the shop. Give other
+  hours with `ahead_from` and `ahead_to` (the same one twice: at any time), or
+  `ahead = false`.
+- **A slow folder.** A folder on a NAS over a slow network can be kept like a
+  shop: *This folder is slow* in *Sources*, or `slow = true` in its
+  `[[sources]]`.
 - **Where.** In `cache/`, in the state folder. If many consoles download from
   you, give a folder on a fast disk (in a container, mount it first), rather
   than a network share.
@@ -247,6 +257,9 @@ copied.
 [cache]
 enabled = true
 gib = 0                      # 0: a fifth of what is free
+ahead = true                 # the new updates, before anybody asks
+ahead_from = 1               # between these hours
+ahead_to = 7
 directory = "/data/games"    # optional
 ```
 
@@ -729,6 +742,10 @@ and its first pairing. Then:
   E-mail* limits how many leave a day. An address that refuses a message, or
   whose reader calls one spam, gets no more of them until its person confirms it
   again, or you allow it on the *Access* tab of the account.
+  When you write to everyone or to consoles you choose, tick *By e-mail too*:
+  those who chose messages at once then get the text itself. The page says
+  beforehand how many they are and how many days it takes, and *Messages sent*
+  says how far it is and stops it.
 - **What leaves the bridge.** The notification goes, encrypted, through the push
   service of the browser (Google, Mozilla, Apple or Microsoft): the bridge must
   reach it over the Internet. The devices are in `push.sqlite3`, the choices in

@@ -295,6 +295,12 @@ class BridgeMessages(SqliteMessages):
             since = self._handled.get("views", {}).get(user) if self._handled is not None else None
             return since if isinstance(since, str) and self.shares_views(user) else None
 
+    def views_since(self) -> dict[str, str]:
+        """When each account agreed to share its views, for a page about many: `Recipient.views` says who still does."""
+        with self._lock:
+            kept = self._handled.get("views", {}) if self._handled is not None else {}
+            return {user: since for user, since in kept.items() if isinstance(since, str)}
+
     def _agreed(self, user: str, since: str | None) -> None:
         if self._handled is None:
             return

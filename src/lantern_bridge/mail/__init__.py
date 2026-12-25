@@ -24,6 +24,7 @@ What holds everywhere:
 
 from __future__ import annotations
 
+import base64
 import contextlib
 import json
 import logging
@@ -33,6 +34,7 @@ import sqlite3
 import threading
 import time
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -40,15 +42,18 @@ from lantern.server.accounts import User
 
 from lantern_bridge.config import MailPlan
 from lantern_bridge.mail import ways
+from lantern_bridge.mail.mailings import Mailings
 from lantern_bridge.mail.returns import Door, Return, signing_key
 from lantern_bridge.mail.store import (
     COMPLAINT,
     EVENTS,
     FAILED,
     FILE,
+    MESSAGE,
     NOTICE,
     REFUSED,
     SENT,
+    WAITING,
     Code,
     Letter,
     Mailbox,
@@ -85,6 +90,20 @@ SHARED = 5
 FAILS = (sqlite3.Error, MailOff, SealError)
 
 
+#: Accounts looked at in one step for whom a message to many is no longer: the rest waits for the next step.
+_ROW = 200
+
+
+@dataclass(frozen=True, slots=True)
+class Spread:
+    """How long messages to many take to leave. `share`: a day at most, 0 without a limit; `today`: those that can
+    leave before midnight UTC; `days`: how many it takes, the first included."""
+
+    share: int
+    today: int
+    days: int
+
+
 def person_of(user: User) -> Person:
     return Person(user.name, user.created)
 
@@ -117,6 +136,10 @@ class Mail:
             logging.getLogger(name).setLevel(logging.WARNING)
         self.store = Store(state_dir / FILE)
         self.sealer = Sealer(state_dir)
+        self.mailings = Mailings(self.store, self.sealer)
+        #: Whether an account is still to get the message of this id: None when it is not, else the moment from which it
+        #: may (its quiet hours). The application gives it; without it, nothing of a message to many leaves.
+        self.still: Callable[[Person, str], float | None] | None = None
         self.plan, self.name = MailPlan(), ""
         self.translate: Callable[[str], Translate] = _plain  # the application gives the catalogs
         self.accounts: BridgeAccounts | None = None
@@ -246,6 +269,11 @@ class Mail:
         if text is None or letter.kind not in KINDS:
             return None
         said: dict[str, Any] = json.loads(text)
+        if (many := said.pop("mailing", None)) is not None:
+            written = self.mailings.content(many)
+            if written is None:
+                return None
+            said |= composed(written)
         return self._written(letter.id, letter.kind, **said)
 
     def _written(
@@ -309,6 +337,54 @@ class Mail:
         except FAILS as error:
             log.error("a message (%s) could not be written: %s", kind, type(error).__name__)
             return False
+
+    def wake(self) -> None:
+        """There is something to send."""
+        self._tick.set()
+
+    # -- a message to many ---------------------------------------------------------------------------------------------
+
+    def spread(self, count: int, before: float | None = None) -> Spread:
+        """How `count` more messages would leave, after those that wait already. `before`: only those of messages sent
+        before that moment."""
+        share, now = self.plan.chosen_a_day, time.time()
+        if not share:
+            return Spread(0, count, 1)
+        left = max(share - self.store.chosen_since(now // 86400 * 86400), 0)
+        ahead = self.store.chosen_waiting() + self.mailings.waiting(before)
+        today = min(max(left - ahead, 0), count)
+        return Spread(share, today, 1 + max(ahead + count - left + share - 1, 0) // share)
+
+    def show(self, content: dict[str, Any], account: str, lang: str) -> ways.Mail:
+        """A message to many as `account` would get it: for a page, nothing leaves."""
+        facts: dict[str, str] = {}
+        stop = "0" * 32
+        return self._written(
+            "0" * 32, MESSAGE, to="", lang=lang, account=account, facts=facts, stop=stop, **composed(content)
+        )
+
+    def _feed(self, now: float) -> bool:
+        """Makes the letter of the next account a message to many is for. False when nobody's turn has come."""
+        if self.still is None:
+            return False
+        for _ in range(_ROW):
+            found = self.mailings.next(now)
+            if found is None:
+                return False
+            ident, who = found
+            box, due = self.store.mailbox(who), self.still(who, ident)
+            if box is None or box.stopped or due is None:
+                self.mailings.leave_out(ident, who)
+            elif due > now:
+                self.mailings.later(ident, who, due)
+            else:
+                letter, stop = secrets.token_hex(16), self.store.stop_code(who)
+                said = {"to": box.address, "lang": box.lang, "account": who.name, "facts": {}, "stop": stop}
+                sealed = self.sealer.seal(json.dumps({**said, "mailing": ident}), f"mail:letter:{letter}")
+                if self.mailings.hand_over(ident, who, letter, sealed, now=now, until=now + LIFE):
+                    log.debug("message %s (%s) waits to leave", letter[:8], MESSAGE)
+                return True
+        return True
 
     def stopped_by(self, code: str) -> User | None:
         """The account whose chosen messages a link stops."""
@@ -532,7 +608,10 @@ class Mail:
             "language": box.lang if box is not None else None,
             "confirmed": moment(box.since) if box is not None else None,
             **({"stopped": box.stopped, "stopped_since": moment(box.stopped_at)} if box and box.stopped else {}),
-            "messages": [{"kind": one.kind, "made": moment(one.made), "state": one.state} for one in letters],
+            "messages": [
+                *({"kind": one.kind, "made": moment(one.made), "state": one.state} for one in letters),
+                *({"kind": MESSAGE, "made": moment(at), "state": WAITING} for at in self.mailings.of(person)),
+            ],
             "known_browsers": [{"last_signed_in": moment(at)} for at in browsers],
         }
 
@@ -596,12 +675,15 @@ class Mail:
         with self._sending:
             if self._until > now:
                 return min(LOOK, self._until - now)
-            letter = self.store.next(now, chosen=not self.share_used)
-            if letter is None:
-                return LOOK
-            if letter.next_at > now:
-                return min(LOOK, letter.next_at - now)
-            self._send(letter)
+            spent = self.share_used
+            letter = self.store.next(now, chosen=not spent)
+            if letter is not None and letter.next_at <= now:
+                self._send(letter)
+            else:
+                wait = min(LOOK, letter.next_at - now) if letter is not None else LOOK
+                letter = None
+        if letter is None:  # nothing else is due: the turn of the messages to many
+            return 0.0 if not spent and self._feed(now) else wait
         pace = PACE[self.plan.way] if self._pace is None else self._pace
         self._stop.wait(pace)
         return 0.0
@@ -612,12 +694,16 @@ class Mail:
             self._settle(letter, ways.Answer(ways.STOP, "secret", ways.HOLD))
             return
         mail = self._mail(letter)
+        if mail is None and letter.kind == MESSAGE and self.mailings.withdrawn(letter.id):
+            return
         if mail is None:
             self.store.over(letter, FAILED, "sealed", time.time())
             return
         if self.store.leaving(letter, self.plan.way, time.time()):
             answer = way.send(mail)
             self._settle(letter, answer)
+            if letter.kind == MESSAGE and answer.what != ways.SENT:
+                self.mailings.withdrawn(letter.id)  # stopped meanwhile: it does not try again
             if answer.gone:
                 self._stopped(self.store.refused(letter, mail.to, time.time()), REFUSED)
 
@@ -646,6 +732,11 @@ class Mail:
         else:
             self.store.over(letter, FAILED, answer.why, now)
             log.warning("%s was given up: %s", what, ways.WHY[answer.why])
+
+
+def composed(content: dict[str, Any]) -> dict[str, Any]:
+    """What `texts.write` takes of the content of a mailing, which holds its picture as text."""
+    return {**content, "picture": base64.b64decode(content.get("picture", ""))}
 
 
 def _way(plan: MailPlan, name: str, secret: str | None) -> ways.Way:

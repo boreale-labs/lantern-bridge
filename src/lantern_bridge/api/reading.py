@@ -73,7 +73,7 @@ from lantern_bridge.api.routes import Routes, stamp
 from lantern_bridge.catalog import KINDS as KINDS_OF_ISSUES
 from lantern_bridge.catalog import TYPES, Catalog, FileInfo, TitleInfo, chooser, file_id
 from lantern_bridge.compress import Job
-from lantern_bridge.config import KINDS
+from lantern_bridge.config import KINDS, FolderSource
 from lantern_bridge.fleet import KEEP_DAYS as COUNTED_DAYS
 from lantern_bridge.fleet import Census
 from lantern_bridge.history import KEEP_DAYS as TRAFFIC_DAYS
@@ -552,6 +552,7 @@ def _sources(runtime: Runtime) -> list[SourceLine]:
                 read=stamp(seen.scanned) if seen.scanned is not None else None,
                 seconds=round(seen.latency, 1) if seen.latency is not None else None,
                 free=seen.free,
+                slow=isinstance(one, FolderSource) and one.slow,
                 hashed=held.get("hashed", 0),
                 pending=held.get("pending", 0),
                 ignored=len(stats.ignored.get(one.id, ())) + len(stats.left_out.get(one.id, ())),

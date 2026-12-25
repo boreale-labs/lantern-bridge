@@ -117,7 +117,13 @@ def build(role: str | None, developer: bool, _: Callable[..., str]) -> Menu:
         (
             _("Content"),
             [
-                entry("library", _("Library"), "library", ("library", _("Library"), "library")),
+                entry(
+                    "library",
+                    _("Library"),
+                    "library",
+                    ("library", _("Library"), "library"),
+                    ("kept", _("Kept games"), "library/kept"),
+                ),
                 entry("homebrew", _("Homebrew"), "homebrew", ("homebrew", _("Homebrew"), "homebrew")),
                 entry("sources", sources, "sources", ("sources", sources, "sources"), ("tasks", _("Tasks"), "tasks")),
             ],

@@ -57,6 +57,25 @@
         {{ edit.fault("user") }}
       </div>
       {% endif %}
+      {% if by_mail is defined %}
+      <div class="part for-everyone" id="by-mail">
+        <h3>{{ _("By e-mail too") }}</h3>
+        <label class="check"><input type="checkbox" name="mail" value="1"{% if form.mail %} checked{% endif %}{{ bad("mail") }}> {{ _("Send the text by e-mail to those who chose so") }}</label>
+        <input type="hidden" name="mail_days" value="{{ spread.days }}">
+        {{ edit.fault("mail") }}
+        {% if by_mail.count %}
+        <p class="under"><strong>{{ _n("{count} person of {total} gets the e-mail.", "{count} people of {total} get the e-mail.", by_mail.count, total=by_mail.everyone | number) }}</strong>
+        {% if spread.days == 1 %}{{ _("All of it leaves today.") }}{% elif not spread.today %}{{ _("Today's share is used up. It takes {days} days, today included: {share} a day at most.", days=spread.days | number, share=spread.share | number) }}{% else %}{{ _("It takes {days} days: {today} today, then {share} a day at most.", days=spread.days | number, today=spread.today | number, share=spread.share | number) }}{% endif %}</p>
+        {% else %}<p class="under"><strong>{{ _("Nobody it is for gets it by e-mail today.") }}</strong> {{ _("Each person chooses it on their own page.") }}</p>{% endif %}
+        <div class="if-mail">
+        {% if by_mail.count and spread.days > 1 %}<p class="under">{% if free_plan %}{{ _("A free Resend account sends 100 messages a day and 3,000 a month.") }} {% endif %}{{ _("What concerns the security of an account always goes first.") }} <a href="/admin/config/mail">{{ _("Settings") }}</a></p>{% endif %}
+        {% if by_mail.summary %}<p class="under">{{ _("Told in their summary, without the text: {count}.", count=by_mail.summary | number) }}</p>{% endif %}
+        {% if by_mail.refused %}<p class="under">{{ _("Chose it, but their address takes no more mail: {count}.", count=by_mail.refused | number) }}</p>{% endif %}
+        <p class="under">{{ _("Counted now: what each one chose is looked at again when their turn comes.") }}</p>
+        <button class="ghost small" formaction="/admin/messages/mail" formtarget="_blank" formnovalidate data-aside>{{ _("See the e-mail") }}</button>
+        </div>
+      </div>
+      {% endif %}
     </section>
 
     <section class="card" aria-labelledby="what">

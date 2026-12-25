@@ -100,6 +100,7 @@ With `metrics = true`, `/metrics` has the same measurements, as totals: never a 
 | `source_sent_bytes_total{source}` | the same bytes, by source |
 | `source_read_bytes_total{source}`, `source_reading_seconds_total{source}` | what was read at the shops, and for how long |
 | `kept_read_again_bytes_total` | what was read again after it had made room |
+| `kept_early_bytes_total`, `kept_waiting`, `kept_no_room` | what was [read ahead](sources.md#the-games-of-the-shops-kept-on-the-bridge), the files still to be, and those there is no room for |
 | `download_seconds_total{stage}` | where the time went in the bridge: `wait`, `decide`, `disk`, `shop`, `held` (for a limit, or for the others), `send` (until the system took the last byte, not until the console had it) |
 | `download_errors_total{kind}` | `cut` (by the console), `refused`, `source`, `server` |
 | `first_byte_seconds`, `request_wait_seconds` | histograms: until a file starts, and how long another request waits meanwhile |
