@@ -111,7 +111,7 @@ def rows(runtime: Runtime, requests: Sequence[StoredRequest], people: Mapping[st
             titles.get(ask.title_id.upper()) if ask.platform == "switch" else None,
             people,
             asked_of,
-            agreed,
+            agreed=agreed,
         )
         for ask in gather(requests, runtime.shares.accounts())
     ]
