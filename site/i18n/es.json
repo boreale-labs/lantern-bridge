@@ -119,7 +119,7 @@
   "more_brew_t": "También el homebrew",
   "more_brew_x": "Lo eliges en Bivouac, con los riesgos conocidos por delante. El puente toma cada archivo una vez, lo comprueba y lo sirve a todas las consolas.",
   "more_requests_t": "Peticiones de juegos",
-  "more_requests_x": "Tus jugadores piden un juego. Tú respondes, y ellos lo ven.",
+  "more_requests_x": "Tus jugadores piden un juego. Tú respondes, y ellos lo ven, también en su consola.",
   "more_send_t": "Un juego enviado a una consola",
   "more_send_x": "Desde el móvil, tus jugadores eligen un juego y una de sus consolas, o todas. La consola viene a buscarlo la próxima vez que se abre su aplicación Lantern, si esa aplicación sabe hacerlo, y pregunta antes.",
   "more_stats_t": "Estadísticas, si aceptan",

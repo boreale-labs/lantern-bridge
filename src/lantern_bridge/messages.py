@@ -12,6 +12,9 @@ cannot say that it was not seen. A file of a newer schema is read as absent and 
 messages sent to chosen consoles is in ``sendings.sqlite3`` (sendings.py), what is still being written or waits for its
 time in ``outbox.sqlite3`` (outbox.py). The four are in the sealed copy alone; ``message-templates.json`` is
 (message_templates.py).
+
+What the bridge itself writes to a person (console_notes.py) is in the same file, for their apps to read it, but it is
+no part of a conversation: a *note* has `NOTE` for its writer, and the store gives it to its person alone.
 """
 
 from __future__ import annotations
@@ -54,6 +57,9 @@ SCHEMA = 1
 #: One account that writes several messages in a row is announced once in this many seconds.
 QUIET = 600.0
 _TIDY = 3600.0
+#: The writer of what the bridge says by itself: no account can have this name. And how many of them a person keeps.
+NOTE = "@bridge"
+NOTES = 20
 _FRESH = 30.0  # another process (the command line) may delete an account: the summary is not older than this
 
 
@@ -171,8 +177,9 @@ class BridgeMessages(SqliteMessages):
             "NOT EXISTS (SELECT 1 FROM message_targets t WHERE t.message = l.id)",
             "(l.expires IS NULL OR l.expires > ?)",
             "l.created >= ?",
+            "l.by != ?",
         ]
-        args: list[object] = [utc(now), max(utc(now - timedelta(days=days)), since or "")]
+        args: list[object] = [utc(now), max(utc(now - timedelta(days=days)), since or ""), NOTE]
         for column, value in (("user", user), ("sender", sender)):
             if value is not None:
                 where.append(f"l.{column} = ?")
@@ -212,11 +219,25 @@ class BridgeMessages(SqliteMessages):
 
     # -- the store, whatever writes to it (a device, an admin app, the pages) ----------------
 
+    def every(self, user: str | None = None) -> list[StoredMessage]:
+        """What the operators see: what people and they wrote, without the notes of the bridge."""
+        return self._select("by != ? AND (? IS NULL OR user = ?)", (NOTE, user, user))
+
+    def notes(self, user: str) -> set[str]:
+        """Which of an account's messages the bridge wrote by itself."""
+        return {m.id for m in self._select("user = ? AND by = ?", (user, NOTE))}
+
+    def hide(self, user: str, message_id: str) -> None:
+        """A note is its person's alone: removed, it is gone."""
+        with self._file.transaction() as db:
+            db.execute("DELETE FROM messages WHERE id = ? AND user = ? AND by = ?", (message_id, user, NOTE))
+        super().hide(user, message_id)
+
     def add(
         self, message: StoredMessage, to: Sequence[str] = (), targets: Sequence[Target] | None = None
     ) -> StoredMessage:
         kept = super().add(message, to, targets)
-        if kept.id != message.id:  # the same one, sent again
+        if kept.id != message.id or kept.by == NOTE:  # the same one, sent again; or nobody's to answer
             return kept
         if kept.sender == "server" and self.sent is not None:
             self._pool.submit(self._tell_people, kept)
@@ -312,6 +333,14 @@ class BridgeMessages(SqliteMessages):
         self._write()
 
     def trim(self, user: str | None, kept: int) -> None:
+        """The notes make room first: they never push a conversation out."""
+        if user is not None:
+            with self._file.transaction() as db:
+                db.execute(
+                    "DELETE FROM messages WHERE user = ? AND by = ? AND seq <= "
+                    "(SELECT seq FROM messages WHERE user = ? AND by = ? ORDER BY seq DESC LIMIT 1 OFFSET ?)",
+                    (user, NOTE, user, NOTE, min(NOTES, kept // 2)),
+                )
         super().trim(user, kept)
         with self._lock:
             self._summary = None

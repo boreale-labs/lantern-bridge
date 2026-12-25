@@ -77,7 +77,7 @@ SCREEN_NAMES = {
     "telemetry": "See what my console shares",
 }
 #: The screens the account's own pages have too, and where.
-OWN_SCREENS = {"account": "/account", "telemetry": "/account/telemetry"}
+OWN_SCREENS = {"account": "/account", "requests": "/account/requests", "telemetry": "/account/telemetry"}
 
 NOT_AN_IMAGE = "This image cannot be used: choose a PNG or a JPEG that is not animated."
 _BOLD = re.compile(r"\*\*(?=\S)(.+?)(?<=\S)\*\*")

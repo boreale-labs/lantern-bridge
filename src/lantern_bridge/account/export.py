@@ -318,6 +318,7 @@ class Export:
                 else None
             ),
             **_known(summary={"every": digest.every, "at": _clock(digest.minute)} if digest is not None else None),
+            **_known(request_language=notices.tongue(who)),
             "follows": [
                 {"kind": f.what, "id": f.id, "name": f.label, "since": _at(f.at)} for f in notices.follows(who)
             ],

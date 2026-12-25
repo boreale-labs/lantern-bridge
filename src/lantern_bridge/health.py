@@ -20,6 +20,7 @@ from lantern_bridge.config import ShopSource
 from lantern_bridge.connections import NTFY, SIGNIN
 from lantern_bridge.game_cache import WRONG
 from lantern_bridge.mail.ways import WHY as MAIL_WHY
+from lantern_bridge.mirrors import WHY as MIRROR_WHY
 from lantern_bridge.sources.lantern import SAID, WAITS
 
 if TYPE_CHECKING:
@@ -36,8 +37,8 @@ OLD_ATLAS = 21 * 86400.0
 
 @dataclass(frozen=True, slots=True)
 class Check:
-    #: "source:<id>", "scan:<id>", "disk", "index", "atlas", "cache", "backup", "twin", "homebrew", "mqtt", "alerts",
-    #: "webhooks", "mail", "signin", "store-<key>"
+    #: "source:<id>", "scan:<id>", "disk", "index", "atlas", "cache", "backup", "twin", "mirror:<device>", "homebrew",
+    #: "mqtt", "alerts", "webhooks", "mail", "signin", "store-<key>"
     name: str
     status: str
     detail: str = ""  # for the pages: it may quote a path, or what a shop answered
@@ -106,6 +107,10 @@ def run(runtime: Runtime, now: float | None = None) -> list[Check]:
     twin = runtime.twins.twin if runtime.twins is not None else None
     if twin is not None:
         checks.append(Check("twin", WARN, f"another bridge has the identity of this one, at {twin.address}", "twin"))
+    for mirror in runtime.mirrors.accepted() if runtime.mirrors is not None else ():
+        if mirror.state == "on":  # the bridge gives everything itself without one: worth a look, never a failure
+            ill = mirror.ill
+            checks.append(Check(f"mirror:{mirror.device}", WARN if ill else OK, MIRROR_WHY.get(ill, ""), ill))
     return checks + _links(runtime)
 
 

@@ -964,7 +964,9 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   riempie, un backup non riuscito, un indice danneggiato, accessi bloccati, un
   nuovo accesso, un dispositivo da associare, messaggi, richieste, conversioni,
   una versione più recente del bridge. Il testo sullo schermo non nomina nessuno
-  e nessun gioco; i nomi sono sulla pagina, per 30 giorni.
+  e nessun gioco; i nomi sono sulla pagina, per 30 giorni. La risposta a una
+  richiesta può arrivare anche sulle loro console, come messaggio silenzioso
+  nell'app Lantern.
 - **Serve HTTPS.** I browser accettano notifiche solo da un indirizzo `https://`
   con un certificato di cui si fidano. Su `http://` o su un indirizzo IP la pagina
   lo dice, invece di offrire un pulsante che non funziona.

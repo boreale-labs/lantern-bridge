@@ -50,6 +50,8 @@ _ADVICE = {
     "webhooks": "Its page says what the receiver answered, and sends a test.",
     "mail": "Check the key and the sender with the service, then send a test: what waits leaves by itself after.",
     "signin": "Check that the provider is on and that the bridge reaches it. A password still opens these pages.",
+    "mirror": "Check that the machine of the mirror is on, and that this bridge can reach its address.",
+    "wrong": "Look at the disk of its machine, then have it copy everything again, or refuse it.",
 }
 
 
@@ -107,6 +109,8 @@ class Around:
 def _kind(item: Item, runtime: Runtime) -> tuple[str, str]:
     """What the check looks at, a source being down or slow, and which source."""
     kind, _, name = item.key.partition(":")
+    if kind == "mirror":
+        return "wrong" if item.link == "Decide" else kind, ""
     if kind != "source":
         return kind, name if kind == "scan" else ""
     seen = runtime.stats.sources.get(name)
@@ -131,7 +135,7 @@ def troubles(runtime: Runtime, items: Sequence[Item], around: Around) -> list[Tr
         if item.level == INFO:
             continue
         kind, source = _kind(item, runtime)
-        since = began.get(item.key, item.at if kind in ("", "webhooks") else None)
+        since = began.get(item.key, item.at if kind in ("", "webhooks", "mirror", "wrong") else None)
         if kind in ("down", "slow"):
             since = down_since(runtime.history, source, "source_down" if kind == "down" else "source_degraded") or since
         out.append(

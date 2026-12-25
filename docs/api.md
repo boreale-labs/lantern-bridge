@@ -100,6 +100,7 @@ curl -H "Authorization: Bearer $TOKEN" http://bridge.lan:8080/api/bridge/v1/stat
 | `GET /library/issues` | `library.read` | doubles, an add-on without its game, a name that says another game |
 | `GET /library/ignored` | `library.read` | the files left out, and why |
 | `GET /sources` | `status.read` | how each source is, and what it holds |
+| `GET /mirrors`, `GET /mirrors/{id}` | `status.read` | the [mirrors](mirrors.md) and how each does: `state`, `load`, `rate`, `line`, its copies, its networks; never its address |
 | `GET /cache` | `status.read` | the games kept from the shops and the slow folders: the room they take, what is still to be read ahead |
 | `GET /cache/files` | `library.read` | each file that is kept or is to be, and why |
 | `GET /traffic` | `status.read` | what goes out now and day by day, all machines together; `days`, 90 at most |
@@ -145,6 +146,7 @@ curl -H "Authorization: Bearer $TOKEN" http://bridge.lan:8080/api/bridge/v1/stat
 | 409 | `conflict` | what is there now does not allow it; `detail` says why |
 | 409 | `to_confirm` | a change of the settings erases something that `confirm` does not name |
 | 409 | `turned_off` | the settings turn the requests or the messages off |
+| 409 | `not_accepted` | nobody accepted this mirror, or its address changed since |
 | 409 | `not_ready` | nothing can be converted now: no tool, no keys, or 50 conversions already waiting |
 | 410 | `gone` | the `Last-Event-ID` of a stream is too old: events may be missing |
 | 408 | `too_slow` | the body of a request did not come within 15 seconds |
@@ -158,7 +160,7 @@ curl -H "Authorization: Bearer $TOKEN" http://bridge.lan:8080/api/bridge/v1/stat
 | Limit | For | `RateLimit` name |
 | --- | --- | --- |
 | 120 requests a minute | a token | `token` |
-| 10 a minute | a token, for what is heavy: a group, invitations, answers to requests, hashing a source or a list of files again, trying a source, changing the settings or the repositories followed, planning a maintenance | `heavy` |
+| 10 a minute | a token, for what is heavy: a group, invitations, answers to requests, hashing a source or a list of files again, trying a source, having a mirror copy everything again, changing the settings or the repositories followed, planning a maintenance | `heavy` |
 | 240 a minute | all the tokens of an account together | `account` |
 | 600 a minute | an address, whatever its tokens | `address` |
 | 10 wrong tokens in 5 minutes | an address; a good token still passes, and the journal has a line for it, once a day | |
@@ -285,6 +287,16 @@ curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json
   [the operating guide](operations.md#while-you-work-on-the-server).
 
 No member's token changes it.
+
+## Act on the mirrors
+
+| Address | Right | What it does |
+| --- | --- | --- |
+| `POST /mirrors/{id}/pause` | `status.run` | sends no more console there; it keeps its copies |
+| `POST /mirrors/{id}/resume` | `status.run` | sends consoles there again |
+| `POST /mirrors/{id}/copy-again` | `status.run` | has it erase its copies and take them again; also how one that is `wrong` is taken back |
+
+A mirror is accepted, or refused, on its page only: whoever does it reads its address there. Before that, or when its address changed since, these answer 409, `not_accepted`.
 
 ## Manage the people
 
@@ -527,7 +539,7 @@ data: {"schema":1,"type":"source.down","timestamp":"2026-12-24T12:00:00Z","bridg
 
 | Right | Events it opens |
 | --- | --- |
-| `status.read` | `source`, `task`, `backup`, and of `bridge`: `started`, `update_available`, `health_changed` |
+| `status.read` | `source`, `task`, `mirror`, `backup`, and of `bridge`: `started`, `update_available`, `health_changed` |
 | `library.read` | `library` |
 | `requests.read` | `request` |
 | `people.read` | `pairing`, `device`, `account` |

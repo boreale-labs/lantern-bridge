@@ -1012,7 +1012,9 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   eine volle Festplatte, eine fehlgeschlagene Sicherung, ein beschädigter Index,
   gesperrte Anmeldungen, eine neue Anmeldung, ein Gerät zum Koppeln, Nachrichten,
   Spielwünsche, Konvertierungen, eine neuere Bridge. Der Text auf dem Bildschirm
-  nennt weder Personen noch Spiele; die Namen stehen 30 Tage auf der Seite.
+  nennt weder Personen noch Spiele; die Namen stehen 30 Tage auf der Seite. Die Antwort
+  auf einen Spielwunsch kann auch auf ihren Konsolen erscheinen, als leise
+  Nachricht in der Lantern-App.
 - **HTTPS ist nötig.** Browser nehmen Benachrichtigungen nur von einer
   `https://`-Adresse an, deren Zertifikat sie vertrauen. Bei `http://` oder einer
   IP-Adresse sagt die Seite das, statt eine Schaltfläche zu zeigen, die scheitert.

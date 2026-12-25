@@ -1513,11 +1513,10 @@ def mount(app: FastAPI, space: Space) -> None:
         if page is None or one is None or not (one["can"]["ask"] or one["asked"]):
             return old_form(request)  # it came to the library meanwhile, or the right was taken back
         body = json.dumps({"schema": 1, "platform": page[0], "title_id": one["id"]}).encode()
+        said_in = {"Content-Type": "application/json", "Accept-Language": admin.lang(request)}
         caller = Account(scopes=frozenset(who[1].scopes), name=who[1].name)
         try:
-            space.lantern.h_requests(
-                ServerRequest("POST", "/", headers=Headers({"Content-Type": "application/json"}), body=body), caller, ()
-            )
+            space.lantern.h_requests(ServerRequest("POST", "/", headers=Headers(said_in), body=body), caller, ())
         except ProblemError as problem:
             t = admin.tr(request)
             full = t("You already wait for many answers: ask again once some have come.")
@@ -2042,6 +2041,7 @@ def mount(app: FastAPI, space: Space) -> None:
             chooses=(records := space.lantern.telemetry) is not None and "messages" in records.settings.uses,
             shares=store.shares_views(user.name),
             telling=telling,
+            notes=store.notes(user.name),
             words=composer,
             body=body,
             size=space.lantern.message_limits.size,

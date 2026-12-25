@@ -241,6 +241,8 @@ def _wire_mirrors(
 
     runtime.mirrors, runtime.mirroring, lantern.mirrors = mirrors, mirroring, mirrors
     runtime.keeper.mirroring = mirroring
+    if mirrors.runtime is not None:  # built again with other settings
+        mirrors.rename(mirrors.runtime.config.networks, runtime.config.networks)
     mirrors.runtime, mirrors.device = runtime, device
     if (seed := lantern.grant_seed) is not None:
         mirrors.grant = lambda sha256, size: make_grant(seed, lantern.uid, sha256, size, int(time.time()) + 60)
@@ -271,6 +273,7 @@ class _Server(LanternApp):
         self.mirrors: Mirrors | None = None
         self.pages_locked = False  # the accounts' pages answer nothing: their file cannot be read
         self.told: Callable[[Sequence[StoredRequest]], None] | None = None  # of the answers, by the notices
+        self.asked: Callable[[str, str | None], None] | None = None  # who asks for a game, and in which languages
         self.moved: Callable[[Sequence[NewEvent]], None] | None = None  # of the games sent, likewise
 
     def _ranked(self) -> tuple[Rankings | None, dict[tuple[str, str], App]]:
@@ -297,6 +300,12 @@ class _Server(LanternApp):
     def delete_account(self, name: str) -> None:
         super().delete_account(name)
         self.runtime.traffic.forget(name)  # after its requests under way, which note its consoles
+
+    def h_requests(self, request: ServerRequest, account: Account, args: Sequence[str]) -> ServerResponse:
+        answer = super().h_requests(request, account, args)
+        if answer.status == 201 and account.name and self.asked is not None:
+            self.asked(account.name, request.header("Accept-Language"))
+        return answer
 
     def answer_requests(self, request_ids: Iterable[str], status: str, reason: str | None = None) -> RequestAnswers:
         """Every answer goes through here: a person's, the AeroFoil's, and the game that comes."""
@@ -624,7 +633,7 @@ def _build(
     wire(events)
     going = messages.sendings.going_on if messages is not None else list
     runtime.tidy.append(lambda: events.group.settle({one.id for one in going()}))
-    lantern.told, lantern.moved = events.answered, events.moved
+    lantern.told, lantern.asked, lantern.moved = events.answered, events.asked, events.moved
     pages.events = events
     desk = lantern.desk
     runtime.tidy.append(watcher(runtime, desk.waiting if desk is not None else list, pages.restart_needed))
