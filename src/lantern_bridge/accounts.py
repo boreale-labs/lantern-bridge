@@ -23,6 +23,7 @@ from lantern.models import RatingCap
 from lantern.server import SqliteAccounts
 from lantern.server.accounts import Device, User, utc
 from lantern.server.activity import StoredActivity, new_activity_id
+from lantern.server.sqlite_sync import SqliteSync
 from lantern.server.sqlite_telemetry import SqliteTelemetry
 
 from lantern_bridge.account.diary import Content, Diary
@@ -46,6 +47,7 @@ from lantern_bridge.sealing import Sealer
 from lantern_bridge.telemetry import open_telemetry
 from lantern_bridge.traffic import Transfer
 from lantern_bridge.webhooks import Webhooks
+from lantern_bridge.wish_list import open_sync
 
 log = logging.getLogger("lantern_bridge.account")
 
@@ -67,6 +69,7 @@ class BridgeAccounts(SqliteAccounts):
         notices: NoticeStore,
         push: DeviceStore,
         requests: GameRequests | None = None,
+        sync: SqliteSync | None = None,
     ) -> None:
         super().__init__(path)
         self.people, self.diary = people, diary
@@ -76,6 +79,7 @@ class BridgeAccounts(SqliteAccounts):
         self.tokens = tokens  # those of the API; likewise
         self.feeds = feeds  # likewise
         self.requests = requests  # likewise
+        self.sync = sync  # their wishes and what their consoles have installed; likewise
         self.notices, self.push = notices, push  # what they chose to be told of, and on which devices; likewise
         self.webhooks: Webhooks | None = None  # told of the accounts and devices, whoever changes them
         self.network: Network | None = None  # what it measured of a device goes with it
@@ -132,6 +136,11 @@ class BridgeAccounts(SqliteAccounts):
             self.app_backups.forget(name)
         if self.requests is not None:
             self.requests.forget(name)
+        if self.sync is not None:
+            try:
+                self.sync.forget(name)
+            except sqlite3.Error as error:  # nobody reads it without the account
+                log.error("the synced data of a deleted account is still kept: %s", type(error).__name__)
         if self.telemetry is not None:
             try:
                 self.telemetry.forget(name)
@@ -191,6 +200,8 @@ class BridgeAccounts(SqliteAccounts):
     def close(self) -> None:
         if self.messages is not None:
             self.messages.close()
+        if self.sync is not None:
+            self.sync.close()
         if self.telemetry is not None:
             self.telemetry.close()
         self.tokens.close()
@@ -269,6 +280,7 @@ def opened(state: Path, config_path: Path) -> Iterator[BridgeAccounts]:
         feeds=FeedStore(state / FEEDS_FILE),
         notices=notices,
         push=push,
+        sync=open_sync(state),
     )
     if (state / MAIL_FILE).exists():
         accounts.mail = Mail(state)  # writes down what the bridge sends

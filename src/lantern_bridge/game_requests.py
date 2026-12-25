@@ -48,6 +48,9 @@ class GameRequests(SqliteRequests):
         super().__init__(path)
         self.named, self.logins = named, logins
         self.asked: Callable[[str], None] | None = None
+        #: Whether an account's age limit hides a game, and the name it may be told then (spec § 11: never the sheet's).
+        self.hides: Callable[[str, str], bool] = lambda _user, _title_id: False
+        self.outside: Callable[[str], str | None] = lambda _title_id: None
         self.changed: Callable[[], None] = lambda: None  # what the pages show of them did
         if ledger is not None:
             self._take_over(ledger)
@@ -75,7 +78,9 @@ class GameRequests(SqliteRequests):
         ledger.run("DROP TABLE ask")
 
     def add(self, request: StoredRequest) -> None:
-        if request.name is None and request.platform == "switch":  # usual: the library does not have it
+        if request.platform == "switch" and self.hides(request.user, request.title_id):
+            request = dataclasses.replace(request, name=self.outside(request.title_id))
+        elif request.name is None and request.platform == "switch":  # usual: the library does not have it
             request = dataclasses.replace(request, name=self.named(request.title_id))
         burst = self._burst(request)
         super().add(request)

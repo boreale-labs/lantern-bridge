@@ -132,5 +132,7 @@
  "Your account has no confirmed address yet.": "Su cuenta todavía no tiene una dirección confirmada.",
  "Add my address": "Agregar mi dirección",
  "When an address refuses a message, or its reader calls it spam, Resend can tell this server, which then stops writing there. At Resend, add a webhook with this address and these three events, then copy its signing secret here. This server must be reachable from the Internet.": "Cuando una dirección rechaza un mensaje, o su destinatario lo marca como no deseado, Resend puede decírselo a este servidor, que deja entonces de escribir allí. En Resend, agregue un webhook con esta dirección y estos tres eventos, y copie aquí su secreto de firma. Este servidor debe ser accesible desde Internet.",
- "A call was refused ({when}): the secret is not the one of this webhook, or the clock of this machine is wrong.": "Se rechazó una llamada ({when}): el secreto no es el de este webhook, o el reloj de este equipo está mal."
+ "A call was refused ({when}): the secret is not the one of this webhook, or the clock of this machine is wrong.": "Se rechazó una llamada ({when}): el secreto no es el de este webhook, o el reloj de este equipo está mal.",
+ "Add to my wishes": "Agregar a mis deseados",
+ "A link on another site can open this page. It only says which game: nothing changes until you press a button here, and the other site is told nothing.": "Un enlace de otro sitio puede abrir esta página. Solo dice qué juego: nada cambia hasta que presione un botón aquí, y el otro sitio no se entera de nada."
 }

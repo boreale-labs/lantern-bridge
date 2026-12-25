@@ -578,6 +578,24 @@ source, sa première lecture et son premier jumelage. Ensuite :
   la réponse, dans `requests.sqlite3`. Supprimer un compte efface ses demandes.
   La sauvegarde n'en contient aucune.
 
+### Souhaits, et jeux choisis sur un site
+
+- **Les souhaits.** Chaque personne a une liste de jeux à garder en tête, *Mes
+  souhaits* sur `/account`. Une console qui synchronise ses souhaits avec ce
+  serveur montre la même liste. Vous ne la voyez pas dans l'administration.
+- **Arriver depuis un site.** Un site qui présente des jeux peut mener à l'un
+  d'eux sur votre serveur, à l'adresse
+  `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. La
+  personne se connecte et retrouve le jeu : si votre serveur l'a, un bouton
+  pour vous le demander et un autre pour l'ajouter à ses souhaits. Ouvrir le
+  lien ne change rien, et le site n'en sait rien. Un jeu au-dessus de la
+  limite d'âge d'un compte se présente comme un jeu que vous n'avez pas.
+- **Tout désactiver.** Le lien ne répond que si les pages personnelles des
+  comptes sont activées.
+- **Effacement et sauvegarde.** Les souhaits, et ce que chaque console dit
+  avoir installé, sont dans `sync.sqlite3`. Supprimer un compte efface les
+  siens. La sauvegarde n'en contient aucun.
+
 ### Sauvegardes d'apps
 
 - **Ce que c'est.** Une app de la console (un homebrew qui parle Lantern) peut

@@ -31,7 +31,7 @@ from lantern.server.accounts import Device, User, utc
 from lantern.server.app import LanternApp
 from lantern.server.files import FileRef
 
-from lantern_bridge import console_history
+from lantern_bridge import console_history, wish_list
 from lantern_bridge.account.store import PeopleStore
 from lantern_bridge.accounts import BridgeAccounts
 from lantern_bridge.api.tokens import TokensOff
@@ -392,6 +392,7 @@ class Export:
             "messages": self._messages(user),
             "notifications": self._notifications(user),
             "requests": [r.to_json() for r in requests.requests(user.name)] if requests is not None else [],
+            "synced": wish_list.document(self.accounts.sync, user.name) if self.accounts.sync is not None else {},
             "saves": saves,
             "app_backups": app_backups,
             "telemetry": self._telemetry(user),

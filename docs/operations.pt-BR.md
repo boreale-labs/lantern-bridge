@@ -544,6 +544,24 @@ primeira leitura e pelo primeiro pareamento. Depois:
   resposta, em `requests.sqlite3`. Excluir uma conta apaga as solicitações
   dela. O backup não contém nenhuma.
 
+### Desejos, e jogos escolhidos em um site
+
+- **Os desejos.** Cada pessoa tem uma lista de jogos que quer lembrar, *Meus
+  desejos* em `/account`. Um console que sincroniza os desejos com este
+  servidor mostra a mesma lista. Você não a vê na administração.
+- **Vir de um site.** Um site que mostra jogos pode apontar para um deles no
+  seu servidor, em
+  `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. A
+  pessoa entra e encontra o jogo: se o servidor o tem, um botão para
+  solicitá-lo a você e outro para adicioná-lo aos desejos. Abrir o link não
+  muda nada, e o site não fica sabendo de nada. Um jogo acima do limite de
+  idade de uma conta aparece como um jogo que você não tem.
+- **Desativar.** O link só responde enquanto as páginas próprias das contas
+  estiverem ativadas.
+- **Exclusão e backup.** Os desejos, e o que cada console diz ter instalado,
+  ficam em `sync.sqlite3`. Excluir uma conta apaga os dela. O backup não
+  contém nenhum.
+
 ### Backups de apps
 
 - **O que são.** Um app do console (um homebrew que fala Lantern) pode guardar

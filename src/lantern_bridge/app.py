@@ -19,6 +19,8 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse, Response
+from lantern import ratings
+from lantern._base import JSONObject
 from lantern.models import App
 from lantern.server import LanternApp, ServerRequest, ServerResponse
 from lantern.server.fastapi import include
@@ -30,7 +32,7 @@ from lantern.server.rankings import Download, Rankings
 from lantern.server.title_requests import RequestAnswers, StoredRequest
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from lantern_bridge import health, rankings
+from lantern_bridge import health, links, rankings
 from lantern_bridge.about import server_about
 from lantern_bridge.account import pages as own_pages
 from lantern_bridge.account.store import PeopleStore
@@ -83,6 +85,8 @@ from lantern_bridge.telemetry import Shelf, open_telemetry, settings_of, sweeper
 from lantern_bridge.traffic import Paired, TrafficMiddleware
 from lantern_bridge.upstream import BridgeLibrary
 from lantern_bridge.webhooks import Webhooks
+from lantern_bridge.wish_list import FILE as SYNC_FILE
+from lantern_bridge.wish_list import open_sync
 
 
 def make_app(
@@ -141,6 +145,12 @@ def make_app(
     )
 
 
+def _hidden(runtime: Runtime, accounts: BridgeAccounts, name: str, title_id: str) -> bool:
+    """Whether the age limit of this account hides this title now."""
+    user, sheet = accounts.user(name), runtime.projection.title(title_id)
+    return user is not None and sheet is not None and ratings.hidden(sheet.ratings, user.rating_cap)
+
+
 def _no_page(_: ServerRequest) -> ServerResponse:
     """The SDK asks for a page of ours instead of its fallback; its adapter then leaves `/pair` to the application."""
     raise RuntimeError("/pair is a route of the application")
@@ -180,6 +190,7 @@ class _Server(LanternApp):
     def __init__(self, runtime: Runtime, library: Library, **how: Any) -> None:
         super().__init__(library, **how)
         self.runtime, self.history = runtime, runtime.history
+        self.pages_locked = False  # the accounts' pages answer nothing: their file cannot be read
         self.told: Callable[[Sequence[StoredRequest]], None] | None = None  # of the answers, by the notices
 
     def _ranked(self) -> tuple[Rankings | None, dict[tuple[str, str], App]]:
@@ -213,6 +224,13 @@ class _Server(LanternApp):
         if said.answered and self.told is not None:
             self.told(said.answered)
         return said
+
+    def handshake(self, account: Account, languages: Sequence[str] = ()) -> JSONObject:
+        """`pages`: what a web site may link to (spec § 24), the same for every caller."""
+        doc = super().handshake(account, languages)
+        if self.runtime.config.account_pages.enabled and not self.pages_locked:
+            doc["pages"] = [*links.PAGES]
+        return doc
 
     def offered(self, family: str) -> bool:
         """The apps' backups, once closed to new ones, stay as long as somebody has some to take back or erase."""
@@ -251,6 +269,7 @@ def _build(
         requests=runtime.requests,
         notices=notices.store,
         push=push.store,
+        sync=open_sync(state_dir),
     )
     kept = config.messages
     messages = accounts.messages if kept.enabled else None
@@ -259,6 +278,7 @@ def _build(
         for key, on, store, file in (
             ("messages", kept.enabled, accounts.messages, MESSAGES_FILE),
             ("requests", config.requests.enabled, runtime.requests, REQUESTS_FILE),
+            ("wishes", True, accounts.sync, SYNC_FILE),
             ("app-backups", config.app_backups.enabled, backups, BACKUPS_FOLDER),
         )
         if on and store is None
@@ -294,6 +314,7 @@ def _build(
         encrypted_saves=False,  # the AeroFoil keeps plain zip archives
         requests=runtime.asks,
         messages=messages,
+        sync=accounts.sync,
         message_limits=MessageLimits(per_minute=kept.per_minute, per_day=kept.per_day, kept=kept.kept, days=kept.days),
         message_parts=dataclasses.replace(MessageParts() if kept.rich else MessageParts.none(), views=kept.views),
         app_backups=backups,
@@ -313,11 +334,13 @@ def _build(
         pair_page=_no_page,  # the bridge's own, below: it signs the operator in and approves
         pace=pacer.told,
     )
+    lantern.pages_locked = people.locked is not None
     if messages is None and accounts.messages is not None:
         accounts.messages.untarget()  # nobody is chosen any more while they are off, and the SDK does not see them
     runtime.answer_request = lantern.answer_request
     if runtime.asks is not None:  # who asks is told to the operators; for which game stays on the page of the requests
         runtime.asks.changed = runtime.pulse.bump
+        runtime.asks.hides, runtime.asks.outside = partial(_hidden, runtime, accounts), runtime.atlas_name
         runtime.asks.asked = lambda user: runtime.history.event("requested", user)
     if config.announce:
         runtime.announcer = Announcer(lantern, config.announce_port)
@@ -456,6 +479,11 @@ def _build(
         """Where a password manager sends a person who changes their password (W3C, A Well-Known URL for Changing
         Passwords): their own page, the operators', or the choice when both are there."""
         return pages.change_password(request)
+
+    @app.get(links.TITLE, include_in_schema=False)
+    async def title_link(request: Request) -> Response:
+        """A game chosen on a web site (spec § 24.1): its page among the accounts' own."""
+        return pages.title_link(request)
 
     @app.get("/.well-known/passkey-endpoints", include_in_schema=False)
     async def passkey_endpoints(request: Request) -> Response:
