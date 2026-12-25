@@ -309,9 +309,13 @@ class Runtime:
 
     def game_name(self, title_id: str) -> str | None:
         """The name the bridge has for a game: its sheet's, else Atlas's."""
-        sheet, atlas = self.projection.title(title_id), self.atlas
-        if sheet is not None and sheet.name:
-            return sheet.name
+        sheet = self.projection.title(title_id)
+        return sheet.name if sheet is not None and sheet.name else self.atlas_name(title_id)
+
+    def atlas_name(self, title_id: str) -> str | None:
+        """The name anybody can know a game by, said whether the library has it or not: what an account is told of a
+        game its age limit hides."""
+        atlas = self.atlas
         known = atlas.get(title_id) if atlas is not None else None
         return known.name if known is not None else (atlas.title_name(title_id) if atlas is not None else None)
 

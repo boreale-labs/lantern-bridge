@@ -551,6 +551,24 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   e a resposta, em `requests.sqlite3`. Eliminar uma conta apaga os seus
   pedidos. A cópia de segurança não contém nenhum.
 
+### Desejos, e jogos escolhidos num site
+
+- **Os desejos.** Cada pessoa tem uma lista de jogos que quer ter em mente,
+  *Os meus desejos* em `/account`. Uma consola que sincroniza os desejos com
+  este servidor mostra a mesma lista. Na administração não a vê.
+- **Vir de um site.** Um site que mostra jogos pode apontar para um deles no
+  seu servidor, em
+  `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. A
+  pessoa inicia sessão e encontra o jogo: se o servidor o tem, um botão para
+  lho pedir e outro para o adicionar aos seus desejos. Abrir a ligação não
+  muda nada, e o site não fica a saber de nada. Um jogo acima do limite de
+  idade de uma conta aparece como um jogo que não tem.
+- **Desativar.** A ligação só responde enquanto as páginas próprias das contas
+  estiverem ativadas.
+- **Apagar e cópia de segurança.** Os desejos, e o que cada consola diz ter
+  instalado, estão em `sync.sqlite3`. Eliminar uma conta apaga os seus. A
+  cópia de segurança não contém nenhum.
+
 ### Cópias de apps
 
 - **O que são.** Uma aplicação da consola (um homebrew que fala Lantern) pode

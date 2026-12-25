@@ -563,6 +563,25 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   het antwoord, in `requests.sqlite3`. Een account verwijderen wist de
   verzoeken ervan. De back-up bevat er geen.
 
+### Verlanglijst, en spellen gekozen op een website
+
+- **De verlanglijst.** Iedereen heeft een lijst met spellen om te onthouden,
+  *Mijn verlanglijst* op `/account`. Een console die haar verlanglijst met
+  deze server synchroniseert, toont dezelfde lijst. In het beheer ziet u die
+  niet.
+- **Vanaf een website.** Een site die spellen toont, kan naar een spel op uw
+  server verwijzen, op
+  `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. De
+  persoon meldt zich aan en vindt het spel: of uw server het heeft, een knop
+  om u erom te vragen en een om het op de verlanglijst te zetten. De link
+  openen verandert niets, en de site komt niets te weten. Een spel boven de
+  leeftijdsgrens van een account ziet eruit als een spel dat u niet hebt.
+- **Uitzetten.** De link antwoordt alleen zolang de eigen pagina's van de
+  accounts aanstaan.
+- **Wissen en back-up.** De verlanglijsten, en wat elke console zegt te hebben
+  geïnstalleerd, staan in `sync.sqlite3`. Een account verwijderen wist die van
+  dat account. De back-up bevat er geen.
+
 ### App-back-ups
 
 - **Wat het is.** Een app op de console (een homebrew die Lantern spreekt) kan

@@ -21,23 +21,26 @@ import re
 import secrets
 import sqlite3
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import partial
 from importlib import resources
 from typing import Any
+from urllib.parse import quote, unquote
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response, StreamingResponse
 from jinja2 import ChoiceLoader, Environment, PackageLoader, PrefixLoader, select_autoescape
 from lantern import ratings
+from lantern.http import Headers
 from lantern.server.accounts import Device, User, typed_code, utc
 from lantern.server.http import ProblemError, ServerRequest
 from lantern.server.library import Account
 from lantern.server.pairing import Limiter, Pending
+from lantern.server.title_requests import StoredRequest
 
-from lantern_bridge import composer, console_history, notice_pages, tls
+from lantern_bridge import composer, console_history, links, notice_pages, tls, wish_list
 from lantern_bridge.account import export
 from lantern_bridge.account.diary import Line
 from lantern_bridge.account.store import SESSION_SECONDS, PeopleStore, PersonSession, too_short
@@ -60,6 +63,7 @@ from lantern_bridge.admin.i18n import HTML_LANG, LANGUAGES, NAMES, counter, flag
 from lantern_bridge.api import BASE as API_BASE
 from lantern_bridge.api.tokens import LIFETIMES, MAX_MEMBER, TokenError, TokensOff
 from lantern_bridge.app_backups import app_names
+from lantern_bridge.catalog import TitleInfo
 from lantern_bridge.config import TELEMETRY_SECTIONS, parse_mailbox
 from lantern_bridge.feeds import routes as feeds
 from lantern_bridge.feeds.store import LIBRARY, Feed, FeedError, FeedsOff
@@ -88,6 +92,8 @@ _OIDC_COOKIE = "lb_account_oidc"
 _KNOWN_COOKIE = "lb_account_known"
 #: The code of the device to approve, kept while its person signs in.
 _PAIR_COOKIE = "lb_account_pair"
+#: The game a web site led to, likewise.
+_GAME_COOKIE = "lb_account_game"
 _HOME = ("localhost", "127.0.0.1", "::1")
 _PAGE = 100  # lines of activity on one page
 _LOCKED = "The accounts' pages are off: people.json comes from a newer version of lantern-bridge or cannot be read."
@@ -132,6 +138,9 @@ _DONE = {
     "backup_erased": "The backup was erased.",
     "backups_erased": "Your apps' backups were erased.",
     "request_withdrawn": "The request is withdrawn.",
+    "request_made": "The request is sent. Its answer will be on the page of your requests.",
+    "wish_added": "The game is in your wishes.",
+    "wish_removed": "The game is no longer in your wishes.",
     "request_removed": "The request is removed from your page.",
     "telemetry_unchosen": "Stopped: nobody chooses you by what this console shares any more.",
     "downloads_stopped": "Stopped: this server no longer reads what this console downloaded.",
@@ -271,8 +280,11 @@ class Space:
         template: str,
         who: tuple[PersonSession, User] | None = None,
         status: int = 200,
+        *,
+        query: str = "",
         **ctx: Any,
     ) -> HTMLResponse:
+        """`query`: the part of the address that says what the page shows, which another language or theme keeps."""
         lang = self.admin.lang(request)
         t = self.admin.tr(request)
         mode = request.cookies.get(_THEME_COOKIE)
@@ -288,11 +300,13 @@ class Space:
             languages=[(code, NAMES[code], flag(code)) for code in LANGUAGES],
             # a form answered with a page is not an address to come back to
             here=path if request.method == "GET" and path.startswith("/account/") else "/account",
+            query=f"?{query}" if query and request.method == "GET" else "",
             unread=self.unread(who[1]) if who else 0,
             untold=self.untold(who[1]) if who else 0,
             silent=lambda key: who is not None and notice_pages.silent(self.notices, reader_of(who[1]), key),
             app_backups=self.keeps(who[1]) if who else False,
             wishes=self.asks(who[1]) if who else False,
+            wishlist=self.wants(who[1]) if who else False,
             telemetry=self.shares(who[1]) if who else False,
             services=self.config.status_page != "admins",
             message=t(_DONE[request.query_params["m"]]) if request.query_params.get("m") in _DONE else None,
@@ -340,6 +354,60 @@ class Space:
         """Whether the pages speak of the games asked for: this account may ask, or did."""
         store = self.runtime.asks
         return store is not None and ("requests" in user.scopes or bool(store.requests(user.name)))
+
+    def wants(self, user: User) -> bool:
+        """Whether the pages speak of the games wished for: this account may keep some, or did."""
+        store = self.accounts.sync
+        return store is not None and ("sync.write" in user.scopes or bool(wish_list.wishes(store, user.name)))
+
+    def here_for(self, user: User, title_id: str) -> TitleInfo | None:
+        """A game of the library, as this account may see it. None for one that is not there and for one its age limit
+        hides: nothing on a page tells the two apart (spec § 24.1)."""
+        if "library" not in user.scopes or self.runtime.projection.title(title_id) is None:
+            return None
+        return None if self.hides(user, title_id) else self.runtime.browser.catalog().titles.get(title_id)
+
+    def name_for(self, user: User, title_id: str) -> str | None:
+        """The name this account may be told of a game: never the library's for one it hides."""
+        if self.hides(user, title_id):
+            return self.runtime.atlas_name(title_id)
+        return self.runtime.game_name(title_id)
+
+    def chosen(self, user: User, platform: str, ids: Sequence[str]) -> list[dict[str, Any]]:
+        """What the page of a game shows for the ids a web site gave: those of the library, else one game to wish for
+        or ask for, the same whether the library lacks it or hides it."""
+        account, store = user.name, self.accounts.sync
+        wished = {w.title_id for w in wish_list.wishes(store, account) if w.platform == platform} if store else set()
+        asked = {r.title_id for r in self.asked(account) if r.platform == platform and r.status == OPEN}
+        may = user.state == "active" and platform == "switch"
+        can = {
+            "wish": may and store is not None and "sync.write" in user.scopes,
+            "ask": may and self.runtime.asks is not None and "requests" in user.scopes,
+        }
+        if platform == "switch" and (found := [t for i in ids if (t := self.here_for(user, i)) is not None]):
+            return [
+                {
+                    "id": t.title_id,
+                    "title": t,
+                    "name": t.name,
+                    "icon": (sheet := self.runtime.projection.title(t.title_id)) is not None and sheet.icon is not None,
+                    "parts": [PARTS[k] for k in PARTS if k in t.types],
+                    "size": sum(f.size for f in t.files if f.served),
+                    "wished": t.title_id in wished,
+                    "asked": False,
+                    "can": {**can, "ask": False},
+                }
+                for t in found
+            ]
+        names = {i: self.runtime.atlas_name(i) for i in ids} if platform == "switch" else {}
+        one = next((i for i in ids if i in asked), None) or next((i for i in ids if i in wished), None)
+        one = one or next((i for i in ids if names.get(i)), ids[0])
+        said: dict[str, Any] = {"title": None, "icon": False, "parts": [], "size": 0}
+        return [{"id": one, "name": names.get(one), "wished": one in wished, "asked": one in asked, "can": can, **said}]
+
+    def asked(self, name: str) -> list[StoredRequest]:
+        store = self.runtime.asks
+        return store.requests(name) if store is not None else []
 
     def feeds(self, user: User) -> list[Feed]:
         """The feeds of this account; none when they cannot be read."""
@@ -522,15 +590,22 @@ def mount(app: FastAPI, space: Space) -> None:
             forgotten=space.writes,
             changing=request.query_params.get("to") == "password",
             pairing=bool(pair_code(request.cookies.get(_PAIR_COOKIE))),
+            choosing=game_asked(request) is not None,
             passkey=side.passkey_sign_in(request),
             oidc=space.oidc is not None,
             oidc_label=label,
         )
 
+    def game_asked(request: Request) -> tuple[str, tuple[str, ...]] | None:
+        """The game a web site led this browser to before it signed in; read again, as from any address."""
+        return links.read_title(unquote(request.cookies.get(_GAME_COOKIE, "")))
+
     def landing(request: Request, welcome: bool) -> str:
         code = pair_code(request.cookies.get(_PAIR_COOKIE))
         if code:
             return f"/account/pair?code={code}"
+        if (game := game_asked(request)) is not None:
+            return f"{links.PAGE}?{links.title_query(*game)}"
         if request.query_params.get("to") == "password":
             return "/account/security"
         return "/account?m=welcome" if welcome else "/account"
@@ -554,6 +629,7 @@ def mount(app: FastAPI, space: Space) -> None:
         response = admin.onward(request, ahead)
         space.cookie(response, request, COOKIE, people.open(user, source), max_age=SESSION_SECONDS, samesite="strict")
         space.cookie(response, request, _PAIR_COOKIE, None)
+        space.cookie(response, request, _GAME_COOKIE, None)
         space.cookie(response, request, _OIDC_COOKIE, None)
         if space.mail is not None:
             agent = words.browser(request.headers.get("user-agent"))
@@ -1059,7 +1135,9 @@ def mount(app: FastAPI, space: Space) -> None:
         rows = [
             {
                 "id": r.id,
-                "name": space.runtime.game_name(r.title_id) or r.name or r.title_id,
+                "name": space.name_for(who[1], r.title_id)
+                or (None if space.hides(who[1], r.title_id) else r.name)
+                or r.title_id,
                 "status": r.status,
                 "reason": r.reason,
                 "at": r.created if r.status == OPEN else r.updated or r.created,
@@ -1098,6 +1176,141 @@ def mount(app: FastAPI, space: Space) -> None:
                 space.lantern.h_request_delete(ServerRequest("DELETE", "/", {}), caller, (ident,))
         done = "request_removed" if one is not None and one.status != OPEN else "request_withdrawn"
         return redirect(f"/requests?m={done}#content")
+
+    # -- the game a web site led to (spec § 24.1), and the wishes -----------------------------------
+
+    def game_page(
+        request: Request,
+        who: tuple[PersonSession, User],
+        asked: tuple[str, tuple[str, ...]],
+        status: int = 200,
+        error: str | None = None,
+    ) -> Response:
+        return space.page(
+            request,
+            "game.html",
+            who,
+            status,
+            query=links.title_query(*asked),
+            active="game",
+            platform=asked[0],
+            ids=",".join(asked[1]),
+            games=space.chosen(who[1], *asked),
+            error=error,
+        )
+
+    @router.get("/game")
+    async def game(request: Request) -> Response:
+        """Only the ids come from the address: every name and image is this server's. Nothing changes here."""
+        asked = links.read_title(request.url.query)
+        if asked is None:
+            return admin.refusal(request, 400)
+        who, _, refused = await authed(request)
+        if who is None:
+            response = refused or redirect("/login")
+            if space.safe(request):  # lax, as the one of a pairing: single sign-on comes back from another site
+                said = quote(links.title_query(*asked), safe="")
+                space.cookie(response, request, _GAME_COOKIE, said, max_age=600, samesite="lax")
+                space.cookie(response, request, _PAIR_COOKIE, None)
+            return response
+        return game_page(request, who, asked)
+
+    @router.get("/game/{title_id}/image")
+    async def game_image(title_id: str, request: Request) -> Response:
+        who, _, refused = await authed(request)
+        if who is None:
+            return refused or redirect("/login")
+        if space.here_for(who[1], title_id) is None:
+            return Response("No such image.", 404, headers=_HEADERS)
+        return await admin.image(title_id, "icon")
+
+    async def acting(
+        request: Request,
+    ) -> tuple[tuple[PersonSession, User], dict[str, str], tuple[str, tuple[str, ...]] | None] | Response:
+        """Who changes something about a game, and the page they came from: only with the session's own value, and
+        from one of our own pages."""
+        who, fields, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        if not admin.own_form(request):
+            return old_form(request)
+        page = links.read_title(links.title_query(fields.get("platform", ""), fields.get("ids", "").split(",")))
+        return who, fields, page
+
+    def back(page: tuple[str, tuple[str, ...]], done: str) -> Response:
+        return redirect(f"/game?{links.title_query(*page)}&m={done}#content")
+
+    @router.post("/game/ask")
+    async def ask_for_game(request: Request) -> Response:
+        said = await acting(request)
+        if isinstance(said, Response):
+            return said
+        who, fields, page = said
+        one = next((g for g in space.chosen(who[1], *page) if g["id"] == fields.get("id")), None) if page else None
+        if page is None or one is None or not (one["can"]["ask"] or one["asked"]):
+            return old_form(request)  # it came to the library meanwhile, or the right was taken back
+        body = json.dumps({"schema": 1, "platform": page[0], "title_id": one["id"]}).encode()
+        caller = Account(scopes=frozenset(who[1].scopes), name=who[1].name)
+        try:
+            space.lantern.h_requests(
+                ServerRequest("POST", "/", headers=Headers({"Content-Type": "application/json"}), body=body), caller, ()
+            )
+        except ProblemError as problem:
+            t = admin.tr(request)
+            full = t("You already wait for many answers: ask again once some have come.")
+            return game_page(request, who, page, problem.status, full if problem.status == 429 else t(_NOT_NOW))
+        return back(page, "request_made")
+
+    @router.post("/game/wish")
+    async def wish(request: Request) -> Response:
+        said = await acting(request)
+        if isinstance(said, Response):
+            return said
+        who, fields, page = said
+        one = next((g for g in space.chosen(who[1], *page) if g["id"] == fields.get("id")), None) if page else None
+        if page is None or one is None or not one["can"]["wish"]:
+            return old_form(request)
+        wished = fields.get("wished") == "yes"
+        caller = Account(scopes=frozenset(who[1].scopes), name=who[1].name)
+        try:
+            wish_list.change(space.lantern, caller, f"{page[0]}/{one['id']}", one["name"], wished=wished)
+        except ProblemError as problem:
+            t = admin.tr(request)
+            full = t("Your wishes are full: remove some first.")
+            return game_page(request, who, page, problem.status, full if problem.status == 413 else t(_NOT_NOW))
+        return back(page, "wish_added" if wished else "wish_removed")
+
+    @router.get("/wishes")
+    async def wishes_page(request: Request) -> Response:
+        who, _, refused = await authed(request)
+        if who is None:
+            return refused or redirect("/login")
+        user, store = who[1], space.accounts.sync
+        mine = wish_list.wishes(store, user.name) if store is not None else []
+        typed = request.query_params.get("p", "1")
+        last = max(1, (len(mine) + _PAGE - 1) // _PAGE)
+        number = min(last, max(1, int(typed))) if typed.isascii() and typed.isdigit() and len(typed) < 6 else 1
+        rows = []
+        for w in mine[(number - 1) * _PAGE : number * _PAGE]:
+            switch = w.platform == "switch"
+            title = space.here_for(user, w.title_id) if switch else None
+            known = title.name if title is not None else space.runtime.atlas_name(w.title_id) if switch else None
+            link = links.title_query(w.platform, [w.title_id]) if links.valid(w.platform, w.title_id) else None
+            rows.append({"wish": w, "name": known or w.name or w.title_id, "here": title is not None, "link": link})
+        on = store is not None
+        return space.page(request, "wishes.html", who, active="wishes", rows=rows, on=on, number=number, last=last)
+
+    @router.post("/wishes/remove")
+    async def unwish(request: Request) -> Response:
+        said = await acting(request)
+        if isinstance(said, Response):
+            return said
+        who, fields, _ = said
+        store, key = space.accounts.sync, fields.get("key", "")
+        if store is not None and any(w.key == key for w in wish_list.wishes(store, who[1].name)):
+            caller = Account(scopes=frozenset(who[1].scopes), name=who[1].name)
+            wish_list.change(space.lantern, caller, key, None, wished=False)
+        return redirect("/wishes?m=wish_removed#content")
 
     # -- the feeds --------------------------------------------------------------------------------
 
@@ -1662,6 +1875,7 @@ def mount(app: FastAPI, space: Space) -> None:
             response = refused or redirect("/login")
             if code and space.safe(request):
                 space.cookie(response, request, _PAIR_COOKIE, code, max_age=600, samesite="lax")
+                space.cookie(response, request, _GAME_COOKIE, None)
             return response
         if not request.query_params.get("code"):
             return pair_page(request, who)
