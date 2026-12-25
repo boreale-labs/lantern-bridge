@@ -97,6 +97,7 @@ DOCUMENTS = (
     "associations.json",
     "message-templates.json",
     "pinned-games.json",
+    "homebrew-choices.json",
     "links.json",
     "mirrors.json",
     SECRETS,

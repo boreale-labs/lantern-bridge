@@ -369,6 +369,56 @@ class Follow(Asked):
     prerelease: bool = Field(default=False, description="Whether a pre-release counts.")
 
 
+class HomebrewSourceLine(BaseModel):
+    id: str = Field(description="The name this server gives the source: it follows its address.")
+    name: str
+    host: str
+    enabled: bool
+    mode: Literal["chosen", "all"] = Field(description="Whether only what was chosen is offered, or everything.")
+    homebrew: int = Field(description="How many homebrew it lists for the Switch and the Switch 2.")
+    offered: int
+    withdrawn: int = Field(description="Those with a grave risk that nobody accepted.")
+    checked: str | None = Field(default=None, description="When the source was last asked.")
+    problem: str | None = Field(default=None, description="Why it could not be read, in English.")
+
+
+class HomebrewSources(Listed):
+    items: list[HomebrewSourceLine]
+
+
+class SourceHomebrew(BaseModel):
+    id: str = Field(description="Its id in the source.")
+    homebrew: str = Field(description="The id it has for the consoles.")
+    name: str
+    summary: str | None = None
+    author: str | None = None
+    version: str | None = None
+    category: str | None = None
+    level: str | None = Field(default=None, description="How well it does, from `valley` to `summit`.")
+    risk: str | None = Field(default=None, description="The gravest risk known: `brick`, `security` or `crash`.")
+    upkeep: str | None = None
+    consoles: list[str]
+    installs: bool = Field(description="Whether an app may install it: the others are installed by hand.")
+    state: Literal["none", "offered", "coming", "failed", "held", "followed"] = Field(
+        description="`held`: a grave risk nobody accepted; `followed`: served from a repository of the settings."
+    )
+    problem: str | None = Field(default=None, description="Why it is not served, in English.")
+
+
+class SourceCatalog(Listed):
+    items: list[SourceHomebrew]
+
+
+class OfferedHomebrew(Document, SourceHomebrew):
+    """A homebrew of a source, and whether the consoles see it."""
+
+
+class Offer(Asked):
+    accept: list[Literal["brick", "security"]] = Field(
+        default_factory=list, max_length=2, description="The grave risks somebody read and accepts."
+    )
+
+
 class Unfollowed(Document):
     """A repository that is no longer followed."""
 

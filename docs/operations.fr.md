@@ -73,6 +73,8 @@ langues suivront.*
   se règlent. Atlas est actif par défaut et fait un `GET` quotidien vers
   `raw.githubusercontent.com` ; mettez `atlas = false` si le pont ne doit rien
   joindre hors de vos sources.
+  Le pont lit aussi une fois par jour la liste de homebrews de Bivouac :
+  *Désactiver* dans *Homebrew* l'arrête.
 
 ### L'annonce derrière Docker
 
@@ -394,6 +396,34 @@ pont à qui sont les jeux, *Sources › Miroirs*, puis *Accepter*. Une machine
 peut aussi ne faire que cela. N'acceptez qu'une machine de confiance : elle
 garde des jeux entiers. [Comment marchent les miroirs](mirrors.md) (en
 anglais).
+
+### Les homebrews de Bivouac et d'autres sources
+
+*Homebrew* lit une fois par jour
+[Bivouac](https://boreale-labs.github.io/Bivouac/), une liste publique de
+homebrews. Rien n'en arrive aux consoles avant que vous le choisissiez :
+*Choisir des homebrews* montre chacun avec d'abord ses risques connus, puis son
+niveau, ce qu'il lui faut, et quoi utiliser à la place quand son auteur a
+arrêté. Celui qui peut abîmer une console ou l'ouvrir à d'autres n'est proposé
+qu'une fois cochée la case qui dit que vous avez lu pourquoi.
+
+Le pont prend chaque fichier une seule fois chez son auteur, vérifie sa taille
+et son SHA-256, le garde, et le sert à toutes les consoles depuis son propre
+disque. Un fichier qui n'est pas celui décrit n'est pas servi. Si un risque
+grave est connu plus tard, le homebrew est retiré des consoles et *Accueil* le
+dit : c'est vous qui décidez.
+
+*Ce qu'elle propose d'elle-même* permet de tout proposer à partir d'un niveau ;
+ceux qui ont un risque connu restent de côté, sauf si vous dites le contraire.
+*Désactiver* arrête la lecture et garde vos choix.
+
+*Ajouter une source* prend l'adresse de toute autre source au même format
+ouvert. La page montre d'abord son nom et son hôte : seul celui qui la publie
+en répond. Une adresse de votre propre réseau est refusée, sauf si vous dites
+qu'elle est à vous. Certains homebrews s'installent à la main, parce que leurs
+fichiers vont là où un serveur n'a pas le droit d'écrire : leur page le dit.
+Vos choix sont dans `homebrew-choices.json`, que les deux sauvegardes
+contiennent.
 
 ## 5. Mises à jour
 

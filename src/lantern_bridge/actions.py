@@ -22,6 +22,7 @@ from lantern_bridge import keeping
 from lantern_bridge.compress import CONVERSIONS, QueueFull
 from lantern_bridge.config import FolderSource, RommSource, Source
 from lantern_bridge.identify import build as build_identity
+from lantern_bridge.open_source import SourceError
 from lantern_bridge.sources.lantern import LanternShop
 from lantern_bridge.sources.romm import Romm
 from lantern_bridge.sources.tinfoil import CertificateBlocked, Outdated, UpstreamError, Withdrawn
@@ -137,11 +138,41 @@ def read_again(runtime: Runtime, source: str | None = None, *, actor: str = "") 
 
 
 def check_homebrew(runtime: Runtime, repo: str | None = None, *, actor: str = "") -> None:
-    """Asks GitHub again for the last release of a repository, or of all."""
+    """Asks GitHub again for the last release of a repository; without one, of all, and reads the sources again."""
     if runtime.releases is None or _asked(runtime, f"homebrew {repo or ''}"):
         return
     runtime.releases.recheck(repo)
+    if repo is None and runtime.homebrew_sources is not None:
+        runtime.homebrew_sources.recheck()
     runtime.history.event("read_again", "homebrew", repo or "", actor=actor)
+
+
+def check_homebrew_source(runtime: Runtime, key: str, *, actor: str = "") -> None:
+    """Reads a homebrew source again now, and tries again what failed of it."""
+    service = runtime.homebrew_sources
+    if service is None or key not in service.shelves or _asked(runtime, f"homebrew source {key}"):
+        return
+    service.recheck(key)
+    runtime.history.event("read_again", "homebrew", service.shelves[key].name, actor=actor)
+
+
+def choose_homebrew(runtime: Runtime, key: str, ident: str, *, actor: str = "") -> None:
+    """Offers a homebrew of a source to the consoles, with the risks its source gives now. SourceError when its sheet
+    cannot be read, OSError when the choice cannot be kept."""
+    if (service := runtime.homebrew_sources) is None:
+        raise SourceError("This source is not in the settings, or it is turned off.")
+    sheet = service.choose(key, ident)
+    detail = ", ".join(sorted(sheet.grave))
+    runtime.history.event("homebrew_chosen", service.identity(service.shelf(key), ident), detail, actor=actor)
+
+
+def leave_homebrew_out(runtime: Runtime, key: str, ident: str, *, actor: str = "") -> None:
+    """Offers a homebrew of a source no longer."""
+    if (service := runtime.homebrew_sources) is None:
+        raise SourceError("This source is not in the settings, or it is turned off.")
+    name = service.identity(service.shelf(key), ident)
+    service.leave_out(key, ident)
+    runtime.history.event("homebrew_left_out", name, actor=actor)
 
 
 def rehash_source(runtime: Runtime, source: str | None, *, actor: str = "") -> int:

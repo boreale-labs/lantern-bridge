@@ -125,6 +125,12 @@ def _links(runtime: Runtime) -> list[Check]:
             checks.append(Check("homebrew", WARN, str(rows[0]["error"])))
         else:
             checks.append(Check("homebrew", OK))
+    if (sources := runtime.homebrew_sources) is not None:
+        held, failing = len(sources.held()), sources.failing()
+        if held:
+            checks.append(Check("homebrew-risks", WARN, str(held), "held"))
+        if failing:  # what it offered is still served; a source nobody uses is not worth a look
+            checks.append(Check("homebrew-sources", WARN, failing[0][1], failing[0][0].name))
     if runtime.publisher is not None and runtime.publisher.connected is not None:  # None: no answer yet
         up = runtime.publisher.connected
         checks.append(Check("mqtt", OK if up else WARN, "" if up else "the broker does not answer"))
