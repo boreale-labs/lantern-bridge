@@ -546,10 +546,11 @@ def _writable(before: Config, after: Config, path: Path) -> None:
 
 def _backup(runtime: Runtime) -> Backup:
     held = runtime.archiver
+    running = held.running  # first: one that ends meanwhile is then told as running, never as missing
     last = held.last()
     return Backup(
         scheduled=runtime.backups is not None,
-        running=held.running,
+        running=running,
         last=stamp(last) if last is not None else None,
         kept=held.count(),
         complete=held.plan.key is not None,
