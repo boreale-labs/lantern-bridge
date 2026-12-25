@@ -52,6 +52,10 @@ keeps only its SHA-256, in `api-tokens.sqlite3`, which is not in the backup:
 after a restore on another machine, make new ones. `--days` takes 30, 90, 365
 or `never`. Revoking works at once, and both are lines of the journal.
 
+To change a token before it ends, or once it was seen by somebody: make another
+with the same rights, give it to the script, then revoke the first. Both work
+in between. `GET /token` says when the one in use ends.
+
 | Template | Rights |
 | --- | --- |
 | `read` | `status.read`, `library.read`, `requests.read` |
@@ -120,6 +124,8 @@ curl -H "Authorization: Bearer $TOKEN" http://bridge.lan:8080/api/bridge/v1/stat
   cookie is read, and no page of another site can call it (no CORS).
 - Every document carries `schema`. Skip the fields you do not know. A field
   with nothing to say is absent.
+- A filter the address does not know is refused, and so is one given twice: a
+  misspelt one would answer with everything.
 - An answer has an `ETag`: send it back in `If-None-Match`, and what did not
   change answers `304`.
 - An error is an `application/problem+json`, whose `code` is the field to test:
@@ -139,10 +145,47 @@ curl -H "Authorization: Bearer $TOKEN" http://bridge.lan:8080/api/bridge/v1/stat
 | 409 | `turned_off` | the settings turn the requests or the messages off |
 | 409 | `not_ready` | nothing can be converted now: no tool, no keys, or 50 conversions already waiting |
 | 410 | `gone` | the `Last-Event-ID` of a stream is too old: events may be missing |
+| 408 | `too_slow` | the body of a request did not come within 15 seconds |
 | 413 | `too_large` | the body of a request is over 64 KiB |
-| 429 | `slow_down` | over 120 requests a minute for a token, 10 wrong tokens in 5 minutes from an address, too many streams, a source that is already being tried, or a backup less than ten minutes after the last; `Retry-After` says when to come back |
+| 429 | `slow_down` | one of [the limits](#how-much-it-may-be-asked), too many streams, a source that is already being tried, or a backup less than ten minutes after the last; `Retry-After` says when to come back |
 | 500 | `not_done` | the disk or the settings refused the change |
-| 503 | `unavailable` | the file of the tokens or of the events cannot be read, or a newer bridge wrote it; or the settings were changed at that moment |
+| 503 | `unavailable` | the bridge has too much to do (`Retry-After`); the file of the tokens or of the events cannot be read, or a newer bridge wrote it; or the settings were changed at that moment |
+
+## How much it may be asked
+
+| Limit | For | `RateLimit` name |
+| --- | --- | --- |
+| 120 requests a minute | a token | `token` |
+| 10 a minute | a token, for what is heavy: a group, invitations, answers to requests, hashing a source or a list of files again, trying a source, changing the settings or the repositories followed | `heavy` |
+| 240 a minute | all the tokens of an account together | `account` |
+| 600 a minute | an address, whatever its tokens | `address` |
+| 10 wrong tokens in 5 minutes | an address; a good token still passes, and the journal has a line for it, once a day | |
+| 4 requests at work at once | a token | |
+| 16 requests at work at once | the whole API | |
+
+- **An answer says what is left**, in the two fields of the
+  [IETF's draft](https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/):
+  `q` is the limit and `w` its seconds, then `a` is what is left and `w` the
+  seconds before there is more.
+
+  ```
+  RateLimit-Policy: "token";q=120;w=60, "address";q=600;w=60
+  RateLimit: "token";a=113;w=48, "address";a=593;w=48
+  ```
+
+- **Over a limit**, the answer is a `429`, whose `Retry-After` says when to come
+  back. What is refused is not counted.
+- **Requests sent together wait for their turn**, ten seconds at most, then
+  `429` or `503`. So a script that asks for a hundred things at once takes
+  nothing from the consoles.
+- **The consoles are not counted here**: they do not use this API. However many
+  there are, these limits stay the same, and there is no setting for them. To
+  act on many, use [the groups](#manage-the-people): 500 accounts or consoles
+  in one request.
+- An IPv6 address counts with its whole network (`/64`). Behind a reverse
+  proxy, name it in `trusted_proxies`, or everybody has the proxy's address.
+- `GET /openapi.json`, which takes no token, is given 30 times a minute to an
+  address.
 
 ## Read a long list
 

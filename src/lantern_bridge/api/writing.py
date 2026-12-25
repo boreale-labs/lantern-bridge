@@ -134,7 +134,7 @@ def _add_sources(routes: Routes, reader: Reader) -> None:
         actions.read_again(runtime, source.id, actor=actor_of(request))
         return Queued(source=source.id)
 
-    @routes.add("POST", "/sources/{source_id}/test", "status.run", Trial)
+    @routes.add("POST", "/sources/{source_id}/test", "status.run", Trial, heavy=True)
     def test_source(source_id: str) -> Trial:
         """Tries whether a source can be read.
 
@@ -154,7 +154,7 @@ def _add_sources(routes: Routes, reader: Reader) -> None:
         lists = {"files": True, "empty": False}.get(found.code) if source.id in runtime.shops else None
         return Trial(source=source.id, ok=found.ok, problem=None if found.ok else found.code, lists=lists)
 
-    @routes.add("POST", "/sources/{source_id}/rehash", "status.run", Queued, status=202)
+    @routes.add("POST", "/sources/{source_id}/rehash", "status.run", Queued, heavy=True, status=202)
     def rehash_source(request: Request, source_id: str, asked: RehashSource) -> Queued:
         """Hashes every file of a source again.
 
@@ -172,7 +172,7 @@ def _add_sources(routes: Routes, reader: Reader) -> None:
 def _add_files(routes: Routes, reader: Reader) -> None:
     runtime = reader.runtime
 
-    @routes.add("POST", "/library/rehash", "status.run", Rehashed, status=202)
+    @routes.add("POST", "/library/rehash", "status.run", Rehashed, heavy=True, status=202)
     def rehash_files(request: Request, asked: Rehash) -> Rehashed:
         """Hashes files again, first in line.
 
@@ -386,7 +386,7 @@ def _add_homebrew(routes: Routes, reader: Reader, admin: Admin) -> None:
 
     # These two change the settings, so they run in the server's own loop, as the pages do (`Admin.change`).
 
-    @routes.add("PUT", "/library/homebrew/repositories/{owner}/{name}", "library.write", Repository)
+    @routes.add("PUT", "/library/homebrew/repositories/{owner}/{name}", "library.write", Repository, heavy=True)
     async def follow_repository(request: Request, owner: Owner, name: Name, asked: Follow) -> Repository:
         """Follows a repository of GitHub.
 
@@ -406,7 +406,7 @@ def _add_homebrew(routes: Routes, reader: Reader, admin: Admin) -> None:
             not_written(error)
         return Repository(**_repository(wanted, runtime))  # type: ignore[arg-type]
 
-    @routes.add("DELETE", "/library/homebrew/repositories/{owner}/{name}", "library.write", Unfollowed)
+    @routes.add("DELETE", "/library/homebrew/repositories/{owner}/{name}", "library.write", Unfollowed, heavy=True)
     async def unfollow_repository(request: Request, owner: Owner, name: Name) -> Unfollowed:
         """Stops following a repository of GitHub.
 

@@ -44,6 +44,19 @@ def client_address(peer: str | None, forwarded: str | None, trusted: Sequence[Ne
     return chain[0]
 
 
+def counted_by(address: str) -> str:
+    """What a limit counts by: an address, or the network of an IPv6 one (its owner has all of its /64)."""
+    try:
+        found = ipaddress.ip_address(address.partition("%")[0])
+    except ValueError:
+        return address
+    if isinstance(found, ipaddress.IPv6Address):
+        if found.ipv4_mapped is not None:
+            return str(found.ipv4_mapped)
+        return str(ipaddress.ip_network((found, 64), strict=False))
+    return str(found)
+
+
 def is_https(scheme: str, peer: str | None, forwarded_proto: str | None, trusted: Sequence[Network]) -> bool:
     if scheme == "https":
         return True

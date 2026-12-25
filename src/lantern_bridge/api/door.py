@@ -11,18 +11,20 @@ A cookie opens nothing here, and no answer lets a page of another site read it (
 
 from __future__ import annotations
 
+import logging
 import sqlite3
 from collections.abc import Awaitable, Callable, Collection
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
 from lantern.server.accounts import User
 from lantern.server.http import ProblemError
-from lantern.server.pairing import Limiter, slow_down
+from lantern.server.pairing import slow_down
 
 from lantern_bridge.admin import netguard
+from lantern_bridge.api.limits import Counted, Limits
 from lantern_bridge.api.rights import MEMBER_RIGHTS, RIGHTS, for_member
 from lantern_bridge.api.tokens import Token, TokensOff, TokenStore
 
@@ -31,11 +33,15 @@ if TYPE_CHECKING:
     from lantern_bridge.admin import Admin
     from lantern_bridge.config import Config
 
-#: Requests a minute for one token.
-RATE = (120, 60.0)
-#: Wrong tokens from one address.
-WRONG = (10, 300.0)
 REALM = 'Bearer realm="lantern-bridge"'
+log = logging.getLogger("lantern_bridge.api")
+#: On every answer. Nothing here is a page: a browser that is made to open one runs nothing of it.
+HEADERS = {
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+}
+_RAW_HEADERS = [(name.lower().encode(), value.encode()) for name, value in HEADERS.items()]
 
 
 def problem(error: ProblemError) -> JSONResponse:
@@ -68,10 +74,15 @@ class Gate:
     async def __call__(
         self, scope: Any, receive: Callable[[], Awaitable[Any]], send: Callable[[Any], Awaitable[None]]
     ) -> None:
+        async def dressed(message: Any) -> None:
+            if message["type"] == "http.response.start":
+                message = {**message, "headers": [*message["headers"], *_RAW_HEADERS]}
+            await send(message)
+
         if scope["type"] == "http" and (refused := self.refusal(Request(scope))) is not None:
-            await problem(refused)(scope, receive, send)
+            await problem(refused)(scope, receive, dressed)
             return
-        await self.app(scope, receive, send)
+        await self.app(scope, receive, dressed)
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,6 +94,7 @@ class Caller:
     #: bridge's own.
     account: User | None
     rights: tuple[str, ...]
+    counted: Counted = field(default_factory=lambda: Counted(()))
 
     @property
     def actor(self) -> str:
@@ -96,21 +108,31 @@ def _refused(detail: str) -> ProblemError:
 
 class Door:
     def __init__(
-        self, tokens: TokenStore, accounts: BridgeAccounts, member_rights: Collection[str], address: Callable[..., str]
+        self,
+        tokens: TokenStore,
+        accounts: BridgeAccounts,
+        member_rights: Collection[str],
+        address: Callable[..., str],
+        *,
+        limits: Limits | None = None,
+        blocked: Callable[[], None] = lambda: None,
     ) -> None:
+        """`limits`: what was counted until now, by the server before a change of the settings. `blocked`: called when
+        an address gave too many wrong tokens."""
         self.tokens, self.accounts, self.member_rights, self.address = tokens, accounts, member_rights, address
-        self.rate, self.wrong = Limiter(*RATE), Limiter(*WRONG)
+        self.limits, self.blocked = limits or Limits(), blocked
 
-    def needs(self, right: str | None, *, members: bool = False) -> Callable[[Request], Caller]:
+    def needs(self, right: str | None, *, members: bool = False, heavy: bool = False) -> Callable[[Request], Caller]:
         """The check of a route: the right it asks for (None: any token that is good). `members`: whether a member's
-        token is let in too; the route then keeps to what is that member's (`Caller.account`)."""
+        token is let in too; the route then keeps to what is that member's (`Caller.account`). `heavy`: whether it is
+        counted among the few of these a token may make."""
         if right is not None and right not in RIGHTS:
             raise ValueError(f"no such right: {right}")
         if members and right is not None and right not in MEMBER_RIGHTS:
             raise ValueError(f"no member may have the right {right}")
 
         def check(request: Request) -> Caller:
-            caller = self.enter(request)
+            caller = self.enter(request, heavy=heavy)
             if caller.account is not None and not members:
                 raise ProblemError(403, "forbidden", "A member's token does not open this.")
             if right is not None and right not in caller.rights:
@@ -124,7 +146,7 @@ class Door:
 
         return check
 
-    def enter(self, request: Request) -> Caller:
+    def enter(self, request: Request, *, heavy: bool = False) -> Caller:
         given = request.headers.getlist("authorization")
         scheme, _, secret = (given[0] if len(given) == 1 else "").partition(" ")
         if scheme.lower() != "bearer" or not (secret := secret.strip()):
@@ -137,16 +159,19 @@ class Door:
             raise ProblemError(503, "unavailable", "The tokens cannot be read.") from None
         address = self.address(request)
         if token is None:
-            if wait := self.wrong.hit(address):
+            wait, tell = self.limits.missed(netguard.counted_by(address))
+            if tell:
+                log.warning("too many wrong tokens from %s", address)
+                self.blocked()
+            if wait:
                 raise slow_down(wait, "Too many wrong tokens from this address.")
             raise _refused("No such token: it is wrong, or it was revoked.")
-        if wait := self.rate.hit(token.id):
-            raise slow_down(wait, f"A token makes {RATE[0]} requests a minute at most.")
+        counted = self.limits.count(token.id, token.account, netguard.counted_by(address), heavy=heavy)
         if token.expired():
             raise _refused("This token has expired.")
         caller = self._member(token) if token.member else Caller(token, None, token.rights)
         self.tokens.note(token, address)
-        return caller
+        return replace(caller, counted=counted)
 
     def again(self, caller: Caller) -> Caller | None:
         """What a caller let in a while ago may do now, for an answer that lasts; None when it would not get in."""
