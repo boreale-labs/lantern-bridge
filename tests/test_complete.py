@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import contextlib
 import fnmatch
+import gc
 import json
 import os
 import re
@@ -59,8 +60,12 @@ def _live(tmp_path: Path) -> tuple[Any, Any, Path]:
 
 
 def _close(app: Any) -> None:
+    """As when its process ends: Windows moves no file that is still open."""
     app.state.runtime.close()
     app.state.accounts.close()
+    for one in gc.get_objects():
+        if isinstance(one, sqlite3.Connection):
+            one.close()
 
 
 def _copy(config: Path, dest: Path, **how: Any) -> bytes:
@@ -146,6 +151,19 @@ def test_a_restoration_that_fails_half_way_puts_everything_back(
         complete.restore(out, config.parent, config, KEY)
     after = {p.relative_to(config.parent): p.read_bytes() for p in config.parent.rglob("*") if p.is_file()}
     assert after == before and not Record(config.parent).get("restored")
+
+
+def test_a_file_the_running_bridge_holds_is_said_in_words(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    app, _, config = _live(tmp_path)
+    _copy(config, tmp_path / "copy.age")
+    _close(app)
+
+    def held(source: Any, target: Any) -> None:
+        raise PermissionError(13, "used by another process", str(source))
+
+    monkeypatch.setattr(os, "replace", held)
+    with pytest.raises(BackupError, match="is the bridge stopped"):
+        complete.restore(tmp_path / "copy.age", config.parent, config, KEY)
 
 
 # -- what it holds ---------------------------------------------------------------------------------------------------

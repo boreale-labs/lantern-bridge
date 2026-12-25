@@ -722,10 +722,15 @@ def _swap(stage: Path, state_dir: Path, config_path: Path) -> None:
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(source, target)  # the settings, or the key, may be on another disk
             undo.append((target, source))
-    except OSError:
+    except OSError as error:
         for now, before in reversed(undo):
             with contextlib.suppress(OSError):
                 shutil.move(now, before)
+        if isinstance(error, PermissionError):  # Windows gives no file that a running bridge holds
+            raise BackupError(
+                f"{error.filename} cannot be moved: is the bridge stopped, and may this user write there? "
+                "Nothing was changed"
+            ) from error
         raise
 
 
