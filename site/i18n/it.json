@@ -67,7 +67,7 @@
   "faq_10_q": "Posso usare un negozio con certificato autofirmato?",
   "faq_10_a": "Sì, una volta che hai deciso. Il ponte mostra l'impronta della chiave del negozio e non invia nulla, nemmeno le credenziali, finché non la accetti fino al prossimo riavvio, la fissi o la rifiuti. Se una chiave fissata cambia, il negozio viene bloccato e il ponte chiede di nuovo. Il controllo abituale dei certificati non viene mai disattivato per gli altri negozi.",
   "faq_11_q": "Perché un download è lento?",
-  "faq_11_a": "Lo dice il bridge. La pagina Rete segue ogni download dallo shop alla console e indica che cosa lo frena: uno shop lento, il disco, il processore del bridge, la connessione o il Wi-Fi della console. Conserva solo cifre: mai quale gioco, né un indirizzo intero. Dia un nome alle Sue reti e dirà in quale luogo.",
+  "faq_11_a": "Lo dice il bridge. La pagina Rete segue ogni download dallo shop alla console e indica che cosa lo frena: uno shop lento, il disco, il processore del bridge, la connessione o il Wi-Fi della console. Conserva solo cifre: mai quale gioco, né un indirizzo intero. Dia un nome alle Sue reti e dirà in quale luogo. Quando più console scaricano, si dividono la velocità in modo equo, e può impostare un limite per certe ore, un luogo, un account o una console.",
   "ops_description": "Come far funzionare il ponte in produzione: installazione irrobustita, backup e ripristino, l'indice, le fonti che smettono di rispondere, gli aggiornamenti e l'accesso alle pagine.",
   "nav_does": "Cosa fa",
   "nav_start": "Per iniziare",

@@ -25,7 +25,10 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
+	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -151,11 +154,12 @@ func (s sending) Write(p []byte) (int, error) {
 	return n, err
 }
 
-// counted adds what is written to it to a counter while the piece arrives.
-type counted struct{ n *atomic.Int64 }
+// counted adds what is written to it to two counters while the piece arrives.
+type counted struct{ all, own *atomic.Int64 }
 
 func (c counted) Write(p []byte) (int, error) {
-	c.n.Add(int64(len(p)))
+	c.all.Add(int64(len(p)))
+	c.own.Add(int64(len(p)))
 	return len(p), nil
 }
 
@@ -208,7 +212,7 @@ func main() {
 	conf := flag.String("fleet", "", "the fleet's file, written by fleet_bench.py")
 	base := flag.String("base", "", "the bridge's address")
 	downloads := flag.Int("downloads", 1, "consoles downloading at once")
-	connections := flag.Int("connections", 4, "connections of a console")
+	each := flag.String("connections", "4", "connections of a console; 8,1: of every other one")
 	piece := flag.Int64("piece", 2<<20, "bytes asked for at a time")
 	speed := flag.Float64("speed", 40, "MB/s of a console at most (0: none)")
 	server := flag.Float64("line", 0, "MB/s of the server's line, shared by all (0: none)")
@@ -233,6 +237,15 @@ func main() {
 		log.Fatal("more downloads than consoles")
 	}
 
+	var numbers []int
+	for _, said := range strings.Split(*each, ",") {
+		n, err := strconv.Atoi(said)
+		if err != nil || n < 1 {
+			log.Fatal("connections are numbers, such as 4 or 8,1")
+		}
+		numbers = append(numbers, n)
+	}
+
 	ctx, stop := context.WithTimeout(context.Background(), *warm+*measure)
 	defer stop()
 	client := &http.Client{Transport: &http.Transport{
@@ -241,7 +254,8 @@ func main() {
 	shared := line(*server)
 	different := map[int64]bool{} // the pieces that arrived, each once
 	var bytes, pieces atomic.Int64
-	var first, probe samples // until the headers of a piece; until the end of a probe
+	taken := make([]atomic.Int64, *downloads) // by each console
+	var first, probe samples                  // until the headers of a piece; until the end of a probe
 	var mu sync.Mutex
 	errors := map[string]int{}
 	failed := func(what string) {
@@ -254,13 +268,13 @@ func main() {
 	var running sync.WaitGroup
 	for i := range *downloads {
 		c := newConsole(f.Devices[i])
-		own := line(*speed)
-		for j := range *connections {
+		own, connections := line(*speed), numbers[i%len(numbers)]
+		for j := range connections {
 			running.Add(1)
 			go func() {
 				defer running.Done()
 				// Not all at the same instant: they would go on in waves, and a wave is not a speed
-				pause(ctx, time.Duration(float64(*warm)/2*float64(i**connections+j)/float64(*downloads**connections)))
+				pause(ctx, time.Duration(float64(*warm)/2*float64(i*connections+j)/float64(*downloads*connections)))
 				at := int64(j) * *piece
 				for ctx.Err() == nil {
 					if at+*piece > f.Size { // the whole file: again from the start
@@ -286,7 +300,7 @@ func main() {
 						continue
 					}
 					first.add(time.Since(began))
-					got, err := io.Copy(counted{&bytes}, paced{ctx, answer.Body, []*bucket{own, shared}})
+					got, err := io.Copy(counted{&bytes, &taken[i]}, paced{ctx, answer.Body, []*bucket{own, shared}})
 					answer.Body.Close()
 					if ctx.Err() != nil {
 						return
@@ -299,7 +313,7 @@ func main() {
 					mu.Lock()
 					different[at] = true
 					mu.Unlock()
-					at += *piece * int64(*connections)
+					at += *piece * int64(connections)
 				}
 			}()
 		}
@@ -307,6 +321,10 @@ func main() {
 
 	time.Sleep(*warm)
 	first.reset()
+	speeds := make([]float64, *downloads) // MB/s of each console
+	for i := range taken {
+		speeds[i] = -float64(taken[i].Load())
+	}
 	bytesBefore, piecesBefore, began := bytes.Load(), pieces.Load(), time.Now()
 	var probes sync.WaitGroup
 	for ctx.Err() == nil {
@@ -337,6 +355,10 @@ func main() {
 	}
 	seconds := time.Since(began).Seconds()
 	sent, done := bytes.Load()-bytesBefore, pieces.Load()-piecesBefore
+	for i := range taken {
+		speeds[i] = (speeds[i] + float64(taken[i].Load())) / 1e6 / seconds
+	}
+	slices.Sort(speeds)
 	probes.Wait()
 	running.Wait()
 
@@ -348,6 +370,7 @@ func main() {
 		"mb_s": float64(sent) / 1e6 / seconds, "pieces_s": float64(done) / seconds,
 		"wait_ms": probe.at(0.5), "wait_p95_ms": probe.at(0.95),
 		"first_ms": first.at(0.5), "first_p95_ms": first.at(0.95),
+		"slowest_mb_s": speeds[0], "middle_mb_s": speeds[len(speeds)/2], "fastest_mb_s": speeds[len(speeds)-1],
 		"errors": total, "what": errors, "different_mb": float64(int64(len(different))**piece) / 1e6,
 	})
 	if err != nil {

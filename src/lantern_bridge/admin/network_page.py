@@ -12,8 +12,11 @@ import threading
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from typing import Any
 
+from lantern_bridge.config import LIMIT_HOURS, Config
 from lantern_bridge.network import DAY, HOUR, TIGHT, Names, Network, Now, Span
+from lantern_bridge.pacing import Held
 
 KEPT = 20.0
 #: The periods of the page: its name in the address -> how long a bar is, in seconds, and how many there are.
@@ -22,6 +25,7 @@ MOST = 10  # networks, and sources, listed
 UNNAMED, EMPTY = 30, 3  # lines of the page that names the networks: those seen without a name, and empty ones
 #: Which place of the way each verdict points at, from the shops to the consoles.
 PLACES = {
+    "limit": "bridge",
     "cold": "shop",
     "shop": "shop",
     "disk": "disk",
@@ -80,6 +84,7 @@ class Console:
     now: float  # bytes a second over the last minutes; 0 when it takes nothing
     usual: float | None
     sent: int  # over 24 hours
+    held: str = ""  # what holds it back now, one of pacing.CAUSES
 
 
 @dataclass(frozen=True, slots=True)
@@ -159,7 +164,30 @@ class Reader:
             return found[2]
 
 
-def consoles(network: Network, now: Now, past: Past, named: Callable[[str], tuple[str, str] | None]) -> list[Console]:
+def limits(config: Config, typed: Mapping[str, str] | None) -> dict[str, Any]:
+    """The lines of the page of the limits: the stretches of the day, then one or two empty ones, and the places that
+    have a name. `typed`: a form that was refused, whose lines come back as they were."""
+    hours = [(one["start"], one["end"], str(one["mbps"])) for one in config.limits.hours]
+    places = {name: str(config.limits.places.get(name, "")) for name in sorted(set(config.networks.values()))}
+    if typed is not None:
+        count = min(LIMIT_HOURS, sum(key.startswith("hours-") for key in typed))
+        hours = [
+            (typed.get(f"start-{n}", ""), typed.get(f"end-{n}", ""), typed.get(f"hours-{n}", "")) for n in range(count)
+        ]
+        said = {typed.get(f"place-{n}", ""): typed.get(f"places-{n}", "") for n in range(len(places))}
+        places = {name: said.get(name, mbps) for name, mbps in places.items()}
+    else:
+        hours += [("", "", "")] * min(2 if not hours else 1, LIMIT_HOURS - len(hours))
+    return {"hours": hours, "places": list(places.items())}
+
+
+def consoles(
+    network: Network,
+    now: Now,
+    past: Past,
+    named: Callable[[str], tuple[str, str] | None],
+    held: Mapping[str, Held],
+) -> list[Console]:
     """Each paired console that took something in the last 24 hours. `named`: the name of a device and its account."""
     taking = {one.key: one for one in now.consoles}
     rows = []
@@ -179,6 +207,7 @@ def consoles(network: Network, now: Now, past: Past, named: Callable[[str], tupl
                 now=here.rate if here and now.sending else 0.0,
                 usual=usual.rate if usual else None,
                 sent=max(sent, here.sent if here else 0),
+                held=held[key].by if key in held else "",
             )
         )
     return rows

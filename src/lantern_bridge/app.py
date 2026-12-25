@@ -68,6 +68,7 @@ from lantern_bridge.notice_events import Events, wire
 from lantern_bridge.notices import FILE as NOTICES_FILE
 from lantern_bridge.notices import Notices, NoticeStore
 from lantern_bridge.outbox import Postman
+from lantern_bridge.pacing import Pacer
 from lantern_bridge.push import FILE as DEVICES_FILE
 from lantern_bridge.push import DeviceStore, Push
 from lantern_bridge.reload import Reloadable
@@ -119,6 +120,8 @@ def make_app(
     cache.waits = True  # until the library says which games are pinned
     network = Network(state_dir)  # shared: a minute being measured does not end with a settings reload
     cache.meter = network.read
+    pacer = Pacer()  # shared: the files on their way go on, at the speed of the new settings
+    pacer.usual = lambda key: known.rate if (known := network.usual(key)) is not None else None
     guard = Guard()  # shared: a certificate trusted until the bridge stops stays so through a settings reload
     webhooks = Webhooks(state_dir, port=port)  # shared: what waits to be sent goes on through a settings reload
     # The subscriptions of before had no owner, and told every operator of everything: they are dropped, and each
@@ -129,7 +132,7 @@ def make_app(
     push = Push(DeviceStore(state_dir / DEVICES_FILE, Sealer(state_dir)), config.name, counter=plural)
     mail = Mail(state_dir)  # shared likewise
     mail.translate = translator  # a message speaks the language of its person
-    kept = (store, people, ring, compressor, guard, webhooks, notices, push, mail, cache, network)
+    kept = (store, people, ring, compressor, guard, webhooks, notices, push, mail, cache, network, pacer)
     return Reloadable(
         lambda cfg, shell: _build(cfg, state_dir, path, kept, shell),
         config,
@@ -223,15 +226,15 @@ def _build(
     state_dir: Path,
     config_path: Path,
     shared: tuple[
-        AdminStore, PeopleStore, LogRing, Compressor, Guard, Webhooks, Notices, Push, Mail, GameCache, Network
+        AdminStore, PeopleStore, LogRing, Compressor, Guard, Webhooks, Notices, Push, Mail, GameCache, Network, Pacer
     ],
     shell: Reloadable,
 ) -> FastAPI:
     """One Lantern server for `config`: what a reload makes again. What outlives it is `shared`: the operators'
     and the accounts' sessions, the recent log, the compression jobs, the webhooks, the notices with their
-    devices, the e-mail, the kept games, the measurements of the network, and what was seen of the shops'
-    certificates."""
-    store, people, ring, compressor, guard, webhooks, notices, push, mail, cache, network = shared
+    devices, the e-mail, the kept games, the measurements of the network, the turns of the consoles, and
+    what was seen of the shops' certificates."""
+    store, people, ring, compressor, guard, webhooks, notices, push, mail, cache, network, pacer = shared
     library = BridgeLibrary(base="/api/lantern")
     runtime = Runtime(config, state_dir, library, config_path=config_path, certificates=guard)
     backups = open_app_backups(state_dir, config.app_backups)
@@ -268,6 +271,7 @@ def _build(
     compressor.attach(runtime)
     app.state.cache = runtime.cache = cache
     app.state.network = runtime.network = accounts.network = network
+    app.state.pacer = runtime.pacer = pacer
     app.state.webhooks = webhooks
     webhooks.attach(runtime)
     _move_webhook(config, config_path, webhooks)
@@ -307,6 +311,7 @@ def _build(
         activity_days=runtime.diary.days,
         about=server_about(config.about, config_path),
         pair_page=_no_page,  # the bridge's own, below: it signs the operator in and approves
+        pace=pacer.told,
     )
     if messages is None and accounts.messages is not None:
         accounts.messages.untarget()  # nobody is chosen any more while they are off, and the SDK does not see them
@@ -318,7 +323,7 @@ def _build(
         runtime.announcer = Announcer(lantern, config.announce_port)
     if lantern.desk is not None:
         _tell_of_pairings(lantern.desk, webhooks)
-    include_files(app, lantern, cache, network, runtime.source_of)
+    include_files(app, lantern, cache, network=network, pacer=pacer, source_of=runtime.source_of)
     include(app, lantern)
 
     def identify(token: str) -> Paired | None:
@@ -477,4 +482,6 @@ def _build(
     cache.pace = int(config.remote_rate * (1 << 20))
     cache.configure(config.cache)
     network.line, network.names = config.line_mbps * 125_000, Names(config.networks)
+    pacer.configure(config.limits)
+    runtime.projection.slowed = pacer.shops.slowed
     return app

@@ -800,6 +800,66 @@ def parse_cache(raw: object) -> CachePlan:
     return CachePlan(enabled, gib, directory.strip() if isinstance(directory, str) else None, extra, ahead, *hours)
 
 
+@dataclass(slots=True)
+class LimitsPlan:
+    """How fast the consoles may take their games (`[limits]`), in Mb/s; 0: no limit. None of them by default."""
+
+    total_mbps: int = 0  # all of them together
+    account_mbps: int = 0  # the consoles of an account together
+    console_mbps: int = 0
+    shops_mbps: int = 0  # what is read at the shops while consoles download
+    # `{"start": "18:00", "end": "23:00", "mbps": 160}`: all of them together, by the clock of the machine.
+    hours: list[dict[str, Any]] = field(default_factory=list)
+    places: dict[str, int] = field(default_factory=dict)  # by the name of a network
+    extra: dict[str, Any] = field(default_factory=dict)
+
+    def table(self) -> dict[str, Any]:
+        table = dict(self.extra) | {key: getattr(self, key) for key in LIMITS if getattr(self, key)}
+        if self.hours:
+            table["hours"] = [dict(one) for one in self.hours]
+        if self.places:
+            table["places"] = dict(self.places)
+        return table
+
+
+LIMITS = ("total_mbps", "account_mbps", "console_mbps", "shops_mbps")
+#: Bytes a second in one Mb/s.
+MBPS = 125_000
+#: The most stretches of the day with a limit of their own.
+LIMIT_HOURS = 12
+
+
+def parse_limits(raw: object) -> LimitsPlan:
+    if raw is None:
+        return LimitsPlan()
+    if not isinstance(raw, dict):
+        raise ConfigError("`limits` must be a table")
+
+    def mbps(value: object, key: str, least: int) -> int:
+        if isinstance(value, bool) or not isinstance(value, int) or not least <= value <= LINE_MBPS:
+            raise ConfigError(f"`limits.{key}` must be a whole number from {least} to {LINE_MBPS}")
+        return value
+
+    plan = LimitsPlan()
+    for key in LIMITS:
+        setattr(plan, key, mbps(raw.get(key, 0), key, 0))
+    hours, places = raw.get("hours", []), raw.get("places", {})
+    if not isinstance(hours, list) or not all(isinstance(one, dict) for one in hours) or len(hours) > LIMIT_HOURS:
+        raise ConfigError(f"`limits.hours` must be a list of {LIMIT_HOURS} tables at most")
+    for one in hours:
+        times = [one.get("start"), one.get("end")]
+        if not all(isinstance(t, str) and re.fullmatch(r"([01][0-9]|2[0-3]):[0-5][0-9]", t) for t in times):
+            raise ConfigError("`limits.hours` takes a `start` and an `end` such as 18:00")
+        if times[0] == times[1]:
+            raise ConfigError("`limits.hours`: a `start` and its `end` must differ")
+        plan.hours.append({"start": times[0], "end": times[1], "mbps": mbps(one.get("mbps"), "hours.mbps", 1)})
+    if not isinstance(places, dict):
+        raise ConfigError("`limits.places` must be a table: the name of a network, and its limit")
+    plan.places = {str(name): mbps(value, f"places.{name}", 1) for name, value in places.items()}
+    plan.extra = {k: v for k, v in raw.items() if k not in {*LIMITS, "hours", "places"}}
+    return plan
+
+
 def parse_feeds(raw: object) -> FeedsPlan:
     if raw is None:
         return FeedsPlan()
@@ -911,6 +971,8 @@ class Config:
     line_mbps: int = 0
     # What the operator calls the networks the consoles download from, by range (`192.168.20.0/24` -> `Club`).
     networks: dict[str, str] = field(default_factory=dict)
+    # How fast the consoles may take their games: as fast as they can by default.
+    limits: LimitsPlan = field(default_factory=LimitsPlan)
     # Files hashed at once, from the folders (0: the machine decides, see `hashing.workers`). Hashing is the SHA-256
     # of OpenSSL, which already uses the processor's own instructions; more files at once use more cores.
     hash_threads: int = 0
@@ -966,6 +1028,8 @@ class Config:
         if self.networks:
             names = dict.fromkeys(self.networks.values())
             data["networks"] = [{"name": n, "ranges": [r for r, of in self.networks.items() if of == n]} for n in names]
+        if self.limits != LimitsPlan():
+            data["limits"] = self.limits.table()
         if self.hash_threads:
             data["hash_threads"] = self.hash_threads
         if self.compress_threads:
@@ -1334,6 +1398,7 @@ def _parse(data: dict[str, Any]) -> Config:
         "low_disk_mb",
         "line_mbps",
         "networks",
+        "limits",
         "hash_threads",
         "compress_threads",
         "homebrew",
@@ -1563,6 +1628,7 @@ def _parse(data: dict[str, Any]) -> Config:
         low_disk_mb=low_disk,
         line_mbps=line,
         networks=parse_named_networks(data.get("networks")),
+        limits=parse_limits(data.get("limits")),
         homebrew=homebrew,
         github_token_env=token_env.strip() if isinstance(token_env, str) else None,
         hash_threads=threads["hash_threads"],

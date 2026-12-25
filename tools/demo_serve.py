@@ -43,7 +43,7 @@ from lantern_bridge import composer, targeting
 from lantern_bridge.account.diary import Content
 from lantern_bridge.admin import presets
 from lantern_bridge.app import make_app
-from lantern_bridge.config import Config, FolderSource, TelemetryPlan
+from lantern_bridge.config import MBPS, Config, FolderSource, LimitsPlan, TelemetryPlan
 from lantern_bridge.history import Delta
 from lantern_bridge.messages import Desk
 from lantern_bridge.network import _PUT, ALL, Minute, Span, Times, Usual
@@ -92,6 +92,9 @@ def build(root: Path):  # type: ignore[no-untyped-def]
         sources=[FolderSource("games", games)],
         telemetry=TelemetryPlan(rankings_accounts=3),
         networks={"192.168.20.0/24": "Club"} if "DEMO_NETWORK" in os.environ else {},
+        limits=LimitsPlan(total_mbps=400, hours=[{"start": "18:00", "end": "23:00", "mbps": 160}], places={"Club": 200})
+        if "DEMO_NETWORK" in os.environ
+        else LimitsPlan(),
     )
     app = make_app(config, root / "state", run=False)
     store = app.state.admin
@@ -724,6 +727,7 @@ def network(app, state: str) -> None:  # type: ignore[no-untyped-def]
         sent = int(net.line * load * seconds)
         waits = {"line": (0.02, 0.01, 0.05, 0.02), "shop": (0.02, 0.01, 0.05, 0.66), "bridge": (0.38, 0.12, 0.12, 0)}
         waits["cold"] = waits["shop"]
+        held = 0.62 if what == "limit" else 0.0
         wait, decide, disk, shop = waits.get(what, (0.02, 0.01, 0.06, 0.03))
         spent = consoles * seconds * 0.8
         first, asked = Times(), Times()
@@ -733,7 +737,7 @@ def network(app, state: str) -> None:  # type: ignore[no-untyped-def]
         return Span(
             seconds=seconds, requests=max(1, sent // (400 * MB)), sent=sent, busy=0.0, peak=net.line * load,
             consoles=consoles, wait=spent * wait, decide=spent * decide, disk=spent * disk, shop=spent * shop,
-            send=spent * (1 - wait - decide - disk - shop), cut=consoles // 6,
+            send=spent * (1 - wait - decide - disk - shop - held), held=spent * held, cut=consoles // 6,
             source=int(what in ("shop", "cold")),
             cpu=seconds * (0.97 if what == "bridge" else 0.06 + 0.35 * load), remote=int(sent * 0.62),
             read=int(sent * (0.71 if what == "cold" else 0.11)), reading=seconds * 0.2,
@@ -767,7 +771,7 @@ def network(app, state: str) -> None:  # type: ignore[no-untyped-def]
         net._usual[key] = Usual(speeds[n], 40, end)
         one = Span(sent=int(speeds[n] * busy), busy=busy, requests=3)
         rows.append((60, end - 7200, "console", key, *one.row()))
-    load = {"line": 0.96, "bridge": 0.7, "shop": 0.3, "cold": 0.45, "quiet": 0.0}.get(state, 0.55)
+    load = {"line": 0.96, "bridge": 0.7, "shop": 0.3, "cold": 0.45, "limit": 0.5, "quiet": 0.0}.get(state, 0.55)
     part = min(1.0, net.line * load / sum(speeds[: len(taking)]))
     for back in range(12, 0, -1):
         minute = Minute(end - back * 60, 0.0, 0.0, state=state, where="Club" if state == "shared" else "")
@@ -784,6 +788,11 @@ def network(app, state: str) -> None:  # type: ignore[no-untyped-def]
         app.state.runtime.traffic._buckets.update(
             {int(time.time()) + n: [12, int(net.line * load)] for n in range(3600)}
         )
+    if state == "limit":  # what the pacing says of them, for as long as the page is looked at
+        pacer = app.state.runtime.pacer
+        for n, device in enumerate(taking):
+            share = pacer.turn(f"device:{device.id}", "", "", 1 << 30)._share
+            share.held, share.held_by, share.allowed = math.inf, "place" if n % 3 == 1 else "total", 20 * MBPS
     net._write((_PUT, rows))
 
 
