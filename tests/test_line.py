@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import sqlite3
 import time
+from contextvars import Context
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -122,13 +123,16 @@ class World:
 
     def ask(self, console: Console, size: int | None = None) -> QueuePlace | None:
         size = size if size is not None else console.files[0]
-        ASKING.set(console.machine)
-        HOW.set(console.how)
-        GIVEN.set(None)
-        place = self.line.place(self.caller(console), LineFile(f"{size:064x}", size, size, console.knows))
-        console.ticket = GIVEN.get()
-        console.told, console.heard = place, self.now
-        return place
+
+        def asked() -> QueuePlace | None:
+            ASKING.set(console.machine)
+            HOW.set(console.how)
+            place = self.line.place(self.caller(console), LineFile(f"{size:064x}", size, size, console.knows))
+            console.ticket = GIVEN.get()
+            return place
+
+        console.told, console.heard = Context().run(asked), self.now  # what it sets is not for the next test
+        return console.told
 
     def _asks(self, console: Console) -> None:
         place = self.ask(console)
