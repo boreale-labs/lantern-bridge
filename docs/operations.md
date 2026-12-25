@@ -69,6 +69,8 @@ break, or from a checkout (see the README).
   (`atlas`) are configurable. Atlas is on by default and makes one daily
   `GET` to `raw.githubusercontent.com`; set `atlas = false` if the bridge
   must contact nothing outside your sources.
+  The bridge also reads Bivouac's list of homebrew once a day: *Turn off* in
+  *Homebrew* stops it.
 
 ### Announcement behind Docker
 
@@ -375,6 +377,32 @@ itself. On the card of the source, *Serve its files as a mirror*; on the bridge
 whose games they are, *Sources › Mirrors*, then *Accept*. A machine can also do
 only that. Accept only a machine you trust: it holds whole games. [How mirrors
 work](mirrors.md).
+
+### Homebrew from Bivouac and other sources
+
+*Homebrew* reads [Bivouac](https://boreale-labs.github.io/Bivouac/), a public
+list of homebrew, once a day. Nothing of it reaches the consoles before you
+choose it: *Choose homebrew* shows each one with its known risks first, its
+level, what it needs, and what to use instead when its author has stopped. One
+that may damage a console or open it to others is offered only once you tick
+that you have read why.
+
+The bridge takes each file once from its author, checks its size and its
+SHA-256, keeps it, and serves it to every console from its own disk. A file
+that is not the one described is not served. If a serious risk becomes known
+later, the homebrew is withdrawn from the consoles and *Home* says so: you
+decide.
+
+*What it offers by itself* can offer everything from a level up; those with a
+known risk stay out unless you say otherwise. *Turn off* stops the reading and
+keeps your choices.
+
+*Add a source* takes the address of any other source in the same open format.
+The page first shows its name and its host: nobody but its publisher answers
+for it. An address in your own network is refused unless you say that it is
+yours. Some homebrew is installed by hand, because its files go where a server
+may not write: its page says so. Your choices are in `homebrew-choices.json`,
+which both backups hold.
 
 ## 5. Updates
 

@@ -1490,3 +1490,20 @@ button.ghost.bell[aria-pressed="true"]{border-color:var(--aurora);background:col
 .picked .follow{margin-top:.3rem}.picked .follow .deeds{margin-top:.5rem}.picked .follow button{min-width:0;white-space:normal;text-align:start}
 .toolbar.search-follow{max-width:46rem;margin:1.2rem 0}
 @media (max-width:40rem){.picked .follow{width:100%}.picked .follow .deeds{flex-direction:column}.picked .follow button{width:100%;text-align:center}}
+/* -- the homebrew sources: a square icon, the risks before anything else, then the level ------------------------------ */
+.cover.brew{aspect-ratio:1;border-radius:22%}.cover.brew.big{width:min(9rem,30vw)}.cover.brew:has(img){background-image:none}
+.cover.brew:has(img[hidden]){background-image:linear-gradient(155deg,hsl(var(--h) 85% 55% / .85),hsl(var(--h2) 70% 30% / .9) 70%)}
+.clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.badges .pill{padding:0 .6rem;font-size:.8rem}.badges.inline{display:inline-flex;vertical-align:middle;margin-inline-start:.3rem}
+.badge.risk{display:inline-flex;align-items:center;gap:.25rem;font-weight:600;color:var(--warn);border-color:rgb(var(--warn-rgb) / .5)}
+.badge.risk:is(.brick,.security){color:var(--danger);border-color:rgb(var(--danger-rgb) / .55);background:rgb(var(--danger-rgb) / .1)}
+.badge.rated.summit{color:var(--aurora);border-color:rgb(var(--aurora-rgb) / .45)}.badge.rated.ridge{color:var(--ice);border-color:color-mix(in srgb,var(--ice) 45%,transparent)}
+.work .card.risks{margin:0 0 1.5rem;padding:1.1rem 1.25rem;border:1px solid rgb(var(--warn-rgb) / .5);border-radius:var(--radius);background:rgb(var(--warn-rgb) / .07)}
+.work .card.risks.grave{border-color:rgb(var(--danger-rgb) / .6);background:rgb(var(--danger-rgb) / .09)}
+.risks h2{display:flex;align-items:center;gap:.5rem;margin:0 0 .6rem;color:var(--warn)}.risks.grave h2{color:var(--danger)}
+.risks>ul:not(.shelf){list-style:none;margin:0;padding:0;display:grid;gap:1rem}.risks li>strong{color:var(--warn)}.risks li>strong:is(.brick,.security){color:var(--danger)}
+.risks p{max-width:68ch}.risks q{color:var(--mist);font-style:italic}
+.lined{display:flex;align-items:flex-start;gap:.5rem;margin:0 0 1rem}.lined .i{flex:none;margin-top:.2rem}.risk-unknown{color:var(--warn)}
+.plain{margin:0;padding-inline-start:1.2rem}.plain li{margin:.25rem 0}
+.offer .deeds{align-items:end}.shots a{flex:none;display:block}
+.work .risks>ul:not(.shelf)>li{display:block}.risks li p{margin:.35rem 0 0}.risks.grave h2 .i{color:var(--danger)}.offer code,.where{overflow-wrap:anywhere}

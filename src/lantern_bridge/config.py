@@ -948,6 +948,34 @@ class HomebrewRepo:
     prerelease: bool = False  # True: the latest release counts even when it is marked as a pre-release
 
 
+#: The homebrew source every bridge starts with (https://github.com/boreale-labs/Bivouac).
+BIVOUAC = "https://boreale-labs.github.io/Bivouac/api/1/source.json"
+HOMEBREW_MODES = ("chosen", "all")
+
+
+@dataclass(frozen=True, slots=True)
+class HomebrewSource:
+    """A homebrew source in the open format (see open_source.py), read once a day and known by its address."""
+
+    url: str
+    enabled: bool = True  # False: it stays in the list, and is neither read nor served
+    mode: str = "chosen"  # chosen: what an administrator ticked; all: everything `level` and `risky` let through
+    level: str = "trail"  # with `all`, the lowest level served, or "" for any
+    risky: bool = False  # with `all`: also the homebrew with a known risk
+    consoles: tuple[str, ...] = ()  # switch, switch2; none: both
+    local: bool = False  # its host is a machine of this network: agreed to when it was added
+
+    def table(self) -> dict[str, Any]:
+        """As the settings file says it: what is not the default."""
+        table: dict[str, Any] = {"url": self.url}
+        for key in ("enabled", "mode", "level", "risky", "local"):
+            if getattr(self, key) != type(self).__dataclass_fields__[key].default:
+                table[key] = getattr(self, key)
+        if self.consoles:
+            table["consoles"] = list(self.consoles)
+        return table
+
+
 @dataclass(slots=True)
 class Config:
     uid: str
@@ -1032,6 +1060,8 @@ class Config:
     # GitHub repositories whose releases are served as homebrew, and the environment variable holding a GitHub token
     # (optional: without it GitHub allows 60 reads an hour, with it 5 000).
     homebrew: list[HomebrewRepo] = field(default_factory=list)
+    # The homebrew sources read once a day, each offering what the administrators choose of it. Bivouac is always one.
+    homebrew_sources: list[HomebrewSource] = field(default_factory=lambda: [HomebrewSource(BIVOUAC)])
     github_token_env: str | None = None
     # Everything this version does not know, kept to be written back.
     _extra: dict[str, Any] = field(default_factory=dict, repr=False)
@@ -1116,6 +1146,8 @@ class Config:
                 }
                 for r in self.homebrew
             ]
+        if self.homebrew_sources != [HomebrewSource(BIVOUAC)]:
+            data["homebrew_sources"] = [one.table() for one in self.homebrew_sources]
         data["sources"] = [{**self._extra_sources.get(s.id, {}), **_source_table(s)} for s in self.sources]
         return tomli_w.dumps(data)
 
@@ -1460,6 +1492,7 @@ def _parse(data: dict[str, Any]) -> Config:
         "hash_threads",
         "compress_threads",
         "homebrew",
+        "homebrew_sources",
         "github_token_env",
         "admin_allow",
         "admin_hosts",
@@ -1531,6 +1564,7 @@ def _parse(data: dict[str, Any]) -> Config:
             raise ConfigError(f"`{key}` must be a number of threads from 0 (automatic) to 64")
         threads[key] = count
     homebrew = _homebrew(data.get("homebrew"))
+    homebrew_sources = _homebrew_sources(data.get("homebrew_sources"))
     token_env = data.get("github_token_env")
     if token_env is not None and (not isinstance(token_env, str) or not token_env.strip()):
         raise ConfigError("`github_token_env` must name an environment variable")
@@ -1703,6 +1737,7 @@ def _parse(data: dict[str, Any]) -> Config:
         networks=parse_named_networks(data.get("networks")),
         limits=parse_limits(data.get("limits")),
         homebrew=homebrew,
+        homebrew_sources=homebrew_sources,
         github_token_env=token_env.strip() if isinstance(token_env, str) else None,
         hash_threads=threads["hash_threads"],
         compress_threads=threads["compress_threads"],
@@ -1753,6 +1788,40 @@ def _homebrew(raw: object) -> list[HomebrewRepo]:
             raise ConfigError(f"homebrew {name}: `prerelease` must be true or false")
         repos.append(HomebrewRepo(name, asset.strip() if asset else None, kind, pre))
     return repos
+
+
+def _homebrew_sources(raw: object) -> list[HomebrewSource]:
+    """The sources of the settings, Bivouac among them: it is turned off, never forgotten."""
+    from lantern_bridge.open_source import CONSOLES, LEVELS, SourceError, typed
+
+    if raw is None:
+        return [HomebrewSource(BIVOUAC)]
+    if not isinstance(raw, list) or not all(isinstance(row, dict) for row in raw):
+        raise ConfigError("`homebrew_sources` must be a list of tables (`[[homebrew_sources]]`)")
+    found: list[HomebrewSource] = []
+    for row in raw:
+        try:
+            url = typed(str(row.get("url", "")))
+        except SourceError as error:
+            raise ConfigError(f"homebrew_sources: {error}") from error
+        if url in {one.url for one in found}:
+            raise ConfigError(f"homebrew_sources: {url} is there twice")
+        mode, level, consoles = row.get("mode", "chosen"), row.get("level", "trail"), row.get("consoles", [])
+        for key in ("enabled", "risky", "local"):
+            if not isinstance(row.get(key, False), bool):
+                raise ConfigError(f"homebrew_sources {url}: `{key}` must be true or false")
+        if mode not in HOMEBREW_MODES:
+            raise ConfigError(f"homebrew_sources {url}: `mode` must be one of {', '.join(HOMEBREW_MODES)}")
+        if level not in ("", *LEVELS):
+            raise ConfigError(f"homebrew_sources {url}: `level` must be one of {', '.join(LEVELS)}, or empty")
+        if not isinstance(consoles, list) or not all(one in CONSOLES for one in consoles):
+            raise ConfigError(f"homebrew_sources {url}: `consoles` must be a list of {', '.join(CONSOLES)}")
+        chosen = tuple(one for one in CONSOLES if one in consoles)
+        enabled, risky, local = row.get("enabled", True), row.get("risky", False), row.get("local", False)
+        found.append(HomebrewSource(url, enabled, mode, level, risky, chosen, local))
+    if not any(one.url == BIVOUAC for one in found):
+        found.append(HomebrewSource(BIVOUAC))
+    return sorted(found, key=lambda one: one.url != BIVOUAC)  # the others in the order of the file
 
 
 def parse_text(text: str, uid: str | None = None) -> Config:
