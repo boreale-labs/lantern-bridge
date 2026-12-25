@@ -395,6 +395,12 @@ bridge aperto a tutti (`public`) non ne legge altri. L'accesso è sigillato in
 `links.json`, accanto alle impostazioni. La copia completa lo contiene, lo zip
 no: dopo il ripristino di uno zip, connetti di nuovo.
 
+Se quel bridge è di qualcun altro, dillo quando lo aggiungi: nessuno vede i
+suoi giochi finché non scegli chi. La pagina *Bridge collegati* dice, per ogni
+bridge, che cosa gli dai, che cosa ricevi e chi lo vede, e chiude il
+collegamento. [Come funzionano i bridge collegati](linked-bridges.md) (in
+inglese).
+
 Un altro bridge può anche essere il **mirror** del tuo, o il tuo il suo:
 conserva copie dei giochi che le console chiedono di più e li dà lui stesso.
 Sulla scheda della sorgente, *Servi i suoi file come mirror*; sul bridge a cui

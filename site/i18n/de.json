@@ -132,7 +132,7 @@
   "more_self_x": "Nach Zeitplan, mit Konten und Kopplungen, versiegelt mit einem Schlüssel, den nur Sie haben.",
   "q_title": "Gut zu wissen",
   "q_server_q": "Muss ich den Server wechseln?",
-  "q_server_a": "Nein. Ownfoil, AeroFoil oder RomM (ab 5.3) läuft weiter wie bisher: Die Bridge läuft daneben und liest mit. Sie liest auch jeden Shop mit Tinfoil-Index und einfache Ordner, ganz ohne anderen Server. Sie liest auch eine andere Lantern Bridge, etwa die eines Angehörigen. Jede kann Kopien der meistgefragten Spiele der anderen behalten und sie an ihrer Stelle senden. Jede kann auch eine versiegelte Kopie der anderen aufbewahren und sie wieder starten, wenn deren Maschine ausfällt.",
+  "q_server_a": "Nein. Ownfoil, AeroFoil oder RomM (ab 5.3) läuft weiter wie bisher: Die Bridge läuft daneben und liest mit. Sie liest auch jeden Shop mit Tinfoil-Index und einfache Ordner, ganz ohne anderen Server. Sie liest auch eine andere Lantern Bridge, etwa Ihre eigene an einem anderen Ort, und Sie wählen, was jede der anderen zeigt. Jede kann Kopien der meistgefragten Spiele der anderen behalten und sie an ihrer Stelle senden. Jede kann auch eine versiegelte Kopie der anderen aufbewahren und sie wieder starten, wenn deren Maschine ausfällt.",
   "q_open_q": "Muss ich sie zum Internet öffnen?",
   "q_open_a": "Nein. Sie arbeitet in Ihrem lokalen Netz, wo Ihre Konsolen sie ohne Eintippen einer Adresse finden können, und standardmäßig erreicht nur dieses Netz die Verwaltungsseiten. Ob Sie sie nach außen öffnen, entscheiden Sie: Das Betriebshandbuch erklärt, wie es geht.",
   "q_apps_q": "Welche Apps können sie lesen?",

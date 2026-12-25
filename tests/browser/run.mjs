@@ -84,7 +84,7 @@ const since = ["statistics", "statistics/play", "statistics/games"].map((path) =
 
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
   await test(`${label}: every page fits the width`, size, async (page) => {
-    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", ...topics, "connections", "connections/recipes", "config/api/new", "operators", "me", "me/feed", "sessions", "status", "maintenance", "diagnostic", "messages", "messages/new", "messages/with/noah", "messages/consoles", "messages/sent", "messages/outbox", "requests", "requests?kind=declined", "accounts", "accounts/noah", "accounts/noah/requests", "accounts/noah/access", "accounts?kind=mail", "devices", "activity/traffic", "activity/network", "activity?kind=bridge", "invitations", "invitations/new", "invitations/new?user=noah", "homebrew", BREWS, `${BREWS}/amber-clock`, `${BREWS}/tidewatch`, `${BREWS}/old-lagoon`, `${BREWS}/root-kit-bag`, "sources", "mirrors", "standby", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since]) {
+    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", ...topics, "connections", "connections/recipes", "config/api/new", "operators", "me", "me/feed", "sessions", "status", "maintenance", "diagnostic", "messages", "messages/new", "messages/with/noah", "messages/consoles", "messages/sent", "messages/outbox", "requests", "requests?kind=declined", "accounts", "accounts/noah", "accounts/noah/requests", "accounts/noah/access", "accounts?kind=mail", "devices", "activity/traffic", "activity/network", "activity?kind=bridge", "invitations", "invitations/new", "invitations/new?user=noah", "homebrew", BREWS, `${BREWS}/amber-clock`, `${BREWS}/tidewatch`, `${BREWS}/old-lagoon`, `${BREWS}/root-kit-bag`, "sources", "mirrors", "standby", "bridges", "bridges/new", "bridges/to/holiday-home", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since]) {
       await page.goto(`${BASE}/${path}`);
       assert.ok(await noSideScroll(page), `${path || "overview"} scrolls sideways`);
       const wide = await page.evaluate(() => [...document.querySelectorAll(".scroll:has(>table.list)")].filter((el) => el.scrollWidth > el.clientWidth + 1).length);
@@ -295,7 +295,7 @@ await test("what was saved is said once, and the address keeps nothing of it", {
 });
 
 await test("phone: every button of the lists is wide enough for a finger", { width: 390, height: 800 }, async (page) => {
-  for (const path of ["statistics/rankings", "library", "sources", "mirrors", "standby", "requests", "operators", "messages/outbox"]) {
+  for (const path of ["statistics/rankings", "library", "sources", "mirrors", "standby", "bridges", "bridges/new", "bridges/to/holiday-home", "requests", "operators", "messages/outbox"]) {
     await page.goto(`${BASE}/${path}`);
     const small = await page.evaluate(() => [...document.querySelectorAll("main button:not(.peek)")].filter((el) => el.checkVisibility()).map((el) => [el.textContent.trim() || el.ariaLabel, Math.round(el.getBoundingClientRect().height)]).filter(([, height]) => height < 44));
     assert.deepEqual(small, [], `${path}: buttons under 44 px`);
@@ -444,7 +444,7 @@ await test("desktop: the search shortcut", { width: 1280, height: 800 }, async (
 
 await test("light theme: the text of every page has an AA contrast", { width: 1200, height: 900 }, async (page) => {
   await page.context().addCookies([{ name: "lb_theme", value: "light", url: `${BASE}/` }]);
-  for (const path of ["", "library", "library?view=list", "library/0100AAAA00000000", "activity", "activity/traffic", "activity/network", "activity/network?period=quarter", "devices", "pairings", "config", ...topics, "connections", "connections/recipes", "config/api/new", "operators", "me", "me/feed", "sessions", "homebrew", BREWS, `${BREWS}/amber-clock`, `${BREWS}/tidewatch`, `${BREWS}/old-lagoon`, `${BREWS}/root-kit-bag`, "sources", "mirrors", "standby", "logs", "diagnostic", "statistics", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since, "statistics?field=firmware&op=ge&value=23.0.1", "statistics?field=firmware&op=ge&value=no", "statistics/messages", "requests", "messages", "messages/sent", "messages/consoles", "messages/consoles?field=firmware&op=ge&value=20.0.0"]) {
+  for (const path of ["", "library", "library?view=list", "library/0100AAAA00000000", "activity", "activity/traffic", "activity/network", "activity/network?period=quarter", "devices", "pairings", "config", ...topics, "connections", "connections/recipes", "config/api/new", "operators", "me", "me/feed", "sessions", "homebrew", BREWS, `${BREWS}/amber-clock`, `${BREWS}/tidewatch`, `${BREWS}/old-lagoon`, `${BREWS}/root-kit-bag`, "sources", "mirrors", "standby", "bridges", "bridges/new", "bridges/to/holiday-home", "logs", "diagnostic", "statistics", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since, "statistics?field=firmware&op=ge&value=23.0.1", "statistics?field=firmware&op=ge&value=no", "statistics/messages", "requests", "messages", "messages/sent", "messages/consoles", "messages/consoles?field=firmware&op=ge&value=20.0.0"]) {
     await page.goto(`${BASE}/${path}`);
     const bad = await page.evaluate(() => {
       const lum = (c) => { const a = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]; };
@@ -991,6 +991,36 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     await page.getByRole("link", { name: "Cancel" }).click();
     await page.getByRole("button", { name: /^Refuse/ }).click();
     assert.ok((await page.locator("dialog[open]").innerText()).includes("Those that are here are erased"));
+  });
+}
+
+for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone", { width: 390, height: 800 }]]) {
+  await test(`${label}: a bridge is linked, given a game found by its name, then cut once that is confirmed`, size, async (page) => {
+    const name = `Lake house ${label}`;
+    await page.goto(`${BASE}/bridges`);
+    await page.locator("main").getByRole("link", { name: /Link a bridge/ }).first().click();
+    const give = page.locator("form", { has: page.getByRole("heading", { name: "Give it games of mine" }) });
+    await give.getByLabel("Name of this bridge, for you").fill(name);
+    await give.getByRole("button", { name: "Make the invitation" }).click();
+    await page.getByRole("heading", { level: 1, name }).waitFor();
+    const code = await page.locator(".given code").first().innerText();
+    assert.ok(code.trim().length > 6, "there is an invitation to send");
+    assert.ok(await page.locator("input[name=what][value=nothing]").isChecked(), "it sees nothing at first");
+    await page.locator("input[name=what][value=games]").check();
+    await page.locator("form[action$='/choice']").getByRole("button", { name: "Save" }).click();
+    await landed(page, /m=bridge_choice/);
+    await page.getByLabel("Find a game to share").fill("harbor");
+    await page.keyboard.press("Enter");
+    await page.getByRole("button", { name: "Share Night Harbor" }).click();
+    await page.getByRole("button", { name: "Stop sharing Night Harbor" }).waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "the page is wider than the screen");
+    await page.goto(`${BASE}/bridges`);
+    await page.locator("main").getByRole("link", { name: new RegExp(name) }).first().click();
+    await page.getByRole("button", { name: "Cut the link" }).click();
+    assert.ok((await page.locator("dialog[open]").innerText()).includes(`Cut the link with ${name}?`));
+    await page.locator("dialog[open] button.danger, dialog[open] button[value=yes]").first().click();
+    await landed(page, /m=bridge_cut/);
+    assert.equal(await page.locator("main").getByText(name).count(), 0);
   });
 }
 

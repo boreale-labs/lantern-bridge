@@ -386,6 +386,11 @@ ponte aberta a todos (`public`) não lê nenhuma outra. O acesso está selado em
 `links.json`, ao lado das definições. A cópia completa contém-no, o zip não:
 depois de restaurar um zip, ligue de novo.
 
+Se essa ponte é de outra pessoa, diga-o ao adicioná-la: ninguém vê os jogos
+dela até escolher quem. A página *Pontes ligadas* diz, para cada ponte, o que
+lhe dá, o que recebe e quem o vê, e corta a ligação. [Como funcionam as pontes
+ligadas](linked-bridges.md) (em inglês).
+
 Outra ponte também pode ser o **espelho** da sua, ou a sua o da outra: guarda
 cópias dos jogos que as consolas mais pedem e entrega-os ela mesma. No cartão
 da fonte, *Servir os seus ficheiros como espelho*; na ponte a que pertencem os
