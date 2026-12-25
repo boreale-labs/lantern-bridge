@@ -10,7 +10,8 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || "playwright");
+const engines = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || "playwright");
+const ENGINE = process.env.ENGINE || "chromium"; // or firefox, webkit
 const PORT = process.env.PORT || "8765";
 const BASE = `http://127.0.0.1:${PORT}/admin`;
 const PASSWORD = "correct horse battery staple";
@@ -25,14 +26,18 @@ await new Promise((resolve, reject) => {
 // CHROME: a browser already on the machine (the CI runner's Chrome); without it Playwright's own Chromium
 // `bridge.lan` is this machine too: a name of a local network, which a browser does not trust as it does 127.0.0.1
 const args = ["--host-resolver-rules=MAP bridge.lan 127.0.0.1"];
-const browser = await chromium.launch(
-  process.env.CHROME ? { executablePath: process.env.CHROME, args: [...args, "--no-sandbox"] } : { args },
-);
+const browser = await engines[ENGINE].launch({
+  chromium: process.env.CHROME ? { executablePath: process.env.CHROME, args: [...args, "--no-sandbox"] } : { args },
+  firefox: { firefoxUserPrefs: { "network.dns.localDomains": "bridge.lan" } },
+  webkit: {},
+}[ENGINE]);
 // `?m=` names what was saved, and the page takes it out of the address at once: the address it came with is kept here
 const bare = browser.newContext.bind(browser);
 browser.newContext = async (options) => {
   const context = await bare(options);
   await context.addInitScript(() => { window.cameWith = location.href; });
+  // the WebKit of Playwright on Linux has no push service behind it, and falls over as soon as it is asked
+  if (ENGINE === "webkit") await context.addInitScript(() => { delete window.PushManager; });
   return context;
 };
 const landed = (page, address) =>
@@ -41,14 +46,19 @@ const landed = (page, address) =>
     window.cameWith = ""; // the next wait is for another page
     return true;
   }, address.source);
+// What an engine says of a page one leaves while it still loads or listens is no fault of the page: WebKit of its
+// streams, Firefox of its fonts. And Firefox asks for /favicon.ico beside an answer that is no page.
+const leaving = /^EventSource cannot load .* due to access control checks|downloadable font: download failed .* status=2152398850|FaviconLoader/;
+const fault = (error) => !leaving.test(String(error).replace(/^\[?(JavaScript )?Error: "?/, ""));
 let failed = 0;
 const only = new RegExp(process.env.ONLY || "");
-const test = async (name, size, body) => {
+const test = async (name, size, body, chromiumOnly = false) => {
   if (!only.test(name)) return;
+  if (chromiumOnly && ENGINE !== "chromium") return console.log(`skip ${name}: it is driven by Chromium's own protocol`);
   const context = await browser.newContext({ viewport: size });
   const page = await context.newPage();
   const errors = [];
-  page.on("pageerror", (error) => errors.push(String(error)));
+  page.on("pageerror", (error) => fault(error) && errors.push(String(error)));
   try {
     await page.goto(`${BASE}/login`);
     await page.fill("input[name=name]", "boss");
@@ -304,6 +314,22 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
   });
 }
 
+await test("phone: under a finger, no field is small enough for an iPhone to zoom in on it", { width: 390, height: 800 }, async (page) => {
+  if (ENGINE === "firefox") return; // Playwright has no touch phone in Firefox
+  const context = await browser.newContext({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true, storageState: await page.context().storageState() });
+  try {
+    const phone = await context.newPage();
+    for (const path of ["library", "config", "accounts", "accounts/noah/access", "devices", "invitations/new", "messages/new", "messages/consoles", "requests", "statistics/play", "statistics/consoles", "bridges/new"]) {
+      await phone.goto(`${BASE}/${path}`);
+      const small = await phone.evaluate(() => [...document.querySelectorAll("input:not([type=checkbox],[type=radio],[type=hidden],[type=file],[type=color],[type=range]), select, textarea")].filter((el) => parseFloat(getComputedStyle(el).fontSize) < 16).map((el) => el.name || el.id));
+      assert.deepEqual(small, [], `small fields on ${path}`);
+      assert.ok(await noSideScroll(phone), `${path} scrolls sideways`);
+    }
+  } finally {
+    await context.close();
+  }
+});
+
 await test("phone: a table row becomes a labelled card", { width: 390, height: 800 }, async (page) => {
   await page.goto(`${BASE}/accounts`);
   assert.ok((await page.locator("td[data-label]").count()) > 0, "cells carry their column's name");
@@ -431,7 +457,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 500 }], ["phone"
     assert.ok(await focused(page, "main"));
     for (let n = 0; n < 60; n++) {
       await page.keyboard.press("Tab");
-      const seen = await page.evaluate(() => {
+      const look = () => page.evaluate(() => {
         const el = document.activeElement;
         if (!el || !el.closest("main")) return null;
         const r = el.getBoundingClientRect();
@@ -439,6 +465,8 @@ for (const [label, size] of [["desktop", { width: 1280, height: 500 }], ["phone"
         const [top, bottom] = [Math.max(0, ...bars.filter((b) => b.top <= 0).map((b) => b.bottom)), Math.min(innerHeight, ...bars.filter((b) => b.top > 0).map((b) => b.top))];
         return r.bottom > top + 4 && r.top < bottom - 4 ? "" : `${el.tagName} ${el.name || el.textContent.trim().slice(0, 30)}: ${r.top}-${r.bottom} (${top}-${bottom})`;
       });
+      let seen = await look();
+      for (let tries = 0; seen && tries < 10; tries++) { await page.waitForTimeout(50); seen = await look(); } // WebKit scrolls a moment later
       if (seen === null) break;
       assert.equal(seen, "", "hidden behind a bar");
     }
@@ -759,7 +787,7 @@ await test("the flags are drawn by the bundled font", { width: 1280, height: 800
   await page.locator(".side .operator").click();
   await page.locator(".langmenu summary").click();
   const family = await page.locator(".langs .flag").first().evaluate((el) => getComputedStyle(el).fontFamily);
-  assert.ok(family.startsWith('"Twemoji Flags"'), family);
+  assert.match(family, /^"?Twemoji Flags/);
   const loaded = await page.evaluate(async () => { await document.fonts.ready; return document.fonts.check('16px "Twemoji Flags"', "\u{1F1EB}\u{1F1F7}"); });
   assert.ok(loaded, "the font is loaded");
 });
@@ -969,7 +997,7 @@ await test("push: the service worker shows what the bridge sends, and leads only
     { title: "Test shelf", body: "A source stopped answering.", tag: "message", url: "/admin/" },
     { title: "Lantern Bridge", body: "", tag: undefined, url: "/admin/" },
   ]);
-});
+}, true);
 
 // a phone whose letters are twice as big holds as many of them as one half as wide
 for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone, letters twice as big", { width: 195, height: 400 }]]) {
@@ -1342,8 +1370,8 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
     const context = await browser.newContext({ viewport: size }); // the person's own browser
     const own = await context.newPage();
     const errors = [];
-    own.on("pageerror", (error) => errors.push(String(error)));
-    own.on("console", (line) => line.type() === "error" && errors.push(`${line.text()} ${line.location().url}`));
+    own.on("pageerror", (error) => fault(error) && errors.push(String(error)));
+    own.on("console", (line) => line.type() === "error" && fault(line.text()) && errors.push(`${line.text()} ${line.location().url}`));
     try {
       await own.goto(`${origin}/account/first#${code}`);
       assert.equal(await own.inputValue("input[name=code]"), code, "the code of the link is in the form");
@@ -1687,7 +1715,9 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
       const data = new DataTransfer();
       data.setData("text/html", "<h1 style='color:red'>Big</h1><p>A <span style='font-weight:700'>b</span> <a href='https://example.org'>c</a><script>1</script></p><ol><li><p>x</p></li></ol><img src=x>");
       data.setData("text/plain", "Big A b c x");
-      document.querySelector("#message-text").dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+      const paste = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
+      Object.defineProperty(paste, "clipboardData", { value: data }); // Firefox gives an event made here a clipboard of its own, empty
+      document.querySelector("#message-text").dispatchEvent(paste);
     });
     assert.equal(await marked(page), "# Big\n\nA **b** c\n\n- x");
     assert.equal(await page.locator("#message-text :is(a,img,script,span,[style])").count(), 0);
@@ -1860,11 +1890,12 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     await landed(page, /m=stopped/);
     assert.ok(await page.inputValue("[name=image]"), "the image goes with it");
 
+    let answer, held = false;
+    const down = new Promise((go) => { answer = go; });
+    await page.route(/messages\/preview$/, async (route) => { if (held) await down; await route.continue().catch(() => {}); }); // before the page: WebKit takes it up as it opens one
     await page.goto(`${BASE}/messages/new`);
     const seen = () => page.evaluate(() => document.querySelector("[data-seen]").innerText);
-    let answer;
-    const down = new Promise((go) => { answer = go; });
-    await page.route(/messages\/preview$/, async (route) => { await down; await route.continue().catch(() => {}); });
+    held = true;
     const asked = page.waitForRequest(/messages\/preview$/);
     await page.fill("[name=title]", "Held down");
     await asked;
@@ -1911,6 +1942,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
     await page.waitForFunction(() => !localStorage.getItem("lb-draft:boss:new"));
     await page.goto(`${BASE}/messages/outbox`);
     await page.getByRole("link", { name: "Old one" }).click();
+    await page.waitForURL(/new\?draft=/);
     assert.equal(await marked(page), "**Kept**");
     await page.locator("[data-forget]").click();
     await page.locator("dialog[open]").getByRole("button", { name: "Erase the draft" }).click();
@@ -2084,8 +2116,9 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     await page.getByLabel("Name").fill(name);
     const byHand = page.locator(".by-hand");
     assert.equal(await byHand.isVisible(), false, "the rights one by one are hidden");
-    await page.getByRole("radio", { name: "Full" }).focus();
-    await page.keyboard.press("ArrowUp"); // the last one: Custom
+    const ways = page.locator(".access input[type=radio]");
+    await ways.nth(await ways.count() - 2).focus();
+    await page.keyboard.press("ArrowDown"); // the last one: Custom
     assert.equal(await byHand.isVisible(), true, "Custom shows the rights one by one");
     await page.keyboard.press("ArrowDown");
     await page.getByRole("radio", { name: "Child" }).check();
@@ -2132,7 +2165,13 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     const home = mkdtempSync(join(tmpdir(), "lantern-start-")), games = join(home, "games"), port = Number(PORT) + 1;
     const proxy = createServer((asked, reply) => {
       const headers = { ...asked.headers, host: "bridge.lan", "x-forwarded-proto": "https" };
-      const on = request({ port, host: "127.0.0.1", method: asked.method, path: asked.url, headers }, (got) => { reply.writeHead(got.statusCode, got.headers); got.pipe(reply); });
+      const on = request({ port, host: "127.0.0.1", method: asked.method, path: asked.url, headers }, (got) => {
+        // WebKit keeps a `Secure` cookie of 127.0.0.1 over https only: this proxy speaks http
+        const cookies = got.headers["set-cookie"];
+        if (cookies && ENGINE === "webkit") got.headers["set-cookie"] = cookies.map((one) => one.replace(/; *Secure/i, "").replace(/^__(Host|Secure)-/, ""));
+        reply.writeHead(got.statusCode, got.headers);
+        got.pipe(reply);
+      });
       on.on("error", () => reply.destroy());
       reply.on("close", () => on.destroy());
       asked.pipe(on);
@@ -2340,7 +2379,7 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
     assert.equal((await held()).length, 0, "the manager still offers a passkey that opens nothing");
     await signedOut();
     assert.equal(await page.locator("[data-passkey]").count(), 0);
-  });
+  }, true);
 }
 
 // last: a change of settings swaps the server, and this one does not read its library again (run=False)

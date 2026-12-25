@@ -9,6 +9,7 @@
 {% block scripts %}<script src="/admin/static/editor.js" defer></script>{% endblock %}
 {% block body %}
 {% import "_message.html" as show with context %}
+{{ person.summary() }}
 {% if account.state != "active" %}<p class="note" role="status">{{ _("This account is frozen: it reads your message once you thaw it.") }}</p>
 {% elif "messages" not in account.scopes %}<p class="note" role="status">{{ _("This account cannot read or write messages yet.") }} <a href="/admin/messages#rights">{{ _("Give the right") }}</a></p>{% endif %}
 {% if views and not shares %}<p class="dim small">{{ _("{name} does not share which messages they saw.", name=account.name) }}</p>{% endif %}

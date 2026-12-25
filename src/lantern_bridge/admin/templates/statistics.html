@@ -24,7 +24,7 @@
       {% endfor %}
     </div>
   </div>
-  <details><summary>{{ _("The figures") }}</summary>
+  <details class="more"><summary>{{ _("The figures") }}</summary>
     <div class="scroll"><table>
       <thead><tr><th scope="col">{{ _("Day") }}</th><th scope="col">{{ _("Downloaded") }}</th></tr></thead>
       <tbody>{% for bar in all.bars | reverse %}<tr><td>{% if bar.first != bar.last %}{{ bar.first | string | date }} – {% endif %}{{ bar.last | string | date }}</td><td>{{ bar.sent | size if bar.sent is not none else _("not known") }}</td></tr>

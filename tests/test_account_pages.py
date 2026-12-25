@@ -413,6 +413,7 @@ def test_the_activity_has_what_the_accounts_devices_did_and_nobody_elses(tmp_pat
     page = browser.get("/account/activity").text
     rows = re.findall(r'<tr><td class="lead">.*?</tr>', page)
     assert len(rows) == 2 and "Moss Garden" in rows[0] and "400\u00a0B" in rows[0] and "Signed in" in rows[1]
+    assert "<td>Device paired</td>" in rows[1].replace(' class=""', "")  # what happened, not a dash
     assert "Hers" not in page and "203.0.113.50" not in page
     assert "Moss Garden" not in _signed(app, "zoe", "198.51.100.1").get("/account/activity").text
     boss = _operator(app)
