@@ -123,7 +123,7 @@
   "more_send_t": "A game sent to a console",
   "more_send_x": "From their phone, your players choose a game and one of their consoles, or all of them. The console comes for it the next time its Lantern app is open, if that app knows how, and asks first.",
   "more_stats_t": "Statistics, if they agree",
-  "more_stats_x": "Systems, installed games, play time: only the consoles whose player said yes are counted.",
+  "more_stats_x": "Who downloads what, when, and what is missing. For the games and the play time, only the consoles whose player said yes are counted.",
   "more_alerts_t": "Alerts where you are",
   "more_alerts_x": "On your phone or computer, by ntfy, a webhook or Home Assistant: a source that stops answering, a reply, a new game.",
   "more_mail_t": "Letters to your people",

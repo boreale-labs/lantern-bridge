@@ -123,7 +123,7 @@
   "more_send_t": "Un gioco inviato a una console",
   "more_send_x": "Dal telefono, i giocatori scelgono un gioco e una delle loro console, o tutte. La console viene a prenderlo la prossima volta che la sua app Lantern è aperta, se quell'app sa farlo, e prima chiede.",
   "more_stats_t": "Statistiche, se accettano",
-  "more_stats_x": "Sistemi, giochi installati, tempo di gioco: contano solo le console il cui giocatore ha detto sì.",
+  "more_stats_x": "Chi scarica che cosa, quando e che cosa manca. Per i giochi e il tempo di gioco contano solo le console il cui giocatore ha detto sì.",
   "more_alerts_t": "Avvisi dove sei",
   "more_alerts_x": "Sul telefono o sul computer, con ntfy, un webhook o Home Assistant: una sorgente che non risponde più, una risposta, un nuovo gioco.",
   "more_mail_t": "E-mail alle tue persone",

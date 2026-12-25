@@ -781,9 +781,17 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   dispositivo, com o nome da conta e o do dispositivo. Cada pessoa vê em
   `/account/telemetry` o que as suas consolas enviaram, e para-o aí: uma
   parte, uma aplicação ou tudo. O que é parado é apagado aqui de imediato.
+- **Quem transfere o quê.** *Estatísticas* abre em *Transferências*: quanto
+  saiu deste servidor, dia a dia; que consolas transferiram mais; a que horas
+  e em que dias; para que redes e de que fontes; e o que falta: os jogos
+  pedidos, os que têm uma versão mais recente e os que as consolas têm e este
+  servidor não. O servidor sabe por si quanto cada consola transferiu. Que
+  jogos foram transferidos só é contado nas consolas cuja pessoa aceitou
+  partilhá-lo, e a página nunca diz que consola transferiu que jogo. O que
+  cada consola transferiu e as horas ficam guardados 90 dias; o resto, 400.
 - **Estatísticas.** *Estatísticas* conta as consolas cuja pessoa também
   aceitou isso: que sistemas, modelos e aplicações têm, hoje e ao longo de um
-  período (7, 30 ou 90 dias, ou duas datas), comparado com o período anterior
+  período (7, 30, 90 ou 365 dias, ou duas datas), comparado com o período anterior
   se o pedir. *Consolas* mostra-as uma a uma, ordenadas pela coluna que
   escolher, se a pessoa também aceitou que fossem vistas; das outras, a página
   só diz quantas são. *Jogos e homebrew* diz quantas consolas têm cada jogo e

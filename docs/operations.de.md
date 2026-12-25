@@ -835,9 +835,19 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   unter `/account/telemetry`, was ihre Konsolen gesendet haben, und beendet es
   dort: einen Teil, eine App oder alles. Was beendet wird, wird hier sofort
   gelöscht.
+- **Wer was herunterlädt.** *Statistik* beginnt mit *Downloads*: wie viel
+  diesen Server verlassen hat, Tag für Tag; welche Konsolen am meisten geladen
+  haben; zu welchen Stunden und an welchen Tagen; in welche Netzwerke und aus
+  welchen Quellen; und was fehlt: die gewünschten Spiele, die mit einer
+  neueren Version und die, die auf den Konsolen sind, aber nicht auf diesem
+  Server. Wie viel jede Konsole geladen hat, weiß der Server von selbst.
+  Welche Spiele geladen wurden, zählt er nur bei Konsolen, für die dem Teilen
+  zugestimmt wurde, und die Seite sagt nie, welche Konsole welches Spiel
+  geladen hat. Was jede Konsole geladen hat und die Stunden bleiben 90 Tage
+  gespeichert, der Rest 400.
 - **Statistik.** *Statistik* zählt die Konsolen, für die auch dem zugestimmt
   wurde: welche Systeme, Modelle und Apps sie haben, heute und über einen
-  Zeitraum (7, 30 oder 90 Tage oder zwei Daten), auf Wunsch verglichen mit dem
+  Zeitraum (7, 30, 90 oder 365 Tage oder zwei Daten), auf Wunsch verglichen mit dem
   Zeitraum davor. *Konsolen* listet sie einzeln auf, nach jeder Spalte
   sortierbar, sofern auch der Anzeige zugestimmt wurde; von den übrigen nennt
   die Seite nur die Anzahl. *Spiele und Homebrew* zeigt, wie viele Konsolen

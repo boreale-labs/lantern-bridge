@@ -800,9 +800,18 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   apparaat. Iedereen ziet op `/account/telemetry` wat de eigen consoles hebben
   verzonden, en stopt het daar: een deel, een app of alles. Wat gestopt is,
   wordt hier meteen gewist.
+- **Wie downloadt wat.** *Statistieken* opent op *Downloads*: hoeveel er van
+  deze server is vertrokken, dag na dag; welke consoles het meest hebben
+  gedownload; op welke uren en dagen; naar welke netwerken en uit welke
+  bronnen; en wat ontbreekt: de gevraagde spellen, die met een nieuwere versie
+  en die op de consoles staan maar niet op deze server. Hoeveel elke console
+  heeft gedownload weet de server zelf. Welke spellen zijn gedownload wordt
+  alleen geteld bij consoles waarvoor met delen is ingestemd, en de pagina
+  zegt nooit welke console welk spel heeft gedownload. Wat elke console heeft
+  gedownload en de uren blijven 90 dagen bewaard, de rest 400.
 - **Statistieken.** *Statistieken* telt de consoles waarvoor ook daarmee is
   ingestemd: welke systemen, modellen en apps ze hebben, vandaag en over een
-  periode (7, 30 of 90 dagen, of twee datums), desgewenst vergeleken met de
+  periode (7, 30, 90 of 365 dagen, of twee datums), desgewenst vergeleken met de
   periode ervoor. *Consoles* toont ze één voor één, gesorteerd op elke kolom,
   als er ook met tonen is ingestemd; van de andere zegt de pagina alleen
   hoeveel het er zijn. *Games en homebrew* toont hoeveel consoles elke game en
