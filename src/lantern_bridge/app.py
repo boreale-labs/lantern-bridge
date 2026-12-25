@@ -320,7 +320,7 @@ class _Server(LanternApp):
         """`pages`: what a web site may link to (spec § 24), the same for every caller."""
         doc = super().handshake(account, languages)
         if self.runtime.config.account_pages.enabled and not self.pages_locked:
-            doc["pages"] = [*links.PAGES]
+            doc["pages"] = [*links.pages(self.runtime.config)]
         return doc
 
     def maintenance_for(self, account: Account, languages: Sequence[str] = ()) -> tuple[JSONObject | None, str | None]:
@@ -645,7 +645,7 @@ def _build(
         """A page for a browser; any other client (a console's app included) keeps the plain 404 it always had."""
         if "text/html" not in request.headers.get("accept", ""):
             raise HTTPException(404)
-        return pages.home(request, health.overall(health.run(runtime)))
+        return pages.home(request, runtime.services.look().state)
 
     icon = (resources.files("lantern_bridge.admin") / "static" / "bridge.svg").read_bytes()
 
@@ -676,6 +676,11 @@ def _build(
     async def title_link(request: Request) -> Response:
         """A game chosen on a web site (spec § 24.1): its page among the accounts' own."""
         return pages.title_link(request)
+
+    @app.get(links.SHARE, include_in_schema=False)
+    async def share_link(request: Request) -> Response:
+        """A web site that asks a person for their list of games (spec § 24.2): the page where they say yes."""
+        return pages.share_link(request)
 
     @app.get("/.well-known/passkey-endpoints", include_in_schema=False)
     async def passkey_endpoints(request: Request) -> Response:

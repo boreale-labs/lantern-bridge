@@ -4,6 +4,5 @@
 {% block action %}{% if not session %}<a class="button ghost" href="/account">{{ _("Sign in") }}</a>{% endif %}{% endblock %}
 {% block body %}
 {% include "_maintenance_said.html" %}
-{% set operator = false %}
-{% include "shared/_services.html" %}
+<div data-live="/{{ "account/" if session }}status?fragment=board" data-every="15">{% include "_board.html" %}</div>
 {% endblock %}

@@ -17,5 +17,5 @@
 <p class="small files-out"><a href="/admin/activity/export?format=csv{{ only | safe }}" download>{{ _("Download as CSV") }}</a> · <a href="/admin/activity/export?format=json{{ only | safe }}" download>{{ _("Download as JSON") }}</a></p>
 {% elif not usable %}<div class="empty card"><p>{{ _("The journal is off: the history file of this bridge cannot be used.") }}</p></div>
 {% elif list.narrowed %}{{ lists.nothing(list) }}
-{% else %}<p class="quiet"><span class="idle" aria-hidden="true"></span>{{ _("Nothing yet: the journal fills as the bridge scans, pairs and changes.") }}</p>
+{% else %}<p class="quiet one"><span class="idle" aria-hidden="true"></span>{{ _("Nothing yet: the journal fills as the bridge scans, pairs and changes.") }}</p>
 {% endif %}

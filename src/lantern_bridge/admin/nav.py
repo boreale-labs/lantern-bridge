@@ -199,7 +199,7 @@ def build(role: str | None, developer: bool, _: Callable[..., str], *, far: bool
                     "health",
                     _("Health and logs"),
                     "health",
-                    ("status", _("Status"), "status"),
+                    ("status", _("Health"), "status"),
                     ("maintenance", _("Maintenance"), "maintenance"),
                     ("diagnostic", _("Diagnostic"), "diagnostic"),
                     ("logs", _("Logs"), "logs"),

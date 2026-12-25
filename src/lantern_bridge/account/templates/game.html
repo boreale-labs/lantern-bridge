@@ -10,6 +10,7 @@
 {% block body %}
 {% macro about() %}<input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="platform" value="{{ platform }}"><input type="hidden" name="ids" value="{{ ids }}">{% endmacro %}
 {% macro follow(what, label, on) %}<button class="ghost small bell" name="do" value="{{ "no" if on else "yes" }}:{{ what }}" data-wait aria-pressed="{{ "true" if on else "false" }}">{{ icon("check" if on else "bell", 18) }}{{ label }}</button>{% endmacro %}
+{% if games | selectattr("title") | list %}{% include "_trouble.html" %}{% endif %}
 {% for g in games %}{% set t = g.title %}{% set called = g.name or _("This game") %}
 <section class="hero picked tone-{{ t.tone if t else 4 }}">
   <span class="cover big" aria-hidden="true"><span>{{ t.initials if t else called[:1] | upper }}</span>{% if g.icon %}<img src="/account/game/{{ g.id }}/image/icon" alt="">{% endif %}</span>

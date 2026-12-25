@@ -138,6 +138,13 @@
  "Nothing here has this name. For a game that is not here yet, add it to your wishes: you are told when it arrives.": "Aquí nada tiene ese nombre. Si un juego aún no está, agréguelo a sus deseados: recibirá un aviso cuando llegue.",
  "The accounts, the paired consoles, the messages, the settings: all of it. If this machine dies, the bridge comes back on another one, and no console has to pair again.": "Las cuentas, las consolas vinculadas, los mensajes, la configuración: todo. Si esta máquina falla, el puente vuelve en otra y ninguna consola tiene que vincularse de nuevo.",
  "The settings and the hashes only": "Solo la configuración y los hashes",
+ "A person who is signed in may send a site the list of the games they see here, for it to say which ones this server has. Each time, they press a button that names the site.": "Una persona con la sesión iniciada puede enviar a un sitio la lista de los juegos que ve aquí, para que le diga cuáles tiene este servidor. Cada vez, presiona un botón de una página que nombra el sitio.",
+ "Your list is sent. You can close this page.": "Su lista se envió. Puede cerrar esta página.",
+ "The page that asked is no longer open. Go back to the site and start again: nothing was sent.": "La página que la pidió ya no está abierta. Vuelva al sitio y empiece de nuevo: no se envió nada.",
+ "This did not work, and nothing was sent. Load this page again, then try once more.": "No funcionó, y no se envió nada. Vuelva a cargar esta página e inténtelo otra vez.",
+ "This server does not share its lists of games with that site. The person who runs it chooses the sites in the settings. Nothing was sent.": "Este servidor no comparte sus listas de juegos con ese sitio. La persona que lo administra elige los sitios en los ajustes. No se envió nada.",
+ "Add a mirror": "Agregar un espejo",
+ "Over there, add this bridge to the sources, then, on its card, ask to serve its files as a mirror. It appears here, and you accept it.": "Allí, agregue este puente a las fuentes y luego, en su ficha, pida servir sus archivos como espejo. Aparece aquí y usted lo acepta.",
  "Add it only if you trust {host}. Nothing of it is offered to the consoles before you choose it.": "Agréguela solo si confía en {host}. No se ofrece nada de ella a las consolas antes de que usted lo elija.",
  "Add this source": "Agregar esta fuente",
  "The settings already follow its repository: that one is served.": "La configuración ya sigue su repositorio: ese es el que se sirve.",
@@ -145,7 +152,5 @@
  "The source is added: choose what the consoles see of it.": "La fuente está agregada: elija lo que ven de ella las consolas.",
  "The settings of the source are saved.": "La configuración de la fuente está guardada.",
  "Music and video": "Música y video",
- "Controllers": "Controles",
- "Add a mirror": "Agregar un espejo",
- "Over there, add this bridge to the sources, then, on its card, ask to serve its files as a mirror. It appears here, and you accept it.": "Allí, agregue este puente a las fuentes y luego, en su ficha, pida servir sus archivos como espejo. Aparece aquí y usted lo acepta."
+ "Controllers": "Controles"
 }

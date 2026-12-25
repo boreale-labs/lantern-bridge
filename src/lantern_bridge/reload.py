@@ -29,6 +29,7 @@ from typing import Any
 
 from fastapi import FastAPI
 
+from lantern_bridge.admin import compiled
 from lantern_bridge.config import Config, ConfigError, load
 from lantern_bridge.standby import FIRST
 
@@ -87,6 +88,8 @@ class Reloadable:
                 try:
                     if self.run:
                         await self._start()
+                        pages = self.current.state.admin_pages
+                        compiled.ahead(pages.env, pages.space.env)
                         watcher = asyncio.create_task(self._watch())
                 except Exception as error:  # noqa: BLE001  (the web server reports it and stops)
                     await send({"type": "lifespan.startup.failed", "message": str(error)})

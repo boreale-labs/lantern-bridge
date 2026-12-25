@@ -21,6 +21,7 @@ from urllib.parse import urlsplit
 import tomli_w
 from lantern.grants import mirror_ok
 from lantern.http import plain_http_allowed
+from lantern.links import site_origin_ok
 from lantern.server import ServerAbout
 from lantern.uid import check_uid, new_uid
 
@@ -419,6 +420,25 @@ class GameRequestsPlan:
         return {**self.extra, "enabled": self.enabled}
 
 
+#: The site whose games' pages may say that this server has a game (Atlas): the one the list starts with.
+ATLAS_SITE = "https://atlas.boreale.dev"
+SITES_MOST = 20
+
+
+@dataclass
+class SitesPlan:
+    """The web sites a person may send the list of the games they see here to (spec § 24.2)."""
+
+    enabled: bool | None = None  # None: nobody chose, so as the library itself: open to everyone, or not
+    origins: tuple[str, ...] = (ATLAS_SITE,)
+    # Everything this version does not know, kept to be written back.
+    extra: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def table(self) -> dict[str, Any]:
+        said = {} if self.enabled is None else {"enabled": self.enabled}
+        return {**self.extra, **said, "origins": list(self.origins)}
+
+
 #: How the e-mail leaves: Resend's API, or any server that speaks SMTP.
 MAIL_WAYS = ("resend", "smtp")
 #: How the connection to an SMTP server is protected: from its first byte, by STARTTLS, or not at all.
@@ -665,6 +685,22 @@ def parse_requests(raw: object) -> GameRequestsPlan:
     if not isinstance(enabled, bool):
         raise ConfigError("`requests.enabled` must be true or false")
     return GameRequestsPlan(enabled, extra={k: v for k, v in raw.items() if k != "enabled"})
+
+
+def parse_sites(raw: object) -> SitesPlan:
+    if raw is None:
+        return SitesPlan()
+    if not isinstance(raw, dict):
+        raise ConfigError("`sites` must be a table")
+    enabled, origins = raw.get("enabled"), raw.get("origins", [ATLAS_SITE])
+    if enabled is not None and not isinstance(enabled, bool):
+        raise ConfigError("`sites.enabled` must be true or false")
+    if not isinstance(origins, list) or not all(isinstance(o, str) and site_origin_ok(o) for o in origins):
+        raise ConfigError("`sites.origins` must be a list of addresses such as https://games.example.org")
+    if len(origins) > SITES_MOST:
+        raise ConfigError(f"`sites.origins` holds {SITES_MOST} addresses at most")
+    extra = {k: v for k, v in raw.items() if k not in ("enabled", "origins")}
+    return SitesPlan(enabled, tuple(dict.fromkeys(origins)), extra)
 
 
 def parse_telemetry(raw: object) -> TelemetryPlan:
@@ -1033,6 +1069,8 @@ class Config:
     app_backups: AppBackups = field(default_factory=AppBackups)
     # What people may ask for.
     requests: GameRequestsPlan = field(default_factory=GameRequestsPlan)
+    # The web sites a person may send their list of games to.
+    sites: SitesPlan = field(default_factory=SitesPlan)
     telemetry: TelemetryPlan = field(default_factory=TelemetryPlan)
     # E-mail: off by default.
     mail: MailPlan = field(default_factory=MailPlan)
@@ -1071,6 +1109,12 @@ class Config:
     # Everything this version does not know, kept to be written back.
     _extra: dict[str, Any] = field(default_factory=dict, repr=False)
     _extra_sources: dict[str, dict[str, Any]] = field(default_factory=dict, repr=False)
+
+    @property
+    def shares_lists(self) -> bool:
+        """Whether people may send a web site their list of games: as the operator chose, else only when the library
+        is open to everyone anyway."""
+        return self.public if self.sites.enabled is None else self.sites.enabled
 
     def left(self, key: str) -> Any:
         """What the file holds under a key this version no longer has, for what replaces it; None when it does not."""
@@ -1132,6 +1176,8 @@ class Config:
         data["messages"] = self.messages.table()
         data["app_backups"] = self.app_backups.table()
         data["requests"] = self.requests.table()
+        if self.sites != SitesPlan():
+            data["sites"] = self.sites.table()
         data["telemetry"] = self.telemetry.table()
         if self.mail != MailPlan():
             data["mail"] = self.mail.table()
@@ -1519,6 +1565,7 @@ def _parse(data: dict[str, Any]) -> Config:
         "messages",
         "app_backups",
         "requests",
+        "sites",
         "telemetry",
         "mail",
         "sign_in",
@@ -1602,6 +1649,7 @@ def _parse(data: dict[str, Any]) -> Config:
     messages = parse_messages(data.get("messages"))
     app_backups = parse_app_backups(data.get("app_backups"))
     requests = parse_requests(data.get("requests"))
+    sites = parse_sites(data.get("sites"))
     telemetry = parse_telemetry(data.get("telemetry"))
     mail = parse_mail(data.get("mail"))
     sign_in = parse_sign_in(data.get("sign_in"), trusted_proxies)
@@ -1738,6 +1786,7 @@ def _parse(data: dict[str, Any]) -> Config:
         messages=messages,
         app_backups=app_backups,
         requests=requests,
+        sites=sites,
         telemetry=telemetry,
         mail=mail,
         sign_in=sign_in,

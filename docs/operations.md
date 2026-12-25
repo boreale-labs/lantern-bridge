@@ -679,6 +679,13 @@ and its first pairing. Then:
   ask you for it and one to add it to their wishes. Opening the link changes
   nothing, and the site is told nothing. A game above the age limit of an
   account looks like a game you do not have.
+- **Sending a site their list.** A site such as
+  [Atlas](https://atlas.boreale.dev) can say which games are already on your
+  server, once a person sends it their list: they open it from the site, sign
+  in, and press a button that names the site. It gets the numbers of the games
+  they see, nothing else, and keeps them in their browser. *Settings › Web
+  sites*, or `[sites]` with `enabled` and `origins`, says which sites may ask.
+  It is off until you turn it on, unless your library is open to everyone.
 - **Turning it off.** The link answers only while the accounts' own pages are
   on.
 - **Erasing and backup.** The wishes, and what each console says it has
