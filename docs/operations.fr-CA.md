@@ -752,6 +752,13 @@ source, sa première lecture et son premier jumelage. Ensuite :
   *Mes notifications*. Beaucoup de fichiers arrivés ensemble font un seul
   message, et un jeu au-dessus de la limite d'âge la plus stricte, celle du
   compte ou de ses consoles, n'est jamais annoncé.
+- **La page d'un jeu.** Sur `/account`, elle dit d'abord laquelle de leurs
+  consoles a le jeu, dans quelle version, et ce qui reste à installer, puis la
+  place qu'il prend et combien de temps une console attendrait. Elle ne connaît
+  que les consoles dont l'app Lantern le lui dit. La vôtre, dans
+  *Bibliothèque*, dit combien de consoles ont le jeu et combien l'ont
+  téléchargé en 30 jours, jamais lesquelles ni à qui elles sont, et mène à sa
+  page sur Atlas.
 - **Envoyer un jeu à une console.** Sur la page d'un jeu que vous avez,
   *Envoyer à une console* laisse choisir une de ses propres consoles, ou
   toutes. La console vient chercher le jeu à la prochaine ouverture de son app

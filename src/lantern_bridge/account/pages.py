@@ -43,6 +43,7 @@ from lantern.server.title_requests import StoredRequest
 from lantern_bridge import composer, console_history, links, notice_pages, tls, wish_list
 from lantern_bridge.account import export, own_network, places, sends
 from lantern_bridge.account import find as finding
+from lantern_bridge.account import game as facts_of
 from lantern_bridge.account.diary import Line
 from lantern_bridge.account.shelf import NEW_DAYS, ONLY, SORTS, Asked, On, Shelves, on_consoles
 from lantern_bridge.account.store import SESSION_SECONDS, PeopleStore, PersonSession, too_short
@@ -69,7 +70,7 @@ from lantern_bridge.api import BASE as API_BASE
 from lantern_bridge.api.tokens import LIFETIMES, MAX_MEMBER, TokenError, TokensOff
 from lantern_bridge.app_backups import app_names
 from lantern_bridge.catalog import TitleInfo
-from lantern_bridge.config import TELEMETRY_SECTIONS, parse_mailbox
+from lantern_bridge.config import ATLAS_SITE, TELEMETRY_SECTIONS, parse_mailbox
 from lantern_bridge.feeds import routes as feeds
 from lantern_bridge.feeds.store import LIBRARY, Feed, FeedError, FeedsOff
 from lantern_bridge.fleet import KEEP_DAYS
@@ -84,13 +85,13 @@ from lantern_bridge.notices import Notices
 from lantern_bridge.passkey_pages import card as passkey_card
 from lantern_bridge.passkey_pages import mount as mount_passkeys
 from lantern_bridge.pickups import LIMITS as PICKUPS
-from lantern_bridge.rankings import DOWNLOADED
+from lantern_bridge.rankings import DOWNLOADED, most_downloaded
 from lantern_bridge.second import STEP_SECONDS
 from lantern_bridge.second_pages import COOKIE as STEP_COOKIE
 from lantern_bridge.second_pages import LATE, Person, Side
 from lantern_bridge.second_pages import mount as mount_second
 from lantern_bridge.service_status import DOWN, PART
-from lantern_bridge.telemetry import SECTION_NAMES, own
+from lantern_bridge.telemetry import SECTION_NAMES, Sheet, own
 
 log = logging.getLogger("lantern_bridge.account")
 
@@ -109,6 +110,7 @@ _SHARE_COOKIE = "lb_account_share"
 _WAITING = (_PAIR_COOKIE, _GAME_COOKIE, _SHARE_COOKIE)
 _HOME = ("localhost", "127.0.0.1", "::1")
 _NEW = 8  # games on the first page, under what is new
+_SERIES = 12  # those of its series, on the page of a game
 _PAGE = 100  # lines of activity on one page
 _LOCKED = "The accounts' pages are off: people.json comes from a newer version of lantern-bridge or cannot be read."
 #: An account may hold it, but it is given by an operator: a password of these pages must not lead to it.
@@ -394,11 +396,15 @@ class Space:
 
     def on(self, user: User) -> dict[str, list[On]]:
         """Where the person has each game, as far as their consoles say it here."""
+        return on_consoles([sheet for _, sheet in self.sheets(user)], partial(self.hides, user))
+
+    def sheets(self, user: User) -> list[tuple[str, Sheet]]:
+        """What the apps of a person's consoles said here, each with the id of its device."""
         records = self.lantern.telemetry
         if records is None:
-            return {}
-        hides = partial(self.hides, user)
-        return on_consoles([s for _, s in own(records, self.runtime.projection, user.name, hides)], hides)
+            return []
+        said = own(records, self.runtime.projection, user.name, partial(self.hides, user))
+        return [(entry.device_id, sheet) for entry, sheet in said]
 
     def icons(self, titles: Sequence[TitleInfo]) -> set[str]:
         """Those of these games whose sheet has an icon."""
@@ -532,7 +538,7 @@ class Space:
             }
 
         if platform == "switch" and (found := [t for i in ids if (t := self.here_for(user, i)) is not None]):
-            facts, on = self.runtime.projection.atlas, self.on(user)
+            facts, about = self.runtime.projection.atlas, self.about(user, found)
             return [
                 {
                     "id": t.title_id,
@@ -542,13 +548,11 @@ class Space:
                     "icon": sheet is not None and sheet.icon is not None,
                     "shots": len(sheet.screenshots or []) if sheet is not None else 0,
                     "players": facts.player_count(t.title_id) if facts is not None else None,
-                    "on": on.get(t.title_id, []),
-                    "parts": [PARTS[k] for k in PARTS if k in t.types],
-                    "size": sum(f.size for f in t.files if f.served),
                     "wished": t.title_id in wished,
                     "asked": False,
                     "can": {**can, "ask": False},
                     "send": sent(t.title_id),
+                    **about[t.title_id],
                     **follows(t.title_id),
                 }
                 for t in found
@@ -556,8 +560,50 @@ class Space:
         names = {i: self.runtime.atlas_name(i) for i in ids} if platform == "switch" else {}
         one = next((i for i in ids if i in asked), None) or next((i for i in ids if i in wished), None)
         one = one or next((i for i in ids if names.get(i)), ids[0])
-        said: dict[str, Any] = {"title": None, "icon": False, "parts": [], "size": 0, "send": None, **follows(one)}
+        said: dict[str, Any] = {"title": None, "icon": False, "send": None, **follows(one)}
         return [{"id": one, "name": names.get(one), "wished": one in wished, "asked": one in asked, "can": can, **said}]
+
+    def about(self, user: User, found: Sequence[TitleInfo]) -> dict[str, dict[str, Any]]:
+        """What the page of a game says beside its sheet, for these games of the library: what there is of each, where
+        it stands on the person's consoles, and the others of its series."""
+        runtime, store, line = self.runtime, self.accounts.sync, self.runtime.line
+        atlas, records = runtime.projection.atlas, self.lantern.telemetry
+        apps, sheets, devices = runtime.projection.library.apps(), self.sheets(user), self.accounts.devices(user.name)
+        installed = store.read(user.name, "installed", None)[2] if store is not None else []
+        lines, shelf = self.activity(user), self.shelves.of(user).titles
+        said = self.lantern.pickup_consoles(user.name) if self.sends.on(user) else []
+        sent = [p for p in self.lantern.pickups_of(user.name) if p.open] if said else []
+        first = most_downloaded(records)
+        out: dict[str, dict[str, Any]] = {}
+        for t in found:
+            offered = facts_of.offer(t, apps, runtime.history)
+            files = {f.sha256 for f in t.files if f.sha256}
+            series = self.admin.events.shelf.series()
+            near = [i for s, _ in (atlas.series(t.title_id) if atlas else ()) if s in series for i in series[s].games]
+            out[t.title_id] = {
+                "offer": offered,
+                "on": facts_of.consoles(
+                    t.title_id,
+                    offered,
+                    devices,
+                    sheets,
+                    installed,
+                    names={f.version: f.version_name for f in t.files if f.version_name and f.type != "dlc"},
+                    platform={c.id for c in said if c.platform == "switch"},
+                    coming={p.console for p in sent if (p.platform, p.title_id) == ("switch", t.title_id)},
+                    places=line.after(user.name, files) if line is not None else None,
+                    lines=lines,
+                ),
+                "line": line.outlook(user.name) if line is not None and offered.parts else None,
+                "liked": t.title_id in first,
+                "lent": runtime.projection.borrowed(t.title_id),
+                "near": [shelf[i] for i in dict.fromkeys(near) if i != t.title_id and i in shelf][:_SERIES],
+                # what another site shows is not chosen by this server: not for an account with an age limit
+                "atlas": f"{ATLAS_SITE}/open/?switch={t.title_id}"
+                if user.rating_cap is None and atlas is not None and atlas.get(t.title_id) is not None
+                else None,
+            }
+        return out
 
     def asked(self, name: str) -> list[StoredRequest]:
         store = self.runtime.asks
@@ -1480,6 +1526,9 @@ def mount(app: FastAPI, space: Space) -> None:
         *,
         search: tuple[str, str] = ("", ""),
     ) -> Response:
+        chosen = await asyncio.to_thread(space.chosen, who[1], *asked, search=search)
+        near = [t for one in chosen for t in one.get("near", ())]
+        said = maintenance_page.bar(space.runtime.maintenance)
         return space.page(
             request,
             "game.html",
@@ -1490,7 +1539,10 @@ def mount(app: FastAPI, space: Space) -> None:
             why=sends.WHY,
             platform=asked[0],
             ids=",".join(asked[1]),
-            games=await asyncio.to_thread(space.chosen, who[1], *asked, search=search),
+            games=chosen,
+            icons=await asyncio.to_thread(space.icons, near),
+            said=said if said is not None and said.soon else None,
+            wording=maintenance_page.words(said.window.text, admin.lang(request)) if said is not None else "",
             # led here by one of these pages, and not by a link on another site
             within=request.headers.get("sec-fetch-site") == "same-origin",
             error=error,

@@ -105,6 +105,7 @@ PAGES = (
     "/activity/queue",
     "/messages/consoles",
     "/library",
+    "/library/0100000000000000",  # the page of one game
     "/library/kept",
     "/mirrors",
     "/config",

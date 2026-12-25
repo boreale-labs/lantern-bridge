@@ -43,7 +43,7 @@ import threading
 import time
 import zlib
 from collections import deque
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import date
@@ -591,6 +591,30 @@ class Line:
                 for seat in sorted(self._seats.values(), key=lambda one: (not one.turn, one.since))
                 if seat.user == user and not seat.linked
             ]
+
+    def outlook(self, user: str) -> QueuePlace | None:
+        """What a console of this account would be told if it asked for a game now, for the account's own page: None
+        when it would not wait. Like `mine`, it does not count as hearing from anybody."""
+        with self._lock:
+            now, would = self._now(), Seat("", "", user, 0.0, 0.0)
+            would.cost = self.least
+            if not self._is_open_for(would):
+                return None
+            self._work(now)
+            place, minutes = self._numbers(*self._tail(self._rank(would), now))
+            return QueuePlace(state="full", position=place, wait=minutes)
+
+    def after(self, user: str, files: Collection[str]) -> dict[str, tuple[bool, QueuePlace]]:
+        """The consoles of an account that wait, or have their turn, for one of these files (by SHA-256): the id of the
+        device, whether it is there and its place, as `mine` tells them."""
+        with self._lock:
+            now = self._now()
+            asked = {
+                seat.key.removeprefix("d:")
+                for seat in self._seats.values()
+                if user and seat.user == user and any(sha256 in files for sha256, _ in seat.wanted(now))
+            }
+        return {device: (there, place) for device, there, place in self.mine(user) if device in asked}
 
     def _place(self, seat: Seat, now: float) -> QueuePlace:
         """What a console that waits is told."""

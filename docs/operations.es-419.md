@@ -730,6 +730,12 @@ fuente, su primera lectura y su primera vinculación. Después:
   dónde en *Mis notificaciones*. Muchos archivos que llegan juntos son un solo
   mensaje, y un juego por encima del límite de edad más estricto, el de la
   cuenta o el de sus consolas, nunca se anuncia.
+- **La página de un juego.** En `/account` dice primero cuál de sus consolas
+  tiene el juego, en qué versión y qué falta por instalar; después, el espacio
+  que ocupa y cuánto esperaría una consola. Solo conoce las consolas cuya app
+  Lantern se lo dice. La tuya, en la biblioteca, dice cuántas consolas tienen el
+  juego y cuántas lo descargaron en 30 días, nunca cuáles ni de quién, y lleva a
+  su página en Atlas.
 - **Enviar un juego a una consola.** En la página de un juego que usted tiene,
   *Enviar a una consola* deja elegir una de las consolas propias, o todas. La
   consola viene a buscar el juego la próxima vez que se abre su aplicación

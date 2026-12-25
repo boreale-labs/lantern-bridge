@@ -1581,7 +1581,6 @@ table.keeps progress.mini{margin-inline-start:auto}
   .toolbar.finder>.grow{flex:1 1 100%}.finder>label:not(.grow){flex:1 1 6rem}.finder select{width:100%;max-width:none}
   .work .chips:not(:has(details,:nth-child(7))){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-1rem;padding-inline:1rem}.work .chips:not(:has(details,:nth-child(7))) a{flex:none}  /* one line, that goes on under the edge of the screen; seven choices or more stay whole */
 }
-.where{list-style:none;margin:0;padding:0;display:grid;gap:.35rem}.where li{display:flex;gap:.6rem;align-items:flex-start;text-align:start}.where .i{flex:none;margin-top:.2rem;color:var(--mist)}.where .state{display:inline;margin:0}
 /* a web site that asks for the list of games */
 .sending-list{max-width:40rem}.sending-list .site{font-size:1.35rem;margin:0 0 .6rem;overflow-wrap:anywhere}.sending-list .gives{margin:.8rem 0;padding-left:1.2rem;display:grid;gap:.35rem}.sending-list [tabindex]:focus{outline:none}
 .picked h1{font-size:clamp(1.6rem,1.2rem + 1.6vw,2.3rem);overflow-wrap:anywhere}
@@ -1590,9 +1589,60 @@ table.keeps progress.mini{margin-inline-start:auto}
 /* what a person follows: a button that is on says so by its check as well as by its colour */
 .bell{display:inline-flex;align-items:center;justify-content:center;gap:.45rem}.bell .i{flex:none;margin:0}
 button.ghost.bell[aria-pressed="true"]{border-color:var(--aurora);background:color-mix(in srgb,var(--aurora) 16%,transparent);color:var(--snow)}
-.picked .follow{margin-top:.3rem}.picked .follow .deeds{margin-top:.5rem}.picked .follow button{min-width:0;white-space:normal;text-align:start}
+.follow p{margin:0}.follow .deeds{margin-top:.5rem}.follow button,.picked .follow button{min-width:0;white-space:normal;text-align:start}
 .toolbar.search-follow{max-width:46rem;margin:1.2rem 0}
-@media (max-width:40rem){.picked .follow{width:100%}.picked .follow .deeds{flex-direction:column}.picked .follow button{width:100%;text-align:center}}
+@media (max-width:40rem){.follow{width:100%}.follow .deeds{flex-direction:column}.follow button{width:100%;text-align:center}}
+
+/* -- a game's page, for a person (game.html) and for an operator (title.html): the cover stands on the shore, its foot
+   where the lake of the picture starts, and the water mirrors it. --foot is that line, from the top of the page. ------ */
+:root:has(main .standing){--stand:11.5rem;--foot:20rem}
+:root:has(.app main .standing){--foot:16.2rem}
+:root:has(main .standing) .sky{--horizon:var(--foot);--sky-height:calc(var(--foot) + 8.5rem)}
+:root:has(main .standing) .sky::before{background:radial-gradient(40rem 17rem at min(46%,40rem) calc(var(--foot) - 6rem),rgb(var(--veil) / .62),transparent)}
+.standing{position:relative;flex:none;width:var(--stand);height:calc(var(--stand) + 3.2rem)}
+.standing .cover.big{position:absolute;inset:0 0 auto;width:var(--stand);border-radius:16px;box-shadow:0 .6rem 1.6rem rgb(var(--veil) / .38)}
+.standing .mirrored.cover.big{top:calc(var(--stand) + 3px);transform:scaleY(-1);opacity:.42;box-shadow:none;-webkit-mask-image:linear-gradient(transparent 72%,#000);mask-image:linear-gradient(transparent 72%,#000)}
+.hero .about>.say{margin:0;font-size:1.2rem;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.hero:has(.standing) h1{font-size:clamp(1.9rem,1.3rem + 2.4vw,3.1rem);letter-spacing:-.04em;overflow-wrap:anywhere}
+.acts{display:flex;flex-wrap:wrap;align-items:flex-start;gap:.5rem .7rem}.acts .sendto{width:auto;margin:0}.acts .sendto:has([open]){width:100%}.picked .acts .do{margin:0}
+.hero .about>p .i{vertical-align:-.2em}
+.game-page{display:grid;grid-template-columns:minmax(0,1fr) 20rem;gap:2rem 3rem;align-items:start;margin-bottom:2rem}
+.game-page>*{display:grid;gap:2.2rem;min-width:0}.game-page h2,.near h2{margin:0 0 .7rem;font-size:1.3rem}.game-page p{margin:0}.game-page section>*+p{margin-top:.7rem}
+.game-page .shots{margin:0}.game-page .shots img{height:12rem}.game-page .facts-list{margin:0}.game-page small{display:block;color:var(--mist);font-size:.88rem;font-weight:400}
+.game-page .fold{margin:.6rem 0 0}
+.berthed{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.berthed li{display:flex;align-items:center;gap:.4rem .9rem;min-height:60px;padding:.55rem .2rem;border-bottom:1px solid var(--line)}
+.berthed .i{flex:none;margin:0;color:var(--dusk)}.berthed .has .i,.berthed .way .i{color:var(--aurora)}.berthed .late .i{color:var(--warn)}
+.berthed .who{flex:1 1 9rem;min-width:0;line-height:1.35;overflow-wrap:anywhere}.berthed .who strong{font-weight:600}
+.berthed .said{flex:0 1 auto;max-width:55%;color:var(--mist);text-align:end;line-height:1.35}.berthed .late .said{color:var(--warn);font-weight:600}.berthed .way .said{color:var(--aurora);font-weight:600}
+.weights{display:block;width:100%;height:.5rem;margin:0 0 .4rem;border-radius:999px;overflow:hidden;background:var(--track)}
+.weights .base{fill:var(--aurora)}.weights .update{fill:var(--ice)}.weights .dlc{fill:var(--violet)}
+.parts{list-style:none;margin:0;padding:0}.parts li{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;padding:.6rem 0;border-bottom:1px solid var(--line)}
+.parts .what{min-width:0;padding-inline-start:1.1rem;position:relative}.parts .what::before{content:"";position:absolute;inset-inline-start:0;top:.55rem;width:.6rem;height:.6rem;border-radius:3px;background:var(--part)}
+.parts .base{--part:var(--aurora)}.parts .update{--part:var(--ice)}.parts .dlc{--part:var(--violet)}.parts .num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.game-page .needs{margin-top:.8rem}
+.near{margin-top:2.4rem}.hero:has(.standing)~.note{margin:0 0 1.6rem}.note.plain>.i{vertical-align:-.2em}
+/* the same, for an operator */
+.app .game-page .card:first-child{border-top:0;padding-top:0}.app .game-page .card{padding:1.2rem 0 0}.app .game-page>.main{gap:1.6rem}.app .game-page .beside .muted{margin-top:.4rem}
+.hero .holds a{text-decoration-color:color-mix(in srgb,currentColor 45%,transparent);color:inherit}.hero .badges:empty{display:none}
+.figures{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:1rem 1.6rem}
+.figures li{padding-top:.7rem;border-top:1px solid var(--line);line-height:1.35}.figures b{display:block;font:700 2.3rem/1.1 var(--display);letter-spacing:-.03em}.figures .late b{color:var(--warn)}
+.going{list-style:none;margin:1rem 0 0;padding:0;display:flex;flex-wrap:wrap;gap:.2rem 1.4rem}.going a{display:inline-flex;align-items:center;gap:.5rem;min-height:36px}.going .i{margin:0}
+.game-page .line{display:block;overflow-wrap:anywhere}.pinning form{margin:.7rem 0 0}
+.filerow .more{flex:1 1 100%}.filerow .more>summary{display:inline-flex;align-items:center;min-height:32px;color:var(--mist);font-size:.9rem;cursor:pointer}.filerow .more dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.3rem 1.2rem;margin:.3rem 0 .7rem;font-size:.9rem}.filerow .more dd{margin:0;overflow-wrap:anywhere}.filerow .more dt{color:var(--mist)}
+.app .tale{margin:0 0 1.6rem}
+@media (max-width:80rem){.app .game-page{grid-template-columns:minmax(0,1fr) 16rem;gap:2rem}}
+@media (max-width:68rem){.app .game-page{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:62rem){.game-page{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:40rem){
+  :root:has(main .standing){--stand:9.5rem;--foot:17.4rem}:root:has(.app main .standing){--foot:17.4rem}
+  .hero:has(.standing){gap:.2rem}.standing{height:calc(var(--stand) + 2.4rem)}
+  .game-page .shots{margin-inline:-1rem;padding-inline:1rem}.game-page .shots img{height:9.5rem}
+  .berthed .who{flex:1 1 7rem}
+  .acts,.acts .sendto{width:100%}
+}
+@media (prefers-contrast:more),(forced-colors:active),print{.standing{height:var(--stand)}.standing .mirrored{display:none}}
+@media (forced-colors:active){.weights{display:none}}
 
 /* -- a game sent to a console: where to send it (_send.html), and how far it went (_sends.html) ---------------------- */
 .sender{display:inline-flex;align-items:center;justify-content:center;gap:.55rem;max-width:100%}.sender .i{flex:none;margin:0}.sender span{min-width:0;overflow-wrap:anywhere}

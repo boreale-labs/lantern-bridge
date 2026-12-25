@@ -762,6 +762,13 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   jede Person unter *Meine Benachrichtigungen*. Viele Dateien, die zusammen
   eintreffen, sind eine Nachricht, und ein Spiel über der strengsten
   Altersgrenze, der des Kontos oder seiner Konsolen, wird nie gemeldet.
+- **Die Seite eines Spiels.** Unter `/account` sagt sie zuerst, welche der
+  eigenen Konsolen das Spiel hat, in welcher Version, und was noch zu
+  installieren ist, dann den Platz, den es braucht, und wie lange eine Konsole
+  warten würde. Sie kennt nur die Konsolen, deren Lantern-App es ihr mitteilt.
+  Ihre Seite in der Bibliothek sagt, wie viele Konsolen das Spiel haben und wie
+  viele es in 30 Tagen geladen haben, nie welche und nie wessen, und führt zu
+  seiner Seite auf Atlas.
 - **Ein Spiel an eine Konsole senden.** Auf der Seite eines Spiels, das Sie
   haben, wählt eine Person mit *An eine Konsole senden* eine ihrer eigenen
   Konsolen oder alle. Die Konsole holt das Spiel, sobald ihre Lantern-App das
