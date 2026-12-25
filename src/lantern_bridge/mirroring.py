@@ -10,10 +10,11 @@ the cache (`game_cache`), like the games of a shop: piece by piece, each compare
 hash. Only what is whole is announced, and given.
 
 **One function says who may have a file**: `Mirroring.right`. A console shows a grant (SPEC.md § 19.3), signed by the
-origin for that file and a few minutes; the key kept here is enough to check it. Nothing is asked of the origin for
-that, so a mirror goes on while the origin is down, and after a restart: the key, and what it holds, are in
-``mirroring.json`` (0600, `schema` 1). Who may no longer read there gets no new grant there, and the one they have ends
-by itself.
+origin for that file and a few minutes, or a pass (§ 27, there a permit), signed for that console and some days, which
+lists the file; the key kept here is enough to check either. Nothing is asked of the origin for that, so a mirror goes
+on while the origin is down, and after a restart: the key, and what it holds, are in ``mirroring.json`` (0600, `schema`
+1). Who may no longer read there gets no new grant there, and the one they have ends by itself; what is withdrawn from a
+pass is in a list the origin gives every minute (`holding`).
 
 **The origin's word is followed.** A file that left its list is deleted here at the next exchange; an origin that does
 not let this machine in any more, or refuses it as a mirror, has all its copies deleted at once. One that does not
@@ -33,21 +34,25 @@ import threading
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
+from email.utils import formatdate
 from math import ceil
 from pathlib import Path
 from typing import Any
 
 from lantern import LanternError
 from lantern._base import JSONObject, JSONValue
-from lantern.grants import GrantPayload, grant_key, read_grant
+from lantern.grants import grant_key, read_grant
+from lantern.offline import HEADERS, Asked
 from lantern.server import ServerRequest, ServerResponse
 from lantern.server.files import FileRef, file_response
-from lantern.server.http import ProblemError, not_found, problem_response
+from lantern.server.http import ProblemError, json_bytes_response, not_found, problem_response
 from lantern.server.pairing import Limiter
+from lantern.signatures import NonceCacheFull
 from lantern.vocabulary import SHA256
 
 from lantern_bridge import __version__
 from lantern_bridge.game_cache import GameCache, Order, Remote
+from lantern_bridge.holding import Holdings, Post, in_safety
 from lantern_bridge.sources.lantern import NOT_LINKED, READS, LanternShop, NotThere
 from lantern_bridge.sources.tinfoil import Later, Unlinked, UpstreamError, Withdrawn
 
@@ -60,6 +65,8 @@ TALK = 1
 #: Where the copies are, under the address of this machine.
 BASE = "/api/mirror"
 BLOBS = BASE + "/v1/blobs/sha256/"
+#: The digests of the pieces of a file (SPEC.md § 22.1), on the same grant or pass.
+CHUNKS = BASE + "/v1/chunks/sha256/"
 #: Seconds between two exchanges, and the least between them when what is held, or how busy this is, changed.
 EVERY, SOON = 60.0, 10.0
 #: Seconds the clock of this machine may be off before it is said: a grant lasts ten minutes.
@@ -128,6 +135,16 @@ class Origin:
         return {**self.extra, **said, "copies": copies}
 
 
+@dataclass(frozen=True, slots=True)
+class Right:
+    """Whether somebody may have a file from here."""
+
+    given: bool
+    size: int | None = None  # of the file, by the grant
+    source: str = ""  # the origin whose pass it is: only what that one wants here is given on it
+    why: str = ""  # it is refused, for the logs alone: what is answered is the same
+
+
 def mark(held: Iterable[str]) -> str:
     """A short name of a set of files, the same at both ends."""
     return hashlib.sha256("\n".join(sorted(held)).encode()).hexdigest()[:32]
@@ -183,6 +200,8 @@ class Mirroring:
         #: Bytes sent since the start by the whole machine, and what its line can send in a second (0: unknown).
         self.sent: Callable[[], int] = lambda: 0
         self.line: Callable[[], int] = lambda: 0
+        self.holdings = Holdings(state_dir, self._ask)
+        self._settled = self._run = False  # whether the settings said whose mirror this is; whether they are followed
         self._rate = (time.monotonic(), 0, 0.0)  # when it was last looked at, the bytes then, the bytes a second
         self._load()
 
@@ -248,19 +267,46 @@ class Mirroring:
             for o in self._origins.values()
             if o.state in ("on", "paused") and (key := grant_key(o.key)) is not None
         }
+        posts: dict[str, Post] = {}
+        for o in self._origins.values():
+            role, key = o.role, self._keys.get(o.uid)
+            # one that is paused goes on for who was sent here already, and takes nobody else
+            if o.state == "on" and key and role and in_safety(role.url) and in_safety(role.shop.url):
+                posts[o.source] = Post(o.uid, key, base_of(role.url), role.spki)
+        if self._settled:
+            self.holdings.follow(posts, run=self._run)
+
+    def _ask(self, source: str) -> Asked:
+        """What an origin withdrew, asked with the access this machine has there."""
+        origin = self.origin(source)
+        if origin is None or origin.role is None:
+            return None, None, None
+        try:
+            return origin.role.shop.api().ask_withdrawn()
+        except Unlinked:  # it has no access there any more
+            return 401, None, None
 
     # -- who may have a file -----------------------------------------------------------------------------------------
 
-    def right(self, sha256: str, grant: str | None, now: float | None = None) -> GrantPayload | None:
-        """Whether whoever shows this may have that file from here: the one place where that is decided. A grant the
-        origin signed for this very file, not over yet, checked with the key kept here."""
-        found = read_grant(grant, self._keys, now) if grant else None
-        return found if found is not None and found.sha256 == sha256 else None
+    def right(self, sha256: str, request: ServerRequest) -> Right:
+        """Whether whoever asks this may have that file from here: the one place where that is decided. Either a grant
+        the origin signed for this very file, not over yet; or a pass it signed for the device that signs this request,
+        with the proof that the file is in its list, and nothing of it withdrawn. Raises `NonceCacheFull`."""
+        if grant := request.header("Lantern-Grant"):
+            found = read_grant(grant, self._keys)
+            if found is not None and found.sha256 == sha256:
+                return Right(True, size=found.size)
+        if request.header(HEADERS[0]) is None:
+            return Right(False, why="grant")
+        source, why = self.holdings.why_not(request, sha256, BASE)
+        return Right(not why, source=source, why=why)
 
     # -- what is given ---------------------------------------------------------------------------------------------
 
-    def file(self, sha256: str) -> FileRef | None:
-        """A copy, when it is whole here; else None."""
+    def file(self, sha256: str, source: str = "") -> FileRef | None:
+        """A copy, when it is whole here; else None. `source`: only what this origin wants here."""
+        if source and ((origin := self.origin(source)) is None or sha256 not in origin.copies):
+            return None
         if (mine := self.local(sha256)) is not None:
             return mine
         remote = self._remote(sha256)
@@ -303,24 +349,42 @@ class Mirroring:
             response = self._answer(request)
         except ProblemError as error:
             response = problem_response(request, error)
-        response.headers.pop("Vary", None)
+        if request.path.startswith(BLOBS):
+            response.headers.pop("Vary", None)
+        if request.header(HEADERS[0]) is not None and (now := self.holdings.now()) is not None:
+            response.headers["Date"] = formatdate(now, usegmt=True)
         return response
 
     def _answer(self, request: ServerRequest) -> ServerResponse:
         if request.method not in ("GET", "HEAD"):
             raise ProblemError(405, "bad_request", "A mirror serves GET and HEAD.", headers={"Allow": "GET, HEAD"})
-        sha256 = request.path[len(BLOBS) :] if request.path.startswith(BLOBS) else ""
-        if not SHA256.match(sha256):
+        index = request.path.startswith(CHUNKS)
+        sha256 = request.path[len(CHUNKS) :] if index else request.path.removeprefix(BLOBS)
+        if not SHA256.fullmatch(sha256):
             raise not_found("A mirror serves files by their SHA-256 alone.")
-        found = self.right(sha256, request.header("Lantern-Grant"))
-        if found is None:
-            if wait := self._refused.hit(request.remote):
+        try:
+            found = self.right(sha256, request)
+        except NonceCacheFull:
+            later = {"Retry-After": "60"}
+            raise ProblemError(429, "slow_down", "Too many requests on this pass.", headers=later) from None
+        if not found.given:
+            log.debug("a request for a file is refused: %s", found.why)
+            # a pass that is good, signed by a clock that is wrong: the console tries again with the time of the answer
+            if found.why != "signature" and (wait := self._refused.hit(request.remote)):
                 later = {"Retry-After": str(ceil(wait))}
                 raise ProblemError(429, "slow_down", "Too many requests without a grant.", headers=later)
-            raise ProblemError(403, "forbidden", "A grant of the server this one mirrors is needed for this file.")
-        held = self.file(sha256)
-        if held is None or held.size != found.size:
+            raise ProblemError(
+                403, "forbidden", "A grant or a permit of the server this one mirrors is needed for this file."
+            )
+        held = self.file(sha256, found.source)
+        if held is None or found.size not in (None, held.size):
             raise not_found("This mirror does not hold that file.")
+        if index:
+            if (raw := self.cache.chunk_index(sha256)) is None:
+                raise not_found("This file has no chunk index here: read it whole.")
+            response = json_bytes_response(request, raw)
+            response.headers["Cache-Control"] = "private, max-age=31536000, immutable"
+            return response
         with self._lock:
             if self.active >= SLOTS:
                 raise ProblemError(429, "slow_down", "This mirror is busy.", headers={"Retry-After": "5"})
@@ -347,6 +411,7 @@ class Mirroring:
             return
         wanted = {role.source: role for role in roles}
         with self._lock:
+            self._settled, self._run = True, run
             gone = [s for o in self._origins.values() if o.source not in wanted for s in o.copies]
             for origin in self._origins.values():
                 origin.stop.set()
@@ -364,6 +429,8 @@ class Mirroring:
                     ).start()
             if before != set(self._origins):
                 self._save()
+            else:
+                self._learn()
         self._let_go(gone)
 
     def _let_go(self, copies: Iterable[str]) -> None:
@@ -554,3 +621,4 @@ class Mirroring:
         with self._lock:
             for origin in self._origins.values():
                 origin.stop.set()
+        self.holdings.close()

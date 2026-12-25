@@ -39,6 +39,7 @@ It is the [complete copy](administration.md#complete-copy) of *Settings › Back
 - **Every 15 minutes when something changed**, once a day in any case. An access that is given or taken back leaves within a minute, on its own: a console you revoked stays revoked.
 - **The app backups of your players are optional**, since they weigh the most. Without them, a bridge that takes over starts with none; yours has them all when it comes back.
 - **Not in it:** the games, `prod.keys`, the certificate of your reverse proxy, the secrets given as environment variables. The machine that takes over reads the game folders at the same paths, when it has them, and the shops and servers of your sources as you do.
+- **The passes of the consoles** ([mirrors](mirrors.md#while-your-bridge-is-down)) are not in it either. The bridge that takes over signs with a new key, so those given before open nothing any more, and each console gets another at its next visit.
 
 The other bridge keeps the last three copies, and one of each of three earlier days.
 

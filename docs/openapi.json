@@ -251,7 +251,8 @@
                   "enum": [
                     "pending",
                     "hashed",
-                    "check"
+                    "check",
+                    "unmirrored"
                   ],
                   "type": "string"
                 },
@@ -259,10 +260,10 @@
                   "type": "null"
                 }
               ],
-              "description": "`check`: something is to be looked at, see the issues. Not for a member.",
+              "description": "`check`: something is to be looked at, see the issues. `unmirrored`: no mirror has the game. Not for a member.",
               "title": "State"
             },
-            "description": "`check`: something is to be looked at, see the issues. Not for a member."
+            "description": "`check`: something is to be looked at, see the issues. `unmirrored`: no mirror has the game. Not for a member."
           },
           {
             "name": "cursor",
@@ -8641,6 +8642,45 @@
         ],
         "title": "Library"
       },
+      "LibraryCopies": {
+        "properties": {
+          "games": {
+            "type": "integer",
+            "title": "Games",
+            "description": "Games of the library, whatever their updates."
+          },
+          "alone": {
+            "type": "integer",
+            "title": "Alone",
+            "description": "Those no mirror has: `/library/titles?state=unmirrored`."
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size",
+            "description": "Bytes of these."
+          },
+          "files": {
+            "type": "integer",
+            "title": "Files",
+            "description": "Files of the library."
+          },
+          "compressed": {
+            "type": "integer",
+            "title": "Compressed",
+            "description": "Those in NSZ or XCZ, which a console that installed one cannot give."
+          }
+        },
+        "type": "object",
+        "required": [
+          "games",
+          "alone",
+          "size",
+          "files",
+          "compressed"
+        ],
+        "title": "LibraryCopies",
+        "description": "What the consoles would still find while this bridge is down."
+      },
       "LimitHours": {
         "properties": {
           "start": {
@@ -9403,6 +9443,23 @@
             "title": "Room",
             "description": "Bytes it keeps for copies."
           },
+          "passes": {
+            "type": "boolean",
+            "title": "Passes",
+            "description": "Whether a console that has a pass finds its games there while this bridge is down."
+          },
+          "withdrawn_asked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn Asked",
+            "description": "When it last asked which passes were withdrawn, since this bridge started."
+          },
           "networks": {
             "items": {
               "type": "string"
@@ -9423,6 +9480,7 @@
           "copies",
           "size",
           "room",
+          "passes",
           "networks"
         ],
         "title": "MirrorLine"
@@ -9458,6 +9516,17 @@
             },
             "type": "array",
             "title": "Items"
+          },
+          "library": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LibraryCopies"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Absent without a mirror."
           }
         },
         "type": "object",
@@ -9903,6 +9972,39 @@
         "title": "OfferedHomebrew",
         "description": "A homebrew of a source, and whether the consoles see it."
       },
+      "OfflineSettings": {
+        "properties": {
+          "days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 30.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days",
+            "description": "How long the pass of a console is good, to take its games from a mirror while this bridge is down. It is also how long a right that was taken back may last at a mirror that does not reach it. 0: none."
+          },
+          "peers": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peers",
+            "description": "Whether consoles of this server may give each other games."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "OfflineSettings"
+      },
       "OneMirror": {
         "properties": {
           "id": {
@@ -10035,6 +10137,23 @@
             "title": "Room",
             "description": "Bytes it keeps for copies."
           },
+          "passes": {
+            "type": "boolean",
+            "title": "Passes",
+            "description": "Whether a console that has a pass finds its games there while this bridge is down."
+          },
+          "withdrawn_asked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn Asked",
+            "description": "When it last asked which passes were withdrawn, since this bridge started."
+          },
           "networks": {
             "items": {
               "type": "string"
@@ -10061,6 +10180,7 @@
           "copies",
           "size",
           "room",
+          "passes",
           "networks"
         ],
         "title": "OneMirror",
@@ -11060,6 +11180,9 @@
           "pickups": {
             "$ref": "#/components/schemas/PickupsSettings"
           },
+          "offline": {
+            "$ref": "#/components/schemas/OfflineSettings"
+          },
           "app_backups": {
             "$ref": "#/components/schemas/AppBackupsSettings"
           },
@@ -11087,6 +11210,7 @@
           "messages",
           "requests",
           "pickups",
+          "offline",
           "app_backups",
           "telemetry",
           "rankings",
@@ -11211,6 +11335,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/PickupsSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "offline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OfflineSettings"
               },
               {
                 "type": "null"

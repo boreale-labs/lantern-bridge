@@ -378,6 +378,13 @@ whose games they are, *Sources › Mirrors*, then *Accept*. A machine can also d
 only that. Accept only a machine you trust: it holds whole games. [How mirrors
 work](mirrors.md).
 
+When your bridge is down, a console goes on taking its games from your mirrors,
+with a **pass** it got at its last visit, good for 7 days. A pass cannot be
+called back: a console you revoke may go on until its pass ends, at a mirror
+that does not reach your bridge. The number of days is in *Settings › While
+this bridge is down*. After a restoration, every pass given before is worth
+nothing. [What the consoles still find](mirrors.md#while-your-bridge-is-down).
+
 Two bridges can also **stand in** for each other: each leaves a sealed copy of
 itself with the other, and the day a machine breaks, the other starts its
 bridge again, with the same accounts and consoles. Choose what you leave in

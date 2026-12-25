@@ -393,6 +393,14 @@ jogos, *Fontes › Espelhos* e depois *Aceitar*. Uma máquina também pode fazer
 isso. Aceite apenas uma máquina de confiança: guarda jogos inteiros. [Como
 funcionam os espelhos](mirrors.md) (em inglês).
 
+Quando a sua ponte está em baixo, uma consola continua a levar os seus jogos
+dos seus espelhos, com um **passe** recebido na última visita, válido 7 dias.
+Não pode ser chamado de volta: uma consola que revoga pode continuar até ao fim
+do seu, num espelho que não alcança a sua ponte. O número de dias está em
+*Definições › Quando esta ponte está em baixo*. Depois de um restauro, os
+passes dados antes já não valem nada. [O que as consolas ainda
+encontram](mirrors.md#while-your-bridge-is-down) (em inglês).
+
 Duas pontes também podem **substituir-se** uma à outra: cada uma deixa na outra
 uma cópia selada de si própria e, no dia em que uma máquina avaria, a outra
 volta a iniciar a ponte dela, com as mesmas contas e consolas. Escolha o que

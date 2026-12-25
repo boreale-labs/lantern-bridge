@@ -14,7 +14,7 @@ from lantern_bridge.admin import _FOLLOWED, attention, mirrors
 from lantern_bridge.config import NOT_A_MIRROR, LanternSource
 from lantern_bridge.sources.lantern import NO_MIRRORS
 from neighbourhood import net, sha
-from test_mirrors import AT, Pair, pair, until
+from test_mirrors import AT, Pair, listen, pair, until
 
 __all__ = ["net", "pair"]
 
@@ -140,3 +140,36 @@ def test_the_page_is_an_admins() -> None:
 
     assert may("admin", "GET", "/admin/mirrors") and not may("manager", "GET", "/admin/mirrors")
     assert not may("manager", "POST", "/admin/mirrors/x/accept")
+
+
+def test_the_page_says_what_the_consoles_would_still_find_while_the_bridge_is_down(pair: Pair, desk: Desk) -> None:
+    assert "card down" not in desk.page()  # no mirror: nothing to say of it
+    assert "There is no mirror yet" in desk.page("/admin/config/offline")
+    assert "unmirrored" not in desk.page("/admin/library")
+    pair.home.take("Zoe")
+    pair.accept()
+    pair.full(pair.zoe)
+    listen(pair)
+    page = desk.page()
+    assert "card down" in page and "good for 7 days" in page
+    assert 'href="/admin/library?state=unmirrored">1 / 2</a>' in page
+    assert "asked what was withdrawn <time" in page  # and not the escaped words of it
+    left = desk.page("/admin/library?state=unmirrored")
+    assert "Ivo" in left and "Zoe" not in left and "No console finds these games" in left
+    pair.mirror.asked = float("-inf")  # a mirror of before, that never asks what was withdrawn
+    assert "no mirror takes one yet" in desk.page() and "not taken" in desk.page()
+    pair.home.runtime.config.offline.days = 0
+    assert "The consoles get no pass" in desk.page() and "not taken" not in desk.page()
+
+
+def test_the_settings_say_how_long_a_right_taken_back_may_last(pair: Pair, desk: Desk) -> None:
+    pair.accept()
+    page = desk.page("/admin/config/offline")
+    assert "A pass cannot be called back" in page and "7 days at most" in page and "no mirror yet" not in page
+    assert desk.send("/config/offline", pass_days="1").status_code == 303
+    assert pair.home.runtime.config.offline.days == 1 and not pair.home.runtime.config.offline.peers
+    assert "1 day at most" in desk.page("/admin/config/offline")
+    assert desk.send("/config/offline", pass_days="31").status_code == 400
+    assert pair.home.runtime.config.offline.days == 1
+    pair.home.runtime.unusable["offline"] = "newer"
+    assert "The file of the passes cannot be used" in desk.page("/admin/config/offline")

@@ -402,6 +402,14 @@ appartengono i giochi, *Sorgenti › Mirror*, poi *Accetta*. Una macchina può
 anche fare solo questo. Accetta solo una macchina di cui ti fidi: conserva
 giochi interi. [Come funzionano i mirror](mirrors.md) (in inglese).
 
+Quando il tuo bridge è fermo, una console continua a prendere i suoi giochi dai
+tuoi mirror, con un **lasciapassare** ricevuto all'ultima visita, valido 7
+giorni. Non si può richiamare: una console che revochi può continuare fino alla
+fine del suo, presso un mirror che non raggiunge il tuo bridge. Il numero di
+giorni è in *Impostazioni › Quando questo bridge è fermo*. Dopo un ripristino,
+i lasciapassare dati prima non valgono più nulla. [Cosa trovano ancora le
+console](mirrors.md#while-your-bridge-is-down) (in inglese).
+
 Due bridge possono anche **sostituirsi** a vicenda: ognuno lascia presso
 l'altro una copia sigillata di sé, e il giorno in cui una macchina si guasta,
 l'altra riavvia il suo bridge, con gli stessi account e le stesse console.

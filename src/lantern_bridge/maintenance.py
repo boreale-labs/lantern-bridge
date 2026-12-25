@@ -470,7 +470,7 @@ class Keeper:
             grace=window.grace,
             spread=spread(self.consoles()),
             longest=window.over - window.start,
-            open=("events", "peers") if mirrored else ("events",),
+            open=("events", "peers", "offline") if mirrored else ("events",),
         )
         self._given = given
 
