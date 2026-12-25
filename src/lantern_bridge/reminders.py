@@ -108,9 +108,10 @@ class Echo:
 def echo(store: BridgeMessages, group: Sequence[StoredMessage], targets: Mapping[str, Sequence[Target]]) -> Echo:
     first = group[0]
     offered = next((a.get("choices") for a in first.actions or () if a["kind"] == "answer"), None)
+    since = store.views_since()
     replies = {
         r.user: Reply(
-            state(message, r, store.shares_since(r.user)),
+            state(message, r, since.get(r.user)),
             r.choice,
             frozenset(t.console for t in targets[message.id]) if message.id in targets else None,
         )

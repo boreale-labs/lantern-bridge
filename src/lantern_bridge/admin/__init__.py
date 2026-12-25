@@ -166,7 +166,7 @@ from lantern_bridge.second import STEP_SECONDS, Step
 from lantern_bridge.second_pages import COOKIE as STEP_COOKIE
 from lantern_bridge.second_pages import LATE, Person, Side
 from lantern_bridge.second_pages import mount as mount_second
-from lantern_bridge.sendings import MOST, SPANS, mark_of
+from lantern_bridge.sendings import MOST, SPANS, Sending, mark_of
 from lantern_bridge.sources.certificates import Guard, Standing
 from lantern_bridge.sources.romm import Romm
 from lantern_bridge.traffic import Client, Crossing
@@ -404,7 +404,7 @@ _FOLLOWED = (
     hooks.PATH,
 )
 #: What becomes of an invitation, or of a webhook, followed on its own page.
-_ONE = re.compile(r"/admin/(invitations/i_|config/webhooks/wh_)[A-Za-z0-9_-]{1,64}")
+_ONE = re.compile(r"/admin/(invitations/i_|config/webhooks/wh_|messages/sent/)[A-Za-z0-9_-]{1,64}")
 
 
 def picture(found: ServerResponse | None) -> Response:
@@ -5693,16 +5693,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
             said, q, "/admin/messages/sent", {}, text=lambda g: g[0].body, per_page=views.PER_PAGE
         )
         shown_rows, people = listed.rows, users()
-        group = next((g for g in said if any(m.id == q.get("of") for m in g)), shown_rows[0] if shown_rows else None)
+        opened = one_of(said, q.get("of", ""))
+        group = opened or (shown_rows[0] if shown_rows else None)
         chosen = group[0] if group else None
         kept = {one.id: one for one in store.sendings.every()} if store is not None and chooses() else {}
         ours = {g[0].id: kept[of[g[0].id]] for g in [*shown_rows, group or []] if g and of.get(g[0].id) in kept}
         mine = ours.get(chosen.id) if chosen is not None else None
-        needs = effects.shares(mine.rule if mine is not None else None)
-        hidden = targeting.unnamed(admin.lantern.telemetry, group or (), store.targets(), needs) if store else set()
-        whole = (
-            views.follow(store, group[0], people, *group[1:], unnamed=hidden) if store is not None and group else None
-        )
+        whole = followed(store, group, people, mine) if store is not None and group else None
         records, reminded = admin.lantern.telemetry, []
         if store is not None and group and records is not None and chooses():
             back = reminders.echo(store, group, store.targets())
@@ -5738,14 +5735,86 @@ def mount(app: FastAPI, admin: Admin) -> None:
             views=admin.config.messages.views,
             rows=[views.follow(store, g[0], people, *g[1:]) for g in shown_rows] if store is not None else [],
             whole=whole,
+            opened=chosen.id
+            if opened and chosen is not None
+            else "",  # the newest stays the newest when one more leaves
             reminders=reminded,
             reminds=chooses(),
             shown={**dataclasses.asdict(chosen), "image": {"sha256": chosen.image} if chosen.image else None}
             if chosen is not None
             else None,
             list=listed,
+            few=views.FEW,
             days=admin.config.messages.days,
             **composing(request, None),
+        )
+
+    def one_of(said: list[list[StoredMessage]], ident: str) -> list[StoredMessage] | None:
+        """The sending a message is of; None once it is erased."""
+        return next((g for g in said if any(m.id == ident for m in g)), None)
+
+    def followed(
+        store: BridgeMessages, group: list[StoredMessage], people: Mapping[str, User], mine: Sending | None
+    ) -> views.Sent:
+        """A sending and its accounts, without the names no page may say. `mine`: how its consoles were chosen."""
+        needs = effects.shares(mine.rule if mine is not None else None)
+        hidden = targeting.unnamed(admin.lantern.telemetry, group, store.targets(), needs)
+        return views.follow(store, group[0], people, *group[1:], unnamed=hidden)
+
+    @router.get("/messages/sent/{ident}")
+    async def messages_readers(request: Request, ident: str) -> Response:
+        """The accounts a message was sent to: who saw it, and who answered what."""
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        return await apart(partial(readers_page, request, session, ident))
+
+    def readers_page(request: Request, session: Session, ident: str) -> Response:
+        store, q, t = admin.runtime.messages, request.query_params, admin.tr(request)
+        said, of = said_by(store) if store is not None else ([], {})
+        group = one_of(said, ident)
+        if store is None or group is None:
+            return redirect("/messages/sent", request)
+        sending = of.get(group[0].id)
+        mine = next((one for one in store.sendings.every() if one.id == sending), None) if chooses() else None
+        whole = followed(store, group, users(), mine)
+        seen, asks = admin.config.messages.views, whole.asks is not None
+        if not (seen or asks):  # nothing is known of any of them
+            return redirect(f"/messages/sent?of={ident}", request)
+        columns: dict[str, Column[views.Reader]] = {"account": Column(t("Account"), lambda r: r.user)}
+        kinds: list[tuple[str, str, Callable[[views.Reader], bool]]] = []
+        if seen:
+            columns["seen"] = Column(t("Seen"), lambda r: r.seen, down=True)
+            kinds += [
+                ("seen", t("Seen"), lambda r: r.state == views.SEEN),
+                ("not_yet", t("Not seen yet"), lambda r: r.state == views.NOT_YET),
+                ("unknown", t("Not known whether they saw it"), lambda r: r.state in (views.LATER, views.UNSHARED)),
+            ]
+        if asks:
+            columns["answer"] = Column(t("Answer"), lambda r: r.answer)
+            kinds += [
+                ("answered", t("With an answer"), lambda r: r.answer is not None),
+                ("silent", t("Without an answer"), lambda r: r.answer is None),
+            ]
+        named = [r for r in whole.readers if r.named]
+        listed = arrange(
+            named,
+            q,
+            f"/admin/messages/sent/{ident}",
+            columns,
+            default="account",
+            text=lambda r: f"{r.user} {r.answer or ''}",
+            kinds=kinds,
+        )
+        return admin.page(
+            request,
+            "_sent_readers.html" if q.get("fragment") else "sent_readers.html",
+            session,
+            active="messages-sent",
+            list=listed,
+            whole=whole,
+            views=seen,
+            hidden=len(whole.readers) - len(named),
         )
 
     def mailed_of(

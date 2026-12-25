@@ -1,0 +1,9 @@
+{# The accounts a message was sent to (views.Reader): the first ones under the message, every one of them on their own page, whose `list` gives the headers. #}
+{% import "_list.html" as lists with context %}
+{% macro said(r) %}{% if r.state == "seen" %}{{ r.seen | stamp }}{% elif r.state == "not_yet" %}<span class="dim">{{ _("Not seen yet") }}</span>{% elif r.state == "later" %}<span class="dim">{{ _("Not known: agreed after it was sent") }}</span>{% else %}<span class="dim">{{ _("Does not share their views") }}</span>{% endif %}{% endmacro %}
+{% macro table(rows, views, asks, list=none) %}<div class="scroll"><table class="list">
+  <thead><tr>{% if list %}{{ lists.th(list, "account") }}{% if views %}{{ lists.th(list, "seen") }}{% endif %}{% if asks %}{{ lists.th(list, "answer") }}{% endif %}{% else %}<th scope="col">{{ _("Account") }}</th>{% if views %}<th scope="col">{{ _("Seen") }}</th>{% endif %}{% if asks %}<th scope="col">{{ _("Answer") }}</th>{% endif %}{% endif %}</tr></thead>
+  <tbody>{% for r in rows %}<tr><td class="lead"><a href="/admin/messages/with/{{ r.user }}">{{ r.user }}</a></td>{% if views %}<td>{{ said(r) }}</td>{% endif %}{% if asks %}<td dir="auto" class="{{ '' if r.answer else 'none' }}" data-label="{{ _('Answer') }}">{{ r.answer or "–" }}</td>{% endif %}</tr>
+  {% endfor %}</tbody>
+</table></div>{% endmacro %}
+{% macro unnamed(count) %}{% if count %}<p class="muted small">{{ _("Chosen but not named: {count}. Their user did not agree to be seen one by one.", count=count) }}</p>{% endif %}{% endmacro %}

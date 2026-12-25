@@ -21,6 +21,7 @@ from lantern_bridge.messages import BridgeMessages
 
 SEEN, NOT_YET, LATER, UNSHARED = "seen", "not_yet", "later", "unshared"
 PER_PAGE = 20
+FEW = 8  # accounts named under a message; the others are on their own page
 WEEKS = 12
 
 
@@ -91,10 +92,9 @@ def follow(
     labels = (
         {str(c["id"]): str(c["label"]) for c in offered if isinstance(c, dict)} if isinstance(offered, list) else {}
     )
+    since = store.views_since()
     readers = tuple(
-        Reader(
-            r.user, state(one, r, store.shares_since(r.user)), r.seen, labels.get(r.choice or ""), one.id not in unnamed
-        )
+        Reader(r.user, state(one, r, since.get(r.user)), r.seen, labels.get(r.choice or ""), one.id not in unnamed)
         for one in (message, *others)
         for r in store.recipients(one.id)
         if (user := users.get(r.user)) is not None and (r.choice or r.seen or "messages" in user.scopes)

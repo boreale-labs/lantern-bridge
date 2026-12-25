@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% import "_list.html" as lists with context %}
+{% set parent = ("/admin/messages/sent?of=" ~ whole.message.id ~ "#whole", _("Messages sent")) %}
+{% block title %}{{ _("Who received it") }}{% endblock %}
+{% block body %}
+<p class="lede"><strong dir="auto">{{ whole.title | truncate(70) }}</strong> · {{ whole.message.created | stamp }}</p>
+{{ lists.bar(list, _("A name or a word") if whole.asks is not none else _("A name")) }}
+<div id="results"><div id="live" data-live="{{ list.query(fragment=1, page=list.page) }}">{% include "_sent_readers.html" %}</div></div>
+{% endblock %}
