@@ -51,7 +51,7 @@ def now(runtime: Runtime, pairings: Sequence[Pending], restart: bool) -> tuple[l
     stuck, failing = hooks.troubled(runtime)
     waiting = (
         ("pairings", INFO, "Consoles ask to connect", "/admin/pairings", len(pairings)),
-        ("requests", INFO, "Game requests wait for an answer", "/admin/requests", _requests(runtime)),
+        ("requests", INFO, "Game requests wait for an answer", "/admin/requests", requests(runtime)),
         ("messages", INFO, "Messages wait for an answer", "/admin/messages", _messages(runtime)),
         ("missed", WAIT, "Messages did not leave at their time", "/admin/messages/outbox", _missed(runtime)),
         ("webhooks", WAIT, "Webhooks wait for a decision", hooks.PATH, len(stuck)),
@@ -70,10 +70,11 @@ def now(runtime: Runtime, pairings: Sequence[Pending], restart: bool) -> tuple[l
     return found, unsure
 
 
-def _requests(runtime: Runtime) -> int:
+def requests(runtime: Runtime) -> int:
     """The games asked for, however many people ask for one."""
     store = runtime.asks
-    return len(gather(r for r in store.requests() if r.status == OPEN)) if store is not None else 0
+    waiting = [r for r in store.requests() if r.status == OPEN] if store is not None else []
+    return len(gather(waiting, runtime.shares.accounts()))
 
 
 def _messages(runtime: Runtime) -> int:

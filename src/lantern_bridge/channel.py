@@ -4,21 +4,23 @@
 
 The answer is for whoever may see the library, with the same signed request as the rest: its `version`, the `address`
 its people reach it at when the settings say it (a move is then proposed over there, never followed by itself),
-`spent_until`: when the reader may download again, once it had all it may take in a month, and `linked`: which of its
-games come from another Lantern server. The reader leaves those, so that no game goes through two bridges, and no two
-bridges ask each other for the same file for ever (`sources.lantern`). A reader that does not look is stopped at the
-file.
+`spent_until`: when the reader may download again, once it had all it may take in a month, `asks`: whether it can be
+asked for games, and `linked`: which of its games come from another Lantern server. The reader leaves those, so that no
+game goes through two bridges, and no two bridges ask each other for the same file for ever (`sources.lantern`). A
+reader that does not look is stopped at the file.
 
 ``POST /api/link/v1/mirror`` is where a bridge that would serve as a mirror of this one says so, and is told what to
 hold (`mirrors`): the same request signed the same way, by a paired device alone. So is ``/api/link/v1/copy``, where a
 bridge leaves its sealed copies: a ``POST`` says how it is and hears whether another took its place, a ``PUT`` brings a
-piece of a copy, and a ``GET`` gives one back to the device that left it (`deposits`).
+piece of a copy, and a ``GET`` gives one back to the device that left it (`deposits`). ``POST /api/link/v1/ask`` is for
+a bridge that was given an account here (`shares`) and no other: the games it would like (`asking`).
 """
 
 from __future__ import annotations
 
 import base64
 import logging
+import threading
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
@@ -35,10 +37,20 @@ from lantern.server.http import ProblemError, json_response, not_found, problem_
 from lantern.server.library import Account
 from starlette.concurrency import run_in_threadpool
 
-from lantern_bridge import __version__
+from lantern_bridge import __version__, asking
 from lantern_bridge.deposits import ACCESS, COPY, Deposits, is_hash
 from lantern_bridge.mirrors import Mirrors
-from lantern_bridge.sources.lantern import CHANNEL, CHANNEL_SCHEMA, LEFT, MIRROR, PIECE, PLATFORM, SCOPE, SPENT
+from lantern_bridge.sources.lantern import (
+    ASK,
+    CHANNEL,
+    CHANNEL_SCHEMA,
+    LEFT,
+    MIRROR,
+    PIECE,
+    PLATFORM,
+    SCOPE,
+    SPENT,
+)
 
 if TYPE_CHECKING:
     from lantern_bridge.config import Config
@@ -81,6 +93,7 @@ def mount(app: FastAPI, lantern: LanternApp, runtime: Runtime, mirrors: Mirrors,
                 "version": __version__,
                 "address": address_of(runtime.config),
                 SPENT: utc(datetime.fromtimestamp(until, UTC)) if until is not None else None,
+                "asks": runtime.asks is not None and runtime.shares.of(account.name) is not None,
                 "linked": [
                     app_id
                     for app_id, title in sorted(runtime.projection.passed_on().items())
@@ -88,6 +101,37 @@ def mount(app: FastAPI, lantern: LanternApp, runtime: Runtime, mirrors: Mirrors,
                 ],
             },
         )
+
+    asked_one = threading.Lock()  # a list is compared with what is kept, then written: one at a time
+
+    def asked(request: ServerRequest) -> ServerResponse:
+        try:
+            account, hidden = caller(request)
+            if account.name is None or runtime.asks is None or runtime.shares.of(account.name) is None:
+                raise not_found("No game is asked for here.")
+            try:
+                document = load_json(request.body, limit=lantern.body_limit, where="what a bridge asks for")
+            except (LanternError, ValueError) as error:
+                raise ProblemError(400, "bad_request", "This is not a JSON document.") from error
+            with asked_one:
+                said = asking.take(
+                    runtime,
+                    account.name,
+                    document,
+                    hidden,
+                    lambda ident, status: lantern.answer_requests([ident], status),
+                )
+            if said is None:
+                raise ProblemError(400, "bad_request", "This is not what a bridge asks for.")
+        except ProblemError as error:
+            return problem_response(request, error)
+        return json_response(request, said)
+
+    async def ask(request: Request) -> Response:
+        converted = await to_request(request, lantern.body_limit)
+        if isinstance(converted, ServerResponse):
+            return to_response(converted)
+        return to_response(await run_in_threadpool(asked, converted))
 
     async def channel(request: Request) -> Response:
         converted = await to_request(request, lantern.body_limit)
@@ -192,5 +236,6 @@ def mount(app: FastAPI, lantern: LanternApp, runtime: Runtime, mirrors: Mirrors,
 
     app.add_api_route(LEFT, report, methods=["POST"], include_in_schema=False)
     app.add_api_route(LEFT + "/{sha256}", copy, methods=["GET", "PUT"], include_in_schema=False)
+    app.add_api_route(ASK, ask, methods=["POST"], include_in_schema=False)
     app.add_api_route(CHANNEL, channel, methods=["GET"], include_in_schema=False)
     app.add_api_route(MIRROR, mirror, methods=["POST"], include_in_schema=False)

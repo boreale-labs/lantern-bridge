@@ -7,6 +7,7 @@ Back to the [README](../README.md). Two bridges can each have the games of the o
 - [How much it may take](#how-much-it-may-take)
 - [Yours, or somebody else's](#yours-or-somebody-elses)
 - [Who sees what is received](#who-sees-what-is-received)
+- [Ask a friend for a game](#ask-a-friend-for-a-game)
 - [What never goes out](#what-never-goes-out)
 - [When a bridge is off](#when-a-bridge-is-off)
 - [Cut a link](#cut-a-link)
@@ -79,10 +80,23 @@ For the bridge of somebody else: *Nobody*, *Everybody here*, or *Some accounts*,
 
 The age limit of each account applies to these games too. One whose age is not known stays hidden from an account that has a limit. When you have a game yourself, yours is the one that is given, whatever the order of the sources, and it is seen as before.
 
+## Ask a friend for a game
+
+Your people ask for games as before, and their requests stay on your bridge. In *Game requests*, an administrator can pass one of them on: *Ask a friend*, then the bridge. Nothing is passed on by itself, and each game is asked one at a time, 50 at most for a bridge.
+
+- **What goes out**: the name of the game and its title id, asked by your bridge. Never who asked for it, nor how many they are.
+- **There**, the request is in *Game requests* under the name of your bridge. An administrator who has the game without sharing it with you reads it on that line, with a button to share this game. **You are not told**: a game they keep to themselves looks to you like one they do not have. They can also say no, with a word to explain.
+- **Here**, the line of the request says where it stands: asked, refused with their word, or added. The game comes into your library at the next look, and the request closes when the people who asked can see it.
+- *Stop asking* takes it back. It is also taken back when the request closes on your bridge.
+
+*Ask a friend* lists the bridges of other people that share with you and can be asked. One of yours is not in it, nor a bridge in an older version, or one that takes no requests. Both sides speak within a minute when the other bridge answers.
+
+A game you have from a bridge cannot be passed on to another one: the page says so on the line of the request.
+
 ## What never goes out
 
 - **The other bridge sees one device, yours**: the games asked for, when, and how much was sent. It is told neither who the people are nor what consoles they have.
-- **It sees your games and nothing else**: no homebrew, account, backup, message or request.
+- **It sees your games and nothing else**: no homebrew, account, backup or message. A request goes to it only when an administrator [asks it](#ask-a-friend-for-a-game), without the people behind it.
 - **A game goes through one bridge, never two.** What you have from a bridge is never given to another one, whatever you choose. To have the games of a third bridge, link with it.
 - **The games of others are told nowhere**: not in the feed of new games, on a web site that asks what you have, in a message to a chat or a webhook, nor in the lists of games a [public bridge](sources.md#another-lantern-server-as-a-source) shows. A public bridge reads no other bridge at all.
 
@@ -102,4 +116,4 @@ The other bridge can do the same on its side, or take back your access: its game
 
 ## Files
 
-What you share, what each bridge took in the last two months, and who sees what is in `shares.json`, in the state directory. The [complete copy](operations.md#complete-copy-with-the-accounts-and-the-pairings) holds it, with the accounts it is about; the zip holds neither. When this file cannot be read, or was written by a newer version, the bridge leaves it as it is and closes what it governs: linked bridges see nothing, and the games of others are shown to nobody. The logs and the pages say so.
+What you share, what each bridge took in the last two months, what you asked of each, and who sees what is in `shares.json`, in the state directory. The [complete copy](operations.md#complete-copy-with-the-accounts-and-the-pairings) holds it, with the accounts it is about; the zip holds neither. When this file cannot be read, or was written by a newer version, the bridge leaves it as it is and closes what it governs: linked bridges see nothing, and the games of others are shown to nobody. The logs and the pages say so.

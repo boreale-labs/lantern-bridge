@@ -259,13 +259,17 @@ def _wishes(runtime: Runtime) -> list[Item]:
     """The games asked for lately, a line for each, the oldest first, and how many others wait on their own page."""
     since = utc(datetime.now(UTC) - RECENT)
     store = runtime.asks
-    waiting = gather(r for r in store.requests() if r.status == OPEN) if store is not None else []
+    open_ones = [r for r in store.requests() if r.status == OPEN] if store is not None else []
+    waiting = gather(open_ones, runtime.shares.accounts())
     wished = sorted((a for a in waiting if a.last >= since), key=lambda a: a.last)
     items = [
         Item(
             INFO,
             "{name} would like {game}" if len(one.people) == 1 else "Several people would like {game}",
-            {"name": one.people[0], "game": name},
+            {
+                "name": share.name if (share := runtime.shares.of(one.people[0])) is not None else one.people[0],
+                "game": name,
+            },
             detail=", ".join(one.people) if len(one.people) > 1 else "",
             at=_since(one.last),
             href=HREF + "?" + urlencode({"q": name[:100]}),

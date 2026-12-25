@@ -195,6 +195,7 @@ def neighbours(root: Path):  # type: ignore[no-untyped-def]
         while app.state.runtime.cycle(batch=50):
             pass
         app.state.accounts.create_user("ludo", ["library"])
+        app.state.runtime.shares.keep(Share("ludo", "Ludo", "everything"))
         until = utc(datetime.now(UTC) + timedelta(days=1))
         code = app.state.accounts.create_invitation("ludo", ["library"], until, 1).code
         server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="error"))
@@ -237,6 +238,14 @@ def link(app, linked) -> None:  # type: ignore[no-untyped-def]
         else:
             accounts.create_invitation(account, ["library"], utc(datetime.now(UTC) + timedelta(days=7)), 1)
     runtime.shares.show("lou", Readers(accounts=frozenset({"noah"})))
+    # What people here would like is asked of Lou, and Noor would like two games: one is here and not shared
+    asks = [r for r in runtime.asks.requests() if r.status == "open"]
+    for request in asks[:1]:
+        runtime.shares.ask("lou", request.title_id, request.name or "")
+        runtime.shares.answered("lou", [request.title_id], {request.title_id: ("open", "")})
+    for number, title_id in enumerate(("0100ABCD00020000", "0100ABCF00770000")):
+        name = None if number == 0 else "Paper Harbor"
+        runtime.asks.add(StoredRequest(f"r_noor{number}", "noor", "switch", title_id, "open", utc(), name=name))
     past = {month_of(time.time(), 1): 143 << 30}
     runtime.shares._given["holiday-home"]["took"] = past  # what no made-up bridge took
     runtime.shares.took("holiday-home", (200 if os.environ["DEMO_BRIDGES"] == "spent" else 86) << 30)
