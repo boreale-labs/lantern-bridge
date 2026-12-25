@@ -316,6 +316,10 @@ RomM의 폴더가 이미 소스라면 RomM도 추가하고 *정보 카드와 표
 콘솔은 안내를 받고, 라이브러리를 그대로 유지하며, 다운로드를 대기시켰다가 점검이
 끝나면 조금씩 나뉘어 스스로 이어서 진행합니다.
 
+*상태와 로그 › 점검* 페이지에서 시작하고, 예정하고, 끝낼 수 있습니다. 점검 길이와
+플레이어에게 전할 말을 정하고, 다운로드 중인 콘솔 수를 볼 수 있습니다. 점검하는 동안에는
+모든 페이지 위에 표시됩니다. 명령으로도 똑같이 할 수 있습니다:
+
 ```sh
 docker exec bridge lantern-bridge maintenance on --for 2h --text "오후 11시에 돌아옵니다"
 docker exec bridge lantern-bridge maintenance on --at 21:00 --until 23:00

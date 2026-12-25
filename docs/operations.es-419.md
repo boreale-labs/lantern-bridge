@@ -402,7 +402,12 @@ No descarga nada.
 
 Para cambiar un disco o mover los juegos, pon el puente en mantenimiento en lugar
 de detenerlo. Las consolas reciben el aviso, conservan su biblioteca, dejan sus
-descargas en espera y continúan solas después, unas pocas a la vez:
+descargas en espera y continúan solas después, unas pocas a la vez.
+
+Empiézalo, planifícalo o termínalo en la página *Estado y registros ›
+Mantenimiento*: cuánto dura, unas palabras para los jugadores y cuántas consolas
+están descargando. Mientras dura, cada página lo dice arriba. El comando hace lo
+mismo:
 
 ```sh
 docker exec bridge lantern-bridge maintenance on --for 2h --text "De vuelta a las 23:00"

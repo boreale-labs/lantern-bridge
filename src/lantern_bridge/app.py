@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import dataclasses
 import logging
+import secrets
 from collections.abc import Callable, Collection, Iterable, Sequence
 from datetime import date
 from functools import partial
@@ -140,6 +141,7 @@ def make_app(
     mail = Mail(state_dir)  # shared likewise
     mail.translate = translator  # a message speaks the language of its person
     keeper = Keeper(state_dir)  # shared: a maintenance, and the downloads it lets end, go on through a settings reload
+    addresses = secrets.token_bytes(32)  # shared: so do the addresses of the files
     lookout = twins.Lookout(config)  # shared: a change of settings makes no new bridge
     limits = Limits()  # shared: a token that changes the settings is not counted anew
     kept = (
@@ -158,6 +160,7 @@ def make_app(
         lookout,
         limits,
         keeper,
+        addresses,
     )
     return Reloadable(
         lambda cfg, shell: _build(cfg, state_dir, path, kept, shell),
@@ -285,14 +288,15 @@ def _build(
         twins.Lookout,
         Limits,
         Keeper,
+        bytes,
     ],
     shell: Reloadable,
 ) -> FastAPI:
     """One Lantern server for `config`: what a reload makes again. What outlives it is `shared`: the operators'
     and the accounts' sessions, the recent log, the compression jobs, the webhooks, the notices with their
     devices, the e-mail, the kept games, the measurements of the network, the turns of the consoles,
-    what the API counted, the maintenance, what was seen of the shops' certificates, and of another bridge of the same
-    identity."""
+    what the API counted, the maintenance, the addresses of the files, what was seen of the shops' certificates, and of
+    another bridge of the same identity."""
     (
         store,
         people,
@@ -309,8 +313,9 @@ def _build(
         lookout,
         limits,
         keeper,
+        addresses,
     ) = shared
-    library = BridgeLibrary(base="/api/lantern", cache=cache)
+    library = BridgeLibrary(base="/api/lantern", cache=cache, addresses=addresses)
     runtime = Runtime(config, state_dir, library, config_path=config_path, certificates=guard)
     backups = open_app_backups(state_dir, config.app_backups)
     telemetry = open_telemetry(state_dir)
@@ -406,7 +411,15 @@ def _build(
         runtime.announcer = Announcer(lantern, config.announce_port)
     if lantern.desk is not None:
         _tell_of_pairings(lantern.desk, webhooks)
-    include_files(app, lantern, cache, network=network, pacer=pacer, source_of=runtime.source_of)
+    include_files(
+        app,
+        lantern,
+        cache,
+        network=network,
+        pacer=pacer,
+        source_of=runtime.source_of,
+        listed=lambda: runtime.listed,
+    )
     include(app, lantern)
 
     def identify(token: str) -> Paired | None:

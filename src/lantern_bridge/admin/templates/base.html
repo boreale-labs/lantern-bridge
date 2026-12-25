@@ -80,6 +80,7 @@
    unless it says otherwise, as those that give the landscape more room do. A page reached from another one sets `parent`, (its address, its name),
    before its blocks: it gets a way back in place of the tabs. #}
 <main id="content" tabindex="-1">
+{% if session %}<div class="works-bar" data-bar="{{ work.mark if work }}">{% include "_maintenance_bar.html" %}</div>{% endif %}
 {% block head %}
 {% if parent %}<p class="crumb"><a href="{{ parent[0] }}">{{ icon("back", 16) }}{{ parent[1] }}</a></p>{% endif %}
 <div class="pagehead"><h1>{% block heading %}{% if grouped %}{{ place.label }}{% else %}{{ self.title() }}{% endif %}{% endblock %}</h1><div class="do">{% block action %}{% endblock %}</div></div>

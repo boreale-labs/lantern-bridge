@@ -402,7 +402,12 @@ niets.
 
 Zet de bridge in onderhoud in plaats van hem te stoppen als je een schijf vervangt
 of de games verplaatst. De consoles krijgen bericht, houden hun bibliotheek, laten
-hun downloads wachten en gaan daarna vanzelf verder, een paar tegelijk:
+hun downloads wachten en gaan daarna vanzelf verder, een paar tegelijk.
+
+Begin, plan of beëindig het op de pagina *Status en logs › Onderhoud*: hoelang
+het duurt, een paar woorden voor de spelers, en hoeveel consoles aan het
+downloaden zijn. Zolang het duurt, staat het boven aan elke pagina. De opdracht
+doet hetzelfde:
 
 ```sh
 docker exec bridge lantern-bridge maintenance on --for 2h --text "Terug om 23.00 uur"

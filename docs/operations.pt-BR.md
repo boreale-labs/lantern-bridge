@@ -388,7 +388,11 @@ avisa em *Início* (`update_check = false` desliga isso). Ela não baixa nada.
 
 Para trocar um disco ou mover os jogos, coloque a ponte em manutenção em vez de
 pará-la. Os consoles são avisados, mantêm sua biblioteca, deixam os downloads em
-espera e continuam sozinhos depois, alguns de cada vez:
+espera e continuam sozinhos depois, alguns de cada vez.
+
+Comece, planeje ou termine a manutenção na página *Estado e logs › Manutenção*:
+quanto tempo dura, algumas palavras para os jogadores e quantos consoles estão
+baixando. Enquanto ela dura, cada página avisa no topo. O comando faz o mesmo:
 
 ```sh
 docker exec bridge lantern-bridge maintenance on --for 2h --text "De volta às 23h"

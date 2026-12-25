@@ -422,7 +422,12 @@ herunter.
 Um eine Festplatte zu tauschen oder die Spiele zu verschieben, versetzen Sie die
 Bridge in Wartung, statt sie anzuhalten. Die Konsolen erfahren davon, behalten
 ihre Bibliothek, lassen ihre Downloads warten und machen danach von selbst
-weiter, immer nur einige gleichzeitig:
+weiter, immer nur einige gleichzeitig.
+
+Beginnen, planen oder beenden Sie sie auf der Seite *Zustand und Logs ›
+Wartung*: wie lange sie dauert, ein paar Worte für die Spieler und wie viele
+Konsolen gerade herunterladen. Solange sie dauert, steht es oben auf jeder
+Seite. Der Befehl kann dasselbe:
 
 ```sh
 docker exec bridge lantern-bridge maintenance on --for 2h --text "Um 23 Uhr zurück"

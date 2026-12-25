@@ -38,6 +38,9 @@ ACCOUNT = "lantern_bridge.account"
 #: Pieces of files decided or read at once. They have threads of their own, so that a page or a small answer never waits
 #: behind them.
 READS = 40
+#: Seconds after which a file is asked for again, while the library is being filled: at the start, or after a change of
+#: the settings.
+FILLING = 3
 
 
 #: What an answer that sends no file says, for the measurements: refused, or the bridge failed.
@@ -139,9 +142,11 @@ def include_files(
     network: Network,
     pacer: Pacer,
     source_of: Callable[[str], str],
+    listed: Callable[[], bool],
 ) -> None:
     """Serve the files of `lantern` from `app`; to be called before the SDK's own `include`, which has the rest.
-    `source_of`: the source a file of this machine belongs to, by its path."""
+    `source_of`: the source a file of this machine belongs to, by its path. `listed`: whether the library was filled
+    once: until then, a file it does not know is one to ask again for."""
 
     owner = lru_cache(maxsize=4096)(source_of)  # asked for each piece of a file, of which a console takes thousands
 
@@ -162,7 +167,7 @@ def include_files(
         converted = await to_request(request, lantern.body_limit)
         if isinstance(converted, ServerResponse):
             return to_response(converted)
-        asked = time.perf_counter()
+        asked, known = time.perf_counter(), listed()  # looked at first: it may be filled meanwhile
 
         def decide() -> tuple[ServerResponse, float]:
             began = time.perf_counter()
@@ -171,6 +176,11 @@ def include_files(
 
         answer, took = await to_thread.run_sync(decide, limiter=threads)
         body = answer.body
+        if answer.status == 404 and not known:
+            why = ProblemError(
+                503, "unavailable", "The library is being read again; ask again.", headers={"Retry-After": str(FILLING)}
+            )
+            return to_response(problem_response(converted, why))
         if not isinstance(body, FileBody):
             if answer.status in _REFUSED:
                 flow.failed("refused")

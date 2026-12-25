@@ -95,6 +95,7 @@ from lantern_bridge.admin import (
     feeds,
     home,
     hooks,
+    maintenance_page,
     nav,
     netguard,
     network_page,
@@ -158,6 +159,13 @@ from lantern_bridge.mail import returns as mail_returns
 from lantern_bridge.mail import texts as mail_texts
 from lantern_bridge.mail import ways as mail_ways
 from lantern_bridge.mail.mailings import Mailing
+from lantern_bridge.maintenance import (
+    Keeper,
+    MaintenanceError,
+    MaintenanceMoved,
+    MaintenanceOff,
+    spread,
+)
 from lantern_bridge.message_templates import PLACE
 from lantern_bridge.messages import BridgeMessages, Conversation, Desk, refusal
 from lantern_bridge.notice_mail import person_of_operator
@@ -243,9 +251,11 @@ _STATIC = {
     "console.css": "text/css",
     "editor.css": "text/css",
     "editor.js": "text/javascript",
+    "maintenance.js": "text/javascript",
     "passkeys.js": "text/javascript",
     "push.js": "text/javascript",
     "theme.js": "text/javascript",
+    "when.js": "text/javascript",
     "bridge.svg": "image/svg+xml",
     "icon-192.png": "image/png",
     "icon-512.png": "image/png",
@@ -267,6 +277,13 @@ _AHEAD = {"start": "/start", "password": "/me"}
 BAD_KEY = "This is not a recovery key, or a letter of it is wrong."
 _NOT_KEPT = "This could not be saved: the disk of the server does not take it."
 _DONE = {
+    "work_begun": "The server is in maintenance.",
+    "work_planned": "The maintenance is planned.",
+    "work_changed": "The maintenance is changed.",
+    "work_longer": "It lasts 30 minutes longer.",
+    "work_over": "The maintenance is over: the consoles come back.",
+    "work_off": "The maintenance is called off.",
+    "work_moved": "The maintenance changed meanwhile: look at it again.",
     "code_sent": "A code is on its way to this address. Type it below.",
     "email_removed": "Your address is erased.",
     "copy_key": "The recovery key is set. The first complete copy is being made.",
@@ -402,6 +419,7 @@ _FOLLOWED = (
     "/admin/activity/traffic",
     "/admin/activity/network",
     "/admin/library/kept",
+    "/admin/maintenance",
     "/admin/start",
     "/admin/api/state",
     "/admin/api/badges",
@@ -775,10 +793,16 @@ class Admin:
             reason=lambda error: words.why(error, tr),
             happened=lambda event: words.happened(event.kind, event.detail, tr, counter(lang)),
             leaving=self.leaving(session, tr),
+            work=maintenance_page.bar(self.runtime.maintenance) if session else None,
+            back_over=self.back_over(),
             **(self.second.notices(self.second.person(session)) if session is not None else {}),
             **ctx,
         )
         return HTMLResponse(html, status_code=status, headers=_HEADERS)
+
+    def back_over(self) -> float:
+        """Over how many seconds the consoles come back after a maintenance."""
+        return spread(keeper.consoles()) if (keeper := self.runtime.maintenance) is not None else 0
 
     def behind(self, path: str) -> tuple[str, str] | None:
         """The title (or homebrew) and the part of it a transfer's address leads to, when it is a file's."""
@@ -3438,7 +3462,10 @@ def mount(app: FastAPI, admin: Admin) -> None:
         session, _, refused = await authed(request)
         if refused is not None or session is None:
             return Response(status_code=401, headers=_HEADERS)
-        return Response(json.dumps(admin.badges(session.role)), media_type="application/json", headers=_HEADERS)
+        found: dict[str, Any] = dict(admin.badges(session.role))
+        if (work := maintenance_page.bar(admin.runtime.maintenance)) is not None:
+            found["bar"] = work.mark  # the page asks for the bar again when it is not the one it has
+        return Response(json.dumps(found), media_type="application/json", headers=_HEADERS)
 
     @router.get("/live")
     async def live(request: Request) -> Response:
@@ -7002,7 +7029,125 @@ def mount(app: FastAPI, admin: Admin) -> None:
         if refused is not None:
             return refused
         board = await asyncio.to_thread(admin.runtime.services.look)
-        return admin.page(request, "status.html", session, active="status", board=board)
+        return admin.page(
+            request,
+            "status.html",
+            session,
+            active="status",
+            board=board,
+        )
+
+    # -- maintenance -----------------------------------------------------------
+
+    def maintenance_view(
+        request: Request,
+        session: Session,
+        fields: Mapping[str, str] | None = None,
+        status: int = 200,
+        *,
+        wrong: composer.ComposeError | None = None,
+        error: str | None = None,
+    ) -> Response:
+        """The form, as it stands or as it was refused, beside what a console shows."""
+        keeper, network = admin.runtime.maintenance, admin.runtime.network
+        if keeper is None:
+            raise HTTPException(404)
+        now, window, lang = keeper.clock(), keeper.window, admin.lang(request)
+        active = window is not None and window.active(now)
+        form = dict(fields) if fields is not None else maintenance_page.filled(window, active, now, lang)
+        graces = sorted({*maintenance_page.GRACES, *([window.grace // 60] if window is not None else [])})
+        return admin.page(
+            request,
+            "_maintenance_now.html" if request.query_params.get("fragment") else "maintenance.html",
+            session,
+            status,
+            active="maintenance",
+            window=window,
+            going=active,
+            locked=keeper.store.locked is not None,
+            last=keeper.last,
+            now=now,
+            form=form,
+            when=outgoing.shown_when(form),
+            zone=words.zone(now),
+            lengths=maintenance_page.LENGTHS,
+            graces=graces,
+            others=any(told for name, told in form.items() if name.startswith("text-")),
+            spoken=form.get("spoken") if form.get("spoken") in LANGUAGES else "en",
+            downloads=network.downloading() if network is not None else 0,
+            consoles=keeper.consoles(),
+            wrong=wrong,
+            error=error,
+            message=admin.tr(request)(_DONE[done]) if (done := request.query_params.get("m", "")) in _DONE else None,
+        )
+
+    @router.get("/maintenance")
+    async def maintenance(request: Request) -> Response:
+        session, _, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        return maintenance_view(request, session)
+
+    @router.get("/maintenance/bar")
+    async def maintenance_bar(request: Request) -> Response:
+        """The bar of the pages alone, for one that is open already; `own`: for the page of the maintenance."""
+        session, _, refused = await authed(request)
+        if refused is not None:
+            return refused
+        own = "own" in request.query_params
+        return admin.page(request, "_maintenance_bar.html", session, active="maintenance" if own else "")
+
+    async def on_maintenance(
+        request: Request, act: Callable[[Keeper, str, int, Mapping[str, str]], str], *, stay: bool = True
+    ) -> Response:
+        """Does what a button asks, on the maintenance its page showed (`seen`), and goes back to that page. `act` gives
+        the word for what was done."""
+        session, fields, refused = await authed(request)
+        if refused is not None or session is None:
+            return refused or redirect("/login", request)
+        keeper, t = admin.runtime.maintenance, admin.tr(request)
+        if keeper is None:
+            raise HTTPException(404)
+        seen = int(ident) if (ident := fields.get("seen", "")).isascii() and ident.isdigit() and len(ident) < 16 else -1
+        back = fields.get("next", "")
+        if not (stay and back.startswith("/admin") and not set(back) & set("\\?#\r\n") and "//" not in back):
+            back = maintenance_page.PATH
+        try:
+            done = await asyncio.to_thread(act, keeper, session.name, seen, fields)
+        except composer.ComposeError as wrong:
+            return maintenance_view(request, session, fields, 400, wrong=wrong)
+        except MaintenanceMoved:
+            done, back = "work_moved", maintenance_page.PATH
+        except MaintenanceError:  # what the form cannot ask, but for a week that is over
+            return maintenance_view(request, session, None, 400, error=t("A maintenance lasts seven days at most."))
+        except (MaintenanceOff, sqlite3.Error):
+            return maintenance_view(request, session, None, 503, error=t(_NOT_KEPT))
+        return redirect(f"{back.removeprefix('/admin')}?m={done}", request)
+
+    @router.post("/maintenance")
+    async def maintenance_plan(request: Request) -> Response:
+        def plan(keeper: Keeper, by: str, seen: int, fields: Mapping[str, str]) -> str:
+            was = keeper.window
+            window = keeper.plan(**maintenance_page.asked(fields, was, keeper.clock()), by=by, seen=seen)
+            return "work_changed" if was is not None else "work_begun" if window.begun else "work_planned"
+
+        return await on_maintenance(request, plan, stay=False)
+
+    @router.post("/maintenance/longer")
+    async def maintenance_longer(request: Request) -> Response:
+        def extend(keeper: Keeper, by: str, seen: int, _: Mapping[str, str]) -> str:
+            keeper.extend(maintenance_page.MORE, by, seen=seen)
+            return "work_longer"
+
+        return await on_maintenance(request, extend)
+
+    @router.post("/maintenance/end")
+    async def maintenance_end(request: Request) -> Response:
+        def end(keeper: Keeper, by: str, seen: int, _: Mapping[str, str]) -> str:
+            window = keeper.stop(by, seen=seen)
+            return "work_off" if window is not None and window.start > keeper.clock() else "work_over"
+
+        return await on_maintenance(request, end)
 
     @router.get("/diagnostic")
     async def diagnostic_page(request: Request) -> Response:
