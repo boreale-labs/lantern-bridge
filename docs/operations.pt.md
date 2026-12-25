@@ -950,7 +950,9 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   cópia de segurança falhada, um índice danificado, inícios de sessão bloqueados,
   um novo início de sessão, um dispositivo por emparelhar, mensagens, pedidos,
   conversões, uma versão mais recente da ponte. O texto no ecrã não nomeia
-  ninguém nem nenhum jogo; os nomes ficam na página, durante 30 dias.
+  ninguém nem nenhum jogo; os nomes ficam na página, durante 30 dias. A
+  resposta a um pedido também pode chegar às suas consolas, como uma mensagem
+  silenciosa na app Lantern.
 - **É preciso HTTPS.** Os navegadores só aceitam notificações de um endereço
   `https://` com um certificado em que confiam. Em `http://` ou num endereço IP, a
   página di-lo em vez de mostrar um botão que falha.

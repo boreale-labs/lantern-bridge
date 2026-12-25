@@ -965,7 +965,8 @@ son premier appairage. Ensuite :
   ratée, un index abîmé, des connexions bloquées, une nouvelle connexion, un appareil à
   associer, les messages, les demandes, les conversions, une version plus récente du
   pont. Le message à l'écran ne nomme personne ni aucun jeu ; les noms sont sur la page,
-  pendant 30 jours.
+  pendant 30 jours. La réponse à une demande peut aussi s'afficher sur leurs consoles, en
+  message discret dans l'app Lantern.
 - **HTTPS est nécessaire.** Les navigateurs n'acceptent les notifications que d'une
   adresse `https://` dont ils reconnaissent le certificat. En `http://` ou sur une adresse
   IP, la page le dit au lieu de proposer un bouton qui échoue.

@@ -4,10 +4,10 @@
 
     uv run python tools/bench_answers.py [--requests 500,1000] [--kept 4000]
 
-Each request is of another account, whose console holds its stream of events open and who chose to be told of answers:
-the most work an answer can give. The bridge keeps `--kept` requests in all. For each number, a real server on this
+Each request is of another account, whose console holds its stream of events open and who chose to be told of answers
+there too: the most work an answer can give. The bridge keeps `--kept` requests in all. For each number, a real server on this
 machine is asked twice over HTTP: by the API, which answers them all (in several calls when one may not name so many),
-and by the arrival of a game they all asked for. It prints how long the answers took, when the last console heard of its
+and by the arrival of a game they all asked for; then the messages of the consoles are written. It prints how long the answers took, when the last console heard of its
 own, and the longest another request waited meanwhile. The consoles are another process of the same machine: the figures
 compare two versions of the code, they do not promise a speed.
 """
@@ -39,7 +39,7 @@ from lantern_bridge.api import BASE
 from lantern_bridge.api.people_answers import MOST_ANSWERED
 from lantern_bridge.app import make_app
 from lantern_bridge.notice_events import reader_of
-from lantern_bridge.notices import APP
+from lantern_bridge.notices import APP, CONSOLE, GATHER
 
 UID = "6f1c7a52-3f0e-4a57-9a55-0d6f3e1b2c4d"
 COMING = "0100BEEF00010000"  # the game that arrives
@@ -118,7 +118,8 @@ def _fill(app: Any, many: int, kept: int) -> list[str]:
     for n in range(many):
         user = accounts.create_user(f"person-{n}", presets.PRESETS["full"])
         tokens.append(accounts.issue(user.name, f"Console {n}", presets.PRESETS["full"])[0])
-        notices.set(reader_of(user), "request_answered", APP, True)
+        for channel in (APP, CONSOLE):
+            notices.set(reader_of(user), "request_answered", channel, True)
     rows = [(f"api-{n}", n, f"01{n:09X}0000A", "open") for n in range(many)]
     rows += [(f"come-{n}", n, COMING, "open") for n in range(many)]
     rows += [(f"old-{n}", n % many, f"02{n:09X}0000A", "done") for n in range(max(0, kept - 2 * many))]
@@ -141,6 +142,21 @@ def _by_api(port: int, token: str, ids: Sequence[str]) -> None:
             said = json.loads(answer.read())
         if answer.status != 200 or any(x["result"] != "answered" for x in said["items"]):
             raise RuntimeError(f"{answer.status} {str(said)[:200]}")
+
+
+def _write(app: Any, here: Connection) -> None:
+    """The messages of the consoles, which leave a minute after the answers, all at once."""
+    began = time.monotonic()
+    app.state.notices.turn(time.time() + 2 * GATHER)
+    done = time.monotonic()
+    here.send(0)
+    waits = here.recv()[1]
+    during = [took for at, took in waits if began <= at + took and at <= done]
+    told = sum(bool(app.state.runtime.messages.notes(u.name)) for u in app.state.accounts.users())
+    print(
+        f"  {'the messages':<20} written in  {(done - began) * 1000:8.0f} ms, for {told} accounts; another request "
+        f"waited {max(during, default=0.0) * 1000:.0f} ms at most"
+    )
 
 
 def measure(work: Path, many: int, kept: int) -> None:
@@ -181,6 +197,7 @@ def measure(work: Path, many: int, kept: int) -> None:
             left = sum(r.status == "open" for r in app.state.runtime.asks.requests())
             told = sum(len(app.state.notices.store.lines(who)) for who in app.state.notices.store.everyone())
             print(f"  {'':<20} {left} requests still open, {told} accounts told on the pages")
+        _write(app, here)
         here.send(None)
         player.join(10)
         with contextlib.suppress(Exception):

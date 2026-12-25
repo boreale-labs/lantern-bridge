@@ -938,7 +938,8 @@ primeira leitura e pelo primeiro pareamento. Depois:
   falhou, um índice danificado, logins bloqueados, um novo login, um dispositivo
   para parear, mensagens, pedidos, conversões, uma versão mais recente da ponte. O
   texto na tela não nomeia ninguém nem nenhum jogo; os nomes ficam na página, por
-  30 dias.
+  30 dias. A resposta a um pedido também pode chegar aos consoles, como uma mensagem
+  silenciosa no app Lantern.
 - **É preciso HTTPS.** Os navegadores só aceitam notificações de um endereço
   `https://` com um certificado em que confiam. Em `http://` ou em um endereço IP,
   a página diz isso em vez de mostrar um botão que falha.

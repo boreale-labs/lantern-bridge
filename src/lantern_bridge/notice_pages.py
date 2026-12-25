@@ -29,6 +29,7 @@ from lantern_bridge.follows import named
 from lantern_bridge.mail.store import Mailbox
 from lantern_bridge.notices import (
     APP,
+    CONSOLE,
     DIGEST,
     MAIL,
     SEVERAL,
@@ -175,7 +176,12 @@ def add(router: APIRouter, side: Side) -> None:
             secure=side.secure(request),
             lines=[told(request, person, line) for line in lines],
             subjects=subjects,
-            columns=[(APP, "On this page"), *((c.key, c.label) for c in notices.channels.values() if c.key != MAIL)],
+            columns=[
+                (APP, "On this page"),
+                *((c.key, c.label) for c in notices.channels.values() if c.key not in (MAIL, CONSOLE)),
+            ],
+            consoles=[s for s in subjects if CONSOLE in notices.channels and notices.carries(s, CONSOLE)],
+            reached=CONSOLE in notices.channels and notices.channels[CONSOLE].ready(who),
             mailed=[s for s in subjects if MAIL in notices.channels and notices.carries(s, MAIL)],
             address=side.address(person.signed),
             mail_page=side.mail_page,
@@ -226,6 +232,8 @@ def add(router: APIRouter, side: Side) -> None:
                 if (wanted := _wanted(person.fields, key, channel)) != was:
                     notices.set(person.who, key, channel, wanted)
             notices.store.set_quiet(person.who, quiet)
+            if f"{CONSOLE}:request_answered" in person.fields and notices.store.tongue(person.who) is None:
+                notices.store.set_tongue(person.who, side.lang(request))
             if mailed:
                 summed = any(on for (_, channel), on in notices.choices(person.who).items() if channel == DIGEST)
                 notices.store.set_digest(person.who, digest if summed else None, time.time())

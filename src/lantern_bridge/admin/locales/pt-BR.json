@@ -1,5 +1,8 @@
 {
  "In maintenance: the consoles wait.": "Em manutenção: os consoles esperam.",
+ "In the apps of my consoles": "Nos aplicativos dos meus consoles",
+ "A quiet message in the Lantern apps of your consoles: no alert, no count, never over a game. It is in the language you last asked for a game in. The messages of the operators reach them anyway.": "Uma mensagem discreta nos aplicativos Lantern dos seus consoles: sem alerta, sem contador, nunca por cima de um jogo. Ela vem no idioma em que você pediu um jogo pela última vez. As mensagens dos operadores chegam lá de qualquer forma.",
+ "None of your consoles reads the messages of this server yet. Pair one again from its app, and allow the messages.": "Nenhum dos seus consoles lê ainda as mensagens deste servidor. Pareie um de novo pelo aplicativo e permita as mensagens.",
  "The consoles are told already, and go on until then.": "Os consoles já estão avisados e continuam até lá.",
  "End the maintenance? The consoles come back by themselves, one after the other, over {time}.": "Terminar a manutenção? Os consoles voltam sozinhos, um após o outro, em {time}.",
  "Call off the maintenance? The consoles are told.": "Cancelar a manutenção? Os consoles são avisados.",
