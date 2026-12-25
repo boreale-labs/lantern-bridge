@@ -7,7 +7,8 @@ then reads what any app would, with the SDK's client: the list of the games and 
 and the files. Nothing is asked of the other server that it does not already give to a console.
 
 **Its word is followed.** What its account may not see (an age limit, a hidden game) never arrives here. A server that
-asks for time (429, 503 with ``Retry-After``, a maintenance) is left alone that long. A server that answers that the
+asks for time (429, 503 with ``Retry-After``, a maintenance) is left alone that long; one that gave all it gives in a
+month is only asked for no file. A server that answers that the
 access is over is `Withdrawn`: its games leave the library at once. One that does not answer is only down: its games
 stay listed, and those kept here are still served.
 
@@ -29,7 +30,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import inf
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlencode, urlsplit
@@ -59,6 +60,7 @@ from lantern.errors import (
 )
 from lantern.limits import load_json
 from lantern.models import App, Handshake, Image, Title
+from lantern.server.accounts import parse_time
 from lantern.server.file_index import Entry
 from lantern.signatures import DeviceKey
 
@@ -97,6 +99,10 @@ PIECE = 4 << 20
 VIA = "Lantern-Bridge-Via"
 #: Sent besides with a request for a copy a mirror keeps: it is answered from the disk of the bridge, or not at all.
 COPY = "Lantern-Bridge-Copy"
+#: On the channel, and in the refusal of a file: until when this bridge had all it may take of the other in a month.
+SPENT = "spent_until"
+#: Such a time is not believed further than that, in seconds.
+MONTH = 32 * 86400.0
 AGENT = f"lantern-bridge/{__version__}"
 PLATFORM = "switch"
 SCOPE = "library"
@@ -173,6 +179,7 @@ class Neighbour:
     version: str | None = None
     address: str | None = None
     linked: frozenset[str] = frozenset()  # its games that come from another Lantern server
+    spent_until: float | None = None  # this bridge had what it may take in a month: when it may go on (unix time)
 
 
 def _clean(name: str) -> str:
@@ -239,6 +246,7 @@ class LanternShop(SheetShop):
         self._lock = threading.RLock()
         self._held: tuple[Link, LanternClient] | None = None
         self._until = 0.0  # when the server may be asked again (monotonic)
+        self._files_until = 0.0  # likewise for a file, when the volume of the month is used up; the rest goes on
         self._apps: dict[str, App] | None = None  # as listed, by the server's id
         self._files: dict[str, _File] = {}  # those taken, by path
         self._since: str | None = None
@@ -296,6 +304,13 @@ class LanternShop(SheetShop):
     def _told(self, error: Exception) -> UpstreamError:
         if isinstance(error, TransportError):
             return unreachable(error.__cause__ or error, "the server cannot be reached")
+        if isinstance(error, SlowDown) and error.problem is not None:
+            until = _until(error.problem.extra.get(SPENT))
+            if until is not None:  # asked again now and then: they may let it have more over there
+                self.neighbour = replace(self.neighbour, spent_until=until)
+                seconds = min(MOST_PATIENCE, until - time.time())
+                self._files_until = time.monotonic() + seconds
+                return Later("the server gave all it gives in a month", seconds)
         if isinstance(error, (SlowDown, Unavailable, InMaintenance)):
             seconds = min(MOST_PATIENCE, max(1.0, float(error.retry_after or PATIENCE)))
             self._until = time.monotonic() + seconds
@@ -397,9 +412,17 @@ class LanternShop(SheetShop):
                 since = api.changes(platform=PLATFORM).since if api.core.offers("changes") else None
                 self._apps = self._pages(api, hello)
                 self._since, self._read_whole = since, time.monotonic()
-        if moved:
+        if moved or self.spent_until is not None:
             self.neighbour = self._ask_neighbour(api)
+            if self.neighbour.spent_until is None:
+                self._files_until = 0.0
         self.version = self.neighbour.version or self.software
+
+    @property
+    def spent_until(self) -> float | None:
+        """When the server gives files again, once this bridge had all it may take in a month (unix time)."""
+        until = self.neighbour.spent_until
+        return until if until is not None and until > time.time() else None
 
     @staticmethod
     def _pages(api: LanternClient, hello: Handshake) -> dict[str, App]:
@@ -549,6 +572,8 @@ class LanternShop(SheetShop):
         left = size - first if length is None else min(length, size - first)
         if left <= 0:
             return
+        if not copy and (wait := self._files_until - time.monotonic()) > 0:
+            raise Later("the server gave all it gives in a month", wait)
         last, api = first + left - 1, self.api()
         headers = {**range_headers(first, last), VIA: self.uid, **({COPY: "1"} if copy else {})}
         try:
@@ -679,7 +704,14 @@ def read_neighbour(document: Any) -> Neighbour:
         version=f"lantern-bridge {version}" if isinstance(version, str) and _VERSION.fullmatch(version) else None,
         address=_address(address),
         linked=frozenset(x for x in ids[:MAX_FILES] if isinstance(x, str) and _APP.fullmatch(x)),
+        spent_until=_until(document.get(SPENT)),
     )
+
+
+def _until(told: object) -> float | None:
+    """The end of a month another bridge tells; None for a time that is past, too far, or none."""
+    when = parse_time(told) if isinstance(told, str) and len(told) < 40 else None
+    return at if when is not None and 0 < (at := when.timestamp()) - time.time() < MONTH else None
 
 
 def _address(told: object) -> str | None:

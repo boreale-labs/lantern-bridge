@@ -5,21 +5,37 @@
 from __future__ import annotations
 
 import json
+import os
 import time
+from dataclasses import replace
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 from lantern.models import Rating, RatingCap, Title
+from lantern.server.http import ProblemError
 from lantern.server.library import Account
 from lantern.uid import new_uid
 
 from lantern_bridge.account.shelf import Asked
 from lantern_bridge.config import Config, ConfigError, FolderSource, LanternSource, Source, load, save
 from lantern_bridge.feeds.content import Contents
-from lantern_bridge.shares import EVERYTHING, FILE, GAMES, NOTHING, SILENCE, SOURCES, Readers, Share, Shares, named
-from lantern_bridge.sources.lantern import SILENT
+from lantern_bridge.shares import (
+    EVERYTHING,
+    FILE,
+    GAMES,
+    NOTHING,
+    SILENCE,
+    SOURCES,
+    Readers,
+    Share,
+    Shares,
+    Volume,
+    named,
+)
+from lantern_bridge.sources.lantern import SILENT, read_neighbour
 from neighbourhood import Bridge, Net, net, sha
 
 __all__ = ["net"]
@@ -403,3 +419,96 @@ def test_a_thousand_consoles_are_answered_from_what_is_in_memory(pair: tuple[Bri
     assert time.perf_counter() - began < 5
     space = near.app.state.admin_pages.space
     assert space.shelves.of(user) is space.shelves.of(near.accounts.user("lea"))
+
+
+# -- how much a bridge takes in a month --------------------------------------------------------------------
+
+
+def test_what_a_bridge_takes_is_counted_and_limited(net: Net, tmp_path: Path, giver: Bridge) -> None:
+    near = Bridge(net, tmp_path, "near", ("far",))
+    give(giver, EVERYTHING)
+    near.join(giver, LINK)
+    near.look()
+    kept, size = giver.runtime.shares, 1_500_000
+    assert near.take("Calm Tide").status_code == 200
+    assert kept.volume(LINK) == Volume(month=size)
+    assert kept.spent(LINK) is None
+    kept.keep(replace(kept.given()[0], monthly_gib=1))
+    kept.took(LINK, 1 << 30)
+    until = kept.spent(LINK)
+    assert until is not None and 0 < until - time.time() <= 31 * 86400 + 3600
+    # Its files are refused, and nothing else is: it is said here for what it is, and the console asks again
+    answer = near.take("Moss Town")
+    assert answer.status_code == 503 and 0 < int(answer.headers["Retry-After"]) <= 3600
+    shop = near.shop("far")
+    assert shop.spent_until == pytest.approx(until, abs=1)
+    before = len(net.asked)
+    assert near.take("Moss Town").status_code == 503 and len(net.asked) == before
+    near.look()
+    assert near.error("far") is None and "Moss Town" in near.names()
+    assert near.take("Calm Tide").status_code == 200  # kept here
+    # More is allowed over there: it goes on at its next look
+    kept.keep(replace(kept.given()[0], monthly_gib=0))
+    near.look()
+    assert shop.spent_until is None and near.take("Moss Town").status_code == 200
+
+
+def test_a_console_is_not_counted_nor_a_copy_for_a_mirror(giver: Bridge) -> None:
+    give(giver, EVERYTHING)
+    assert giver.take("Calm Tide").status_code == 200
+    assert giver.runtime.shares.volume(LINK) == Volume()
+    giver.runtime.shares.took("console", 5)
+    giver.runtime.shares.note_volumes(now_too=True)
+    assert giver.runtime.shares.volume("console") == Volume()
+
+
+def test_a_bridge_gets_no_grant(giver: Bridge) -> None:
+    """A mirror would give it the files, and count nothing."""
+    give(giver, EVERYTHING)
+    with pytest.raises(ProblemError) as refused:
+        giver.lantern.h_grant(None, Account(name=LINK), ["0" * 64])
+    assert refused.value.status == 404
+
+
+def test_a_month_ends_and_what_was_counted_is_kept(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    now = [datetime(2026, 12, 31, 23, 50).timestamp()]
+    monkeypatch.setattr(time, "time", lambda: now[0])
+    kept = Shares(tmp_path)
+    kept.keep(Share(LINK, "Near", EVERYTHING, monthly_gib=2))
+    kept.took(LINK, 1 << 30)
+    kept.note_volumes()
+    kept.took(LINK, 1 << 30)
+    assert kept.volume(LINK) == Volume(2 << 30, 0, 2 << 30)
+    assert kept.spent(LINK) == datetime(2027, 1, 1).timestamp()
+    assert json.loads((tmp_path / "shares.json").read_text())["given"][0]["took"] == {"2026-12": 1 << 30}
+    kept.close()
+    kept = Shares(tmp_path)
+    assert kept.volume(LINK).month == 2 << 30 and kept.given()[0].monthly_gib == 2
+    now[0] += 900
+    assert kept.volume(LINK) == Volume(0, 2 << 30, 2 << 30) and kept.spent(LINK) is None
+    kept.took(LINK, 7)
+    now[0] = datetime(2027, 2, 3).timestamp()
+    kept.took(LINK, 9)
+    kept.note_volumes(now_too=True)
+    assert json.loads((tmp_path / "shares.json").read_text())["given"][0]["took"] == {"2027-02": 9, "2027-01": 7}
+    kept.forget(LINK)
+    assert kept.volume(LINK) == Volume()
+
+
+def test_what_is_counted_waits_for_a_disk_that_does_not_take_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    kept = Shares(tmp_path)
+    kept.keep(Share(LINK, "Near", EVERYTHING))
+    kept.took(LINK, 11)
+    with monkeypatch.context() as broken:
+        broken.setattr(os, "open", lambda *_: (_ for _ in ()).throw(OSError("full")))
+        kept.note_volumes(now_too=True)
+    assert kept.volume(LINK).month == 11
+    kept.note_volumes(now_too=True)
+    assert kept.volume(LINK).month == 11 and not kept._taken
+
+
+@pytest.mark.parametrize("told", ["2020-01-01T00:00:00Z", "2999-01-01T00:00:00Z", "soon", 5, None])
+def test_a_time_another_bridge_tells_is_not_believed_blindly(told: object) -> None:
+    assert read_neighbour({"schema": 1, "spent_until": told}).spent_until is None

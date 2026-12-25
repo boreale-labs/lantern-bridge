@@ -1703,3 +1703,5 @@ form:has(.ways):not(:has(input[value="sources"]:checked))>.somesources,.card:has
 .truths li{display:flex;gap:1rem;align-items:center;padding:.8rem 0}.truths li+li{border-top:1px solid var(--line)}
 .truths .i{flex:none;color:var(--aurora)}.truths p{display:grid;margin:0}.truths strong{font-weight:600}.truths span{color:var(--mist);font-size:.93rem}
 .cutlink p{margin:.7rem 0 0;max-width:44rem}
+.monthly{max-width:34rem;margin:1.1rem 0 1.2rem;font-variant-numeric:tabular-nums}.monthly p{margin:0}.monthly strong{font-size:1.7rem;font-weight:600;letter-spacing:-.03em}
+.monthly p>span{color:var(--mist)}.monthly progress{display:block;height:.55rem;margin:.5rem 0 .6rem}.monthly progress.spent{--fill:var(--warn)}

@@ -4728,5 +4728,21 @@
  "This console is not in the line any more.": "Cette console n'est plus dans la file.",
  "Its turn came, or it cannot go before the others.": "Son tour est venu, ou elle ne peut pas passer avant les autres.",
  "The file of the waiting line cannot be written.": "Le fichier de la file d'attente ne peut pas être écrit.",
- "No pass was used: its turn came, or none is left.": "Aucun pass n'a servi : son tour est venu, ou il n'en reste plus."
+ "No pass was used: its turn came, or none is left.": "Aucun pass n'a servi : son tour est venu, ou il n'en reste plus.",
+ "How much it may take": "Ce qu'il peut prendre",
+ "Your consoles always go first: while they download, this bridge has what they leave of the connection.": "Vos consoles passent toujours d'abord : quand elles téléchargent, ce pont a ce qu'elles laissent de la connexion.",
+ "Sent this month": "Envoyé ce mois-ci",
+ "of {total} this month": "sur {total} ce mois-ci",
+ "this month": "ce mois-ci",
+ "Volume of the month": "Volume du mois",
+ "Last month: {size}": "Le mois dernier : {size}",
+ "At most each month, in GiB": "Au plus chaque mois, en Gio",
+ "Once it is reached, its downloads stop, and go on from the same place on the 1st of the next month. It still sees your games.": "Une fois ce volume atteint, ses téléchargements s'arrêtent, et reprennent au même endroit le 1er du mois suivant. Il voit toujours vos jeux.",
+ "{name} took all it may this month. Its downloads go on: {when}.": "{name} a pris tout ce qu'il pouvait ce mois-ci. Ses téléchargements reprennent : {when}.",
+ "Change the limit": "Changer la limite",
+ "{name} gave you all it gives in a month. Next downloads from it: {when}. The games kept here are still given.": "{name} vous a donné tout ce qu'il donne en un mois. Prochains téléchargements chez lui : {when}. Les jeux gardés ici sont toujours donnés.",
+ "volume of the month used up": "volume du mois épuisé",
+ "goes after your consoles": "passe après vos consoles",
+ "Volume of another bridge changed": "Volume d'un autre pont modifié",
+ "The volume of a month is a whole number of GiB, up to 1000000; leave it empty for no limit.": "Le volume d'un mois est un nombre entier de Gio, jusqu'à 1000000 ; laissez vide pour ne pas mettre de limite."
 }

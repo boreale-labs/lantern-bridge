@@ -189,6 +189,34 @@ def test_a_new_invitation_takes_the_place_of_the_old_one(far: Desk) -> None:
     assert len(far.bridge.accounts.invitations()) == 1
 
 
+def test_the_volume_of_a_month_is_set_and_said(far: Desk, near: Desk) -> None:
+    page = far.give("Lou")
+    receive(near, far.invitation(page))
+    far.send("/bridges/to/lou/choice", what="everything", age="")
+    shown = far.page(page)
+    assert "How much it may take" in shown and "Say what your connection can send" in shown
+    answer = far.send("/bridges/to/lou/volume", gib="2")
+    assert answer.headers["location"].endswith("#volume")
+    kept = far.bridge.runtime.shares
+    kept.took("lou", 1 << 30)
+    shown = far.page(page)
+    assert "of 2\u202fGiB this month" in shown.replace("\xa0", "\u202f") and "took all it may" not in shown
+    kept.took("lou", 1 << 30)
+    assert "Lou took all it may this month" in far.page(f"{page}?fragment=state")
+    assert "volume of the month used up" in far.page()
+    near.bridge.look()
+    near.bridge.shop("far").neighbour = near.bridge.shop("far")._ask_neighbour(near.bridge.shop("far").api())
+    assert "gave you all it gives in a month" in near.page("/admin/bridges/from/far")
+    assert "volume of the month used up" in near.page()
+    for wrong in ("-1", "1.5", "x", "1000001", "²"):
+        answer = far.send("/bridges/to/lou/volume", gib=wrong)
+        assert answer.status_code == 400 and "whole number of GiB" in answer.text
+    assert kept.given()[0].monthly_gib == 2
+    far.send("/bridges/to/lou/volume", gib="")
+    assert kept.given()[0].monthly_gib == 0 and "took all it may" not in far.page(page)
+    assert "Volume of another bridge changed" in far.page("/admin/activity")
+
+
 def test_what_is_wrong_is_said(far: Desk) -> None:
     def said(answer: Response, status: int, text: str) -> None:
         assert answer.status_code == status and text in html.unescape(answer.text)

@@ -3,10 +3,11 @@
 """What a bridge says to another one that reads it, and to nobody else: ``GET /api/link/v1``.
 
 The answer is for whoever may see the library, with the same signed request as the rest: its `version`, the `address`
-its people reach it at when the settings say it (a move is then proposed over there, never followed by itself), and
-`linked`: which of its games come from another Lantern server. The reader leaves those, so that no game goes through two
-bridges, and no two bridges ask each other for the same file for ever (`sources.lantern`). A reader that does not look
-is stopped at the file.
+its people reach it at when the settings say it (a move is then proposed over there, never followed by itself),
+`spent_until`: when the reader may download again, once it had all it may take in a month, and `linked`: which of its
+games come from another Lantern server. The reader leaves those, so that no game goes through two bridges, and no two
+bridges ask each other for the same file for ever (`sources.lantern`). A reader that does not look is stopped at the
+file.
 
 ``POST /api/link/v1/mirror`` is where a bridge that would serve as a mirror of this one says so, and is told what to
 hold (`mirrors`): the same request signed the same way, by a paired device alone. So is ``/api/link/v1/copy``, where a
@@ -19,6 +20,7 @@ from __future__ import annotations
 import base64
 import logging
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from fastapi import FastAPI, Request
@@ -27,6 +29,7 @@ from lantern import LanternError
 from lantern.http import Headers
 from lantern.limits import load_json
 from lantern.server import LanternApp, ServerRequest, ServerResponse
+from lantern.server.accounts import utc
 from lantern.server.fastapi import to_request, to_response
 from lantern.server.http import ProblemError, json_response, not_found, problem_response
 from lantern.server.library import Account
@@ -35,7 +38,7 @@ from starlette.concurrency import run_in_threadpool
 from lantern_bridge import __version__
 from lantern_bridge.deposits import ACCESS, COPY, Deposits, is_hash
 from lantern_bridge.mirrors import Mirrors
-from lantern_bridge.sources.lantern import CHANNEL, CHANNEL_SCHEMA, LEFT, MIRROR, PIECE, PLATFORM, SCOPE
+from lantern_bridge.sources.lantern import CHANNEL, CHANNEL_SCHEMA, LEFT, MIRROR, PIECE, PLATFORM, SCOPE, SPENT
 
 if TYPE_CHECKING:
     from lantern_bridge.config import Config
@@ -67,15 +70,17 @@ def mount(app: FastAPI, lantern: LanternApp, runtime: Runtime, mirrors: Mirrors,
 
     def answer(request: ServerRequest) -> ServerResponse:
         try:
-            _, hidden = caller(request)
+            account, hidden = caller(request)
         except ProblemError as error:
             return problem_response(request, error)
+        until = runtime.shares.spent(account.name)
         return json_response(
             request,
             {
                 "schema": CHANNEL_SCHEMA,
                 "version": __version__,
                 "address": address_of(runtime.config),
+                SPENT: utc(datetime.fromtimestamp(until, UTC)) if until is not None else None,
                 "linked": [
                     app_id
                     for app_id, title in sorted(runtime.projection.passed_on().items())

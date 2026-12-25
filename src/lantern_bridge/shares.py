@@ -9,6 +9,9 @@ updates and their DLC follow). Nothing until somebody chose. `sight` turns the c
 **What is received.** The games of a friend's bridge (`LanternSource.friend`) are seen by nobody at first but the
 operators, then by everybody here, or by the accounts chosen. Those of one's own bridges are everybody's.
 
+**How much.** What each bridge takes is counted by month, by the clock of this machine, and may have a limit: past it
+its downloads are refused until the next one begins, and the rest goes on.
+
 ``shares.json`` (0600, `schema` 1) holds both, and when each friend's bridge was last heard of. A file that cannot be
 read, or comes from a newer version, is left as it is, and nothing is then shown that it might have closed: no friend's
 game to anybody, and nothing at all to an account that has the library as its only right, as every link does.
@@ -23,8 +26,11 @@ import threading
 import time
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, replace
+from datetime import datetime
 from pathlib import Path
 from typing import Any
+
+from lantern_bridge.config import CACHE_GIB
 
 log = logging.getLogger("lantern_bridge.shares")
 
@@ -34,11 +40,15 @@ SCHEMA = 1
 MOST = 8
 #: Games chosen one by one for a bridge.
 MOST_TITLES = 5000
+#: The largest limit of a month, in GiB.
+MOST_GIB = CACHE_GIB
 #: What is shared, as the file says it.
 NOTHING, EVERYTHING, SOURCES, GAMES = "nothing", "everything", "sources", "games"
 WHAT = (NOTHING, EVERYTHING, SOURCES, GAMES)
 #: Seconds without a word of a friend's bridge after which its games are set aside, and between two notes of it.
 SILENCE, _NOTED = 30 * 86400.0, 6 * 3600.0
+#: Seconds between two writings of what the bridges take.
+_WRITTEN = 60.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,6 +63,7 @@ class Share:
     source: str = ""  # the source this same bridge is here, when each gives to the other
     made: float = 0.0
     friend: bool = True  # whether it is somebody else's; one's own is listed apart
+    monthly_gib: int = 0  # what it may take in a month; 0: as much as it wants
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,12 +77,47 @@ class Readers:
 NOBODY = Readers()
 
 
+@dataclass(frozen=True, slots=True)
+class Volume:
+    """What a bridge took of this one, in bytes."""
+
+    month: int = 0
+    before: int = 0  # the month before
+    limit: int = 0  # of a month; 0: none
+
+    @property
+    def spent(self) -> bool:
+        return 0 < self.limit <= self.month
+
+
+def month_of(now: float, back: int = 0) -> str:
+    """`2026-12`, by the clock of this machine; `back`: so many months before."""
+    there = datetime.fromtimestamp(now)
+    year, month = divmod(there.year * 12 + there.month - 1 - back, 12)
+    return f"{year:04}-{month + 1:02}"
+
+
+def next_month(now: float) -> float:
+    """When the month after this one begins."""
+    there = datetime.fromtimestamp(now)
+    year, month = divmod(there.year * 12 + there.month, 12)
+    return datetime(year, month + 1, 1).timestamp()
+
+
 def _strings(value: object) -> frozenset[str]:
     return frozenset(x for x in value if isinstance(x, str)) if isinstance(value, list) else frozenset()
 
 
 def _number(value: object) -> float:
     return float(value) if isinstance(value, int | float) and not isinstance(value, bool) else 0.0
+
+
+def _whole(value: object) -> int:
+    return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else 0
+
+
+def _months(value: object) -> dict[str, int]:
+    return {k: _whole(v) for k, v in value.items()} if isinstance(value, dict) else {}
 
 
 class Shares:
@@ -87,6 +133,9 @@ class Shares:
         self._received: dict[str, dict[str, Any]] = {}  # source -> likewise
         self._shares: dict[str, Share] = {}
         self._readers: dict[str, Readers] = {}
+        self._meter = threading.Lock()  # held for nothing else than a sum: the loop that sends the files takes it
+        self._taken: dict[tuple[str, str], int] = {}  # (account, month) -> bytes that are not in the file yet
+        self._wrote = -_WRITTEN  # when they were written last
         self._load()
 
     # -- the file --------------------------------------------------------------------------------------------
@@ -130,6 +179,7 @@ class Shares:
                 str(row.get("source") or ""),
                 _number(row.get("made")),
                 row.get("friend") is not False,
+                _whole(row.get("monthly_gib")),
             )
             for account, row in self._given.items()
         }
@@ -138,8 +188,13 @@ class Shares:
             for source, row in self._received.items()
         }
 
-    def _write(self, given: dict[str, dict[str, Any]], received: dict[str, dict[str, Any]]) -> None:
-        """Raises `OSError`: nothing is changed then."""
+    def _write(
+        self,
+        given: dict[str, dict[str, Any]],
+        received: dict[str, dict[str, Any]],
+        counted: Mapping[tuple[str, str], int] | None = None,
+    ) -> None:
+        """Raises `OSError`: nothing is changed then. `counted`: the bytes that are in `given` from now on."""
         if self.locked is not None:
             raise OSError(f"{self.path.name} is left as it is: {self.locked}")
         document = {
@@ -155,7 +210,13 @@ class Shares:
             tmp.replace(self.path)
         finally:
             tmp.unlink(missing_ok=True)
-        self._given, self._received = given, received
+        with self._meter:
+            self._given, self._received = given, received
+            for one, count in (counted or {}).items():
+                if (left := self._taken.get(one, 0) - count) > 0:
+                    self._taken[one] = left
+                else:
+                    self._taken.pop(one, None)
         self._read()
 
     # -- what is given ---------------------------------------------------------------------------------------
@@ -168,6 +229,10 @@ class Shares:
     def of(self, account: str | None) -> Share | None:
         """What this account is given when it is a bridge's; None for a person's."""
         return self._shares.get(account) if account else None
+
+    def close(self) -> None:
+        """The bridge stops."""
+        self.note_volumes(now_too=True)
 
     def keep(self, share: Share) -> None:
         """Keeps a share, in the place of the one this account had."""
@@ -182,11 +247,15 @@ class Shares:
                 "source": share.source or None,
                 "made": round(share.made),
                 "friend": share.friend,
+                "monthly_gib": share.monthly_gib,
             }
             self._write({**self._given, share.account: row}, self._received)
 
     def forget(self, account: str) -> None:
         """An account is gone: what it was given, and what it saw of others."""
+        with self._meter:
+            for one in [one for one in self._taken if one[0] == account]:
+                del self._taken[one]
         with self._lock:
             given = {k: v for k, v in self._given.items() if k != account}
             received = {
@@ -207,6 +276,53 @@ class Shares:
                 self.forget(account)
             if gone := set(self._received) - set(sources):
                 self._write(self._given, {k: v for k, v in self._received.items() if k not in gone})
+
+    # -- how much it takes -----------------------------------------------------------------------------------
+
+    def took(self, account: str, count: int) -> None:
+        """These bytes left for a bridge. Called for each piece, by the loop that sends them."""
+        if account in self._shares:
+            one = account, month_of(time.time())
+            with self._meter:
+                self._taken[one] = self._taken.get(one, 0) + count
+
+    def volume(self, account: str) -> Volume:
+        now, share = time.time(), self._shares.get(account)
+        this, last = month_of(now), month_of(now, 1)
+        with self._meter:  # `note_volumes` moves what is counted from one to the other under it
+            kept = _months(self._given.get(account, {}).get("took"))
+            month, before = (kept.get(m, 0) + self._taken.get((account, m), 0) for m in (this, last))
+        return Volume(month, before, share.monthly_gib << 30 if share is not None else 0)
+
+    def spent(self, account: str | None) -> float | None:
+        """When this bridge may download again, once it had what it may take in a month; None while it may."""
+        share = self.of(account)
+        if share is None or not share.monthly_gib or not self.volume(share.account).spent:
+            return None
+        return next_month(time.time())
+
+    def note_volumes(self, *, now_too: bool = False) -> None:
+        """Writes down what was taken since the last time, a minute ago at least unless `now_too`; the months before the
+        last one are forgotten."""
+        with self._lock:
+            if self.locked is not None or not self._taken:
+                return
+            if not now_too and time.monotonic() - self._wrote < _WRITTEN:
+                return
+            self._wrote = time.monotonic()
+            now = time.time()
+            months = month_of(now), month_of(now, 1)
+            with self._meter:
+                counted = dict(self._taken)
+            given = dict(self._given)
+            for account in {account for account, _ in counted} & given.keys():
+                kept = _months(given[account].get("took"))
+                took = {m: n for m in months if (n := kept.get(m, 0) + counted.get((account, m), 0))}
+                given[account] = {**given[account], "took": took}
+            try:
+                self._write(given, self._received, counted)
+            except OSError as error:  # what is counted stays so, and is written the next time
+                log.warning("what the linked bridges took could not be written: %s", error)
 
     # -- what is received ------------------------------------------------------------------------------------
 

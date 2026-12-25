@@ -91,7 +91,7 @@
 <p class="muted">{{ _("The usual speed is the best a console keeps when nothing here is in its way: its Wi-Fi, its dock and its memory card together. What each one does is kept for 48 hours.") }}</p>
 {{ lists.bar(consoles, _("Console, account or network")) }}
 <div id="results">
-{% set whys = {"console": _("limit of a console"), "account": _("limit of its account"), "place": _("limit of its place"), "total": _("limit of the bridge"), "share": _("shares with the others"), "queue": _("waits its turn")} %}
+{% set whys = {"console": _("limit of a console"), "account": _("limit of its account"), "place": _("limit of its place"), "total": _("limit of the bridge"), "share": _("shares with the others"), "queue": _("waits its turn"), "behind": _("goes after your consoles")} %}
 {% if consoles.rows %}<div class="scroll"><table class="list">
   <thead><tr>{{ lists.th(consoles, "name") }}{{ lists.th(consoles, "now", "num") }}{{ lists.th(consoles, "usual", "num") }}{{ lists.th(consoles, "sent", "num") }}</tr></thead>
   <tbody>{% for c in consoles.rows %}

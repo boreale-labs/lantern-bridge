@@ -16,6 +16,10 @@ held back a little, for a few seconds. If the slow one goes faster, they were in
 shared from then on. If it does not, it is as fast as it can be: the others are let go, and it is not tried again for a
 while. What is shared grows by itself as long as more goes through, so that nobody is held back once there is room.
 
+**After the consoles.** What goes to a linked bridge leaves after what the consoles here download: it gets what they
+leave of the line when somebody said how much there is, else as much as slows none of them down, found little by little
+(`_Behind`). It always has a small part, so that nothing it reads is cut for a silence.
+
 All of it happens in the loop that sends the files, without a lock and without a thread. The pages and the answers that
 tell a console it is held back only read it.
 """
@@ -59,8 +63,18 @@ FELL = 0.7  # of the speed it had then: it is tried again at once
 #: What is shared grows by such a part at each measure, up to so many times what goes through.
 STEP, STEP_MOST, OVER, OVER_EASY = 0.01, 0.10, 1.06, 1.25
 
-#: Whose limit holds a console back. `share`: nobody's, the others download too; `queue`: it has no turn (line.py).
-CAUSES = ("console", "account", "place", "total", "share", "queue")
+#: Of the line, what the linked bridges have at least while consoles download, all together; and in bytes a second.
+BEHIND_PART, BEHIND_LEAST = 0.05, 128e3
+BEHIND_FULL = 0.90  # of the line, what the consoles and the linked bridges take together: the rest lets a console grow
+HURT = 0.85  # of its best speed: a console that has less is slowed down by them
+#: What they may take grows by so much at each measure, and the best speed of a console is forgotten by so much.
+MORE, FORGOTTEN = 1.10, 0.995
+
+#: Whose limit holds a console back. `share`: nobody's, the others download too; `queue`: it has no turn (line.py);
+#: `behind`: it is a linked bridge, and consoles download.
+CAUSES = ("console", "account", "place", "total", "share", "queue", "behind")
+#: Those that are no limit of the operator.
+_OURS = ("share", "queue", "behind")
 #: The small parts of what the server can send, for who has no turn while others wait: the clients that cannot wait, and
 #: the small files (line.py).
 LATE, SMALL_FILES = "late", "small"
@@ -130,6 +144,7 @@ class Share:
     next: float = 0.0  # when its next bytes may leave
     held: float = -math.inf  # when it was held back last
     held_by: str = ""
+    behind: bool = False  # a linked bridge: it goes after the consoles
 
     def allow(self, rate: float, by: str, now: float) -> None:
         if self.next > now:  # what waits already does so at the new speed
@@ -246,6 +261,47 @@ class _Crowd:
         if self._as_it_can(one, now):
             return one.rate
         return max(1.25 * one.rate, fair if one.key in self.poor else one.rate + 0.1 * fair)
+
+
+class _Behind:
+    """What the linked bridges may take, all together, while consoles download."""
+
+    def __init__(self) -> None:
+        self._room = 0.0  # while nobody said what the line can send
+        self._best: dict[str, float] = {}  # the consoles, and the best speed of each beside so much
+
+    def look(
+        self,
+        consoles: Sequence[Share],
+        bridges: Sequence[Share],
+        usual: Callable[[str], float | None],
+        line: float,
+        now: float,
+    ) -> float:
+        """Bytes a second, infinite when no console downloads; called at each measure. `line`: what it can send, 0 when
+        nobody said it."""
+        if not consoles or not bridges:
+            self._best.clear()
+            self._room = 0.0
+            return math.inf
+        taken = sum(one.rate for one in consoles)
+        if line:
+            # One that just began is counted for what it will take
+            soon = sum(max(0.0, (usual(one.key) or line) - one.rate) for one in consoles if now - one.since < SETTLED)
+            return max(BEHIND_PART * line, BEHIND_LEAST, BEHIND_FULL * line - taken - soon)
+        least = max(BEHIND_PART * taken, BEHIND_LEAST)
+        if any(now - one.since < SETTLED for one in consoles):  # what each takes with nobody in its way is seen first
+            self._best.clear()
+            self._room = least
+            return least
+        best = {one.key: max(one.rate, self._best.get(one.key, 0.0) * FORGOTTEN) for one in consoles}
+        self._best = best
+        if any(one.rate < HURT * best[one.key] for one in consoles):
+            self._room = least
+        elif any(one.held_by == "behind" and now - one.held < TICK * 2 for one in bridges):  # they would take more
+            self._room *= MORE
+        self._room = max(self._room, least)
+        return self._room
 
 
 @dataclass(frozen=True, slots=True)
@@ -384,6 +440,8 @@ class Pacer:
         self.spent = 0.0  # seconds spent dividing, for the measurements
         self.lanes: dict[str, float] = {}  # lane -> bytes a second (line.py)
         self.lane_of: dict[str, str] = {}  # console -> its lane, for those that have no turn
+        self.line = 0.0  # bytes a second the server can send, when somebody said it (line.py)
+        self._behind, self._left = _Behind(), math.inf  # what is left to the linked bridges
 
     def configure(self, plan: LimitsPlan) -> None:
         self.limits, self._due = Limits.of(plan), 0.0
@@ -409,14 +467,19 @@ class Pacer:
         share = self._shares.get(key)
         return share.rate if share is not None and self.clock() - share.since >= SETTLED else None
 
+    def behind_rate(self) -> float:
+        """What the linked bridges take now, all together, bytes a second."""
+        return sum(share.rate for share in list(self._shares.values()) if share.behind)
+
     # -- while files are sent -------------------------------------------------------------------------
 
-    def turn(self, key: str, account: str, place: str, length: int) -> Turn:
+    def turn(self, key: str, account: str, place: str, length: int, *, behind: bool = False) -> Turn:
+        """`behind`: a linked bridge takes it, after the consoles."""
         now, share = self.clock(), self._shares.get(key)
         if share is None:
             share = self._shares[key] = Share(key, account, place, now, now)
             self._due = min(self._due, self._divided + SOON)
-        share.account, share.place, share.seen = account, place, now
+        share.account, share.place, share.seen, share.behind = account, place, now, behind
         return Turn(self, share, length)
 
     def _take(self, turn: Turn, count: int) -> float:
@@ -430,7 +493,7 @@ class Pacer:
         share.next = min(starts + count / share.allowed, now + QUIET)
         if starts <= now:
             return 0.0
-        share.held, share.held_by, turn.limited = starts, share.by, share.by not in ("share", "queue")
+        share.held, share.held_by, turn.limited = starts, share.by, share.by not in _OURS
         return starts - now
 
     def _measure(self, now: float) -> None:
@@ -452,8 +515,13 @@ class Pacer:
         if measured:
             self._measure(now)
         shares = list(self._shares.values())
-        if measured and self.fair:
-            self._gather(shares, now)
+        if measured:
+            there = [share for share in shares if now - share.seen < LATELY]
+            bridges = [share for share in there if share.behind]
+            consoles = [share for share in there if not share.behind]
+            self._left = self._behind.look(consoles, bridges, self.usual, self.line, now)
+            if self.fair:  # a bridge that goes after the consoles is not in their way, nor to be waited for
+                self._gather(consoles or bridges, now)
         self._allot(shares, now)
         self.spent += time.perf_counter() - began
 
@@ -519,7 +587,9 @@ class Pacer:
                 mine.append(room("total", "", total))
             if (lane := lane_of.get(share.key)) is not None and lane in lanes:
                 mine.append(room("queue", lane, lanes[lane]))
-            for where in {share.place, ""}:
+            if share.behind and self._left < math.inf:
+                mine.append(room("behind", "", self._left))
+            for where in () if share.behind and self._left < math.inf else {share.place, ""}:
                 if (crowd := crowds.get(where)) is not None and crowd.room is not None:
                     mine.append(room("share", where, crowd.room))
                     if want < math.inf:
@@ -556,7 +626,7 @@ class Pacer:
         share = self._shares.get(ASKING.get() or f"addr:{query.address}")
         if share is None or self.clock() - share.held >= LATELY:
             return None
-        if share.held_by in ("share", "queue"):
+        if share.held_by in _OURS:
             return Pace("busy")
         if share.held_by in ("console", "account"):
             return Pace("limited", "device" if share.held_by == "console" else "account")

@@ -4728,5 +4728,21 @@
  "This console is not in the line any more.": "Diese Konsole ist nicht mehr in der Warteschlange.",
  "Its turn came, or it cannot go before the others.": "Sie ist schon an der Reihe oder kann nicht vor die anderen.",
  "The file of the waiting line cannot be written.": "Die Datei der Warteschlange kann nicht geschrieben werden.",
- "No pass was used: its turn came, or none is left.": "Es wurde kein Pass verbraucht: Sie ist schon an der Reihe, oder es ist keiner mehr übrig."
+ "No pass was used: its turn came, or none is left.": "Es wurde kein Pass verbraucht: Sie ist schon an der Reihe, oder es ist keiner mehr übrig.",
+ "How much it may take": "Wie viel sie laden darf",
+ "Your consoles always go first: while they download, this bridge has what they leave of the connection.": "Ihre Konsolen kommen immer zuerst: Während sie herunterladen, bekommt diese Bridge, was sie von der Verbindung übrig lassen.",
+ "Sent this month": "Diesen Monat gesendet",
+ "of {total} this month": "von {total} diesen Monat",
+ "this month": "diesen Monat",
+ "Volume of the month": "Volumen des Monats",
+ "Last month: {size}": "Letzter Monat: {size}",
+ "At most each month, in GiB": "Höchstens pro Monat, in GiB",
+ "Once it is reached, its downloads stop, and go on from the same place on the 1st of the next month. It still sees your games.": "Ist das Volumen erreicht, halten ihre Downloads an und gehen am 1. des nächsten Monats an derselben Stelle weiter. Ihre Spiele sieht sie weiterhin.",
+ "{name} took all it may this month. Its downloads go on: {when}.": "{name} hat diesen Monat alles geladen, was erlaubt ist. Die Downloads gehen weiter: {when}.",
+ "Change the limit": "Grenze ändern",
+ "{name} gave you all it gives in a month. Next downloads from it: {when}. The games kept here are still given.": "{name} hat Ihnen alles gegeben, was es in einem Monat gibt. Nächste Downloads von dort: {when}. Die hier behaltenen Spiele werden weiterhin gegeben.",
+ "volume of the month used up": "Volumen des Monats aufgebraucht",
+ "goes after your consoles": "kommt nach Ihren Konsolen",
+ "Volume of another bridge changed": "Volumen einer anderen Bridge geändert",
+ "The volume of a month is a whole number of GiB, up to 1000000; leave it empty for no limit.": "Das Volumen eines Monats ist eine ganze Zahl in GiB, bis 1000000; für keine Grenze leer lassen."
 }

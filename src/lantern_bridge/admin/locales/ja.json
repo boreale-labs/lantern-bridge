@@ -4728,5 +4728,21 @@
  "This console is not in the line any more.": "このコンソールはもう列にいません。",
  "Its turn came, or it cannot go before the others.": "すでに順番が来たか、ほかより先にはできません。",
  "The file of the waiting line cannot be written.": "順番待ちのファイルに書き込めません。",
- "No pass was used: its turn came, or none is left.": "パスは使われませんでした。順番が来たか、残りがありません。"
+ "No pass was used: its turn came, or none is left.": "パスは使われませんでした。順番が来たか、残りがありません。",
+ "How much it may take": "ダウンロードできる量",
+ "Your consoles always go first: while they download, this bridge has what they leave of the connection.": "あなたのゲーム機がいつも優先されます。ゲーム機のダウンロード中、このブリッジは回線の残りを使います。",
+ "Sent this month": "今月の送信量",
+ "of {total} this month": "/ {total}（今月）",
+ "this month": "今月",
+ "Volume of the month": "月間の容量",
+ "Last month: {size}": "先月：{size}",
+ "At most each month, in GiB": "1か月の上限（GiB）",
+ "Once it is reached, its downloads stop, and go on from the same place on the 1st of the next month. It still sees your games.": "上限に達するとダウンロードは止まり、翌月1日に同じところから続きます。ゲームの一覧は引き続き見えます。",
+ "{name} took all it may this month. Its downloads go on: {when}.": "{name} は今月の上限まで取得しました。ダウンロードの再開：{when}。",
+ "Change the limit": "上限を変更",
+ "{name} gave you all it gives in a month. Next downloads from it: {when}. The games kept here are still given.": "{name} は1か月に渡せる分をすべて渡しました。次にダウンロードできる日時：{when}。ここに保存されているゲームは引き続き渡せます。",
+ "volume of the month used up": "今月の容量を使い切りました",
+ "goes after your consoles": "あなたのゲーム機の後",
+ "Volume of another bridge changed": "別のブリッジの容量を変更",
+ "The volume of a month is a whole number of GiB, up to 1000000; leave it empty for no limit.": "1か月の容量は1000000までの整数（GiB）です。制限しない場合は空欄にしてください。"
 }

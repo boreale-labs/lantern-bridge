@@ -12,9 +12,10 @@ import logging
 import secrets
 import time
 from collections.abc import Callable, Collection, Iterable, Sequence
-from datetime import date
+from datetime import UTC, date, datetime
 from functools import partial
 from importlib import resources
+from math import ceil
 from pathlib import Path
 from typing import Any
 
@@ -26,10 +27,10 @@ from lantern._base import JSONObject
 from lantern.grants import make_grant
 from lantern.models import App
 from lantern.server import LanternApp, ServerRequest, ServerResponse
-from lantern.server.accounts import Device
+from lantern.server.accounts import Device, utc
 from lantern.server.events import NewEvent, Recorded
 from lantern.server.fastapi import include
-from lantern.server.http import not_found
+from lantern.server.http import ProblemError, not_found
 from lantern.server.library import Account, Library
 from lantern.server.message_parts import MessageParts
 from lantern.server.messages import MessageLimits
@@ -100,7 +101,7 @@ from lantern_bridge.sendings import Follower, stop_all
 from lantern_bridge.shares import Shares
 from lantern_bridge.sight import Sight, Sights
 from lantern_bridge.sources.certificates import Guard
-from lantern_bridge.sources.lantern import COPY, VIA
+from lantern_bridge.sources.lantern import COPY, SPENT, VIA
 from lantern_bridge.standby import Standby
 from lantern_bridge.standin import StandIns
 from lantern_bridge.targeting import USE as CHOSEN
@@ -400,11 +401,23 @@ class _Server(LanternApp):
             return super().h_file(request, account, args)
         if request.header(VIA) and self.runtime.projection.passes_on(args[0]):
             raise not_found("This file comes from another server: ask that one.")
-        HOW.set("linked" if request.header(VIA) else "")
+        shares = self.runtime.shares
+        HOW.set("linked" if request.header(VIA) or shares.of(account.name) is not None else "")
+        if (until := shares.spent(account.name)) is not None:
+            raise ProblemError(
+                429,
+                "slow_down",
+                "This bridge had all it may take of this one for the month.",
+                headers={"Retry-After": str(max(1, ceil(until - time.time())))},
+                members={SPENT: utc(datetime.fromtimestamp(until, UTC))},
+            )
         return super().h_file(request, account, args)
 
     def h_grant(self, request: ServerRequest, account: Account, args: Sequence[str]) -> ServerResponse:
-        """Whoever asks for a grant takes the game, from here or from a mirror: it counts the same."""
+        """Whoever asks for a grant takes the game, from here or from a mirror: it counts the same. A linked bridge has
+        its games from here alone, where what it takes is counted."""
+        if self.runtime.shares.of(account.name) is not None:
+            raise not_found("The files are given here.")
         answer = super().h_grant(request, account, args)
         if account.device is not None and self.runtime.cache is not None:
             self.runtime.cache.asked(args[0], f"device:{account.device}")
@@ -624,7 +637,7 @@ def _build(
         runtime.announcer = Announcer(lantern, config.announce_port)
     if lantern.desk is not None:
         _tell_of_pairings(lantern.desk, webhooks)
-    sender = Sender(cache, network=network, pacer=pacer, source_of=runtime.source_of, line=line)
+    sender = Sender(cache, network=network, pacer=pacer, source_of=runtime.source_of, line=line, gave=shares.took)
     include_files(app, lantern, sender, listed=lambda: runtime.listed)
     include_mirror(app, mirroring, sender)
     include(app, lantern)
@@ -822,6 +835,7 @@ def _build(
     pacer.configure(config.limits)
     line.frozen, line.came = lambda: keeper.active, lantern.turn_came
     line.configure(config.queue)
+    runtime.tidy.append(shares.note_volumes)
     lookout.config = config
     runtime.projection.slowed = pacer.shops.slowed
     if runtime.notifier is not None:

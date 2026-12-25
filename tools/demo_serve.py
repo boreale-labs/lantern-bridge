@@ -13,7 +13,8 @@ DEMO_CONSOLES=<number>, noah has that many consoles more to send games to.
 DEMO_QUEUE=<number>, that many consoles wait their turn while three of them download.
 DEMO_MIRRORS=1, three machines are mirrors, one of which stopped, and a fourth asks to be one. With
 DEMO_STANDBY=copies, runs, closed or back, the page of the standby shows that moment. DEMO_BRIDGES=1, two more made-up
-bridges run beside this one, linked with it: one of its own that gives and is given, and one of somebody else.
+bridges run beside this one, linked with it: one of its own that gives and is given, and one of somebody else; with DEMO_BRIDGES=spent, the first
+had all it may take this month.
 """
 
 from __future__ import annotations
@@ -63,7 +64,7 @@ from lantern_bridge.messages import Desk
 from lantern_bridge.network import _PUT, ALL, Minute, Span, Times, Took, Usual
 from lantern_bridge.notice_events import reader_of
 from lantern_bridge.sendings import Sending, mark_of
-from lantern_bridge.shares import Readers, Share
+from lantern_bridge.shares import Readers, Share, month_of
 from lantern_bridge.sources.sheets import Picture, Sheet
 from lantern_bridge.standby import Place, Return
 from lantern_bridge.standin import StandIn
@@ -220,7 +221,15 @@ def link(app, linked) -> None:  # type: ignore[no-untyped-def]
         ("Holiday home", "holiday-home", "holiday", False),
         ("Noor", "noor", "", True),
     ):
-        share = Share(account, name, "everything" if source else "games", titles=chosen, source=source, friend=friend)
+        share = Share(
+            account,
+            name,
+            "everything" if source else "games",
+            titles=chosen,
+            source=source,
+            friend=friend,
+            monthly_gib=200 if source else 0,
+        )
         runtime.shares.keep(share)
         accounts.create_user(account, ["library"])
         if source:
@@ -228,6 +237,9 @@ def link(app, linked) -> None:  # type: ignore[no-untyped-def]
         else:
             accounts.create_invitation(account, ["library"], utc(datetime.now(UTC) + timedelta(days=7)), 1)
     runtime.shares.show("lou", Readers(accounts=frozenset({"noah"})))
+    past = {month_of(time.time(), 1): 143 << 30}
+    runtime.shares._given["holiday-home"]["took"] = past  # what no made-up bridge took
+    runtime.shares.took("holiday-home", (200 if os.environ["DEMO_BRIDGES"] == "spent" else 86) << 30)
 
 
 def mirrors(app) -> None:  # type: ignore[no-untyped-def]
