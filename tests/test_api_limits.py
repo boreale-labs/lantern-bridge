@@ -94,6 +94,7 @@ def test_every_route_that_reaches_many_or_starts_long_work_is_heavy(tmp_path: Pa
         "POST /sources/{source_id}/rehash",
         "POST /sources/{source_id}/test",
         "PUT /library/homebrew/repositories/{owner}/{name}",
+        "PUT /maintenance",
         "DELETE /library/homebrew/repositories/{owner}/{name}",
     }
 
