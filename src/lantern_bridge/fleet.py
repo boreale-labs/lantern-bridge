@@ -10,6 +10,8 @@ no other. A console counts once, however many of its apps speak for it.
 each UTC day, how many consoles had a value ("8 on 23.6.0"), without an account, a device or a console's id. These
 counts stay when a person stops or erases their telemetry, as the spec allows (L-5.10-40) and as the person's page
 says; a day older than `KEEP_DAYS` is dropped. A day the bridge did not count is absent: it is never read as zero.
+Beside them, week by week and as long, how many consoles each thing slowed (speeds.py): of at least three, and never
+the day.
 
 `View` is what the address of a page asks for (period, comparison, filters, order), and `overview` what the page shows.
 
@@ -268,6 +270,10 @@ class Counts:
                     "version TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (day, field, name, version)) "
                     "WITHOUT ROWID"
                 )
+                db.execute(  # added since, without a new schema: nothing else reads it. `week`: its Monday
+                    "CREATE TABLE IF NOT EXISTS slowed (week TEXT NOT NULL, cause TEXT NOT NULL, "
+                    "count INTEGER NOT NULL, PRIMARY KEY (week, cause)) WITHOUT ROWID"
+                )
                 db.execute(f"PRAGMA user_version = {SCHEMA}")
             self._db = db
         except (OSError, sqlite3.Error) as error:
@@ -303,6 +309,30 @@ class Counts:
         for day, what, name, version, count in rows:
             out.setdefault(date.fromisoformat(day), {})[(what, name, version)] = count
         return dict(out)
+
+    def write_slowed(self, week: date, causes: Mapping[str, int]) -> None:
+        """How many consoles each thing slowed, in place of what was counted of this week before."""
+        if self._db is None:
+            return
+        with self._lock, self._db:
+            oldest = week - timedelta(days=KEEP_DAYS)
+            self._db.execute("DELETE FROM slowed WHERE week = ? OR week < ?", (week.isoformat(), oldest.isoformat()))
+            self._db.executemany(
+                "INSERT INTO slowed VALUES (?, ?, ?)", [(week.isoformat(), *one) for one in causes.items()]
+            )
+
+    def slowed(self, first: date) -> dict[date, dict[str, int]]:
+        """The weeks counted since `first`, by their Monday; the others are not there."""
+        if self._db is None:
+            return {}
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT week, cause, count FROM slowed WHERE week >= ? ORDER BY week, cause", (first.isoformat(),)
+            ).fetchall()
+        out: dict[date, dict[str, int]] = {}
+        for week, cause, count in rows:
+            out.setdefault(date.fromisoformat(week), {})[cause] = count
+        return out
 
     def since(self, what: str = "consoles") -> date | None:
         """The first day this was counted."""

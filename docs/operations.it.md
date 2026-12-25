@@ -554,7 +554,10 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   ciascuna è stata scaricata l'ultima volta; la pagina lo dice. Le pagine di
   amministrazione non mostrano questo elenco, ma è in `diary.sqlite3`, che puoi
   aprire: dillo a chi usa il server. Con il loro consenso, *Statistiche* ne
-  legge i download (vedi *Telemetria*).
+  legge i download (vedi *Telemetria*). La stessa pagina mostra a ogni persona
+  quanto hanno ricevuto le sue console, a che velocità e che cosa le ha frenate
+  dal lato del server, su 24 ore, 7 giorni o tutto il tempo conservato;
+  cancellare l'attività cancella anche questo.
 - **Una copia dei propri dati.** *Scarica una copia*, nella loro pagina, dà
   tutto ciò che il bridge conserva sull'account in un file ZIP: dispositivi,
   attività, messaggi, richieste, backup dei salvataggi, backup delle app e
@@ -840,7 +843,9 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   che cosa li ha rallentati. Mai il gioco né il giorno. *Attività › Rete* dice
   allora se a rallentare la maggior parte sono le console, il loro luogo o
   questo server, e che cosa aiuta; con meno di tre risposte, non conclude
-  nulla. La persona vede la stessa cosa sulla sua pagina.
+  nulla. La persona vede la stessa cosa sulla sua pagina. La pagina mostra
+  anche l'andamento settimana per settimana: il bridge conserva per 400 giorni
+  il numero di console per causa, senza nomi e solo a partire da tre console.
 - **Impostazioni.** `[telemetry]` contiene `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`, `transfers`: il bridge non chiede altro, e una
   parte tolta viene cancellata per tutte le console) e `days` (180 per
