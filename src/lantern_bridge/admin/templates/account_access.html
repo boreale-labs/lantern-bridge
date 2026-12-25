@@ -70,12 +70,14 @@
   {% endif %}
 </section>
 {% endif %}
+{% include "_family.html" %}
 {% set ranks_at = "/admin/accounts/" ~ account.name %}{% set one_console = false %}{% include "_queue_rank.html" %}
 <form method="post" action="/admin/accounts/{{ account.name }}/state" class="card" id="state">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   <h2>{{ _("Freeze") }}</h2>
   <p class="muted">{{ _("A frozen account can do nothing for now: its devices stay paired and are answered as frozen until you thaw it.") }}</p>
-  {% if account.state == "frozen" %}<button name="state" value="active" class="ghost">{{ _("Thaw") }}</button>{% else %}<button name="state" value="frozen" class="ghost" data-confirm="{{ _('Freeze this account? Its devices can do nothing until you thaw it.') }}">{{ _("Freeze") }}</button>{% endif %}
+  {% if family.paused_by %}<p>{{ _("Paused by {name}, who looks after it and can lift the pause.", name=family.paused_by) }}</p>{% endif %}
+  {% if account.state == "frozen" %}<button name="state" value="active" class="ghost">{{ _("Thaw") }}</button>{% if family.paused_by %} <button name="state" value="frozen" class="ghost">{{ _("Freeze it myself: only an operator thaws it then") }}</button>{% endif %}{% else %}<button name="state" value="frozen" class="ghost" data-confirm="{{ _('Freeze this account? Its devices can do nothing until you thaw it.') }}">{{ _("Freeze") }}</button>{% endif %}
 </form>
 {% if editable %}
 <form method="post" action="/admin/accounts/{{ account.name }}/delete" class="card">

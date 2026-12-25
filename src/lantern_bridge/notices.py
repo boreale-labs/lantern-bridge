@@ -124,6 +124,15 @@ SUBJECTS: tuple[Subject, ...] = (
         first=True,
     ),
     Subject(
+        "child_asked",
+        ACCOUNT,
+        "Games asked for by those you look after",
+        "Somebody you look after asked for a game.",
+        "{count} games were asked for by those you look after.",
+        "/account/family",
+        first=True,
+    ),
+    Subject(
         "sent_game",
         ACCOUNT,
         "What becomes of the games you send to your consoles",

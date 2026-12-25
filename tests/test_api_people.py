@@ -265,6 +265,9 @@ def test_the_accounts_are_paged_and_narrowed(tmp_path: Path) -> None:
     assert names == ["boss", "lea", "zoe"]
     assert [a["name"] for a in _do(app, "GET", "/accounts?state=frozen")["items"]] == ["zoe"]
     assert [a["name"] for a in _do(app, "GET", "/accounts?q=LE")["items"]] == ["lea"]
+    app.state.runtime.family.give(app.state.accounts.user("zoe"), app.state.accounts.user("lea"))
+    looked = {a["name"]: a["looked_after_by"] for a in _do(app, "GET", "/accounts")["items"]}
+    assert looked == {"boss": [], "lea": [], "zoe": ["lea"]}
 
 
 # -- the consoles --------------------------------------------------------------------------------------

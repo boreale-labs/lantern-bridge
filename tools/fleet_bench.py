@@ -88,6 +88,7 @@ PAGES = (
     "",
     "/maintenance",
     "/accounts",
+    "/accounts/probe/access?parent=p",  # who looks after an account, searched among them all
     "/devices",
     "/devices?page=2",
     "/find?q=console",

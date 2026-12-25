@@ -380,11 +380,14 @@ def people(app) -> None:  # type: ignore[no-untyped-def]
         (("noah", "Living room"), ("noah", "Travel Lite"), ("mia", TEXTS["kids_room"]), ("zoe", "Guest console"))
     ):
         key = sig.DeviceKey(bytes([number + 1] * 32)).public
-        accounts.issue(user, device, accounts.user(user).scopes, key=key)
+        _, paired = accounts.issue(user, device, accounts.user(user).scopes, key=key)
+        if user == "mia":
+            accounts.used(paired.id, utc(datetime.now(UTC) - timedelta(hours=4)))
     accounts.create_user("juno", presets.PRESETS["full"])
     accounts.create_invitation("juno", presets.PRESETS["full"], utc(datetime.now(UTC) + timedelta(days=7)), 1)
-    # noah signs in to their own pages (over http, on this very machine only)
-    app.state.people.use_link(app.state.people.make_link(accounts.user("noah")), password=PASSWORD)
+    # noah and mia sign in to their own pages (over http, on this very machine only)
+    for name in ("noah", "mia"):
+        app.state.people.use_link(app.state.people.make_link(accounts.user(name)), password=PASSWORD)
     diary, now = app.state.runtime.diary, time.time()
     diary.forget("noah")
     for ago, kind, device, number, part, size in (
@@ -406,6 +409,14 @@ def people(app) -> None:  # type: ignore[no-untyped-def]
             diary.sent("noah", device, what, part, size * MB, began=time.monotonic() - size / (4 + number % 5))
             diary.flush()
     own_network(app, "noah")
+    app.state.runtime.family.give(accounts.user("mia"), accounts.user("noah"))
+    for ago, number, size in ((3 * 86400, 2, 310), (86400 + 3600, 7, 95), (4 * 3600, 5, 240)):
+        what, room = f"0100ABCD{number:04X}0000", TEXTS["kids_room"]
+        at = utc(datetime.fromtimestamp(now - ago, UTC))
+        item = StoredActivity(new_activity_id(), "mia", "download", at, room, room, "switch", what)
+        diary.add(dataclasses.replace(item, name=GAMES[number - 1][0]), utc(datetime.fromtimestamp(now - 8e6, UTC)))
+        diary.sent("mia", room, what, "base", size * MB, began=time.monotonic() - size / 5)
+        diary.flush()
     app_backups(app)
     lantern = app.state.admin_pages.lantern
     telemetry(app)

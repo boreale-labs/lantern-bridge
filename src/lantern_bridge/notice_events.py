@@ -31,6 +31,7 @@ from lantern_bridge.alerts import ALERTS, TROUBLE, Alerts
 from lantern_bridge.console_notes import ConsoleChannel
 from lantern_bridge.feeds.store import WATCH
 from lantern_bridge.follows import BASE, GAME, SERIES, Shelf, came, part_of
+from lantern_bridge.game_requests import OPEN
 from lantern_bridge.group_mail import GroupMail
 from lantern_bridge.history import Event
 from lantern_bridge.mail import Mail
@@ -148,6 +149,8 @@ class Events:
             return False
         if key == "request_answered":
             return self.runtime.asks is not None and "requests" in user.scopes
+        if key == "child_asked":
+            return self.runtime.asks is not None and bool(self.runtime.family.children(user))
         if key == "sent_game":
             return self.lantern.pickups_on and self.accounts.pickups is not None and "pickups" in user.scopes
         return key not in ("games", "followed") or "library" in user.scopes
@@ -237,10 +240,33 @@ class Events:
         try:
             if wish:
                 self.notices.store.set_tongue(reader_of(user), pick(None, wish))
-            if len(asks.requests(name)) == 1:
+            mine = asks.requests(name)
+            if len(mine) == 1:
                 self.notices.welcome(reader_of(user), "request_answered")
         except sqlite3.Error as error:
             log.warning("what an account wants to be told of could not be kept: %s", type(error).__name__)
+            return
+        self._tell_family(user, mine)
+
+    def _tell_family(self, child: User, requests: Sequence[StoredRequest]) -> None:
+        """The game a child just asked for, to those who look after its account."""
+        care = self.runtime.family.care(child)
+        waiting = sorted((r for r in requests if r.status == OPEN), key=lambda r: r.created)
+        if care is None or not waiting:
+            return
+        new = waiting[-1]
+        facts = {"name": child.name, "games": new.title_id}
+        self.notices.tell_each(
+            "child_asked", [(Reader(ACCOUNT, *who), facts, f"{new.id}:{new.created}", 1) for who in care.parents]
+        )
+
+    def looks_after(self, parent: User) -> None:
+        """Somebody was named to look after an account: they are to be told of the games it asks for, the first time."""
+        if self.notices.usable:
+            try:
+                self.notices.welcome(reader_of(parent), "child_asked")
+            except sqlite3.Error as error:
+                log.warning("what an account wants to be told of could not be kept: %s", type(error).__name__)
 
     def answered(self, requests: Sequence[StoredRequest]) -> None:
         users = {name: self.accounts.user(name) for name in {r.user for r in requests}}

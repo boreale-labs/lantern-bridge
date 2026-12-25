@@ -15,7 +15,7 @@
     <p class="say">{% if title.pending %}{{ _n("{count} file waiting", "{count} files waiting", title.pending) }}{% elif issues %}<a href="#check">{{ _n("{count} thing to check", "{count} things to check", issues | length) }}</a>{% elif title.update_exists %}{{ _("{version} is out", version=version_of(title.known.version)) }}{% elif not title.count("base") %}{{ _("Update or DLC without its game") }}{% elif title.known %}{{ _("The newest version is here") }}{% else %}{{ _("On this server") }}{% endif %}</p>
     <p class="holds">{% for kind, n, what in [("base", title.count("base"), _n("game", "games", title.count("base"))), ("update", title.count("update"), _n("update", "updates", title.count("update"))), ("dlc", title.count("dlc"), "DLC")] if n %}<a href="#{{ kind }}">{{ n | number }} {{ what }}</a> · {% endfor %}{{ title.size | size }}</p>
     <p class="dim"><code>{{ title.title_id }}</code> <button type="button" class="link" data-copy-text="{{ title.title_id }}">{{ _("Copy") }}</button></p>
-    <p class="badges">{% if title.console %}<span class="badge">{{ "Switch 2" if title.console == "switch2" else "Switch 1" }}</span>{% endif %}{% if sheet %}{% for r in sheet.ratings or [] %}<span class="badge">{{ r.system }} {{ r.rating }}</span>{% endfor %}{% for g in (sheet.genres or []) + (sheet.tags or []) %}<span class="badge">{{ g }}</span>{% endfor %}{% endif %}</p>
+    <p class="badges">{% if title.console %}<span class="badge">{{ "Switch 2" if title.console == "switch2" else "Switch 1" }}</span>{% endif %}{% if sheet %}{% for r in sheet.ratings or [] %}<span class="badge">{{ r.system }} {{ r.rating }}</span>{% endfor %}{% for g in (sheet.genres or []) + (sheet.tags or []) %}<span class="badge">{{ g | genre }}</span>{% endfor %}{% endif %}</p>
   </div>
 </section>
 
@@ -149,7 +149,7 @@
     {% if atlas.series %}<dt>{{ _("Series") }}</dt><dd>{{ atlas.series | join(", ") }}</dd>{% endif %}
     {% if atlas.developers %}<dt>{{ _("Developers") }}</dt><dd>{{ atlas.developers | join(", ") }}</dd>{% endif %}
     {% if atlas.publishers %}<dt>{{ _("Publishers") }}</dt><dd>{{ atlas.publishers | join(", ") }}</dd>{% endif %}
-    {% if atlas.genres %}<dt>{{ _("Genres") }}</dt><dd>{{ atlas.genres | join(", ") }}</dd>{% endif %}
+    {% if atlas.genres %}<dt>{{ _("Genres") }}</dt><dd>{{ atlas.kinds | map("genre") | join(", ") }}</dd>{% endif %}
     {% if atlas.modes %}<dt>{{ _("Modes") }}</dt><dd>{{ atlas.modes | join(", ") }}</dd>{% endif %}
     {% if atlas.themes %}<dt>{{ _("Themes") }}</dt><dd>{{ atlas.themes | join(", ") }}</dd>{% endif %}
     {% if atlas.perspectives %}<dt>{{ _("Perspectives") }}</dt><dd>{{ atlas.perspectives | join(", ") }}</dd>{% endif %}

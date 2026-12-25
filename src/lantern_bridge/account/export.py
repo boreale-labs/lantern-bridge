@@ -97,9 +97,20 @@ class Export:
             "created": user.created,
             "scopes": list(user.scopes),
             **_known(rating_cap=user.rating_cap.to_json() if user.rating_cap is not None else None),
+            **self._family(user),
             "sign_in": self.people.sign_in(user),
             "views": self.accounts.messages is not None and self.accounts.messages.shares_views(user.name),
         }
+
+    def _family(self, user: User) -> dict[str, Any]:
+        """Who looks after this account, or whom it looks after."""
+        family = self.runtime.family
+        care = family.care(user)
+        return _known(
+            looked_after_by=[name for name, _ in care.parents] if care is not None else None,
+            looks_after=[name for name, _ in family.children(user)] or None,
+            paused_by=family.paused_by(user) or None,
+        )
 
     def _device(self, device: Device) -> dict[str, Any]:
         seen, days = self.runtime.history.machine(f"device:{device.id}")

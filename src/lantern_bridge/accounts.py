@@ -33,6 +33,7 @@ from lantern_bridge.account.store import PeopleStore
 from lantern_bridge.api.tokens import FILE, TokenStore
 from lantern_bridge.app_backups import BridgeAppBackups, open_app_backups
 from lantern_bridge.config import ConfigError, load
+from lantern_bridge.family import Family
 from lantern_bridge.feeds.store import FILE as FEEDS_FILE
 from lantern_bridge.feeds.store import FeedStore
 from lantern_bridge.game_requests import GameRequests
@@ -78,6 +79,7 @@ class BridgeAccounts(SqliteAccounts):
         push: DeviceStore,
         requests: GameRequests | None = None,
         sync: SqliteSync | None = None,
+        family: Family | None = None,
     ) -> None:
         super().__init__(path)
         self.people, self.diary = people, diary
@@ -88,6 +90,7 @@ class BridgeAccounts(SqliteAccounts):
         self.feeds = feeds  # likewise
         self.requests = requests  # likewise
         self.sync = sync  # their wishes and what their consoles have installed; likewise
+        self.family = family or Family(path.parent)  # who looks after whom; likewise
         self.pickups: SqlitePickups | None = None  # the games sent to their consoles; likewise
         self.offline: SqliteOffline | None = None  # the passes of their consoles; the SDK follows the accounts itself
         self.notices, self.push = notices, push  # what they chose to be told of, and on which devices; likewise
@@ -133,6 +136,7 @@ class BridgeAccounts(SqliteAccounts):
             self.mail.farewell(user)
         self.people.remove(name)
         self._unshare(name)
+        self._family(lambda: self.family.forget(name), "who looked after a deleted account is still written")
         try:
             self.tokens.forget(name)
         except sqlite3.Error as error:  # they open nothing without their account
@@ -191,6 +195,8 @@ class BridgeAccounts(SqliteAccounts):
 
     def update_user(self, name: str, **what: Any) -> User:
         user = super().update_user(name, **what)
+        if what.get("state") is not None:
+            self._family(lambda: self.family.settled([name]), "a pause its family made is still noted")
         self._tell("account.changed", user.name)
         return user
 
@@ -242,6 +248,13 @@ class BridgeAccounts(SqliteAccounts):
                 self.sights.shares.forget(name)
             except OSError as error:  # settled at the next start
                 log.error("what was shared with a deleted account is still written: %s", error)
+
+    def _family(self, change: Callable[[], None], left: str) -> None:
+        """A change of an account that its family's file follows; it is settled at the next start otherwise."""
+        try:
+            change()
+        except OSError as error:
+            log.error("%s: %s", left, error)
 
     def revoke(self, device_id: str) -> bool:
         known = self.device(device_id) if self.webhooks is not None else None

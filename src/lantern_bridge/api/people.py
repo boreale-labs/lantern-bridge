@@ -172,6 +172,7 @@ def _account(runtime: Runtime, user: sdk.User, devices: Sequence[sdk.Device]) ->
         "scopes": list(user.scopes),
         "rating_cap": _limit(user.rating_cap),
         "devices": len(devices),
+        "looked_after_by": [name for name, _ in care.parents] if (care := runtime.family.care(user)) else [],
         "created": user.created,
         "last_used": _said(
             max((at for d in devices if (at := people.last_used(runtime, d)) is not None), default=None)

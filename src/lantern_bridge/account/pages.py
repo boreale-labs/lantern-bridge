@@ -41,7 +41,7 @@ from lantern.server.pairing import Limiter, Pending
 from lantern.server.title_requests import StoredRequest
 
 from lantern_bridge import composer, console_history, links, notice_pages, tls, wish_list
-from lantern_bridge.account import export, own_network, places, sends
+from lantern_bridge.account import export, family_pages, own_network, places, sends
 from lantern_bridge.account import find as finding
 from lantern_bridge.account import game as facts_of
 from lantern_bridge.account.diary import Line
@@ -186,6 +186,7 @@ _DONE = {
     "token_revoked": "The token is revoked: it opens nothing any more.",
     "ended": "Your other sessions were ended.",
     "welcome": "You are signed in. Next time, sign in the same way.",
+    **family_pages.DONE,
     **notice_pages.DONE,
 }
 
@@ -334,6 +335,8 @@ class Space:
             silent=lambda key: who is not None and notice_pages.silent(self.notices, reader_of(who[1]), key),
             places=places.build(self.has(who[1], unread), t) if who else None,
             app_backups=self.keeps(who[1]) if who else False,
+            cared=self.runtime.family.care(who[1]) if who else None,
+            paused_by=self.runtime.family.paused_by(who[1]) if who else "",
             message=t(_DONE[request.query_params["m"]]) if request.query_params.get("m") in _DONE else None,
             _=t,
             _n=counter(lang),
@@ -384,6 +387,7 @@ class Space:
                 ("activity", True),
                 ("app-backups", self.keeps(user)),
                 ("telemetry", self.shares(user)),
+                ("family", user.state == "active" and bool(self.runtime.family.children(user))),
                 ("feeds", bool(feeds.available(self, user) or self.feeds(user))),
                 ("status", self.config.status_page != "admins"),
             )
@@ -992,6 +996,7 @@ def mount(app: FastAPI, space: Space) -> None:
     )
     mount_second(router, side)
     mount_passkeys(router, side)
+    family_pages.mount(router, space, authed=authed, redirect=redirect)
 
     async def to_provider(request: Request, code: str | None) -> tuple[str, str] | Response:
         """The provider's address and the cookie of the attempt; `code` is the first-access code it will use up."""
@@ -1249,6 +1254,7 @@ def mount(app: FastAPI, space: Space) -> None:
             words=RIGHTS,
             motd=space.config.motd,
             fresh=fresh,
+            wanting=[(c, n) for c in family_pages.children(space, who[1]) if (n := family_pages.waiting(space, c))],
             icons=space.icons([one[0] for one in fresh]),
             error=error,
         )
@@ -1463,9 +1469,11 @@ def mount(app: FastAPI, space: Space) -> None:
             return refused or redirect("/login")
         store = space.runtime.asks
         mine = store.requests(who[1].name) if store is not None else []
+        care = space.runtime.family.care(who[1])
         rows = [
             {
                 "id": r.id,
+                "agreed": care.agreed.get(r.id, "") if care is not None else "",
                 "name": space.name_for(who[1], r.title_id)
                 or (None if space.hides(who[1], r.title_id) else r.name)
                 or r.title_id,

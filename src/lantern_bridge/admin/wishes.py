@@ -59,7 +59,7 @@ class Row:
     barred: tuple[str, ...] = ()  # those whose age limit would hide it
     unshown: tuple[str, ...] = ()  # those who do not see it: only a friend's bridge has it, and shows it to others
     also: tuple[str, ...] = ()  # on the page of one person: the others who wait for it, whom the answer does not reach
-
+    agreed: tuple[str, ...] = ()  # those of a family who said yes to it, for the accounts they look after
     friends: tuple[Friend, ...] = ()  # those that can be asked for it, or were
     bridge: Share | None = None  # the linked bridge that asks for it, when it is no person
     #: Why that bridge does not see a game of this one: `share` (one press shares it), `choice` (what it sees is chosen
@@ -103,8 +103,16 @@ class Row:
 
 def rows(runtime: Runtime, requests: Sequence[StoredRequest], people: Mapping[str, User]) -> list[Row]:
     titles, asked_of = runtime.browser.catalog().titles, _friends(runtime)
+    agreed = runtime.family.agreed()
     return [
-        _row(runtime, ask, titles.get(ask.title_id.upper()) if ask.platform == "switch" else None, people, asked_of)
+        _row(
+            runtime,
+            ask,
+            titles.get(ask.title_id.upper()) if ask.platform == "switch" else None,
+            people,
+            asked_of,
+            agreed=agreed,
+        )
         for ask in gather(requests, runtime.shares.accounts())
     ]
 
@@ -160,6 +168,8 @@ def _row(
     title: TitleInfo | None,
     people: Mapping[str, User],
     friends: Sequence[tuple[str, str, bool, dict[str, Asked]]],
+    *,
+    agreed: Mapping[str, str],
 ) -> Row:
     title_id, atlas = ask.title_id.upper(), runtime.atlas
     ours = ask.platform == "switch"  # what the library and Atlas know of
@@ -194,6 +204,7 @@ def _row(
         due,
         barred,
         unshown=unshown,
+        agreed=tuple(sorted({agreed[r.id] for r in ask.requests if r.id in agreed})) if ask.status == OPEN else (),
         friends=asked_of,
         bridge=share,
         kept_from=kept_from,

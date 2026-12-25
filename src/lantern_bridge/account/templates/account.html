@@ -5,6 +5,8 @@
 {% block head %}{% include "shared/_place.html" %}<div data-live="/account?fragment=opening" data-parts>{% include "_own_opening.html" %}</div>{% endblock %}
 {% block body %}
 {% if motd %}<p class="note plain">{{ motd }}</p>{% endif %}
+{% for child, count in wanting %}<p class="note plain kinnote">{{ icon("requests", 18) }}<span>{{ _n("{name} asks for {count} game.", "{name} asks for {count} games.", count, name=child.name) }} <a href="/account/family/{{ child.name }}">{{ _("Reply") }}</a></span></p>{% endfor %}
+{% if cared %}<p class="note plain kinnote">{{ icon("accounts", 18) }}<span>{{ _("Looks after this account: {names}.", names=cared.parents | map(attribute=0) | join(", ")) }} <a href="/account/privacy">{{ _("See what they can do") }}</a></span></p>{% endif %}
 {% if lined %}<div data-live="/account?fragment=line" data-every="10">{% include "_own_line.html" %}</div>{% endif %}
 {% if devices %}<h2>{{ _("My devices") }}</h2>{% endif %}
 {% for row in devices %}{% set d = row.device %}

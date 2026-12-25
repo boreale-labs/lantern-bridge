@@ -5530,6 +5530,14 @@
             "title": "Devices",
             "description": "How many consoles it has."
           },
+          "looked_after_by": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Looked After By",
+            "description": "The accounts that look after this one, from their pages."
+          },
           "created": {
             "type": "string",
             "title": "Created"
@@ -5558,6 +5566,7 @@
           "state",
           "scopes",
           "devices",
+          "looked_after_by",
           "created",
           "protected"
         ],
@@ -5733,6 +5742,14 @@
             "title": "Devices",
             "description": "How many consoles it has."
           },
+          "looked_after_by": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Looked After By",
+            "description": "The accounts that look after this one, from their pages."
+          },
           "created": {
             "type": "string",
             "title": "Created"
@@ -5767,6 +5784,7 @@
           "state",
           "scopes",
           "devices",
+          "looked_after_by",
           "created",
           "protected"
         ],

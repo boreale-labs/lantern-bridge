@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from lantern.server.accounts import ACCOUNT_NAME, UNSET, AccountError, ordered_scopes, parse_time, utc
 
 from lantern_bridge.actions import Refused
+from lantern_bridge.family import MOST
 from lantern_bridge.game_requests import DECLINED, DONE
 from lantern_bridge.line import Kind, LineOff, Rank
 
@@ -38,6 +39,7 @@ MOST_INVITATIONS = 1000
 HELD = "This account holds a scope that only an administrator may change."
 NO_PLACE = "This console is not in the line any more."
 NO_MOVE = "Its turn came, or it cannot go before the others."
+FAMILY_NOT_WRITTEN = "The bridge could not keep it: its logs say why."
 NOT_WRITTEN = "The file of the waiting line cannot be written."
 
 
@@ -239,26 +241,78 @@ def change_account(
 
 
 def set_accounts_state(
-    lantern: LanternApp, runtime: Runtime, names: Collection[str], state: str, *, actor: str = ""
+    lantern: LanternApp, runtime: Runtime, names: Collection[str], state: str, *, actor: str = "", detail: str = ""
 ) -> list[str]:
-    """Freezes these accounts (`frozen`) or thaws them (`active`); those that changed."""
+    """Freezes these accounts (`frozen`) or thaws them (`active`); those that changed. `detail`: what the journal says
+    of it instead of the state."""
     accounts, wanted = lantern.accounts, set(names)
     done: list[str] = []
     if accounts is None:
         return done
     for user in accounts.users():
-        if user.name not in wanted or user.state == state:
+        if user.name not in wanted:
+            continue
+        # one its family paused is frozen already: from now on, only an operator thaws it
+        if user.state == state and not (state != "active" and runtime.family.paused_by(user)):
             continue
         try:
             accounts.update_user(user.name, state=state)
         except AccountError:  # deleted since the list was read
             continue
-        runtime.history.event("account_changed", user.name, state, actor=actor)
+        runtime.history.event("account_changed", user.name, detail or state, actor=actor)
         done.append(user.name)
     if done and lantern.hub is not None:
         lantern.hub.wake()  # a frozen account's streams end now
     log.info("%d account(s) are now %s", len(done), state)
     return done
+
+
+# -- who looks after whom ----------------------------------------------------------------------------
+
+
+def why_not_looked_after(runtime: Runtime, user: User) -> str:
+    """Why nobody may look after this account, in a fixed text; empty when somebody may."""
+    if runtime.shares.of(user.name) is not None:
+        return "This account is that of a linked bridge."
+    if not may_change(user, "manager"):  # who looks after it would act on the rights of an administrator
+        return HELD
+    if runtime.family.children(user):
+        return "This account looks after others: nobody can look after it."
+    return ""
+
+
+def look_after(runtime: Runtime, child: User, parent: User, *, role: str, actor: str = "") -> None:
+    """`parent` looks after `child` from their own pages (family.py). Refused `protected`, `family` or `not_done`."""
+    _guard(child, role)
+    if why := why_not_looked_after(runtime, child):
+        raise Refused("family", why)
+    if parent.name == child.name or runtime.shares.of(parent.name) is not None:
+        raise Refused("family", "This account cannot look after another one.")
+    if runtime.family.care(parent) is not None:
+        raise Refused("family", "Somebody looks after this account: it cannot look after another one.")
+    if runtime.family.looks_after(parent, child):
+        return
+    held = runtime.family.care(child)
+    if held is not None and len(held.parents) >= MOST:
+        raise Refused("family", "Six accounts look after this one already: remove one first.")
+    try:
+        runtime.family.give(child, parent)
+    except OSError as error:
+        log.error("%s could not be written: %s", runtime.family.path.name, error)
+        raise Refused("not_done", FAMILY_NOT_WRITTEN) from None
+    runtime.history.event("account_changed", child.name, f"looked after by: {parent.name}", actor=actor)
+
+
+def stop_looking_after(runtime: Runtime, child: User, name: str, *, role: str, actor: str = "") -> None:
+    """Refused `protected` or `not_done`."""
+    _guard(child, role)
+    try:
+        done = runtime.family.take(child, name)
+    except OSError as error:
+        log.error("%s could not be written: %s", runtime.family.path.name, error)
+        raise Refused("not_done", FAMILY_NOT_WRITTEN) from None
+    if done:
+        runtime.history.event("account_changed", child.name, f"no longer looked after by: {name}", actor=actor)
 
 
 def delete_account(lantern: LanternApp, runtime: Runtime, user: User, *, role: str, actor: str = "") -> None:

@@ -20,6 +20,7 @@ from markupsafe import Markup, escape
 
 from lantern_bridge import mirroring, neighbours
 from lantern_bridge.admin.presets import PRESETS
+from lantern_bridge.finding import plain
 from lantern_bridge.hook_store import OFF
 from lantern_bridge.mirrors import WHY as MIRROR_WHY
 from lantern_bridge.sources import lantern
@@ -539,6 +540,9 @@ _SAID = {
     "own pages: first-access link": "link given to open their own pages",
     "its address takes no mail": "its address takes no mail",
     "a message was called spam": "a message was called spam",
+    "their family set the age limit": "their family set the age limit",
+    "paused by their family": "paused by their family",
+    "their family lifted the pause": "their family lifted the pause",
     "invitation made": "invitation made",
     "invitation revoked": "invitation revoked",
     "the folder cannot be read": "the folder cannot be read",
@@ -567,12 +571,49 @@ RIGHTS = {
 }
 
 
+#: Lantern's fixed list of genres (SPEC.md § 7.1), as the pages write them. A source may give any other word: it is
+#: shown as it is.
+GENRES = {
+    "platformer": "Platformer",
+    "rpg": "Role-playing",
+    "shooter": "Shooter",
+    "fighting": "Fighting",
+    "racing": "Racing",
+    "sports": "Sports",
+    "strategy": "Strategy",
+    "simulation": "Simulation",
+    "puzzle": "Puzzle",
+    "music": "Music",
+    "party": "Party",
+    "education": "Education",
+    "adventure": "Adventure",
+    "action": "Action",
+}
+
+
+@pass_context
+def genre(context: Context, key: str) -> str:
+    """`{{ "rpg" | genre }}`: a genre in the reader's language."""
+    return str(context["_"](GENRES[key])) if key in GENRES else key
+
+
+@pass_context
+def genres(context: Context, keys: Iterable[str]) -> list[tuple[str, str]]:
+    """Genres to choose from, each with its name in the reader's language, in the order of these names."""
+    return sorted(((key, genre(context, key)) for key in keys), key=lambda one: plain(one[1]))
+
+
 #: Where a place goes, and who always goes first or last (line.py).
 _TURNS = {
     "first": "first in the line",
     "fast": "always before the others",
     "last": "after the others",
     "usual": "like everybody",
+}
+#: Who an operator named to look after an account (people.py).
+_FAMILY = {
+    "looked after by: ": "looked after by {name}",
+    "no longer looked after by: ": "no longer looked after by {name}",
 }
 _FILES = re.compile(r"\+(\d+) ~(\d+) -(\d+)")
 _COUNTED = (
@@ -615,6 +656,9 @@ def happened(kind: str, detail: str, tr: Callable[..., str], tn: Callable[..., s
     if (planned := _PLANNED.fullmatch(detail)) and (planned[1] is None or planned[1] in _SAID):
         leaves = moment(f"{planned[2]}T{planned[3]}:00Z")
         return Markup("{} · {}").format(tr(_SAID[planned[1]]), leaves) if planned[1] else leaves
+    for mark, text in _FAMILY.items():
+        if detail.startswith(mark):
+            return tr(text, name=detail.removeprefix(mark))
     given = detail.removeprefix("right added: ")
     if given != detail:
         return tr(RIGHTS.get(given, given))
@@ -715,6 +759,8 @@ def install(env: Environment) -> None:
         return shown
 
     env.filters.update(
+        genre=genre,
+        genres=genres,
         number=spoken(number),
         size=spoken(size),
         duration=spoken(duration),

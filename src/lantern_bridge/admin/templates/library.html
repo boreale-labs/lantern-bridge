@@ -12,7 +12,7 @@
   {% set narrowed = [f.source, f.console, f.genre, f.state] | select | list | length %}<button type="button" class="ghost" data-folds hidden aria-expanded="false">{{ _("Filters") }}{% if narrowed %} <span class="dot info">{{ narrowed }}</span>{% endif %}</button>
   <label>{{ _("Source") }} <select name="source"><option value="">{{ _("All sources") }}</option>{% for s in sources %}<option value="{{ s }}"{% if f.source == s %} selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
   {% if consoles.switch1 and consoles.switch2 or f.console %}<label>{{ _("Console") }} <select name="console"><option value="">{{ _("All consoles") }}</option><option value="switch1"{% if f.console == "switch1" %} selected{% endif %}>Switch 1 ({{ consoles.switch1 }})</option><option value="switch2"{% if f.console == "switch2" %} selected{% endif %}>Switch 2 ({{ consoles.switch2 }})</option></select></label>{% endif %}
-  {% if genres %}<label>{{ _("Genre") }} <select name="genre"><option value="">{{ _("All genres") }}</option>{% for g in genres %}<option value="{{ g }}"{% if f.genre == g %} selected{% endif %}>{{ g }}</option>{% endfor %}</select></label>{% endif %}
+  {% if genres %}<label>{{ _("Genre") }} <select name="genre"><option value="">{{ _("All genres") }}</option>{% for g, label in genres | genres %}<option value="{{ g }}"{% if f.genre == g %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>{% endif %}
   <label>{{ _("State") }} <select name="state">
     <option value="">{{ _("Any") }}</option>
     <option value="hashed"{% if f.state == "hashed" %} selected{% endif %}>{{ _("Hashed") }}</option>
@@ -80,7 +80,7 @@
         {% if t.count("dlc") %}<span class="badge">{{ t.count("dlc") }} DLC</span>{% endif %}
         {% if cheats.get(t.title_id) %}<span class="badge">{{ _n("{count} cheat", "{count} cheats", cheats[t.title_id]) }}</span>{% endif %}
         {% if t.console and consoles.switch1 and consoles.switch2 %}<span class="badge">{{ "Switch 2" if t.console == "switch2" else "Switch 1" }}</span>{% endif %}
-        {% for g in t.genres[:2] %}<span class="badge genre">{{ g }}</span>{% endfor %}
+        {% for g in t.genres[:2] %}<span class="badge genre">{{ g | genre }}</span>{% endfor %}
         {% if t.title_id in flagged %}<span class="badge wait">{{ _("to check") }}</span>{% endif %}
         {% if t.pending %}<span class="badge wait">{{ _n("{count} file waiting", "{count} files waiting", t.pending) }}</span>{% endif %}
       </span>

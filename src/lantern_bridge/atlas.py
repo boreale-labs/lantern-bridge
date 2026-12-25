@@ -109,6 +109,11 @@ class Entry:
         return out
 
     @property
+    def kinds(self) -> list[str]:
+        """Its genres among Lantern's, or Wikidata's own words when they say none of these."""
+        return genres_of(self.genres) or list(self.genres)
+
+    @property
     def rating(self) -> int | None:
         """Steam's share of positive reviews, in percent, when there are enough to say."""
         total = self.positive + self.negative
