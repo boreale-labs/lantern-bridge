@@ -1481,6 +1481,8 @@ table.keeps progress.mini{margin-inline-start:auto}
   .work .chips:not(:has(details,:nth-child(7))){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-1rem;padding-inline:1rem}.work .chips:not(:has(details,:nth-child(7))) a{flex:none}  /* one line, that goes on under the edge of the screen; seven choices or more stay whole */
 }
 .where{list-style:none;margin:0;padding:0;display:grid;gap:.35rem}.where li{display:flex;gap:.6rem;align-items:flex-start;text-align:start}.where .i{flex:none;margin-top:.2rem;color:var(--mist)}.where .state{display:inline;margin:0}
+/* a web site that asks for the list of games */
+.sending-list{max-width:40rem}.sending-list .site{font-size:1.35rem;margin:0 0 .6rem;overflow-wrap:anywhere}.sending-list .gives{margin:.8rem 0;padding-left:1.2rem;display:grid;gap:.35rem}.sending-list [tabindex]:focus{outline:none}
 .picked h1{font-size:clamp(1.6rem,1.2rem + 1.6vw,2.3rem);overflow-wrap:anywhere}
 .tale{max-width:68ch;line-height:1.65;white-space:pre-line}
 .facts-list{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.4rem 1.5rem;margin:1.2rem 0}.facts-list dt{color:var(--mist)}.facts-list dd{margin:0}

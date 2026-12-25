@@ -228,6 +228,11 @@ _REFUSALS: dict[str | int, tuple[str, str]] = {
         "The administration pages do not answer to this name. Use the server's usual address, or add this name to "
         "admin_hosts in the settings file.",
     ),
+    links.NOT_SHARED: (
+        "Not shared with this site",
+        "This server does not share its lists of games with that site. The person who runs it chooses the sites in "
+        "the settings. Nothing was sent.",
+    ),
     400: ("This link does not work", "Its address is not complete, or was changed. Nothing was done."),
     404: ("This page does not exist", "The address may be wrong, or what it showed is gone."),
     405: ("This page does not open this way", "It only answers a button of another page. Start again from the home."),
@@ -260,6 +265,7 @@ _STATIC = {
     "maintenance.js": "text/javascript",
     "passkeys.js": "text/javascript",
     "push.js": "text/javascript",
+    "share.js": "text/javascript",
     "theme.js": "text/javascript",
     "when.js": "text/javascript",
     "bridge.svg": "image/svg+xml",
@@ -944,6 +950,19 @@ class Admin:
         if asked is None:
             return self.refusal(request, 400)
         return self.onward(request, f"{links.PAGE}?{links.title_query(*asked)}", "The game you chose", "same-origin")
+
+    def share_link(self, request: Request) -> Response:
+        """Where a web site asks for a person's list of games (spec § 24.2): it leads on as `title_link` does, unless
+        the person who runs the server did not choose that site."""
+        if self.space is None or not self.config.account_pages.enabled or self.space.people.locked is not None:
+            raise HTTPException(404)
+        asked = links.read_share_link(request.url.query)
+        if asked is None:
+            return self.refusal(request, 400)
+        if not links.shares(self.config, asked.origin):
+            return self.refusal(request, 403, links.NOT_SHARED)
+        target = f"{links.SHARE_PAGE}?{links.share_query(asked)}"
+        return self.onward(request, target, "Share your list of games", "same-origin")
 
     async def image(self, title_id: str, kind: str) -> Response:
         """An image of a title's sheet (icon, banner or shot-N), read from what the library serves."""

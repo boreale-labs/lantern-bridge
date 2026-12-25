@@ -701,6 +701,14 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   lho pedir e outro para o adicionar aos seus desejos. Abrir a ligação não
   muda nada, e o site não fica a saber de nada. Um jogo acima do limite de
   idade de uma conta aparece como um jogo que não tem.
+- **Enviar a sua lista a um site.** Um site como o
+  [Atlas](https://atlas.boreale.dev) pode dizer que jogos já estão no seu
+  servidor, depois de a pessoa lhe enviar a sua lista: parte do site, inicia
+  sessão e carrega num botão que indica o site. Este recebe os números dos
+  jogos que ela vê, mais nada, e guarda-os no navegador dela. *Definições ›
+  Sites*, ou `[sites]` com `enabled` e `origins`, diz que sites podem pedi-la.
+  Está desativado até o ativar, exceto se a sua biblioteca estiver aberta a
+  todos.
 - **Desativar.** A ligação só responde enquanto as páginas próprias das contas
   estiverem ativadas.
 - **Apagar e cópia de segurança.** Os desejos, e o que cada consola diz ter
