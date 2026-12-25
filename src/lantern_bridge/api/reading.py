@@ -97,6 +97,7 @@ TOLD = frozenset(kind for _, _, kinds in words.FAMILIES for kind in kinds) - {
     "settings",
     "restored",
     "backup_failed",
+    "connection_down",
 }
 _FAMILY = {kind: family for family, _, kinds in words.FAMILIES for kind in kinds}
 _KIND = {kind: name for name, kind in KINDS.items()}

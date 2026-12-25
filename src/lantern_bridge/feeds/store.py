@@ -258,6 +258,12 @@ class FeedStore:
             rows = self._ready().execute(f"SELECT {_COLUMNS} FROM feeds ORDER BY created, rowid").fetchall()  # noqa: S608
         return [_feed(row) for row in rows]
 
+    def standing(self) -> tuple[int, float | None]:
+        """How many there are, and the day one was last used."""
+        with self._lock:
+            count, used = self._ready().execute("SELECT count(*), max(used) FROM feeds").fetchone()
+        return count, used
+
     def find(self, secret: str) -> Feed | None:
         """The feed at this address."""
         if _SECRET.fullmatch(secret) is None:

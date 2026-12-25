@@ -256,6 +256,12 @@ class TokenStore:
             )
         return _token(row) if row is not None else None
 
+    def standing(self) -> tuple[int, float | None]:
+        """How many there are, and the day one was last used."""
+        with self._lock:
+            count, used = self._ready().execute("SELECT count(*), max(used) FROM tokens").fetchone()
+        return count, used
+
     def find(self, secret: str) -> Token | None:
         """The token of this secret, expired ones included."""
         if _FORM.fullmatch(secret) is None:

@@ -16,7 +16,7 @@ from lantern_bridge import age
 from lantern_bridge.admin import settings
 from lantern_bridge.admin.i18n import FR, counter, translator
 from lantern_bridge.admin.words import browser
-from lantern_bridge.config import Config, load, save
+from lantern_bridge.config import Config, TelemetryPlan, load, save
 from test_admin import _admin, _client, _csrf
 
 
@@ -40,7 +40,7 @@ def _found(asked: str, lang: str = "en") -> list[str]:
 
 
 def test_every_text_of_the_settings_has_its_french() -> None:
-    texts = {name for name, _ in settings.GROUPS}
+    texts = {one.label for one in settings.SUBJECTS}
     for topic in settings.TOPICS.values():
         texts |= {topic.label, topic.what}
         texts |= {text for field in topic.fields for text in (field.label, field.hint) if text}
@@ -52,11 +52,28 @@ def test_every_text_of_the_settings_has_its_french() -> None:
     assert len(texts) > 120 and sorted(texts - set(FR)) == []
 
 
+@pytest.fixture
+def _all(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A bridge where every setting counts: none is hidden."""
+    monkeypatch.setattr(settings, "needless", lambda *_args, **_more: frozenset())
+
+
+def _title(topic: settings.Topic) -> str:
+    """What stands above a page: its subject, unless it is alone in it."""
+    subject = next(one for one in settings.SUBJECTS if topic in one.topics)
+    return topic.label if len(subject.topics) == 1 else subject.label
+
+
+@pytest.mark.usefixtures("_all")
 def test_a_page_has_a_control_for_each_of_its_fields_with_its_words(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path, sources=True, key=age.public_of(age.new_key())))
     for topic in settings.TOPICS.values():
         page = client.get(topic.href).text
-        assert f"<h1>{topic.label}</h1>" in page and f'href="{topic.href}" aria-current="page"' in page
+        assert (
+            f"<h1>{_title(topic)}</h1>" in page
+            and f"<title>{topic.label}" in page
+            and f'href="{topic.href}" aria-current="page"' in page
+        )
         for field in topic.fields:
             assert f'id="f-{field.name}"' in page, field.name
             described = re.findall(rf'id="f-{field.name}"[^>]*aria-describedby="([^"]+)"', page)
@@ -65,6 +82,7 @@ def test_a_page_has_a_control_for_each_of_its_fields_with_its_words(tmp_path: Pa
         assert len(re.findall(r'\bid="([^"]+)"', page)) == len(set(re.findall(r'\bid="([^"]+)"', page))), topic.key
 
 
+@pytest.mark.usefixtures("_all")
 def test_the_first_page_says_how_each_topic_stands(tmp_path: Path) -> None:
     client = _admin(_client(tmp_path, sources=True))
     page = client.get("/admin/config").text
@@ -86,6 +104,30 @@ def test_the_search_reads_names_explanations_and_keys_without_accents() -> None:
     assert _found("network", "fr"), "the English words are found in every language"
     assert _found("  ") == [] and _found("no such thing") == []
     assert _found("messages")[0] == "messages:" and "messages:messages" not in _found("messages")
+
+
+def test_what_would_change_nothing_is_not_offered(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    client = _admin(_client(tmp_path, sources=True))  # its only source is a folder of the machine
+    home = client.get("/admin/config").text
+    assert "/admin/config/cache" not in home and "f-remote_rate" not in client.get("/admin/config/speed").text
+    assert _found("remote_rate") and "f-remote_rate" not in client.get("/admin/config?q=remote_rate").text
+    page = client.get("/admin/config/cache")  # an address somebody kept: the page still answers, and says why
+    assert page.status_code == 200 and "there is nothing to keep here" in page.text
+    monkeypatch.setattr(type(client.app.state.runtime), "far", True)  # type: ignore[attr-defined]
+    assert "/admin/config/cache" in client.get("/admin/config").text
+    assert "f-remote_rate" in client.get("/admin/config/speed").text
+    silent = Config(uid="a" * 32, telemetry=TelemetryPlan(enabled=False))
+    assert "telemetry_rankings" in settings.needless(silent, far=True)
+
+
+def test_a_form_without_a_hidden_field_keeps_what_the_file_holds(tmp_path: Path) -> None:
+    client = _admin(_client(tmp_path, sources=True))
+    config = client.app.state.runtime.config  # type: ignore[attr-defined]
+    config.remote_rate = 12.0
+    config.save(tmp_path / "state" / "config.toml") if hasattr(config, "save") else None
+    _post(client, "speed", hash_threads="2", compress_threads="0", min_free_mib="500", line_mbps="0")
+    text = (tmp_path / "state" / "config.toml").read_text(encoding="utf-8")
+    assert "hash_threads = 2" in text and "remote_rate = 12" in text
 
 
 def test_the_search_answers_without_script_and_only_offers_what_the_role_may_open(tmp_path: Path) -> None:
@@ -128,9 +170,10 @@ def test_the_search_answers_without_script_and_only_offers_what_the_role_may_ope
     ],
 )
 def test_a_refusal_is_said_beside_its_field_and_what_was_typed_stays(
-    tmp_path: Path, topic: str, fields: dict[str, str], wrong: str, says: str
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, topic: str, fields: dict[str, str], wrong: str, says: str
 ) -> None:
     client = _admin(_client(tmp_path, sources=True))
+    monkeypatch.setattr(settings, "needless", lambda *_args, **_more: frozenset())
     reply = _post(client, topic, **fields)
     assert reply.status_code == 400 and not (tmp_path / "state" / "config.toml").exists()
     assert "Nothing is saved yet: put right what is marked below." in reply.text

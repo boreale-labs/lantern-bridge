@@ -160,6 +160,7 @@ class Mail:
         self.door = Door(self)  # where Resend says what became of a message
         self._signing: tuple[bytes | None] | None = None  # the key of its calls, once it was looked for
         self.trouble = ""  # why nothing leaves (a word of `ways.WHY`), until something does
+        self.noted: Callable[[str | None], None] = lambda error: None  # told how it goes; set by the runtime
         self._until = 0.0  # when to try again after such a trouble
         self._steps, self._pace, self._make = tuple(steps), pace, way or _way
         self._way: ways.Way | None = None
@@ -644,6 +645,7 @@ class Mail:
             answer = way.send(self._written(ident, "test", to=to, lang=lang, account="", facts={}))
             if answer.what == ways.SENT:
                 self.trouble, self._until = "", 0.0
+                self.noted(None)
             with contextlib.suppress(*FAILS):
                 state = SENT if answer.what == ways.SENT else FAILED
                 self.store.note(ident, "test", state, way=self.plan.way, why=answer.why, now=time.time())
@@ -769,12 +771,14 @@ class Mail:
         if answer.what == ways.SENT:
             self.store.over(letter, SENT, "", now)
             self.trouble = ""
+            self.noted(None)
             log.debug("%s left", what)
         elif answer.what == ways.STOP:
             self.store.later(letter, now, answer.why, counts=False)
             self._until = now + (answer.after or ways.HOLD)
             if answer.why != "rate":
                 self.trouble = answer.why
+                self.noted(ways.WHY[answer.why])
                 log.error("the messages wait: %s", ways.WHY[answer.why])
         elif answer.what == ways.AGAIN:
             if letter.attempts >= len(self._steps):
@@ -786,6 +790,7 @@ class Mail:
                 log.info("%s goes again in %.0f s: %s", what, wait, ways.WHY[answer.why])
             if letter.attempts:
                 self.trouble = answer.why
+                self.noted(ways.WHY[answer.why])
         else:
             self.store.over(letter, FAILED, answer.why, now)
             log.warning("%s was given up: %s", what, ways.WHY[answer.why])
