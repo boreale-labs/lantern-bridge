@@ -55,6 +55,11 @@ class ShopImages:
             self._held[name] = len(data)
         return FileRef(str(path), len(data), sha256, TYPES[extension])
 
+    def hold(self, name: str, ref: FileRef) -> None:
+        """Count an image of this folder that is served already, kept before a change of the settings."""
+        if ref.path == str(self.folder / name):
+            self._held[name] = ref.size
+
     def drop(self, name: str) -> None:
         """Remove an image nothing names any more."""
         if self._held.pop(name, None) is not None:

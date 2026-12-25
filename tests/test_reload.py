@@ -6,15 +6,27 @@ from __future__ import annotations
 
 import asyncio
 import re
+import threading
 import time
+from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
+from lantern._generated.models import Image
+from lantern.server import MemoryLibrary
+from lantern.server.file_index import Entry
 from lantern.uid import new_uid
 
 from lantern_bridge import reload as reload_module
+from lantern_bridge import runtime as runtime_module
 from lantern_bridge.app import make_app
-from lantern_bridge.config import Config, FolderSource, load, save
+from lantern_bridge.config import Config, FolderSource, RommSource, TinfoilSource, load, save
+from lantern_bridge.runtime import Runtime
+from lantern_bridge.sources.sheets import Picture, Sheet
+from lantern_bridge.sources.tinfoil import Shop
 from test_admin import _admin, _csrf
 
 
@@ -144,3 +156,121 @@ def test_the_watcher_applies_a_hand_edit_by_itself(tmp_path: Path, monkeypatch) 
             time.sleep(0.1)
         assert client.app.state.runtime.config.name == "Seen by the watcher"  # type: ignore[attr-defined]
         assert re.search(r"lantern-bridge-index", " ".join(t.name for t in __import__("threading").enumerate()))
+
+
+GAME = "Calm Tide [0100CCCC00000000][v0].nsp"
+
+
+def _stuck(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[TestClient, Path, threading.Event]:
+    """A bridge whose shop answered once, and does not any more until the event is set."""
+    answers = threading.Event()
+    answers.set()
+
+    def scan(self: Shop) -> list[Entry]:
+        assert answers.wait(20)
+        return [Entry("games/" + GAME, 10, 0, 0)]
+
+    monkeypatch.setattr(Shop, "scan", scan)
+    monkeypatch.setattr(Shop, "stream", lambda *_: iter([b"0123456789"]))
+    monkeypatch.setattr(runtime_module, "SHOP_WAIT", 1.0)
+    config = Config(uid=new_uid(), name="First name", atlas=False, update_check=False)
+    config.homebrew_sources = []
+    config.sources = [TinfoilSource("shop", "http://shop.test/")]
+    path = tmp_path / "state" / "config.toml"
+    path.parent.mkdir(parents=True)
+    save(path, config)
+    client = TestClient(make_app(config, tmp_path / "state", run=True, config_path=path), client=("127.0.0.1", 50000))
+    return client, path, answers
+
+
+def _served(client: TestClient) -> int:
+    return client.app.state.runtime.projection.served()[0]  # type: ignore[attr-defined,no-any-return]
+
+
+def _until(done: Callable[[], bool]) -> None:
+    for _ in range(200):
+        if done():
+            return
+        time.sleep(0.05)
+    raise AssertionError("it never came")
+
+
+def test_the_library_stays_full_through_a_change_of_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    client, path, answers = _stuck(tmp_path, monkeypatch)
+    with client:
+        _until(lambda: _served(client) == 1)
+        before = client.app.state.runtime  # type: ignore[attr-defined]
+        answers.clear()
+        try:
+            _rename(path, "Second name")
+            shell: Any = client.app
+            assert client.portal is not None and client.portal.call(shell.reload) is None
+            after = client.app.state.runtime  # type: ignore[attr-defined]
+            assert after is not before and _served(client) == 1, "its games are there before the shop answers"
+            assert after.listed and after.stats.sources["shop"].reachable, "what was seen of it still holds"
+            assert [a.file for a in after.projection.library.apps()] == [
+                a.file for a in before.projection.library.apps()
+            ]
+        finally:
+            answers.set()
+
+
+def test_the_library_is_full_before_the_first_read_of_a_start(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    client, path, answers = _stuck(tmp_path, monkeypatch)
+    with client:
+        _until(lambda: _served(client) == 1)
+    answers.clear()
+    again = TestClient(make_app(load(path), tmp_path / "state", run=True, config_path=path))
+    try:
+        with again:
+            assert _served(again) == 1 and not again.app.state.runtime.listed  # type: ignore[attr-defined]
+            answers.set()
+    finally:
+        answers.set()
+
+
+def test_the_sheets_of_a_source_pass_to_the_next_library(tmp_path: Path) -> None:
+    """Without them a game would lose its age rating, and a child would see it until the source is read again."""
+    source = RommSource("romm", "http://romm.test/")
+    uid = new_uid()
+
+    def runtime(source: RommSource) -> Runtime:
+        config = Config(uid=uid, sources=[source], atlas=False, update_check=False)
+        made = Runtime(config, tmp_path / "state", MemoryLibrary())
+        made.index.sync("romm", [Entry("games/" + GAME, 10, 0, 0)])
+        for row in made.index.pending(1):
+            made.index.set_hash(row, "ab" * 32)
+        return made
+
+    before = runtime(source)
+    try:
+        picture = Picture("cover", 10, 10, "1")
+        before.projection.sheets["romm"] = {
+            "0100CCCC00000000": Sheet("0100CCCC00000000", "Calm Tide", ratings=(("PEGI", "16"),), icon=picture)
+        }
+        assert before.projection.shop_images is not None
+        ref = before.projection.shop_images.keep(b"\x89PNG", "png")
+        name = before.projection.library.add_media(ref, "png")
+        before.projection._pictures["romm", "cover"] = Image(url=f"/v1/media/{name}", sha256=ref.sha256)
+        before.projection._picture_versions["romm", "cover"] = "1"
+        before.projection.refresh()
+        before.listed = True
+
+        cold = runtime(source)
+        cold.fill()
+        assert cold.projection.served() == (0, 0), "no game is shown before its age rating can be known"
+        cold.halt()
+        cold.close()
+
+        for now, pictured in ((source, True), (replace(source, url="http://moved.test/"), False)):
+            after = runtime(now)
+            after.fill(before)
+            title = after.projection.title("0100CCCC00000000")
+            assert title is not None and title.ratings and title.ratings[0].rating == "16"
+            assert (title.icon is not None) is pictured, "the images of another address are asked again"
+            assert (after.projection.library.media(name) is not None) is pictured
+            after.halt()
+            after.close()
+    finally:
+        before.halt()
+        before.close()
