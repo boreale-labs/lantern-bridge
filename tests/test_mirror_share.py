@@ -306,7 +306,8 @@ def test_a_mirror_says_its_rate_and_its_line(ready: Pair) -> None:
     side = ready.mirroring
     side._rate = (time.monotonic() - 10, side.sent() - 10_000_000, 0.0)  # ten seconds ago, ten megabytes less
     ready.turn()
-    assert 0 < ready.mirror.rate <= 1_000_000 and ready.mirror.capacity == ready.mirroring.line()
+    rate = ready.mirror.rate
+    assert rate is not None and 0 < rate <= 1_000_000 and ready.mirror.capacity == ready.mirroring.line()
     assert "mirrors_serving 1" in metrics.render(ready.home.runtime)
 
 
