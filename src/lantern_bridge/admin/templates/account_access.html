@@ -6,7 +6,8 @@
 {% block heading %}{{ person.heading() }}{% endblock %}
 {% block tabs %}{{ person.strip() }}{% endblock %}
 {% block body %}
-<p class="lede">{{ _("An account holds the rights of the devices paired with it: none of them goes beyond it. Changing the rights, the age limit or freezing the account acts on those devices at once.") }}</p>
+{{ person.summary() }}
+<p class="dim small">{{ _("An account holds the rights of the devices paired with it: none of them goes beyond it. Changing the rights, the age limit or freezing the account acts on those devices at once.") }}</p>
 {% if editable %}
 <form method="post" action="/admin/accounts/{{ account.name }}/edit" class="card" data-dirty>
   <input type="hidden" name="csrf" value="{{ session.csrf }}">

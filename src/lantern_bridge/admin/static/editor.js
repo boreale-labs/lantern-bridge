@@ -282,8 +282,14 @@
       });
       return [[...out, ...found.slice(b.u + 1)], { a: from, b: end }];
     });
+    let asking = false; // Safari tells of its own command as of a key pressed: the answer to it is not to ask again
     const bold = () => {
-      if (last.a.u === last.b.u && last.a.o === last.b.o) { if (kind() !== "heading") { document.execCommand("bold"); press(); } return; }
+      if (last.a.u === last.b.u && last.a.o === last.b.o) {
+        if (kind() === "heading") return;
+        asking = true;
+        try { document.execCommand("bold"); } finally { asking = false; }
+        return press();
+      }
       edit((found, { a, b }) => {
         const mine = (n) => [n === a.u ? a.o : 0, n === b.u ? b.o : Infinity];
         const inside = found.slice(a.u, b.u + 1).filter((one) => one.kind !== "heading");
@@ -319,6 +325,7 @@
     });
 
     box.addEventListener("beforeinput", (e) => {
+      if (asking) return;
       const type = e.inputType, range = caret();
       if (range) last = span(range);
       const { a, b } = last, one = a.u === b.u && a.o === b.o;

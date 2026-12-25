@@ -57,7 +57,7 @@
     </div>
   </div>
   <p class="dim small">{{ _("Each week by its Monday. A week that fewer consoles cover, or cover in part, is lower for that reason alone.") }}</p>
-  <details><summary>{{ _("The figures") }}</summary>
+  <details class="more"><summary>{{ _("The figures") }}</summary>
     <div class="scroll"><table>
       <thead><tr><th scope="col">{{ _("Week of") }}</th><th scope="col">{{ _("Played") }}</th>{% if all.compared %}<th scope="col">{{ _("the period before") }}</th>{% endif %}<th scope="col">{{ _("Consoles") }}</th></tr></thead>
       <tbody>{% for w in all.weeks | reverse %}<tr><td>{{ w.monday }}{% if w.now %} <span class="dim small">{{ _("not over") }}</span>{% endif %}</td><td>{{ time(w.minutes) if w.minutes is not none else _("not known") }}</td>{% if all.compared %}<td>{{ time(w.before) }}</td>{% endif %}<td>{{ w.consoles }}</td></tr>

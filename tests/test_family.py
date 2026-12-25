@@ -294,6 +294,15 @@ def test_an_operator_names_a_parent_and_takes_them_away(tmp_path: Path) -> None:
     assert ("kid", "looked after by: lea") in said
 
 
+def test_every_tab_of_an_account_says_who_looks_after_it(tmp_path: Path) -> None:
+    app = _family(tmp_path)
+    boss = _operator(app)
+    tabs = ("/admin/accounts/{}", "/admin/messages/with/{}", "/admin/accounts/{}/requests", "/admin/accounts/{}/access")
+    for tab in tabs:
+        assert "looked after by lea" in boss.get(tab.format("kid")).text, tab
+        assert "looked after by" not in boss.get(tab.format("zoe")).text, tab
+
+
 def test_who_may_not_be_looked_after_or_look_after(tmp_path: Path) -> None:
     app = _family(tmp_path)
     runtime, accounts = app.state.runtime, app.state.accounts

@@ -137,6 +137,8 @@ KINDS = {
     "save": "Save backup",
     "request": "Game request",
 }
+#: What happened to the device, on the lines that tell of no game.
+ABOUT = {"signed_in": "Device paired", "signed_out": "Device revoked"}
 #: What a feed of the library may tell of, as the page says it.
 FEED_PARTS = {"base": "Games", "update": "Updates", "dlc": "DLC"}
 #: What a search among what to follow shows.
@@ -1416,6 +1418,7 @@ def mount(app: FastAPI, space: Space) -> None:
             and "rankings" in records.settings.uses
             and DOWNLOADED in records.settings.rankings,
             kinds=KINDS,
+            about=ABOUT,
             parts=PARTS,
         )
 

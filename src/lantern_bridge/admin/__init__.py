@@ -5811,9 +5811,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             session,
             status=status,
             active="messages",
-            account=user,
+            **about_account(name),
             tab="messages",
-            messages=True,
             page=Desk.operators(admin.lantern).page(name, request.query_params.get("c", "")),
             waiting=any(c.user == name and c.waiting for c in store.conversations()),
             views=admin.config.messages.views,
@@ -6560,6 +6559,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             "held": account_values(users()[name]),
             "messages": admin.runtime.messages is not None,
             "last": max((at for d in devices if (at := last_used(d)) is not None), default=None),
+            "cared": admin.runtime.family.care(users()[name]),
         }
 
     @router.get("/requests")

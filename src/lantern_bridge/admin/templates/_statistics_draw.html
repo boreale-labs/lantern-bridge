@@ -19,7 +19,7 @@
   </div>
   {% if all.weekly %}<p class="dim small">{{ _("Each bar is the last day counted of its week.") }}</p>{% endif %}
   {% if note %}<p class="dim small">{{ note }}</p>{% endif %}
-  <details><summary>{{ _("The figures") }}</summary>
+  <details class="more"><summary>{{ _("The figures") }}</summary>
     <div class="scroll"><table>
       <thead><tr><th scope="col">{{ _("Day") }}</th>{% for b in all.bands | reverse %}<th scope="col">{{ says(b) }}</th>{% endfor %}<th scope="col">{{ _("Total") }}</th></tr></thead>
       <tbody>{% for bar in all.bars | reverse %}<tr><td>{{ (bar.day or bar.last) | string | date }}</td>{% for b in all.bands | reverse %}<td>{{ bar.parts[all.bands.index(b)] if bar.parts is not none else "–" }}</td>{% endfor %}<td>{{ bar.total if bar.parts is not none else gap }}</td></tr>
