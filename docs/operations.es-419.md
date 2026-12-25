@@ -717,6 +717,14 @@ fuente, su primera lectura y su primera vinculación. Después:
   botón para pedírselo y otro para agregarlo a sus deseados. Abrir el enlace
   no cambia nada, y el sitio no se entera de nada. Un juego por encima del
   límite de edad de una cuenta se muestra como uno que usted no tiene.
+- **Enviar su lista a un sitio.** Un sitio como
+  [Atlas](https://atlas.boreale.dev) puede decir qué juegos están ya en su
+  servidor, una vez que la persona le envía su lista: parte del sitio, inicia
+  sesión y presiona un botón que nombra el sitio. Este recibe los números de
+  los juegos que ella ve, nada más, y los guarda en su navegador. *Ajustes ›
+  Sitios web*, o `[sites]` con `enabled` y `origins`, dice qué sitios pueden
+  pedirla. Está desactivado hasta que usted lo active, salvo si su biblioteca
+  está abierta a todos.
 - **Desactivarlo.** El enlace solo responde mientras las páginas propias de
   las cuentas estén activadas.
 - **Borrado y copia de seguridad.** Los deseados, y lo que cada consola dice

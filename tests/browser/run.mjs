@@ -79,7 +79,7 @@ const left = async (page) => {
   await page.locator("#toasts").getByText("Message sent.").waitFor();
 };
 
-const topics = ["general", "about", "speed", "networks", "limits", "cache", "atlas", "notifications", "mail", "integrations", "api", "webhooks", "webhooks/new", "feeds", "access", "two-factor", "messages", "requests", "app-backups", "telemetry", "rankings", "backup", "transfer"].map((key) => `config/${key}`);
+const topics = ["general", "about", "speed", "networks", "limits", "cache", "atlas", "notifications", "mail", "integrations", "api", "webhooks", "webhooks/new", "feeds", "access", "sites", "two-factor", "messages", "requests", "app-backups", "telemetry", "rankings", "backup", "transfer"].map((key) => `config/${key}`);
 const since = ["statistics", "statistics/play", "statistics/games"].map((path) => `${path}?since=0100AAAA00000000%3A0`);
 
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
@@ -507,7 +507,7 @@ await test("the journal follows the server: a new line slides in by itself", { w
 
 await test("settings: a box finds a setting on any page, and leads to it", { width: 1280, height: 800 }, async (page) => {
   await page.goto(`${BASE}/config`);
-  assert.equal(await page.locator(".topics li").count(), 24, "a page a topic, the operators and the sessions");
+  assert.equal(await page.locator(".topics li").count(), 25, "a page a topic, the operators and the sessions");
   await page.fill("#q", "webhook");
   await page.waitForFunction(() => document.querySelectorAll("#results .topics li").length === 2); // the page, and the secret of Resend's
   assert.ok(await page.locator("#results a[href*='/config/mail']").isVisible(), "a setting of another page is found by its name");
@@ -1260,6 +1260,32 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       await own.getByRole("button", { name: /^Remove .* from my wishes$/ }).click();
       await landed(own, /\/account\/wishes\?m=wish_removed/);
       await own.getByText("You have no wish yet.").waitFor();
+      // the list of games, sent to the site that asked: one message, to it alone, and the window closes
+      const asks = `${origin}/.well-known/lantern-share?platform=switch&origin=https%3A%2F%2Fgames.example.org&state=n5Yw0Kq2Zr8Tb1Lx7cVd3f`;
+      await context.unroute(site);
+      await context.route(site, (route) => route.fulfill({ contentType: "text/html", body: `<button>Ask</button><script>
+        window.got = []; addEventListener("message", (e) => got.push([e.origin, e.source === shelf, e.data]));
+        document.querySelector("button").onclick = () => { window.shelf = open(${JSON.stringify(asks)}); };</script>` }));
+      await own.goto(site);
+      const opens = async () => { const [shelf] = await Promise.all([context.waitForEvent("page"), own.getByRole("button").click()]); await shelf.waitForURL(/\/account\/share\?/); return shelf; };
+      const asking = await opens();
+      await asking.getByText("games.example.org", { exact: true }).waitFor();
+      assert.ok(await noSideScroll(asking), "the page that shares the list scrolls sideways");
+      const send = asking.getByRole("button", { name: "Send my list" });
+      assert.ok(await send.isDisabled(), "a click begun on the site does not send the list");
+      assert.deepEqual(await own.evaluate(() => window.got), [], "opening the page sends nothing");
+      await asking.waitForFunction(() => !document.querySelector("[data-send]").disabled);
+      await Promise.all([asking.waitForEvent("close"), send.click()]);
+      const [[from, same, list], ...more] = await own.evaluate(() => window.got);
+      assert.deepEqual([from, same, more], [origin, true, []]);
+      assert.deepEqual(Object.keys(list).sort(), ["complete", "lantern", "platform", "schema", "state", "title_ids"]);
+      assert.ok(list.title_ids.length > 0 && list.title_ids.every((id) => /^[0-9A-F]{16}$/.test(id)) && list.state === "n5Yw0Kq2Zr8Tb1Lx7cVd3f");
+      const other = await opens();
+      await own.goto("about:blank");
+      await own.goto(asks); // and a page nobody opened has nobody to send it to
+      await own.getByText("The page that asked is no longer open.").waitFor();
+      assert.equal(await own.locator("[data-send]:visible").count(), 0);
+      await other.close();
       // a game is followed from its page, and left from the page of what one follows
       await own.goto(`${origin}/account/game?platform=switch&title_id=0100ABCD000F0000`);
       const bell = own.locator("form.follow button").first();
