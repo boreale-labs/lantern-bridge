@@ -461,9 +461,10 @@
   };
   // Every block under `root` that follows the server; what is returned lets go of them, before they leave the page.
   // A block is not changed under a click or a keyboard: what came meanwhile is shown when they leave. A heading or a line
-  // the reader was taken to, or a button that only copies, holds nothing back; a box open in it does, wherever the keyboard is.
+  // the reader was taken to, or a button that only copies, holds nothing back; a box open in it does, or a form that was changed, wherever the keyboard is.
   const passive = (el) => el.matches("h2, li[id], [data-copy-text]");
-  const boxed = (live) => live.querySelector(".askbox:popover-open") !== null;
+  const typed = (el) => el.type === "checkbox" ? el.checked !== el.defaultChecked : el.value !== el.defaultValue;
+  const boxed = (live) => live.querySelector(".askbox:popover-open") !== null || [...live.querySelectorAll("details[open] input:not([type=hidden])")].some(typed);
   const put = (live, html) => {
     if (document.querySelector("dialog[open]")) return; // nor while a question about one of its buttons is open
     const asked = live.querySelectorAll(".pairing").length;

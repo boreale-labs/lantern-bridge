@@ -11,7 +11,7 @@ seconds, and one that comes back within `AGAIN` is the same one: a source that f
 What waits for somebody (requests, pairings, messages) is one problem with a number, whatever the number.
 
 Nothing here names a person, a console, a game or a token, nor holds a path, an address or the words of an error: a text
-of the catalogs, the id of a source or the number of a version, and a count.
+of the catalogs, the id of a source, the name of a mirror or the number of a version, and a count.
 
 ``problems.sqlite3`` (0600, ``user_version`` is its schema) is not in the bridge's backup. One of a newer schema is left
 alone, and nothing is then followed.
@@ -52,7 +52,7 @@ class Seen:
     level: str  # as on the home page: bad, wait or info
     text: str  # English, translated by the reader
     page: str  # where to deal with it
-    name: str = ""  # fills {name}: the id of a source, or a version
+    name: str = ""  # fills {name}: the id of a source, the name of a mirror, or a version
     count: int = 0  # how many wait, when that is what it says
     private: bool = False  # only for who may open `page`
 

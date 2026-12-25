@@ -4528,6 +4528,230 @@
           }
         ]
       }
+    },
+    "/mirrors": {
+      "get": {
+        "summary": "The mirrors of this bridge, those that wait to be accepted first",
+        "description": "Never their address: the pages show it to whoever accepts one.\n\nRight: `status.read`.",
+        "operationId": "list_mirrors",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MirrorList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "status.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/mirrors/{mirror}": {
+      "get": {
+        "summary": "One mirror, and how it does",
+        "description": "Right: `status.read`.",
+        "operationId": "get_mirror",
+        "parameters": [
+          {
+            "name": "mirror",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mirror"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneMirror"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "status.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/mirrors/{mirror}/pause": {
+      "post": {
+        "summary": "Sends no more console to a mirror. It keeps its copies up to date",
+        "description": "The downloads it is giving go on. Already paused, nothing happens.\n\nRight: `status.run`.",
+        "operationId": "pause_mirror",
+        "parameters": [
+          {
+            "name": "mirror",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mirror"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneMirror"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "status.run"
+            ]
+          }
+        ]
+      }
+    },
+    "/mirrors/{mirror}/resume": {
+      "post": {
+        "summary": "Sends consoles again to a mirror that was paused",
+        "description": "Never to one that nobody accepted, or whose address changed since: that is done on its page.\n\nRight: `status.run`.",
+        "operationId": "resume_mirror",
+        "parameters": [
+          {
+            "name": "mirror",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mirror"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneMirror"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "status.run"
+            ]
+          }
+        ]
+      }
+    },
+    "/mirrors/{mirror}/copy-again": {
+      "post": {
+        "summary": "Has a mirror erase its copies and take them again",
+        "description": "The bridge gives the games itself meanwhile. It is also how one that gave something wrong is taken back.\n\nRight: `status.run`.\n\nAt most 10 of these a minute.",
+        "operationId": "copy_mirror_again",
+        "parameters": [
+          {
+            "name": "mirror",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mirror"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneMirror"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "status.run"
+            ]
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -8641,6 +8865,202 @@
         "type": "object",
         "title": "MessagesSettings"
       },
+      "MirrorLine": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The console identity it came in with, among the devices of its account."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "account": {
+            "type": "string",
+            "title": "Account"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "moved",
+              "on",
+              "starting",
+              "paused",
+              "refused",
+              "silent",
+              "unreached",
+              "wrong"
+            ],
+            "title": "State",
+            "description": "`on`: consoles are sent there. `starting`: it holds nothing yet, or was not reached yet. `waiting`: nobody accepted it. `moved`: it gives another address than the one accepted. `silent`: it says nothing any more. `unreached`: the bridge gets no file at its address. `wrong`: it gave something else than a file it says it holds, and stays out until somebody decides."
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since",
+            "description": "When it stopped serving, for one that should."
+          },
+          "heard": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heard",
+            "description": "When it last said how it does."
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "load": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Load",
+            "description": "How busy it says it is."
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate",
+            "description": "Bytes a second it sends now."
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line",
+            "description": "Bytes a second its line can send, when somebody said it."
+          },
+          "sending": {
+            "type": "integer",
+            "title": "Sending",
+            "description": "Files it is sending now."
+          },
+          "consoles": {
+            "type": "integer",
+            "title": "Consoles",
+            "description": "Consoles sent there in the last quarter of an hour."
+          },
+          "copies": {
+            "type": "integer",
+            "title": "Copies",
+            "description": "Files it holds."
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size",
+            "description": "Bytes of its copies."
+          },
+          "room": {
+            "type": "integer",
+            "title": "Room",
+            "description": "Bytes it keeps for copies."
+          },
+          "networks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Networks",
+            "description": "The named networks whose consoles take their games there, nowhere else."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "account",
+          "state",
+          "sending",
+          "consoles",
+          "copies",
+          "size",
+          "room",
+          "networks"
+        ],
+        "title": "MirrorLine"
+      },
+      "MirrorList": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "How many there are on all the pages."
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next",
+            "description": "Give it back as `cursor` for the next page; absent on the last one."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MirrorLine"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "MirrorList"
+      },
       "NewAccount": {
         "properties": {
           "name": {
@@ -8905,6 +9325,169 @@
           "version"
         ],
         "title": "Newer"
+      },
+      "OneMirror": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The console identity it came in with, among the devices of its account."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "account": {
+            "type": "string",
+            "title": "Account"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "moved",
+              "on",
+              "starting",
+              "paused",
+              "refused",
+              "silent",
+              "unreached",
+              "wrong"
+            ],
+            "title": "State",
+            "description": "`on`: consoles are sent there. `starting`: it holds nothing yet, or was not reached yet. `waiting`: nobody accepted it. `moved`: it gives another address than the one accepted. `silent`: it says nothing any more. `unreached`: the bridge gets no file at its address. `wrong`: it gave something else than a file it says it holds, and stays out until somebody decides."
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since",
+            "description": "When it stopped serving, for one that should."
+          },
+          "heard": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heard",
+            "description": "When it last said how it does."
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "load": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Load",
+            "description": "How busy it says it is."
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate",
+            "description": "Bytes a second it sends now."
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line",
+            "description": "Bytes a second its line can send, when somebody said it."
+          },
+          "sending": {
+            "type": "integer",
+            "title": "Sending",
+            "description": "Files it is sending now."
+          },
+          "consoles": {
+            "type": "integer",
+            "title": "Consoles",
+            "description": "Consoles sent there in the last quarter of an hour."
+          },
+          "copies": {
+            "type": "integer",
+            "title": "Copies",
+            "description": "Files it holds."
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size",
+            "description": "Bytes of its copies."
+          },
+          "room": {
+            "type": "integer",
+            "title": "Room",
+            "description": "Bytes it keeps for copies."
+          },
+          "networks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Networks",
+            "description": "The named networks whose consoles take their games there, nowhere else."
+          },
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "account",
+          "state",
+          "sending",
+          "consoles",
+          "copies",
+          "size",
+          "room",
+          "networks"
+        ],
+        "title": "OneMirror",
+        "description": "A mirror, and how it does."
       },
       "Origin": {
         "properties": {

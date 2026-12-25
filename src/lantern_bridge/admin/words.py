@@ -21,6 +21,7 @@ from markupsafe import Markup, escape
 from lantern_bridge import mirroring, neighbours
 from lantern_bridge.admin.presets import PRESETS
 from lantern_bridge.hook_store import OFF
+from lantern_bridge.mirrors import WHY as MIRROR_WHY
 from lantern_bridge.sources import lantern
 
 #: What stands for a figure or a moment nobody knows.
@@ -253,6 +254,10 @@ EVENTS = {
     "mirror_paused": "Mirror paused",
     "mirror_refused": "Mirror refused",
     "mirror_removed": "Mirror forgotten",
+    "mirror_changed": "Mirror changed",
+    "mirror_emptied": "Mirror told to copy everything again",
+    "mirror_down": "Mirror down",
+    "mirror_up": "Mirror back",
     "maintenance_planned": "Maintenance planned",
     "maintenance_changed": "Maintenance changed",
     "maintenance_started": "Maintenance started",
@@ -403,6 +408,10 @@ FAMILIES = (
             "mirror_paused",
             "mirror_refused",
             "mirror_removed",
+            "mirror_changed",
+            "mirror_emptied",
+            "mirror_down",
+            "mirror_up",
             "maintenance_planned",
             "maintenance_changed",
             "maintenance_started",
@@ -461,6 +470,7 @@ _SAID = {
     "its day came": "its day came",
     "it can no longer be sent": "it can no longer be sent",
     "turned off in the settings": "turned off in the settings",
+    **{text: text for text in MIRROR_WHY.values()},  # why no console is sent to a mirror
     "to consoles chosen by telemetry": "to the consoles you chose",
     "to consoles that came to be chosen": "to consoles that came later",
 }

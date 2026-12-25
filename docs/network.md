@@ -134,4 +134,6 @@ With `metrics = true`, `/metrics` has the same measurements, as totals: never a 
 | `first_byte_seconds`, `request_wait_seconds` | histograms: until a file starts, and how long another request waits meanwhile |
 | `consoles_downloading`, `line_bytes_per_second`, `cpu_seconds_total` | now, what you said of the line, the processor |
 | `consoles_held_back{by}` | held back now by the limit of a `console`, of an `account`, of a `place`, by the `total`, or to `share` with the others |
+| `mirrors`, `mirrors_serving` | the [mirrors](mirrors.md) that were accepted, and those consoles are sent to now |
+| `mirrors_sending`, `mirrors_sent_bytes_per_second` | the files they are sending, and how fast, by their own word |
 | `download_limit{by}` | 1 for what holds the downloads back now |

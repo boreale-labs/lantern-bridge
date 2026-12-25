@@ -234,6 +234,8 @@ def _wire_mirrors(
 
     runtime.mirrors, runtime.mirroring, lantern.mirrors = mirrors, mirroring, mirrors
     runtime.keeper.mirroring = mirroring
+    if mirrors.runtime is not None:  # built again with other settings
+        mirrors.rename(mirrors.runtime.config.networks, runtime.config.networks)
     mirrors.runtime, mirrors.device = runtime, device
     if (seed := lantern.grant_seed) is not None:
         mirrors.grant = lambda sha256, size: make_grant(seed, lantern.uid, sha256, size, int(time.time()) + 60)

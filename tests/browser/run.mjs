@@ -908,6 +908,15 @@ for (const [label, size] of [["desktop", { width: 1280, height: 900 }], ["phone"
       await card.getByRole("button", { name: /^Accept/ }).click();
       await landed(page, /m=mirror_on/);
     }
+    await card.locator("details.plan > summary").click();
+    await card.getByLabel("What its line can send, in Mb/s").fill("300");
+    await card.locator("h2").click(); // the keyboard leaves the form: what was typed stays while the page follows
+    await page.waitForTimeout(1200);
+    assert.equal(await card.getByLabel("What its line can send, in Mb/s").inputValue(), "300");
+    await card.locator("details.plan").getByRole("button", { name: "Save" }).click();
+    await landed(page, /m=mirror_planned/);
+    await card.locator("details.plan > summary").click();
+    assert.equal(await card.getByLabel("What its line can send, in Mb/s").inputValue(), "300");
     await card.getByRole("button", { name: /^Pause/ }).click();
     await landed(page, /m=mirror_paused/);
     await card.getByRole("button", { name: /^Refuse/ }).click();
