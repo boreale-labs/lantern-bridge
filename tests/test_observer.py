@@ -38,6 +38,7 @@ def test_the_observer_sees_the_overview_the_library_and_the_activity(tmp_path: P
         "/admin/library/checks",
         "/admin/activity",
         "/admin/activity/network",
+        "/admin/activity/queue",
         "/admin/api/state",
     ):
         assert eye.get(page).status_code == 200, page

@@ -27,6 +27,8 @@ EXPECTED = {
     ("GET", "/admin/activity"): "observer",
     ("GET", "/admin/activity/traffic"): "observer",
     ("GET", "/admin/activity/network"): "observer",
+    ("GET", "/admin/activity/queue"): "observer",
+    ("POST", "/admin/activity/queue"): "manager",
     ("GET", "/admin/library"): "observer",
     ("GET", "/admin/status"): "observer",
     ("GET", "/admin/library/export"): "observer",

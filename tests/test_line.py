@@ -645,3 +645,46 @@ def test_a_setting_that_means_nothing_is_refused(tmp_path: Path, said: str) -> N
     path.write_text(path.read_text() + f"\n[queue]\n{said}\n")
     with pytest.raises(ConfigError, match="queue"):
         load(path)
+
+
+# -- what the pages ask ----------------------------------------------------------------------------------------------
+
+
+def test_it_matters_once_it_was_of_use_or_was_asked_for(folder: Path) -> None:
+    world = World(folder, *_many(3)).run(60)
+    said = [world.line.matters]
+    for rank in ("last", None):
+        world.line.set_rank("account", "u1", rank)
+        said.append(world.line.matters)
+    assert said == [False, True, False]
+    for plan, matters in ((QueuePlan(passes_a_week=1), True), (QueuePlan(mode="fixed"), True), (QueuePlan(), False)):
+        world.line.configure(plan)
+        assert world.line.matters is matters, plan
+    busy = World(folder / "busy", *_many(40)).run(OPENS + 15)
+    assert busy.line.matters
+
+
+def test_how_many_at_once_these_settings_let_go(folder: Path) -> None:
+    line = World(folder, *_many(1)).run(1).line
+    assert [line.at_once(QueuePlan(**plan)) for plan in ({}, {"mode": "fixed", "consoles": 7}, {"mode": "off"})] == [
+        int(line.capacity * 1.001 / (32 * MBPS)),
+        7,
+        None,
+    ]
+    assert line.at_once(QueuePlan(least_mbps=1000)) == 3  # three always go together
+
+
+def test_an_account_sees_its_own_places_and_looking_is_not_being_there(folder: Path) -> None:
+    world = _busy(folder, "mia1", "noah1", "lea1", "lea2", passes_a_week=1)
+    mine = world.line.mine("lea")
+    assert [(name, here, place.state) for name, here, place in mine] == [
+        ("lea1", True, "waiting"),
+        ("lea2", True, "waiting"),
+    ]
+    assert world.line.mine("stranger") == [] and world.line.mine("") == []
+    for console in world.consoles:
+        console.wants = False
+    world.run(200)
+    heard = [row.kept for row in world.line.rows() if row.user == "lea"]
+    world.line.mine("lea")
+    assert [row.kept for row in world.line.rows() if row.user == "lea"] == heard

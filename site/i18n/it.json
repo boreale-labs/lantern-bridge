@@ -122,6 +122,8 @@
   "more_requests_x": "I tuoi giocatori chiedono un gioco. Tu rispondi, e loro lo vedono, anche sulla loro console.",
   "more_send_t": "Un gioco inviato a una console",
   "more_send_x": "Dal telefono, i giocatori scelgono un gioco e una delle loro console, o tutte. La console viene a prenderlo la prossima volta che la sua app Lantern è aperta, se quell'app sa farlo, e prima chiede.",
+  "more_queue_t": "Una coda quando c'è folla",
+  "more_queue_x": "Molte console insieme? Quelle la cui app sa aspettare vanno a turno, a buona velocità, invece di andare tutte a rilento. Ogni giocatore vede il suo posto, e può far passare avanti qualcuno.",
   "more_stats_t": "Statistiche, se accettano",
   "more_stats_x": "Chi scarica che cosa, quando e che cosa manca. Per i giochi e il tempo di gioco contano solo le console il cui giocatore ha detto sì.",
   "more_alerts_t": "Avvisi dove sei",

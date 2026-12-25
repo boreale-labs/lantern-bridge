@@ -112,6 +112,7 @@ from lantern_bridge.admin import (
     opening,
     outgoing,
     presets,
+    queue_page,
     recipes,
     settings,
     shore,
@@ -330,6 +331,8 @@ _DONE = {
     **bridges.DONE,
     **mirrors.DONE,
     **standby.DONE,
+    **queue_page.DONE,
+    **queue_page.FAILED,
     "removed": "Source removed.",
     "moved": "Source moved.",
     "tied": "Login tied.",
@@ -457,6 +460,7 @@ _FOLLOWED = (
     "/admin/connections",
     "/admin/activity/traffic",
     "/admin/activity/network",
+    "/admin/activity/queue",
     "/admin/library/kept",
     "/admin/bridges",
     "/admin/mirrors",
@@ -800,7 +804,13 @@ class Admin:
         tr = translator(lang)
         html = self.env.get_template(template).render(
             session=session,
-            menu=nav.build(session.role if session else None, self.config.developer, tr, far=bool(self.runtime.far)),
+            menu=nav.build(
+                session.role if session else None,
+                self.config.developer,
+                tr,
+                far=bool(self.runtime.far),
+                line=ctx.get("active") == "queue" or (self.runtime.line is not None and self.runtime.line.matters),
+            ),
             can=(lambda path, method="GET": may(session.role, method, path)) if session else (lambda *_: False),
             version=build.label(),
             draft=SPEC_DRAFT,
@@ -2803,6 +2813,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             "seconds": traffic.seconds(),
             "totals": traffic.totals,
             "state": admin.state(),
+            "queue": admin.runtime.line.view() if admin.runtime.line is not None else None,
             "now": time.monotonic(),
         }
 
@@ -3410,6 +3421,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             app_backups=kept_for(found.user, device_id),
             app_names=app_names(admin.runtime.projection.library),
             in_force=in_force.age if in_force is not None else None,
+            ranked=queue_page.rank_of(admin, "console", device_id),
             **about,
             values=values
             or {
@@ -3781,6 +3793,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             }
         elif key == "limits":
             extra = network_page.limits(file, typed)
+        elif key == "queue":
+            extra = queue_page.given(admin, file.queue)
         elif key == "cache":
             cache = admin.runtime.cache
             extra = {
@@ -4876,6 +4890,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
     neighbour.routes(router, admin, authed=authed, redirect=redirect, sources_view=sources_view)
     linking = bridges.routes(router, admin, authed=authed, redirect=redirect, done=_DONE, current=current)
     mirrors.routes(router, admin, authed=authed, redirect=redirect, done=mirrors.DONE, sources_view=sources_view)
+    queue_page.routes(router, admin, authed=authed, redirect=redirect, back=back_to_list)
     standby.routes(router, admin, authed=authed, redirect=redirect, done=standby.DONE, why=words.why)
 
     @router.post("/config/sources/{sid}/writable")
@@ -5156,6 +5171,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "mails": admin.runtime.mail is not None and admin.runtime.mail.on,
                 "mailbox": admin.runtime.mail.mailbox(user) if admin.runtime.mail is not None else None,
                 "aero": aero,
+                "ranked": queue_page.rank_of(admin, "account", name),
                 "login": next((shown_login(x) for x in aero.logins if x.account == name), None) if aero else None,
             }
         return admin.page(

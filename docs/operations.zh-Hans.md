@@ -467,6 +467,7 @@ docker exec bridge lantern-bridge maintenance off
 - 当许多游戏机占满线路时，应用支持等候的游戏机会轮流下载，而不是全都变慢：
   一部分以良好的速度下载，其他的会得知自己的排队位置
   （[详情](queue.md)，英文）。
+  *活动 › 排队* 会显示谁在下载、谁在等候，您可以在那里调整顺序或发放快速通行证。
 - `lantern-bridge status` 在容器内打印哈希计算进度和各来源的状态：
   `docker exec bridge lantern-bridge status`。
 - *诊断*（管理员）生成一段可粘贴到支持请求中的文本，除非勾选复选框，否则不含密码、

@@ -22,6 +22,8 @@
   <button>{{ _("Save") }}</button>
 </form>
 
+{% set ranks_at = "/admin/devices/" ~ device.id %}{% set one_console = true %}{% include "_queue_rank.html" %}
+
 <form method="post" action="/admin/devices/{{ device.id }}/suspend" class="card">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   <h2>{{ _("Suspend") }}</h2>

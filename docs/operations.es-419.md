@@ -980,7 +980,9 @@ fuente, su primera lectura y su primera vinculación. Después:
   inglés).
 - Cuando muchas consolas llenan la línea, aquellas cuya aplicación sabe esperar
   pasan por turnos en lugar de ir todas lento: unas descargan bien y las demás
-  conocen su lugar en la fila ([más](queue.md), en inglés).
+  conocen su lugar en la fila ([más](queue.md), en inglés). *Actividad › Fila de
+  espera* muestra quién descarga y quién espera, y permite cambiar el orden o
+  dar un pase rápido.
 - `lantern-bridge status` muestra el avance del cálculo de hashes y el estado de
   las fuentes desde dentro del contenedor: `docker exec bridge lantern-bridge status`.
 - *Diagnóstico* (administrador) genera un texto para pegar en una solicitud de

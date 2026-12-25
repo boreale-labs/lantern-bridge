@@ -77,6 +77,7 @@ LATE_PART = 0.05  # of what the server can send, for all the clients that cannot
 TAIL = 64 << 20  # bytes: an answer longer than that goes on slowly once its turn was taken back
 MARGIN = 1.1  # a wait is rather told too long
 RETRY, RETRY_NEAR, RETRY_MOST = 30, 20, 240  # seconds before a console asks again
+QUIET = 300.0  # seconds without asking again, longer than any of these, after which the pages say it is not there
 WAIT_MOST, POSITION_MOST = 604_800, 1_000_000  # the bounds of the spec
 DAYS = 7  # of measurements the best minute is looked for in
 LEARN = 60.0  # seconds between two looks at them
@@ -165,14 +166,18 @@ class Seat:
         """Whose places are served in turn: an account's, or a console's that has none."""
         return self.user or self.key
 
-    def left(self, now: float) -> int:
-        """The bytes it still has to take, of the files it asked for lately."""
+    def wanted(self, now: float) -> list[tuple[str, _Part]]:
+        """The files it asked for lately."""
         sent = {ticket.sha256 for ticket, _ in self.going}  # an answer may last
-        rest = sum(
-            max(0, part.size - part.reach)
+        return [
+            (sha256, part)
             for sha256, part in self.parts.items()
             if not self.turn or now - part.at < TOUCHED or sha256 in sent
-        )
+        ]
+
+    def left(self, now: float) -> int:
+        """The bytes it still has to take of them."""
+        rest = sum(max(0, part.size - part.reach) for _, part in self.wanted(now))
         return rest + sum(flow.length for _, flow in self.going)
 
 
@@ -189,8 +194,13 @@ class Row:
     since: float  # for how long it waits, or has its turn
     rank: Literal["fast", "usual", "last"]
     here: bool  # False: its turn came and it was not there
+    kept: float | None  # for how long its place is still kept when it says nothing; None: it asked lately
+    linked: bool  # another bridge
     old: bool  # its app does not know the line
     left: int  # bytes
+    files: tuple[str, ...]  # the SHA-256 of what it asked for, the last one first; empty after a restart
+    size: int  # bytes, of these files
+    rate: float | None  # bytes a second it is sent now
 
 
 @dataclass(frozen=True, slots=True)
@@ -400,6 +410,28 @@ class Line:
         return self._clock() - self._paused
 
     @property
+    def matters(self) -> bool:
+        """Whether there is something to see or to change about it: it was of use since the start, or the settings, or
+        an operator, had it do something of their own."""
+        with self._lock:
+            return self.on and bool(
+                self.plan.mode == "fixed"
+                or self.plan.passes_a_week
+                or self._ranks
+                or self.turns_given
+                or self._opened is not None
+            )
+
+    def at_once(self, plan: QueuePlan) -> int | None:
+        """How many consoles these settings let download together, when each takes what it is promised; None when what
+        the server can send is not known, or when nobody ever waits."""
+        if plan.mode == "fixed":
+            return plan.consoles
+        if plan.mode == "off" or not self.capacity:
+            return None
+        return max(LEAST_AT_ONCE, int(self.capacity * 1.001 / (plan.least_mbps * MBPS)))
+
+    @property
     def open(self) -> bool:
         """Whether a console that asks for a game now would wait."""
         with self._lock:
@@ -510,10 +542,17 @@ class Line:
 
     def use_pass(self, caller: LineCaller) -> QueuePlace | None:
         with self._lock:
-            now, seat = self._now(), self._seats.get(caller.key)
-            if seat is None or seat.turn:
+            if (seat := self._seats.get(caller.key)) is not None and not seat.turn:
+                self._hear(seat, self._now())
+        return self.spend_pass(caller.key)
+
+    def spend_pass(self, key: str) -> QueuePlace | None:
+        """Has a place use a pass of its account; None when it cannot. A console that is not there keeps its pass: it is
+        the first one already."""
+        with self._lock:
+            now, seat = self._now(), self._seats.get(key)
+            if seat is None or seat.turn or seat.silent:
                 return None
-            self._hear(seat, now)
             if self._rank(seat) != FAST:
                 if seat.linked or not self._passes(seat.user):
                     return None
@@ -526,6 +565,23 @@ class Line:
             place = QueuePlace(state="turn", passes=self._passes(seat.user)) if seat.turn else self._place(seat, now)
         self._tell()
         return place
+
+    def mine(self, user: str) -> list[tuple[str, bool, QueuePlace]]:
+        """What the consoles of an account are told, for its own page: (the id of the device, whether it is there, its
+        place). Nothing while there is no line. Unlike `look`, it does not count as hearing from the console."""
+        with self._lock:
+            if not user or not self._is_open():
+                return []
+            now, passes = self._now(), self._passes(user)
+            return [
+                (
+                    seat.key.removeprefix("d:"),
+                    not seat.silent,
+                    QueuePlace(state="turn", passes=passes) if seat.turn else self._place(seat, now),
+                )
+                for seat in sorted(self._seats.values(), key=lambda one: (not one.turn, one.since))
+                if seat.user == user and not seat.linked
+            ]
 
     def _place(self, seat: Seat, now: float) -> QueuePlace:
         """What a console that waits is told."""
@@ -898,6 +954,7 @@ class Line:
             seats = sorted(
                 self._seats.values(), key=lambda s: (not s.turn, s.came if s.turn else s.position or math.inf)
             )
+            keep = self.plan.keep_minutes * 60
             ranks: dict[int, Literal["fast", "usual", "last"]] = {FAST: "fast", USUAL: "usual", LAST: "last"}
             return [
                 Row(
@@ -910,11 +967,26 @@ class Line:
                     since=now - (seat.came if seat.turn else seat.since),
                     rank=ranks[self._rank(seat)],
                     here=not seat.silent,
+                    kept=max(0.0, seat.heard + keep - now)
+                    if not seat.turn and (seat.silent or now - seat.heard > QUIET)
+                    else None,
+                    linked=seat.linked,
                     old=not seat.can_wait,
                     left=seat.left(now),
+                    files=tuple(sha256 for sha256, _ in sorted(seat.wanted(now), key=lambda one: -one[1].at) if sha256),
+                    size=sum(part.size for _, part in seat.wanted(now)),
+                    rate=self._pacer.rate_of(seat.machine) if seat.turn else None,
                 )
                 for seat in seats
             ]
+
+    def seat(self, key: str) -> tuple[str, str] | None:
+        """The device (empty: not paired) and the account that have a place; None when there is no such place."""
+        with self._lock:
+            seat = self._seats.get(key)
+            if seat is None:
+                return None
+            return seat.machine.removeprefix("device:") if seat.machine.startswith("device:") else "", seat.user
 
     def give_pass(self, key: str) -> bool:
         """Has a place go before the others, once. False when there is no such place, or its turn came."""

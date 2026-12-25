@@ -102,6 +102,7 @@ PAGES = (
     "/activity",
     "/activity/traffic",
     "/activity/network",
+    "/activity/queue",
     "/messages/consoles",
     "/library",
     "/library/kept",

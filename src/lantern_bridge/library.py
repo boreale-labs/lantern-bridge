@@ -201,6 +201,11 @@ class Projection:
             return None
         return self._plain(shown[0], sha256) if shown[0].source not in self.slow else None
 
+    def title_behind(self, sha256: str) -> str | None:
+        """The id of the title a file of the library is part of, by the file's SHA-256."""
+        shown = self._shown.get("a_" + sha256[:12])
+        return shown[1].title_id if shown is not None and shown[0].sha256 == sha256 else None
+
     def hash_of(self, file_id: str) -> str | None:
         """The SHA-256 of a file of the library, by the name its address ends with."""
         return self._hashes.get(file_id)

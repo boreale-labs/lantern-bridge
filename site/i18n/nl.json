@@ -122,6 +122,8 @@
   "more_requests_x": "Je spelers vragen om een spel. Jij antwoordt, en zij zien het, ook op hun console.",
   "more_send_t": "Een spel naar een console sturen",
   "more_send_x": "Op hun telefoon kiezen je spelers een spel en een van hun consoles, of allemaal. De console haalt het op de volgende keer dat de Lantern-app er open is, als die app dat kan, en vraagt het eerst.",
+  "more_queue_t": "Een wachtrij als het druk is",
+  "more_queue_x": "Veel consoles tegelijk? Die waarvan de app kan wachten gaan om de beurt op goede snelheid, in plaats van allemaal te kruipen. Elke speler ziet zijn plaats, en je kunt iemand voor laten gaan.",
   "more_stats_t": "Statistieken, als ze akkoord zijn",
   "more_stats_x": "Wie wat downloadt, wanneer, en wat ontbreekt. Voor spellen en speeltijd tellen alleen consoles waarvan de speler ja heeft gezegd.",
   "more_alerts_t": "Meldingen waar je bent",

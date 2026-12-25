@@ -950,7 +950,9 @@ primeira leitura e pelo primeiro pareamento. Depois:
   ([mais](network.md#sharing-the-speed), em inglês).
 - Quando muitos consoles enchem a linha, aqueles cujo aplicativo sabe esperar
   baixam em turnos em vez de irem todos devagar: alguns baixam bem, os outros
-  sabem o seu lugar na fila ([mais](queue.md), em inglês).
+  sabem o seu lugar na fila ([mais](queue.md), em inglês). *Atividade › Fila de
+  espera* mostra quem baixa e quem espera, e permite mudar a ordem ou dar um
+  passe rápido.
 - `lantern-bridge status` mostra o progresso do cálculo dos hashes e o estado das
   fontes de dentro do contêiner: `docker exec bridge lantern-bridge status`.
 - *Diagnóstico* (administrador) gera um texto para colar em um pedido de suporte,

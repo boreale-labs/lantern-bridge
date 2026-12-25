@@ -5,6 +5,7 @@
 {% block head %}{% include "shared/_place.html" %}<div data-live="/account?fragment=opening" data-parts>{% include "_own_opening.html" %}</div>{% endblock %}
 {% block body %}
 {% if motd %}<p class="note plain">{{ motd }}</p>{% endif %}
+{% if lined %}<div data-live="/account?fragment=line" data-every="10">{% include "_own_line.html" %}</div>{% endif %}
 {% if devices %}<h2>{{ _("My devices") }}</h2>{% endif %}
 {% for row in devices %}{% set d = row.device %}
 <article class="card own-device" id="device-{{ d.id }}">

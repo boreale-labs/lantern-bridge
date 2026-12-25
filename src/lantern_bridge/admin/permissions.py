@@ -46,6 +46,9 @@ _RULES: tuple[tuple[re.Pattern[str], str, bool], ...] = tuple(
         ),
         # The journal, which the page of the activity shows to who may take it away
         (r"/admin/activity/export", "manager", False),
+        # A manager's: what is done of a place in the waiting line, which everybody may read
+        (r"/admin/activity/queue", "observer", True),
+        (r"/admin/activity/queue", "manager", False),
         # An admin's: saying which game an ignored file is (the page of the ignored files is everybody's to read)
         (r"/admin/library/ignored/.+", "admin", False),
         # What an observer looks at, and cannot change.

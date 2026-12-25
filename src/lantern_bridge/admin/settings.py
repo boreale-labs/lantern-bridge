@@ -33,6 +33,8 @@ from lantern_bridge.config import (
     NETWORK_NAME,
     NETWORK_RANGES,
     PASS_MOST,
+    QUEUE_BOUNDS,
+    QUEUE_MODES,
     RANKING_ACCOUNTS,
     RANKINGS,
     SECOND_DAYS,
@@ -46,6 +48,7 @@ from lantern_bridge.config import (
     Config,
     ConfigError,
     LimitsPlan,
+    QueuePlan,
     network_range,
     parse_about,
     parse_account_pages,
@@ -356,6 +359,84 @@ _ALL: tuple[Topic, ...] = (
                 "All the shops together, for the games the consoles ask for. 0: no limit.",
                 0,
                 LINE_MBPS,
+            ),
+        ),
+    ),
+    Topic(
+        "queue",
+        "Waiting line",
+        "clock",
+        "Whether consoles wait their turn when there are too many downloads",
+        (
+            Field(
+                "queue_mode",
+                "Consoles wait their turn",
+                "queue.mode",
+                "While there is room for everybody, there is no line and nobody sees anything of it.",
+            ),
+            Field(
+                "queue_consoles",
+                "Consoles that download at once",
+                "queue.consoles",
+                "The next one waits until one of them is done.",
+                *QUEUE_BOUNDS["consoles"],
+            ),
+            Field(
+                "queue_least_mbps",
+                "Least speed of each console (Mb/s)",
+                "queue.least_mbps",
+                "Under that, the next one waits rather than slow the others down. At 32 Mb/s, a game of 8 GB takes "
+                "about 35 minutes.",
+                *QUEUE_BOUNDS["least_mbps"],
+            ),
+            Field(
+                "queue_turn_minutes",
+                "How long a turn lasts (minutes)",
+                "queue.turn_minutes",
+                "When others wait, a console that still has much to download goes behind them after that, then goes on "
+                "where it was.",
+                *QUEUE_BOUNDS["turn_minutes"],
+            ),
+            Field(
+                "queue_passes_a_week",
+                "Fast passes of each account, each week",
+                "queue.passes_a_week",
+                "With one, a person has their console go before the others, once. 0: only you give some.",
+                *QUEUE_BOUNDS["passes_a_week"],
+            ),
+            Field(
+                "queue_tell_place",
+                "Tell each its place and about how long it waits",
+                "queue.tell_place",
+                "Turned off, they only know that they wait.",
+            ),
+            Field(
+                "queue_keep_minutes",
+                "A place is kept for (minutes)",
+                "queue.keep_minutes",
+                "When a console says nothing any more: asleep, or away.",
+                *QUEUE_BOUNDS["keep_minutes"],
+            ),
+            Field(
+                "queue_small_mib",
+                "Files that never wait (MiB)",
+                "queue.small_mib",
+                "Up to this size, as many updates are. 0: every file waits.",
+                *QUEUE_BOUNDS["small_mib"],
+            ),
+            Field(
+                "queue_small_percent",
+                "Speed kept for these files (%)",
+                "queue.small_percent",
+                "Of what the server can send, while others wait.",
+                *QUEUE_BOUNDS["small_percent"],
+            ),
+            Field(
+                "queue_pass_percent",
+                "Turns that go to the fast passes, at most (%)",
+                "queue.pass_percent",
+                "So that those who have none move on too.",
+                *QUEUE_BOUNDS["pass_percent"],
             ),
         ),
     ),
@@ -935,7 +1016,7 @@ def _subject(label: str, icon: str, *keys: str) -> Subject:
 SUBJECTS: tuple[Subject, ...] = (
     _subject("General", "settings", "general", "about"),
     _subject("Games", "library", "atlas", "cache"),
-    _subject("Speed and network", "gauge", "speed", "limits", "networks", "offline"),
+    _subject("Speed and network", "gauge", "speed", "limits", "queue", "networks", "offline"),
     _subject("Connections", "plug", "connections", "integrations", "api", "webhooks", "feeds", "sites", "recipes"),
     _subject("Alerts and e-mail", "bell", "notifications", "mail"),
     _subject("Access and security", "key", "access", "two-factor", "operators", "sessions"),
@@ -1208,6 +1289,15 @@ def _messages(config: Config, f: Mapping[str, str]) -> None:
     )
 
 
+def _queue(config: Config, f: Mapping[str, str]) -> None:
+    now = config.queue
+    said = {key: number(f, f"queue_{key}", getattr(now, key)) for key in QUEUE_BOUNDS}
+    mode = f.get("queue_mode", now.mode)
+    config.queue = QueuePlan(
+        mode=mode if mode in QUEUE_MODES else now.mode, tell_place="queue_tell_place" in f, extra=now.extra, **said
+    )
+
+
 def _requests(config: Config, f: Mapping[str, str]) -> None:
     config.requests = parse_requests({**config.requests.table(), "enabled": "requests" in f})
 
@@ -1334,6 +1424,7 @@ EDITS: dict[str, Callable[[Config, Mapping[str, str]], None]] = {
     "speed": _speed,
     "networks": _networks,
     "limits": _limits,
+    "queue": _queue,
     "cache": _cache,
     "atlas": _atlas,
     "notifications": _notifications,
@@ -1390,6 +1481,10 @@ def states(
         if config.networks
         else (t("No name yet"), ""),
         "limits": (n("{count} limit", "{count} limits", limits), "") if limits else (t("As fast as they can"), ""),
+        "queue": {
+            "auto": (t("When the connection is full"), ""),
+            "fixed": (n("Past {count} console", "Past {count} consoles", config.queue.consoles), ""),
+        }.get(config.queue.mode, switch(False)),
         "cache": (room, "") if config.cache.enabled else switch(False),
         "atlas": switch(config.atlas),
         "notifications": switch(bool(config.notify)),

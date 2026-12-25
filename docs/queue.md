@@ -30,18 +30,26 @@ What the bridge can send is `line_mbps` (*Settings › Speed and disk*) or the l
 | An app that does not know the line | once the line is open it takes a place like the others, and its games come very slowly until its turn: a twentieth of the line for all of them together |
 | Another bridge linked to this one | it goes after the consoles of this one, always |
 
+## What you see
+
+*Activity › Waiting line* is there once the line was of use, or once you changed something about it. It says who downloads, with what is left, and who waits, in their order and with about how long; you can search for a console, an account or a game. On each place you can give a fast pass, make it the next one, put it after the others or take it away. Observers look, managers act. On a bridge where nobody ever waits, neither the tab nor a word about the line appears elsewhere than in the settings.
+
+*Always first or last* is on the *Access* page of an account or of a console, once the line matters or four consoles are paired, and the page of the line lists those who are.
+
+A player whose console waits sees its place, about how long, and the passes left on the home of their own pages (`/account`), and may use a pass from there. They never see who else waits.
+
 ## Fast passes
 
 A fast pass has a console go before the others, once. None is given to begin with:
 
-- `passes_a_week` lets each account use so many a week by itself, from its app. The week begins on Monday, by the clock of the machine. One that was of no use, because the console gave its place back, is not counted.
-- Through the [API](api.md#the-waiting-line) you can give one to a place, have an account or a console always go first, or always last, put a place first or last, and take one away.
+- `passes_a_week` lets each account use so many a week by itself, from its app or from its own pages. The week begins on Monday, by the clock of the machine. One that was of no use, because the console gave its place back, is not counted.
+- From *Activity › Waiting line*, or through the [API](api.md#the-waiting-line), you can give one to a place, have an account or a console always go first, or always last, put a place first or last, and take one away.
 
 So that the line moves for everybody, the passes have half of the turns at most while others wait (`pass_percent`). A console waits its turn also with a pass: it goes before the others, and nobody who downloads is stopped for it.
 
 ## The settings
 
-In `config.toml`, or through the [API](api.md#change-the-settings) (`queue`). All have a value to begin with:
+In *Settings › Waiting line*, which says how many consoles your line can serve at once; in `config.toml`, or through the [API](api.md#change-the-settings) (`queue`). All have a value to begin with:
 
 ```toml
 [queue]
@@ -61,7 +69,7 @@ With `fixed`, the line is open whenever more consoles come than `consoles`, what
 
 ## What is said, and kept
 
-*Activity › Network* says when the line is open, how many wait, and about how long one that comes now would. The [journal](administration.md) keeps what an operator did of a place, never who waited. The metrics are totals (all start with `lantern_bridge_`):
+*Activity › Network* says when the line is open, how many wait, and about how long one that comes now would, with a link to its page. The [journal](administration.md) keeps what an operator did of a place, never who waited. The metrics are totals (all start with `lantern_bridge_`):
 
 | Name | What it counts |
 |---|---|

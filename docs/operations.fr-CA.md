@@ -1012,7 +1012,9 @@ source, sa première lecture et son premier jumelage. Ensuite :
 - Quand beaucoup de consoles remplissent la ligne, celles dont l'application sait
   attendre passent à tour de rôle au lieu d'aller toutes lentement : quelques-unes
   téléchargent bien, les autres connaissent leur place
-  ([détails](queue.md), en anglais).
+  ([détails](queue.md), en anglais). *Activité › File d'attente* montre qui
+  télécharge et qui attend, et permet de changer l'ordre ou de donner un fast
+  pass.
 - `lantern-bridge status` affiche la progression du calcul des empreintes et
   l'état des sources à partir de l'intérieur du conteneur : `docker exec bridge lantern-bridge status`.
 - *Diagnostic* (administrateur) produit un texte à coller dans une demande de
