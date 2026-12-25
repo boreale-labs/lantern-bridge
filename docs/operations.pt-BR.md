@@ -528,13 +528,16 @@ primeira leitura e pelo primeiro pareamento. Depois:
   nem nome. Quem fez login em uma conta pode vê-la; *Configurações › Acesso*
   (`status_page`: `accounts`, `everyone` ou `admins`) abre a página para todos
   ou a reserva aos operadores, que a têm com os detalhes em *Estado e logs*.
-- **Atividade.** `[account_pages]` contém `activity_days` (30 por padrão, de 0 a
-  90; 0 não guarda nada) e `enabled` (`false` fecha as páginas). De cada
+- **Atividade.** `[account_pages]` contém `activity_days` (30 por padrão, de 0
+  a 90; 0 não guarda nada) e `enabled` (`false` fecha as páginas). De cada
   download, a lista contém também as versões e quando cada uma foi baixada pela
   última vez; a página informa isso. As páginas de administração não mostram
   esta lista, mas ela está em `diary.sqlite3`, que você pode abrir: avise quem
-  usa o servidor. Com o acordo da pessoa, *Estatísticas* lê os downloads que ela
-  contém (veja *Telemetria*).
+  usa o servidor. Com o acordo da pessoa, *Estatísticas* lê os downloads que
+  ela contém (veja *Telemetria*). A mesma página mostra a cada pessoa quanto os
+  consoles dela receberam, a que velocidade e o que os travou do lado do
+  servidor, em 24 horas, 7 dias ou todo o tempo guardado; apagar a atividade
+  também apaga isto.
 - **Uma cópia dos seus dados.** *Baixar uma cópia*, na página da pessoa, dá
   tudo o que a ponte guarda sobre a conta em um arquivo ZIP: dispositivos,
   atividade, mensagens, solicitações, backups de saves, backups de apps e
@@ -816,7 +819,9 @@ primeira leitura e pelo primeiro pareamento. Depois:
   armazenamento e o que os atrasou. Nunca o jogo nem o dia. *Atividade › Rede*
   diz então se são os consoles, o local deles ou este servidor que atrasam a
   maioria, e o que ajuda; com menos de três respostas, não conclui nada. A
-  pessoa vê o mesmo na página dela.
+  pessoa vê o mesmo na página dela. A página mostra também a evolução semana a
+  semana: a ponte guarda por 400 dias o número de consoles por causa, sem nomes
+  e só a partir de três consoles.
 - **Configurações.** `[telemetry]` contém `enabled`, `sections` (`system`,
   `apps`, `homebrew`, `play`, `transfers`: a ponte não pede mais nada, e uma
   parte retirada é apagada para todos os consoles) e `days` (180 por padrão, de

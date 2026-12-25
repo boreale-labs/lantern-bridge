@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 import time
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +18,7 @@ from lantern.telemetry import week_of
 from lantern_bridge import speeds
 from lantern_bridge.admin import presets
 from lantern_bridge.config import TelemetryPlan
+from lantern_bridge.fleet import Counts
 from lantern_bridge.network import _PUT, DAY, Span
 from lantern_bridge.speeds import ADVICE, FINDINGS, SIDES, Speed, Told, add_up, often_full, read
 from lantern_bridge.traffic import Client
@@ -268,3 +269,59 @@ def test_the_place_is_where_the_console_was_last_seen_and_the_line_is_the_bridge
     monkeypatch.setattr(speeds, "KEPT", 0.0)
     page = _page(boss)
     assert "Mostly slowed by this bridge" in page and "Your connection, often full" in page
+
+
+# -- week by week --------------------------------------------------------------------------------------
+
+
+def test_what_is_kept_of_a_week_names_no_place_and_needs_three_consoles() -> None:
+    assert speeds.counted(add_up([Told(CARD), Told(CARD), Told(FEW)], line_full=False)) == {}
+    told = [Told(SLOW, "Club", "Switch (lea)", "/admin/devices/1")] * 3 + [Told(SLOW, "Den")] * 3 + [Told(FINE)]
+    assert speeds.counted(add_up(told, line_full=False)) == {"place": 6, "fine": 1}
+
+
+def test_a_week_without_enough_answers_is_a_gap(tmp_path: Path) -> None:
+    path, monday = tmp_path / "statistics.sqlite3", speeds.this_week()
+    counts = Counts(path)
+
+    def ago(weeks: int) -> date:
+        return monday - timedelta(weeks=weeks)
+
+    counts.write_slowed(ago(3), {"card": 3})
+    assert speeds.weeks(counts) == []  # one week is no evolution
+    counts.write_slowed(monday, {"place": 2, "card": 1, "a word to come": 2})
+    counts.write_slowed(monday, {"place": 4, "card": 1, "a word to come": 2})  # counted again: in place of the first
+    first, *gap, last = speeds.weeks(counts)
+    assert (first.monday, first.sides, first.main) == (ago(3), {"console": 3}, ("card", 3))
+    assert [week.consoles for week in gap] == [0, 0] and gap[0].main is None
+    assert last.consoles == 7 and last.sides == {"place": 4, "console": 1, "fine": 2} and last.main == ("place", 4)
+    counts.write_slowed(monday, {})  # somebody stopped, and too few are left
+    assert monday not in counts.slowed(ago(9))
+    counts.write_slowed(ago(-60), {"card": 3})
+    assert date(2000, 1, 1) < min(counts.slowed(date(2000, 1, 1))) and len(counts.slowed(date(2000, 1, 1))) == 1
+    counts.close()
+
+
+def test_the_operator_reads_how_it_went_week_by_week(tmp_path: Path) -> None:
+    app = _bridge(tmp_path)
+    boss, consoles = _operator(app), _pair_some(app, 3)
+    for n, console in enumerate(consoles):
+        _send(app, console, n, {"slowed_by": {"storage": 9}})
+    counts, monday = app.state.runtime.counts, speeds.this_week()
+    assert "Week by week" not in _page(boss)
+    counts.write_slowed(monday - timedelta(weeks=2), {"place": 4, "fine": 1})
+    for tidy in app.state.runtime.tidy:
+        tidy()
+    assert counts.slowed(monday) == {monday: {"card": 3}}
+    page = _page(boss)
+    assert "Week by week" in page and "The network of their place" in page and "too few answers" in page
+    for n, console in enumerate(consoles):  # what is counted stays when they stop, as their page says
+        assert console.delete(f"{API}/console-of-the-tests-{n:03d}/{SHELF}").status_code == 204
+    assert counts.slowed(monday) == {monday: {"card": 3}}
+
+
+def test_nothing_is_counted_by_week_when_it_is_not_asked_for(tmp_path: Path) -> None:
+    app = _bridge(tmp_path, telemetry=TelemetryPlan(sections=("system",)))
+    app.state.runtime.counts.write_slowed = lambda *_: pytest.fail("counted")
+    for tidy in app.state.runtime.tidy:
+        tidy()

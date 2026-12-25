@@ -1,0 +1,27 @@
+{# What the consoles of the account took, how fast, and what of this server held them back: `network` (own_network.Activity), `period`,
+   `periods`. Included by the page of the activity. #}
+{% set causes = {"limit": _("a limit of this server"), "others": _("others downloading at the same time"), "place": _("a network shared by several consoles"), "server": _("the server itself"), "free": _("nothing here")} %}
+{% set whole = network.whole %}
+<section aria-labelledby="network">
+<h2 id="network">{{ _("Network") }}</h2>
+<nav class="chips" aria-label="{{ _('Period') }}">{% for key, count in periods %}<a href="/account/activity{% if key != 'day' %}?period={{ key }}{% endif %}#network"{% if key == period %} aria-current="true"{% endif %}>{% if key == "day" %}{{ _("24 hours") }}{% else %}{{ _n("{count} day", "{count} days", count) }}{% endif %}</a>{% endfor %}</nav>
+{% if whole.sent %}
+<p>{{ _("{size} downloaded, at {rate}/s.", size=whole.sent | size, rate=whole.rate | size) if whole.rate else _("{size} downloaded.", size=whole.sent | size) }}
+  {% if whole.verdict == "limit" %}{{ _("Mostly held back by a limit of this server.") }}{% elif whole.verdict == "others" %}{{ _("Mostly held back by others downloading at the same time: it goes faster when fewer are.") }}{% elif whole.verdict == "place" %}{{ _("Mostly held back by a network that several consoles share.") }}{% elif whole.verdict == "server" %}{{ _("Mostly held back by the server itself: nothing to change on your side.") }}{% elif whole.verdict == "free" %}{{ _("Nothing on this server held your downloads back for long: the rest is your connection, its Wi-Fi and the console.") }}{% endif %}
+  {% if telemetry and whole.verdict == "free" %}<a href="/account/telemetry">{{ _("What your console says of its speed") }}</a>{% endif %}</p>
+<div class="card daychart network">
+  <svg viewBox="0 0 {{ network.bars | length }} 40" preserveAspectRatio="none" role="img" aria-label="{{ _('Downloaded over the period, and when something here held it back') }}">
+    {% for bar in network.bars %}<rect x="{{ loop.index0 }}" width=".8" {% if bar.sent %}{% set h = [0.8, bar.sent / network.peak * 38] | max %}y="{{ (40 - h) | round(2) }}" height="{{ h | round(2) }}"{% if bar.held %} class="tight"{% endif %}{% else %}y="39.4" height=".6" class="none"{% endif %}><title data-at="{{ bar.at | iso }}" data-dated>{{ (bar.at | when if period == "day" else bar.at | day) | striptags }} · {{ bar.sent | size }}{% if bar.held %} · {{ _("held back") }}{% endif %}</title></rect>{% endfor %}
+  </svg>
+  <span class="peak dim small" aria-hidden="true">↑ {{ network.peak | size }}</span>
+  <p class="dim small axis"><span>{{ network.bars[0].at | day }}{% if period == "day" %} {{ network.bars[0].at | hour }}{% endif %}</span><span>{{ _("now") }}</span></p>
+</div>
+<ul class="legend"><li><span class="swatch sent"></span>{{ _("downloaded") }}</li><li><span class="swatch tight"></span>{{ _("held back") }}</li></ul>
+<details class="more"><summary>{{ _("Console by console") }}</summary>
+<div class="scroll"><table class="list">
+  <thead><tr><th scope="col">{{ _("Console") }}</th><th scope="col" class="num">{{ _("Downloaded") }}</th><th scope="col" class="num">{{ _("Speed") }}</th><th scope="col" class="num">{{ _("Usual speed") }}</th><th scope="col">{{ _("Held back by") }}</th></tr></thead>
+  <tbody>{% for c in network.consoles %}<tr><td class="lead">{{ c.name }}</td><td class="num" data-label="{{ _('Downloaded') }}">{{ c.sent | size }}</td><td class="num{{ '' if c.rate else ' none' }}" data-label="{{ _('Speed') }}">{% if c.rate %}{{ c.rate | size }}/s{% else %}–{% endif %}</td><td class="num{{ '' if c.usual else ' none' }}" data-label="{{ _('Usual speed') }}">{% if c.usual %}{{ c.usual | size }}/s{% else %}–{% endif %}</td><td class="{{ '' if c.verdict else 'none' }}" data-label="{{ _('Held back by') }}">{% if c.verdict %}{{ causes[c.verdict] }}{% if c.verdict != "free" %} <span class="dim">{{ _("{part} of the time", part=c.held | part) }}</span>{% endif %}{% else %}–{% endif %}</td></tr>{% endfor %}</tbody>
+</table></div>
+<p class="muted">{{ _("The usual speed is the best a console keeps when nothing here is in its way.") }}</p></details>
+{% else %}<p class="quiet"><span class="idle" aria-hidden="true"></span>{{ _("Your consoles downloaded nothing over this period.") }}</p>{% endif %}
+</section>
