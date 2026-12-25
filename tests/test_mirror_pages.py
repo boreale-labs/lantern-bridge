@@ -10,7 +10,7 @@ import re
 import pytest
 from httpx import Response
 
-from lantern_bridge.admin import attention, mirrors
+from lantern_bridge.admin import _FOLLOWED, attention, mirrors
 from lantern_bridge.config import NOT_A_MIRROR, LanternSource
 from lantern_bridge.sources.lantern import NO_MIRRORS
 from neighbourhood import net, sha
@@ -61,6 +61,7 @@ def test_a_mirror_is_accepted_at_the_address_the_page_shows(pair: Pair, desk: De
     page = desk.page("/admin/mirrors?fragment=1")
     assert "serves the consoles" in page and "<html" not in page
     assert "Mirror accepted" in desk.page("/admin/activity")
+    assert "/admin/mirrors" in _FOLLOWED  # the page follows by itself
 
 
 def test_a_mirror_is_paused_resumed_refused_and_forgotten(pair: Pair, desk: Desk) -> None:

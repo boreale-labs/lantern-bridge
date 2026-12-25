@@ -4,8 +4,8 @@
 {% set troubles = {"full": _("Its disk is full: no new copy is made there."), "unwritable": _("It cannot write its copies."), "newer": _("A newer version left its copies there: it does not touch them.")} %}
 {% if not keeps %}<p class="note">{{ _("The kept games are turned off here: a mirror gets only the games of your fast folders, and this bridge cannot be a mirror itself.") }}{% if can("/admin/config/cache") %} <a href="/admin/config/cache">{{ _("Settings") }}</a>{% endif %}</p>{% endif %}
 {% for m in asking %}
-<section class="card cert wait mirror">
-  <h2>{{ icon("wait") }}{% if m.moved %}{{ _("{name} has a new address", name=m.name) }}{% else %}{{ _("{name} asks to be a mirror", name=m.name) }}{% endif %}</h2>
+<section class="card asks mirror">
+  <h2>{% if m.moved %}{{ _("{name} has a new address", name=m.name) }}{% else %}{{ _("{name} asks to be a mirror", name=m.name) }}{% endif %}</h2>
   <p>{% if m.moved %}{{ _("No console is sent there until you accept it.") }}{% else %}{{ _("Accept it only if you know this machine: it will hold whole games of your library, and your consoles will take them there.") }}{% endif %}</p>
   <dl class="standing">
     <div><dt>{{ _("Address") }}</dt><dd><code>{{ shown_at(m.moved or m.url) }}</code></dd></div>

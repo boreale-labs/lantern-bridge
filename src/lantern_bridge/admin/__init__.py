@@ -425,6 +425,7 @@ _FOLLOWED = (
     "/admin/activity/traffic",
     "/admin/activity/network",
     "/admin/library/kept",
+    "/admin/mirrors",
     "/admin/maintenance",
     "/admin/start",
     "/admin/api/state",
