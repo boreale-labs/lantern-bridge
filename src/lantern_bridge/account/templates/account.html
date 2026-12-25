@@ -7,7 +7,7 @@
 {% if motd %}<p class="note plain">{{ motd }}</p>{% endif %}
 {% if devices %}<h2>{{ _("My devices") }}</h2>{% endif %}
 {% for row in devices %}{% set d = row.device %}
-<article class="card own-device">
+<article class="card own-device" id="device-{{ d.id }}">
   <h3>{{ d.device }} <span class="lit{% if not row.online or d.suspended %} no{% endif %}" aria-hidden="true"></span>{% if d.suspended %} <span class="pill wait">{{ _("suspended") }}</span>{% endif %}</h3>
   <p class="muted small">{{ _("Paired") }} {{ d.created | stamp }} · {% if row.online and not d.suspended %}{{ _("online") }}{% elif d.last_used %}{{ _("Last used") }} {{ d.last_used | stamp }}{% else %}{{ _("not used yet") }}{% endif %}{% if row.seen %} · {{ _("Sent") }} {{ row.seen.sent | size }}{% endif %}{% if d.app %} · {{ d.app.name }}{% if d.app.version %} {{ d.app.version }}{% endif %}{% endif %}</p>
   {% if unread is not none and "messages" in account.scopes and "messages" not in d.scopes %}<p class="dim small">{{ _("This device does not show your messages: sign it out, then pair it again, to add them.") }}</p>{% endif %}

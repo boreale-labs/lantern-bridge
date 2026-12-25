@@ -1497,6 +1497,30 @@ button.ghost.bell[aria-pressed="true"]{border-color:var(--aurora);background:col
 .picked .follow{margin-top:.3rem}.picked .follow .deeds{margin-top:.5rem}.picked .follow button{min-width:0;white-space:normal;text-align:start}
 .toolbar.search-follow{max-width:46rem;margin:1.2rem 0}
 @media (max-width:40rem){.picked .follow{width:100%}.picked .follow .deeds{flex-direction:column}.picked .follow button{width:100%;text-align:center}}
+/* Health: what is wrong with what to do about it, then the services with their last thirty days */
+.troubles{max-width:62rem;margin:1.2rem 0 2rem}.troubles li{align-items:start}.troubles li>.i{margin-top:.15rem}.troubles .advice{margin-top:.35rem}
+.moments{margin-top:.2rem}.moments>summary{display:inline-flex;align-items:center;gap:.5rem;min-height:36px;color:var(--mist);font-size:.9rem;cursor:pointer;list-style:none}
+.moments>summary::-webkit-details-marker{display:none}
+.moments>summary::before{content:"";width:.4rem;height:.4rem;margin-inline:.1rem .15rem;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg)}
+.moments[open]>summary::before{transform:rotate(45deg)}.moments>summary:hover{color:var(--snow)}
+.moments ol{list-style:none;margin:.2rem 0 .5rem;padding:0 0 0 1rem;border-inline-start:2px solid var(--line);display:grid;gap:.35rem;font-size:.9rem}
+.moments li,.todo .moments li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 .8rem;align-items:baseline;min-height:0;padding:0;border:0;overflow-wrap:anywhere}
+.moments li time{color:var(--mist);font-variant-numeric:tabular-nums}.moments strong{font-weight:600}
+.moments .logged{color:var(--mist);font-family:var(--mono,ui-monospace,monospace);font-size:.82rem}.moments .logged b{font-weight:600;color:var(--warn)}.moments .logged b:is(.error,.critical){color:var(--danger)}
+.services>section>ul>li{grid-template-columns:auto minmax(0,1fr) auto 8.5rem}
+.services li>.says{grid-column:-2/-1}.quiet.one{flex-wrap:nowrap}
+.services .ok strong{color:var(--mist);font-weight:500}
+.services .days{display:grid;gap:.15rem;justify-items:end}.days svg{display:block}.days rect{fill:var(--aurora);opacity:.75}.days rect.part{fill:var(--warn);opacity:1}.days rect.down{fill:var(--danger);opacity:1}.days rect.none{fill:var(--dusk);opacity:.5}
+.services .moments li,.services .moments ol{border-top:0}.services .moments li{padding:0;grid-template-columns:auto minmax(0,1fr)}
+@media (max-width:40rem){.services>section>ul>li{grid-template-columns:auto minmax(0,1fr) auto}.services .days{display:none}.services li:not(.ok)>.days{display:grid;grid-column:2/-1;grid-row:2;justify-items:start}.moments>summary{min-height:44px}}
+@media (forced-colors:active){.days rect{fill:CanvasText;forced-color-adjust:none}}
+@media (max-width:40rem){.todo.troubles li:has(>.act){grid-template-columns:auto minmax(0,1fr)}.todo.troubles .act{grid-column:2;max-width:none;justify-content:flex-start;margin:.4rem 0 .3rem}}
+.firsts{margin:.8rem 0 0;padding:0;list-style:none;counter-reset:step}.firsts li{counter-increment:step}.todo .firsts li{display:grid;grid-template-columns:auto minmax(0,1fr);min-height:3rem}
+.firsts li::before{content:counter(step);display:grid;place-items:center;width:1.8rem;height:1.8rem;border:1.5px solid var(--dusk);border-radius:50%;color:var(--mist);font-weight:600;font-size:.9rem}
+.firsts li:first-child::before{border-color:var(--aurora);color:var(--aurora)}
+.source .rare{margin-top:.3rem}.source .rare .deeds{padding:.3rem 0 .4rem}
+.own .and{margin:.3rem 0 0}.own .and:empty{display:none}
+.top .seek{flex:none;width:44px;min-height:44px;margin-inline-start:.25rem;padding:0;border:0;border-radius:50%;background:none;color:var(--snow)}.top .seek:hover{background:var(--hover);box-shadow:none}.top .seek .i{margin:0}.signed .top .bar:has(.seek){flex-wrap:nowrap}
 /* -- the homebrew sources: a square icon, the risks before anything else, then the level ------------------------------ */
 .cover.brew{aspect-ratio:1;border-radius:22%}.cover.brew.big{width:min(9rem,30vw)}.cover.brew:has(img){background-image:none}
 .cover.brew:has(img[hidden]){background-image:linear-gradient(155deg,hsl(var(--h) 85% 55% / .85),hsl(var(--h2) 70% 30% / .9) 70%)}

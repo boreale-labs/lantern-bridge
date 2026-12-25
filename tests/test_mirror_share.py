@@ -227,6 +227,9 @@ def test_a_mirror_in_trouble_is_told_of_once_and_so_is_its_return(ready: Pair, d
     assert item is not None and item.private and item.href == "/admin/mirrors" and one.name in desk.page("/admin/")
     (service,) = [s for s in status.services(runtime) if s.key.startswith("mirror:")]
     assert (service.state, service.name) == ("part", "Mirror")
+    page = desk.page("/admin/status").split('id="troubles-title"', 1)[1].split("</section>", 1)[0]
+    for said in (f"The mirror {one.name} cannot be reached", "Check that the machine of the mirror", "Mirror down"):
+        assert said in page, said
     one.heard -= 3600
     mirrors.tell()  # another trouble of the same outage
     assert len(_events(ready)) == 1 and one.down == "silent"
@@ -265,7 +268,7 @@ def test_a_mirror_that_gives_something_else_is_left_out_until_it_copied_all_agai
     assert not mirrors.probe(one) and one.wrong
     mirrors.tell()
     assert _events(ready) == [("mirror_down", WHY["wrong"])] and "sources" not in ready.grant(ready.zoe)
-    assert "left out" in desk.page()
+    assert "left out" in desk.page() and "Look at the disk of its machine" in desk.page("/admin/status")
     mirrors.look()
     assert mirrors.all()[0].wrong  # it does not come back by itself
     assert desk.send(f"/mirrors/{one.device}/again").headers["location"].endswith("m=mirror_again")

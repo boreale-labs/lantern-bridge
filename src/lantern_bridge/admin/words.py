@@ -160,9 +160,9 @@ def day(stamp: float) -> Markup:
     return _time("day", stamp, time.strftime("%Y-%m-%d", time.localtime(stamp)))
 
 
-def percent(share: float, lang: str = "en") -> str:
+def percent(share: float, lang: str = "en", decimals: int = 0) -> str:
     """A share of a hundred: 67% in English, with a space before the mark where the language wants one."""
-    return f"{number(share, lang)}{_HARD if lang.partition('-')[0] in ('fr', 'de', 'es', 'ru') else ''}%"
+    return f"{number(share, lang, decimals)}{_HARD if lang.partition('-')[0] in ('fr', 'de', 'es', 'ru') else ''}%"
 
 
 def part(share: float, lang: str = "en") -> str:
@@ -186,6 +186,7 @@ def tick(text: str) -> Markup:
 _WHY = (
     (re.compile(r"the shop answered 40[13]|the AeroFoil refused the login"), "It refuses the login: check it."),
     (re.compile(r"the shop answered \d+"), "It answers with an error."),
+    (re.compile(r"(?:the shop|the server) took \d+ s to answer|read took \d+ s"), "It takes long to answer."),
     (re.compile(r"the shop cannot be (?:reached|read).*", re.DOTALL), "It does not answer."),
     (re.compile(r"the server cannot be reached.*", re.DOTALL), "It does not answer."),
     (re.compile(r"the server answered \d+|the server does not take .*"), "It answers with an error."),

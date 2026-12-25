@@ -39,6 +39,17 @@ class Places:
     all: tuple[Place, ...]
     mine: tuple[Tab, ...]  # what the page of the account lists
 
+    @property
+    def pages(self) -> list[dict[str, str]]:
+        """Every page, for the search box, with the place it is in when its name is another."""
+        found = [
+            {"label": tab.label, "hint": place.label if tab.label != place.label else "", "href": tab.href}
+            | {"icon": place.icon}
+            for place in self.all
+            for tab in place.tabs
+        ]
+        return found + [{"label": tab.label, "hint": tab.what, "href": tab.href, "icon": tab.icon} for tab in self.mine]
+
     def at(self, active: str) -> Place | None:
         """The place a page is in. Pairing a device starts from home; any other page is one's account's."""
         found = next((p for p in self.all if any(tab.key == active for tab in p.tabs)), None)

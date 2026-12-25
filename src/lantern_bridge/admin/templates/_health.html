@@ -1,0 +1,39 @@
+{# The page Health, followed live: the verdict, what is wrong with what to do about it (health_page.py), then the services as
+   the accounts read them. #}
+{% from "_icons.html" import icon %}
+{% set levels = {"bad": _("failing"), "wait": _("to check")} %}
+{% macro moments(id, found) %}{% if found %}
+<details class="moments" id="{{ id }}"><summary>{{ _("What happened around then") }}</summary>
+  <ol>
+    {% for m in found %}<li>{{ m.at | hour }} {% if m.event %}{% set told = happened(m.event) if m.event.detail else "" %}{% set why = reason(m.event.detail) if m.event.detail else "" %}<span><strong>{{ _(kinds.get(m.event.kind, m.event.kind)) }}</strong>{% if m.event.subject and m.event.kind != "settings" %} {{ m.event.subject }}{% endif %}{% if why or told %} <span class="dim">{{ why or told }}</span>{% endif %}</span>{% else %}<span class="logged"><b class="{{ m.line.level | lower }}">{{ m.line.level }}</b> {{ m.line.message | truncate(240) }}</span>{% endif %}</li>
+    {% endfor %}
+  </ol>
+</details>
+{% endif %}{% endmacro %}
+<p class="answer">{{ _("Something needs a look.") if board.state == "ok" and troubles else {"ok": _("Everything works."), "part": _("Something is not working well."), "down": _("The games are not available for now."), "wait": _("The bridge is starting.")}[board.state] }}</p>
+<p class="lede">{{ _h("Checked {when}. This page follows the bridge by itself.", when=board.at | when) }}</p>
+{% if troubles %}
+<section class="todo troubles" aria-labelledby="troubles-title">
+  <h2 id="troubles-title">{{ _("Needs your attention") }} <span class="count">{{ troubles | length }}</span></h2>
+  <ul>
+    {% for x in troubles %}{% set t = x.item %}{% set main = "" if loop.first else "ghost" %}{% set why = reason(t.detail) if t.detail and not t.private else "" %}
+    <li class="{{ t.level }}">
+      {{ icon(t.level, 22) }}
+      <div class="what">
+        <p dir="auto" id="trouble-{{ loop.index }}"><span class="sr">{{ levels[t.level] }}: </span>{{ _(t.text, **t.fields) }}</p>
+        {% if x.since or t.note or t.detail or x.again %}<p class="more" dir="auto">{% if x.since %}<span>{{ _("for {time}", time=(board.at - x.since) | duration) if board.at - x.since >= 60 else x.since | when }}</span>{% elif t.at %}<span>{{ t.at | when }}</span>{% endif %}{% if t.note %}<span>{{ _(t.note, **t.fields) }}</span>{% endif %}{% if t.detail %}<span class="said"{% if why %} title="{{ t.detail }}"{% endif %}>{{ why or t.detail | truncate(160) }}</span>{% endif %}{% if x.again %}<span>{{ _h("Next try: {when}", when=x.again | due) }}</span>{% endif %}</p>{% endif %}
+        {% if x.advice %}<p class="advice">{{ _(x.advice) }}</p>{% endif %}
+        {{ moments("around-" ~ x.id, x.moments) }}
+      </div>
+      <div class="act">
+        {% if t.scan and can("/admin/scan", "POST") %}<form method="post" action="/admin/scan"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="source" value="{{ t.scan }}"><button class="{{ main }}" name="action" value="scan">{{ _("Read again") }}</button></form>{% endif %}
+        {% if t.href and can(t.href) %}<a class="button {{ main }}" href="{{ t.href }}" aria-describedby="trouble-{{ loop.index }}">{{ _(t.link) }}</a>{% endif %}
+        {% if x.source and can("/admin/logs") %}<a class="button ghost" href="/admin/logs?level=WARNING&amp;q={{ x.source | urlencode }}" aria-describedby="trouble-{{ loop.index }}">{{ _("Logs") }}</a>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% set operator = true %}
+{% include "_services.html" %}

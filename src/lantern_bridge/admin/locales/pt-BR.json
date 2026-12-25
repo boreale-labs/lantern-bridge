@@ -57,7 +57,6 @@
  "Find a setting…": "Buscar uma definição…",
  "Find a setting": "Buscar uma definição",
  "Full screen": "Tela cheia",
- "Not working right now": "Não está funcionando no momento",
  "Add its address in a Lantern-compatible app on your console to browse and download the library.": "Adicione o endereço dele em um app compatível com Lantern no console para navegar e baixar a biblioteca.",
  "The journal is off: the history file of this bridge cannot be used.": "O diário está desativado: o arquivo de histórico desta ponte não pode ser utilizado.",
  "Nothing yet: the journal fills as the bridge scans, pairs and changes.": "Ainda nada: o diário preenche-se à medida que a ponte analisa, pareia e altera.",
@@ -1885,5 +1884,7 @@
  "When it cannot, this bridge gives them itself. The other mirrors are left out for them.": "Quando não pode, esta ponte os dá ela própria. Os outros espelhos ficam de fora para eles.",
  "it gave something else than a file it says it holds": "deu algo diferente de um arquivo que diz ter",
  "it says nothing any more": "não diz mais nada",
- "this bridge does not get a file at its address": "esta ponte não obtém um arquivo no seu endereço"
+ "this bridge does not get a file at its address": "esta ponte não obtém um arquivo no seu endereço",
+ "Check that the machine of the mirror is on, and that this bridge can reach its address.": "Verifique se a máquina do espelho está ligada e se esta ponte consegue acessar o endereço dela.",
+ "Look at the disk of its machine, then have it copy everything again, or refuse it.": "Veja o disco da máquina dele e depois faça com que copie tudo de novo, ou recuse-o."
 }

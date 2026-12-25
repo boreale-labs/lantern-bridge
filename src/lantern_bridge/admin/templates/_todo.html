@@ -1,6 +1,16 @@
 {# What waits for the administrator. The title above it (_opening.html) is made of the same list. #}
 {% from "_icons.html" import icon %}
 {% set words = {"bad": _("failing"), "wait": _("to check")} %}
+{% if top.mood == "new" %}
+<section class="todo" aria-labelledby="steps-title">
+  <h2 id="steps-title">{{ _("Setup guide") }}</h2>
+  <p class="more">{{ _("Three steps to see your games on your console. You can leave this page and come back.") }}</p>
+  <ol class="firsts">
+    {% for step in (_("Choose where your games are"), _("Let the bridge read them"), _("Connect a console")) %}<li>{{ step }}</li>
+    {% endfor %}
+  </ol>
+</section>
+{% endif %}
 {% if todo %}
 <section class="todo" aria-labelledby="todo-title">
   <h2 id="todo-title">{{ _("Needs your attention") }} <span class="count">{{ todo | length }}</span></h2>
@@ -10,7 +20,7 @@
       {{ icon(t.level if t.level != "info" else t.icon or "info", 22) }}
       <div class="what">
         <p dir="auto" id="todo-{{ loop.index }}">{% if t.level in words %}<span class="sr">{{ words[t.level] }}: </span>{% endif %}{{ _(t.text, **t.fields) }}</p>
-        {% if t.note or t.detail or t.at %}<p class="more" dir="auto">{% if t.note %}<span>{{ (_(t.note) | escape).format(code=code) }}</span>{% endif %}{% if t.detail %}<span class="said">{{ t.detail | truncate(160) }}</span>{% endif %}{% if t.at %}<span>{{ t.at | when }}</span>{% endif %}</p>{% endif %}
+        {% if t.note or t.detail or t.at %}<p class="more" dir="auto">{% if t.note %}<span>{{ (_(t.note) | escape).format(code=code) }}</span>{% endif %}{% if t.detail %}{% set why = reason(t.detail) if t.level in words and not t.private else "" %}<span class="said"{% if why %} title="{{ t.detail }}"{% endif %}>{{ why or t.detail | truncate(160) }}</span>{% endif %}{% if t.at %}<span>{{ t.at | when }}</span>{% endif %}</p>{% endif %}
       </div>
       <div class="act">
         {% if t.scan and can("/admin/scan", "POST") %}<form method="post" action="/admin/scan"><input type="hidden" name="csrf" value="{{ session.csrf }}"><input type="hidden" name="source" value="{{ t.scan }}"><button class="{{ main }}" name="action" value="scan">{{ _("Read again") }}</button></form>{% endif %}
@@ -21,6 +31,6 @@
     {% endfor %}
   </ul>
 </section>
-{% else %}
+{% elif top.mood != "new" %}
 <p class="clear">{{ icon("ok") }}<span>{{ _("Nothing is waiting for you.") }}</span></p>
 {% endif %}
