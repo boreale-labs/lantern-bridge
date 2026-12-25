@@ -172,7 +172,7 @@ def _asked(runtime: Runtime, check: health.Check) -> Item | None:
     if kind == "mqtt":
         text = "The broker does not answer, or refuses the bridge"
         return Item(level, text, detail="MQTT", href="/admin/config/integrations", link="Settings")
-    if kind == "alerts" and detail == health.HOOK_OFF:
+    if kind == "webhooks":
         return None  # `_hooks` says which
     if kind == "alerts":
         text = "The last alert did not leave"
@@ -180,6 +180,9 @@ def _asked(runtime: Runtime, check: health.Check) -> Item | None:
     if kind == "mail":
         text = "The e-mails do not leave"
         return Item(level, text, detail=detail, href="/admin/config/mail", link="Settings")
+    if kind == "signin":
+        text = "The sign-in provider does not answer: nobody can sign in with it"
+        return Item(level, text, detail=detail, href="/admin/connections", link="Connections")
     if kind.startswith("store-"):
         text = "A file of the bridge cannot be used: what it holds is off"
         return Item(level, text, detail=detail, href="/admin/logs", link="Logs")
@@ -320,7 +323,16 @@ def _hooks(runtime: Runtime) -> list[Item]:
             link = "Decide" if how.state in _HOOKS else "See what was sent"
             fields = {"name": one.name, "code": said.code} if said.code else {"name": one.name}
             items.append(
-                Item(WAIT, text, fields, note=said.text, at=how.since, href=f"{hooks.PATH}/{one.id}", link=link)
+                Item(
+                    WAIT,
+                    text,
+                    fields,
+                    note=said.text,
+                    at=how.since,
+                    href=f"{hooks.PATH}/{one.id}",
+                    link=link,
+                    key=f"webhooks:{one.id}",
+                )
             )
     return items
 

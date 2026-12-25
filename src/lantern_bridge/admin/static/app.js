@@ -737,6 +737,16 @@
         form.requestSubmit(by);
       });
     }, true);
+    // A choice that only counts with a switch leaves the list with it, for the last of those that are left
+    for (const one of document.querySelectorAll("option[data-needs]")) {
+      const [list, on] = [one.closest("select"), document.getElementById(one.dataset.needs)];
+      const fit = () => {
+        one.hidden = one.disabled = !on.checked;
+        if (one.disabled && one.selected) { list.value = [...list.options].findLast((x) => !x.disabled).value; list.dispatchEvent(new Event("change", { bubbles: true })); }
+      };
+      on.addEventListener("change", fit);
+      fit();
+    }
     // A number that a switch hides cannot be put right there: it goes back to what is saved, so that the form can be sent
     document.addEventListener("invalid", (e) => {
       if (e.target.closest(".depends") && !e.target.offsetParent) { e.preventDefault(); e.target.value = e.target.defaultValue; clearTimeout(again); again = setTimeout(() => e.target.form.requestSubmit(), 0); }

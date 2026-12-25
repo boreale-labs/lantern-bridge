@@ -84,7 +84,7 @@ const since = ["statistics", "statistics/play", "statistics/games"].map((path) =
 
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
   await test(`${label}: every page fits the width`, size, async (page) => {
-    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", ...topics, "config/api/new", "operators", "me", "me/feed", "sessions", "status", "maintenance", "diagnostic", "messages", "messages/new", "messages/with/noah", "messages/consoles", "messages/sent", "messages/outbox", "requests", "requests?kind=declined", "accounts", "accounts/noah", "accounts/noah/requests", "accounts/noah/access", "accounts?kind=mail", "devices", "activity/traffic", "activity/network", "activity?kind=bridge", "invitations", "invitations/new", "invitations/new?user=noah", "homebrew", BREWS, `${BREWS}/amber-clock`, `${BREWS}/tidewatch`, `${BREWS}/old-lagoon`, `${BREWS}/root-kit-bag`, "sources", "mirrors", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since]) {
+    for (const path of ["", "library", "activity", "developer", "logs", "pairings", "config", ...topics, "connections", "connections/recipes", "config/api/new", "operators", "me", "me/feed", "sessions", "status", "maintenance", "diagnostic", "messages", "messages/new", "messages/with/noah", "messages/consoles", "messages/sent", "messages/outbox", "requests", "requests?kind=declined", "accounts", "accounts/noah", "accounts/noah/requests", "accounts/noah/access", "accounts?kind=mail", "devices", "activity/traffic", "activity/network", "activity?kind=bridge", "invitations", "invitations/new", "invitations/new?user=noah", "homebrew", BREWS, `${BREWS}/amber-clock`, `${BREWS}/tidewatch`, `${BREWS}/old-lagoon`, `${BREWS}/root-kit-bag`, "sources", "mirrors", "statistics/messages", "app-backups", "telemetry", "statistics", "statistics/play", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since]) {
       await page.goto(`${BASE}/${path}`);
       assert.ok(await noSideScroll(page), `${path || "overview"} scrolls sideways`);
       const wide = await page.evaluate(() => [...document.querySelectorAll(".scroll:has(>table.list)")].filter((el) => el.scrollWidth > el.clientWidth + 1).length);
@@ -444,7 +444,7 @@ await test("desktop: the search shortcut", { width: 1280, height: 800 }, async (
 
 await test("light theme: the text of every page has an AA contrast", { width: 1200, height: 900 }, async (page) => {
   await page.context().addCookies([{ name: "lb_theme", value: "light", url: `${BASE}/` }]);
-  for (const path of ["", "library", "library?view=list", "library/0100AAAA00000000", "activity", "activity/traffic", "activity/network", "activity/network?period=quarter", "devices", "pairings", "config", ...topics, "config/api/new", "operators", "me", "me/feed", "sessions", "homebrew", BREWS, `${BREWS}/amber-clock`, `${BREWS}/tidewatch`, `${BREWS}/old-lagoon`, `${BREWS}/root-kit-bag`, "sources", "mirrors", "logs", "diagnostic", "statistics", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since, "statistics?field=firmware&op=ge&value=23.0.1", "statistics?field=firmware&op=ge&value=no", "statistics/messages", "requests", "messages", "messages/sent", "messages/consoles", "messages/consoles?field=firmware&op=ge&value=20.0.0"]) {
+  for (const path of ["", "library", "library?view=list", "library/0100AAAA00000000", "activity", "activity/traffic", "activity/network", "activity/network?period=quarter", "devices", "pairings", "config", ...topics, "connections", "connections/recipes", "config/api/new", "operators", "me", "me/feed", "sessions", "homebrew", BREWS, `${BREWS}/amber-clock`, `${BREWS}/tidewatch`, `${BREWS}/old-lagoon`, `${BREWS}/root-kit-bag`, "sources", "mirrors", "logs", "diagnostic", "statistics", "statistics/play?weeks=12", "statistics/play?weeks=52", "statistics?days=90&field=firmware&op=ge&value=23.0.1", "statistics/play?compare=1", "statistics/games", "statistics/consoles", "statistics/rankings", ...since, "statistics?field=firmware&op=ge&value=23.0.1", "statistics?field=firmware&op=ge&value=no", "statistics/messages", "requests", "messages", "messages/sent", "messages/consoles", "messages/consoles?field=firmware&op=ge&value=20.0.0"]) {
     await page.goto(`${BASE}/${path}`);
     const bad = await page.evaluate(() => {
       const lum = (c) => { const a = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]; };
@@ -507,13 +507,15 @@ await test("the journal follows the server: a new line slides in by itself", { w
 
 await test("settings: a box finds a setting on any page, and leads to it", { width: 1280, height: 800 }, async (page) => {
   await page.goto(`${BASE}/config`);
-  assert.equal(await page.locator(".topics li").count(), 26, "a page a topic, the operators and the sessions");
+  assert.equal(await page.locator(".subjects section").count(), 9, "nine subjects");
+  assert.equal(await page.locator(".subjects li").count(), 27, "a page a topic, but for the kept games: no source is far");
   await page.fill("#q", "webhook");
   await page.waitForFunction(() => document.querySelectorAll("#results .topics li").length === 2); // the page, and the secret of Resend's
   assert.ok(await page.locator("#results a[href*='/config/mail']").isVisible(), "a setting of another page is found by its name");
   await page.locator("#results a[href$='/config/webhooks']").click();
   await page.waitForURL(/config\/webhooks$/);
-  assert.equal(await page.locator("h1").innerText(), "Webhooks");
+  assert.equal(await page.locator("h1").innerText(), "Connections");
+  assert.equal(await page.locator(".pane .tabs [aria-current=page]").innerText(), "Webhooks");
   await page.goto(`${BASE}/config`);
   await page.fill("#q", "zzzz");
   await page.locator("#results").getByText("No setting matches.").waitFor();
@@ -523,6 +525,30 @@ await test("settings: a box finds a setting on any page, and leads to it", { wid
 });
 
 for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
+  await test(`${label}: settings: a choice that no longer applies steps aside for one that does`, size, async (page) => {
+    await page.goto(`${BASE}/config/access`);
+    if (!(await page.locator("#f-account_pages").isChecked())) await page.locator("#f-account_pages").check();
+    await page.selectOption("#f-status_page", "accounts");
+    await page.locator("#f-account_pages").uncheck();
+    assert.equal(await page.inputValue("#f-status_page"), "admins", "nobody signs in to an account any more");
+    await page.locator("#f-account_pages").check();
+    await page.goto("about:blank").catch(() => {});
+  });
+
+  await test(`${label}: connections: what is connected is followed, a recipe opens and is copied`, size, async (page) => {
+    await page.goto(`${BASE}/connections`);
+    await page.locator(".unlinked a").first().waitFor();
+    await page.waitForFunction(() => !document.querySelector("[data-livestate]")?.textContent.includes("reconnecting"));
+    await page.goto(`${BASE}/connections/recipes`);
+    await page.locator("#home-assistant summary").click();
+    await page.locator("#home-assistant pre").waitFor();
+    await page.locator("#uptime-kuma summary").click();
+    await page.locator("#uptime-kuma pre").first().waitFor();
+    await page.locator("#home-assistant pre").waitFor({ state: "hidden" }); // one at a time
+    await page.locator("#uptime-kuma [data-copy-text]").first().click();
+    assert.match(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth + ""), /^(0|-\d+)$/);
+  });
+
   await test(`${label}: settings: a change that is not saved is not lost without a word`, size, async (page) => {
     await page.goto(`${BASE}/config/general`);
     const note = page.locator("[data-dirty-note]");

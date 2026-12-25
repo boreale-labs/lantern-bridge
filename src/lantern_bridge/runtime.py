@@ -43,6 +43,7 @@ from lantern_bridge.config import (
     RommSource,
     ShopSource,
 )
+from lantern_bridge.connections import NTFY, Connections
 from lantern_bridge.fleet import FILE as COUNTS
 from lantern_bridge.fleet import Counts
 from lantern_bridge.game_cache import GameCache, Pieces
@@ -211,12 +212,14 @@ class Runtime:
         certificates: Guard | None = None,
         *,
         links: Links | None = None,
+        connections: Connections | None = None,
     ) -> None:
         self.config = config
         #: What was seen of the shops' certificates; the application's own, so that it outlives a reload.
         self.certificates = certificates or Guard()
         #: The other Lantern servers the bridge was let in; the application's own, likewise.
         self.links = links or Links(state_dir, Sealer(state_dir))
+        self.connections = connections or Connections()
         self.state_dir = state_dir
         self.news = News(state_dir, first=not (state_dir / "index.sqlite3").exists())
         self.index, self.index_aside = open_sound(state_dir / "index.sqlite3")
@@ -290,6 +293,7 @@ class Runtime:
         self.notifier = Notifier(config.notify, config.name) if config.notify else None
         if self.notifier is not None:
             self.history.listeners.append(self.notifier.on_event)
+            self.notifier.noted = partial(self.connections.note, NTFY)
         self.releases: Releases | None = None
         if config.homebrew:
             token = os.environ.get(config.github_token_env or "") if config.github_token_env else None

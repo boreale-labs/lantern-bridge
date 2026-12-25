@@ -20,7 +20,7 @@ import logging
 import secrets
 import threading
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlencode, urlsplit
@@ -37,6 +37,7 @@ TIMEOUT = httpx.Timeout(10.0)
 ATTEMPT_SECONDS = 600
 MAX_ATTEMPTS = 200
 DISCOVERY_SECONDS = 3600
+LOOK_SECONDS = 300  # between two looks at whether the provider answers
 SKEW = 60
 LOCAL = ("localhost", "127.0.0.1", "::1")
 
@@ -132,8 +133,15 @@ class OidcSignIn:
     """One provider: sends the browser to it, and turns its answer into an `Identity`."""
 
     def __init__(
-        self, oidc: Oidc, secret: str | None, client: httpx.Client | None = None, pages: str = "/admin"
+        self,
+        oidc: Oidc,
+        secret: str | None,
+        client: httpx.Client | None = None,
+        pages: str = "/admin",
+        noted: Callable[[str | None], None] = lambda error: None,
     ) -> None:
+        self._noted = noted  # told whether the provider answered, each time it is asked
+        self._look_at = 0.0  # when `watch` asks it next
         self.oidc = oidc
         self._pages = pages  # where the pages that sign in live: the provider sends the browser back there
         self._secret = secret
@@ -144,7 +152,7 @@ class OidcSignIn:
 
     def sibling(self, pages: str) -> OidcSignIn:
         """The same provider for other pages: their own address to come back to, their own attempts."""
-        return OidcSignIn(self.oidc, self._secret, self._client, pages)
+        return OidcSignIn(self.oidc, self._secret, self._client, pages, self._noted)
 
     @property
     def redirect_uri(self) -> str:
@@ -155,6 +163,37 @@ class OidcSignIn:
         with self._lock:
             if self._discovered is not None and now - self._discovered[0] < DISCOVERY_SECONDS:
                 return self._discovered[1]
+        try:
+            document = self._read()
+        except SignInError as error:
+            self._noted(str(error))
+            raise
+        self._noted(None)
+        with self._lock:
+            self._discovered = (now, document)
+        return document
+
+    def look(self) -> str | None:
+        """Asks the provider now, whatever is known of it; why it does not serve, or None."""
+        with self._lock:
+            self._discovered = None
+        try:
+            self._discovery()
+        except SignInError as error:
+            return str(error)
+        return None
+
+    def watch(self) -> None:
+        """What each pass does: the provider is asked now and then, to know that it is gone before somebody wants in.
+        In a thread of its own: one that does not answer holds nothing up."""
+        now = time.monotonic()
+        if now < self._look_at:
+            return
+        self._look_at = now + LOOK_SECONDS
+        threading.Thread(target=self.look, name="lantern-bridge-signin", daemon=True).start()
+
+    def _read(self) -> dict[str, Any]:
+        """The provider's configuration, asked of it. Raises `SignInError`."""
         try:
             reply = self._client.get(f"{self.oidc.issuer}/.well-known/openid-configuration")
             reply.raise_for_status()
@@ -170,8 +209,6 @@ class OidcSignIn:
             or not _url_ok(document.get("token_endpoint"))
         ):
             raise SignInError(FAILED, "the provider's configuration does not match the issuer")
-        with self._lock:
-            self._discovered = (now, document)
         return document
 
     def start(self) -> tuple[str, str]:

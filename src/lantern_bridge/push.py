@@ -330,6 +330,14 @@ class DeviceStore:
                 is not None
             )
 
+    def standing(self) -> tuple[int, float | None]:
+        """How many devices there are, and when one was last told something."""
+        with self._lock:
+            if self._db is None:
+                return 0, None
+            count, told = self._db.execute("SELECT count(*), max(told) FROM devices").fetchone()
+        return count, told
+
     def everyone(self) -> list[Reader]:
         with self._lock:
             rows = self._db.execute("SELECT DISTINCT kind, name, created FROM devices").fetchall() if self._db else []

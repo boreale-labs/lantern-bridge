@@ -16,12 +16,11 @@
     {% endfor %}
   </ul>{% else %}<p><a class="button ghost small" href="/admin/config">{{ _("Show everything") }}</a></p>{% endif %}
 {% else %}
-  <div class="columns">
-  {% for name, topics in groups %}<section aria-labelledby="group-of-{{ loop.index }}">
-    <h2 id="group-of-{{ loop.index }}">{{ _(name) }}</h2>
-    <ul class="topics">
-      {% for x in topics %}{% set how = states.get(x.key) %}<li>{{ icon(x.icon) }}<div class="said"><p class="name"><a href="{{ x.href }}">{{ _(x.label) }}</a><span class="what">{{ _(x.what) }}</span></p>{% if how %}<span class="how{{ ' word' if x.key != "general" and x.key != "about" }}{{ ' wait' if how[1] }}">{{ how[0] }}</span>{% endif %}</div>{{ icon("next", 18) }}</li>
-      {% endfor %}
+  <div class="subjects">
+  {% for one in subjects %}<section aria-labelledby="subject-{{ loop.index }}">
+    <h2 id="subject-{{ loop.index }}">{{ icon(one.icon) }}{{ _(one.label) }}</h2>
+    <ul>{% for x in one.topics %}{% set how = states.get(x.key) %}
+      <li><a href="{{ x.href }}">{{ _(x.label) }}</a>{% if how %}<span class="how{{ ' word' if x.key != "general" and x.key != "about" }}{{ ' wait' if how[1] }}">{{ how[0] }}</span>{% endif %}</li>{% endfor %}
     </ul>
   </section>
   {% endfor %}

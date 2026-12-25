@@ -92,6 +92,7 @@ from lantern_bridge import (
 from lantern_bridge.admin import (
     attention,
     compiled,
+    connections_page,
     console,
     feeds,
     health_page,
@@ -107,6 +108,7 @@ from lantern_bridge.admin import (
     opening,
     outgoing,
     presets,
+    recipes,
     settings,
     shore,
     signin,
@@ -153,6 +155,7 @@ from lantern_bridge.config import (
     parse_text,
     save,
 )
+from lantern_bridge.connections import SIGNIN
 from lantern_bridge.delivery import Delivery
 from lantern_bridge.downloads import Downloads
 from lantern_bridge.game_requests import DECLINED, DONE, OPEN, REASON_BYTES, gather
@@ -274,6 +277,7 @@ _STATIC = {
     "still.svg": "image/svg+xml",
     "icon-192.png": "image/png",
     "icon-512.png": "image/png",
+    "grafana-dashboard.json": "application/json",
     "night.webp": "image/webp",
     "night-phone.webp": "image/webp",
     "dawn.webp": "image/webp",
@@ -438,6 +442,7 @@ _FOLLOWED = (
     "/admin",
     "/admin/",
     "/admin/activity",
+    "/admin/connections",
     "/admin/activity/traffic",
     "/admin/activity/network",
     "/admin/library/kept",
@@ -583,9 +588,10 @@ class Admin:
             client_key = os.environ.get(oidc.secret_env) if oidc.secret_env else None
             if oidc.secret_env and not client_key:
                 log.warning("single sign-on: the variable the settings name for the client's key is not set")
-            self.oidc = signin.OidcSignIn(oidc, client_key)
+            self.oidc = signin.OidcSignIn(oidc, client_key, noted=partial(runtime.connections.note, SIGNIN))
         self.attempts = Limiter(5, 300.0)  # wrong passwords, per address
         self.typed = Limiter(5, 600.0)  # codes that confirm the address of an operator, per operator
+        self.trials = Limiter(20, 600.0)  # tries of a connection, for all the operators
         self.mails = Limiter(10, 3600.0)  # messages an operator sends to one person, and test ones
         self.codes = Limiter(10, 600.0)  # pairing codes that name no device, per address (spec § 5.2)
         self.starts = Limiter(
@@ -2434,9 +2440,12 @@ def mount(app: FastAPI, admin: Admin) -> None:
         session, _, refused = await authed(request)
         if refused is not None or session is None:
             return Response(status_code=401, headers=_HEADERS)
-        topics = [x for _, held in frame(request, session)["groups"] for x in held]
+        around = frame(request, session)
+        topics = [x for one in around["subjects"] for x in one.topics]
         asked, t = request.query_params.get("q", ""), admin.tr(request)
-        groups = await asyncio.to_thread(find_everywhere, admin, session.role, asked, topics, t)
+        groups = await asyncio.to_thread(
+            find_everywhere, admin, session.role, asked, topics, t, hidden=around["hidden"]
+        )
         return Response(json.dumps(groups), media_type="application/json", headers=_HEADERS)
 
     @router.get("/library/{title_id}/image/{kind}")
@@ -3583,10 +3592,17 @@ def mount(app: FastAPI, admin: Admin) -> None:
     def frame(request: Request, session: Session | None, key: str = "") -> dict[str, Any]:
         """What every page of the settings shows around its own: the topics this role may open, and which one it is."""
         role = session.role if session else None
-        shown = ((name, [x for x in topics if may(role, "GET", x.href)]) for name, topics in settings.GROUPS)
+        hidden = settings.needless(admin.config, far=bool(admin.runtime.far))
+        subjects = []
+        for one in settings.SUBJECTS:
+            topics = tuple(x for x in one.topics if may(role, "GET", x.href) and (x.key not in hidden or x.key == key))
+            if topics:
+                subjects.append(dataclasses.replace(one, topics=topics))
         return {
-            "groups": [(name, topics) for name, topics in shown if topics],
+            "subjects": subjects,
+            "subject": next((x for x in subjects if any(topic.key == key for topic in x.topics)), None),
             "topic": settings.TOPICS.get(key),
+            "hidden": hidden,
             "active": f"config-{key}" if key else "config",
             "fields": settings.FIELDS,
         }
@@ -3621,7 +3637,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         request: Request, session: Session | None, status: int = 200, error: str | None = None
     ) -> Response:
         """The first page of the settings: every topic and how it stands, or what a search finds."""
-        t = admin.tr(request)
+        t, tn = admin.tr(request), counter(admin.lang(request))
         file, broken = written()
         around = frame(request, session)
         asked = " ".join(request.query_params.get("q", "")[:100].split())
@@ -3639,11 +3655,12 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 failed=admin.runtime.backups is not None and bool(admin.runtime.backups.error),
                 webhooks=len(admin.runtime.webhooks.store.destinations()) if admin.runtime.webhooks is not None else 0,
                 stuck=any(hooks.troubled(admin.runtime)),
+                connections=connections_page.standing(connections_page.rows(admin, t, tn), tn, t),
                 t=t,
-                n=counter(admin.lang(request)),
+                n=tn,
             ),
             q=asked,
-            found=settings.search(asked, [x for _, topics in around["groups"] for x in topics], t),
+            found=settings.search(asked, [x for one in around["subjects"] for x in one.topics], t, around["hidden"]),
             restart=admin.restart_needed(),
             last=last_change(t),
             message=t(done) if done else None,
@@ -4234,6 +4251,62 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     for key in settings.PAGES:
         settings_routes(key)
+
+    def connections_view(
+        request: Request, session: Session | None, status: int = 200, error: str | None = None
+    ) -> Response:
+        """Everything the bridge is connected to, followed live."""
+        t, tried = admin.tr(request), connections_page.TRIED.get(request.query_params.get("tried", ""))
+        return admin.page(
+            request,
+            "_connections.html" if request.query_params.get("fragment") else "settings_connections.html",
+            session,
+            status=status,
+            **frame(request, session, "connections"),
+            rows=connections_page.rows(admin, t, counter(admin.lang(request))),
+            message=t(tried) if tried else None,
+            error=error,
+        )
+
+    @router.get("/connections")
+    async def connections_get(request: Request) -> Response:
+        session, _, refused = await authed(request)
+        return refused if refused is not None else await asyncio.to_thread(connections_view, request, session)
+
+    @router.get("/connections/recipes")
+    async def recipes_get(request: Request) -> Response:
+        """What to paste in the programs people already have, with the address of this bridge in it."""
+        session, _, refused = await authed(request)
+        if refused is not None:
+            return refused
+        address = admin.address(request)
+        return admin.page(
+            request,
+            "settings_recipes.html",
+            session,
+            **frame(request, session, "recipes"),
+            recipes=recipes.made(admin.config, address or recipes.STAND_IN),
+            stand_in=None if address else recipes.STAND_IN,
+        )
+
+    @router.post("/connections/{key}/test")
+    async def connections_test(request: Request, key: str) -> Response:
+        """Tries one of them now, and says what came of it."""
+        session, _, refused = await authed(request)
+        if refused is not None:
+            return refused
+        t = admin.tr(request)
+        if wait := admin.trials.hit("connections"):
+            error = t("Too many tries: wait {wait} s.", wait=f"{wait:.0f}")
+            return await asyncio.to_thread(connections_view, request, session, 429, error)
+        try:
+            why = await asyncio.to_thread(connections_page.attempt, admin, key)
+        except KeyError:
+            return redirect("/connections", request)  # turned off meanwhile
+        if why is None:
+            return redirect(f"/connections?tried={key}", request)
+        error = t("The trial did not go through: {why}", why=words.why(why, t) or t(why))
+        return await asyncio.to_thread(connections_view, request, session, 502, error)
 
     @router.post("/config/mail/test")
     async def config_mail_test(request: Request) -> Response:

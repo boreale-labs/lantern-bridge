@@ -1025,8 +1025,36 @@ html:not(.js) [data-copy-text]{display:none}
 /* -- the settings (settings.py): every topic on one page, then one page a topic ----------------------------------------
    `.topics` is a list one goes through: an icon, a name with its line, how it stands, an arrow; the whole row is the link.
    `.setting` is one setting: its name and, at its right, a switch or a short value; `wide` puts a long one under its name.
-   `.depends`, right after a switch, holds what only counts while it is on. */
-.columns{columns:2;column-gap:1.75rem}.columns section{break-inside:avoid;margin-bottom:1.75rem}.columns h2{margin:0 0 .6rem;font-size:1.05rem}
+   `.depends`, right after a switch, holds what only counts while it is on; after an address, while there is one. */
+.subnav .i{flex:none}
+.toolbar+#results>.subjects{margin-top:1.6rem}
+.subjects{columns:19rem 2;column-gap:2.25rem}.subjects section{break-inside:avoid;padding-bottom:1.9rem}
+.subjects h2{display:flex;align-items:center;gap:.6rem;margin:0 0 .35rem;font-size:1.05rem}.subjects h2 .i{flex:none;color:var(--aurora)}
+.subjects ul{list-style:none;margin:0;padding:0}.subjects li{position:relative;display:flex;align-items:baseline;justify-content:space-between;gap:.2rem 1rem;padding:.5rem 0;border-top:1px solid var(--line);line-height:1.45}
+.subjects a{flex:none;max-width:70%;color:var(--snow);text-decoration:none;font-weight:500}.subjects a::after{content:"";position:absolute;inset:0}.subjects li:hover a{text-decoration:underline}.subjects li:hover{background:var(--hover);box-shadow:-.6rem 0 0 var(--hover),.6rem 0 0 var(--hover)}
+.subjects a:focus-visible{outline:none}.subjects li:has(a:focus-visible){outline:2px solid var(--aurora);outline-offset:2px;border-radius:4px}
+.subjects .how{min-width:0;color:var(--mist);font-size:.9rem;text-align:right;overflow-wrap:anywhere}.subjects .how.wait{color:var(--warn);font-weight:600}
+/* What the bridge is connected to: a row each, its state beside its name, what to do about it under, a try on the right. */
+.links{list-style:none;margin:0 0 2rem;padding:0}
+.links>li{display:flex;align-items:flex-start;gap:.3rem .95rem;padding:.9rem 0;border-top:1px solid var(--line)}.links>li:first-child{border-top:0}
+.links>li>.i{flex:none;margin-top:.15rem;color:var(--aurora)}.links>li.wait>.i{color:var(--warn)}
+.links .said{flex:1;min-width:0;line-height:1.45}.links .said p{margin:0;overflow-wrap:anywhere}
+.links .name{display:flex;flex-wrap:wrap;align-items:center;gap:.2rem .7rem;font-weight:600}.links .name a{color:inherit;text-decoration:none}.links .name a:hover{text-decoration:underline}
+.links .more{color:var(--mist);font-size:.92rem}.links .more span+span::before{content:" · "}.links .more span::first-letter{text-transform:uppercase}
+.links .why{margin-top:.35rem;color:var(--warn);font-weight:600}.links .advice{max-width:58ch}
+.links form,.links>li>.button{flex:none;margin:0}
+.toward{margin:1.6rem 0 0}.unlinked h2{font-size:1.05rem;margin:0 0 .4rem}.unlinked .topics li>.i:first-child{color:var(--dusk)}
+/* The recipes: a program a fold, one open at a time. */
+.recipes details{border-top:1px solid var(--line)}.recipes details:first-child{border-top:0}
+.recipes summary{display:flex;align-items:center;gap:.85rem;min-height:60px;padding:.6rem 0;cursor:pointer;list-style:none}.recipes summary::-webkit-details-marker{display:none}
+.recipes summary:hover{background:var(--hover);box-shadow:-.6rem 0 0 var(--hover),.6rem 0 0 var(--hover)}
+.recipes .name{flex:1;min-width:0;font-weight:600}.recipes .what{display:block;color:var(--mist);font-size:.92rem;font-weight:400}
+.recipes summary>.i{flex:none;color:var(--dusk);transition:transform .15s}.recipes [open]>summary>.i{transform:rotate(90deg)}
+.recipes .inside{padding:.2rem 0 1.4rem}.recipes ol{margin:.6rem 0 1rem;padding-inline-start:1.3rem}.recipes li+li{margin-top:.35rem}
+.recipes .needs{list-style:none;margin:0 0 1rem;padding:0}.recipes .needs li{display:flex;flex-wrap:wrap;align-items:center;gap:.2rem .6rem;min-height:2rem}.recipes .needs .i{color:var(--dusk)}.recipes .needs .met .i{color:var(--aurora)}
+.paste{margin:0 0 .9rem}.paste .where{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin:0 0 .3rem;font-weight:600;font-size:.92rem}
+.paste pre{margin:0;padding:.8rem 1rem;max-height:22rem;overflow:auto;background:var(--night);border:1px solid var(--line);border-radius:var(--radius);font:.85rem/1.55 var(--mono)}:root[data-theme="light"] .paste pre{background:#fff}
+.paste.line pre{padding-block:.55rem}.recipes .tried{margin:.8rem 0 0;font-size:.9rem}
 .topics{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
 .topics li{position:relative;display:flex;gap:.2rem .85rem;align-items:center;min-height:56px;padding:.5rem .9rem .5rem 1.1rem}
 .topics li+li,.people li+li{border-top:1px solid var(--line)}
@@ -1057,7 +1085,7 @@ input[type=file]{padding-block:.4rem}input::file-selector-button{margin-inline-e
 .setting.toggle>label{order:-1;cursor:pointer;padding-block:.3rem}.setting.toggle>.hint{margin-top:-.3rem}
 .pane .now{margin:-.4rem 0 .85rem}.setting+.now:last-child{margin-bottom:0}
 .depends{margin-inline-start:.1rem;padding-inline-start:1.1rem;border-inline-start:2px solid var(--line)}.depends>.now:first-child{margin-top:.2rem}
-.setting.toggle:has(>input:not(:checked))+.depends:not(:has(:target,[aria-invalid])),.setting.toggle:has(>input:not(:checked))+.now+.depends:not(:has(:target,[aria-invalid])){display:none}
+.setting.toggle:has(>input:not(:checked))+.depends:not(:has(:target,[aria-invalid])),.setting.toggle:has(>input:not(:checked))+.now+.depends:not(:has(:target,[aria-invalid])),.setting:has(>input:placeholder-shown:not([aria-invalid]))+.depends:not(:has(:target,[aria-invalid])),.setting:has(>select>option[value=nobody]:checked)+.depends:not(:has(:target,[aria-invalid])){display:none}
 fieldset.setting{display:block;border:0;border-top:1px solid var(--line);margin:0;padding:.85rem 0;min-width:0}fieldset.setting legend{float:left;width:100%;padding:0;margin-bottom:.4rem}fieldset.setting legend+*{clear:both}
 .ticks-of .ticks{grid-template-columns:repeat(auto-fill,minmax(min(100%,7.5rem),1fr));margin-bottom:.4rem}.ticks-of label.check{min-height:44px}#f-telemetry_rankings_kinds .ticks{grid-template-columns:repeat(auto-fill,minmax(min(100%,9.5rem),1fr))}
 input[role=switch]{appearance:none;position:relative;width:3rem;height:1.75rem;min-height:0;margin:.5rem 0;padding:0;border:2px solid var(--dusk);border-radius:999px;background:none;cursor:pointer}
@@ -1083,10 +1111,9 @@ input[role=switch]:disabled,.setting :disabled{cursor:not-allowed;opacity:.65}
   .settings{display:grid;grid-template-columns:12.5rem minmax(0,1fr);gap:2.25rem;align-items:start}.settings .pane{max-width:48rem}
   .subnav{display:block;position:sticky;top:1.25rem;max-height:calc(100dvh - 2.5rem);overflow-y:auto;scrollbar-width:thin}
   .subnav h2{margin:0;padding:.9rem .8rem .25rem;color:var(--dusk);font:500 .8rem/1.3 var(--body);letter-spacing:0}.subnav h2:first-child{padding-top:0}
-  .subnav a{display:flex;align-items:center;min-height:34px;padding:.25rem .8rem;border-radius:999px;color:var(--snow);text-decoration:none;font-weight:500;font-size:.93rem;line-height:1.25}
+  .subnav a{display:flex;align-items:center;gap:.6rem;min-height:34px;padding:.25rem .8rem;border-radius:999px;color:var(--snow);text-decoration:none;font-weight:500;font-size:.93rem;line-height:1.25}
   .subnav a:hover{background:var(--hover);color:var(--snow)}.subnav a[aria-current]{background:var(--snow);color:var(--abyss);font-weight:600}.subnav a:focus-visible{outline-offset:-2px}
 }
-@media (max-width:59.99rem){.columns{columns:1}}
 @media (max-width:40rem){
   .crumb a{min-height:44px}.setting.toggle>label{display:flex;align-items:center;min-height:44px}.signedin button.small{min-height:44px}
   .topics li{padding-inline:.9rem .7rem;gap:.1rem .75rem}.topics .how{max-width:100%;text-align:left}table.signedin .under{display:block}table.list:is(.signedin,.wished) tr>td.lead{flex:1 1 9rem}table.list:is(.signedin,.wished) td.deed{flex:none}

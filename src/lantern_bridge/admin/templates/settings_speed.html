@@ -3,7 +3,7 @@
 {% block pane %}
 {{ ui.open() }}
   {{ ui.number("hash_threads", file.hash_threads) }}
-  {{ ui.number("remote_rate", "%g" | format(file.remote_rate), step=0.5) }}
+  {% if "remote_rate" not in hidden %}{{ ui.number("remote_rate", "%g" | format(file.remote_rate), step=0.5) }}{% endif %}
   {{ ui.number("compress_threads", file.compress_threads) }}
   {{ ui.number("low_disk_mb", file.low_disk_mb) }}
   {{ ui.number("line_mbps", file.line_mbps) }}

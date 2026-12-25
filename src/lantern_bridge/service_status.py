@@ -60,6 +60,8 @@ _TURNS = frozenset(
         "backup_done",
         "backup_failed",
         "webhook_off",
+        "connection_down",
+        "connection_up",
         "maintenance_started",
         "maintenance_ended",
     )
@@ -337,6 +339,16 @@ def _behind(runtime: Runtime, checks: Checks) -> list[Service]:
             inside=True,
         ),
         _checked(
+            "webhooks",
+            _BEHIND,
+            "Webhooks",
+            checks.get("webhooks"),
+            "The calls are taken.",
+            "Some calls are not taken.",
+            "/admin/config/webhooks",
+            inside=True,
+        ),
+        _checked(
             "mail",
             _BEHIND,
             "E-mail",
@@ -344,6 +356,16 @@ def _behind(runtime: Runtime, checks: Checks) -> list[Service]:
             "The messages leave.",
             "The messages wait: the service does not take them.",
             "/admin/config/mail",
+            inside=True,
+        ),
+        _checked(
+            "signin",
+            _USED,
+            "Sign-in with your usual account",
+            checks.get("signin"),
+            "The provider answers.",
+            "The provider does not answer: sign in with your password.",
+            "/admin/connections",
             inside=True,
         ),
     ]

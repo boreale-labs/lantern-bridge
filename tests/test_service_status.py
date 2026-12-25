@@ -20,6 +20,7 @@ from lantern_bridge import health
 from lantern_bridge import service_status as status
 from lantern_bridge.admin.i18n import FR
 from lantern_bridge.config import AccountPages, Config, ConfigError, FolderSource, GameRequestsPlan, Mqtt, parse_text
+from lantern_bridge.connections import NTFY
 from lantern_bridge.runtime import SourceState
 from test_account_pages import HERE, _bridge, _browser, _operator, _signed
 from test_admin import _csrf
@@ -48,7 +49,9 @@ def test_a_bridge_that_works_has_every_service_working_or_off(tmp_path: Path) ->
     app = _two(tmp_path)
     states = _states(app)
     assert set(states.values()) == {"ok", "off"}
-    assert {k for k, v in states.items() if v == "off"} == {"atlas", "homebrew", "backup", "mqtt", "alerts", "mail"}
+    assert {k for k, v in states.items() if v == "off"} == {
+        *("atlas", "homebrew", "backup", "mqtt", "alerts", "webhooks", "mail", "signin")
+    }
     board = app.state.runtime.services.refresh()
     assert board.state == "ok" and [name for name, _ in board.grouped()] == list(status.GROUPS)
 
@@ -95,7 +98,9 @@ def test_the_links_of_the_bridge_are_checks_of_its_health_that_never_fail_it(tmp
     runtime.config.mqtt = Mqtt("192.0.2.9")
     assert _states(app)["mqtt"] == "wait"  # no answer yet
     runtime.publisher = SimpleNamespace(connected=False)
-    runtime.notifier = SimpleNamespace(error="ConnectError")
+    runtime.notifier = SimpleNamespace()
+    runtime.connections.aim({NTFY: "https://ntfy.example.org/shelf"})
+    runtime.connections.note(NTFY, "ConnectError")
     runtime.releases = SimpleNamespace(status=lambda: [{"checked": 1.0, "error": "GitHub answered 500."}])
     runtime.unusable = {"messages": "messages.sqlite3"}
     states = _states(app)
@@ -112,18 +117,16 @@ def test_the_links_of_the_bridge_are_checks_of_its_health_that_never_fail_it(tmp
         assert text in home
     assert "The broker does not answer, or refuses the bridge" in home
     runtime.publisher = SimpleNamespace(connected=True)
-    runtime.notifier = SimpleNamespace(error=None)
+    runtime.connections.note(NTFY, None)
     runtime.releases = SimpleNamespace(status=lambda: [{"checked": 1.0, "error": "x"}, {"checked": 1.0, "error": ""}])
     states = _states(app)
     assert (states["mqtt"], states["alerts"], states["homebrew"]) == ("ok", "ok", "ok")
-    runtime.notifier, hook = None, SimpleNamespace(enabled=False, off_because="failing")
-    engine, runtime.webhooks = runtime.webhooks, SimpleNamespace(store=SimpleNamespace(destinations=lambda: [hook]))
-    assert _states(app)["alerts"] == "part"
-    hook.off_because = None  # turned off by hand: nobody waits for it
-    assert _states(app)["alerts"] == "off"
-    hook.enabled = True
-    assert _states(app)["alerts"] == "ok"
-    runtime.publisher, runtime.releases, runtime.webhooks = None, None, engine
+    runtime.publisher, runtime.releases, runtime.notifier = None, None, None
+    store = runtime.webhooks.store
+    hook = store.add("Script", "https://hooks.example.org/x", ("library.added",))
+    assert _states(app)["webhooks"] == "ok"
+    store.turn(hook.id, False, "failing")
+    assert _states(app)["webhooks"] == "part"
 
 
 def test_every_text_of_the_services_has_its_french() -> None:
@@ -200,10 +203,18 @@ def test_the_setting_is_read_written_and_changed_from_its_page(tmp_path: Path) -
     app = _two(tmp_path)
     boss = _operator(app)
     page = boss.get("/admin/config/access").text
-    assert '<option value="accounts" selected>' in page
+    assert '<option value="accounts" selected' in page
     fields = {"csrf": _csrf(page), "admin_lan_only": "on", "account_pages": "on", "activity_days": "30"}
     boss.post("/admin/config/access", data={**fields, "status_page": "everyone"})
     assert 'status_page = "everyone"' in (tmp_path / "state" / "config.toml").read_text()
+
+
+def test_without_account_pages_the_status_page_falls_back_to_the_operators(tmp_path: Path) -> None:
+    app = _two(tmp_path)
+    boss = _operator(app)
+    fields = {"csrf": _csrf(boss.get("/admin/config/access").text), "admin_lan_only": "on", "activity_days": "30"}
+    boss.post("/admin/config/access", data={**fields, "status_page": "accounts"})  # account_pages is off
+    assert 'status_page = "admins"' in (tmp_path / "state" / "config.toml").read_text()
 
 
 # -- what it costs and what it remembers -------------------------------------------------------------------------------

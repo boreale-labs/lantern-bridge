@@ -3,7 +3,7 @@
 {% block pane %}
 {% set plan = file.telemetry %}
 {% if not plan.enabled %}<p class="note" role="status">{{ _("Telemetry is off: no console is counted any more.") }} <a href="/admin/config/telemetry">{{ _("Telemetry") }}</a></p>{% endif %}
-{{ ui.open() }}
+{% if plan.enabled %}{{ ui.open() }}
   {{ ui.toggle("telemetry_rankings", plan.rankings) }}
   <p class="dim small now">{{ _("The lists give an order, never a name nor a number. They need the telemetry, and are counted once a week. Turned off, they go at once.") }} <a href="/admin/statistics/rankings">{{ _("See the rankings") }}</a></p>
   <div class="depends">
@@ -28,5 +28,5 @@
     </fieldset>
     <p class="dim small now">{% if ranked is not none %}{{ _("Accounts that agree to be counted now: {count}.", count=ranked) }} {% endif %}{{ _("Whatever the number, a game that everybody plays says that each one plays it.") }}</p>
   </div>
-{{ ui.close() }}
+{{ ui.close() }}{% endif %}
 {% endblock %}
