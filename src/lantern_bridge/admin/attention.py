@@ -354,10 +354,10 @@ def standby_items(runtime: Runtime) -> list[Item]:
                 text, note = "{name} is silent", "If its machine is gone, you can start it here from its last copy."
                 found.append(page(text, {"name": one.name}, note=note, at=one.at, link="Look at it"))
     if runtime.standby is not None and runtime.standby.closed is None:
-        for one in runtime.standby.places.values():
-            if one.error or one.state == "refused":
+        for target in runtime.standby.places.values():
+            if target.error or target.state == "refused":
                 text = "The copies of this bridge do not leave for {name}"
-                found.append(page(text, {"name": one.name or one.source}, link="Look at it"))
+                found.append(page(text, {"name": target.name or target.source}, link="Look at it"))
         if strays := len(runtime.standby.strays):
             text = "Made here before another machine took over, to take back or to leave: {count}"
             found.append(page(text, {"count": strays}, link="Decide"))
