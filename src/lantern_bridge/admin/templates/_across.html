@@ -1,0 +1,18 @@
+{# The two machines of the standby, one on each shore, and what crosses between them (`scene`, admin/standby.py). The
+   shapes are those of _place.html, small, which the page includes once. The words under it say the same. #}
+<figure class="across">
+  <svg viewBox="330 352 700 190" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+    <path class="a-far" d="M-900 494V420L-760 392-620 428-480 398-330 436L-200 432L-60 410 60 436 170 398 290 430 380 404 470 432 560 396 650 426 760 388 880 430 960 402 1060 434 1180 396 1330 430 1500 404L1660 432 1800 398 1960 428 2100 404V494z"/>
+    <path class="a-near" d="M-900 494V450L-700 468-520 440-360 466-200 462L-40 444 110 466 250 440 400 468 540 448 700 470 850 442 1000 466 1130 440 1290 464 1500 446L1700 468 1900 442 2100 462V494z"/>
+    <rect class="a-water" x="-900" y="494" width="3000" height="200"/>
+    {% macro tower(lit, x) %}<use href="#narrow-library"{% if x %} transform="translate({{ x }} 0)"{% endif %}{% if not lit %} class="out"{% endif %}/>{% endmacro %}
+    <g mask="url(#b-water)" class="b-mirror"><g transform="matrix(1 0 0 -1 0 990)">{{ tower(scene.left_lit, 0) }}{% if scene.right %}{{ tower(scene.right_lit, 432) }}{% endif %}<use href="#narrow-arch"/></g></g>
+    <use href="#narrow-land"/>{{ tower(scene.left_lit, 0) }}{% if scene.right %}{{ tower(scene.right_lit, 432) }}{% endif %}<use href="#narrow-arch"/>
+    {% if scene.crossing %}<g class="a-copies {{ scene.crossing }}">{% for x in (585, 682, 779) %}<g><circle class="b-glow" cx="{{ x }}" cy="462" r="26"/><rect class="b-light" x="{{ x - 9 }}" y="456" width="18" height="13" rx="2.5"/><path class="a-fold" d="M{{ x - 7 }} 458.500l7 5 7-5"/></g>{% endfor %}</g>{% endif %}
+  </svg>
+  <figcaption>
+    <p><strong>{{ scene.left }}</strong><span class="{{ "ok" if scene.left_lit }}">{{ _("gives the games") if scene.left_lit else (_("closed") if closed else _("out of reach")) }}</span></p>
+    {% if scene.right %}<p><strong>{{ scene.right }}</strong><span class="{{ "ok" if scene.right_lit }}">{% if scene.right_lit %}{{ _("gives the games in its place") }}{% elif closed %}{{ _("hands its place back") }}{% elif scene.crossing %}{{ _("keeps its copies") }}{% else %}{{ _("holds no copy yet") }}{% endif %}</span></p>
+    {% else %}<p><strong>{{ _("Nobody yet") }}</strong><span>{{ _("would take its place") }}</span></p>{% endif %}
+  </figcaption>
+</figure>

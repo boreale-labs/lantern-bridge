@@ -378,6 +378,13 @@ whose games they are, *Sources › Mirrors*, then *Accept*. A machine can also d
 only that. Accept only a machine you trust: it holds whole games. [How mirrors
 work](mirrors.md).
 
+Two bridges can also **stand in** for each other: each leaves a sealed copy of
+itself with the other, and the day a machine breaks, the other starts its
+bridge again, with the same accounts and consoles. Choose what you leave in
+*Sources › Standby*, and have it accepted over there. Nothing takes over by
+itself: it takes your recovery key (section 2). [How the standby
+works](standby.md).
+
 ### Homebrew from Bivouac and other sources
 
 *Homebrew* reads [Bivouac](https://boreale-labs.github.io/Bivouac/), a public

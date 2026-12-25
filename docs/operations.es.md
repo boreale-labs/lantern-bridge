@@ -403,6 +403,13 @@ que pertenecen los juegos, *Fuentes › Espejos* y luego *Aceptar*. Una máquina
 también puede hacer solo eso. Acepte solo una máquina de confianza: guarda
 juegos enteros. [Cómo funcionan los espejos](mirrors.md) (en inglés).
 
+Dos puentes también pueden **sustituirse** el uno al otro: cada uno deja en el
+otro una copia sellada de sí mismo, y el día en que una máquina falla, la otra
+vuelve a iniciar su puente, con las mismas cuentas y consolas. Elija lo que
+deja en *Fuentes › Relevo*, y haga que lo acepten allí. Nadie toma el relevo
+por sí solo: hace falta su clave de recuperación (sección 2). [Cómo funciona el
+relevo](standby.md) (en inglés).
+
 ### Homebrew de Bivouac y de otras fuentes
 
 *Homebrew* lee una vez al día

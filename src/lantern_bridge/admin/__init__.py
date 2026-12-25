@@ -64,6 +64,7 @@ from lantern_bridge import (
     associations,
     backup,
     build,
+    closing,
     complete,
     composer,
     console_history,
@@ -73,6 +74,7 @@ from lantern_bridge import (
     health,
     keeping,
     links,
+    nearby,
     notice_pages,
     outbox,
     passkeys,
@@ -110,6 +112,7 @@ from lantern_bridge.admin import (
     settings,
     shore,
     signin,
+    standby,
     tokens,
     wishes,
     words,
@@ -236,6 +239,10 @@ _REFUSALS: dict[str | int, tuple[str, str]] = {
         "the settings. Nothing was sent.",
     ),
     400: ("This link does not work", "Its address is not complete, or was changed. Nothing was done."),
+    closing.CLOSED: (
+        "This server is closed",
+        "Another one took its place. If it does not answer here soon, tell the person who runs it.",
+    ),
     404: ("This page does not exist", "The address may be wrong, or what it showed is gone."),
     405: ("This page does not open this way", "It only answers a button of another page. Start again from the home."),
     503: ("These pages are off for now", "The person who runs the server finds why in its logs."),
@@ -314,6 +321,7 @@ _DONE = {
     "added": "Source added.",
     "connecting": "The server is being asked to let the bridge in.",
     **mirrors.DONE,
+    **standby.DONE,
     "removed": "Source removed.",
     "moved": "Source moved.",
     "tied": "Login tied.",
@@ -442,6 +450,7 @@ _FOLLOWED = (
     "/admin/activity/network",
     "/admin/library/kept",
     "/admin/mirrors",
+    "/admin/standby",
     "/admin/maintenance",
     "/admin/start",
     "/admin/status",
@@ -575,7 +584,7 @@ class Admin:
         self.delivery: Delivery  # set by the application when messages are on: how they leave
         self.reloader: Any = None  # the server that swaps itself for a new one when the settings change
         self.networks = netguard.parse_networks(config.admin_allow)
-        self.proxies = netguard.parse_networks(config.trusted_proxies)
+        self.proxies = netguard.parse_networks(nearby.proxies_of(config))
         self.sign_in = config.sign_in
         self.oidc: signin.OidcSignIn | None = None
         if self.sign_in is not None and self.sign_in.oidc is not None:
@@ -1119,6 +1128,7 @@ class Admin:
         busy = sum(1 for j in jobs if j.state in ("queued", "running"))
         put("tasks", failed or busy, "bad" if failed else "info")
         put("mirrors", len(runtime.mirrors.waiting()) if runtime.mirrors is not None else 0, "wait")
+        put("standby", len(attention.standby_items(runtime)), "wait")
         asks = runtime.asks
         put("requests", len(gather(r for r in asks.requests() if r.status == OPEN)) if asks is not None else 0, "info")
         put("messages", runtime.messages.waiting() if runtime.messages is not None else 0, "wait")
@@ -4757,6 +4767,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     neighbour.routes(router, admin, authed=authed, redirect=redirect, sources_view=sources_view)
     mirrors.routes(router, admin, authed=authed, redirect=redirect, done=mirrors.DONE, sources_view=sources_view)
+    standby.routes(router, admin, authed=authed, redirect=redirect, done=standby.DONE, why=words.why)
 
     @router.post("/config/sources/{sid}/writable")
     async def config_writable(sid: str, request: Request) -> Response:

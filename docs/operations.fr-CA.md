@@ -415,6 +415,13 @@ peut aussi ne faire que cela. N'acceptez qu'une machine de confiance : elle
 garde des jeux entiers. [Comment marchent les miroirs](mirrors.md) (en
 anglais).
 
+Deux ponts peuvent aussi se **remplacer** l'un l'autre : chacun laisse chez
+l'autre une copie scellée de lui-même, et le jour où une machine tombe en
+panne, l'autre redémarre son pont, avec les mêmes comptes et les mêmes
+consoles. Choisissez ce que vous laissez dans *Sources › Secours*, et faites-le
+accepter là-bas. Personne ne prend le relais tout seul : il faut votre clé de
+récupération (section 2). [Comment marche le secours](standby.md) (en anglais).
+
 ### Les homebrews de Bivouac et d'autres sources
 
 *Homebrew* lit une fois par jour

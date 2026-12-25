@@ -41,6 +41,8 @@ services:
 
 The same image can be [a mirror of a bridge](mirrors.md#with-a-machine-that-does-only-that), and nothing else.
 
+A container that [stands in for another bridge](standby.md#the-day-a-machine-breaks) needs a second published port, `8090` unless you choose another, and room in its volume for the copies.
+
 ## Pairing a device
 
 A device has to be **paired** before it reads anything (only the handshake is open). `lantern-bridge invite` prints a code for a new device (`--user`, `--devices`, `--hours`, `--admin`), which the device enters in its Lantern client. To let anyone who can reach the server read it instead, set `public = true` in `config.toml`; that is not recommended outside a network you trust.

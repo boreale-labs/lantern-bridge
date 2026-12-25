@@ -405,6 +405,13 @@ geven*; op de bridge waarvan de games zijn: *Bronnen › Mirrors*, dan
 die je vertrouwt: er staan hele games op. [Hoe mirrors werken](mirrors.md) (in
 het Engels).
 
+Twee bridges kunnen ook voor elkaar **invallen**: elke bridge laat bij de
+andere een verzegelde kopie van zichzelf achter, en op de dag dat een machine
+uitvalt, start de andere haar bridge weer, met dezelfde accounts en consoles.
+Kies wat je achterlaat in *Bronnen › Reserve*, en laat het daar accepteren.
+Niemand neemt het vanzelf over: je herstelsleutel is nodig (sectie 2). [Hoe de
+reserve werkt](standby.md) (in het Engels).
+
 ### Homebrew van Bivouac en andere bronnen
 
 *Homebrew* leest één keer per dag
