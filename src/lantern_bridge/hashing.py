@@ -5,6 +5,7 @@ the SDK's (``lantern.server.file_index``)."""
 
 from __future__ import annotations
 
+import hashlib
 import os
 import threading
 from collections.abc import Callable, Iterator, Mapping
@@ -14,10 +15,11 @@ from pathlib import Path
 from lantern.server.file_index import Entry, IndexStore, scan
 
 from lantern_bridge.compress import WORK
+from lantern_bridge.game_cache import Pieces
 from lantern_bridge.nup import is_first_part
 from lantern_bridge.nup import stat_of as nup_stat_of
 from lantern_bridge.rows import identify_row
-from lantern_bridge.split import classify, parts_of, sha256_of, stat_of, total
+from lantern_bridge.split import classify, parts_of, read_all, stat_of, total
 
 #: What looks like a Switch package but that the name does not identify is reported, a few at most
 #: (the pages say why a file is missing from the library).
@@ -102,11 +104,14 @@ def hash_many(
     limit: int = 100,
     on_hashed: Callable[[str, str], object] | None = None,
     should_stop: Callable[[], bool] | None = None,
+    learn: Callable[[str, int, bytes], object] | None = None,
 ) -> int:
     """`hash_pending` of the SDK (the parts of a split package hashed end to end) with several files read at once.
 
     hashlib lets go of the interpreter while it hashes, so the threads run on as many cores. A file that changed
-    while it was read stays pending, as there; `on_hashed` is called one at a time."""
+    while it was read stays pending, as there; `on_hashed` is called one at a time.
+    `learn` is given the SHA-256, the size and the digests of the pieces of each file, made in the same read, before its
+    hash is recorded: a file is never listed without them."""
     threads = max(1, threads)
     rows = store.pending(limit, tuple(roots))
     lock = threading.Lock()
@@ -118,11 +123,18 @@ def hash_many(
         try:
             if stat_of(root, row.path) != (row.size, row.mtime_ns):
                 return False
-            digest = sha256_of(root, row.path)
+            whole, pieces = hashlib.sha256(), Pieces()
+            for data in read_all(root, row.path):
+                whole.update(data)
+                if learn is not None:
+                    pieces.update(data)
+            digest = whole.hexdigest()
             if stat_of(root, row.path) != (row.size, row.mtime_ns):
                 return False
         except OSError:
             return False
+        if learn is not None:
+            learn(digest, row.size, pieces.digests())
         if not store.set_hash(row, digest):
             return False
         if on_hashed is not None:

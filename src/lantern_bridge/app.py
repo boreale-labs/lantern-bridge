@@ -292,7 +292,7 @@ def _build(
     store, people, ring, compressor, guard, webhooks, notices, push, mail, cache, network, pacer, limits, keeper = (
         shared
     )
-    library = BridgeLibrary(base="/api/lantern")
+    library = BridgeLibrary(base="/api/lantern", cache=cache)
     runtime = Runtime(config, state_dir, library, config_path=config_path, certificates=guard)
     backups = open_app_backups(state_dir, config.app_backups)
     telemetry = open_telemetry(state_dir)

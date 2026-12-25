@@ -24,7 +24,7 @@ import re
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -359,7 +359,8 @@ class Releases:
         old = watch.file
         watch.etag, watch.tag, watch.asset = etag, tag, asset["name"]
         watch.size, watch.sha256, watch.file = ref.size, ref.sha256, str(cached)
-        watch.entry = entry.to_json()
+        # its chunk index is said again each time it is served, if it is still known
+        watch.entry = replace(entry, package=replace(entry.package, chunks=None)).to_json()
         if old and old != watch.file:
             Path(old).unlink(missing_ok=True)
 

@@ -1055,6 +1055,7 @@ class Admin:
 
         state = self.state()
         config, runtime = self.config, self.runtime
+        chunks = runtime.chunk_reader.standing()
         out = [
             f"lantern-bridge {build.label()} · Lantern draft {SPEC_DRAFT} · SDK {getattr(lantern, '__version__', '?')}",
             f"Python {platform.python_version()} on {platform.system()} {platform.machine()}"
@@ -1066,6 +1067,8 @@ class Admin:
             + (" · developer mode" if config.developer else ""),
             f"Library: {state['titles']} titles, {state['apps']} apps"
             f" · {state['hashed']} of {state['total']} files hashed",
+            f"Chunk indexes: {chunks.known} files · {chunks.left} to read again ({words.size(chunks.left_bytes)})"
+            f" · {chunks.far} in far sources, left alone until they are kept here",
             f"Processor: {os.cpu_count() or '?'} cores · SHA-256 on {sha_instructions()}"
             f" · {workers(config.hash_threads)} file(s) hashed at once"
             f"{'' if config.hash_threads else ' (automatic)'}"

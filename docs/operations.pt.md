@@ -181,6 +181,12 @@ cumprir.
 - Depois de qualquer restauro ou reconstrução, `lantern-bridge status` mostra o
   progresso do cálculo dos hashes e `lantern-bridge rehash` volta a calculá-los,
   para todos os títulos ou só para um (`rehash --title <id>`).
+- **Os ficheiros lidos mais uma vez.** Com o hash de cada ficheiro novo, a ponte
+  calcula também os das suas partes de 4 MiB, para que uma aplicação verifique
+  uma transferência à medida que chega. Os ficheiros com um hash mais antigo são
+  lidos de novo uma vez, sozinhos: devagar, ainda mais devagar durante uma
+  transferência, e nunca numa loja nem numa pasta lenta. Depois de um reinício,
+  continua no ficheiro seguinte. *Diagnóstico* diz quanto falta.
 
 ## 4. Fontes que deixam de responder
 

@@ -20,6 +20,7 @@ from itertools import islice
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from lantern.homebrew import packages_of
 from lantern.server import MemoryLibrary
 from lantern.server.file_index import Entry, Row, SyncResult
 
@@ -31,6 +32,7 @@ from lantern_bridge.atlas import Atlas
 from lantern_bridge.atlas_images import AtlasImages
 from lantern_bridge.backup import Scheduled
 from lantern_bridge.catalog import Browser
+from lantern_bridge.chunk_reader import ChunkReader
 from lantern_bridge.compress import Compressor
 from lantern_bridge.config import AerofoilSource, Config, FolderSource, OwnfoilSource, RommSource, ShopSource
 from lantern_bridge.fleet import FILE as COUNTS
@@ -251,6 +253,9 @@ class Runtime:
         self.projection.slow = {s.id for s in config.sources if isinstance(s, FolderSource) and s.slow}
         self.projection.replaced = lambda source, path: self.rehash([(source, path)])
         self.cache: GameCache | None = None  # the shops' games kept here; set by the application, likewise
+        self.hashing = False  # files of the folders are being hashed now
+        self.chunk_reader = ChunkReader(self)  # reads again the files hashed before their pieces were
+        self._chunk_thread: threading.Thread | None = None
         self.keeper = keeping.Keeper(self, state_dir)  # which of them are read before anybody asks
         self.network: Network | None = None  # where the time of the downloads goes; likewise
         self.pacer: Pacer | None = None  # how fast each console may take its games; likewise
@@ -900,16 +905,27 @@ class Runtime:
                 package_facts.facts_of(root, path, row.size, row.mtime_ns, read_now=True)
             self.pulse.bump()
 
-        done = hash_many(
-            self.index, self.roots, threads=workers(self.config.hash_threads), limit=batch, on_hashed=hashed
-        )
+        self.hashing = any(source in self.roots for source, _ in waiting)
+        try:
+            done = hash_many(
+                self.index,
+                self.roots,
+                threads=workers(self.config.hash_threads),
+                limit=batch,
+                on_hashed=hashed,
+                learn=self.cache.learn if self.cache is not None else None,
+            )
+        finally:
+            self.hashing = False
         self.stats.hashing_seconds += time.monotonic() - began
         self._read_known(batch * 5)
         taken = self.projection.fetch_pictures() + self.projection.fetch_atlas_images()
         self.projection.refresh()
         self.listed = True
         if self.cache is not None:
-            self.cache.listed(self.projection.relayed(), {row.sha256 for row in self.index.hashed() if row.sha256})
+            known = {row.sha256 for row in self.index.hashed() if row.sha256}
+            known |= {p.sha256 for entry in self.projection.library.homebrew(()) for p in packages_of(entry)}
+            self.cache.listed(self.projection.relayed(), known)
             self.keeper.plan()
         self.pulse.bump()
         return done + taken
@@ -1065,6 +1081,10 @@ class Runtime:
             self.postman.start()
         self._thread = threading.Thread(target=self._loop, name="lantern-bridge-index", daemon=True)
         self._thread.start()
+        self._chunk_thread = threading.Thread(
+            target=self.chunk_reader.run, args=(self._stop,), name="lantern-bridge-chunks", daemon=True
+        )
+        self._chunk_thread.start()
         for source in self.shops:
             hasher = threading.Thread(
                 target=self._remote_loop, args=(source,), name=f"lantern-bridge-remote-{source}", daemon=True
@@ -1122,6 +1142,7 @@ class Runtime:
         for thread in (
             self._thread,
             *self._remote_threads,
+            self._chunk_thread,
             self._atlas_thread,
             self._backup_thread,
             self._updates_thread,
