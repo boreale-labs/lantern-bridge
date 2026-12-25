@@ -546,6 +546,7 @@ def test_a_game_that_leaves_the_library_goes_a_day_later(make: Callable[..., Gam
     cache.listed([sha256], [sha256])  # it was only a shop that was down
     cache.tend(now + 3 * game_cache.GONE)
     assert sha256 in cache._games
+    cache._learned.clear()  # its digests did not come a moment ago
     cache.listed([], [])
     cache.tend(now + 6 * game_cache.GONE)
     assert not cache._games and not cache.path(sha256).exists()

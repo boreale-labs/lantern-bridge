@@ -176,6 +176,13 @@ avec le `quick_check` de SQLite et les règles que ses lignes doivent respecter.
 - Après une restauration ou une reconstruction, `lantern-bridge status` montre
   l'avancement du calcul, et `lantern-bridge rehash` recalcule les empreintes, pour
   toute la bibliothèque ou pour un titre (`rehash --title <id>`).
+- **Les fichiers relus une fois.** Avec l'empreinte de chaque nouveau fichier,
+  le pont calcule aussi celles de ses morceaux de 4 Mio, pour qu'une application
+  vérifie un téléchargement au fur et à mesure. Les fichiers dont l'empreinte
+  est plus ancienne sont relus une fois, tout seuls : doucement, plus doucement
+  encore pendant un téléchargement, et jamais dans une boutique ni dans un
+  dossier lent. Après un redémarrage, le pont reprend au fichier suivant.
+  *Diagnostic* dit ce qu'il reste.
 
 ## 4. Sources qui ne répondent plus
 

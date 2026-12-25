@@ -139,13 +139,19 @@ def read_parts(parts: list[Path], first: int, length: int, sizes: list[int] | No
                 yield chunk
 
 
-def sha256_of(path: Path) -> str:
-    """SHA-256 of a file, or of the parts of a split NUP end to end."""
-    digest = hashlib.sha256()
+def read_all(path: Path) -> Iterator[bytes]:
+    """The bytes of a file, or of the parts of a split NUP end to end."""
     for part in part_files(path):
         with part.open("rb") as handle:
             while chunk := handle.read(_READ):
-                digest.update(chunk)
+                yield chunk
+
+
+def sha256_of(path: Path) -> str:
+    """SHA-256 of a file, or of the parts of a split NUP end to end."""
+    digest = hashlib.sha256()
+    for chunk in read_all(path):
+        digest.update(chunk)
     return digest.hexdigest()
 
 
