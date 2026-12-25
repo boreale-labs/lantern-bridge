@@ -19,9 +19,11 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import tomli_w
+from lantern.http import plain_http_allowed
 from lantern.server import ServerAbout
 from lantern.uid import check_uid, new_uid
 
+from lantern_bridge.age import AgeError, checked_public
 from lantern_bridge.api.rights import MEMBER_RIGHTS, ordered
 
 SCHEMA = 1
@@ -135,7 +137,13 @@ class RommSource(ShopSource):
     files: bool = True
 
 
-Source = FolderSource | TinfoilSource | OwnfoilSource | AerofoilSource | RommSource
+@dataclass(frozen=True, slots=True)
+class LanternSource(ShopSource):
+    """Another Lantern server, such as the bridge of a relative. The bridge is let in there as a console is: its token
+    is in ``links.json``, sealed (`lantern_bridge.neighbours`), and nothing of it is here."""
+
+
+Source = FolderSource | TinfoilSource | OwnfoilSource | AerofoilSource | RommSource | LanternSource
 #: The kinds of source, by the name they have in the file.
 KINDS: dict[str, type[Source]] = {
     "folder": FolderSource,
@@ -143,6 +151,7 @@ KINDS: dict[str, type[Source]] = {
     "ownfoil": OwnfoilSource,
     "aerofoil": AerofoilSource,
     "romm": RommSource,
+    "lantern": LanternSource,
 }
 
 
@@ -233,6 +242,11 @@ class BackupPlan:
     directory: str | None = None
     # Everything this version does not know, kept to be written back.
     extra: dict[str, Any] = field(default_factory=dict, repr=False)
+    # The public key (`age1…`) the archives are sealed for: they are then complete copies, accounts and pairings
+    # included (see complete.py). None: the archives hold neither, and are not sealed.
+    key: str | None = None
+    # Whether a complete copy holds what the consoles' apps keep here, which may be large.
+    app_backups: bool = True
 
     def table(self) -> dict[str, Any]:
         table: dict[str, Any] = {
@@ -244,6 +258,10 @@ class BackupPlan:
         }
         if self.directory is not None:
             table["directory"] = self.directory
+        if self.key is not None:
+            table["key"] = self.key
+        if not self.app_backups:
+            table["app_backups"] = False
         return table
 
 
@@ -894,8 +912,26 @@ def parse_backup(raw: object) -> BackupPlan:
     directory = raw.get("directory")
     if directory is not None and (not isinstance(directory, str) or not directory.strip() or "\0" in directory):
         raise ConfigError("`backup.directory` must be a folder")
-    extra = {k: v for k, v in raw.items() if k not in {"enabled", "every", "hour", "keep", "directory"}}
-    return BackupPlan(enabled, every, hour, keep, directory.strip() if isinstance(directory, str) else None, extra)
+    key = raw.get("key")
+    if key is not None:
+        try:
+            key = checked_public(key if isinstance(key, str) else "")
+        except AgeError as error:
+            raise ConfigError("`backup.key` must be the public recovery key (age1…)") from error
+    app_backups = raw.get("app_backups", True)
+    if not isinstance(app_backups, bool):
+        raise ConfigError("`backup.app_backups` must be true or false")
+    known = {"enabled", "every", "hour", "keep", "directory", "key", "app_backups"}
+    return BackupPlan(
+        enabled,
+        every,
+        hour,
+        keep,
+        directory.strip() if isinstance(directory, str) else None,
+        {k: v for k, v in raw.items() if k not in known},
+        key,
+        app_backups,
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -1546,6 +1582,15 @@ def _parse(data: dict[str, Any]) -> Config:
             url = _parse_url(sid, raw.get("url"), "`token_env`")
             sources.append(RommSource(id=sid, url=url, pin_spki=pin, refuse_spki=refuse, token_env=token, files=files))
             own = {"id", "kind", "url", "token_env", "files", "pin_spki", "refuse_spki"}
+        elif kind == "lantern":
+            if any(raw.get(key) is not None for key in ("user", "password_env", "token_env", "hauth_env")):
+                raise ConfigError(f"source {sid!r}: a Lantern server lets the bridge in by a code, from the pages")
+            url = _parse_url(sid, raw.get("url"), "the pages")
+            if not plain_http_allowed(url):
+                raise ConfigError(f"source {sid!r}: a Lantern server is reached over https")
+            pin, refuse = _certificate_keys(sid, raw)
+            sources.append(LanternSource(id=sid, url=url, pin_spki=pin, refuse_spki=refuse))
+            own = {"id", "kind", "url", "pin_spki", "refuse_spki"}
         elif kind in ("tinfoil", "ownfoil", "aerofoil"):
             user, env = raw.get("user"), raw.get("password_env")
             for key, value in (("user", user), ("password_env", env)):

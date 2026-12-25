@@ -361,7 +361,7 @@ def test_things_told_together_are_one_write_that_a_full_disk_takes_whole(
     notices, lea, tom, zoe = app.state.notices, *(_person(app, n) for n in ("lea", "tom", "zoe"))
     for who in (lea, zoe):  # Tom did not choose it, and a guest may not ask for games
         _want(app, who, "request_answered")
-    things = [(who, {"games": "0100ABCD00020000"}, f"{who.name}:{n}") for who in (lea, tom, zoe) for n in range(2)]
+    things = [(who, {"games": "0100ABCD00020000"}, f"{who.name}:{n}", 1) for who in (lea, tom, zoe) for n in range(2)]
     whole, calls = NoticeStore.add, list[int]()
 
     def fails(*args: Any, **how: Any) -> bool:
@@ -402,11 +402,11 @@ def test_an_age_limit_holds_for_new_games(tmp_path: Path) -> None:
     lea = _person(app)
     _want(app, lea, "games")
     app.state.runtime.cycle(batch=50)
-    app.state.runtime.new_games = ["0100ABCD00020000"]
+    app.state.runtime.came = {"0100ABCD00020000": True}
     events = app.state.admin_pages.events
     events.hides = lambda cap, _title: cap is not None
     events.games()
-    assert _told(app, lea) == [] and app.state.runtime.new_games == []
+    assert _told(app, lea) == [] and app.state.runtime.came == {}
 
 
 # -- the pages -------------------------------------------------------------------------------------------------------

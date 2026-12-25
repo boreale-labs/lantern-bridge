@@ -237,6 +237,43 @@ def test_a_piece_damaged_on_the_way_is_read_again(make: Callable[..., GameCache]
     assert far.changed == 0
 
 
+def _telling(far: Far, told: Callable[[], bytes | None]) -> None:
+    far.remote = Remote(far.remote.sha256, len(GAME), "shop", far._read, far._changed, told=told)
+
+
+def test_what_the_source_says_of_its_pieces_finds_a_damaged_one_at_once(make: Callable[..., GameCache]) -> None:
+    cache, far, asked = make(), Far(GAME[:PIECE] + bytes(PIECE) + GAME[2 * PIECE :], name=GAME), []
+
+    def told() -> bytes:
+        asked.append(1)
+        return _digests(GAME)
+
+    _telling(far, told)
+    assert take(cache, far, 0, PIECE) == GAME[:PIECE]
+    with pytest.raises(UpstreamError):
+        take(cache, far, PIECE, PIECE)
+    assert far.changed and asked == [1]  # asked once, for all its pieces
+
+
+def test_what_the_source_says_of_its_pieces_proves_nothing(make: Callable[..., GameCache]) -> None:
+    wrong = bytes(len(GAME))
+    cache, far = make(), Far(wrong, name=GAME)
+    _telling(far, lambda: _digests(wrong))
+    take(cache, far)
+    assert cache.standing().games == 0 and not cache.knows(_sha(GAME))  # nor is it published
+    cache.prove()
+    assert cache.standing().held == 0 and far.changed == 1
+
+
+@pytest.mark.parametrize("said", [None, b"", bytes(32), bytes(32 * 12)])
+def test_digests_that_do_not_fit_the_file_are_left(make: Callable[..., GameCache], said: bytes | None) -> None:
+    cache, far = make(), Far()
+    _telling(far, lambda: said)
+    assert take(cache, far) == GAME
+    cache.prove()
+    assert cache.standing().games == 1
+
+
 def test_a_file_hashed_by_an_older_bridge_is_checked_once_it_is_whole(make: Callable[..., GameCache]) -> None:
     cache, far = make(), Far()
     assert take(cache, far) == GAME  # no digest to compare with: as it was before

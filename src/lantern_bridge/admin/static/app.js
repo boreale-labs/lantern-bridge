@@ -523,7 +523,7 @@
         el.hidden = off;
         for (const input of el.querySelectorAll("input")) input.disabled = off;
       }
-      where.placeholder = { folder: where.dataset.phFolder, romm: where.dataset.phRomm }[kind.value] || where.dataset.phShop;
+      where.placeholder = { folder: where.dataset.phFolder, romm: where.dataset.phRomm, lantern: where.dataset.phLantern }[kind.value] || where.dataset.phShop;
     };
     kind.addEventListener("change", adjust);
     adjust();

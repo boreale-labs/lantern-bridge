@@ -10,7 +10,7 @@ an account shares which messages it saw, and the erasing of what is too old even
 (``handled``), and when each account that shares its views agreed to (``views``): of a message sent before, the bridge
 cannot say that it was not seen. A file of a newer schema is read as absent and never written over. What is kept of the
 messages sent to chosen consoles is in ``sendings.sqlite3`` (sendings.py), what is still being written or waits for its
-time in ``outbox.sqlite3`` (outbox.py). None of the four is in the backup; ``message-templates.json`` is
+time in ``outbox.sqlite3`` (outbox.py). The four are in the sealed copy alone; ``message-templates.json`` is
 (message_templates.py).
 """
 

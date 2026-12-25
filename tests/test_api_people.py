@@ -64,6 +64,8 @@ WRITES: dict[tuple[str, str], tuple[str, dict[str, Any] | None]] = {
     ("POST", "/requests/answers"): ("requests.write", {"requests": ["r1"], "answer": "done"}),
     ("POST", "/messages"): ("messages.send", {"client_id": DRAWN, "account": "lea", "body": "Hello"}),
     ("POST", "/conversations/lea/settle"): ("messages.send", {"up_to": "m_none"}),
+    ("PUT", "/maintenance"): ("maintenance.write", {"minutes": 5}),
+    ("DELETE", "/maintenance"): ("maintenance.write", None),
 }
 #: Those a member's token opens too, when its account may.
 FOR_MEMBERS: dict[tuple[str, str], tuple[str, dict[str, Any] | None]] = {

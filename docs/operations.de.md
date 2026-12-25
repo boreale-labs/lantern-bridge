@@ -172,6 +172,47 @@ Das Logo, das über die Seiten gewählt wurde, wird mit den Einstellungen gesich
   Sie die Bridge dort und prüfen Sie Bibliothek und Einstellungen. Eine
   Sicherung, die Sie nie wiederhergestellt haben, ist eine Vermutung.
 
+### Vollständige Kopie, mit Konten und Kopplungen
+
+Das Zip oben enthält weder die Konten noch die Kopplungen. Eine vollständige
+Kopie enthält alles, was sonst nichts zurückbringt, und alles, was laut diesem
+Leitfaden „nicht in der Sicherung“ ist: Konten, Kopplungen, Tokens, Nachrichten,
+Anfragen, Spielstände, Telemetrie, die versiegelten Geheimnisse mit ihrem
+Schlüssel. Nach einem Festplattenausfall kommt die Bridge auf einem anderen
+Rechner zurück, und keine Konsole wird neu gekoppelt.
+
+- **Erstellen Sie Ihren Wiederherstellungsschlüssel** unter *Einstellungen ›
+  Backup* oder mit `docker exec bridge lantern-bridge recovery-key`. Er wird nur
+  einmal angezeigt, und die Bridge behält nur seine öffentliche Hälfte. **Ohne
+  diesen Schlüssel kann niemand die Kopien lesen, auch Sie nicht:** Bewahren Sie
+  ihn in einem Passwortmanager oder auf Papier auf, nicht auf dem Rechner.
+- **Von da an schreibt der Zeitplan oben vollständige Kopien** mit dem Namen
+  `lantern-bridge-backup-YYYYMMDD-HHMMSS.age` (Format
+  [age](https://age-encryption.org/v1)). Jede wird in einem Arbeitsordner
+  wiederhergestellt, bevor sie behalten wird. Im Ordner liegt außerdem
+  `lantern-bridge-access.age`, das binnen einer Minute nach einer Änderung der
+  Zugänge neu geschrieben wird: Nehmen Sie es mit den Kopien mit.
+- **Proben Sie es ab und zu mit Ihrem Schlüssel:** *Wiederherstellung mit meinem
+  Schlüssel proben* auf derselben Seite oder
+  `lantern-bridge restore --check DATEI`. Dabei wird nichts geändert.
+- **Auf einem anderen Rechner:** Stoppen Sie zuerst die alte Bridge, legen Sie die
+  Kopie und `lantern-bridge-access.age` in den neuen Ordner `config`, dann:
+  ```sh
+  docker run --rm -it -v ./config:/config lantern-bridge restore /config/DATEI.age
+  ```
+  Es wird nach dem Schlüssel gefragt (`--key-file` liest ihn aus einer Datei). Die
+  Wiederherstellung weigert sich, solange die alte Bridge noch antwortet, und eine
+  Bridge, die später ihrem Zwilling begegnet, meldet es auf *Start* und in
+  `/healthz`.
+- **Danach:** Nichts, was noch hinausgehen sollte (E-Mails, Webhooks, geplante
+  Nachrichten), geht ein zweites Mal hinaus. Mit `lantern-bridge-access.age`
+  bleibt widerrufen, was seit der Kopie widerrufen wurde. Ohne diese Datei kann
+  die Bridge das nicht wissen: Sie schließt die alten Einladungen, und *Start*
+  bittet Sie, Konten, Konsolen und Tokens durchzusehen.
+- **Nicht enthalten:** die Spiele, `prod.keys`, das Zertifikat Ihres
+  Reverse-Proxys, die Umgebungsvariablen und was die Bridge wieder herunterlädt
+  oder neu misst.
+
 ## 3. Integrität des Index
 
 Der Index (`index.sqlite3`) enthält die Hashes; eine große Bibliothek neu zu
@@ -350,6 +391,29 @@ false`): Die Dateien werden dann von der Festplatte gelesen, und RomM wird nur
 nach den Datenblättern gefragt. Eine Schaltfläche unter *Quellen* wechselt
 später zwischen beidem.
 
+### Eine andere Bridge oder ein Lantern-Server
+
+Ihre Bridge kann die Spiele einer anderen zeigen: die eines Angehörigen oder
+Ihre eigene an einem anderen Ort. Wählen Sie unter *Quellen* *Eine andere
+Bridge oder ein Lantern-Server*, geben Sie die `https://`-Adresse an und
+drücken Sie *Hinzufügen*. Die Seite zeigt einen Code: Wer den anderen Server
+betreibt, genehmigt ihn dort unter *Kopplungen* für ein Konto seiner Wahl. Mit
+einer Einladung fügen Sie stattdessen deren Link ein: Dann gibt es nichts zu
+genehmigen.
+
+Ihre Bridge hat dann die Rechte dieses Kontos und nicht mehr: Eine
+Altersgrenze, eine Sperre oder ein verstecktes Spiel dort gilt auch hier, und
+wird der Zugang entzogen, verlassen seine Spiele sofort Ihre Bibliothek. Ist
+der andere Server nur ausgeschaltet, bleiben seine Spiele aufgeführt, und die
+hier aufbewahrten werden weiter gesendet.
+
+Ein Spiel geht nur über eine einzige Bridge: Was die andere von einem weiteren
+Server bezieht, wird ausgelassen, daher können zwei Bridges einander lesen.
+Eine für alle offene Bridge (`public`) liest keine andere. Der Zugang liegt
+versiegelt in `links.json`, neben den Einstellungen. Die vollständige Kopie
+enthält ihn, das Zip nicht: Verbinden Sie nach der Wiederherstellung eines Zips
+erneut.
+
 ## 5. Updates
 
 Noch ist nichts veröffentlicht, ein Update ist also ein neueres
@@ -375,6 +439,31 @@ Version erstellt wurde.
 Die Bridge fragt GitHub einmal täglich nach einer neueren Version und meldet das
 auf *Start* (`update_check = false` schaltet dies ab). Sie lädt nichts
 herunter.
+
+### Während Sie am Server arbeiten
+
+Um eine Festplatte zu tauschen oder die Spiele zu verschieben, versetzen Sie die
+Bridge in Wartung, statt sie anzuhalten. Die Konsolen erfahren davon, behalten
+ihre Bibliothek, lassen ihre Downloads warten und machen danach von selbst
+weiter, immer nur einige gleichzeitig:
+
+```sh
+docker exec bridge lantern-bridge maintenance on --for 2h --text "Um 23 Uhr zurück"
+docker exec bridge lantern-bridge maintenance on --at 21:00 --until 23:00
+docker exec bridge lantern-bridge maintenance status
+docker exec bridge lantern-bridge maintenance off
+```
+
+- Laufende Downloads gehen noch 15 Minuten weiter (`--grace`), dann warten sie.
+- Die Wartung endet von selbst zum angegebenen Ende, außer mit `--stay`. Ohne
+  Ende ist sie nach 24 Stunden vorbei. Ein Neustart ändert daran nichts.
+- Die Seiten, `/healthz` und die API bleiben offen, und eine Konsole, deren Konto
+  das Recht `admin` hat, liest die Bibliothek weiterhin.
+- Eine Quelle, die währenddessen nicht antwortet, erzeugt keine Störung und
+  meldet sich vor dem Ende nicht. Eine volle oder fehlerhafte Festplatte wird
+  weiterhin sofort gemeldet.
+- Lassen Sie die Bridge möglichst laufen: Eine Konsole, die gar nichts findet,
+  kann den Grund nicht kennen.
 
 ## 6. Zugriff auf die Verwaltungsseiten
 
@@ -600,6 +689,12 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   merken möchte: *Meine Merkliste* unter `/account`. Eine Konsole, die ihre
   Merkliste mit diesem Server synchronisiert, zeigt dieselbe Liste. In der
   Verwaltung sehen Sie sie nicht.
+- **Einem Spiel oder einer Serie folgen.** *Was ich verfolge* unter `/account`
+  meldet einer Person die Updates und DLC eines Spiels oder die neuen Spiele
+  einer Serie; ein Spiel ihrer Merkliste meldet, wenn es eintrifft. Wo, wählt
+  jede Person unter *Meine Benachrichtigungen*. Viele Dateien, die zusammen
+  eintreffen, sind eine Nachricht, und ein Spiel über der strengsten
+  Altersgrenze, der des Kontos oder seiner Konsolen, wird nie gemeldet.
 - **Von einer Website kommend.** Eine Website, die Spiele zeigt, kann auf
   eines davon auf Ihrem Server verlinken, unter
   `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. Die

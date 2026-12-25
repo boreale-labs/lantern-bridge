@@ -134,7 +134,7 @@ class IgnoredList(Listed):
 
 class SourceLine(BaseModel):
     id: str
-    kind: str = Field(description="`folder`, `tinfoil`, `ownfoil`, `aerofoil` or `romm`.")
+    kind: str = Field(description="`folder`, `tinfoil`, `ownfoil`, `aerofoil`, `romm` or `lantern`.")
     status: Literal["ok", "warn", "fail"]
     problem: str | None = Field(default=None, description="Why it is not ok, as in the checks of the status.")
     read: str | None = Field(default=None, description="When it was last read whole.")
@@ -295,7 +295,9 @@ class Trial(Document):
     source: str
     ok: bool
     problem: str | None = Field(
-        default=None, description="`unreadable` (a folder), `unreachable`, `certificate` or `outdated`."
+        default=None,
+        description="`unreadable` (a folder), `unreachable`, `certificate`, `outdated` or `access` (the server "
+        "does not let the bridge in).",
     )
     lists: bool | None = Field(default=None, description="For a shop that answers: whether it lists any file.")
 

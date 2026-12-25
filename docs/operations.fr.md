@@ -159,6 +159,45 @@ Le logo choisi depuis les pages est sauvegardé avec les réglages.
   dossier `config` vide, démarrez-y le pont, et vérifiez la bibliothèque et les
   réglages. Une sauvegarde jamais restaurée ne prouve rien.
 
+### Copie complète, avec les comptes et les appairages
+
+L'archive zip ci-dessus ne contient ni les comptes ni les appairages. Une copie
+complète contient tout ce que rien d'autre ne rend, et tout ce que ce guide dit
+« pas dans la sauvegarde » : comptes, appairages, jetons, messages, demandes,
+sauvegardes de jeux, télémétrie, secrets scellés avec leur clé. Après un disque
+perdu, le pont revient sur une autre machine et aucune console ne s'appaire de
+nouveau.
+
+- **Créez votre clé de récupération** dans *Réglages › Sauvegarde*, ou avec
+  `docker exec bridge lantern-bridge recovery-key`. Elle est montrée une seule
+  fois et le pont n'en garde que la moitié publique. **Sans cette clé, personne
+  ne peut lire les copies, vous compris :** rangez-la dans un gestionnaire de mots
+  de passe ou sur papier, loin de la machine.
+- **Dès lors, la planification ci-dessus écrit des copies complètes**, nommées
+  `lantern-bridge-backup-AAAAMMJJ-HHMMSS.age` (format
+  [age](https://age-encryption.org/v1)). Chacune est restaurée dans un dossier
+  provisoire avant d'être gardée. Le dossier reçoit aussi
+  `lantern-bridge-access.age`, réécrit dans la minute qui suit un changement
+  d'accès : emportez-le avec les copies.
+- **Essayez avec votre clé** de temps en temps : *Essayer une restauration avec ma
+  clé* sur la même page, ou `lantern-bridge restore --check FICHIER`. Rien n'est
+  changé.
+- **Sur une autre machine :** arrêtez d'abord l'ancien pont, mettez la copie et
+  `lantern-bridge-access.age` dans le nouveau dossier `config`, puis :
+  ```sh
+  docker run --rm -it -v ./config:/config lantern-bridge restore /config/FICHIER.age
+  ```
+  La clé est demandée (`--key-file` la lit dans un fichier). La restauration
+  refuse tant que l'ancien pont répond encore, et un pont qui rencontre son jumeau
+  plus tard le dit sur *Accueil* et dans `/healthz`.
+- **Ensuite :** rien de ce qui attendait de partir (e-mails, webhooks, messages
+  programmés) ne repart. Avec `lantern-bridge-access.age`, ce qui a été révoqué
+  depuis la copie le reste. Sans lui, le pont ne peut pas le savoir : il ferme les
+  anciennes invitations, et *Accueil* vous demande de regarder les comptes, les
+  consoles et les jetons.
+- **Pas dedans :** les jeux, `prod.keys`, le certificat de votre proxy inverse, les
+  variables d'environnement, et ce que le pont retélécharge ou mesure de nouveau.
+
 ## 3. Intégrité de l'index
 
 L'index (`index.sqlite3`) contient les empreintes ; une grosse bibliothèque prend des
@@ -327,6 +366,27 @@ prendre que les fiches et les jaquettes* (`files = false`) : les fichiers se
 lisent alors sur le disque, et seules les fiches sont demandées à RomM. Un
 bouton de *Sources* permet de passer de l'un à l'autre plus tard.
 
+### Un autre pont, ou un serveur Lantern
+
+Votre pont peut montrer les jeux d'un autre : celui d'un proche, ou le vôtre
+ailleurs. Dans *Sources*, choisissez *Un autre pont, ou un serveur Lantern*,
+donnez son adresse `https://` et appuyez sur *Ajouter*. La page montre un code
+: quelqu'un qui gère l'autre serveur l'approuve dans *Appairages*, pour le
+compte de son choix. Avec une invitation, collez plutôt son lien : il n'y a
+rien à approuver.
+
+Votre pont a alors les droits de ce compte et pas plus : une limite d'âge, une
+suspension ou un jeu caché là-bas compte ici, et quand l'accès est retiré, ses
+jeux quittent aussitôt votre bibliothèque. Quand l'autre serveur est seulement
+éteint, ses jeux restent listés, et ceux qui sont gardés ici continuent d'être
+envoyés.
+
+Un jeu ne passe que par un seul pont : ceux que l'autre prend à un autre
+serveur encore sont laissés de côté, et deux ponts peuvent donc se lire l'un
+l'autre. Un pont ouvert à tous (`public`) n'en lit aucun autre. L'accès est
+scellé dans `links.json`, à côté des réglages. La copie complète le contient,
+le zip non : après la restauration d'un zip, connectez de nouveau.
+
 ## 5. Mises à jour
 
 Aucune version n'est encore publiée : une mise à jour est une image de
@@ -350,6 +410,29 @@ par l'ancienne version.
 
 Le pont interroge GitHub une fois par jour pour une version plus récente et le dit sur
 *Accueil* (`update_check = false` coupe ce contrôle). Il ne télécharge rien.
+
+### Pendant que vous travaillez sur le serveur
+
+Pour changer un disque ou déplacer les jeux, mettez le pont en maintenance plutôt que de
+l'arrêter. Les consoles en sont averties, gardent leur bibliothèque, laissent leurs
+téléchargements en attente et reprennent seules ensuite, quelques-unes à la fois :
+
+```sh
+docker exec bridge lantern-bridge maintenance on --for 2h --text "De retour à 23 h"
+docker exec bridge lantern-bridge maintenance on --at 21:00 --until 23:00
+docker exec bridge lantern-bridge maintenance status
+docker exec bridge lantern-bridge maintenance off
+```
+
+- Ce qui se téléchargeait continue 15 minutes (`--grace`), puis attend.
+- La maintenance se termine seule à la fin que vous donnez, sauf avec `--stay`. Sans fin,
+  elle se termine au bout de 24 heures. Un redémarrage n'y change rien.
+- Les pages, `/healthz` et l'API restent ouvertes, et une console dont le compte a le droit
+  `admin` lit toujours la bibliothèque.
+- Une source qui ne répond pas pendant ce temps ne crée pas d'incident et n'envoie aucune
+  alerte avant la fin. Un disque plein ou défaillant est toujours signalé tout de suite.
+- Laissez le pont en marche si vous le pouvez : une console qui ne trouve rien du tout ne
+  peut pas savoir pourquoi.
 
 ## 6. Accès aux pages d'administration
 
@@ -566,6 +649,12 @@ son premier appairage. Ensuite :
 - **Les souhaits.** Chaque personne a une liste de jeux à garder en tête, *Mes
   souhaits* sur `/account`. Une console qui synchronise ses souhaits avec ce
   serveur montre la même liste. Vous ne la voyez pas dans l'administration.
+- **Suivre un jeu ou une série.** *Mes suivis*, sur `/account`, prévient
+  une personne des mises à jour et des DLC d'un jeu, ou des nouveaux jeux d'une
+  série ; un jeu de ses souhaits annonce son arrivée. Chacun choisit où, dans
+  *Mes notifications*. Beaucoup de fichiers arrivés ensemble font un seul
+  message, et un jeu au-dessus de la limite d'âge la plus stricte, celle du
+  compte ou de ses consoles, n'est jamais annoncé.
 - **Arriver depuis un site.** Un site qui présente des jeux peut mener à l'un
   d'eux sur votre serveur, à l'adresse
   `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. La

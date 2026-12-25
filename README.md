@@ -44,6 +44,7 @@ Several at once, merged by SHA-256. Every file is hashed before it is served.
 | `ownfoil` | [Ownfoil](https://github.com/a1ex4/ownfoil)'s files, sheets and images, through its GraphQL API |
 | `aerofoil` | [AeroFoil](https://github.com/luketanti/aerofoil)'s files, saves, cheats and requests |
 | `romm` | [RomM](https://github.com/rommapp/romm) 5.3 or later: Switch games, sheets and covers |
+| `lantern` | another bridge, or any Lantern server: its games, sheets and covers, within the rights it gives |
 | `tinfoil` | any shop with a Tinfoil index |
 
 The files of a source are not modified, unless a folder is opened to changes (`writable = true`) to convert packages. AeroFoil also receives the saves, cheats and requests that clients send. [Configuration of each source](docs/sources.md)
@@ -52,12 +53,12 @@ The files of a source are not modified, unless a folder is opened to changes (`w
 
 - **Accounts and devices**: pairing by code, QR code or invitation; rights and an age limit per account; each token bound to the device's key.
 - **Administration** at `/admin/`: library, sources, activity, logs, settings, four operator roles, two-factor sign-in, passkeys, OpenID Connect or proxy sign-in. By default it answers the local network only.
-- **People's pages** at `/account`: their devices, activity and messages, and a status page that says which services work. RSS feeds, if you turn them on.
+- **People's pages** at `/account`: their devices, activity and messages, the games and series they follow, and a status page that says which services work. RSS feeds, if you turn them on.
 - **Messages** to and from the people who use the server, with buttons and answers.
 - **Statistics and rankings**, only from the consoles whose user agreed.
 - **E-mail**, off until you set it: invitations, forgotten passwords and what changes on an account, and the notifications or the summary each person chooses, what goes wrong for the operators who ask, and your messages to many when you say so, through Resend or any SMTP server; an address that refuses them gets no more ([how](docs/mail.md)).
 - **Integrations**: MQTT, [webhooks](docs/webhooks.md) for Home Assistant, n8n or a script, ntfy, Web Push (operators and accounts, on phones and computers), metadata from [Atlas](https://github.com/boreale-labs/Atlas).
-- **Backups** of the settings on a schedule, and storage for the encrypted backups of client apps.
+- **Backups** on a schedule: the settings alone, or [everything](docs/administration.md#complete-copy), accounts and pairings included, sealed with a recovery key only you have, to come back on another machine; and storage for the encrypted backups of client apps.
 - **Discovery** on the LAN: Lantern's datagram (UDP 47115) and DNS-SD.
 
 <picture>

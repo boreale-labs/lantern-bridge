@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 from lantern_bridge.config import ShopSource
 from lantern_bridge.game_cache import WRONG
 from lantern_bridge.mail.ways import WHY as MAIL_WHY
+from lantern_bridge.sources.lantern import SAID, WAITS
 
 if TYPE_CHECKING:
     from lantern_bridge.backup import Scheduled
@@ -33,7 +34,7 @@ OLD_ATLAS = 21 * 86400.0
 
 @dataclass(frozen=True, slots=True)
 class Check:
-    #: "source:<id>", "scan:<id>", "disk", "index", "atlas", "cache", "backup", "homebrew", "mqtt", "alerts",
+    #: "source:<id>", "scan:<id>", "disk", "index", "atlas", "cache", "backup", "twin", "homebrew", "mqtt", "alerts",
     #: "mail", "store-<key>"
     name: str
     status: str
@@ -54,7 +55,10 @@ def run(runtime: Runtime, now: float | None = None) -> list[Check]:
         elif not seen.reachable:
             found = runtime.certificate(source) if isinstance(source, ShopSource) else None
             code = "certificate" if found is not None and found.blocked else "unreachable"
-            checks.append(Check(f"source:{source.id}", FAIL, seen.error or "unreachable", code))
+            if seen.error in SAID:  # a Lantern server that does not let the bridge in, or that nobody connected yet
+                code = "access"
+            state = WARN if seen.error in WAITS else FAIL
+            checks.append(Check(f"source:{source.id}", state, seen.error or "unreachable", code))
         else:
             checks.append(Check(f"source:{source.id}", OK))
             if seen.scanned is not None and now - seen.scanned > STALE_SCAN:
@@ -97,6 +101,9 @@ def run(runtime: Runtime, now: float | None = None) -> list[Check]:
     schedule = runtime.backups
     if schedule is not None:
         checks.append(_backup_check(schedule, now))
+    twin = runtime.twins.twin if runtime.twins is not None else None
+    if twin is not None:
+        checks.append(Check("twin", WARN, f"another bridge has the identity of this one, at {twin.address}", "twin"))
     return checks + _links(runtime)
 
 

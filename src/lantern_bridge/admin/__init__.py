@@ -60,9 +60,11 @@ from lantern_bridge import (
     __version__,
     about,
     actions,
+    age,
     associations,
     backup,
     build,
+    complete,
     composer,
     console_history,
     effects,
@@ -94,6 +96,7 @@ from lantern_bridge.admin import (
     home,
     hooks,
     nav,
+    neighbour,
     netguard,
     network_page,
     opening,
@@ -129,6 +132,7 @@ from lantern_bridge.config import (
     ConfigError,
     FolderSource,
     HomebrewRepo,
+    LanternSource,
     Login,
     RommSource,
     ShopSource,
@@ -261,10 +265,15 @@ _NOT_THE_SAME = "The consoles are not the same any more: look at the list again,
 #: What a settings page says after it saved (a fixed word in the address, never a text).
 #: Where a sign-in leads when its address says so (`?to=`).
 _AHEAD = {"start": "/start", "password": "/me"}
+#: What was typed as a recovery key is not one.
+BAD_KEY = "This is not a recovery key, or a letter of it is wrong."
 _NOT_KEPT = "This could not be saved: the disk of the server does not take it."
 _DONE = {
     "code_sent": "A code is on its way to this address. Type it below.",
     "email_removed": "Your address is erased.",
+    "copy_key": "The recovery key is set. The first complete copy is being made.",
+    "copy_now": "A complete copy is being made.",
+    "copy_opens": "The last copy was restored in a scratch folder with your key: all of it is there.",
     "second_off": "Two-factor sign-in is off.",
     "second_reset": "Two-factor sign-in is reset: they sign in with their password alone, and are told so.",
     "passkeys_reset": "Done: they sign in with their password alone, and are told so.",
@@ -273,6 +282,7 @@ _DONE = {
     "passkey_removed": "Passkey removed: it opens nothing any more.",
     "saved": "Saved.",
     "added": "Source added.",
+    "connecting": "The server is being asked to let the bridge in.",
     "removed": "Source removed.",
     "moved": "Source moved.",
     "tied": "Login tied.",
@@ -766,6 +776,7 @@ class Admin:
             _n=counter(lang),
             _h=marked(lang),
             reason=lambda error: words.why(error, tr),
+            settled=words.settled,
             happened=lambda event: words.happened(event.kind, event.detail, tr, counter(lang)),
             leaving=self.leaving(session, tr),
             **(self.second.notices(self.second.person(session)) if session is not None else {}),
@@ -980,6 +991,10 @@ class Admin:
                 row["certificate"] = held.state if (held := self.standing(source)) else None
                 row["password_env"] = source.password_env
                 row["password_set"] = source.password_env in os.environ if source.password_env else None
+                if isinstance(source, LanternSource):
+                    now = neighbour.standing(self.runtime, source)
+                    row["connected"] = now is not None and now.state == "on"
+                    row["version"] = now.version if now is not None else None
                 if isinstance(source, RommSource):
                     row["token_env"] = source.token_env
                     row["files"] = source.files
@@ -3640,6 +3655,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             }
         elif key == "api":
             extra = tokens_of(request, session)
+        elif key == "backup":
+            extra = copies_of(file)
         elif key == "feeds":
             extra = {"feeds_on": admin.config.feeds.enabled, **feeds.everyone(admin, request)}
         return admin.page(
@@ -3661,6 +3678,27 @@ def mount(app: FastAPI, admin: Admin) -> None:
             **extra,
             **more,
         )
+
+    def copies_of(file: Config) -> dict[str, Any]:
+        """What the page of the backup says of the complete copies, and of the one this bridge comes from."""
+        held = admin.runtime.archiver
+        record = held.record
+        restored = record.get("restored") or {}
+        try:
+            place = held.directory if held.directory.exists() else admin.config_path.parent
+            same = place.stat().st_dev == admin.runtime.state_dir.stat().st_dev
+        except OSError:
+            same = False
+        return {
+            "copied": record.get("copy") or {},
+            "checked": record.get("checked") or {},
+            "opened": record.get("opened") or {},
+            "restored": restored if restored.get("access") is None and restored.get("seen") is False else {},
+            "running": held.running,
+            "failed": held.error,
+            "same_disk": same,
+            "apps_size": complete.size_of(admin.runtime.state_dir) if file.backup.key is not None else 0,
+        }
 
     def mailing(request: Request, file: Config) -> dict[str, Any]:
         """What the page of the e-mail shows around its form: whether a key is kept, and what became of the messages."""
@@ -3839,6 +3877,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 "hauth_env": getattr(x, "hauth_env", None),
                 "hauth_set": bool(getattr(x, "hauth_env", None)) and getattr(x, "hauth_env", "") in os.environ,
                 "certificate": admin.standing(x),
+                "link": neighbour.standing(admin.runtime, x),
             }
             for x in file.sources
         ]
@@ -3896,6 +3935,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         "That repository is already there.",
         "Choose a kind from the list.",
         "That repository is not there.",
+        *neighbour.FIXED,
     }
     _CERTIFICATE = ("once", "pin", "refuse", "forget")
 
@@ -3946,8 +3986,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             guard.forget(source.server, cut=action in ("refuse", "forget"))
         if action == "once":
             guard.trust(source.server, spki)
-        current = admin.reloader.state.runtime if admin.reloader is not None else admin.runtime
-        current.read_now(source.id)
+        current().read_now(source.id)
         return redirect(f"/sources?m=certificate_{action}", request)
 
     def start_view(
@@ -4247,6 +4286,113 @@ def mount(app: FastAPI, admin: Admin) -> None:
             background=BackgroundTask(Path(scratch.name).unlink, missing_ok=True),
         )
 
+    @router.post("/config/backup/key/new")
+    async def config_backup_key_new(request: Request) -> Response:
+        """A recovery key, shown once. Nothing is kept of it: the one that is pasted back is the one that serves."""
+        session, _, refused = await authed(request)
+        if refused is not None:
+            return refused
+        return topic_page(request, session, "backup", given=age.new_key())
+
+    @router.post("/config/backup/key")
+    async def config_backup_key(request: Request) -> Response:
+        session, fields, refused = await authed(request)
+        if refused is not None:
+            return refused
+        try:
+            public = age.public_of(age.private_in(fields.get("key", "")))
+        except age.AgeError:
+            text = admin.tr(request)(BAD_KEY)
+            return topic_page(request, session, "backup", 400, error=text, given=fields.get("given") or None)
+
+        def edit(config: Config) -> str | None:
+            config.backup.key, config.backup.enabled = public, True
+            return None
+
+        try:
+            usable("directory", lambda: backup.folder(admin.file().backup, admin.config_path))
+            await admin.change(edit, session, "recovery key")
+        except (ConfigError, OSError) as error:
+            return topic_page(request, session, "backup", 400, problem=error)
+        # the runtime made from the new settings: the one of these pages still writes without a key
+        runtime = admin.reloader.state.runtime if admin.reloader is not None else admin.runtime
+        runtime.archiver.start(session.name if session is not None else "")
+        return redirect("/config/backup?m=copy_key", request)
+
+    @router.post("/config/backup/now")
+    async def config_backup_now(request: Request) -> Response:
+        session, _, refused = await authed(request)
+        if refused is not None:
+            return refused
+        admin.runtime.archiver.start(session.name if session is not None else "")
+        return redirect("/config/backup?m=copy_now", request)
+
+    @router.post("/config/backup/copy")
+    async def config_backup_copy(request: Request) -> Response:
+        """A complete copy to take away, checked like those of the schedule."""
+        session, _, refused = await authed(request)
+        if refused is not None:
+            return refused
+        plan, state = admin.config.backup, admin.runtime.state_dir
+        if plan.key is None:
+            return redirect("/config/backup", request)
+        scratch = tempfile.NamedTemporaryFile(prefix="lantern-bridge-", suffix=".age", delete=False)  # noqa: SIM115
+        scratch.close()
+        path, key = Path(scratch.name), plan.key
+
+        def copy() -> None:
+            try:
+                opens = complete.make(state, admin.config_path, path, key, app_backups=plan.app_backups)
+                complete.check(path, state, file_key=opens)
+            except BaseException:
+                path.unlink(missing_ok=True)
+                raise
+
+        try:
+            await asyncio.to_thread(copy)
+        except (backup.BackupError, ConfigError, OSError, sqlite3.Error) as error:
+            return topic_page(request, session, "backup", 400, error=str(error))
+        log.info("a complete copy was downloaded")
+        return FileResponse(
+            path,
+            media_type="application/octet-stream",
+            filename=f"lantern-bridge-backup-{time.strftime('%Y%m%d-%H%M%S')}.age",
+            headers=_HEADERS,
+            background=BackgroundTask(path.unlink, missing_ok=True),
+        )
+
+    @router.post("/config/backup/check")
+    async def config_backup_check(request: Request) -> Response:
+        """The last copy, restored in a scratch folder with the operator's own key, which is not kept."""
+        session, fields, refused = await authed(request)
+        if refused is not None:
+            return refused
+        t, held = admin.tr(request), admin.runtime.archiver
+        copies = [path for path in backup.archives(held.directory) if path.suffix == ".age"]
+        if not copies:
+            return topic_page(request, session, "backup", 400, error=t("No backup made yet."))
+        try:
+            private = age.private_in(fields.get("key", ""))
+            await asyncio.to_thread(complete.check, copies[-1], admin.runtime.state_dir, private)
+        except age.AgeError:
+            return topic_page(request, session, "backup", 400, error=t(BAD_KEY))
+        except complete.OtherKey:
+            text = t("This key does not open the last copy: it was sealed for another one.")
+            return topic_page(request, session, "backup", 400, error=text)
+        except (backup.BackupError, OSError, sqlite3.Error) as error:
+            return topic_page(request, session, "backup", 400, error=f"{t('The last attempt failed:')} {error}")
+        held.record.set(opened={"at": time.time(), "name": copies[-1].name})
+        return redirect("/config/backup?m=copy_opens", request)
+
+    @router.post("/config/backup/seen")
+    async def config_backup_seen(request: Request) -> Response:
+        """Somebody looked at who may come in, after a restoration that could not know."""
+        _, _, refused = await authed(request)
+        if refused is not None:
+            return refused
+        admin.runtime.archiver.record.amend("restored", seen=True)
+        return redirect("/config/backup", request)
+
     @router.post("/config/backup/schedule")
     async def config_backup_schedule(request: Request) -> Response:
         def edit(config: Config, f: dict[str, str]) -> None:
@@ -4268,6 +4414,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
             return FolderSource(
                 id=sid, path=Path(where), writable=f.get("writable") == "on", slow=f.get("slow") == "on"
             )
+        if cls is LanternSource:
+            return LanternSource(id=sid, url=where, pin_spki=f.get("pin_spki") or None)
         if cls is RommSource:
             token = f.get("token_env", "").strip() or None
             if token is not None and not ENV_NAME.match(token):
@@ -4294,24 +4442,46 @@ def mount(app: FastAPI, admin: Admin) -> None:
             "replace": source.id,
         }
 
+    def current() -> Runtime:
+        """The runtime of the settings just applied."""
+        return admin.reloader.state.runtime if admin.reloader is not None else admin.runtime
+
     @router.post("/config/sources")
     async def config_add(request: Request) -> Response:
+        asked: list[tuple[LanternSource, str]] = []
+        gone: list[LanternSource] = []
+
         def edit(config: Config, f: dict[str, str]) -> str | None:
             if f.get("back") == "start" and f.get("replace"):  # told again: the source that gave nothing leaves
+                gone.extend(x for x in config.sources if x.id == f["replace"] and isinstance(x, LanternSource))
                 config.sources[:] = [x for x in config.sources if x.id != f["replace"]]
+            if f.get("kind") == "lantern":
+                f = neighbour.read_form(f)
             if not f.get("id", "").strip():
                 f = {**f, "id": folders.name_for(f.get("where", ""), (x.id for x in config.sources))}
-            config.sources.append(build(f))
+            built = build(f)
+            config.sources.append(built)
+            if isinstance(built, LanternSource):
+                asked.append((built, f["invitation"]))
             return None
 
-        return await change(request, edit, "added", check=unreadable)
+        answer = await change(request, edit, "added", check=unreadable)
+        if answer.status_code >= 400:
+            return answer
+        for source in gone:
+            await asyncio.to_thread(neighbour.let_go, current(), source)
+        for source, invitation in asked:  # its page says what comes next, the guide does not
+            await asyncio.to_thread(neighbour.ask, current(), source, invitation)
+            return redirect("/sources?m=connecting", request)
+        return answer
 
     async def unreadable(f: dict[str, str], t: Any) -> str | None:
         """What to say of a source the form describes and the bridge cannot read, before it is saved. A folder is
         always looked at. A shop is asked for its files by the guide only (elsewhere, one may add a shop that is off),
         and its certificate or its version is settled once it is a source."""
         try:
-            source = build({**f, "id": f.get("id", "").strip() or "new"})
+            told_of = neighbour.read_form(f) if f.get("kind") == "lantern" else f
+            source = build({**told_of, "id": f.get("id", "").strip() or "new"})
         except ConfigError:
             return None  # `change` says what is wrong with it
         if isinstance(source, FolderSource):
@@ -4320,8 +4490,8 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 return f"{told} {t('In a container, give the path it has inside.')}" if folders.in_container() else told
             ok, _ = await probe_source(source, t)
             return None if ok else t("The bridge is not allowed to open {folder}.", folder=source.path)
-        if f.get("back") != "start":
-            return None
+        if f.get("back") != "start" or isinstance(source, LanternSource):
+            return None  # a Lantern server is asked right after, and its page says what it answers
 
         def ask() -> str | None:
             from lantern_bridge.sources.tinfoil import CertificateBlocked, Outdated, UpstreamError
@@ -4352,7 +4522,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         t = admin.tr(request)
         typed = {k: v for k, v in fields.items() if k != "csrf"}
         try:
-            source = build(fields)
+            source = build(neighbour.read_form(fields) if fields.get("kind") == "lantern" else fields)
         except ConfigError as error:
             return sources_view(request, session, 400, error=t(str(error)), draft=typed)
         ok, text = await probe_source(source, t, Guard())
@@ -4467,14 +4637,23 @@ def mount(app: FastAPI, admin: Admin) -> None:
 
     @router.post("/config/sources/{sid}/remove")
     async def config_remove(sid: str, request: Request) -> Response:
+        gone: list[Source] = []
+
         def edit(config: Config, f: dict[str, str]) -> str | None:
             at = find(config, sid)
             if at is None:
                 return "No such source."
-            del config.sources[at]
+            gone.append(config.sources.pop(at))
             return None
 
-        return await change(request, edit, "removed")
+        answer = await change(request, edit, "removed")
+        if answer.status_code < 400:
+            for source in gone:
+                if isinstance(source, LanternSource):
+                    await asyncio.to_thread(neighbour.let_go, current(), source)
+        return answer
+
+    neighbour.routes(router, admin, authed=authed, redirect=redirect, sources_view=sources_view)
 
     @router.post("/config/sources/{sid}/writable")
     async def config_writable(sid: str, request: Request) -> Response:
@@ -4573,14 +4752,18 @@ def mount(app: FastAPI, admin: Admin) -> None:
                 found=found.version,
                 version=Romm.oldest,
             )
+        if found.code == "access":
+            return False, words.why(found.error, t) or found.error
         if found.code == "unreachable":
             return False, f"{t('The shop did not answer')}: {found.error}"
         text = {
             "sheets": "The shop answers; only its sheets and covers are taken.",
             "files": "The shop answers; it lists files.",
             "empty": "The shop answers; it lists no file.",
+            "server": "The server answers. The bridge is not connected to it yet.",
         }[found.code]
-        return True, t(text) + (f" (RomM {found.version})" if found.version else "")
+        made = f"RomM {found.version}" if isinstance(source, RommSource) else found.version
+        return True, t(text) + (f" ({made})" if found.version else "")
 
     # -- accounts --------------------------------------------------------------
 

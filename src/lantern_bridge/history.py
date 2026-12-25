@@ -352,26 +352,31 @@ class History:
         except sqlite3.Error as error:
             log.warning("the versions could not be dated: %s", error)
 
-    def arrived(self, versions: Iterable[tuple[str, int]]) -> list[str]:
+    def arrived(self, versions: Iterable[tuple[str, int]]) -> dict[str, bool]:
         """The library offers these versions (application id, version code) now: those never seen get this date. The
-        applications that never had any version here before."""
+        applications that have a newer one than ever before, and whether it is their first."""
         if self._db is None:
-            return []
+            return {}
         now, versions = time.time(), list(versions)
         try:
             with self._lock, self._db:
-                new = [
-                    app_id
-                    for app_id in dict.fromkeys(a for a, _ in versions)
-                    if self._db.execute("SELECT 1 FROM arrivals WHERE app_id = ? LIMIT 1", (app_id,)).fetchone() is None
-                ]
+                newest: dict[str, int] = {}
+                for app_id, code in versions:
+                    newest[app_id] = max(code, newest.get(app_id, 0))
+                new = {}
+                for app_id, code in newest.items():
+                    (known,) = self._db.execute(
+                        "SELECT MAX(version_code) FROM arrivals WHERE app_id = ?", (app_id,)
+                    ).fetchone()
+                    if known is None or code > known:
+                        new[app_id] = known is None
                 self._db.executemany(
                     "INSERT OR IGNORE INTO arrivals (app_id, version_code, time) VALUES (?, ?, ?)",
                     [(app_id, code, now) for app_id, code in versions],
                 )
         except sqlite3.Error as error:
             log.warning("the versions could not be dated: %s", error)
-            return []
+            return {}
         return new
 
     def arrival(self, app_id: str, code: int) -> float | None:

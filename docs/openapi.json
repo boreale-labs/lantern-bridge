@@ -4012,6 +4012,120 @@
         ]
       }
     },
+    "/maintenance": {
+      "get": {
+        "summary": "The maintenance that is planned or under way",
+        "description": "During one the consoles keep their library and wait; the pages and this API go on.\n\nRight: `status.read`.",
+        "operationId": "get_maintenance",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "status.read"
+            ]
+          }
+        ]
+      },
+      "put": {
+        "summary": "Puts the bridge in maintenance, now or at an hour, or changes the maintenance there is",
+        "description": "The downloads under way go on for `grace_minutes`, then wait. Without an end it is over after 24 hours.\n\nRight: `maintenance.write`.\n\nAt most 10 of these a minute.",
+        "operationId": "plan_maintenance",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Plan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "maintenance.write"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Ends the maintenance, or calls off the one planned",
+        "description": "The consoles come back by themselves within minutes. With none, nothing happens.\n\nRight: `maintenance.write`.",
+        "operationId": "end_maintenance",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": [
+              "maintenance.write"
+            ]
+          }
+        ]
+      }
+    },
     "/webhooks": {
       "get": {
         "summary": "The webhooks and how each one does",
@@ -5290,6 +5404,11 @@
             "title": "Kept",
             "description": "How many there are."
           },
+          "complete": {
+            "type": "boolean",
+            "title": "Complete",
+            "description": "Whether they hold the accounts and the pairings too, sealed for the recovery key of the operator."
+          },
           "problem": {
             "anyOf": [
               {
@@ -5307,7 +5426,8 @@
         "required": [
           "scheduled",
           "running",
-          "kept"
+          "kept",
+          "complete"
         ],
         "title": "Backup",
         "description": "The backups the bridge keeps on its machine."
@@ -5369,6 +5489,18 @@
             ],
             "title": "Keep",
             "description": "Archives kept; the oldest ones are deleted."
+          },
+          "app_backups": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Backups",
+            "description": "Whether a complete copy holds the backups of the consoles' apps too."
           }
         },
         "additionalProperties": false,
@@ -5597,7 +5729,7 @@
               }
             ],
             "title": "Problem",
-            "description": "Why it is not ok: `unread`, `unreachable`, `certificate`, `failing`, `slow`, `stale`, `damaged`, `rebuilt`, `unreadable`, `low`, `full` or `none`. More may come."
+            "description": "Why it is not ok: `unread`, `unreachable`, `certificate`, `access`, `failing`, `slow`, `stale`, `damaged`, `rebuilt`, `unreadable`, `low`, `full` or `none`. More may come."
           }
         },
         "type": "object",
@@ -8048,6 +8180,115 @@
         ],
         "title": "MailSettings"
       },
+      "Maintenance": {
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "title": "Schema",
+            "description": "The version of this document's form.",
+            "default": 1
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "none",
+              "planned",
+              "active"
+            ],
+            "title": "State"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start",
+            "description": "When it starts or started. Absent, as all the rest, with none."
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End",
+            "description": "When it should be over, as the consoles are told."
+          },
+          "resume": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume",
+            "description": "Whether it is over at `end` by itself."
+          },
+          "over": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Over",
+            "description": "When it ends in any case: at `end`, or a day after `end` or `start`."
+          },
+          "grace_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grace Minutes",
+            "description": "How long after the start the downloads begun before go on for."
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text",
+            "description": "What the consoles show: one text, or one for each language."
+          },
+          "downloads": {
+            "type": "integer",
+            "title": "Downloads",
+            "description": "Consoles that a file is being sent to now."
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "downloads"
+        ],
+        "title": "Maintenance",
+        "description": "The maintenance that is planned or under way."
+      },
       "Message": {
         "properties": {
           "id": {
@@ -8835,6 +9076,83 @@
         ],
         "title": "Pin",
         "description": "Whether a game always stays here."
+      },
+      "Plan": {
+        "properties": {
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start",
+            "description": "As `2026-12-28T21:00:00Z`. Absent: now, or as it was when it is under way."
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End",
+            "description": "When it should be over: seven days after the start at most."
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10080.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes",
+            "description": "Instead of `end`: how long it lasts, from its start, or from now when it is under way."
+          },
+          "resume": {
+            "type": "boolean",
+            "title": "Resume",
+            "description": "Whether it is over at `end` by itself.",
+            "default": true
+          },
+          "grace_minutes": {
+            "type": "integer",
+            "maximum": 1440.0,
+            "minimum": 0.0,
+            "title": "Grace Minutes",
+            "default": 15
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text",
+            "description": "A few words for the consoles, 512 bytes at most: one text, or one by language (`{\"en\": \"…\"}`)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Plan",
+        "description": "A maintenance to plan, whole: what is left out takes its usual value, not the one of before."
       },
       "Problem": {
         "properties": {
@@ -9893,7 +10211,7 @@
           "kind": {
             "type": "string",
             "title": "Kind",
-            "description": "`folder`, `tinfoil`, `ownfoil`, `aerofoil` or `romm`."
+            "description": "`folder`, `tinfoil`, `ownfoil`, `aerofoil`, `romm` or `lantern`."
           },
           "status": {
             "type": "string",
@@ -11274,7 +11592,7 @@
               }
             ],
             "title": "Problem",
-            "description": "`unreadable` (a folder), `unreachable`, `certificate` or `outdated`."
+            "description": "`unreadable` (a folder), `unreachable`, `certificate`, `outdated` or `access` (the server does not let the bridge in)."
           },
           "lists": {
             "anyOf": [

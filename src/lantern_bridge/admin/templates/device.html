@@ -80,8 +80,8 @@
       {% endfor %}
       </tbody>
     </table></div>
-    {% if endless %}<p class="dim small">{{ _("Kept without an end, as its user was told: until they stop it, the device is revoked or the account is deleted. The bridge's own backup does not hold it.") }}</p>
-    {% else %}<p class="dim small">{{ _("Kept until its owner stops it, the device is revoked, the account is deleted, or {days} days pass without news. The bridge's own backup does not hold it.", days=days) }}</p>{% endif %}
+    {% if endless %}<p class="dim small">{{ _("Kept without an end, as its user was told: until they stop it, the device is revoked or the account is deleted.") }} {{ _("A complete copy of the bridge, which is sealed, keeps what it held until newer ones replace it.") }}</p>
+    {% else %}<p class="dim small">{{ _("Kept until its owner stops it, the device is revoked, the account is deleted, or {days} days pass without news.", days=days) }} {{ _("A complete copy of the bridge, which is sealed, keeps what it held until newer ones replace it.") }}</p>{% endif %}
   </details>
   {% for s in others %}<p><a href="/admin/devices/{{ device.id }}?console={{ s.console }}">{{ _("What this console says of itself") }}</a> <span class="dim small">{{ _("Received") }} {{ s.received | stamp }}</span></p>
   {% endfor %}

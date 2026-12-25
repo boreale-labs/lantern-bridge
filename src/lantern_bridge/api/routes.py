@@ -102,8 +102,8 @@ class Check(BaseModel):
     status: Literal["ok", "warn", "fail"]
     problem: str | None = Field(
         None,
-        description="Why it is not ok: `unread`, `unreachable`, `certificate`, `failing`, `slow`, `stale`, `damaged`, "
-        "`rebuilt`, `unreadable`, `low`, `full` or `none`. More may come.",
+        description="Why it is not ok: `unread`, `unreachable`, `certificate`, `access`, `failing`, `slow`, `stale`, "
+        "`damaged`, `rebuilt`, `unreadable`, `low`, `full` or `none`. More may come.",
     )
 
 
@@ -396,6 +396,7 @@ def build(runtime: Runtime, door: Door, live: Live, admin: Admin, accounts: Brid
     """The API without its gate."""
     from lantern_bridge.api import (
         kept,
+        maintenance,
         people,
         reading,
         settings,
@@ -414,6 +415,8 @@ def build(runtime: Runtime, door: Door, live: Live, admin: Admin, accounts: Brid
     kept.add_routes(routes, reader)
     people.add_routes(routes, reader, admin, accounts)
     settings.add_routes(routes, runtime, admin)
+    if runtime.maintenance is not None:  # the application always gives one
+        maintenance.add_routes(routes, runtime, runtime.maintenance)
     webhooks.add_routes(routes, reader)
     app.state.live, app.state.limits = live, door.limits
 

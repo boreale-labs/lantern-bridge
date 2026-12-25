@@ -159,6 +159,44 @@ O logotipo escolhido pelas páginas vai junto com as configurações.
   biblioteca e as configurações. Um backup que você nunca restaurou é uma
   aposta.
 
+### Cópia completa, com as contas e os pareamentos
+
+O zip acima não contém nem as contas nem os pareamentos. Uma cópia completa contém
+tudo o que nada mais devolve, e tudo o que este guia diz não estar no backup:
+contas, pareamentos, tokens, mensagens, solicitações, saves, telemetria e os
+segredos lacrados com a sua chave. Depois de um disco perdido, a ponte volta em
+outra máquina e nenhum console precisa parear de novo.
+
+- **Crie a sua chave de recuperação** em *Configurações › Backup*, ou com
+  `docker exec bridge lantern-bridge recovery-key`. Ela é mostrada uma única vez e
+  a ponte só guarda a metade pública. **Sem esta chave ninguém consegue ler as
+  cópias, nem você:** coloque-a em um gerenciador de senhas ou no papel, longe da
+  máquina.
+- **A partir daí, o agendamento acima grava cópias completas**, com o nome
+  `lantern-bridge-backup-YYYYMMDD-HHMMSS.age` (formato
+  [age](https://age-encryption.org/v1)). Cada uma é restaurada em uma pasta
+  temporária antes de ser guardada. A pasta recebe também
+  `lantern-bridge-access.age`, regravado no minuto seguinte a uma mudança de
+  acesso: leve-o com as cópias.
+- **Teste com a sua chave** de vez em quando: *Testar uma restauração com a minha
+  chave* na mesma página, ou `lantern-bridge restore --check ARQUIVO`. Nada é
+  alterado.
+- **Em outra máquina:** pare primeiro a ponte antiga, coloque a cópia e
+  `lantern-bridge-access.age` na nova pasta `config`, e depois:
+  ```sh
+  docker run --rm -it -v ./config:/config lantern-bridge restore /config/ARQUIVO.age
+  ```
+  A chave é pedida (`--key-file` a lê de um arquivo). A restauração recusa enquanto
+  a ponte antiga ainda responder, e uma ponte que encontrar a sua gêmea mais tarde
+  avisa em *Início* e em `/healthz`.
+- **Depois:** nada do que esperava para sair (e-mails, webhooks, mensagens
+  agendadas) sai de novo. Com `lantern-bridge-access.age`, o que foi revogado desde
+  a cópia continua revogado. Sem ele, a ponte não tem como saber: ela fecha os
+  convites antigos, e *Início* pede que você veja as contas, os consoles e os
+  tokens.
+- **Não contém:** os jogos, `prod.keys`, o certificado do seu proxy reverso, as
+  variáveis de ambiente e o que a ponte baixa ou mede de novo.
+
 ## 3. Integridade do índice
 
 O índice (`index.sqlite3`) guarda os hashes; recalcular os hashes de uma
@@ -322,6 +360,26 @@ as fichas e as capas* (`files = false`): os arquivos são então lidos no disco,
 e ao RomM só se pedem as fichas. Um botão em *Fontes* permite trocar de uma
 opção para a outra depois.
 
+### Outra ponte, ou um servidor Lantern
+
+Sua ponte pode mostrar os jogos de outra: a de um parente, ou a sua em outro
+lugar. Em *Fontes*, escolha *Outra ponte, ou um servidor Lantern*, informe o
+endereço `https://` e pressione *Adicionar*. A página mostra um código: quem
+administra o outro servidor o aprova em *Pareamentos*, para a conta que
+escolher. Com um convite, cole o link dele: não há nada a aprovar.
+
+Sua ponte tem então os direitos dessa conta e nenhum outro: um limite de idade,
+uma suspensão ou um jogo oculto lá conta aqui também, e quando o acesso é
+retirado os jogos saem na hora da sua biblioteca. Se o outro servidor só está
+desligado, os jogos continuam na lista, e os guardados aqui continuam sendo
+enviados.
+
+Um jogo passa por uma só ponte: os que a outra pega de mais um servidor ficam
+de fora, então duas pontes podem ler uma à outra. Uma ponte aberta a todos
+(`public`) não lê nenhuma outra. O acesso fica lacrado em `links.json`, ao lado
+das configurações. A cópia completa o contém, o zip não: depois de restaurar um
+zip, conecte de novo.
+
 ## 5. Atualizações
 
 Nenhuma versão foi lançada ainda, então uma atualização é uma imagem de
@@ -345,6 +403,29 @@ restaurar um arquivo feito pela versão anterior.
 
 A ponte consulta o GitHub uma vez por dia em busca de uma versão mais nova e
 avisa em *Início* (`update_check = false` desliga isso). Ela não baixa nada.
+
+### Enquanto você trabalha no servidor
+
+Para trocar um disco ou mover os jogos, coloque a ponte em manutenção em vez de
+pará-la. Os consoles são avisados, mantêm sua biblioteca, deixam os downloads em
+espera e continuam sozinhos depois, alguns de cada vez:
+
+```sh
+docker exec bridge lantern-bridge maintenance on --for 2h --text "De volta às 23h"
+docker exec bridge lantern-bridge maintenance on --at 21:00 --until 23:00
+docker exec bridge lantern-bridge maintenance status
+docker exec bridge lantern-bridge maintenance off
+```
+
+- O que estava sendo baixado continua por 15 minutos (`--grace`) e depois espera.
+- A manutenção termina sozinha no horário que você indicar, exceto com `--stay`. Sem
+  fim, termina depois de 24 horas. Reiniciar não muda nada.
+- As páginas, `/healthz` e a API continuam abertas, e um console cuja conta tem a
+  permissão `admin` continua lendo a biblioteca.
+- Uma fonte que não responde nesse meio-tempo não cria incidente nem envia alertas
+  antes do fim. Um disco cheio ou com falhas continua sendo avisado na hora.
+- Deixe a ponte ligada se puder: um console que não encontra nada não tem como saber
+  o motivo.
 
 ## 6. Acesso às páginas de administração
 
@@ -558,6 +639,12 @@ primeira leitura e pelo primeiro pareamento. Depois:
 - **Os desejos.** Cada pessoa tem uma lista de jogos que quer lembrar, *Meus
   desejos* em `/account`. Um console que sincroniza os desejos com este
   servidor mostra a mesma lista. Você não a vê na administração.
+- **Seguir um jogo ou uma série.** *O que sigo*, em `/account`, avisa uma
+  pessoa das atualizações e dos DLCs de um jogo, ou dos novos jogos de uma
+  série; um jogo dos seus desejos avisa quando chega. Cada um escolhe onde em
+  *Minhas notificações*. Muitos arquivos que chegam juntos são uma só mensagem,
+  e um jogo acima do limite de idade mais rigoroso, da conta ou dos seus
+  consoles, nunca é anunciado.
 - **Vir de um site.** Um site que mostra jogos pode apontar para um deles no
   seu servidor, em
   `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. A

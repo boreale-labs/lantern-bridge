@@ -836,6 +836,7 @@ GROUPS: tuple[tuple[str, tuple[Topic, ...]], ...] = (
                     Field("hour", "Hour (0 to 23)", "backup.hour", "By the clock of this machine.", 0, 23),
                     Field("keep", "Archives to keep", "backup.keep", "The oldest ones are deleted.", 1, 365),
                     Field("directory", "Folder (empty: backups next to the settings)", "backup.directory"),
+                    Field("apps_too", "Copy the apps' backups too", "backup.app_backups"),
                 ),
             ),
             Topic(
@@ -1187,6 +1188,8 @@ def _backup(config: Config, f: Mapping[str, str]) -> None:
             keep=number(f, "keep", now.keep),
             directory=f.get("directory", "").strip() or None,
             extra=now.extra,
+            key=now.key,  # a gesture of its own changes it
+            app_backups="apps_too" in f if now.key is not None else now.app_backups,
         ).table()
     )
 

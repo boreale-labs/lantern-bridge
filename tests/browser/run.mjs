@@ -524,6 +524,33 @@ for (const [label, size] of [["desktop", { width: 1280, height: 800 }], ["phone"
   });
 }
 
+await test("settings: the recovery key is shown once, asked back, and opens the copy that is made", { width: 390, height: 844 }, async (page) => {
+  await page.goto(`${BASE}/config/backup`);
+  await page.getByRole("button", { name: "Make my recovery key" }).click();
+  const key = await page.locator(".given code").innerText();
+  assert.match(key, /^AGE-SECRET-KEY-1[0-9A-Z]+$/);
+  assert.ok(await noSideScroll(page), "the key scrolls sideways");
+  await page.getByLabel("Paste it back").fill(`${key.slice(0, -1)}${key.endsWith("Q") ? "P" : "Q"}`);
+  await page.getByRole("button", { name: "Use this key" }).click();
+  await page.locator(".error").first().waitFor();
+  assert.equal(await page.locator(".given code").innerText(), key, "a mistake keeps the key on the page");
+  await page.getByLabel("Paste it back").fill(key);
+  await page.getByRole("button", { name: "Use this key" }).click();
+  await landed(page, /backup\?m=copy_key/);
+  assert.equal(await page.getByText(key).count(), 0, "the key is not shown again");
+  for (let tries = 0; !(await page.getByText("by the bridge, right after writing it").count()); tries++) {
+    assert.ok(tries < 40, "the first copy is not made");
+    await page.waitForTimeout(250);
+    await page.reload();
+  }
+  assert.ok(await noSideScroll(page), "what the copy holds scrolls sideways");
+  await page.getByText("Try a restoration with my key").click();
+  await page.getByLabel("Recovery key", { exact: true }).fill(key);
+  await page.getByRole("button", { name: "Try it", exact: true }).click();
+  await landed(page, /backup\?m=copy_opens/);
+  assert.equal(await page.getByText("Not yet: try it once").count(), 0);
+});
+
 await test("settings: a refusal is beside its field, a saved change can be taken back there", { width: 1280, height: 800 }, async (page) => {
   await page.goto(`${BASE}/config/integrations`);
   await page.fill("#f-host", "192.0.2.10");
@@ -1154,7 +1181,7 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       await new Promise((resolve) => setTimeout(resolve, asked.interval * 1000));
       const token = await (await fetch(new URL(asked.poll, origin))).json();
       assert.deepEqual(token.scopes, ["library"]);
-      for (const path of ["", "/activity", "/wishes", "/requests", "/messages", "/app-backups", "/telemetry", "/security", "/pair", "/status"]) {
+      for (const path of ["", "/activity", "/wishes", "/follows", "/requests", "/messages", "/app-backups", "/telemetry", "/security", "/pair", "/status"]) {
         await own.goto(`${origin}/account${path}`);
         assert.notEqual(await own.evaluate(() => getComputedStyle(document.querySelector(".pages-nav")).zIndex), "auto", "the pages' tabs stand over the landscape");
         assert.ok(await noSideScroll(own), `/account${path} scrolls sideways`);
@@ -1179,6 +1206,17 @@ for (const [label, size, name] of [["desktop", { width: 1280, height: 800 }, "no
       await own.getByRole("button", { name: /^Remove .* from my wishes$/ }).click();
       await landed(own, /\/account\/wishes\?m=wish_removed/);
       await own.getByText("You have no wish yet.").waitFor();
+      // a game is followed from its page, and left from the page of what one follows
+      await own.goto(`${origin}/account/game?platform=switch&title_id=0100ABCD000F0000`);
+      const bell = own.locator("form.follow button").first();
+      assert.equal(await bell.getAttribute("aria-pressed"), "false");
+      await own.waitForFunction(() => !document.querySelector("form.follow [data-wait]").disabled);
+      await bell.click();
+      await own.locator("form.follow button[aria-pressed=true]").first().waitFor();
+      await own.goto(`${origin}/account/follows`);
+      assert.ok(await noSideScroll(own), "the page of what one follows scrolls sideways");
+      await own.getByRole("button", { name: /^Stop following / }).first().click();
+      await own.getByText("You follow nothing yet.").waitFor();
       await own.goto(`${origin}/account/notifications`);
       await own.getByRole("link", { name: "Confirm it again" }).click(); // its e-mails stopped: the page says so, and where to go
       await own.locator("section[aria-labelledby='mail']").getByText(name === "mia" ? "This address refused a message" : "was reported as spam").waitFor();
