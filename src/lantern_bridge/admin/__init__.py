@@ -2228,6 +2228,12 @@ def mount(app: FastAPI, admin: Admin) -> None:
         projection = admin.runtime.projection
         return {i for i in title_ids if (sheet := projection.title(i)) is not None and sheet.icon is not None}
 
+    def alone() -> frozenset[str] | None:
+        """The titles whose game no mirror has; None when this bridge has no mirror."""
+        mirrors = admin.runtime.mirrors
+        found = mirrors.coverage() if mirrors is not None and mirrors.any() else None
+        return found.alone if found is not None else None
+
     def chosen(request: Request, catalog: Catalog) -> list[TitleInfo] | None:
         """The titles an export or a bulk action is about: those whose ids are in `ids` (comma separated), else
         those the filters of the library page keep, else None (the whole library)."""
@@ -2247,6 +2253,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             genre=q.get("genre", ""),
             console=q.get("console", ""),
             with_cheats=cheats_of(catalog),
+            alone=alone() or (),
             per_page=10**9,
         ).titles
 
@@ -2484,6 +2491,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
         number = q.get("page", "1")
         flagged = catalog.flagged()
         cheats = cheats_of(catalog)
+        lone = await run_in_threadpool(alone)
         found = search(
             catalog,
             flagged=flagged,
@@ -2494,6 +2502,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             genre=q.get("genre", ""),
             console=q.get("console", ""),
             with_cheats=cheats,
+            alone=lone or (),
             sort=q.get("sort", "name"),
             descending={"asc": False, "desc": True}.get(q.get("dir", "")),
             page=int(number) if number.isdigit() else 1,
@@ -2511,6 +2520,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             found=found,
             counts={**catalog.counts(), "cheats": len(cheats)},
             cheats=cheats,
+            mirrored=lone is not None,
             genres=catalog.genres(),
             consoles=catalog.consoles(),
             icons=icons_of(t.title_id for t in found.titles),
@@ -3773,6 +3783,12 @@ def mount(app: FastAPI, admin: Admin) -> None:
             extra = {
                 "erases": settings,
                 "kept": cache.standing() if cache is not None else None,
+            }
+        elif key == "offline":
+            mirrors = admin.runtime.mirrors
+            extra = {
+                "unusable": "offline" in admin.runtime.unusable,
+                "mirrored": mirrors is not None and mirrors.any(),
             }
         elif key == "atlas":
             extra = {"atlas_info": admin.runtime.atlas, "images_info": admin.runtime.atlas_images}

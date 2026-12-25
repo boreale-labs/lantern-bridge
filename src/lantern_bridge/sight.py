@@ -99,8 +99,7 @@ class Limit:
     def hides(self, title_id: str) -> bool:
         if self.sight is not None and not self.sight.title(PLATFORM, title_id):
             return True
-        sheet = self.library.title(title_id)
-        return ratings.hidden(sheet.ratings if sheet is not None else None, self.cap)
+        return self.library.hides(title_id, self.cap)
 
     def hides_homebrew(self, entry: Homebrew) -> bool:
         return (self.sight is not None and not self.sight.homebrew(entry)) or ratings.hidden(entry.ratings, self.cap)

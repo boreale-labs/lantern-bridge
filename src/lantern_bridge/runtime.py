@@ -24,8 +24,9 @@ from lantern.homebrew import packages_of
 from lantern.server import MemoryLibrary
 from lantern.server.file_index import Entry, Row, SyncResult
 
-from lantern_bridge import __version__, associations, keeping, package_facts, shop_headers
+from lantern_bridge import __version__, ages, associations, keeping, package_facts, shop_headers
 from lantern_bridge.account.diary import Diary
+from lantern_bridge.ages import Ages
 from lantern_bridge.announce import Announcer
 from lantern_bridge.api.tokens import TokenStore
 from lantern_bridge.atlas import Atlas
@@ -266,8 +267,15 @@ class Runtime:
         self.friends = frozenset(s.id for s in config.sources if isinstance(s, LanternSource) and s.friend)
         #: What is shared with other bridges, and who sees what they share; the application's own, likewise.
         self.shares = shares or Shares(state_dir)
-        order = [s.id for s in config.sources]
-        self.projection = Projection(library, self.index, self.roots, self.shops, order, friends=self.friends)
+        self.projection = Projection(
+            library,
+            self.index,
+            self.roots,
+            self.shops,
+            [s.id for s in config.sources],
+            friends=self.friends,
+            ages=Ages(state_dir / ages.FILE),
+        )
         self.projection.shop_images = ShopImages(state_dir / "shop-images")
         self.browser = Browser(self.index, self.projection)
         self.atlas = Atlas(state_dir / "atlas.json") if config.atlas else None
@@ -557,8 +565,10 @@ class Runtime:
             self._mirror(shop)
         if isinstance(shop, SheetShop):
             try:
-                self.projection.sheets[source] = shop.sheets()
+                sheets = shop.sheets()
+                self.projection.told(source, sheets, shop.unrated())
             except UpstreamError as error:
+                self.projection.told(source, None)
                 log.warning("source %s: the sheets cannot be read: %s", source, error)
 
     def _apply_read(self, source: str, outcome: _Read) -> None:
@@ -624,7 +634,7 @@ class Runtime:
     def _withdraw(self, source: str, state: SourceState, error: Withdrawn) -> None:
         """The server does not let the bridge in, or no longer: what came from it leaves the library now."""
         result = self.index.sync(source, ())
-        self.projection.sheets.pop(source, None)
+        self.projection.left(source)
         self._unnamed(source, ())
         state.degraded = False
         if isinstance(error, Unlinked):  # nobody was cut off: it waits for a person

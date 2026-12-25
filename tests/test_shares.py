@@ -12,6 +12,7 @@ from typing import Any
 import httpx
 import pytest
 from lantern.models import Rating, RatingCap, Title
+from lantern.server.library import Account
 from lantern.uid import new_uid
 
 from lantern_bridge.account.shelf import Asked
@@ -136,6 +137,17 @@ def test_the_age_limit_of_a_link_holds(giver: Bridge, monkeypatch: pytest.Monkey
     assert seen(giver, {"Authorization": "Bearer link-token"}) == []
     limit = giver.accounts.limit(giver.accounts.user(LINK))
     assert limit.hides(TIDE) and limit.hides(MOSS)
+
+
+def test_an_age_limit_does_not_open_what_is_not_shared(giver: Bridge) -> None:
+    """What hides a game for its age is worked out apart from what hides it for who asks: neither undoes the other."""
+    give(giver, GAMES, titles=frozenset({TIDE}))
+    giver.accounts.update_user(LINK, rating_cap=RatingCap(age=18, unrated="show"))
+    who = player(giver, "somebody")
+    account = Account(name=LINK, scopes=frozenset({"library"}), rating_cap=RatingCap(age=18, unrated="show"))
+    hidden = giver.lantern.hides(account)
+    assert hidden("switch", MOSS) and hidden("switch", LAMP) and not hidden("switch", TIDE)
+    assert len(seen(giver, who)) >= 3
 
 
 def test_a_link_that_is_cut_is_over_at_once(net: Net, pair: tuple[Bridge, Bridge]) -> None:

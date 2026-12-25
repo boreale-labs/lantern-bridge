@@ -430,6 +430,14 @@ dann *Annehmen*. Ein Rechner kann auch nur das tun. Nehmen Sie nur einen
 Rechner an, dem Sie vertrauen: Er behält ganze Spiele. [So arbeiten
 Spiegel](mirrors.md) (auf Englisch).
 
+Wenn Ihre Bridge ausfällt, holt eine Konsole ihre Spiele weiter bei Ihren
+Spiegeln, mit einem **Passierschein** von ihrem letzten Besuch, der 7 Tage
+gilt. Er lässt sich nicht zurückrufen: Eine gesperrte Konsole kann bei einem
+Spiegel, der Ihre Bridge nicht erreicht, bis zu seinem Ende weitermachen. Die
+Zahl der Tage steht unter *Einstellungen › Wenn diese Bridge ausfällt*. Nach
+einer Wiederherstellung sind alle früheren Passierscheine wertlos. [Was die
+Konsolen noch finden](mirrors.md#while-your-bridge-is-down) (auf Englisch).
+
 Zwei Bridges können auch füreinander **einspringen**: Jede lässt bei der
 anderen eine versiegelte Kopie von sich, und fällt eine Maschine aus, startet
 die andere deren Bridge wieder, mit denselben Konten und Konsolen. Wählen Sie

@@ -1242,6 +1242,8 @@ table.wheres{width:100%;margin:.6rem 0 1.2rem;border-collapse:collapse}.wheres :
 .standing{display:flex;flex-wrap:wrap;gap:.5rem 2rem;margin:.8rem 0;padding:0;border:0;background:none}
 .mirror .line{display:grid;gap:.35rem;max-width:26rem;margin:.8rem 0;font-variant-numeric:tabular-nums}.mirror .line progress{height:.45rem}
 .mirror .line.tight progress{--fill:var(--warn)}
+.card.down{margin:0 0 1.4rem}.card.down h2{display:flex;align-items:center;gap:.5rem;margin:0 0 .4rem}.card.down h2 svg{flex:none;color:var(--aurora)}.card.down p{margin:0}
+.reach{margin:.2rem 0 1rem;padding:.7rem 1rem;border-inline-start:3px solid var(--warn);background:rgb(var(--warn-rgb) / .06);border-radius:0 12px 12px 0;max-width:46rem}.reach p{margin:0}.reach ul{margin:.4rem 0;padding-inline-start:1.2rem}
 .mirror .placed{display:flex;align-items:start;gap:.5rem;margin:.6rem 0}.mirror .placed svg{flex:none;margin-top:.15rem;color:var(--aurora)}
 .plan{margin:0 0 .9rem}.plan>summary{min-height:32px}.plan form{display:grid;gap:.6rem;justify-items:start;margin:.6rem 0 .2rem}
 .plan input[type=number]{max-width:12rem}.plan fieldset{display:grid;gap:.35rem;margin:.4rem 0 0;padding:0;border:0}.plan legend{padding:0}.plan .hint{margin:0}

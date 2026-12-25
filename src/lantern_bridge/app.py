@@ -35,11 +35,10 @@ from lantern.server.message_parts import MessageParts
 from lantern.server.messages import MessageLimits
 from lantern.server.pairing import PairingDesk, Pending
 from lantern.server.rankings import Download, Rankings
-from lantern.server.secrets_file import SecretsFile, SecretsSchemaError
 from lantern.server.title_requests import RequestAnswers, StoredRequest
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from lantern_bridge import channel, closing, health, links, rankings, speeds, twins
+from lantern_bridge import channel, closing, health, links, passes, rankings, speeds, twins
 from lantern_bridge.about import server_about
 from lantern_bridge.account import pages as own_pages
 from lantern_bridge.account.store import PeopleStore
@@ -56,7 +55,6 @@ from lantern_bridge.api.tokens import FILE as TOKENS_FILE
 from lantern_bridge.api.tokens import TokenStore
 from lantern_bridge.app_backups import FOLDER as BACKUPS_FOLDER
 from lantern_bridge.app_backups import BridgeAppBackups, limits_of, open_app_backups
-from lantern_bridge.complete import SECRETS
 from lantern_bridge.compress import Compressor
 from lantern_bridge.config import Config, save
 from lantern_bridge.connections import MAIL, METRICS, MQTT, NTFY, SIGNIN, Connections
@@ -253,15 +251,6 @@ def _move_webhook(config: Config, path: Path, webhooks: Webhooks) -> None:
         )
 
 
-def _seed(state_dir: Path) -> bytes | None:
-    """What the grants are signed with; None when it cannot be kept: there is then no mirror."""
-    try:
-        return SecretsFile(state_dir / SECRETS).get("grant", 32)
-    except (OSError, ValueError, SecretsSchemaError) as error:
-        logging.getLogger("lantern_bridge.mirrors").error("%s cannot be used: %s", SECRETS, error)
-        return None
-
-
 def _wire_mirrors(
     runtime: Runtime, lantern: _Server, accounts: BridgeAccounts, *, mirrors: Mirrors, mirroring: Mirroring
 ) -> None:
@@ -309,6 +298,15 @@ class _Server(LanternApp):
         self.asked: Callable[[str, str | None], None] | None = None  # who asks for a game, and in which languages
         self.moved: Callable[[Sequence[NewEvent]], None] | None = None  # of the games sent, likewise
 
+    def caps(self, account: Account) -> Callable[[str, str], bool]:
+        """What the SDK hides for their age, and the games whose age no source could tell yet. What `view` hides comes
+        on top of it: `hides` stays the SDK's."""
+        cap, projection = account.rating_cap, self.runtime.projection
+        if cap is None:
+            return super().caps(account)
+        elsewhere = ratings.hidden((), cap)  # the bridge has games of one platform: no other has a rating
+        return lambda platform, title_id: projection.hides(title_id, cap) if platform == "switch" else elsewhere
+
     def _ranked(self) -> tuple[Rankings | None, dict[tuple[str, str], App]]:
         """Before the library is read, those already counted: the lists of the week would be counted on an empty one,
         and kept."""
@@ -335,8 +333,7 @@ class _Server(LanternApp):
         view = self.view_of(account)
         if view is not None and not (isinstance(view, Sight) and view.sees(place)):
             return True
-        sheet = self.runtime.projection.title(place.title_id) if account.rating_cap is not None else None
-        return ratings.hidden(sheet.ratings if sheet is not None else None, account.rating_cap)
+        return self.runtime.projection.hides(place.title_id, account.rating_cap)
 
     def h_account_sign_out(self, request: ServerRequest, account: Account, args: Sequence[str]) -> ServerResponse:
         answer = super().h_account_sign_out(request, account, args)
@@ -408,13 +405,21 @@ class _Server(LanternApp):
             self.runtime.cache.asked(args[0], f"device:{account.device}")
         return answer
 
+    def h_offline_withdrawn(self, request: ServerRequest, account: Account, args: Sequence[str]) -> ServerResponse:
+        """The mirrors ask for it every minute: the page says when each last did."""
+        answer = super().h_offline_withdrawn(request, account, args)
+        if self.mirrors is not None:
+            self.mirrors.listened(account.device)
+        return answer
+
     def offered(self, family: str) -> bool:
         """The apps' backups, once closed to new ones, stay as long as somebody has some to take back or erase. The
-        grants are given while there is a mirror to show them to."""
+        grants, and the passes with them, are given while there is somebody to show them to: a mirror, or the other
+        consoles when they may give each other games."""
         if family == "app_backups" and isinstance(store := self.app_backups, BridgeAppBackups):
             return store.usable() and (self.app_backups_mode == "open" or not store.empty())
-        if family == "peers" and (self.mirrors is None or not self.mirrors.any()):  # a grant opens nothing yet
-            return False
+        if family == "peers" and not self.offline_settings.peers and (self.mirrors is None or not self.mirrors.any()):
+            return False  # a grant opens nothing yet
         return super().offered(family)
 
 
@@ -512,6 +517,8 @@ def _build(
     )
     accounts.pickups = open_pickups(state_dir, accounts)
     accounts.sights = Sights(runtime.projection, shares, scopes=accounts.rights)
+    seed = passes.signing_key(state_dir)  # before the file it depends on
+    accounts.offline = passes.open_offline(state_dir) if seed is not None else None
     kept = config.messages
     messages = accounts.messages if kept.enabled else None
     runtime.unusable = {
@@ -521,6 +528,7 @@ def _build(
             ("requests", config.requests.enabled, runtime.requests, REQUESTS_FILE),
             ("wishes", True, accounts.sync, SYNC_FILE),
             ("pickups", config.pickups.enabled, accounts.pickups, PICKUPS_FILE),
+            ("offline", config.offline.days > 0 and seed is not None, accounts.offline, passes.FILE),
             ("app-backups", config.app_backups.enabled, backups, BACKUPS_FOLDER),
         )
         if on and store is None
@@ -547,7 +555,6 @@ def _build(
     returns.mount(app, mail.door)
     app.state.notices, app.state.push = notices, push
     runtime.tokens = accounts.tokens if config.api.enabled else None
-    seed = _seed(state_dir)
     lantern = _Server(
         runtime,
         library,
@@ -583,6 +590,10 @@ def _build(
         maintenance=keeper.door,
         grant_seed=seed,
         sources=mirrors.sources if seed is not None else None,
+        offline=accounts.offline,
+        offline_settings=passes.settings_of(config.offline),
+        offline_mirrors=mirrors.takers,
+        offline_away=lambda: () if runtime.listed else None,  # a source that does not answer keeps its games
     )
     lantern.pickups_on = config.pickups.enabled
     _wire_sights(runtime, lantern, accounts, accounts.sights)

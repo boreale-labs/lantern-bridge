@@ -26,7 +26,6 @@ from dataclasses import dataclass
 from itertools import islice
 from typing import TYPE_CHECKING
 
-from lantern import ratings
 from lantern.models import RatingCap
 from lantern.server.about import in_language, language_of
 from lantern.server.accounts import User, parse_time
@@ -108,7 +107,7 @@ class Contents:
         out = []
         for came in self._gathered(there):
             sheet = projection.title(came.title_id)
-            if sheet is None or ratings.hidden(sheet.ratings, cap):
+            if sheet is None or projection.hides(came.title_id, cap):
                 continue
             kept = [(*there[(i, code)][1:], at) for i, code, at in came.versions if (i, code) in there]
             kept = [one for one in kept if one[0] in parts]

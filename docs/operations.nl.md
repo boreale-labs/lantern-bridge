@@ -410,6 +410,14 @@ geven*; op de bridge waarvan de games zijn: *Bronnen › Mirrors*, dan
 die je vertrouwt: er staan hele games op. [Hoe mirrors werken](mirrors.md) (in
 het Engels).
 
+Als je bridge uitvalt, blijft een console haar games bij je mirrors halen, met
+een **pas** van haar laatste bezoek, 7 dagen geldig. Die kan niet worden
+teruggeroepen: een console die je intrekt, kan bij een mirror die je bridge
+niet bereikt doorgaan tot haar pas afloopt. Het aantal dagen staat in
+*Instellingen › Als deze bridge uitvalt*. Na een herstel zijn alle eerder
+gegeven passen waardeloos. [Wat de consoles nog
+vinden](mirrors.md#while-your-bridge-is-down) (in het Engels).
+
 Twee bridges kunnen ook voor elkaar **invallen**: elke bridge laat bij de
 andere een verzegelde kopie van zichzelf achter, en op de dag dat een machine
 uitvalt, start de andere haar bridge weer, met dezelfde accounts en consoles.

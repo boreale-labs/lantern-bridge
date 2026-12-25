@@ -28,14 +28,17 @@ from typing import Any
 
 import httpx
 from fleet_bench import OPERATOR, PASSWORD, free_port
+from lantern.client import LanternClient
+from lantern.signatures import DeviceKey
 from lantern.uid import new_uid
+from tls_front import Front
 
 from lantern_bridge.app import make_app
 from lantern_bridge.config import CachePlan, Config, FolderSource, LanternSource, Source
 
 MB = 1_000_000
 GAMES, SIZE, CONSOLES = 4, 48 * MB, 40
-PARTS = ("copies", "crowd", "uneven", "place", "wrong", "slow", "changed", "revoked", "down", "full")
+PARTS = ("copies", "crowd", "uneven", "place", "wrong", "slow", "changed", "revoked", "down", "passes", "full")
 
 
 def until(done: Callable[[], Any], most: float, what: str) -> float:
@@ -95,6 +98,7 @@ class Bridge(Machine):
             update_check=False,
             sources=[FolderSource("games", games), *more],
             cache=CachePlan(enabled=kept),
+            trusted_proxies=["127.0.0.0/8"],  # the front with a certificate, for the passes
             networks={"127.0.0.0/8": "Here"},  # the consoles and the mirrors of the trial are next to each other
         )
         self.path.write_text(config.to_toml(), encoding="utf-8")
@@ -106,6 +110,9 @@ class Bridge(Machine):
         accounts.create_user("players", ["library"])
         self.tokens = [accounts.issue("players", f"Console {n}", ["library"])[0] for n in range(CONSOLES)]
         self.token = self.tokens[0]
+        self.key = DeviceKey.generate()  # of the console that has a pass
+        self.keyed = "keyed-" + new_uid()
+        accounts.add_token(self.keyed, "players", "Keyed", ["library"], key=self.key.public)
         app.state.runtime.stop()
         accounts.close()
         app.state.webhooks.close()
@@ -389,6 +396,67 @@ class Trial:
             mirror_started_again_serves_after=f"{again:.1f} s",
             named_again_after=f"{time.monotonic() - began:.1f} s",
         )
+
+    def passes(self) -> None:
+        """With https at both ends, a console that has a pass starts a download while the bridge is down, also at a
+        mirror that has just started again; once revoked, it has nothing as soon as the bridge is back."""
+        safe, fronts = Machine(self.folder, "safe"), []
+        try:
+            home = Front(self.folder / "front-home", free_port(), self.home.port)
+            fronts.append(home)
+            front = Front(self.folder / "front-safe", free_port(), safe.port)
+            fronts.append(front)
+            safe.start(
+                *("mirror", "--bridge", home.base, "--bridge-spki", home.spki, "--invitation", self.home.invite()),
+                *("--url", front.base, "--spki", front.spki, "--state", str(safe.folder / "state"), "--name", "Safe"),
+            )
+            self.home.accept()
+            until(lambda: front.base in self.home.named(self.home.apps()["Game 1"]), 120, "it is named")
+            client: LanternClient = LanternClient(
+                home.base + "/", token=self.home.keyed, key=self.home.key, platform="switch", pin=home.spki
+            )
+
+            def given() -> bool:
+                nonlocal kept
+                kept = client.permit(None)
+                return kept is not None and bool(kept.mirrors)
+
+            kept = None
+            took = until(given, 90, "a pass names the mirror")
+            app = next(a for a in client.apps().items if a.name == "Game 1")
+            self.home.kill()
+            began = time.monotonic()
+            to = client.download_without_server(app, self.folder / "taken", kept)
+            alone = time.monotonic() - began
+            self.need(sha256(to.read_bytes()).hexdigest() == app.sha256, "the game is right")
+            to.unlink()
+            safe.kill()
+            safe.start()
+            client.download_without_server(app, to, kept).unlink()
+
+            command = [sys.executable, "-m", "lantern_bridge", "device", "list", "--config", str(self.home.path)]
+            listed = subprocess.run(command, check=True, capture_output=True, text=True).stdout
+            device = next(line.split()[0] for line in listed.splitlines() if "Keyed" in line)
+            command[4:5] = ["revoke", device]
+            subprocess.run(command, check=True, capture_output=True)
+            client.download_without_server(app, to, kept).unlink()  # the mirror cannot know it yet
+            self.home.serve()
+            began = time.monotonic()
+
+            def refused() -> bool:
+                url = f"{front.base}/api/mirror/v1/blobs/sha256/{app.sha256}"
+                proof = kept.headers(self.home.key, app.sha256, "HEAD", url, "0" * 64)
+                return httpx.head(url, headers=proof, verify=front.trusted).status_code == 403
+
+            out = until(refused, 120, "the console that was revoked has nothing")
+            self.need("Traceback" not in safe.log(), "nothing broke")
+            self.say(
+                "passes", pass_names_it_after=f"{took:.1f} s", alone=f"{alone:.1f} s", revoked_refused=f"{out:.1f} s"
+            )
+        finally:
+            safe.kill()
+            for one in fronts:
+                one.close()
 
     def full(self) -> None:
         """A mirror on a disk too small for everything holds what fits, and says so."""

@@ -372,8 +372,11 @@ def _add_library(routes: Routes, reader: Reader) -> None:
         console: Annotated[Literal["switch1", "switch2"] | None, Query()] = None,
         source: Annotated[str, Query(max_length=100, description="Not for a member.")] = "",
         state: Annotated[
-            Literal["pending", "hashed", "check"] | None,
-            Query(description="`check`: something is to be looked at, see the issues. Not for a member."),
+            Literal["pending", "hashed", "check", "unmirrored"] | None,
+            Query(
+                description="`check`: something is to be looked at, see the issues. `unmirrored`: no mirror has the "
+                "game. Not for a member."
+            ),
         ] = None,
         cursor: Cursor = None,
         page_size: Size = None,
@@ -390,6 +393,8 @@ def _add_library(routes: Routes, reader: Reader) -> None:
         library, limit = reader.shelves.now(), reader.limit(account)
         allowed = allows(runtime, limit)
         shelf = library.whole if inside else library.offered
+        mirrors = runtime.mirrors if state == "unmirrored" else None
+        left = mirrors.coverage() if mirrors is not None and mirrors.any() else None
         wanted = chooser(
             q=q,
             kind=type or "",
@@ -398,6 +403,7 @@ def _add_library(routes: Routes, reader: Reader) -> None:
             genre=genre,
             console=console or "",
             flagged=library.flagged if state == "check" else (),
+            alone=left.alone if left is not None else (),
         )
         titles: Iterable[TitleInfo] = shelf.titles
         if limit is not None and limit.sight is not None:  # a filter sees no more than the reader does
