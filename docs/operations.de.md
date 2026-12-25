@@ -369,6 +369,31 @@ Die Bridge fragt GitHub einmal täglich nach einer neueren Version und meldet da
 auf *Start* (`update_check = false` schaltet dies ab). Sie lädt nichts
 herunter.
 
+### Während Sie am Server arbeiten
+
+Um eine Festplatte zu tauschen oder die Spiele zu verschieben, versetzen Sie die
+Bridge in Wartung, statt sie anzuhalten. Die Konsolen erfahren davon, behalten
+ihre Bibliothek, lassen ihre Downloads warten und machen danach von selbst
+weiter, immer nur einige gleichzeitig:
+
+```sh
+docker exec bridge lantern-bridge maintenance on --for 2h --text "Um 23 Uhr zurück"
+docker exec bridge lantern-bridge maintenance on --at 21:00 --until 23:00
+docker exec bridge lantern-bridge maintenance status
+docker exec bridge lantern-bridge maintenance off
+```
+
+- Laufende Downloads gehen noch 15 Minuten weiter (`--grace`), dann warten sie.
+- Die Wartung endet von selbst zum angegebenen Ende, außer mit `--stay`. Ohne
+  Ende ist sie nach 24 Stunden vorbei. Ein Neustart ändert daran nichts.
+- Die Seiten, `/healthz` und die API bleiben offen, und eine Konsole, deren Konto
+  das Recht `admin` hat, liest die Bibliothek weiterhin.
+- Eine Quelle, die währenddessen nicht antwortet, erzeugt keine Störung und
+  meldet sich vor dem Ende nicht. Eine volle oder fehlerhafte Festplatte wird
+  weiterhin sofort gemeldet.
+- Lassen Sie die Bridge möglichst laufen: Eine Konsole, die gar nichts findet,
+  kann den Grund nicht kennen.
+
 ## 6. Zugriff auf die Verwaltungsseiten
 
 Beim ersten Start wird ein einmaliger **Einrichtungscode** ins Log geschrieben

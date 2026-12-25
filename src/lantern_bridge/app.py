@@ -64,6 +64,7 @@ from lantern_bridge.hook_events import Item
 from lantern_bridge.keeping import behind
 from lantern_bridge.logs import LogRing, install
 from lantern_bridge.mail import Mail, returns
+from lantern_bridge.maintenance import Keeper
 from lantern_bridge.messages import FILE as MESSAGES_FILE
 from lantern_bridge.messages import open_messages
 from lantern_bridge.metrics import render
@@ -138,8 +139,24 @@ def make_app(
     push = Push(DeviceStore(state_dir / DEVICES_FILE, Sealer(state_dir)), config.name, counter=plural)
     mail = Mail(state_dir)  # shared likewise
     mail.translate = translator  # a message speaks the language of its person
+    keeper = Keeper(state_dir)  # shared: a maintenance, and the downloads it lets end, go on through a settings reload
     limits = Limits()  # shared: a token that changes the settings is not counted anew
-    kept = (store, people, ring, compressor, guard, webhooks, notices, push, mail, cache, network, pacer, limits)
+    kept = (
+        store,
+        people,
+        ring,
+        compressor,
+        guard,
+        webhooks,
+        notices,
+        push,
+        mail,
+        cache,
+        network,
+        pacer,
+        limits,
+        keeper,
+    )
     return Reloadable(
         lambda cfg, shell: _build(cfg, state_dir, path, kept, shell),
         config,
@@ -264,14 +281,17 @@ def _build(
         Network,
         Pacer,
         Limits,
+        Keeper,
     ],
     shell: Reloadable,
 ) -> FastAPI:
     """One Lantern server for `config`: what a reload makes again. What outlives it is `shared`: the operators'
     and the accounts' sessions, the recent log, the compression jobs, the webhooks, the notices with their
     devices, the e-mail, the kept games, the measurements of the network, the turns of the consoles,
-    what the API counted, and what was seen of the shops' certificates."""
-    store, people, ring, compressor, guard, webhooks, notices, push, mail, cache, network, pacer, limits = shared
+    what the API counted, the maintenance, and what was seen of the shops' certificates."""
+    store, people, ring, compressor, guard, webhooks, notices, push, mail, cache, network, pacer, limits, keeper = (
+        shared
+    )
     library = BridgeLibrary(base="/api/lantern")
     runtime = Runtime(config, state_dir, library, config_path=config_path, certificates=guard)
     backups = open_app_backups(state_dir, config.app_backups)
@@ -311,6 +331,7 @@ def _build(
     app.state.cache = runtime.cache = cache
     app.state.network = runtime.network = accounts.network = network
     app.state.pacer = runtime.pacer = pacer
+    app.state.maintenance = runtime.maintenance = keeper
     app.state.webhooks = webhooks
     webhooks.attach(runtime)
     _move_webhook(config, config_path, webhooks)
@@ -352,6 +373,7 @@ def _build(
         about=server_about(config.about, config_path),
         pair_page=_no_page,  # the bridge's own, below: it signs the operator in and approves
         pace=pacer.told,
+        maintenance=keeper.door,
     )
     lantern.pages_locked = people.locked is not None
     if messages is None and accounts.messages is not None:
@@ -531,4 +553,10 @@ def _build(
     network.line, network.names = config.line_mbps * 125_000, Names(config.networks)
     pacer.configure(config.limits)
     runtime.projection.slowed = pacer.shops.slowed
+    if runtime.notifier is not None:
+        runtime.notifier.waits = lambda: keeper.active
+        runtime.tidy.append(runtime.notifier.turn)
+    runtime.traffic.waits = lambda: keeper.active
+    keeper.tell, keeper.consoles = runtime.history.event, lambda: len(accounts.devices())
+    keeper.turn()
     return app

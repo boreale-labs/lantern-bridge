@@ -95,6 +95,9 @@ class Events:
         self.letters = MailChannel(mail, user=self.account, game=self.game, counter=counter)
         self.group = GroupMail(mail, notices.store, lantern=lantern, accounts=accounts, may=self.reads)
         self.alerts = self.letters.alerts = Alerts(runtime.problems, notices, self.sees)
+        if runtime.maintenance is not None:
+            maintenance = runtime.maintenance
+            self.alerts.opened = lambda: maintenance.opened
         self._swept = 0.0
 
     # -- who ------------------------------------------------------------------------------------------------------

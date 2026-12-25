@@ -250,6 +250,26 @@ directory = "/data/games"    # 選用
 橋接器每天向 GitHub 查詢一次是否有新版本，並在 *首頁* 上提示（`update_check = false` 可
 關閉）。它不會下載任何東西。
 
+### 在伺服器上進行維護時
+
+更換磁碟或移動遊戲時，請讓橋接器進入維護狀態，而不是停止它。主機會收到通知，保留自己的
+遊戲庫，讓下載等待，並在結束後分批自動繼續：
+
+```sh
+docker exec bridge lantern-bridge maintenance on --for 2h --text "23 點恢復"
+docker exec bridge lantern-bridge maintenance on --at 21:00 --until 23:00
+docker exec bridge lantern-bridge maintenance status
+docker exec bridge lantern-bridge maintenance off
+```
+
+- 正在進行的下載會繼續 15 分鐘（`--grace`），然後等待。
+- 維護會在您指定的時間自動結束，除非加上 `--stay`。未指定結束時間時，24 小時後結束。
+  重新啟動不會改變這一點。
+- 頁面、`/healthz` 和 API 保持開放；帳號擁有 `admin` 權限的主機仍可讀取遊戲庫。
+- 期間沒有回應的來源不會產生事故記錄，結束之前也不會傳送提醒。磁碟已滿或發生故障時，
+  仍會立即通知。
+- 如果可以，請讓橋接器保持執行：什麼都找不到的主機無法得知原因。
+
 ## 6. 管理頁面的存取
 
 首次啟動會在記錄檔寫入一組一次性的**設定代碼**（搜尋 `setup code`）。將它與擁有者的

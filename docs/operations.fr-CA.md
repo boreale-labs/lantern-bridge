@@ -364,6 +364,32 @@ Le pont interroge GitHub une fois par jour pour savoir s'il existe une version
 plus récente et l'indique dans *Accueil* (`update_check = false` désactive
 cette fonction). Il ne télécharge rien.
 
+### Pendant que vous travaillez sur le serveur
+
+Pour changer un disque ou déplacer les jeux, mettez le pont en maintenance plutôt
+que de l'arrêter. Les consoles en sont avisées, gardent leur bibliothèque, laissent
+leurs téléchargements en attente et reprennent d'elles-mêmes ensuite, quelques-unes
+à la fois :
+
+```sh
+docker exec bridge lantern-bridge maintenance on --for 2h --text "De retour à 23 h"
+docker exec bridge lantern-bridge maintenance on --at 21:00 --until 23:00
+docker exec bridge lantern-bridge maintenance status
+docker exec bridge lantern-bridge maintenance off
+```
+
+- Ce qui se téléchargeait continue 15 minutes (`--grace`), puis attend.
+- La maintenance se termine d'elle-même à la fin que vous donnez, sauf avec
+  `--stay`. Sans fin, elle se termine au bout de 24 heures. Un redémarrage n'y
+  change rien.
+- Les pages, `/healthz` et l'API restent ouvertes, et une console dont le compte a
+  le droit `admin` lit toujours la bibliothèque.
+- Une source qui ne répond pas pendant ce temps ne crée pas d'incident et n'envoie
+  aucune alerte avant la fin. Un disque plein ou défaillant est toujours signalé
+  immédiatement.
+- Laissez le pont en marche si vous le pouvez : une console qui ne trouve rien du
+  tout ne peut pas savoir pourquoi.
+
 ## 6. Accès aux pages d'administration
 
 Au premier démarrage, un **code de configuration** à usage unique est inscrit dans

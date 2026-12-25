@@ -264,6 +264,15 @@ The access of each account (a hashed password or the provider's identifier) is i
 
 *Settings › RSS feeds* (`[feeds]`, `enabled`, off by default) lets people follow the new games and the answers to their requests in a feed reader, and operators [what needs attention](feeds.md#what-needs-attention): one entry for each problem, which says when it is over. Each feed has a private address, made on *My account*. The page lists everybody's feeds, without their address, and deletes any. [The guide](feeds.md) says who can read one, and what to leave out of the log of a reverse proxy.
 
+## Maintenance
+
+`lantern-bridge maintenance on|off|status` lets the consoles wait while you work on the server, without stopping the bridge: they are told, keep their library, and go on by themselves afterwards. `on` begins now or `--at` an hour, until `--until` an hour or `--for` a length (`90m`, `2h`, `1d`); run again, it changes the maintenance there is. `--text "Back at 11 pm"` is what the consoles show, `--text-in fr="De retour à 23 h"` the same in a language. `status --json` prints JSON of `schema` 1. The bridge follows within two seconds, or is in maintenance when it starts.
+
+- The consoles come back over a minute, and one second more for each ten consoles past 600, so that a big bridge is not asked for everything at once.
+- It is kept in `maintenance.sqlite3`, which is not in the backup. Its start, its end and each change are lines of the journal, with who did it.
+- Changing the settings during one does not end it, but what was still downloading then waits for the end like the rest.
+- The rest is in [the operating guide](operations.md#while-you-work-on-the-server), and for a script or Home Assistant in [the API](api.md#put-the-bridge-in-maintenance).
+
 ## The status page
 
 `/status` answers one question for the people who use your bridge: does it work? It opens `/account/status`, a line for each service (the web pages, the access of the consoles, the downloads, the library and each source, the accounts, messages and requests, Atlas, homebrew, the database, the disk…), with its state in words, since when, and the incidents of the last 30 days. By default, whoever signed in to an account sees it, as a tab of their pages. *Settings › Access* opens it to everyone (no account asked, and over `http://` too) or keeps it for the operators:
@@ -275,7 +284,7 @@ status_page = "accounts"   # "everyone", "accounts" or "admins"
 - It holds no address, path, version, person's name or error text. A source is *Source 1*, *Source 2*, in the order of your settings. The operators read the same page at `/admin/status`, with the names and a link to the details.
 - It says what the health checks say, no more: `/healthz`, *Home* and this page never disagree. A service that is turned off is listed as not used, never as down.
 - The bridge looks at its services every 30 seconds, whoever reads: a thousand people on the page cost no more than one.
-- An incident is what lasted five minutes or more. The time the bridge itself was stopped is one too. They are kept 90 days in `status.sqlite3` (services, states and times, nothing else), which is not in the backup.
+- An incident is what lasted five minutes or more. The time the bridge itself was stopped is one too. What stops during a [maintenance](#maintenance) is none. They are kept 90 days in `status.sqlite3` (services, states and times, nothing else), which is not in the backup.
 - When the accounts' pages are closed (`[account_pages]` with `enabled = false`), only the operators have it.
 
 ## Messages

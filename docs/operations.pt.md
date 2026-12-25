@@ -346,6 +346,30 @@ A ponte consulta o GitHub uma vez por dia à procura de uma versão mais recente
 indica-o em *Início* (`update_check = false` desativa isto). Não transfere
 nada.
 
+### Enquanto trabalha no servidor
+
+Para trocar um disco ou mover os jogos, coloque a ponte em manutenção em vez de a
+parar. As consolas são avisadas, mantêm a sua biblioteca, deixam as transferências
+em espera e continuam sozinhas depois, algumas de cada vez:
+
+```sh
+docker exec bridge lantern-bridge maintenance on --for 2h --text "De volta às 23h"
+docker exec bridge lantern-bridge maintenance on --at 21:00 --until 23:00
+docker exec bridge lantern-bridge maintenance status
+docker exec bridge lantern-bridge maintenance off
+```
+
+- O que estava a ser transferido continua durante 15 minutos (`--grace`) e depois
+  espera.
+- A manutenção termina sozinha na hora que indicar, exceto com `--stay`. Sem fim,
+  termina ao fim de 24 horas. Um reinício não altera nada.
+- As páginas, `/healthz` e a API continuam abertas, e uma consola cuja conta tenha o
+  direito `admin` continua a ler a biblioteca.
+- Uma fonte que não responda entretanto não cria nenhum incidente nem envia alertas
+  antes do fim. Um disco cheio ou com falhas continua a ser assinalado de imediato.
+- Deixe a ponte a funcionar se puder: uma consola que não encontra nada não pode
+  saber porquê.
+
 ## 6. Acesso às páginas de administração
 
 O primeiro arranque escreve no registo um **código de configuração** de

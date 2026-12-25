@@ -5,12 +5,15 @@
 Only a few journal lines are worth a phone buzzing: a source that stopped answering (urgent), a source that is
 back, a newer release. The call is a POST of plain text with an ntfy-style `Title`, `Priority` and `Tags`, which
 ntfy, Gotify (through its ntfy-compatible route) and most home-grown receivers read. No path and no title of the
-library is in it. A call that fails is logged and dropped; nothing is queued for later.
+library is in it. A call that fails is logged and dropped; nothing is queued for later, but for a source that stops
+answering during a maintenance (`maintenance.py`): it is told after, if it still does not.
 """
 
 from __future__ import annotations
 
 import logging
+import threading
+from collections.abc import Callable
 
 import httpx
 
@@ -39,6 +42,9 @@ class Notifier:
         self.url, self.name = url, name
         self._client = client or httpx.Client(timeout=TIMEOUT, follow_redirects=False)
         self.error: str | None = None
+        self.waits: Callable[[], bool] = lambda: False  # whether the bridge is in maintenance; set by the application
+        self._held: dict[str, Event] = {}  # source -> that it is down
+        self._lock = threading.Lock()
 
     def text(self, event: Event) -> str:
         what = KINDS[event.kind][0]
@@ -54,8 +60,23 @@ class Notifier:
     def on_event(self, event: Event) -> None:
         if event.kind not in KINDS:
             return
+        with self._lock:
+            if event.kind == "source_down" and self.waits():
+                self._held[event.subject] = event
+                return
+            if event.kind == "source_up" and self._held.pop(event.subject, None) is not None:
+                return  # nobody was told that it was down
         title, priority, tag = KINDS[event.kind]
         self._send(self.text(event), title, priority, tag)
+
+    def turn(self) -> None:
+        """What each pass does: once the maintenance is over, the sources that did not come back are told."""
+        if self.waits():
+            return
+        with self._lock:
+            held, self._held = list(self._held.values()), {}
+        for event in held:
+            self.on_event(event)
 
     def test(self) -> None:
         """A text an operator asked for, to see that the address takes them; `error` says why it did not."""

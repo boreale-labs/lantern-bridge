@@ -39,6 +39,8 @@
  "Shown in the library list of the Lantern apps.": "Apresentado na lista de bibliotecas das apps Lantern.",
  "The name of an environment variable that holds the password, never the password itself.": "O nome de uma variável de ambiente que contém a senha, nunca a senha em si.",
  "Backup restored": "Backup restaurada",
+ "Maintenance planned": "Manutenção programada",
+ "Maintenance over": "Manutenção encerrada",
  "Download as CSV": "Baixar como CSV",
  "Download as JSON": "Baixar como JSON",
  "Files changed": "Arquivos alterados",
@@ -1549,5 +1551,8 @@
  "The game is no longer in your wishes.": "O jogo não está mais nos seus desejos.",
  "You already wait for many answers: ask again once some have come.": "Você já aguarda muitas respostas: solicite de novo quando algumas chegarem.",
  "Your wishes are full: remove some first.": "Sua lista de desejos está cheia: remova algum primeiro.",
- "This link does not work": "Este link não funciona"
+ "This link does not work": "Este link não funciona",
+ "Put the bridge in maintenance": "Colocar a ponte em manutenção",
+ "Plan a maintenance, change it or end it.": "Programar uma manutenção, alterá-la ou encerrá-la.",
+ "It can make every console wait.": "Pode fazer todos os consoles esperarem."
 }

@@ -330,6 +330,29 @@ downgrade means restoring an archive made by the older version.
 The bridge checks GitHub once a day for a newer release and says so on
 *Home* (`update_check = false` turns it off). It downloads nothing.
 
+### While you work on the server
+
+To change a disk or move the games, put the bridge in maintenance rather than
+stop it. The consoles are told, keep their library, let their downloads wait
+and go on by themselves afterwards, a few at a time:
+
+```sh
+docker exec bridge lantern-bridge maintenance on --for 2h --text "Back at 11 pm"
+docker exec bridge lantern-bridge maintenance on --at 21:00 --until 23:00
+docker exec bridge lantern-bridge maintenance status
+docker exec bridge lantern-bridge maintenance off
+```
+
+- What was downloading goes on for 15 minutes (`--grace`), then waits.
+- It is over by itself at the end you give, unless you add `--stay`. Without an
+  end it is over after 24 hours. A restart changes nothing of it.
+- The pages, `/healthz` and the API stay open, and a console whose account has
+  the scope `admin` still reads the library.
+- A source that does not answer meanwhile makes no incident and sends no alert
+  about it before the end. A full or failing disk is still told at once.
+- Keep the bridge running if you can: a console that finds nothing at all cannot
+  know why.
+
 ## 6. Access to the administration pages
 
 The first start writes a one-time **setup code** to the log (look for

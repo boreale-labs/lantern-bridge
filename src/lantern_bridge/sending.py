@@ -174,7 +174,7 @@ def include_files(
         if not isinstance(body, FileBody):
             if answer.status in _REFUSED:
                 flow.failed("refused")
-            elif answer.status >= 500:
+            elif answer.status >= 500 and not (answer.status == 503 and lantern.maintenance.active):
                 flow.failed("server")
             return to_response(answer)
         remote = body.source if isinstance(body.source, Remote) else None

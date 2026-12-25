@@ -340,6 +340,29 @@ restaurar um arquivo feito pela versão anterior.
 A ponte consulta o GitHub uma vez por dia em busca de uma versão mais nova e
 avisa em *Início* (`update_check = false` desliga isso). Ela não baixa nada.
 
+### Enquanto você trabalha no servidor
+
+Para trocar um disco ou mover os jogos, coloque a ponte em manutenção em vez de
+pará-la. Os consoles são avisados, mantêm sua biblioteca, deixam os downloads em
+espera e continuam sozinhos depois, alguns de cada vez:
+
+```sh
+docker exec bridge lantern-bridge maintenance on --for 2h --text "De volta às 23h"
+docker exec bridge lantern-bridge maintenance on --at 21:00 --until 23:00
+docker exec bridge lantern-bridge maintenance status
+docker exec bridge lantern-bridge maintenance off
+```
+
+- O que estava sendo baixado continua por 15 minutos (`--grace`) e depois espera.
+- A manutenção termina sozinha no horário que você indicar, exceto com `--stay`. Sem
+  fim, termina depois de 24 horas. Reiniciar não muda nada.
+- As páginas, `/healthz` e a API continuam abertas, e um console cuja conta tem a
+  permissão `admin` continua lendo a biblioteca.
+- Uma fonte que não responde nesse meio-tempo não cria incidente nem envia alertas
+  antes do fim. Um disco cheio ou com falhas continua sendo avisado na hora.
+- Deixe a ponte ligada se puder: um console que não encontra nada não tem como saber
+  o motivo.
+
 ## 6. Acesso às páginas de administração
 
 A primeira inicialização grava no log um **código de configuração** de uso único
