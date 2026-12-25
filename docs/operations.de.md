@@ -748,9 +748,8 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
 - **Was das ist.** Eine Konsole kann Ihnen etwas über sich melden: ihr System,
   die installierten Spiele und Homebrew und die Spielzeit pro Woche. Eine App,
   die Lantern spricht, fragt zuerst die Person auf der Konsole, Teil für Teil,
-  und sendet nichts vor ihrer Zustimmung. Es ist standardmäßig eingeschaltet;
-  solange keine App fragt, ist *Telemetrie* leer.
-- **Wer sie sieht.** Sie und die Manager, unter *Telemetrie* und auf der
+  und sendet nichts vor ihrer Zustimmung. Es ist standardmäßig eingeschaltet.
+- **Wer sie sieht.** Sie und die Manager, unter *Konsolen* und auf der
   Seite des Geräts, mit dem Namen des Kontos und des Geräts. Jede Person sieht
   unter `/account/telemetry`, was ihre Konsolen gesendet haben, und beendet es
   dort: einen Teil, eine App oder alles. Was beendet wird, wird hier sofort
@@ -899,7 +898,7 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
 - **Ausschalten.** Mit `enabled = false` wird keine Konsole gefragt und nichts
   Neues angenommen. Gespeichertes wird Ihnen nicht mehr gezeigt; seine
   Besitzer können es weiterhin löschen, und ein Administrator kann unter
-  *Telemetrie* alles löschen.
+  *Einstellungen › Telemetrie* alles löschen.
 - **Löschen und Sicherung.** Wird ein Gerät widerrufen oder abgemeldet, wird
   gelöscht, was es gesendet hat; mit einem Konto wird alles gelöscht, was ihm
   gehört. Die Daten liegen in `telemetry.sqlite3`, und die Sicherung der

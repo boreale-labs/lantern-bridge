@@ -326,7 +326,7 @@ def test_an_old_address_that_is_none_only_leaves_the_settings(tmp_path: Path, ol
 def test_the_pages_say_it_when_the_store_cannot_be_used(shelf: Shelf, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(type(shelf.engine.store), "usable", property(lambda _: False))
     page = shelf.client.get(PAGE)
-    assert page.status_code == 503 and "the log of the bridge says why" in page.text and "/new" not in page.text
+    assert page.status_code == 503 and "the log of the bridge says why" in page.text and f"{PAGE}/new" not in page.text
     assert shelf.client.get(f"{PAGE}/wh_x").headers["location"] == PAGE
     assert shelf.post(name="Script", url=OUT, **LIBRARY).status_code == 400
     assert shelf.client.get("/admin/config").status_code == shelf.client.get("/admin/").status_code == 200
