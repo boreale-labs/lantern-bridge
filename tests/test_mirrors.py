@@ -16,6 +16,8 @@ from typing import Any
 import httpx
 import pytest
 from lantern.grants import make_grant
+from lantern.http import Headers
+from lantern.server import ServerRequest
 
 from lantern_bridge import mirroring as other_end
 from lantern_bridge.config import ConfigError, LanternSource, mirror_address, parse_text
@@ -38,9 +40,9 @@ def until(done: Callable[[], object], what: str = "") -> None:
 class Pair:
     """`home`, whose games are asked for, and `far`, its mirror."""
 
-    def __init__(self, net: Net, folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def __init__(self, net: Net, folder: Path, monkeypatch: pytest.MonkeyPatch, **settings: Any) -> None:
         self.net = net
-        self.home = Bridge(net, folder, "home")
+        self.home = Bridge(net, folder, "home", **settings)
         self.zoe = self.home.put("Zoe", ZOE)
         self.ivo = self.home.put("Ivo", IVO)
         self.home.look()
@@ -99,6 +101,12 @@ class Pair:
             how.pop("method", "GET"), BLOBS + sha(data), headers=headers, **how
         )
         return answer
+
+
+def listen(pair: Pair) -> None:
+    """The mirror asks what was withdrawn, as it does every minute when it runs."""
+    holder = pair.mirroring.holdings.holder("home")
+    assert holder is not None and holder.follow()
 
 
 @pytest.fixture
@@ -202,7 +210,8 @@ def test_a_mirror_goes_on_while_the_bridge_is_down_and_after_a_restart(pair: Pai
     assert pair.origin.error and pair.origin.state == "on"
     assert pair.ask(pair.zoe, grant).content == pair.zoe
     again = Mirroring(tmp_path / "far" / "state", pair.far.app.state.cache)  # what is on the disk is enough
-    assert again.right(sha(pair.zoe), grant) is not None and again.right(sha(pair.ivo), grant) is None
+    shown = ServerRequest("GET", "/", headers=Headers({"Lantern-Grant": grant}))
+    assert again.right(sha(pair.zoe), shown).given and not again.right(sha(pair.ivo), shown).given
     assert again.file(sha(pair.zoe)) is not None
 
 

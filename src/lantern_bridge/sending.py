@@ -28,7 +28,7 @@ from starlette.types import Receive, Scope, Send
 
 from lantern_bridge.game_cache import TAKES, GameCache, Remote, Sending
 from lantern_bridge.line import GIVEN, Line, Ticket
-from lantern_bridge.mirroring import BLOBS, Mirroring
+from lantern_bridge.mirroring import BLOBS, CHUNKS, Mirroring
 from lantern_bridge.network import Flow, Network, network_of
 from lantern_bridge.pacing import ASKING, Pacer, Turn
 from lantern_bridge.sources.lantern import COPY
@@ -311,8 +311,8 @@ def include_files(app: FastAPI, lantern: LanternApp, sender: Sender, *, listed: 
 
 
 def include_mirror(app: FastAPI, mirroring: Mirroring, sender: Sender) -> None:
-    """Serve the copies this machine keeps for another bridge. Who takes them is somebody of that bridge: only their
-    address is used, for as long as the answer lasts, to give each its part."""
+    """Serve the copies this machine keeps for another bridge, and the digests of their pieces. Who takes them is
+    somebody of that bridge: only their address is used, for as long as the answer lasts, to give each its part."""
 
     async def blobs(request: Request) -> Response:
         client = request.client.host if request.client else ""
@@ -320,4 +320,5 @@ def include_mirror(app: FastAPI, mirroring: Mirroring, sender: Sender) -> None:
             request, mirroring.answer, machine=f"addr:{client}", asks=False, ended=mirroring.done
         )
 
-    app.add_api_route(BLOBS + "{sha256}", blobs, methods=["GET", "HEAD"], include_in_schema=False)
+    for path in (BLOBS, CHUNKS):
+        app.add_api_route(path + "{sha256}", blobs, methods=["GET", "HEAD"], include_in_schema=False)

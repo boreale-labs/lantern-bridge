@@ -137,6 +137,7 @@ def mirrors(app) -> None:  # type: ignore[no-untyped-def]
         found.note(device, "192.0.2.9", said, uid="0" * 32, key="", hidden=lambda _platform, _title: False)
         if n:
             found.set(device.id, "on")
+            found.listened(device.id)
 
 
 def copies(app) -> None:  # type: ignore[no-untyped-def]

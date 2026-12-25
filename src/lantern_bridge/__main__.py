@@ -431,6 +431,7 @@ def _serve(args: argparse.Namespace) -> int:
 
     from lantern_bridge import nearby
     from lantern_bridge.app import make_app
+    from lantern_bridge.dated import Dated
 
     running: list[uvicorn.Server] = []
 
@@ -466,7 +467,10 @@ def _serve(args: argparse.Namespace) -> int:
         # A page or a script that follows what happens never ends by itself. Under the ten seconds Docker gives, for
         # the stores to be closed properly.
         patience = 7 if nearby.HOST is None else 2
-        server = uvicorn.Server(uvicorn.Config(app, host=args.host, port=args.port, timeout_graceful_shutdown=patience))
+        served = uvicorn.Config(
+            Dated(app), host=args.host, port=args.port, timeout_graceful_shutdown=patience, date_header=False
+        )
+        server = uvicorn.Server(served)
         running[:] = [server]
         standby.restart = stop
         if ended.is_set():

@@ -32,6 +32,7 @@ from lantern_bridge.config import (
     MESSAGE_LIMITS,
     NETWORK_NAME,
     NETWORK_RANGES,
+    PASS_MOST,
     RANKING_ACCOUNTS,
     RANKINGS,
     SECOND_DAYS,
@@ -57,6 +58,7 @@ from lantern_bridge.config import (
     parse_messages,
     parse_motd,
     parse_mqtt,
+    parse_offline,
     parse_pickups,
     parse_requests,
     parse_sites,
@@ -273,6 +275,30 @@ _ALL: tuple[Topic, ...] = (
                 "networks",
                 "A home, a club, a town: the page Network then says it instead of the addresses. Two ranges "
                 "with the same name count as one network.",
+            ),
+        ),
+    ),
+    Topic(
+        "offline",
+        "While this bridge is down",
+        "clock",
+        "What the consoles still take from the mirrors, and for how long",
+        (
+            Field(
+                "pass_days",
+                "Days a pass is good",
+                "offline.days",
+                "Counted from the last visit of the console. 0 gives no pass: without this bridge, nobody "
+                "starts a download.",
+                0,
+                PASS_MOST,
+            ),
+            Field(
+                "pass_peers",
+                "Consoles may give each other games",
+                "offline.peers",
+                "Between consoles of this server on the same network, with an app that can do it. Each person "
+                "decides for their own console, and whoever is not of this server gets nothing.",
             ),
         ),
     ),
@@ -909,7 +935,7 @@ def _subject(label: str, icon: str, *keys: str) -> Subject:
 SUBJECTS: tuple[Subject, ...] = (
     _subject("General", "settings", "general", "about"),
     _subject("Games", "library", "atlas", "cache"),
-    _subject("Speed and network", "gauge", "speed", "limits", "networks"),
+    _subject("Speed and network", "gauge", "speed", "limits", "networks", "offline"),
     _subject("Connections", "plug", "connections", "integrations", "api", "webhooks", "feeds", "sites", "recipes"),
     _subject("Alerts and e-mail", "bell", "notifications", "mail"),
     _subject("Access and security", "key", "access", "two-factor", "operators", "sessions"),
@@ -1190,6 +1216,12 @@ def _pickups(config: Config, f: Mapping[str, str]) -> None:
     config.pickups = parse_pickups({**config.pickups.table(), "enabled": "pickups" in f})
 
 
+def _offline(config: Config, f: Mapping[str, str]) -> None:
+    config.offline = parse_offline(
+        {**config.offline.table(), "days": number(f, "pass_days", config.offline.days), "peers": "pass_peers" in f}
+    )
+
+
 def _sites(config: Config, f: Mapping[str, str]) -> None:
     now, on = config.sites, "sites" in f
     lines = [line.strip() for line in f.get("site_origins", "\n".join(now.origins)).splitlines()]
@@ -1314,6 +1346,7 @@ EDITS: dict[str, Callable[[Config, Mapping[str, str]], None]] = {
     "messages": _messages,
     "requests": _requests,
     "pickups": _pickups,
+    "offline": _offline,
     "sites": _sites,
     "app-backups": _app_backups,
     "telemetry": _telemetry,
@@ -1372,6 +1405,9 @@ def states(
         "messages": switch(config.messages.enabled),
         "requests": switch(config.requests.enabled),
         "pickups": switch(config.pickups.enabled),
+        "offline": (n("{count} day", "{count} days", config.offline.days), "")
+        if config.offline.days
+        else switch(False),
         "sites": (n("{count} site", "{count} sites", len(config.sites.origins)), "")
         if config.shares_lists
         else switch(False),

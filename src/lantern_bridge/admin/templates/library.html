@@ -17,7 +17,8 @@
     <option value="">{{ _("Any") }}</option>
     <option value="hashed"{% if f.state == "hashed" %} selected{% endif %}>{{ _("Hashed") }}</option>
     <option value="pending"{% if f.state == "pending" %} selected{% endif %}>{{ _("Waiting to be hashed") }}</option>
-    <option value="check"{% if f.state == "check" %} selected{% endif %}>{{ _("With something to check") }}</option></select></label>
+    <option value="check"{% if f.state == "check" %} selected{% endif %}>{{ _("With something to check") }}</option>
+    {% if mirrored or f.state == "unmirrored" %}<option value="unmirrored"{% if f.state == "unmirrored" %} selected{% endif %}>{{ _("On no mirror") }}</option>{% endif %}</select></label>
   <label>{{ _("Sort") }} <select name="sort">
     <option value="name"{% if f.sort in ("", "name") %} selected{% endif %}>{{ _("Name") }}</option>
     <option value="size"{% if f.sort == "size" %} selected{% endif %}>{{ _("Size") }}</option>
@@ -32,6 +33,7 @@
   {% endfor %}
 </nav>
 {% endif %}
+{% if f.state == "unmirrored" %}<p class="note plain">{{ _("No console finds these games while this bridge is down. The mirrors copy what is asked for the most: pin a game, on its page, for them to copy it too.") }} <a href="/admin/mirrors">{{ _("Mirrors") }}</a></p>{% endif %}
 
 {% if found.titles %}
 <div class="countbar"><p class="dim count">{{ _n("{count} title", "{count} titles", found.total) }}{% if found.pages > 1 %} · {{ _("page") }} {{ found.page }} / {{ found.pages }}{% endif %}</p>

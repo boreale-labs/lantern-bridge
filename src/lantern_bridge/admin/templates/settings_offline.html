@@ -1,0 +1,15 @@
+{% extends "settings_base.html" %}
+{% import "_settings.html" as ui with context %}
+{% block pane %}
+<p>{{ _("Each console gets a pass when it visits. With it, it goes on taking its games from your mirrors when this bridge does not answer, only those it could read here.") }}</p>
+{% if unusable %}<p class="error" role="alert">{{ _("The file of the passes cannot be used: none is given. The logs say why.") }}</p>
+{% elif not mirrored and not file.offline.peers %}<p class="note">{{ _("There is no mirror yet: no pass is given, since it would open nothing.") }} <a href="/admin/mirrors">{{ _("Mirrors") }}</a></p>{% endif %}
+{{ ui.open() }}
+  {{ ui.number("pass_days", file.offline.days) }}
+  <div class="reach"><p>{{ _("A pass cannot be called back. When you revoke a console, suspend an account, lower an age limit or remove a game:") }}</p>
+    <ul><li>{{ _("a mirror that reaches this bridge refuses within a minute;") }}</li>
+    <li>{% if file.offline.days %}{{ _n("a mirror that does not reach it goes on until the pass ends, {count} day at most.", "a mirror that does not reach it goes on until the pass ends, {count} days at most.", file.offline.days) }}{% else %}{{ _("a mirror that does not reach it goes on until the passes given before end.") }}{% endif %}</li></ul>
+    <p class="dim small">{{ _("A smaller number counts for the next passes: those given already keep their length.") }}</p></div>
+  {{ ui.toggle("pass_peers", file.offline.peers) }}
+{{ ui.close() }}
+{% endblock %}

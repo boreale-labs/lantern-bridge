@@ -23,7 +23,7 @@ from typing import Any
 import pytest
 
 import lantern_bridge
-from lantern_bridge import age, backup, complete, sealing, twins
+from lantern_bridge import age, backup, complete, passes, sealing, twins
 from lantern_bridge.__main__ import main
 from lantern_bridge.app import make_app
 from lantern_bridge.backup import BackupError, Scheduled
@@ -119,6 +119,7 @@ def test_what_the_restoration_replaces_is_kept_beside_it(tmp_path: Path) -> None
     state, out = config.parent, tmp_path / "copy.age"
     _copy(config, out)
     app.state.accounts.create_user("later", ("library",))
+    key = passes.signing_key(state)
     _close(app)
     (state / "prod.keys").write_text("mine")
     complete.restore(out, state, config, KEY)
@@ -126,6 +127,9 @@ def test_what_the_restoration_replaces_is_kept_beside_it(tmp_path: Path) -> None
     assert _sql(state / "accounts.sqlite3", names) == [("lea",), ("zoe",)]
     assert _sql(state / "accounts.sqlite3.before-restore", names) == [("later",), ("lea",), ("zoe",)]
     assert (state / "app-backups.before-restore" / "index.json").exists() and (state / "prod.keys").exists()
+    # What was signed and withdrawn since the copy is not known any more: nothing that was signed before is good.
+    assert not (state / passes.FILE).exists() and (state / f"{passes.FILE}.before-restore").exists()
+    assert key is not None and passes.signing_key(state) != key
     complete.restore(out, state, config, KEY)  # and once more over what was kept
     assert _sql(state / "accounts.sqlite3.before-restore", names) == [("lea",), ("zoe",)]
 

@@ -3,6 +3,16 @@
 {% macro deed(m, name, text, look="ghost small", ask="") %}<form method="post" action="/admin/mirrors/{{ m.device }}/{{ name }}"><input type="hidden" name="csrf" value="{{ session.csrf }}">{% if name in ("accept", "resume") %}<input type="hidden" name="url" value="{{ m.moved or m.url }}">{% endif %}<button class="{{ look }}"{% if ask %} data-confirm="{{ ask }}"{% endif %} aria-label="{{ text }}: {{ m.name }}">{{ text }}</button></form>{% endmacro %}
 {% set troubles = {"full": _("Its disk is full: no new copy is made there."), "unwritable": _("It cannot write its copies."), "newer": _("A newer version left its copies there: it does not touch them.")} %}
 {% if not keeps %}<p class="note">{{ _("The kept games are turned off here: a mirror gets only the games of your fast folders, and this bridge cannot be a mirror itself.") }}{% if can("/admin/config/cache") %} <a href="/admin/config/cache">{{ _("Settings") }}</a>{% endif %}</p>{% endif %}
+{% if passes %}<section class="card down">
+  <h2>{{ icon("clock", 20) }}{{ _("While this bridge is down") }}</h2>
+  <p>{% if passes.days and passes.taken %}{{ _n("Each console has a pass, good for {count} day after its last visit: with it, it goes on taking its games from the mirrors.", "Each console has a pass, good for {count} days after its last visit: with it, it goes on taking its games from the mirrors.", passes.days) }}{% elif passes.days %}{{ _("The consoles get a pass, and no mirror takes one yet: nobody starts a download then.") }}{% else %}{{ _("The consoles get no pass: nobody starts a download then.") }}{% endif %}{% if can("/admin/config/offline") %} <a href="/admin/config/offline">{{ _("Settings") }}</a>{% endif %}</p>
+  <dl class="standing">
+    {% if passes.days %}<div><dt>{{ _("Mirrors that take the passes") }}</dt><dd>{{ passes.taken | number }} / {{ passes.among | number }}</dd></div>{% endif %}
+    {% if passes.left and passes.left.games %}<div><dt>{{ _("Games on no mirror") }}</dt><dd>{% if passes.left.alone %}<a href="/admin/library?state=unmirrored">{{ passes.left.alone | length | number }} / {{ passes.left.games | number }}</a> · {{ passes.left.size | size }}{% else %}{{ _("none") }}{% endif %}</dd></div>
+    <div><dt>{{ _("Compressed files (NSZ, XCZ)") }}</dt><dd>{{ passes.packed }} %</dd></div>{% endif %}
+  </dl>
+  {% if passes.left and passes.left.packed %}<p class="hint">{{ _("A console that installed a compressed file cannot give it to another one: only a mirror can.") }}</p>{% endif %}
+</section>{% endif %}
 {% for m in asking %}
 <section class="card asks mirror">
   <h2>{% if m.moved %}{{ _("{name} has a new address", name=m.name) }}{% else %}{{ _("{name} asks to be a mirror", name=m.name) }}{% endif %}</h2>
@@ -39,9 +49,11 @@
       <div><dt>{{ _("Copies") }}</dt><dd>{{ m.held | length | number }}{% if m.size %} · {{ m.size | size }}{% endif %}</dd></div>
       {% if m.room %}<div><dt>{{ _("Room for the copies") }}</dt><dd>{{ m.room | size }}</dd></div>{% endif %}
       {% if m.checked %}<div><dt>{{ _("Last check") }}</dt><dd>{{ m.checked | when }}{% if m.reached and not m.misses %} · {{ _("answers in {time}", time=m.took | milliseconds) }}{% elif m.reached %} · {{ _("failed, tried again soon") }}{% endif %}</dd></div>{% endif %}
+      {% if passes and passes.days and now == "on" %}<div><dt>{{ _("Passes") }}</dt><dd>{% if m.takes_passes %}{{ _("taken") }}{% if m.asked_at %} · {{ _h("asked what was withdrawn {when}", when=m.asked_at | when) }}{% endif %}{% else %}{{ _("not taken") }}{% endif %}</dd></div>{% endif %}
       <div><dt>{{ _("Heard of") }}</dt><dd>{{ m.at | when }}</dd></div>
       <div><dt>{{ _("Account") }}</dt><dd>{{ m.account }}</dd></div>
     </dl>{% endif %}
+    {% if passes and passes.days and now == "on" and m.reached and not m.takes_passes %}<p class="hint">{{ _("It gives nothing while this bridge is down. For that, it needs a recent version, and https both at its address and at the one it has for this bridge.") }}</p>{% endif %}
     {% if now != "refused" %}<details class="plan" id="plan-{{ m.device }}"><summary>{{ _("Its line and its networks") }}</summary>
       <form method="post" action="/admin/mirrors/{{ m.device }}/plan"><input type="hidden" name="csrf" value="{{ session.csrf }}">
         <label>{{ _("What its line can send, in Mb/s") }}<input type="number" name="mbps" min="0" max="{{ most_mbps }}" step="1" inputmode="numeric" value="{{ m.mbps or '' }}" placeholder="{{ (m.capacity / 125000) | round | int if m.capacity else '' }}" aria-describedby="line-{{ loop.index }}"></label>

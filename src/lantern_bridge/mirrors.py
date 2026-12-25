@@ -20,6 +20,10 @@ sending, less what the consoles sent there since will take. A console of the bri
 unless somebody said that a named network takes its games at a given mirror (`Mirror.places`): it is then sent there and
 nowhere else. The bridge goes on serving every file itself.
 
+**Whom a pass names** (`takers`, SPEC.md § 27.1): the mirrors that take passes (`passes`), for the days this bridge does
+not answer: at an https address, and asking for what was withdrawn (`asked`). A console of the bridge's own network is
+then told of those further away too, after its own: nobody else is left to give it a game.
+
 **Whether it works** is seen from here: every few minutes a piece taken at random in a file it holds is compared with
 the same piece of this machine's own. `STEADY` failures in a row and nobody is sent there any more, `STEADY` successes
 and they are again. One that gives something else than the file is left out until somebody decides: the consoles check
@@ -52,7 +56,9 @@ from lantern._base import JSONObject, JSONValue
 from lantern._generated.models import GrantSource
 from lantern.digest import digest_sha256
 from lantern.grants import is_private, mirror_ok
+from lantern.offline import MIRRORS_LIMIT, OfflineSource
 from lantern.server.files import FileRef
+from lantern.server.offline import MirrorQuery
 from lantern.server.sources import SourceQuery
 from lantern.vocabulary import SHA256
 
@@ -96,9 +102,15 @@ WHY = {
     UNREACHED: "this bridge does not get a file at its address",
     WRONG: "it gave something else than a file it says it holds",
 }
+#: The compressed formats: a console that installed one cannot give the same bytes to another.
+PACKED = ("nsz", "xcz")
 #: What is asked for less than that is not hot: a console three weeks ago, or none.
 HOT = 0.5
 PINNED = 1e6
+#: Seconds without asking for what was withdrawn, while it still speaks, after which a mirror takes no pass any more.
+NO_LIST = 600.0
+#: Seconds the count of the games no mirror has is kept.
+COUNTED = 10.0
 #: Seconds what the accounts say of a device is taken as it is.
 FRESH = 5.0
 
@@ -120,8 +132,11 @@ class Mirror:
     down: str = ""  # the trouble that was told of (a key of `WHY`)
     since: float | None = None  # since when (unix time)
     extra: dict[str, Any] = field(default_factory=dict)
+    listens: bool = False  # it asks for what was withdrawn: it takes the passes
     # said by it, never written down
     heard: float = -inf  # monotonic
+    asked: float = -inf  # when it last asked for what was withdrawn (monotonic)
+    asked_at: float | None = None  # likewise, since this bridge started (unix time)
     at: float | None = None  # unix time
     address: str = ""
     version: str = ""
@@ -151,7 +166,13 @@ class Mirror:
     def row(self) -> dict[str, Any]:
         row = {**self.extra, "device": self.device, "name": self.name, "account": self.account, "state": self.state}
         row |= {"url": self.url, "spki": self.spki, "added": self.added, "places": list(self.places)}
-        return {**row, "mbps": self.mbps, "wrong": self.wrong, "down": self.down, "since": self.since}
+        row |= {"mbps": self.mbps, "wrong": self.wrong, "down": self.down, "since": self.since}
+        return {**row, "listens": self.listens}
+
+    @property
+    def takes_passes(self) -> bool:
+        """Whether a console finds its games there with a pass, for all that is known here."""
+        return self.listens and self.url.startswith("https:") and self.heard - self.asked < NO_LIST
 
     @property
     def quiet(self) -> bool:
@@ -273,11 +294,22 @@ def read_said(document: object) -> Said | None:
     )
 
 
-def shared(found: Iterable[tuple[GrantSource, float]], who: str) -> list[GrantSource]:
+@dataclass(frozen=True, slots=True)
+class Coverage:
+    """What is left of the library while this bridge is down."""
+
+    games: int  # that are hashed
+    alone: frozenset[str] = frozenset()  # the title ids of those no mirror has
+    size: int = 0  # bytes of these
+    files: int = 0  # of the library
+    packed: int = 0  # those that are compressed
+
+
+def shared[S: (GrantSource, OfflineSource)](found: Iterable[tuple[S, float]], who: str) -> list[S]:
     """These in an order of this console's own, that gives each the first place as often as its weight says: with 300
     and 100, three consoles in four. A console that asks again finds the same order while the weights hold."""
 
-    def rank(one: tuple[GrantSource, float]) -> float:
+    def rank(one: tuple[S, float]) -> float:
         mixed = hashlib.sha256(f"{who}\n{one[0].url}".encode()).digest()
         return -math.log((int.from_bytes(mixed[:8]) + 1) / (2**64 + 1)) / max(one[1], 1.0)
 
@@ -314,6 +346,7 @@ class Mirrors:
         self.grant: Callable[[str, int], str] | None = None
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+        self._counted: tuple[float, Coverage] | None = None
         self._load()
 
     # -- the file ----------------------------------------------------------------------------------------------
@@ -341,6 +374,7 @@ class Mirrors:
                 continue
             spki, added, places, mbps = row.get("spki"), row.get("added"), row.get("places"), row.get("mbps")
             down, since = str(row.get("down") or ""), row.get("since")
+            now = time.monotonic()  # it has as long as any other to say something before it is silent
             self._found[row["device"]] = Mirror(
                 row["device"],
                 str(row.get("name") or ""),
@@ -355,7 +389,9 @@ class Mirrors:
                 down if down in WHY else "",
                 float(since) if isinstance(since, (int, float)) else None,
                 {k: v for k, v in row.items() if k not in known},
-                heard=time.monotonic(),  # it has as long as any other to say something before it is silent
+                listens=row.get("listens") is True,
+                heard=now,
+                asked=now,
             )
 
     def _lock_out(self, why: str) -> None:
@@ -576,6 +612,18 @@ class Mirrors:
             answer["wanted"] = list[JSONValue](rows)
         return answer
 
+    def listened(self, device_id: str | None) -> None:
+        """A device asked for what was withdrawn: when it is a mirror, it takes the passes."""
+        with self._lock:
+            one = self._found.get(device_id or "")
+            if one is None:
+                return
+            one.asked, one.asked_at = time.monotonic(), time.time()
+            if not one.listens and one.state != "waiting":
+                one.listens = True
+                log.info("mirror %s: it takes the passes of the consoles", one.name)
+                self._write_down()
+
     def wanted(self, held: Iterable[str], room: int, hidden: Callable[[str, str], bool]) -> list[JSONObject]:
         """The files a mirror is to hold: the hot ones this machine has at hand, the most wanted first, as many as it
         has room for."""
@@ -661,6 +709,58 @@ class Mirrors:
                     one.send(who, usual.rate if usual is not None else PACE)
                     break
         return out
+
+    def takers(self, query: MirrorQuery) -> list[OfflineSource]:
+        """The mirrors to name in a pass, the best first: where this console finds its games while this bridge does not
+        answer. What each holds is not known by then, so each console has them in an order of its own."""
+        network = self.runtime.network if self.runtime is not None else None
+        names = network.names if network is not None else Names()
+        here, private = names.of(network_of(query.address)), is_private(query.address)
+        with self._lock:
+            on = [m for m in self._found.values() if m.state == "on" and not m.moved and not m.wrong]
+        on = [m for m in on if self._let_in(m.device)]
+        if here and any(here in m.places for m in on):
+            on = [m for m in on if here in m.places]
+        on = [m for m in on if m.takes_passes and (private or not is_private(urlsplit(m.url).hostname or ""))]
+        known = [m.most for m in on if m.most]
+        typical = median(known) if known else 1e6
+        groups: dict[tuple[bool, bool], list[tuple[OfflineSource, float]]] = {}
+        for one in on:
+            far = not here or names.of(network_of(one.address)) != here
+            ill = one.quiet or one.reached is False
+            groups.setdefault((ill, far), []).append((OfflineSource(one.url, one.spki), one.most or typical))
+        who = f"{query.address} {query.account.device or query.account.name or ''}"
+        return [source for group in sorted(groups) for source in shared(groups[group], who)][:MIRRORS_LIMIT]
+
+    def coverage(self) -> Coverage | None:
+        """What the consoles would still find while this bridge is down; None before the library is read."""
+        runtime = self.runtime
+        if runtime is None or not runtime.listed:
+            return None
+        now = time.monotonic()
+        with self._lock:
+            if self._counted is not None and now - self._counted[0] < COUNTED:
+                return self._counted[1]
+            on = [m for m in self._found.values() if m.standing == "on"]
+            held = frozenset[str]().union(*(m.held for m in on if self._let_in(m.device)))
+        games: set[str] = set()
+        alone: set[str] = set()
+        size = files = packed = 0
+        for title in runtime.browser.catalog().titles.values():
+            served = {f.sha256: f for f in title.files if f.served and f.sha256 is not None}
+            files += len(served)
+            packed += sum(f.format in PACKED for f in served.values())
+            bases = [sha256 for sha256, f in served.items() if f.type == "base"]
+            if not bases:
+                continue
+            games.add(title.title_id)
+            if held.isdisjoint(bases):
+                alone.add(title.title_id)
+                size += sum(served[sha256].size for sha256 in bases)
+        found = Coverage(len(games), frozenset(alone), size, files, packed)
+        with self._lock:
+            self._counted = now, found
+        return found
 
     # -- by itself ---------------------------------------------------------------------------------------------------
 

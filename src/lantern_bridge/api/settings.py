@@ -214,6 +214,15 @@ class PickupsSettings(Topic):
     enabled: bool | None = Field(None, description="Whether people may send games to their own consoles.")
 
 
+class OfflineSettings(Topic):
+    days: int | None = _within(
+        "pass_days",
+        description="How long the pass of a console is good, to take its games from a mirror while this bridge is "
+        "down. It is also how long a right that was taken back may last at a mirror that does not reach it. 0: none.",
+    )
+    peers: bool | None = Field(None, description="Whether consoles of this server may give each other games.")
+
+
 class AppBackupsSettings(Topic):
     enabled: bool | None = Field(None, description="Whether the consoles' apps may keep new backups here.")
     size_mib: int | None = _within("app_backup_size_mib", description="The largest one.")
@@ -272,6 +281,7 @@ class Settings(Document):
     messages: MessagesSettings
     requests: RequestsSettings
     pickups: PickupsSettings
+    offline: OfflineSettings
     app_backups: AppBackupsSettings
     telemetry: TelemetrySettings
     rankings: RankingsSettings
@@ -294,6 +304,7 @@ class SettingsChange(Asked):
     messages: MessagesSettings | None = None
     requests: RequestsSettings | None = None
     pickups: PickupsSettings | None = None
+    offline: OfflineSettings | None = None
     app_backups: AppBackupsSettings | None = None
     telemetry: TelemetrySettings | None = None
     rankings: RankingsSettings | None = None
@@ -377,6 +388,8 @@ KEYS = {
     "messages.days": "messages.days",
     "requests.enabled": "requests.enabled",
     "pickups.enabled": "pickups.enabled",
+    "offline.days": "offline.days",
+    "offline.peers": "offline.peers",
     "app_backups.enabled": "app_backups.enabled",
     "app_backups.size_mib": "app_backups.size_mib",
     "app_backups.kept": "app_backups.kept",

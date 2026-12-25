@@ -214,6 +214,8 @@ def _delete(args: argparse.Namespace, state: Path) -> None:
     from lantern_bridge.network import Network
     from lantern_bridge.notices import FILE as NOTICES
     from lantern_bridge.notices import NoticeStore
+    from lantern_bridge.passes import FILE as OFFLINE
+    from lantern_bridge.passes import open_offline
     from lantern_bridge.pickups import FILE as SENDS
     from lantern_bridge.pickups import open_pickups
     from lantern_bridge.push import FILE as DEVICES
@@ -251,6 +253,7 @@ def _delete(args: argparse.Namespace, state: Path) -> None:
             accounts.mail, accounts.network, accounts.webhooks = mail, network, webhooks
             accounts.line = line
             accounts.pickups = open_pickups(state) if (state / SENDS).exists() else None
+            accounts.offline = open_offline(state) if (state / OFFLINE).exists() else None
             mail.configure(config.mail, config.name, accounts)
             lantern = LanternApp(
                 library,
