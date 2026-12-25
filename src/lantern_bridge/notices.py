@@ -21,7 +21,8 @@ What goes wrong on the bridge (``alerts.py``) is told when it begins and when it
 words for both. Its lines hold the ids of the problems, not their words: whoever shows one says how they stand now.
 
 `notices.sqlite3` (0600, `schema` 1 as its `user_version`, in no backup) holds the choices, the quiet hours, when the
-summaries leave and the lines of the last `KEEP_DAYS` days. A file of a newer schema is left alone and nobody is told
+summaries leave, the lines of the last `KEEP_DAYS` days, what each person follows (``follows.py``) and what came to the
+library and is not told yet. A file of a newer schema is left alone and nobody is told
 anything.
 """
 
@@ -42,6 +43,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 from zoneinfo import ZoneInfo
+
+from lantern_bridge.follows import Follow
 
 log = logging.getLogger("lantern_bridge.notices")
 
@@ -122,6 +125,15 @@ SUBJECTS: tuple[Subject, ...] = (
         "A new game is in the library.",
         "{count} new games are in the library.",
         "/account/notifications",
+    ),
+    Subject(
+        "followed",
+        ACCOUNT,
+        "What you follow, and wished games that arrive",
+        "There is something new for a game you follow.",
+        "There is something new for {count} games you follow.",
+        "/account/notifications",
+        first=True,
     ),
     Subject(
         "security",
@@ -445,10 +457,13 @@ CREATE TABLE IF NOT EXISTS told (kind TEXT, name TEXT, created TEXT, subject TEX
     PRIMARY KEY (kind, name, created, subject, key)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS browsers (kind TEXT, name TEXT, created TEXT, mark TEXT, at REAL NOT NULL,
     PRIMARY KEY (kind, name, created, mark)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS follows (kind TEXT, name TEXT, created TEXT, what TEXT, id TEXT, title TEXT NOT NULL,
+    at REAL NOT NULL, PRIMARY KEY (kind, name, created, what, id)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS came (title TEXT, part TEXT, at REAL NOT NULL, PRIMARY KEY (title, part)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS vouched (name TEXT, source TEXT, role TEXT NOT NULL, at REAL NOT NULL,
     PRIMARY KEY (name, source)) WITHOUT ROWID;
 """
-_OWNED = ("choices", "quiet", "digests", "lines", "told", "browsers")
+_OWNED = ("choices", "quiet", "digests", "lines", "told", "browsers", "follows")
 _WHO = "kind = ? AND name = ? AND created = ?"
 
 
@@ -593,6 +608,57 @@ class NoticeStore:
             if DIGEST in channels:
                 db.execute(f"DELETE FROM digests WHERE {_WHO}", _key(who))  # noqa: S608
 
+    # -- what a person follows, and what came to the library ---------------------------------------------------------
+
+    def follows(self, who: Reader) -> list[Follow]:
+        """The latest first."""
+        rows = self._read(f"SELECT what, id, title, at FROM follows WHERE {_WHO} ORDER BY at DESC, id", _key(who))  # noqa: S608
+        return [Follow(str(what), str(ident), str(label), float(str(at))) for what, ident, label, at in rows]
+
+    def follow(self, who: Reader, one: Follow, most: int) -> bool:
+        """False when they follow `most` things already."""
+        with self._write() as db:
+            (held,) = db.execute(
+                f"SELECT COUNT(*) FROM follows WHERE {_WHO} AND NOT (what = ? AND id = ?)",  # noqa: S608
+                (*_key(who), one.what, one.id),
+            ).fetchone()
+            if held >= most:
+                return False
+            db.execute(
+                "INSERT OR IGNORE INTO follows VALUES (?,?,?,?,?,?,?)",
+                (*_key(who), one.what, one.id, one.label, one.at),
+            )
+        return True
+
+    def unfollow(self, who: Reader, what: str, ident: str) -> None:
+        with self._write() as db:
+            db.execute(f"DELETE FROM follows WHERE {_WHO} AND what = ? AND id = ?", (*_key(who), what, ident))  # noqa: S608
+
+    def followers(self) -> dict[Reader, list[tuple[str, str]]]:
+        """Everybody who follows something: the kinds and ids."""
+        found: dict[Reader, list[tuple[str, str]]] = {}
+        for kind, name, created, what, ident in self._read("SELECT kind, name, created, what, id FROM follows"):
+            found.setdefault(Reader(str(kind), str(name), str(created)), []).append((str(what), str(ident)))
+        return found
+
+    def keep_came(self, parts: Iterable[tuple[str, str]], now: float) -> None:
+        """Games, and what came for each, to tell of once no more is on its way."""
+        with self._write() as db:
+            db.executemany("INSERT OR IGNORE INTO came VALUES (?,?,?)", [(title, part, now) for title, part in parts])
+
+    def came(self) -> tuple[dict[str, list[str]], float, float]:
+        """What came and is not told yet, by game, with when the first and the last of it did."""
+        parts: dict[str, list[str]] = {}
+        times = [0.0]
+        for title, part, at in self._read("SELECT title, part, at FROM came ORDER BY at, title"):
+            parts.setdefault(str(title), []).append(str(part))
+            times.append(float(str(at)))
+        return parts, min(times[1:], default=0.0), max(times)
+
+    def came_told(self) -> None:
+        with self._write() as db:
+            db.execute("DELETE FROM came")
+
     # -- the lines -------------------------------------------------------------------------------------------------
 
     def add(
@@ -610,7 +676,11 @@ class NoticeStore:
                 (*_key(who), subject),
             ).fetchone()
             if waiting is not None:
-                facts = _gathered(json.loads(waiting[1]), facts)
+                before = json.loads(waiting[1])
+                if "came" in facts:  # counted by game: one that comes with its update a moment later is still one
+                    known = _values(before, "games")
+                    count -= sum(game in known for game in _values(facts, "games"))
+                facts = _gathered(before, facts)
             text = json.dumps(dict(facts), ensure_ascii=False)
             if waiting is not None:
                 db.execute(
@@ -856,6 +926,19 @@ class Notices:
             if s.first and self.carries(s, channel):
                 self.store.set(who, s.key, channel, True)
 
+    def wait_for(self, who: Reader, one: Follow, most: int) -> bool:
+        """Somebody follows something. The first time, they are told of it here and on their devices, unless they chose
+        otherwise; their page shows it, and changes it. False when they follow too much already."""
+        key = "followed"
+        first = not self.store.follows(who) and not any(s == key for s, _ in self.store.choices(who))
+        if not self.store.follow(who, one, most):
+            return False
+        for where in self.places if first else ():
+            channel = self.channels.get(where)
+            if where == APP or (channel is not None and not isinstance(channel, Writer) and channel.ready(who)):
+                self.set(who, key, where, True)
+        return True
+
     # -- telling ---------------------------------------------------------------------------------------------------
 
     def tell(
@@ -876,17 +959,17 @@ class Notices:
         except sqlite3.Error as error:
             log.error("a notice could not be written down: %s", type(error).__name__)
 
-    def tell_each(self, subject: str, things: Iterable[tuple[Reader, Mapping[str, str], str]]) -> None:
-        """Many things happened at once, each for one person: who it is for, the facts and the key, as `tell()` takes
-        them. One write to the disk, whatever their number."""
+    def tell_each(self, subject: str, things: Iterable[tuple[Reader, Mapping[str, str], str, int]]) -> None:
+        """Many things happened at once, each for one person: who it is for, the facts, the key and the count, as
+        `tell()` takes them. One write to the disk, whatever their number."""
         try:
             # who may know is asked before the write: the accounts have a lock of their own
             things = list(things)
             wants = {who: self._wants(who, subject) for who in {who for who, *_ in things}}
             kept = [t for t in things if wants[t[0]]]
             with self.store.together():
-                for who, facts, key in kept:
-                    self._write_down(who, subject, facts, key, 1)
+                for who, facts, key, count in kept:
+                    self._write_down(who, subject, facts, key, count)
         except sqlite3.Error as error:
             log.error("notices could not be written down: %s", type(error).__name__)
 

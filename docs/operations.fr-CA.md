@@ -590,6 +590,12 @@ source, sa première lecture et son premier jumelage. Ensuite :
 - **Les souhaits.** Chaque personne a une liste de jeux à garder en tête, *Mes
   souhaits* sur `/account`. Une console qui synchronise ses souhaits avec ce
   serveur montre la même liste. Vous ne la voyez pas dans l'administration.
+- **Suivre un jeu ou une série.** *Mes suivis*, sur `/account`, prévient
+  une personne des mises à jour et des DLC d'un jeu, ou des nouveaux jeux d'une
+  série ; un jeu de ses souhaits annonce son arrivée. Chacun choisit où, dans
+  *Mes notifications*. Beaucoup de fichiers arrivés ensemble font un seul
+  message, et un jeu au-dessus de la limite d'âge la plus stricte, celle du
+  compte ou de ses consoles, n'est jamais annoncé.
 - **Arriver depuis un site.** Un site qui présente des jeux peut mener à l'un
   d'eux sur votre serveur, à l'adresse
   `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. La

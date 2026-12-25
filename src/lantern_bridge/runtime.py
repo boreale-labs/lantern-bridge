@@ -226,8 +226,9 @@ class Runtime:
         self.projection.atlas_images = self.atlas_images
         self.history = History(state_dir / "activity.sqlite3")
         self.counts = Counts(state_dir / COUNTS)  # the consoles, counted day by day
-        #: The games that came for the first time, until the notices tell of them (notice_events.py).
-        self.new_games: list[str] = []
+        #: The applications that came, or came in a newer version, until the notices take them (notice_events.py), and
+        #: whether it was the first time.
+        self.came: dict[str, bool] = {}
         self.projection.arrived = self._arrived
         self._dating = False  # the first pass starts the versions' dates, before it reads any source
         self.diary = Diary(
@@ -310,9 +311,10 @@ class Runtime:
         return self.requests if self.config.requests.enabled else None
 
     def _arrived(self, versions: list[tuple[str, int]]) -> None:
-        first = self.history.arrived(versions)
+        new = self.history.arrived(versions)
         if self.listed:  # before, it is the library as it was found
-            self.new_games += [app_id for app_id in first if int(app_id, 16) & 0x1FFF == 0]  # neither update nor DLC
+            for app_id, first in new.items():
+                self.came[app_id] = first or self.came.get(app_id, False)
 
     def game_name(self, title_id: str) -> str | None:
         """The name the bridge has for a game: its sheet's, else Atlas's."""

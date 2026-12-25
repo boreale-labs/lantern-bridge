@@ -572,6 +572,12 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
 - **I desideri.** Ogni persona ha una lista di giochi da ricordare, *I miei
   desideri* su `/account`. Una console che sincronizza i desideri con questo
   server mostra la stessa lista. Nell'amministrazione lei non la vede.
+- **Seguire un gioco o una serie.** *Ciò che seguo*, su `/account`, avvisa una
+  persona degli aggiornamenti e dei DLC di un gioco, o dei nuovi giochi di una
+  serie; un gioco dei suoi desideri avvisa quando arriva. Ognuno sceglie dove
+  in *Le mie notifiche*. Molti file arrivati insieme sono un solo messaggio, e
+  un gioco oltre il limite di età più severo, dell'account o delle sue console,
+  non viene mai annunciato.
 - **Arrivare da un sito.** Un sito che presenta giochi può rimandare a uno di
   essi sul suo server, all'indirizzo
   `/.well-known/lantern-title?platform=switch&title_id=0100ABCD00010000`. La

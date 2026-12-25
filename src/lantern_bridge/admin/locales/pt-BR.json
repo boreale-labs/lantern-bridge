@@ -1617,5 +1617,16 @@
  "Slowed by the writing to its storage.": "Atrasados pela gravação no armazenamento dele.",
  "If the router has a 5 GHz network, try it: it is often faster.": "Se o roteador tiver uma rede de 5 GHz, experimente: ela costuma ser mais rápida.",
  "The next download of the same game may go faster.": "O próximo download do mesmo jogo pode ser mais rápido.",
- "If the app can speed up the processor while it installs, turn that on.": "Se o app puder acelerar o processador durante a instalação, ative essa opção."
+ "If the app can speed up the processor while it installs, turn that on.": "Se o app puder acelerar o processador durante a instalação, ative essa opção.",
+ "You follow it. What is new for it is on My notifications.": "Você está seguindo. As novidades estão em Minhas notificações.",
+ "You no longer follow it.": "Você não segue mais.",
+ "There is something new for a game you follow.": "Há novidades de um jogo que você segue.",
+ "There is something new for {count} games you follow.": "Há novidades de {count} jogos que você segue.",
+ "What you follow, and wished games that arrive": "O que você segue, e os jogos desejados que chegam",
+ "You follow {count} things already: stop following some first.": "Você já segue {count} jogos e séries: deixe de seguir alguns primeiro.",
+ "Nothing here has this name. For a game that is not here yet, add it to your wishes: you are told when it arrives.": "Nada aqui tem esse nome. Se um jogo ainda não está aqui, adicione-o aos seus desejos: você recebe um aviso quando ele chegar.",
+ "Nothing here has this name.": "Nada aqui tem esse nome.",
+ "You are told nothing for now: no place is chosen for what you follow.": "Por enquanto você não recebe avisos: nenhum lugar foi escolhido para o que você segue.",
+ "You follow nothing yet.": "Você ainda não segue nada.",
+ "This game, once it is here": "Este jogo, quando ele chegar"
 }
