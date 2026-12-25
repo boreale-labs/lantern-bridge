@@ -29,6 +29,7 @@ KINDS = {
     "message_missed": ("Message that did not leave", "default", "warning"),
     "update": ("Newer version out", "low", "package"),
     "backup_failed": ("Backup failed", "high", "warning"),
+    "webhook_off": ("Webhook turned off", "default", "warning"),
     "index_corrupt": ("Index damaged", "high", "warning"),
     "index_rebuilt": ("Index rebuilt", "default", "wrench"),
 }

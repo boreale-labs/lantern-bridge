@@ -20,7 +20,7 @@ from test_account_pages import _bridge
 from test_api_reading import _bearer, _client, _member
 from test_api_writing import _do, _journal
 
-READS = {"/settings": "settings.read", "/backup": "status.read"}
+READS = {"/settings": "settings.read", "/backup": "status.read", "/webhooks": "settings.read"}
 #: Every address that acts here: the right it asks for, and a body it takes.
 WRITES: dict[tuple[str, str], tuple[str, dict[str, Any] | None]] = {
     ("PATCH", "/settings"): ("settings.write", {"messages": {"rich": False}}),

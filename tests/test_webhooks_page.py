@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -13,13 +14,14 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from lantern_bridge import hook_health, webhooks
 from lantern_bridge.admin import attention, hooks
 from lantern_bridge.admin.i18n import FR
 from lantern_bridge.app import make_app
 from lantern_bridge.config import load
 from lantern_bridge.hook_events import FAMILIES, TYPES
-from lantern_bridge.hook_store import MAX_DESTINATIONS, MAX_NAME, Destination
-from lantern_bridge.webhooks import Webhooks
+from lantern_bridge.hook_store import MAX_DESTINATIONS, MAX_NAME, OFF, Destination
+from lantern_bridge.webhooks import Webhooks, _Answer
 from test_admin import PASSWORD, _admin, _csrf
 
 UID = "0c9c2a8e-5d3a-4c7e-8b0a-6f1d2e3c4b5a"
@@ -264,6 +266,46 @@ def test_the_overview_says_which_one_waits_for_somebody(shelf: Shelf) -> None:
     assert "nothing got through for five days" in shelf.client.get(PAGE).text
 
 
+def _fail(shelf: Shelf, one: Destination, why: str = "status", code: int | None = 503, ago: float = 0.0) -> None:
+    """A call to it that is not taken; the failures began `ago` seconds ago."""
+    shelf.engine.store.record("library.added", time.time(), "{}")
+    found, now = shelf.engine.store.next_for(one.id, time.time() + 1), shelf.only()
+    assert found is not None
+    shelf.engine._settle(now, found[0], _Answer(code, why), 12)
+    with shelf.engine.store._write() as db:
+        db.execute("UPDATE destinations SET failing_since = failing_since - ?", (ago,))
+
+
+def test_a_failure_that_lasts_is_on_the_home_page_with_its_reason(shelf: Shelf) -> None:
+    one = shelf.add("Living room")
+    _fail(shelf, one)
+    page = _said(shelf.client.get(f"{PAGE}/{one.id}").text)
+    assert "It has a problem of its own: error 503." in page and "Try 1 of 7" in page and "Try now" in page
+    assert "is failing" not in shelf.client.get("/admin/").text  # a receiver that restarts is nobody's business
+    _fail(shelf, one, "refused", None, ago=2 * hook_health.LASTING)
+    home = _said(shelf.client.get("/admin/").text)
+    assert "The webhook Living room is failing" in home and "the connection was refused" in home
+    listed = shelf.client.get(PAGE).text
+    assert "Nothing gets through since" in listed and listed.count('<i class="wait">') == 2
+    call = shelf.engine.store.deliveries(one.id)[0]
+    assert shelf.post(f"/{one.id}/again", delivery=str(call.id)).headers["location"].endswith("m=again")
+    assert shelf.engine.store.next_time(one.id) == 0 and shelf.only().resume_at == 0
+
+
+def test_one_that_was_turned_off_says_why_and_comes_back_with_a_test(shelf: Shelf) -> None:
+    one = shelf.add("Living room")
+    _fail(shelf, one, "tls_expired", None, ago=webhooks.GIVE_UP + 1)
+    with shelf.engine.store._write() as db:
+        db.execute("UPDATE destinations SET failures = ?", (webhooks.ENOUGH,))
+    _fail(shelf, one, "tls_expired", None)
+    assert shelf.only().off_because == "failing"
+    page = _said(shelf.client.get(f"{PAGE}/{one.id}").text)
+    assert "nothing got through for five days. Its certificate has expired. Since" in page and "Turn it back on" in page
+    assert shelf.post(f"/{one.id}/resume").headers["location"].endswith("m=tried")
+    sent = shelf.engine.store.deliveries(one.id)
+    assert [d.type for d in sent if d.state == "waiting"] == ["webhook.test"] and shelf.only().enabled
+
+
 def test_the_old_address_of_the_settings_becomes_one_of_them(tmp_path: Path) -> None:
     shelf = Shelf(tmp_path, f'webhook = "{HOME}"\n')
     one = shelf.only()
@@ -292,6 +334,8 @@ def test_the_pages_say_it_when_the_store_cannot_be_used(shelf: Shelf, monkeypatc
 
 def test_every_text_has_its_french() -> None:
     said = {*hooks.FAMILY_NAMES.values(), *hooks.EVENT_NAMES.values(), *hooks.WHY.values(), *hooks.SAID.values()}
+    said |= {*hooks.CODES.values(), *hooks.OFF_FOR.values(), *OFF.values(), hooks._BROKEN}
+    assert set(hooks.OFF_FOR) == set(OFF)
     said |= {text for _, text in hooks.FAULTS.values()} | {hooks._ANSWERED, hooks._PAUSED, hooks._UNREADABLE}
     assert set(hooks.EVENT_NAMES) == {*TYPES, "webhook.test"} and set(hooks.FAMILY_NAMES) == set(FAMILIES)
     assert sorted(said - set(FR)) == []

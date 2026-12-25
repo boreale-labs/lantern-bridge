@@ -46,12 +46,14 @@ def now(runtime: Runtime, pairings: Sequence[Pending], restart: bool) -> tuple[l
     if updates is not None and updates.available:
         text = "Version {name} of the bridge is out"
         found.append(Seen("update", INFO, text, "/admin", (updates.latest or "").removeprefix("v")))
+    stuck, failing = hooks.troubled(runtime)
     waiting = (
         ("pairings", INFO, "Consoles ask to connect", "/admin/pairings", len(pairings)),
         ("requests", INFO, "Game requests wait for an answer", "/admin/requests", _requests(runtime)),
         ("messages", INFO, "Messages wait for an answer", "/admin/messages", _messages(runtime)),
         ("missed", WAIT, "Messages did not leave at their time", "/admin/messages/outbox", _missed(runtime)),
-        ("webhooks", WAIT, "Webhooks wait for a decision", hooks.PATH, len(hooks.stuck(runtime))),
+        ("webhooks", WAIT, "Webhooks wait for a decision", hooks.PATH, len(stuck)),
+        ("webhooks-failing", WAIT, "Webhooks are failing", hooks.PATH, len(failing)),
         ("tokens", WAIT, "API tokens end soon", "/admin/config/api", _tokens(runtime)),
         ("mailboxes", WAIT, "Addresses refuse the e-mails of the bridge", "/admin/config/mail", _mailboxes(runtime)),
         (
