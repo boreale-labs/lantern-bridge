@@ -905,7 +905,8 @@ and its first pairing. Then:
   is read at the shops ([more](network.md#sharing-the-speed)).
 - When many consoles fill the line, those whose app can wait take turns instead
   of all going slowly: some download well, the others are told their place
-  ([more](queue.md)).
+  ([more](queue.md)). *Activity › Waiting line* shows who downloads and who
+  waits, and lets you change the order or give a fast pass.
 - `lantern-bridge status` prints the hashing progress and the state of the
   sources from inside the container: `docker exec bridge lantern-bridge status`.
 - *Diagnostic* (administrator) produces a text to paste into a support

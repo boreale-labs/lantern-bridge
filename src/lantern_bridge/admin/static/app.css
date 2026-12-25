@@ -1497,6 +1497,20 @@ table.tokens .more>summary{font-size:.88rem;min-height:36px}table.tokens .lead{m
 }
 @media (forced-colors:active){.way .tight::before,.daychart.network rect,.swatch{forced-color-adjust:none}}
 
+/* -- the waiting line: who has their turn, who waits, and what is done of a place (_queue.html); a person's own (_own_line.html) -- */
+table.queued .game-of{overflow-wrap:break-word}@media (min-width:40.01rem){table.queued .game-of{width:22%}table.queued td.wide{min-width:11rem}}table.queued .spot{width:3.5rem;color:var(--snow);font:600 1.15rem var(--display)}
+table.queued .howfar{display:flex;align-items:center;gap:.7rem;font-variant-numeric:tabular-nums}table.queued .howfar progress{flex:1 1 6rem;min-width:4rem;max-width:12rem;margin:0}
+table.queued td.wide .pill{vertical-align:middle}table.queued .deeds{flex-wrap:nowrap}
+.dots{min-width:2.4rem;padding-inline:.6rem;font-weight:700;letter-spacing:.05em}
+.askbox .moves{display:grid;gap:.5rem}.askbox .moves p{margin:0 0 .4rem}.askbox .moves button{text-align:start}.askbox .moves a{display:flex;align-items:center;min-height:44px}
+.own-line{margin:0 0 2rem;padding-inline-start:1.1rem;border-inline-start:4px solid var(--warn);max-width:46rem}.own-line h2{margin:0}.own-line p{margin:.3rem 0 .8rem}
+.own-line ul{list-style:none;margin:0 0 .8rem;padding:0}.own-line li{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem;padding:.7rem 0;border-top:1px solid var(--line)}
+.own-line .what{display:flex;flex-wrap:wrap;align-items:center;gap:.2rem .8rem;flex:1 1 14rem;min-width:0;overflow-wrap:anywhere}.own-line form{margin:0}
+.pane .note.plain+form{margin-top:1.4rem}
+.by-line .setting>select{max-width:min(100%,20rem)}
+.by-line:has(#f-queue_mode option[value=off]:checked) :is(.only-fixed,.not-off):not(:has([aria-invalid])),.by-line:has(#f-queue_mode option[value=auto]:checked) .only-fixed:not(:has([aria-invalid])),.by-line:has(#f-queue_mode option[value=fixed]:checked) .only-auto:not(:has([aria-invalid])){display:none}
+@media (max-width:40rem){table.queued .spot{order:-3;width:auto;font-size:1.05rem}table.queued tr>td.lead{flex:1 1 8rem}table.queued td.deed{flex:none}table.queued .game-of{flex:1 1 100%}table.queued .howfar{gap:.6rem}.dots{min-width:44px}.own-line button{min-height:44px}}
+
 /* -- the kept games: the room they take, and why each is there (_kept.html) ---------------------------------------- */
 .room{margin:0 0 1.4rem;max-width:46rem}.room .much{margin:0 0 .5rem}.room .much strong{font-size:1.25rem}.room .muted{margin:.6rem 0 0}
 .room .coming{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem 1rem;margin-top:.9rem}.room .coming :is(p,form){margin:0}

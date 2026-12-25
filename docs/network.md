@@ -114,7 +114,7 @@ Nothing is refused, and a connection is never silent for more than ten seconds, 
 
 The console is told: while it is held back, the answers of its files carry `Lantern-Pace` (Lantern § 6.7), `limited` for a limit and `busy` when it shares with the others, and its app can say so in its own words. *Activity › Network* says which consoles are held back, and why.
 
-**When there are too many for the line**, sharing leaves each with very little. Those whose app can wait then [take turns](queue.md).
+**When there are too many for the line**, sharing leaves each with very little. Those whose app can wait then [take turns](queue.md), and *Activity › Waiting line* shows them.
 
 ## What is kept
 

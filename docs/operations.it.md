@@ -963,7 +963,9 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   ([dettagli](network.md#sharing-the-speed), in inglese).
 - Quando molte console riempiono la linea, quelle la cui app sa aspettare vanno
   a turno invece di procedere tutte lentamente: alcune scaricano bene, le altre
-  conoscono il loro posto ([dettagli](queue.md), in inglese).
+  conoscono il loro posto ([dettagli](queue.md), in inglese). *Attività › Coda*
+  mostra chi scarica e chi aspetta, e permette di cambiare l'ordine o di dare un
+  pass rapido.
 - `lantern-bridge status` stampa dall'interno del container l'avanzamento del
   calcolo degli hash e lo stato delle sorgenti: `docker exec bridge lantern-bridge status`.
 - *Diagnostica* (amministratore) produce un testo da incollare in una richiesta

@@ -5,7 +5,6 @@ place. How it goes names nobody; who waits is for who may read the people. None 
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from typing import TYPE_CHECKING, Annotated, Literal
 
 from fastapi import Path as InPath
@@ -13,9 +12,11 @@ from fastapi import Query, Request
 from lantern.server.http import ProblemError, not_found
 from pydantic import BaseModel, Field
 
+from lantern_bridge import people
+from lantern_bridge.actions import Refused
 from lantern_bridge.api.routes import Asked, Document, Routes
 from lantern_bridge.api.writing import actor_of
-from lantern_bridge.line import Kind, Line, LineOff
+from lantern_bridge.line import Kind, Line
 
 if TYPE_CHECKING:
     from lantern_bridge.accounts import BridgeAccounts
@@ -106,15 +107,13 @@ def add_routes(routes: Routes, runtime: Runtime, accounts: BridgeAccounts, line:
             items=[RankLine(kind=kind, name=name, rank=rank) for (kind, name), rank in line.ranks().items()]  # type: ignore[arg-type]
         )
 
-    def done(request: Request, place: str, event: str, what: Callable[[str], bool], detail: str = "") -> Queue:
-        found = next((row for row in line.rows() if row.key == place), None)
-        if found is None:
-            raise not_found("No such place.")
-        if not what(place):
-            raise ProblemError(409, "conflict", "Its turn came, or it cannot go before the others.")
-        device = accounts.device(found.device) if found.device else None
-        said = ": ".join(x for x in (device.device[:48] if device is not None else "", detail) if x)
-        runtime.history.event(event, found.user, said, actor=actor_of(request))
+    def done(request: Request, place: str, deed: str) -> Queue:
+        try:
+            people.change_place(runtime, accounts, place, deed, actor=actor_of(request))
+        except Refused as error:
+            if error.code == "gone":
+                raise not_found("No such place.") from None
+            raise ProblemError(409, "conflict", error.text) from None
         return shown()
 
     @routes.add("GET", "/queue", "status.read", Queue)
@@ -161,12 +160,12 @@ def add_routes(routes: Routes, runtime: Runtime, accounts: BridgeAccounts, line:
         It goes before the others, within the part of the turns the settings leave to the passes. Given again, nothing
         happens. None is taken from those of its account.
         """
-        return done(request, place, "queue_pass", line.give_pass)
+        return done(request, place, "pass")
 
     @routes.add("POST", "/queue/places/{place}/move", "people.write", Queue)
     def move_place(request: Request, place: Place, asked: Move) -> Queue:
         """Puts a place before all the others, or after them."""
-        return done(request, place, "queue_moved", lambda key: line.move(key, asked.to), asked.to)
+        return done(request, place, asked.to)
 
     @routes.add("DELETE", "/queue/places/{place}", "people.write", Queue)
     def remove_place(request: Request, place: Place) -> Queue:
@@ -175,7 +174,7 @@ def add_routes(routes: Routes, runtime: Runtime, accounts: BridgeAccounts, line:
         A console that still wants its game asks again by itself, and has a new place after the others. What is on its
         way to it is not cut.
         """
-        return done(request, place, "queue_removed", line.remove)
+        return done(request, place, "remove")
 
     @routes.add("GET", "/queue/ranks", "people.read", Ranks)
     def list_ranks() -> Ranks:
@@ -183,17 +182,12 @@ def add_routes(routes: Routes, runtime: Runtime, accounts: BridgeAccounts, line:
         return ranked_now()
 
     def ranked(request: Request, kind: Kind, name: str, rank: Literal["fast", "last"] | None) -> Ranks:
-        device = accounts.device(name) if kind == "console" else None
-        if device is None if kind == "console" else accounts.user(name) is None:
-            raise not_found("No such console." if kind == "console" else "No such account.")
-        if line.ranks().get((kind, name)) != rank:
-            try:
-                line.set_rank(kind, name, rank)
-            except LineOff:
-                raise ProblemError(500, "not_done", "The file of the waiting line cannot be written.") from None
-            said = [device.device[:48]] if device is not None else []
-            subject = device.user if device is not None else name
-            runtime.history.event("queue_rank", subject, ": ".join([*said, rank or "usual"]), actor=actor_of(request))
+        try:
+            people.rank_in_line(runtime, accounts, kind, name, rank, actor=actor_of(request))
+        except Refused as error:
+            if error.code == "gone":
+                raise not_found("No such console." if kind == "console" else "No such account.") from None
+            raise ProblemError(500, "not_done", error.text) from None
         return ranked_now()
 
     @routes.add("PUT", "/queue/ranks/{kind}/{name}", "people.write", Ranks)

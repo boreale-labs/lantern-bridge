@@ -15,12 +15,13 @@ from __future__ import annotations
 import logging
 from collections.abc import Collection, Sequence
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 from lantern.server.accounts import ACCOUNT_NAME, UNSET, AccountError, ordered_scopes, parse_time, utc
 
 from lantern_bridge.actions import Refused
 from lantern_bridge.game_requests import DECLINED, DONE
+from lantern_bridge.line import Kind, LineOff, Rank
 
 if TYPE_CHECKING:
     from lantern.models import RatingCap
@@ -35,6 +36,9 @@ log = logging.getLogger("lantern_bridge.people")
 #: The most invitations there may be at once, as the Lantern protocol's own administration has it.
 MOST_INVITATIONS = 1000
 HELD = "This account holds a scope that only an administrator may change."
+NO_PLACE = "This console is not in the line any more."
+NO_MOVE = "Its turn came, or it cannot go before the others."
+NOT_WRITTEN = "The file of the waiting line cannot be written."
 
 
 def may_change(user: User, role: str) -> bool:
@@ -322,6 +326,51 @@ def uninvite(accounts: Accounts, runtime: Runtime, invitation: Invitation, *, ac
 
 
 # -- the games they ask for --------------------------------------------------------------------------
+
+
+# -- the waiting line --------------------------------------------------------------------------------
+
+
+def change_place(runtime: Runtime, accounts: Accounts, key: str, deed: str, *, actor: str = "") -> None:
+    """What an operator does of a place in the line: `pass`, `first`, `last` or `remove`."""
+    line = runtime.line
+    seat = line.seat(key) if line is not None else None
+    if line is None or seat is None:
+        raise Refused("gone", NO_PLACE)
+    device_id, user = seat
+    if deed == "pass":
+        event, done, detail = "queue_pass", line.give_pass(key), ""
+    elif deed == "remove":
+        event, done, detail = "queue_removed", line.remove(key), ""
+    else:
+        to: Literal["first", "last"] = "first" if deed == "first" else "last"
+        event, done, detail = "queue_moved", line.move(key, to), to
+    if not done:
+        raise Refused("conflict", NO_MOVE)
+    found = device(accounts, device_id) if device_id else None
+    said = ": ".join(x for x in (found.device[:48] if found is not None else "", detail) if x)
+    runtime.history.event(event, user, said, actor=actor)
+
+
+def rank_in_line(
+    runtime: Runtime, accounts: Accounts, kind: Kind, name: str, rank: Rank | None, *, actor: str = ""
+) -> None:
+    """Has an account, or a console by its id, always go before the others, after them, or like everybody (None)."""
+    found = device(accounts, name) if kind == "console" else None
+    if (found is None) if kind == "console" else (accounts.user(name) is None):
+        raise Refused("gone", "No such device." if kind == "console" else "No such account.")
+    line = runtime.line
+    if line is None:
+        raise Refused("not_done", NOT_WRITTEN)
+    if line.ranks().get((kind, name)) == rank:
+        return
+    try:
+        line.set_rank(kind, name, rank)
+    except LineOff:
+        raise Refused("not_done", NOT_WRITTEN) from None
+    said = [found.device[:48]] if found is not None else []
+    subject = found.user if found is not None else name
+    runtime.history.event("queue_rank", subject, ": ".join([*said, rank or "usual"]), actor=actor)
 
 
 def answer_requests(

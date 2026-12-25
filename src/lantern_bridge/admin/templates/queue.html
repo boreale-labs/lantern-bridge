@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% import "_list.html" as lists with context %}
+{% block title %}{{ _("Waiting line") }}{% endblock %}
+{% block body %}
+<p class="lede">{{ _("When there are too many downloads for your connection, some consoles go at a good speed while the others wait their turn.") }}</p>
+{{ lists.bar(list, _("Console, account or game")) }}
+<div id="results"><div id="live" data-live="{{ list.query(fragment=1, page=list.page) }}">{% include "_queue.html" %}</div></div>
+{% endblock %}

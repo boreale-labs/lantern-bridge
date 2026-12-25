@@ -1,0 +1,11 @@
+{# Whether an account, or a console, always goes before the others in the waiting line (queue_page.py): the pages of their
+   access. `ranked`: the rank it has, none where nobody ever waits; `ranks_at`: where the form goes. #}
+{% if ranked %}
+<form method="post" action="{{ ranks_at }}/queue" class="card" id="queue">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <h2>{{ _("Waiting line") }}</h2>
+  <p class="muted">{{ _("When consoles wait their turn to download, these may always go before the others, or after them.") }}</p>
+  <div class="row"><label>{{ _("Turn") }} <select name="rank">{% for value, text in (("fast", _("Before the others")), ("usual", _("Like its account") if one_console else _("Like everybody")), ("last", _("After the others"))) %}<option value="{{ value }}"{% if value == ranked %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>
+  <button class="ghost">{{ _("Save") }}</button></div>
+</form>
+{% endif %}

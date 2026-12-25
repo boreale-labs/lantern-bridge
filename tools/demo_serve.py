@@ -10,6 +10,7 @@ language (tools/demo_texts.json); with DEMO_PICTURES=<folder>, the games have th
 drawings of site/assets/covers/) and the message its picture (race-night.png). With DEMO_NETWORK=line (or shop, bridge,
 consoles, quiet…, as network.STATES), the page Network has a quarter of downloads, held back there now. With
 DEMO_CONSOLES=<number>, noah has that many consoles more to send games to.
+DEMO_QUEUE=<number>, that many consoles wait their turn while three of them download.
 DEMO_MIRRORS=1, three machines are mirrors, one of which stopped, and a fourth asks to be one. With
 DEMO_STANDBY=copies, runs, closed or back, the page of the standby shows that moment.
 """
@@ -52,9 +53,10 @@ from lantern_bridge.account.diary import Content
 from lantern_bridge.admin import network_page, presets
 from lantern_bridge.app import make_app
 from lantern_bridge.atlas import Atlas
-from lantern_bridge.config import MBPS, Config, FolderSource, LanternSource, LimitsPlan, TelemetryPlan
+from lantern_bridge.config import MBPS, Config, FolderSource, LanternSource, LimitsPlan, QueuePlan, TelemetryPlan
 from lantern_bridge.follows import Follow
 from lantern_bridge.history import Delta
+from lantern_bridge.line import Seat, _Part
 from lantern_bridge.messages import Desk
 from lantern_bridge.network import _PUT, ALL, Minute, Span, Times, Took, Usual
 from lantern_bridge.notice_events import reader_of
@@ -121,11 +123,54 @@ def build(root: Path):  # type: ignore[no-untyped-def]
     activity(app)
     if "DEMO_NETWORK" in os.environ:
         network(app, os.environ["DEMO_NETWORK"])
+    if "DEMO_QUEUE" in os.environ:
+        waiting(app, int(os.environ["DEMO_QUEUE"]))
     if "DEMO_MIRRORS" in os.environ:
         mirrors(app)
     if "DEMO_STANDBY" in os.environ:
         spare(app, os.environ["DEMO_STANDBY"])
     return app
+
+
+def waiting(app, count: int) -> None:  # type: ignore[no-untyped-def]
+    """A waiting line that does not move: three consoles have their turn, `count` wait, noah's Switch among them."""
+    runtime, accounts = app.state.runtime, app.state.accounts
+    line, network = runtime.line, runtime.network
+    network.line = 100 * 125_000
+    line.configure(QueuePlan(passes_a_week=2))
+    files = sorted(runtime.browser.catalog().titles.values(), key=lambda title: -sum(f.size for f in title.files))[:6]
+    names = ("Kitchen", "Attic", "Red Switch", "Living room", "Camper van", "Club 1", "Club 2", "Bedroom", "Garage")
+    people_here = [user.name for user in accounts.users() if user.state == "active"]
+    mine = next(device for device in accounts.devices("noah") if not device.suspended)
+    seats = []
+    for n in range(count + 3):
+        if n == 5:
+            device = mine
+        else:
+            who = people_here[n % len(people_here)]
+            name = names[n % len(names)] + (f" {n // len(names) + 1}" if n >= len(names) else "")
+            _, device = accounts.issue(who, name, accounts.user(who).scopes)
+        seats.append(device)
+    now, speeds = line._now(), {}
+    for n, device in enumerate(seats):
+        title = files[n % len(files)]
+        file, size = max(title.files, key=lambda f: f.size), (3 + n * 7 % 11) << 30
+        turn = n < 3
+        seat = Seat(f"d:{device.id}", f"device:{device.id}", device.user, now - 60 * (30 - n % 28), now - 20)
+        seat.parts[file.sha256] = _Part(size, int(size * (0.72, 0.41, 0.12)[n]) if turn else 0, now + 3600)
+        seat.cost, seat.turn, seat.begun, seat.came = 4 * MB, turn, turn, now - 300
+        if n == 3:
+            seat.passed = "given"
+        elif n == 6:
+            seat.heard = now - 11 * 60
+        elif n == 7:
+            seat.can_wait = False
+        speeds[seat.machine] = (4.4 - n * 0.3) * MB
+        line._seats[seat.key] = seat
+    runtime.pacer.rate_of = lambda key: speeds.get(key) if any(k == key for k in list(speeds)[:3]) else None
+    line.usual = lambda key: 12 * MB
+    line._opened, line.rate, line.turns_given = now - 1260, 11.0 * MB, 9
+    line.set_rank("console", seats[4].id, "last")
 
 
 def mirrors(app) -> None:  # type: ignore[no-untyped-def]

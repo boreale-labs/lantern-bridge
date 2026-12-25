@@ -1,6 +1,7 @@
 {# What goes on, one block for each thing that does, and one line when nothing does. The figures are for the screen across
    the room (`tvonly`): the Traffic page has them otherwise. #}
 <div class="tvonly">{% include "_rates.html" %}</div>
+{% if queue and queue.waiting %}<p class="note" role="status">{{ _n("{count} console waits its turn", "{count} consoles wait their turn", queue.waiting) }} <a href="/admin/activity/queue">{{ _("See the line") }}</a></p>{% endif %}
 {% if transfers %}
 <h2>{{ _("Transfers in progress") }}</h2>
 <div class="scroll"><table class="list">

@@ -156,5 +156,12 @@
  "Place in the waiting line changed": "Lugar cambiado en la fila de espera",
  "Place in the waiting line taken away": "Lugar retirado de la fila de espera",
  "Turn in the waiting line changed": "Orden de paso cambiado en la fila de espera",
- "first in the line": "primera de la fila"
+ "first in the line": "primera de la fila",
+ "Waiting line": "Fila de espera",
+ "its app does not know the line: it downloads very slowly meanwhile": "su app no conoce la fila: mientras tanto descarga muy despacio",
+ "Too many downloads at once are slow for everybody. With a waiting line, some consoles go at a good speed, the others wait their turn, and each begins by itself.": "Demasiadas descargas a la vez van lentas para todos. Con una fila de espera, unas consolas van a buena velocidad, las demás esperan su turno y cada una empieza sola.",
+ "See the line": "Ver la fila",
+ "While there is room for everybody, there is no line and nobody sees anything of it.": "Mientras hay sitio para todos, no hay fila y nadie nota nada.",
+ "This console is not in the line any more.": "Esta consola ya no está en la fila.",
+ "The file of the waiting line cannot be written.": "No se puede escribir el archivo de la fila de espera."
 }

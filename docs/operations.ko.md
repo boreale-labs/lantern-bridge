@@ -520,6 +520,7 @@ docker exec bridge lantern-bridge maintenance off
 - 많은 콘솔로 회선이 가득 차면, 기다릴 줄 아는 앱을 쓰는 콘솔은 모두 느려지는 대신
   차례대로 다운로드합니다. 일부는 충분한 속도로 받고 나머지는 자기 순서를 알 수
   있습니다([자세히](queue.md), 영어).
+  *활동 › 대기열*에서는 누가 다운로드하고 누가 기다리는지 보고, 순서를 바꾸거나 패스트 패스를 줄 수 있습니다.
 - `lantern-bridge status`는 컨테이너 안에서 해시 진행 상황과 소스 상태를 출력합니다:
   `docker exec bridge lantern-bridge status`.
 - *진단*(관리자)은 지원 요청에 붙여 넣을 텍스트를 만듭니다. 확인란을 선택하지 않는 한

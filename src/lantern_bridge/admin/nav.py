@@ -103,8 +103,9 @@ def total(badges: Mapping[str, Mapping[str, Any]], marks: str) -> dict[str, Any]
     return {"n": sum(b["n"] for b in held), "level": level}
 
 
-def build(role: str | None, developer: bool, _: Callable[..., str], *, far: bool = True) -> Menu:
-    """The menu for a role; `None` (the sign-in page) has none. `far`: a source is a shop or a slow folder."""
+def build(role: str | None, developer: bool, _: Callable[..., str], *, far: bool = True, line: bool = True) -> Menu:
+    """The menu for a role; `None` (the sign-in page) has none. `far`: a source is a shop or a slow folder; `line`: the
+    waiting line is of some use here."""
     if role is None:
         return Menu(())
 
@@ -178,6 +179,7 @@ def build(role: str | None, developer: bool, _: Callable[..., str], *, far: bool
                     ("activity", _("Activity"), "activity"),
                     ("traffic", _("Traffic"), "activity/traffic"),
                     ("network", _("Network"), "activity/network"),
+                    *([("queue", _("Waiting line"), "activity/queue")] if line else []),
                 ),
                 entry("statistics", _("Statistics"), "statistics", ("statistics", _("Statistics"), "statistics")),
             ],

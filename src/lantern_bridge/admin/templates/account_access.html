@@ -70,6 +70,7 @@
   {% endif %}
 </section>
 {% endif %}
+{% set ranks_at = "/admin/accounts/" ~ account.name %}{% set one_console = false %}{% include "_queue_rank.html" %}
 <form method="post" action="/admin/accounts/{{ account.name }}/state" class="card" id="state">
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
   <h2>{{ _("Freeze") }}</h2>

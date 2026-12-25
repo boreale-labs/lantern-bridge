@@ -8,6 +8,7 @@
 <section class="verdict tight" aria-labelledby="queue">
   <h2 id="queue">{{ _n("The waiting line is open: {count} console waits its turn", "The waiting line is open: {count} consoles wait their turn", queue.waiting) }}</h2>
   <p>{{ _n("{count} console downloads meanwhile, with {rate}/s at least. Each of the others begins by itself.", "{count} consoles download meanwhile, with {rate}/s at least each. The others begin by themselves.", queue.turns, rate=queue.least | size) }}{% if queue.wait %} {{ _("One that comes now waits about {time}.", time=queue.wait | duration) }}{% endif %}</p>
+  <p><a class="button small ghost" href="/admin/activity/queue">{{ _("See the line") }}</a></p>
 </section>
 {% endif %}
 <section class="verdict{% if tight %} tight{% endif %}" aria-labelledby="verdict">

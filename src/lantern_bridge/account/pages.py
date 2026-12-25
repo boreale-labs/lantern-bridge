@@ -142,6 +142,8 @@ FOUND, FOUND_SERIES = 20, 8
 PARTS = {"base": "Game", "update": "Update", "dlc": "DLC", "homebrew": "Homebrew"}
 _DONE = {
     "renamed": "Device changed.",
+    "pass_used": "It has a fast pass: it goes before the others, this time.",
+    "pass_late": "No pass was used: its turn came, or none is left.",
     "signed_out": "The device is signed out: it has to pair again.",
     "paired": "Approved: the device connects by itself in a few seconds.",
     "refused": "Refused: the device was told.",
@@ -615,6 +617,19 @@ class Space:
         page of the services (service_status.py), so that both say the same, and never why."""
         found = next((s for s in self.runtime.services.look().services if s.key == "downloads"), None)
         return {"trouble": found.text if found is not None and found.state in (PART, DOWN) else ""}
+
+    def in_line(self, user: User) -> dict[str, Any]:
+        """The consoles of an account in the waiting line, once one of them waits; and the passes it has left."""
+        line, known = self.runtime.line, {d.id: d for d in self.accounts.devices(user.name)}
+        mine = line.mine(user.name) if line is not None else []
+        places = [(known[ident], here, place) for ident, here, place in mine if ident in known]
+        if all(place.state == "turn" for _, _, place in places):
+            places = []
+        return {
+            "lined": line is not None and line.on,
+            "seats": places,
+            "passes": next((place.passes for _, _, place in places), None),
+        }
 
     def own_device(self, user: User, device_id: str) -> Device | None:
         return next((d for d in self.accounts.devices(user.name) if d.id == device_id), None)
@@ -1179,6 +1194,7 @@ def mount(app: FastAPI, space: Space) -> None:
             active="home",
             devices=space.devices(who[1]),
             **space.opening(who[1]),
+            **space.in_line(who[1]),
             words=RIGHTS,
             motd=space.config.motd,
             fresh=fresh,
@@ -1262,7 +1278,21 @@ def mount(app: FastAPI, space: Space) -> None:
             return refused or redirect("/login")
         if request.query_params.get("fragment") == "opening":
             return space.page(request, "_own_opening.html", who, **space.opening(who[1]))
+        if request.query_params.get("fragment") == "line":
+            return space.page(request, "_own_line.html", who, **await asyncio.to_thread(space.in_line, who[1]))
         return account_page(request, who)
+
+    @router.post("/line/{device_id}/pass")
+    async def use_pass(device_id: str, request: Request) -> Response:
+        """A console of theirs goes before the others, once, with a pass of their account."""
+        who, _, refused = await authed(request)
+        if refused is not None or who is None:
+            return refused or redirect("/login")
+        found, line = space.own_device(who[1], device_id), space.runtime.line
+        if found is None or line is None:
+            return Response("No such device.", 404, headers=_HEADERS)
+        place = await asyncio.to_thread(line.spend_pass, f"d:{found.id}")
+        return redirect("?m=pass_used" if place is not None else "?m=pass_late")
 
     @router.post("/devices/{device_id}/rename")
     async def rename(device_id: str, request: Request) -> Response:

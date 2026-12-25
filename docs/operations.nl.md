@@ -970,7 +970,9 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   ([meer](network.md#sharing-the-speed), in het Engels).
 - Als veel consoles de lijn vullen, gaan die waarvan de app kan wachten om de
   beurt in plaats van allemaal traag: enkele downloaden goed, de andere kennen
-  hun plaats ([meer](queue.md), in het Engels).
+  hun plaats ([meer](queue.md), in het Engels). *Activiteit › Wachtrij* toont
+  wie downloadt en wie wacht; je kunt er de volgorde wijzigen of een fastpass
+  geven.
 - `lantern-bridge status` toont vanuit de container de voortgang van het hashen
   en de toestand van de bronnen: `docker exec bridge lantern-bridge status`.
 - *Diagnose* (beheerder) maakt een tekst om in een supportverzoek te plakken,
