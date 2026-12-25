@@ -720,11 +720,18 @@ primeira leitura e pelo primeiro pareamento. Depois:
   mensagem, ou que não compartilham mais. É o que mudou depois da mensagem, não
   a prova de que ela seja a causa. Funciona quer as pessoas compartilhem o que
   viram, quer não.
+- **Velocidade dos downloads.** Um app também pode compartilhar a velocidade
+  com que o console baixa daqui (`transfers`): em quatro semanas no máximo,
+  quantos downloads de 200 MB ou mais, a velocidade deles, Wi-Fi ou cabo, o
+  armazenamento e o que os atrasou. Nunca o jogo nem o dia. *Atividade › Rede*
+  diz então se são os consoles, o local deles ou este servidor que atrasam a
+  maioria, e o que ajuda; com menos de três respostas, não conclui nada. A
+  pessoa vê o mesmo na página dela.
 - **Configurações.** `[telemetry]` contém `enabled`, `sections` (`system`,
-  `apps`, `homebrew`, `play`: a ponte não pede mais nada, e uma parte retirada
-  é apagada para todos os consoles) e `days` (180 por padrão, de 30 a 366: o
-  que um console enviou é apagado depois desse prazo, contado do último
-  envio).
+  `apps`, `homebrew`, `play`, `transfers`: a ponte não pede mais nada, e uma
+  parte retirada é apagada para todos os consoles) e `days` (180 por padrão, de
+  30 a 366: o que um console enviou é apagado depois desse prazo, contado do
+  último envio).
 - **O histórico de um console.** Uma pessoa também pode escolher, no app, que
   o histórico do seu console seja guardado: cada mudança do sistema, dos jogos
   e do homebrew, com o dia em que este servidor soube dela, e o tempo de jogo

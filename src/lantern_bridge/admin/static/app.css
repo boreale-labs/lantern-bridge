@@ -1391,7 +1391,7 @@ table.tokens .more>summary{font-size:.88rem;min-height:36px}table.tokens .lead{m
 
 /* -- the network: what holds the downloads back, the way they go, and how it went (_network.html) ------------------ */
 .verdict{margin:0 0 1.2rem;padding-inline-start:1.1rem;border-inline-start:4px solid var(--aurora)}.verdict.tight{border-color:var(--warn)}
-.verdict h2{margin:0;font-size:clamp(1.35rem,3vw,1.8rem)}.verdict p{max-width:62ch;margin:.4rem 0 0}.verdict p+p{margin-top:.8rem}
+.verdict h2{margin:0;font-size:clamp(1.35rem,3vw,1.8rem)}.verdict h3{margin:0;font-size:1.25rem}.verdict p{max-width:62ch;margin:.4rem 0 0}.verdict p+p{margin-top:.8rem}
 .way{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0 .6rem;list-style:none;margin:1.6rem 0 1rem;padding:0;text-align:center}
 .way li{position:relative;display:flex;flex-direction:column;align-items:center;gap:.1rem;color:var(--mist)}
 .way svg{display:block;width:100%;height:6.5rem;margin-bottom:.9rem;overflow:visible}

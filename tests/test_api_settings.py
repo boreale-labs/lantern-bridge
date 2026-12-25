@@ -139,7 +139,7 @@ def test_settings_change_together_with_one_line_in_the_journal(tmp_path: Path) -
     asked: dict[str, Any] = {
         "general": {"name": " Shelf ", "motd": None},
         "speed": {"remote_rate": 2.5, "line_mbps": 300},
-        "telemetry": {"sections": ["play", "system", "apps", "homebrew"]},
+        "telemetry": {"sections": ["play", "transfers", "system", "apps", "homebrew"]},
         "rankings": {"lists": ["rising"], "without": ["0100abcd00020000"]},
         "mail": {"chosen_a_day": 10},
     }

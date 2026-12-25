@@ -773,11 +773,18 @@ durch ihre erste Quelle, ihr erstes Einlesen und ihre erste Kopplung. Danach:
   sind: seit der Nachricht still oder nicht mehr geteilt. Das ist, was sich
   nach der Nachricht geändert hat, kein Beweis, dass sie der Grund ist. Es
   funktioniert, ob die Personen ihre Ansichten teilen oder nicht.
+- **Download-Geschwindigkeit.** Eine App kann auch teilen, wie schnell die
+  Konsole von hier herunterlädt (`transfers`): über höchstens vier Wochen die
+  Zahl der Downloads ab 200 MB, ihre Geschwindigkeit, WLAN oder Kabel, den
+  Speicherort und was sie gebremst hat. Nie das Spiel oder den Tag. *Aktivität
+  > Netzwerk* sagt dann, ob die Konsolen, ihr Ort oder dieser Server die
+  meisten bremst, und was hilft; bei weniger als drei Antworten zieht die Seite
+  keinen Schluss. Die Person sieht dasselbe auf ihrer Seite.
 - **Einstellungen.** `[telemetry]` enthält `enabled`, `sections` (`system`,
-  `apps`, `homebrew`, `play`: nach mehr fragt die Bridge nicht, und ein
-  entfernter Teil wird für alle Konsolen gelöscht) und `days` (standardmäßig
-  180, 30 bis 366: so lange nach der letzten Sendung einer Konsole wird das
-  Gesendete gelöscht).
+  `apps`, `homebrew`, `play`, `transfers`: nach mehr fragt die Bridge nicht,
+  und ein entfernter Teil wird für alle Konsolen gelöscht) und `days`
+  (standardmäßig 180, 30 bis 366: so lange nach der letzten Sendung einer
+  Konsole wird das Gesendete gelöscht).
 - **Der Verlauf einer Konsole.** Eine Person kann in der App auch wählen, den
   Verlauf ihrer Konsole speichern zu lassen: jede Änderung an System, Spielen
   und Homebrew, datiert auf den Tag, an dem dieser Server davon erfuhr, und

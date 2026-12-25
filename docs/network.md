@@ -36,6 +36,28 @@ A verdict is said once it held for four of the last five minutes. A console's **
 
 *Kept games* that made room for others and were asked for again are counted: a lot of them means more room would spare the shops.
 
+## What the consoles say
+
+The bridge sees the bytes leave; only the console knows what it does with them. An app can share it, once its user agreed on the console (the part *Download speed* of the [telemetry](administration.md#telemetry)): over four weeks at most, how many downloads, their usual speed, over Wi-Fi with its signal or by cable, to the SD card or the console's memory, and what slowed them. Only downloads of 200 MB and one minute or more count, and neither the game nor the day is said.
+
+*Activity › Network* then adds, under what it saw by itself, how many consoles are slowed by themselves, by their place, or by this bridge, with what helps:
+
+| What slows them | How the bridge knows | What helps |
+|---|---|---|
+| A weak Wi-Fi signal | the console, with one bar or none | moving it closer to the router |
+| The Wi-Fi of the console alone | the network slows it, and most of its place does well, with three consoles or more there | its distance to the router, then the 5 GHz network |
+| The network of *Club* | the network slows at least three consoles of that place, and most of them | the line of that place, then its Wi-Fi |
+| The network, not known where | the network slows it, and too few others of its place share their speeds | its Wi-Fi first |
+| Your connection, often full | the network slows it, and your line was often full these weeks (needs `line_mbps`) | a faster line, or fewer at once |
+| A cable link limited to 100 Mb/s | a cable that stays between 9.5 and 12 MB/s | the adapter, the cable, the router |
+| Decompressing and verifying | the console | games that are not compressed |
+| Writing to the SD card | the console | a newer card |
+| Your limits, others at the same time, a shop read first | what the bridge told the console | the limits, fewer at once, keeping the games here |
+
+A console counts from three downloads on, and the page concludes from three consoles on; under that it says there are too few answers. When most of them are slowed by nothing, it says so. Those that share nothing are not a fault: they were not asked, or keep it to themselves, and nobody is named for it. A console is named here only if its user agreed to be seen.
+
+The person sees the same finding for their own console at `/account/telemetry`, and can stop it there: it is erased at once. Take `transfers` out of `[telemetry] sections` and no app asks for it.
+
 ## What a console can take
 
 These figures were published by players and testers; none was measured by us on a console. Yours may differ: the page shows what each one really does.

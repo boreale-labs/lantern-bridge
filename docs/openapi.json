@@ -10670,7 +10670,8 @@
                     "system",
                     "apps",
                     "homebrew",
-                    "play"
+                    "play",
+                    "transfers"
                   ]
                 },
                 "type": "array",

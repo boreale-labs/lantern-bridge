@@ -764,11 +764,19 @@ source, sa première lecture et son premier jumelage. Ensuite :
   silencieuses depuis le message, ou qui ne partagent plus. C'est ce qui a
   changé après le message, pas la preuve que le message en est la cause. Cela
   marche que les personnes partagent leurs vues ou non.
-- **Réglages.** `[telemetry]` contient `enabled`, `sections` (`system`,
-  `apps`, `homebrew`, `play` : le pont ne demande rien d'autre, et une partie
-  retirée est effacée pour toutes les consoles) et `days` (180 par défaut, de
-  30 à 366 : ce qu'une console a envoyé est effacé au bout de ce délai après
-  son dernier envoi).
+- **Vitesse des téléchargements.** Une app peut aussi partager la vitesse à
+  laquelle la console télécharge d'ici (`transfers`) : sur quatre semaines au
+  plus, combien de téléchargements de 200 Mo ou plus, leur vitesse, Wi-Fi ou
+  câble, le stockage, et ce qui les a ralentis. Jamais le jeu ni le jour.
+  *Activité › Réseau* dit alors si ce sont les consoles, leur lieu ou ce
+  serveur qui ralentissent la plupart d'entre elles, et ce qui aide ; à moins
+  de trois réponses, la page ne conclut pas. La personne voit la même chose sur
+  sa page.
+- **Réglages.** `[telemetry]` contient `enabled`, `sections` (`system`, `apps`,
+  `homebrew`, `play`, `transfers` : le pont ne demande rien d'autre, et une
+  partie retirée est effacée pour toutes les consoles) et `days` (180 par
+  défaut, de 30 à 366 : ce qu'une console a envoyé est effacé au bout de ce
+  délai après son dernier envoi).
 - **L'historique d'une console.** Une personne peut aussi choisir, dans l'app,
   de faire garder l'historique de sa console : chaque changement de son
   système, de ses jeux et de ses homebrews, daté du jour où ce serveur l'a

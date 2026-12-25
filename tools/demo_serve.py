@@ -37,6 +37,7 @@ from lantern.server.activity import StoredActivity, new_activity_id
 from lantern.server.app_backups import new_backup_id
 from lantern.server.library import Account, make_package
 from lantern.server.title_requests import StoredRequest
+from lantern.telemetry import week_of
 from lantern.uid import new_uid
 
 from lantern_bridge import composer, targeting
@@ -49,6 +50,7 @@ from lantern_bridge.messages import Desk
 from lantern_bridge.network import _PUT, ALL, Minute, Span, Times, Usual
 from lantern_bridge.sendings import Sending, mark_of
 from lantern_bridge.sources.sheets import Picture, Sheet
+from lantern_bridge.traffic import Client
 
 TEXTS = json.loads((Path(__file__).parent / "demo_texts.json").read_text(encoding="utf-8"))[
     os.environ.get("DEMO_LANGUAGE", "en-US")
@@ -711,6 +713,51 @@ def activity(app) -> None:  # type: ignore[no-untyped-def]
         history.event(kind, subject, detail, now=now - ago, actor=actor)
 
 
+def shared_speeds(app, taking) -> None:  # type: ignore[no-untyped-def]
+    """What some of the consoles that download say of it: a club whose network is short, a few old cards, and homes."""
+    records, today = app.state.admin_pages.lantern.telemetry, datetime.now(UTC).date()
+    clients, now = app.state.runtime.traffic.clients, time.time()
+    kinds = (
+        ("192.168.20.7", "wifi", 3, "card", 14, 3_100_000, {"network": 12}),
+        ("192.168.1.21", "wifi", 3, "card", 11, 8_700_000, {"network": 10}),
+        ("192.168.20.8", "wifi", 2, "card", 9, 2_600_000, {"network": 8}),
+        ("192.168.1.22", "wired", None, "card", 12, 14_000_000, {"storage": 9}),
+        ("192.168.20.9", "wifi", 3, "internal", 6, 3_400_000, {"network": 5}),
+        ("192.168.1.23", "wifi", 1, "card", 8, 2_100_000, {"network": 7}),
+        ("192.168.1.24", "wired", None, "card", 21, 13_000_000, {"storage": 17, "processing": 2}),
+        ("203.0.113.9", "wifi", 3, "internal", 5, 9_200_000, {"network": 5}),
+        ("192.168.20.10", "wifi", 3, "card", 7, 2_900_000, {"network": 6, "busy": 1}),
+        ("192.168.1.25", "wired", None, "internal", 16, 34_000_000, {}),
+        ("192.168.1.26", "wifi", 2, "card", 2, 7_800_000, {"network": 2}),
+    )
+    for n, (device, (address, link, bars, storage, downloads, rate, slowed)) in enumerate(
+        zip(taking, kinds, strict=False)
+    ):
+        clients[f"device:{device.id}"] = Client(f"device:{device.id}", address, "", now, now, label=device.device)
+        group = {"link": link, "storage": storage, "downloads": downloads, "rate": rate, "slowed_by": slowed}
+        weeks = [week_of(today - timedelta(weeks=back)) for back in (3, 0)]
+        records.put(
+            device.user,
+            f"speeds-of-console-{n:06d}",
+            "org.example.pocket-shelf",
+            {
+                "schema": 1,
+                "consent": new_uid(),
+                "uses": ["view", "statistics"],
+                "refused": [],
+                "app": {"name": "Pocket Shelf", "version": "2.7.0"},
+                "transfers": {
+                    "first_week": weeks[0],
+                    "last_week": weeks[1],
+                    "groups": [group | ({"bars": bars} if bars is not None else {})],
+                },
+            },
+            platform="switch",
+            device=device.device,
+            device_id=device.id,
+        )
+
+
 def network(app, state: str) -> None:  # type: ignore[no-untyped-def]
     """A made-up quarter of downloads, and last minutes held back by `state` (DEMO_NETWORK), for the page Network."""
     net = app.state.runtime.network
@@ -794,6 +841,7 @@ def network(app, state: str) -> None:  # type: ignore[no-untyped-def]
             share = pacer.turn(f"device:{device.id}", "", "", 1 << 30)._share
             share.held, share.held_by, share.allowed = math.inf, "place" if n % 3 == 1 else "total", 20 * MBPS
     net._write((_PUT, rows))
+    shared_speeds(app, taking)
 
 
 if __name__ == "__main__":

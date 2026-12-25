@@ -741,11 +741,18 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   silenziose dopo il messaggio, o non più condivise. È ciò che è cambiato dopo
   il messaggio, non la prova che ne sia la causa. Funziona sia che le persone
   condividano ciò che hanno visto, sia che non lo facciano.
+- **Velocità dei download.** Un'app può anche condividere a che velocità la
+  console scarica da qui (`transfers`): su quattro settimane al massimo, quanti
+  download da 200 MB in su, la loro velocità, Wi-Fi o cavo, l'archiviazione e
+  che cosa li ha rallentati. Mai il gioco né il giorno. *Attività › Rete* dice
+  allora se a rallentare la maggior parte sono le console, il loro luogo o
+  questo server, e che cosa aiuta; con meno di tre risposte, non conclude
+  nulla. La persona vede la stessa cosa sulla sua pagina.
 - **Impostazioni.** `[telemetry]` contiene `enabled`, `sections` (`system`,
-  `apps`, `homebrew`, `play`: il bridge non chiede altro, e una parte tolta
-  viene cancellata per tutte le console) e `days` (180 per impostazione
-  predefinita, da 30 a 366: ciò che una console ha inviato è cancellato
-  trascorso questo tempo dal suo ultimo invio).
+  `apps`, `homebrew`, `play`, `transfers`: il bridge non chiede altro, e una
+  parte tolta viene cancellata per tutte le console) e `days` (180 per
+  impostazione predefinita, da 30 a 366: ciò che una console ha inviato è
+  cancellato trascorso questo tempo dal suo ultimo invio).
 - **La cronologia di una console.** Una persona può anche scegliere, nell'app,
   di far conservare la cronologia della sua console: ogni modifica del
   sistema, dei giochi e degli homebrew, con la data in cui questo server l'ha

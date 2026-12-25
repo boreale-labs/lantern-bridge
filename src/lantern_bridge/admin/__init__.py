@@ -81,6 +81,7 @@ from lantern_bridge import (
     releases,
     reminders,
     selfcheck,
+    speeds,
     targeting,
     telemetry,
     tls,
@@ -1273,7 +1274,7 @@ def mount(app: FastAPI, admin: Admin) -> None:
             raise HTTPException(400, _OTHER_NAME)
 
     router = APIRouter(prefix="/admin", dependencies=[Depends(local_only)])
-    network_past = network_page.Reader()
+    network_past, speeds_told = network_page.Reader(), speeds.Reader()
     static = resources.files("lantern_bridge.admin") / "static"
 
     def redirect(path: str, request: Request, token: str | bool | None = False) -> RedirectResponse:
@@ -2788,8 +2789,13 @@ def mount(app: FastAPI, admin: Admin) -> None:
         period = request.query_params.get("period", "")
         period = period if period in network_page.PERIODS else "day"
         now, past = network.now(), await run_in_threadpool(network_past.past, network, period)
-        accounts = admin.lantern.accounts
+        accounts, records = admin.lantern.accounts, admin.lantern.telemetry
         paired = {d.id: (d.device, d.user) for d in accounts.devices()} if accounts is not None else {}
+        # What the consoles say is for who may see them: elsewhere too, an observer does not
+        heard, plan = None, admin.config.telemetry
+        asked = records is not None and plan.enabled and speeds.SECTION in plan.sections
+        if session is not None and may(session.role, "GET", "/admin/statistics") and asked and records is not None:
+            heard = await run_in_threadpool(network_page.told, speeds_told, records, network, admin.runtime.traffic)
         consoles: Listing[network_page.Console] = arrange(
             network_page.consoles(network, now, past, paired.get, pacer.held() if pacer is not None else {}),
             request.query_params,
@@ -2821,6 +2827,9 @@ def mount(app: FastAPI, admin: Admin) -> None:
             keeping=admin.runtime.config.cache.enabled,
             shops_held=pacer is not None and pacer.shops.held,
             usable=network.usable,
+            heard=heard,
+            asked=asked,
+            devices=len(paired),
         )
 
     @router.get("/activity/export")

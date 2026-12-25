@@ -744,9 +744,16 @@ fuente, su primera lectura y su primera vinculación. Después:
   sin noticias desde el mensaje, o que ya no comparten. Es lo que cambió
   después del mensaje, no la prueba de que el mensaje sea la causa. Funciona
   tanto si las personas comparten lo que han visto como si no.
+- **Velocidad de descarga.** Una app también puede compartir a qué velocidad
+  descarga la consola desde aquí (`transfers`): en cuatro semanas como máximo,
+  cuántas descargas de 200 MB o más, su velocidad, Wi-Fi o cable, el
+  almacenamiento y qué las frenó. Nunca el juego ni el día. *Actividad › Red*
+  dice entonces si son las consolas, su lugar o este servidor lo que frena a la
+  mayoría, y qué ayuda; con menos de tres respuestas, no concluye nada. La
+  persona ve lo mismo en su página.
 - **Configuración.** `[telemetry]` contiene `enabled`, `sections` (`system`,
-  `apps`, `homebrew`, `play`: el puente no pide nada más, y una parte que se
-  quita se borra para todas las consolas) y `days` (180 de forma
+  `apps`, `homebrew`, `play`, `transfers`: el puente no pide nada más, y una
+  parte que se quita se borra para todas las consolas) y `days` (180 de forma
   predeterminada, de 30 a 366: lo que envió una consola se borra pasado ese
   plazo desde su último envío).
 - **El historial de una consola.** Una persona también puede elegir, en la

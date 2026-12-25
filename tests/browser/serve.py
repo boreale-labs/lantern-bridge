@@ -127,6 +127,10 @@ def downloads(network, devices) -> None:  # type: ignore[no-untyped-def]
         network._write((_PUT, [(60, minute.at, *key, *span.row()) for key, span in minute.spans.items()]))
 
 
+#: What that console measured of its downloads: a card slower than its Wi-Fi.
+SPEEDS = {"link": "wifi", "bars": 3, "storage": "card", "downloads": 12, "rate": 8_400_000, "slowed_by": {"storage": 9}}
+
+
 def play_time(app) -> None:  # type: ignore[no-untyped-def]
     """A console with a history, its time played and what it downloaded, for the pages of the statistics."""
     today = datetime.now(UTC).date()
@@ -152,6 +156,7 @@ def play_time(app) -> None:  # type: ignore[no-untyped-def]
                 "app": {"name": "Shelf", "version": "1.0.0"},
                 "system": {"version": version},
                 "play": {"first_week": weeks[0], "last_week": weeks[-1], "partial": [weeks[-1]], "titles": titles},
+                "transfers": {"first_week": weeks[-4], "last_week": weeks[-1], "groups": [SPEEDS]},
             },
             platform="switch",
             device=device,

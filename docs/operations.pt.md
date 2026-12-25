@@ -727,11 +727,18 @@ primeira fonte, pela primeira leitura e pelo primeiro emparelhamento. Depois:
   notícias desde a mensagem, ou que já não partilham. É o que mudou depois da
   mensagem, não a prova de que ela seja a causa. Funciona quer as pessoas
   partilhem o que viram, quer não.
-- **Definições.** `[telemetry]` contém `enabled`, `sections` (`system`,
-  `apps`, `homebrew`, `play`: a ponte não pede mais nada, e uma parte retirada
-  é apagada para todas as consolas) e `days` (180 por predefinição, de 30 a
-  366: o que uma consola enviou é apagado passado esse prazo desde o último
-  envio).
+- **Velocidade das transferências.** Uma aplicação também pode partilhar a
+  velocidade a que a consola transfere daqui (`transfers`): em quatro semanas
+  no máximo, quantas transferências de 200 MB ou mais, a sua velocidade, Wi-Fi
+  ou cabo, o armazenamento e o que as atrasou. Nunca o jogo nem o dia.
+  *Atividade › Rede* diz então se são as consolas, o local delas ou este
+  servidor que atrasam a maioria, e o que ajuda; com menos de três respostas,
+  não conclui nada. A pessoa vê o mesmo na sua página.
+- **Definições.** `[telemetry]` contém `enabled`, `sections` (`system`, `apps`,
+  `homebrew`, `play`, `transfers`: a ponte não pede mais nada, e uma parte
+  retirada é apagada para todas as consolas) e `days` (180 por predefinição, de
+  30 a 366: o que uma consola enviou é apagado passado esse prazo desde o
+  último envio).
 - **O histórico de uma consola.** Uma pessoa também pode escolher, na
   aplicação, que o histórico da sua consola seja guardado: cada alteração do
   sistema, dos jogos e do homebrew, com o dia em que este servidor soube dela,
