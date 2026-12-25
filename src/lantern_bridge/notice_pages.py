@@ -24,6 +24,7 @@ from fastapi.responses import Response
 from lantern.server.pairing import Limiter
 
 from lantern_bridge.admin.i18n import counter
+from lantern_bridge.alerts import Alerts
 from lantern_bridge.mail.store import Mailbox
 from lantern_bridge.notices import (
     APP,
@@ -45,6 +46,8 @@ log = logging.getLogger("lantern_bridge.notices")
 
 #: What the page says once something is done (a fixed word in the address, never a text).
 DONE = {
+    "address_on": "Your address is confirmed. What is urgent comes at once, the rest in a summary each day: choose "
+    "below.",
     "notices_saved": "Your choices are saved.",
     "notices_cleared": "The list is empty.",
     "device_renamed": "Device renamed.",
@@ -89,6 +92,8 @@ class Side:
     game: Callable[[Any, str], str | None]  # the name of a game this person may see
     headers: Mapping[str, str]
     address: Callable[[Any], Mailbox | None] = lambda _signed: None  # where their e-mail goes, once confirmed
+    mail_page: str = "/account/security#mail"  # where that address is given
+    alerts: Alerts | None = None  # what goes wrong on the bridge, in words
 
 
 def _clock(minutes: int) -> str:
@@ -139,8 +144,10 @@ def add(router: APIRouter, side: Side) -> None:
         games = line.facts.get("games", "").split("\n")
         names = [n for n in (side.game(person.signed, i) for i in games if i) if n] if games != [""] else []
         names += [n for n in line.facts.get("name", "").split("\n") if n]
+        wrong = side.alerts.said(person.who, line.facts, side.tr(request)) if side.alerts is not None else []
         return {
             "said": said,
+            "wrong": [(one.text, iso(one.began)) for one in wrong[:_NAMED]],
             "names": names[:_NAMED],
             "more": max(line.count, len(names)) > min(len(names), _NAMED) if names else False,
             "agent": line.facts.get("agent"),
@@ -167,6 +174,7 @@ def add(router: APIRouter, side: Side) -> None:
             columns=[(APP, "On this page"), *((c.key, c.label) for c in notices.channels.values() if c.key != MAIL)],
             mailed=[s for s in subjects if MAIL in notices.channels and notices.carries(s, MAIL)],
             address=side.address(person.signed),
+            mail_page=side.mail_page,
             digest=notices.store.digest(who) or Digest(),
             carries=notices.carries,
             on=notices.choices(who),

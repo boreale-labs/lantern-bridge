@@ -186,6 +186,12 @@ con il `quick_check` di SQLite e le regole che le sue righe devono rispettare.
 - Dopo un ripristino o una ricostruzione, `lantern-bridge status` mostra
   l'avanzamento del calcolo degli hash e `lantern-bridge rehash` li ricalcola,
   per tutti i titoli o per uno solo (`rehash --title <id>`).
+- **I file riletti una volta.** Con l'hash di ogni nuovo file, il bridge calcola
+  anche quelli delle sue parti da 4 MiB, così un'app può verificare un download
+  mentre arriva. I file con un hash più vecchio vengono riletti una volta, da
+  soli: lentamente, ancora più lentamente durante un download, e mai in un
+  negozio né in una cartella lenta. Dopo un riavvio si riprende dal file
+  successivo. *Diagnostica* dice quanto manca.
 
 ## 4. Sorgenti che smettono di rispondere
 
@@ -825,6 +831,14 @@ sorgente, la sua prima lettura e il suo primo abbinamento. Poi:
   scelto i messaggi subito ne riceve allora il testo. La pagina dice prima
   quanti sono e quanti giorni servono; *Messaggi inviati* dice a che punto è
   l'invio e lo interrompe.
+- **Quando qualcosa non va.** Un operatore viene avvisato una volta quando un
+  problema comincia e una volta quando finisce: subito per un disco quasi pieno,
+  un backup non riuscito o un indice danneggiato, dopo dieci minuti per una
+  sorgente che non risponde. Una breve interruzione non avvisa nessuno. Per
+  riceverlo via e-mail, ogni operatore indica un indirizzo in *Il mio account* e
+  digita il codice ricevuto: ciò che è urgente arriva allora subito, il resto in
+  un riepilogo giornaliero, e *Le mie notifiche* cambia entrambi. Quando è
+  l'e-mail a non funzionare, vengono avvisati i suoi dispositivi.
 - **Che cosa esce dal bridge.** La notifica passa, cifrata, per il servizio di
   invio del browser (Google, Mozilla, Apple o Microsoft): il bridge deve poterlo
   raggiungere via Internet. I dispositivi sono in `push.sqlite3`, le scelte in

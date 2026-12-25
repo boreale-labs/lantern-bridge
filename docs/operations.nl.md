@@ -183,6 +183,12 @@ de `quick_check` van SQLite en de regels waaraan de rijen moeten voldoen.
 - Na een herstel of heropbouw toont `lantern-bridge status` de voortgang van het
   hashen, en `lantern-bridge rehash` berekent de hashes opnieuw, voor alle
   titels of voor één (`rehash --title <id>`).
+- **Bestanden die nog één keer worden gelezen.** Bij de hash van elk nieuw
+  bestand berekent de bridge ook die van de delen van 4 MiB, zodat een app een
+  download kan controleren terwijl die binnenkomt. Bestanden met een oudere hash
+  worden vanzelf één keer opnieuw gelezen: langzaam, nog langzamer tijdens een
+  download, en nooit bij een winkel of in een trage map. Na een herstart gaat
+  het verder met het volgende bestand. *Diagnose* zegt hoeveel er nog over is.
 
 ## 4. Bronnen die niet meer antwoorden
 
@@ -827,6 +833,13 @@ eerste bron, eerste inlezing en eerste koppeling. Daarna:
   e-mail* aan: wie berichten meteen koos, krijgt dan de tekst zelf. De pagina
   zegt vooraf hoeveel mensen dat zijn en hoeveel dagen het duurt; *Verzonden
   berichten* zegt hoe ver het is en stopt het.
+- **Als er iets mis is.** Een operator krijgt één melding als een probleem begint
+  en één als het voorbij is: meteen bij een bijna volle schijf, een mislukte
+  back-up of een beschadigde index, na tien minuten bij een bron die niet
+  antwoordt. Een korte onderbreking meldt niets. Voor e-mail geeft elke operator
+  een adres op onder *Mijn account* en typt de ontvangen code: wat dringend is,
+  komt dan meteen, de rest in een dagelijks overzicht, en *Mijn meldingen* wijzigt
+  beide. Als juist de e-mail niet werkt, gaat de melding naar hun apparaten.
 - **Wat de bridge verlaat.** De melding gaat versleuteld via de pushdienst van de
   browser (Google, Mozilla, Apple of Microsoft): de bridge moet die via internet
   kunnen bereiken. De apparaten staan in `push.sqlite3`, de keuzes in
