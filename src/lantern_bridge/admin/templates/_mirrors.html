@@ -49,7 +49,7 @@
       <div><dt>{{ _("Copies") }}</dt><dd>{{ m.held | length | number }}{% if m.size %} · {{ m.size | size }}{% endif %}</dd></div>
       {% if m.room %}<div><dt>{{ _("Room for the copies") }}</dt><dd>{{ m.room | size }}</dd></div>{% endif %}
       {% if m.checked %}<div><dt>{{ _("Last check") }}</dt><dd>{{ m.checked | when }}{% if m.reached and not m.misses %} · {{ _("answers in {time}", time=m.took | milliseconds) }}{% elif m.reached %} · {{ _("failed, tried again soon") }}{% endif %}</dd></div>{% endif %}
-      {% if passes and passes.days and now == "on" %}<div><dt>{{ _("Passes") }}</dt><dd>{% if m.takes_passes %}{{ _("taken") }}{% if m.asked_at %} · {{ _("asked what was withdrawn {when}", when=m.asked_at | when) }}{% endif %}{% else %}{{ _("not taken") }}{% endif %}</dd></div>{% endif %}
+      {% if passes and passes.days and now == "on" %}<div><dt>{{ _("Passes") }}</dt><dd>{% if m.takes_passes %}{{ _("taken") }}{% if m.asked_at %} · {{ _h("asked what was withdrawn {when}", when=m.asked_at | when) }}{% endif %}{% else %}{{ _("not taken") }}{% endif %}</dd></div>{% endif %}
       <div><dt>{{ _("Heard of") }}</dt><dd>{{ m.at | when }}</dd></div>
       <div><dt>{{ _("Account") }}</dt><dd>{{ m.account }}</dd></div>
     </dl>{% endif %}

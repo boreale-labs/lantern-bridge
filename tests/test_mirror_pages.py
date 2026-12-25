@@ -153,6 +153,7 @@ def test_the_page_says_what_the_consoles_would_still_find_while_the_bridge_is_do
     page = desk.page()
     assert "card down" in page and "good for 7 days" in page
     assert 'href="/admin/library?state=unmirrored">1 / 2</a>' in page
+    assert "asked what was withdrawn <time" in page  # and not the escaped words of it
     left = desk.page("/admin/library?state=unmirrored")
     assert "Ivo" in left and "Zoe" not in left and "No console finds these games" in left
     pair.mirror.asked = float("-inf")  # a mirror of before, that never asks what was withdrawn
