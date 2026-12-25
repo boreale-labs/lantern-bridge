@@ -10,7 +10,7 @@
   </ol>
 </details>
 {% endif %}{% endmacro %}
-<p class="answer">{{ _("Something needs a look.") if board.state == "ok" and troubles else {"ok": _("Everything works."), "part": _("Something is not working well."), "down": _("The games are not available for now."), "wait": _("The bridge is starting.")}[board.state] }}</p>
+<p class="health-said">{{ _("Something needs a look.") if board.state == "ok" and troubles else {"ok": _("Everything works."), "part": _("Something is not working well."), "down": _("The games are not available for now."), "wait": _("The bridge is starting.")}[board.state] }}</p>
 <p class="lede">{{ _h("Checked {when}. This page follows the bridge by itself.", when=board.at | when) }}</p>
 {% if troubles %}
 <section class="todo troubles" aria-labelledby="troubles-title">

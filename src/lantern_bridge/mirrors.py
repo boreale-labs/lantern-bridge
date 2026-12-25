@@ -443,6 +443,11 @@ class Mirrors:
                     log.error("%s cannot be written: %s", self.path.name, error)
         return sorted((m for m in found if m not in gone), key=lambda m: (m.state != "waiting", m.added, m.name))
 
+    def ids(self) -> list[str]:
+        """The devices that are mirrors, or asked to be one, whatever became of it."""
+        with self._lock:
+            return list(self._found)
+
     def any(self) -> bool:
         """Whether there is a mirror to send consoles to."""
         with self._lock:

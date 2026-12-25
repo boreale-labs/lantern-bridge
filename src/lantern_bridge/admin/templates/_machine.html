@@ -1,0 +1,4 @@
+{# What is paired as a console is, and is none: the page that is about it. `kind`: what `accounts.machines` says. #}
+{% macro page(kind, user) %}{{ {"mirror": "/admin/mirrors", "standby": "/admin/standby"}.get(kind, "/admin/bridges/to/" ~ user) }}{% endmacro %}
+{% macro name(kind) %}{{ {"mirror": _("Mirrors"), "standby": _("Standby")}.get(kind, _("Linked bridges")) }}{% endmacro %}
+{% macro badge(kind) %}<span class="pill">{{ {"mirror": _("mirror"), "standby": _("standby")}.get(kind, _("linked bridge")) }}</span>{% endmacro %}

@@ -1,6 +1,6 @@
 {# The cover of a game on the shore of the landscape, with what the water mirrors of it: the top of a game's page, for a
    person and for an operator. `src`: the address of its image, or nothing when it has none. #}
-{% macro standing(src, initials) %}<div class="standing" aria-hidden="true">
+{% macro standing(src, initials) %}<div class="ashore" aria-hidden="true">
   {% for mirror in (false, true) %}<span class="cover big{% if mirror %} mirrored{% endif %}"><span>{{ initials }}</span>{% if src %}<img src="{{ src }}" alt="">{% endif %}</span>{% endfor %}
 
 </div>{% endmacro %}

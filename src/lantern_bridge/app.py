@@ -635,6 +635,7 @@ def _build(
     app.state.standby, app.state.deposits, app.state.standins = standby, deposits, standins
     runtime.standby, runtime.deposits, runtime.standins = standby, deposits, standins
     deposits.device = mirrors.device
+    accounts.others = {"standby": deposits.ids, "mirror": mirrors.ids}  # a machine that is both is a mirror first
     lantern.pages_locked = people.locked is not None
     if messages is None and accounts.messages is not None:
         accounts.messages.untarget()  # nobody is chosen any more while they are off, and the SDK does not see them

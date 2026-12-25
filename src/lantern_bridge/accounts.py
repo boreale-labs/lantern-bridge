@@ -13,7 +13,7 @@ import contextlib
 import logging
 import sqlite3
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -99,6 +99,7 @@ class BridgeAccounts(SqliteAccounts):
         self.line: Line | Store | None = None  # likewise its place; a terminal only has the file
         self.mail: Mail | None = None  # keeps their addresses, and tells them they are deleted
         self.sights: Sights | None = None  # what each of them sees of the library, beside its age limit
+        self.others: dict[str, Callable[[], Iterable[str]]] = {}  # the devices that are no console, by what they are
         self.paired: Callable[[Device], None] | None = None  # told of each new device, by the notices
         self._files: dict[str, tuple[str, str, tuple[Content, ...]]] = {}  # file id -> title id, part, versions
         self._read, self._edition = 0.0, 0  # when they were, and of which library
@@ -214,9 +215,18 @@ class BridgeAccounts(SqliteAccounts):
         return next((d for d in self.devices(row[0]) if d.id == device_id), None) if row is not None else None
 
     def consoles(self) -> list[Device]:
-        """The devices of people: all but the bridges this one gives to."""
+        """The devices of people: all but the other bridges and the mirrors."""
+        found = self.devices()
+        machines = self.machines(found)
+        return [device for device in found if device.id not in machines]
+
+    def machines(self, devices: Iterable[Device]) -> dict[str, str]:
+        """Which of these devices are no console, and what each is: "bridge" (this one shares its games with it),
+        "mirror", or "standby" (it leaves its copies here)."""
         links = {share.account for share in self.sights.shares.given()} if self.sights is not None else set[str]()
-        return [device for device in self.devices() if device.user not in links]
+        others = {id_: kind for kind, ids in self.others.items() for id_ in ids()}
+        kinds = ((d.id, "bridge" if d.user in links else others.get(d.id)) for d in devices)
+        return {id_: kind for id_, kind in kinds if kind is not None}
 
     def strictest_cap(self, user: User) -> RatingCap | None:
         """The strictest age limit there is on this person: the account's, or one put on any of their consoles. For

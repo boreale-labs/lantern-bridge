@@ -156,12 +156,12 @@ def looked(admin: Admin, line: Line, asked: Mapping[str, str], t: Callable[..., 
 
 def given(admin: Admin, plan: QueuePlan) -> dict[str, Any]:
     """What these settings give on this server, for their page."""
-    line, accounts = admin.runtime.line, admin.lantern.accounts
+    line = admin.runtime.line
     return {
         "at_once": line.at_once(plan) if line is not None else None,
         "capacity": line.capacity if line is not None else 0,
         "least": plan.least_mbps * MBPS,
-        "paired": len(accounts.devices()) if accounts is not None else 0,
+        "paired": len(admin.consoles()),
     }
 
 
@@ -170,7 +170,7 @@ def rank_of(admin: Admin, kind: Kind, name: str) -> str | None:
     line, accounts = admin.runtime.line, admin.lantern.accounts
     if line is None or accounts is None or not line.on:
         return None
-    if not line.matters and len(accounts.devices()) < MANY:
+    if not line.matters and len(admin.consoles()) < MANY:
         return None
     return line.ranks().get((kind, name), "usual")
 

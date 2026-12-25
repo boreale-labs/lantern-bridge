@@ -2,6 +2,7 @@
 {% import "_account_head.html" as head with context %}
 {% import "_request.html" as asks with context %}
 {% set parent = ("/admin/accounts", _("Accounts")) %}
+{% block tab %}{{ _("Game requests") }} · {% endblock %}
 {% block title %}{{ account.name }}{% endblock %}
 {% block heading %}{{ head.heading() }}{% endblock %}
 {% block tabs %}{{ head.strip() }}{% endblock %}

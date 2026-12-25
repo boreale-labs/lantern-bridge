@@ -33,7 +33,7 @@
   {% endfor %}
 </nav>
 {% endif %}
-{% if f.state == "unmirrored" %}<p class="note plain">{{ _("No console finds these games while this bridge is down. The mirrors copy what is asked for the most: pin a game, on its page, for them to copy it too.") }} <a href="/admin/mirrors">{{ _("Mirrors") }}</a></p>{% endif %}
+{% if f.state == "unmirrored" %}<p class="note plain">{{ _("No console finds these games while this bridge is down. The mirrors copy what is asked for the most: pin a game, on its page, for them to copy it too.") }}{% if can("/admin/mirrors") %} <a href="/admin/mirrors">{{ _("Mirrors") }}</a>{% endif %}</p>{% endif %}
 
 {% if found.titles %}
 <div class="countbar"><p class="dim count">{{ _n("{count} title", "{count} titles", found.total) }}{% if found.pages > 1 %} · {{ _("page") }} {{ found.page }} / {{ found.pages }}{% endif %}</p>
@@ -91,6 +91,6 @@
 {% endif %}
 <div class="listfoot end">{{ lists.steps(found.page, found.pages, link(found.page - 1), link(found.page + 1)) }}</div>
 {% else %}
-<div class="empty card">{% if counts["all"] %}<p>{{ _("No title matches these filters.") }} <a class="button small" href="/admin/library">{{ _("Clear the filters") }}</a></p>{% elif sources %}<p>{{ _("Nothing here yet: add a source, then let the bridge scan and hash it.") }}</p><p><a class="button" href="/admin/sources">{{ _("Sources") }}</a></p>{% else %}<p>{{ _("Nothing here yet: add a source, then let the bridge scan and hash it.") }}</p><p><a class="button" href="/admin/start">{{ _("Start the setup") }}</a></p>{% endif %}</div>
+<div class="empty card">{% if counts["all"] %}<p>{{ _("No title matches these filters.") }} <a class="button small" href="/admin/library">{{ _("Clear the filters") }}</a></p>{% elif sources %}<p>{{ _("Nothing here yet: add a source, then let the bridge scan and hash it.") }}</p>{% if can("/admin/sources") %}<p><a class="button" href="/admin/sources">{{ _("Sources") }}</a></p>{% endif %}{% else %}<p>{{ _("Nothing here yet: add a source, then let the bridge scan and hash it.") }}</p>{% if can("/admin/start") %}<p><a class="button" href="/admin/start">{{ _("Start the setup") }}</a></p>{% endif %}{% endif %}</div>
 {% endif %}
 {% endblock %}

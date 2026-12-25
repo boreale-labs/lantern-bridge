@@ -1,5 +1,6 @@
 {# A console: what it says of itself, over the weeks it was played, and its access. `sheet` is None when it shares nothing here. #}
 {% extends "base.html" %}
+{% import "_machine.html" as machine with context %}
 {% block look %}{% endblock %}
 {% set parent = ("/admin/devices", _("Consoles")) %}
 {% block title %}{{ device.device }}{% endblock %}
@@ -8,8 +9,9 @@
 <div class="overshore">
   <p class="crumb"><a href="{{ parent[0] }}">{{ icon("back", 16) }}{{ parent[1] }}</a></p>
   <div class="pagehead"><h1 dir="auto">{{ device.device }}{% if device.suspended %} <span class="pill wait">{{ _("suspended") }}</span>{% endif %}</h1>
-    <div class="do">{% if writes and can("/admin/messages/with/" ~ device.user) %}<a class="button" href="/admin/messages/with/{{ device.user }}" aria-label="{{ _('Write to {name}', name=device.user) }}"><span class="long">{{ _("Write to {name}", name=device.user) }}</span><span class="short">{{ _("Write") }}</span></a>{% endif %}</div></div>
-  <p class="say">{% if not sheet %}{{ _("This console shares nothing with you") }}
+    <div class="do">{% if writes and not kind and can("/admin/messages/with/" ~ device.user) %}<a class="button" href="/admin/messages/with/{{ device.user }}" aria-label="{{ _('Write to {name}', name=device.user) }}"><span class="long">{{ _("Write to {name}", name=device.user) }}</span><span class="short">{{ _("Write") }}</span></a>{% endif %}</div></div>
+  <p class="say">{% if kind == "mirror" %}{{ _("This is a mirror, not a console") }}{% elif kind == "standby" %}{{ _("This is a bridge that leaves its copies here, not a console") }}{% elif kind %}{{ _("This is a linked bridge, not a console") }}
+    {%- elif not sheet %}{{ _("This console shares nothing with you") }}
     {%- elif sheet.minutes is not none %}{{ _n("{time} played in {count} week", "{time} played in {count} weeks", sheet.weeks, time=(sheet.minutes * 60) | playtime) }}
     {%- elif "play" in sheet.refused %}{{ _("Its play time is not shared") }}{% else %}{{ _("Its play time is not known") }}{% endif %}</p>
   <p class="and">{% if sheet and sheet.model %}{{ sheet.model }} · {% endif %}{{ device.user }}{% if lately %} · {{ _("Last used") }} {{ lately | when }}{% endif %}</p>
@@ -22,7 +24,12 @@
 {% block body %}
 <div class="console-page">
 <div class="heard">
-{% if not sheet %}
+{% if kind %}
+  <section>
+    <p class="muted">{{ _("It was paired as a console is, but nobody plays on it. What it does here has a page of its own.") }}</p>
+    {% if can(machine.page(kind, device.user)) %}<p><a class="button" href="{{ machine.page(kind, device.user) }}">{{ machine.name(kind) }}</a></p>{% endif %}
+  </section>
+{% elif not sheet %}
   <section>
     {% if asks %}<h2>{{ _("Its games stay with it") }}</h2>
     <p class="muted">{{ _("On this console, nobody agreed to show you its games or its play time, or none of its apps offers to. That is chosen on the console.") }}</p>

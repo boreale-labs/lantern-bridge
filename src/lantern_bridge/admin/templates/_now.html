@@ -14,7 +14,7 @@
 </table></div>
 {% endif %}
 {% if jobs %}
-<h2>{{ _("Conversions") }} <a class="small" href="/admin/tasks">{{ _("Tasks") }}</a></h2>
+<h2>{{ _("Conversions") }}{% if can("/admin/tasks") %} <a class="small" href="/admin/tasks">{{ _("Tasks") }}</a>{% endif %}</h2>
 <div class="scroll"><table class="list">
   <thead><tr><th scope="col">{{ _("File") }}</th><th scope="col">{{ _("Task") }}</th><th scope="col">{{ _("Progress") }}</th></tr></thead>
   <tbody>

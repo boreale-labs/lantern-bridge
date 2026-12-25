@@ -28,7 +28,7 @@
     {% if demand.listing %}<li><b>{{ demand.have | number }}</b> <span>{{ _n("console has it", "consoles have it", demand.have) }}<small>{{ _n("of the {count} that says which games it has", "of the {count} that say which games they have", demand.listing) }}</small></span></li>
     {% if demand.have %}<li{% if demand.late %} class="late"{% endif %}><b>{{ demand.late | number }}</b> <span>{{ _n("has an older version than here", "have an older version than here", demand.late) }}</span></li>{% endif %}{% endif %}
   </ul>{% elif demand %}<p class="muted">{{ _("No console shares which games it has or downloads.") }}</p>{% endif %}
-  {% if ongoing.going or ongoing.waiting or ongoing.asked %}<ul class="going">
+  {% if ongoing.going or ongoing.waiting or ongoing.asked %}<ul class="leads">
     {% if ongoing.going %}<li><a href="/admin/activity/traffic">{{ icon("transfer", 18) }}{{ _n("{count} file of it is on its way", "{count} files of it are on their way", ongoing.going) }}</a></li>{% endif %}
     {% if ongoing.waiting %}<li><a href="/admin/activity/queue">{{ icon("clock", 18) }}{{ _n("{count} console waits its turn for it", "{count} consoles wait their turn for it", ongoing.waiting) }}</a></li>{% endif %}
     {% if ongoing.asked %}<li><a href="/admin/requests">{{ icon("requests", 18) }}{{ _n("{count} request waits for an answer", "{count} requests wait for an answer", ongoing.asked) }}</a></li>{% endif %}
@@ -119,8 +119,8 @@
   <h2 id="whence">{{ _("Where it is") }}</h2>
   <dl class="facts-list">
     <dt>{{ _n("Source", "Sources", title.sources | length) }}</dt><dd>{% for one in title.sources %}<span class="line">{{ one }}{% if one in friends %} <small>{{ _("the bridge of somebody else") }}</small>{% endif %}</span>{% endfor %}</dd>
-    {% if copies %}<dt>{{ _("Mirrors") }}</dt><dd><a href="/admin/mirrors">{{ _("{count} of {total}", count=copies.whole | number, total=copies.mirrors | number) }}</a>{% if copies.some %} <small>{{ _n("and {count} with a part of it", "and {count} with a part of it", copies.some) }}</small>{% endif %}</dd>{% endif %}
-    {% if reach and reach.bridges %}<dt>{{ _("Linked bridges") }}</dt><dd><a href="/admin/bridges">{{ _n("{count} sees it", "{count} see it", reach.bridges) }}</a></dd>{% endif %}
+    {% if copies %}<dt>{{ _("Mirrors") }}</dt><dd>{% if can("/admin/mirrors") %}<a href="/admin/mirrors">{{ _("{count} of {total}", count=copies.whole | number, total=copies.mirrors | number) }}</a>{% else %}{{ _("{count} of {total}", count=copies.whole | number, total=copies.mirrors | number) }}{% endif %}{% if copies.some %} <small>{{ _n("and {count} with a part of it", "and {count} with a part of it", copies.some) }}</small>{% endif %}</dd>{% endif %}
+    {% if reach and reach.bridges %}<dt>{{ _("Linked bridges") }}</dt><dd>{% if can("/admin/bridges") %}<a href="/admin/bridges">{{ _n("{count} sees it", "{count} see it", reach.bridges) }}</a>{% else %}{{ _n("{count} sees it", "{count} see it", reach.bridges) }}{% endif %}</dd>{% endif %}
   </dl>
 </section>
 {% if far %}<section class="pinning">
