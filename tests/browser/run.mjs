@@ -482,6 +482,7 @@ await test("light theme: the text of every page has an AA contrast", { width: 12
       for (const el of document.querySelectorAll("body *")) {
         if (!([...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()))) continue;
         if (el.closest(".cover")) continue; // a title's initials sit on a gradient
+        if (el.closest(".sr")) continue; // for a screen reader alone: never drawn
         const cs = getComputedStyle(el);
         const r = el.getBoundingClientRect();
         if (cs.visibility === "hidden" || cs.display === "none" || !r.width || !r.height) continue;
