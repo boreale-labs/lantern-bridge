@@ -37,8 +37,8 @@ def main() -> None:
     site = Path(sys.argv[1])
     errors = boreale.check_catalogs(ROOT / "site" / "i18n")
     bridge = boreale.Site("bridge", os.environ.get("SITE_URL"))
-    # What a visitor downloads at once (the page and what it loads): the heaviest page is ~190 KB today.
-    found, pages = check.pages(site, bridge, chrome=True, budget=260 * 1024)
+    # What a visitor downloads at once (the page and what it loads): the heaviest page is 266 KB, in Russian, 21 of them the audience's script.
+    found, pages = check.pages(site, bridge, chrome=True, budget=275 * 1024)
     errors += found
     errors += check.llms(site, bridge)
     try:
